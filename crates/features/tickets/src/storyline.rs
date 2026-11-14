@@ -3,13 +3,10 @@
 //! runs, from the pictures the check kept, no Claude turn: "#107 check red", "#108 2 findings", "#110 waits on #109",
 //! "#111 checks running", "#112 nothing open", "#113 merged" (a PR the last file listed that is open no more).
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use prw_core::check::Round;
-use prw_core::keep;
 use prw_core::paths;
-use prw_core::store::Connection;
-use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 
 use crate::prs::{self, Pr};
@@ -49,61 +46,67 @@ fn line(number: &str, picture: &Picture, open: &HashMap<String, String>) -> Stri
     )
 }
 
-/// The numbers the last file listed, in its order.
-fn before(path: &Path) -> Vec<String> {
-    std::fs::read_to_string(path)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|text| text.strip_prefix('#')?.split(' ').next().map(String::from))
-        .collect()
+/// The `prs-status.txt` of one ticket.
+pub struct StoryLine {
+    path: PathBuf,
 }
 
-fn picture_of(conn: &Connection, pr: &Pr) -> Option<Picture> {
-    let facts = keep::picture(conn, PR, &pr.key()).ok().flatten()?;
-    serde_json::from_str(&facts).ok()
-}
+impl StoryLine {
+    /// The numbers the last file listed, in its order.
+    fn before(&self) -> Vec<String> {
+        std::fs::read_to_string(&self.path)
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|text| text.strip_prefix('#')?.split(' ').next().map(String::from))
+            .collect()
+    }
 
-/// The file of each ticket whose session runs and that has an open PR of yours; a PR the last file listed that is not
-/// open now reads "merged".
-pub(crate) fn write(round: &mut Round) {
-    let (state_dir, conn) = (round.state_dir, &*round.conn);
-    let all = prs::by_ticket(conn);
-    let mut running: Vec<String> = prw_sessions::record::live(conn)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|one| paths::ticket_of(&one.key).to_string())
-        .filter(|key| !key.is_empty())
-        .collect();
-    running.sort();
-    running.dedup();
-    for ticket in running {
-        let path = prw_sessions::story::file(state_dir, &ticket);
-        let found: Vec<(&Pr, Picture)> = all
-            .get(&ticket)
+    /// The file of each ticket whose session runs and that has an open PR of yours; a PR the last file listed that is not
+    /// open now reads "merged".
+    pub(crate) fn write(round: &mut Round) {
+        let (state_dir, conn) = (round.state_dir, &*round.conn);
+        let all = prs::by_ticket(conn);
+        let mut running: Vec<String> = prw_sessions::record::live(conn)
+            .unwrap_or_default()
             .into_iter()
-            .flatten()
-            .filter(|pr| pr.open())
-            .filter_map(|pr| Some((pr, picture_of(conn, pr)?)))
+            .map(|one| paths::ticket_of(&one.key).to_string())
+            .filter(|key| !key.is_empty())
             .collect();
-        let open: HashMap<String, String> = found
-            .iter()
-            .map(|(pr, picture)| (picture.branch.clone(), pr.number.clone()))
-            .collect();
-        let mut lines: Vec<String> = found
-            .iter()
-            .map(|(pr, picture)| line(&pr.number, picture, &open))
-            .collect();
-        let shown: Vec<&str> = found.iter().map(|(pr, _)| pr.number.as_str()).collect();
-        lines.extend(
-            before(&path)
+        running.sort();
+        running.dedup();
+        for ticket in running {
+            let story = Self {
+                path: prw_sessions::story::file(state_dir, &ticket),
+            };
+            let found: Vec<(&Pr, Picture)> = all
+                .get(&ticket)
                 .into_iter()
-                .filter(|number| !shown.contains(&number.as_str()))
-                .map(|number| format!("#{number} merged")),
-        );
-        if !lines.is_empty() {
-            // a fix session of the ticket works in its PR's folder: the ticket's own folder may not exist yet
-            let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
-            let _ = std::fs::write(&path, lines.join("\n") + "\n");
+                .flatten()
+                .filter(|pr| pr.open())
+                .filter_map(|pr| Some((pr, pr.picture(conn)?)))
+                .collect();
+            let open: HashMap<String, String> = found
+                .iter()
+                .map(|(pr, picture)| (picture.branch.clone(), pr.number.clone()))
+                .collect();
+            let mut lines: Vec<String> = found
+                .iter()
+                .map(|(pr, picture)| line(&pr.number, picture, &open))
+                .collect();
+            let shown: Vec<&str> = found.iter().map(|(pr, _)| pr.number.as_str()).collect();
+            lines.extend(
+                story
+                    .before()
+                    .into_iter()
+                    .filter(|number| !shown.contains(&number.as_str()))
+                    .map(|number| format!("#{number} merged")),
+            );
+            if !lines.is_empty() {
+                // a fix session of the ticket works in its PR's folder: the ticket's own folder may not exist yet
+                let path = &story.path;
+                let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
+                let _ = std::fs::write(path, lines.join("\n") + "\n");
+            }
         }
     }
 }

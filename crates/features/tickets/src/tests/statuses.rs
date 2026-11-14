@@ -7,5 +7,5 @@ fn categories_kept() {
         .unwrap();
     let found = json!({"cats": {"Closed": "done"}, "ids": {}});
     keep::serve_put(&mut conn, KEY, &found.to_string()).unwrap();
-    assert_eq!(categories(&conn)["Closed"], "done");
+    assert_eq!(Statuses::categories(&conn)["Closed"], "done");
 }

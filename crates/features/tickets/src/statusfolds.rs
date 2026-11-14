@@ -7,8 +7,9 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{Map, Value};
 
-use crate::columns::{self, Columns};
-use crate::{path, read, statuses};
+use crate::columns::Columns;
+use crate::statuses::Statuses;
+use crate::{path, read};
 
 const FIRST: &str = "Pending";
 const CATEGORIES: [&str; 3] = [read::TODO, read::PROGRESS, read::DONE];
@@ -45,7 +46,7 @@ impl Folds {
                 .as_i64()
                 .filter(|_| sprint["state"] == "active")
             {
-                if let Some(columns) = columns::kept_of(conn, &id.to_string()) {
+                if let Some(columns) = Columns::kept_of(conn, &id.to_string()) {
                     boards.insert(id.to_string(), columns);
                 }
             }
@@ -58,7 +59,7 @@ impl Folds {
             .to_string();
         Folds {
             boards,
-            cats: statuses::categories(conn),
+            cats: Statuses::categories(conn),
             up_to,
         }
     }
@@ -83,20 +84,18 @@ impl Folds {
                 .map(|(status, category)| (status.clone(), open_if_not_done(category)))
                 .collect();
         };
-        let known = !columns::category_of(&self.cats, &self.up_to).is_empty()
+        let known = !Columns::category_of(&self.cats, &self.up_to).is_empty()
             || columns
                 .iter()
                 .flatten()
                 .any(|name| path::plain(name) == path::plain(&self.up_to));
-        let limit = columns::rank(
-            columns,
+        let limit = columns.rank(
             &self.cats,
             &self.up_to,
-            columns::category_of(&self.cats, &self.up_to),
+            Columns::category_of(&self.cats, &self.up_to),
         );
-        let rank = |(status, category): &(String, String)| {
-            columns::rank(columns, &self.cats, status, category)
-        };
+        let rank =
+            |(status, category): &(String, String)| columns.rank(&self.cats, status, category);
         pairs.sort_by_key(|pair| rank(pair));
         pairs
             .into_iter()

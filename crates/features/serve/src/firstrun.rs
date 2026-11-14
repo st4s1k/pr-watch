@@ -82,7 +82,9 @@ pub fn setup(app: &App) -> Setup {
             choose_mine: |state_dir, asked| {
                 prw_tickets::choose_mine(state_dir, asked).map_err(Into::into)
             },
-            jira_moves: prw_tickets::jira_moves,
+            jira_moves: |state_dir, conn, fresh| {
+                prw_tickets::Statuses { state_dir }.shown(conn, fresh)
+            },
         },
         cards: Cards {
             band: prw_cards::mineband::band,

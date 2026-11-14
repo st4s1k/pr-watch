@@ -13,9 +13,11 @@ use prw_sessions::record;
 use serde_json::{json, Value};
 
 use crate::claims::{self, Yours};
+use crate::ended::Ended;
 use crate::prs::Pr;
+use crate::read;
 use crate::ticket::Ticket;
-use crate::{ended, read, who};
+use crate::who::OnTicket;
 
 /// The row's button of this `label`: it presses `start`.
 pub(crate) fn labeled(label: &str) -> Value {
@@ -34,7 +36,7 @@ pub fn no_session(conn: &Connection, key: &str) -> bool {
 /// True when nothing is on `key`: no PR of yours in any state, no session of PR Watch's, no teammate's PR and no branch
 /// on origin (as the check last saw them).
 pub fn nobody(conn: &Connection, key: &str, has_pr: bool) -> bool {
-    !has_pr && no_session(conn, key) && who::line(conn, key).is_none()
+    !has_pr && no_session(conn, key) && OnTicket { conn, key }.line().is_none()
 }
 
 /// True when the app treats `key` as stopped: you stopped it, or its session ended with no Stop of yours. The row draws
@@ -43,7 +45,7 @@ pub fn stopped(state_dir: &StateDir, conn: &Connection, key: &str) -> bool {
     Ticket::of(conn, key)
         .step_word()
         .is_some_and(|step| step == "stopped")
-        || ended::of(state_dir, conn, key).is_some()
+        || Ended { state_dir }.of(conn, key).is_some()
 }
 
 /// Give back: it presses `unclaim`; the hover says what follows. None on a ticket whose PRs all ended: it stays Not

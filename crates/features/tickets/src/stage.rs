@@ -8,11 +8,14 @@ use prw_core::store::Connection;
 use prw_core::table::Owner;
 use serde_json::{json, Value};
 
+use crate::auto::builds_by_itself;
+use crate::ended::Ended;
 use crate::moves::lowered;
 use crate::prs::Pr;
+use crate::remind::Remind;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{claims, ended, remind, step, waiting, words};
+use crate::{claims, step, words};
 
 /// Whose move it is, as the row says it.
 fn owner_word(owner: Owner) -> &'static str {
@@ -44,7 +47,7 @@ pub fn of(
     let whose = match (state.as_str(), blocker) {
         ("waits", Some(sibling)) => format!("waits for {sibling}"),
         _ if claimed => "you claimed it".to_string(),
-        _ if ended::of(state_dir, conn, key).is_some() => "yours".to_string(),
+        _ if Ended { state_dir }.of(conn, key).is_some() => "yours".to_string(),
         _ => owner_word(known.owner).to_string(),
     };
     let own = matches!(state.as_str(), "not_yours" | "done")
@@ -53,7 +56,7 @@ pub fn of(
     let text = if let Some(why) = own {
         format!("Your own task · {why}")
     } else if state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {
-        waiting::builds_by_itself(since)
+        builds_by_itself(since)
     } else if whose.is_empty() {
         known.word.to_string()
     } else {
@@ -61,7 +64,7 @@ pub fn of(
     };
     Some(
         json!({"state": state, "word": known.word, "version": ticket.version().to_string(), "text": text,
-        "reminded": remind::said(conn, "step", key, since), "asks": words::asked(conn, key),
+        "reminded": Remind::said(conn, "step", key, since), "asks": words::asked(conn, key),
         "needed": words::needed(conn, key), "repo": Work::of(conn, key).map(|work| work.repo)}),
     )
 }

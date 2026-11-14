@@ -73,7 +73,13 @@ pub(crate) async fn work(
 /// The tab's answer; with `fresh`, Jira read first when its read is older than one minute.
 fn tab(shared: &Shared, fresh: bool) -> Value {
     if fresh {
-        shared.with_db(|conn| prw_tickets::opened(&shared.state_dir, conn, clock::now()));
+        shared.with_db(|conn| {
+            prw_tickets::Check {
+                state_dir: &shared.state_dir,
+                now: clock::now(),
+            }
+            .opened(conn)
+        });
     }
     match shared.reader() {
         Ok(conn) => {
@@ -86,7 +92,12 @@ fn tab(shared: &Shared, fresh: bool) -> Value {
 }
 
 fn moves(shared: &Shared, fresh: bool) -> Value {
-    shared.with_db(|conn| prw_tickets::jira_moves(&shared.state_dir, conn, fresh))
+    shared.with_db(|conn| {
+        prw_tickets::Statuses {
+            state_dir: &shared.state_dir,
+        }
+        .shown(conn, fresh)
+    })
 }
 
 async fn groups(app: State<App>, Query(ask): Ask) -> Response {
@@ -192,15 +203,12 @@ fn key_of(request: &Value) -> String {
 async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "start", request, |shared, registry, conn, request| {
         let key = key_of(request);
-        prw_tickets::start(
-            &shared.state_dir,
-            registry,
-            conn,
-            &key,
-            &request["version"],
-            request["full"].as_bool(),
-            clock::now(),
-        )
+        prw_tickets::StoryStart {
+            state_dir: &shared.state_dir,
+            reg: registry,
+            now: clock::now(),
+        }
+        .start(conn, &key, &request["version"], request["full"].as_bool())
     })
     .await
 }
@@ -222,7 +230,7 @@ async fn mine(app: State<App>, Json(request): Json<Value>) -> Response {
 /// The card's Fully automatic switch: {"key", "on"}.
 async fn auto(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "auto", request, |_, _, conn, request| {
-        prw_tickets::fully_automatic(conn, &key_of(request), request["on"] == true)
+        prw_tickets::AutoFix::flip(conn, &key_of(request), request["on"] == true)
     })
     .await
 }
@@ -238,14 +246,12 @@ async fn choose(app: State<App>, Json(request): Json<Value>) -> Response {
 /// Stop: {"key", "version"}: its sessions end; its branch, folder and plan stay.
 async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "stop", request, |shared, registry, conn, request| {
-        prw_tickets::stop(
-            &shared.state_dir,
-            registry,
-            conn,
-            &key_of(request),
-            &request["version"],
-            clock::now(),
-        )
+        prw_tickets::StoryStart {
+            state_dir: &shared.state_dir,
+            reg: registry,
+            now: clock::now(),
+        }
+        .stop(conn, &key_of(request), &request["version"])
     })
     .await
 }
@@ -319,14 +325,12 @@ async fn mark(app: State<App>, Json(request): Json<Value>) -> Response {
 /// that read another version is refused with "This ticket changed: reload"), then the plan's conversation builds.
 async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, "build", request, |shared, registry, conn, request| {
-        prw_tickets::build_it(
-            &shared.state_dir,
-            registry,
-            conn,
-            &key_of(request),
-            &request["version"],
-            clock::now(),
-        )
+        prw_tickets::StoryStart {
+            state_dir: &shared.state_dir,
+            reg: registry,
+            now: clock::now(),
+        }
+        .build_it(conn, &key_of(request), &request["version"])
     })
     .await
 }

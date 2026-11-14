@@ -12,10 +12,11 @@ use prw_pr::engine::QUESTIONS;
 use serde_json::{json, Value};
 
 use crate::event::StepEvent;
+use crate::mirror::Mirror;
 use crate::question::{Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{asks, claims, firstpr, mirror, plan, prs, unsent};
+use crate::{asks, claims, firstpr, plan, prs, unsent};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, StepEvent, &str); 7] = [
@@ -114,22 +115,20 @@ pub(crate) fn reached(
         "planned" => {
             let repo =
                 Work::of(conn, key).map_or_else(String::new, |work| format!("Repo: {}", work.repo));
-            mirror::show(
+            Mirror { key, now }.show(
                 conn,
-                key,
-                ("plan", &repo),
+                "plan",
+                &repo,
                 "session",
                 json!({"label": format!("The plan · {key}")}),
-                now,
             );
         }
-        "pr" => mirror::show(
+        "pr" => Mirror { key, now }.show(
             conn,
-            key,
-            ("pr-ready", &format!("{key}: the PR is open")),
+            "pr-ready",
+            &format!("{key}: the PR is open"),
             "session",
             json!({}),
-            now,
         ),
         _ => {}
     }
@@ -179,7 +178,7 @@ pub fn ask(
     put(conn, ASKED, key, text.trim())?;
     keep::note_del(conn, REPLY, key)?;
     crate::round::keep_round(conn, key, (text.trim(), questions))?;
-    mirror::show(conn, key, ("ask", text.trim()), "session", json!({}), now);
+    Mirror { key, now }.show(conn, "ask", text.trim(), "session", json!({}));
     Ok(format!(
         "{key}: asked; wait for the answer, PR Watch brings it"
     ))
@@ -221,7 +220,7 @@ pub fn ask_again(
     }
     advance_question(reg, conn, key, (QuestionEvent::Ask, by(session)), now)?;
     put(conn, REPLY, key, reply)?;
-    mirror::show(conn, key, ("say", reply), "session", json!({}), now);
+    Mirror { key, now }.show(conn, "say", reply, "session", json!({}));
     Ok(format!(
         "{key}: answered and asked again; wait for the answer, PR Watch brings it"
     ))
@@ -243,16 +242,12 @@ pub fn unask(
     }
     advance_question(reg, conn, key, (QuestionEvent::Answer, by(session)), now)?;
     keep::note_del(conn, REPLY, key)?;
-    mirror::show(
+    Mirror { key, now }.show(
         conn,
-        key,
-        (
-            "status",
-            &format!("It took back its question: {}", why.trim()),
-        ),
+        "status",
+        &format!("It took back its question: {}", why.trim()),
         "app",
         json!({}),
-        now,
     );
     Ok(format!("{key}: question taken back"))
 }
@@ -391,13 +386,12 @@ pub fn ticket_needed(
             found["what"].as_str().unwrap_or(""),
             found["why"].as_str().unwrap_or("")
         );
-        mirror::show(
+        Mirror { key, now }.show(
             conn,
-            key,
-            ("ticket-needed", &text),
+            "ticket-needed",
+            &text,
             "session",
             json!({"label": "A ticket is needed", "id": id}),
-            now,
         );
     }
     Ok(format!("{key}: a ticket is needed; it shows on My tickets. Go on with your own work: PR Watch tells you its key once it is created. Its id is {id}.{}", if again { " (asked again)" } else { "" }))
@@ -418,16 +412,12 @@ pub fn ticket_needed_done(
     let story = Story::of(conn, key).key;
     asks::withdraw(conn, (id, &story), (why, session), now)
         .map_err(|wrong| Error::Refused(format!("{wrong}\n{}", asks::waiting(conn, &story))))?;
-    mirror::show(
+    Mirror { key, now }.show(
         conn,
-        key,
-        (
-            "status",
-            &format!("It took back its ask for a ticket: {}", why.trim()),
-        ),
+        "status",
+        &format!("It took back its ask for a ticket: {}", why.trim()),
         "app",
         json!({}),
-        now,
     );
     Ok(format!("{key}: ask {id} closed; it left My tickets."))
 }

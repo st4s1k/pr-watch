@@ -4,6 +4,8 @@
 use prw_core::jira::{Fail, Jira};
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
+
+use crate::testing::Testing;
 use serde_json::{json, Value};
 
 pub const KEY: &str = prw_core::claimed::READ;
@@ -166,15 +168,15 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
 }
 
 /// Jira's answer as the kept read: your rows, and the family: the subtasks of your open tickets, whoever's.
-/// `testing`: the statuses of testing (`testing::names`): a ticket of yours in one stays yours whoever has it now.
+/// `testing`: the statuses of testing (`Testing::read`): a ticket of yours in one stays yours whoever has it now.
 /// `kept`: the kept read: an answer with no ticket after one that has some is a failed read, so one empty answer
 /// never replaces your tickets (2026-11-12: a check read 0 tickets between two that read 139, with no failure).
-pub fn fetch(jira: &Jira, kept: &Value, now: i64, testing: &[String]) -> Result<Value, Fail> {
+pub fn fetch(jira: &Jira, kept: &Value, now: i64, testing: &Testing) -> Result<Value, Fail> {
     let me = jira.get("/rest/api/3/myself")?;
     let me_id = me["accountId"].as_str().unwrap_or("");
     let ids = ids(jira);
     let site = jira.site();
-    let mine: Vec<Value> = issues(jira, &crate::testing::jql(testing), &ids)?
+    let mine: Vec<Value> = issues(jira, &testing.jql(), &ids)?
         .iter()
         .map(|issue| {
             let mut one = row(site, issue, &ids, me_id);

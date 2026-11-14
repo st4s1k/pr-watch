@@ -36,7 +36,8 @@ pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
     }
     // a ticket that left My tickets opens no PR
     let still_here = |conn: &store::Connection, key: &str| {
-        prw_tickets::left(state_dir, conn, key)
+        prw_tickets::Left { state_dir }
+            .stop(conn, key)
             .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
     };
     let line = match said {

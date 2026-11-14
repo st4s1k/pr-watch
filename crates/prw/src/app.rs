@@ -277,7 +277,11 @@ impl Check for App {
         let mut round = ctx.round(&repos, &read.failed, &mut read.found);
         let lines = acted(&mut round, &answers);
         progress(Progress::Act { lines });
-        let jira = prw_tickets::check(round.state_dir, round.registry, round.conn, round.now);
+        let jira = prw_tickets::Check {
+            state_dir: round.state_dir,
+            now: round.now,
+        }
+        .run(round.registry, round.conn);
         round.run(Place::After);
         let report = read.report(repos.len(), names, answers, jira);
         log::action(report.summary().trim_end());

@@ -67,6 +67,12 @@ impl Pr {
         !self.merged && !self.closed
     }
 
+    /// The picture of the PR the last check kept, none before the first.
+    pub fn picture(&self, conn: &Connection) -> Option<Picture> {
+        let facts = keep::picture(conn, PR, &self.key()).ok().flatten()?;
+        serde_json::from_str(&facts).ok()
+    }
+
     /// `<repo>#<number>`, the key the PR's state is kept under.
     pub fn key(&self) -> String {
         PrKey::new(&self.repo, self.number.parse().unwrap_or(0)).to_string()

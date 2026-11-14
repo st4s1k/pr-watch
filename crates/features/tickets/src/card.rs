@@ -6,12 +6,13 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
+use crate::autofix::AutoFix;
 use crate::drafts::Drafts;
 use crate::family::Family;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{autofix, dialog, plan, round, say, stage, unsent, words};
+use crate::{dialog, plan, round, say, stage, unsent, words};
 
 /// The link from a row to its card on My PRs while PR Watch's session runs on the ticket: the card of its story.
 pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
@@ -84,6 +85,6 @@ pub fn of(state_dir: &StateDir, conn: &Connection, family: &Family, prs: &[Pr]) 
         .unwrap_or_default();
     json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
         "questions": questions, "dialog": dialog::of(conn, key), "stop": !Ticket::of(conn, key).sessions(conn).is_empty(),
-        "prs": {"full": autofix::chosen(conn, state_dir, key)}, "repo": repo, "untested": untested,
+        "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
         "criteria": criteria, "empty": empty})
 }

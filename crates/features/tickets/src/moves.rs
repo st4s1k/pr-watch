@@ -18,9 +18,11 @@ use prw_core::{clock, keep, log};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
+use crate::columns::Columns;
+use crate::path::{self, Transitions};
 use crate::points::{self, POINTS};
+use crate::read;
 use crate::storywait::Wait;
-use crate::{columns, path, read};
 
 pub const NONE: &str = "—";
 const KIND: &str = "jira-move";
@@ -208,7 +210,7 @@ fn to_status(
     key: &str,
     status: &str,
     (point, why): (&str, &str),
-    columns: Option<&[Vec<String>]>,
+    columns: Option<&Columns>,
 ) -> Result<String, Fail> {
     let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
     let fields = &ticket["fields"];
@@ -222,7 +224,7 @@ fn to_status(
     if path::plain(&name) == path::plain(status) {
         return Ok(format!("Already in {status}"));
     }
-    if columns::passed(columns, &name, category, status) {
+    if Columns::passed(columns, &name, category, status) {
         return Ok(format!("{PAST} it is in {name}, past {status}."));
     }
     if point == "start" && category != read::TODO {
@@ -244,7 +246,12 @@ fn to_status(
         String::from,
     );
     let kind = fields["issuetype"]["name"].as_str().unwrap_or("");
-    if let Some(route) = path::shortest(jira, &project, kind, &name, &offered, status)? {
+    let transitions = Transitions {
+        jira,
+        project: &project,
+        kind,
+    };
+    if let Some(route) = transitions.shortest(&name, &offered, status)? {
         return walk(jira, key, (&name, offered), &route, (status, why));
     }
     let targets: Vec<&str> = offered
@@ -319,7 +326,7 @@ fn make(
     jira: &Jira,
     now: i64,
     one: (&str, &str, &str),
-    (status, columns): (&str, Option<&[Vec<String>]>),
+    (status, columns): (&str, Option<&Columns>),
 ) -> Option<String> {
     let (key, point, words) = one;
     let what = format!("{key}: its move to {status} in Jira failed");
@@ -403,8 +410,8 @@ fn withdraw_unreachable(
         }
         let (key, point, target) = (text("key"), text("point"), text("status"));
         let (at, category) = standing(read, &key);
-        let columns = columns::for_key(state_dir, conn, jira, read, &key, now);
-        if columns::passed(columns.as_deref(), &at, &category, &target) {
+        let columns = Columns::for_key(state_dir, conn, jira, read, &key, now);
+        if Columns::passed(columns.as_ref(), &at, &category, &target) {
             keep_record(
                 conn,
                 now,
@@ -434,7 +441,7 @@ pub fn follow(
 ) -> Vec<String> {
     let wanted = rows(state_dir);
     // Fully automatic: a row that says "ask" moves by itself
-    let full = crate::autofix::top(state_dir);
+    let full = crate::autofix::AutoFix { state_dir }.top();
     let theirs = points::foreign(read);
     let story_of = |key: &str| {
         read::all(read)
@@ -470,8 +477,8 @@ pub fn follow(
             continue;
         };
         let (at, category) = standing(read, key);
-        let columns = columns::for_key(state_dir, conn, jira, read, key, now);
-        let passed = |status: &str| columns::passed(columns.as_deref(), &at, &category, status);
+        let columns = Columns::for_key(state_dir, conn, jira, read, key, now);
+        let passed = |status: &str| Columns::passed(columns.as_ref(), &at, &category, status);
         let waiting = if *point == "story" {
             Wait::of(state_dir, conn, read, key, now)
         } else {
@@ -561,7 +568,7 @@ pub fn follow(
                 jira,
                 now,
                 (key, point, words),
-                (&status, columns.as_deref()),
+                (&status, columns.as_ref()),
             );
             lines.extend(made);
         }
@@ -662,8 +669,8 @@ pub fn answer(
         Err(fail) => return (false, fail.to_string()),
     };
     let read = read::kept(conn);
-    let columns = columns::for_key(state_dir, conn, &jira, &read, key, now);
-    match to_status(&jira, key, &status, (point, &why), columns.as_deref()) {
+    let columns = Columns::for_key(state_dir, conn, &jira, &read, key, now);
+    match to_status(&jira, key, &status, (point, &why), columns.as_ref()) {
         Ok(said) if said.starts_with(PAST) => {
             keep_record(conn, now, (key, point), &status, "declined", "", &why);
             (true, said)

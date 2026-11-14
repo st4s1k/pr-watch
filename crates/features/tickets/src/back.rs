@@ -42,44 +42,56 @@ fn told(key: &str, comments: &[&Value]) -> String {
     )
 }
 
-pub fn follow(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    jira: &Jira,
-    data: &Value,
-) -> Vec<String> {
-    let me = data["me"].as_str().unwrap_or("");
-    let mut lines = Vec::new();
-    for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
-        if !STEPS.contains(&ticket.id()) || ticket.last_session(conn).is_none() {
-            continue;
-        }
-        let Ok(mut found) = prw_jira::comments(jira, &key) else {
-            continue;
-        };
-        found.retain(|one| one["author"]["displayName"].as_str() != Some(me));
-        found.sort_by_key(id_of);
-        let newest = found.last().map_or(0, id_of);
-        let seen: Option<u64> = keep::note_get(conn, NOTE, &key)
-            .ok()
-            .flatten()
-            .and_then(|text| text.parse().ok());
-        let new: Vec<&Value> = found
-            .iter()
-            .filter(|one| seen.is_some_and(|seen| id_of(one) > seen))
-            .collect();
-        if !new.is_empty() {
-            match ticket.tell(state_dir, conn, &told(&key, &new)) {
-                Ok(id) => lines.push(format!("{key}: a teammate's comment told to session {id}")),
-                Err(why) => {
-                    lines.push(format!("{key}: a teammate's comment was not told: {why}"));
-                    continue;
+/// The check's turn: a teammate's comments on the tickets with work in a PR, told to their sessions.
+pub struct Back<'a> {
+    pub state_dir: &'a StateDir,
+    pub jira: &'a Jira,
+    pub data: &'a Value,
+}
+
+impl Back<'_> {
+    /// The check's turn: one line for each comment told or not told.
+    pub fn follow(&self, conn: &mut Connection) -> Vec<String> {
+        let Self {
+            state_dir,
+            jira,
+            data,
+        } = *self;
+        let me = data["me"].as_str().unwrap_or("");
+        let mut lines = Vec::new();
+        for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
+            if !STEPS.contains(&ticket.id()) || ticket.last_session(conn).is_none() {
+                continue;
+            }
+            let Ok(mut found) = prw_jira::comments(jira, &key) else {
+                continue;
+            };
+            found.retain(|one| one["author"]["displayName"].as_str() != Some(me));
+            found.sort_by_key(id_of);
+            let newest = found.last().map_or(0, id_of);
+            let seen: Option<u64> = keep::note_get(conn, NOTE, &key)
+                .ok()
+                .flatten()
+                .and_then(|text| text.parse().ok());
+            let new: Vec<&Value> = found
+                .iter()
+                .filter(|one| seen.is_some_and(|seen| id_of(one) > seen))
+                .collect();
+            if !new.is_empty() {
+                match ticket.tell(state_dir, conn, &told(&key, &new)) {
+                    Ok(id) => {
+                        lines.push(format!("{key}: a teammate's comment told to session {id}"))
+                    }
+                    Err(why) => {
+                        lines.push(format!("{key}: a teammate's comment was not told: {why}"));
+                        continue;
+                    }
                 }
             }
+            if seen != Some(newest) {
+                let _ = keep::note_put(conn, NOTE, &key, &newest.to_string());
+            }
         }
-        if seen != Some(newest) {
-            let _ = keep::note_put(conn, NOTE, &key, &newest.to_string());
-        }
+        lines
     }
-    lines
 }

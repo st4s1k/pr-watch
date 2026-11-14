@@ -1010,6 +1010,128 @@ mod first_run {
         }
     }
 
+    fn without_gh() -> First {
+        let w = First::new(&world(true, true, vec![]));
+        fs::remove_file(
+            w.s.bin()
+                .join(format!("gh{}", std::env::consts::EXE_SUFFIX)),
+        )
+        .unwrap();
+        w
+    }
+
+    fn the_installer(w: &First) {
+        w.s.install(
+            "fake-installer",
+            if cfg!(windows) { "winget" } else { "brew" },
+        );
+    }
+
+    #[test]
+    #[cfg(any(target_os = "macos", windows))]
+    fn a_failed_install_keeps_its_problem_until_pressed_again() {
+        let w = without_gh();
+        let server = w.serve();
+        let failed = part(&server, "POST", "/setup/fix", "tool=gh");
+        assert!(failed.body.contains("no installer here: download it from"));
+        let later = part(&server, "GET", "/setup/before", "").body;
+        assert!(
+            later.contains("no installer here: download it from"),
+            "{later}"
+        );
+        the_installer(&w);
+        part(&server, "POST", "/setup/fix", "tool=gh");
+        let again = part(&server, "GET", "/setup/before", "").body;
+        assert!(
+            !again.contains("no installer here: download it from") && again.contains("GitHub CLI"),
+            "{again}"
+        );
+        server.stop();
+    }
+
+    #[test]
+    #[cfg(any(target_os = "macos", windows))]
+    fn a_running_installer_says_installing_across_the_redraw() {
+        let w = without_gh();
+        the_installer(&w);
+        let hold = w.s.root().join("installer-holds");
+        fs::write(&hold, "").unwrap();
+        let server = w.serve();
+        std::thread::scope(|scope| {
+            let pressed = scope.spawn(|| part(&server, "POST", "/setup/fix", "tool=gh"));
+            let busy = wait_for(&server, "/setup/before", ">Installing…</button>");
+            assert!(busy.contains(r#"disabled hx-post="/setup/fix"#), "{busy}");
+            fs::remove_file(&hold).unwrap();
+            pressed.join().unwrap();
+        });
+        let done = part(&server, "GET", "/setup/before", "").body;
+        assert!(!done.contains(">Installing…</button>"), "{done}");
+        server.stop();
+    }
+
+    #[test]
+    fn only_the_first_missing_row_has_the_main_button() {
+        let w = without_gh();
+        let server = w.serve();
+        let before = part(&server, "GET", "/setup/before", "").body;
+        let main = before.matches("primary\"").count();
+        assert_eq!(main, 1, "{before}");
+        let gh = before.split("tool\": \"gh").next().unwrap_or_default();
+        assert!(gh.rfind("primary").is_some(), "{before}");
+        assert!(!before.contains(r#"<button class="primary" hx-get="/setup/repos"#));
+        server.stop();
+    }
+
+    #[test]
+    #[cfg(any(target_os = "macos", windows))]
+    fn a_dropped_request_does_not_leave_the_row_installing() {
+        use std::io::Write;
+        let w = without_gh();
+        the_installer(&w);
+        let hold = w.s.root().join("installer-holds");
+        fs::write(&hold, "").unwrap();
+        let server = w.serve();
+        let mut socket = std::net::TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+        let body = "tool=gh";
+        write!(
+            socket,
+            "POST /setup/fix?t={} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\nHX-Request: true\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
+            server.token,
+            body.len(),
+            port = server.port
+        )
+        .unwrap();
+        wait_for(&server, "/setup/before", ">Installing…</button>");
+        drop(socket);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        fs::remove_file(&hold).unwrap();
+        let ends = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let mut now = String::new();
+        while std::time::Instant::now() < ends {
+            now = part(&server, "GET", "/setup/before", "").body;
+            if !now.contains(">Installing…</button>") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(!now.contains(">Installing…</button>"), "{now}");
+        server.stop();
+    }
+
+    #[test]
+    fn without_gh_the_sign_in_row_waits_with_no_button() {
+        let w = without_gh();
+        let server = w.serve();
+        let first = page(&server, "/setup").body;
+        assert!(
+            first.contains("GitHub: not signed in")
+                && first.contains("After the GitHub CLI is installed.")
+                && !first.contains("/setup/login"),
+            "{first}"
+        );
+        server.stop();
+    }
+
     #[test]
     fn screen_two_ticks_what_you_worked_in_and_searches_and_adds() {
         let w = First::new(&world(true, true, vec![]));

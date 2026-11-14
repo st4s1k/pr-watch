@@ -17,6 +17,7 @@ mod mine;
 mod phone;
 mod presetedit;
 mod presetform;
+mod pressed;
 mod refsbox;
 mod repos;
 mod reposearch;

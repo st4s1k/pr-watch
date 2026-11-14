@@ -30,7 +30,8 @@ const WORDS: [(&str, &str, &str, &str); 5] = [
 ];
 const NEEDED: [&str; 3] = ["git", "gh", "login"];
 
-fn row(item: &Item) -> Value {
+/// `after` is the line of a row that waits for another step, with no button; else empty.
+fn row(item: &Item, after: &str) -> Value {
     let (_, title, button, note) = WORDS
         .iter()
         .find(|(key, ..)| *key == item.key)
@@ -44,6 +45,7 @@ fn row(item: &Item) -> Value {
         "installer": fix.is_some_and(|fix| fix.command.is_some()),
         "link": fix.map_or("", |fix| fix.link),
         "signin": item.key == "login",
+        "after": after,
     })
 }
 
@@ -54,6 +56,15 @@ pub fn read(state_dir: &StateDir, host: &str) -> Value {
         .iter()
         .filter(|item| NEEDED.contains(&item.key) && item.state == State::Missing)
         .collect();
+    // Without gh there is no login item: its row waits for the install, with no button.
+    let waiting = Item {
+        key: "login",
+        state: State::Missing,
+        text: String::new(),
+        fix: None,
+    };
+    let waits = blockers.iter().any(|item| item.key == "gh")
+        && !blockers.iter().any(|item| item.key == "login");
     let optional: Vec<&Item> = items
         .iter()
         .filter(|item| item.state == State::Optional && ["claude", "docker"].contains(&item.key))
@@ -83,7 +94,10 @@ pub fn read(state_dir: &StateDir, host: &str) -> Value {
     json!({
         "blocked": !blockers.is_empty(), "stop": stop,
         "host": host,
-        "rows": blockers.iter().chain(&optional).map(|item| row(item)).collect::<Vec<_>>(),
+        "rows": blockers.iter().map(|item| row(item, ""))
+            .chain(waits.then(|| row(&waiting, "After the GitHub CLI is installed.")))
+            .chain(optional.iter().map(|item| row(item, "")))
+            .collect::<Vec<_>>(),
         "ready_title": format!("Ready: {}", names.join(", ")),
         "ready": ready.iter().map(|item| item.text.clone()).collect::<Vec<_>>(),
         "claude": ready.iter().any(|item| item.key == "claude"),

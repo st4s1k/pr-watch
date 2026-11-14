@@ -74,7 +74,8 @@ Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app
 ### The setup, step by step
 
 1. **Before you start** (only when something blocks): what your Mac needs, as buttons: **Install git**, **Install GitHub
-   CLI**, **Sign in to GitHub** (a one-time code), **Install Claude Code**.
+   CLI**, **Sign in to GitHub** (a one-time code), **Install Claude Code**. A failed install keeps its reason under its row, and **Sign in to GitHub**
+   waits until the GitHub CLI is installed.
 2. **Your repos**: your GitHub host and login, then the list of your repos to tick.
    - **Your team (optional)** is there only with [team presets](../configuration/repos-and-rules/README.md#team-presets). Pick
      your team and **Use it**: it ticks its repos with their switches and fills its hours and interval.

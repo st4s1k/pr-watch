@@ -22,6 +22,10 @@
   document.body.addEventListener("htmx:afterSettle", seen);
   seen();
 
+  document.body.addEventListener("htmx:beforeRequest", (event) => {
+    const word = event.detail.elt.dataset.busy;
+    if (word) event.detail.elt.textContent = word;
+  });
   document.addEventListener("submit", (event) => event.preventDefault());
   document.addEventListener("click", (event) => {
     const copy = event.target.closest("#copy-code");

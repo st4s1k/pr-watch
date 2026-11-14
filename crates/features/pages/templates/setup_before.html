@@ -8,12 +8,15 @@
       <div class="main">
         <div class="t">{{ row.title }}{% if row.optional %}{{ tip(row.note, docs, "install") }}{% endif %}</div>
         <div class="fix">
+          {% set main = loop.first and not row.optional %}
+          {% set busy = row.key in busy %}
           {% if row.signin %}
-            {% if not login or login.done %}<button class="primary" hx-post="/setup/login?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-target="#screen">Sign in to GitHub</button>{% endif %}
+            {% if row.after %}<span class="meta">{{ row.after }}</span>
+            {% elif not login or login.done %}<button{% if main %} class="primary"{% endif %}{% if busy %} disabled{% endif %} hx-post="/setup/login?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-target="#screen" hx-disabled-elt="this" hx-sync="#screen-before:replace" data-busy="Signing in…">{{ "Signing in…" if busy else "Sign in to GitHub" }}</button>{% endif %}
           {% elif row.installer %}
-            <button{% if not row.optional %} class="primary"{% endif %} hx-post="/setup/fix?t={{ token }}" hx-vals='{"tool": "{{ row.key }}", "host": "{{ before.host }}"}' hx-target="#screen">{{ row.button }}</button>
+            <button{% if main %} class="primary"{% endif %}{% if busy %} disabled{% endif %} hx-post="/setup/fix?t={{ token }}" hx-vals='{"tool": "{{ row.key }}", "host": "{{ before.host }}"}' hx-target="#screen" hx-disabled-elt="this" hx-sync="#screen-before:replace" data-busy="Installing…">{{ "Installing…" if busy else row.button }}</button>
           {% else %}
-            <a class="button" href="{{ row.link }}" target="_blank" rel="noopener">{{ row.button }} ↗</a>
+            <a class="button{{ " primary" if main else "" }}" href="{{ row.link }}" target="_blank" rel="noopener">{{ row.button }} ↗</a>
           {% endif %}
         </div>
         {% if row.signin and login and not login.done %}
@@ -27,7 +30,7 @@
         </div>
         {% elif row.signin and login and not login.ok %}<div class="err">{{ login.said|last }}</div>
         {% endif %}
-        {% if problem and problem.key == row.key %}<div class="err">{{ problem.text }}</div>{% endif %}
+        {% if row.key in problems %}<div class="err">{{ problems[row.key] }}</div>{% endif %}
       </div>
     </div>
     {% endfor %}
@@ -40,7 +43,7 @@
   </details>
   {% endif %}
   <div class="nav">
-    <button class="primary" hx-get="/setup/repos?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-target="#screen"{% if before.blocked %} disabled{% endif %}>Continue</button>
+    <button{% if not before.blocked %} class="primary"{% endif %} hx-get="/setup/repos?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-target="#screen"{% if before.blocked %} disabled{% endif %}>Continue</button>
     {% if before.blocked %}<span class="navnote">{{ before.stop }}</span>{% endif %}
   </div>
 </main>

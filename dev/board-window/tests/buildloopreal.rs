@@ -250,17 +250,22 @@ fn a_retry_alone_puts_the_item_back_at_the_top_under_the_ship_lock() {
 }
 
 #[test]
-fn the_refactor_lanes_two_builders_never_take_the_same_item() {
-    let (w, mut one) = made("two-builders", "refactor");
-    let mut two = real_of(&w, "refactor", "2");
-    put(&w.q, "queued", "refactor", "a-one", "A one.", json!({}), true);
-    put(&w.q, "queued", "refactor", "b-one", "B one.", json!({}), true);
+fn three_builders_of_a_lane_never_take_the_same_item() {
+    let w = ready("three-builders");
+    fs::write(w.q.tools.join("state/sessions.json"), r#"{"bugs": {"builders": 3}}"#).unwrap();
+    let mut one = real_of(&w, "bugs", "");
+    let mut two = real_of(&w, "bugs", "2");
+    let mut three = real_of(&w, "bugs", "3");
+    put(&w.q, "queued", "bugs", "a-one", "A one.", json!({}), true);
+    put(&w.q, "queued", "bugs", "b-one", "B one.", json!({}), true);
+    put(&w.q, "queued", "bugs", "c-one", "C one.", json!({}), true);
     let main = git(&w.clone, &["rev-parse", "origin/main"]);
-    let claims = || -> Value { serde_json::from_str(&fs::read_to_string(w.q.tools.join("state/builders-refactor.json")).unwrap()).unwrap() };
-    assert_eq!(claims(), json!({"1": [], "2": []})); // a start clears the builder's earlier claim
-    assert!(one.claim("A one.") && !two.claim("A one.") && two.claim("B one."));
-    assert_eq!(claims(), json!({"1": ["A one."], "2": ["B one."]}));
-    assert_eq!((titles(&mut one, &main), titles(&mut two, &main)), (vec!["A one.".to_string()], vec!["B one.".to_string()]));
+    let claims = || -> Value { serde_json::from_str(&fs::read_to_string(w.q.tools.join("state/builders-bugs.json")).unwrap()).unwrap() };
+    assert_eq!(claims(), json!({"1": [], "2": [], "3": []})); // a start clears the builder's earlier claim
+    assert!(one.claim("A one.") && !two.claim("A one.") && two.claim("B one.") && !three.claim("B one.") && three.claim("C one."));
+    assert_eq!(claims(), json!({"1": ["A one."], "2": ["B one."], "3": ["C one."]}));
+    let mine = |r: &mut Real| titles(r, &main);
+    assert_eq!((mine(&mut one), mine(&mut two), mine(&mut three)), (vec!["A one.".to_string()], vec!["B one.".to_string()], vec!["C one.".to_string()]));
 
     let sha = commit(&w, "A one, built");
     one.ship(&sha, "A one.", false); // its ship keeps the item while it builds the next
@@ -268,7 +273,14 @@ fn the_refactor_lanes_two_builders_never_take_the_same_item() {
     fs::write(w.tmp.join("go"), "").unwrap();
     assert_eq!(one.shipped(), "shipped");
     assert_eq!(claims()["1"], json!(["A one."])); // what it builds stays its own until its next claim
-    assert_eq!(two.dev(), w.tmp.join("work/refactor-2").display().to_string());
+    assert_eq!(three.dev(), w.tmp.join("work/bugs-3").display().to_string());
+
+    fs::write(w.q.tools.join("state/sessions.json"), r#"{"bugs": {"builders": 2}}"#).unwrap(); // the count goes down while builder 3 builds C
+    let mut again = real_of(&w, "bugs", "");
+    assert!(claims().get("3").is_none()); // a start clears the claim of a builder over the count: it may never start again
+    assert!(again.claim("C one."));
+    three.leave();
+    assert!(claims().get("3").is_none()); // its own leave does too
 }
 
 /// Waits until `seen` is true, a minute at most

@@ -33,6 +33,9 @@ impl Tmux for Fake {
         self.calls.borrow_mut().push(format!("kill {name}"));
         self.alive.borrow_mut().remove(name);
     }
+    fn list(&self) -> Vec<String> {
+        self.alive.borrow().iter().cloned().collect()
+    }
 }
 
 struct Lab {
@@ -285,18 +288,23 @@ fn start_one_starts_that_runner_alone_with_its_stop_gone() {
 }
 
 #[test]
-fn start_refactor_starts_the_second_builder_unless_sessions_say_one() {
-    let two = Lab::new("refactor2", &[]);
-    two.run(&["start-refactor"]);
-    let t = two.t.display().to_string();
-    assert_eq!(two.calls(), vec![
-        format!("start pr-watch-refactor LANE=refactor FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
-        format!("start pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+fn start_starts_builders_one_to_n_of_a_lane() {
+    let three = Lab::new("bugs3", &[]);
+    three.put("sessions.json", r#"{"bugs": {"builders": 3}}"#);
+    three.run(&["start-bugs"]);
+    let t = three.t.display().to_string();
+    assert_eq!(three.calls(), vec![
+        format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-bugs-2 LANE=bugs BUILDER=2 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
+        format!("start pr-watch-bugs-3 LANE=bugs BUILDER=3 FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let one = Lab::new("refactor1", &[]);
-    one.put("sessions.json", r#"{"refactor": {"builders": 1}}"#);
     one.run(&["start-refactor"]);
-    assert_eq!(one.calls().len(), 1, "{:?}", one.calls());
+    assert_eq!(one.calls().len(), 1, "no sessions.json: one builder, {:?}", one.calls());
+    let tools = Lab::new("tools2", &[]);
+    tools.put("sessions.json", r#"{"tools": {"builders": 2}}"#);
+    tools.run(&["start-tools"]);
+    assert_eq!(tools.calls().len(), 1, "the tools runner has its own loop, one builder: {:?}", tools.calls());
     let queue = Lab::new("queue", &[]);
     queue.run(&["start-queue"]);
     assert!(queue.calls()[0].starts_with("start pr-watch-queue FIRST= nice"), "{:?}", queue.calls());
@@ -436,6 +444,7 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
     let all: Value = ["app", "bugs", "tests", "tools", "refactor"].iter().map(|id| (id.to_string(), stopped_by_you())).collect();
     lab.put("holds.json", &json!({"stopped": all, "waiting": {"bugs": "usage"}}).to_string());
     lab.put(".restarting", "");
+    lab.put("sessions.json", r#"{"refactor": {"builders": 2}}"#);
     let (code, out, _) = lab.run(&["start", "abc1234"]);
     let t = lab.t.display().to_string();
     assert_eq!((code, out.as_str()), (0, format!("started: tmux attach -t pr-watch-queue (log: {t}/state/queue.log)\n").as_str()));
@@ -456,10 +465,19 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
     lab.run(&["start"]);
     assert_eq!(lab.calls().len(), 9, "every one runs now: none starts again, no tenth");
     let one = Lab::new("start-one-builder", &[]);
-    one.put("sessions.json", r#"{"refactor": {"builders": 1}}"#);
     one.run(&["start"]);
     assert_eq!(one.started().len(), 9);
     assert!(!one.started().contains(&"pr-watch-refactor-2".to_string()));
+}
+
+#[test]
+fn restart_wait_leaves_a_builder_over_the_count_off() {
+    let lab = Lab::new("wait-over", &[]);
+    lab.put("sessions.json", r#"{"bugs": {"builders": 2}}"#);
+    lab.put(".restart-pr-watch-bugs-3", "");
+    lab.run(&["restart-wait"]);
+    assert!(!lab.started().iter().any(|n| n.starts_with("pr-watch-bugs")), "{:?}", lab.calls());
+    assert!(!lab.state(".restart-pr-watch-bugs-3").exists());
 }
 
 #[test]
@@ -509,7 +527,7 @@ fn boot_starts_nothing_while_stopped_by_you() {
     assert!(lab.calls().is_empty() && lab.state("STOPPED").exists());
     let free = Lab::new("boot-free", &[]);
     free.run(&["boot"]);
-    assert_eq!(free.started().len(), 10);
+    assert_eq!(free.started().len(), 9);
     assert!(free.calls().last().unwrap().starts_with("start pr-watch-queue FIRST= nice"), "{:?}", free.calls());
 }
 
@@ -629,7 +647,6 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     }
     assert!(lab.holds()["stopped"].as_object().unwrap().is_empty());
     let one = Lab::new("wait-one", &[]);
-    one.put("sessions.json", r#"{"refactor": {"builders": 1}}"#);
     one.put(".restart-pr-watch-refactor", "");
     one.put(".restart-pr-watch-refactor-2", "");
     one.run(&["restart-wait"]);
@@ -645,8 +662,8 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     assert!(!taken.started().contains(&"pr-watch-queue".to_string()), "{:?}", taken.calls());
 }
 
-const LOOPS: [&str; 9] = [
-    "pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-refactor", "pr-watch-refactor-2", "pr-watch-tests", "pr-watch-errors",
+const LOOPS: [&str; 8] = [
+    "pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-refactor", "pr-watch-tests", "pr-watch-errors",
     "pr-watch-watchdog",
 ];
 
@@ -692,7 +709,7 @@ fn stop_is_stop_after_and_holds_every_runner() {
 
 #[test]
 fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions() {
-    let alive: Vec<&str> = LOOPS.iter().copied().chain(["pr-watch-health"]).collect();
+    let alive: Vec<&str> = LOOPS.iter().copied().chain(["pr-watch-health", "pr-watch-refactor-2"]).collect();
     let lab = Lab::new("wait-now", &alive);
     lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
     fs::create_dir_all(lab.state(".ship.lock")).unwrap();
@@ -714,7 +731,7 @@ fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions()
     assert_eq!(lines.last(), Some(&"ended 2026-10-07T18:02:00"));
     let mut order = vec!["pr-watch-restart"];
     order.extend(LOOPS);
-    order.push("pr-watch-health");
+    order.extend(["pr-watch-health", "pr-watch-refactor-2"]); // the loops, the health loop, then each builder from 2 up
     assert_eq!(lab.calls(), kills(&order));
     assert!(!lab.state(".restart-pr-watch-bugs").exists() && !lab.state(".restarting").exists());
     assert_eq!(*lab.ended.borrow(), vec![701]);
@@ -737,7 +754,7 @@ fn stop_wait_after_names_each_loop_and_a_start_ends_it() {
     });
     lab.run(&["stop-wait"]);
     let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
-    assert_eq!(stopped.lines().nth(1), Some("waits: the Refactor runner's builder 2, the tests job, on their items"));
+    assert_eq!(stopped.lines().nth(1), Some("waits: the tests job, the Refactor runner's builder 2, on their items"));
     assert_eq!(*lab.slept.borrow(), vec![5]);
     let started = Lab::new("wait-start", &["pr-watch-tests"]);
     started.put("STOPPED", "2026-10-07T18:02:00 after\n");
@@ -751,8 +768,9 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
     let lab = Lab::new("keeps", &[]);
     lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
     lab.put("tools-flight.json", "{\n \"by\": \"runner\",\n \"stage\": \"check\"\n}\n");
+    lab.put("sessions.json", r#"{"refactor": {"builders": 2}}"#);
     lab.run(&["stop-wait"]);
-    let names = ["dev", "bugs", "testfix", "refactor", "refactor-2", "fix", "bugfix", "testfix-fix", "refactor-fix", "refactor-2-fix", "tools"];
+    let names = ["dev", "bugs", "testfix", "refactor", "fix", "bugfix", "testfix-fix", "refactor-fix", "tools", "refactor-2", "refactor-2-fix"];
     let want: Vec<String> = names.iter().map(|n| format!("/home/code/pr-watch-work/{n} {n} · Stopped by you")).collect();
     assert_eq!(*lab.kept.borrow(), want);
     assert!(lab.log().contains("stop: kept what dev had uncommitted: branch stopped/dev-20261007-180300"), "{}", lab.log());

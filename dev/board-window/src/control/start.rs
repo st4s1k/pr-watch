@@ -1,9 +1,9 @@
 // The starts, once node's (startAll, startAgain and its `start` and `boot` commands):
 // `start [sha]`, every loop that does not run starts; `boot`, the same at login unless you stopped it all. The tmux commands
 // are runners.rs's.
-use super::runners::{
-    builders_of, runners, start_named, start_runner, start_watchdog, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, REFACTOR2, RESTART, STOP, TESTFIX, TESTS, TOOLS,
-};
+use super::builder::{builders_of, tmux};
+use super::runners::{start_lane, start_named, start_runner, start_watchdog, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS};
+use crate::reader::doctors::{LANES, RUNNERS};
 use super::holds::{set_text, Kind};
 use super::{lines, World};
 use crate::cmds::told::Told;
@@ -55,23 +55,23 @@ fn start_again(w: &World) {
     }
     w.tmux.kill(STOP);
     w.remove(STOPPED);
-    for (_, id) in runners() {
+    for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
         set_text(&w.dir(), Kind::Stopped, id, "");
     }
     w.say("stop: Start pressed: everything starts again");
 }
 
-/// Every loop that does not run starts: the watchdog, the health, errors and tests loops, each runner; the feature runner last
+/// Every loop that does not run starts: the watchdog, the health, errors and tests loops, each builder; the feature runner last
 fn start_all(w: &World, first: &str) -> Told {
     start_watchdog(w);
     for name in [HEALTH, ERRORS, TESTS] {
         start_named(w, name);
     }
     for name in [BUGS, TESTFIX, TOOLS, REFACTOR] {
-        start_runner(w, name, "");
+        start_lane(w, name, "");
     }
-    if builders_of(&w.read("sessions.json")) == 2 {
-        start_runner(w, REFACTOR2, "");
+    for n in 2..=builders_of(&w.read("sessions.json"), "app") {
+        start_runner(w, &tmux(QUEUE, n), ""); // the feature runner's other builders, before it
     }
     if !start_runner(w, QUEUE, first) {
         return lines(&[format!("already running: tmux attach -t {QUEUE}")]);

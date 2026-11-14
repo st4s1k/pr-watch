@@ -54,6 +54,7 @@ struct Kit {
     commit_subjects: Vec<String>,
     refused: String,                  // the title the other builder holds
     stopping: bool,
+    over: Option<u32>,                // the lane's builders when this one is over them
     idling: bool,
     wait: String,
     asked: bool,
@@ -172,6 +173,12 @@ impl PassWorld for Kit {
 }
 
 impl BuildWorld for Kit {
+    fn over(&mut self) -> Option<u32> {
+        self.over
+    }
+    fn leave(&mut self) {
+        self.step("leave".into());
+    }
     fn agy_on(&mut self) -> bool {
         false
     }
@@ -384,6 +391,16 @@ fn a_builder_skips_the_item_the_other_one_builds() {
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["Second."]);
     assert!(!w.says("start: First."));
+}
+
+#[test]
+fn a_builder_over_the_count_ends_after_its_item() {
+    let mut w = kit("", &["First.", "Second."], vec![ready("sha1", "First.")]);
+    w.on_session = Some(|k| k.over = Some(1)); // the count goes down while it builds
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.has("ship sha1") && w.has("leave") && !w.has("unstop"), "{:?}", w.steps);
+    assert_eq!(w.said.last().unwrap(), "stopped: the lane's builders went down to 1; this one ends");
+    assert!(!w.says("start: Second."));
 }
 
 // :188

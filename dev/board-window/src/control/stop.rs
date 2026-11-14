@@ -5,13 +5,14 @@
 // tools merge (its land lock) finishes; then every loop ends and every runner session with it. After the current items: each loop
 // finishes its item and ends by itself, then the same. state/STOPPED: "<time> now|after", a "waits: <what>" line for each wait,
 // "ending" and "ended <time>" at the end. Kept: the queues, the logs, the branches; what a build left uncommitted goes on
-// a new branch stopped/<folder>-<time>. Never touched: the maintainer's own sessions. The Refactor lane's second builder ends too
-// (node's Stop never ended it), and its two work folders are kept. The processes, git and origin come in as `Ends` (stopworld.rs).
+// a new branch stopped/<folder>-<time>. Never touched: the maintainer's own sessions. Every builder of every lane ends too, and
+// its two work folders are kept. The processes, git and origin come in as `Ends` (stopworld.rs).
 // Start, the end of the stop, is start.rs.
 use super::holds::{set_hold, Kind};
-use super::runners::{
-    runners, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, REFACTOR2, RESTART, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG,
-};
+use super::builder::{builders_of, folders, of_tmux, BUILD_LANES};
+use super::runners::{running, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG};
+use crate::reader::doctors::{LANES, RUNNERS};
+use crate::ship::Lane;
 use super::start::STOPPED;
 use super::{lines, refused, stops_now, World};
 use crate::bundle::run_line;
@@ -30,20 +31,43 @@ const GONE: u32 = 10;
 const STOPPED_BY_YOU: &str = "Stopped by you";
 
 /// The loops the end waits for and ends, as the board names them
-const LOOPS: [(&str, &str); 9] = [
+const LOOPS: [(&str, &str); 8] = [
     (QUEUE, "the runner"),
     (BUGS, "the bug runner"),
     (TESTFIX, "the tests runner"),
     (TOOLS, "the tools runner"),
     (REFACTOR, "the Refactor runner"),
-    (REFACTOR2, "the Refactor runner's builder 2"),
     (TESTS, "the tests job"),
     (ERRORS, "the errors loop"),
     (WATCHDOG, "the watchdog"),
 ];
 const LOCKS: [(&str, &str); 2] = [(".ship.lock", "a push or release"), (".tools-land.lock", "a tools merge")];
 /// The work folders of the builds; the tools runner's `tools` is one too
-const BUILDS: [&str; 10] = ["dev", "bugs", "testfix", "refactor", "refactor-2", "fix", "bugfix", "testfix-fix", "refactor-fix", "refactor-2-fix"];
+const BUILDS: [&str; 8] = ["dev", "bugs", "testfix", "refactor", "fix", "bugfix", "testfix-fix", "refactor-fix"];
+
+/// The builders from 2 up that run, by their tmux session and the words the board says for them
+fn more_builders(w: &World) -> Vec<(String, String)> {
+    let mut found: Vec<_> = running(w).into_iter().filter_map(|(name, _)| of_tmux(&name).filter(|(_, n)| *n >= 2).map(|(row, n)| (name, format!("{}'s builder {n}", row.3)))).collect();
+    found.sort();
+    found
+}
+
+/// The work folders of the builders from 2 up: those of each count in sessions.json, and of each one that runs
+fn more_folders(w: &World) -> Vec<String> {
+    let sessions = w.read("sessions.json");
+    let mut all = vec![];
+    for row in LANES.iter().take(RUNNERS).filter(|l| BUILD_LANES.contains(&l.0)) {
+        let own = Lane::of(row.1, "", "", "").dev;
+        let ran = running(w).into_iter().filter_map(|(name, _)| of_tmux(&name).filter(|(r, _)| r.0 == row.0).map(|(_, n)| n));
+        for n in (2..=builders_of(&sessions, row.0)).chain(ran.filter(|n| *n >= 2)) {
+            let (dev, fix) = folders(&own, n);
+            all.extend([dev, fix]);
+        }
+    }
+    all.sort();
+    all.dedup();
+    all
+}
 
 /// A queue.log line of Stop
 fn say(w: &World, line: &str) {
@@ -74,7 +98,7 @@ pub(crate) fn stop_all(w: &World, how: &str) -> Told {
     if how == "now" {
         say(w, "Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends");
     } else {
-        for (_, id) in runners() {
+        for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
             set_hold(&w.dir(), Kind::Stopped, id, &json!({"at": w.stamp(), "why": ""})); // each runner ends after its item
         }
         say(w, "Stop pressed (after the current items): each loop finishes its item, then everything ends");
@@ -98,7 +122,8 @@ fn under_way(w: &World) -> String {
 
 /// What After the current items waits for: each loop that has not ended yet
 fn still_on(w: &World) -> String {
-    let on: Vec<&str> = LOOPS.iter().filter(|(name, _)| w.tmux.has(name)).map(|(_, what)| *what).collect();
+    let mut on: Vec<String> = LOOPS.iter().filter(|(name, _)| w.tmux.has(name)).map(|(_, what)| what.to_string()).collect();
+    on.extend(more_builders(w).into_iter().map(|(_, what)| what));
     if on.is_empty() { String::new() } else { format!("{}, on their items", on.join(", ")) }
 }
 
@@ -168,10 +193,13 @@ fn end_all(w: &World) {
     for name in LOOPS.iter().map(|l| l.0).chain([HEALTH]) {
         w.tmux.kill(name);
     }
+    for (name, _) in more_builders(w) {
+        w.tmux.kill(&name);
+    }
     end_sessions(w);
     w.ends.free_origin();
-    for name in BUILDS.iter().chain(&["tools"]) {
-        keep(w, &w.ends.work(name), name, STOPPED_BY_YOU);
+    for name in BUILDS.iter().map(|n| n.to_string()).chain(["tools".to_string()]).chain(more_folders(w)) {
+        keep(w, &w.ends.work(&name), &name, STOPPED_BY_YOU);
     }
     tests_off(w, &stamp_of(&w.ends.now()));
     let flight = w.read("tools-flight.json");

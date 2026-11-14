@@ -2,9 +2,8 @@
 // runner that runs stops after its item and starts again as soon as its session ended; the board says "restarts after this item",
 // never "stopping" or "stopped". One that does not run stays as it is, and one you stopped after its item stays stopped.
 use super::holds::{held, old_names, read, set_hold, Kind, OFF_WHY, WATCHDOG_KEY};
-use super::runners::{
-    builders_of, runners, start_named, start_runner, start_watchdog, ERRORS, HEALTH, MARK, REFACTOR2, RESTART, TESTS, WATCHDOG,
-};
+use super::builder::{builders_of, of_tmux};
+use super::runners::{key_of, running, start_named, start_runner, start_watchdog, ERRORS, HEALTH, MARK, RESTART, TESTS, WATCHDOG};
 use super::start::STOPPED;
 use super::{lines, World};
 use crate::bundle::{program_of, run_line};
@@ -59,8 +58,8 @@ fn loop_again(w: &World, name: &str) {
 pub(crate) fn ask_restart(w: &World, names: &[&str]) {
     for name in names {
         w.touch(&format!("{MARK}{name}"));
-        if let Some((_, id)) = runners().into_iter().find(|r| r.0 == *name) {
-            set_hold(&w.dir(), Kind::Stopped, id, &json!({"at": w.stamp(), "why": RESTART_WHY}));
+        if of_tmux(name).is_some() {
+            set_hold(&w.dir(), Kind::Stopped, key_of(name), &json!({"at": w.stamp(), "why": RESTART_WHY}));
         }
     }
     if names.is_empty() {
@@ -74,8 +73,8 @@ pub(crate) fn ask_restart(w: &World, names: &[&str]) {
 }
 
 /// The tmux sessions of these runners
-fn names<'a>(rs: &[(&'a str, &str)]) -> Vec<&'a str> {
-    rs.iter().map(|r| r.0).collect()
+fn names<'a>(rs: &'a [(String, &str)]) -> Vec<&'a str> {
+    rs.iter().map(|r| r.0.as_str()).collect()
 }
 
 /// restart: the watchdog at once (it never waits for a lane: one may be stuck); each runner that runs gets its mark and its stop;
@@ -94,12 +93,12 @@ pub(crate) fn restart(w: &World) -> Told {
     tests_again(w);
     loop_again(w, ERRORS);
     loop_again(w, HEALTH);
-    let found: Vec<_> = runners().into_iter().filter(|r| w.tmux.has(r.0)).collect();
+    let found = running(w);
     if found.is_empty() {
         return lines(&["no runner runs: prw-dev run start starts them".to_string()]);
     }
     let stopped = |id: &str| held(&read(&w.dir()), w.there(STOPPED), id).held == "stopped" || old_names(Kind::Stopped, id, true).iter().any(|n| w.there(n)); // an old STOP file still counts
-    let stays = |r: &(&str, &str)| stopped(r.1) && !w.there(&format!("{MARK}{}", r.0));
+    let stays = |r: &(String, &str)| stopped(r.1) && !w.there(&format!("{MARK}{}", r.0));
     let (stay, again): (Vec<_>, Vec<_>) = found.into_iter().partition(stays);
     ask_restart(w, &names(&again));
     let mut said = vec![];
@@ -126,8 +125,8 @@ pub(crate) fn restart_wait(w: &World) -> Told {
                 left = true;
                 continue;
             }
-            let off = name == REFACTOR2 && builders_of(&w.read("sessions.json")) == 1; // one builder: builder 2 stays off
-            if !off && runners().iter().any(|r| r.0 == name) {
+            let over = of_tmux(name).is_some_and(|(row, n)| n > builders_of(&w.read("sessions.json"), row.0)); // fewer builders now: it stays off
+            if !over && of_tmux(name).is_some() {
                 start_runner(w, name, "");
             }
             w.remove(&mark);

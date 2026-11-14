@@ -105,6 +105,12 @@ pub trait BuildWorld: PassWorld {
     fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End;
     /// Returns once a Claude session may start: true; false when its stop came first
     fn ready(&mut self) -> bool;
+    /// The lane's builders when this builder's number is over them: it ends after its item
+    fn over(&mut self) -> Option<u32> {
+        None
+    }
+    /// This builder's claim gone, as it ends
+    fn leave(&mut self) {}
 }
 
 /// The loop until it ends; `first`: a built commit to ship first while the next item builds on it ("": none)

@@ -9,6 +9,7 @@
 // under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
 use crate::cells::{first_line, open_text, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};
+use crate::reader::parts::PartMark;
 use crate::reader::vipneeds::Lifter;
 use crate::rowmenu::{actions, has_action, menu, tint};
 use crate::run::Cmd;
@@ -41,12 +42,14 @@ pub fn head_cell(ui: &Ui) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Cell {
     Number, // a row's place, right-aligned and faint
+    Mark,   // a part's mark (done, in hand, to come), then its number
     Title,  // the words that matter, the widest column
     Pill,   // a short mark: Sonar's word
     Size,   // an item's size as a pill, then a VIP pill on a VIP row (the maintainer, 2026-11-08: a VIP tag everywhere)
     Quiet,  // what explains the row
     Time,   // when, faint
     Hash,   // a sha, in the system's monospace
+    Commit, // a sha, a link when the row has a url
     Name,   // an item's id, grey in the monospace, cut with "…" and whole on hover
 }
 
@@ -80,6 +83,8 @@ pub struct Row {
     pub pause: PauseMark,
     pub release: bool,  // the first row the next release leaves out: the teal tag mark before its title
     pub goes_on: String, // with PauseMark::Builds: when the builds go on ("07:26"); the mark's hover says it
+    pub mark: Option<PartMark>,
+    pub url: String,
 }
 
 /// Whether builds stop before a row: the runner is paused and they stop before this one, or your Pause here is on it

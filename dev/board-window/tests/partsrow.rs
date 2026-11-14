@@ -14,7 +14,7 @@ use prw_dev::Recorder;
 
 /// Part 4 of 8, 5 pushes today
 fn parts() -> PartsRow {
-    PartsRow { part: 4, total: Some(8), pushes: 5, last_push: Some(("15:48".into(), "d4b4406".into())) }
+    PartsRow { part: 4, total: Some(8), pushes: 5, last_push: Some(("15:48".into(), "d4b4406".into())), ..Default::default() }
 }
 
 /// The board with the Tools lane open, building an item for 26 minutes, its session's last step `age` seconds old

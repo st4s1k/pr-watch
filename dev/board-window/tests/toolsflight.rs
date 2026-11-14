@@ -116,6 +116,30 @@ fn times_of_the_part_before_do_not_end_this_build() {
     assert_eq!(f.since, "10:04", "the head's time is the one Build counts from");
 }
 
+/// The part in hand's "since" of the item in flight at this stage
+fn hand_since(t: &Tools, stage: &str) -> String {
+    t.file("state/tools-flight.json", &json!({"item": "The tool.", "stage": stage, "since": "2026-10-30T10:04:00"}).to_string());
+    t.file("queue/items/the-tool.md", "Built in 3 parts: (1) the ash; (2) the elm; (3) the oak.\nPart 1 built 2026-10-29: the ash.\n");
+    parts_of(&t)
+}
+
+fn parts_of(t: &Tools) -> String {
+    match flight_with(t, &Sessions::default(), &[], &[]) {
+        Ok(InFlight::Item(f)) => f.parts.expect("a parts row").since,
+        other => panic!("no item in flight: {other:?}"),
+    }
+}
+
+#[test]
+fn a_part_is_in_hand_since_only_while_it_builds_or_checks() {
+    let t = world("hand-since", json!({}));
+    assert_eq!(hand_since(&t, "build"), "10:04");
+    assert_eq!(hand_since(&t, "check"), "10:04");
+    // pushed: the text says the part is built; the next part is not in hand until its build starts
+    assert_eq!(hand_since(&t, "merge"), "");
+    assert_eq!(hand_since(&t, "live"), "");
+}
+
 #[test]
 fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
     let t = world("parts", json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00"}));

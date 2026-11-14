@@ -10,6 +10,7 @@ const TITLE: f32 = 160.0; // the least the title column keeps
 const SIDES: f32 = 10.0; // the room a cell keeps on both sides of its words
 const PILL: f32 = 16.0; // a pill's own side margins
 const GAP: f32 = 6.0; // the space between two pills of a cell
+const MARK: f32 = 24.0; // a part's mark and its gap, before its number
 const SORT: f32 = 20.0; // a sorted name's arrow and its gap, and the name button's padding
 
 /// The width of `words` in `font`, with the window's fonts
@@ -38,7 +39,8 @@ fn widest_size(ctx: &Context, i: usize, rows: &[Row]) -> f32 {
 fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
     let (font, extra) = match c.cell {
         Cell::Pill => (semibold(SMALL), PILL),
-        Cell::Hash | Cell::Name => (FontId::monospace(12.0), 0.0),
+        Cell::Hash | Cell::Commit | Cell::Name => (FontId::monospace(12.0), 0.0),
+        Cell::Mark => (regular(BODY), MARK), // the mark, then the number
         _ => (regular(BODY), 0.0),
     };
     let cells = if c.cell == Cell::Size { widest_size(ctx, i, rows) } else { widest(ctx, i, rows, font, extra) };

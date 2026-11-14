@@ -36,6 +36,7 @@ pub struct Head<'a> {
     pub key: &'a str,
     pub title: &'a str,
     pub name: Option<&'a str>, // what its fold chevron is called when the title is not enough (two parts titled Settings)
+    pub after: Option<&'a dyn Fn(&mut Ui)>,
     pub pill: Option<(String, Tone, bool)>,
     pub pill_tip: String, // what the pill's hover says when its words are cut short; none: no hover of its own
     pub facts: Vec<Fact>,
@@ -51,6 +52,7 @@ impl<'a> Head<'a> {
             key,
             title,
             name: None,
+            after: None,
             pill: None,
             pill_tip: String::new(),
             facts: vec![],
@@ -63,6 +65,11 @@ impl<'a> Head<'a> {
 
     pub fn named(mut self, name: &'a str) -> Self {
         self.name = Some(name);
+        self
+    }
+
+    pub fn after(mut self, f: &'a dyn Fn(&mut Ui)) -> Self {
+        self.after = Some(f);
         self
     }
 
@@ -159,6 +166,9 @@ pub(crate) fn header(
             .extend(),
     );
     flip |= title.clicked();
+    if let Some(after) = head.after {
+        after(&mut inner);
+    }
     if let Some((words, tone, busy)) = &head.pill {
         // one line, at most 60 % of what is left of the row, so the facts keep their room
         let room = inner.available_width() * 0.6;

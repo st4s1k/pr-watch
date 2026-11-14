@@ -11,37 +11,42 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 
-/// Run one press with the state's context.
-fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response {
-    let shared = &app.shared;
-    let (ok, body) = shared.with_db(|conn| {
-        let mut ctx = Ctx::new(
-            conn,
-            &shared.registry,
-            &shared.state_dir,
-            &Settings::of(&shared.state_dir),
-        );
-        press(&mut ctx)
-    });
-    let code = if ok {
-        StatusCode::OK
-    } else {
-        StatusCode::BAD_REQUEST
-    };
-    (code, Json(body)).into_response()
-}
+/// The Rebase now and Solve presses.
+pub struct RebasePress;
 
-/// Rebase now on the PRs of `keys`; with `ask`, only what it would do.
-pub fn run(app: &App, keys: &[&str], ask: bool) -> Response {
-    pressed(app, |ctx| {
-        prw_rebase::now::press(ctx, &app.shared.state_dir, keys, ask)
-    })
-}
+impl RebasePress {
+    /// Run one press with the state's context.
+    fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response {
+        let shared = &app.shared;
+        let (ok, body) = shared.with_db(|conn| {
+            let mut ctx = Ctx::new(
+                conn,
+                &shared.registry,
+                &shared.state_dir,
+                &Settings::of(&shared.state_dir),
+            );
+            press(&mut ctx)
+        });
+        let code = if ok {
+            StatusCode::OK
+        } else {
+            StatusCode::BAD_REQUEST
+        };
+        (code, Json(body)).into_response()
+    }
 
-/// Solve on a conflict's row.
-pub fn solve(app: &App, pr: &PrKey) -> Response {
-    pressed(app, |ctx| {
-        let (ok, message) = prw_rebase::conflict::press(ctx, &app.shared.state_dir, pr);
-        (ok, json!({"ok": ok, "message": message}))
-    })
+    /// Rebase now on the PRs of `keys`; with `ask`, only what it would do.
+    pub fn run(app: &App, keys: &[&str], ask: bool) -> Response {
+        Self::pressed(app, |ctx| {
+            prw_rebase::now::press(ctx, &app.shared.state_dir, keys, ask)
+        })
+    }
+
+    /// Solve on a conflict's row.
+    pub fn solve(app: &App, pr: &PrKey) -> Response {
+        Self::pressed(app, |ctx| {
+            let (ok, message) = prw_rebase::conflict::press(ctx, &app.shared.state_dir, pr);
+            (ok, json!({"ok": ok, "message": message}))
+        })
+    }
 }

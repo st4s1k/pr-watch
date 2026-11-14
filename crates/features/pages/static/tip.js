@@ -1,4 +1,4 @@
-// A "?" tooltip (src/tip.rs): the circle's own :hover and :focus show it, as long as the pointer is on the circle or
+// A "?" tooltip (`Templates::tip` in `src/templates.rs`): the circle's own :hover and :focus show it, as long as the pointer is on the circle or
 // its tooltip. This places it (fixed, so no scrolling box cuts it: under the circle, above where the window has no
 // room, kept inside the window) and opens it on a tap, which a phone has no hover for; Escape or a tap elsewhere
 // closes it.

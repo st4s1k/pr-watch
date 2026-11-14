@@ -47,47 +47,52 @@ const PRESSES: [(&str, Press); 8] = [
     }),
 ];
 
-pub fn routes() -> Router<App> {
-    PRESSES.iter().fold(Router::new(), |router, (path, press)| {
-        let press = *press;
-        router.route(
-            path,
-            post(
-                move |State(app): State<App>, Json(request): Json<Value>| async move {
-                    run(&app, |ctx, dir| press(ctx, dir, &request))
-                },
-            ),
-        )
-    })
-}
+/// The presses of what a PR needs to merge.
+pub struct MergePress;
 
-/// Re-run on the row of the failing `check` of `pr` (`POST /api/action check-rerun`): 400 when it did not run it
-/// again.
-pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
-    run(app, |ctx, _| {
-        let (ok, message) = checks::press(ctx, pr, check);
+impl MergePress {
+    pub fn routes() -> Router<App> {
+        PRESSES.iter().fold(Router::new(), |router, (path, press)| {
+            let press = *press;
+            router.route(
+                path,
+                post(
+                    move |State(app): State<App>, Json(request): Json<Value>| async move {
+                        Self::run(&app, |ctx, dir| press(ctx, dir, &request))
+                    },
+                ),
+            )
+        })
+    }
+
+    /// Re-run on the row of the failing `check` of `pr` (`POST /api/action check-rerun`): 400 when it did not run it
+    /// again.
+    pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
+        Self::run(app, |ctx, _| {
+            let (ok, message) = checks::press(ctx, pr, check);
+            (
+                if ok { 200 } else { 400 },
+                json!({"ok": ok, "message": message}),
+            )
+        })
+    }
+
+    /// Run one press with the state's context.
+    fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> (u16, Value)) -> Response {
+        let shared = &app.shared;
+        let (code, body) = shared.with_db(|conn| {
+            let mut ctx = Ctx::new(
+                conn,
+                &shared.registry,
+                &shared.state_dir,
+                &Settings::of(&shared.state_dir),
+            );
+            press(&mut ctx, &shared.state_dir)
+        });
         (
-            if ok { 200 } else { 400 },
-            json!({"ok": ok, "message": message}),
+            StatusCode::from_u16(code).unwrap_or(StatusCode::OK),
+            Json(body),
         )
-    })
-}
-
-/// Run one press with the state's context.
-fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> (u16, Value)) -> Response {
-    let shared = &app.shared;
-    let (code, body) = shared.with_db(|conn| {
-        let mut ctx = Ctx::new(
-            conn,
-            &shared.registry,
-            &shared.state_dir,
-            &Settings::of(&shared.state_dir),
-        );
-        press(&mut ctx, &shared.state_dir)
-    });
-    (
-        StatusCode::from_u16(code).unwrap_or(StatusCode::OK),
-        Json(body),
-    )
-        .into_response()
+            .into_response()
+    }
 }

@@ -9,70 +9,75 @@ use serde_json::json;
 use crate::app::App;
 use crate::error::Read;
 
-fn said(ok: bool, message: String) -> Response {
-    let code = if ok {
-        StatusCode::OK
-    } else {
-        StatusCode::CONFLICT
-    };
-    (code, Json(json!({"ok": ok, "message": message}))).into_response()
-}
+/// The buttons for the logs.
+pub struct LogActs;
 
-fn shown(result: Result<(), prw_core::OpenError>, ok: String) -> Response {
-    match result {
-        Ok(()) => said(true, ok),
-        Err(why) => said(false, why.to_string()),
+impl LogActs {
+    fn said(ok: bool, message: String) -> Response {
+        let code = if ok {
+            StatusCode::OK
+        } else {
+            StatusCode::CONFLICT
+        };
+        (code, Json(json!({"ok": ok, "message": message}))).into_response()
     }
-}
 
-/// `reveal-log {"name": "events"}`: that log's file, shown where it lives.
-pub fn reveal_log(app: &App, name: &str) -> Response {
-    if app.lan {
-        return said(
-            false,
-            "The logs are on the computer: open them there".into(),
-        );
+    fn shown(result: Result<(), prw_core::OpenError>, ok: String) -> Response {
+        match result {
+            Ok(()) => Self::said(true, ok),
+            Err(why) => Self::said(false, why.to_string()),
+        }
     }
-    let Some(file) = prw_activity::logs::file_of(&app.shared.state_dir, name) else {
-        return said(false, "which log? events or errors".into());
-    };
-    shown(open::reveal(&file), format!("Showing {}", file.display()))
-}
 
-/// `reveal-logs`: the logs folder.
-pub fn reveal_logs(app: &App) -> Response {
-    if app.lan {
-        return said(
-            false,
-            "The logs are on the computer: open them there".into(),
-        );
+    /// `reveal-log {"name": "events"}`: that log's file, shown where it lives.
+    pub fn reveal_log(app: &App, name: &str) -> Response {
+        if app.lan {
+            return Self::said(
+                false,
+                "The logs are on the computer: open them there".into(),
+            );
+        }
+        let Some(file) = prw_activity::logs::file_of(&app.shared.state_dir, name) else {
+            return Self::said(false, "which log? events or errors".into());
+        };
+        Self::shown(open::reveal(&file), format!("Showing {}", file.display()))
     }
-    let folder = app.shared.state_dir.logs();
-    shown(
-        open::path(&folder),
-        format!("Logs folder open: {}", folder.display()),
-    )
-}
 
-/// `support-bundle`: a zip of the logs, the records and config.json with its tokens blanked.
-pub fn support_bundle(app: &App) -> Response {
-    let shared = &app.shared;
-    let made = shared.reader().and_then(|conn| {
-        prw_activity::bundle::make(&shared.state_dir, &conn, clock::now()).map_err(Read::from)
-    });
-    match made {
-        Err(why) => said(false, why.to_string()),
-        Ok(file) => {
-            let name = file
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let shown = if !app.lan && open::reveal(&file).is_ok() {
-                ", shown"
-            } else {
-                ""
-            };
-            said(true, format!("Support bundle saved on the computer: {name}{shown}. It has the logs and errors, tokens blanked out: attach it to a bug report."))
+    /// `reveal-logs`: the logs folder.
+    pub fn reveal_logs(app: &App) -> Response {
+        if app.lan {
+            return Self::said(
+                false,
+                "The logs are on the computer: open them there".into(),
+            );
+        }
+        let folder = app.shared.state_dir.logs();
+        Self::shown(
+            open::path(&folder),
+            format!("Logs folder open: {}", folder.display()),
+        )
+    }
+
+    /// `support-bundle`: a zip of the logs, the records and config.json with its tokens blanked.
+    pub fn support_bundle(app: &App) -> Response {
+        let shared = &app.shared;
+        let made = shared.reader().and_then(|conn| {
+            prw_activity::bundle::make(&shared.state_dir, &conn, clock::now()).map_err(Read::from)
+        });
+        match made {
+            Err(why) => Self::said(false, why.to_string()),
+            Ok(file) => {
+                let name = file
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let shown = if !app.lan && open::reveal(&file).is_ok() {
+                    ", shown"
+                } else {
+                    ""
+                };
+                Self::said(true, format!("Support bundle saved on the computer: {name}{shown}. It has the logs and errors, tokens blanked out: attach it to a bug report."))
+            }
         }
     }
 }

@@ -48,7 +48,7 @@ pub enum Error {
     NoSessionWorks(String),
     #[error("{key} has no question {id}")]
     NoQuestion { key: String, id: String },
-    #[error("An answer is 1 to {} characters", crate::others::LONGEST)]
+    #[error("An answer is 1 to {} characters", crate::others::Others::LONGEST)]
     AnswerLength,
     /// A fixed `usage: prw ...` line.
     #[error("{0}")]

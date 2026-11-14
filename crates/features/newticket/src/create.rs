@@ -152,14 +152,14 @@ fn finish(
 /// The ticket the asking session is told about: the ask of that chat is created, and its session (or, when that ended,
 /// the story's) hears the key. `yours`: the new ticket is assigned to you.
 fn asked_for(state_dir: &StateDir, conn: &mut Connection, chat: &str, (key, yours): (&str, bool)) {
-    let Some(ask) = prw_tickets::asks::all(conn)
+    let Some(ask) = prw_tickets::Asks::all(conn)
         .into_iter()
         .find(|one| one["chat"] == chat && one["state"] == "chat")
     else {
         return;
     };
     let id = ask["id"].as_str().unwrap_or("");
-    let edited = prw_tickets::asks::edit(conn, id, &[], |one| {
+    let edited = prw_tickets::Asks::edit(conn, id, &[], |one| {
         one["state"] = json!("created");
         one["created"] = json!(key);
         one["yours"] = json!(yours);

@@ -12,11 +12,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::instructions::{self, OWN};
+use crate::instructions::{Instructions, OWN};
 
-pub const FILE: &str = "instructions.md";
-pub const SHARED: &str = "instructions-shared.md";
-pub const SKILLS: &str = "skills.md";
 /// The word of an instruction for every repo.
 const EVERY: &str = "Every repo";
 /// A text's reach for the story's session alone.
@@ -59,136 +56,162 @@ const SKILLS_TOP: &str = "# Skills loaded for this session\n\nPR Watch loaded th
 each one. Where two differ and your user added instructions.md, it decides which \
 wins (it says so at its top). A skill's own folder, below its name, holds the files it points to.\n";
 
-fn place(item: &Value) -> &str {
-    item["where"].as_str().unwrap_or("")
+/// The files a start writes for `repo`, from the instructions kept in `state_dir`.
+pub struct StartFiles<'a> {
+    pub state_dir: &'a StateDir,
+    pub repo: &'a str,
 }
 
-/// The instructions for `repo`: every repo's first, then its own, each in the list's order.
-fn chosen(items: Vec<Value>, repo: &str) -> Vec<Value> {
-    let (every, own): (Vec<Value>, Vec<Value>) = items
-        .into_iter()
-        .filter(|one| place(one).is_empty() || place(one) == repo)
-        .partition(|one| place(one).is_empty());
-    every.into_iter().chain(own).collect()
-}
+impl StartFiles<'_> {
+    pub const FILE: &'static str = "instructions.md";
+    pub const SHARED: &'static str = "instructions-shared.md";
+    pub const SKILLS: &'static str = "skills.md";
 
-/// What one part says: a file's or a text's words as they are now, a skill's as one that wins over `OWN`.
-fn body(state_dir: &StateDir, item: &Value) -> String {
-    let value = item["value"].as_str().unwrap_or("");
-    match item["kind"].as_str().unwrap_or("") {
-        "skill" => OF_SKILL.replace("{name}", value).replace("{skill}", OWN),
-        _ => instructions::words_of(state_dir, item).trim().to_string(),
+    fn place(item: &Value) -> &str {
+        item["where"].as_str().unwrap_or("")
     }
-}
 
-/// instructions.md: the top, then a numbered part per instruction. The words of the first one gone are the error.
-fn page(state_dir: &StateDir, items: &[Value]) -> Result<String, InstructionsError> {
-    let mut parts = vec![TOP.replace("{skill}", OWN)];
-    for (number, item) in items.iter().enumerate() {
-        let why = instructions::gone(state_dir, item);
-        if !why.is_empty() {
-            return Err(InstructionsError::Refused(why));
-        }
+    /// The instructions for `repo`: every repo's first, then its own, each in the list's order.
+    fn chosen(&self, items: Vec<Value>) -> Vec<Value> {
+        let repo = self.repo;
+        let (every, own): (Vec<Value>, Vec<Value>) = items
+            .into_iter()
+            .filter(|one| Self::place(one).is_empty() || Self::place(one) == repo)
+            .partition(|one| Self::place(one).is_empty());
+        every.into_iter().chain(own).collect()
+    }
+
+    /// What one part says: a file's or a text's words as they are now, a skill's as one that wins over `OWN`.
+    fn body(&self, item: &Value) -> String {
         let value = item["value"].as_str().unwrap_or("");
-        let head = match item["kind"].as_str().unwrap_or("") {
-            "file" => format!("the file {value}"),
-            "skill" => format!("the skill {value}"),
-            _ => "their text".into(),
-        };
-        let place = Some(place(item)).filter(|place| !place.is_empty());
-        parts.push(format!(
-            "## {}. {}: {head}\n\n{}\n",
-            number + 1,
-            place.unwrap_or(EVERY),
-            body(state_dir, item)
-        ));
-    }
-    Ok(parts.join("\n"))
-}
-
-/// Writes `page_of` to `target`, or removes the page of a start before when there is nothing to say.
-fn put(state_dir: &StateDir, target: &Path, page_of: &[Value]) -> Result<(), InstructionsError> {
-    if page_of.is_empty() {
-        let _ = std::fs::remove_file(target);
-        return Ok(());
-    }
-    std::fs::write(target, page(state_dir, page_of)?).map_err(|why| InstructionsError::NotWritten {
-        path: target.to_path_buf(),
-        why,
-    })
-}
-
-/// The skills a session has from its first message: `OWN`, each skill your instructions name for the repo, then each
-/// of `POINTED_TO` that a skill before it names (again for each one added); each once, installed ones only.
-fn names(picked: &[Value]) -> Vec<String> {
-    let installed = |name: &str| instructions::skill_text(name).is_some();
-    let mut found = vec![OWN.to_string()];
-    for item in picked.iter().filter(|one| one["kind"] == "skill") {
-        let name = item["value"].as_str().unwrap_or("");
-        if !found.iter().any(|one| one == name) && installed(name) {
-            found.push(name.to_string());
-        }
-    }
-    let mut grown = true;
-    while grown {
-        grown = false;
-        for name in POINTED_TO {
-            let named = found[1..].iter().any(|one| {
-                instructions::skill_text(one).is_some_and(|(_, text)| text.contains(name))
-            });
-            if !found.iter().any(|one| one == name) && installed(name) && named {
-                found.push(name.into());
-                grown = true;
+        match item["kind"].as_str().unwrap_or("") {
+            "skill" => OF_SKILL.replace("{name}", value).replace("{skill}", OWN),
+            _ => Instructions {
+                state_dir: self.state_dir,
             }
+            .words_of(item)
+            .trim()
+            .to_string(),
         }
     }
-    found
-}
 
-/// skills.md: each skill of `names` with its text as it is installed now. None of them installed: the file of a start
-/// before goes and the launch is given none.
-fn write_skills(target: &Path, picked: &[Value]) -> Result<(), InstructionsError> {
-    let parts: Vec<String> = names(picked)
-        .iter()
-        .filter_map(|name| {
-            let (folder, text) = instructions::skill_text(name)?;
-            Some(format!(
-                "## Skill: {name}\n\nIts folder: {}\n\n{}\n",
-                folder.display(),
-                text.trim()
-            ))
-        })
-        .collect();
-    if parts.is_empty() {
-        let _ = std::fs::remove_file(target);
-        return Ok(());
+    /// instructions.md: the top, then a numbered part per instruction. The words of the first one gone are the error.
+    fn page(&self, items: &[Value]) -> Result<String, InstructionsError> {
+        let instructions = Instructions {
+            state_dir: self.state_dir,
+        };
+        let mut parts = vec![TOP.replace("{skill}", OWN)];
+        for (number, item) in items.iter().enumerate() {
+            let why = instructions.gone(item);
+            if !why.is_empty() {
+                return Err(InstructionsError::Refused(why));
+            }
+            let value = item["value"].as_str().unwrap_or("");
+            let head = match item["kind"].as_str().unwrap_or("") {
+                "file" => format!("the file {value}"),
+                "skill" => format!("the skill {value}"),
+                _ => "their text".into(),
+            };
+            let place = Some(Self::place(item)).filter(|place| !place.is_empty());
+            parts.push(format!(
+                "## {}. {}: {head}\n\n{}\n",
+                number + 1,
+                place.unwrap_or(EVERY),
+                self.body(item)
+            ));
+        }
+        Ok(parts.join("\n"))
     }
-    let page = [SKILLS_TOP.to_string()].into_iter().chain(parts);
-    std::fs::write(target, page.collect::<Vec<_>>().join("\n")).map_err(|why| {
-        InstructionsError::NotWritten {
+
+    /// Writes `page_of` to `target`, or removes the page of a start before when there is nothing to say.
+    fn put(&self, target: &Path, page_of: &[Value]) -> Result<(), InstructionsError> {
+        if page_of.is_empty() {
+            let _ = std::fs::remove_file(target);
+            return Ok(());
+        }
+        std::fs::write(target, self.page(page_of)?).map_err(|why| InstructionsError::NotWritten {
             path: target.to_path_buf(),
             why,
-        }
-    })
-}
+        })
+    }
 
-/// At a start in `repo`: the three files written in `folder`; the sentence the first prompt adds, "" with no
-/// instructions for that repo. The words of the first instruction that is gone are the error: no start.
-pub fn write(state_dir: &StateDir, repo: &str, folder: &Path) -> Result<String, InstructionsError> {
-    let picked = chosen(instructions::items(state_dir), repo);
-    let everyone: Vec<Value> = picked
-        .iter()
-        .filter(|one| one["reach"] != STORY)
-        .cloned()
-        .collect();
-    let target = folder.join(FILE);
-    put(state_dir, &target, &picked)?;
-    put(state_dir, &folder.join(SHARED), &everyone)?;
-    write_skills(&folder.join(SKILLS), &picked)?;
-    Ok(if picked.is_empty() {
-        String::new()
-    } else {
-        LINE.replace("{skill}", OWN)
-            .replace("{path}", &target.display().to_string())
-    })
+    /// The skills a session has from its first message: `OWN`, each skill your instructions name for the repo, then each
+    /// of `POINTED_TO` that a skill before it names (again for each one added); each once, installed ones only.
+    fn names(picked: &[Value]) -> Vec<String> {
+        let installed = |name: &str| Instructions::skill_text(name).is_some();
+        let mut found = vec![OWN.to_string()];
+        for item in picked.iter().filter(|one| one["kind"] == "skill") {
+            let name = item["value"].as_str().unwrap_or("");
+            if !found.iter().any(|one| one == name) && installed(name) {
+                found.push(name.to_string());
+            }
+        }
+        let mut grown = true;
+        while grown {
+            grown = false;
+            for name in POINTED_TO {
+                let named = found[1..].iter().any(|one| {
+                    Instructions::skill_text(one).is_some_and(|(_, text)| text.contains(name))
+                });
+                if !found.iter().any(|one| one == name) && installed(name) && named {
+                    found.push(name.into());
+                    grown = true;
+                }
+            }
+        }
+        found
+    }
+
+    /// skills.md: each skill of `names` with its text as it is installed now. None of them installed: the file of a start
+    /// before goes and the launch is given none.
+    fn write_skills(target: &Path, picked: &[Value]) -> Result<(), InstructionsError> {
+        let parts: Vec<String> = Self::names(picked)
+            .iter()
+            .filter_map(|name| {
+                let (folder, text) = Instructions::skill_text(name)?;
+                Some(format!(
+                    "## Skill: {name}\n\nIts folder: {}\n\n{}\n",
+                    folder.display(),
+                    text.trim()
+                ))
+            })
+            .collect();
+        if parts.is_empty() {
+            let _ = std::fs::remove_file(target);
+            return Ok(());
+        }
+        let page = [SKILLS_TOP.to_string()].into_iter().chain(parts);
+        std::fs::write(target, page.collect::<Vec<_>>().join("\n")).map_err(|why| {
+            InstructionsError::NotWritten {
+                path: target.to_path_buf(),
+                why,
+            }
+        })
+    }
+
+    /// At a start in `repo`: the three files written in `folder`; the sentence the first prompt adds, "" with no
+    /// instructions for that repo. The words of the first instruction that is gone are the error: no start.
+    pub fn write(&self, folder: &Path) -> Result<String, InstructionsError> {
+        let picked = self.chosen(
+            Instructions {
+                state_dir: self.state_dir,
+            }
+            .items(),
+        );
+        let everyone: Vec<Value> = picked
+            .iter()
+            .filter(|one| one["reach"] != STORY)
+            .cloned()
+            .collect();
+        let target = folder.join(Self::FILE);
+        self.put(&target, &picked)?;
+        self.put(&folder.join(Self::SHARED), &everyone)?;
+        Self::write_skills(&folder.join(Self::SKILLS), &picked)?;
+        Ok(if picked.is_empty() {
+            String::new()
+        } else {
+            LINE.replace("{skill}", OWN)
+                .replace("{path}", &target.display().to_string())
+        })
+    }
 }

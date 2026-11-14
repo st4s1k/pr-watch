@@ -7,9 +7,8 @@ use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::prs::Pr;
-use crate::stage;
+use crate::question::Question;
 use crate::ticket::Ticket;
-use crate::words;
 
 /// A ticket and its subtasks' keys (none for a ticket with no subtask).
 #[derive(Clone, Copy)]
@@ -58,7 +57,7 @@ impl<'a> Family<'a> {
     fn asking(&self, conn: &Connection) -> Vec<(String, String)> {
         self.keys()
             .into_iter()
-            .filter_map(|key| words::asked(conn, &key).map(|text| (key, text)))
+            .filter_map(|key| Question::asked(conn, &key).map(|text| (key, text)))
             .collect()
     }
 
@@ -116,7 +115,7 @@ impl<'a> Family<'a> {
                 many => Some(format!("{many} PRs merged")),
             };
         };
-        let word = stage::pr_word(conn, first);
+        let word = first.word(conn);
         let waits = if word.is_empty() {
             format!("#{}", first.number)
         } else {

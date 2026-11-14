@@ -5,7 +5,8 @@
 use prw_core::html::escape as esc;
 use serde_json::{json, Value};
 
-use crate::{codenames, words};
+use crate::codenames;
+use crate::question::Question;
 
 const ELSE: &str = "Something else";
 const NOTHING: &str = "Nothing: built as the ticket says.";
@@ -113,7 +114,7 @@ fn short(parts: &Parts) -> Value {
 }
 
 fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
-    let waits = Some(words::blocks_of(question))
+    let waits = Some(Question::blocks_of(question))
         .filter(|blocks| !blocks.is_empty())
         .unwrap_or(NOTHING);
     let head = format!(

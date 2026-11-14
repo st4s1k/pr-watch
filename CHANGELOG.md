@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The chat bar and your bubble read clean in the catalogue
+
+- **Fixed** In the Dark theme, the time and quotes in your own chat bubble are easier to read.
+- **Fixed** Nothing else changes for you, only the gallery. The chat's Send button and a quote's × now sit inside
+  their boxes, and New ticket is drawn at the side column's 400 px. In the app they sit where they sat.
+
 ### The New ticket draft is one column again
 
 - **Fixed** The draft card of a New ticket chat is one column again. The title takes one line, and the body takes the card's full width.

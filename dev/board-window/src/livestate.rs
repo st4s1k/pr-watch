@@ -5,18 +5,23 @@
 // same turn (stop_hook_active) passes, so it never loops.
 use serde_json::Value;
 
-/// The reason to send the reply back, or None to let it end
-pub fn block(hook: &Value, transcript: &str) -> Option<String> {
-    if hook["stop_hook_active"].as_bool().unwrap_or(false) {
-        return None;
+/// The Stop check: it holds the reply a live read has not backed
+pub struct LiveState;
+
+impl LiveState {
+    /// The reason to send the reply back, or None to let it end
+    pub fn block(hook: &Value, transcript: &str) -> Option<String> {
+        if hook["stop_hook_active"].as_bool().unwrap_or(false) {
+            return None;
+        }
+        let (last, read) = turn(transcript);
+        let last = hook["last_assistant_message"].as_str().map(String::from).unwrap_or(last);
+        if read || !tells_to_press(&last) {
+            return None;
+        }
+        let key = first_key(&last)?;
+        Some(format!("live-state: you tell the maintainer what to press on {key} and read no live state this turn. Read its folder, GitHub or the app first."))
     }
-    let (last, read) = turn(transcript);
-    let last = hook["last_assistant_message"].as_str().map(String::from).unwrap_or(last);
-    if read || !tells_to_press(&last) {
-        return None;
-    }
-    let key = first_key(&last)?;
-    Some(format!("live-state: you tell the maintainer what to press on {key} and read no live state this turn. Read its folder, GitHub or the app first."))
 }
 
 /// The text asks for a press, a click or a tap

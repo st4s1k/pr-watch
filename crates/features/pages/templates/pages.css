@@ -32,7 +32,7 @@ select[data-gate]:disabled + .wp { opacity: 1; }   /* a gated part's container i
 .field .name, .ugrid .uname { font-size: var(--size-body); font-weight: 600; }
 .field.swf .name { font-weight: 400; }   /* a toggle's label is regular weight, like IntelliJ's */
 .field input, .field textarea, .field .wp, .field .wp-w, .field .dd, .repo-row input, .raddrow input { font-size: var(--size-title); font-weight: 400; }
-.plabel, .mhead, .uhead, .field .err, .field .meta, .secsub, .timefield .or { font-size: var(--size-small); font-weight: 400; }
+.plabel, .cfgsec .mhead, .uhead, .field .err, .field .meta, .secsub, .timefield .or { font-size: var(--size-small); font-weight: 400; }
 
 /* An interval: a preset, "or", a number and a unit; the number is a typed field like the others (the shared rules in ui/settingsframe/) */
 .timefield { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }

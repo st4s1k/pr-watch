@@ -694,3 +694,102 @@ fn a_name_ending_in_a_bracket_is_looked_up_and_me_is_not_printed_as_an_id() {
     assert!(!shown.out.contains("\"me\""), "{}", shown.out);
     server.stop();
 }
+
+fn typed_lines(w: &World, needle: &str) -> usize {
+    std::fs::read_to_string(w.log("nt"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.contains(needle))
+        .count()
+}
+
+#[test]
+fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let plan = "API-5121-orders-plan";
+    let ask = asked(&w, plan, "Add the audit line");
+    w.s.prw(&["send", plan, "quit"]);
+    assert!(common::wait(|| w
+        .sessions()
+        .iter()
+        .all(|one| one["id"] != plan)));
+    let ended = w.event("nt", plan, "end", "");
+    assert_eq!(ended.code, 0, "{}", ended.err);
+
+    let opened = post(
+        &server,
+        "/api/newticket/needed/open",
+        &json!({"id": ask, "how": "open"}),
+    );
+    assert_eq!(opened["ok"], true, "{opened}");
+    let chat_id = opened["chat"]["id"].as_str().unwrap().to_string();
+    let drafted = say(
+        &w,
+        (&format!("{chat_id}-chat"), "nt"),
+        &[
+            "ticket-draft",
+            &chat_id,
+            "set",
+            "summary=Add the audit line",
+        ],
+    );
+    assert_eq!(drafted.code, 0, "{}", drafted.err);
+    let made = post(&server, "/api/newticket/create", &json!({"chat": chat_id}));
+    assert_eq!(made["ok"], true, "{made}");
+    let needle = "is created for your ask";
+    assert_eq!(
+        typed_lines(&w, needle),
+        1,
+        "the story's running session hears it"
+    );
+
+    common::ticketworld::check(&w, T0);
+    assert_eq!(typed_lines(&w, needle), 1, "a check does not tell it again");
+    common::ticketworld::check(&w, T0);
+    assert_eq!(typed_lines(&w, needle), 1, "nor the next");
+    server.stop();
+}
+
+#[test]
+fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let plan = "API-5121-orders-plan";
+    let ask = asked(&w, plan, "Add the audit line");
+    let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+    assert_eq!(stopped["ok"], true, "{stopped}");
+    let opened = post(
+        &server,
+        "/api/newticket/needed/open",
+        &json!({"id": ask, "how": "open"}),
+    );
+    let chat_id = opened["chat"]["id"].as_str().unwrap().to_string();
+    let drafted = say(
+        &w,
+        (&format!("{chat_id}-chat"), "nt"),
+        &[
+            "ticket-draft",
+            &chat_id,
+            "set",
+            "summary=Add the audit line",
+        ],
+    );
+    assert_eq!(drafted.code, 0, "{}", drafted.err);
+    let made = post(&server, "/api/newticket/create", &json!({"chat": chat_id}));
+    assert_eq!(made["ok"], true, "{made}");
+    let needle = "is created for your ask";
+    assert_eq!(typed_lines(&w, needle), 0, "no session runs to hear it");
+
+    let again = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(again["ok"], true, "{again}");
+    common::ticketworld::check(&w, T0);
+    assert_eq!(typed_lines(&w, needle), 1, "the next check tells it");
+    common::ticketworld::check(&w, T0);
+    assert_eq!(typed_lines(&w, needle), 1, "and only once");
+    server.stop();
+}

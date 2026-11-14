@@ -68,9 +68,7 @@ fn parents<'a>(rows: &[&'a Value]) -> HashMap<&'a str, &'a str> {
 /// True when an open link of `row` names a ticket outside its story. A subtask's link to a sibling does not count:
 /// the subtask is planned and waits for the sibling's turn (`Needs::blocker`).
 fn blocked_outside(row: &Value, parents: &HashMap<&str, &str>) -> bool {
-    let story = row["parent"]["key"]
-        .as_str()
-        .filter(|_| row["subtask"] == true);
+    let story = prw_core::claimed::story_in(row);
     row["blockedBy"]
         .as_array()
         .into_iter()

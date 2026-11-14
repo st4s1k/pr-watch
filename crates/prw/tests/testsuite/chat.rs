@@ -88,6 +88,36 @@ mod chats {
         server.stop();
     }
 
+    #[test]
+    fn a_message_that_starts_a_session_is_in_its_first_prompt_and_typed_never() {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "tm", T0);
+        let id = open(&server, "Ticket", json!({"key": "API-5121"}));
+        let send = |text: &str| post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
+        assert_eq!(send("move this ticket")["ok"], true);
+        let first = common::ticketworld::prompt(&w, "tm", 0);
+        assert!(first.contains("The chat so far"), "{first}");
+        assert!(first.contains("move this ticket"), "{first}");
+        assert_eq!(
+            log_lines(&w, "tm", "move this ticket"),
+            0,
+            "not typed again"
+        );
+
+        assert_eq!(send("and the parent")["ok"], true);
+        assert!(wait(|| log_lines(&w, "tm", "and the parent") == 1));
+
+        check(&w, LATER);
+        assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
+        assert_eq!(send("third")["ok"], true);
+        let again = common::ticketworld::prompt(&w, "tm", 1);
+        for said in ["move this ticket", "and the parent", "third"] {
+            assert!(again.contains(said), "{again}");
+        }
+        assert_eq!(log_lines(&w, "tm", "third"), 0, "not typed again");
+        server.stop();
+    }
+
     // Page side: `ticketside.js` has Chat for every ticket and `ticketchat.js` leaves its box on until the chat ends.
     #[test]
     fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {

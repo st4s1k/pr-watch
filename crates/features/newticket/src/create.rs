@@ -6,11 +6,9 @@
 
 use prw_core::chat::{Chat, NEW_TICKET};
 use prw_core::jira::{adf, Fail, Jira};
-use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
-use prw_sessions::record;
 use serde_json::{json, Value};
 
 use crate::{draft, plan, Error};
@@ -151,22 +149,8 @@ fn finish(
     }
 }
 
-/// What the asking session hears once its ticket exists: the key, the ask it answers, the story it is a subtask of, whether
-/// it is yours, and where to put it.
-fn told(key: &str, ask: &Value, yours: bool) -> String {
-    let field = |name: &str| ask[name].as_str().unwrap_or("");
-    let owner = if yours { ", assigned to your user" } else { "" };
-    format!(
-        "PR Watch: {key} is created for your ask {} \"{}\": a subtask of {}{owner}. Put it in the story's status comment \
-         under Waiting on; its work starts from My tickets in its own repo. Go on with yours.",
-        field("id"),
-        field("what"),
-        field("story"),
-    )
-}
-
-/// The ticket the asking session is told about: the ask of that chat is created, and its session hears the key.
-/// `yours`: the new ticket is assigned to you.
+/// The ticket the asking session is told about: the ask of that chat is created, and its session (or, when that ended,
+/// the story's) hears the key. `yours`: the new ticket is assigned to you.
 fn asked_for(state_dir: &StateDir, conn: &mut Connection, chat: &str, (key, yours): (&str, bool)) {
     let Some(ask) = prw_tickets::asks::all(conn)
         .into_iter()
@@ -175,22 +159,13 @@ fn asked_for(state_dir: &StateDir, conn: &mut Connection, chat: &str, (key, your
         return;
     };
     let id = ask["id"].as_str().unwrap_or("");
-    prw_tickets::asks::edit(conn, id, &[], |one| {
+    let edited = prw_tickets::asks::edit(conn, id, &[], |one| {
         one["state"] = json!("created");
         one["created"] = json!(key);
+        one["yours"] = json!(yours);
     });
-    let host = record::get(conn, ask["session"].as_str().unwrap_or(""))
-        .ok()
-        .flatten()
-        .filter(|one| one.state != "ended")
-        .map(|one| one.host);
-    if let Some(host) = host {
-        if Client::new(state_dir)
-            .send(&host, &told(key, &ask, yours))
-            .is_ok()
-        {
-            prw_tickets::asks::edit(conn, id, &[], |one| one["told"] = json!(true));
-        }
+    if let Some(ask) = edited {
+        prw_tickets::told::Told::of(state_dir, conn).tell(&ask);
     }
 }
 

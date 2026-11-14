@@ -7545,6 +7545,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: on 2026-11-14 #214 showed only a red test and Re-run. PR Watch had rerun it, and its check session had named a
   cause outside the repo. The maintainer asked "really, all I can do about a failed test is a rerun?" and "is there
   not button to fix failed tests?". They said yes to all three parts (2026-11-15 00:27).
+  Then (2026-11-15 00:38): every step after one that is not done shows its default wait, such as "after the push". It
+  keeps no fact from before, because that fact is stale. While the check session fixes, Fix is the live step and Push
+  and Merge wait. The maintainer asked for this on the picture of the card.
 - **When review passes start, and the queue, is prw's, in `prw-reviews` (prw, 2026-10-30).** A PR of someone else that
   is In review (its head not reviewed) gets a pass by itself. That needs the Automatic review switch and its repo's on
   (`auto_review.on`, the repo's `auto_review`). It must also be no draft and within `auto_review.max_lines`, and a

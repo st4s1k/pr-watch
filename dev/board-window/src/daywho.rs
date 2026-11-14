@@ -55,6 +55,31 @@ impl Courses {
             height_at(&self.all, x),
         )
     }
+
+    /// Each who's use from `a` to `b` by its climbs: a fall's drop is added back, so a reset never takes use away
+    fn climbs(&self, a: f64, b: f64) -> Who {
+        let up = |path: &[At]| moves(path, a, b).0;
+        Who::of(up(&self.builds), up(&self.prwatch), up(&self.all))
+    }
+
+    /// What the falls inside `a` to `b` gave back
+    fn gave_back(&self, a: f64, b: f64) -> f64 {
+        moves(&self.all, a, b).1
+    }
+}
+
+/// A path's rises and its falls (as a positive number) from `a` to `b`, step by step over the points between them
+fn moves(path: &[At], a: f64, b: f64) -> (f64, f64) {
+    if path.is_empty() {
+        return (0.0, 0.0);
+    }
+    let mut xs = vec![a];
+    xs.extend(path.iter().map(|p| p[0]).filter(|x| *x > a && *x < b));
+    xs.push(b);
+    xs.windows(2).fold((0.0, 0.0), |(up, down), w| {
+        let d = height_at(path, w[1]) - height_at(path, w[0]);
+        (up + d.max(0.0), down + (-d).max(0.0))
+    })
 }
 
 /// What the week allows on a day from `from` to `to`, when `used` of it is used at `from`: what is left of it over the
@@ -102,21 +127,13 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64) -> Value {
     let hour = (to - from) / HOURS as f64;
     let rows: Vec<Who> = (0..HOURS)
         .map(|h| {
-            let (a, b) = (
-                w.at(from + h as f64 * hour),
-                w.at(from + (h + 1) as f64 * hour),
-            );
-            Who::of(b.builds - a.builds, b.prwatch - a.prwatch, b.all - a.all)
+            w.climbs(from + h as f64 * hour, from + (h + 1) as f64 * hour)
         })
         .collect();
     let sum = |key: fn(&Who) -> f64| rows.iter().map(key).sum::<f64>();
     let most = |key: fn(&Who) -> f64| rows.iter().map(key).fold(f64::NEG_INFINITY, f64::max);
-    let total = Who {
-        builds: sum(|r| r.builds),
-        prwatch: sum(|r| r.prwatch),
-        sessions: sum(|r| r.sessions),
-        all: sum(|r| r.all),
-    };
+    // the sessions' total is what is left of all use, so the four add up whatever an hour clamped
+    let total = Who::of(sum(|r| r.builds), sum(|r| r.prwatch), sum(|r| r.all));
     let most = Who {
         builds: most(|r| r.builds),
         prwatch: most(|r| r.prwatch),
@@ -128,5 +145,57 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64) -> Value {
         "hours": rows.iter().map(Who::json).collect::<Vec<_>>(),
         "total": total.json(),
         "most": most.json(),
+        "gave_back": Some(w.gave_back(from, to)).filter(|g| *g > 0.0),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Thu 12 Nov's shape: the week climbs, falls (a reset), climbs on; the builds fall with it
+    fn series() -> WeekSeries {
+        WeekSeries {
+            points: vec![[0.0, 30.0], [6.0, 40.0], [8.0, 5.0], [16.0, 10.0], [24.0, 20.0]],
+            builds: vec![[0.0, 10.0], [6.0, 14.0], [8.0, 4.0], [24.0, 8.0]],
+            prwatch: vec![[0.0, 1.0], [24.0, 2.0]],
+            ..Default::default()
+        }
+    }
+
+    fn num(v: &Value, k: &str) -> f64 {
+        v[k].as_f64().unwrap()
+    }
+
+    #[test]
+    fn a_day_with_falls_counts_its_climbs() {
+        let d = day_who(&series(), 0.0, 24.0);
+        let t = &d["total"];
+        assert!(num(t, "all") > 0.0);
+        assert!((num(t, "all") - (num(t, "builds") + num(t, "prwatch") + num(t, "sessions"))).abs() < 1e-9);
+        assert!(d["hours"].as_array().unwrap().iter().all(|h| num(h, "all") >= 0.0 && num(h, "sessions") >= 0.0));
+        // the climbs: 10 + 5 + 10 in all, 8 of them the builds', 1 PR Watch's
+        assert!((num(t, "all") - 25.0).abs() < 1e-9, "{t}");
+        assert!((num(t, "builds") - 8.0).abs() < 1e-9 && (num(t, "sessions") - 16.0).abs() < 1e-9, "{t}");
+    }
+
+    #[test]
+    fn the_reset_row_is_the_sum_of_the_drops() {
+        let d = day_who(&series(), 0.0, 24.0);
+        assert!((num(&d, "gave_back") - 35.0).abs() < 1e-9, "{d}");
+    }
+
+    #[test]
+    fn a_day_with_no_fall_reads_its_levels_and_has_no_reset_row() {
+        let s = WeekSeries {
+            points: vec![[0.0, 30.0], [24.0, 45.0]],
+            builds: vec![[0.0, 1.0], [24.0, 4.0]],
+            prwatch: vec![[0.0, 0.0], [24.0, 2.0]],
+            ..Default::default()
+        };
+        let d = day_who(&s, 0.0, 24.0);
+        assert!((num(&d["total"], "all") - 15.0).abs() < 1e-9);
+        assert!((num(&d["total"], "builds") - 3.0).abs() < 1e-9);
+        assert!(d["gave_back"].is_null());
+    }
 }

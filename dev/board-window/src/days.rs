@@ -180,6 +180,8 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         cross.as_ref().map(&down),
         ring.as_ref().map(&down),
     );
+    let low = used_down.iter().map(|p| p[1]).fold(0.0, f64::min); // the lowest height of the day, from its start
+    let floor = crate::dayscale::floor(base, low);
     let top = used_down.last().map_or(0.0, |p| p[1]) + spend;
     let high = [1.0, top]
         .into_iter()
@@ -194,7 +196,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
             .collect::<Vec<_>>()
     });
     Some(json!({
-        "today": today, "from": from, "to": to, "start": first, "high": high, "base": base, "used": used_down,
+        "today": today, "from": from, "to": to, "start": first, "high": high, "base": base, "floor": floor, "used": used_down,
         "calendar": [down(&[a, cal_at(0.0, a)]), down(&[to, cal_at(0.0, to)])],
         "calendar_up": calendar_up(0.0, a, to, base),
         "cross": cross, "zig": zig, "room": here.cloned().unwrap_or(Value::Null), "ring": ring, "keep": keep,

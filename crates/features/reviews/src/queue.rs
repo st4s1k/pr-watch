@@ -38,38 +38,37 @@ pub struct Entry {
     pub unanswered: bool,
 }
 
-pub fn get(conn: &Connection, key: &str) -> Result<Option<Entry>, Failure> {
-    Ok(keep::note_get(conn, KIND, key)?.and_then(|text| serde_json::from_str(&text).ok()))
-}
-
-pub fn put(conn: &mut Connection, key: &str, entry: &Entry) -> Result<(), Failure> {
-    keep::note_put(
-        conn,
-        KIND,
-        key,
-        &serde_json::to_string(entry).unwrap_or_default(),
-    )
-}
-
-pub fn del(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-    keep::note_del(conn, KIND, key)
-}
-
-pub fn all(conn: &Connection) -> Result<Vec<(String, Entry)>, Failure> {
-    Ok(keep::notes(conn, KIND)?
-        .into_iter()
-        .filter_map(|(key, text)| Some((key, serde_json::from_str(&text).ok()?)))
-        .collect())
-}
-
 impl Entry {
+    pub fn get(conn: &Connection, key: &str) -> Result<Option<Entry>, Failure> {
+        Ok(keep::note_get(conn, KIND, key)?.and_then(|text| serde_json::from_str(&text).ok()))
+    }
+
+    pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+        keep::note_put(
+            conn,
+            KIND,
+            key,
+            &serde_json::to_string(self).unwrap_or_default(),
+        )
+    }
+
+    pub fn del(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+        keep::note_del(conn, KIND, key)
+    }
+
+    pub fn all(conn: &Connection) -> Result<Vec<(String, Entry)>, Failure> {
+        Ok(keep::notes(conn, KIND)?
+            .into_iter()
+            .filter_map(|(key, text)| Some((key, serde_json::from_str(&text).ok()?)))
+            .collect())
+    }
     /// An entry as the check sees the PR now: its head, the latest word of others, and what makes it wait.
     pub fn seen(picture: &Picture, at: i64) -> Entry {
         Entry {
             at,
             lines: picture.size,
             head: picture.head.clone(),
-            said: latest_said(picture),
+            said: Self::latest_said(picture),
             event_at: at,
             mine: picture.mine,
             pushes: picture.mine
@@ -82,7 +81,7 @@ impl Entry {
 
     /// The check looks again: a new head, or a new word of others on another's PR, moves the quiet wait on.
     pub fn look(&mut self, picture: &Picture, now: i64) {
-        let said = latest_said(picture);
+        let said = Self::latest_said(picture);
         if self.head != picture.head || (!picture.mine && self.said != said) {
             self.event_at = now;
         }
@@ -103,66 +102,66 @@ impl Entry {
         let waits = self.asked.is_none() && !self.retry && (self.pushes || self.unanswered);
         (waits && quiet > 0).then(|| (self.event_at + quiet).min(self.at + 3 * quiet))
     }
-}
 
-/// The newest word of someone else on the PR (a stamp; "" when none).
-fn latest_said(picture: &Picture) -> String {
-    picture
-        .said
-        .iter()
-        .map(|said| said.at.as_str())
-        .max()
-        .unwrap_or("")
-        .to_string()
-}
+    /// The newest word of someone else on the PR (a stamp; "" when none).
+    fn latest_said(picture: &Picture) -> String {
+        picture
+            .said
+            .iter()
+            .map(|said| said.at.as_str())
+            .max()
+            .unwrap_or("")
+            .to_string()
+    }
 
-/// The number of the next press that asks for a pass.
-pub fn next_ask(conn: &mut Connection) -> Result<u64, Failure> {
-    let next = keep::note_get(conn, ASKS, "count")?
-        .and_then(|text| text.parse::<u64>().ok())
-        .unwrap_or(0)
-        + 1;
-    keep::note_put(conn, ASKS, "count", &next.to_string())?;
-    Ok(next)
-}
+    /// The number of the next press that asks for a pass.
+    pub fn next_ask(conn: &mut Connection) -> Result<u64, Failure> {
+        let next = keep::note_get(conn, ASKS, "count")?
+            .and_then(|text| text.parse::<u64>().ok())
+            .unwrap_or(0)
+            + 1;
+        keep::note_put(conn, ASKS, "count", &next.to_string())?;
+        Ok(next)
+    }
 
-/// The keys of `entries` in the order they start in.
-pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> Vec<String> {
-    let late = |entry: &Entry| entry.late(now, max_wait);
-    let rank = |entry: &Entry| {
-        if entry.asked.is_some() {
-            0
-        } else if entry.placed.is_some() {
-            1
-        } else if entry.short {
-            5
-        } else if entry.retry {
-            4
-        } else if late(entry) {
-            2
-        } else {
-            3
-        }
-    };
-    entries.sort_by_key(|(key, entry)| {
-        let within = match rank(entry) {
-            0 => (entry.asked.unwrap_or(0), 0),
-            1 => (u64::from(entry.placed.unwrap_or(0)), 0),
-            2 => (u64::try_from(entry.at).unwrap_or(0), u64::from(entry.lines)),
-            _ => (u64::from(entry.lines), u64::try_from(entry.at).unwrap_or(0)),
+    /// The keys of `entries` in the order they start in.
+    pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> Vec<String> {
+        let late = |entry: &Entry| entry.late(now, max_wait);
+        let rank = |entry: &Entry| {
+            if entry.asked.is_some() {
+                0
+            } else if entry.placed.is_some() {
+                1
+            } else if entry.short {
+                5
+            } else if entry.retry {
+                4
+            } else if late(entry) {
+                2
+            } else {
+                3
+            }
         };
-        (rank(entry), within, tie(key, entry.mine))
-    });
-    entries.into_iter().map(|(key, _)| key).collect()
-}
+        entries.sort_by_key(|(key, entry)| {
+            let within = match rank(entry) {
+                0 => (entry.asked.unwrap_or(0), 0),
+                1 => (u64::from(entry.placed.unwrap_or(0)), 0),
+                2 => (u64::try_from(entry.at).unwrap_or(0), u64::from(entry.lines)),
+                _ => (u64::from(entry.lines), u64::try_from(entry.at).unwrap_or(0)),
+            };
+            (rank(entry), within, Self::tie(key, entry.mine))
+        });
+        entries.into_iter().map(|(key, _)| key).collect()
+    }
 
-/// The last tie-break, as the old app lists them: another's PRs by number, your own newest (the highest number) first.
-fn tie(key: &str, mine: bool) -> (String, i64) {
-    let Ok(pr) = key.parse::<PrKey>() else {
-        return (key.to_string(), 0);
-    };
-    let number = i64::try_from(pr.number()).unwrap_or(0);
-    (pr.repo().to_string(), if mine { -number } else { number })
+    /// The last tie-break, as the old app lists them: another's PRs by number, your own newest (the highest number) first.
+    fn tie(key: &str, mine: bool) -> (String, i64) {
+        let Ok(pr) = key.parse::<PrKey>() else {
+            return (key.to_string(), 0);
+        };
+        let number = i64::try_from(pr.number()).unwrap_or(0);
+        (pr.repo().to_string(), if mine { -number } else { number })
+    }
 }
 
 #[cfg(test)]

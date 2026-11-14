@@ -12,7 +12,7 @@ fn pic() -> Picture {
 #[test]
 fn a_clean_pr_into_main_has_no_base_pr() {
     assert_eq!(
-        lines(&pic()),
+        Standing(&pic()).lines(),
         "mergeable: clean\nbase PR: none, it is into main\n"
     );
 }
@@ -24,7 +24,9 @@ fn a_conflicting_pr_says_so_before_the_merge_state() {
         merge_state: "DIRTY".into(),
         ..pic()
     };
-    assert!(lines(&pic).starts_with("mergeable: conflicts with its base\n"));
+    assert!(Standing(&pic)
+        .lines()
+        .starts_with("mergeable: conflicts with its base\n"));
 }
 
 #[test]
@@ -34,7 +36,9 @@ fn a_stacked_pr_whose_base_branch_has_no_open_pr_says_it_merged() {
         mine: true,
         ..pic()
     };
-    assert!(lines(&pic).ends_with("no open PR has branch feature/a: it merged or closed\n"));
+    assert!(Standing(&pic)
+        .lines()
+        .ends_with("no open PR has branch feature/a: it merged or closed\n"));
 }
 
 #[test]
@@ -45,13 +49,13 @@ fn a_stacked_pr_under_an_open_pr_names_it() {
         mine: true,
         ..pic()
     };
-    assert!(lines(&pic).ends_with("#12 is still open\n"));
+    assert!(Standing(&pic).lines().ends_with("#12 is still open\n"));
 }
 
 #[test]
 fn an_unread_picture_says_unknown() {
     assert_eq!(
-        lines(&Picture::default()),
+        Standing(&Picture::default()).lines(),
         "mergeable: unknown\nbase PR: unknown\n"
     );
 }

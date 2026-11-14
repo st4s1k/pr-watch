@@ -217,9 +217,9 @@
   },
   "reviews": {
     "collection_aliases": 2,
-    "context_first": 229,
+    "context_first": 99,
     "fat_libs": 0,
-    "files_without_type": 28,
+    "files_without_type": 10,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,

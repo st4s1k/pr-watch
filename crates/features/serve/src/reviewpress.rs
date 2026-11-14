@@ -9,7 +9,7 @@ use prw_core::action::ReviewButton;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
-use prw_reviews::press::{self, Said};
+use prw_reviews::{Press, Said};
 use serde_json::json;
 
 use crate::app::App;
@@ -17,19 +17,19 @@ use crate::app::App;
 /// A button of the review queue (`POST /api/action`): its owner's press, run.
 pub async fn button(app: &App, button: ReviewButton<'_>) -> Response {
     let said = pressed(app, |ctx, dir| match button {
-        ReviewButton::Now(pr) => press::now(ctx, dir, &pr),
-        ReviewButton::QuietMove(pr) => Said::quiet(ctx, dir, &pr, false),
-        ReviewButton::QuietBack(pr) => Said::quiet(ctx, dir, &pr, true),
+        ReviewButton::Now(pr) => Press::now(ctx, dir, &pr),
+        ReviewButton::QuietMove(pr) => Press::quiet(ctx, dir, &pr, false),
+        ReviewButton::QuietBack(pr) => Press::quiet(ctx, dir, &pr, true),
         ReviewButton::MarkFinding { pr, id, mark, why } => {
             prw_reviews::mark::finding(ctx, dir, &pr, id, mark, why)
         }
-        ReviewButton::Stop(pr) => press::stop(ctx, dir, &pr),
-        ReviewButton::Close(pr) => press::close(ctx, dir, &pr),
-        ReviewButton::Pause(pr) => press::pause(ctx, dir, &pr),
-        ReviewButton::Resume(pr) => press::resume(ctx, dir, &pr),
-        ReviewButton::Busy { pr, how, always } => press::busy(ctx, dir, &pr, how, always),
-        ReviewButton::Order { keys, reset, moved } => press::order(ctx, dir, &keys, reset, moved),
-        ReviewButton::AtOnce { queue, n, ack } => press::at_once(ctx, dir, queue, n, ack),
+        ReviewButton::Stop(pr) => Press::stop(ctx, dir, &pr),
+        ReviewButton::Close(pr) => Press::close(ctx, dir, &pr),
+        ReviewButton::Pause(pr) => Press::pause(ctx, dir, &pr),
+        ReviewButton::Resume(pr) => Press::resume(ctx, dir, &pr),
+        ReviewButton::Busy { pr, how, always } => Press::busy(ctx, dir, &pr, how, always),
+        ReviewButton::Order { keys, reset, moved } => Press::order(ctx, dir, &keys, reset, moved),
+        ReviewButton::AtOnce { queue, n, ack } => Press::at_once(ctx, dir, queue, n, ack),
     });
     answer(app, said).await
 }

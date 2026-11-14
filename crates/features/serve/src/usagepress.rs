@@ -39,7 +39,7 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
     let prompt = shared
         .reader()
         .ok()
-        .and_then(|conn| prw_reviews::held_prompt(&conn, key));
+        .and_then(|conn| prw_reviews::View::held_prompt(&conn, key));
     let Some(prompt) = prompt else {
         return refuse(409, format!("{}: no limit holds it now", pr.shown()));
     };

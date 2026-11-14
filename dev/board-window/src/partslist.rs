@@ -1,4 +1,4 @@
-// The Parts block of the Tools In flight card: "Part 4 of 8 · last push 15:48 d4b4406 · 5 pushes today" as a fold title,
+// The Parts block of an In flight card and of an open Queue row: "Part 4 of 8 · last push 15:48 d4b4406 · 5 pushes today" as a fold title,
 // and under it, opened by a press, the item's parts as the board's paged table of 8 rows (a mark and the number, when,
 // commit, the part's words). The one drawer of the list; the reads are in reader/partsrow.rs.
 use crate::cards::{part, Head};
@@ -31,6 +31,7 @@ fn when(l: &PartLine, since: &str) -> String {
 pub struct PartsList<'a> {
     row: &'a PartsRow,
     web: &'a str,
+    in_row: bool, // drawn in an open Queue row: open at first, and a press on a part does not close that row
 }
 
 impl PartsList<'_> {
@@ -45,6 +46,7 @@ impl PartsList<'_> {
                     title: format!("part {}", l.n), // one title for each row: a press opens that row only
                     mark: Some(if l.mark == PartMark::Hand && self.row.since.is_empty() { PartMark::ToCome } else { l.mark }), // no build in hand: no spinner
                     url: commit(self.web, &l.commit).unwrap_or_default(),
+                    fixed: self.in_row,
                     ..Row::default()
                 }
             })
@@ -53,9 +55,10 @@ impl PartsList<'_> {
 
     fn show(&self, ui: &mut Ui, b: &mut Board) {
         let p = self.row;
-        let key = format!("PARTS {}", p.id); // no lane in it: the pinned header never takes it (pin.rs)
-        if b.later_seen.insert(key.clone()) && !b.touched.contains_key(&key) {
-            b.folded.insert(key.clone()); // closed at first
+        // no lane in it: the pinned header never takes it (pin.rs); a Queue row's list is its own, never the card's
+        let key = if self.in_row { format!("PARTS {} IN ROW", p.id) } else { format!("PARTS {}", p.id) };
+        if !self.in_row && b.later_seen.insert(key.clone()) && !b.touched.contains_key(&key) {
+            b.folded.insert(key.clone()); // closed at first, but in a Queue row
         }
         let (head, before, after) = p.words();
         let said = |ui: &mut Ui, words: &str| {
@@ -93,5 +96,12 @@ impl PartsList<'_> {
 
 /// The part in hand, its push line and (folded at first) the list of every part under it
 pub fn parts(ui: &mut Ui, b: &mut Board, p: &PartsRow, web: &str) {
-    PartsList { row: p, web }.show(ui, b);
+    PartsList { row: p, web, in_row: false }.show(ui, b);
+}
+
+/// The same list in an open Queue row, open at first
+pub fn in_row(ui: &mut Ui, b: &mut Board, p: &PartsRow) {
+    let web = b.web.clone();
+    let ctx = ui.ctx().clone();
+    crate::rowmenu::inside(&ctx, || PartsList { row: p, web: &web, in_row: true }.show(ui, b)); // its rows are no new row of the table
 }

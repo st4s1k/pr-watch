@@ -177,6 +177,37 @@ fn the_pause_mark_shows_only_its_own_text() {
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
+/// ... also in an open row that draws the item's parts list: its list rows do not take the row's marks' texts away
+#[test]
+fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
+    use prw_dev::reader::parts::{PartLine, PartMark};
+    use prw_dev::reader::partsrow::PartsRow;
+    let mut r = read();
+    let full = title(&next(&r, "queue", 1)["title"]);
+    common::set_here(&mut r, "queue", &full);
+    let list = (1..=4).map(|n| PartLine { n, mark: if n == 1 { PartMark::Done } else if n == 2 { PartMark::Hand } else { PartMark::ToCome }, when: String::new(), commit: String::new(), words: format!("the oak part {n}") }).collect();
+    let parts = PartsRow { part: 2, total: Some(4), id: "oak".into(), list, queued: true, ..PartsRow::default() };
+    common::queue(&mut r, "queue", |q| q.rows.iter_mut().for_each(|x| x.parts = Some(parts.clone())));
+    for open in 0..3 {
+        let mut h = running(r.clone(), &Recorder::new(), WIDE);
+        h.state_mut().opened = Some(("FEATURES QUEUE".into(), title(&next(&r, "queue", open)["title"])));
+        settle(&mut h);
+        assert!(h.query_all_by_label_contains("the oak part 4").next().is_some(), "the open row draws its list");
+        let frame = common::card(&h, "FEATURES QUEUE").frame;
+        let mark = h
+            .query_all_by_label(STOPS)
+            .chain(h.query_all_by_label_contains("Builds go on about"))
+            .find(|n| frame.contains(n.rect().center()))
+            .expect("a pause mark on the features queue")
+            .rect()
+            .center();
+        h.hover_at(mark);
+        h.run_steps(8);
+        assert_eq!(tips_shown(&h), 1, "row {open} open: more than one hover text over the pause mark");
+        assert_eq!(painted(&h, TIP), 0, "row {open} open: the row's tip is shown too");
+    }
+}
+
 /// ... where nothing under the pointer has a text of its own, the row's tip alone
 #[test]
 fn the_size_cell_shows_the_row_tip() {

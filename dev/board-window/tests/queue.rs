@@ -448,3 +448,35 @@ fn a_chain_of_needs_names_the_item_that_blocks_and_a_parked_one_says_whose_move(
     assert!(by("card").after_parked.is_empty());
     assert!(!by("loop-a").waits.is_empty(), "a loop of needs ends the walk");
 }
+
+#[test]
+fn a_queued_item_in_parts_carries_its_count_and_list() {
+    let t = Tools::new("queued-parts");
+    t.item("app", "oak", json!({"title": "The oak table: legs, top, drawer and a lid", "queued": hours_ago(1)}));
+    t.file("queue/items/oak.md", "Built in 4 parts: (1) the legs; (2) the top; (3) the drawer; (4) the lid.\nPart 1 built 2026-10-27: the legs.\n");
+    t.item("app", "plain", json!({"queued": hours_ago(2)}));
+    let rows = lane(&t, "queue", &[], &no_prices()).rows;
+    let oak = rows.iter().find(|r| r.id == "oak").unwrap();
+    let p = oak.parts.as_ref().expect("a row in parts");
+    assert_eq!(p.words().0, "Part 2 of 4 next");
+    assert!(p.queued && p.list.len() == 4 && p.since.is_empty());
+    assert_eq!(rows.iter().find(|r| r.id == "plain").unwrap().parts, None);
+}
+
+/// An item whose part is in its check shows that part in In flight; its Queue row has no second answer
+#[test]
+fn an_item_in_its_check_has_no_parts_in_its_queue_row() {
+    let t = Tools::new("queued-parts-check");
+    t.item("app", "oak", json!({"title": "The oak table: legs, top, drawer and a lid", "queued": hours_ago(1)}));
+    t.file("queue/items/oak.md", "Built in 4 parts: (1) the legs; (2) the top; (3) the drawer; (4) the lid.\nPart 1 built 2026-10-27: the legs.\n");
+    let mut r = builds("x", 0, 0.0);
+    r.building = None;
+    r.ship = serde_json::from_value(json!({"commit": "abc1234", "title": "The oak table: legs, top, drawer and a lid", "check": "Running", "push": "Waits", "release": "Waits", "version": ""})).unwrap();
+    let rows = lane(&t, "queue", &[("queue", Ok(r.clone()))], &no_prices()).rows;
+    let oak = rows.iter().find(|x| x.id == "oak").expect("its row stays");
+    assert_eq!(oak.parts, None, "in its check, In flight says its part");
+    // pushed: its text says the part built, so the row's count is right again
+    r.ship.as_mut().unwrap().push = prw_dev::reader::shipping::StageState::Done;
+    let rows = lane(&t, "queue", &[("queue", Ok(r))], &no_prices()).rows;
+    assert!(rows.iter().find(|x| x.id == "oak").unwrap().parts.is_some());
+}

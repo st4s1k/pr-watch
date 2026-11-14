@@ -7,10 +7,11 @@ use super::buildcosts;
 use super::buildspan;
 use super::donegit::git;
 use super::fold;
-use super::flight::{hm, item_file, units, Ctx, Flight};
+use super::flight::{hm, item_file, units, Ctx, Flight, ItemFile};
 use super::hang;
 use super::items::{dots_off, Kind, Size};
 use super::parts;
+use super::partsrow::{self, Where};
 use super::procs;
 use super::runners::{self, Rerun};
 use super::ship::pushed_sha;
@@ -127,8 +128,14 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     let mut all = vec![build, check, stages::push(&own, at_push, u.push)?, stages::release(&own, next.as_deref(), u.release)?];
     mark(c, &mut all, ship.and_then(|s| stuck_ship(c, u, s)));
     let release_eta = release_eta(&own, &all[1], t, u, c.now);
-    let (size, kind, parts, vip) = item_file(kept, c, &item);
+    let ItemFile { id, size, kind, md: parts, vip } = item_file(kept, c, &item);
     let first = parts.first().map_or("", String::as_str);
+    let place = Where { repo: &repo, plans: &c.with.tools.join("state/plans"), lane: c.row.folder };
+    let since = if own.push != StageState::Done { times.as_ref().map_or("", |t| t.0.as_str()) } else { "" }; // pushed: the text calls the part built
+    let mut row = if id.is_empty() { None } else { partsrow::read(kept, &place, &id, first, &item, c.lines, since, c.now) };
+    if let (Some(row), Some(line), StageState::Done) = (row.as_mut(), pushed_line, own.push) {
+        partsrow::last_pushed(row, line); // but the last part's text is never written
+    }
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     Ok(Flight {
         item: fold::checked(&dots_off(&item), &parts, &own, &c.lines[at..]).unwrap_or_else(|| parts::in_flight(&dots_off(&item), first, Some(&title))),
@@ -144,7 +151,7 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
         release_eta,
         vip,
         check_logs: super::flight::ship_logs(&commit),
-        parts: None,
+        parts: row,
         step: None,
     })
 }

@@ -288,9 +288,13 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "Lost if deleted:",
             "kept, not cut",
             "Order only with a need, a pin or \"Placed: last\"",
+            "Fold by feature, in every lane: all the items for one feature, such as the gallery items or the New ticket chat items, become one item shipped in parts. Items linked by Needs become its parts, in the order of their Needs.",
+            "A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list",
+            "Built in <N> parts: 1 <what part 1 does>; 2 <what part 2 does>",
         ] {
             assert!(task.contains(words), "{scope}: {words}");
         }
+        assert!(!task.contains("Items linked by Needs stay apart") && !task.contains("for the same goal"), "{scope}: the same-code rule is widened (DECISIONS, 2026-11-14)");
         assert!(!task.contains("never change an item's words") && !task.contains("Leave everything else as it is"), "{scope}");
         assert!(!has(&task, "(?i)groom ask|asks? about|ask the maintainer"), "{scope}: the groom never asks (the maintainer, 2026-11-08)");
         assert!(!task.contains("remove-<name>") && !task.contains("Once a day"), "{scope}");
@@ -310,9 +314,6 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "To fold: ",
             "every part's facts and every maintainer line",
             "/t/board-window/target/release/prw-dev run overlap \"<title start>\"",
-            "fold two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing",
-            "A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list",
-            "Items linked by Needs stay apart",
             "about 10 lines",
             "XL is split",
             "tests/architecture.json",

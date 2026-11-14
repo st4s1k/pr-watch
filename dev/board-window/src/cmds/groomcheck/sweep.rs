@@ -165,6 +165,7 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
         }
     }
     let free = crate::cmds::groomrun::freedom(&t.to_string(), "<list>");
+    let (fold, parts) = (crate::cmds::groomrun::FOLD_BY_FEATURE, crate::cmds::groomrun::FOLD_PARTS);
     let _ = write!(
         p,
         "\nCheck each item against DECISIONS.md (git -C {r} show origin/main:DECISIONS.md, its lines starting \"- **\") and \
@@ -173,7 +174,7 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
          You move items yourself, with {g} (<list> is queue, bugs, refactor or tools). \
          {free} \
          (c) A lane under 3 items: fill it to 5 from later, bugs first, then the runner's order. \
-         (d) Merge two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing. A file both only name is no reason to merge: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. Items linked by Needs stay apart. A merged item with a new title: queue-add it ({t}/{PROGRAM} run queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
+         (d) {fold} {parts} A merged item with a new title: queue-add it ({t}/{PROGRAM} run queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
          One that keeps a part's title: write it into that part with {g} words, as in (e). Then {g} drop <list> each other part \"folded into <the merged title>\". The merged item keeps every part's facts, its Confirmed, Spec, Pinned and Placed lines, and the oldest Queued line. \
          (e) A path the code check flags as deleted: {g} words <list> \"<title start>\" <file>; the file holds the item's words as its file has them, with no bold title line (title, tag, needs and Confirmed stay); \
          the path becomes the file that does that job now, or goes; the meaning stays. \

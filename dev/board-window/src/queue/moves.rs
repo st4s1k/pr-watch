@@ -6,7 +6,8 @@ use super::text::{no_dots, slug_of, title_of_text};
 use super::{by, now, vip, Queue};
 use crate::Error;
 use crate::reader::items::{is_version, lanes, Done, Item, Why};
-use crate::reader::lanes::{start_item, text};
+use crate::reader::building::open_start;
+use crate::reader::lanes::{split, start_item};
 use crate::reader::parts::need_of;
 use fancy_regex::Regex;
 use std::collections::HashSet;
@@ -27,17 +28,6 @@ pub fn is_replaced(why: &str) -> bool {
 
 pub(super) fn dir_of(state: &str, lane: &str) -> String {
     if state == "queued" { lane.to_string() } else { format!("{state}/{lane}") }
-}
-
-/// The runner's queue.log tags for a lane's "start: " lines (the Refactor lane has two builders)
-fn tags(lane: &str) -> Vec<&'static str> {
-    match lane {
-        "bugs" => vec!["[bugs] "],
-        "tests" => vec!["[testfix] "],
-        "tools" => vec!["[tools] "],
-        "refactor" => vec!["[refactor] ", "[refactor 2] "],
-        _ => vec![""],
-    }
 }
 
 /// An item of a folder: its file name without an extension, its title
@@ -84,15 +74,13 @@ impl Queue {
         self.items_in(state, lane).into_iter().find(|f| f.name == name).map(|f| f.title).filter(|t| !t.is_empty()).unwrap_or_else(|| name.to_string())
     }
 
-    /// True when the lane's last "start: " line names the item titled `title` (its builder is on it now, or was when it ended with
-    /// the item still queued)
+    /// True when the lane's last "start: " line names the item titled `title` and no later line ends that build (parked, pushed,
+    /// a session result, a stop)
     pub fn is_building(&self, lane: &str, title: &str) -> bool {
         let Ok(log) = fs::read_to_string(self.tools.join("state/queue.log")) else { return false };
-        let lines: Vec<&str> = log.split('\n').collect();
-        tags(lane).iter().any(|tag| {
-            let start = format!("{tag}start: ");
-            lines.iter().rev().find(|l| text(l).starts_with(&start)).is_some_and(|l| no_dots(&start_item(l)) == no_dots(title))
-        })
+        let log: Vec<String> = log.split('\n').map(str::to_string).collect();
+        let keys: &[&str] = match lane { "tests" => &["testfix"], "refactor" => &["refactor", "refactor2"], "bugs" => &["bugs"], "tools" => &["tools"], _ => &["queue"] };
+        split(&log).iter().filter(|(key, _)| keys.contains(key)).any(|(_, lines)| open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title)))
     }
 
     /// The path under the queue folder of the pair `name` in `state`, when its JSON is there; else why not: an old .item file waits

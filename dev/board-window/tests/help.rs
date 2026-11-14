@@ -15,10 +15,11 @@ fn run(name: &str, args: &[&str]) -> (Option<i32>, String, usize) {
 
 #[test]
 fn help_prints_the_usage_and_makes_no_folder() {
-    for (i, args) in [vec!["--help"], vec!["-h"], vec!["progress", "--help"], vec!["progress", "-h"]].iter().enumerate() {
+    for (i, args) in [vec!["--help"], vec!["-h"], vec!["help"], vec!["progress", "--help"], vec!["progress", "-h"]].iter().enumerate() {
         let (code, said, left) = run(&i.to_string(), args);
         assert_eq!(code, Some(0), "{args:?}");
         assert!(said.contains("usage:"), "{args:?}: {said}");
+        assert!(args[0] == "progress" || said.contains("prw-dev run help"), "{args:?}: {said}"); // the top usage names the commands
         assert_eq!(left, 0, "{args:?} made a folder");
     }
 }

@@ -17,7 +17,7 @@ use crate::icons::Icon;
 use crate::lanehead::lane_head;
 use crate::parts::{fact, Fact};
 use crate::reader::flight::InFlight;
-use crate::read::{lanes, second_refactor, usage, Lane};
+use crate::read::{lanes, builders, usage, Lane};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, RED};
 use crate::tree::LANE_GAP;
@@ -51,14 +51,13 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
             flight(ui, b, l, unit);
             sessionview::under(ui, b, l.key);
             checklog::under(ui, b, l.key);
-            if l.key == "refactor" {
-                let second = second_refactor(&b.read);
-                // builder 2 shows while it runs or builds; off, nothing is drawn
-                if second.runner.as_ref().is_ok_and(|r| r.running) || matches!(second.flight, Ok(InFlight::Item(_))) {
-                    flight(ui, b, &second, unit);
+            for each in builders(&b.read, l.key, l.title, l.name) {
+                // a builder shows while it runs or builds; off, nothing is drawn
+                if each.runner.as_ref().is_ok_and(|r| r.running) || matches!(each.flight, Ok(InFlight::Item(_))) {
+                    flight(ui, b, &each, unit);
                 }
-                sessionview::under(ui, b, "refactor2");
-                checklog::under(ui, b, "refactor2");
+                sessionview::under(ui, b, each.key);
+                checklog::under(ui, b, each.key);
             }
             if l.key == "testfix" {
                 testruns::test_runs(ui, b);

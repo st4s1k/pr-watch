@@ -38,12 +38,12 @@ pub const RUNNERS: [(&str, &str); 5] = [
 ];
 
 /// A runner session's name on every row and question: a job's own name ("Errors triage"), else its lane's and its label
-/// ("Features build"); the second refactor builder is the Refactor lane
+/// ("Features build"); a builder 2 or more is its lane
 pub fn session_name(lane: &str, label: &str) -> String {
     if let Some((_, name, _)) = crate::reader::settings::JOBS.iter().find(|(key, ..)| *key == label) {
         return name.to_string();
     }
-    let lane = if lane == "refactor2" { "refactor" } else { lane };
+    let lane = crate::control::builder::of_key(lane).map_or(lane, |(row, _)| if row.1 == "queue" { "" } else { row.1 }); // Features is the empty key
     let lane = RUNNERS.iter().find(|(key, _)| *key == lane).map_or("", |(_, name)| *name);
     format!("{lane} {label}").trim().to_string()
 }

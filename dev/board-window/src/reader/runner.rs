@@ -3,9 +3,10 @@
 // the hold files and what it builds and ships. It was laneRunner() in devboard/hooks/reader/building.ts, the feature
 // runner's block in progress.ts and runner() in tools.ts. A runner whose
 // state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
+use crate::control::builder::{self, kept};
 use crate::Error;
 use super::building::{self, Building};
-use super::holds::{Holds, PAUSE_ROWS};
+use super::holds::Holds;
 use super::lanes::{self, GatePause, Stopped};
 use super::flight::By;
 use super::procs::{self, Proc};
@@ -61,32 +62,55 @@ struct Row {
     idle: Option<&'static str>,
     /// What its last line says when its queue is empty
     empty: &'static str,
+    /// Its builder number: 1 for a lane's own runner, 2 or more for a builder the lane added
+    n: u32,
+    /// The state name its stop goes by (a builder shares its lane's)
+    stop: &'static str,
 }
 
-const ROWS: [Row; 6] = [
-    Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*/target/release/prw-dev run (loop|push|ship|fix)( |$)", idle: None, empty: "" },
-    Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"prw-dev run loop", idle: Some(".bugs-idle"), empty: "no bugs queued" },
-    Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"prw-dev run loop", idle: Some(".testfix-idle"), empty: "no tests queued" },
-    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"prw-dev run loop", idle: Some(".tools-idle"), empty: "" },
-    Row { key: "refactor", tmux: "pr-watch-refactor", alive: r"prw-dev run loop", idle: Some(".refactor-idle"), empty: "no Refactor items queued" },
-    Row { key: "refactor2", tmux: "pr-watch-refactor-2", alive: r"prw-dev run loop", idle: None, empty: "no Refactor items queued" },
+const ROWS: [Row; 5] = [
+    Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*/target/release/prw-dev run (loop|push|ship|fix)( |$)", idle: None, empty: "", n: 1, stop: "queue" },
+    Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"prw-dev run loop", idle: Some(".bugs-idle"), empty: "no bugs queued", n: 1, stop: "bugs" },
+    Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"prw-dev run loop", idle: Some(".testfix-idle"), empty: "no tests queued", n: 1, stop: "testfix" },
+    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"prw-dev run loop", idle: Some(".tools-idle"), empty: "", n: 1, stop: "tools" },
+    Row { key: "refactor", tmux: "pr-watch-refactor", alive: r"prw-dev run loop", idle: Some(".refactor-idle"), empty: "no Refactor items queued", n: 1, stop: "refactor" },
 ];
 
-/// A runner's tmux session name from its key in the read
+/// The five runners, then one row per builder 2 or more (its lane's, by its key, its tmux and its stop)
+fn rows(builders: &[(&'static builder::LaneRow, u32)]) -> Vec<Row> {
+    let mut all: Vec<Row> = ROWS.into();
+    all.extend(builders.iter().map(|(lane, n)| Row {
+        key: builder::key(lane, *n),
+        tmux: kept(builder::tmux(lane.4, *n)),
+        alive: r"prw-dev run loop",
+        idle: None,
+        empty: ROWS.iter().find(|r| r.stop == lane.1).map_or("", |r| r.empty),
+        n: *n,
+        stop: lane.1,
+    }));
+    all
+}
+
+/// A runner's tmux session name from its key in the read (a builder's too)
 pub(crate) fn tmux_of(key: &str) -> Option<&'static str> {
-    ROWS.iter().find(|r| r.key == key).map(|r| r.tmux)
+    if let Some(r) = ROWS.iter().find(|r| r.key == key) {
+        return Some(r.tmux);
+    }
+    builder::of_key(key).map(|(lane, n)| kept(builder::tmux(lane.4, n)))
 }
 
-/// The processes under each runner's tmux session, in the order of ROWS (queue, bugs, testfix, tools, refactor, refactor2)
-pub fn trees(table: &[Proc], panes: &[(String, String)]) -> Vec<HashSet<String>> {
-    procs::trees_in(table, panes, &ROWS.map(|r| r.tmux))
+/// The processes under each runner's tmux session, one for each of the read keys `keys`
+pub fn trees(table: &[Proc], panes: &[(String, String)], keys: &[&str]) -> Vec<HashSet<String>> {
+    let tmuxes: Vec<&str> = keys.iter().map(|k| tmux_of(k).unwrap_or("")).collect();
+    procs::trees_in(table, panes, &tmuxes)
 }
 
-/// What a read of the six runners needs: the tables and files it looks in
+/// What a read of the runners needs: the tables and files it looks in
 struct World<'a> {
     state: &'a Path,
     repo: &'a Path,
     table: &'a [Proc],
+    rows: Vec<Row>,
     trees: Vec<HashSet<String>>,
     sessions: &'a Sessions,
     held: &'a Holds,
@@ -96,9 +120,9 @@ struct World<'a> {
 /// Whether the runner's loop runs: a lane's runner's under its own tmux tree; the feature runner's under none of the bug,
 /// tests, tools or Refactor runners' (a push or ship by hand counts)
 fn alive(w: &World, i: usize) -> bool {
-    let found = Regex::new(ROWS[i].alive).expect("a fixed pattern");
+    let found = Regex::new(w.rows[i].alive).expect("a fixed pattern");
     let mine = |pid: &str| match i {
-        0 => ![1, 2, 3, 4, 5].iter().any(|t| w.trees[*t].contains(pid)),
+        0 => !w.trees[1..].iter().any(|t| t.contains(pid)),
         _ => w.trees[i].contains(pid),
     };
     w.table.iter().any(|p| found.is_match(&p.command) && mine(&p.pid))
@@ -122,11 +146,10 @@ fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
 
 /// A runner's whole read, or why a part of it failed
 fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> Result<Runner, Error> {
-    let row = &ROWS[i];
+    let row = &w.rows[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
-    let state_name = if i == 5 { "refactor" } else { PAUSE_ROWS[i].1 }; // builder 2 shares the Refactor lane's stop
-    let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(state_name));
-    let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || i == 5); // builder 2 keeps its restart though builder 1 cleared the shared stop
+    let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(row.stop)); // a builder shares its lane's stop
+    let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2); // a builder keeps its restart though builder 1 cleared the shared stop
     let last = lines.last().map_or("", String::as_str);
     let paused = lanes::paused(lines).filter(|_| !(whole && i == 0));
     let stopped = match (alive || restarting, tools) {
@@ -167,13 +190,13 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> R
 /// now under its tmux session
 fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error> {
     let none = HashSet::new();
-    let others: HashSet<String> = [1, 2, 3, 4, 5].iter().flat_map(|t| w.trees[*t].iter().cloned()).collect();
+    let others: HashSet<String> = w.trees[1..].iter().flatten().cloned().collect();
     let rel = if i == 0 { releasing(w.table, &others, false, &none) } else { releasing(w.table, &w.trees[i], true, &none) };
     let run = procs::ship_run(w.table, &w.trees[i]);
-    shipping::read(w.repo, lines, rel.as_ref(), run.as_ref(), ROWS[i].key != "testfix", w.now)
+    shipping::read(w.repo, lines, rel.as_ref(), run.as_ref(), w.rows[i].stop != "testfix", w.now)
 }
 
-/// What the six runners are read from, besides their own lines
+/// What the runners are read from, besides their own lines
 pub struct Inputs<'a> {
     /// Every process now, or why ps could not say
     pub table: &'a Result<Vec<Proc>, Error>,
@@ -186,7 +209,7 @@ pub struct Inputs<'a> {
     pub now: Timestamp,
 }
 
-/// The six runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor, refactor2). `lines`: each runner's own lines
+/// The runners, keyed as the read keys its lanes: the five (queue, bugs, testfix, tools, refactor), then builders 2..n. `lines`: each runner's own lines
 /// (lanes::split). A process table or log that cannot be read is every runner's error
 pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, Error>)> {
     read_when(kept, tools, lines, with, tools.join("state/queue.log").is_file())
@@ -195,7 +218,9 @@ pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)]
 /// The same with whether queue.log is there given (a check of a state may name another)
 pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs, log_there: bool) -> Vec<(&'static str, Result<Runner, Error>)> {
     let state = tools.join("state");
-    let failed = |why: Error| ROWS.iter().map(|r| (r.key, Err(why.again()))).collect();
+    let sessions = kept.read(&state.join("sessions.json")).unwrap_or_default();
+    let rows = rows(&builder::present(&sessions, with.panes));
+    let failed = |why: Error| rows.iter().map(|r| (r.key, Err(why.again()))).collect();
     let table = match with.table {
         Ok(t) => t,
         Err(why) => return failed(why.again()),
@@ -203,10 +228,11 @@ pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<Stri
     if !log_there {
         return failed(Error::Unread("state/queue.log is not there".into()));
     }
-    let trees = trees(table, with.panes);
+    let trees = trees(table, with.panes, &rows.iter().map(|r| r.key).collect::<Vec<_>>());
     let repo = tools.join("..");
-    let w = World { state: &state, repo: &repo, table, trees, sessions: with.sessions, held: with.held, now: with.now };
-    ROWS.iter()
+    let w = World { state: &state, repo: &repo, table, rows, trees, sessions: with.sessions, held: with.held, now: with.now };
+    w.rows
+        .iter()
         .enumerate()
         .map(|(i, row)| {
             let own = lines.iter().find(|(key, _)| *key == row.key).map_or(&[][..], |(_, l)| l.as_slice());

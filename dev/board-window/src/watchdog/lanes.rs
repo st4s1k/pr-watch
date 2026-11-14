@@ -1,7 +1,7 @@
 // The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of a
 // rule"): the five runners, the tests job, the errors loop and the health loop, then the build lanes' builders 2..n. Each
 // has its tmux session and its own lines in queue.log. It was devboard/hooks/reader/watchlanes.ts.
-use crate::control::builder::{builders_of, kept, marks, name, of_tmux, tmux, BUILD_LANES};
+use crate::control::builder::{key, kept, name, present, tmux};
 use crate::reader::doctors::{LANES as ROWS, RUNNERS};
 use crate::reader::lanes::watched;
 
@@ -32,19 +32,12 @@ pub fn lanes() -> Vec<Lane> {
     ROWS.iter().enumerate().map(row).collect()
 }
 
-/// The build lanes' builders 2 up: as many as `sessions` (state/sessions.json) says, and any builder over that count among
-/// the tmux `panes` already seen (it ends after its item, and is watched till then)
+/// The build lanes' builders 2 up (see `builder::present`)
 pub fn builders(sessions: &str, panes: &[(String, String)]) -> Vec<Lane> {
-    let mut all = Vec::new();
-    for r in ROWS.iter().take(RUNNERS).filter(|r| BUILD_LANES.contains(&r.0)) {
-        let count = builders_of(sessions, r.0);
-        let mut ns: Vec<u32> = (2..=count).collect();
-        ns.extend(panes.iter().filter_map(|(tmux, _)| of_tmux(tmux)).filter(|(row, n)| row.0 == r.0 && *n > count).map(|(_, n)| n));
-        ns.sort_unstable();
-        ns.dedup();
-        all.extend(ns.into_iter().map(|n| Lane { key: kept(marks("", r.1, n)), name: kept(name(r.3, n)), tmux: kept(tmux(r.4, n)), runner: true, pause: Some(r.1) }));
-    }
-    all
+    present(sessions, panes)
+        .into_iter()
+        .map(|(r, n)| Lane { key: key(r, n), name: kept(name(r.3, n)), tmux: kept(tmux(r.4, n)), runner: true, pause: Some(r.1) })
+        .collect()
 }
 
 /// The lane by its key

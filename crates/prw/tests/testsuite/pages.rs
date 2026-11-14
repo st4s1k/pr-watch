@@ -3098,6 +3098,10 @@ pub mod gallery {
             page.body.contains(r#"class=\"band mine\""#),
             "its template drawn, as the page's script holds it"
         );
+        assert!(
+            !page.body.contains(r#""error":"template "#),
+            "a template part's state draws with an error"
+        );
 
         let none =
             json!({"band": {"count": 0, "counts": [], "cards": [], "writes": false, "stale": []}})

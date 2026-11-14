@@ -285,3 +285,28 @@ fn one_builder_greys_remove_and_tools_has_no_buttons() {
     assert!(h.query_all_by_label("Remove builder").all(|n| n.accesskit_node().is_disabled()), "Remove builder is on at one builder");
     assert_eq!((each("Add builder"), each("Remove builder")), (4, 4), "one pair for each build lane, none for Tools");
 }
+
+mod grooming {
+    use prw_dev::lanehead::grooming;
+    use serde_json::json;
+
+    fn read(lane: &str) -> serde_json::Value {
+        let s = json!({"label": "groom", "pid": "1", "minutes": 1, "lane": lane, "cost": {"Err": "x"}, "runs_on": {"Err": "x"}});
+        json!({"sessions": {"runner": [s]}})
+    }
+
+    #[test]
+    fn a_sweep_lights_every_lane() {
+        for lane in ["queue", "bugs", "tools", "testfix", "refactor"] {
+            assert!(grooming(&read(""), lane), "{lane}");
+        }
+    }
+
+    #[test]
+    fn a_lane_groom_lights_that_lane_only() {
+        assert!(grooming(&read("bugs"), "bugs"));
+        for lane in ["queue", "tools", "testfix", "refactor"] {
+            assert!(!grooming(&read("bugs"), lane), "{lane}");
+        }
+    }
+}

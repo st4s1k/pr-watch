@@ -1,6 +1,8 @@
 //! What a ticket's job could not do (DECISIONS "Errors are typed inside a crate and carried with context at the edge").
-//! The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read.
-use std::path::PathBuf;
+//! The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read. The parts with a job
+//! of their own have their enums: your instructions, where a ticket works, a session's asks, the first PR. The words of a cause two
+//! parts share (`NotYourRepo`, `NotWritten`) live in `InstructionsError`; the other parts wrap it.
+use crate::{FirstPrError, InstructionsError, WorkError};
 
 /// What the tickets crate could not do.
 #[derive(Debug, thiserror::Error)]
@@ -17,10 +19,6 @@ pub enum Error {
     #[error(transparent)]
     Store(#[from] prw_core::StoreError),
     #[error(transparent)]
-    CoreGit(#[from] prw_core::GitError),
-    #[error(transparent)]
-    Checkouts(#[from] prw_core::CheckoutsError),
-    #[error(transparent)]
     Settings(#[from] prw_core::SettingsError),
     #[error(transparent)]
     Client(#[from] prw_core::session::ClientError),
@@ -28,40 +26,22 @@ pub enum Error {
     Turn(#[from] prw_core::TurnError),
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
-    /// The core's answer when GitHub did not say whether a write landed: the same words and "say the word again".
-    #[error("{0}: say the word again")]
-    TryAgain(prw_core::GithubError),
+    #[error(transparent)]
+    Instructions(#[from] InstructionsError),
+    #[error(transparent)]
+    Work(#[from] WorkError),
+    #[error(transparent)]
+    FirstPr(#[from] FirstPrError),
     #[error("{0}")]
     NotAKey(#[from] prw_core::prkey::NotAKey),
-    #[error("{0}")]
-    NoRandom(#[from] getrandom::Error),
     /// What the keep's notes said, as the words of a failure.
     #[error("{0}")]
     Stored(String),
-    /// What git said: its last words.
-    #[error("{0}")]
-    Git(String),
     /// What the ticket's version said: the page shows an old one, serve answers 409.
     #[error("{}", crate::ticket::STALE)]
     Stale,
     #[error("{0} is no Jira key")]
     NoJiraKey(String),
-    #[error("{0} is not one of your repos")]
-    NotYourRepo(String),
-    #[error("No installed skill named {0}")]
-    NoSkill(String),
-    #[error("{} cannot be written: {why}", path.display())]
-    NotWritten {
-        path: PathBuf,
-        #[source]
-        why: std::io::Error,
-    },
-    #[error("{} cannot be made: {why}", folder.display())]
-    NotMade {
-        folder: PathBuf,
-        #[source]
-        why: std::io::Error,
-    },
     #[error("{0} is not among your tickets: the check reads Jira")]
     NotAmongYours(String),
     #[error("no session of PR Watch works on {0}")]
@@ -70,8 +50,6 @@ pub enum Error {
     NoQuestion { key: String, id: String },
     #[error("An answer is 1 to {} characters", crate::others::LONGEST)]
     AnswerLength,
-    #[error("no ask {0} waits")]
-    NoAsk(String),
     /// A fixed `usage: prw ...` line.
     #[error("{0}")]
     Usage(&'static str),
@@ -83,12 +61,6 @@ pub enum Error {
 impl From<prw_core::wire::Failure> for Error {
     fn from(failure: prw_core::wire::Failure) -> Self {
         Self::Stored(failure.line)
-    }
-}
-
-impl From<prw_core::git::Failed> for Error {
-    fn from(failed: prw_core::git::Failed) -> Self {
-        Self::Git(prw_core::git::said(failed))
     }
 }
 

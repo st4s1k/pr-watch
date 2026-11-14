@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::app::App;
 use crate::tickets::work;
 
-type Change = fn(&StateDir, &Value) -> Result<(), prw_tickets::Error>;
+type Change = fn(&StateDir, &Value) -> Result<(), prw_tickets::InstructionsError>;
 
 pub fn routes() -> Router<App> {
     Router::new()

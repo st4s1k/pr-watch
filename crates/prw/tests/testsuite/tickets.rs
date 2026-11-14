@@ -9526,7 +9526,7 @@ mod act_triage_assign {
 mod tickets_error_words {
     #[test]
     fn the_tickets_errors_keep_their_words() {
-        use prw_tickets::Error;
+        use prw_tickets::{AsksError, Error, FirstPrError, InstructionsError, WorkError};
         let said = |error: Error| error.to_string();
         assert_eq!(
             said(Error::from(rusqlite::Error::InvalidQuery)),
@@ -9546,12 +9546,19 @@ mod tickets_error_words {
         );
         assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
         assert_eq!(
-            said(Error::from(prw_core::git::Failed::Said("git said".into()))),
+            said(Error::from(FirstPrError::from(
+                prw_core::git::Failed::Said("git said".into())
+            ))),
             "git said"
         );
-        assert_eq!(said(Error::Git("clone said".into())), "clone said");
         assert_eq!(
-            said(Error::TryAgain(prw_core::GithubError::NoGh)),
+            said(Error::from(FirstPrError::Git("clone said".into()))),
+            "clone said"
+        );
+        assert_eq!(
+            said(Error::from(FirstPrError::TryAgain(
+                prw_core::GithubError::NoGh
+            ))),
             "gh is not installed: PR Watch reads GitHub through it: say the word again"
         );
         assert_eq!(
@@ -9569,25 +9576,25 @@ mod tickets_error_words {
         assert_eq!(said(Error::Stale), prw_tickets::STALE);
         assert_eq!(said(Error::NoJiraKey("x".into())), "x is no Jira key");
         assert_eq!(
-            said(Error::NotYourRepo("r".into())),
+            said(Error::from(InstructionsError::NotYourRepo("r".into()))),
             "r is not one of your repos"
         );
         assert_eq!(
-            said(Error::NoSkill("s".into())),
+            said(Error::from(InstructionsError::NoSkill("s".into()))),
             "No installed skill named s"
         );
         assert_eq!(
-            said(Error::NotWritten {
+            said(Error::from(InstructionsError::NotWritten {
                 path: "/some/file".into(),
                 why: std::io::Error::other("no room"),
-            }),
+            })),
             "/some/file cannot be written: no room"
         );
         assert_eq!(
-            said(Error::NotMade {
+            said(Error::from(WorkError::NotMade {
                 folder: "/some/folder".into(),
                 why: std::io::Error::other("no room"),
-            }),
+            })),
             "/some/folder cannot be made: no room"
         );
         assert_eq!(
@@ -9609,7 +9616,7 @@ mod tickets_error_words {
             said(Error::AnswerLength),
             "An answer is 1 to 20000 characters"
         );
-        assert_eq!(said(Error::NoAsk("a1".into())), "no ask a1 waits");
+        assert_eq!(AsksError::NoAsk("a1".into()).to_string(), "no ask a1 waits");
         assert_eq!(said(Error::Usage("usage: prw ask")), "usage: prw ask");
         assert_eq!(said(Error::Refused("a sentence".into())), "a sentence");
         assert_eq!(String::from(Error::Stale), prw_tickets::STALE);

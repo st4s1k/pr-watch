@@ -1,6 +1,6 @@
 //! Where a ticket works: the repo picked for it and the checkout made, kept under its key. The plan session starts
 //! there (`ticket.rs` holds the clicks that start, stop and resume it), and Build it puts the folder on the plan's base.
-use crate::Error;
+use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 use std::path::Path;
 
@@ -36,24 +36,28 @@ impl Work {
         })
     }
 
-    pub fn keep(&self, conn: &mut Connection, key: &str) -> Result<(), Error> {
+    pub fn keep(&self, conn: &mut Connection, key: &str) -> Result<(), WorkError> {
         keep::note_put(
             conn,
             NOTE,
             key,
             &json!({"repo": self.repo, "folder": self.folder}).to_string(),
         )
-        .map_err(Error::from)
+        .map_err(WorkError::from)
     }
 
     /// The folder of `repo` for `key`, made: none (and no repo) when none is named.
-    pub fn checkout(state_dir: &StateDir, repo: &str, key: &str) -> Result<Option<String>, Error> {
+    pub fn checkout(
+        state_dir: &StateDir,
+        repo: &str,
+        key: &str,
+    ) -> Result<Option<String>, WorkError> {
         if repo.is_empty() {
             return Ok(None);
         }
         let watched = Settings::of(state_dir)
             .repo(repo)
-            .ok_or_else(|| Error::NotYourRepo(repo.to_string()))?;
+            .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
         let git = Git::find()?;
         let folder = checkouts::for_ticket(&git, state_dir, &watched, key)?;
         Ok(Some(folder.display().to_string()))
@@ -91,7 +95,11 @@ impl Work {
     }
 
     /// The repo and checkout `row`'s plan works in: the repo picked, its folder made.
-    pub fn prepare(state_dir: &StateDir, conn: &Connection, row: &Value) -> Result<Work, Error> {
+    pub fn prepare(
+        state_dir: &StateDir,
+        conn: &Connection,
+        row: &Value,
+    ) -> Result<Work, WorkError> {
         let key = row["key"].as_str().unwrap_or("");
         let picked = Work::pick_repo(state_dir, conn, row);
         let folder = Work::checkout(state_dir, &picked, key)?;
@@ -144,10 +152,10 @@ impl Work {
         state_dir: &StateDir,
         row: &Value,
         at_plan: bool,
-    ) -> Result<String, Error> {
+    ) -> Result<String, WorkError> {
         let key = row["key"].as_str().unwrap_or("");
         let folder = state_dir.ticket_work(key);
-        std::fs::create_dir_all(&folder).map_err(|why| Error::NotMade {
+        std::fs::create_dir_all(&folder).map_err(|why| WorkError::NotMade {
             folder: folder.to_path_buf(),
             why,
         })?;
@@ -164,7 +172,7 @@ impl Work {
             input: &input,
             short: false,
         };
-        started(launch::start(state_dir, &job)?, key)
+        Ok(started(launch::start(state_dir, &job)?, key))
     }
 
     /// Build it puts the ticket's folder on the plan's base (`Base: API-5443`): the session's tests need the base
@@ -176,8 +184,8 @@ impl Work {
         }
         let folder = Path::new(&self.folder);
         let target = format!("origin/{base}");
-        let moved = Git::find().map_err(Error::from).and_then(|git| {
-            let run = |args: &[&str]| git.run(folder, args).map_err(Error::from);
+        let moved = Git::find().map_err(WorkError::from).and_then(|git| {
+            let run = |args: &[&str]| git.run(folder, args).map_err(WorkError::from);
             run(&["fetch", "--quiet", "origin"])?;
             run(&["rev-parse", "--verify", "--quiet", &target])?;
             if !run(&["status", "--porcelain", "--untracked-files=no"])?.is_empty() {
@@ -193,10 +201,10 @@ impl Work {
     }
 }
 
-fn started(started: launch::Started, key: &str) -> Result<String, Error> {
+fn started(started: launch::Started, key: &str) -> String {
     match started {
-        launch::Started::Started(id) => Ok(format!("{key}: started, session {id}")),
-        launch::Started::Has(id) => Ok(format!("{key}: session {id} already runs")),
+        launch::Started::Started(id) => format!("{key}: started, session {id}"),
+        launch::Started::Has(id) => format!("{key}: session {id} already runs"),
     }
 }
 

@@ -1,7 +1,7 @@
 //! Settings › Claude Code changes your instructions: add, edit and remove one file, skill or text. Each change runs under
 //! one lock on the kept list (`instructions/list.json`, written whole), a text's words are its own `<name>.md` beside
 //! it, and each change is one line in the settings log, so Activity shows it.
-use crate::Error;
+use crate::InstructionsError;
 use prw_core::config::Settings;
 use std::sync::Mutex;
 
@@ -34,14 +34,14 @@ fn checked(
     state_dir: &StateDir,
     (asked, kind): (&Value, &str),
     was: &str,
-) -> Result<(String, String), Error> {
+) -> Result<(String, String), InstructionsError> {
     let place = asked["where"].as_str().unwrap_or("").to_string();
     if !place.is_empty() && place != was && !repos(state_dir).contains(&place) {
-        return Err(Error::NotYourRepo(place.to_string()));
+        return Err(InstructionsError::NotYourRepo(place.to_string()));
     }
     let value = text_of(asked, "value");
     if value.is_empty() {
-        return Err(Error::Refused(
+        return Err(InstructionsError::Refused(
             match kind {
                 "file" => "Write the file's path",
                 "skill" => "Pick a skill",
@@ -51,15 +51,15 @@ fn checked(
         ));
     }
     if kind == "file" && !(value.starts_with('/') || value.starts_with("~/")) {
-        return Err(Error::Refused(
+        return Err(InstructionsError::Refused(
             "Write the file's whole path, from / or ~/".into(),
         ));
     }
     if kind == "file" && !expanded(&value).is_file() {
-        return Err(Error::Refused(format!("No file at {value}")));
+        return Err(InstructionsError::Refused(format!("No file at {value}")));
     }
     if kind == "skill" && !skills().contains(&value) {
-        return Err(Error::NoSkill(value.to_string()));
+        return Err(InstructionsError::NoSkill(value.to_string()));
     }
     Ok((place, value))
 }
@@ -96,19 +96,19 @@ fn said(item: &Value) -> String {
     )
 }
 
-fn write_text(state_dir: &StateDir, name: &str, words: &str) -> Result<(), Error> {
+fn write_text(state_dir: &StateDir, name: &str, words: &str) -> Result<(), InstructionsError> {
     std::fs::write(
         text_path(state_dir, name),
         format!("{}\n", words.trim_end()),
     )
-    .map_err(|why| Error::Refused(format!("{name}.md is not saved: {why}")))
+    .map_err(|why| InstructionsError::Refused(format!("{name}.md is not saved: {why}")))
 }
 
 /// `how` on the kept list under the lock, the list written back, the line it returns in the settings log.
 fn change(
     state_dir: &StateDir,
-    how: impl FnOnce(&mut Vec<Value>) -> Result<String, Error>,
-) -> Result<(), Error> {
+    how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
+) -> Result<(), InstructionsError> {
     let _one = LOCK.lock().unwrap_or_else(|held| held.into_inner());
     std::fs::create_dir_all(folder(state_dir))?;
     let mut kept = items(state_dir);
@@ -118,7 +118,9 @@ fn change(
     let text = serde_json::to_string_pretty(&json!({"items": kept}))?;
     std::fs::write(&temp, format!("{text}\n"))
         .and_then(|()| std::fs::rename(&temp, &list))
-        .map_err(|why| Error::Refused(format!("your instructions are not saved: {why}")))?;
+        .map_err(|why| {
+            InstructionsError::Refused(format!("your instructions are not saved: {why}"))
+        })?;
     Logs::new(state_dir).line(
         log::SETTINGS,
         &format!("config changed: your instructions: {line}"),
@@ -126,19 +128,21 @@ fn change(
     Ok(())
 }
 
-fn position(kept: &[Value], asked: &Value) -> Result<usize, Error> {
+fn position(kept: &[Value], asked: &Value) -> Result<usize, InstructionsError> {
     kept.iter()
         .position(|one| one["id"] == asked["id"] && !asked["id"].is_null())
         .ok_or_else(|| {
-            Error::Refused("That instruction is gone already: Settings shows the list again".into())
+            InstructionsError::Refused(
+                "That instruction is gone already: Settings shows the list again".into(),
+            )
         })
 }
 
 /// Add a file, a skill or a text ({"kind", "where", "value"}; a text's "value" is its words), at the list's end.
-pub fn add(state_dir: &StateDir, asked: &Value) -> Result<(), Error> {
+pub fn add(state_dir: &StateDir, asked: &Value) -> Result<(), InstructionsError> {
     let kind = text_of(asked, "kind");
     if !KINDS.contains(&kind.as_str()) {
-        return Err(Error::Refused(format!(
+        return Err(InstructionsError::Refused(format!(
             "No kind {kind}: {}",
             KINDS.join(", ")
         )));
@@ -169,7 +173,7 @@ pub fn add(state_dir: &StateDir, asked: &Value) -> Result<(), Error> {
 }
 
 /// Edit one ({"id", "where", "value"}): its kind stays, and a text's words go to its file.
-pub fn edit(state_dir: &StateDir, asked: &Value) -> Result<(), Error> {
+pub fn edit(state_dir: &StateDir, asked: &Value) -> Result<(), InstructionsError> {
     change(state_dir, |kept| {
         let at = position(kept, asked)?;
         let item = &mut kept[at];
@@ -188,7 +192,7 @@ pub fn edit(state_dir: &StateDir, asked: &Value) -> Result<(), Error> {
 }
 
 /// × on one ({"id"}): it goes, and a text's file with it.
-pub fn remove(state_dir: &StateDir, asked: &Value) -> Result<(), Error> {
+pub fn remove(state_dir: &StateDir, asked: &Value) -> Result<(), InstructionsError> {
     change(state_dir, |kept| {
         let item = kept.remove(position(kept, asked)?);
         if item["kind"] == "text" {

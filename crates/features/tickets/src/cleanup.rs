@@ -1,6 +1,6 @@
 //! A ticket's checkout goes once the ticket's work is over: its step is finishing, over or done, every PR of it is merged
 //! or closed, no session works in the folder and nothing in it is unsaved. Anything else leaves it as it is.
-use crate::Error;
+use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 use std::path::Path;
 
@@ -59,7 +59,7 @@ impl Cleanup<'_> {
     }
 
     /// Removes `work`'s worktree unless something unsaved is in it: false when it stays.
-    fn remove(&self, key: &str, work: &Work) -> Result<bool, Error> {
+    fn remove(&self, key: &str, work: &Work) -> Result<bool, WorkError> {
         let folder = Path::new(&work.folder);
         if !folder.exists() {
             return Ok(true);
@@ -71,7 +71,7 @@ impl Cleanup<'_> {
         }
         let watched = Settings::of(self.state_dir)
             .repo(&work.repo)
-            .ok_or_else(|| Error::NotYourRepo(work.repo.to_string()))?;
+            .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.to_string()))?;
         checkouts::remove_ticket(&git, self.state_dir, &watched, key)?;
         Ok(true)
     }

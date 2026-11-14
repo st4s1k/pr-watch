@@ -3,6 +3,8 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 mod answer;
 pub mod asks;
+mod askserror;
+pub use askserror::AsksError;
 mod auto;
 mod autofix;
 mod back;
@@ -26,11 +28,15 @@ pub use error::Error;
 pub mod event;
 mod family;
 mod firstpr;
+mod firstprerror;
+pub use firstprerror::FirstPrError;
 mod flow;
 pub use flow::TABLE as STEP_TABLE;
 mod forreview;
 mod goon;
 mod instructions;
+mod instructionserror;
+pub use instructionserror::InstructionsError;
 mod left;
 mod longanswer;
 mod mine;
@@ -75,6 +81,8 @@ mod view;
 mod who;
 mod words;
 mod work;
+mod workerror;
+pub use workerror::WorkError;
 
 pub use answer::send as send_answer;
 pub use autofix::AutoFix;

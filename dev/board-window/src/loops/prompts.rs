@@ -82,12 +82,12 @@ fn part_note(part: &str) -> String {
     format!(" Its file in dev/queue/<lane>/ is read only. A part built: write the item's whole new text (title, tag, body, its \"Built in <N> parts\" and each \"Part N built <date>: <what>\" line, Pinned and Queued lines) to {part}; the runner puts it in the item's file when your commit ships, and the item stays queued. The last part writes no file: the item leaves the queue when it ships.")
 }
 
-/// A fold's note: its parts are built in order as one commit, each one said by part-built (cmds/partbuilt.rs)
+/// A fold's note: one item shipped in parts, the next unbuilt part built per session as its own commit, said by part-built (cmds/partbuilt.rs)
 pub fn fold_note(parts: usize) -> String {
     if parts < 2 {
         return String::new();
     }
-    format!("\n\nYour item is a fold of {parts} parts, its part files in the order its JSON lists them. Build them in that order, still as ONE commit. As you finish each part, run `{{TOOLS}}/{PROGRAM} run part-built <N> <what it did, a few words>`.")
+    format!("\n\nYour item is a fold of {parts} parts, listed in its \"Built in <N> parts\" line. Build the next unbuilt part only (the first with no \"Part N built\" line), one commit per part, as any item built in parts; the item stays queued for the next part. When the part is done, run `{{TOOLS}}/{PROGRAM} run part-built <N> <what it did, a few words>`.")
 }
 
 /// What a prompt is made for: the base commit, the build folder and the lane (LANE)
@@ -198,6 +198,13 @@ mod tests {
     fn a_fold_is_told_to_say_each_part() {
         assert!(fold_note(3).contains("`{TOOLS}/board-window/target/release/prw-dev run part-built <N>") && fold_note(3).contains("fold of 3 parts"));
         assert_eq!(fold_note(1), "");
+    }
+
+    #[test]
+    fn a_fold_builds_its_next_unbuilt_part_only_one_commit_per_part() {
+        let note = fold_note(3);
+        assert!(note.contains("next unbuilt part only") && note.contains("one commit per part"), "{note}");
+        assert!(!note.contains("ONE commit") && !note.contains("Build them in that order"), "{note}");
     }
 
     #[test]

@@ -243,7 +243,7 @@ After the add is saved, queue-add asks one short Sonnet session a question. The 
 process (`prw-dev run queue-propose`, `board-window/src/cmds/queuepropose.rs`), and a Pause is not waited for. Does the new item fold with the queued
 items of its lane that name the same files? A building item is left out. It prints "queued alone", or the fold it proposes
 and the command for the maintainer's yes. That command is `prw-dev run queuedir fold <lane> <size> "<title>" <id> <id>...`.
-It writes one new item with the parts' text files in order and the earliest queued time. The needs on a part move to the
+It writes one new item with the parts' text files and the earliest queued time. An item that needs another stands after it, else the order is as asked. The first text file ends with "Built in <N> parts: (1) <title>; (2) <title>.", one part for each file, so the runner builds the fold in parts. The needs on a part move to the
 fold. A building part is refused. A Pause skips the question, and a runner's own add and its sessions' (QUEUE_BY, QUEUE_NO_FOLD) ask none. The item stays
 queued alone whatever comes back.
 
@@ -432,7 +432,7 @@ builder builds or ships; one never takes another's, nor another part of the same
 Start and restart run builders 1 to n. A builder whose number is over the count ends after its item. Tests and pushes stay one at a
 time. The watchdog and the health check watch builders 1 to n of every build lane; a builder over the count is not watched. The devboard shows one In flight card per running builder under its lane, "In flight, builder n". The buttons that set the count come in part 4. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is done; `start` only writes the mark `.lane-refactor` when it is missing.
 
-A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `prw-dev run part-built <N> <words>`
+A fold (an item with 2 or more part files) says "Built in <N> parts" in its first text file (`queuedir fold` writes it), so the runner builds it in parts like any item built in parts. Its build runs `prw-dev run part-built <N> <words>`
 after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while
 it builds. The fold's `start:` line may be in yesterday's archived log, so `part-built` reads the kept days too. After its check it says "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
 

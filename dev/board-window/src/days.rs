@@ -201,7 +201,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         "calendar_up": calendar_up(0.0, a, to, base),
         "cross": cross, "zig": zig, "room": here.cloned().unwrap_or(Value::Null), "ring": ring, "keep": keep,
         "pause": line_in(w, "pause", a, to, base), "go_on": line_in(w, "go_on", a, to, base),
-        "builds": builds_in(w, from, to, today), "who": day_who(w.s, from, to),
+        "builds": builds_in(w, from, to, today), "who": day_who(w.s, from, to, floor),
         "allowed": [[from, 0.0], [to, allowed_day(base, from, to)]],
     }))
 }

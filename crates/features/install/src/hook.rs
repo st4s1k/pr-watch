@@ -7,7 +7,7 @@ use prw_core::claude::ClaudeSettings;
 use prw_core::statedir::StateDir;
 use prw_core::{claude, machine};
 
-use crate::Error;
+use crate::HookError;
 use serde_json::{json, Value};
 
 /// The events whose hook this is: a session's start, and each prompt (its PR's findings, once).
@@ -21,8 +21,8 @@ pub struct Done {
     pub backup: Option<PathBuf>,
 }
 
-fn command(state_dir: &StateDir) -> Result<String, Error> {
-    let exe = std::env::current_exe().map_err(Error::OwnPlace)?;
+fn command(state_dir: &StateDir) -> Result<String, HookError> {
+    let exe = std::env::current_exe().map_err(HookError::OwnPlace)?;
     let own = machine::user_dir().map(|dir| dir.join(StateDir::FOLDER));
     let folder = if own.as_deref() == Some(state_dir) {
         String::new()
@@ -95,8 +95,8 @@ pub fn on() -> bool {
 
 /// Put the hook in (`remove` false) or take it out. Status: added, present, removed, absent, would add, would
 /// remove; Err says why the file was left alone.
-pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Error> {
-    let path = claude::settings_path().ok_or(Error::NoHome)?;
+pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, HookError> {
+    let path = claude::settings_path().ok_or(HookError::NoHome)?;
     let mut settings = claude::read_settings(&path)?;
     let shaped = settings["hooks"].is_null()
         || settings["hooks"].as_object().is_some_and(|hooks| {
@@ -105,7 +105,7 @@ pub fn change(state_dir: &StateDir, remove: bool, dry: bool) -> Result<Done, Err
                 .all(|event| hooks.get(*event).is_none_or(Value::is_array))
         });
     if !shaped {
-        return Err(Error::Misshaped(path));
+        return Err(HookError::Misshaped(path));
     }
     let done = |status: &str, backup| Done {
         status: status.into(),

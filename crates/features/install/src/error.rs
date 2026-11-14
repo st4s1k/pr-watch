@@ -1,44 +1,26 @@
 //! What an install, an uninstall or an update of the skills could not do (the pattern:
-//! `crates/features/firstrun/src/error.rs`).
+//! `crates/features/firstrun/src/error.rs`). The parts with a job of their own
+//! have their enums: the ticket board, the hook and the rules, the skills.
 use std::io;
 use std::path::PathBuf;
+
+use crate::{BoardError, HookError, SkillsError};
 
 /// Why an install step, an uninstall or an update stopped.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("your home folder is not known")]
-    NoHome,
-    #[error("prw's own place is not known: {0}")]
-    OwnPlace(#[source] io::Error),
-    #[error("the release's skills are not found: set PRW_RELEASE_DIR")]
-    NoRelease,
-    #[error("{}: {why}", path.display())]
-    File { path: PathBuf, why: io::Error },
-    #[error("{0}")]
-    Io(#[from] io::Error),
     #[error("{} is not made: {why}", path.display())]
     NotMade { path: PathBuf, why: io::Error },
     #[error("{} is not removed: {why}", path.display())]
     NotRemoved { path: PathBuf, why: io::Error },
     #[error("not purging: the state folder is {}", .0.display())]
     NotPurging(PathBuf),
-    #[error("{} has hooks that are not shaped as Claude Code's settings", .0.display())]
-    Misshaped(PathBuf),
     #[error("{what} not found; install it: {fix}")]
     Missing { what: String, fix: String },
     #[error("gh is not signed in to {host} ({why}): run gh auth login --hostname {host}")]
     NotSignedIn { host: String, why: String },
     #[error("config.json is not written: {field}: {why}")]
     BadConfig { field: String, why: String },
-    #[error("Claude Code was not found")]
-    NoClaude,
-    #[error("claude did not answer in time")]
-    ClaudeTimedOut,
-    #[error("{0}")]
-    Said(String),
-    /// What the core said: Claude Code's settings, the config, the system's installer.
-    #[error(transparent)]
-    Claude(#[from] prw_core::ClaudeError),
     #[error(transparent)]
     Programs(#[from] prw_core::ProgramsError),
     #[error(transparent)]
@@ -46,18 +28,10 @@ pub enum Error {
     /// What the settings crate said.
     #[error("{0}")]
     SettingsFile(#[from] prw_settings::Error),
-    #[error("ticket board: not installed, {0}")]
-    BoardNotInstalled(#[source] Box<Error>),
-    #[error("ticket board: not removed, {0}")]
-    BoardNotRemoved(#[source] Box<Error>),
-    #[error("skill {name}: {step}: {why}")]
-    Skill {
-        name: String,
-        step: String,
-        why: io::Error,
-    },
-    #[error("Which skill?")]
-    WhichSkill,
-    #[error("Which file?")]
-    WhichFile,
+    #[error(transparent)]
+    Board(#[from] BoardError),
+    #[error(transparent)]
+    Hook(#[from] HookError),
+    #[error(transparent)]
+    Skills(#[from] SkillsError),
 }

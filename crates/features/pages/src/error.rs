@@ -11,6 +11,8 @@ pub enum Error {
     Settings(#[from] prw_settings::Error),
     #[error("{0}")]
     Install(#[from] prw_install::Error),
+    #[error(transparent)]
+    Skills(#[from] prw_install::SkillsError),
     #[error("{0}")]
     Firstrun(#[from] prw_firstrun::Error),
     /// What the core said: the store, the page's memory.

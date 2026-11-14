@@ -7552,6 +7552,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the hotspot by itself, and a dropped hotspot is a pause for the runners. Why: the maintainer, 03:11, "I don't like
   the name - off - for the mode, like what is off?", then "Normal". On backpack's role of switching networks: "if this
   can be done without this mode ok", then "Yes" to [modes-review-6].
+  Then (2026-11-14 04:08): the band writes the two modes in lowercase, normal and away, as the commands do. Why: the
+  maintainer, 04:07, "I hope normal and away will be lowercase".
 - **The week chart's hover line (2026-10-31, 2026-11-02).** While the pointer is over the Usage card's week chart, a
   dashed line runs across the plot at the pointer's height, in the week line's own colour (grey, amber or red), and
   that height's % is written on the axis in the same colour. It reaches the chart's top and bottom edges (103 % above

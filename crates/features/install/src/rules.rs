@@ -4,11 +4,11 @@ use prw_core::claude::{self, ClaudeSettings};
 use prw_core::statedir::StateDir;
 use prw_settings::permissions;
 
-use crate::Error;
+use crate::HookError;
 
 /// How many rules were taken out (`dry`: how many would be); Err says why the file was left alone.
-pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
-    let path = claude::settings_path().ok_or(Error::NoHome)?;
+pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, HookError> {
+    let path = claude::settings_path().ok_or(HookError::NoHome)?;
     let mut settings = claude::read_settings(&path)?;
     let ours: Vec<String> = permissions::rules()
         .iter()
@@ -40,8 +40,8 @@ fn old(rule: &str) -> bool {
 
 /// The old app's rules taken out and prw's put in their place, when you had any (consent was given once: no rule
 /// of yours is added). How many old rules went; Err says why the file was left alone.
-pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, Error> {
-    let path = claude::settings_path().ok_or(Error::NoHome)?;
+pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, HookError> {
+    let path = claude::settings_path().ok_or(HookError::NoHome)?;
     let mut settings = claude::read_settings(&path)?;
     let Some(allow) = settings["permissions"]["allow"].as_array_mut() else {
         return Ok(0);

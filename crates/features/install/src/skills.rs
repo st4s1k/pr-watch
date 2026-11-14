@@ -13,7 +13,7 @@ use prw_core::statedir::StateDir;
 use prw_core::{claude, clock, paths};
 
 use crate::release;
-use crate::Error;
+use crate::SkillsError;
 
 /// The skills once shipped under their plain name, now shipped as `prw-<name>`.
 const PREFIXED: [&str; 11] = [
@@ -56,9 +56,9 @@ enum Link {
 }
 
 /// The error of one step of skill `name`, from the io error it met.
-fn skill(name: &str, step: &str) -> impl Fn(std::io::Error) -> Error {
+fn skill(name: &str, step: &str) -> impl Fn(std::io::Error) -> SkillsError {
     let (name, step) = (name.to_string(), step.to_string());
-    move |why| Error::Skill {
+    move |why| SkillsError::Skill {
         name: name.clone(),
         step: step.clone(),
         why,
@@ -74,16 +74,16 @@ fn base_dir(state_dir: &StateDir, name: &str) -> PathBuf {
 }
 
 /// Where the link of skill `name` is: `~/.claude/skills/<name>`, or the plugin folder for a session-only skill.
-fn link_path(state_dir: &StateDir, name: &str) -> Result<PathBuf, Error> {
+fn link_path(state_dir: &StateDir, name: &str) -> Result<PathBuf, SkillsError> {
     if paths::SESSION_ONLY.contains(&name) {
         return Ok(state_dir.session_skills().join("skills").join(name));
     }
     claude::skills_folder()
         .map(|folder| folder.join(name))
-        .ok_or(Error::NoHome)
+        .ok_or(SkillsError::NoHome)
 }
 
-fn state(state_dir: &StateDir, name: &str) -> Result<Link, Error> {
+fn state(state_dir: &StateDir, name: &str) -> Result<Link, SkillsError> {
     let target = link_path(state_dir, name)?;
     let Ok(meta) = fs::symlink_metadata(&target) else {
         return Ok(Link::Missing);
@@ -150,8 +150,10 @@ fn unlink(at: &Path) -> std::io::Result<()> {
 }
 
 /// `~/.claude/skills/<name>`, a real folder, moved to `~/.claude/skill-backups/<name>-<time>`.
-fn move_aside(name: &str, at: &Path) -> Result<PathBuf, Error> {
-    let backups = claude::folder().ok_or(Error::NoHome)?.join("skill-backups");
+fn move_aside(name: &str, at: &Path) -> Result<PathBuf, SkillsError> {
+    let backups = claude::folder()
+        .ok_or(SkillsError::NoHome)?
+        .join("skill-backups");
     let moved = backups.join(format!(
         "{name}-{}",
         clock::stamp(clock::now()).replace([':', '-', ' '], "")
@@ -167,7 +169,7 @@ fn install_one(
     release: &Path,
     name: &str,
     ask: &Ask,
-) -> Result<String, Error> {
+) -> Result<String, SkillsError> {
     let (at, now) = (link_path(state_dir, name)?, state(state_dir, name)?);
     if matches!(now, Link::Folder) && !ask.force {
         return Ok(format!(
@@ -216,7 +218,7 @@ struct Skill<'a> {
 impl Skill<'_> {
     /// Its copy linked where it is loaded from, when nothing is there yet; the plugin folder written for a
     /// session-only skill.
-    fn link_copy(&self) -> Result<(), Error> {
+    fn link_copy(&self) -> Result<(), SkillsError> {
         let name = self.name;
         let (at, copy) = (
             link_path(self.state_dir, name)?,
@@ -310,7 +312,7 @@ fn retire_one(
     name: &str,
     into: &str,
     dry: bool,
-) -> Result<Option<String>, Error> {
+) -> Result<Option<String>, SkillsError> {
     let at = link_path(state_dir, name)?;
     let copy = copy_dir(state_dir, name);
     let now = state(state_dir, name)?;
@@ -352,7 +354,7 @@ fn retire_one(
 }
 
 /// The summary lines of the retired skills taken out.
-fn retire(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, Error> {
+fn retire(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, SkillsError> {
     let mut lines = Vec::new();
     for (name, into) in RETIRED {
         lines.extend(retire_one(state_dir, name, into, dry)?);
@@ -369,7 +371,7 @@ pub fn carry_prefixed(
     state_dir: &StateDir,
     release: &Path,
     shipped: &[String],
-) -> Result<Vec<String>, Error> {
+) -> Result<Vec<String>, SkillsError> {
     let has = |name: &str| shipped.iter().any(|one| one == name);
     let mut lines = Vec::new();
     for plain in PREFIXED {
@@ -411,7 +413,7 @@ pub fn carry_prefixed(
 }
 
 /// The skills asked for, one line each. An optional skill only when named in `extras`.
-pub fn install(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Error> {
+pub fn install(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, SkillsError> {
     let release = release::folder()?;
     let shipped = names(&release);
     let mut lines = if ask.dry {
@@ -438,14 +440,14 @@ pub fn install(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Error> {
 }
 
 /// An update takes out the retired skills as `install` does: how many went.
-pub fn retire_installed(state_dir: &StateDir) -> Result<usize, Error> {
+pub fn retire_installed(state_dir: &StateDir) -> Result<usize, SkillsError> {
     Ok(retire(state_dir, false)?.len())
 }
 
 /// An update installs each review skill of the release that has no copy and no link yet: how many. A session-only
 /// skill whose copy is there but whose plugin link is not (an install before the plugin folder) is linked. An optional
 /// skill, a folder of your own and a link elsewhere stay as they are.
-pub fn install_new(state_dir: &StateDir, release: &Path) -> Result<usize, Error> {
+pub fn install_new(state_dir: &StateDir, release: &Path) -> Result<usize, SkillsError> {
     let ask = Ask {
         force: false,
         dry: false,

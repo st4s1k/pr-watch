@@ -62,7 +62,7 @@ fn ask<'a>(review: bool, extras: &'a [&'a str]) -> skills::Ask<'a> {
 /// `extra` on or off; the lines of what was done, or why it was not.
 pub fn set(state_dir: &StateDir, extra: Extra, on: bool) -> Result<Vec<String>, Error> {
     match (extra, on) {
-        (Extra::ReviewSkills, true) => skills::install(state_dir, &ask(true, &[])),
+        (Extra::ReviewSkills, true) => Ok(skills::install(state_dir, &ask(true, &[]))?),
         (Extra::ReviewSkills, false) => Ok(skills::remove_links(state_dir, false, Which::Review)),
         (Extra::WaitingPrs, on) => {
             // the hook first: a file Claude Code's settings refuse leaves the switch as it was
@@ -70,7 +70,9 @@ pub fn set(state_dir: &StateDir, extra: Extra, on: bool) -> Result<Vec<String>, 
             Settings::put(state_dir, &["session_list"], json!(on))?;
             Ok(vec![format!("waiting-PRs hook: {}", done.status)])
         }
-        (Extra::TicketWorkflow, true) => skills::install(state_dir, &ask(false, &skills::OPTIONAL)),
+        (Extra::TicketWorkflow, true) => {
+            Ok(skills::install(state_dir, &ask(false, &skills::OPTIONAL))?)
+        }
         (Extra::TicketWorkflow, false) => {
             let mut lines = skills::remove_links(state_dir, false, Which::Optional);
             if board::state() == Board::On {

@@ -1421,29 +1421,40 @@ mod first_run {
 mod install_error_words {
     #[test]
     fn the_install_errors_keep_their_words() {
-        use prw_install::Error;
+        use prw_install::{BoardError, Error, HookError, ReleaseError, SkillsError};
         use std::io;
         use std::path::PathBuf;
         let path = || PathBuf::from("/a/b");
         let gone = || io::Error::other("gone");
         let said = |error: Error| error.to_string();
-        assert_eq!(said(Error::NoHome), "your home folder is not known");
         assert_eq!(
-            said(Error::OwnPlace(gone())),
+            said(HookError::NoHome.into()),
+            "your home folder is not known"
+        );
+        assert_eq!(
+            ReleaseError::OwnPlace(gone()).to_string(),
             "prw's own place is not known: gone"
         );
         assert_eq!(
-            said(Error::NoRelease),
+            HookError::OwnPlace(gone()).to_string(),
+            "prw's own place is not known: gone"
+        );
+        assert_eq!(
+            SkillsError::NoHome.to_string(),
+            "your home folder is not known"
+        );
+        assert_eq!(
+            ReleaseError::NotFound.to_string(),
             "the release's skills are not found: set PRW_RELEASE_DIR"
         );
         assert_eq!(
-            said(Error::File {
+            said(Error::from(SkillsError::File {
                 path: path(),
                 why: gone()
-            }),
+            })),
             "/a/b: gone"
         );
-        assert_eq!(said(Error::from(gone())), "gone");
+        assert_eq!(said(SkillsError::from(gone()).into()), "gone");
         assert_eq!(
             said(Error::NotMade {
                 path: path(),
@@ -1463,7 +1474,7 @@ mod install_error_words {
             "not purging: the state folder is /a/b"
         );
         assert_eq!(
-            said(Error::Misshaped(path())),
+            said(Error::from(HookError::Misshaped(path()))),
             "/a/b has hooks that are not shaped as Claude Code's settings"
         );
         assert_eq!(
@@ -1487,26 +1498,39 @@ mod install_error_words {
             }),
             "config.json is not written: me: not valid"
         );
-        assert_eq!(said(Error::NoClaude), "Claude Code was not found");
-        assert_eq!(said(Error::ClaudeTimedOut), "claude did not answer in time");
-        assert_eq!(said(Error::Said("it said".into())), "it said");
         assert_eq!(
-            said(Error::BoardNotInstalled(Box::new(Error::NoClaude))),
+            said(BoardError::NoClaude.into()),
+            "Claude Code was not found"
+        );
+        assert_eq!(
+            said(BoardError::TimedOut.into()),
+            "claude did not answer in time"
+        );
+        assert_eq!(
+            said(Error::from(BoardError::Said("it said".into()))),
+            "it said"
+        );
+        assert_eq!(
+            said(Error::from(BoardError::NotInstalled(Box::new(
+                BoardError::NoClaude
+            )))),
             "ticket board: not installed, Claude Code was not found"
         );
         assert_eq!(
-            said(Error::BoardNotRemoved(Box::new(Error::ClaudeTimedOut))),
+            said(Error::from(BoardError::NotRemoved(Box::new(
+                BoardError::TimedOut
+            )))),
             "ticket board: not removed, claude did not answer in time"
         );
         assert_eq!(
-            said(Error::Skill {
+            said(Error::from(SkillsError::Skill {
                 name: "prw-x".into(),
                 step: "not linked".into(),
                 why: gone()
-            }),
+            })),
             "skill prw-x: not linked: gone"
         );
-        assert_eq!(said(Error::WhichSkill), "Which skill?");
-        assert_eq!(said(Error::WhichFile), "Which file?");
+        assert_eq!(said(Error::from(SkillsError::WhichSkill)), "Which skill?");
+        assert_eq!(said(Error::from(SkillsError::WhichFile)), "Which file?");
     }
 }

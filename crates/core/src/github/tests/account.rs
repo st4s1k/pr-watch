@@ -1,5 +1,5 @@
 use super::{brief_error, REASON};
-use crate::Error;
+use crate::GithubError as Error;
 
 #[test]
 fn a_long_line_is_cut_inside_its_variant() {

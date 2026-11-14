@@ -17,8 +17,8 @@ pub enum Error {
     #[error("gh cannot run: {0}")]
     GhRun(#[from] std::io::Error),
     /// What gh or GitHub answered through the core.
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Github(#[from] prw_core::GithubError),
     /// What the settings crate answered.
     #[error("{0}")]
     Settings(#[from] prw_settings::Error),

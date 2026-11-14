@@ -19,8 +19,14 @@ pub enum Error {
     #[error("{0}")]
     Stored(String),
     /// What the core said: store::open, the session host, claude's env.
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Start(#[from] prw_core::session::StartError),
+    #[error(transparent)]
+    Client(#[from] prw_core::session::ClientError),
+    #[error(transparent)]
+    Env(#[from] prw_core::session::EnvError),
+    #[error(transparent)]
+    Store(#[from] prw_core::StoreError),
     #[error("{0} is not an event: stop, approval, idle, end, tool, status, prompt")]
     NotAnEvent(String),
     #[error("{}", crate::now::SAY)]

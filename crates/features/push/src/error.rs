@@ -4,8 +4,12 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// What gh or GitHub answered through the core.
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Github(#[from] prw_core::GithubError),
+    #[error(transparent)]
+    Checkouts(#[from] prw_core::CheckoutsError),
+    #[error(transparent)]
+    CoreGit(#[from] prw_core::GitError),
     /// What git said: its last words.
     #[error("{0}")]
     Git(String),

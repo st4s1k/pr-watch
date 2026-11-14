@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn the_ticketboard_errors_keep_their_words() {
     assert_eq!(
-        Error::Core(prw_core::Error::NoGit).to_string(),
+        Error::Git(prw_core::GitError::NoGit).to_string(),
         "git is not installed: PR Watch pushes through it"
     );
     assert_eq!(

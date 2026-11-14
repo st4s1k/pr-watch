@@ -9,8 +9,8 @@ pub enum Error {
     #[error("{0}")]
     Stored(String),
     /// What the core said: opening pr-watch.db.
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Store(#[from] prw_core::StoreError),
     #[error("{} is the home folder or the root, not prw's state folder: nothing is deleted", .0.display())]
     TooWide(PathBuf),
     #[error("it is not a worktree (no .git file)")]

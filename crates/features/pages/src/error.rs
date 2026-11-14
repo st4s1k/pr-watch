@@ -14,8 +14,13 @@ pub enum Error {
     #[error("{0}")]
     Firstrun(#[from] prw_firstrun::Error),
     /// What the core said: the store, the page's memory.
+    #[error(transparent)]
+    Store(#[from] prw_core::StoreError),
+    #[error(transparent)]
+    Open(#[from] prw_core::OpenError),
+    /// A kept row's refusal, with the words it had.
     #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    Stored(String),
     /// What a template said, with the causes under it.
     #[error("{0}")]
     Template(String),
@@ -32,7 +37,7 @@ pub enum Error {
 
 impl From<prw_core::wire::Failure> for Error {
     fn from(failure: prw_core::wire::Failure) -> Self {
-        Self::Core(prw_core::Error::Stored(failure.line))
+        Self::Stored(failure.line)
     }
 }
 

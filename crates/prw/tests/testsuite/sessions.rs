@@ -2538,7 +2538,9 @@ mod sessions_error_words {
         );
         assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
         assert_eq!(
-            said(Error::Core(prw_core::Error::Said("it said".into()))),
+            said(Error::Start(prw_core::session::StartError::Io(
+                std::io::Error::other("it said")
+            ))),
             "it said"
         );
         assert_eq!(

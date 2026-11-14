@@ -66,8 +66,17 @@ fn ask(host: &str, repo: &str, kept: Option<&str>) -> Asked {
             }
         }
         // gh exits 1 on a 304
-        Err(prw_core::Error::NotModified(_)) => Asked::Unchanged,
-        Err(_) => Asked::Unknown,
+        Err(prw_core::GithubError::NotModified(_)) => Asked::Unchanged,
+        Err(
+            prw_core::GithubError::NoGh
+            | prw_core::GithubError::GhTimedOut
+            | prw_core::GithubError::NoNode(_)
+            | prw_core::GithubError::Gone(_)
+            | prw_core::GithubError::Gh(_)
+            | prw_core::GithubError::Garbled { .. }
+            | prw_core::GithubError::NotJson
+            | prw_core::GithubError::Json(_),
+        ) => Asked::Unknown,
     }
 }
 

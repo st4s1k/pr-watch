@@ -48,8 +48,13 @@ pub fn ensure(
         live,
     )
     .map_err(|why| match why {
-        prw_core::Error::Unsaved(_) => Error::Unsaved(why.to_string()),
-        other => Error::Core(other),
+        prw_core::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
+        why @ (prw_core::CheckoutsError::OwnerWorking(_)
+        | prw_core::CheckoutsError::NoCheckout(_)
+        | prw_core::CheckoutsError::Clash(_)
+        | prw_core::CheckoutsError::NotRemoved { .. }
+        | prw_core::CheckoutsError::NotMade { .. }
+        | prw_core::CheckoutsError::Git(_)) => Error::Checkouts(why),
     })
 }
 

@@ -4,9 +4,8 @@
 use rusqlite::{params, OptionalExtension, Row};
 use serde_json::{json, Value};
 
-use crate::clock;
-use crate::error::Error;
 use crate::store::{self, Connection};
+use crate::{clock, ChatError};
 
 pub const ENDED: &str = "ended";
 /// The two uses of the chat part, as a chat's `spec` names them.
@@ -94,7 +93,7 @@ impl Chat {
         spec: &str,
         args: &Value,
         now: i64,
-    ) -> Result<Chat, Error> {
+    ) -> Result<Chat, ChatError> {
         if let Some(chat) = Self::find_open(conn, spec, args) {
             return Ok(chat);
         }
@@ -106,7 +105,7 @@ impl Chat {
         )
         ?;
         tx.commit()?;
-        Self::get(conn, &id).ok_or(Error::ChatNotKept)
+        Self::get(conn, &id).ok_or(ChatError::ChatNotKept)
     }
 
     /// The chat's session and state (and hold) changed.
@@ -116,7 +115,7 @@ impl Chat {
         session: Option<&str>,
         state: &str,
         hold: &str,
-    ) -> Result<(), Error> {
+    ) -> Result<(), ChatError> {
         let tx = store::write(conn)?;
         tx.execute(
             "UPDATE chats SET session = COALESCE(?2, session), state = ?3, hold = ?4 WHERE id = ?1",
@@ -126,7 +125,7 @@ impl Chat {
     }
 
     /// The seen mark raised to message `n`: never past the last message, never lower.
-    pub fn see(conn: &mut Connection, id: &str, n: i64) -> Result<i64, Error> {
+    pub fn see(conn: &mut Connection, id: &str, n: i64) -> Result<i64, ChatError> {
         let last = Self::last_n(conn, id);
         let tx = store::write(conn)?;
         tx.execute(
@@ -172,7 +171,7 @@ impl Chat {
         text: &str,
         fields: &Value,
         now: i64,
-    ) -> Result<i64, Error> {
+    ) -> Result<i64, ChatError> {
         let tx = store::write(conn)?;
         if kind == "working" {
             tx.execute(
@@ -245,9 +244,9 @@ impl Chat {
     }
 }
 
-fn new_id() -> Result<String, Error> {
+fn new_id() -> Result<String, ChatError> {
     let mut bytes = [0u8; 4];
-    getrandom::fill(&mut bytes).map_err(Error::ChatId)?;
+    getrandom::fill(&mut bytes).map_err(ChatError::ChatId)?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 

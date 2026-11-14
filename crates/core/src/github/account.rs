@@ -1,7 +1,7 @@
 //! What GitHub says of an account and its repos on one host: who `gh` posts as, whether it can read a repo, where you
 //! worked, and every repo you can see. The reasons are cut to one short line, for a settings screen.
 use crate::reach::Reach;
-use crate::Error;
+use crate::GithubError;
 
 /// The longest reason these reads give.
 const REASON: usize = 160;
@@ -12,13 +12,17 @@ pub(super) fn brief(why: String) -> String {
 }
 
 /// `error` with the line it carries cut to `REASON` characters: the variant stays what gh's answer was.
-pub(super) fn brief_error(error: Error) -> Error {
+pub(super) fn brief_error(error: GithubError) -> GithubError {
     match error {
-        Error::NoNode(line) => Error::NoNode(brief(line)),
-        Error::Gone(line) => Error::Gone(brief(line)),
-        Error::NotModified(line) => Error::NotModified(brief(line)),
-        Error::Gh(line) => Error::Gh(brief(line)),
-        other => other,
+        GithubError::NoNode(line) => GithubError::NoNode(brief(line)),
+        GithubError::Gone(line) => GithubError::Gone(brief(line)),
+        GithubError::NotModified(line) => GithubError::NotModified(brief(line)),
+        GithubError::Gh(line) => GithubError::Gh(brief(line)),
+        other @ (GithubError::NoGh
+        | GithubError::GhTimedOut
+        | GithubError::Garbled { .. }
+        | GithubError::NotJson
+        | GithubError::Json(_)) => other,
     }
 }
 

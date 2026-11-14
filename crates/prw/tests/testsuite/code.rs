@@ -1267,6 +1267,27 @@ mod nothing_real {
         assert!(!alive(pid), "pr-watch-session {pid} outlived its test");
     }
 
+    /// A host outlives its `prw host`, so launchd becomes its parent; the dev watchdog kills such an orphan when its
+    /// folder is under the work folders (the crate folder a test runs in). The host stays in the sandbox's folder.
+    #[cfg(unix)]
+    #[test]
+    fn a_session_host_runs_in_its_sandboxs_folder() {
+        let s = Sandbox::new(PRW);
+        let tty = s.fake("fake-tty");
+        let started = s.prw(&["host", "t1", "--", tty.to_str().unwrap()]);
+        assert_eq!(started.code, 0, "{}", started.err);
+        let listed = s.prw(&["sessions", "--json"]).json();
+        let pid = listed["sessions"][0]["pid"].as_u64().expect("a pid");
+        let cwd = Command::new("lsof")
+            .args(["-a", "-p", &pid.to_string(), "-d", "cwd", "-Fn"])
+            .output()
+            .expect("lsof runs");
+        let text = String::from_utf8_lossy(&cwd.stdout);
+        let folder = text.lines().find_map(|line| line.strip_prefix('n'));
+        let root = std::fs::canonicalize(s.root()).expect("the sandbox's folder");
+        assert_eq!(folder, Some(root.to_str().unwrap()), "{text}");
+    }
+
     #[cfg(unix)]
     fn alive(pid: u64) -> bool {
         Command::new("kill")

@@ -216,7 +216,9 @@ impl Sandbox {
         &self.root
     }
 
-    /// The command for `program` with the sandbox's environment and nothing of the real one that matters.
+    /// The command for `program` with the sandbox's environment and nothing of the real one that matters. It runs in
+    /// the sandbox's folder: a session host outlives its `prw host` (its parent is then launchd), and the dev
+    /// watchdog kills such orphans whose folder is under the work folders, as the test's crate folder is.
     pub fn command(&self, program: &Path) -> Command {
         let mut command = Command::new(program);
         let path = env::join_paths(
@@ -225,6 +227,7 @@ impl Sandbox {
         )
         .expect("a PATH");
         command
+            .current_dir(&self.root)
             .env("PATH", path)
             .env("HOME", self.home())
             .env("USERPROFILE", self.home())

@@ -20,6 +20,7 @@ use serde_json::Value;
 
 use crate::holds::Hold;
 use crate::hung::Hung;
+use crate::lockbody::LockBody;
 use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
@@ -274,7 +275,7 @@ impl PlanLimit {
             error.detail = Some(said.into());
             error.fix_hint = Some(format!(
                 "Reviews go on by themselves after {}.",
-                crate::lockbody::utc_time(reset)
+                LockBody::utc_time(reset)
             ));
             prw_errors::report(state_dir, &error);
         }

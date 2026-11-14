@@ -18,24 +18,24 @@ fn mark(head: &str, seen: &[&str]) -> Mark {
 #[test]
 fn a_thread_resolved_on_the_same_head_is_wrong_once() {
     let now = [resolved("a"), resolved("b")];
-    let first = resolved_unchanged(&mark("h1", &[]), "h1", &now);
+    let first = Wrongs::resolved_unchanged(&mark("h1", &[]), "h1", &now);
     assert_eq!(first.len(), 2);
-    let second = resolved_unchanged(&mark("h1", &["a", "b"]), "h1", &now);
+    let second = Wrongs::resolved_unchanged(&mark("h1", &["a", "b"]), "h1", &now);
     assert!(second.is_empty(), "a second pass over it adds none");
 }
 
 #[test]
 fn a_thread_resolved_after_a_new_head_or_before_any_pass_is_not_wrong() {
     let now = [resolved("a")];
-    assert!(resolved_unchanged(&mark("h1", &[]), "h2", &now).is_empty());
-    assert!(resolved_unchanged(&mark("", &[]), "h2", &now).is_empty());
+    assert!(Wrongs::resolved_unchanged(&mark("h1", &[]), "h2", &now).is_empty());
+    assert!(Wrongs::resolved_unchanged(&mark("", &[]), "h2", &now).is_empty());
 }
 
 #[test]
 fn the_seed_takes_each_withdrawn_note_with_its_pr() {
     assert_eq!(
-        pr_named("- `minimumAge` null: finding 2 of PR 233, withdrawn by the author"),
+        Wrongs::pr_named("- `minimumAge` null: finding 2 of PR 233, withdrawn by the author"),
         "233"
     );
-    assert_eq!(pr_named("- Finding 1 withdrawn by the author"), "");
+    assert_eq!(Wrongs::pr_named("- Finding 1 withdrawn by the author"), "");
 }

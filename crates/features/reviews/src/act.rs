@@ -25,10 +25,15 @@ use crate::netcut::NetCut;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
+use crate::refschange::RefsChange;
 use crate::rules::Rules;
+use crate::session::SessionWords;
+use crate::short::Kind;
 use crate::start::Start;
+use crate::textpass::TextPass;
+use crate::ticketprint::TicketPrint;
 use crate::view::View;
-use crate::{level, refschange, short, shortlook, start, textpass, ticketprint};
+use crate::{level, start};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
@@ -44,13 +49,13 @@ impl Act {
         let (state_dir, offline) = (round.state_dir, round.offline());
         let ctx = &mut Ctx::of(round);
         Self::lacking(state_dir);
-        crate::session::sweep(ctx, state_dir);
+        SessionWords::sweep(ctx, state_dir);
         let done = Close::run(ctx, state_dir)
             .and_then(|()| Self::settle(ctx, state_dir))
-            .and_then(|()| ticketprint::watch(ctx, state_dir))
-            .and_then(|()| refschange::watch(ctx, state_dir))
-            .and_then(|()| textpass::watch(ctx))
-            .and_then(|()| shortlook::run(ctx, state_dir))
+            .and_then(|()| TicketPrint::watch(ctx, state_dir))
+            .and_then(|()| RefsChange::watch(ctx, state_dir))
+            .and_then(|()| TextPass::watch(ctx))
+            .and_then(|()| Kind::look(ctx, state_dir))
             .and_then(|()| Self::discover(ctx, state_dir))
             .and_then(|()| Start::next(ctx, state_dir))
             .and_then(|()| {
@@ -152,10 +157,9 @@ impl Act {
             let asked = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
             let retry = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
             let wanted = Self::reviewable(ctx, &key)
-                && match short::of(ctx.conn, &key) {
+                && match Kind::of(ctx.conn, &key) {
                     Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
-                        short::wanted(state_dir, &rules, (kind, &picture)).as_deref()
-                            == Some(due.as_str())
+                        kind.wanted(state_dir, &rules, &picture).as_deref() == Some(due.as_str())
                     }),
                     None => asked || retry || Self::by_itself(ctx, state_dir, &rules, &key),
                 };
@@ -202,9 +206,9 @@ impl Act {
 
     /// A mark is set: the ticket, a reference file or the title or description changed since the last pass.
     fn text_or_sources_changed(ctx: &Ctx, key: &str) -> bool {
-        ticketprint::marked(ctx.conn, key).is_some()
-            || refschange::marked(ctx.conn, key).is_some()
-            || textpass::marked(ctx.conn, key).is_some()
+        TicketPrint::marked(ctx.conn, key).is_some()
+            || RefsChange::marked(ctx.conn, key).is_some()
+            || TextPass::marked(ctx.conn, key).is_some()
     }
 
     /// A PR with a head not reviewed gets a pass by itself, if Auto review is on for its repo and it is not over the size

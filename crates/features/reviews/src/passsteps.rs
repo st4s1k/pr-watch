@@ -105,61 +105,63 @@ impl Pass<'_> {
             (Ending::Finished { last, comments }, _) => self.finished(step, *last, *comments),
         }
     }
-}
 
-/// The six steps: {name, what, state, why, actions}; a done or working step counts the tool calls made in it.
-pub fn steps(pass: &Pass, rows: &[Done], ending: &Ending) -> Vec<Value> {
-    let by_step = pass.rows_by_step(rows);
-    (1..=6)
-        .map(|step| {
-            let (state, why) = pass.state(step, ending);
-            let count = by_step[step - 1].len();
-            let actions = (["done", "working"].contains(&state) && count > 0).then_some(count);
-            json!({"name": STEPS[step - 1], "what": WHAT[step - 1], "state": state, "why": why, "actions": actions})
-        })
-        .collect()
-}
-
-/// The one line a finished pass folds to: "all 6 steps done", "4 steps done, 2 skipped", or "stopped".
-pub fn title(steps: &[Value], ending: &Ending) -> String {
-    if matches!(ending, Ending::Stopped) {
-        return "stopped".into();
+    /// The six steps: {name, what, state, why, actions}; a done or working step counts the tool calls made in it.
+    pub fn steps(&self, rows: &[Done], ending: &Ending) -> Vec<Value> {
+        let by_step = self.rows_by_step(rows);
+        (1..=6)
+            .map(|step| {
+                let (state, why) = self.state(step, ending);
+                let count = by_step[step - 1].len();
+                let actions = (["done", "working"].contains(&state) && count > 0).then_some(count);
+                json!({"name": STEPS[step - 1], "what": WHAT[step - 1], "state": state, "why": why, "actions": actions})
+            })
+            .collect()
     }
-    let skipped = steps
-        .iter()
-        .filter(|step| step["state"] == "skipped")
-        .count();
-    let done = steps.len() - skipped;
-    match (skipped, done) {
-        (0, _) => format!("all {done} steps done"),
-        (_, 1) => format!("1 step done, {skipped} skipped"),
-        _ => format!("{done} steps done, {skipped} skipped"),
-    }
-}
 
-/// Every row of the pass, step by step: [step, what, why, ×, kind]; a repeat is merged where it first ran.
-pub fn did(pass: &Pass, rows: &[Done]) -> Vec<Value> {
-    let mut listed = Vec::new();
-    for (step, rows) in pass.rows_by_step(rows).iter().enumerate() {
-        let mut merged: Vec<(&Done, usize)> = Vec::new();
-        for row in rows {
-            match merged
-                .iter_mut()
-                .find(|(one, _)| (&one.what, &one.why) == (&row.what, &row.why))
-            {
-                Some((_, count)) => *count += 1,
-                None => merged.push((row, 1)),
+    /// Every row of the pass, step by step: [step, what, why, ×, kind]; a repeat is merged where it first ran.
+    pub fn did(&self, rows: &[Done]) -> Vec<Value> {
+        let mut listed = Vec::new();
+        for (step, rows) in self.rows_by_step(rows).iter().enumerate() {
+            let mut merged: Vec<(&Done, usize)> = Vec::new();
+            for row in rows {
+                match merged
+                    .iter_mut()
+                    .find(|(one, _)| (&one.what, &one.why) == (&row.what, &row.why))
+                {
+                    Some((_, count)) => *count += 1,
+                    None => merged.push((row, 1)),
+                }
             }
+            listed.extend(merged.into_iter().map(|(row, count)| {
+                json!([
+                    STEPS[step],
+                    row.what,
+                    row.why,
+                    count,
+                    if row.book { "bookkeeping" } else { "" }
+                ])
+            }));
         }
-        listed.extend(merged.into_iter().map(|(row, count)| {
-            json!([
-                STEPS[step],
-                row.what,
-                row.why,
-                count,
-                if row.book { "bookkeeping" } else { "" }
-            ])
-        }));
+        listed
     }
-    listed
+}
+
+impl Ending {
+    /// The one line a finished pass folds to: "all 6 steps done", "4 steps done, 2 skipped", or "stopped".
+    pub fn title(&self, steps: &[Value]) -> String {
+        if matches!(self, Ending::Stopped) {
+            return "stopped".into();
+        }
+        let skipped = steps
+            .iter()
+            .filter(|step| step["state"] == "skipped")
+            .count();
+        let done = steps.len() - skipped;
+        match (skipped, done) {
+            (0, _) => format!("all {done} steps done"),
+            (_, 1) => format!("1 step done, {skipped} skipped"),
+            _ => format!("{done} steps done, {skipped} skipped"),
+        }
+    }
 }

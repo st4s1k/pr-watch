@@ -19,6 +19,7 @@ use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::rules::Rules;
 use crate::rules::{self, QUEUES};
+use crate::short::Kind;
 use crate::start::Start;
 use crate::start::MINE;
 
@@ -112,7 +113,7 @@ impl View {
 
     /// A short pass is no review: its queued note carries its kind (`checks`, `conflict`), as the page reads it.
     fn with_short(ctx: &Ctx, key: &str, mut note: Value) -> Value {
-        if let Some((kind, _)) = crate::short::of(ctx.conn, key) {
+        if let Some((kind, _)) = Kind::of(ctx.conn, key) {
             note[kind.key] = json!(true);
         }
         note
@@ -183,7 +184,7 @@ impl View {
                     "startedAt": since, "since": since, "byHand": review.by_hand(ctx)?,
                     "goesOnNext": review.goes_on_next(ctx)?, "held": held, "holds": all,
                 });
-                if let Some((kind, _)) = crate::short::of(ctx.conn, &key) {
+                if let Some((kind, _)) = Kind::of(ctx.conn, &key) {
                     phase[kind.key] = json!(true);
                 }
                 if paused {

@@ -21,7 +21,7 @@ pub async fn button(app: &App, button: ReviewButton<'_>) -> Response {
         ReviewButton::QuietMove(pr) => Press::quiet(ctx, dir, &pr, false),
         ReviewButton::QuietBack(pr) => Press::quiet(ctx, dir, &pr, true),
         ReviewButton::MarkFinding { pr, id, mark, why } => {
-            prw_reviews::mark::finding(ctx, dir, &pr, id, mark, why)
+            prw_reviews::Found::mark(ctx, dir, &pr, id, mark, why)
         }
         ReviewButton::Stop(pr) => Press::stop(ctx, dir, &pr),
         ReviewButton::Close(pr) => Press::close(ctx, dir, &pr),

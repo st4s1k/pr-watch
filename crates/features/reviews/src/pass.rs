@@ -18,7 +18,8 @@ use crate::act::Act;
 use crate::closes::Close;
 use crate::oldguard::OldGuard;
 use crate::plan::PlanLimit;
-use crate::runs::{self, Ended, How};
+use crate::runs::{Ended, How, Runs};
+use crate::wrongs::Wrongs;
 
 pub use prw_pr::engine::PASS;
 pub(crate) const END: &str = "review-end";
@@ -131,7 +132,7 @@ impl<'a> ReviewPass<'a> {
         let before = keep::note_get(ctx.conn, PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
             .unwrap_or_default();
-        for one in crate::wrongs::resolved_unchanged(&before, &head, &picture.resolved) {
+        for one in Wrongs::resolved_unchanged(&before, &head, &picture.resolved) {
             crate::wrongs::Wrong {
                 pr: key,
                 head: &head,
@@ -253,13 +254,13 @@ impl ReviewPass<'_> {
 
     /// The run the pass was: finished with the comments it posted, or stopped when it was ended early.
     pub(crate) fn keep_run(&self, ctx: &mut Ctx, end: &End) {
-        let findings = runs::posted(ctx.conn, self.key()).unwrap_or_default();
+        let findings = Runs::posted(ctx.conn, self.key()).unwrap_or_default();
         let how = if end.no_mark {
             How::Stopped
         } else {
             How::Finished { findings }
         };
-        let _ = runs::end(
+        let _ = Runs::end(
             ctx,
             self.key(),
             &Ended {
@@ -296,7 +297,7 @@ impl ReviewPass<'_> {
             self.advance(ctx, PassEvent::Done, Who::Session(session))?;
             self.ended_on(ctx, head)?;
             Close::pass_ended(ctx, self.key())?;
-            let word = if runs::posted(ctx.conn, self.key())? > 0 {
+            let word = if Runs::posted(ctx.conn, self.key())? > 0 {
                 "findings"
             } else {
                 "nothing"

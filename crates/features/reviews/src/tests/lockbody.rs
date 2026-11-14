@@ -13,7 +13,7 @@ fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_sk
         at: MOMENT,
         goes_on: None,
     };
-    let body = stopped(3, &ended, &Plan::default(), &[]);
+    let body = LockBody::stopped(3, &ended, &Plan::default(), &[]);
     assert!(body.contains("**Ticket** · skipped (no ticket)."), "{body}");
     assert!(body.contains("**Lock** · holds"), "{body}");
     assert!(body.contains("**Code** · reads"), "{body}");
@@ -33,7 +33,7 @@ fn the_progress_line_shows_a_detail_and_a_wait_as_plain_text() {
         skips: &[],
         minutes: 2,
     };
-    let body = running(&pass, &Plan::default(), &[], MOMENT);
+    let body = LockBody::running(&pass, &Plan::default(), &[], MOMENT);
     assert!(
         body.contains("reading @\u{2060}Transactional on List&lt;Order&gt;"),
         "{body}"
@@ -76,24 +76,24 @@ fn a_running_lock_opens_how_this_review_works_and_keeps_what_it_checks_closed() 
         skips: &[],
         minutes: 2,
     };
-    let body = running(&pass, &limited(), &[], MOMENT);
+    let body = LockBody::running(&pass, &limited(), &[], MOMENT);
     assert!(body.contains(CHECKED_SHUT), "{body}");
     assert!(body.contains(HOW_OPEN), "{body}");
 }
 
 #[test]
 fn a_finished_lock_with_a_checked_list_opens_it_and_closes_how_this_review_works() {
-    let body = finished(&ended_at(&[]), &limited(), &[]);
+    let body = LockBody::finished(&ended_at(&[]), &limited(), &[]);
     assert!(body.contains(CHECKED_OPEN), "{body}");
     assert!(body.contains(HOW_SHUT), "{body}");
-    let body = stopped(3, &ended_at(&[]), &limited(), &[]);
+    let body = LockBody::stopped(3, &ended_at(&[]), &limited(), &[]);
     assert!(body.contains(CHECKED_OPEN), "{body}");
     assert!(body.contains(HOW_SHUT), "{body}");
 }
 
 #[test]
 fn a_finished_lock_with_nothing_checked_has_no_fold_and_leaves_how_this_review_works_open() {
-    let body = finished(&ended_at(&[]), &Plan::default(), &[]);
+    let body = LockBody::finished(&ended_at(&[]), &Plan::default(), &[]);
     assert!(!body.contains("What the review"), "{body}");
     assert!(body.contains(HOW_OPEN), "{body}");
 }
@@ -145,12 +145,12 @@ fn no_lock_body_holds_a_macro_github_refuses() {
     };
     let plan = Plan::default();
     let bodies = [
-        running(&pass(1, "", &[]), &plan, &[], MOMENT),
-        running(&pass(3, "", &[]), &plan, &repos, MOMENT),
-        running(&pass(2, "the ticket", &[]), &plan, &repos, MOMENT),
-        running(&pass(3, "", &skipped), &plan, &repos, MOMENT),
-        finished(&ended, &plan, &repos),
-        stopped(3, &ended, &plan, &repos),
+        LockBody::running(&pass(1, "", &[]), &plan, &[], MOMENT),
+        LockBody::running(&pass(3, "", &[]), &plan, &repos, MOMENT),
+        LockBody::running(&pass(2, "the ticket", &[]), &plan, &repos, MOMENT),
+        LockBody::running(&pass(3, "", &skipped), &plan, &repos, MOMENT),
+        LockBody::finished(&ended, &plan, &repos),
+        LockBody::stopped(3, &ended, &plan, &repos),
     ];
     for body in bodies {
         for macro_name in REFUSED {
@@ -164,15 +164,136 @@ fn no_lock_body_holds_a_macro_github_refuses() {
 
 #[test]
 fn its_times_say_utc_first_and_the_zone_after() {
-    assert_eq!(zoned(MOMENT, 3 * 3600), "04:00 UTC (07:00 GMT+3)");
+    assert_eq!(LockBody::zoned(MOMENT, 3 * 3600), "04:00 UTC (07:00 GMT+3)");
     assert_eq!(
-        zoned(MOMENT, -(5 * 3600 + 1800)),
+        LockBody::zoned(MOMENT, -(5 * 3600 + 1800)),
         "04:00 UTC (22:30 GMT-5:30)",
         "a half hour zone, across midnight"
     );
     assert_eq!(
-        zoned(MOMENT, 0),
+        LockBody::zoned(MOMENT, 0),
         "04:00 UTC",
         "UTC alone when the zone is UTC"
+    );
+}
+
+fn all(state: &'static str) -> Vec<(&'static str, Option<&'static str>)> {
+    vec![(state, None); STEPS.len()]
+}
+
+fn source(name: &str, sha: &str, error: Option<&str>) -> Source {
+    Source {
+        name: name.into(),
+        kind: Kind::Git,
+        sha: sha.into(),
+        error: error.map(str::to_string),
+        web: None,
+    }
+}
+
+#[test]
+fn an_item_says_each_step() {
+    let mut states = all("next");
+    states[1] = ("skipped", Some("no ticket"));
+    let said = LockBody::how(&states, &[], true);
+    assert!(said.starts_with(
+        "<details open><summary><b>How this review works</b></summary>\n\n1. **Lock** · holds"
+    ));
+    assert!(said.ends_with("</details>"), "{said}");
+    assert!(
+        said.contains("\n2. **Ticket** · skipped (no ticket).\n"),
+        "{said}"
+    );
+    assert!(said.contains("\n3. **Code** · reads"), "{said}");
+    assert!(
+            said.contains(
+                "\n6. **Verdict** · gives its verdict, says what it did not check, and takes the lock off.\n"
+            ),
+            "{said}"
+        );
+    assert!(!said.contains('$'), "no math: {said}");
+}
+
+#[test]
+fn a_skipped_step_with_no_reason_still_says_skipped() {
+    let mut states = all("next");
+    states[4] = ("skipped", None);
+    assert!(LockBody::how(&states, &[], true).contains("5. **Comments** · skipped."));
+}
+
+fn on_github(mut repo: Source) -> Source {
+    repo.web = Some("https://github.com/o/r".into());
+    repo
+}
+
+#[test]
+fn ticket_lines_show_only_when_ticket_ran() {
+    let full = |sha: &str| format!("{sha}{}", "0".repeat(40 - sha.len()));
+    let repos = [
+        on_github(source("architecture", &full("a1b2c3d"), None)),
+        source("platform library", &full("4e5f6a7"), None),
+    ];
+    let mut states = all("next");
+    states[1] = ("done", None);
+    let said = LockBody::how(&states, &repos, true);
+    let list = said.split("\n\n").nth(1).unwrap();
+    assert_eq!(
+            list.split("\n3. ").next().unwrap().split("\n2. ").nth(1).unwrap(),
+            format!(
+                "**Ticket** · {}\n   {READS}\n   Reference repos, at their latest main:\n   - architecture at [a1b2c3d](https://github.com/o/r/commit/{})\n   - platform library at 4e5f6a7",
+                HOW[1],
+                full("a1b2c3d")
+            )
+        );
+    for state in ["next", "skipped"] {
+        states[1] = (state, None);
+        let said = LockBody::how(&states, &repos, true);
+        assert!(!said.contains("Reads decision records"), "{state}: {said}");
+        assert!(!said.contains("Reference repos"), "{state}: {said}");
+    }
+    for state in ["now", "waits"] {
+        states[1] = (state, None);
+        assert!(LockBody::how(&states, &repos, true).contains("Reads decision records"));
+    }
+    states[1] = ("done", None);
+    assert!(LockBody::how(&states, &[], true).contains("No reference repos set"));
+}
+
+#[test]
+fn a_docs_folder_says_docs_and_its_hash_with_no_link() {
+    let docs = Source {
+        kind: Kind::Docs,
+        web: Some("https://github.com/o/r".into()),
+        ..source("team-notes", "3fa91c2000000000", None)
+    };
+    let repos = [on_github(source("architecture", "a1b2c3d0000", None)), docs];
+    let mut states = all("next");
+    states[1] = ("done", None);
+    let said = LockBody::how(&states, &repos, true);
+    assert!(
+            said.contains("\n   - architecture at [a1b2c3d](https://github.com/o/r/commit/a1b2c3d0000)\n   - team-notes docs 3fa91c2"),
+            "{said}"
+        );
+    assert!(!said.contains("3fa91c2]("), "no link: {said}");
+}
+
+#[test]
+fn a_failed_fetch_is_one_list_line_with_its_words() {
+    let failed = [
+        on_github(source(
+            "architecture",
+            &"a1b2c3d".repeat(6)[..40],
+            Some("no access to origin"),
+        )),
+        source("platform library", "", Some("x")),
+        source("tools", "", None),
+    ];
+    let mut states = all("next");
+    states[1] = ("done", None);
+    let said = LockBody::how(&states, &failed, true);
+    assert!(said.contains("\n   - architecture not fetched (no access to origin), reads [a1b2c3d](https://github.com/o/r/commit/a1b2c3d"), "{said}");
+    assert!(
+        said.contains("\n   - platform library not fetched (x)\n   - tools not fetched\n"),
+        "{said}"
     );
 }

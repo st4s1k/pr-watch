@@ -588,6 +588,7 @@ mod gallery {
     use std::fs;
     use std::path::{Path, PathBuf};
 
+    use crate::pages::gallery::{report, Seen, WIDTHS};
     use common::server::Server;
     use common::PRW;
     use regex::Regex;
@@ -597,14 +598,14 @@ mod gallery {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    /// The page check of every drawn part (`.gdraw`): a cut text, a colour under 4.5 against the one under it (3 for bold
+    /// The page check of every drawn part (`.gdraw`): a cut text, sideways or downwards, a colour under 4.5 against the one under it (3 for bold
     /// text from 18.66 px, as WCAG's large text), the first solid background with each see-through one laid over it. A
     /// moved box (a transform) is measured where it sits, a drawn line (empty, aria-hidden, out of the flow) is left out,
-    /// a text cut with "…" on purpose is not a cut. A control that is off is asked no contrast.
+    /// a text cut with "…" or a line clamp on purpose, or a fold, is not a cut. A scroller is not cut downwards, and a box is cut only by what is in its flow (an absolute or fixed descendant, a menu, may spill). A control that is off is asked no contrast.
     const PROBLEMS: &str = r#"
   const scope = '.gdraw';
   const unmoved = document.head.appendChild(document.createElement('style'));
-  unmoved.textContent = scope + ' * { transform: none !important; } ' + scope + ' [data-unmeasured] { display: none !important; }';
+  unmoved.textContent = scope + ' * { transform: none !important; } ' + scope + ' [data-unmeasured], ' + scope + ' [data-floating] { display: none !important; }';
   const lines = [...document.querySelectorAll(scope + ' *')].filter(el => el.matches('[aria-hidden="true"]:empty') && getComputedStyle(el).position === 'absolute');
   lines.forEach(el => { el.dataset.unmeasured = ''; });
   const found = [...document.querySelectorAll('.gerror')].map(el => 'error: ' + el.textContent.trim().slice(0, 120));
@@ -628,6 +629,13 @@ for (const draw of document.querySelectorAll(scope)) {
     const style = getComputedStyle(el);
     if (style.display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== 'ellipsis')
       found.push(where + ': cut: ' + named(el));
+    if (style.display !== 'inline' && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1 && !/auto|scroll/.test(style.overflowY) && (style.webkitLineClamp || 'none') === 'none' && !el.matches('[data-fold].fold')) {
+      const floating = [...el.querySelectorAll('*')].filter(c => /absolute|fixed/.test(getComputedStyle(c).position));
+      floating.forEach(c => { c.dataset.floating = ''; });
+      const cut = el.scrollHeight > el.clientHeight + 1;
+      floating.forEach(c => { delete c.dataset.floating; });
+      if (cut) found.push(where + ': cut downwards: ' + named(el));
+    }
     const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (!text || style.visibility === 'hidden' || el.disabled) continue;
     const [a, b] = [lum(rgb(style.color)), lum(under(el))].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
@@ -636,7 +644,7 @@ for (const draw of document.querySelectorAll(scope)) {
   }
 }
   } finally { unmoved.remove(); lines.forEach(el => { delete el.dataset.unmeasured; }); }
-  return {cells: document.querySelectorAll(scope).length, errors: window.__errors || [], found};
+  return {width: window.innerWidth, cells: document.querySelectorAll(scope).length, errors: window.__errors || [], found};
 "#;
 
     /// Before a theme is painted: no transition or animation, or the colours are read half-way from the theme the page loaded in.
@@ -691,38 +699,41 @@ for (const draw of document.querySelectorAll(scope)) {
         let s = Sandbox::new(PRW);
         s.config(r#"{"title": "Test"}"#);
         let server = Server::start(&s, &[]);
-        // a problem is named once, with the themes that show it
-        let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for theme in themes() {
-            // the page is a local file, so its own address has no ?theme=: the script paints the theme as the page does
-            let answer = common::browser::run_with(
-                &chrome,
-                &server,
-                "/gallery",
-                1240,
-                &format!("{STILL}applyTheme('{theme}');{PROBLEMS}"),
-            );
-            if answer["cells"].as_u64().unwrap_or(0) == 0 {
-                found
-                    .entry("no part drawn".into())
-                    .or_default()
-                    .push(theme.clone());
-            }
-            let said = |key: &str| answer[key].as_array().cloned().unwrap_or_default();
-            for problem in said("errors").into_iter().chain(said("found")) {
-                let text = problem
-                    .as_str()
-                    .map_or_else(|| problem.to_string(), String::from);
-                let themes = found.entry(text).or_default();
-                if !themes.contains(&theme) {
-                    themes.push(theme.clone());
+        // a problem is named once, with the themes and widths that show it
+        let mut found: BTreeMap<String, Seen> = BTreeMap::new();
+        let mut note = |text: String, theme: &str, width: u32| {
+            let seen = found.entry(text).or_default();
+            seen.themes.insert(theme.to_string());
+            seen.widths.insert(width);
+        };
+        for width in WIDTHS {
+            for theme in themes() {
+                // the page is a local file, so its own address has no ?theme=: the script paints the theme as the page does
+                let answer = common::browser::run_with(
+                    &chrome,
+                    &server,
+                    "/gallery",
+                    width,
+                    &format!("{STILL}applyTheme('{theme}');{PROBLEMS}"),
+                );
+                assert_eq!(
+                    answer["width"].as_u64(),
+                    Some(u64::from(width)),
+                    "the page was not drawn {width} px wide in {theme}"
+                );
+                if answer["cells"].as_u64().unwrap_or(0) == 0 {
+                    note("no part drawn".into(), &theme, width);
+                }
+                let said = |key: &str| answer[key].as_array().cloned().unwrap_or_default();
+                for problem in said("errors").into_iter().chain(said("found")) {
+                    let text = problem
+                        .as_str()
+                        .map_or_else(|| problem.to_string(), String::from);
+                    note(text, &theme, width);
                 }
             }
         }
-        let lines: Vec<String> = found
-            .iter()
-            .map(|(problem, themes)| format!("{problem} [{} themes]", themes.len()))
-            .collect();
+        let lines = report(&found);
         assert!(
             found.is_empty(),
             "{} problems:\n{}",

@@ -2,14 +2,15 @@
    subtask in two lines (values from mockups/subtask-rows/noexpand/extra.css, the "no expand" sections, v2 and v3): key,
    title, status, buttons; then where it is. The columns are the list's (a subgrid), each as wide as its widest content, so a status fits its text and a line with no button takes no width.
    A subtask's own button (Resume, Start) is a column of its own at the far right, after the status; a Jira move's Move and Not now sit in the second row, at the right edge. The status by its kind, a
-   dot before it and the kind's colour (view.py TONES; mockups/ticket-colors, C). A box never opens: the hover is the
+   dot before it and the kind's colour (the tone words of crates/features/tickets/src/view.rs; mockups/ticket-colors, C). A box never opens: the hover is the
    wash, a picked one (.chosen) the blue tint, as a ticket row's (ui/mytickets/). Under 420 px (a phone), the status and
    where it is go under the title; the card of the app's left column (about 550 px) keeps the one row, the title cut. Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest
    macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .s2cnt { font-weight: 400; }
+  .tksubs { margin-right: calc(-1 * var(--space-s)); }   /* the rows' wash reaches 8 px into the card's padding on the right: only the part's own box reaches out, so no box inside it overflows */
   .s2list { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content; column-gap: var(--fold-gap);
-    margin: 0 calc(-1 * var(--space-s)); }   /* the columns are the list's, one set for every line: they fit their widest content */
+    margin: 0 0 0 calc(-1 * var(--space-s)); }   /* the columns are the list's, one set for every line: they fit their widest content */
   .s2 { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; grid-template-rows: minmax(26px, auto); row-gap: 0; align-items: center;
     margin: 0 0 var(--space-s); padding: var(--space-xs) var(--space-s) var(--space-xs) calc(var(--space-s) + var(--space-m)); font-size: var(--size-small); }   /* the step in under the story's key */
   .s2 .tkey { font-size: var(--size-small); }
@@ -28,7 +29,7 @@
   .s2ask { margin-left: auto; display: flex; gap: var(--space-s); }
   @container (max-width: 420px) {
     .s2list { display: block; margin: 0; }
-    .s2 { grid-template-columns: 70px minmax(0, 1fr); grid-column: auto; margin: 0 calc(-1 * var(--space-s)) var(--space-s); padding-left: var(--space-s); }
+    .s2 { grid-template-columns: 70px minmax(0, 1fr); grid-column: auto; margin: 0 0 var(--space-s) calc(-1 * var(--space-s)); padding-left: var(--space-s); }
     .s2st { grid-column: 2; grid-row: 2; margin-left: 0; }
     .s2nx { grid-column: 2; grid-row: 3; }
     .s2act { grid-column: 2; grid-row: 4; }

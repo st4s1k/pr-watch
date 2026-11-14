@@ -12,7 +12,7 @@
 use super::files::with_lock;
 use super::queuepropose;
 use crate::error::Error;
-use crate::queue::checks::{cut, decisions_has_title, follows_of, is_sha, needs_follows, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
+use crate::queue::checks::{confirmed_ahead, cut, decisions_has_title, follows_of, is_sha, needs_follows, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
 use crate::queue::scrub::{said as scrubbed, scrub, strings_pattern};
 use crate::queue::text::no_dots;
 use crate::queue::{now, Queue};
@@ -21,7 +21,7 @@ use std::io::Write;
 use std::path::Path;
 
 pub const ARGS: &str = "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
-pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
 /// What a call said and how it ended; `added`: the lane and id of the pair written
 #[derive(Default)]
@@ -85,6 +85,9 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
     text = clean;
     if count > 0 {
         told.line(&scrubbed(count));
+    }
+    if let Some(why) = confirmed_ahead(&text, &now()) {
+        return told.fail(1, &format!("not queued: {why}")); // --force does not pass it
     }
     if !force && unconfirmed(&text) {
         return told.fail(1, "not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines of what they will see, then add a line Confirmed: \"<their words>\" (memory: queuing; --force for a fix with no choice in it)");

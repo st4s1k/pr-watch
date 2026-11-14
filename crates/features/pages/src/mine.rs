@@ -1,9 +1,9 @@
 //! The My PRs band as HTML: its heading, its note and each card's row, drawn from the status by the cards'
 //! `mineband`, which the server hands over (`Setup.cards`).
 //! A press on a row keeps whether its card is open in the page's small memory (`fold.mine.<repo>#<number>`), so a
-//! restart and the phone show the cards as you left them, until a card's word changes. A part of an opened card's
+//! restart and the phone show the cards as you left them, until you press it again. A part of an opened card's
 //! Not ready fold (the fold, its optional checks' fold, a row) is kept the same way by its name
-//! (`fold.mine.<repo>#<number> <part>`), with no word rule. The page still draws the parts under a row
+//! (`fold.mine.<repo>#<number> <part>`). The page still draws the parts under a row
 //! (dashboard/ui/mineband/) until they move here.
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -68,17 +68,11 @@ impl MyPrsBand {
         Self { pages }
     }
 
-    /// The band of the status `answer`, each card open as its kept fold says. A fold kept for a word the card no
-    /// longer has is forgotten, so it does not come back with the word: its row is emptied (no row is ever deleted).
-    fn band_of(&self, answer: &Value, db: &Connection) -> Result<Value, Error> {
+    /// The band of the status `answer`, each card open as its kept fold says.
+    fn band_of(&self, answer: &Value, db: &Connection) -> Value {
         let read = |card: &str| Memory::on(db).get(&fold_key(card)).ok().flatten();
         let kept = |card: &str| read(card).and_then(|text| serde_json::from_str(&text).ok());
-        let band = (self.pages.setup.cards.band)(answer, &kept, clock::now());
-        for card in band["stale"].as_array().into_iter().flatten() {
-            let key = fold_key(card.as_str().unwrap_or_default());
-            Memory::on(db).set(&key, "", clock::now())?;
-        }
-        Ok(band)
+        (self.pages.setup.cards.band)(answer, &kept, clock::now())
     }
 
     /// The band as it is now. With `press`, that fold is kept first. It reads the db: off the async thread.
@@ -86,17 +80,18 @@ impl MyPrsBand {
         let answer = (self.pages.setup.status)().map_err(Error::Server)?;
         let db = store::open(&self.pages.state_dir.db()).map_err(Error::from)?;
         if let Some(Press { card, open, part }) = press {
-            let keep =
-                (self.pages.setup.cards.fold)(&answer, &card, open).ok_or(Refused::NoSuchCard)?;
-            let (key, kept) = match part {
-                Some(part) => (fold_key(&format!("{card} {part}")), open.to_string()),
-                None => (fold_key(&card), keep.to_string()),
+            if !(self.pages.setup.cards.has)(&answer, &card) {
+                return Err(Refused::NoSuchCard);
+            }
+            let key = match part {
+                Some(part) => fold_key(&format!("{card} {part}")),
+                None => fold_key(&card),
             };
             Memory::on(&db)
-                .set(&key, &kept, clock::now())
+                .set(&key, &open.to_string(), clock::now())
                 .map_err(Error::from)?;
         }
-        Ok(self.band_of(&answer, &db)?)
+        Ok(self.band_of(&answer, &db))
     }
 
     /// The band's HTML, or why there is none.

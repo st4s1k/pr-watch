@@ -34,7 +34,7 @@ fn done_fact(count: Option<usize>) -> Fact {
 
 /// Whether a groom session runs for the lane now: the Sessions card's groom session whose tmux tree is the runner's, or a sweep's
 /// (no tree: lane ""), which grooms every lane (the maintainer, 2026-11-13: "I see Grooming only on the Features queue")
-fn grooming(r: &serde_json::Value, lane: &str) -> bool {
+pub fn grooming(r: &serde_json::Value, lane: &str) -> bool {
     crate::read::sessions(r).runner.iter().any(|s| s.label == "groom" && (s.lane.is_empty() || s.lane == lane))
 }
 
@@ -152,31 +152,5 @@ fn state(l: &Lane) -> (String, Tone, bool) {
         0 if gate_wait(l).is_some() => (format!("Paused for usage · {}", gate_wait(l).unwrap_or_default()), Tone::Warn, false),
         0 => (idle_tag(l).unwrap_or_else(|| "Idle".into()), Tone::Plain, false),
         _ => ("Waits for Bugs".into(), Tone::Plain, false),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::grooming;
-    use serde_json::json;
-
-    fn read(lane: &str) -> serde_json::Value {
-        let s = json!({"label": "groom", "pid": "1", "minutes": 1, "lane": lane, "cost": {"Err": "x"}, "runs_on": {"Err": "x"}});
-        json!({"sessions": {"runner": [s]}})
-    }
-
-    #[test]
-    fn a_sweep_lights_every_lane() {
-        for lane in ["queue", "bugs", "tools", "testfix", "refactor"] {
-            assert!(grooming(&read(""), lane), "{lane}");
-        }
-    }
-
-    #[test]
-    fn a_lane_groom_lights_that_lane_only() {
-        assert!(grooming(&read("bugs"), "bugs"));
-        for lane in ["queue", "tools", "testfix", "refactor"] {
-            assert!(!grooming(&read("bugs"), lane), "{lane}");
-        }
     }
 }

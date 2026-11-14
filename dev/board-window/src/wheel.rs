@@ -14,9 +14,14 @@ use eframe::egui::{self, Id, Rect, Ui};
 pub fn select(ui: &Ui, b: &mut Board, key: &str, area: Rect) -> bool {
     let ctx = ui.ctx();
     let mine = b.selected.as_deref() == Some(key);
+    let claimed = Id::unique("board-window-select-claimed"); // the pass a view inside this one took the click in
     if let Some(at) = ctx.input(|i| i.pointer.primary_clicked().then(|| i.pointer.interact_pos()).flatten()) {
         if area.contains(at) {
-            b.selected = Some(key.into());
+            let pass = ctx.cumulative_pass_nr();
+            if ctx.data(|d| d.get_temp::<u64>(claimed)) != Some(pass) {
+                b.selected = Some(key.into()); // a table drawn first, inside this area, keeps the click
+                ctx.data_mut(|d| d.insert_temp(claimed, pass));
+            }
         } else if mine {
             b.selected = None;
         }

@@ -14,7 +14,7 @@ use super::items::{self, dots_off, Kind, Size};
 use super::lanes::stamp_at;
 use super::laststep::LastStep;
 use super::parts;
-use super::partsrow::PartsRow;
+use super::partsrow::{self, PartsRow, Where};
 use super::procs::Proc;
 use super::runner::{self, Runner};
 use super::sessions::{Cost, Sessions};
@@ -62,7 +62,7 @@ pub struct Flight {
     /// The logs of the check, each a step's word and its path under the tools folder: the Check opens them (checklog.rs)
     #[serde(default)]
     pub check_logs: Vec<(String, String)>,
-    /// The Tools lane's: the Parts row of an item built in parts (partsrow.rs)
+    /// The Parts row of an item built in parts (partsrow.rs)
     #[serde(default)]
     pub parts: Option<PartsRow>,
     /// The Tools lane's: its build session's last step, the line under Build (laststep.rs)
@@ -209,18 +209,29 @@ fn released_at(log: &[String], version: &str, now: Timestamp) -> Option<String> 
     Some(when::said(stamp_at(line)?, &now.to_zoned(TimeZone::system())))
 }
 
-/// The item's file in its lane's queue folder, else its done folder: its size, kind, the text of each part file (in the order its
-/// JSON lists them) and whether its id is lifted by a VIP mark
-pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> (Option<Size>, Option<Kind>, Vec<String>, bool) {
+/// What the item's file says: its id, size, kind, the text of each part file (in the order its JSON lists them) and whether its
+/// id is lifted by a VIP mark. All empty when the file is not found
+#[derive(Default)]
+pub(super) struct ItemFile {
+    pub id: String,
+    pub size: Option<Size>,
+    pub kind: Option<Kind>,
+    pub md: Vec<String>,
+    pub vip: bool,
+}
+
+/// The item's file in its lane's queue folder, else its done folder
+pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
     let queue = c.with.tools.join("queue");
     for sub in [c.row.folder.to_string(), format!("done/{}", c.row.folder)] {
         let found = items::fields_in(kept, &queue, &sub).rows.into_iter().find(|(i, _, _)| items::same_title(&i.title, title));
         if let Some((i, _, _)) = found {
             let md = i.content.iter().map(|p| kept.read(&queue.join(p)).unwrap_or_default()).collect();
-            return (Some(i.size), Some(i.kind), md, c.vip.contains(&i.id));
+            let vip = c.vip.contains(&i.id);
+            return ItemFile { id: i.id, size: Some(i.size), kind: Some(i.kind), md, vip };
         }
     }
-    (None, None, vec![], false)
+    ItemFile::default()
 }
 
 /// What a build of this item cost on its own: its session's cost so far while it builds; once it answered READY, the build of
@@ -241,7 +252,7 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
 /// The item being built, nothing in flight before it
 fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, Error> {
     let item = dots_off(&b.item);
-    let (size, kind, parts, vip) = item_file(kept, c, &item);
+    let ItemFile { id, size, kind, md: parts, vip } = item_file(kept, c, &item);
     let first = parts.first().map_or("", String::as_str);
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     let usual_build = c.with.usual.iter().find(|(k, _)| *k == c.row.key).and_then(|(_, m)| *m);
@@ -254,6 +265,8 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
             stages::building(b.minutes, b.seconds, expected, &hm(c.now + SignedDuration::from_secs_f64(left * 60.0)))
         }
     };
+    let at = Where { repo: &c.with.tools.join(".."), plans: &c.with.tools.join("state/plans"), lane: c.row.folder };
+    let row = if id.is_empty() { None } else { partsrow::read(kept, &at, &id, first, &item, c.lines, &hm(began), c.now) }; // no item file: no row
     let mut all = vec![build];
     all.extend(stages::to_come(u.push, u.release));
     mark(c, &mut all, stuck_build(c, expected));
@@ -271,7 +284,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         release_eta: hm(c.now + SignedDuration::from_secs_f64(((expected - b.minutes as f64).max(0.0) + u.push + u.release) * 60.0)),
         vip,
         check_logs: vec![],
-        parts: None,
+        parts: row,
         step: None,
     })
 }

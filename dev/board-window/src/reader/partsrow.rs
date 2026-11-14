@@ -1,4 +1,4 @@
-// The Parts row of the Tools In flight card, for an item built in parts: "Part 4 of 8 · last push 15:48 d4b4406 · 5 pushes
+// The Parts row of an In flight card (and of a Queue row, `queued`), for an item built in parts: "Part 4 of 8 · last push 15:48 d4b4406 · 5 pushes
 // today", and the list of the item's parts under it (partslist.rs). The part and the list's lines come from the item's own
 // text (parts.rs), a done part's commit and time from main's git log, the part in hand's Goal line from its plan file, and the
 // pushes from the lane's "pushed <commit> to main" lines of queue.log today. An item with no parts has no row. Rust only.
@@ -40,12 +40,23 @@ pub struct PartsRow {
     pub list: Vec<PartLine>,
     #[serde(default)]
     pub unread: Option<String>,
+    /// A Queue row's: no build in hand, so it says the part next and its last push (not today's pushes)
+    #[serde(default)]
+    pub queued: bool,
 }
 
 impl PartsRow {
     /// The row's words in three: "Part 4 of 8", then " · last push 15:48" up to the commit (a link), then
     /// " · 5 pushes today" after it. With no push today the row ends after the part
     pub fn words(&self) -> (String, String, String) {
+        if self.queued {
+            if self.part <= 1 {
+                return (format!("{} parts", self.total.unwrap_or(self.list.len() as u32)), String::new(), " · none built yet".into());
+            }
+            let head = format!("Part {}{} next", self.part, self.total.map_or(String::new(), |t| format!(" of {t}")));
+            let when = self.last_push.as_ref().map_or(String::new(), |(at, _)| format!(" · last push {at}"));
+            return (head, when, String::new());
+        }
         let head = format!("Part {}{}", self.part, self.total.map_or(String::new(), |t| format!(" of {t}")));
         let Some((at, _)) = &self.last_push else { return (head, String::new(), String::new()) };
         let pushes = if self.pushes == 1 { "1 push".to_string() } else { format!("{} pushes", self.pushes) };
@@ -159,10 +170,30 @@ pub fn read(kept: &mut Kept, at: &Where, id: &str, md: &str, title: &str, lines:
     };
     // a part done with no commit found: the plan file may be the last part's, not used
     let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);
-    if let Some(words) = goal(kept, at.plans, at.lane, title, after).filter(|_| !old) {
+    let goal = if since.is_empty() { None } else { goal(kept, at.plans, at.lane, title, after) }; // no build in hand: the line reads its title
+    if let Some(words) = goal.filter(|_| !old) {
         if let Some(hand) = list.iter_mut().find(|l| l.mark == PartMark::Hand) {
             hand.words = words;
         }
     }
-    Some(PartsRow { part, total: parts.total, pushes, last_push, id: id.to_string(), since: since.to_string(), list, unread })
+    Some(PartsRow { part, total: parts.total, pushes, last_push, id: id.to_string(), since: since.to_string(), list, unread, queued: false })
+}
+
+/// The row of a queued item: its count, the part next and the push of its last built part (its time and commit), no pushes
+/// of today and no plan file's Goal (no build is in hand)
+pub fn queued(kept: &mut Kept, at: &Where, id: &str, md: &str, title: &str, now: Timestamp) -> Option<PartsRow> {
+    let mut row = read(kept, at, id, md, title, &[], "", now)?;
+    row.queued = true;
+    row.last_push = row.list.iter().rev().find(|l| l.mark == PartMark::Done && !l.commit.is_empty()).map(|l| (l.when.clone(), l.commit.clone()));
+    Some(row)
+}
+
+/// The last part pushed: the item's text never says "Part N built" for it (the item moves to done/ as it is), so its line turns
+/// done here, with the push's commit and time (`pushed`: the "pushed <commit> to main" line of queue.log)
+pub fn last_pushed(row: &mut PartsRow, pushed: &str) {
+    let Some(last) = row.list.last_mut().filter(|l| l.mark == PartMark::Hand) else { return };
+    let (Some(commit), Some(at)) = (pushed_sha(pushed), stamp_at(pushed)) else { return };
+    last.mark = PartMark::Done;
+    last.commit = commit.chars().take(7).collect();
+    last.when = at.to_zoned(TimeZone::system()).strftime("%m-%d %H:%M").to_string();
 }

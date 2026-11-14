@@ -19,9 +19,24 @@ fn taken_id() -> egui::Id {
     egui::Id::unique("board-window-row-tip-taken")
 }
 
-/// A new row begins: nothing on it has a text yet
+fn inside_id() -> egui::Id {
+    egui::Id::unique("board-window-row-tip-inside")
+}
+
+/// A new row begins: nothing on it has a text yet. A row of a table drawn inside an open row (`inside`) is no new row: its
+/// texts count for the open row
 pub fn new_row(ctx: &egui::Context) {
-    ctx.data_mut(|d| d.insert_temp(taken_id(), false));
+    if !ctx.data(|d| d.get_temp::<bool>(inside_id())).unwrap_or(false) {
+        ctx.data_mut(|d| d.insert_temp(taken_id(), false));
+    }
+}
+
+/// Runs `draw`, a table inside the open row being drawn: its rows keep the open row's count of texts
+pub fn inside<R>(ctx: &egui::Context, draw: impl FnOnce() -> R) -> R {
+    ctx.data_mut(|d| d.insert_temp(inside_id(), true));
+    let out = draw();
+    ctx.data_mut(|d| d.insert_temp(inside_id(), false));
+    out
 }
 
 /// `part` has a hover text of its own, or is a control: the row's tip stays away while the pointer is on it

@@ -10,6 +10,7 @@
 use crate::cells::{first_line, open_text, open_title, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};
 use crate::reader::parts::PartMark;
+use crate::reader::partsrow::PartsRow;
 use crate::reader::vipneeds::Lifter;
 use crate::rowmenu::{actions, has_action, menu, tint};
 use crate::run::Cmd;
@@ -85,6 +86,8 @@ pub struct Row {
     pub goes_on: String, // with PauseMark::Builds: when the builds go on ("07:26"); the mark's hover says it
     pub mark: Option<PartMark>,
     pub url: String,
+    pub parts: Option<PartsRow>, // the list an open row draws over its text (partslist.rs)
+    pub fixed: bool, // a press does not open the row
 }
 
 /// Whether builds stop before a row: the runner is paused and they stop before this one, or your Pause here is on it
@@ -343,7 +346,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             }
                             if open && c == last {
                                 let area = Rect::from_min_max(pos2(title_at.unwrap_or(left), top + title_high), pos2(right, top + 10_000.0));
-                                took = Some(title_high + open_text(ui, area, r, faded, &mut b.marks));
+                                took = Some(title_high + open_text(ui, area, r, faded, b));
                             }
                         });
                     }
@@ -366,7 +369,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     {
                         now = Some(i);
                     }
-                    if res.clicked() && armed {
+                    if res.clicked() && armed && !r.fixed {
                         b.opened = (!open).then(|| (t.key.to_string(), r.title.clone()));
                     }
                 });

@@ -7,6 +7,7 @@ use prw_dev::Error;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::flight::{self, InFlight, Flight};
 use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::parts::PartMark;
 use prw_dev::reader::procs::ps_lines;
 use prw_dev::reader::shipping::StageState::{self, Done, Failed, Running, Waits};
 use prw_dev::reader::stages::{Stage, StageName};
@@ -146,6 +147,7 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
     w.sessions.runner = vec![session("", "build", "201", 9, "")];
     let building = item_of(&w.flights(&[&format!("10:20 start: {title}")]), "queue");
     assert_eq!(building.item, "One look across the app, part 2 of 5: the main page's rows");
+    assert_eq!(building.parts.as_ref().map(|p| (p.part, p.total, p.list.len())), Some((2, Some(5), 5)));
     // the part built and handed to its check says its own words, from its commit
     let sha = commit_files(&w.t, "One look across the app, part 2: the main page's rows. More words", &[("a.txt", "x"), ("CHANGELOG.md", CHANGELOG)]);
     let s7 = &sha[..7];
@@ -159,6 +161,25 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
     let log = [format!("10:11   {} parses", &other[..7])];
     let log: Vec<&str> = log.iter().map(String::as_str).collect();
     assert_eq!(item_of(&w.flights(&log), "queue").item, "Something else, part 3: other rows");
+}
+
+/// The last part writes no new item text (the item moves to done/ as it is): once pushed, its line reads built
+#[test]
+fn the_last_part_pushed_reads_built_in_its_list() {
+    let w = Lanes::new("last-part", LOOPS);
+    let title = "The oak table: legs and top.";
+    w.t.item("app", "oak", json!({"title": title, "size": "M"}));
+    w.t.file("queue/items/oak.md", "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n");
+    let sha = commit_files(&w.t, "The oak table, part 2: the top. More words", &[("a.txt", "x"), ("CHANGELOG.md", CHANGELOG)]);
+    let s7 = &sha[..7];
+    let log = [format!("09:40 start: {title}"), format!("10:10   build session: READY {s7} {title}"), format!("10:11   {s7} parses")];
+    let said: Vec<&str> = log.iter().map(String::as_str).collect();
+    let last = |f: &Flight| f.parts.as_ref().and_then(|p| p.list.last().cloned()).expect("a list");
+    assert_eq!(last(&item_of(&w.flights(&said), "queue")).mark, PartMark::Hand, "in its check, it is in hand");
+    let pushed = format!("10:12   pushed {sha} to main");
+    let said = [said[0], said[1], said[2], pushed.as_str()];
+    let line = last(&item_of(&w.flights(&said), "queue"));
+    assert_eq!((line.mark, line.commit.as_str()), (PartMark::Done, s7), "pushed, its line is built, with the push's commit");
 }
 
 /// A VIP mark on the item in flight (found by its id, not its title) makes its flight VIP: under its part title, and for builder 2

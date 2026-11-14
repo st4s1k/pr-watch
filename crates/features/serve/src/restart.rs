@@ -1,5 +1,6 @@
 //! The serve that ends after an update swapped the app is replaced: the new app's `prw serve` starts, detached, with
-//! `--restarted` (it waits for this one's lock, then keeps the same port and token from the db).
+//! `--restarted`, and `--reopen shown|hidden` when the old app is to open again (it waits for this one's lock, then keeps the same port and token from the db).
+use prw_core::open::Window;
 use prw_core::statedir::StateDir;
 use std::process::{Command, Stdio};
 
@@ -15,7 +16,7 @@ impl<'a> NextServe<'a> {
 
     /// Starts it from this program's path, which the swap made the new app's.
     #[allow(clippy::disallowed_methods)] // stray: no owner item yet
-    pub fn start(&self) -> Result<(), Restart> {
+    pub fn start(&self, reopen: Option<Window>) -> Result<(), Restart> {
         let program = std::env::current_exe().map_err(Restart::NoOwnPlace)?;
         let mut command = Command::new(program);
         command
@@ -23,6 +24,7 @@ impl<'a> NextServe<'a> {
             .arg("--state-dir")
             .arg(self.0)
             .arg("--restarted")
+            .args(reopen.iter().flat_map(|window| ["--reopen", window.word()]))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());

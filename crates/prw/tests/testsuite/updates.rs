@@ -1276,3 +1276,36 @@ mod updates_error_words {
         );
     }
 }
+
+#[test]
+fn after_the_swap_the_app_opens_once_after_its_old_pid_has_gone() {
+    let up = Setup::new(CONFIG);
+    let _quit = QuitAtEnd(&up);
+    let mut old_app = Command::new("sleep").arg("30").spawn().unwrap();
+    let server = serve_with_update(&up, false);
+    let stream = server.app_stream();
+    let done = server.api("POST", "/api/update", &json!({}));
+    assert_eq!(done.json()["restarting"], true, "{}", done.body);
+    let leaving = json!({"pid": old_app.id(), "window": "shown"});
+    assert_eq!(server.api("POST", "/api/app/leaving", &leaving).code, 200);
+    drop(stream);
+
+    let app_calls = || -> Vec<Value> {
+        up.w.s
+            .open_calls()
+            .into_iter()
+            .filter(|call| call["what"] == "app")
+            .collect()
+    };
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    assert!(app_calls().is_empty(), "the old app still runs");
+    old_app.kill().unwrap();
+    old_app.wait().unwrap();
+    assert!(common::wait(|| !app_calls().is_empty()));
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let path = fs::canonicalize(&up.app).unwrap();
+    assert_eq!(
+        app_calls(),
+        [json!({"what": "app", "path": path, "window": "shown"})]
+    );
+}

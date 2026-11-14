@@ -2694,3 +2694,82 @@ mod status_threads {
         assert!(starts_at(&w, T10).is_null());
     }
 }
+
+/// Serve keeps its app: it opens the app when no app stream is held for a minute (here half a second).
+mod app_kept {
+    use super::*;
+
+    /// A fake app in the sandbox, and a serve started with `words` on it, a minute being `60 / scale` seconds.
+    fn serve_on_app(s: &Sandbox, scale: &str, words: &[&str]) -> (Server, String) {
+        let app = s.root().join("Apps/PR Watch.app");
+        let release = app.join("Contents/Resources/pr-watch");
+        std::fs::create_dir_all(&release).unwrap();
+        std::fs::write(release.join("VERSION"), "v1.0.0").unwrap();
+        let mut command = s.command(Path::new(PRW));
+        command
+            .arg("serve")
+            .args(words)
+            .env("PRW_RELEASE_DIR", &release)
+            .env("PRW_TIME_SCALE", scale);
+        let app = std::fs::canonicalize(&app).unwrap();
+        (Server::spawn(command), app.to_string_lossy().into_owned())
+    }
+
+    fn app_calls(s: &Sandbox) -> Vec<Value> {
+        s.open_calls()
+            .into_iter()
+            .filter(|call| call["what"] == "app")
+            .collect()
+    }
+
+    #[test]
+    fn with_no_app_stream_the_app_opens_hidden() {
+        let s = Sandbox::new(PRW);
+        let (_server, app) = serve_on_app(&s, "120", &["--app"]);
+        assert!(common::wait(|| !app_calls(&s).is_empty()));
+        assert_eq!(
+            app_calls(&s)[0],
+            json!({"what": "app", "path": app, "window": "hidden"})
+        );
+    }
+
+    #[test]
+    fn an_app_stream_held_keeps_the_app_from_opening() {
+        let s = Sandbox::new(PRW);
+        let (server, _) = serve_on_app(&s, "120", &["--app"]);
+        let _stream = server.app_stream();
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(app_calls(&s).is_empty());
+    }
+
+    #[test]
+    fn a_serve_started_by_hand_never_opens_an_app() {
+        let s = Sandbox::new(PRW);
+        let (_server, _) = serve_on_app(&s, "120", &[]);
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(app_calls(&s).is_empty());
+    }
+
+    #[test]
+    fn while_shut_down_nothing_opens_until_power_on() {
+        let s = Sandbox::new(PRW);
+        assert_eq!(s.prw(&["shutdown"]).code, 0);
+        let (_server, _) = serve_on_app(&s, "120", &["--app"]);
+        std::thread::sleep(Duration::from_secs(2));
+        assert!(app_calls(&s).is_empty());
+        assert_eq!(s.prw(&["power-on"]).code, 0);
+        assert!(common::wait(|| !app_calls(&s).is_empty()));
+    }
+
+    #[test]
+    fn after_prw_quit_nothing_opens() {
+        let s = Sandbox::new(PRW);
+        let (mut server, _) = serve_on_app(&s, "30", &["--app"]);
+        let _stream = server.app_stream();
+        drop(_stream);
+        assert_eq!(s.prw(&["quit"]).code, 0);
+        assert!(server.child.wait().is_ok());
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(app_calls(&s).is_empty());
+    }
+}

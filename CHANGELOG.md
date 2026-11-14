@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A chat's session answers in the chat
+
+- **Fixed** A chat's session no longer answers in its own window where you never see it. Every chat's first message now
+  says you read only the chat. A turn that ends with your message still last in the thread is sent back once, to
+  answer with `prw chat <id> say`.
+
 ### A build session may look at Docker and its settings
 
 - **Fixed** A build session can now run `docker info` and `docker version` (with `--format`) and list `~/.m2/settings.xml`,

@@ -31,6 +31,8 @@ pub enum Error {
     NotAnEvent(String),
     #[error("{}", crate::now::SAY)]
     SayFirst,
+    #[error("Your user reads only the chat, not your window. Answer with `prw chat {0} say \"<text>\"` before you stop.")]
+    SayInChat(String),
     #[error("no session {0} is kept")]
     NoSession(String),
     #[error("{0} is not kept")]

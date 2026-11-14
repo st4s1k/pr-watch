@@ -76,6 +76,10 @@ pub fn apply(state_dir: &StateDir, id: &str, word: &str, input: &str) -> Result<
     if word == "stop" && !crate::now::owed(&session, &hook).is_empty() {
         return Err(Error::SayFirst);
     }
+    // a chat's turn that ends with your message unanswered is sent back the same way
+    if word == "stop" && crate::unanswered::Unanswered::new(&conn, &session, &hook).owed() {
+        return Err(Error::SayInChat(session.key.clone()));
+    }
     let at = clock::now();
     let base = || Change {
         event: word,

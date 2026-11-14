@@ -6,7 +6,8 @@ use jiff::Zoned;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
-/// What the file is told: a state, or Queued (a failed test queued as a bug item: the state stays failed)
+/// What the file is told: a state, Queued (a failed test queued as a bug item: the state stays failed), or Pages (a failed page
+/// test, when only page tests failed: the state stays failed and the file says they are page tests)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Step {
     Running,
@@ -16,6 +17,7 @@ pub enum Step {
     Paused,
     Off,
     Queued,
+    Pages,
 }
 
 impl Step {
@@ -28,6 +30,7 @@ impl Step {
             Step::Paused => "paused",
             Step::Off => "off",
             Step::Queued => "queued",
+            Step::Pages => "pages",
         }
     }
 }
@@ -44,6 +47,9 @@ fn kept(raw: &Value) -> Map<String, Value> {
         if let Some(list) = raw[key].as_array() {
             out.insert(key.to_string(), list.iter().filter(|v| v.is_string()).cloned().collect());
         }
+    }
+    if raw["pages"].as_bool() == Some(true) {
+        out.insert("pages".to_string(), json!(true));
     }
     if raw["minutes"].is_number() {
         out.insert("minutes".to_string(), raw["minutes"].clone());
@@ -65,7 +71,7 @@ pub fn next(old: &Value, step: Step, tag: &str, detail: &str, now: &Zoned) -> Va
     let old = kept(old);
     let at = now.strftime("%Y-%m-%dT%H:%M:%S").to_string();
     let mut file = old.clone();
-    file.insert("state".to_string(), json!(if step == Step::Queued { "failed" } else { step.as_str() }));
+    file.insert("state".to_string(), json!(if matches!(step, Step::Queued | Step::Pages) { "failed" } else { step.as_str() }));
     file.insert("at".to_string(), json!(at));
     if !tag.is_empty() {
         file.insert("tag".to_string(), json!(tag));
@@ -78,15 +84,20 @@ pub fn next(old: &Value, step: Step, tag: &str, detail: &str, now: &Zoned) -> Va
         file.insert("since".to_string(), json!(at));
         file.insert("failed".to_string(), json!([]));
         file.insert("queued".to_string(), json!([]));
+        file.remove("pages");
         file.remove("kind");
         if !detail.is_empty() {
             file.insert("kind".to_string(), json!(detail));
         }
     } else if !detail.is_empty() {
-        if matches!(step, Step::Failed | Step::Queued) {
-            let mut list = old.get(step.as_str()).and_then(Value::as_array).cloned().unwrap_or_default();
+        if matches!(step, Step::Failed | Step::Queued | Step::Pages) {
+            let key = if step == Step::Queued { "queued" } else { "failed" };
+            let mut list = old.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
             list.push(json!(detail));
-            file.insert(step.as_str().to_string(), Value::Array(list));
+            file.insert(key.to_string(), Value::Array(list));
+            if step == Step::Pages {
+                file.insert("pages".to_string(), json!(true)); // only page tests failed: parked, the release goes
+            }
         } else {
             file.insert("note".to_string(), json!(detail));
         }

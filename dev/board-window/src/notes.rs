@@ -65,7 +65,12 @@ fn notes(b: &Board) -> Vec<Note> {
     all.extend(b.failed.iter().map(|f| Note::keyed(Some(format!("failed:{}:{}", f.at, f.words)), f.words.clone(), Tone::Bad)));
     if let Some(job) = tests_job(r).ok().filter(|j| j.result == Some(JobOutcome::Failed)) {
         let key = job.ended.map(|t| format!("tests:{}:{t}", job.tag));
-        all.push(Note::keyed(key, format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
+        let n = job.failed.len();
+        if job.pages {
+            all.push(Note::keyed(key, format!("The tests job on {}: {n} page test{} failed, parked; the release went", job.tag, if n == 1 { "" } else { "s" }), Tone::Warn));
+        } else {
+            all.push(Note::keyed(key, format!("The tests job failed on {}: {n} tests", job.tag), Tone::Bad));
+        }
     }
     // a build at twice its usual cost, once per build (the maintainer, 2026-10-31, "yes" to a note for it after one cost
     // 29.9 M against a usual 5.4 M and nobody saw it until it was done): the lane, the item whole, what it has cost so far and

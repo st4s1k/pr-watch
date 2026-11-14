@@ -7628,6 +7628,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   nothing, and named nobody, since the Rust port lost the claimer's name. The maintainer, 02:31: "name it just Claim",
   "there should be safeguards, maybe a confirmation dialog", 02:32 "remember borrowchecker?", then 03:00 picked keep the
   session running and told, and keep a session's claim with no question.
+  Then (2026-11-15 01:22, claimed-pr, the dev chat, the maintainer away): a claimed PR is read only on My PRs. It
+  counts for a claim on the PR's ticket or its story. The card says "Claimed by ORD-034-orders · idle since 01:22",
+  and a closed row says "claimed by ORD-034-orders". Claim is the red word at the bar's right, with the same question
+  and move as on My tickets. Auto-fix, Auto-push and Review now stay, grey, with the reason on hover. The fold's rows
+  name the claim's session as owner and draw no act. What only reads stays. The private review at a new push still
+  runs. A `prw claim <repo> <pr>` alone keeps today's card. Third part of the Claim item, after the two htmx items. Why:
+  the maintainer, 2026-11-14 23:41, "if my session claimed a PR, it should be read only in My PRs with a mention
+  somewhere that it is claimed and by what (session name), also the Give back ... in My PRs as well". DECISIONS puts a
+  running session's controls on My PRs. Open: whether re-run, the reviewer ask and Auto-merge stop under a claim.
 - **Settings › Usage in prw keeps its state in pr-watch.db, and a held review names the limit (2026-10-30).** The
   reading (5 min), the failed read, the units a % costs, the resume hold, what holds each kind and the day told are
   notes. The notes are in pr-watch.db (`usage-plan`, `usage-per-point`, `usage-held`, `usage-waits`, `usage-told`), not

@@ -8,7 +8,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use crate::error::Error;
-use crate::home;
+use crate::machine;
 use crate::process::{self, Failed};
 
 const LOOK: Duration = Duration::from_secs(15);
@@ -53,7 +53,7 @@ fn places() -> Vec<PathBuf> {
     if let Some(given) = std::env::var_os("PRW_PLACES") {
         return std::env::split_paths(&given).collect();
     }
-    let user = home::user_dir().map(|home| home.join(".local").join("bin"));
+    let user = machine::user_dir().map(|home| home.join(".local").join("bin"));
     PLACES.iter().map(PathBuf::from).chain(user).collect()
 }
 

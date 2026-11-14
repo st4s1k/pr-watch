@@ -203,11 +203,14 @@ mod code_layout {
                             }
                         }
                     }
-                    for word in ["states!(", "events!("] {
+                    for word in ["states!", "events!", "worded!"] {
                         if b[i..].starts_with(word.as_bytes()) && (i == 0 || !is_ident(b[i - 1])) {
-                            let name = ident_at(b, skip_space(b, i + word.len()));
-                            if !name.is_empty() {
-                                found.types.push(name.to_string());
+                            let open = skip_space(b, i + word.len());
+                            if matches!(b.get(open), Some(b'{' | b'(')) {
+                                let name = ident_at(b, skip_space(b, open + 1));
+                                if !name.is_empty() {
+                                    found.types.push(name.to_string());
+                                }
                             }
                         }
                     }
@@ -305,7 +308,10 @@ mod code_layout {
         }
         let mut layout = Layout::default();
         for (path, one) in files {
-            let list = LISTS.iter().any(|name| path.ends_with(&format!("/{name}")));
+            let list = LISTS.iter().any(|name| path.ends_with(&format!("/{name}")))
+                || path
+                    .rsplit_once("/src/bin/")
+                    .is_some_and(|(_, file)| !file.contains('/'));
             if one.types.is_empty() && !list {
                 layout.files_without_type.push(path.clone());
             }
@@ -355,11 +361,18 @@ mod code_layout {
                 ("Card".to_string(), 10)
             ]
         );
+        let word = declared("crate::worded! {\n    /// A word.\n    Word { A = \"a\" }\n}\n");
+        assert_eq!(word.types, vec!["Word"]);
         let files = vec![
             ("crates/x/src/card.rs".to_string(), own),
             (
                 "crates/x/src/look.rs".to_string(),
                 declared("impl Card { fn b(&self) {} }\nimpl Show for Vec<u8> {}\n"),
+            ),
+            ("crates/x/src/word.rs".to_string(), word),
+            (
+                "crates/x/src/bin/fake.rs".to_string(),
+                declared("fn main() {}\n"),
             ),
             ("crates/x/src/lib.rs".to_string(), declared("mod card;\n")),
         ];

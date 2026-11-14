@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use serde_json::{json, Value};
 
 use prw_core::here::Here;
-use prw_core::version;
+use prw_core::version::Version;
 
 use crate::notes;
 
@@ -27,7 +27,7 @@ fn title(entry: &Value) -> &str {
 /// first, up to and with the running one (a checkout's "Unreleased" on top too). A `seen` that names no release: the
 /// running one's only.
 fn since(seen: &str, entries: &[Value], running: &str, app: bool) -> Vec<Value> {
-    let Some(low) = version::lead(seen).and_then(version::key) else {
+    let Some(low) = Version::lead(seen).and_then(Version::parse) else {
         let own: Vec<Value> = entries
             .iter()
             .filter(|one| tag(one) == Some(running))
@@ -40,10 +40,10 @@ fn since(seen: &str, entries: &[Value], running: &str, app: bool) -> Vec<Value> 
             entries.iter().take(1).cloned().collect()
         };
     };
-    let high = version::key(running);
+    let high = Version::parse(running);
     entries
         .iter()
-        .filter(|entry| match tag(entry).and_then(version::key) {
+        .filter(|entry| match tag(entry).and_then(Version::parse) {
             None => !app && title(entry) == "Unreleased",
             Some(key) => low < key && high.is_none_or(|high| key <= high),
         })

@@ -4,7 +4,7 @@
 //! ✅ ❌ ⏳ ⚪ of the questions fold ("The lock shows the review's questions"), and in the AI notes, for the 🤖 ("The
 //! review session's words are prw's"). Session words (questions and answers), exports, instruction files and installed
 //! skills are not fixed text and are not checked.
-use prw_core::footer;
+use prw_core::footer::Footer;
 
 use crate::lock::OFF;
 use crate::lockbody::{self, Ended, Running};
@@ -137,6 +137,6 @@ fn every_text_the_lock_and_the_verdict_post_passes_the_writing_check() {
         check(name, &text, marks);
     }
     // DECISIONS sets the AI note and its inline twin; they carry the 🤖 mark the check would flag (unslop 18).
-    check("the AI note", footer::SHORT, true);
-    check("the inline AI note", footer::INLINE, true);
+    check("the AI note", Footer::Short.text(), true);
+    check("the inline AI note", Footer::Inline.text(), true);
 }

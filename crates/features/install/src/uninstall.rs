@@ -76,7 +76,7 @@ pub fn run(state_dir: &StateDir, ask: &Ask) -> Result<Outcome, Error> {
 
 /// config.json with its copy, the state folder and the logs.
 fn purge(state_dir: &StateDir, dry: bool) -> Result<String, Error> {
-    let home = prw_core::home::user_dir();
+    let home = prw_core::machine::user_dir();
     if state_dir.as_os_str().is_empty()
         || state_dir.parent().is_none()
         || home.as_deref() == Some(state_dir)

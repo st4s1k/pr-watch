@@ -11,7 +11,7 @@ use std::time::Duration;
 use prw_core::check::{Place, Round};
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{home, keep, process};
+use prw_core::{keep, process};
 
 use crate::{recovered, report, Report};
 
@@ -33,7 +33,7 @@ fn old_folders(state_dir: &StateDir) -> Vec<PathBuf> {
         named.push(PathBuf::from(old));
     }
     if let Some(tickets) = settings.setting("tickets_dir").as_str() {
-        named.push(Path::new(tickets).join(home::FOLDER));
+        named.push(Path::new(tickets).join(StateDir::FOLDER));
     }
     let current = state_dir.canonicalize().unwrap_or(state_dir.into());
     let mut found: Vec<PathBuf> = named

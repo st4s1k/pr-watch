@@ -5,7 +5,7 @@ use crate::Error;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
-use prw_core::home;
+use prw_core::machine;
 use prw_core::statedir::StateDir;
 
 use crate::mine;
@@ -29,7 +29,7 @@ fn text_of(state_dir: &StateDir, name: &str) -> Option<String> {
 
 fn skill_file(name: &str) -> Option<PathBuf> {
     Some(
-        home::user_dir()?
+        machine::user_dir()?
             .join(".claude/skills")
             .join(name)
             .join("SKILL.md"),
@@ -45,7 +45,7 @@ pub(crate) fn skill_text(name: &str) -> Option<(PathBuf, String)> {
 
 /// A file's path as written: `~/` is your home folder.
 pub(crate) fn expanded(value: &str) -> PathBuf {
-    match (value.strip_prefix("~/"), home::user_dir()) {
+    match (value.strip_prefix("~/"), machine::user_dir()) {
         (Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(value),
     }

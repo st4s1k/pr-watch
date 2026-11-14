@@ -1,6 +1,6 @@
 //! The text of CHANGELOG.md as sections: a release (`## v1.2.0 · 2026-10-30`), the changes not released yet
 //! (`## Unreleased`) and one change (`## 2026-10-30 · abc1234 · title`), each with its lines and its `###` parts.
-use prw_core::version;
+use prw_core::version::Version;
 use serde_json::{json, Value};
 
 /// A `###` part of a section: its title and lines.
@@ -42,7 +42,7 @@ fn heading(line: &str) -> Option<Start> {
         });
     }
     let (first, after) = rest.split_once(" · ")?;
-    if version::is_release(first.trim()) && is_day(after.trim()) {
+    if Version::is_release(first.trim()) && is_day(after.trim()) {
         let tag = first.trim().to_string();
         return Some(Start {
             title: tag.clone(),

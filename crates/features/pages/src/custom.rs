@@ -1,8 +1,9 @@
 //! The custom intervals you saved: "Check PRs every" and "Merged PRs stay for" list the last three next to their
 //! presets. Kept in the page's memory (`intervals.custom`, `{"check": [420]}`), as the folds are, never in config.json.
 
+use prw_core::memory::Memory;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, memory, store};
+use prw_core::{clock, store};
 use prw_settings::fields;
 use serde_json::{json, Value};
 
@@ -27,7 +28,7 @@ impl CustomIntervals {
     pub fn read(state_dir: &StateDir) -> Self {
         let text = store::open(&state_dir.db())
             .ok()
-            .and_then(|db| memory::get(&db, KEY).ok().flatten());
+            .and_then(|db| Memory::on(&db).get(KEY).ok().flatten());
         let kept = text
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .and_then(|all| all.as_object().cloned())
@@ -93,12 +94,7 @@ impl CustomIntervals {
             .iter()
             .map(|(kind, list)| (kind.clone(), json!(list)))
             .collect();
-        let mut db = store::open(&state_dir.db())?;
-        Ok(memory::set(
-            &mut db,
-            KEY,
-            &Value::Object(all).to_string(),
-            clock::now(),
-        )?)
+        let db = store::open(&state_dir.db())?;
+        Ok(Memory::on(&db).set(KEY, &Value::Object(all).to_string(), clock::now())?)
     }
 }

@@ -3,7 +3,7 @@
 //! line comment. Left out: yours, a bot's, one hidden on GitHub, PR Watch's own posts, a review that is pending or
 //! dismissed, and a review's text of a few words ("check comments", "LGTM"; an approval's thanks run longer). A comment
 //! of yours answers only the say it names (`named`).
-use prw_core::footer;
+use prw_core::footer::Footer;
 use serde_json::Value;
 
 use crate::named;
@@ -46,9 +46,9 @@ fn marked(body: &str) -> bool {
 fn own(body: &str) -> bool {
     let body = body.trim_end();
     marked(body)
-        || [footer::SHORT, footer::INLINE]
+        || Footer::ALL
             .iter()
-            .any(|line| body.ends_with(line))
+            .any(|footer| body.ends_with(footer.text()))
 }
 
 pub(crate) fn bot(node: &Value) -> bool {

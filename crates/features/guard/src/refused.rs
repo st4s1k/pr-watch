@@ -2,7 +2,7 @@
 //! the other failures are: one record per step, counted when it comes again, with no notification. A step the list
 //! lacks is a warning; a step kept off on purpose (`keptoff`), or an allowed step refused only for its quotes, is info,
 //! with nothing to add.
-use prw_core::home;
+use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use serde_json::Value;
 
@@ -46,7 +46,7 @@ fn step(call: &Value) -> String {
 
 /// `line` is what the guard told the session; `kind` the session's kind.
 pub(crate) fn told(kind: &str, call: &Value, line: &Error) {
-    let Ok(state_dir) = home::state_dir(None) else {
+    let Ok(state_dir) = StateDir::find(None) else {
         return;
     };
     let (severity, hint) = match no_gap(line) {

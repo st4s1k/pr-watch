@@ -28,8 +28,8 @@ use std::process::ExitCode;
 
 use prw_core::action::Word;
 use prw_core::here::Here;
-use prw_core::home;
 use prw_core::log::Logs;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{finish, split_command, usage, Args, Reply};
 
 use crate::app::App;
@@ -66,7 +66,7 @@ fn run(raw: &[String]) -> Reply {
         (raw, &[][..])
     };
     let args = Args::parse(raw)?;
-    let state_dir = home::state_dir(args.flag("--state-dir")).map_err(usage)?;
+    let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
     Logs::new(&state_dir).init();
     prw_errors::release_from(Here::running_version);
     App::new(state_dir).run(&args, command)

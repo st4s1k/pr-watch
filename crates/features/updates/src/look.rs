@@ -2,11 +2,12 @@
 //! and the Errors panel when it fails), and what the page reads (`status`). An update is offered only for a release
 //! newer than the one this copy runs, and installs exactly that release, never a branch head.
 
+use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, version};
+use prw_core::version::Version;
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -100,7 +101,7 @@ fn between(sections: Vec<Value>, release: Option<&str>, upto: &str) -> Vec<Value
         .into_iter()
         .filter(|one| {
             one["version"].as_str().is_some_and(|tag| {
-                release.is_none_or(|here| version::newer(tag, here)) && !version::newer(tag, upto)
+                release.is_none_or(|here| Version::newer(tag, here)) && !Version::newer(tag, upto)
             })
         })
         .collect()
@@ -108,7 +109,7 @@ fn between(sections: Vec<Value>, release: Option<&str>, upto: &str) -> Vec<Value
 
 fn app_state(here: &Here, cfg: &Cfg, marks: &Value) -> Value {
     let running = here.version(None);
-    let release = version::is_release(&running).then_some(running.as_str());
+    let release = Version::is_release(&running).then_some(running.as_str());
     let listed: Vec<Release> = marks["releases"]
         .as_array()
         .into_iter()
@@ -126,7 +127,7 @@ fn app_state(here: &Here, cfg: &Cfg, marks: &Value) -> Value {
         .collect();
     let newer: Vec<&&Release> = offered
         .iter()
-        .filter(|one| release.is_none_or(|here| version::newer(&one.version, here)))
+        .filter(|one| release.is_none_or(|here| Version::newer(&one.version, here)))
         .collect();
     let sections = notes::sections(&here.changelog());
     let current = sections
@@ -156,7 +157,7 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
     );
     // the releases in the history of the branch it updates from
     let (_, _, upstream) = here.track(git, &cfg.branch)?;
-    let tags = version::newest_first(
+    let tags = Version::newest_first(
         run(&["tag", "--list", "v*", "--merged", &upstream])?
             .lines()
             .map(String::from),
@@ -167,7 +168,7 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
     let remote = newest
         .map(|tag| run(&["rev-parse", &format!("{tag}^{{commit}}")]))
         .transpose()?;
-    let newer = newest.is_some_and(|tag| version::newer(tag, &running));
+    let newer = newest.is_some_and(|tag| Version::newer(tag, &running));
     let local = run(&["rev-parse", "HEAD"])?;
     let dirty: Vec<String> = git
         .read(
@@ -201,13 +202,13 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
         let text = run(&["show", &format!("{tag}:CHANGELOG.md")]).unwrap_or_default();
         changes = between(
             notes::sections(&text),
-            version::is_release(&running).then_some(running.as_str()),
+            Version::is_release(&running).then_some(running.as_str()),
             tag,
         );
     }
     Ok(
         json!({"app": false, "local": local, "localShort": local.chars().take(7).collect::<String>(),
-        "version": running, "release": version::is_release(&running).then_some(&running), "dirty": dirty,
+        "version": running, "release": Version::is_release(&running).then_some(&running), "dirty": dirty,
         "current": notes::sections(&here.changelog()).first(), "ref": "origin", "betas": betas,
         "betasOnly": !tags.is_empty() && newest.is_none(), "newVersion": newest, "remote": remote,
         "behind": behind, "ahead": ahead, "commits": commits, "changes": changes, "error": null}),

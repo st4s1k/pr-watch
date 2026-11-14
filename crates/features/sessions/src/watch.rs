@@ -2,10 +2,10 @@
 //! in. A live session's screen is the host's (`prw screen`); an ended one's is the last screen its host kept.
 use std::num::NonZeroU16;
 
+use prw_core::clock;
 use prw_core::session::client::Client;
 use prw_core::session::last::LastScreens;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, when};
 use serde_json::{json, Value};
 
 /// The most columns or rows a screen is drawn with.
@@ -74,7 +74,7 @@ impl Watched {
         let ended = if live || ended == 0 {
             String::new()
         } else {
-            when::when(ended, clock::now())
+            clock::when(ended, clock::now())
         };
         Watched { live, ended, rows }
     }

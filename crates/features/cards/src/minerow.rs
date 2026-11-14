@@ -4,7 +4,7 @@
 //! and its Not ready fold (`minefold`) as you left it.
 use std::cmp::Ordering;
 
-use prw_core::{clock, when};
+use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy, Entry};
@@ -204,7 +204,7 @@ impl<'a> Row<'a> {
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
             "head7": head, "stale": truthy(&pr["stale"]), "colour": state["colour"], "word": state["word"],
             "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
-            "activeAt": pr["activeAt"], "age": age.map(when::span),
+            "activeAt": pr["activeAt"], "age": age.map(clock::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)), "open": open,
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold,
         })

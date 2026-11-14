@@ -2,7 +2,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use prw_core::home;
+use prw_core::machine;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -31,7 +31,7 @@ pub fn broken(state_dir: &StateDir) -> Option<String> {
 pub fn expand(path: &str) -> PathBuf {
     match (
         path.strip_prefix("~/").or((path == "~").then_some("")),
-        home::user_dir(),
+        machine::user_dir(),
     ) {
         (Some(rest), Some(dir)) => dir.join(rest),
         _ => PathBuf::from(path),

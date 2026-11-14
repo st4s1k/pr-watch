@@ -1,25 +1,41 @@
 //! The last line of every comment PR Watch posts on GitHub: that an AI wrote it. This is the one place that adds it;
 //! it takes off the one a text already ends with first, so a body edited again still has exactly one.
 
-/// The line under a comment, a reply, a lock, a closing comment and a note.
-pub const SHORT: &str = "<sub>🤖 Written by AI. It can be wrong.</sub>";
-/// The line under a full review's inline comments: the author can overrule one by resolving its thread.
-pub const INLINE: &str =
-    "<sub>🤖 Written by AI. If this comment is wrong or you disagree with it, resolve the thread.</sub>";
+#[derive(Clone, Copy)]
+pub enum Footer {
+    /// The line under a comment, a reply, a lock, a closing comment and a note.
+    Short,
+    /// The line under a full review's inline comments: the author can overrule one by resolving its thread.
+    Inline,
+}
 
-/// `body` ending with `footer` once.
-pub fn add(body: &str, footer: &str) -> String {
-    let mut text = body.trim_end();
-    while let Some(rest) = [SHORT, INLINE]
-        .iter()
-        .find_map(|line| text.strip_suffix(line))
-    {
-        text = rest.trim_end();
+impl Footer {
+    pub const ALL: [Footer; 2] = [Footer::Short, Footer::Inline];
+
+    pub const fn text(self) -> &'static str {
+        match self {
+            Footer::Short => "<sub>🤖 Written by AI. It can be wrong.</sub>",
+            Footer::Inline => {
+                "<sub>🤖 Written by AI. If this comment is wrong or you disagree with it, resolve the thread.</sub>"
+            }
+        }
     }
-    if text.is_empty() {
-        footer.to_string()
-    } else {
-        format!("{text}\n\n{footer}")
+
+    /// `body` ending with this footer once.
+    pub fn add(&self, body: &str) -> String {
+        let mut text = body.trim_end();
+        while let Some(rest) = Self::ALL
+            .iter()
+            .find_map(|footer| text.strip_suffix(footer.text()))
+        {
+            text = rest.trim_end();
+        }
+        let footer = self.text();
+        if text.is_empty() {
+            footer.to_string()
+        } else {
+            format!("{text}\n\n{footer}")
+        }
     }
 }
 

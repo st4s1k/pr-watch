@@ -8,11 +8,11 @@ use serde_json::Value;
 
 use crate::error::Error;
 use crate::statedir::StateDir;
-use crate::{clock, home};
+use crate::{clock, machine};
 
 /// `~/.claude`.
 pub fn folder() -> Option<PathBuf> {
-    home::user_dir().map(|dir| dir.join(".claude"))
+    machine::user_dir().map(|dir| dir.join(".claude"))
 }
 
 /// `~/.claude/settings.json`.

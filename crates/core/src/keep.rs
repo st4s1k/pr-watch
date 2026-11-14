@@ -3,16 +3,11 @@
 //! deleted, never a list of past facts.
 use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::wire::{usage, Failure};
-use crate::{clock, store};
-
-mod reply;
-use reply::POSTED;
-pub use reply::{Replies, Reply, Standing};
-
-fn broken(why: rusqlite::Error) -> Failure {
-    usage(format!("pr-watch.db: {why}"))
-}
+use crate::clock;
+use crate::keepreply::POSTED;
+pub use crate::keepreply::{Replies, Reply, Standing};
+use crate::store::{self, broken};
+use crate::wire::Failure;
 
 /// Keep `facts` as the latest picture of `key`, replacing the one before.
 pub fn put_picture(

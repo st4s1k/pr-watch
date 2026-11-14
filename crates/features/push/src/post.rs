@@ -1,6 +1,6 @@
 //! The replies due of a PR, each posted once in its thread as a comment: never a review, never a verdict.
 use prw_core::clock;
-use prw_core::footer;
+use prw_core::footer::Footer;
 use prw_core::github::{Github, GithubPr, Wrote};
 use prw_core::keep::{self, Reply};
 use prw_core::log;
@@ -56,10 +56,7 @@ fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Er
     let at = format!("{key}/{}", reply.thread);
     let pr = github.pr(repo, number);
     let wrote = match thread.as_ref().filter(|thread| !thread.kind.is_empty()) {
-        Some(say) => pr.comment(&named::reply_to(
-            say,
-            &footer::add(&reply.body, footer::SHORT),
-        )),
+        Some(say) => pr.comment(&named::reply_to(say, &Footer::Short.add(&reply.body))),
         None => pr.reply(&reply.thread, &reply.body),
     };
     match wrote {

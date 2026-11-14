@@ -27,7 +27,7 @@ const newTicket = (() => {
 
   const draw = (el, props) => render(props.panel ? html`<${Panel} ...${props.panel}/>` : html`<${Button} ...${props}/>`, el);
 
-  // the gallery: the button, the chat with a draft card, the preview under it (its states are 340 px wide, a phone's)
+  // the gallery: the button, the chat with a draft card, the preview under it (drawn at the side column's 400 px, gallery.html WIDTH)
   const at = n => `2026-10-20T01:5${n}:00Z`;
   const msg = (n, who, kind, text, fields = {}) => ({n, at: at(n), who, kind, text, fields});
   const chat = {id: "ab12cd34", spec: SPEC, state: "started", hold: "", view: "ticket-draft", buttons: {draft: [CREATE]}};

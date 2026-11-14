@@ -2,12 +2,17 @@
 //! `PRAGMA user_version`, one numbered step per change. Every write is one `BEGIN IMMEDIATE` transaction.
 use crate::error::Error;
 use crate::statedir::StateDir;
+use crate::wire::{usage, Failure};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use rusqlite::Connection;
 use rusqlite::TransactionBehavior;
+
+pub(crate) fn broken(why: rusqlite::Error) -> Failure {
+    usage(format!("pr-watch.db: {why}"))
+}
 
 /// The steps of the schema: step N takes the db from version N-1 to N.
 const STEPS: [&str; 13] = ["

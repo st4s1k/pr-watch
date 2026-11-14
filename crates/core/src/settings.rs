@@ -27,7 +27,7 @@ impl Repo {
     /// Your folder of it: the one set with the repo (`~` is your home), else `~/Workspace/<name>`; none when it is not
     /// there.
     pub fn your_folder(&self) -> Option<std::path::PathBuf> {
-        let home = crate::home::user_dir()?;
+        let home = crate::machine::user_dir()?;
         let folder = match self.folder.strip_prefix("~/") {
             _ if self.folder.is_empty() => home
                 .join("Workspace")

@@ -6,8 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
-use prw_core::home;
 use prw_core::jira::{adf, Jira};
+use prw_core::machine;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure, Reply};
 
@@ -86,7 +86,7 @@ pub fn tickets_dir(state_dir: &StateDir) -> Result<PathBuf, Failure> {
         ));
     }
     Ok(match dir.strip_prefix("~/") {
-        Some(rest) => home::user_dir().unwrap_or_default().join(rest),
+        Some(rest) => machine::user_dir().unwrap_or_default().join(rest),
         None => PathBuf::from(dir),
     })
 }

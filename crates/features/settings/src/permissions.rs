@@ -4,7 +4,7 @@ use std::path::Path;
 
 use prw_core::claude::ClaudeSettings;
 use prw_core::statedir::StateDir;
-use prw_core::{claude, home};
+use prw_core::{claude, machine};
 use serde_json::{json, Value};
 
 /// The rules, each as the line you paste (with its quotes).
@@ -15,7 +15,7 @@ pub fn rules() -> Vec<String> {
 }
 
 fn short(path: &Path) -> String {
-    match home::user_dir().and_then(|dir| path.strip_prefix(dir).ok().map(Path::to_path_buf)) {
+    match machine::user_dir().and_then(|dir| path.strip_prefix(dir).ok().map(Path::to_path_buf)) {
         Some(rest) => format!("~/{}", rest.to_string_lossy().replace('\\', "/")),
         None => path.to_string_lossy().into_owned(),
     }

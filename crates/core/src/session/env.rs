@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 
 use crate::error::Error;
 use crate::statedir::StateDir;
-use crate::{home, programs};
+use crate::{machine, programs};
 
 /// Where claude lives when it is not on PATH (under your home folder, and Homebrew's place).
 const PLACES: [&str; 3] = [
@@ -77,7 +77,7 @@ pub fn claude() -> Result<PathBuf, Error> {
             if std::env::var_os("PRW_PLACES").is_some() {
                 return programs::find("claude");
             }
-            let (home, brew) = (home::user_dir(), Path::new("/opt/homebrew/bin/claude"));
+            let (home, brew) = (machine::user_dir(), Path::new("/opt/homebrew/bin/claude"));
             home.into_iter()
                 .flat_map(|home| PLACES.map(|place| home.join(place)))
                 .chain(std::iter::once(brew.to_path_buf()))
@@ -102,7 +102,7 @@ impl<'a> DockerEnv<'a> {
     pub fn vars(&self) -> Vec<(String, String)> {
         let source = std::env::var_os("DOCKER_CONFIG")
             .map(PathBuf::from)
-            .or_else(|| home::user_dir().map(|home| home.join(".docker")))
+            .or_else(|| machine::user_dir().map(|home| home.join(".docker")))
             .filter(|folder| folder.is_dir());
         let Some(source) = source else {
             return Vec::new();
@@ -189,7 +189,7 @@ fn endpoint(yours: &Value) -> Option<String> {
 /// Marks `folder` as trusted in Claude Code's `~/.claude.json`, so its dialog never waits in a hidden terminal. Its
 /// real path is marked too (Claude Code keys by the folder it sees).
 pub fn trust(folder: &Path) -> Result<(), Error> {
-    let home = home::user_dir().ok_or(Error::NoUserHome)?;
+    let home = machine::user_dir().ok_or(Error::NoUserHome)?;
     let file = home.join(".claude.json");
     let mut kept: Value = fs::read_to_string(&file)
         .ok()

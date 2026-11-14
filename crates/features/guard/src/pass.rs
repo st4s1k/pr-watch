@@ -3,10 +3,10 @@ use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
 
+use prw_core::clock;
 use prw_core::macwait::Macwait;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{json, Args, Reply};
-use prw_core::{clock, home};
 use serde_json::{json, Value};
 
 use crate::{limits, refused, tools, Error};
@@ -39,7 +39,7 @@ pub fn hook(limits: &str) -> ExitCode {
         });
     match verdict {
         Ok((Pass::Heavy, cwd)) => {
-            if let Ok(state_dir) = home::state_dir(None) {
+            if let Ok(state_dir) = StateDir::find(None) {
                 Macwait::new(&state_dir).hold(&cwd);
             }
             ExitCode::SUCCESS

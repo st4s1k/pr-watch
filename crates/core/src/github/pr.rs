@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use super::reviews::{ALREADY, NODES};
 use super::threads::{thread, THREADS};
 use super::{Edit, Facts, Github, Inline, PrState, Standing, Thread, Why, Wrote, REPLY};
-use crate::footer;
+use crate::footer::Footer;
 use crate::settings::Repo;
 use crate::Error;
 
@@ -19,7 +19,7 @@ pub struct GithubPr<'a> {
 impl GithubPr<'_> {
     /// A comment on the PR's conversation with the `footer` on it: what PR Watch says in its own name.
     pub fn note(&self, body: &str) -> Wrote {
-        self.comment(&footer::add(body, footer::SHORT))
+        self.comment(&Footer::Short.add(body))
     }
 
     /// One comment in the PR's conversation (`body` is posted as it is: the caller frames it, see `footer`).
@@ -33,7 +33,7 @@ impl GithubPr<'_> {
 
     /// One reply in a review thread (`thread` is its node id); the `footer` goes on at the end.
     pub fn reply(&self, thread: &str, body: &str) -> Wrote {
-        let body = footer::add(body, footer::SHORT);
+        let body = Footer::Short.add(body);
         self.github.write(
             self.repo,
             &[
@@ -294,13 +294,13 @@ impl GithubPr<'_> {
             payload["comments"] = inline
                 .iter()
                 .map(|one| {
-                    let text = footer::add(&one.body, footer::INLINE);
+                    let text = Footer::Inline.add(&one.body);
                     json!({"path": one.path, "line": one.line, "body": text})
                 })
                 .collect();
         }
         if !body.is_empty() {
-            payload["body"] = footer::add(body, footer::SHORT).into();
+            payload["body"] = Footer::Short.add(body).into();
         }
         let path = self.reviews_path();
         self.github.write_with_input(
@@ -313,7 +313,7 @@ impl GithubPr<'_> {
     /// The body of a review of ours, replaced.
     pub fn edit_review(&self, id: &str, body: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
-        let body = format!("body={}", footer::add(body, footer::SHORT));
+        let body = format!("body={}", Footer::Short.add(body));
         self.github
             .write(self.repo, &["api", &path, "-X", "PUT", "-f", &body])
     }
@@ -557,7 +557,7 @@ fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
                 && ["DISMISSED", "CHANGES_REQUESTED"].contains(&one["state"].as_str().unwrap_or(""))
                 && one["body"]
                     .as_str()
-                    .is_some_and(|body| body.trim_end().ends_with(footer::SHORT))
+                    .is_some_and(|body| body.trim_end().ends_with(Footer::Short.text()))
                 && !one["databaseId"]
                     .as_u64()
                     .is_some_and(|id| id.to_string() == lock)

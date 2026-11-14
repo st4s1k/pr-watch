@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use prw_core::process::{self, Failed};
 use prw_core::statedir::StateDir;
-use prw_core::{home, machine, programs};
+use prw_core::{machine, programs};
 
 const LABEL: &str = "local.pr-watch";
 const LIMIT: Duration = Duration::from_secs(90);
@@ -27,7 +27,7 @@ fn label(state_dir: &StateDir) -> String {
 
 /// The plist of the old LaunchAgent, when this system has a place for it.
 pub fn plist(state_dir: &StateDir) -> Option<PathBuf> {
-    home::user_dir().map(|dir| {
+    machine::user_dir().map(|dir| {
         dir.join("Library")
             .join("LaunchAgents")
             .join(format!("{}.plist", label(state_dir)))

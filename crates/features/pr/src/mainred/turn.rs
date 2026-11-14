@@ -1,9 +1,9 @@
 //! Main turning red, or green again, in one repo between two checks, and the words of its notification. Only a settled
 //! state counts, red or green: running, no checks, never read and a read that failed keep the last one. So a run again
 //! that fails again is no turn, and neither is main's first sight.
+use prw_core::clock::{span, when};
 use prw_core::notify::Notice;
 use prw_core::settings::Repo;
-use prw_core::when::{span, when};
 use serde_json::{json, Value};
 
 use super::ci::secs;

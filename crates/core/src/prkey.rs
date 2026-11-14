@@ -109,12 +109,6 @@ impl fmt::Display for NotAKey {
 
 impl std::error::Error for NotAKey {}
 
-impl From<NotAKey> for Failure {
-    fn from(bad: NotAKey) -> Failure {
-        refused(bad.to_string())
-    }
-}
-
 #[cfg(test)]
 #[path = "tests/prkey.rs"]
 mod tests;

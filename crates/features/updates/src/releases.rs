@@ -2,7 +2,7 @@
 //! A release is an update only once its app archive (`*.zip`) and the archive's `.sha256` are attached. A release
 //! GitHub marks as a pre-release is a beta, which an update takes only with Beta updates on.
 use prw_core::github::Github;
-use prw_core::version;
+use prw_core::version::Version;
 use serde_json::Value;
 
 use crate::Error;
@@ -56,7 +56,7 @@ pub fn updates(entries: &[Value]) -> Vec<Release> {
         .filter_map(|entry| {
             let tag = entry["tag_name"]
                 .as_str()
-                .filter(|tag| version::is_release(tag))?;
+                .filter(|tag| Version::is_release(tag))?;
             let names: Vec<&str> = entry["assets"]
                 .as_array()?
                 .iter()
@@ -80,7 +80,7 @@ pub fn updates(entries: &[Value]) -> Vec<Release> {
             })
         })
         .collect();
-    found.sort_by_key(|release| std::cmp::Reverse(version::key(&release.version)));
+    found.sort_by_key(|release| std::cmp::Reverse(Version::parse(&release.version)));
     found
 }
 

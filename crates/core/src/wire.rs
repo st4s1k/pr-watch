@@ -5,6 +5,8 @@ use std::process::ExitCode;
 
 use serde_json::{Map, Value};
 
+use crate::prkey::NotAKey;
+
 /// The version every `--json` answer carries.
 pub const VERSION: u32 = 1;
 
@@ -122,6 +124,12 @@ pub fn usage(line: impl std::fmt::Display) -> Failure {
     Failure {
         code: 2,
         line: line.to_string(),
+    }
+}
+
+impl From<NotAKey> for Failure {
+    fn from(bad: NotAKey) -> Failure {
+        refused(bad.to_string())
     }
 }
 

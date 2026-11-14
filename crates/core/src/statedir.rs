@@ -5,6 +5,7 @@ use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
+use crate::error::Error;
 use crate::paths;
 
 /// The state folder: `~/.pr-watch`, or the folder a test or `PRW_HOME` names.
@@ -13,8 +14,23 @@ use crate::paths;
 pub struct StateDir(PathBuf);
 
 impl StateDir {
+    pub const FOLDER: &'static str = ".pr-watch";
+
     pub fn new(path: impl Into<PathBuf>) -> StateDir {
         StateDir(path.into())
+    }
+
+    /// The state folder: the flag's, else `PRW_STATE_DIR`, else the home folder's `.pr-watch`.
+    pub fn find(flag: Option<&str>) -> Result<StateDir, Error> {
+        if let Some(dir) = flag {
+            return Ok(StateDir::new(dir));
+        }
+        if let Some(dir) = std::env::var_os("PRW_STATE_DIR").filter(|dir| !dir.is_empty()) {
+            return Ok(StateDir::new(dir));
+        }
+        dirs::home_dir()
+            .map(|home| StateDir::new(home.join(Self::FOLDER)))
+            .ok_or(Error::NoHome)
     }
 
     pub fn config(&self) -> PathBuf {

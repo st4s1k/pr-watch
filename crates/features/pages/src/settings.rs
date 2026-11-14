@@ -7,7 +7,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
-use prw_core::{clock, jira, memory, store};
+use prw_core::memory::Memory;
+use prw_core::{clock, jira, store};
 use prw_settings::{apply, asked, defaults, fields, file, undo, validate};
 use serde_json::{json, Map, Value};
 
@@ -197,8 +198,10 @@ async fn fold(
     };
     let kept = store::open(&pages.state_dir.db())
         .map_err(Error::from)
-        .and_then(|mut db| {
-            memory::set(&mut db, &fold_key(section), value, clock::now()).map_err(Error::from)
+        .and_then(|db| {
+            Memory::on(&db)
+                .set(&fold_key(section), value, clock::now())
+                .map_err(Error::from)
         });
     match kept {
         Ok(()) => pages.html(
@@ -456,7 +459,7 @@ impl<'a> SettingsPage<'a> {
     fn section_is_open(&self, section: &Section) -> bool {
         store::open(&self.pages.state_dir.db())
             .ok()
-            .and_then(|db| memory::get(&db, &fold_key(section)).ok().flatten())
+            .and_then(|db| Memory::on(&db).get(&fold_key(section)).ok().flatten())
             .is_some_and(|value| value == "open")
     }
 

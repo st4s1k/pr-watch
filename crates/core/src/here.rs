@@ -79,7 +79,7 @@ impl Here {
             )
             .ok()
         })
-        .filter(|tag| crate::version::is_release(tag))
+        .filter(|tag| crate::version::Version::is_release(tag))
         .unwrap_or_else(|| "unknown".into())
     }
 

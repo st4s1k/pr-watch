@@ -5,7 +5,7 @@ use prw_core::check::Round;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::door;
-use prw_core::fold::fold;
+use prw_core::fold::Fold;
 use prw_core::keep;
 use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
@@ -375,7 +375,7 @@ impl Ctx<'_> {
                     let old = row.key.strip_prefix(&prefix);
                     if let Some(number) = old.and_then(|number| number.parse().ok()) {
                         let new = PrKey::new(&repo.name, number).to_string();
-                        fold(self.conn, &row.key, &new)?;
+                        Fold::run(self.conn, &row.key, &new)?;
                     }
                 }
             }

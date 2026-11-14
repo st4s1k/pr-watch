@@ -10,8 +10,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Form as Posted, Router};
+use prw_core::memory::Memory;
 use prw_core::store::Connection;
-use prw_core::{clock, memory, store};
+use prw_core::{clock, store};
 use serde_json::{json, Value};
 
 use crate::look::Pages;
@@ -69,13 +70,13 @@ impl MyPrsBand {
 
     /// The band of the status `answer`, each card open as its kept fold says. A fold kept for a word the card no
     /// longer has is forgotten, so it does not come back with the word: its row is emptied (no row is ever deleted).
-    fn band_of(&self, answer: &Value, db: &mut Connection) -> Result<Value, Error> {
-        let read = |card: &str| memory::get(db, &fold_key(card)).ok().flatten();
+    fn band_of(&self, answer: &Value, db: &Connection) -> Result<Value, Error> {
+        let read = |card: &str| Memory::on(db).get(&fold_key(card)).ok().flatten();
         let kept = |card: &str| read(card).and_then(|text| serde_json::from_str(&text).ok());
         let band = (self.pages.setup.cards.band)(answer, &kept, clock::now());
         for card in band["stale"].as_array().into_iter().flatten() {
             let key = fold_key(card.as_str().unwrap_or_default());
-            memory::set(db, &key, "", clock::now())?;
+            Memory::on(db).set(&key, "", clock::now())?;
         }
         Ok(band)
     }
@@ -83,7 +84,7 @@ impl MyPrsBand {
     /// The band as it is now. With `press`, that fold is kept first. It reads the db: off the async thread.
     fn read(&self, press: Option<Press>) -> Result<Value, Refused> {
         let answer = (self.pages.setup.status)().map_err(Error::Server)?;
-        let mut db = store::open(&self.pages.state_dir.db()).map_err(Error::from)?;
+        let db = store::open(&self.pages.state_dir.db()).map_err(Error::from)?;
         if let Some(Press { card, open, part }) = press {
             let keep =
                 (self.pages.setup.cards.fold)(&answer, &card, open).ok_or(Refused::NoSuchCard)?;
@@ -91,9 +92,11 @@ impl MyPrsBand {
                 Some(part) => (fold_key(&format!("{card} {part}")), open.to_string()),
                 None => (fold_key(&card), keep.to_string()),
             };
-            memory::set(&mut db, &key, &kept, clock::now()).map_err(Error::from)?;
+            Memory::on(&db)
+                .set(&key, &kept, clock::now())
+                .map_err(Error::from)?;
         }
-        Ok(self.band_of(&answer, &mut db)?)
+        Ok(self.band_of(&answer, &db)?)
     }
 
     /// The band's HTML, or why there is none.

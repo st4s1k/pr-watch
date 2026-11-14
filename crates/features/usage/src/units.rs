@@ -36,7 +36,7 @@ pub fn claude_dir() -> Option<PathBuf> {
     std::env::var_os("CLAUDE_CONFIG_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .or_else(|| prw_core::home::user_dir().map(|home| home.join(".claude")))
+        .or_else(|| prw_core::machine::user_dir().map(|home| home.join(".claude")))
 }
 
 /// Every log here (all projects): `projects/<folder>/<session id>.jsonl`.

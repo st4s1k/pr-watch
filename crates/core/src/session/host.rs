@@ -19,7 +19,7 @@ use crate::error::Error;
 use crate::log::Logs;
 use crate::statedir::StateDir;
 use crate::wire::{split_command, Args};
-use crate::{clock, home, log};
+use crate::{clock, log};
 
 const START_SIZE: (u16, u16) = (80, 24);
 
@@ -99,7 +99,7 @@ impl Terminal {
 pub fn run(raw: &[String]) -> ExitCode {
     let (head, command) = split_command(raw);
     let parsed = Args::parse(head).and_then(|args| {
-        let state_dir = home::state_dir(args.flag("--state-dir")).map_err(crate::wire::usage)?;
+        let state_dir = StateDir::find(args.flag("--state-dir")).map_err(crate::wire::usage)?;
         Ok((args, state_dir))
     });
     let Ok((args, state_dir)) = parsed else {

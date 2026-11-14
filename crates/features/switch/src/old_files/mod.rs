@@ -12,9 +12,11 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::here::Here;
+use prw_core::memory::Memory;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, home, log, memory, version};
+use prw_core::version::Version;
+use prw_core::{clock, log, machine};
 
 use crate::Error;
 
@@ -28,7 +30,7 @@ use crate::{agent, carry, tmux};
 const DONE: &str = "old-files-deleted";
 
 fn read(conn: &Connection, key: &str) -> Result<Option<String>, Error> {
-    Ok(memory::get(conn, key)?)
+    Ok(Memory::on(conn).get(key)?)
 }
 
 /// True when this start is the first one after the switch: the switch was made by an older release and the
@@ -36,7 +38,7 @@ fn read(conn: &Connection, key: &str) -> Result<Option<String>, Error> {
 fn due(conn: &Connection) -> bool {
     let switched = read(conn, VERSION).ok().flatten();
     let done = read(conn, DONE).ok().flatten();
-    switched.is_some_and(|was| version::newer(&Here::running_version(), &was)) && done.is_none()
+    switched.is_some_and(|was| Version::newer(&Here::running_version(), &was)) && done.is_none()
 }
 
 /// What `prw serve` does once it listens: the backups a week old go at every start; the rest of the clean-up, when
@@ -60,7 +62,8 @@ fn refuse_wide(state_dir: &StateDir) -> Result<(), Error> {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
     };
-    if state_dir.parent().is_none() || home::user_dir().is_some_and(|dir| same(state_dir, &dir)) {
+    if state_dir.parent().is_none() || machine::user_dir().is_some_and(|dir| same(state_dir, &dir))
+    {
         return Err(Error::TooWide(state_dir.to_path_buf()));
     }
     Ok(())
@@ -130,7 +133,7 @@ pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, Error> {
             "no switch was made here, so there are no old app's files".into(),
         ]);
     }
-    let mut conn = carry::open(state_dir)?;
+    let conn = carry::open(state_dir)?;
     if read(&conn, VERSION)?.is_none() {
         return Ok(vec![
             "no switch was made here, so there are no old app's files".into(),
@@ -175,14 +178,13 @@ pub fn run(state_dir: &StateDir, dry: bool) -> Result<Vec<String>, Error> {
     let step = tmux::end(dry);
     lines.push(step.line);
     if let (false, Some(state)) = (dry, step.state) {
-        memory::set(&mut conn, TMUX, state, clock::now())?;
+        Memory::on(&conn).set(TMUX, state, clock::now())?;
     }
     lines.extend(Claude::new(state_dir).lines(dry));
 
     if !dry {
         let now = clock::now();
-        memory::set(
-            &mut conn,
+        Memory::on(&conn).set(
             DONE,
             &format!("{} {}", Here::running_version(), clock::stamp(now)),
             now,

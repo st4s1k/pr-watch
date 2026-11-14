@@ -1,4 +1,5 @@
 //! The machine: how loaded the computer is and whether a process lives. `PRW_LOAD` stands in for the load in tests.
+use std::path::PathBuf;
 
 /// The 1-minute load average; 0 where the system has none (Windows).
 pub fn load() -> f64 {
@@ -38,6 +39,15 @@ pub fn user_id() -> u32 {
 #[cfg(not(unix))]
 pub fn user_id() -> u32 {
     0
+}
+
+/// Your own home folder (not the state folder): `HOME`, else `USERPROFILE`, else the system's answer.
+pub fn user_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .or_else(dirs::home_dir)
 }
 
 pub fn cores() -> usize {

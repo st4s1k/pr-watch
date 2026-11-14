@@ -2,7 +2,7 @@
 //! JavaScript took it (not null, false, 0 or "").
 use std::ops::Deref;
 
-use prw_core::{clock, when};
+use prw_core::clock;
 use serde_json::Value;
 
 use crate::ready::plural;
@@ -98,7 +98,7 @@ pub(crate) fn text(value: &Value) -> &str {
 /// A stamp of the entry as every page says a time, "" when it has none.
 pub(crate) fn said(stamp: &Value, now: i64) -> String {
     let at = stamp.as_str().and_then(clock::parse);
-    at.map_or_else(String::new, |at| when::when(at, now))
+    at.map_or_else(String::new, |at| clock::when(at, now))
 }
 
 /// The card's word for its open items: "2 findings · 1 critical".
@@ -114,7 +114,7 @@ pub(crate) fn findings_word(open: &[&Value]) -> String {
 /// The time since a stamp: "3 min".
 pub(crate) fn span(stamp: &str, now: i64) -> String {
     let at = clock::parse(stamp);
-    when::span(at.map_or(0, |at| (now - at).max(0)))
+    clock::span(at.map_or(0, |at| (now - at).max(0)))
 }
 
 /// A session's short name: "API-12-web" in web is "API-12", else its name, else "your session".

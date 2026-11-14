@@ -1,7 +1,8 @@
 use prw_core::here::Here;
+use prw_core::memory::Memory;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, log, memory};
+use prw_core::{clock, log};
 use prw_install::{merge, release};
 
 use crate::claude::Claude;
@@ -64,8 +65,8 @@ impl<'a> Switch<'a> {
             lines.push(agent::retire(self.state_dir, dry));
             let step = tmux::end(dry);
             lines.push(step.line);
-            if let (Some(conn), Some(state)) = (conn.as_mut(), step.state) {
-                memory::set(conn, TMUX, state, now)?;
+            if let (Some(conn), Some(state)) = (conn.as_ref(), step.state) {
+                Memory::on(conn).set(TMUX, state, now)?;
             }
         }
         lines.extend(self.skills(dry));
@@ -73,23 +74,23 @@ impl<'a> Switch<'a> {
         let plan = carry::plan(self.state_dir);
         match conn.as_mut() {
             None => lines.push(format!("carry-over: would copy {}", plan.words())),
-            Some(conn) if memory::get(conn, CARRIED)?.is_some() => {
+            Some(conn) if Memory::on(conn).get(CARRIED)?.is_some() => {
                 lines.push("carry-over: done before".into());
             }
             Some(conn) => {
                 plan.apply(self.registry, conn, now)?;
-                memory::set(conn, CARRIED, &clock::stamp(now), now)?;
+                Memory::on(conn).set(CARRIED, &clock::stamp(now), now)?;
                 lines.push(format!("carry-over: {}", plan.words()));
             }
         }
-        if let Some(conn) = conn.as_mut() {
+        if let Some(conn) = conn.as_ref() {
             // The first run's word stays: a key already kept is not written again.
             for (key, value) in [
                 (VERSION, Here::running_version()),
                 (TIME, clock::stamp(now)),
             ] {
-                if memory::get(conn, key)?.is_none() {
-                    memory::set(conn, key, &value, now)?;
+                if Memory::on(conn).get(key)?.is_none() {
+                    Memory::on(conn).set(key, &value, now)?;
                 }
             }
         }
@@ -103,10 +104,10 @@ impl<'a> Switch<'a> {
     /// have brought back: the old LaunchAgent (the old release's Install writes it again) and the old tmux server while a
     /// session of it was at work. Never stops the start: what it could not do is in the actions log.
     pub fn on_start(&self) {
-        let Ok(mut conn) = carry::open(self.state_dir) else {
+        let Ok(conn) = carry::open(self.state_dir) else {
             return;
         };
-        if memory::get(&conn, TIME).ok().flatten().is_none() {
+        if Memory::on(&conn).get(TIME).ok().flatten().is_none() {
             drop(conn);
             if let Err(why) = self.run(false) {
                 log::action(&format!("switch: not made: {why}"));
@@ -119,11 +120,11 @@ impl<'a> Switch<'a> {
         if agent::plist(self.state_dir).is_some_and(|plist| plist.is_file()) {
             log::action(&format!("switch: {}", agent::retire(self.state_dir, false)));
         }
-        if memory::get(&conn, TMUX).ok().flatten().as_deref() == Some("waiting") {
+        if Memory::on(&conn).get(TMUX).ok().flatten().as_deref() == Some("waiting") {
             let step = tmux::end(false);
             log::action(&format!("switch: {}", step.line));
             if let Some(state) = step.state {
-                let _ = memory::set(&mut conn, TMUX, state, clock::now());
+                let _ = Memory::on(&conn).set(TMUX, state, clock::now());
             }
         }
     }

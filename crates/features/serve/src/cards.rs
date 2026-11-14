@@ -8,6 +8,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use prw_cards::{Part, Which};
 use prw_core::clock;
+use prw_core::laststatus::LastStatus;
 use prw_core::prkey::PrKey;
 use serde_json::{json, Value};
 
@@ -59,6 +60,7 @@ pub async fn state(app: &App) -> Result<Value, Read> {
 
 /// The state from the kept records, without `update`: it blocks, so off the async thread.
 pub fn read_state(shared: &Shared) -> Result<Value, Read> {
+    let started = LastStatus::start();
     let conn = shared.reader()?;
     let mut answer = prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())?;
     header::add(shared, &conn, &mut answer);
@@ -67,6 +69,7 @@ pub fn read_state(shared: &Shared) -> Result<Value, Read> {
     prw_fix::thread::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
     // last: a card's state reads what the calls above put on it (its thread's owners)
     prw_cards::minestate::on_cards(&mut answer, clock::now());
+    shared.last.keep(started, &answer);
     Ok(answer)
 }
 

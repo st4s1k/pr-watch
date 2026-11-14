@@ -8,8 +8,8 @@ pub type Kept<'a> = &'a dyn Fn(&str) -> Option<Value>;
 /// The cards' words these pages call, each a plain function.
 #[derive(Clone, Copy)]
 pub struct Cards {
-    /// The band of a status at a time: `{count, counts, writes, cards, stale}`.
+    /// The band of a status at a time: `{count, counts, writes, cards}`.
     pub band: fn(&Value, Kept, i64) -> Value,
-    /// What to keep for a press on the row of a card: `{open, kind}`. None when the status has no such card.
-    pub fold: fn(&Value, &str, bool) -> Option<Value>,
+    /// Whether the status has a card of this key.
+    pub has: fn(&Value, &str) -> bool,
 }

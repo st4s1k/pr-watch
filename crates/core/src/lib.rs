@@ -25,6 +25,7 @@ pub mod html;
 pub mod jira;
 pub mod keep;
 mod keepreply;
+pub mod laststatus;
 pub mod lent;
 pub mod log;
 pub mod login;

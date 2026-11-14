@@ -1,0 +1,298 @@
+{
+ "kind": "card",
+ "note": "What a finding row and a comment row of an opened My PRs card open to.",
+ "states": {
+  "a comment staged, its reply waits for the push": {
+   "opened": {
+    "dom": "team-orders-12-PRRT_1",
+    "draft": {
+     "head": "reply to post once the fix is pushed",
+     "post": null,
+     "text": "Reused it."
+    },
+    "first": {
+     "at": "09:30",
+     "key": "orders#12 PRRT_1 0",
+     "parts": [
+      {
+       "kind": "text",
+       "pieces": [
+        {
+         "kind": "text",
+         "text": "Why not reuse it?"
+        }
+       ]
+      }
+     ],
+     "who": "lena"
+    },
+    "id": "PRRT_1",
+    "kind": "comment",
+    "mark": {
+     "choices": "[{\"label\":\"Mark\",\"value\":\"\"},{\"label\":\"Done\",\"value\":\"done\"},{\"label\":\"Not relevant\",\"value\":\"not relevant\"},{\"label\":\"Left as is\",\"value\":\"left as is\"}]",
+     "label": "Mark",
+     "value": ""
+    },
+    "marked": false,
+    "owner": null,
+    "place": {
+     "text": "src/a.rs:8",
+     "title": "This thread on GitHub",
+     "url": "https://github.example/c1"
+    },
+    "state": {
+     "answered": "",
+     "outdated": false,
+     "said": {
+      "look": "fixed",
+      "text": "fixed, staged · it reuses it now"
+     }
+    },
+    "thread": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a comment with a reply to post": {
+   "opened": {
+    "dom": "team-orders-12-PRRT_1",
+    "draft": {
+     "head": "reply to post",
+     "post": {
+      "thread": "PRRT_1",
+      "title": "Posts this reply on GitHub in your name, in this comment's thread"
+     },
+     "text": "Reused it."
+    },
+    "first": {
+     "at": "09:30",
+     "key": "orders#12 PRRT_1 0",
+     "parts": [
+      {
+       "kind": "text",
+       "pieces": [
+        {
+         "kind": "text",
+         "text": "Why not reuse it?"
+        }
+       ]
+      }
+     ],
+     "who": "lena"
+    },
+    "id": "PRRT_1",
+    "kind": "comment",
+    "mark": {
+     "choices": "[{\"label\":\"Mark\",\"value\":\"\"},{\"label\":\"Done\",\"value\":\"done\"},{\"label\":\"Not relevant\",\"value\":\"not relevant\"},{\"label\":\"Left as is\",\"value\":\"left as is\"}]",
+     "label": "Mark",
+     "value": ""
+    },
+    "marked": false,
+    "owner": null,
+    "place": {
+     "text": "src/a.rs:8",
+     "title": "This thread on GitHub",
+     "url": "https://github.example/c1"
+    },
+    "state": {
+     "answered": "",
+     "outdated": false,
+     "said": {
+      "look": "fixed",
+      "text": "fixed, pushed 4a1b2c3 · it reuses it now"
+     }
+    },
+    "thread": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a finding told and on it, with replies and a fix": {
+   "opened": {
+    "asked": [],
+    "dom": "finding-orders-12-f1",
+    "fix": {
+     "fallback": "",
+     "key": "orders#12 abc1234 f1",
+     "open": false,
+     "part": "fix f1",
+     "stays": "",
+     "text": "for attempt in range(3):\n    send()",
+     "words": "The fix"
+    },
+    "id": "f1",
+    "kind": "finding",
+    "mark": {
+     "choices": "[{\"label\":\"Open\",\"value\":\"\"},{\"label\":\"Done\",\"value\":\"done\"},{\"label\":\"Not relevant\",\"value\":\"not relevant\"},{\"label\":\"Left as is\",\"value\":\"left as is\"}]",
+     "label": "Open",
+     "value": ""
+    },
+    "owner": {
+     "acts": [],
+     "pieces": [
+      {
+       "kind": "session",
+       "text": "API-12-orders"
+      },
+      {
+       "kind": "text",
+       "text": " is on it · "
+      },
+      {
+       "kind": "tick",
+       "text": "3 min"
+      }
+     ],
+     "since": "2026-11-02T09:57:00Z",
+     "tone": "",
+     "where": ""
+    },
+    "place": {
+     "text": "src/limits.rs:25",
+     "title": "src/limits.rs, line 25, on GitHub at the head reviewed",
+     "url": "https://github.example/12/files#L25"
+    },
+    "problem": "Problem f1. More words.",
+    "send": true,
+    "settle": {
+     "by": {
+      "id": "s1",
+      "link": true,
+      "name": "API-12-orders"
+     },
+     "call": false,
+     "kind": "agreed",
+     "review": "",
+     "session": "",
+     "text": "agreed: fix it"
+    },
+    "side": "fside-orders-12-f1",
+    "thread": {
+     "earlier": "1 earlier reply",
+     "newest": [
+      {
+       "at": "09:52",
+       "key": "orders#12 f1 1",
+       "parts": [
+        {
+         "kind": "text",
+         "pieces": [
+          {
+           "kind": "text",
+           "text": "reply 2"
+          }
+         ]
+        }
+       ],
+       "who": "review"
+      },
+      {
+       "at": "09:53",
+       "key": "orders#12 f1 2",
+       "parts": [
+        {
+         "kind": "text",
+         "pieces": [
+          {
+           "kind": "text",
+           "text": "reply 3"
+          }
+         ]
+        }
+       ],
+       "who": "review"
+      },
+      {
+       "at": "09:54",
+       "key": "orders#12 f1 3",
+       "parts": [
+        {
+         "kind": "text",
+         "pieces": [
+          {
+           "kind": "text",
+           "text": "reply 4"
+          }
+         ]
+        }
+       ],
+       "who": "review"
+      }
+     ],
+     "older": [
+      {
+       "at": "09:51",
+       "key": "orders#12 f1 0",
+       "parts": [
+        {
+         "kind": "text",
+         "pieces": [
+          {
+           "kind": "text",
+           "text": "reply 1"
+          }
+         ]
+        }
+       ],
+       "who": "review"
+      }
+     ],
+     "wait": {
+      "since": "09:58",
+      "why": ""
+     }
+    },
+    "why": ""
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "your call, its fix open": {
+   "opened": {
+    "asked": [],
+    "dom": "finding-orders-12-f2",
+    "fix": {
+     "fallback": "return",
+     "key": "orders#12 abc1234 f2",
+     "open": true,
+     "part": "fix f2",
+     "stays": "the limit",
+     "text": "stop at 5",
+     "words": "The fix"
+    },
+    "id": "f2",
+    "kind": "finding",
+    "mark": {
+     "choices": "[{\"label\":\"Your call\",\"value\":\"\"},{\"label\":\"The review's fix\",\"value\":\"pick:review\"},{\"label\":\"API-12-orders's fix\",\"value\":\"pick:session\"},{\"label\":\"Done\",\"value\":\"done\"},{\"label\":\"Not relevant\",\"value\":\"not relevant\"},{\"label\":\"Left as is\",\"value\":\"left as is\"}]",
+     "label": "Your call",
+     "value": ""
+    },
+    "owner": null,
+    "place": {
+     "text": "src/limits.rs:25",
+     "title": "src/limits.rs, line 25, on GitHub at the head reviewed",
+     "url": "https://github.example/12/files#L25"
+    },
+    "problem": "Problem f2. More words.",
+    "send": false,
+    "settle": {
+     "by": {
+      "id": "s1",
+      "link": true,
+      "name": "API-12-orders"
+     },
+     "call": true,
+     "kind": "call",
+     "review": "keep the retry",
+     "session": "drop the retry",
+     "text": "your call"
+    },
+    "side": "fside-orders-12-f2",
+    "thread": null,
+    "why": ""
+   },
+   "key": "orders#12",
+   "local": true
+  }
+ }
+}

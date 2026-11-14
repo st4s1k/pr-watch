@@ -50,10 +50,10 @@ const draftPreview = (() => {
     const edit = shown.mode === "edit";
     return html`<div class="tkpv" aria-label="The draft, before Create">
       <div class="tkh">${edit ? "Update in Jira" : "Create in Jira"}</div>
-      <div class="tkl1">${shown.lines[0]}</div>
+      <div class="tkwhere">${shown.lines[0]}</div>
       ${shown.links.length ? html`<div class="tklinks">${shown.links.map(one => html`<span class="tklink">${one}
         <button class="linkbtn" title="Take this link off the draft" aria-label=${"Remove " + one} disabled=${busy} onClick=${press("unlink", {key: one.split(" ").pop()})}>×</button></span>`)}</div>` : ""}
-      <div class="tkl2">${shown.lines[1]}</div>
+      <div class="tkcopied">${shown.lines[1]}</div>
       ${edit ? html`<${Diff} shown=${shown}/>` : html`<div class="tksum">${shown.summary || "(no summary yet)"}</div>`}
       <${Body} shown=${shown}/>
       ${shown.missing && shown.missing.length ? html`<p class="tkwhy">Jira still needs: ${shown.missing.join(", ")}. Ask for it in the chat.</p>` : ""}

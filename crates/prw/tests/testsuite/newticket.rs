@@ -633,7 +633,8 @@ fn a_failed_create_ends_in_one_dot() {
             "type=Sub-task",
             "project=api",
             "parent=API-5121",
-            "summary=A subtask"
+            "summary=A subtask",
+            "assignee=Dora Kay"
         ])
         .code,
         0
@@ -642,8 +643,137 @@ fn a_failed_create_ends_in_one_dot() {
     assert_eq!(made["ok"], false, "{made}");
     assert_eq!(
         made["message"],
+        "Jira refused the assignee Dora Kay. Ask in the chat for another one."
+    );
+    server.stop();
+}
+
+#[test]
+fn a_refused_field_keeps_jiras_words() {
+    let (w, _jira) = setup_people(&[(
+        "POST /rest/api/3/issue",
+        r#"400 {"errors":{"components":"Component is required."}}"#,
+    )]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    let set = run(&[
+        "ticket-draft",
+        &id,
+        "set",
+        "type=Sub-task",
+        "project=api",
+        "parent=API-5121",
+        "summary=A subtask",
+    ]);
+    assert_eq!(set.code, 0, "{}", set.err);
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], false, "{made}");
+    assert_eq!(
+        made["message"],
+        "Jira did not accept it: HTTP 400: components: Component is required. Ask in the chat to change it."
+    );
+    server.stop();
+}
+
+#[test]
+fn an_assignee_refused_with_another_field_keeps_both() {
+    let (w, _jira) = setup_people(&[(
+        "POST /rest/api/3/issue",
+        r#"400 {"errors":{"assignee":"Please select a valid user.","components":"Component is required."}}"#,
+    )]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    let set = run(&[
+        "ticket-draft",
+        &id,
+        "set",
+        "type=Sub-task",
+        "project=api",
+        "parent=API-5121",
+        "summary=A subtask",
+        "assignee=Dora Kay",
+    ]);
+    assert_eq!(set.code, 0, "{}", set.err);
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], false, "{made}");
+    assert_eq!(
+        made["message"],
+        "Jira did not accept it: HTTP 400: assignee: Please select a valid user.; components: Component is required. Ask in the chat to change it."
+    );
+    server.stop();
+}
+
+#[test]
+fn a_refused_assignee_without_a_name_keeps_jiras_words() {
+    let (w, _jira) = setup_people(&[(
+        "POST /rest/api/3/issue",
+        r#"400 {"errors":{"assignee":"Please select a valid user."}}"#,
+    )]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    let set = run(&[
+        "ticket-draft",
+        &id,
+        "set",
+        "type=Sub-task",
+        "project=api",
+        "parent=API-5121",
+        "summary=A subtask",
+        "assignee=me",
+    ]);
+    assert_eq!(set.code, 0, "{}", set.err);
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], false, "{made}");
+    assert_eq!(
+        made["message"],
         "Jira did not accept it: HTTP 400: assignee: Please select a valid user. Ask in the chat to change it."
     );
+    server.stop();
+}
+
+#[test]
+fn the_criteria_reach_jira_in_order_with_their_numbers() {
+    let (w, jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    let set = run(&[
+        "ticket-draft",
+        &id,
+        "set",
+        "type=Sub-task",
+        "project=api",
+        "parent=API-5121",
+        "summary=Void orders",
+    ]);
+    assert_eq!(set.code, 0, "{}", set.err);
+    let body = "## Acceptance criteria\n\n1. **Void a paid order**  \n   **Given** a paid order  \n   **Then** it is voided\n\n2. **Void a free order**  \n   **Given** a free order  \n   **Then** it is voided\n";
+    assert_eq!(run(&["ticket-draft", &id, "body", body]).code, 0);
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], true, "{made}");
+    let sent = sent(&jira, 0);
+    let lists: Vec<&Value> = sent["fields"]["description"]["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["type"] == "orderedList")
+        .collect();
+    let orders: Vec<i64> = lists
+        .iter()
+        .map(|one| one["attrs"]["order"].as_i64().unwrap())
+        .collect();
+    assert_eq!(orders, [1, 2], "{sent}");
+    for (list, title) in lists.iter().zip(["Void a paid order", "Void a free order"]) {
+        let text = list.to_string();
+        assert!(text.contains(title), "{title} in {text}");
+    }
     server.stop();
 }
 

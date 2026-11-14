@@ -73,6 +73,16 @@ pub fn unreadable(text: &str) -> Option<String> {
     readable(text).is_empty().then(|| format!("its bold title has no closing **: {}", cut(first, 60)))
 }
 
+/// The refusal line when a time of the Confirmed line is later than `clock` ("YYYY-MM-DD HH:MM"), None when none is. A time
+/// written by guess is the mistake (the dev chat, 2026-11-12); the clock decides
+pub fn confirmed_ahead(text: &str, clock: &str) -> Option<String> {
+    static TIME: LazyLock<Regex> = LazyLock::new(|| re(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"));
+    let line = text.lines().find(|l| l.trim_start().starts_with("Confirmed:"))?;
+    let said = TIME.find_iter(line).map(|m| m.as_str()).filter(|t| *t > clock).max()?;
+    let short = |t: &str| if t[..10] == clock[..10] { t[11..].to_string() } else { t.to_string() };
+    Some(format!("Confirmed says {}, and it is {}. Run date first and write that time.", short(said), short(clock)))
+}
+
 /// True for an item that changes what the maintainer sees or what runs by itself (not a bug, a refactor or a move-out) and has no
 /// Confirmed line
 pub fn unconfirmed(text: &str) -> bool {

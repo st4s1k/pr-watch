@@ -322,3 +322,17 @@ fn an_item_names_the_decisions_line_it_carries_out() {
     let fix = add(&w, "g", &bug("A fix."), &[]);
     assert_eq!(fix.0, 0, "{}", fix.2);
 }
+
+#[test]
+fn a_confirmed_time_later_than_the_clock_is_refused() {
+    use prw_dev::queue::checks::confirmed_ahead;
+    let text = |t: &str| format!("**Told.** *(S · behaviour)* Words.\nConfirmed: \"yes\", the maintainer, {t}\n");
+    let line = "Confirmed says 17:22, and it is 17:18. Run date first and write that time.";
+    assert_eq!(confirmed_ahead(&text("2026-11-12 17:22"), "2026-11-12 17:18").as_deref(), Some(line));
+    assert_eq!(confirmed_ahead(&text("2026-11-12 17:18"), "2026-11-12 17:18"), None);
+    assert_eq!(confirmed_ahead("**Told.** *(S · behaviour)* Confirmed: yes\n", "2026-11-12 17:18"), None);
+    let w = ready("ahead");
+    let (code, _, err) = add(&w, "told", &text("2999-01-01 00:00"), &["--force", "--dry-run"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("Confirmed says 2999-01-01 00:00"), "{err}");
+}

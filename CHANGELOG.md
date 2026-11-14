@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The New ticket draft is one column again
+
+- **Fixed** The draft card of a New ticket chat is one column again. The title takes one line, and the body takes the card's full width.
+- **Fixed** When the draft card opens or grows, the chat still shows its last reply.
+- **Fixed** Numbered criteria show 1, 2 and 3, also with Given, When and Then lines between them.
+- **Fixed** A refused assignee reads "Jira refused the assignee <name>. Ask in the chat for another one."
+
 ### Below 820 px the cards take the whole width
 
 - **Fixed** On a phone or a window under 820 px, the page is now one column and the cards use the whole width.

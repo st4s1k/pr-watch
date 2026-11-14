@@ -12,10 +12,20 @@ pub const USAGE: &str = "usage: mode [normal|away]";
 /// Keys the backpack mode left in the file: it paused runners by a hotspot check that is gone
 const BACKPACK_KEYS: [&str; 2] = ["paused", "hotspot_routers"];
 
-pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
+/// The dev chat's mode command, run from the tools folder
+pub struct Mode<'a> {
+    tools: &'a Path,
+}
+
+impl<'a> Mode<'a> {
+    pub fn new(tools: &'a Path) -> Self {
+        Self { tools }
+    }
+
+    pub fn run(&self, args: &[String]) -> Result<String, Error> {
     let file = mode_file();
     match args {
-        [] => Ok(show(&file, tools)),
+        [] => Ok(self.show(&file)),
         [mode] if MODES.contains(&mode.as_str()) => {
             update_record(&file, |record| {
                 record.insert("mode".into(), mode.clone().into());
@@ -29,12 +39,14 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     }
 }
 
-/// The mode, and while away the notes file with its line count
-fn show(file: &Path, tools: &Path) -> String {
+    /// The mode, and while away the notes file with its line count
+    fn show(&self, file: &Path) -> String {
+        let tools = self.tools;
     if away_mode(file).is_none() {
         return "mode: normal".into();
     }
     let notes = tools.join("topics/away.md");
     let lines = std::fs::read_to_string(&notes).map_or(0, |text| text.lines().count());
     format!("mode: away\naway notes: {} ({lines} lines); read the newest section back when the mode goes back to normal", notes.display())
+}
 }

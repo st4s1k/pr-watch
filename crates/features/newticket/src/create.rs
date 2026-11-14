@@ -58,6 +58,19 @@ fn failed(state_dir: &StateDir, fail: &Fail, what: &str) -> (u16, Value) {
     }
 }
 
+/// A refused assignee in plain words, with the name the draft shows; none for any other answer, or when the
+/// draft holds no name (`me`, an account id): Jira's own words then.
+fn refused_assignee(draft: &Value, fail: &Fail) -> Option<(u16, Value)> {
+    let name = draft["shown"]["assignee"].as_str().unwrap_or_default();
+    (fail.about("assignee") && !name.is_empty()).then(|| {
+        answer(
+            409,
+            &format!("Jira refused the assignee {name}. Ask in the chat for another one."),
+            json!({}),
+        )
+    })
+}
+
 /// 409 when the draft changed after the preview you pressed in (`version` its version).
 fn stale(found: &Value, version: Option<i64>) -> Option<(u16, Value)> {
     version
@@ -293,7 +306,10 @@ fn send(state_dir: &StateDir, jira: &Jira, found: &Value) -> Result<(String, boo
     let yours = draft["fields"]["assignee"] == "me";
     jira.post("/rest/api/3/issue", &json!({"fields": fields}))
         .map(|made| (made["key"].as_str().unwrap_or("").to_string(), yours))
-        .map_err(|fail| failed(state_dir, &fail, "the new ticket"))
+        .map_err(|fail| {
+            refused_assignee(found, &fail)
+                .unwrap_or_else(|| failed(state_dir, &fail, "the new ticket"))
+        })
 }
 
 /// Change the ticket of the chat's edit draft: its summary and, when the draft has a body, its description. The ticket is

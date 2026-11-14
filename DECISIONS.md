@@ -7023,11 +7023,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   files and decisions that disagree.
   Then (2026-11-08, 19:30, the dev chat). A shared file alone is no reason to fold. On 2026-11-08 at 19:21 the overlap
   listed four unrelated items that only name dev/run-queue.sh. It folds only when both items change the same code for the same goal, or ask the same thing.
-  Then (2026-11-14, 12:06). The groom folds items by feature. All items for one feature, such as the gallery items or
+  Then (2026-11-14, 12:06). The groom folds items by feature, in every lane. All items for one feature, such as the gallery items or
   the New ticket chat items, become one item shipped in parts. Items linked by Needs become its parts in that order.
   This widens the same-code rule of 2026-11-08 above. A shared file alone is still no reason to fold.
   Why: the maintainer, 2026-11-14 12:05, "groom should fold items by feature"; 12:06, "we expanded the definition, it's
-  ok". Was: it folded only items that change the same code, so many gallery and chat items stayed apart.
+  ok". Was: it folded only items that change the same code, so many gallery and chat items stayed apart. 12:08, "same goes for all other runner queues not only features".
   Then (2026-11-09, 17:51). The groom finds a lane with queued items and none it can build. It pins the item that
   blocks the chain first in that item's own lane. It says so in one queue.log line and one dev chat line. It also
   names a lane that finished nothing for 3 h with ready items. A named hold, such as the Bugs-first wait or the usage

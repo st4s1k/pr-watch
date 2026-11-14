@@ -140,114 +140,139 @@ fn is_rule(line: &str) -> bool {
             .all(|c| c.is_whitespace() || ":|-".contains(c))
 }
 
-fn table(lines: &[&str], at: &mut usize) -> Value {
-    let mut rows = Vec::new();
-    while *at < lines.len() && lines[*at].starts_with('|') {
-        if !is_rule(lines[*at]) {
-            rows.push(cells(lines[*at]));
-        }
-        *at += 1;
-    }
-    let rows: Vec<Value> = rows
-        .iter()
-        .enumerate()
-        .map(|(number, row)| {
-            let kind = if number == 0 { "tableHeader" } else { "tableCell" };
-            let cells: Vec<Value> = row
-                .iter()
-                .map(|cell| {
-                    json!({"type": kind, "content": [{"type": "paragraph", "content": inline(cell, &[])}]})
-                })
-                .collect();
-            json!({"type": "tableRow", "content": cells})
-        })
-        .collect();
-    json!({"type": "table", "attrs": {"layout": "default"}, "content": rows})
+struct Markdown<'a> {
+    lines: Vec<&'a str>,
+    at: usize,
 }
 
-fn list(lines: &[&str], at: &mut usize) -> Value {
-    let (ordered, _) = marker(lines[*at]).unwrap_or((false, 2));
-    let start: u64 = lines[*at]
-        .split('.')
-        .next()
-        .and_then(|number| number.parse().ok())
-        .unwrap_or(1);
-    let mut items = Vec::new();
-    while *at < lines.len() && marker(lines[*at]).is_some_and(|(kind, _)| kind == ordered) {
-        let (_, size) = marker(lines[*at]).unwrap_or((ordered, 2));
-        let mut parts = vec![lines[*at][size..].to_string()];
-        *at += 1;
-        // a continuation joins with a space; a line ending in two spaces keeps its break
-        while *at < lines.len() && lines[*at].starts_with("   ") && !lines[*at].trim().is_empty() {
-            let more = lines[*at].trim_start();
-            match parts.last_mut() {
-                Some(last) if !last.ends_with("  ") => {
-                    *last = format!("{} {more}", last.trim_end())
-                }
-                _ => parts.push(more.to_string()),
+impl Markdown<'_> {
+    fn table(&mut self) -> Value {
+        let mut rows = Vec::new();
+        while self.at < self.lines.len() && self.lines[self.at].starts_with('|') {
+            if !is_rule(self.lines[self.at]) {
+                rows.push(cells(self.lines[self.at]));
             }
-            *at += 1;
+            self.at += 1;
         }
-        let parts: Vec<String> = parts
+        let rows: Vec<Value> = rows
             .iter()
-            .map(|part| part.trim_end().to_string())
+            .enumerate()
+            .map(|(number, row)| {
+                let kind = if number == 0 {
+                    "tableHeader"
+                } else {
+                    "tableCell"
+                };
+                let cells: Vec<Value> = row
+                    .iter()
+                    .map(|cell| {
+                        json!({"type": kind, "content": [{"type": "paragraph", "content": inline(cell, &[])}]})
+                    })
+                    .collect();
+                json!({"type": "tableRow", "content": cells})
+            })
             .collect();
-        items.push(json!({"type": "listItem", "content": [paragraph(&parts)]}));
+        json!({"type": "table", "attrs": {"layout": "default"}, "content": rows})
     }
-    if ordered {
-        json!({"type": "orderedList", "attrs": {"order": start}, "content": items})
-    } else {
-        json!({"type": "bulletList", "content": items})
-    }
-}
 
-fn code(lines: &[&str], at: &mut usize) -> Value {
-    let language = lines[*at][3..].trim();
-    *at += 1;
-    let mut body = Vec::new();
-    while *at < lines.len() && !lines[*at].starts_with("```") {
-        body.push(lines[*at]);
-        *at += 1;
+    fn list(&mut self) -> Value {
+        let (ordered, _) = marker(self.lines[self.at]).unwrap_or((false, 2));
+        let start: u64 = self.lines[self.at]
+            .split('.')
+            .next()
+            .and_then(|number| number.parse().ok())
+            .unwrap_or(1);
+        let mut items = Vec::new();
+        while self.at < self.lines.len()
+            && marker(self.lines[self.at]).is_some_and(|(kind, _)| kind == ordered)
+        {
+            let (_, size) = marker(self.lines[self.at]).unwrap_or((ordered, 2));
+            let mut parts = vec![self.lines[self.at][size..].to_string()];
+            self.at += 1;
+            // a continuation joins with a space; a line ending in two spaces keeps its break
+            while self.at < self.lines.len()
+                && self.lines[self.at].starts_with("   ")
+                && !self.lines[self.at].trim().is_empty()
+            {
+                let more = self.lines[self.at].trim_start();
+                match parts.last_mut() {
+                    Some(last) if !last.ends_with("  ") => {
+                        *last = format!("{} {more}", last.trim_end())
+                    }
+                    _ => parts.push(more.to_string()),
+                }
+                self.at += 1;
+            }
+            let parts: Vec<String> = parts
+                .iter()
+                .map(|part| part.trim_end().to_string())
+                .collect();
+            items.push(json!({"type": "listItem", "content": [paragraph(&parts)]}));
+        }
+        if ordered {
+            json!({"type": "orderedList", "attrs": {"order": start}, "content": items})
+        } else {
+            json!({"type": "bulletList", "content": items})
+        }
     }
-    *at += 1;
-    let mut block =
-        json!({"type": "codeBlock", "content": [{"type": "text", "text": body.join("\n")}]});
-    if !language.is_empty() {
-        block["attrs"] = json!({"language": language});
+
+    fn code(&mut self) -> Value {
+        let language = self.lines[self.at][3..].trim();
+        self.at += 1;
+        let mut body = Vec::new();
+        while self.at < self.lines.len() && !self.lines[self.at].starts_with("```") {
+            body.push(self.lines[self.at]);
+            self.at += 1;
+        }
+        self.at += 1;
+        let mut block =
+            json!({"type": "codeBlock", "content": [{"type": "text", "text": body.join("\n")}]});
+        if !language.is_empty() {
+            block["attrs"] = json!({"language": language});
+        }
+        block
     }
-    block
+
+    fn doc(&mut self) -> Value {
+        let mut blocks = Vec::new();
+        while self.at < self.lines.len() {
+            let line = self.lines[self.at];
+            if line.trim().is_empty() {
+                self.at += 1;
+            } else if line.starts_with("```") {
+                blocks.push(self.code());
+            } else if line.starts_with('#') {
+                let level = line.chars().take_while(|c| *c == '#').count();
+                blocks.push(json!({"type": "heading", "attrs": {"level": level},
+                    "content": inline(line[level..].trim(), &[])}));
+                self.at += 1;
+            } else if line.starts_with('|') {
+                blocks.push(self.table());
+            } else if marker(line).is_some() {
+                blocks.push(self.list());
+            } else {
+                let mut para = Vec::new();
+                while self.at < self.lines.len()
+                    && !self.lines[self.at].trim().is_empty()
+                    && !starts_block(self.lines[self.at])
+                {
+                    para.push(self.lines[self.at].to_string());
+                    self.at += 1;
+                }
+                blocks.push(paragraph(&para));
+            }
+        }
+        json!({"type": "doc", "version": 1, "content": blocks})
+    }
 }
 
 /// The document of a small markdown text.
 pub fn to_adf(text: &str) -> Value {
-    let lines: Vec<&str> = text.trim_matches('\n').split('\n').collect();
-    let mut blocks = Vec::new();
-    let mut at = 0;
-    while at < lines.len() {
-        let line = lines[at];
-        if line.trim().is_empty() {
-            at += 1;
-        } else if line.starts_with("```") {
-            blocks.push(code(&lines, &mut at));
-        } else if line.starts_with('#') {
-            let level = line.chars().take_while(|c| *c == '#').count();
-            blocks.push(json!({"type": "heading", "attrs": {"level": level},
-                "content": inline(line[level..].trim(), &[])}));
-            at += 1;
-        } else if line.starts_with('|') {
-            blocks.push(table(&lines, &mut at));
-        } else if marker(line).is_some() {
-            blocks.push(list(&lines, &mut at));
-        } else {
-            let mut para = Vec::new();
-            while at < lines.len() && !lines[at].trim().is_empty() && !starts_block(lines[at]) {
-                para.push(lines[at].to_string());
-                at += 1;
-            }
-            blocks.push(paragraph(&para));
-        }
+    Markdown {
+        lines: text.trim_matches('\n').split('\n').collect(),
+        at: 0,
     }
-    json!({"type": "doc", "version": 1, "content": blocks})
+    .doc()
 }
 
 /// The plain text of an ADF node (Jira's description or a comment).

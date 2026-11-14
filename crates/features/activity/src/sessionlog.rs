@@ -4,9 +4,8 @@
 //! `<state folder>/exports/<session>-<time>.md`; an earlier export is never overwritten.
 use std::path::{Path, PathBuf};
 
-use prw_core::clock;
+use prw_core::clock::{self, when};
 use prw_core::statedir::StateDir;
-use prw_core::when::when;
 use serde_json::{json, Value};
 
 use crate::Error;

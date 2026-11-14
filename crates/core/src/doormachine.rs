@@ -1,11 +1,10 @@
 //! One key of a machine as the door keeps it, and `advance(event, who)`, the one way to send it a move. The door
 //! decides and writes; this only says the move in the machine's own types.
+use crate::door::{self, Call, Kept, Moved};
 use crate::state::{Event, State};
 use crate::store::Connection;
 use crate::table::{Registry, Who};
 use crate::wire::Failure;
-
-use super::{Call, Kept, Moved};
 
 /// A key of a machine as the door keeps it: its row (none before its first move) and the state the row names (none
 /// with no row, or a word that is no state of the machine).
@@ -28,7 +27,7 @@ impl<S: State> Machine<S> {
 
     /// The key with its row read from the machine's table.
     pub fn read(conn: &Connection, key: &str) -> Result<Machine<S>, Failure> {
-        Ok(Machine::of(key, super::read(conn, S::TABLE, key)?))
+        Ok(Machine::of(key, door::read(conn, S::TABLE, key)?))
     }
 
     pub fn key(&self) -> &str {

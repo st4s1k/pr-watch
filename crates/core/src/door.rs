@@ -6,13 +6,12 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 
+use crate::store::{self, broken};
 use crate::table::{Registry, TableDef, Who};
 use crate::wire::{refused, usage, Failure};
-use crate::{clock, log, store};
+use crate::{clock, log};
 
-mod machine;
-
-pub use machine::{Advance, Machine};
+pub use crate::doormachine::{Advance, Machine};
 
 /// One move asked for.
 pub struct Call<'a> {
@@ -72,10 +71,6 @@ pub struct MoveRow {
     pub why: String,
     pub version: i64,
     pub refused: bool,
-}
-
-fn broken(why: rusqlite::Error) -> Failure {
-    usage(format!("pr-watch.db: {why}"))
 }
 
 impl Call<'_> {

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
-use super::broken;
+use crate::store::broken;
 use crate::wire::Failure;
 
 /// A reply a session wrote to a teammate's thread, posted after the push.
@@ -19,7 +19,7 @@ pub struct Reply {
 /// The values of a reply's status column; `Standing` names them.
 const WRITTEN: i64 = 0;
 const DUE: i64 = 1;
-pub(super) const POSTED: i64 = 2;
+pub(crate) const POSTED: i64 = 2;
 
 /// Where a reply stands on its way up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

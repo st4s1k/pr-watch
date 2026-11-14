@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use prw_core::claude::ClaudeSettings;
 use prw_core::statedir::StateDir;
-use prw_core::{claude, home};
+use prw_core::{claude, machine};
 
 use crate::Error;
 use serde_json::{json, Value};
@@ -23,7 +23,7 @@ pub struct Done {
 
 fn command(state_dir: &StateDir) -> Result<String, Error> {
     let exe = std::env::current_exe().map_err(Error::OwnPlace)?;
-    let own = home::user_dir().map(|dir| dir.join(home::FOLDER));
+    let own = machine::user_dir().map(|dir| dir.join(StateDir::FOLDER));
     let folder = if own.as_deref() == Some(state_dir) {
         String::new()
     } else {

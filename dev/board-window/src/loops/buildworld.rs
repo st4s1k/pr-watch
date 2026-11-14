@@ -12,16 +12,18 @@ use super::shipbeside::{self, How};
 use super::starts;
 use super::tools::Pick;
 use crate::cmds::{files, groom, lanemark, queuedir, targetsweep};
+use crate::control::builder::{builders_of, BUILD_LANES};
 use crate::control::stopworld::keep_work;
 use crate::queue::git::Ran;
 use crate::queue::pair::{read_item, rel_of};
 use crate::queue::text::slug_of;
+use crate::reader::doctors::LANES;
 use crate::reader::items::same_title;
 use crate::reader::Kept;
 use crate::session::End;
 use crate::ship::cargo::run_alone;
 use crate::ship::world::{as_runner, Real as Ship};
-use crate::ship::{mark, park, ShipWorld, World as _, MAIN};
+use crate::ship::{mark, park, state_of, ShipWorld, World as _, MAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -32,6 +34,11 @@ pub struct Real {
     pub ship: Ship,
     how: How,
     builder: Builder,
+}
+
+/// The lanes table's row of a build lane's ship, none for the tools runner
+fn build_lane(ship: &Ship) -> Option<&'static (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str)> {
+    LANES.iter().find(|l| l.1 == state_of(&ship.lane.env)).filter(|l| BUILD_LANES.contains(&l.0))
 }
 
 impl HasPass for Real {
@@ -52,9 +59,10 @@ impl Real {
     pub fn on(ship: Ship, how: How) -> Real {
         let mut pass = Pass::at(&ship.q.tools);
         (pass.waits.ship.lane, pass.waits.ship.work, pass.waits.ship.loud) = (ship.lane.clone(), ship.work.clone(), ship.loud);
-        let me = if ship.lane.marks == "refactor2" { "2" } else { "1" };
-        let claims = (ship.lane.env == "refactor").then(|| (ship.state("builders-refactor.json"), me)); // one builder: no claims
-        Real { pass, builder: Builder::new(claims), ship, how }
+        let lane = build_lane(&ship);
+        let claims = lane.map(|l| (ship.state(&format!("builders-{}.json", l.1)), ship.lane.builder.to_string()));
+        let count = lane.map_or(1, |l| builders_of(&fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(), l.0));
+        Real { pass, builder: Builder::new(claims, count), ship, how }
     }
 
     fn folder(&self) -> String {
@@ -321,5 +329,15 @@ impl BuildWorld for Real {
 
     fn ready(&mut self) -> bool {
         starts::ready(&mut self.pass)
+    }
+
+    fn over(&mut self) -> Option<u32> {
+        let lane = build_lane(&self.ship)?;
+        let count = builders_of(&fs::read_to_string(self.ship.state("sessions.json")).unwrap_or_default(), lane.0);
+        (self.ship.lane.builder > count).then_some(count)
+    }
+
+    fn leave(&mut self) {
+        self.builder.leave();
     }
 }

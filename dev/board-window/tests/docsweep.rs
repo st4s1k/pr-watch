@@ -405,6 +405,9 @@ impl Tmux for Panes {
         self.started.borrow_mut().push((name.into(), command.into()));
     }
     fn kill(&self, _: &str) {}
+    fn list(&self) -> Vec<String> {
+        if self.runs { vec![DOCS_SWEEP.to_string()] } else { vec![] }
+    }
 }
 
 #[test]

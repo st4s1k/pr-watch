@@ -672,6 +672,7 @@ fn a_systems_look_that_fails_is_one_line_never_the_watchdogs_end() {
 #[test]
 fn with_one_refactor_builder_the_watchdog_leaves_the_second_alone() {
     let mut two = world();
+    two.set("sessions.json", r#"{"refactor":{"builders":2}}"#);
     two.set(".watchdog-up", "pr-watch-refactor-2\n");
     look_once(&mut two);
     assert_eq!(names(&two.started), ["pr-watch-refactor-2"], "two builders: a gone one starts again");

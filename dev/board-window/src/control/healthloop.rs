@@ -3,7 +3,7 @@
 // (originlock.rs), and the logs' daily step (logs.rs; a failure is one queue.log line, never the loop's end). The check runs as a process
 // of its own, `prw-dev run health-check`, which the watchdog finds (watchdog/look.rs).
 use super::originlock::{keep_lock, Origin};
-use super::runners::runners;
+use super::builder::of_tmux;
 use super::{logs, RealTmux, Tmux};
 use crate::bundle::part;
 use crate::cmds::files;
@@ -28,7 +28,7 @@ fn check(tools: &Path) {
 /// One pass: the check, the lock, the logs
 fn pass(tools: &Path) {
     check(tools);
-    keep_lock(&Origin::real(tools), runners().iter().any(|(session, _)| RealTmux.has(session)));
+    keep_lock(&Origin::real(tools), RealTmux.list().iter().any(|name| of_tmux(name).is_some()));
     if let Err(why) = logs::rotate(tools, &jiff::Zoned::now()) {
         files::say(tools, &format!("logs: the daily step failed: {why}"));
     }

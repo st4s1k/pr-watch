@@ -7,6 +7,7 @@
 // alone: node's copies went with its watchdog. The fourth slice: the health
 // loop (healthloop.rs), the lock on origin (originlock.rs, `prw-dev run origin-lock take`) and the logs' daily step (logs.rs).
 // The fifth slice: `health` (health.rs), the dev side's "am I healthy?".
+pub(crate) mod builder;
 pub mod health;
 pub mod healthloop;
 pub mod holds;
@@ -52,6 +53,8 @@ pub trait Tmux {
     fn has(&self, name: &str) -> bool;
     fn start(&self, name: &str, command: &str);
     fn kill(&self, name: &str);
+    /// Every session that runs, by name
+    fn list(&self) -> Vec<String>;
 }
 
 /// The real tmux, with no output
@@ -78,6 +81,10 @@ impl Tmux for RealTmux {
     }
     fn kill(&self, name: &str) {
         Self::ask(&["kill-session", "-t", &exact(name)]);
+    }
+    fn list(&self) -> Vec<String> {
+        let out = Command::new("tmux").args(["list-sessions", "-F", "#{session_name}"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).lines().map(str::to_string).collect()).unwrap_or_default()
     }
 }
 

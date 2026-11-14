@@ -1,7 +1,7 @@
 // Which item each builder of a lane holds (it was runner/ts/builders.ts's takenBy and buildworld.mjs's claims; the Refactor
-// lane builds two at once: the maintainer, 2026-11-03: "go with A"). state/builders-refactor.json holds each builder's titles,
+// lane builds two at once: the maintainer, 2026-11-03: "go with A"; now any lane, any count). state/builders-<lane>.json holds each builder's titles,
 // its build and its ship, written only under the record's lock: at a builder's start, at a claim, at a ship's start, and when a
-// look finds the ship ended. Other lanes have one builder: they write nothing and claim all.
+// look finds the ship ended. A lane with one builder: it claims all.
 use crate::cmds::files::{object, update_record};
 use crate::reader::items::same_title;
 use serde_json::{json, Map, Value};
@@ -9,9 +9,9 @@ use std::path::PathBuf;
 use std::thread::JoinHandle;
 
 /// One builder of a lane: the item it claimed last, the ship in flight (its item's title, "" once it ended) and, for the
-/// Refactor lane, the claims file with its name in it
+/// claims file with its name in it
 pub struct Builder {
-    claims: Option<(PathBuf, &'static str)>,
+    claims: Option<(PathBuf, String)>,
     building: String,
     shipping: Option<(String, JoinHandle<String>)>,
 }
@@ -24,10 +24,13 @@ pub fn taken_by(record: &Map<String, Value>, me: &str, title: &str) -> bool {
 }
 
 impl Builder {
-    /// A builder that holds nothing; `claims`: the Refactor lane's file and this builder's name in it. A start clears its
-    /// earlier claim
-    pub fn new(claims: Option<(PathBuf, &'static str)>) -> Builder {
+    /// A builder that holds nothing; `claims`: the lane's file and this builder's name in it; `count`: the lane's builders. A
+    /// start clears its own earlier claim and every claim of a number over the count (a builder cut off never cleared its own)
+    pub fn new(claims: Option<(PathBuf, String)>, count: u32) -> Builder {
         let builder = Builder { claims, building: String::new(), shipping: None };
+        if let Some((file, _)) = &builder.claims {
+            let _ = update_record(file, |record| record.retain(|who, _| who.parse::<u32>().map_or(true, |n| n <= count)));
+        }
         builder.note();
         builder
     }
@@ -47,6 +50,13 @@ impl Builder {
         }
     }
 
+    /// This builder's claim gone: it ends
+    pub fn leave(&self) {
+        if let Some((file, me)) = &self.claims {
+            let _ = update_record(file, |record| drop(record.remove(me.as_str())));
+        }
+    }
+
     /// The title being shipped, "" when no ship runs. A ship that ended hides its item from no pick any more
     pub fn ship_title(&mut self) -> String {
         if self.shipping.as_ref().is_some_and(|(title, ship)| !title.is_empty() && ship.is_finished()) {
@@ -58,7 +68,7 @@ impl Builder {
 
     /// No pick takes `title`: it is being shipped (`shipping`), or the other builder has it
     pub fn taken(&self, shipping: &str, title: &str) -> bool {
-        let theirs = |(file, me): &(PathBuf, &str)| taken_by(&object(file), me, title);
+        let theirs = |(file, me): &(PathBuf, String)| taken_by(&object(file), me, title);
         (!shipping.is_empty() && same_title(shipping, title)) || self.claims.as_ref().is_some_and(theirs)
     }
 
@@ -96,8 +106,18 @@ impl Builder {
 
 #[cfg(test)]
 mod tests {
-    use super::taken_by;
+    use super::{taken_by, Builder};
     use serde_json::json;
+
+    #[test]
+    fn a_start_clears_the_claims_of_builders_over_the_count() {
+        let file = std::env::temp_dir().join(format!("prw-builders-{}.json", std::process::id()));
+        std::fs::write(&file, r#"{"1":["Own."],"2":["Two."],"3":["C one."]}"#).unwrap();
+        let _ = Builder::new(Some((file.clone(), "1".into())), 2);
+        let record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(record, json!({"1": [], "2": ["Two."]}));
+    }
 
     #[test]
     fn the_other_builder_holds_an_item_by_any_of_its_pieces() {

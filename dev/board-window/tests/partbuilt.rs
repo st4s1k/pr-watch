@@ -52,17 +52,17 @@ fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
 fn each_lane_says_its_own_fold_with_its_own_tag() {
     let w = world("partbuilt-lanes");
     let parts = ["items/p1.md", "items/p2.md", "items/p3.md"];
-    for (folder, id, title, count) in [("app", "a", "App fold.", 2), ("tests", "t", "Tests fold.", 2), ("refactor", "r1", "First fold.", 2), ("refactor", "r2", "Second fold.", 3)] {
+    for (folder, id, title, count) in [("app", "a", "App fold.", 2), ("tests", "t", "Tests fold.", 2), ("refactor", "r1", "First fold.", 2), ("refactor", "r2", "Second fold.", 3), ("bugs", "b2", "Bug fold.", 3)] {
         put(&w.q, "queued", folder, id, title, json!({"content": parts[..count]}), false);
     }
-    let starts = ["start: App fold.", "[testfix] start: Tests fold.", "[refactor] start: First fold.", "[refactor 2] start: Second fold. (while the item before is tested)"];
+    let starts = ["start: App fold.", "[testfix] start: Tests fold.", "[refactor] start: First fold.", "[refactor 2] start: Second fold. (while the item before is tested)", "[bugs 2] start: Bug fold."];
     fs::write(w.q.tools.join("state/queue.log"), starts.map(|s| format!("2026-11-06 09:00 {s}\n")).concat()).unwrap();
-    for (lane, builder, n) in [("", "", "2"), ("testfix", "1", "2"), ("refactor", "1", "2"), ("refactor", "2", "3")] {
+    for (lane, builder, n) in [("", "", "2"), ("testfix", "1", "2"), ("refactor", "1", "2"), ("refactor", "2", "3"), ("bugs", "2", "3")] {
         let told = run_on(&w.q, lane, builder, &[n.to_string(), "x".to_string()], "2026-11-06");
         assert_eq!(told, (0, String::new(), String::new()), "{lane} {builder}");
     }
-    let said: Vec<String> = log(&w.q).lines().skip(4).map(|l| l[17..].to_string()).collect();
-    assert_eq!(said, ["  part 2 of 2 built: x", "[testfix]   part 2 of 2 built: x", "[refactor]   part 2 of 2 built: x", "[refactor 2]   part 3 of 3 built: x"]);
+    let said: Vec<String> = log(&w.q).lines().skip(5).map(|l| l[17..].to_string()).collect();
+    assert_eq!(said, ["  part 2 of 2 built: x", "[testfix]   part 2 of 2 built: x", "[refactor]   part 2 of 2 built: x", "[refactor 2]   part 3 of 3 built: x", "[bugs 2]   part 3 of 3 built: x"]);
     let third = run_on(&w.q, "refactor", "1", &["3".to_string(), "x".to_string()], "2026-11-06"); // builder 1's fold has two parts
     assert_eq!((third.0, third.2.as_str()), (1, "part-built: part 3 is not 1..2\n"));
 }

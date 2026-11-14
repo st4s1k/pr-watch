@@ -21,7 +21,8 @@ pub mod trouble;
 pub mod world;
 
 use crate::control::holds::{Holds, Stop, ALL};
-use crate::control::runners::{builders_of, REFACTOR2};
+use crate::control::builder::builders_of;
+use crate::control::runners::REFACTOR2;
 use crate::control::id_of;
 use crate::Error;
 use crate::loops::cmd::panic_line;
@@ -194,7 +195,7 @@ fn paused_by_you(w: &mut dyn WatchWorld, l: &Lane) -> bool {
 pub fn look_once(w: &mut dyn WatchWorld) -> bool {
     let now = see_now(w);
     let mut up: Vec<String> = w.read(UP).lines().filter(|name| !name.is_empty()).map(String::from).collect();
-    let one = builders_of(&w.read("sessions.json")) == 1;
+    let one = builders_of(&w.read("sessions.json"), "refactor") == 1;
     for l in lanes() {
         if w.stopped() {
             return false;

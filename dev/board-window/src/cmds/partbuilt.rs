@@ -3,11 +3,11 @@
 // the archive is read too.
 use super::files;
 use super::told::{self, Told};
-use crate::control::tag_of;
 use crate::error::Error;
 use crate::queue::pair::{read_item, rel_of};
 use crate::queue::Queue;
-use crate::reader::lanes::{split, start_item, REFACTOR2};
+use crate::ship::Lane;
+use crate::reader::lanes::{split, start_item, tagged};
 use crate::reader::log::past_lines;
 use crate::reader::Kept;
 use std::path::Path;
@@ -33,17 +33,17 @@ pub fn part_built(lines: &[String], parts: impl Fn(&str) -> usize, n: &str, word
     Ok(format!("  part {part} of {total} built: {}", words.trim()))
 }
 
-/// `part-built <N> <words>` for the runner of `lane` (LANE: "" is the feature runner) and its `builder` ("2": the Refactor
-/// lane's second), `today` as "2026-11-06": 0 said in queue.log, 1 why not on stderr, 2 a wrong call
+/// `part-built <N> <words>` for the runner of `lane` (LANE: "" is the feature runner) and its `builder` ("2" and up: a build
+/// lane's other builders), `today` as "2026-11-06": 0 said in queue.log, 1 why not on stderr, 2 a wrong call
 pub fn run_on(q: &Queue, lane: &str, builder: &str, args: &[String], today: &str) -> Told {
     let [n, words @ ..] = args else { return usage() };
     if words.is_empty() {
         return usage();
     }
-    let second = lane == "refactor" && builder == "2";
-    let key = if lane.is_empty() { "queue" } else if second { "refactor2" } else { lane };
+    let own = Lane::of(lane, builder, "", ""); // builder n's tag and log key, by the one rule
+    let key = if lane.is_empty() { "queue" } else { lane };
     let log = past_lines(&mut Kept::default(), &q.tools.join("state/queue.log"), today);
-    let lines = split(&log).into_iter().find(|(k, _)| *k == key).map(|(_, lines)| lines).unwrap_or_default();
+    let lines = if own.builder >= 2 { tagged(&log, &own.tag) } else { split(&log).into_iter().find(|(k, _)| *k == key).map(|(_, lines)| lines).unwrap_or_default() };
     let folder = crate::read::folder(if lane.is_empty() { "queue" } else { lane });
     let parts = |title: &str| {
         let item = q.find(folder, title, "queued", false).and_then(|name| read_item(&q.root, &rel_of("queued", folder, &name)).ok());
@@ -51,8 +51,7 @@ pub fn run_on(q: &Queue, lane: &str, builder: &str, args: &[String], today: &str
     };
     match part_built(&lines, parts, n, &words.join(" ")) {
         Ok(line) => {
-            let tag = if second { REFACTOR2.to_string() } else { tag_of(lane) };
-            files::say(&q.tools, &format!("{tag}{line}"));
+            files::say(&q.tools, &format!("{}{line}", own.tag));
             told::said(String::new())
         }
         Err(why) => told::failed(1, why.to_string()),

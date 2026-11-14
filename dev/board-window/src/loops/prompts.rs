@@ -39,23 +39,21 @@ pub fn shown(dir: &str) -> String {
     format!("../pr-watch-work/{}", name_of(dir))
 }
 
-/// The Refactor note with the folders of the builder that reads it: refactor and refactor-fix, or refactor-2 and refactor-2-fix
-fn refactor_note(dev: &str) -> String {
-    const BUILD: &str = "pr-watch-work/refactor";
+/// A builder from 2 up is told its own folders (" You are builder <n> …"; "" for builder 1, whose folders the lane's words name)
+fn builder_note(dev: &str) -> String {
     let own = name_of(dev);
-    let note = format!("{REFACTOR_OWN}{CARGO_NOTE}").replacen("pr-watch-work/refactor-fix", &format!("pr-watch-work/{own}-fix"), 1);
-    let at = note.match_indices(BUILD).map(|(at, _)| at).find(|at| !note[at + BUILD.len()..].starts_with('-')); // the build folder, not the fix folder
-    at.map_or(note.clone(), |at| format!("{}pr-watch-work/{own}{}", &note[..at], &note[at + BUILD.len()..]))
+    let Some(n) = own.rsplit_once('-').map(|(_, n)| n).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) else { return String::new() };
+    format!(" You are builder {n} of this lane: wherever the steps or the note name the lane's build or fix folder, use ../pr-watch-work/{own} and ../pr-watch-work/{own}-fix; never touch the others, other builders work there.")
 }
 
 /// The lane's note in the build prompt, after the base: what is different for that runner (`lane`: LANE; the feature runner's
 /// is the cargo words alone)
-fn lane_note(lane: &str, dev: &str) -> String {
+fn lane_note(lane: &str) -> String {
     match lane {
         "" => CARGO_NOTE.to_string(),
         "bugs" => format!("{BUG_NOTE}{CARGO_NOTE}"),
         "testfix" => TESTS_RUNNER_NOTE.to_string(),
-        "refactor" => refactor_note(dev),
+        "refactor" => format!("{REFACTOR_OWN}{CARGO_NOTE}"),
         _ => String::new(),
     }
 }
@@ -107,7 +105,7 @@ pub fn build_prompt(prompt: &str, on: &On, tests: &str, item: &str, part: &str) 
     format!(
         "{}\n\nRUNNER NOTE, overrides step 1's base: build on commit {base}, not origin/main: `git -C {folder} checkout -B <branch> {base}`.{} It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).{}\n\nYour item: {item}{part}",
         prompt.trim_end(),
-        lane_note(lane, dev),
+        format!("{}{}", lane_note(lane), builder_note(dev)),
         test_note(lane, tests)
     )
 }
@@ -122,6 +120,8 @@ pub fn plan_prompt(prompt: &str, on: &On, file: &str, wrong: &str, item: &str) -
         "testfix" => TESTS_PLAN_NOTE,
         _ => "",
     };
+    let note = builder_note(dev);
+    let own = if note.is_empty() { own.to_string() } else { format!("{own}{} ", note.trim_start()) };
     let corrected = if wrong.is_empty() { String::new() } else { format!(" The build found your last plan wrong: {wrong}. Correct the plan.") };
     format!(
         "{}\n\nRUNNER NOTE: read the code at commit {base}, not origin/main: `git -C {folder} checkout --detach {base}` (a checkout to read in; edit and commit nothing there). {own}Read WORK.md and DECISIONS.md from {folder} after the checkout. Write the plan to {file}.{corrected}\n\nYour item: {item}",
@@ -201,12 +201,15 @@ mod tests {
     }
 
     #[test]
-    fn the_refactor_note_names_the_folders_of_its_builder() {
+    fn a_builder_from_two_up_is_told_its_own_folders() {
         let first = built("/w/pr-watch-work/refactor", "refactor", "");
-        assert!(first.contains("build folder is ../pr-watch-work/refactor wherever") && first.contains("fix folder is ../pr-watch-work/refactor-fix."));
+        assert!(first.contains("build folder is ../pr-watch-work/refactor wherever") && !first.contains("You are builder"));
         let second = built("/w/pr-watch-work/refactor-2", "refactor", "");
-        assert!(second.contains("build folder is ../pr-watch-work/refactor-2 wherever") && second.contains("fix folder is ../pr-watch-work/refactor-2-fix."));
-        assert_eq!(second.matches("pr-watch-work/refactor").count(), second.matches("pr-watch-work/refactor-2").count()); // no folder of the first builder is left
+        assert!(second.contains("You are builder 2 of this lane") && second.contains("use ../pr-watch-work/refactor-2 and ../pr-watch-work/refactor-2-fix; never touch"));
+        let bugs = built("/w/pr-watch-work/bugs-3", "bugs", "");
+        assert!(bugs.contains("You are builder 3 of this lane") && bugs.contains("../pr-watch-work/bugs-3-fix"));
+        let plan = plan_prompt("PLAN\n", &On { base: "b", dev: "/w/pr-watch-work/dev-2", lane: "" }, "/f", "", "X.");
+        assert!(plan.contains("You are builder 2 of this lane") && plan.contains("../pr-watch-work/dev-2-fix; never touch the others, other builders work there. Read WORK.md"), "{plan}");
     }
 
     #[test]

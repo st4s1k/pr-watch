@@ -1,7 +1,7 @@
 // Pause and Resume, and "pause here" (twins of runner/ts/control.ts's pause, pauseTests, resume, endForRestart, pauseOthers and
 // pauseAt, and of runner/ts/heldflight.ts: what a pause costs the tools build in flight).
 use super::holds::{read, set_text, set_wait, Kind, ALL};
-use super::runners::{runners, start_loop, tests_command, MARK, TESTS};
+use super::runners::{running, start_loop, tests_command, MARK, TESTS};
 use super::{id_of, lane_named, lines, refused, tag_of, World};
 use crate::cmds::files::{pretty, put_beside, update_record};
 use crate::cmds::lanemark;
@@ -175,12 +175,12 @@ pub(crate) fn resume(w: &World, lane: &str) -> Told {
 /// paused loop never ends by itself (2026-10-30: a resumed bug runner built on code from 02:30). One still paused stays
 fn end_for_restart(w: &World, lane: &str) {
     let paused = read(&w.dir()).paused;
-    for (name, id) in runners() {
+    for (name, id) in running(w) {
         if !lane.is_empty() && id != id_of(lane) {
             continue;
         }
-        if w.tmux.has(name) && w.there(&format!("{MARK}{name}")) && !paused.contains_key(id) {
-            w.tmux.kill(name);
+        if w.there(&format!("{MARK}{name}")) && !paused.contains_key(id) {
+            w.tmux.kill(&name);
         }
     }
 }

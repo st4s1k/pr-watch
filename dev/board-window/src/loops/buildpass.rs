@@ -58,6 +58,15 @@ impl Run<'_> {
         if self.w.came() {
             return Err(if self.finish(false) { Next::End(stopped(self.w, "stopped (STOP file)")) } else { STOPPING });
         }
+        if let Some(count) = self.w.over() {
+            return Err(if self.finish(false) {
+                self.w.leave();
+                self.w.say(&format!("stopped: the lane's builders went down to {count}; this one ends"));
+                Next::End(LoopEnd::Stopped) // the lane's stop is every builder's: no unstop
+            } else {
+                STOPPING
+            });
+        }
         let vip = self.w.vip_item(); // a VIP mark: past the usage gate and the Bugs wait (your Pause still holds it)
         vip_past_gate(self.w, vip.as_ref().map(|vip| vip.title.as_str()), agy);
         if !agy && vip.is_none() && !self.w.gate() {

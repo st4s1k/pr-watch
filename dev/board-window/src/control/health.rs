@@ -129,7 +129,7 @@ pub fn lanes_run(f: &Facts) -> Vec<Problem> {
     }
     let own = lanes::watched(&f.lines);
     let table = lanes_table();
-    let wanted = table.iter().filter(|l| l.tmux != REFACTOR2 || f.builders == 2); // builder 2 is no lane with one builder
+    let wanted = table.iter().filter(|l| l.tmux != REFACTOR2 || f.builders >= 2); // builder 2 is no lane with one builder
     wanted
         .filter_map(|l| {
             let mine = of(&own, l.key);
@@ -300,7 +300,7 @@ fn facts(w: &World) -> Facts {
         health: serde_json::from_str(&w.read("health.json")).unwrap_or(json!({})),
         logs_day: w.read(".logs-day").trim().to_string(),
         folders,
-        builders: super::runners::builders_of(&w.read("sessions.json")),
+        builders: super::builder::builders_of(&w.read("sessions.json"), "refactor"),
         board,
     }
 }

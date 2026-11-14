@@ -13,13 +13,11 @@ use super::agy::{self, pool_name, quota_of, Pool, Quota};
 use super::ends::login_end;
 use super::{fill_prompt, guard_settings, mcp_without, settings_of, settingsline, tell, Settings, World};
 use crate::cmds::{files, healthcheck, switches, testsweep, usage};
-use crate::control::{holds, id_of, start::STOPPED};
+use crate::control::{builder, holds, id_of, start::STOPPED};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::progress::lines::hm;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
-use crate::reader::lanes::REFACTOR2;
-use crate::reader::runner::tmux_of;
 use crate::reader::settings::JOBS;
 use crate::reader::when;
 use crate::ship::macwait::{self, Hold};
@@ -57,7 +55,7 @@ pub struct Real {
     pauses: String,
     held: String,
     started: String,
-    tmux: &'static str,
+    tmux: String,
 }
 
 /// A program's full path among the fixed folders, else its name
@@ -68,12 +66,9 @@ fn bin(name: &str) -> PathBuf {
 }
 
 /// The runner's tmux session, by its lane ("" for a lane that is no runner's)
-fn tmux_named(lane: &Lane) -> &'static str {
-    if lane.tag == REFACTOR2 {
-        return tmux_of("refactor2").unwrap_or("");
-    }
+fn tmux_named(lane: &Lane) -> String {
     let state = if lane.env.is_empty() { "queue" } else { lane.env.as_str() };
-    LANES.iter().find(|l| l.1 == state).map_or("", |l| l.4)
+    LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| builder::tmux(l.4, lane.builder))
 }
 
 /// The key of the API credit from the keychain, "" when it gave none

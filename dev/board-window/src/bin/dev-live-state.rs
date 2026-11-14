@@ -10,7 +10,7 @@ fn main() {
         return; // a worker tab reports to the dev chat: its reply ends as it is
     }
     let transcript = hook["transcript_path"].as_str().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-    if let Some(reason) = prw_dev::livestate::block(&hook, &transcript) {
+    if let Some(reason) = prw_dev::livestate::LiveState::block(&hook, &transcript) {
         eprintln!("{reason}");
         std::process::exit(2);
     }

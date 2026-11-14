@@ -2659,7 +2659,7 @@ pub mod gallery {
     use testkit::Sandbox;
 
     /// The folders of `dashboard/ui/` that draw no part of their own, the number at the build. The list only shrinks.
-    const NO_STATES_MAX: usize = 85;
+    const NO_STATES_MAX: usize = 84;
     /// The classes two part folders style alone, the number at the build. The list only shrinks.
     const SHARED_MAX: usize = 5;
     /// The kinds that are controls: they give the five states, or a reason for each they lack.

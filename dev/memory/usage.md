@@ -1,6 +1,6 @@
 ---
 name: usage
-description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit for the runners until 2026-11-25, the last Fable reset pressed 2026-11-12 17:59, none left, not everything on Fable"
+description: "Keeping Claude usage down: week only, in %, short sessions, the gate read live, the API credit used up 2026-11-14, the last Fable reset pressed 2026-11-12 17:59, none left, not everything on Fable"
 metadata:
   node_type: memory
   type: feedback
@@ -25,6 +25,8 @@ Keep usage conservative. The pacing gate is a mode on the dev board with its sta
 ## API credit for the runners
 
 The $200 is the Ultra plan's monthly API credit (invoice 22 Oct, expires 2026-11-25 UTC). It pays the runners while each runner's API credit switch is on (DECISIONS "Each runner picks one source"). When it runs out they fall back to the subscription by themselves. Credit builds do not count in the weekly numbers.
+
+Used up 2026-11-14 near 18:17, by the flow watch session ("API credit used up: back on the subscription"). The runners are on the subscription again, so their builds count in the week.
 
 **Why:** 2026-10-24 "Now, until spent", the week was at 98.3 % and the credit expires.
 

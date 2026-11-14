@@ -68,6 +68,9 @@ pub struct TestsJob {
     pub tag: String,
     pub result: Option<Outcome>,
     pub failed: Vec<FailedTest>,
+    /// Only page tests failed (they are parked, the release went): the failed tests are those
+    #[serde(default)]
+    pub pages: bool,
     pub sonar: String,
     /// "changed" (the changed files' tests), "nightly" (the full suite), or "" when it does not say
     #[serde(default)]
@@ -213,6 +216,7 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
         tag: tag.clone(),
         result: None,
         failed: vec![],
+        pages: false,
         sonar: sonar.clone(),
         kind,
         minutes: None,
@@ -266,7 +270,8 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
     let minutes = file["minutes"].as_f64().map(|m| m as u64).or_else(|| run.and_then(|r| r.minutes));
     // idle and nothing done yet: no tag to show
     let tag = if result.is_none() { String::new() } else { tag };
-    Ok(TestsJob { state, tag, result, failed, minutes, at, ended: ended.filter(|_| result.is_some()).map(|t| t.as_second()), ..base })
+    let pages = result == Some(Outcome::Failed) && file["pages"].as_bool() == Some(true);
+    Ok(TestsJob { state, tag, result, failed, pages, minutes, at, ended: ended.filter(|_| result.is_some()).map(|t| t.as_second()), ..base })
 }
 
 /// What the suite the tests job runs now has so far, for /progress's Tests row: how many tests it has failed (its full run still

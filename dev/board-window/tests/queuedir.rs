@@ -779,6 +779,26 @@ fn fold_makes_one_item_and_moves_the_needs() {
     assert!(w.q.root.join("tools/r.json").exists());
 }
 
+#[test]
+fn fold_writes_the_parts_line_in_needs_order() {
+    let w = ready("fold-parts");
+    put(&w.q, "queued", "tools", "a", "Alpha page.", json!({}), false);
+    put(&w.q, "queued", "tools", "b", "Beta page.", json!({"needs": ["a"]}), false);
+    put(&w.q, "queued", "tools", "c", "Gamma page.", json!({}), false);
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert!(call(&w.q, &["fold", "tools", "M", "The pages.", "b", "c", "a"]).is_ok());
+    let got = json_of(&w.q, "tools/the-pages.json");
+    assert_eq!(got["content"], json!(["items/a.md", "items/b.md", "items/c.md"]), "a part after the one it needs, else as asked");
+    assert_eq!(md(&w.q, "a.md"), "Words of Alpha page.\nBuilt in 3 parts: (1) Alpha page; (2) Beta page; (3) Gamma page.\n");
+    assert_eq!(md(&w.q, "b.md"), "Words of Beta page.\n", "only the first file says it");
+    let parts = prw_dev::reader::parts::parts_of(&md(&w.q, "a.md")).unwrap();
+    assert_eq!((parts.total, parts.built), (Some(3), 0), "the runner reads it as three parts");
+    put(&w.q, "queued", "tools", "d", "Delta page.", json!({}), false);
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert!(call(&w.q, &["fold", "tools", "L", "More pages.", "the-pages", "d"]).is_ok());
+    assert_eq!(md(&w.q, "a.md"), "Words of Alpha page.\nBuilt in 4 parts: (1) Alpha page; (2) Beta page; (3) Gamma page; (4) Delta page.\n", "a fold folded again lists every file once");
+}
+
 fn conv(body: &str) -> prw_dev::queue::text::Converted {
     let text = format!("**A title with \"quotes\" and a stop.** *(M · behaviour)* First words.\n{body}");
     from_text("a-b", "tools", &text, &titles()).unwrap()

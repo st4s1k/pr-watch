@@ -337,6 +337,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   nothing and leaves only its actions.log lines; the pause itself still begins at the first failure.
   A fix session's push, reply posts or description edit that fails on the network says so (`net-failed`), sets no wait
   mark, and is told once to finish it when the health check is green (2026-10-27, six fixes unpushed all night).
+  Then (2026-11-14 12:01): with no network the words are "Can't reach GitHub · VPN?", with "since 12:36" at the end. They
+  replace "Paused · can't reach GitHub since 12:36" above. Why: the code and the accepted panel already say it so.
+  The maintainer, "your picks" to [app-ux-3].
   Why: the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
   "resumed automatically if healthcheck is green", "operations that don't require claude let them finish", "what if
   mac goes to sleep". errors.log after a few VPN drops held 1666 "Can't reach" hits and one record per repo and path.
@@ -1703,6 +1706,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   with main (2026-10-08, "queue 123"): a PR that removed a method broke main with no conflict, since a PR merged
   just before it still called that method. Blocked (2026-10-13): "now what's holding the merge?", on a PR moved to
   main from a feature branch, all green on its card: the checks a PR into main gets had never run on it.
+  Then (2026-11-14 12:01): with Merge off, a PR that is approved and green needs you. Its bar says "Merge on GitHub ↗".
+  Was: it folded as clean and nobody merged it. The maintainer, "your picks" to [app-ux-2].
 - **Merge counts only a person's approval of the PR's current commit.** GitHub's review decision must say approved,
   and a person (not PR Watch's own approval, core/reviewbody.py `is_own()`) must have approved the head, or an
   earlier head whose patches the head keeps: every push since only rebased it (git range-diff "=", as Auto-rebase
@@ -6445,6 +6450,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the only session control in my tickets, all the other controls are in My PRs", "but isn't that ticket done"; then
   "you're the boss" while away; the dev session settled it (dev/mockups/tab-jumps/mytickets-cleanup.png).
   Then (2026-11-10): the story card on My tickets has Stop while a subtask of it runs (see "One Start on the story row").
+  Then (2026-11-14 12:01): a running ticket's question is answered on its My PRs card, in a box with Send. The My tickets
+  row says "You: answer its question · My PRs ›". Why: the question showed on no tab, so API-101's session waited for
+  an answer nobody saw. The maintainer, "your picks" to [app-ux-1].
 - **The side chat stands one column gap from the cards and always fits the window (2026-10-23, gap 2026-10-24).** One gap, 16 px
   (--cols-gap, --space-l), at every width, around it: from the cards, above it when stuck, below it at the window's bottom. At the page's top it
   starts where it does; scrolled, it sticks one gap from the top. Its thread scrolls inside; the message field never

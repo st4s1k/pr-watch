@@ -5,8 +5,8 @@ use super::pair::{md_of, pairs_in, read_item, rel_of, write_item, write_pair, wr
 use super::text::{from_text, no_dots, slug_of, text_of};
 use super::{by, Queue};
 use crate::Error;
-use crate::reader::items::{lanes, Item};
-use crate::reader::parts::{need_of, total_of_item};
+use crate::reader::items::{dots_off, lanes, Item};
+use crate::reader::parts::{lines_of, need_of, total_of_item};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use regex::Regex;
@@ -15,6 +15,31 @@ use std::sync::LazyLock;
 /// An id for the lane's own name: the title's slug, or "item" when it has none
 pub(crate) fn slug(title: &str) -> String {
     Some(slug_of(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "item".to_string())
+}
+
+/// The indexes of `parts` in build order: as asked, each one after the parts it needs (a need on a part counts as on its item)
+fn in_needs_order(parts: &[Item]) -> Vec<usize> {
+    fn place(parts: &[Item], at: usize, order: &mut Vec<usize>, seen: &mut Vec<bool>) {
+        if std::mem::replace(&mut seen[at], true) {
+            return; // placed, or a loop of needs
+        }
+        for need in &parts[at].needs {
+            if let Some(owner) = parts.iter().position(|p| p.id == need_of(need).0) {
+                place(parts, owner, order, seen);
+            }
+        }
+        order.push(at);
+    }
+    let (mut order, mut seen) = (vec![], vec![false; parts.len()]);
+    for at in 0..parts.len() {
+        place(parts, at, &mut order, &mut seen);
+    }
+    order
+}
+
+/// A text without its "Built in <N> parts" line
+fn no_parts_line(text: &str) -> String {
+    text.lines().filter(|l| !(l.starts_with("Built in ") && l.contains(" parts"))).map(|l| format!("{l}\n")).collect()
 }
 
 /// Words that open with a bold title (a bullet or a number before it is fine)
@@ -118,7 +143,8 @@ impl Queue {
         if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
             return Err(Error::Refused("fold: an item named twice".to_string()));
         }
-        let parts = ids.iter().map(|id| read_item(&self.root, &rel_of("queued", lane, id))).collect::<Result<Vec<_>, _>>()?;
+        let asked = ids.iter().map(|id| read_item(&self.root, &rel_of("queued", lane, id))).collect::<Result<Vec<_>, _>>()?;
+        let parts: Vec<Item> = in_needs_order(&asked).into_iter().map(|at| asked[at].clone()).collect();
         if let Some(building) = parts.iter().find(|p| self.is_building(lane, &p.title)) {
             return Err(Error::Refused(format!("{}: building now, fold it after the build ends", building.id)));
         }
@@ -146,12 +172,37 @@ impl Queue {
             steps: parts.iter().flat_map(|p| p.steps.clone()).collect(), valuable: None, parked: None, cut: None, done: None, vip: None,
         };
         write_item(&self.root, "queued", &made)?;
+        self.say_parts(&parts)?;
         for part in ids {
             let _ = fs::remove_file(self.root.join(rel_of("queued", lane, part))); // after the new JSON: nothing is lost on a crash
         }
         self.retarget(ids, Some(&id), &format!("folded into {title}"));
         self.say(&format!("{lane}: folded {} items into {title} by {}", ids.len(), by()));
         Ok(id)
+    }
+
+    /// The first part's text ends with "Built in <N> parts: (1) <title>; (2) <title>.", one for each part file: the line the runner
+    /// builds the fold in parts by. The old such line of a part that was a fold goes; its titles stay
+    fn say_parts(&self, parts: &[Item]) -> Result<(), Error> {
+        let mut titles: Vec<String> = vec![];
+        for p in parts {
+            let own: Vec<String> = lines_of(&md_of(&self.root, p)).into_iter().map(|l| l.words).collect();
+            if p.content.len() > 1 && own.len() == p.content.len() {
+                titles.extend(own);
+            } else {
+                titles.extend(p.content.iter().map(|_| dots_off(&p.title)));
+            }
+        }
+        let list: Vec<String> = titles.iter().enumerate().map(|(i, t)| format!("({}) {t}", i + 1)).collect();
+        let line = format!("Built in {} parts: {}.\n", titles.len(), list.join("; "));
+        for (at, p) in parts.iter().enumerate() {
+            let old = md_of(&self.root, p);
+            let text = no_parts_line(&old) + if at == 0 { &line } else { "" };
+            if text != old {
+                write_whole(&self.root.join(&p.content[0]), &text)?;
+            }
+        }
+        Ok(())
     }
 }
 

@@ -80,3 +80,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | a commit that adds DECISIONS lines passes the writing check | dev/queue/tools/decisions-writing-commit-check.json | a rule kept only in memory (writing-std on new DECISIONS lines) was skipped until 939 flags piled up |
 | the watchdog runs only in tmux pr-watch-watchdog | machine-and-tools.md | the dev chat ran prw-dev run watch start as its own background job, so the watchdog lived only as long as the chat |
 | A Day chart change is looked at on a day that starts high (Fri 13 Nov) before it ships. | dev/memory/checks.md | The 18:56 bands change hid the builds band on any day whose floor sat above the builds' week level. |
+| Any build lane runs any count of builders, and Tools shows the pair greyed with its reason | DECISIONS.md | A build left the Tools lane out of Add builder although the maintainer picked any lane, any count, and the row gave no reason |

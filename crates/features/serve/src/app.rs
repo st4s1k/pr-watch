@@ -42,6 +42,8 @@ pub struct Shared {
     pub last: LastStatus,
     /// Quit: prw serve ends.
     pub quit: watch::Sender<bool>,
+    /// The app this serve keeps: its streams, its word before an update.
+    pub app: Arc<crate::appwatch::AppWatch>,
 }
 
 #[derive(Clone)]
@@ -89,7 +91,15 @@ pub fn run(
         .enable_all()
         .build()
         .map_err(|why| usage(Start::NoRuntime(why)))?;
-    runtime.block_on(serve(state_dir, pages, registry, checker, after_listen))?;
+    let app = crate::appwatch::AppWatch::from_args(args);
+    runtime.block_on(serve(
+        state_dir,
+        pages,
+        registry,
+        checker,
+        app,
+        after_listen,
+    ))?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     Ok(String::new())
 }
@@ -99,6 +109,7 @@ async fn serve(
     pages: std::path::PathBuf,
     registry: Arc<Registry>,
     checker: Arc<dyn Check>,
+    app: Arc<crate::appwatch::AppWatch>,
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Result<(), prw_core::wire::Failure> {
     let db = state_dir.db();
@@ -129,6 +140,7 @@ async fn serve(
         watcher: watcher.clone(),
         last: LastStatus::default(),
         quit,
+        app,
     });
     let local = App {
         shared: shared.clone(),
@@ -142,6 +154,7 @@ async fn serve(
         shared.clone(),
         quit_heard.clone(),
     ));
+    tokio::spawn(crate::appwatch::follow(shared.clone(), quit_heard.clone()));
     tokio::spawn(crate::phone::follow(
         shared.clone(),
         router,

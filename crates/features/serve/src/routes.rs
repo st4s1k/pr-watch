@@ -69,6 +69,7 @@ pub fn router(app: App) -> Router {
         .route("/api/phone", get(phone).post(phone_switch))
         .route("/api/quit", axum::routing::post(quit))
         .merge(prw_pages::router(pages))
+        .merge(crate::appwatch::routes())
         .merge(crate::action::routes())
         .merge(crate::cards::routes())
         .merge(crate::chatroutes::routes())
@@ -186,8 +187,14 @@ async fn later(State(app): State<App>, Query(query): Query<HashMap<String, Strin
     }
 }
 
-async fn events(State(app): State<App>) -> impl IntoResponse {
-    stream::serve(&app.shared.hub, app.stop.clone())
+async fn events(
+    State(app): State<App>,
+    Query(ask): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    // the app marks its own stream with `app=1`; the phone's listener has no app
+    let hold =
+        (ask.get("app").is_some_and(|v| v == "1") && !app.lan).then(|| app.shared.app.hold());
+    stream::serve(&app.shared.hub, app.stop.clone(), hold)
 }
 
 /// POST /api/ui {"theme": "cosmic"}: the keys given, kept with the others.

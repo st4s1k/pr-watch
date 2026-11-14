@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The app comes back after an update or a crash
+
+- **Added** After an update, the app and its menu bar icon come back within seconds, in the background. The window
+  opens only if it was open before.
+- **Fixed** After a crash or a force quit, the app opens again within a minute. Quit and Shut down still end PR Watch.
+
 ### My PRs: a card row press shows at once
 
 - **Fixed** A press on a card's row opens or folds it at once, even while the server is busy. The band reuses a status under 10 seconds old.

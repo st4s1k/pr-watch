@@ -61,11 +61,14 @@ async fn apply(State(app): State<App>) -> Response {
 }
 
 /// This serve ends a second after now and the new app's serve takes its place on the same port and token, whether or
-/// not the app's window runs (a window that runs starts its own as well: the second start finds the first).
+/// not the app's window runs (a window that runs starts its own as well: the second start finds the first). The old
+/// app's word that it leaves, and its exit, are waited for (10 s at most): the new serve opens the app again, with the
+/// window the old one had.
 fn restart(shared: Arc<Shared>) {
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_secs(1)).await;
-        if let Err(why) = crate::restart::NextServe::of(&shared.state_dir).start() {
+        let reopen = shared.app.gone(Duration::from_secs(10)).await;
+        if let Err(why) = crate::restart::NextServe::of(&shared.state_dir).start(reopen) {
             prw_core::log::action(&format!("serve: not started again after the update: {why}"));
         }
         let _ = shared.quit.send(true);

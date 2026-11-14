@@ -14,7 +14,7 @@
 //                                    then exit (prwatch.notify runs it; exit 2: macOS has not asked yet, the old way;
 //                                    exit 3: the person turned them off for the app, so nothing else sends it)
 //   PR Watch --icon <file.png>       draws the app icon, 1024 px (bin/build-app.sh makes the .icns from it)
-//   PR Watch --relaunched shown|hidden   the app after an update swapped it (it relaunches itself): in the
+//   PR Watch --relaunched shown|hidden   the app prw serve opened again (after an update's swap or a crash): in the
 //                                    background, its window back only if it was open
 //
 // bin/build-app.sh compiles app/*.swift with swiftc (main.swift starts it); there is no Xcode project.
@@ -233,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         starting = true
         let task = Process()
         task.executableURL = URL(fileURLWithPath: prw)
-        task.arguments = ["serve"]
+        task.arguments = ["serve", "--app"]
         task.environment = environment()
         task.currentDirectoryURL = URL(fileURLWithPath: home)
         let pipe = Pipe()
@@ -345,6 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     @discardableResult
     func relaunchIfSwapped() -> Bool {
         if uninstalling || relaunching { return relaunching }
+        if checkoutHome != nil { return false }           // a checkout's app has no copy serve could open again
         guard let now = stamp(of: binary), now != binaryStamp else { return false }   // nil: mid-swap
         relaunch()
         return true
@@ -355,16 +356,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return "\(info[.systemFileNumber] ?? 0) \(info[.modificationDate] ?? 0)"
     }
 
-    /// In the background, with its window only if it was open: an update never jumps in front of your work.
+    /// Tells serve whether the window was open, then quits: serve opens the app again once this one has gone, in the
+    /// background, with its window only if it was open (an update never jumps in front of your work).
     func relaunch() {
-        let wait = "while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done; "
-            + "open -g \"$0\" --args --relaunched \"$1\""
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", wait, Bundle.main.bundlePath, window.isVisible ? "shown" : "hidden"]
-        try? task.run()
         relaunching = true                                // the old app goes now: its page cannot keep it
-        NSApp.terminate(nil)
+        api("/api/app/leaving", post: ["pid": Int(ProcessInfo.processInfo.processIdentifier),
+                                       "window": window.isVisible ? "shown" : "hidden"], timeout: 2) { _ in
+            NSApp.terminate(nil)
+        }
     }
 
     func serverFailed() {

@@ -23,6 +23,7 @@ use serde_json::{json, Value};
 use crate::cards::Cards;
 use crate::form::Form;
 use crate::look::Pages;
+use crate::pressed::Pressed;
 use crate::tickets::Tickets;
 use crate::{Error, Handed};
 
@@ -90,6 +91,7 @@ struct Run {
     pages: Pages,
     setup: Setup,
     login: Arc<Mutex<Option<DeviceLogin>>>,
+    pressed: Arc<Mutex<Pressed>>,
 }
 
 impl Run {
@@ -146,16 +148,23 @@ impl Run {
             .to_string()
     }
 
-    /// Screen 1's data: what blocks, and the sign-in under way on this host.
-    fn before_context(&self, host: &str, problem: Option<(String, String)>) -> Value {
+    /// Screen 1's data: what blocks, the sign-in under way on this host, and the rows' last problems and busy words.
+    fn before_context(&self, host: &str) -> Value {
         let data = before::read(&self.pages.state_dir, host);
         let login = lock(&self.login)
             .as_ref()
             .filter(|login| login.host() == host)
             .map(DeviceLogin::state);
+        let keys: Vec<&str> = data["rows"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .filter_map(|row| row["key"].as_str())
+            .collect();
+        let pressed = lock(&self.pressed).shown(&keys);
         json!({
             "before": data, "login": login,
-            "problem": problem.map(|(key, text)| json!({"key": key, "text": text})),
+            "busy": pressed["busy"], "problems": pressed["problems"],
         })
     }
 
@@ -230,7 +239,7 @@ impl Run {
 
     /// The screen a visit opens: screen 1 when something blocks, else screen 2.
     fn screen(&self, host: &str, chosen: Choice) -> (&'static str, Value) {
-        let first = self.before_context(host, None);
+        let first = self.before_context(host);
         if first["before"]["blocked"] == json!(true) {
             ("setup_before.html", first)
         } else {
@@ -285,6 +294,7 @@ pub fn routes<S: Clone + Send + Sync + 'static>(pages: Pages, setup: Setup) -> R
         pages,
         setup,
         login: Arc::default(),
+        pressed: Arc::default(),
     };
     Router::new()
         .route("/setup", get(index))
@@ -392,41 +402,54 @@ async fn script() -> Response {
 
 /// Screen 1 as a part: what the polling and the sign-in and the fixes of screen 1 swap in, also when nothing blocks
 /// any more (the row is green and Continue goes on).
-async fn before_screen(run: Run, host: String, problem: Option<(String, String)>) -> Response {
+async fn before_screen(run: Run, host: String) -> Response {
     shown(run, "setup_before.html", move |run| {
-        run.before_context(&host, problem)
+        run.before_context(&host)
     })
     .await
 }
 
 async fn before_part(State(run): State<Run>, Query(query): Query<Form>) -> Response {
     let host = run.host_of(query.first("host"));
-    before_screen(run, host, None).await
+    before_screen(run, host).await
 }
 
 async fn sign_in(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
     let host = run.host_of(form.first("host"));
+    lock(&run.pressed).began("login");
     let problem = match DeviceLogin::start(&host) {
         Ok(login) => {
             *lock(&run.login) = Some(login);
             None
         }
-        Err(why) => Some(("login".to_string(), why.to_string())),
+        Err(why) => Some(why.to_string()),
     };
-    before_screen(run, host, problem).await
+    lock(&run.pressed).ended("login", problem);
+    before_screen(run, host).await
 }
 
 /// A fix: the system's installer for a missing tool. From screen 2 (the Claude Code button) the ticks stay.
 async fn fix(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
     let host = run.host_of(form.first("host"));
     let tool = form.first("tool").unwrap_or_default().to_string();
-    if !["git", "gh", "claude", "docker"].contains(&tool.as_str()) {
+    if !["git", "gh", "claude", "docker"]
+        .iter()
+        .any(|one| *one == tool)
+    {
         return (StatusCode::BAD_REQUEST, "No such tool.").into_response();
     }
     let asked = tool.clone();
-    let problem = blocking(move || prw_install::fix(&asked).err().map(|why| why.to_string()))
-        .await
-        .flatten();
+    let pressed = run.pressed.clone();
+    // Busy from the press on, not from the installer's start, so a redraw that follows shows it. The end sits inside
+    // the closure: it runs to the end even when the request is dropped meanwhile.
+    lock(&pressed).began(&tool);
+    let problem = blocking(move || {
+        let problem = prw_install::fix(&asked).err().map(|why| why.to_string());
+        lock(&pressed).ended(&asked, problem.clone());
+        problem
+    })
+    .await
+    .flatten();
     if form.first("screen") == Some("repos") {
         let mut chosen = choice(&form);
         chosen.problem = problem;
@@ -435,7 +458,7 @@ async fn fix(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
         })
         .await;
     }
-    before_screen(run, host, problem.map(|text| (tool, text))).await
+    before_screen(run, host).await
 }
 
 async fn repos_part(State(run): State<Run>, Query(query): Query<Form>) -> Response {
@@ -565,7 +588,7 @@ async fn search(State(run): State<Run>, Query(query): Query<Form>) -> Response {
             }
             let kept: Vec<Value> = ticked
                 .iter()
-                .filter(|repo| !listed.contains(repo) && !placed.contains(&repo.as_str()))
+                .filter(|repo| !listed.contains(repo) && !placed.iter().any(|one| *one == *repo))
                 .map(|repo| row(repo, true, false, "", false))
                 .collect();
             let mut shown: Vec<Value> = Vec::new();

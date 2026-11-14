@@ -1,4 +1,4 @@
-// A lane's In flight part: the item, its title, its facts in a striped grid, how far it is (a progress bar) and its
+// A lane's In flight part: the item, its title, its facts in a grid, how far it is (a progress bar) and its
 // stages side by side, each with its mark (done, running, to come, failed, held), straight in the part, no box around it;
 // with nothing in flight, the last release (a grid row) or "Nothing builds or ships now."; a lane that could not be read says
 // why in red. Drawn from the typed flight (reader/flight.rs, tools.rs). As the terminal board's Flight.tsx.

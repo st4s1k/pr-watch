@@ -7859,6 +7859,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   29.2 % under", Builds -17.5 %, because the day's use was the level at its end less the level at its start, across
   two resets. By the climbs it is 73.9 % used, 56.4 % over. The maintainer, 02:36: "weird stuff", then 03:00 picked
   the reset row and building it though no reset is left.
+  Then (2026-11-14 11:45, day-view-colors). The Day view's bands fill from 0 % up to the line. Each one's share is
+  its level of the week. The whole area under the line is coloured, and a band is a level, not the day's climb. The
+  table and the hours still count the day's climbs. Why: after a reset the bands hung from the day's start level down
+  to the line. So Thu 12 Nov showed a blue Builds block that was nobody's use. The maintainer picked panel D of four,
+  "D". The others were today, start again at each reset, and clamp at the start level.
 - **Messages to people outside the team carry only questions, with no recommended answer (2026-11-04).** In the skill
   writing-std, "Questions for others" splits by reader. To people outside the team who decide (the architect,
   Compliance), a message states the facts and the options and does not recommend. To the user, a session recommends as

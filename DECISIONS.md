@@ -7535,6 +7535,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   orders #170 waited with nobody asked. The old merge's parts were spread over `bin/reviewask/`, `failingchecks/`,
   `checksession/`, `mainred/`, `waits/`, `automerge/` and `merged/`. Known gap: a push that only rebased also asks
   again.
+  Then (2026-11-15): the check session's call shows plainly, and you can try it again. `prw-merge` keeps each rerun with
+  its time and who ran it. The card shows the rerun line and the check session with its kept screen. Its call row
+  says "The check session could not fix <check>" with the session's reason, as the old app did. A conflict session's
+  call gets the same row. The call row has the press "Try the fix again". It moves the PR from Your call to Check
+  failing, and the ended check session is taken up again in its own conversation. This is the one exception to "once
+  per head and check", and it never runs by itself. Sometimes the check session's call is the PR's only cause, and
+  that check is now green at the head. Then the app takes the PR out of Your call, to where the picture says.
+  Why: on 2026-11-14 #214 showed only a red test and Re-run. PR Watch had rerun it, and its check session had named a
+  cause outside the repo. The maintainer asked "really, all I can do about a failed test is a rerun?" and "is there
+  not button to fix failed tests?". They said yes to all three parts (2026-11-15 00:27).
 - **When review passes start, and the queue, is prw's, in `prw-reviews` (prw, 2026-10-30).** A PR of someone else that
   is In review (its head not reviewed) gets a pass by itself. That needs the Automatic review switch and its repo's on
   (`auto_review.on`, the repo's `auto_review`). It must also be no draft and within `auto_review.max_lines`, and a

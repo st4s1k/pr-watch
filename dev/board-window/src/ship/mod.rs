@@ -25,10 +25,9 @@ pub mod suite;
 pub mod syntax;
 pub mod world;
 
-use crate::control::tag_of;
+use crate::control::builder;
 use crate::Error;
 use crate::reader::doctors::{LANES, RUNNERS};
-use crate::reader::lanes::REFACTOR2;
 use macwait::MacWait;
 use mark::Flight;
 
@@ -44,6 +43,7 @@ pub struct Lane {
     pub folder: String,
     pub dev: String,
     pub fix: String,
+    pub builder: u32, // this builder's number in its lane: 1, or 2 and up for the lane's other builders
 }
 
 /// A runner's name in a lock by its lane (twin of `RUNNERS` in hold.ts); a lane that is no runner's is the feature runner
@@ -62,30 +62,30 @@ pub(crate) fn state_of(lane: &str) -> &str {
 }
 
 impl Lane {
-    /// `lane`: LANE; `builder`: BUILDER ("2" is the Refactor lane's second builder); `who`: WHO, another name in a lock (a
+    /// `lane`: LANE; `builder`: BUILDER ("2" and up are a build lane's other builders); `who`: WHO, another name in a lock (a
     /// doctor's push says so); `folder`: the queue folder a park looks in, "" for the lane's own
     pub fn of(lane: &str, builder: &str, who: &str, folder: &str) -> Lane {
         let state = state_of(lane);
-        let second = lane == "refactor" && builder == "2";
-        let marks = match state {
+        let n = if state == "tools" { 1 } else { builder.parse::<u32>().unwrap_or(1).max(1) }; // the tools runner has one builder
+        let own = match state {
             "queue" | "tools" => "", // the tools runner shares the feature runner's mark
-            _ if second => "refactor2",
             own => own,
         };
         let (dev, fix) = match state {
             "queue" | "tools" => ("dev", "fix"), // the tools runner's ship by hand uses the feature runner's
             "bugs" => ("bugs", "bugfix"),
             "testfix" => ("testfix", "testfix-fix"),
-            _ if second => ("refactor-2", "refactor-2-fix"),
             _ => ("refactor", "refactor-fix"),
         };
+        let (dev, fix) = if n >= 2 { builder::folders(dev, n) } else { (dev.to_string(), fix.to_string()) };
         Lane {
-            dev: dev.to_string(),
-            fix: fix.to_string(),
+            dev,
+            fix,
+            builder: n,
             env: lane.to_string(),
             who: if who.is_empty() { runner(state).to_string() } else { who.to_string() },
-            tag: if second { REFACTOR2.to_string() } else { tag_of(state) },
-            marks: marks.to_string(),
+            tag: builder::tag(state, n),
+            marks: builder::marks(own, state, n),
             folder: if folder.is_empty() { crate::read::folder(state).to_string() } else { folder.to_string() },
         }
     }

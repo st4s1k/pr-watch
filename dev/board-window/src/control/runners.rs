@@ -2,16 +2,18 @@
 // runner/ts/control.ts's runnerCommand, startRunner, startOne, startTests, stopAfter and turnOff). The tmux commands and the
 // runners' table live here alone: the watchdog reads them too (watchdog/world.rs).
 use super::holds::{set_hold, set_text, set_wait, Kind, OFF_WHY, WATCHDOG_KEY};
+use super::builder::{builders_of, of_tmux, tmux, BUILD_LANES};
 use super::{lines, tag_of, World};
 use crate::bundle::run_line;
 use crate::cmds::files::update_record;
 use crate::cmds::told::Told;
 use crate::reader::doctors::LANES;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::path::Path;
 
 pub(crate) const QUEUE: &str = "pr-watch-queue";
 pub(crate) const REFACTOR: &str = "pr-watch-refactor";
+// the watchdog, the health check and the reader still use it, until parts 2 and 3
 pub(crate) const REFACTOR2: &str = "pr-watch-refactor-2";
 pub(crate) const TOOLS: &str = "pr-watch-tools-runner";
 pub(crate) const TESTS: &str = "pr-watch-tests";
@@ -28,27 +30,25 @@ pub(crate) const MARK: &str = ".restart-";
 // on this M1 Pro it held the tests mostly to the 2 efficiency cores, and the full suite took 44 min
 const NICE: &str = "nice -n 10 caffeinate -i";
 
-/// Each runner's tmux session and its lane id: the five runners and the Refactor lane's second builder
-pub(crate) fn runners() -> Vec<(&'static str, &'static str)> {
-    let mut all: Vec<_> = LANES.iter().take(5).map(|l| (l.4, l.0)).collect();
-    all.push((REFACTOR2, "refactor"));
-    all
+/// Every builder that runs, by its tmux session and its lane id (the runners and the extra builders of the build lanes)
+pub(crate) fn running(w: &World) -> Vec<(String, &'static str)> {
+    w.tmux.list().into_iter().filter_map(|name| of_tmux(&name).map(|(row, _)| (name, row.0))).collect()
 }
 
 /// A loop's key in the waits: its lane id, else the watchdog's
 pub(crate) fn key_of(tmux: &str) -> &'static str {
-    let row = runners().into_iter().find(|r| r.0 == tmux).map(|r| r.1);
+    let row = of_tmux(tmux).map(|r| r.0 .0);
     row.or_else(|| LANES.iter().find(|l| l.4 == tmux).map(|l| l.0)).unwrap_or(WATCHDOG_KEY)
 }
 
-/// A runner's tmux command; `first`: a built commit the runner ships first (the watchdog's restart of a lane whose ship hung)
+/// A builder's tmux command; `first`: a built commit the runner ships first (the watchdog's restart of a lane whose ship hung)
 pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
     let run = run_line(Path::new(t));
-    if name == REFACTOR2 {
-        return format!("LANE=refactor BUILDER=2 FIRST={first} {NICE} {run} loop"); // the Refactor lane's second builder
-    }
-    let lane = LANES.iter().take(5).find(|l| l.4 == name).filter(|l| l.0 != "app").map(|l| format!("LANE={} ", l.1)).unwrap_or_default();
-    format!("{lane}FIRST={first} {NICE} {run} loop")
+    let (lane, builder) = match of_tmux(name) {
+        Some((row, n)) => (if row.0 == "app" { String::new() } else { format!("LANE={} ", row.1) }, if n >= 2 { format!("BUILDER={n} ") } else { String::new() }),
+        None => (String::new(), String::new()),
+    };
+    format!("{lane}{builder}FIRST={first} {NICE} {run} loop")
 }
 
 /// The tests job's tmux command (its own start again too)
@@ -102,10 +102,13 @@ pub(crate) fn start_runner(w: &World, name: &str, first: &str) -> bool {
     true
 }
 
-/// How many builders the Refactor lane has: 1 when state/sessions.json says {"refactor": {"builders": 1}}, else 2
-pub(crate) fn builders_of(sessions: &str) -> u32 {
-    let one = serde_json::from_str::<Value>(sessions).ok().and_then(|j| j.get("refactor")?.get("builders")?.as_i64()) == Some(1);
-    if one { 1 } else { 2 }
+/// A lane's builders started: builder 1 with `first`, then builders 2 to the lane's count (state/sessions.json, `<lane>.builders`)
+pub(crate) fn start_lane(w: &World, name: &str, first: &str) {
+    start_runner(w, name, first);
+    let Some((row, _)) = of_tmux(name).filter(|(row, _)| BUILD_LANES.contains(&row.0)) else { return }; // the tools runner has one
+    for n in 2..=builders_of(&w.read("sessions.json"), row.0) {
+        start_runner(w, &tmux(name, n), "");
+    }
 }
 
 /// What each Start and Stop switch does: its runner's tmux session and the words it says
@@ -130,13 +133,10 @@ fn tag_of_tmux(tmux: &str) -> String {
 }
 
 /// start-<runner> (the board's Start on a runner's row): that runner alone runs, its stop gone; the others stay as they are
-/// (start-refactor starts the Refactor lane's second builder too)
+/// (it starts the lane's other builders too)
 pub(crate) fn start_one(w: &World, command: &str) -> Told {
     let Some((_, name, said)) = STARTS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
-    start_runner(w, name, "");
-    if *name == REFACTOR && builders_of(&w.read("sessions.json")) == 2 {
-        start_runner(w, REFACTOR2, "");
-    }
+    start_lane(w, name, "");
     // a Start press says "started:", never "start:": the readers take every " start: " line for an item's build start
     w.say(&format!("{}started: {said}, {}", tag_of_tmux(name), w.who()));
     lines(&[format!("{said}: tmux attach -t {name}")])
@@ -154,8 +154,8 @@ pub(crate) fn stop_after(w: &World, command: &str) -> Told {
     let Some((_, name, said)) = STOPS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
     set_hold(&w.dir(), Kind::Stopped, key_of(name), &json!({"at": w.stamp(), "why": ""}));
     w.remove(&format!("{MARK}{name}"));
-    if *name == REFACTOR {
-        w.remove(&format!("{MARK}{REFACTOR2}"));
+    for mark in w.named(&format!("{MARK}{name}-")) {
+        w.remove(&mark); // its other builders' marks
     }
     w.say(&format!("stop: {said}, {}", w.who()));
     lines(&[said.to_string()])

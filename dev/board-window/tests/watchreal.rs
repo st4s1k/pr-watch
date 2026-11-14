@@ -28,6 +28,9 @@ impl Tmux for AllUp {
     fn kill(&self, name: &str) {
         self.0.borrow_mut().push(format!("kill {name}"));
     }
+    fn list(&self) -> Vec<String> {
+        ["queue", "bugs", "testfix", "tools-runner", "refactor", "refactor-2"].iter().map(|n| format!("pr-watch-{n}")).collect()
+    }
 }
 
 fn temp(name: &str) -> PathBuf {

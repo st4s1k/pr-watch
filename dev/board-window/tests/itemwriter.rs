@@ -34,6 +34,9 @@ impl Tmux for Fake {
         fs::write(self.tools.join("sessions").join(format!("item-{id}.answer")), "READY fix-it app 3rd\n").unwrap();
     }
     fn kill(&self, _: &str) {}
+    fn list(&self) -> Vec<String> {
+        vec![]
+    }
 }
 
 #[test]

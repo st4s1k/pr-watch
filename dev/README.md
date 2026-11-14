@@ -415,7 +415,7 @@ each fix is its own commit, and a commit whose tests still fail goes back to be 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
 different from pause". The board's Stop (`prw-dev run stop-all now|after`, `board-window/src/control/stop.rs`; `specs/stop-start.md`)
 ends every loop and runner session (`prw-dev run stop` is the same Stop, after the current items); Start (`prw-dev run start`) starts everything again, and interrupted items build
-again from scratch. Kept: the queues, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends. It ends the Refactor lane's second builder too, and keeps its two work folders.
+again from scratch. Kept: the queues, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends. It ends every builder of every lane too, and keeps their work folders.
 
 ## The Refactor runner (was the Rust runner until 2026-11-08)
 
@@ -424,10 +424,14 @@ The maintainer, 2026-10-29: "yes to all four"; 2026-11-08: "rename the rust queu
 `crates/` ships only when cargo fmt, clippy and test pass on this Mac (`board-window/src/ship/cargo.rs`); the three systems run once a day
 on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` (`board-window/src/cmds/linuxtest.rs`) take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
-Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-refactor` (folders `refactor`, `refactor-fix`) and
-`pr-watch-refactor-2` (`refactor-2`, `refactor-2-fix`; queue.log lines `[refactor 2] `) build the next free item each. `state/builders-refactor.json`
-holds the titles each one builds or ships. The other never takes them, nor another part of the same item. Both obey the Refactor
-lane's Pause and Stop after. `"refactor": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The Refactor card shows builder 2 as a second In flight. The watchdog and the restart watch `pr-watch-refactor-2`. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is done; `start` only writes the mark `.lane-refactor` when it is missing.
+Builders (2026-11-04; the maintainer, 2026-11-03: "go with A"; 2026-11-08: "any lane, any count"): every build lane (Features, Bugs, Tests,
+Refactor) runs `<lane>.builders` builders, 1 when `state/sessions.json` says nothing (`"bugs": {"builders": 3}`). Builder 1 keeps the
+lane's names. Builder n (2 or more) adds n: its tmux session `pr-watch-bugs-3`, its folders `bugs-3` and `bugs-3-fix`, its queue.log
+lines `[bugs 3] `, its mark `bugs3`. One rule in `board-window/src/control/builder.rs` names them. `state/builders-<lane>.json` holds the titles each
+builder builds or ships; one never takes another's, nor another part of the same item. All obey the lane's Pause and Stop after.
+Start and restart run builders 1 to n. A builder whose number is over the count ends after its item. Tests and pushes stay one at a
+time. The watchdog, the health check and the devboard's In flight still watch only builders 1 and 2 of Refactor (parts 2 and 3 of
+the item), and the buttons that set the count come in part 4. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is done; `start` only writes the mark `.lane-refactor` when it is missing.
 
 A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `prw-dev run part-built <N> <words>`
 after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while

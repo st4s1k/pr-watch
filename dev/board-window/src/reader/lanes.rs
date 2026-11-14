@@ -70,6 +70,12 @@ pub fn start_item(line: &str) -> String {
     item.split(" (while").next().unwrap_or("").to_string()
 }
 
+/// A line of a lane's builder 2 or more: "[bugs 2] ", "[queue 3] " (builder 1 keeps the lane's own tag)
+fn numbered(words: &str) -> bool {
+    let Some(tag) = words.strip_prefix('[').and_then(|rest| rest.split_once("] ")).map(|(tag, _)| tag) else { return false };
+    tag.split_once(' ').is_some_and(|(lane, n)| !lane.is_empty() && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// The lines of each runner, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor): the feature runner's
 /// (the tests job's, the errors loop's and the other runners' left out), the bug runner's with its "[bugs] " off, and the
 /// others' with their tag off; each gate note with its runner's lines
@@ -80,7 +86,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         let note = note_of(log, i);
         let line = note.unwrap_or(l);
         let words = text(line);
-        if job.contains(&i) || [ERRORS, TOOLS, TESTFIX, REFACTOR, REFACTOR2].iter().any(|tag| words.starts_with(tag)) {
+        if job.contains(&i) || numbered(words) || [ERRORS, TOOLS, TESTFIX, REFACTOR, REFACTOR2].iter().any(|tag| words.starts_with(tag)) {
             continue;
         }
         if words.starts_with(BUGS) && stamped(line) {
@@ -107,7 +113,7 @@ pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
 }
 
 /// The lines of the runner whose queue.log lines start `tag`, the tag taken off; its gate notes kept as they are
-fn tagged(log: &[String], tag: &str) -> Vec<String> {
+pub(crate) fn tagged(log: &[String], tag: &str) -> Vec<String> {
     let mine = |(i, l): (usize, &String)| {
         if let Some(note) = note_of(log, i) {
             return text(note).starts_with(tag).then(|| l.clone());

@@ -429,7 +429,7 @@ impl Ticket {
             }
             Err(why) => {
                 let _ = self.forget(conn);
-                Err(why)
+                Err(why.into())
             }
         }
     }
@@ -465,7 +465,7 @@ impl Ticket {
                 work
             }
         };
-        work.launch_plan(state_dir, row, true)
+        Ok(work.launch_plan(state_dir, row, true)?)
     }
 
     /// Stop on this ticket: the step stops, its plan and build sessions end. Its branch, folder and plan stay.

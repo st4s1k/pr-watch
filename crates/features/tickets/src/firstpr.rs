@@ -4,7 +4,7 @@
 //! draft. A session never runs git switch, git commit or git push. A second word opens no second PR. A part of the
 //! ticket in another repo (`prw pr-staged <KEY>@<repo>`, `parts.rs`) does the same in its own repo, with no step of its
 //! own and its base in `notes-<repo>.md`.
-use crate::Error;
+use crate::{Error, FirstPrError, InstructionsError};
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
@@ -53,12 +53,12 @@ fn titled(key: &str, title: &str) -> String {
     }
 }
 
-fn file(path: &str, what: &str) -> Result<PathBuf, Error> {
+fn file(path: &str, what: &str) -> Result<PathBuf, FirstPrError> {
     let path = PathBuf::from(path);
     if path.is_file() {
         Ok(path)
     } else {
-        Err(Error::Refused(format!(
+        Err(FirstPrError::Refused(format!(
             "{what} {} is not a file",
             path.display()
         )))
@@ -81,13 +81,13 @@ fn commit(
     folder: &Path,
     (branch, base): (&str, &str),
     message: &Path,
-) -> Result<(), Error> {
+) -> Result<(), FirstPrError> {
     git.run(folder, &["fetch", "--quiet", "origin"])?;
     let target = format!("origin/{base}");
     let to = git
         .run(folder, &["rev-parse", "--verify", "--quiet", &target])
         .map_err(|_| {
-            Error::Refused(format!(
+            FirstPrError::Refused(format!(
                 "the base {base} is not on origin: name a branch there in the plan's `Base:` line"
             ))
         })?;
@@ -96,7 +96,7 @@ fn commit(
         .run(folder, &["rev-list", "--count", &format!("{target}..HEAD")])
         .map_or(0, |count| count.parse::<u32>().unwrap_or(0));
     if !staged && ahead == 0 {
-        return Err(Error::Refused(format!(
+        return Err(FirstPrError::Refused(format!(
             "nothing is staged in {}: `git add` the change first",
             folder.display()
         )));
@@ -118,7 +118,7 @@ fn commit(
         if carry {
             git.run(folder, &["stash", "pop", "--quiet", "--index"])
                 .map_err(|why| {
-                    Error::Refused(format!(
+                    FirstPrError::Refused(format!(
                         "the staged change does not fit on {base}: {}",
                         said(why)
                     ))
@@ -138,21 +138,58 @@ fn create(
     branches: (&str, &str),
     title: &str,
     body: &Path,
-) -> Result<String, Error> {
+) -> Result<String, FirstPrError> {
     let wrote = Github::find()?.create_pr(watched, branches.0, branches.1, title, body);
     let again = matches!(wrote, Wrote::Unsure(_) | Wrote::Unreached(_));
     wrote.landed().map_err(|why| {
         if again {
-            Error::TryAgain(why)
+            FirstPrError::TryAgain(why)
         } else {
-            Error::Github(why)
+            FirstPrError::Github(why)
         }
     })
 }
 
 /// The address of the open PR on `branch` that GitHub has, when the check has not shown it yet.
-fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, Error> {
+fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, FirstPrError> {
     Ok(Github::find()?.open_pr_on(watched, branch)?)
+}
+
+/// The base the folder's branch is made from (`named`, else the remote's head), the staged change committed on it and
+/// the branch pushed: git, and the base for the PR. A push that failed says "say the word again".
+fn pushed(
+    folder: &Path,
+    named: Option<String>,
+    branch: &str,
+    message: &Path,
+) -> Result<(Git, String), FirstPrError> {
+    let git = Git::find()?;
+    let base = named.unwrap_or_else(|| {
+        git.run(
+            folder,
+            &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+        )
+        .map(|head| head.trim_start_matches("origin/").to_string())
+        .unwrap_or_else(|_| "main".into())
+    });
+    commit(&git, folder, (branch, &base), message)?;
+    git.run(
+        folder,
+        &[
+            "push",
+            "--quiet",
+            "-u",
+            "origin",
+            &format!("{branch}:{branch}"),
+        ],
+    )
+    .map_err(|why| {
+        FirstPrError::Refused(format!(
+            "the push of {branch} failed, say the word again: {}",
+            said(why)
+        ))
+    })?;
+    Ok((git, base))
 }
 
 /// The first PR of `key` (a ticket, or a part `<KEY>@<repo>`), opened: its address. Where the PR is open already it
@@ -202,7 +239,7 @@ pub fn open(
     );
     let watched = Settings::of(state_dir)
         .repo(&here.repo)
-        .ok_or_else(|| Error::NotYourRepo(here.repo.to_string()))?;
+        .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.to_string()))?;
     // on pr with no PR in the table: the PR of an earlier word may be there before the check shows it
     if step.as_deref() == Some("pr") {
         if let Some(url) = listed(&watched, paths::ticket_of(key))? {
@@ -217,36 +254,10 @@ pub fn open(
             here.repo
         )));
     }
-    let git = Git::find()?;
-    let base = base_named(state_dir, key).unwrap_or_else(|| {
-        git.run(
-            &folder,
-            &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-        )
-        .map(|head| head.trim_start_matches("origin/").to_string())
-        .unwrap_or_else(|_| "main".into())
-    });
-    let branch = ticket.to_string();
-    commit(&git, &folder, (&branch, &base), &message)?;
-    git.run(
-        &folder,
-        &[
-            "push",
-            "--quiet",
-            "-u",
-            "origin",
-            &format!("{branch}:{branch}"),
-        ],
-    )
-    .map_err(|why| {
-        Error::Refused(format!(
-            "the push of {branch} failed, say the word again: {}",
-            said(why)
-        ))
-    })?;
+    let (git, base) = pushed(&folder, base_named(state_dir, key), ticket, &message)?;
     let address = create(
         &watched,
-        (&branch, &base),
+        (ticket, &base),
         &titled(ticket, given.title),
         &body,
     )?;

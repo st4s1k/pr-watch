@@ -574,14 +574,18 @@ mod act_merge {
     }
 
     #[test]
-    fn auto_merge_off_merges_nothing_and_the_card_switch_holds_one_pr() {
+    fn merge_off_merges_nothing_and_the_card_says_merge_on_github() {
         let s = start(OFF);
         github(&s, quiet, ("", 0));
         check(&s);
         check(&s);
         assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
         assert_eq!(state(&s), "waits_for_github");
-        assert!(line(&s).is_null(), "no merge line while Merge is off");
+        let yours = |s: &Sandbox| {
+            let url = s.prw(&["cards", "--json"]).json()["cards"][0]["url"].clone();
+            json!({"kind": "merge-you", "text": "Merge on GitHub ↗", "url": url})
+        };
+        assert_eq!(line(&s), yours(&s), "Merge off: yours to merge");
 
         // on globally, but this card's switch is off
         let s = start(ON);
@@ -592,6 +596,7 @@ mod act_merge {
         );
         check(&s);
         assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
+        assert_eq!(line(&s), yours(&s), "the card's switch is off: the same");
     }
 
     #[test]
@@ -772,6 +777,11 @@ mod act_merge_guards {
     fn nothing_is_merged_outside_the_working_hours() {
         let (s, count) = check_at("2026-11-02T22:00:00Z");
         assert_eq!(count, 0, "{:?}", s.gh_calls());
+        assert_eq!(
+            line(&s)["text"],
+            "merges when approved and green",
+            "Merge is on: nothing changes"
+        );
     }
 
     #[test]

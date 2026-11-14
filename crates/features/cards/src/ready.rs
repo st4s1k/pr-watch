@@ -171,7 +171,7 @@ impl<'a> Ready<'a> {
                     1,
                     "findings",
                     &plural(self.card.open_findings(), "finding"),
-                    &owner,
+                    &fixer,
                     Some("Send to my session"),
                 ),
                 self.card.open_findings(),

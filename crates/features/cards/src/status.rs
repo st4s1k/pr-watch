@@ -134,7 +134,7 @@ impl<'a> Shown<'a> {
             "review": self.review_part(&card.items.listed()), "current": pic.reviewed(), "edited": false,
             "changedSince": (!card.review.changed_since.is_empty()).then_some(&card.review.changed_since), "startsByItself": by_itself, "ready": Ready::new(card).json(),
             "thread": {"owners": [], "tell": null}, "calls": card.calls(), "handed": card.items.handed(), "unpushed": null, "staged": pic.staged_fixes,
-            "merge": MergeLine::new(card).json(auto), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, &pic.head),
+            "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, &pic.head),
             "settle": card.items.settle(pic.teammate_comments > 0 || pic.conflicts), "solve": null, "wait": card.merge.wait(&pic.ticket),
             "fromReviewers": Team::new(card).json(), "steps": steps,
             "myOpenThreads": pic.findings, "mine": true,

@@ -167,7 +167,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
         "pin" if q.is_building(lane, &title) => Went::Refused(format!("queuedir pin: '{title}' is building now")),
         "pin" => saved(q, ok(q.pin(lane, &name, last)), &format!("pinned: {title}")),
         "later" => saved(q, ok(q.later(lane, &name, last)), &format!("later: {title}")),
-        "move" => saved(q, ok(q.move_lane(lane, &name, last, state)), &format!("moved: {title} ({lane} to {last})")),
+        "move" => saved(q, ok(q.move_lane(lane, &name, last, state, "")), &format!("moved: {title} ({lane} to {last})")),
         "queue-it" => saved(q, ok(q.queue_it(lane, &name)), &format!("queued again: {title}")),
         "drop" => saved(q, q.drop(lane, &name, last).map(|_| ()), &format!("cut: {title}")),
         _ => {

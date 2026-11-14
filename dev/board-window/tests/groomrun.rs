@@ -259,8 +259,43 @@ fn a_summary_with_a_count_is_told_once_and_a_chat_not_reached_is_one_line() {
 
 #[test]
 fn the_prompts_name_their_lists_and_never_ask() {
+    use prw_dev::cmds::groomcheck::{sweep, world as gw};
     let no_list = Regex::new(r"WORK\.md").unwrap(); // WORK.md is named only for the Kinds line of its rules, never as a list
     let old = Regex::new(r###"one place down|tests-work\.md|\(in order\)|WORK\.md's (Queue|Bugs|Done|"##)|under "?Waiting for the maintainer|In progress, Waiting for the maintainer|work\.md \(its intro\)"###).unwrap();
+    let sw = sweep::prompt(Path::new("/t"), &gw::World { repo: PathBuf::from("/r"), ..Default::default() }, 0, sweep::Sweep::Weekly, &[], &[], &[]);
+    for (scope, list, task) in [
+        ("queues", "<queue|bugs|refactor>", groom_prompt("/t", "/r", "queues", &titles(&["New."]))),
+        ("tools", "tools", groom_prompt("/t", "/r", "tools", &titles(&["New."]))),
+        ("sweep", "<list>", sw.clone()),
+    ] {
+        let mv = format!("/t/board-window/target/release/prw-dev run groom move {list} \"<title start>\" <to> \"<why>\"");
+        let cut = format!("/t/board-window/target/release/prw-dev run groom cut {list} \"<title start>\" <file>");
+        for words in [
+            mv.as_str(),
+            cut.as_str(),
+            "queued",
+            "later",
+            "parked",
+            "done",
+            "pinned (pins a queued item first in its lane)",
+            "queue",
+            "bugs",
+            "refactor",
+            "tools",
+            "Why:",
+            "Replaced by:",
+            "Proof:",
+            "Lost if deleted:",
+            "kept, not cut",
+            "Order only with a need, a pin or \"Placed: last\"",
+        ] {
+            assert!(task.contains(words), "{scope}: {words}");
+        }
+        assert!(!task.contains("never change an item's words") && !task.contains("Leave everything else as it is"), "{scope}");
+        assert!(!has(&task, "(?i)groom ask|asks? about|ask the maintainer"), "{scope}: the groom never asks (the maintainer, 2026-11-08)");
+        assert!(!task.contains("remove-<name>") && !task.contains("Once a day"), "{scope}");
+        assert!(task.ends_with("End with exactly one last line: READY groom, or FAILED groom · <why>."), "{scope}");
+    }
     for scope in ["queues", "tools"] {
         let task = groom_prompt("/t", "/r", scope, &titles(&["New."]));
         for words in [
@@ -274,13 +309,10 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "a Needs loop is broken by the DECISIONS order",
             "To fold: ",
             "every part's facts and every maintainer line",
-            "never change an item's words, except inside these folds",
-            "Leave everything else as it is",
             "/t/board-window/target/release/prw-dev run overlap \"<title start>\"",
             "fold two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing",
             "A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list",
             "Items linked by Needs stay apart",
-            "Order only with a need, a pin or \"Placed: last\"",
             "about 10 lines",
             "XL is split",
             "tests/architecture.json",
@@ -291,9 +323,6 @@ fn the_prompts_name_their_lists_and_never_ask() {
         }
         assert_eq!(no_list.find_iter(&task).count(), task.matches("WORK.md's Rules for building").count(), "{scope}");
         assert!(!old.is_match(&task), "{scope}");
-        assert!(!has(&task, "(?i)groom ask|asks? about|ask the maintainer"), "{scope}: the groom never asks (the maintainer, 2026-11-08)");
-        assert!(!task.contains("remove-<name>") && !task.contains("Once a day"), "{scope}");
-        assert!(task.ends_with("End with exactly one last line: READY groom, or FAILED groom · <why>."), "{scope}");
     }
     let q = groom_prompt("/t", "/r", "queues", &titles(&["New bug."]));
     assert!(has(&q, r"\(/t/queue/app/\), the Bugs \(/t/queue/bugs/\), the Refactor lane \(/t/queue/refactor/\), the parked ones .* one file per item\. Read the new items first"));
@@ -301,8 +330,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
         "against DECISIONS.md (git -C /r show origin/main:DECISIONS.md",
         "git -C /r log -5 -p origin/main -- DECISIONS.md",
         "later/refactor/",
-        "/t/board-window/target/release/prw-dev run groom move <queue|bugs|refactor> \"<title start>\" queued \"<why>\"",
-        "proven: /t/board-window/target/release/prw-dev run groom drop <queue|bugs|refactor> ",
+        "/t/board-window/target/release/prw-dev run groom move <queue|bugs|refactor> \"<title start>\" done \"<sha>",
         "folded into",
         "/t/board-window/target/release/prw-dev run queue-add <name> <file> [--lane bugs for a Bugs item, --lane refactor for a Refactor item] --force",
     ] {
@@ -311,7 +339,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
     let tools = groom_prompt("/t", "/r", "tools", &titles(&["A tool."]));
     for words in [
         "the item files in /t/queue/tools/",
-        "/t/board-window/target/release/prw-dev run groom drop tools ",
+        "/t/board-window/target/release/prw-dev run groom move tools \"<title start>\" done \"<sha>",
         "/t/board-window/target/release/prw-dev run queue-add <name> <file> --lane tools --force, then for each part still queued /t/board-window/target/release/prw-dev run groom drop tools ",
     ] {
         assert!(tools.contains(words), "{words}");
@@ -322,6 +350,18 @@ fn the_prompts_name_their_lists_and_never_ask() {
     groom_on(&mut w, "tools", &titles(&["A tool."]));
     assert!(w.steps.contains(&"say groom: 1 added to the tools' queue".to_string()));
     assert_eq!(w.tasks[0], tools);
+}
+
+#[test]
+fn an_add_and_a_sweep_start_the_groom_row() {
+    let mut add = world("queues");
+    assert_eq!(groom_on(&mut add, "Queue", &titles(&["One."])), 1);
+    assert!(add.steps.contains(&"session groom".to_string()));
+
+    let mut sw = world("all");
+    sw.sweep = Some("Sweep it.".into());
+    assert!(sweep_on(&mut sw));
+    assert!(sw.steps.contains(&"session groom".to_string()));
 }
 
 /// A fresh tools folder with its state folder, gone when the test ends

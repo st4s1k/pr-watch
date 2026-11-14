@@ -164,25 +164,22 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
             let _ = writeln!(p, "- {} · {}: {}", f.state, f.title, f.why);
         }
     }
+    let free = crate::cmds::groomrun::freedom(&t.to_string(), "<list>");
     let _ = write!(
         p,
         "\nCheck each item against DECISIONS.md (git -C {r} show origin/main:DECISIONS.md, its lines starting \"- **\") and \
          against every other item: does it still agree with the decisions' meaning, does another item ask the same in other words, \
          is a later item still worth doing, is an item's Needs the real reason it waits. Open an item's file only to decide it. \
          You move items yourself, with {g} (<list> is queue, bugs, refactor or tools). \
-         (a) {g} move <list> \"<title start>\" queued \"<why>\": a later or parked item whose reason is gone (an item done, an empty lane, a decision hold that ended). \
-         (b) {g} move <list> \"<title start>\" later \"<why>\": a queued item that disagrees with a decision and is still valuable. \
+         {free} \
          (c) A lane under 3 items: fill it to 5 from later, bugs first, then the runner's order. \
          (d) Merge two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing. A file both only name is no reason to merge: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. Items linked by Needs stay apart. A merged item with a new title: queue-add it ({t}/{PROGRAM} run queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
          One that keeps a part's title: write it into that part with {g} words, as in (e). Then {g} drop <list> each other part \"folded into <the merged title>\". The merged item keeps every part's facts, its Confirmed, Spec, Pinned and Placed lines, and the oldest Queued line. \
          (e) A path the code check flags as deleted: {g} words <list> \"<title start>\" <file>; the file holds the item's words as its file has them, with no bold title line (title, tag, needs and Confirmed stay); \
          the path becomes the file that does that job now, or goes; the meaning stays. \
-         (f) Order only with a need, a pin or \"Placed: last\". \
-         (g) Shipped or duplicated and proven (git -C {r} log --oneline -300, grep the code): {g} drop <queue|bugs|refactor|tools> \"<title start>\" \"<the proof in a few words>\", for a queued, later or parked item. \
          (h) You decide every case yourself and ask nobody; report what you did, never a question. A wrong kind: {g} words, the item's text with the right kind (WORK.md's Kinds line). \
          When two decisions disagree, the newer decision wins. A Needs loop is broken by the DECISIONS order. \
          An item held for a reason in the maintainer's words, such as \"not now (the maintainer)\", or a look change with no mockup, stays where it is. What no decision settles stays as it is. \
-         Leave everything else as it is: never touch code, commit or push. \
          Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>."
     );
     p

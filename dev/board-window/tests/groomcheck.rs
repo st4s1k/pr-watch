@@ -228,7 +228,7 @@ fn a_weekly_sweep_is_due_first_and_then_every_seven_days_and_lists_every_live_it
     assert!(prompt.contains("refactor · queued · A rust one."), "{prompt}");
     assert!(prompt.contains("tools · later · A later tools one."), "{prompt}");
     assert!(!prompt.contains("A tests one."));
-    assert!(prompt.contains("groom drop <queue|bugs|refactor|tools>") && prompt.ends_with("FAILED groom · <why>."));
+    assert!(prompt.contains("groom cut <list>") && prompt.ends_with("FAILED groom · <why>."));
     assert!(!prompt.contains("groom ask") && prompt.contains("ask nobody"), "the sweep asks nothing: {prompt}");
     assert_eq!(check(&t, &["sweep"], T0 + 10), "", "marked as begun: not twice");
     assert_eq!(check(&t, &["sweep"], T0 + 3 * DAY), "");

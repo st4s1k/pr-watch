@@ -635,6 +635,16 @@ fn a_review_on_fables_limit_starts_again_on_opus_high() {
 }
 
 #[test]
+fn a_groom_on_fables_limit_starts_again_on_opus_high() {
+    let mut w = Fake { settings: "fable high off", ..world(&[answered("You've reached your Fable limit\n"), answered("READY groom\n")]) };
+    let end = session(&mut w, "groom it", "groom", Opts::default());
+    assert_eq!((end.result.as_str(), w.calls.len()), ("READY groom", 2));
+    assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("fable"), Some("high")));
+    assert_eq!((after(&w.calls[1], "--model"), after(&w.calls[1], "--effort")), (Some("opus"), Some("high")));
+    assert!(w.said.iter().any(|s| s.contains("groom session: Fable's limit") && s.ends_with("on Opus at high")), "{:?}", w.said);
+}
+
+#[test]
 fn a_fable_review_on_an_antigravity_runner_starts_on_claude() {
     let mut w = Fake { source: claude_pool, settings: "fable high off", ..world(&[answered("READY 0 finds\n")]) };
     session(&mut w, "review it", "review", Opts { size: "L".into(), ..Opts::default() });

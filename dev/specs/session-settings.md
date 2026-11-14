@@ -45,6 +45,7 @@ running session runs on.
   review never runs on Sonnet or Haiku (`set-setting by-size review` refuses both and saves nothing; a saved one reads as
   unknown). No floor under the build's model: an M review on Opus under a Fable build stays on Opus. Fable's own limit
   starts a Fable review again on Opus at high. "Runs on" names the review after its build.
+- The Groom job defaults to Fable at high till set (`reader/settings.rs`), and Fable's own limit starts it again on Opus at high (`session/mod.rs`).
 - Each build's queue.log line says model, effort and workflows, so the board's costs compare like with like.
 
 ## Built (tools-batch1, 2026-10-07)

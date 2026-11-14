@@ -19,9 +19,9 @@
 //                                the watchdog uses (SWEEP); none while that session lives
 mod checks;
 mod stuck;
-mod sweep;
+pub mod sweep;
 mod tend;
-mod world;
+pub mod world;
 
 use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};

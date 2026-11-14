@@ -122,19 +122,34 @@ An item is about 10 lines: what you'll see first, then the smallest build; an XL
     )
 }
 
+/// What the groom may change itself, and the one exception (a real cut opens a delete topic): shared by an add's groom and the sweep
+pub fn freedom(t: &str, list: &str) -> String {
+    let g = format!("{t}/{PROGRAM} run groom");
+    format!(
+        "You may change the queues any way you see fit (order, pins, folds, words, lanes, parks, later, done). \
+         Move items with {g} move {list} \"<title start>\" <to> \"<why>\", where <to> is: \
+         queued (a later or parked item whose reason is gone), \
+         later (a queued item that disagrees with a decision and is still valuable; the why becomes its Valuable line), \
+         parked (waits on the maintainer; name what it waits for), \
+         done (shipped on main; the commit sha first, then the proof), \
+         pinned (pins a queued item first in its lane), \
+         or a lane word, queue, bugs, refactor or tools (moves the item to that lane). \
+         Order only with a need, a pin or \"Placed: last\". \
+         Rewrite an item's words with {g} words {list} \"<title start>\" <file> (the file has no bold title line; title, tag, needs and Confirmed stay). \
+         The one exception: a real cut (an item gone with nothing left holding its words) never deletes. \
+         Write the four lines Why:, Replaced by:, Proof: and Lost if deleted: to a file in your scratchpad and run {g} cut {list} \"<title start>\" <file>. \
+         A fold part, a split, a rewritten text or a built item is no cut. \
+         Never cut an item again for the why of its \"kept, not cut\" Confirmed line. \
+         Keep what the maintainer's words hold. \
+         Never touch code, commit or push."
+    )
+}
+
 /// The groom session's task: `added` the new titles, read first
 pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> String {
     let news = format!("New: {}.", added.iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join("; "));
     let list = if scope == "tools" { "tools" } else { "<queue|bugs|refactor>" };
-    let moves = format!(
-        "A later or parked item whose reason is gone (an item done, an empty lane, a decision hold that ended) goes \
-back: {t}/{PROGRAM} run groom move {list} \"<title start>\" queued \"<why>\"; a queued item that disagrees with a decision \
-and is still valuable goes to later: ... later \"<why>\". Order only with a need, a pin or \"Placed: last\". "
-    );
-    let keep = format!(
-        "{moves}{DECIDE}Leave everything else as it is: never change an item's words, except inside these folds \
-and for a kind or a rule above, never touch code, commit or push."
-    );
+    let keep = format!("{} {DECIDE}", freedom(t, list));
     let folds = fold_rules(t, repo, scope);
     let overlap = format!(
         "For each new item run {t}/{PROGRAM} run overlap \"<title start>\". It names the items that mention the same files: \
@@ -149,10 +164,9 @@ session, started by the runner; nobody is watching. {news} The list: the item fi
 (one file per item; the runner reads them in the queue rule's order). Read the new items first. {overlap}\
 Check every item against {t}/README.md and {t}/specs/, \
 and each new item against every other item. Shipped (what it asks is on main already: its code and tests, \
-git -C {t} log and the files in {t}) or duplicated (another item asks the same; keep the one with the \
-maintainer's words or the fuller spec), and proven: \
-{t}/{PROGRAM} run groom drop tools \"<title start>\" \"<the proof in a few words: the commit or the other item>\". \
-{folds} {keep} {END}"
+git -C {t} log and the files in {t}) and proven: \
+{t}/{PROGRAM} run groom move tools \"<title start>\" done \"<sha> <the proof in a few words>\". \
+{folds} {keep}{END}"
         );
     }
     format!(
@@ -165,9 +179,7 @@ Read the new items first. {overlap}Check every item against DECISIONS.md (git -C
 origin/main:DECISIONS.md, its lines starting \"- **\") and the newest decisions (git -C {repo} log -5 -p \
 origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main \
 already: its code and tests, CHANGELOG.md, a release; git -C {repo} log --oneline -300, grep the code) \
-or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and \
-proven: {t}/{PROGRAM} run groom drop <queue|bugs|refactor> \"<title start>\" \"<the proof in a few words: the commit, \
-the release or the other item>\". {folds} {keep} {END}"
+and proven: {t}/{PROGRAM} run groom move <queue|bugs|refactor> \"<title start>\" done \"<sha> <the proof in a few words>\". {folds} {keep}{END}"
     )
 }
 

@@ -281,12 +281,12 @@ at every look, and a failed one waits an hour unless the queue changed. It bring
 down runner whose lane holds an item unless you stopped, paused or switched it off. It also pins the head of a stuck lane's chain first in its own lane (`queuedir pin`, once: not when it is pinned, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `prw-dev run
 groom sweep` starts in a tmux session of its own. The groom session runs in Rust (`board-window/src/cmds/groomrun.rs`): the sweep,
-and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. `prw-dev run groom-check sweep off` writes an empty When line for the groom (Off) and `sweep on` writes its default time back; the Run now press still runs one. One Opus session reads the list the Rust command built. A short one runs once
+and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. `prw-dev run groom-check sweep off` writes an empty When line for the groom (Off) and `sweep on` writes its default time back; the Run now press still runs one. One Fable session at high (Opus at high on Fable's limit) reads the list the Rust command built. A short one runs once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
 Every sweep carries one line for each later or parked item and a count of queued items per lane. A line gives size, kind, age,
 each need and whether it is done, and why the item waits. The session moves items itself with `prw-dev run groom`.
-`move <list> "<title start>" queued|later "<why>"` sends a later or parked item back to the queue, or a queued one to later.
-`words <list> "<title start>" <file>` rewrites an item's text, for a deleted path. `drop` now takes later and parked items too.
+`move <list> "<title start>" <queued|later|parked|done|pinned|queue|bugs|refactor|tools> "<why>"` moves an item between states or lanes and pins it.
+`words <list> "<title start>" <file>` rewrites an item's text. `drop` takes only replaced or shipped items; a real cut runs `cut <list> "<title start>" <file>`, which parks the item and opens `topics/delete-<id>.md`, and `settle <id> delete|keep|later ["<why>"]` carries out your pick.
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
 It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.

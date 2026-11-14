@@ -16,7 +16,7 @@ use std::sync::LazyLock;
 /// A why that says the item shipped, is done, passes on main, lives on in another one or was brought back: the item leaves
 /// outright, git on `queue` keeps its text (it was queuedir.ts's REPLACED)
 static REPLACED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)queued in the same commit|merged in the|merged into|folded into|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|^fixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\(|never |not )\bshipped\b|^in [0-9a-f]{7,40}\b")
+    Regex::new(r"(?i)queued in the same commit|merged in the|merged into|folded into|split into|^split\b|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|^fixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\(|never |not )\bshipped\b|^in [0-9a-f]{7,40}\b")
         .expect("a fixed pattern")
 });
 
@@ -128,9 +128,27 @@ impl Queue {
         Ok(went)
     }
 
-    /// The lane's item kept in parked/<lane>/ with `why`
+    /// The lane's item (queued, later or parked) kept in parked/<lane>/ with `why`
     pub fn park(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
-        self.mv(lane, name, "queued", "parked", |i| Item { parked: Some(Why { at: now(), why: why.to_string() }), ..i }, why)
+        let from = self.where_is(lane, name, &["queued", "later", "parked"]);
+        self.mv(lane, name, from, "parked", |i| Item { parked: Some(Why { at: now(), why: why.to_string() }), ..i }, why)
+    }
+
+    /// The parked item back in `to` (queued, later or parked) after the maintainer's keep pick: its old parked why (or none)
+    /// restored and `confirmed` added to its Confirmed lines
+    pub fn keep(&self, lane: &str, name: &str, to: &str, parked_why: Option<&str>, confirmed: &str) -> Result<String, Error> {
+        let parked = parked_why.map(|w| Why { at: now(), why: w.to_string() });
+        self.mv(
+            lane,
+            name,
+            "parked",
+            to,
+            |mut i| {
+                i.confirmed.push(confirmed.to_string());
+                Item { parked, ..i }
+            },
+            confirmed,
+        )
     }
 
     /// The parked item back in <lane>/ without its parked, cut and retry fields, its queued time new (the age starts again);
@@ -162,7 +180,7 @@ impl Queue {
 
     /// The item moved to the lane `to`, every field kept: queued time, needs, confirmed, pins. Its words stay where they are
     /// (items/ holds no lane)
-    pub fn move_lane(&self, lane: &str, name: &str, to: &str, state: &str) -> Result<String, Error> {
+    pub fn move_lane(&self, lane: &str, name: &str, to: &str, state: &str, why: &str) -> Result<String, Error> {
         let pair = self.pair_at(state, lane, name)?;
         if !lanes().any(|(l, _)| l == to) || to == lane {
             return Err(Error::Refused(format!("{pair}: no other lane '{to}'")));
@@ -173,7 +191,8 @@ impl Queue {
         }
         let title = self.title_in(lane, name, state);
         let went = move_item(&self.root, &pair, state, |i| Item { lane: to.to_string(), ..i })?;
-        self.say(&format!("{lane}: {title}: moved to the {to} lane by {}", by()));
+        let bracket = if why.is_empty() { String::new() } else { format!(" ({why})") };
+        self.say(&format!("{lane}: {title}: moved to the {to} lane{bracket} by {}", by()));
         Ok(went)
     }
 
@@ -219,12 +238,13 @@ impl Queue {
         self.mv(lane, name, "queued", "later", |i| i, why).map(|_| "later")
     }
 
-    /// The item moved to done/<lane>/ with `mark`: its JSON with done {sha} or {version}; refused when that is no sha. A VIP's done
+    /// The item (queued, later or parked) moved to done/<lane>/ with `mark`: its JSON with done {sha} or {version}; refused when that is no sha. A VIP's done
     /// file says so (its mark in state/vip-<lane>.json goes with it)
     pub fn done(&self, lane: &str, name: &str, mark: &str) -> Result<String, Error> {
+        let from = self.where_is(lane, name, &["queued", "later", "parked"]);
         let vip = vip::marks(self, lane).iter().any(|m| m["item"] == name);
         let done = if is_version(mark) { Done { sha: None, version: Some(mark.to_string()) } } else { Done { sha: Some(mark.to_string()), version: None } };
-        let went = self.mv(lane, name, "queued", "done", |i| Item { done: Some(done), vip: if vip { Some(true) } else { i.vip }, ..i }, &format!("done {mark}"))?;
+        let went = self.mv(lane, name, from, "done", |i| Item { done: Some(done), vip: if vip { Some(true) } else { i.vip }, ..i }, &format!("done {mark}"))?;
         if vip {
             let _ = vip::done(self, lane, name); // the item is done either way: a mark left behind goes at the loop's next look
         }

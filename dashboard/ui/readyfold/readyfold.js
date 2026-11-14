@@ -43,7 +43,7 @@ const readyFold = (() => {
 
   // the fold as the template writes it (the tour's sample): no part names, so a press in it keeps nothing
   const mark = r => r.kind === "finding" ? `<span class="momk ${esc(r.mark)}" tabindex="0" role="img" aria-label="${esc(r.tip)}" title="${esc(r.tip)}" data-tip="${esc(r.tip)}"></span>`
-    : `<span class="momk ${esc(r.mark)}" aria-hidden="true">${r.glyph === "spin" ? SPINNER : ""}</span>`;
+    : `<span class="momk ${esc(r.mark)}" aria-hidden="true">${r.glyph === "spin" ? ICON.spinner : ""}</span>`;
   const start = (o, key, local) => !local || !o.start ? "" : o.holds ? `<span>${esc(o.holds)} holds it</span>`
     : `<button class="olink" data-owner-do="start" data-owner="${esc(key)}" data-ids="" title="PR Watch starts a fix session for this PR now">Start a fix session</button>`;
   const ask = a => askRow.html(a.id, a.head, a.words);

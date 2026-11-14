@@ -267,6 +267,7 @@ pub const LATER: &[(&str, &[&str])] = &[
     ("mapstates", &["ui/statemap/mapstates.js"]),
     ("rowstates", &["ui/rowstate/rowstates.js"]),
     ("buttonstates", &["ui/button/buttonstates.js"]),
+    ("prrowstates", &["ui/prrow/prrowstates.js"]),
     (
         "settings",
         &[

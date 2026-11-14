@@ -4,7 +4,7 @@
 // · by author · age · the state's words in the state's colour. The mark says whose move it is: an amber dot needs you, a
 // blue dot is reviewing, a red diamond is for the author to fix, a hollow ring waits. Author's turn, Reviewing now, Queued,
 // Quiet and Not reviewed show each PR closed (line()) until a click opens it (opened()). A row's button lies behind its words, for the keys and a screen reader:
-// no link sits inside a button. The page's esc, ICON and caretUi.
+// no link sits inside a button. common.js's esc and ICON, and caretUi (ui/caret/).
 const prRow = (() => {
   // a band's mark, by the PR's turn; the author's turn is red only while the author has something to fix
   const MARKS = {me: () => "you", ready: () => "you", reviewing: () => "run", queued: () => "idle", author: fix => fix ? "fix" : "idle",

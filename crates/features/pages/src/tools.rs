@@ -5,7 +5,8 @@ use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
-use prw_settings::{apply, presetapply};
+use prw_settings::apply::Apply;
+use prw_settings::presets::Presets as TeamPresets;
 use serde_json::{json, Map, Value};
 
 use crate::claude::ClaudeSection;
@@ -110,7 +111,7 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
     }
     let asked = json!({"title": title});
     let (dir, builtin) = (pages.state_dir.clone(), pages.setup.presets.clone());
-    let preview = presetapply::preview(&dir, &builtin, &asked);
+    let preview = TeamPresets::of(&dir, &builtin).preview(&asked);
     if preview["ok"] != json!(true) {
         let note = preview["message"]
             .as_str()
@@ -120,7 +121,8 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
         return SettingsPage::new(&pages).shown("settings_main.html", &page);
     }
     let (merged, note) = (preview["config"].clone(), said(&title, &preview["changes"]));
-    let done = blocking(move || apply::apply(&dir, &merged, false, false, Some("Settings"))).await;
+    let done =
+        blocking(move || Apply::of(&dir).apply(&merged, false, false, Some("Settings"))).await;
     let done =
         done.unwrap_or_else(|| json!({"ok": false, "errors": {"_": "the save did not finish"}}));
     if done["ok"] != json!(true) {

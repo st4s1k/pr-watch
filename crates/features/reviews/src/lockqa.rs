@@ -8,7 +8,7 @@ use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
-use prw_settings::refs::{self, Kind};
+use prw_settings::refs::{Kind, RefRepos};
 use serde::{Deserialize, Serialize};
 
 const PLAN: &str = "review-plan";
@@ -240,7 +240,8 @@ impl Source {
         let text = |record: &serde_json::Value, field: &str| {
             record[field].as_str().unwrap_or_default().to_string()
         };
-        refs::status(state_dir)
+        RefRepos::of(state_dir)
+            .status()
             .iter()
             .map(|record| Source {
                 name: text(record, "name"),

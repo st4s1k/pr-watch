@@ -14,12 +14,13 @@ use serde_json::Value;
 
 use crate::claim::Claim;
 use crate::endpass::EndPass;
+use crate::level::Level;
+use crate::lock;
 use crate::lock::Lock;
 use crate::lockqa::Plan;
 use crate::pass::ReviewPass;
 use crate::runs::Runs;
 use crate::standing::Standing;
-use crate::{level, lock};
 
 type Said = Result<String, Failure>;
 
@@ -67,7 +68,7 @@ impl SessionWords {
                 "{key} is your own PR: its review is private"
             )));
         }
-        if level::of(state_dir, &repo.name, &facts.author).level == "none" && !full {
+        if Level::of(state_dir, &repo.name, &facts.author).level == "none" && !full {
             return Err(refused(format!(
                 "{key} is not reviewed: only Review now reviews it"
             )));
@@ -113,7 +114,7 @@ impl SessionWords {
             Claim::new(session, &facts.head, &facts.author, ctx.now),
             full || news,
         )?;
-        let level = level::of(state_dir, &repo.name, &facts.author);
+        let level = Level::of(state_dir, &repo.name, &facts.author);
         // the lock is a change request: it takes the place of your approval at this head, and the card offers it back
         let approved = ctx
             .picture(&key)

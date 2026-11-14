@@ -2,7 +2,7 @@
 
 use prw_core::claude::{self, ClaudeSettings};
 use prw_core::statedir::StateDir;
-use prw_settings::permissions;
+use prw_settings::permissions::Permissions;
 
 use crate::HookError;
 
@@ -10,7 +10,7 @@ use crate::HookError;
 pub fn remove(state_dir: &StateDir, dry: bool) -> Result<usize, HookError> {
     let path = claude::settings_path().ok_or(HookError::NoHome)?;
     let mut settings = claude::read_settings(&path)?;
-    let ours: Vec<String> = permissions::rules()
+    let ours: Vec<String> = Permissions::rules()
         .iter()
         .map(|rule| rule.trim_matches('"').to_string())
         .collect();
@@ -52,7 +52,7 @@ pub fn switch(state_dir: &StateDir, dry: bool) -> Result<usize, HookError> {
     if taken == 0 || dry {
         return Ok(taken);
     }
-    for rule in permissions::rules() {
+    for rule in Permissions::rules() {
         let rule = serde_json::Value::from(rule.trim_matches('"'));
         if !allow.contains(&rule) {
             allow.push(rule);

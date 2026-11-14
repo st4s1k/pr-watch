@@ -1,7 +1,7 @@
 //! What a Settings field holds: read from config.json (with the page's look kept apart, `ui.*`), shown as text, and put
 //! back from the text a form sends. The checks are prw-settings'; this only moves a value between JSON and text.
-use prw_settings::defaults::{empty, truthy};
-use prw_settings::set::put;
+use prw_settings::defaults::Defaults;
+use prw_settings::file::ConfigFile;
 use serde_json::{json, Map, Value};
 
 use crate::repos;
@@ -79,22 +79,24 @@ pub fn shown(doc: &Doc, defaults: &Value, part: &Part) -> String {
         Kind::Look => text_of(value),
         Kind::Rules => rules::canon(&rules::to_text(&rules::listed(&doc.raw))),
         Kind::Switch => match (part.key, value) {
-            (key, value) if empty(value) => flag(truthy(at(defaults, key))),
-            (_, value) => flag(truthy(value)),
+            (key, value) if Defaults::empty(value) => flag(Defaults::truthy(at(defaults, key))),
+            (_, value) => flag(Defaults::truthy(value)),
         },
         Kind::Text | Kind::Number | Kind::Clock => text_of(value),
-        Kind::Time(_) | Kind::Status(_) if empty(value) => Some(text_of(at(defaults, part.key)))
-            .filter(|default| !default.is_empty())
-            .unwrap_or_else(|| {
-                if matches!(part.kind, Kind::Status(_)) {
-                    "—"
-                } else {
-                    "0"
-                }
-                .into()
-            }),
+        Kind::Time(_) | Kind::Status(_) if Defaults::empty(value) => {
+            Some(text_of(at(defaults, part.key)))
+                .filter(|default| !default.is_empty())
+                .unwrap_or_else(|| {
+                    if matches!(part.kind, Kind::Status(_)) {
+                        "—"
+                    } else {
+                        "0"
+                    }
+                    .into()
+                })
+        }
         Kind::Time(_) | Kind::Status(_) => text_of(value),
-        Kind::Pick(choices) if empty(value) => Some(text_of(at(defaults, part.key)))
+        Kind::Pick(choices) if Defaults::empty(value) => Some(text_of(at(defaults, part.key)))
             .filter(|default| !default.is_empty())
             .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
         Kind::Pick(_) => text_of(value),
@@ -176,7 +178,7 @@ pub fn set(doc: &mut Doc, part: &Part, sent: &str) {
     };
     match part.key.strip_prefix("ui.") {
         Some(name) => doc.ui[name] = value,
-        None => put(
+        None => ConfigFile::put(
             &mut doc.raw,
             &part.key.split('.').collect::<Vec<_>>(),
             value,

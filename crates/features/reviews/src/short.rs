@@ -22,7 +22,7 @@ use prw_pr::pictures::open_keys;
 
 use crate::act::Act;
 use crate::hung::Hung;
-use crate::level::{self, Level};
+use crate::level::Level;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::rules::Rules;
@@ -112,7 +112,7 @@ impl Kind {
         if picture.mine || picture.draft || picture.merged || picture.closed {
             return None;
         }
-        let level = level::of(state_dir, repo, &picture.author);
+        let level = Level::of(state_dir, repo, &picture.author);
         if level.level == "none" || !(self.on)(&level) || !rules.auto_on(state_dir, repo) {
             return None;
         }

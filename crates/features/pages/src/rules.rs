@@ -91,7 +91,7 @@ pub fn listed(raw: &Value) -> Vec<Row> {
         .flatten()
         .filter(|rule| rule.is_object())
         .enumerate()
-        .map(|(at, rule)| (prw_settings::rows::rank(rule), at, of_rule(rule)))
+        .map(|(at, rule)| (prw_settings::rows::Rows::rank(rule), at, of_rule(rule)))
         .collect();
     rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
     rules.into_iter().map(|(_, _, row)| row).collect()

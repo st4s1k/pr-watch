@@ -8278,13 +8278,9 @@ mod act_review_post {
     fn the_switch_of_these_tests_is_the_shape_settings_saves() {
         let s = Sandbox::new(PRW);
         s.config(FULL_MANUAL);
-        prw_settings::set::key(
-            &StateDir::new(s.state()),
-            &["auto_approve", "on"],
-            json!(true),
-            "the test",
-        )
-        .unwrap();
+        prw_settings::file::ConfigFile::of(&StateDir::new(s.state()))
+            .key(&["auto_approve", "on"], json!(true), "the test")
+            .unwrap();
         let saved = std::fs::read_to_string(s.state().join("config.json")).unwrap();
         let saved: Value = serde_json::from_str(&saved).unwrap();
         let used: Value = serde_json::from_str(FULL_AUTO).unwrap();

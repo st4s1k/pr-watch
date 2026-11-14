@@ -13,7 +13,8 @@ use prw_core::laststatus::LastStatus;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_loop::Timing;
-use prw_settings::{fields, headerview};
+use prw_settings::fields;
+use prw_settings::file::ConfigFile;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -97,7 +98,7 @@ impl CardRoutes {
         answer["watcher"] = watcher;
         let today = prw_reviews::Day::started(conn, now).unwrap_or(0);
         answer["autoReview"] =
-            headerview::auto_review(state_dir, today, minutes, timing.after_hours());
+            ConfigFile::of(state_dir).auto_review(today, minutes, timing.after_hours());
         answer["background"] = prw_reviews::View::background(conn, state_dir);
         let mut running: Vec<String> = prw_sessions::page::solving(conn)
             .map(|solving| solving.into_keys().collect())

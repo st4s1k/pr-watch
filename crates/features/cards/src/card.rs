@@ -182,7 +182,7 @@ impl Card {
         let mut cards = Self::all(conn, reg)?;
         let auto_fix = Settings::of(state_dir).auto_fix();
         for card in &mut cards {
-            let level = prw_settings::level::of(state_dir, &card.repo, &card.pic.author);
+            let level = prw_settings::level::Level::of(state_dir, &card.repo, &card.pic.author);
             card.level = level.pass();
             card.level_why = level.why;
             let stay = (card.key.as_str(), card.state.id(), card.since);

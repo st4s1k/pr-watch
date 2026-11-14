@@ -17,7 +17,7 @@ use prw_pr::engine::Ctx;
 use crate::claim;
 use crate::claim::Claim;
 use crate::claim::Triage;
-use crate::level::{self, Level};
+use crate::level::Level;
 use crate::lock::Lock;
 use crate::pass::{End, ReviewPass, END};
 use crate::view::View;
@@ -74,7 +74,7 @@ impl EndPass {
         )));
         }
         if !ask.no_mark {
-            if let Some(why) = level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict)
+            if let Some(why) = Level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict)
             {
                 return Err(refused(why));
             }
@@ -212,7 +212,7 @@ impl EndPass {
         }
         let facts = Github::find()?.pr(repo, pr.number()).facts()?;
         if facts.open {
-            let level = level::of(state_dir, &repo.name, &end.author);
+            let level = Level::of(state_dir, &repo.name, &end.author);
             let mut carried = false;
             if facts.head == end.head {
                 carried = Self::verdict(ctx, at, &level, end)?;

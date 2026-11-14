@@ -75,7 +75,7 @@ impl Wrongs<'_, '_> {
     fn seed(file: &Path) {
         let state = StateDir::from(file.parent().unwrap_or(Path::new("")));
         let tickets = Settings::of(&state).setting("tickets_dir");
-        let tickets = prw_settings::file::expand(tickets.as_str().unwrap_or(""));
+        let tickets = prw_settings::file::ConfigFile::expand(tickets.as_str().unwrap_or(""));
         let mut lines = Vec::new();
         for notes in Self::work_files(&tickets, SEED_DEPTH) {
             for note in fs::read_to_string(&notes).unwrap_or_default().lines() {

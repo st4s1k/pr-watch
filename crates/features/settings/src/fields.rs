@@ -3,13 +3,13 @@
 use serde_json::{json, Map, Value};
 
 use crate::defaults::AT_ONCE_MOST;
-use crate::pattern;
+use crate::pattern::{self, Pattern};
 
 /// What a field's value must be.
 pub enum Test {
     Required,
     /// A pattern the text matches: its JavaScript form for the page, and its twin here.
-    Match(&'static str, fn(&str) -> bool),
+    Match(Pattern),
     /// A whole number of at least `least` (and at most `most`); `off`: 0 too.
     Number {
         least: i64,
@@ -52,14 +52,10 @@ const fn upto(key: &'static str, (least, most): (i64, i64), rule: &'static str) 
     }
 }
 
-const fn pat(
-    key: &'static str,
-    (pattern, ok): (&'static str, fn(&str) -> bool),
-    rule: &'static str,
-) -> Field {
+const fn pat(key: &'static str, pattern: Pattern, rule: &'static str) -> Field {
     Field {
         key,
-        test: Test::Match(pattern, ok),
+        test: Test::Match(pattern),
         rule,
         choices: &[],
     }
@@ -68,12 +64,12 @@ const fn pat(
 const fn pick(
     key: &'static str,
     choices: &'static [(&'static str, &'static str)],
-    (pattern, ok): (&'static str, fn(&str) -> bool),
+    pattern: Pattern,
     rule: &'static str,
 ) -> Field {
     Field {
         key,
-        test: Test::Match(pattern, ok),
+        test: Test::Match(pattern),
         rule,
         choices,
     }
@@ -224,7 +220,7 @@ pub fn broken(field: &Field, value: &Value) -> Option<&'static str> {
     }
     let fits = match field.test {
         Test::Required => true,
-        Test::Match(_, ok) => ok(&text),
+        Test::Match(pattern) => pattern.fits(&text),
         Test::Number { least, most, off } => whole(value)
             .is_some_and(|n| (n >= least || off && n == 0) && most.is_none_or(|most| n <= most)),
     };
@@ -238,7 +234,7 @@ pub fn page() -> Value {
         let mut one = json!({"rule": field.rule});
         match field.test {
             Test::Required => one["required"] = json!(true),
-            Test::Match(pattern, _) => one["match"] = json!(pattern),
+            Test::Match(pattern) => one["match"] = json!(pattern.text),
             Test::Number { least, most, off } => {
                 one["least"] = json!(least);
                 if off {

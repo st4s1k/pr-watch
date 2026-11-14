@@ -21,6 +21,7 @@ use crate::firstlook::FirstLook;
 use crate::goon::Goon;
 use crate::holds::Hold;
 use crate::hung::Hung;
+use crate::level::Level;
 use crate::netcut::NetCut;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
@@ -29,11 +30,11 @@ use crate::refschange::RefsChange;
 use crate::rules::Rules;
 use crate::session::SessionWords;
 use crate::short::Kind;
+use crate::start;
 use crate::start::Start;
 use crate::textpass::TextPass;
 use crate::ticketprint::TicketPrint;
 use crate::view::View;
-use crate::{level, start};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
@@ -145,7 +146,7 @@ impl Act {
             .unwrap_or_default();
         rules.on
             && matches!(
-                level::for_auto(state_dir, repo, &author),
+                Level::for_auto(state_dir, repo, &author),
                 "full" | "comments"
             )
     }

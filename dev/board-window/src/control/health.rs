@@ -35,7 +35,7 @@ pub struct Facts {
 }
 
 /// One thing wrong
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Problem {
     pub rule: String,
     pub what: String,
@@ -283,7 +283,7 @@ fn waiting(w: &World, id: &str) -> usize {
 }
 
 /// The facts, for real and read only. The board first, tmux and the folders right after: they change least in between
-fn facts(w: &World) -> Facts {
+pub(crate) fn facts(w: &World) -> Facts {
     let board = crate::progress::data(w.tools);
     let sessions = w.read("sessions.json");
     let table = lanes_table(&sessions);

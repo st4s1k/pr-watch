@@ -1,5 +1,5 @@
 // The small parts every card is made of, one look each: a pill; facts ("17 waiting", the number first); a callout; a
-// status line; a figure's row; a quiet line; a striped grid of facts. Title rows, folds and the lines between sections
+// status line; a figure's row; a quiet line; a grid of facts. Title rows, folds and the lines between sections
 // are in cards.rs. The record of where each card was drawn is for the tests.
 use crate::icons::Icon;
 use crate::theme::{
@@ -7,7 +7,7 @@ use crate::theme::{
 };
 use crate::widths::width;
 use eframe::egui::{
-    self, text::{LayoutJob, TextWrapping}, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Margin, Rect, Response, RichText, Sense, Ui,
+    self, text::{LayoutJob, TextWrapping}, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Rect, Response, RichText, Sense, Ui,
     WidgetInfo,
 };
 
@@ -203,26 +203,19 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
 }
 
 /// Facts as the egui demo's widget gallery has them: a grid, a name at the left of each row, its value after it, the
-/// rows striped and as high as a control, the last column running to the section's edge so a stripe does. A row is the
-/// cells the caller adds, then `ui.end_row()`; in the last cell, `fill` makes it as wide as what is left
+/// rows as high as a control, the last column running to the section's edge. No stripes (the maintainer, 2026-11-14 02:53:
+/// "Off in all small grids"). A row is the cells the caller adds, then `ui.end_row()`; in the last cell, `fill` makes it
+/// as wide as what is left
 pub fn grid<R>(ui: &mut Ui, id: &str, columns: usize, rows: impl FnOnce(&mut Ui) -> R) -> R {
-    // egui paints a stripe 2 pt past the grid on each side: inset by that, so a stripe ends where a table's does
-    egui::Frame::new()
-        .inner_margin(Margin::symmetric(2, 0))
-        .show(ui, |ui| {
-            egui::Grid::new(id)
-                .num_columns(columns) // the last one may then take what is left (`fill`)
-                .striped(true)
-                .spacing(vec2(12.0, 0.0))
-                .min_row_height(CONTROL_HIGH)
-                .show(ui, rows)
-                .inner
-        })
+    egui::Grid::new(id)
+        .num_columns(columns) // the last one may then take what is left (`fill`)
+        .spacing(vec2(12.0, 0.0))
+        .min_row_height(CONTROL_HIGH)
+        .show(ui, rows)
         .inner
 }
 
-/// A row of a facts grid: its name in the dim colour, then its value, a cell as wide as what is left so the stripe
-/// runs to the section's edge
+/// A row of a facts grid: its name in the dim colour, then its value, a cell as wide as what is left
 pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
     ui.label(RichText::new(name).color(TEXT2));
     ui.horizontal(|ui| {
@@ -232,14 +225,14 @@ pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
     ui.end_row();
 }
 
-/// The last cell of a grid row: as wide as what is left of the grid, so its stripe runs to the edge
+/// The last cell of a grid row: as wide as what is left of the grid
 pub fn fill(ui: &mut Ui) {
     ui.set_min_width(ui.available_width());
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{cut, time_tail};
+    use super::{cut, grid, time_tail};
     use crate::theme::{regular, BODY};
     use eframe::egui::{vec2, Color32};
     use egui_kittest::kittest::Queryable;
@@ -264,6 +257,30 @@ mod tests {
         let (was_cut, h) = in_a_small_room("at this week's pace and a good deal more");
         assert!(was_cut);
         assert!(h.query_by_label("at this week's pace and a good deal more").is_some());
+    }
+
+    #[test]
+    fn a_small_grid_paints_no_stripe_on_its_second_row() {
+        // the maintainer, 2026-11-14 02:53: "Off in all small grids" (the Usage popup's shaded Calendar row)
+        let mut h = Harness::builder().with_size(vec2(160.0, 120.0)).build_ui(|ui| {
+            grid(ui, "three rows", 2, |ui| {
+                for _ in 0..3 {
+                    ui.allocate_space(vec2(60.0, 0.0)); // cells with no words, so only a stripe could colour a row
+                    ui.allocate_space(vec2(60.0, 0.0));
+                    ui.end_row();
+                }
+            });
+        });
+        h.run();
+        let img = h.render().expect("render");
+        // rows are CONTROL_HIGH high from the top of the content; the first and third rows never carry a stripe
+        let band = |n: f32| (crate::theme::CONTROL_HIGH * (n + 0.5)) as u32 + 8; // 8: the root ui's margin
+        let ground = *img.get_pixel(20, band(0.0));
+        assert_eq!(*img.get_pixel(20, band(2.0)), ground);
+        let mid = band(1.0);
+        for x in 10..100 {
+            assert_eq!(*img.get_pixel(x, mid), ground, "row 2 at x={x} is not the ground colour: a stripe");
+        }
     }
 
     #[test]

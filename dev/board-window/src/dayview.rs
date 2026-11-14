@@ -224,12 +224,7 @@ fn table(ui: &mut Ui, d: &Value) {
         ))
         .color(TEXT3),
     );
-    let builds = &d["builds"];
-    let own = list(&builds["line"])
-        .last()
-        .and_then(|piece| points(piece).last().map(|p| p[1]));
-    let spent = points(&builds["used"]).last().map(|p| p[1]);
-    if let (Some(own), Some(spent)) = (own, spent) {
+    if let Some((spent, own)) = builds_against_line(d) {
         let (words, colour) = if spent <= own {
             ("stayed under", GREEN)
         } else {
@@ -245,6 +240,17 @@ fn table(ui: &mut Ui, d: &Value) {
             );
         });
     }
+}
+
+/// What the builds spent that day and how much their line allowed, both by climbs as the table counts (a fall after a
+/// reset is no negative use): the day's builds climbs, and the sum of the rises of the line's pieces. None without
+/// the builds' line or the day's who
+fn builds_against_line(d: &Value) -> Option<(f64, f64)> {
+    let builds = &d["builds"];
+    let rises = |path: &[[f64; 2]]| path.windows(2).map(|w| (w[1][1] - w[0][1]).max(0.0)).sum::<f64>();
+    let pieces = list(&builds["line"]);
+    let spent = d["who"]["total"]["builds"].as_f64()?;
+    (!pieces.is_empty()).then(|| (spent, pieces.iter().map(|piece| rises(&points(piece))).sum()))
 }
 
 /// The hour under the pointer: when, and who used how much of it
@@ -283,3 +289,7 @@ pub fn hover(ui: &mut Ui, d: &Value, h: usize) {
             ui.end_row();
         });
 }
+
+#[cfg(test)]
+#[path = "tests/dayview.rs"]
+mod tests;

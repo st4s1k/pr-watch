@@ -7026,7 +7026,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-14, 12:06). The groom folds items by feature. All items for one feature, such as the gallery items or
   the New ticket chat items, become one item shipped in parts. Items linked by Needs become its parts in that order.
   This widens the same-code rule of 2026-11-08 above. A shared file alone is still no reason to fold.
-  Why: the maintainer, 2026-11-14 12:05, "groom should fold items by featre"; 12:06, "we expanded the definition, it's
+  Why: the maintainer, 2026-11-14 12:05, "groom should fold items by feature"; 12:06, "we expanded the definition, it's
   ok". Was: it folded only items that change the same code, so many gallery and chat items stayed apart.
   Then (2026-11-09, 17:51). The groom finds a lane with queued items and none it can build. It pins the item that
   blocks the chain first in that item's own lane. It says so in one queue.log line and one dev chat line. It also

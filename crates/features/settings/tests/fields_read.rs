@@ -10,7 +10,7 @@ const UNREAD: &[&str] = &[];
 
 /// Fields the settings crate reads itself (its rules resolve them) and others get by calling it: the field and the
 /// call that code outside settings/ makes to read it.
-const READ_THROUGH: &[(&str, &str)] = &[("review_level", "level::for_auto(")];
+const READ_THROUGH: &[(&str, &str)] = &[("review_level", "Level::for_auto(")];
 
 fn sources(dir: &Path, found: &mut Vec<String>) {
     let skip = ["target", "tests", "settings", "pages"];

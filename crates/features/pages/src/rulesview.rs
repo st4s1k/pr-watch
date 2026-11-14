@@ -1,6 +1,6 @@
 //! The Rules rows and the Effective settings grid as the templates draw them: each row in the group of its kind with
 //! what the check found on it, and the grid of what every repo and author gets.
-use prw_settings::defaults::expanded;
+use prw_settings::defaults::Defaults;
 use prw_settings::effective;
 use serde_json::{json, Map, Value};
 
@@ -77,7 +77,7 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
         .iter()
         .map(|(rule, _)| rule.clone())
         .collect::<Vec<_>>());
-    let table = effective::table(&expanded(&edited));
+    let table = effective::table(&Defaults::expanded(&edited));
     let by_config = rule_rows(rows, groups);
 
     // where each posted row is drawn: its group, in the order they come
@@ -147,7 +147,7 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
         .cloned()
         .collect();
     View {
-        rules: json!({"groups": zones, "fresh": fresh, "next": rows.len(), "fixed": fixed(&expanded(&edited)),
+        rules: json!({"groups": zones, "fresh": fresh, "next": rows.len(), "fixed": fixed(&Defaults::expanded(&edited)),
             "repos": table["grid"]["repos"], "authors": authors(raw), "logins": logins(raw), "group_names": groups_json(raw),
             "refused": rules::refusals().to_string()}),
         grid: table["grid"].clone(),

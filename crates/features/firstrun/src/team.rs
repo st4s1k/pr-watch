@@ -2,11 +2,11 @@
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
-use prw_settings::presets;
+use prw_settings::presets::Presets;
 use serde_json::Value;
 
 fn all(state_dir: &StateDir, builtin: &Path) -> Vec<Value> {
-    presets::answer(state_dir, builtin)["presets"]
+    Presets::of(state_dir, builtin).answer()["presets"]
         .as_array()
         .cloned()
         .unwrap_or_default()

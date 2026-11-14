@@ -1,4 +1,4 @@
-use super::github_web_url;
+use super::RefRead;
 
 #[test]
 fn a_github_remote_becomes_its_web_address() {
@@ -9,7 +9,7 @@ fn a_github_remote_becomes_its_web_address() {
         "https://user@github.com/o/r/\n",
     ] {
         assert_eq!(
-            github_web_url(remote).as_deref(),
+            RefRead::github_web_url(remote).as_deref(),
             Some("https://github.com/o/r"),
             "{remote}"
         );
@@ -24,6 +24,6 @@ fn another_host_or_no_remote_has_no_address() {
         "",
         "/tmp/o/r",
     ] {
-        assert_eq!(github_web_url(remote), None, "{remote}");
+        assert_eq!(RefRead::github_web_url(remote), None, "{remote}");
     }
 }

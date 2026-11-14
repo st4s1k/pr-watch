@@ -5,7 +5,7 @@ use axum::extract::State;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
-use prw_settings::set;
+use prw_settings::file::ConfigFile;
 use serde_json::{json, Value};
 
 use crate::look::Pages;
@@ -35,11 +35,10 @@ async fn switch(State(pages): State<Pages>, Posted(asked): Posted<Switch>) -> Re
         let dir = pages.state_dir.clone();
         // config.json keeps the choice too; a config that does not read leaves it to the server's own memory
         let _ = blocking(move || {
-            set::key(
-                &dir,
+            ConfigFile::of(&dir).key(
                 &["phone_access"],
                 json!(on),
-                &set::by("settings phone"),
+                &ConfigFile::by("settings phone"),
             )
         })
         .await;

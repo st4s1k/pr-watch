@@ -13,7 +13,7 @@ use prw_core::open;
 use prw_install::board::Board;
 use prw_install::extras::{self, Extra};
 use prw_install::{howto, skills};
-use prw_settings::permissions;
+use prw_settings::permissions::Permissions;
 use serde_json::{json, Map, Value};
 
 use crate::error::Error;
@@ -167,7 +167,7 @@ async fn reveal(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
 /// "Add them for me": the permission rules into ~/.claude/settings.json after a backup, once.
 async fn rules(State(pages): State<Pages>) -> Response {
     let dir = pages.state_dir.clone();
-    let done = blocking(move || permissions::add(&dir))
+    let done = blocking(move || Permissions::add(&dir))
         .await
         .unwrap_or_else(|| json!({"ok": false, "message": "It did not finish."}));
     let path = done["path"].as_str().unwrap_or("~/.claude/settings.json");
@@ -232,7 +232,7 @@ impl<'a> ClaudeSection<'a> {
                 &["prw-ticket-workflow".to_string()]),
             "ticket_board": board,
             "instructions": InstructionsSection::new(self.pages).listed(),
-            "permission_rules": {"rules": permissions::rules()},
+            "permission_rules": {"rules": Permissions::rules()},
         })
     }
 }

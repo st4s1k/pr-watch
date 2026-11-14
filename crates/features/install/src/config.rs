@@ -2,7 +2,8 @@
 //! host and login (gh's), the repos you name, every other key at its default.
 use prw_core::statedir::StateDir;
 
-use prw_settings::{github, save, validate};
+use prw_settings::file::ConfigFile;
+use prw_settings::{github, validate};
 use serde_json::json;
 
 use crate::Error;
@@ -25,7 +26,7 @@ pub fn first(state_dir: &StateDir, host: &str, repos: &[&str]) -> Result<String,
             why: why.as_str().unwrap_or("not valid").into(),
         });
     }
-    save::save(state_dir, &clean, true, "prw install")?;
+    ConfigFile::of(state_dir).save(&clean, true, "prw install")?;
     Ok(format!(
         "config: {} (signed in as {me} on {host}, {} repos)",
         state_dir.config().display(),

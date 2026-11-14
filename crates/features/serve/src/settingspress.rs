@@ -11,9 +11,14 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::SettingsButton;
 use prw_core::statedir::StateDir;
-use prw_settings::{
-    actions, apply, permissions, presetapply, presets, read, refs, rulecheck, undo,
-};
+use prw_settings::actions;
+use prw_settings::apply::Apply;
+use prw_settings::file::ConfigFile;
+use prw_settings::permissions::Permissions;
+use prw_settings::presets::Presets;
+use prw_settings::refs::RefRepos;
+use prw_settings::rows::Rows;
+use prw_settings::undo::Undo;
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -22,13 +27,13 @@ type Change = fn(&StateDir, &Path, &Value) -> Value;
 
 const CHANGES: [(&str, Change); 3] = [
     ("/api/presets/save", |dir, built, request| {
-        presets::save(dir, built, &Settings::of(dir).github_host(), request)
+        Presets::of(dir, built).save(&Settings::of(dir).github_host(), request)
     }),
     ("/api/presets/delete", |dir, built, request| {
-        presets::delete(dir, built, request)
+        Presets::of(dir, built).delete(request)
     }),
     ("/api/presets/restore", |dir, built, _| {
-        presets::restore(dir, built)
+        Presets::of(dir, built).restore()
     }),
 ];
 
@@ -77,7 +82,7 @@ impl SettingsPress {
     }
 
     async fn config(State(app): State<App>) -> Json<Value> {
-        Json(read::answer(&app.shared.state_dir))
+        Json(ConfigFile::of(&app.shared.state_dir).answer())
     }
 
     async fn save(State(app): State<App>, Json(request): Json<Value>) -> Response {
@@ -88,7 +93,7 @@ impl SettingsPress {
             json!({})
         };
         let check = request["check"] == json!(true);
-        let result = Self::blocking(move || apply::apply(&dir, &form, check, lan, None)).await;
+        let result = Self::blocking(move || Apply::of(&dir).apply(&form, check, lan, None)).await;
         Self::ok_or(
             result.unwrap_or_else(
                 || json!({"ok": false, "errors": {"_": "the save did not finish"}}),
@@ -98,12 +103,12 @@ impl SettingsPress {
     }
 
     async fn undo_preview(State(app): State<App>) -> Json<Value> {
-        Json(undo::preview(&app.shared.state_dir))
+        Json(Undo::of(&app.shared.state_dir).preview())
     }
 
     async fn rollback(State(app): State<App>, Json(request): Json<Value>) -> Response {
         let dir = Self::state(&app);
-        let result = Self::blocking(move || undo::rollback(&dir, &request)).await;
+        let result = Self::blocking(move || Undo::of(&dir).rollback(&request)).await;
         Self::ok_or(
             result
                 .unwrap_or_else(|| json!({"ok": false, "message": "the rollback did not finish"})),
@@ -112,31 +117,28 @@ impl SettingsPress {
     }
 
     async fn rules_check(Json(request): Json<Value>) -> Response {
-        let (code, body) = rulecheck::check(&request);
+        let (code, body) = Rows::check(&request);
         Self::reply(code, body)
     }
 
     async fn presets_list(State(app): State<App>) -> Json<Value> {
-        Json(presets::answer(
-            &app.shared.state_dir,
-            &Self::built_in(&app),
-        ))
+        Json(Presets::of(&app.shared.state_dir, &Self::built_in(&app)).answer())
     }
 
     async fn preset_preview(State(app): State<App>, Json(request): Json<Value>) -> Response {
         Self::ok_or(
-            presetapply::preview(&app.shared.state_dir, &Self::built_in(&app), &request),
+            Presets::of(&app.shared.state_dir, &Self::built_in(&app)).preview(&request),
             400,
         )
     }
 
     async fn refs_list(State(app): State<App>) -> Json<Value> {
-        Json(json!({"repos": refs::status(&app.shared.state_dir)}))
+        Json(json!({"repos": RefRepos::of(&app.shared.state_dir).status()}))
     }
 
     async fn refs_fetch(State(app): State<App>) -> Response {
         let dir = Self::state(&app);
-        let result = Self::blocking(move || refs::fetch_now(&dir)).await;
+        let result = Self::blocking(move || RefRepos::of(&dir).fetch_now()).await;
         Self::ok_or(
             result.unwrap_or_else(|| json!({"ok": false, "message": "the fetch did not finish"})),
             500,
@@ -145,7 +147,7 @@ impl SettingsPress {
 
     async fn add_rules(State(app): State<App>) -> Response {
         let dir = Self::state(&app);
-        let result = Self::blocking(move || permissions::add(&dir)).await;
+        let result = Self::blocking(move || Permissions::add(&dir)).await;
         Self::ok_or(
             result.unwrap_or_else(|| json!({"ok": false, "message": "not added"})),
             500,

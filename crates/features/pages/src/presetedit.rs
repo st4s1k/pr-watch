@@ -10,7 +10,7 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
-use prw_settings::presets;
+use prw_settings::presets::Presets as TeamPresets;
 use serde_json::{json, Map, Value};
 
 use crate::form::Form;
@@ -33,7 +33,7 @@ fn data(
     note: &str,
 ) -> Value {
     let presets_of = Presets::new(pages);
-    let listed = presets::answer(&pages.state_dir, &presets_of.builtin());
+    let listed = TeamPresets::of(&pages.state_dir, &presets_of.builtin()).answer();
     let host = presets_of.host();
     let items: Vec<Value> = listed["presets"]
         .as_array()
@@ -122,7 +122,7 @@ async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respons
         Presets::new(&pages).host(),
         request(&editing),
     );
-    let done = blocking(move || presets::save(&dir, &built, &host, &asked))
+    let done = blocking(move || TeamPresets::of(&dir, &built).save(&host, &asked))
         .await
         .unwrap_or_else(|| json!({"ok": false, "message": "the save did not finish"}));
     let message = text(&done, "message").to_string();
@@ -156,7 +156,7 @@ async fn delete(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
         Presets::new(&pages).builtin(),
         json!({"title": sent.one("title")}),
     );
-    let done = blocking(move || presets::delete(&dir, &built, &asked))
+    let done = blocking(move || TeamPresets::of(&dir, &built).delete(&asked))
         .await
         .unwrap_or_else(|| json!({"message": "the change did not finish"}));
     box_of(&pages, None, &Map::new(), text(&done, "message"))
@@ -164,7 +164,7 @@ async fn delete(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
 
 async fn restore(State(pages): State<Pages>) -> Response {
     let (dir, built) = (pages.state_dir.clone(), Presets::new(&pages).builtin());
-    let done = blocking(move || presets::restore(&dir, &built))
+    let done = blocking(move || TeamPresets::of(&dir, &built).restore())
         .await
         .unwrap_or_else(|| json!({"message": "the change did not finish"}));
     box_of(&pages, None, &Map::new(), text(&done, "message"))
@@ -194,7 +194,7 @@ impl<'a> Presets<'a> {
     }
 
     fn find(&self, title: &str) -> Option<Value> {
-        presets::answer(&self.pages.state_dir, &self.builtin())["presets"]
+        TeamPresets::of(&self.pages.state_dir, &self.builtin()).answer()["presets"]
             .as_array()
             .into_iter()
             .flatten()

@@ -12,6 +12,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 - **Fixed** Nothing changes for you, only the gallery. Settings' column captions no longer push the Merged list's heading aside, and a line's × stays inside its box.
 
+### Settings: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-settings`, the files now hold one new type each. They
+  are `ConfigFile`, `WorkingHours`, `Changes`, `Apply`, `Undo`, `Rows`, `Defaults`, `Pattern`, `Presets`, `Preset`,
+  `RefRepos`, `RefSync`, `RefDocs`, `RefRead`, `PrSwitches` and `Permissions`. Their functions are methods.
+- **Changed** `set`, `value`, `read` and `headerview` folded into `ConfigFile`. `save` became `changes`, and `keep`
+  folded into `Apply`. `checkparts` folded into `check`, `rulecheck` into `Rows` and `refreport` into `RefRepos`.
+  `presetapply` became `preset`; `presetchange` and `presetcheck` folded into `Presets` and `Preset`.
+- **Changed** `Press` took the switch and working-hours functions of `switches`. `Level`, `Switch` and `Pattern` took
+  theirs as methods. Files without a type fall from 24 to 0, and functions that start with the state folder from 52
+  to 0.
+
 ### Serve and pages: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-serve`, the files of the addresses and the presses each

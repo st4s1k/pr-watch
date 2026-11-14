@@ -731,15 +731,15 @@ sessions | Windows that are not jobs (chat, your own "mine") | in Rust: sessions
 ## settings
 settings | config.json with defaults; empty means default | in Rust: settings/src/defaults.rs, check.rs | defaults.rs
 settings | Save checks every field as typed (same rules page and server) | in Rust: settings/src/fields.rs, check.rs, pattern.rs, apply.rs | fields.rs
-settings | Save writes whole, keeps .bak, logs each change in settings.log | in Rust: settings/src/save.rs | save.rs
+settings | Save writes whole, keeps .bak, logs each change in settings.log | in Rust: settings/src/file.rs `ConfigFile::save`, changes.rs | file.rs, changes.rs
 settings | Undo last save with preview | in Rust: settings/src/undo.rs | undo.rs
 settings | Config that does not parse: app keeps running on last good (.bak) | missing (part 2): file.rs reports "broken" + health line; no fallback to .bak seen | file.rs, health/local.rs
 settings | Rules: four groups, resolved per repo and author, most specific wins | in Rust: reviews/src/level.rs, settings/src/rows.rs | level.rs
-settings | Rules check while editing + effective grid (POST /api/rules/check) | in Rust: settings/src/rulecheck.rs, effective.rs | rulecheck.rs
-settings | Working hours and their words | in Rust: settings/src/switches.rs `hours`, actions.rs | switches.rs
-settings | Save, first run and the switch keep every key the form leaves out (groups, rules, reference_repos, each repo's switches, folder, host, short name) | in Rust: settings/src/keep.rs, apply.rs; the switch writes no config | tests settings_keep.rs, first_run.rs
-settings | Switch table (names, step, key, words) + flipping by page, panel, command | in Rust: settings/src/switches.rs, serve/data/switch_help.json, prw `<switch>` words | switches.rs
-settings | Older config shapes (boolean switches, enabled) moved | in Rust: settings/src/file.rs `moved` | file.rs
+settings | Rules check while editing + effective grid (POST /api/rules/check) | in Rust: settings/src/rows.rs `Rows::check`, effective.rs | rows.rs
+settings | Working hours and their words | in Rust: settings/src/workinghours.rs, actions.rs `Press::put_hours` | workinghours.rs, actions.rs
+settings | Save, first run and the switch keep every key the form leaves out (groups, rules, reference_repos, each repo's switches, folder, host, short name) | in Rust: settings/src/apply.rs; the switch writes no config | tests settings_keep.rs, first_run.rs
+settings | Switch table (names, step, key, words) + flipping by page, panel, command | in Rust: settings/src/switches.rs (the table), settings/src/actions.rs `Press::flip` (the flipping), serve/data/switch_help.json, prw `<switch>` words | switches.rs
+settings | Older config shapes (boolean switches, enabled) moved | in Rust: settings/src/file.rs `ConfigFile::moved` | file.rs
 settings | Phone may not change risky keys | in Rust: settings/src/apply.rs RISKY | apply.rs
 settings | Save only shown after a change; login/repo readable checks on Save | in Rust: settings/src/github.rs; pages JS shared | github.rs
 settings | Team presets, permission rules for agents, reference repos list (new/extra) | in Rust: settings/src/presets*.rs, permissions.rs | presets.rs

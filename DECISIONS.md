@@ -333,6 +333,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   held 1666 "Can't reach" hits and one record per repo and path. 2026-10-15, after 37 s and 45 s VPN drops each showed
   the banner, the cover and a record: "AGAIN I just got my laptop out of the backpack". Then "ok" to showing "Can't
   reach GitHub" only once a drop has lasted a minute. A shorter one shows nothing.
+  Then (2026-11-14 20:05): with no network the grey cover sits on the PR cards only. The Review queue stays live, so
+  its Pause and the running card's Stop can be pressed. The running card gets Pause beside Stop. While the cover
+  stands, Pause is on the queue row. Why: those buttons are PR Watch's own and need no GitHub. The maintainer picked
+  this as drawn in [app-ux-7] (`dev/topics/images/app-ux-fixes-mockup.png`).
 - **A comment of yours that someone else resolves is a change: the PR needs a pass.** The card says who resolved which
   file's comment. Why: resolving is how the author overrules a finding. Without a pass nobody checks what is left, and
   the PR waits for an approval that never comes.
@@ -1677,6 +1681,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   267 px. The page grows 311 bytes, `dashboard_bytes` raised. Why: in a 546 px window the flow stood one switch per row.
   The maintainer: "I think this doesn't need to be vertical so soon anymore", then "yes queue it" to
   specs/flowrow-accepted.png, where a 320 px small phone keeps the row.
+  Then (2026-11-14 20:05): the card's title line says "private reviews" only, with no "nothing goes to GitHub". The
+  fold's act words, Push and Mark it ready on GitHub, are blue words in the owner cell, as Start a fix session is. A
+  disabled switch is grey, so Auto-push is never bright green while Auto-fix is off. Why: the maintainer picked A for
+  [app-ux-6], blue words, over small boxes, which make each row 8 px taller.
 - **Merge only into main: PR Watch merges a PR of yours once it is approved and green, never one into another branch.** Merge
   (`auto_merge.on`, off by default), the flow's last switch, merges at each check, inside the working hours, a PR of
   yours with `gh pr merge --<method> --match-head-commit <the head it read>`. The method is squash unless Settings under
@@ -3215,6 +3223,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   switch per status.
   Then (2026-11-09): the order is the board's own column order (`columns::rank`), not the fixed list above. A status on
   no column goes after the last column holding a status of its category. The maintainer: "order from Jira".
+  Then (2026-11-14 20:05): the My tickets tab shows a count in the shared amber badge, the number of rows that wait for you.
+  Those rows sit in a band of their own, "Waiting for you", above the first sprint. A row in the band leaves its
+  sprint, and the sprint's count drops by it. Why: the maintainer picked B for [app-ux-5], the band, over the waiting
+  rows leading their sprint (`dev/topics/app-ux-fixes.md`).
 - **My tickets colours a status by Jira's kind of status on a subtask line, with a dot, and a priority by Jira's
   arrow.** The status category, not the name, so any team's names work. New grey, started blue (a name with "review"
   purple, one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the

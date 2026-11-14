@@ -41,8 +41,8 @@ const chatMessage = (() => {
 
   const Changed = ({m, onUndo}) => {
     const {old, new: now, undo, undone} = m.fields;
-    return html`<div class="cht-chg"><span class="cht-dot"></span><span>${m.text}</span>
-      ${old != null ? html`<s>${old}</s><span class="ar">→</span><ins>${now}</ins>` : ""}
+    return html`<div class="cht-chg"><span class="cht-dot"></span><span class="cht-cw">${m.text}
+        ${old != null ? html`<s>${old}</s><span class="ar">→</span><ins>${now}</ins>` : ""}</span>
       ${undone ? html`<span class="cht-done">Undone</span>` : undo ? html`<button class="cht-link" onClick=${() => onUndo(m)}>Undo</button>` : ""}
       <time>${clock(m.at)}</time></div>`;
   };

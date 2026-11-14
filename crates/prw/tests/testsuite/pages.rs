@@ -785,7 +785,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "dashboard/ui/cardbar/cardbar.css", 10),
     ("spacing", "dashboard/ui/cardsteps/cardsteps.css", 7),
     ("spacing", "dashboard/ui/caret/caret.css", 1),
-    ("spacing", "dashboard/ui/chat/chat.css", 32),
+    ("spacing", "dashboard/ui/chat/chat.css", 31),
     ("spacing", "dashboard/ui/chat/chattext.css", 6),
     ("spacing", "dashboard/ui/checksteps/checksteps.css", 18),
     ("spacing", "dashboard/ui/ci/ci.css", 3),

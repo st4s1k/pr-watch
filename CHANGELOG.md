@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The New ticket draft opens beside its chat
+
+- **Added** The New ticket draft is one row in the chat. **Open ›** shows it where My tickets' list was, beside the chat, as Jira will show it. It draws headings, bold, lists, code and tables. The title is editable there. A change the chat makes redraws it with *"Updated … · Undo"*, and **Esc** closes it.
+- **Changed** A "Changed: …" line keeps its dot, text and **Undo** on one line.
+
 ### Reviews, the queue and the presses: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-reviews`, the files of the queue and its presses each

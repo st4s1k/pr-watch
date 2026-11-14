@@ -3,10 +3,10 @@
 // The blocks are those of crates/core/src/jira/adf.rs (a ticket's body to Jira): a line of "#" is a heading, "- " or "* " a
 // bullet, "1. " a numbered item, "|" a table row (the |---| line is left out), "```" opens a code block; "> " is a quote;
 // the rest is paragraphs, a single line break kept. html(text, tail) puts an HTML string (the time's spacer) at the end
-// of the last line, inside the last block. The chat bubbles and the New ticket draft card draw through it (ui/chat/, ui/draftpreview/).
+// of the last line, inside the last block. The chat bubbles and the New ticket draft card draw through it (ui/chat/, ui/draftview/).
 const chatText = (() => {
-  const marked = text => text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*\s]+(?:\s+[^*\s]+)*)\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const marked = text => text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\][]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   const inline = text => esc(text).split(/(`[^`]+`)/).map((part, at) => at % 2 ? `<code>${part.slice(1, -1)}</code>` : marked(part)).join("");
   const cells = line => line.trim().replace(/^\||\|$/g, "").split("|").map(cell => cell.trim());
   const RULE = /^\|[\s:|-]+\|$/;

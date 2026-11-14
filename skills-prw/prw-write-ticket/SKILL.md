@@ -234,7 +234,7 @@ prw jira create <body.md> --project <KEY> --type Task --like <recent sibling> --
 ## In PR Watch's New ticket chat
 
 When PR Watch started this session for its New ticket chat (its first prompt says so), you only draft: PR Watch's own
-server creates or edits the ticket, only when your user presses Create in Jira… after its preview. Never run
+server creates or edits the ticket, only when your user presses Create it, in the draft row or its view. Never run
 `prw jira create` or `prw jira description put` there, and never write to Jira. Sections 1 to 8 apply; use these commands
 instead of section 9, with the chat's id from your first prompt:
 
@@ -248,7 +248,7 @@ instead of section 9, with the chat's id from your first prompt:
 - `... needs`: the fields Jira requires that nothing fills, with their allowed values. Ask each as a numbered question in
   the chat, never guess.
 - `... show` last: it prints the draft (each field with its id, what Create sends, what is missing; read it before you
-  say it is ready) and posts the draft card with the Create in Jira… button, once for each version of the draft. A ticket that may be the same: name it first and
+  say it is ready) and posts the draft card that shows the draft row with Create it, once for each version of the draft. A ticket that may be the same: name it first and
   `set looks-like=<KEY>`.
 - `... edit <KEY>` when your user asks to rewrite a ticket that exists: its summary and body then show before and after.
 

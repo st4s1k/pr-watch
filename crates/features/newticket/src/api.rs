@@ -5,7 +5,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::{create, draft};
+use crate::{create, draft, words};
 
 const NOT_THERE: &str = "That draft is not there.";
 const NO_ASK: &str = "That ask is not there any more.";
@@ -90,7 +90,13 @@ fn preview(found: &Value) -> Value {
         "links": given["links"].as_array().into_iter().flatten()
             .map(|one| format!("{} {}", one["kind"].as_str().unwrap_or(""), one["key"].as_str().unwrap_or(""))).collect::<Vec<_>>(),
         "assignee": draft::shown(found, "assignee"), "sprint": draft::shown(found, "sprint"),
-        "looksLike": given["looks-like"], "missing": found["plan"]["missing"].as_array().cloned().unwrap_or_default()});
+        "looksLike": given["looks-like"], "missing": found["plan"]["missing"].as_array().cloned().unwrap_or_default(),
+        "parent": given["parent"], "like": given["like"], "copied": found["plan"]["copied"].as_array().cloned().unwrap_or_default()});
+    shown["empty"] = json!(["assignee", "sprint"]
+        .iter()
+        .filter(|name| draft::shown(found, name).is_empty())
+        .map(|name| format!("{}{}", name[..1].to_uppercase(), &name[1..]))
+        .collect::<Vec<_>>());
     if found["mode"] == "edit" {
         shown["before"] = found["before"].clone();
         shown["after"] = json!({"summary": given["summary"],
@@ -101,9 +107,47 @@ fn preview(found: &Value) -> Value {
 
 /// `GET /api/newticket/draft?chat=`.
 pub fn read(conn: &Connection, request: &Value) -> (u16, Value) {
-    match chat_id(conn, request).and_then(|id| draft::load(conn, &id)) {
-        Some(found) => (200, preview(&found)),
+    let Some(id) = chat_id(conn, request) else {
+        return missing(NOT_THERE);
+    };
+    match draft::load(conn, &id) {
+        Some(found) => {
+            let mut shown = preview(&found);
+            shown["change"] =
+                Chat::newest(conn, &id, "changed").map_or(Value::Null, |one| change_of(&one));
+            shown["ready"] = json!(Chat::newest(conn, &id, "draft").is_some());
+            (200, shown)
+        }
         None => missing(NOT_THERE),
+    }
+}
+
+/// A Changed line as `{n, at, text, undo, undone}`: the view's "Updated" note.
+fn change_of(one: &Value) -> Value {
+    json!({"n": one["n"], "at": one["at"], "text": one["text"],
+        "undo": one["fields"]["undo"], "undone": one["fields"]["undone"]})
+}
+
+/// `POST /api/newticket/title {"chat", "summary"}`: the title typed in the draft view, one Changed line.
+pub fn title(request: &Value, conn: &mut Connection, now: i64) -> (u16, Value) {
+    let Some(id) = chat_id(conn, request) else {
+        return missing(NOT_THERE);
+    };
+    let summary = request["summary"].as_str().unwrap_or("").trim();
+    if summary.is_empty() {
+        return (
+            400,
+            json!({"ok": false, "message": "A title cannot be empty."}),
+        );
+    }
+    match draft::update(conn, &id, |one| {
+        draft::set_fields(one, &[("summary".into(), summary.into())])
+    }) {
+        Ok((found, parts)) => {
+            words::changed(conn, &id, &found, &parts, now);
+            (200, json!({"ok": true, "version": found["version"]}))
+        }
+        Err(_) => missing(NOT_THERE),
     }
 }
 

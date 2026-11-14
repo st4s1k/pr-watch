@@ -9541,7 +9541,7 @@ mod tickets_error_words {
                 .to_string()
         );
         assert_eq!(
-            said(Error::from(prw_core::Error::NoGh)),
+            said(Error::from(prw_core::GithubError::NoGh)),
             "gh is not installed: PR Watch reads GitHub through it"
         );
         assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
@@ -9551,7 +9551,7 @@ mod tickets_error_words {
         );
         assert_eq!(said(Error::Git("clone said".into())), "clone said");
         assert_eq!(
-            said(Error::TryAgain(prw_core::Error::NoGh)),
+            said(Error::TryAgain(prw_core::GithubError::NoGh)),
             "gh is not installed: PR Watch reads GitHub through it: say the word again"
         );
         assert_eq!(
@@ -9561,7 +9561,9 @@ mod tickets_error_words {
             "nope is not a PR (repo#number)"
         );
         assert_eq!(
-            said(Error::Core(prw_core::Error::Said("the core said".into()))),
+            said(Error::Github(prw_core::GithubError::Gh(
+                "the core said".into()
+            ))),
             "the core said"
         );
         assert_eq!(said(Error::Stale), prw_tickets::STALE);

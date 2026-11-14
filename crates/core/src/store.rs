@@ -1,8 +1,8 @@
 //! `pr-watch.db`: only prw opens it. WAL, a busy timeout of 5 s, the schema's version in SQLite's own
 //! `PRAGMA user_version`, one numbered step per change. Every write is one `BEGIN IMMEDIATE` transaction.
-use crate::error::Error;
 use crate::statedir::StateDir;
 use crate::wire::{usage, Failure};
+use crate::StoreError;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -114,20 +114,20 @@ impl Store {
     }
 
     /// A connection to it, opened as `open` does.
-    pub fn open(&self) -> Result<Connection, Error> {
+    pub fn open(&self) -> Result<Connection, StoreError> {
         open(&self.path)
     }
 }
 
 /// The db at `path` (its folder made), in WAL and migrated to the latest step.
-pub fn open(path: &Path) -> Result<Connection, Error> {
+pub fn open(path: &Path) -> Result<Connection, StoreError> {
     if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder).map_err(|why| Error::NotMade {
+        fs::create_dir_all(folder).map_err(|why| StoreError::NotMade {
             folder: folder.to_path_buf(),
             why,
         })?;
     }
-    let broken = |why| Error::NotOpened {
+    let broken = |why| StoreError::NotOpened {
         path: path.to_path_buf(),
         why,
     };
@@ -161,8 +161,8 @@ fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
     tx.commit()
 }
 
-pub fn info(conn: &Connection, path: &Path) -> Result<Info, Error> {
-    let broken = |why| Error::NotRead {
+pub fn info(conn: &Connection, path: &Path) -> Result<Info, StoreError> {
+    let broken = |why| StoreError::NotRead {
         path: path.to_path_buf(),
         why,
     };

@@ -1,7 +1,7 @@
 //! What `config.json` names besides its switches: the watched repos (`Repo`) and the working hours. The file itself, its
 //! read and its write, is `config`.
 
-use crate::error::Error;
+use crate::SettingsError;
 
 /// One repo of the config's `repos`: `repo` is `owner/name`, `name` its short name, `host` the GitHub host.
 #[derive(Clone, Debug)]
@@ -39,10 +39,10 @@ impl Repo {
     }
 
     /// Your folder of it, or the line saying why there is none (not found, or gone since you set it).
-    pub fn your_folder_or_why(&self) -> Result<std::path::PathBuf, Error> {
+    pub fn your_folder_or_why(&self) -> Result<std::path::PathBuf, SettingsError> {
         self.your_folder().ok_or_else(|| {
             if self.folder.is_empty() {
-                Error::NoFolder {
+                SettingsError::NoFolder {
                     name: self.name.clone(),
                     short: self
                         .repo
@@ -52,7 +52,7 @@ impl Repo {
                         .to_string(),
                 }
             } else {
-                Error::FolderGone {
+                SettingsError::FolderGone {
                     name: self.name.clone(),
                     folder: self.folder.clone(),
                 }

@@ -8,10 +8,9 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::gh::{Failed, Gh};
+use crate::githuberror::says_gone;
 use crate::settings::Repo;
-use crate::Error;
-
-use crate::error::says_gone;
+use crate::GithubError as Error;
 use account::{brief, brief_error};
 use threads::RESOLVE;
 

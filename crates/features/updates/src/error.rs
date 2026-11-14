@@ -8,8 +8,10 @@ pub enum Error {
     /// What git said, with the words the here module gives it.
     #[error("{0}")]
     Git(String),
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Github(#[from] prw_core::GithubError),
+    #[error(transparent)]
+    Here(#[from] prw_core::HereError),
     #[error("the release list is not JSON: {0}")]
     NotJson(#[source] serde_json::Error),
     #[error("{}", crate::look::NO_UPSTREAM)]

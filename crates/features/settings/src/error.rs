@@ -34,8 +34,10 @@ pub enum Error {
     /// What git said on a call: its last words.
     #[error("{0}")]
     Git(String),
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    CoreGit(#[from] prw_core::GitError),
+    #[error(transparent)]
+    Store(#[from] prw_core::StoreError),
     /// A sentence said in one place, that no caller acts on.
     #[error("{0}")]
     Refused(String),

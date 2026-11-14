@@ -5,7 +5,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::clock;
-use crate::error::Error;
 use crate::git::{said, Failed, Git};
 use crate::github::Github;
 use crate::keep;
@@ -13,6 +12,7 @@ use crate::prkey::PrKey;
 use crate::settings::Repo;
 use crate::statedir::StateDir;
 use crate::store::Connection;
+use crate::{CheckoutsError, GitError};
 
 /// An https remote that finds no login is asked once more with gh as the credential helper.
 fn with_gh_helper(args: &[&str]) -> Vec<String> {
@@ -29,8 +29,8 @@ fn with_gh_helper(args: &[&str]) -> Vec<String> {
 }
 
 /// A failed git call, with the name of the repo in front.
-fn repo_said(repo: &str, why: Failed) -> Error {
-    Error::Git(format!("{repo}: {}", said(why)))
+fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
+    GitError::Git(format!("{repo}: {}", said(why))).into()
 }
 
 /// The folders of PR Watch's own checkouts in one state folder.
@@ -61,7 +61,7 @@ pub fn clone_fetch(
     state_dir: &StateDir,
     repo: &Repo,
     branches: &[&str],
-) -> Result<PathBuf, Error> {
+) -> Result<PathBuf, CheckoutsError> {
     let tracking: Vec<String> = branches
         .iter()
         .map(|branch| format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
@@ -75,7 +75,7 @@ pub fn clone_fetch_pr(
     state_dir: &StateDir,
     repo: &Repo,
     number: u64,
-) -> Result<PathBuf, Error> {
+) -> Result<PathBuf, CheckoutsError> {
     let spec = format!("+refs/pull/{number}/head:refs/remotes/pr/{number}");
     clone_fetch_specs(git, state_dir, repo, &[spec])
 }
@@ -85,12 +85,12 @@ fn clone_fetch_specs(
     state_dir: &StateDir,
     repo: &Repo,
     tracking: &[String],
-) -> Result<PathBuf, Error> {
+) -> Result<PathBuf, CheckoutsError> {
     let clone = Checkouts::new(state_dir).clone_dir(repo);
     let broken = |why| repo_said(&repo.name, why);
     if !clone.join(".git").exists() {
         let folder = clone.parent().expect("the clones' folder");
-        fs::create_dir_all(folder).map_err(|why| Error::NotMade {
+        fs::create_dir_all(folder).map_err(|why| CheckoutsError::NotMade {
             folder: folder.to_path_buf(),
             why,
         })?;
@@ -98,7 +98,7 @@ fn clone_fetch_specs(
         let _ = fs::remove_dir_all(&clone);
         let target = clone.to_string_lossy().into_owned();
         Github::find()
-            .map_err(|why| Error::Git(format!("{}: {why}", repo.name)))?
+            .map_err(|why| GitError::Git(format!("{}: {why}", repo.name)))?
             .clone_repo(repo, &target)
             .map_err(broken)?;
     }
@@ -209,7 +209,7 @@ pub fn ensure(
     pr: &PrKey,
     (branch, head): (&str, &str),
     live: bool,
-) -> Result<PathBuf, Error> {
+) -> Result<PathBuf, CheckoutsError> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
     let place = Checkouts::new(state_dir).pr_worktree(pr);
     let broken = |why| repo_said(&repo.name, why);
@@ -223,9 +223,9 @@ pub fn ensure(
                 .map_err(broken)?;
             if !dirty.is_empty() {
                 return Err(if live {
-                    Error::OwnerWorking(place)
+                    CheckoutsError::OwnerWorking(place)
                 } else {
-                    Error::Unsaved(place)
+                    CheckoutsError::Unsaved(place)
                 });
             }
             git.run(&place, &["checkout", "--quiet", "--detach", &target])
@@ -278,11 +278,11 @@ fn held(
     repo: &Repo,
     pr: &PrKey,
     (branch, head): (&str, &str),
-) -> Result<(PathBuf, String), Error> {
+) -> Result<(PathBuf, String), CheckoutsError> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
     let place = Checkouts::new(state_dir).pr_worktree(pr);
     if !place.join(".git").exists() {
-        return Err(Error::NoCheckout(repo.name.clone()));
+        return Err(CheckoutsError::NoCheckout(repo.name.clone()));
     }
     Ok((place, target_of(git, &clone, branch, head)))
 }
@@ -295,7 +295,7 @@ pub fn keep(
     repo: &Repo,
     pr: &PrKey,
     picture: (&str, &str),
-) -> Result<PathBuf, Error> {
+) -> Result<PathBuf, CheckoutsError> {
     let (place, target) = held(git, state_dir, repo, pr, picture)?;
     let broken = |why| repo_said(&repo.name, why);
     let old = git.run(&place, &["rev-parse", "HEAD"]).map_err(broken)?;
@@ -312,7 +312,7 @@ pub fn keep(
             .map_err(broken)?;
         git.run(&place, &["stash", "pop", "--quiet", "--index"])
             .map_err(broken)?;
-        return Err(Error::Clash(repo.name.clone()));
+        return Err(CheckoutsError::Clash(repo.name.clone()));
     }
     git.run(&place, &["add", "--all"]).map_err(broken)?;
     Ok(place)
@@ -331,7 +331,7 @@ pub fn throw_away(
     repo: &Repo,
     pr: &PrKey,
     picture: (&str, &str),
-) -> Result<PathBuf, Error> {
+) -> Result<PathBuf, CheckoutsError> {
     let (place, target) = held(git, state_dir, repo, pr, picture)?;
     let broken = |why| repo_said(&repo.name, why);
     let name = format!("{}{}", leftovers_mark(pr), clock::stamp(clock::now()));
@@ -375,7 +375,12 @@ impl Checkouts<'_> {
 }
 
 /// Remove the PR's worktree, and the stashes Throw away made of its leftovers.
-pub fn remove(git: &Git, state_dir: &StateDir, repo: &Repo, pr: &PrKey) -> Result<(), Error> {
+pub fn remove(
+    git: &Git,
+    state_dir: &StateDir,
+    repo: &Repo,
+    pr: &PrKey,
+) -> Result<(), CheckoutsError> {
     drop_leftovers(git, &Checkouts::new(state_dir).clone_dir(repo), pr)?;
     drop_worktree(
         git,
@@ -392,7 +397,7 @@ pub fn for_ticket(
     state_dir: &StateDir,
     repo: &Repo,
     key: &str,
-) -> Result<PathBuf, Error> {
+) -> Result<PathBuf, CheckoutsError> {
     let clone = clone_fetch(git, state_dir, repo, &[])?;
     let place = Checkouts::new(state_dir).ticket_worktree(&repo.name, key);
     if place.join(".git").exists() {
@@ -425,7 +430,12 @@ impl Checkouts<'_> {
 }
 
 /// Remove a ticket's worktree.
-pub fn remove_ticket(git: &Git, state_dir: &StateDir, repo: &Repo, key: &str) -> Result<(), Error> {
+pub fn remove_ticket(
+    git: &Git,
+    state_dir: &StateDir,
+    repo: &Repo,
+    key: &str,
+) -> Result<(), CheckoutsError> {
     drop_worktree(
         git,
         state_dir,
@@ -436,7 +446,7 @@ pub fn remove_ticket(git: &Git, state_dir: &StateDir, repo: &Repo, key: &str) ->
 
 /// Drop the stashes of the PR's leftovers. The clone holds every worktree's stashes; the highest number goes first so
 /// the others keep theirs.
-fn drop_leftovers(git: &Git, clone: &Path, pr: &PrKey) -> Result<(), Error> {
+fn drop_leftovers(git: &Git, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
     if !clone.join(".git").exists() {
         return Ok(());
     }
@@ -457,14 +467,19 @@ fn drop_leftovers(git: &Git, clone: &Path, pr: &PrKey) -> Result<(), Error> {
     Ok(())
 }
 
-fn drop_worktree(git: &Git, state_dir: &StateDir, repo: &Repo, place: &Path) -> Result<(), Error> {
+fn drop_worktree(
+    git: &Git,
+    state_dir: &StateDir,
+    repo: &Repo,
+    place: &Path,
+) -> Result<(), CheckoutsError> {
     let clone = Checkouts::new(state_dir).clone_dir(repo);
     let at = place.to_string_lossy().into_owned();
     if git
         .run(&clone, &["worktree", "remove", "--force", &at])
         .is_err()
     {
-        fs::remove_dir_all(place).map_err(|why| Error::NotRemoved {
+        fs::remove_dir_all(place).map_err(|why| CheckoutsError::NotRemoved {
             at: at.clone(),
             why,
         })?;

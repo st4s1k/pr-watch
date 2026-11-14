@@ -4,8 +4,8 @@
 /// What the ticketboard crate could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Git(#[from] prw_core::GitError),
     #[error("{here} has no tickets folder in {shown}. Type /ticketboard with a ticket key, such as ABC-123.")]
     NoTicketsFolder { here: String, shown: String },
     #[error("{key} has no story folder in {shown}. Save the export with the jira-ticket skill.")]

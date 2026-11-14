@@ -6,9 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::error::Error;
 use crate::statedir::StateDir;
-use crate::{clock, machine};
+use crate::{clock, machine, ClaudeError};
 
 /// `~/.claude`.
 pub fn folder() -> Option<PathBuf> {
@@ -26,19 +25,19 @@ pub fn skills_folder() -> Option<PathBuf> {
 }
 
 /// The settings as they are: `{}` when there is no file; why when it is not JSON, or not an object.
-pub fn read_settings(path: &Path) -> Result<Value, Error> {
+pub fn read_settings(path: &Path) -> Result<Value, ClaudeError> {
     let path_buf = || path.to_path_buf();
     match fs::read_to_string(path) {
         Ok(text) => match serde_json::from_str::<Value>(&text) {
             Ok(settings) if settings.is_object() => Ok(settings),
-            Ok(_) => Err(Error::NotSettings(path_buf())),
-            Err(why) => Err(Error::NotValidJson {
+            Ok(_) => Err(ClaudeError::NotSettings(path_buf())),
+            Err(why) => Err(ClaudeError::NotValidJson {
                 path: path_buf(),
                 why,
             }),
         },
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(serde_json::json!({})),
-        Err(why) => Err(Error::Unreadable {
+        Err(why) => Err(ClaudeError::Unreadable {
             path: path_buf(),
             why,
         }),
@@ -56,7 +55,7 @@ impl<'a> ClaudeSettings<'a> {
     }
 
     /// A copy of `path` in `<state>/backups/claude-settings-<stamp>.json`; None when there is no file yet.
-    pub fn backup(&self, path: &Path) -> Result<Option<PathBuf>, Error> {
+    pub fn backup(&self, path: &Path) -> Result<Option<PathBuf>, ClaudeError> {
         if !path.exists() {
             return Ok(None);
         }
@@ -70,12 +69,12 @@ impl<'a> ClaudeSettings<'a> {
         }
         fs::create_dir_all(&folder)
             .and_then(|()| fs::copy(path, &copy).map(|_| ()))
-            .map_err(Error::BackupNotKept)?;
+            .map_err(ClaudeError::BackupNotKept)?;
         Ok(Some(copy))
     }
 
     /// Write `settings` to `path` whole at once, after the backup; the backup's path, None when there was no file.
-    pub fn write(&self, path: &Path, settings: &Value) -> Result<Option<PathBuf>, Error> {
+    pub fn write(&self, path: &Path, settings: &Value) -> Result<Option<PathBuf>, ClaudeError> {
         let copy = self.backup(path)?;
         let real = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let text = serde_json::to_string_pretty(settings)?;
@@ -90,7 +89,7 @@ impl<'a> ClaudeSettings<'a> {
                 }
                 fs::rename(&temp, &real)
             });
-        written.map_err(|why| Error::NotWritten {
+        written.map_err(|why| ClaudeError::NotWritten {
             path: path.to_path_buf(),
             why,
         })?;

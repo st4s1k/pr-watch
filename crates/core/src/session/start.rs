@@ -1,7 +1,6 @@
 //! Starting a host: the detached launch, never a child of the process that asked, and the wait until its socket
 //! answers.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
-use crate::error::Error;
 use crate::statedir::StateDir;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -10,6 +9,7 @@ use std::time::{Duration, Instant};
 use super::client::Client;
 use super::env;
 use super::last::LastScreens;
+use super::StartError;
 
 /// What a session is for, as `prw sessions` shows it.
 #[derive(Default)]
@@ -47,12 +47,12 @@ impl<'a> Launch<'a> {
         job: &Job,
         setup: &Setup,
         command: &[String],
-    ) -> Result<(), Error> {
+    ) -> Result<(), StartError> {
         if command.is_empty() {
-            return Err(Error::NoCommand);
+            return Err(StartError::NoCommand);
         }
         if Client::new(self.state).info(id).is_ok() {
-            return Err(Error::AlreadyRunning(id.to_string()));
+            return Err(StartError::AlreadyRunning(id.to_string()));
         }
         let mut host = Command::new(self.host_exe()?);
         env::quiet(&mut host);
@@ -74,7 +74,7 @@ impl<'a> Launch<'a> {
             host.current_dir(dir);
         }
         detach(&mut host);
-        let mut child = host.spawn().map_err(Error::HostNotStarted)?;
+        let mut child = host.spawn().map_err(StartError::HostNotStarted)?;
         let ends = Instant::now() + READY;
         while Instant::now() < ends {
             if Client::new(self.state).info(id).is_ok() {
@@ -85,15 +85,15 @@ impl<'a> Launch<'a> {
             }
             std::thread::sleep(Duration::from_millis(25));
         }
-        Err(Error::HostSilent(READY))
+        Err(StartError::HostSilent(READY))
     }
 }
 
 /// What an early end says: how the session's program ended when the host kept it, else the host's own status.
-fn ended_at_once(status: std::process::ExitStatus, last: Option<serde_json::Value>) -> Error {
+fn ended_at_once(status: std::process::ExitStatus, last: Option<serde_json::Value>) -> StartError {
     match last.as_ref().and_then(|last| last["how"].as_str()) {
-        Some(how) => Error::EndedAtOnce(how.to_string()),
-        None => Error::HostEndedAtOnce(status.to_string()),
+        Some(how) => StartError::EndedAtOnce(how.to_string()),
+        None => StartError::HostEndedAtOnce(status.to_string()),
     }
 }
 
@@ -114,11 +114,11 @@ fn detach(command: &mut Command) {
 impl Launch<'_> {
     /// The host program next to this one. On Windows a running .exe cannot be overwritten, so each version's host runs
     /// from its own copy (`hosts/<version>/`) and an update never waits for a session.
-    fn host_exe(&self) -> Result<PathBuf, Error> {
+    fn host_exe(&self) -> Result<PathBuf, StartError> {
         let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
         let beside = std::env::current_exe()?.with_file_name(&name);
         if !beside.exists() {
-            return Err(Error::HostMissing(name));
+            return Err(StartError::HostMissing(name));
         }
         if !cfg!(windows) {
             return Ok(beside);

@@ -4,8 +4,8 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// What gh or GitHub answered through the core.
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Github(#[from] prw_core::GithubError),
     #[error("{0}")]
     NotAKey(#[from] prw_core::prkey::NotAKey),
     /// A checkout's refusal, with the words it had.

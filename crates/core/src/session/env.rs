@@ -7,7 +7,7 @@ use std::process::Command;
 
 use serde_json::{json, Map, Value};
 
-use crate::error::Error;
+use super::EnvError;
 use crate::statedir::StateDir;
 use crate::{machine, programs};
 
@@ -53,7 +53,7 @@ pub fn quiet(command: &mut Command) -> &mut Command {
 }
 
 /// A new Claude Code session id: a random UUID (version 4).
-pub fn new_claude_id() -> Result<String, Error> {
+pub fn new_claude_id() -> Result<String, EnvError> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -70,7 +70,7 @@ pub fn new_claude_id() -> Result<String, Error> {
 }
 
 /// The claude program: PATH first, then the places the installers use (`PRW_PLACES` replaces them, for tests).
-pub fn claude() -> Result<PathBuf, Error> {
+pub fn claude() -> Result<PathBuf, EnvError> {
     which::which("claude")
         .ok()
         .or_else(|| {
@@ -83,7 +83,7 @@ pub fn claude() -> Result<PathBuf, Error> {
                 .chain(std::iter::once(brew.to_path_buf()))
                 .find(|place| place.is_file())
         })
-        .ok_or(Error::NoClaude)
+        .ok_or(EnvError::NoClaude)
 }
 
 /// A session's Docker settings, made in one state folder.
@@ -188,8 +188,8 @@ fn endpoint(yours: &Value) -> Option<String> {
 
 /// Marks `folder` as trusted in Claude Code's `~/.claude.json`, so its dialog never waits in a hidden terminal. Its
 /// real path is marked too (Claude Code keys by the folder it sees).
-pub fn trust(folder: &Path) -> Result<(), Error> {
-    let home = machine::user_dir().ok_or(Error::NoUserHome)?;
+pub fn trust(folder: &Path) -> Result<(), EnvError> {
+    let home = machine::user_dir().ok_or(EnvError::NoUserHome)?;
     let file = home.join(".claude.json");
     let mut kept: Value = fs::read_to_string(&file)
         .ok()
@@ -210,5 +210,5 @@ pub fn trust(folder: &Path) -> Result<(), Error> {
     let temp = file.with_extension("json.prw");
     fs::write(&temp, kept.to_string())
         .and_then(|()| fs::rename(&temp, &file))
-        .map_err(|why| Error::CannotWrite { path: file, why })
+        .map_err(|why| EnvError::CannotWrite { path: file, why })
 }

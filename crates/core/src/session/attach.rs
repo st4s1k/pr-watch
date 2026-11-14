@@ -1,7 +1,6 @@
 //! `prw attach`: your terminal in raw mode shows the session. Keys, output and the window's size are relayed; on
 //! attach the host's screen copy comes first, so the screen shows at once. Ctrl-] or closing the window detaches
 //! and the program goes on.
-use crate::error::Error;
 use crate::statedir::StateDir;
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -12,6 +11,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
+use super::{AttachError, ClientError};
 
 /// Ctrl-]: detach, as telnet's escape does.
 const DETACH_KEY: u8 = 0x1d;
@@ -20,8 +20,8 @@ const DETACH_KEY: u8 = 0x1d;
 struct Raw;
 
 impl Raw {
-    fn on() -> Result<Raw, Error> {
-        enable_raw_mode().map_err(|_| Error::NoTerminal)?;
+    fn on() -> Result<Raw, AttachError> {
+        enable_raw_mode().map_err(|_| AttachError::NoTerminal)?;
         Ok(Raw)
     }
 }
@@ -43,7 +43,7 @@ impl<'a> Attach<'a> {
     }
 
     /// Shows session `id` until you detach or its program ends. Gives the program's exit code when it ended.
-    pub fn run(&self, id: &str) -> Result<Option<i32>, Error> {
+    pub fn run(&self, id: &str) -> Result<Option<i32>, AttachError> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
@@ -52,12 +52,12 @@ impl<'a> Attach<'a> {
         result
     }
 
-    async fn watch(&self, id: &str) -> Result<Option<i32>, Error> {
+    async fn watch(&self, id: &str) -> Result<Option<i32>, AttachError> {
         let mut conn = Connector::new(self.state)
             .connect_async(id)
             .await
-            .map_err(|_| Error::NotRunning(id.to_string()))?;
-        let broken = |why| Error::Session {
+            .map_err(|_| ClientError::NotRunning(id.to_string()))?;
+        let broken = |why| ClientError::Session {
             id: id.to_string(),
             why,
         };
@@ -65,7 +65,7 @@ impl<'a> Attach<'a> {
             .await
             .map_err(broken)?;
         let _host = Frame::read_async(&mut conn).await.map_err(broken)?;
-        let (cols, rows) = size().map_err(|_| Error::NoTerminal)?;
+        let (cols, rows) = size().map_err(|_| AttachError::NoTerminal)?;
         let raw = Raw::on()?;
         conn.write_all(&Frame::size(Kind::Attach, cols, rows).bytes())
             .await

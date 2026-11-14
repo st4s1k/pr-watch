@@ -7,9 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::error::Error;
-use crate::machine;
 use crate::process::{self, Failed};
+use crate::{machine, ProgramsError};
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_secs(900);
@@ -141,16 +140,16 @@ pub fn fix(tool: &str) -> Fix {
 }
 
 /// Run the system's installer for `tool`; the reason when there is none or it fails.
-pub fn install(tool: &str) -> Result<String, Error> {
+pub fn install(tool: &str) -> Result<String, ProgramsError> {
     let fix = fix(tool);
     let Some(words) = &fix.command else {
-        return Err(Error::NoInstaller(fix.link.to_string()));
+        return Err(ProgramsError::NoInstaller(fix.link.to_string()));
     };
     let mut command = Command::new(&words[0]);
     command.args(&words[1..]);
     match process::run(command, "the installer", INSTALL) {
         Ok(_) => Ok(format!("{tool} installed with: {}", fix.text())),
-        Err(Failed::TimedOut) => Err(Error::InstallerTimedOut),
-        Err(Failed::Said(why)) => Err(Error::Said(why)),
+        Err(Failed::TimedOut) => Err(ProgramsError::InstallerTimedOut),
+        Err(Failed::Said(why)) => Err(ProgramsError::Said(why)),
     }
 }

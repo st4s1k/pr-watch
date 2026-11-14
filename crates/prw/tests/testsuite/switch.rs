@@ -1278,8 +1278,11 @@ mod switch_error_words {
         use std::path::PathBuf;
         let said = |error: Error| error.to_string();
         assert_eq!(
-            said(Error::Core(prw_core::Error::Said("it said".into()))),
-            "it said"
+            said(Error::Store(prw_core::StoreError::NotMade {
+                folder: PathBuf::from("/a"),
+                why: std::io::Error::other("it said"),
+            })),
+            "cannot make /a: it said"
         );
         assert_eq!(said(Error::from(refused("kept"))), "kept");
         assert_eq!(

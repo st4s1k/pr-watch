@@ -6,9 +6,9 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
-use crate::error::Error;
 use crate::settings::{hours_of, within, Repo};
 use crate::statedir::StateDir;
+use crate::ConfigError;
 
 const KEEP_LOGS_DAYS: u32 = 7;
 const MERGED_KEEP: i64 = 86_400;
@@ -32,9 +32,13 @@ impl Settings {
 
     /// Save one key of `config.json` (`path` names it, `["auto_review", "at_once", "prs"]`), keeping every other key as it
     /// is: written whole to a temp file and renamed over the config.
-    pub fn put(state: &StateDir, path: &[&str], value: serde_json::Value) -> Result<(), Error> {
+    pub fn put(
+        state: &StateDir,
+        path: &[&str],
+        value: serde_json::Value,
+    ) -> Result<(), ConfigError> {
         let (file, Some((last, parents))) = (state.config(), path.split_last()) else {
-            return Err(Error::NoSetting);
+            return Err(ConfigError::NoSetting);
         };
         let mut config = Self::read(state);
         if !config.is_object() {
@@ -52,7 +56,7 @@ impl Settings {
         let temp = file.with_extension("json.tmp");
         fs::write(&temp, format!("{text}\n"))
             .and_then(|()| fs::rename(&temp, &file))
-            .map_err(|why| Error::NotSaved { path: file, why })
+            .map_err(|why| ConfigError::NotSaved { path: file, why })
     }
 
     fn read(state: &StateDir) -> serde_json::Value {

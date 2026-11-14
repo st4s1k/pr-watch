@@ -3,7 +3,7 @@ use std::fmt;
 
 use crate::gh::Failed;
 use crate::reach::Reach;
-use crate::Error;
+use crate::GithubError;
 
 /// Why a write did not land, on one line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,12 +32,12 @@ pub enum Wrote {
 
 impl Wrote {
     /// `Done` and `Already` are done: the id (empty for `Already`). Every other end is its words.
-    pub fn landed(self) -> Result<String, Error> {
+    pub fn landed(self) -> Result<String, GithubError> {
         match self {
             Wrote::Done(id) => Ok(id),
             Wrote::Already => Ok(String::new()),
             Wrote::Unsure(why) | Wrote::Unreached(why) | Wrote::Refused(why) => {
-                Err(Error::from_line(why.0))
+                Err(GithubError::from_line(why.0))
             }
         }
     }
@@ -46,7 +46,7 @@ impl Wrote {
 /// What a failed call says in the words of one line.
 pub(super) fn said(failed: &Failed) -> String {
     match failed {
-        Failed::TimedOut => Error::GhTimedOut.to_string(),
+        Failed::TimedOut => GithubError::GhTimedOut.to_string(),
         Failed::Said(why) => why.clone(),
     }
 }

@@ -1,6 +1,5 @@
 //! A session's screen for something that is not a terminal, such as the page's: the same attach as `prw attach`, with
 //! the output as bytes in a channel and the keys and the window's size sent in.
-use crate::error::Error;
 use crate::statedir::StateDir;
 
 use tokio::io::{split, AsyncWriteExt};
@@ -8,6 +7,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
+use super::ClientError;
 
 /// The way in: keys, the window's size, and the window closing (the program goes on).
 pub struct Relay {
@@ -36,12 +36,12 @@ pub async fn open(
     id: &str,
     cols: u16,
     rows: u16,
-) -> Result<(Relay, UnboundedReceiver<Vec<u8>>), Error> {
+) -> Result<(Relay, UnboundedReceiver<Vec<u8>>), ClientError> {
     let mut conn = Connector::new(state_dir)
         .connect_async(id)
         .await
-        .map_err(|_| Error::NotRunning(id.to_string()))?;
-    let broken = |why| Error::Session {
+        .map_err(|_| ClientError::NotRunning(id.to_string()))?;
+    let broken = |why| ClientError::Session {
         id: id.to_string(),
         why,
     };

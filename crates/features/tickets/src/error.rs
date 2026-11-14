@@ -12,13 +12,25 @@ pub enum Error {
     #[error("{0}")]
     Json(#[from] serde_json::Error),
     /// What gh or GitHub answered through the core.
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Github(#[from] prw_core::GithubError),
+    #[error(transparent)]
+    Store(#[from] prw_core::StoreError),
+    #[error(transparent)]
+    CoreGit(#[from] prw_core::GitError),
+    #[error(transparent)]
+    Checkouts(#[from] prw_core::CheckoutsError),
+    #[error(transparent)]
+    Settings(#[from] prw_core::SettingsError),
+    #[error(transparent)]
+    Client(#[from] prw_core::session::ClientError),
+    #[error(transparent)]
+    Turn(#[from] prw_core::TurnError),
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
     /// The core's answer when GitHub did not say whether a write landed: the same words and "say the word again".
     #[error("{0}: say the word again")]
-    TryAgain(prw_core::Error),
+    TryAgain(prw_core::GithubError),
     #[error("{0}")]
     NotAKey(#[from] prw_core::prkey::NotAKey),
     #[error("{0}")]

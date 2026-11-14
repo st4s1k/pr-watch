@@ -54,7 +54,7 @@ pub fn stranded(
     if picture.base.is_empty() || picture.base == default {
         return Ok(None);
     }
-    let no_answer = |why: prw_core::Error| {
+    let no_answer = |why: prw_core::GithubError| {
         refused(format!(
             "{}: no answer about {}: {why}",
             picture.key, picture.base

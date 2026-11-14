@@ -7,7 +7,7 @@ use super::threads::{thread, THREADS};
 use super::{Edit, Facts, Github, Inline, PrState, Standing, Thread, Why, Wrote, REPLY};
 use crate::footer::Footer;
 use crate::settings::Repo;
-use crate::Error;
+use crate::GithubError as Error;
 
 /// One PR on GitHub: its repo and number are held, so a method asks only for what is new.
 pub struct GithubPr<'a> {
@@ -328,7 +328,16 @@ impl GithubPr<'_> {
             Ok(state) if state.trim() == "DISMISSED" => Ok(Standing::Dismissed),
             Ok(_) => Ok(Standing::Active),
             Err(Error::Gone(_)) => Ok(Standing::Gone),
-            Err(other) => Err(other),
+            Err(
+                why @ (Error::NoGh
+                | Error::GhTimedOut
+                | Error::NoNode(_)
+                | Error::NotModified(_)
+                | Error::Gh(_)
+                | Error::Garbled { .. }
+                | Error::NotJson
+                | Error::Json(_)),
+            ) => Err(why),
         }
     }
 

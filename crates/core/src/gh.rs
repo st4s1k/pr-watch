@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use crate::Error;
+use crate::GithubError;
 
 pub use crate::process::{Failed, Reply};
 
@@ -23,7 +23,7 @@ pub struct Gh {
 }
 
 impl Gh {
-    pub fn find() -> Result<Gh, Error> {
+    pub fn find() -> Result<Gh, GithubError> {
         let program = which::which("gh")
             .ok()
             .or_else(|| {
@@ -32,7 +32,7 @@ impl Gh {
                     .map(PathBuf::from)
                     .find(|place| place.is_file())
             })
-            .ok_or(Error::NoGh)?;
+            .ok_or(GithubError::NoGh)?;
         Ok(Gh { program })
     }
 

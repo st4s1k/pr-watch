@@ -12,43 +12,52 @@ use std::fs;
 
 const KEYS: [&str; 4] = ["Why:", "Replaced by:", "Proof:", "Lost if deleted:"];
 
-/// The four lines a cut file must hold: `Why:`, `Replaced by:`, `Proof:` and `Lost if deleted:`. A missing or empty one is refused
-pub fn four(text: &str) -> Result<[String; 4], Error> {
-    let mut out = [String::new(), String::new(), String::new(), String::new()];
-    for (slot, key) in out.iter_mut().zip(KEYS) {
-        let val = text
-            .lines()
-            .find_map(|l| l.trim().strip_prefix(key).map(str::trim))
-            .filter(|v| !v.is_empty())
-            .ok_or_else(|| Error::Refused(format!("missing {key}")))?;
-        *slot = val.to_string();
-    }
-    Ok(out)
+/// The four lines a cut file must hold: `Why:`, `Replaced by:`, `Proof:` and `Lost if deleted:`
+pub struct Cut {
+    pub why: String,
+    pub replaced: String,
+    pub proof: String,
+    pub lost: String,
 }
 
-/// The delete topic text for `topics/delete-<id>.md`
-#[allow(clippy::too_many_arguments)]
-pub fn topic(title: &str, list: &str, id: &str, size: &str, kind: &str, was: &str, four: &[String; 4], at: &str, restore: &str) -> String {
-    let title = chop(title);
-    let [why, replaced, proof, lost] = four;
-    format!(
-        "**Delete {list} \"{title}\"?**\n\
-         State: waiting (the groom would delete it; it waits parked for your pick). Opened: {at}.\n\n\
-         The groom would delete this item, so it parked it and opened this topic.\n\
-         DECISIONS \"Groom the queue\" means checking every queued item against the latest decisions, Then of 2026-11-14 00:59.\n\n\
-         Item: {list} {id}, {size}, {kind}.\n\
-         Was: {was}\n\
-         Now: parked, \"waits for the maintainer, delete or keep? Topic delete-{id}\".\n\
-         Why: {why}\n\
-         Replaced by: {replaced}\n\
-         Proof: {proof}\n\
-         Lost if deleted: {lost}\n\
-         Restore after a delete: {restore}.\n\n\
-         Your pick. The dev chat asks it as a quiz, then runs the line.\n\
-         1. Delete it (Recommended): prw-dev run groom settle {id} delete\n\
-         2. Keep it, as it was, never cut again for this why: prw-dev run groom settle {id} keep\n\
-         3. Later, with your words as its Valuable line: prw-dev run groom settle {id} later \"<why>\"\n"
-    )
+impl Cut {
+    /// The four lines from a cut file's text. A missing or empty one is refused
+    pub fn read(text: &str) -> Result<Cut, Error> {
+        let line = |key: &str| {
+            text.lines()
+                .find_map(|l| l.trim().strip_prefix(key).map(str::trim))
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+                .ok_or_else(|| Error::Refused(format!("missing {key}")))
+        };
+        let [why, replaced, proof, lost] = KEYS.map(line);
+        Ok(Cut { why: why?, replaced: replaced?, proof: proof?, lost: lost? })
+    }
+
+    /// The delete topic text for `topics/delete-<id>.md`
+    #[allow(clippy::too_many_arguments)]
+    pub fn topic(&self, title: &str, list: &str, id: &str, size: &str, kind: &str, was: &str, at: &str, restore: &str) -> String {
+        let title = chop(title);
+        let Cut { why, replaced, proof, lost } = self;
+        format!(
+            "**Delete {list} \"{title}\"?**\n\
+             State: waiting (the groom would delete it; it waits parked for your pick). Opened: {at}.\n\n\
+             The groom would delete this item, so it parked it and opened this topic.\n\
+             DECISIONS \"Groom the queue\" means checking every queued item against the latest decisions, Then of 2026-11-14 00:59.\n\n\
+             Item: {list} {id}, {size}, {kind}.\n\
+             Was: {was}\n\
+             Now: parked, \"waits for the maintainer, delete or keep? Topic delete-{id}\".\n\
+             Why: {why}\n\
+             Replaced by: {replaced}\n\
+             Proof: {proof}\n\
+             Lost if deleted: {lost}\n\
+             Restore after a delete: {restore}.\n\n\
+             Your pick. The dev chat asks it as a quiz, then runs the line.\n\
+             1. Delete it (Recommended): prw-dev run groom settle {id} delete\n\
+             2. Keep it, as it was, never cut again for this why: prw-dev run groom settle {id} keep\n\
+             3. Later, with your words as its Valuable line: prw-dev run groom settle {id} later \"<why>\"\n"
+        )
+    }
 }
 
 /// `groom cut <list> <title start> <file>`: parks the item and opens `topics/delete-<id>.md`
@@ -57,7 +66,7 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
         Ok(text) => text,
         Err(e) => return failed(1, format!("groom cut: {file}: {e}")),
     };
-    let lines = match four(&text) {
+    let lines = match Cut::read(&text) {
         Ok(lines) => lines,
         Err(why) => return failed(1, format!("groom cut: {why}")),
     };
@@ -70,7 +79,7 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
             return Err(Error::Refused(format!("topics/delete-{}.md exists already", hit.name)));
         }
         let item = read_item(&q.root, &rel_of(hit.state, hit.lane, &hit.name))?;
-        let want_why = lines[0].trim().to_lowercase();
+        let want_why = lines.why.trim().to_lowercase();
         let kept = item.confirmed.iter().any(|c| {
             c.to_lowercase()
                 .strip_prefix("kept, not cut")
@@ -88,12 +97,12 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
         let park_why = format!("waits for the maintainer, delete or keep? Topic delete-{}", hit.name);
         q.park(hit.lane, &hit.name, &park_why)?;
         q.save(&format!("groom: {}: {} → topic delete-{}", chop(&hit.title), hit.state, hit.name));
-        let body = topic(&hit.title, list, &hit.name, item.size.word(), item.kind.word(), &was, &lines, &now(), &restore);
+        let body = lines.topic(&hit.title, list, &hit.name, item.size.word(), item.kind.word(), &was, &now(), &restore);
         write_whole(&path, &body)?;
         Ok(())
     });
     done.map_or_else(|told| told, |(hit, ())| {
-        note(q, "changed", list, &hit.title, &lines[0], "topic");
+        note(q, "changed", list, &hit.title, &lines.why, "topic");
         said(format!("cut in {list}: {} → topics/delete-{}.md\n", hit.title, hit.name))
     })
 }

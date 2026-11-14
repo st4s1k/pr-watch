@@ -5,7 +5,7 @@ use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::keep::Reply;
 use prw_core::settings::Repo;
-use prw_core::Error as Failed;
+use prw_core::GithubError as Failed;
 use prw_pr::conversation;
 use prw_pr::picture::Thread;
 use serde_json::Value;
@@ -24,7 +24,16 @@ fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
     match github.read(repo, args) {
         Ok(out) => serde_json::from_str(&out).map_err(Error::NoJson),
         Err(Failed::NoNode(_)) => Ok(Value::Null),
-        Err(why) => Err(why.into()),
+        Err(
+            why @ (Failed::NoGh
+            | Failed::GhTimedOut
+            | Failed::Gone(_)
+            | Failed::NotModified(_)
+            | Failed::Gh(_)
+            | Failed::Garbled { .. }
+            | Failed::NotJson
+            | Failed::Json(_)),
+        ) => Err(why.into()),
     }
 }
 

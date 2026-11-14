@@ -94,7 +94,11 @@ fn limit_rows(u: &Usage, x: f64) -> Vec<(&'static str, String, egui::Color32)> {
 
 /// A day's use, "11.3 % used, 2.4 % under the 13.7 % allowed", and who used how much: the terminal board's day box
 pub fn day_split(ui: &mut Ui, u: &Usage, d: &Value) {
-    let used = points(&d["used"]).last().map(|p| p[1]).unwrap_or(0.0);
+    // the day's use by its climbs (the table's "All"); the level's end less its start only when the day has no who
+    let used = d["who"]["total"]["all"]
+        .as_f64()
+        .or_else(|| points(&d["used"]).last().map(|p| p[1]))
+        .unwrap_or(0.0);
     let allowed = point(&d["allowed"][1]).map(|p| p[1]).unwrap_or(0.0);
     let (diff, over) = ((used - allowed).abs(), used > allowed);
     ui.label(

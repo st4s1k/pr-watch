@@ -29,10 +29,12 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
     let hour_x = (to - from) / 24.0;
     let base = num(d, "base");
     let top = hundred(base, high); // the 100 % line, once the day reaches it
-    let marks = y_marks(base, high);
+    let floor = num(d, "floor"); // the chart's bottom edge, under 0 on a day with a fall
+    let marks = y_marks(base, floor, high);
     let labels = marks.clone();
-    let strip = high * STRIP;
-    let foot = -(strip + high * 0.04);
+    let tall = high - floor; // the day's height from its floor
+    let strip = tall * STRIP;
+    let foot = floor - (strip + tall * 0.04);
     let week = tone(u).colour();
     let used = points(&d["used"]);
     let today = d["today"].as_bool() == Some(true);
@@ -61,7 +63,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                 .collect()
         })
         .y_grid_spacer(move |_| {
-            let s = step(high);
+            let s = step(tall);
             marks
                 .iter()
                 .map(|(value, _)| GridMark {
@@ -100,7 +102,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                 (points(&d["calendar"]), TEXT3, false),
                 (points(&d["allowed"]), TEXT2, true),
             ] {
-                for run in runs(&path, high) {
+                for run in runs(&path, floor, high) {
                     p.line(line(run.clone()).color(SURFACE).width(4.0));
                     let l = line(run).color(colour).width(1.5);
                     p.line(if dashed {
@@ -111,7 +113,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                 }
             }
             limitmarks::day(p, d, high, crate::limits::lit(p.ctx()).as_deref());
-            for run in runs(&steps(d), high) {
+            for run in runs(&steps(d), floor, high) {
                 p.line(
                     line(run)
                         .color(RED.gamma_multiply(0.8))
@@ -121,7 +123,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
             }
             let builds = &d["builds"];
             for piece in list(&builds["line"]) {
-                for run in runs(&points(piece), high) {
+                for run in runs(&points(piece), floor, high) {
                     p.line(
                         line(run)
                             .color(BUILDS)
@@ -130,7 +132,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                     );
                 }
             }
-            for run in runs(&points(&builds["used"]), high) {
+            for run in runs(&points(&builds["used"]), floor, high) {
                 p.line(line(run).color(BUILDS).width(1.5));
             }
             if let Some(dot) = point(&builds["dot"]) {
@@ -142,7 +144,7 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                         .color(BUILDS),
                 );
             }
-            for run in runs(&points(&d["zig"]), high) {
+            for run in runs(&points(&d["zig"]), floor, high) {
                 p.line(
                     line(run)
                         .color(week.gamma_multiply(0.8))

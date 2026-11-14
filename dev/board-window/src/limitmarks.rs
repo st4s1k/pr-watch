@@ -54,7 +54,7 @@ pub fn week(p: &mut PlotUi<'_>, u: &Usage, lit: Option<&str>) {
 /// The limits of the mode on a day of the Day view, cut to the day's height `high`
 pub fn day(p: &mut PlotUi<'_>, d: &Value, high: f64, lit: Option<&str>) {
     for (key, colour) in [("pause", AMBER), ("go_on", GREEN)] {
-        for run in runs(&points(&d[key]), high) {
+        for run in runs(&points(&d[key]), num(d, "floor"), high) {
             dashed(p, run, colour, width(lit, key));
         }
     }

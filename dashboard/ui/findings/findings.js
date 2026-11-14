@@ -1,13 +1,12 @@
 // ---------- My PRs: a private review's findings on its card, critical first ----------
-// An opened card's Not ready fold lists each as a row (ui/mineopen/: its severity, title and where); the row opens to it
-// (one(), specs/mycard-owners.md, part 3): what is wrong in full and where its debate stands (pr.settle), its owner
-// (ui/owner/: who is on it and since when), its thread's newest 3 replies (threadUi), then one row: where (the file
-// and line on GitHub), Send to my session, its mark and Copy as prompt; last the fix, or the suggested words for the
-// PR's description, behind a blue › with words. Each fold stays as you left it; the fix of one that waits for your
-// call starts open: its box settles it with either side's fix. A settled one opens to settled() instead (the Settled
-// fold, ui/mineopen/): what it found, how it was settled (green when fixed), where, its replies behind a fold. The Review part's fold takes the review's summary, the
-// ticket's criteria (criteriaUi) and what the head fixed, per file; a long fix folds (foldUi). The page's esc, when,
-// ICON, threadUi, LOCAL_PAGE and fixedShown.
+// An opened card's Not ready fold lists each as a row (ui/mineopen/: its severity, title and where); prw draws what an
+// open finding opens to (crates/features/cards/src/mineopens.rs, drawn by templates/mine_body.html): what is wrong in
+// full and where its debate stands, its owner, its newest 3 replies, then one row (where, Send to my session, its mark,
+// Copy as prompt) and the fix behind a blue › with words. This part keeps what the page still draws of a finding: a
+// settled one opened, settled() (the Settled fold, ui/mineopen/): what it found, how it was settled (green when
+// fixed), where, its replies behind a fold; the Review part's fold: the review's summary, the ticket's criteria
+// (criteriaUi) and what the head fixed, per file (a long fix folds: foldUi); the marks, Copy as prompt's text and the
+// fold toggles (bind(): prw keeps a fix's, data-mine-part). The page's esc, when, ICON, threadUi, LOCAL_PAGE and fixedShown.
 const findingsUi = (() => {
   const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -15,13 +14,6 @@ const findingsUi = (() => {
   const ordered = all => [...all.filter(critical), ...all.filter(f => !critical(f))];   // critical first, else as found
   const settleOf = (pr, f) => ((pr.settle || {}).findings || {})[f.id];   // bin/settle/words.py line()
   const isCall = (pr, f) => (settleOf(pr, f) || {}).kind === "call";   // gone to you: its row starts open, under You
-  const sessionBy = pr => (t => t.name && t.session ? sessionLink.text({id: t.session, name: t.name}) : esc(threadUi.sessionName(pr)))((pr.thread || {}).tell || {});   // the told session's link
-  function settleLine(pr, f) {                          // its state; "your call": both positions, one line each
-    const s = settleOf(pr, f);
-    if (!s) return f.why ? `<span class="fwhy">${esc(f.why)}</span>` : "";
-    return `<span class="fsettle fs-${esc(s.kind)}">${esc(s.text)}</span>${s.kind === "call" ? `<span class="fpos">review: ${
-      esc(s.review)}</span><span class="fpos">${sessionBy(pr)}: ${esc(s.session)}</span>` : ""}`;
-  }
   const SETTLES = ["done", "not relevant", "left as is"];   // the marks the box always lists; another one the finding holds (fixed locally) is listed too
   const marks = (pr, f) => {                            // the box (ui/dropdown/): a finding gone to you also takes either side's fix
     const call = isCall(pr, f);
@@ -32,8 +24,7 @@ const findingsUi = (() => {
   const settles = value => !!value && !value.startsWith("pick:");   // a mark; a pick of a fix keeps the finding open
   const fallbackText = f => f.fallback ? `\n\nFallback, which leaves open ${f.stays || ""}:\n${f.fallback.trimEnd()}` : "";   // Copy as prompt's
 
-  const chosen = new Map();                             // "api#199 <head> f1" → open: your click, kept through a redraw
-  const foldWords = f => f.where ? "The suggested words" : "The fix";   // what its fold opens to
+  const chosen = new Map();                             // "replies api#199 f1" → open: your click, kept through a redraw
   function place(pr, f) {                               // where in full: "src/retry.py:48", "description", on GitHub
     if (f.where || !f.file) return `<a class="fline" href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">${esc(f.where || "the PR")}</a>`;
     return `<a class="fline" href="${esc(f.link || pr.url)}" target="_blank" rel="noopener" title="${esc(f.file)}${f.line
@@ -41,26 +32,11 @@ const findingsUi = (() => {
   }
   // an opened item's row (a teammate's comment's too): where and Send at the left, its menu and Copy at the right
   const side = (where, send, menu, copy, id = "") => `<div class="fside"${id ? ` id="${esc(id)}"` : ""}>${where}${send}<span class="fend">${menu}${copy}</span></div>`;
-  function fix(pr, f, fold) {                           // the fix and its fallback, behind their fold; none: no fold
-    if (!f.fix && !f.fallback) return "";
-    return `<details class="ffold" data-ffold="${esc(fold)}"${(chosen.has(fold) ? chosen.get(fold) : isCall(pr, f)) ? " open" : ""}><summary>${
-      foldWords(f)}</summary>${f.fix ? foldUi.box("pre", "", esc(f.fix), fold) : ""}${f.fallback
-      ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}</details>`;
-  }
-
   const markBox = (pr, f) => dropdown.box(dropdown.pairs(marks(pr, f)), f.mark || "",   // its status, in the row's end
     `data-mark="${esc(keyOf(pr))}" data-id="${esc(f.id)}" aria-label="Mark this finding"`, "mark");
   const copyButton = (pr, f) => `<button class="linkbtn" data-copy="${esc(keyOf(pr))}" data-copy-id="${
     esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>`;
   const sideId = (pr, f) => `fside-${pr.repo}-${pr.number}-${f.id}`;
-
-  function finding(pr, f) {                             // what is wrong, its owner, its replies, its row, its fix
-    const key = keyOf(pr), call = isCall(pr, f);
-    return `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
-      <div class="ftext"><span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>${ownerUi.html(pr, f.id)}${threadUi.thread(pr.thread, f.id, when, key)}
-      ${side(place(pr, f), call ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE), markBox(pr, f), copyButton(pr, f),
-        sideId(pr, f))}${fix(pr, f, `${key} ${pr.review.head} ${f.id}`)}</div>`;
-  }
 
   const FIXED = ["fixed", "done", "fixed locally"];     // a mark that says the finding is dealt with: its settle line is green
   function settled(pr, f) {                             // a settled finding opened: what it found, how it was settled, where, its replies
@@ -109,5 +85,5 @@ const findingsUi = (() => {
     });
   }
 
-  return {one: finding, settled, side, ordered, isCall, left, review, bind, settles, fallbackText};
+  return {settled, side, ordered, isCall, left, review, bind, settles, fallbackText};
 })();

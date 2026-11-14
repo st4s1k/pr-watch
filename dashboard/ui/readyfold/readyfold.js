@@ -11,8 +11,8 @@
 // pr.mineFold as the template does, for the tour's sample only: keep both alike. The page's esc and mineState.
 const readyFold = (() => {
   const SPINNER = '<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>';   // the page's ICON.spinner; the gallery has none
-  const BODIES = Object.assign({}, mineGroups.BODIES, {
-    ended: (pr, i, v) => i.parts.map(part => mineGroups.BODIES.comment(pr, part, v)).join(""),   // the one call row opens to its comments
+  const ITEMS = (({change, check, conflict}) => ({change, check, conflict}))(mineGroups.BODIES);   // a body that reads the item itself
+  const BODIES = Object.assign({}, ITEMS, {
     wait: pr => waitMark.part(pr), go: pr => waitMark.part(pr), afterClosed: pr => waitMark.part(pr),
     behind: pr => rebaseUi.line(pr) + oneCommit.line(pr), merge: pr => mergeLine.html(pr.merge),
   });
@@ -28,11 +28,11 @@ const readyFold = (() => {
   // what a row opens to: the item in full, written where prw left its body empty. A row prw drew that this older status
   // does not hold yet stays empty until the next status (its body would throw).
   function fill(card, pr, view = ownerUi.view()) {
-    const named = mineItems.named(pr), calls = mineItems.open(pr).filter(i => i.kind === "comment" && !i.call);
+    const named = mineItems.named(pr);
     card.querySelectorAll("[data-mobody-kind]").forEach(el => {
       const {mobodyKind: kind, mobodyId: id} = el.dataset, body = BODIES[kind];
       if (!body) return;
-      const item = kind === "ended" ? {parts: calls} : named.find(i => i.kind === kind && i.id === id) || (kind in mineGroups.BODIES ? null : {kind, id});
+      const item = named.find(i => i.kind === kind && i.id === id) || (kind in ITEMS ? null : {kind, id});
       if (item) el.innerHTML = body(pr, item, view);   // the points' rows (wait, merge, ...) read no item
     });
   }

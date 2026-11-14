@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A finding and a comment on an opened My PRs card open as PR Watch draws them
+
+- **Changed** A finding, a teammate's comment and your call, opened on a My PRs card, are drawn by PR Watch. A fix you
+  open or close stays so after a restart and on the phone. The look does not change, except in the tour. Its sample
+  findings have no caret and do not open until PR Watch draws the sample too.
+- **Changed** Send to my session and the owner's Open terminal show only on the Mac's own address, as before.
+
 ### The New ticket draft opens beside its chat
 
 - **Added** The New ticket draft is one row in the chat. **Open ›** shows it where My tickets' list was, beside the chat, as Jira will show it. It draws headings, bold, lists, code and tables. The title is editable there. A change the chat makes redraws it with *"Updated … · Undo"*, and **Esc** closes it.

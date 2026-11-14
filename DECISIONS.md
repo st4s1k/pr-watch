@@ -5509,12 +5509,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   draw the card and seven chained page functions work out its state, more than one build can move.
   Then (2026-11-12): until a card's last page part goes, the page puts the HTML `prw` answers in place itself. It asks
   with `api.html` and draws with `inPlace.put`, and no htmx attribute asks for the card yet. The part that moves the
-  card's last page part gives htmx the swap, which for My PRs is part 6. A card's fold is a row of the `memory` table
+  card's last page part gives htmx the swap, which for My PRs is part 9. A card's fold is a row of the `memory` table
   from the first part that draws its row (`fold.mine.<repo>#<number>`). Why: page parts still sit in the opened card.
   An htmx swap makes every node new, so their scroll and typed text would reset (`dashboard/ui/inplace/inplace.js`).
-  Then (2026-11-14): eight parts. Part 4 is cut in three: the fold's rows, what each row opens to, the Review row. The
-  fold's own folds are kept in `memory` too, as `fold.mine.<repo>#<n> <part>`. Why: the fold's rows alone take the
-  ready check, the items, their owners and their clocks over from the page.
+  Then (2026-11-14): nine parts. Part 4 is cut in four: the fold's rows, what a finding and a comment open to, what the
+  other rows open to, the Review row. The fold's own folds are kept in `memory` too, as `fold.mine.<repo>#<n> <part>`.
+  A finding's fix fold is kept the same way, as `fix <head> <id>`: a fix closed on one review's head does not close
+  the next review's. Why: the fold's rows alone take the ready check, the items, their owners and their clocks over
+  from the page.
 
 - **Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches
   (2026-10-29).** Each Claude session PR Watch starts runs in a small `prw host <id>` process that holds its hidden

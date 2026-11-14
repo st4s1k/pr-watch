@@ -34,12 +34,16 @@ const foldUi = (() => {
       if (!open && finding && finding.getBoundingClientRect().top < 0) finding.scrollIntoView({block: "start"});
     };
   }
+  const show = (button, open) => {                      // the line's Show or Hide and what it hides, as the page left them
+    button.parentElement.nextElementSibling.hidden = !open;
+    button.textContent = open ? "Hide" : "Show"; button.setAttribute("aria-expanded", String(open));
+  };
   function bindHidden(button) {
+    show(button, opened.has(button.dataset.unfold));     // prw draws it folded: the page knows what you opened
     button.onclick = () => {
       const key = button.dataset.unfold, open = !opened.has(key), outer = button.closest("[data-fold]");
       open ? opened.add(key) : opened.delete(key);
-      button.parentElement.nextElementSibling.hidden = !open;
-      button.textContent = open ? "Hide" : "Show"; button.setAttribute("aria-expanded", String(open));
+      show(button, open);
       if (!open || !outer || opened.has(outer.dataset.fold)) return;
       const more = outer.nextElementSibling;            // its box folded: Show all; not cut: drawn open after a redraw
       more && more.classList.contains("fmore") && !more.hidden ? more.click() : opened.add(outer.dataset.fold);

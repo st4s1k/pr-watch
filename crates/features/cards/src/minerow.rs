@@ -1,7 +1,7 @@
 //! A PR of yours as one row of the My PRs band: the title, the state's mark and word, the words under it, its age,
 //! and whether its card is open. Read from the entry of `myPrs` and the state `minestate` put on it; the template
 //! (crates/features/pages/templates/my_prs.html) only writes it out. An opened card carries its steps (`minesteps`)
-//! and its Not ready fold (`minefold`) as you left it.
+//! and its Not ready fold (`minefold`, its finding and comment rows opened by `mineopens`) as you left it.
 use std::cmp::Ordering;
 
 use prw_core::clock;
@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefold;
+use crate::mineopens;
 use crate::minequeue::Queue;
 
 /// The row's mark by the state's colour: amber needs you, red is yours to fix, blue moves. The rest waits.
@@ -175,7 +176,10 @@ impl<'a> Row<'a> {
         let fact = self.fact(answer, now, open);
         let steps = if open { list(&pr["mineSteps"]) } else { &[] };
         let fold = match open {
-            true => minefold::kept(&pr["mineFold"], &self.key(), kept),
+            true => {
+                let fold = minefold::kept(&pr["mineFold"], &self.key(), kept);
+                mineopens::opened(fold, pr.0, now, kept)
+            }
             false => Value::Null,
         };
         json!({

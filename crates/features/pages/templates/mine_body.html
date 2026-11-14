@@ -1,0 +1,78 @@
+{#- What a finding row, a comment row and the call row of an opened My PRs card open to, as `mineopens` works it out
+    (`row.opens` of the fold, mine_fold.html): the finding in full with its debate, owner, replies, place, mark and
+    fix; the comment in full with the reply to post. Written as the page's findings.js, teamcomments.js, thread.js and
+    owner.js wrote them: the look is theirs (findings.css and the rest). Send to my session and the owner's moves are
+    for a page on the Mac (`local`). A fix fold carries `data-mine-part`, the name prw keeps its state by. The
+    gallery draws it alone (`opened`, `key`, `local`: a fold's own names are not those). -#}
+{%- macro robot() -%}<svg class="robot" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="AI"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5"/><circle cx="8" cy="2" r=".8"/><circle cx="6" cy="9" r=".9" fill="currentColor"/><circle cx="10" cy="9" r=".9" fill="currentColor"/><path d="M1.5 8.5v2M14.5 8.5v2"/></svg>{%- endmacro -%}
+{#- a session's name as the link that opens its screen (ui/sessionlink/): `live` its words, "" for none -#}
+{%- macro session(id, name, live) -%}<button type="button" class="seslink" data-session-view="{{ id }}" title="See its screen, view only"><svg class="slmk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M4.6 6.4 6.8 8.2 4.6 10M8.4 10.4h3"/></svg><span class="slname">{{ name }}</span>{% if live %}<span class="sllive"> · {{ live }}</span>{% endif %}</button>{%- endmacro -%}
+{%- macro inline(pieces) -%}
+{%- for p in pieces %}{% if p.kind == "code" %}<code>{{ p.text }}</code>{% elif p.kind == "b" %}<b>{% for q in p.pieces %}{% if q.kind == "code" %}<code>{{ q.text }}</code>{% else %}{{ q.text }}{% endif %}{% endfor %}</b>{% else %}{{ p.text }}{% endif %}{% endfor -%}
+{%- endmacro -%}
+{%- macro part(p) -%}
+{%- if p.kind == "text" %}<span class="ttext">{{ inline(p.pieces) }}</span>
+{%- elif p.kind == "list" %}{% if p.start is none %}<ul>{% else %}<ol start="{{ p.start }}">{% endif %}{% for item in p.items %}<li>{{ inline(item) }}</li>{% endfor %}{% if p.start is none %}</ul>{% else %}</ol>{% endif %}
+{%- elif p.kind == "code" %}<pre>{{ p.text }}</pre>
+{%- elif p.kind == "diff" %}<div class="unfold">{{ p.line }} · <button class="linkbtn" data-unfold="{{ p.key }}" aria-expanded="false">Show</button></div><div class="unfolded" hidden><pre>{{ p.text }}</pre></div>
+{%- endif -%}
+{%- endmacro -%}
+{%- macro line(m) -%}
+<div class="tline fold" data-fold="{{ m.key }}">{{ m.who }} · {{ m.at }} · {% for p in m.parts %}{{ part(p) }}{% endfor %}</div><button class="linkbtn fmore" aria-expanded="false" hidden>Show all</button>
+{%- endmacro -%}
+{#- the replies: the older ones behind words, the newest three, the wait for the review's answer -#}
+{%- macro thread(t) -%}
+{%- if t %}<div class="thread">
+{%- if t.older %}<details class="tmore"><summary>{{ t.earlier }}</summary>{% for m in t.older %}{{ line(m) }}{% endfor %}</details>{% endif -%}
+{%- for m in t.newest %}{{ line(m) }}{% endfor -%}
+{%- if t.wait %}<div class="twait">waiting for the review's answer since {{ t.wait.since }}{% if t.wait.why %} · {{ t.wait.why }}{% endif %}</div>{% endif -%}
+</div>{% endif -%}
+{%- endmacro -%}
+{%- macro first(m) -%}{%- if m %}<div class="thread tfirst">{{ line(m) }}</div>{% endif -%}{%- endmacro -%}
+{#- who is on the item and since when; its moves only on the Mac -#}
+{%- macro owner(o, key, local) -%}
+{%- if o %}<div class="ownerline{% if o.tone %} {{ o.tone }}{% endif %}">
+{%- for p in o.pieces %}{% if p.kind == "session" %}{{ session(p.text, p.text, "") }}{% elif p.kind == "tick" %}<span data-tick="{{ o.since }}">{{ p.text }}</span>{% else %}{{ p.text }}{% endif %}{% endfor -%}
+{%- if local and o.where %} · {{ o.where }}{% endif %}</div>
+{%- if local and o.acts %}<div class="owneracts">{% for a in o.acts %}<button class="olink" data-owner-do="{{ a.do }}" data-owner="{{ key }}" data-ids="{{ a.ids }}" title="{{ a.title }}">{{ a.text }}</button>{% endfor %}</div>{% endif -%}
+{%- endif -%}
+{%- endmacro -%}
+{%- macro place(p) -%}<a class="fline" href="{{ p.url }}" target="_blank" rel="noopener" title="{{ p.title }}">{{ p.text }}</a>{%- endmacro -%}
+{%- macro finding(o, key, local) -%}
+<div class="finding" id="{{ o.dom }}"><div class="ftext"><span class="fproblem">{{ o.problem }}</span>
+{%- if o.settle %}<span class="fsettle fs-{{ o.settle.kind }}">{{ o.settle.text }}</span>
+{%- if o.settle.call %}<span class="fpos">review: {{ o.settle.review }}</span><span class="fpos">{% if o.settle.by.link %}{{ session(o.settle.by.id, o.settle.by.name, "") }}{% else %}{{ o.settle.by.name }}{% endif %}: {{ o.settle.session }}</span>{% endif %}
+{%- elif o.why %}<span class="fwhy">{{ o.why }}</span>{% endif -%}
+</div>{{ owner(o.owner, key, local) }}{{ thread(o.thread) }}
+<div class="fside" id="{{ o.side }}">{{ place(o.place) }}
+{%- if local and o.send %}<button class="linkbtn" data-thread-send="{{ key }}" data-id="{{ o.id }}" title="Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here">Send to my session</button>{% endif -%}
+<span class="fend"><button type="button" class="ddbox mark" value="{{ o.mark.value }}" role="combobox" aria-haspopup="listbox" aria-expanded="false" tabindex="0" data-dd="" data-choices="{{ o.mark.choices }}" data-mark="{{ key }}" data-id="{{ o.id }}" aria-label="Mark this finding">{{ o.mark.label }}</button><button class="linkbtn" data-copy="{{ key }}" data-copy-id="{{ o.id }}" title="The finding as text, to paste into a session open in this repo">Copy as prompt{{ robot() }}</button></span></div>
+{%- if o.fix %}<details class="ffold" data-ffold="{{ o.fix.key }}" data-mine-part="{{ o.fix.part }}"{% if o.fix.open %} open{% endif %}><summary>{{ o.fix.words }}</summary>
+{%- if o.fix.text %}<pre class="fold" data-fold="{{ o.fix.key }}">{{ o.fix.text }}</pre><button class="linkbtn fmore" aria-expanded="false" hidden>Show all</button>{% endif -%}
+{%- if o.fix.fallback %}<div class="ffallback">fallback, which leaves open {{ o.fix.stays }}: <code>{{ o.fix.fallback }}</code></div>{% endif -%}
+</details>{% endif -%}
+</div>
+{%- for h in o.asked %}<div class="meta">Asked by {{ h.by }}, with this fix: {{ h.what }}</div>{% endfor -%}
+{%- endmacro -%}
+{%- macro comment(o, key, local) -%}
+<div class="finding{% if o.marked %} marked{% endif %}" id="{{ o.dom }}">{{ first(o.first) }}
+{%- if o.state.outdated or o.state.answered or o.state.said %}<div class="ftext">
+{%- if o.state.outdated %}<span class="tout">outdated</span>{% endif -%}
+{%- if o.state.answered %}<span class="tanswered">{{ o.state.answered }}</span>{% endif -%}
+{%- if o.state.said %}<span class="fsettle fs-{{ o.state.said.look }}">{{ o.state.said.text }}</span>{% endif -%}
+</div>{% endif -%}
+{{ owner(o.owner, key, local) }}{{ thread(o.thread) }}
+<div class="fside">{{ place(o.place) }}<span class="fend"><button type="button" class="ddbox mark" value="{{ o.mark.value }}" role="combobox" aria-haspopup="listbox" aria-expanded="false" tabindex="0" data-dd="" data-choices="{{ o.mark.choices }}" data-teammark="{{ key }}" data-thread="{{ o.id }}" aria-label="Mark this comment, here only: nothing changes on GitHub">{{ o.mark.label }}</button><button class="linkbtn" data-copy="{{ key }}" data-copy-id="{{ o.id }}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt{{ robot() }}</button></span></div>
+{%- if o.draft %}<div class="tdraft"><span class="tdhead">{{ o.draft.head }}</span>
+{%- if o.draft.post %}<button class="linkbtn" data-teampost="{{ key }}" data-thread="{{ o.draft.post.thread }}" title="{{ o.draft.post.title }}">Post</button>{% endif -%}
+<div class="tdtext">{{ o.draft.text }}</div></div>{% endif -%}
+</div>
+{%- endmacro -%}
+{#- a row's body by its kind; the call row opens to each open comment that is not a call -#}
+{%- macro opens(o, key, local) -%}
+{%- if o.kind == "finding" %}{{ finding(o, key, local) }}
+{%- elif o.kind == "comment" %}{{ comment(o, key, local) }}
+{%- elif o.kind == "ended" %}{% for one in o.parts %}{{ comment(one, key, local) }}{% endfor %}
+{%- endif -%}
+{%- endmacro -%}
+{%- if opened is defined %}{{ opens(opened, key, local) }}{% endif -%}

@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The mine strip draws in the catalogue
+
+- **Fixed** Nothing changes for you, only the gallery. The sample of an opened My PRs card and the step bar sample
+  lacked keys the real row writes. They now carry them and draw, with no template error.
+
 ### The subtasks list reads clean in the catalogue
 
 - **Fixed** Nothing changes for you, only the gallery. A story's subtasks list no longer reaches past its own box,

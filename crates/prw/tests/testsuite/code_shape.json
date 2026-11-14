@@ -286,14 +286,14 @@
     "tuple_args": 0
   },
   "tickets": {
-    "collection_aliases": 3,
-    "context_first": 237,
+    "collection_aliases": 1,
+    "context_first": 163,
     "fat_libs": 0,
-    "files_without_type": 45,
+    "files_without_type": 23,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 40
+    "tuple_args": 38
   },
   "updates": {
     "collection_aliases": 0,

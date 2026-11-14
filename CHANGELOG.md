@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets, the check's side: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-tickets`, 21 files of the check each hold one type
+  (`Check`, `Auto`, `Ended`, `Testing`, `Columns` and the others) with their functions as methods. Files without a
+  type fall from 45 to 23.
+
 ### The app comes back after an update or a crash
 
 - **Added** After an update, the app and its menu bar icon come back within seconds, in the background. The window

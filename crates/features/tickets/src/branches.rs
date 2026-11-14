@@ -17,6 +17,11 @@ use crate::read;
 
 const NOTE: &str = "ticket-branches";
 
+/// The branches on origin of the repos watched in `state_dir`.
+pub struct Branches<'a> {
+    pub state_dir: &'a StateDir,
+}
+
 /// True when `key` stands on its own in `branch`: not inside a longer word or number, in any case.
 pub fn names(branch: &str, key: &str) -> bool {
     let (branch, key) = (branch.to_lowercase(), key.to_lowercase());
@@ -28,41 +33,91 @@ pub fn names(branch: &str, key: &str) -> bool {
     branch.match_indices(&key).any(|(at, _)| alone(at))
 }
 
-/// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
-/// answer is then unknown, not none).
-pub fn naming(state_dir: &StateDir, key: &str) -> Result<Vec<String>, Error> {
-    let github = Github::find()?;
-    let mut found = Vec::new();
-    for repo in Settings::of(state_dir).watched() {
-        found.extend(
-            github
-                .branches_named(&repo, key)
-                .map_err(|why| Error::Refused(format!("{}: {why}", repo.name)))?
-                .iter()
-                .filter(|branch| names(branch, key))
-                .map(|branch| format!("{}: {branch}", repo.name)),
-        );
+impl Branches<'_> {
+    /// `<repo>: <branch>` for each branch of the watched repos that names `key`; an error when a repo cannot be asked (the
+    /// answer is then unknown, not none).
+    pub fn naming(&self, key: &str) -> Result<Vec<String>, Error> {
+        let github = Github::find()?;
+        let mut found = Vec::new();
+        for repo in Settings::of(self.state_dir).watched() {
+            found.extend(
+                github
+                    .branches_named(&repo, key)
+                    .map_err(|why| Error::Refused(format!("{}: {why}", repo.name)))?
+                    .iter()
+                    .filter(|branch| names(branch, key))
+                    .map(|branch| format!("{}: {branch}", repo.name)),
+            );
+        }
+        Ok(found)
     }
-    Ok(found)
-}
 
-/// {key: ["<repo>: <branch>"]} as the last look kept it, none before the first.
-pub fn kept(conn: &Connection) -> Value {
-    keep::note_get(conn, NOTE, "all")
-        .ok()
-        .flatten()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_else(|| json!({}))
-}
+    /// {key: ["<repo>: <branch>"]} as the last look kept it, none before the first.
+    pub fn kept(conn: &Connection) -> Value {
+        keep::note_get(conn, NOTE, "all")
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_else(|| json!({}))
+    }
 
-/// The branches kept for `key`, `<repo>: <branch>` each.
-pub fn kept_for(conn: &Connection, key: &str) -> Vec<String> {
-    kept(conn)[key]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|one| one.as_str().map(String::from))
-        .collect()
+    /// The branches kept for `key`, `<repo>: <branch>` each.
+    pub fn kept_for(conn: &Connection, key: &str) -> Vec<String> {
+        Self::kept(conn)[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|one| one.as_str().map(String::from))
+            .collect()
+    }
+
+    /// The check's look: every branch of every watched repo that names a ticket of the read that is not done, kept. A repo
+    /// that cannot be read keeps the branches it had; the line says which.
+    pub fn look(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+        let state_dir = self.state_dir;
+        let keys: Vec<&str> = read::all(data)
+            .into_iter()
+            .filter(|row| !read::done(row))
+            .filter_map(|row| row["key"].as_str())
+            .collect();
+        let before = Self::kept(conn);
+        let mut lines = Vec::new();
+        let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
+        for repo in Settings::of(state_dir).watched() {
+            let listed = Github::find().and_then(|github| github.branches(&repo));
+            let source = format!("tickets:branches:{}", repo.name);
+            let named = match listed {
+                Ok(listed) => {
+                    prw_errors::recovered(state_dir, &source);
+                    naming_any(&repo.name, &listed, &keys)
+                }
+                Err(why) => {
+                    let what = format!("{}: its branches on origin cannot be read", repo.name);
+                    let mut error = Report::new(&source, "warning", &what);
+                    error.detail = Some(why.to_string());
+                    error.fix_hint = Some(
+                        "The last branches it read are kept; it is tried again at the next check."
+                            .into(),
+                    );
+                    prw_errors::report(state_dir, &error);
+                    lines.push(format!("{what}: {why}"));
+                    had(&before, &repo.name, &keys)
+                }
+            };
+            for (key, line) in named {
+                if let Some(list) = found.entry(key).or_insert_with(|| json!([])).as_array_mut() {
+                    list.push(json!(line));
+                }
+            }
+        }
+        if let Err(failure) = keep::note_put(conn, NOTE, "all", &Value::Object(found).to_string()) {
+            lines.push(format!(
+                "the branches on origin are not kept: {}",
+                failure.line
+            ));
+        }
+        lines
+    }
 }
 
 /// `(key, "<repo>: <branch>")` of the branches in `listed` that name one of `keys`.
@@ -96,53 +151,6 @@ fn had(before: &Value, repo: &str, keys: &[&str]) -> Vec<(String, String)> {
         }
     }
     had
-}
-
-/// The check's look: every branch of every watched repo that names a ticket of the read that is not done, kept. A repo
-/// that cannot be read keeps the branches it had; the line says which.
-pub fn look(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
-    let keys: Vec<&str> = read::all(data)
-        .into_iter()
-        .filter(|row| !read::done(row))
-        .filter_map(|row| row["key"].as_str())
-        .collect();
-    let before = kept(conn);
-    let mut lines = Vec::new();
-    let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
-    for repo in Settings::of(state_dir).watched() {
-        let listed = Github::find().and_then(|github| github.branches(&repo));
-        let source = format!("tickets:branches:{}", repo.name);
-        let named = match listed {
-            Ok(listed) => {
-                prw_errors::recovered(state_dir, &source);
-                naming_any(&repo.name, &listed, &keys)
-            }
-            Err(why) => {
-                let what = format!("{}: its branches on origin cannot be read", repo.name);
-                let mut error = Report::new(&source, "warning", &what);
-                error.detail = Some(why.to_string());
-                error.fix_hint = Some(
-                    "The last branches it read are kept; it is tried again at the next check."
-                        .into(),
-                );
-                prw_errors::report(state_dir, &error);
-                lines.push(format!("{what}: {why}"));
-                had(&before, &repo.name, &keys)
-            }
-        };
-        for (key, line) in named {
-            if let Some(list) = found.entry(key).or_insert_with(|| json!([])).as_array_mut() {
-                list.push(json!(line));
-            }
-        }
-    }
-    if let Err(failure) = keep::note_put(conn, NOTE, "all", &Value::Object(found).to_string()) {
-        lines.push(format!(
-            "the branches on origin are not kept: {}",
-            failure.line
-        ));
-    }
-    lines
 }
 
 #[cfg(test)]

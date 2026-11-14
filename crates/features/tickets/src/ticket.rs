@@ -22,12 +22,16 @@ use prw_sessions::options::Job;
 use prw_sessions::record::{self, Record};
 use serde_json::Value;
 
+use crate::branches::Branches;
+use crate::ended::Ended;
 use crate::event::StepEvent;
 use crate::flow::TABLE;
+use crate::left::Left;
 use crate::points::{story_of, Story as StoryRows};
 use crate::step::Step;
+use crate::who::OnTicket;
 use crate::work::Work;
-use crate::{branches, button, claims, ended, left, prs, read, who};
+use crate::{button, claims, prs, read};
 
 pub const STALE: &str = "This ticket changed: reload";
 
@@ -182,7 +186,11 @@ impl Ticket {
         let (event, who) = (advance.event(), advance.who());
         let moved = advance.send(conn, reg, now)?;
         if event == StepEvent::BuildIt {
-            crate::mirror::built(conn, self.key(), who, now);
+            crate::mirror::Mirror {
+                key: self.key(),
+                now,
+            }
+            .built(conn, who);
         }
         Ok(moved)
     }
@@ -285,7 +293,7 @@ impl Ticket {
     /// branch that cannot be looked up is no answer: an error.
     fn on_origin(&self, state_dir: &StateDir) -> Result<Option<String>, Error> {
         let key = self.key();
-        let found = branches::naming(state_dir, key).map_err(|why| {
+        let found = Branches { state_dir }.naming(key).map_err(|why| {
             Error::Refused(format!(
                 "{key}: its branches on origin cannot be read: {why}"
             ))
@@ -308,7 +316,7 @@ impl Ticket {
         {
             return Some(format!("{key}: on it by hand: {} #{}", pr.repo, pr.number));
         }
-        who::teammate_pr(conn, key)
+        OnTicket { conn, key }.teammate_pr()
     }
 
     /// The one check of "someone is already on it" (dev/specs/ticket-states.md, decision 3), minus the claims: a PR
@@ -327,7 +335,7 @@ impl Ticket {
         let by_pr = if own_pr_counts {
             self.on_it_by_pr(conn)
         } else {
-            who::teammate_pr(conn, key)
+            OnTicket { conn, key }.teammate_pr()
         };
         if by_pr.is_some() {
             return Ok(by_pr);
@@ -376,8 +384,8 @@ impl Ticket {
             Some("stopped") if who == Who::You => {
                 return self.resume(state_dir, reg, conn, version, now)
             }
-            Some(_) if who == Who::You && ended::of(state_dir, conn, key).is_some() => {
-                return ended::resume(state_dir, conn, key)
+            Some(_) if who == Who::You && Ended { state_dir }.of(conn, key).is_some() => {
+                return Ended { state_dir }.resume(conn, key)
             }
             Some(state) => {
                 return Err(Error::Refused(format!(
@@ -392,7 +400,8 @@ impl Ticket {
         if let Some(line) = self.pr_hold(conn) {
             return Err(Error::Refused(line)); // a PR in any state: not started
         }
-        if let Some(line) = who::teammate_pr(conn, key) {
+        let on_ticket = OnTicket { conn, key };
+        if let Some(line) = on_ticket.teammate_pr() {
             return Err(Error::Refused(line));
         }
         let data = read::kept(conn);
@@ -412,7 +421,7 @@ impl Ticket {
         let work = Work::prepare(state_dir, conn, row)?;
         self.move_as((conn, reg), (StepEvent::Read, who), pinned, now)?;
         work.keep(conn, key)?;
-        left::keep_sprint(conn, row);
+        Left::keep_sprint(conn, row);
         match work.launch_plan(state_dir, row, false) {
             Ok(said) => {
                 log::action(&format!("tickets: {key} started in {}", work.repo));
@@ -452,7 +461,7 @@ impl Ticket {
             None => {
                 let work = Work::prepare(state_dir, conn, row)?;
                 work.keep(conn, key)?;
-                left::keep_sprint(conn, row);
+                Left::keep_sprint(conn, row);
                 work
             }
         };

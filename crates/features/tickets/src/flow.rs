@@ -13,10 +13,11 @@ use prw_core::table::{Registry, Who};
 use serde_json::Value;
 
 use crate::event::StepEvent;
+use crate::order::Needs;
 use crate::prs::{self, Pr};
 use crate::step::Step;
 use crate::ticket::Ticket;
-use crate::{claims, order, read};
+use crate::{claims, read};
 
 pub const TABLE: &str = "step";
 const BY: Who = Who::Check;
@@ -80,7 +81,7 @@ fn pass(
     now: i64,
 ) -> Vec<String> {
     let steps = Ticket::with_steps(conn, rows);
-    let needs = order::needs(conn, rows);
+    let needs = Needs::of(conn, rows);
     let prs = prs::by_ticket(conn);
     let mut lines = Vec::new();
     for row in rows {
@@ -92,7 +93,7 @@ fn pass(
             mine: row["mine"] == true,
             done: read::done(row),
             prs: prs.get(key).map_or(&[], Vec::as_slice),
-            blocker: order::blocker(rows, (&steps, &needs), key),
+            blocker: needs.blocker(rows, &steps, key),
             claimed: claims::held(conn, key).is_some(),
             on_it: None,
         };
@@ -158,9 +159,9 @@ pub fn follow(
     .run(conn);
     lines.extend(pass(conn, reg, state_dir, &rows, false, now));
     lines.extend(pass(conn, reg, state_dir, &rows, true, now));
-    lines.extend(crate::stay::run(conn, state_dir, &rows, now));
-    lines.extend(crate::autofix::switches(conn, state_dir));
-    lines.extend(crate::cleanup::run(conn, state_dir, &rows));
+    lines.extend(crate::stay::Stay { state_dir, now }.run(conn, &rows));
+    lines.extend(crate::autofix::AutoFix { state_dir }.switches(conn));
+    lines.extend(crate::cleanup::Cleanup { state_dir }.run(conn, &rows));
     lines
 }
 

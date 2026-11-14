@@ -9,7 +9,7 @@ use super::sleep::dark_in;
 use super::WatchWorld;
 use crate::cmds::{files, groomcheck, healthcheck, lanemark, targetsweep, told};
 use crate::control::holds::{self, set_hold, Holds, Kind, Stop, ALL};
-use crate::control::runners::{start_named, start_runner, watchdog_command, WATCHDOG};
+use crate::control::runners::{retried, start_named, start_runner, watchdog_command, WATCHDOG};
 use crate::loops::cmd as loops;
 use crate::control::{real_on, RealTmux, Tmux};
 use crate::loops::lane::stamp_of;
@@ -245,7 +245,7 @@ impl WatchWorld for Real {
 
     /// Its pane's process ended and the watchdog started in it afresh
     fn again(&mut self) {
-        let command = watchdog_command(&self.tools());
+        let command = retried(&watchdog_command(&self.tools())); // the new build may be half written
         let _ = Command::new("tmux").args(["respawn-pane", "-k", "-t", WATCHDOG, &command]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
 

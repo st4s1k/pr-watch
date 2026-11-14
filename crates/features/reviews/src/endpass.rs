@@ -1,5 +1,5 @@
 //! The end of a pass: the lock gets its final body and comes off, the verdict and the triage note go up, the head is
-//! marked reviewed only when both were posted, and the claim is always released. `run` writes what is to be posted,
+//! marked reviewed only when both were posted, and the claim is released when the whole end is done. `run` writes what is to be posted,
 //! starts the posting as a program of its own and answers within `ANSWER` (its limit, `PRW_ANSWER_MS` for tests):
 //! a slow GitHub does not hold the session, the posting goes on. A failed post is one line and marks nothing.
 use prw_core::config::Settings;
@@ -8,19 +8,20 @@ use prw_core::statedir::StateDir;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use prw_core::github::{Github, Thread};
+use prw_core::github::{Github, Thread, Wrote};
+use prw_core::log;
+use prw_core::pass::PassEvent;
 use prw_core::settings::Repo;
+use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{keep, log};
-use prw_pr::engine::{Ctx, REVIEW_END};
+use prw_pr::engine::Ctx;
+use serde_json::Value;
 
-use crate::claim;
-use crate::claim::Claim;
-use crate::claim::Triage;
+use crate::claim::{Claim, EndAsk, Triage};
 use crate::level::Level;
 use crate::lock::Lock;
 use crate::lockqa::Plan;
-use crate::pass::{End, ReviewPass};
+use crate::pass::{Ending, ReviewPass, CARRIED};
 use crate::view::View;
 use crate::Error;
 
@@ -91,38 +92,59 @@ impl EndPass {
             )));
             }
         }
-        let end = End {
-            session: ask.session.into(),
-            head: ask.head.into(),
+        let pass = ReviewPass::of(&key);
+        let new_ask = EndAsk {
             verdict: ask.verdict.into(),
             note: ask.note.clone(),
             no_mark: ask.no_mark,
-            author: claim.author,
-            at: ctx.now,
-            state: "pending".into(),
-            line: String::new(),
         };
-        let pass = ReviewPass::of(&key);
-        pass.put_end(ctx, &end)?;
+        // an end that is Ending keeps its ask while it posts; one that failed takes the session's new ask
+        let ending = pass.ending(ctx)?;
+        let same = claim.end.as_ref().is_some_and(|end| {
+            end.verdict == new_ask.verdict
+                && end.note == new_ask.note
+                && end.no_mark == new_ask.no_mark
+        });
+        match ending {
+            None => {
+                Claim::ask_end(ctx.conn, &key, &claim.session, &new_ask)?;
+                pass.advance(ctx, PassEvent::End, Who::Session(&claim.session))?;
+            }
+            Some(ending) if !same && ending.failed.is_some() => {
+                // a new ask starts the end again: the receipts of the old ask no longer count
+                Claim::ask_end(ctx.conn, &key, &claim.session, &new_ask)?;
+                pass.advance(ctx, PassEvent::End, Who::Session(&claim.session))?;
+            }
+            Some(_) if !same => {
+                return Err(refused(format!(
+                    "{key}: the end is posting with its first ask: wait for it, then end again"
+                )));
+            }
+            Some(_) => {}
+        }
+        let began = pass.ending(ctx)?.map_or(0, |ending| ending.version);
         Self::start(state_dir, pr)?;
         let ends = Instant::now() + Self::answer_within();
         loop {
-            let now = pass.end(ctx)?.unwrap_or_default();
-            match now.state.as_str() {
-                "ok" => {
-                    return Ok(format!(
-                        "{key}: pass ended at {}, verdict {}\n",
-                        ask.head, ask.verdict
-                    ))
-                }
-                "failed" => return Err(refused(now.line)),
-                _ if Instant::now() >= ends => {
-                    return Ok(format!(
-                        "{key}: the posting goes on, the head is marked when it is done\n"
-                    ))
-                }
-                _ => std::thread::sleep(Duration::from_millis(50)),
+            if pass.state(ctx)?.as_deref() == Some("ended") {
+                return Ok(format!(
+                    "{key}: pass ended at {}, verdict {}\n",
+                    claim.head, ask.verdict
+                ));
             }
+            if let Some(line) = pass
+                .ending(ctx)?
+                .filter(|ending| ending.version > began)
+                .and_then(|ending| ending.failed)
+            {
+                return Err(refused(line));
+            }
+            if Instant::now() >= ends {
+                return Ok(format!(
+                    "{key}: the posting goes on, the head is marked when it is done\n"
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(50));
         }
     }
 
@@ -157,7 +179,8 @@ impl EndPass {
             .map_err(|why| usage(format!("the posting cannot start: {why}")))
     }
 
-    /// Do the posting of `key`'s pending end. The claim is released whatever happens.
+    /// Do the posting of `key`'s end. One poster takes it (a move pinned to the version it read); a second, or a first
+    /// that is still going, does nothing. The claim is released when the whole end is done, and stays when it failed.
     pub fn finish(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -166,35 +189,56 @@ impl EndPass {
     ) -> Result<(), Failure> {
         let key = pr.to_string();
         let pass = ReviewPass::of(&key);
-        let Some(mut end) = pass.end(ctx)?.filter(|end| end.state == "pending") else {
+        let Some(mut ending) = pass.ending(ctx)? else {
             return Ok(());
         };
-        let outcome = Self::post_all(ctx, state_dir, repo, pr, &end);
-        Claim::release(ctx.conn, &key, &end.session)?;
-        match outcome {
+        let open =
+            matches!(ending.last.as_str(), "end" | "fail") || ending.since + ABANDONED < ctx.now;
+        if !open {
+            return Ok(());
+        }
+        let Ok(version) = pass.receipt(ctx, PassEvent::Take, ending.version, "take") else {
+            return Ok(());
+        };
+        ending.version = version;
+        let Some((claim, ask)) = Claim::held(ctx.conn, &key, ctx.now)?
+            .and_then(|claim| Some((claim.clone(), claim.end?)))
+        else {
+            // its session died: the claim went stale, nothing is left to post
+            log::action(&format!(
+                "{key}: the end has no claim to post for: it is let go"
+            ));
+            pass.receipt(ctx, PassEvent::Done, ending.version, "no claim")?;
+            return Ok(());
+        };
+        match Self::post_all(ctx, state_dir, repo, pr, (&claim, &ask), &mut ending) {
             Ok(()) => {
-                pass.keep_run(ctx, &end);
-                end.state = "ok".into();
+                pass.keep_run(ctx, &claim, ask.no_mark);
+                if ask.no_mark {
+                    // ended early: the pass is done, it is no finished review
+                    pass.advance(ctx, PassEvent::Done, Who::App)?;
+                } else {
+                    pass.settle(ctx, &claim.session, &claim.head)?;
+                }
+                Claim::release(ctx.conn, &key, &claim.session)?;
             }
             Err(line) => {
                 log::action(&format!("{key}: the pass did not end: {line}"));
-                end.state = "failed".into();
-                end.line = line.to_string();
+                let _ = pass.receipt(ctx, PassEvent::Fail, ending.version, &line.to_string());
             }
         }
-        pass.put_end(ctx, &end)?;
         View::write(ctx, state_dir)
     }
 
-    /// Pending posts nobody is doing any more, done by the check.
+    /// Ends nobody is posting any more (their poster died, or they failed), done again by the check.
     pub fn resume(ctx: &mut Ctx, state_dir: &StateDir) {
-        let Ok(ends) = keep::notes(ctx.conn, REVIEW_END) else {
-            return;
-        };
         let settings = Settings::of(state_dir);
-        for (key, text) in ends {
-            let stuck = serde_json::from_str::<End>(&text)
-                .is_ok_and(|end| end.state == "pending" && end.at + ABANDONED < ctx.now);
+        for key in ReviewPass::keys_in(ctx, "ending").unwrap_or_default() {
+            let stuck = ReviewPass::of(&key)
+                .ending(ctx)
+                .ok()
+                .flatten()
+                .is_some_and(|ending| ending.since + ABANDONED < ctx.now);
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
@@ -204,38 +248,53 @@ impl EndPass {
         }
     }
 
+    /// The four effects, each skipped when its receipt is there and followed by its own: the lock off, the verdict, the
+    /// triage note and the head's mark (the mark only when verdict and note went).
     fn post_all(
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
-        end: &End,
+        (claim, ask): (&Claim, &EndAsk),
+        ending: &mut Ending,
     ) -> Result<(), Error> {
         let key = pr.to_string();
         let at = (repo, pr);
-        let held = Lock::get(ctx.conn, &key)?;
-        if let Some(held) = held.filter(|held| held.session == end.session) {
-            held.take_off(ctx.conn, at, (ctx.now, state_dir), end.no_mark)?;
+        if !ending.has(PassEvent::LockOff) {
+            let held = Lock::get(ctx.conn, &key)?;
+            if let Some(held) = held.filter(|held| held.session == claim.session) {
+                held.take_off(ctx.conn, at, (ctx.now, state_dir), ask.no_mark)?;
+            }
+            ending.receipt(ctx, &key, PassEvent::LockOff, "lock off")?;
         }
         let facts = Github::find()?.pr(repo, pr.number()).facts()?;
-        if facts.open {
-            let level = Level::of(state_dir, &repo.name, &end.author);
-            let mut carried = false;
-            if facts.head == end.head {
-                carried = Self::verdict(ctx, at, &level, end)?;
-            } else {
-                log::action(&format!(
-                    "{key}: the head moved to {}: no verdict for {}",
-                    facts.head, end.head
-                ));
+        let mut carried = ending.carried();
+        if !ending.has(PassEvent::Verdict) {
+            let mut why = "none";
+            if facts.open {
+                if facts.head == claim.head {
+                    let level = Level::of(state_dir, &repo.name, &claim.author);
+                    carried = Self::verdict(ctx, at, &level, (claim, ask))?;
+                    why = if carried { CARRIED } else { "posted" };
+                } else {
+                    log::action(&format!(
+                        "{key}: the head moved to {}: no verdict for {}",
+                        facts.head, claim.head
+                    ));
+                    why = "head moved";
+                }
             }
-            if let (false, Some(text)) = (carried, &end.note) {
-                Self::triage_note(ctx, at, &end.head, text)?;
-            }
+            ending.receipt(ctx, &key, PassEvent::Verdict, why)?;
         }
-        if !end.no_mark {
-            Claim::mark(ctx.conn, &key, &end.head)?;
-            ReviewPass::of(&key).settle(ctx, &end.session, &end.head)?;
+        if !ending.has(PassEvent::Note) {
+            if let (true, false, Some(text)) = (facts.open, carried, &ask.note) {
+                Self::triage_note(ctx, at, &claim.head, text)?;
+            }
+            ending.receipt(ctx, &key, PassEvent::Note, "note")?;
+        }
+        if !ask.no_mark && !ending.has(PassEvent::Mark) {
+            Claim::mark(ctx.conn, &key, &claim.head)?;
+            ending.receipt(ctx, &key, PassEvent::Mark, "mark")?;
         }
         Ok(())
     }
@@ -244,18 +303,18 @@ impl EndPass {
         ctx: &mut Ctx,
         (repo, pr): (&Repo, &PrKey),
         level: &Level,
-        end: &End,
+        (claim, ask): (&Claim, &EndAsk),
     ) -> Result<bool, Error> {
         let key = &pr.to_string();
-        let head = end.head.as_str();
-        let (event, body) = match end.verdict.as_str() {
+        let head = claim.head.as_str();
+        let (event, body) = match ask.verdict.as_str() {
             // The comment review is the triage: its body is the triage text.
             "comment" => (
                 "COMMENT",
                 Self::framed(
                     head,
                     Thread::any_open(&Github::find()?.pr(repo, pr.number()).threads()?, &repo.me),
-                    end.note.as_deref().unwrap_or(""),
+                    ask.note.as_deref().unwrap_or(""),
                 ),
             ),
             "approve" => ("APPROVE", String::new()),
@@ -273,10 +332,20 @@ impl EndPass {
             "APPROVE" => on_github.approve(head),
             _ => on_github.review(event, head, &body, &[]),
         };
-        let id = wrote.landed()?;
-        let carried = end.verdict == "comment";
+        let id = Self::found_if_unsure(wrote, || {
+            let first = body.lines().next().unwrap_or_default();
+            let reviews = on_github.reviews().ok()?;
+            Self::newest(&reviews, &repo.me, |one| {
+                one["state"] == "COMMENTED"
+                    && one["commit_id"] == head
+                    && one["body"]
+                        .as_str()
+                        .is_some_and(|text| text.starts_with(first))
+            })
+        })?;
+        let carried = ask.verdict == "comment";
         if carried {
-            let triage = claim::Triage { id, review: true };
+            let triage = Triage { id, review: true };
             triage.put(ctx.conn, key)?;
             triage.replace(old, repo, pr)?;
         }
@@ -286,6 +355,30 @@ impl EndPass {
         }
         Claim::offer(ctx.conn, key, offer)?;
         Ok(carried)
+    }
+
+    /// A post that may have landed (`Unsure`) is looked for before any retry: its id when it is there, else the error,
+    /// and the retry posts it again.
+    fn found_if_unsure(
+        wrote: Wrote,
+        find: impl FnOnce() -> Option<String>,
+    ) -> Result<String, Error> {
+        if matches!(wrote, Wrote::Unsure(_)) {
+            if let Some(id) = find() {
+                return Ok(id);
+            }
+        }
+        Ok(wrote.landed()?)
+    }
+
+    /// The id of the newest of `me`'s entries that `wanted` takes.
+    fn newest(entries: &[Value], me: &str, wanted: impl Fn(&Value) -> bool) -> Option<String> {
+        entries
+            .iter()
+            .filter(|one| one["user"]["login"] == me && wanted(one))
+            .filter_map(|one| one["id"].as_i64())
+            .max()
+            .map(|id| id.to_string())
     }
 
     /// The note's first line is PR Watch's: the head, and "Nothing outstanding." when no thread of ours is open. The
@@ -323,8 +416,17 @@ impl EndPass {
         let on_github = github.pr(repo, pr.number());
         let open = Thread::any_open(&on_github.threads()?, &repo.me);
         let old = Triage::get(ctx.conn, key)?;
-        let id = on_github.note(&Self::framed(head, open, text)).landed()?;
-        let triage = claim::Triage { id, review: false };
+        let body = Self::framed(head, open, text);
+        let id = Self::found_if_unsure(on_github.note(&body), || {
+            let first = body.lines().next().unwrap_or_default();
+            let notes = on_github.conversation().ok()?;
+            Self::newest(&notes, &repo.me, |one| {
+                one["body"]
+                    .as_str()
+                    .is_some_and(|text| text.starts_with(first))
+            })
+        })?;
+        let triage = Triage { id, review: false };
         triage.put(ctx.conn, key)?;
         triage.replace(old, repo, pr)
     }

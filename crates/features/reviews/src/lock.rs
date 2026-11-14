@@ -2,7 +2,7 @@
 //! runs, refreshed about every minute. At the end it gets its final body and is dismissed; it stays shown as the
 //! record of what the pass did.
 
-use prw_core::github::{Github, Standing};
+use prw_core::github::{Github, Standing, Wrote};
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -160,12 +160,40 @@ impl Lock {
             ..Lock::default()
         };
         let body = lock.running(conn, key, now, state_dir)?;
-        lock.id = Github::find()?
-            .pr(repo, pr.number())
-            .review("REQUEST_CHANGES", head, &body, &[])
-            .landed()?;
+        // the record goes first, with no id: a post that times out but lands is found by the sweep (`adopt`)
+        lock.put(conn, key)?;
+        let wrote =
+            Github::find()?
+                .pr(repo, pr.number())
+                .review("REQUEST_CHANGES", head, &body, &[]);
+        if matches!(wrote, Wrote::Unreached(_) | Wrote::Refused(_)) {
+            Self::del(conn, key)?;
+        }
+        lock.id = wrote.landed()?;
         lock.put(conn, key)?;
         Ok(lock)
+    }
+
+    /// A lock whose post is not answered has no id: find the change request of ours with the lock's marker line at its
+    /// head, the newest, and keep its id. Whether there was one.
+    fn adopt(&mut self, conn: &mut Connection, repo: &Repo, pr: &PrKey) -> Result<bool, Error> {
+        let reviews = Github::find()?.pr(repo, pr.number()).reviews()?;
+        let found = reviews
+            .iter()
+            .filter(|one| {
+                one["user"]["login"] == repo.me.as_str()
+                    && one["state"] == "CHANGES_REQUESTED"
+                    && one["commit_id"] == self.head.as_str()
+                    && prw_pr::lockline::of(one["body"].as_str().unwrap_or_default()).is_some()
+            })
+            .filter_map(|one| one["id"].as_i64())
+            .max();
+        let Some(id) = found else {
+            return Ok(false);
+        };
+        self.id = id.to_string();
+        self.put(conn, &pr.to_string())?;
+        Ok(true)
     }
 
     /// The lock's review as someone left it by hand: dismissed or gone. Never written on again.
@@ -184,7 +212,8 @@ impl Lock {
         (now, state_dir): (i64, &StateDir),
     ) -> Result<(), Error> {
         let key = &pr.to_string();
-        if !self.dismissed_by_hand(repo, pr) {
+        // a lock with no id is a post still on its way: nothing on GitHub to write yet
+        if !self.id.is_empty() && !self.dismissed_by_hand(repo, pr) {
             let body = self.running(conn, key, now, state_dir)?;
             Github::find()?
                 .pr(repo, pr.number())
@@ -200,7 +229,7 @@ impl Lock {
         Github::find().is_ok_and(|github| github.pr(repo, pr.number()).review_off(&self.id))
     }
 
-    /// The final body, then the dismissal; the lock's record goes only when both were taken. A lock that is off already
+    /// The final body, then the dismissal (a lock with no id is adopted first: its post may have landed); the lock's record goes only when both were taken. A lock that is off already
     /// (dismissed by hand, gone, or on a PR that ended) is only dropped from the record. `early`: the pass ended
     /// before its end, so the body says where it stopped, never "Reviewed".
     pub fn take_off(
@@ -211,15 +240,28 @@ impl Lock {
         early: bool,
     ) -> Result<(), Error> {
         let key = &pr.to_string();
-        if self.off_already(repo, pr) {
+        let mut found;
+        let lock = if self.id.is_empty() {
+            found = self.clone();
+            if !found.adopt(conn, repo, pr)? {
+                prw_core::log::action(&format!(
+                    "{key}: no review of the lock was posted: record dropped"
+                ));
+                return Ok(Self::del(conn, key)?);
+            }
+            &found
+        } else {
+            self
+        };
+        if lock.off_already(repo, pr) {
             prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
             return Ok(Self::del(conn, key)?);
         }
-        let body = self.finished(conn, key, now, (state_dir, early))?;
+        let body = lock.finished(conn, key, now, (state_dir, early))?;
         let github = Github::find()?;
         let on_github = github.pr(repo, pr.number());
-        on_github.edit_review(&self.id, &body).landed()?;
-        on_github.dismiss(&self.id, OFF).landed()?;
+        on_github.edit_review(&lock.id, &body).landed()?;
+        on_github.dismiss(&lock.id, OFF).landed()?;
         Ok(Self::del(conn, key)?)
     }
 }

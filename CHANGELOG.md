@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A pass end posts its verdict and note once, and a lock whose post timed out is found
+
+- **Fixed** A pass end posts its verdict and its note once. It does so also when the check takes the end up again,
+  or a post timed out but landed. An end that failed after its verdict posts only what is left.
+- **Fixed** The claim stays with the session until the whole end is done. The session can end the pass again, with a
+  new ask if it wants.
+- **Fixed** A review lock whose post timed out but landed is found and taken off at the next sweep. Before, it stayed
+  on the PR until someone dismissed it.
+- **Fixed** An old triage note you deleted by hand no longer stops the pass end.
+- **Fixed** A pass that is posting its end can be stopped, and a check or Review now no longer queues it again.
+
 ### An idle session with work open is told by the watch, then looked at
 
 - **Changed** A PR Watch session that stops with work open is told its open items after 2 idle minutes, on any model. Ten minutes later, with nothing moved, the watch looks at it.

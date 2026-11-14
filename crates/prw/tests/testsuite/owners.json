@@ -187,7 +187,7 @@
     },
     "reviews": {
       "contains_as_str": 4,
-      "match_as_str": 4
+      "match_as_str": 2
     },
     "serve": {
       "contains_as_str": 4

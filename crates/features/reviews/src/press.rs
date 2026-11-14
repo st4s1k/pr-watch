@@ -125,6 +125,9 @@ impl Press {
             Ok(Some(state)) if state == "running" => {
                 return Self::failed(toast, "its review runs now")
             }
+            Ok(Some(state)) if state == "ending" => {
+                return Self::failed(toast, "its review is posting its end: Stop ends it")
+            }
             Ok(Some(state)) if state == "paused" => {
                 return Self::failed(toast, "its review is paused: Resume it")
             }
@@ -396,7 +399,7 @@ impl Press {
             "queued" => ReviewPass::of(&key)
                 .advance(ctx, PassEvent::Drop, Who::App)
                 .map(|_| ()),
-            "running" | "paused" => {
+            "running" | "paused" | "ending" => {
                 Hung::end_running(ctx, state_dir, &key, (PassEvent::Stop, Who::You))
             }
             _ => return Self::failed(&toast, "no review to stop"),
@@ -425,7 +428,7 @@ impl Press {
         };
         if matches!(
             ReviewPass::of(&key).state(ctx).ok().flatten().as_deref(),
-            Some("running" | "paused")
+            Some("running" | "paused" | "ending")
         ) {
             return Self::failed(&toast, "its review has not ended: Stop ends it");
         }

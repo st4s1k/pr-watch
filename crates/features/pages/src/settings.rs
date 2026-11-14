@@ -9,7 +9,11 @@ use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
 use prw_core::memory::Memory;
 use prw_core::{clock, jira, store};
-use prw_settings::{apply, asked, defaults, fields, file, undo, validate};
+use prw_settings::apply::Apply;
+use prw_settings::defaults::Defaults;
+use prw_settings::file::ConfigFile;
+use prw_settings::undo::Undo;
+use prw_settings::{asked, fields, validate};
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
@@ -77,7 +81,7 @@ pub(crate) fn patched(doc: &Doc, section: &Section, sent: &Form) -> (Doc, bool, 
         raw: doc.raw.clone(),
         ui: doc.ui.clone(),
     };
-    let defaults = defaults::page();
+    let defaults = Defaults::page();
     let (mut config, mut look) = (false, false);
     // the rules last: a row is a group's or a login's by the groups as edited
     let mut settings: Vec<_> = table::of_section(section.key).collect();
@@ -317,7 +321,7 @@ async fn save(
         );
     };
     // Save was pressed before the check put the question on it: nothing is saved, and the form comes back asking
-    if !agreed && !Sure::question(&doc, &defaults::page(), &sent).is_null() {
+    if !agreed && !Sure::question(&doc, &Defaults::page(), &sent).is_null() {
         return failed(&pages, section, &sent, Map::new());
     }
     let (next, config, look) = patched(&doc, section, &sent);
@@ -325,7 +329,8 @@ async fn save(
     let mut notes = Map::new();
     if config {
         let (dir, raw) = (pages.state_dir.clone(), next.raw.clone());
-        let done = blocking(move || apply::apply(&dir, &raw, false, false, Some("Settings"))).await;
+        let done =
+            blocking(move || Apply::of(&dir).apply(&raw, false, false, Some("Settings"))).await;
         let done = done
             .unwrap_or_else(|| json!({"ok": false, "errors": {"_": "the save did not finish"}}));
         if done["ok"] != json!(true) {
@@ -372,7 +377,7 @@ async fn undo_list(State(pages): State<Pages>, Path(key): Path<String>) -> Respo
         return no_such();
     };
     let dir = pages.state_dir.clone();
-    let listed = blocking(move || undo::preview(&dir))
+    let listed = blocking(move || Undo::of(&dir).preview())
         .await
         .unwrap_or_else(|| json!({"changes": [], "why": "The list did not finish."}));
     let mut shown = UndoView::view(&listed);
@@ -395,7 +400,7 @@ async fn back(
             .get("mark")
             .map_or_else(|| json!({}), |mark| json!({"mark": mark})),
     );
-    let done = blocking(move || undo::rollback(&dir, &request))
+    let done = blocking(move || Undo::of(&dir).rollback(&request))
         .await
         .unwrap_or_else(|| json!({"ok": false}));
     let said = done["message"]
@@ -465,8 +470,9 @@ impl<'a> SettingsPage<'a> {
 
     /// The document as saved: Err says why config.json does not read.
     pub(crate) fn doc(&self) -> Result<Doc, Error> {
-        let raw = file::read_raw(&self.pages.state_dir)?
-            .map_or_else(|| json!({}), |raw| file::moved(&raw));
+        let raw = ConfigFile::of(&self.pages.state_dir)
+            .read_raw()?
+            .map_or_else(|| json!({}), |raw| ConfigFile::moved(&raw));
         Ok(Doc {
             raw,
             ui: self.pages.ui(),
@@ -483,7 +489,7 @@ impl<'a> SettingsPage<'a> {
     }
 
     fn context(&self, doc: Result<&Doc, &Error>, page: &Page) -> Value {
-        let defaults = defaults::page();
+        let defaults = Defaults::page();
         let section = page.section;
         let shown = doc.map(|doc| {
             let (edited, _, _) = patched(doc, section, page.sent);
@@ -525,7 +531,7 @@ impl<'a> SettingsPage<'a> {
                 json!({"key": s.key, "label": s.label, "hits": hits, "here": s.key == section.key})
             })
             .collect();
-        let can_undo = undo::preview(&self.pages.state_dir)["changes"]
+        let can_undo = Undo::of(&self.pages.state_dir).preview()["changes"]
             .as_array()
             .is_some_and(|c| !c.is_empty());
         json!({

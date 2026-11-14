@@ -10,7 +10,8 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PRIVATE};
-use prw_settings::refs::{self, Kind, Reads};
+use prw_settings::refs::{Kind, Reads, RefRepos};
+use prw_settings::refsread::RefRead;
 use serde_json::{json, Value};
 
 /// The note of what a private review read of the reference repos: `{head, reads: {repo: {path: commit}}}`.
@@ -81,7 +82,8 @@ impl RefsChange {
                     .filter(|(_, at)| *at == commit)
                     .map(|(path, _)| path.clone())
                     .collect();
-                let files: Vec<String> = refs::changed(state_dir, name, commit, &read_at)
+                let files: Vec<String> = RefRepos::of(state_dir)
+                    .changed(name, commit, &read_at)
                     .iter()
                     .map(|path| Self::quote(path))
                     .collect();
@@ -106,7 +108,7 @@ impl RefsChange {
         head: &str,
         ticket_changed: bool,
     ) -> Result<Option<(bool, String)>, Failure> {
-        refs::forget_reads(ctx.conn, session);
+        RefRead::forget_reads(ctx.conn, session);
         keep::note_del(ctx.conn, START, key)?;
         let Some(say) = Self::marked(ctx.conn, key) else {
             return Ok(None);
@@ -146,14 +148,14 @@ impl RefsChange {
         keep::note_del(ctx.conn, START, key)?;
         let only = start["only"].as_bool().unwrap_or(false);
         let checked: Tips = serde_json::from_value(start["to"].clone()).unwrap_or_default();
-        let session_reads = refs::reads_of(ctx.conn, session);
-        refs::forget_reads(ctx.conn, session);
+        let session_reads = RefRead::reads_of(ctx.conn, session);
+        RefRead::forget_reads(ctx.conn, session);
         let (_, mut read) = Self::kept_reads(ctx.conn, key);
         for (name, paths) in session_reads {
             read.entry(name).or_default().extend(paths);
         }
         if !checked.is_empty() {
-            let records = refs::status(state_dir);
+            let records = RefRepos::of(state_dir).status();
             for (name, tip) in &checked {
                 let record = records.iter().find(|record| record["name"] == json!(name));
                 if let Some(paths) = read.get_mut(name) {
@@ -197,7 +199,11 @@ impl RefsChange {
                     .filter(|(_, at)| *at == commit)
                     .map(|(path, _)| path.clone())
                     .collect();
-                if commit != tip && !refs::changed(state_dir, name, commit, &at_commit).is_empty() {
+                if commit != tip
+                    && !RefRepos::of(state_dir)
+                        .changed(name, commit, &at_commit)
+                        .is_empty()
+                {
                     found.insert(name.clone(), tip.clone());
                     break;
                 }
@@ -209,7 +215,7 @@ impl RefsChange {
     /// Each check: when reference repos are set and an open reviewed PR of yours holds reference-repo reads, fetches the
     /// repos and compares; a read file changed on main marks the review out of date ("architecture changed").
     pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        if refs::folders(state_dir).is_empty() {
+        if RefRepos::of(state_dir).folders().is_empty() {
             return Ok(());
         }
         let mut due: Vec<(String, String, Reads)> = Vec::new();
@@ -230,7 +236,8 @@ impl RefsChange {
         if due.is_empty() {
             return Ok(());
         }
-        let tips: Tips = refs::sync(state_dir)
+        let tips: Tips = RefRepos::of(state_dir)
+            .sync()
             .into_iter()
             .filter_map(|r| {
                 Some((

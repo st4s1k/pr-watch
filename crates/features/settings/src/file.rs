@@ -1,95 +1,255 @@
-//! config.json read as it is saved: where it is, whether it reads, and the older shapes moved to the new ones.
+//! config.json: where it is, whether it reads, the older shapes moved to the new ones, one key changed by a press or a
+//! word, saved whole at once with the change in the settings log, and what `prw config <key>` and GET /api/config
+//! answer of it.
 use std::fs;
 use std::path::PathBuf;
 
+use prw_core::log::{self, Logs};
 use prw_core::machine;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::Error;
+use crate::changes::Changes;
+use crate::defaults::Defaults;
+use crate::workinghours::WorkingHours;
+use crate::{fields, Error};
 
-/// config.json as saved: Err says why it does not read (a file that is not there is `Ok(None)`).
-pub fn read_raw(state_dir: &StateDir) -> Result<Option<Value>, Error> {
-    let text = match fs::read_to_string(state_dir.config()) {
-        Ok(text) => text,
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(why) => return Err(Error::Unreadable(why)),
-    };
-    match serde_json::from_str::<Value>(&text) {
-        Ok(raw) if raw.is_object() => Ok(Some(raw)),
-        Ok(_) => Err(Error::NotObject),
-        Err(why) => Err(Error::NoParse(why)),
+/// config.json of one state folder.
+pub struct ConfigFile<'a> {
+    state_dir: &'a StateDir,
+}
+
+impl<'a> ConfigFile<'a> {
+    pub fn of(state_dir: &'a StateDir) -> Self {
+        Self { state_dir }
     }
-}
 
-/// What keeps config.json from being read, in one line; None when it reads or is not there yet.
-pub fn broken(state_dir: &StateDir) -> Option<String> {
-    read_raw(state_dir).err().map(|why| why.to_string())
-}
-
-/// A path as typed, with `~` for your home folder.
-pub fn expand(path: &str) -> PathBuf {
-    match (
-        path.strip_prefix("~/").or((path == "~").then_some("")),
-        machine::user_dir(),
-    ) {
-        (Some(rest), Some(dir)) => dir.join(rest),
-        _ => PathBuf::from(path),
-    }
-}
-
-/// A raw config with each older shape in the new one: a boolean of the old switches becomes `{"on": it}`, auto_review's
-/// `enabled` becomes `on` (an `on` already there wins), the working hours of `auto_review.hours` move to
-/// `working_hours`.
-pub fn moved(raw: &Value) -> Value {
-    let mut found = raw.clone();
-    let Some(map) = found.as_object_mut() else {
-        return found;
-    };
-    for key in [
-        "notifications",
-        "auto_approve",
-        "suggest_conflicts",
-        "investigate_checks",
-    ] {
-        if let Some(on) = map.get(key).and_then(Value::as_bool) {
-            map.insert(key.into(), json!({"on": on}));
+    /// config.json as saved: Err says why it does not read (a file that is not there is `Ok(None)`).
+    pub fn read_raw(&self) -> Result<Option<Value>, Error> {
+        let text = match fs::read_to_string(self.state_dir.config()) {
+            Ok(text) => text,
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(why) => return Err(Error::Unreadable(why)),
+        };
+        match serde_json::from_str::<Value>(&text) {
+            Ok(raw) if raw.is_object() => Ok(Some(raw)),
+            Ok(_) => Err(Error::NotObject),
+            Err(why) => Err(Error::NoParse(why)),
         }
     }
-    if let Some(review) = map.get_mut("auto_review").and_then(Value::as_object_mut) {
-        if let Some(enabled) = review.remove("enabled") {
-            review.entry("on").or_insert(enabled);
+
+    /// What keeps config.json from being read, in one line; None when it reads or is not there yet.
+    pub fn broken(&self) -> Option<String> {
+        self.read_raw().err().map(|why| why.to_string())
+    }
+
+    /// A path as typed, with `~` for your home folder.
+    pub fn expand(path: &str) -> PathBuf {
+        match (
+            path.strip_prefix("~/").or((path == "~").then_some("")),
+            machine::user_dir(),
+        ) {
+            (Some(rest), Some(dir)) => dir.join(rest),
+            _ => PathBuf::from(path),
         }
     }
-    let hours = hours_of(raw);
-    if !hours.as_object().is_none_or(serde_json::Map::is_empty) {
-        let mut hours = hours.clone();
-        hours["on"] = json!(hours_on(raw));
+
+    /// A raw config with each older shape in the new one: a boolean of the old switches becomes `{"on": it}`,
+    /// auto_review's `enabled` becomes `on` (an `on` already there wins), the working hours of `auto_review.hours`
+    /// move to `working_hours`.
+    pub fn moved(raw: &Value) -> Value {
+        let mut found = raw.clone();
+        let Some(map) = found.as_object_mut() else {
+            return found;
+        };
+        for key in [
+            "notifications",
+            "auto_approve",
+            "suggest_conflicts",
+            "investigate_checks",
+        ] {
+            if let Some(on) = map.get(key).and_then(Value::as_bool) {
+                map.insert(key.into(), json!({"on": on}));
+            }
+        }
         if let Some(review) = map.get_mut("auto_review").and_then(Value::as_object_mut) {
-            review.remove("hours");
+            if let Some(enabled) = review.remove("enabled") {
+                review.entry("on").or_insert(enabled);
+            }
         }
-        map.insert("working_hours".into(), hours);
+        let hours = WorkingHours::saved(raw);
+        if !hours.as_object().is_none_or(serde_json::Map::is_empty) {
+            let mut hours = hours.clone();
+            hours["on"] = json!(WorkingHours::is_on(raw));
+            if let Some(review) = map.get_mut("auto_review").and_then(Value::as_object_mut) {
+                review.remove("hours");
+            }
+            map.insert("working_hours".into(), hours);
+        }
+        found
     }
-    found
-}
 
-/// The working hours as saved: `working_hours`, or from a config before it `auto_review.hours`; `{}` for none.
-pub fn hours_of(raw: &Value) -> Value {
-    [&raw["working_hours"], &raw["auto_review"]["hours"]]
-        .into_iter()
-        .find(|hours| hours.as_object().is_some_and(|map| !map.is_empty()))
-        .cloned()
-        .unwrap_or_else(|| json!({}))
-}
+    /// Who a word or a press is, in the settings log: `PR_WATCH_BY`, else the word itself.
+    pub fn by(word: &str) -> String {
+        std::env::var("PR_WATCH_BY")
+            .ok()
+            .filter(|by| !by.is_empty())
+            .unwrap_or_else(|| format!("prw {word}"))
+    }
 
-/// Whether the working hours are on: their `on` as saved; without one, on when times are saved, else off.
-pub fn hours_on(raw: &Value) -> bool {
-    let hours = hours_of(raw);
-    hours["on"].as_bool().unwrap_or_else(|| {
-        ["from", "to"].iter().any(|end| {
-            hours[end]
-                .as_str()
-                .is_some_and(|text| !text.trim().is_empty())
+    /// config.json as it is, for a change: an error says why it cannot be changed (it does not read).
+    pub fn open(&self) -> Result<Value, Error> {
+        Ok(self.read_raw()?.unwrap_or_else(|| json!({})))
+    }
+
+    /// The dotted `path` set in `raw` (a dict made on the way where there is none).
+    pub fn put(raw: &mut Value, path: &[&str], value: Value) {
+        let mut at = raw;
+        for name in path {
+            if !at.is_object() {
+                *at = json!({});
+            }
+            at = &mut at[*name];
+        }
+        *at = value;
+    }
+
+    /// Save `path` = `value`, as `who`. No backup (a switch is not a Save of the form).
+    pub fn key(&self, path: &[&str], value: Value, who: &str) -> Result<(), Error> {
+        let mut raw = self.open()?;
+        Self::put(&mut raw, path, value);
+        self.save(&raw, false, who)
+    }
+
+    /// Write `clean` as config.json (`backup`: the version that reads goes to config.json.bak first, one that does not
+    /// to config.json.broken), then one line of what changed, with `by`.
+    pub fn save(&self, clean: &Value, backup: bool, by: &str) -> Result<(), Error> {
+        let file = self.state_dir.config();
+        let old = self.read_raw();
+        if backup && file.exists() {
+            let target = if old.is_ok() { "bak" } else { "broken" };
+            let temp = file.with_extension("json.bak.tmp");
+            fs::copy(&file, &temp)
+                .and_then(|_| fs::rename(&temp, file.with_extension(format!("json.{target}"))))
+                .map_err(Error::NoBackup)?;
+        }
+        let mut written = clean.clone();
+        if let Some(map) = written.as_object_mut() {
+            map.remove("state_dir");
+        }
+        let text = serde_json::to_string_pretty(&written)?;
+        let temp = file.with_extension("json.tmp");
+        fs::create_dir_all(self.state_dir)
+            .and_then(|()| fs::write(&temp, format!("{text}\n")))
+            .and_then(|()| fs::rename(&temp, &file))
+            .map_err(|why| Error::NotSaved {
+                path: file.clone(),
+                why,
+            })?;
+        if let Ok(Some(old)) = old {
+            let said = Changes::between(&old, clean).said();
+            if !said.is_empty() {
+                let said = if said.chars().count() <= 900 {
+                    said
+                } else {
+                    format!("{}…", said.chars().take(899).collect::<String>())
+                };
+                Logs::new(self.state_dir)
+                    .line(log::SETTINGS, &format!("config changed: {said} ({by})"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The install's folder (the one holding `dashboard/`), found from where prw runs.
+    fn repo_dir() -> Option<String> {
+        let exe = std::env::current_exe().ok()?;
+        exe.ancestors()
+            .find(|folder| folder.join("dashboard").join("index.html").is_file())
+            .map(|folder| folder.to_string_lossy().into_owned())
+    }
+
+    /// What `prw config <key>` prints; Err says why there is nothing to print.
+    pub fn get(&self, key: &str) -> Result<String, Error> {
+        let raw = self
+            .read_raw()?
+            .ok_or_else(|| Error::NoConfigAt(self.state_dir.config()))?;
+        let config = Defaults::expanded(&Self::moved(&raw));
+        if key == "services" {
+            return Ok(config["repos"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|repo| repo["repo"].as_str())
+                .map(|repo| format!("{}\n", repo.rsplit('/').next().unwrap_or("")))
+                .collect());
+        }
+        let value = match key {
+            "state_dir" => Value::String(self.state_dir.to_string_lossy().into_owned()),
+            "repo_dir" => {
+                Value::String(Self::repo_dir().ok_or("the install's folder is not found")?)
+            }
+            "tickets_dir" => Value::String(
+                Self::expand(config["tickets_dir"].as_str().unwrap_or(""))
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            "reference_repos" => Value::Array(
+                config["reference_repos"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(|p| Value::String(Self::expand(p).to_string_lossy().into_owned()))
+                    .collect(),
+            ),
+            other => config
+                .get(other)
+                .cloned()
+                .ok_or_else(|| Error::Refused(format!("no such setting: {other}")))?,
+        };
+        Ok(match &value {
+            Value::Array(list) if list.iter().all(Value::is_string) => list
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|item| format!("{item}\n"))
+                .collect(),
+            Value::String(text) => format!("{text}\n"),
+            other => format!("{other}\n"),
         })
-    })
+    }
+
+    /// GET /api/config: what Settings draws as it opens: config.json as written (null while it does not read:
+    /// Settings says why, with Undo last save), the state folder, every key's default, the rules Save applies, and
+    /// what config.json breaks of them, marked red at once.
+    pub fn answer(&self) -> Value {
+        let (broke, raw) = (self.broken(), self.read_raw().ok().flatten());
+        let file = self.state_dir.config();
+        let errors = raw.as_ref().map_or_else(
+            || json!({}),
+            |raw| Value::Object(crate::check::validate(raw, false).0),
+        );
+        json!({
+            "config": raw.as_ref().map(Self::moved), "broken": broke, "path": file,
+            "home": machine::user_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default(),
+            "stateDir": self.state_dir, "hasBackup": file.with_extension("json.bak").exists(),
+            "defaults": Defaults::page(), "rules": fields::page(), "rowRules": crate::rows::Rows::page(),
+            "permissionRules": crate::permissions::Permissions::rules(), "errors": errors,
+        })
+    }
+
+    /// `autoReview` of /api/status: the switch, the limits, `today` (reviews started today), and the working hours
+    /// at `minutes` of the local day, with `after_every` seconds between checks outside them.
+    pub fn auto_review(&self, today: u32, minutes: u32, after_every: u64) -> Value {
+        let raw = self.read_raw().ok().flatten().unwrap_or_default();
+        let own = &raw["auto_review"];
+        let hours = WorkingHours::of(&raw);
+        let (window, active) = hours.now(minutes);
+        json!({
+            "enabled": own["on"].as_bool().unwrap_or(true), "maxLines": own["max_lines"], "maxPerDay": own["max_per_day"],
+            "today": today,
+            "hours": {"on": hours.on, "window": window, "active": active, "text": hours.text(active, minutes),
+                "from": hours.from, "to": hours.to, "afterEvery": after_every},
+        })
+    }
 }

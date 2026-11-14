@@ -6,7 +6,9 @@ use prw_core::statedir::StateDir;
 use std::fs;
 
 use prw_install::skills;
-use prw_settings::{file, github, presetapply, save, validate};
+use prw_settings::file::ConfigFile;
+use prw_settings::preset::Preset;
+use prw_settings::{github, validate};
 use serde_json::{json, Value};
 
 /// What Start watching is asked.
@@ -48,10 +50,12 @@ fn compose(old: Option<Value>, ask: &Ask, me: &str) -> Value {
 pub fn save_config(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Vec<String>> {
     let me = github::login_of(ask.host)
         .map_err(|why| vec![format!("gh is not signed in to {} ({why})", ask.host)])?;
-    let old = file::read_raw(state_dir).map_err(|why| vec![why.to_string()])?;
+    let old = ConfigFile::of(state_dir)
+        .read_raw()
+        .map_err(|why| vec![why.to_string()])?;
     let mut raw = compose(old, ask, &me);
     if let Some(preset) = ask.preset {
-        raw = presetapply::apply(&raw, preset).0;
+        raw = Preset(preset).apply(&raw).0;
     }
     let (errors, clean) = validate(&raw, true);
     if !errors.is_empty() {
@@ -60,7 +64,9 @@ pub fn save_config(state_dir: &StateDir, ask: &Ask) -> Result<Vec<String>, Vec<S
             .map(|(_, why)| why.as_str().unwrap_or("not valid").to_string())
             .collect());
     }
-    save::save(state_dir, &clean, true, "the first run").map_err(|why| vec![why.to_string()])?;
+    ConfigFile::of(state_dir)
+        .save(&clean, true, "the first run")
+        .map_err(|why| vec![why.to_string()])?;
     let config = state_dir.config();
     let backup = config.with_extension("json.bak");
     if !backup.exists() {
@@ -117,7 +123,7 @@ pub struct Saved {
 }
 
 pub fn saved(state_dir: &StateDir) -> Option<Saved> {
-    let raw = file::read_raw(state_dir).ok().flatten()?;
+    let raw = ConfigFile::of(state_dir).read_raw().ok().flatten()?;
     Some(Saved {
         repos: raw["repos"]
             .as_array()

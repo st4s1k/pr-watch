@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{json, Map, Value};
 
-use crate::rows::{rank, LEVEL_NAMES, RULE_KEYS};
+use crate::rows::{Rows, LEVEL_NAMES, RULE_KEYS};
 
 const ASK: &str = "ask";
 const REVIEWED: [&str; 2] = ["full", "comments"];
@@ -211,7 +211,7 @@ fn matching(config: &Value, repo: &Repo, login: &str, groups: &BTreeSet<String>)
         },
     ];
     for (index, rule) in config["rules"].as_array().into_iter().flatten().enumerate() {
-        if !rule.is_object() || rank(rule) == 0 {
+        if !rule.is_object() || Rows::rank(rule) == 0 {
             continue;
         }
         let (given, group, author) = (
@@ -242,7 +242,7 @@ fn matching(config: &Value, repo: &Repo, login: &str, groups: &BTreeSet<String>)
         .collect::<Vec<_>>()
         .join(" · ");
         found.push(Layer {
-            rank: rank(rule),
+            rank: Rows::rank(rule),
             name,
             values: valid(rule),
             src: Src::Rule(index),
@@ -348,7 +348,7 @@ fn columns(config: &Value) -> Vec<Column> {
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|r| r.is_object() && rank(r) > 0)
+        .filter(|r| r.is_object() && Rows::rank(r) > 0)
         .collect();
     let groups = config["groups"].as_object().cloned().unwrap_or_default();
     let ruled: Vec<&String> = groups
@@ -453,7 +453,7 @@ fn push(map: &mut Vec<(String, BTreeSet<String>)>, key: String, value: String) {
 
 fn unmatched(world: &World, rule: &Value) -> String {
     let given = text(&rule["repo"]);
-    if rank(rule) == 0 {
+    if Rows::rank(rule) == 0 {
         "Never applies: it names no repo and no author.".into()
     } else if !given.is_empty() && !world.repos.iter().any(|repo| rule_repo(&given, repo)) {
         format!("Never applies: {given} is not watched.")
@@ -672,7 +672,7 @@ pub fn table(config: &Value) -> Value {
         .enumerate()
         .map(|(index, rule)| {
             if rule.is_object() {
-                json!({"rank": rank(rule), "findings": findings(&world, index, &grid, &names), "defaults": defaults(&world, index, &grid)})
+                json!({"rank": Rows::rank(rule), "findings": findings(&world, index, &grid, &names), "defaults": defaults(&world, index, &grid)})
             } else {
                 json!({"rank": 0, "findings": [], "defaults": {}})
             }

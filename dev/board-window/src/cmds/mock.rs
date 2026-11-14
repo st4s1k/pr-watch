@@ -6,9 +6,6 @@ use crate::Error;
 use std::path::Path;
 
 #[allow(dead_code)]
-#[path = "../../../../crates/features/serve/src/files.rs"]
-mod files;
-#[allow(dead_code)]
 #[path = "../../../../crates/features/serve/src/sheet.rs"]
 mod sheet;
 use sheet::Sheet;

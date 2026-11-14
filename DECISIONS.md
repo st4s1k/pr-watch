@@ -72,7 +72,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   unchanged, a "More" link sits at the tooltip's end, and the tooltip stays open while the pointer is on it. What a
   setup step cannot be done without (where to find a token) stays on the page. Why: the maintainer, 2026-10-29: "in
   setup gray explaining text can be hidden behind a questionmark tooltip, to make it less noisy", then "both" (Settings
-  and the setup page). In the Rust pages it is one piece, `tip(words, docs, page)` (`crates/features/pages/src/tip.rs`,
+  and the setup page). In the Rust pages it is one piece, `tip(words, docs, page)` (`Templates::tip` in `crates/features/pages/src/templates.rs`,
   `static/tip.js`, `templates/help.css`). The More link goes to the section's docs page where the copy is installed from
   (the app's `UPSTREAM` or the checkout's remote). It is left out where that is not known. Was: the Settings fields of
   Notifications and Working hours keep their own help line, the setup page its own first-run texts, shown under each

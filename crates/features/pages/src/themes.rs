@@ -29,80 +29,85 @@ const THEMES: [(&str, &str, &str, &str); 12] = [
     ("steampunk", "Steampunk", "steampunk", "dark"),
 ];
 
-fn name(id: &str) -> &'static str {
-    THEMES.iter().find(|t| t.0 == id).map_or("Auto", |t| t.1)
-}
+/// The themes and their families for Settings.
+pub struct Themes;
 
-fn in_family(family: &str, mode: &str) -> Option<&'static str> {
-    THEMES
-        .iter()
-        .find(|t| t.2 == family && t.3 == mode)
-        .map(|t| t.0)
-}
-
-/// A theme in words: its name; an Auto what it shows.
-fn how(id: &str) -> String {
-    let theme = THEMES.iter().find(|t| t.0 == id);
-    match theme {
-        Some((_, _, family, "auto")) => format!(
-            "Auto: {} by day, {} by night, as macOS",
-            name(in_family(family, "light").unwrap_or(id)),
-            name(in_family(family, "dark").unwrap_or(id))
-        ),
-        _ => name(id).to_string(),
+impl Themes {
+    fn name(id: &str) -> &'static str {
+        THEMES.iter().find(|t| t.0 == id).map_or("Auto", |t| t.1)
     }
-}
 
-/// The tiles and the Mode control for the theme in force (an unknown or empty one is Auto, as the page treats it).
-pub fn view(current: &str) -> Value {
-    let theme = THEMES.iter().find(|t| t.0 == current).unwrap_or(&THEMES[2]);
-    let (current, family, mode) = (theme.0, theme.2, theme.3);
-    let only = |family: &str, name: &str| {
-        let modes: Vec<&str> = MODES
+    fn in_family(family: &str, mode: &str) -> Option<&'static str> {
+        THEMES
             .iter()
-            .filter(|(m, _)| in_family(family, m).is_some())
-            .map(|(_, n)| *n)
-            .collect();
-        if modes.len() == 1 {
-            format!("{name} is {} only", modes[0].to_lowercase())
-        } else {
-            String::new()
+            .find(|t| t.2 == family && t.3 == mode)
+            .map(|t| t.0)
+    }
+
+    /// A theme in words: its name; an Auto what it shows.
+    fn how(id: &str) -> String {
+        let theme = THEMES.iter().find(|t| t.0 == id);
+        match theme {
+            Some((_, _, family, "auto")) => format!(
+                "Auto: {} by day, {} by night, as macOS",
+                Self::name(Self::in_family(family, "light").unwrap_or(id)),
+                Self::name(Self::in_family(family, "dark").unwrap_or(id))
+            ),
+            _ => Self::name(id).to_string(),
         }
-    };
-    let families: Vec<Value> = FAMILIES
+    }
+
+    /// The tiles and the Mode control for the theme in force (an unknown or empty one is Auto, as the page treats it).
+    pub fn view(current: &str) -> Value {
+        let theme = THEMES.iter().find(|t| t.0 == current).unwrap_or(&THEMES[2]);
+        let (current, family, mode) = (theme.0, theme.2, theme.3);
+        let only = |family: &str, name: &str| {
+            let modes: Vec<&str> = MODES
+                .iter()
+                .filter(|(m, _)| Self::in_family(family, m).is_some())
+                .map(|(_, n)| *n)
+                .collect();
+            if modes.len() == 1 {
+                format!("{name} is {} only", modes[0].to_lowercase())
+            } else {
+                String::new()
+            }
+        };
+        let families: Vec<Value> = FAMILIES
         .iter()
         .map(|(id, label, hint)| {
             let mut modes = Map::new();
             for (mode, _) in MODES {
-                if let Some(theme) = in_family(id, mode) {
-                    modes.insert(mode.into(), json!({"id": theme, "how": how(theme)}));
+                if let Some(theme) = Self::in_family(id, mode) {
+                    modes.insert(mode.into(), json!({"id": theme, "how": Self::how(theme)}));
                 }
             }
             let swatches: Vec<&str> = ["light", "dark"]
                 .iter()
-                .filter_map(|m| in_family(id, m))
+                .filter_map(|m| Self::in_family(id, m))
                 .collect();
             json!({"id": id, "name": label, "hint": hint, "on": *id == family, "swatches": swatches,
                 "modes": Value::Object(modes).to_string(), "only": only(id, label)})
         })
         .collect();
-    let label = FAMILIES.iter().find(|f| f.0 == family).map_or("", |f| f.1);
-    let modes: Vec<Value> = MODES
-        .iter()
-        .map(|(m, shown)| {
-            let id = in_family(family, m);
-            json!({"mode": m, "name": shown, "on": id == Some(current), "off": id.is_none(),
-                "title": id.map_or_else(|| only(family, label), how)})
-        })
-        .collect();
-    let note = if !only(family, label).is_empty() {
-        only(family, label)
-    } else if mode == "auto" {
-        how(current)
-    } else {
-        String::new()
-    };
-    json!({"current": current, "families": families, "modes": modes, "note": note})
+        let label = FAMILIES.iter().find(|f| f.0 == family).map_or("", |f| f.1);
+        let modes: Vec<Value> = MODES
+            .iter()
+            .map(|(m, shown)| {
+                let id = Self::in_family(family, m);
+                json!({"mode": m, "name": shown, "on": id == Some(current), "off": id.is_none(),
+                "title": id.map_or_else(|| only(family, label), Self::how)})
+            })
+            .collect();
+        let note = if !only(family, label).is_empty() {
+            only(family, label)
+        } else if mode == "auto" {
+            Self::how(current)
+        } else {
+            String::new()
+        };
+        json!({"current": current, "families": families, "modes": modes, "note": note})
+    }
 }
 
 #[cfg(test)]

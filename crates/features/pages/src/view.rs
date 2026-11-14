@@ -6,13 +6,13 @@ use serde_json::{json, Map, Value};
 use crate::claudedefault::Claude;
 use crate::custom::CustomIntervals;
 use crate::docspage::DocsPage;
-use crate::interval;
+use crate::interval::Interval;
 use crate::repos;
 use crate::rules;
 use crate::rulesview;
 use crate::sections;
 use crate::table::{self, Kind, Lines, Part, Setting};
-use crate::themes;
+use crate::themes::Themes;
 use crate::values::{canon, groups_of, shown, Doc};
 
 pub struct Ask<'a> {
@@ -231,10 +231,10 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         "unset": matches!(part.kind, Kind::Look) && ask.doc.get(part.key).is_null(),
     });
     if let Kind::Time(of) = part.kind {
-        shown_part["time"] = interval::view(of, &value, ask.custom.of(of));
+        shown_part["time"] = Interval::view(of, &value, ask.custom.of(of));
     }
     if part.key == "ui.theme" {
-        shown_part["theme"] = themes::view(&value);
+        shown_part["theme"] = Themes::view(&value);
     }
     if matches!(part.kind, Kind::Lines(Lines::Groups)) {
         let each: Vec<Value> = groups_of(&value)

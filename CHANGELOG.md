@@ -8,6 +8,32 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Serve and pages: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-serve`, the files of the addresses and the presses each
+  hold one new type. They are `Buttons`, `CardRoutes`, `ChatRoutes`, `TicketRoutes`, `InstructRoutes`, `UsagePress`,
+  `FixPress`, `InstallPress`, `MergePress`, `RebasePress`, `ReviewPress`, `SettingsPress`, `UpdatePress`, `LogActs`,
+  `FirstRun`, `Guard`, `Reports`, `SessionRoutes`, `Events`, `RunPicker`, `Routes` and `Dashboard`. Their functions
+  are methods.
+- **Changed** In `prw-serve`, `header` folded into `CardRoutes`, `files` into `Sheet` and `page` into `Dashboard`.
+  `work` and `on_db` became methods of `App`. Files without a type fall from 24 to 0.
+- **Changed** In `prw-pages`, `routes` folded into `Pages` and `tip` into `Templates`. Ten files hold one new type
+  each: `Interval`, `JiraLogin`, `JiraStatuses`, `RefsBox`, `RepoSearch`, `Screen`, `Sure`, `Themes`, `UndoView` and
+  `UsageNumbers`. Files without a type fall from 12 to 0.
+
+### Serve and pages: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-serve`, the files of the addresses and the presses each
+  hold one new type. They are `Buttons`, `CardRoutes`, `ChatRoutes`, `TicketRoutes`, `InstructRoutes`, `UsagePress`,
+  `FixPress`, `InstallPress`, `MergePress`, `RebasePress`, `ReviewPress`, `SettingsPress`, `UpdatePress`, `LogActs`,
+  `FirstRun`, `Guard`, `Reports`, `SessionRoutes`, `Events`, `RunPicker`, `Routes` and `Dashboard`. Their functions
+  are methods.
+- **Changed** In `prw-serve`, `header` folded into `CardRoutes`, `files` into `Sheet` and `page` into `Dashboard`.
+  `work` and `on_db` became methods of `App`. Files without a type fall from 24 to 0.
+- **Changed** In `prw-pages`, `routes` folded into `Pages` and `tip` into `Templates`. Ten files hold one new type
+  each: `Interval`, `JiraLogin`, `JiraStatuses`, `RefsBox`, `RepoSearch`, `Screen`, `Sure`, `Themes`, `UndoView` and
+  `UsageNumbers`. Files without a type fall from 12 to 0.
+
 ### The mine strip draws in the catalogue
 
 - **Fixed** Nothing changes for you, only the gallery. The sample of an opened My PRs card and the step bar sample

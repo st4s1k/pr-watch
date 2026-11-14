@@ -1,6 +1,6 @@
 //! The rest of a field's help: the blocks under its `### ` heading in the docs page of its section (docs/configuration),
 //! compiled in, as HTML for the "More" under the field's help line. The line is the table's; the docs say the rest.
-use crate::tip::escape;
+use crate::templates::Templates;
 
 /// One docs page's markdown.
 pub struct DocsPage(pub &'static str);
@@ -32,7 +32,7 @@ fn inline(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some(at) = rest.find(['*', '`', '[']) {
-        out.push_str(&escape(&rest[..at]));
+        out.push_str(&Templates::escape(&rest[..at]));
         rest = &rest[at..];
         let (open, close, tag) = if rest.starts_with("**") {
             ("**", "**", "b")
@@ -48,7 +48,7 @@ fn inline(text: &str) -> String {
             .and_then(|after| after.split_once(close));
         match (inner, tag) {
             (Some((inside, after)), "code") => {
-                out.push_str(&format!("<code>{}</code>", escape(inside)));
+                out.push_str(&format!("<code>{}</code>", Templates::escape(inside)));
                 rest = after;
             }
             (Some((inside, after)), "b" | "i") => {
@@ -60,12 +60,12 @@ fn inline(text: &str) -> String {
                 rest = after.split_once(')').map_or("", |(_, tail)| tail);
             }
             _ => {
-                out.push_str(&escape(&rest[..1]));
+                out.push_str(&Templates::escape(&rest[..1]));
                 rest = &rest[1..];
             }
         }
     }
-    out.push_str(&escape(rest));
+    out.push_str(&Templates::escape(rest));
     out
 }
 

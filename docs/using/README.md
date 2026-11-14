@@ -106,7 +106,7 @@ it, your board, the open PRs and the code they touch, then names a ticket that m
 of, and drafts. It fills the ticket from the newest ticket of the epic, a Task with no assignee and no sprint. Tell it
 what to change in the chat, such as *"make it a story, in the current sprint, assigned to me"*; each answer shows one
 *"Changed: …"* line with **Undo**. The draft shows as a card with **Create in Jira…**; it opens the preview above the box:
-what the ticket is, what is copied, the summary and the body in a fold. **Create it** writes to Jira, and nothing else
+what the ticket is, what is copied, the summary and the body in a fold. Only the newest card has **Create in Jira…**, and none while the preview is open. An assignee you name is looked up in Jira; when nobody or two people have that name, the chat asks you. **Create it** writes to Jira, and nothing else
 does. A ticket that may be the same asks *"Create anyway?"*, a field Jira needs is asked in the chat, and a Jira that
 refuses keeps the draft and says why. *"Rewrite ABC-12 with this"* shows the summary before and after, and **Update**
 changes that ticket, after it reads it again: one someone changed meanwhile is shown again, never overwritten. A secret

@@ -9,6 +9,7 @@ use prw_core::jira::{adf, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
+use prw_jira::Match;
 use serde_json::{json, Value};
 
 use crate::{draft, plan};
@@ -20,8 +21,10 @@ fn jira(state_dir: &StateDir) -> Result<Jira, Failure> {
     Jira::open(state_dir).map_err(|fail| usage(fail.to_string()))
 }
 
-/// One Changed line for what `parts` say, its Undo the version before; none: "nothing changed".
-fn changed(conn: &mut Connection, chat: &str, parts: &[String], before: i64, now: i64) -> String {
+/// One Changed line for what `parts` say on the kept draft `found`, its Undo the version before; none: "nothing
+/// changed".
+fn changed(conn: &mut Connection, chat: &str, found: &Value, parts: &[String], now: i64) -> String {
+    let before = found["version"].as_i64().unwrap_or(1) - 1;
     if parts.is_empty() {
         return "nothing changed\n".into();
     }
@@ -37,6 +40,51 @@ fn changed(conn: &mut Connection, chat: &str, parts: &[String], before: i64, now
     )
     .unwrap_or(0);
     format!("kept changed #{n}\n")
+}
+
+/// Whether an account id: 24 or more hex digits, or Jira's `<prefix>:<uuid>` form.
+fn is_account_id(value: &str) -> bool {
+    value.contains(':') || (value.len() >= 24 && value.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// Whether an assignee's text is kept as given: nobody, you, an account id, or `<id> (<name>)`.
+fn kept_as_given(value: &str) -> bool {
+    let id_and_name = value
+        .strip_suffix(')')
+        .and_then(|rest| rest.split_once(" ("))
+        .is_some_and(|(id, _)| !id.is_empty() && !id.contains(' '));
+    value.is_empty() || value == "me" || is_account_id(value) || id_and_name
+}
+
+/// The assignee a name gives: `<account id> (<name>)` when Jira has exactly one active person by that name; else why
+/// not, for the session to ask its user in the chat.
+fn assignee(value: &str, jira: &Jira) -> Result<String, Failure> {
+    let found = Match::find(jira, value)
+        .map_err(|fail| usage(format!("could not search Jira's people: {fail}")))?;
+    match found {
+        Match::One(one) if one["displayName"] == value => Ok(format!(
+            "{} ({value})",
+            one["accountId"].as_str().unwrap_or_default()
+        )),
+        Match::Several { ids, .. } => Err(usage(format!(
+            "assignee not set: Jira has {} people named '{value}': {}. Ask your user in the chat which one, then set assignee='<id> ({value})'.",
+            ids.len(),
+            ids.join(", ")
+        ))),
+        Match::One(other) => Err(not_named(value, &[other["displayName"].as_str().unwrap_or_default().to_string()])),
+        Match::Nobody { names, .. } => Err(not_named(value, &names)),
+    }
+}
+
+fn not_named(value: &str, names: &[String]) -> Failure {
+    let nearest = if names.is_empty() {
+        String::new()
+    } else {
+        format!(" Nearest: {}.", names.join(", "))
+    };
+    usage(format!(
+        "assignee not set: nobody in Jira is named exactly '{value}'.{nearest} Ask your user in the chat who it is."
+    ))
 }
 
 /// The body the command gives: its argument as the markdown, a written `\n` spelling a line break (Claude Code
@@ -56,12 +104,70 @@ fn body_of(text: &str) -> Result<String, Failure> {
     Ok(text.chars().take(MAX_BODY).collect())
 }
 
+/// What Create would copy, leave and send, and what is still missing, as lines.
+fn plan_lines(found: &Value, state_dir: &StateDir) -> (String, Option<Value>) {
+    if found["fields"]["project"] == "" {
+        return ("Create: set project first\n".into(), None);
+    }
+    let planned = Jira::open(state_dir)
+        .map_err(|fail| fail.to_string())
+        .and_then(|jira| plan::plan(&jira, found).map_err(|why| why.to_string()));
+    let plan = match planned {
+        Ok(Some(plan)) => plan,
+        Ok(None) => return (String::new(), None),
+        Err(why) => {
+            return (
+                format!("Create: unknown, Jira could not be read: {why}\n"),
+                None,
+            )
+        }
+    };
+    let list = |name: &str| -> String {
+        plan[name]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let like = found["fields"]["like"].as_str().unwrap_or("");
+    let mut out = format!(
+        "Create copies from {like}: {}\nCreate leaves: {}\n",
+        list("copied"),
+        list("left")
+    );
+    for (id, value) in plan["sends"].as_object().into_iter().flatten() {
+        out += &format!("Create sends: {id} = {value}\n");
+    }
+    out += &match list("missing") {
+        lacks if lacks.is_empty() => "nothing is missing\n".to_string(),
+        lacks => format!("missing: {lacks}\n"),
+    };
+    (out, Some(plan))
+}
+
 fn show(state_dir: &StateDir, conn: &mut Connection, chat: &Chat, now: i64) -> String {
     let (found, _) = draft::update(conn, &chat.id, |_| ()).unwrap_or_default();
-    let plan = jira(state_dir)
-        .ok()
-        .and_then(|jira| plan::plan(&jira, &found).ok())
-        .flatten();
+    let (lines, plan) = plan_lines(&found, state_dir);
+    let printed = format!("{}{lines}", draft::lines(&found));
+    let messages = Chat::messages(conn, &chat.id, 0);
+    // A row your own message came after has lost its button (chat.js), so it does not count.
+    let row = messages
+        .iter()
+        .rev()
+        .find(|one| one["kind"] == "draft" && one["fields"]["version"] == found["version"])
+        .filter(|row| {
+            !messages
+                .iter()
+                .any(|one| one["who"] == "you" && one["n"].as_i64() > row["n"].as_i64())
+        });
+    let _ = draft::update(conn, &chat.id, |one| {
+        one["plan"] = plan.unwrap_or(Value::Null)
+    });
+    if let Some(row) = row {
+        return format!("{printed}draft row #{} is already in the chat\n", row["n"]);
+    }
     let what = if found["key"] == "" {
         found["fields"]["type"].as_str().unwrap_or("").to_string()
     } else {
@@ -88,10 +194,7 @@ fn show(state_dir: &StateDir, conn: &mut Connection, chat: &Chat, now: i64) -> S
         now,
     )
     .unwrap_or(0);
-    let _ = draft::update(conn, &chat.id, |one| {
-        one["plan"] = plan.unwrap_or(Value::Null)
-    });
-    format!("kept draft #{n}\n")
+    format!("{printed}kept draft #{n}\n")
 }
 
 fn needs(state_dir: &StateDir, found: &Value) -> Result<String, Failure> {
@@ -221,7 +324,7 @@ pub fn run(
     }
     match asks? {
         DraftWord::Set(pairs) => {
-            let pairs: Vec<(String, String)> = pairs
+            let mut pairs: Vec<(String, String)> = pairs
                 .iter()
                 .map(|pair| draft::parse(pair))
                 .collect::<Result<_, _>>()
@@ -234,27 +337,27 @@ pub fn run(
                     plan::link_id(&kinds, kind).map_err(usage)?;
                 }
             }
+            if pairs
+                .iter()
+                .any(|(name, value)| name == "assignee" && !kept_as_given(value))
+            {
+                let jira = jira(state_dir)?;
+                for (_, value) in pairs
+                    .iter_mut()
+                    .filter(|(name, value)| name == "assignee" && !kept_as_given(value))
+                {
+                    *value = assignee(value, &jira)?;
+                }
+            }
             let (found, parts) =
                 draft::update(conn, id, |one| draft::set_fields(one, &pairs)).map_err(usage)?;
-            Ok(changed(
-                conn,
-                id,
-                &parts,
-                found["version"].as_i64().unwrap_or(1) - 1,
-                now,
-            ))
+            Ok(changed(conn, id, &found, &parts, now))
         }
         DraftWord::Like(key) => {
             let pair = draft::parse(&format!("like={key}")).map_err(usage)?;
             let (found, parts) =
                 draft::update(conn, id, |one| draft::set_fields(one, &[pair])).map_err(usage)?;
-            Ok(changed(
-                conn,
-                id,
-                &parts,
-                found["version"].as_i64().unwrap_or(1) - 1,
-                now,
-            ))
+            Ok(changed(conn, id, &found, &parts, now))
         }
         DraftWord::Body(text) => {
             let (text, cut) = prw_chat::clean::clean(&body_of(text?)?);
@@ -271,13 +374,7 @@ pub fn run(
                     now,
                 );
             }
-            Ok(changed(
-                conn,
-                id,
-                &parts,
-                found["version"].as_i64().unwrap_or(1) - 1,
-                now,
-            ))
+            Ok(changed(conn, id, &found, &parts, now))
         }
         DraftWord::Edit { key, shape } => {
             shape?;

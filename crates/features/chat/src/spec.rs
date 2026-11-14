@@ -25,7 +25,7 @@ const SPECS: [Spec; 2] = [
         view: "ticket-draft",
         tools: &[],
         buttons: &[("draft", &["Create in Jira…"])],
-        settles: &[],
+        settles: &["draft"],
         ends_with_session: true,
     },
     Spec {

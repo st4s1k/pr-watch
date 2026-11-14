@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The New ticket draft looks up an assignee in Jira
+
+- **Fixed** A name you give as the assignee is now looked up in Jira. One match keeps its account id and shows the name;
+  nobody or several people refuse, list the names, and the chat asks you. Before, Jira refused the name at Create.
+- **Fixed** A change that only swaps the account id now says "Changed" and drops the card's old error. A second `show`
+  of the same draft adds no new card. Only the newest card has **Create in Jira…**. None shows while the preview is open.
+- **Fixed** `prw ticket-draft <id> show` prints the whole draft with each field and its id, what Create sends and what is
+  missing. Jira's error now ends in one dot.
+
 ### A chat's session answers in the chat
 
 - **Fixed** A chat's session no longer answers in its own window where you never see it. Every chat's first message now

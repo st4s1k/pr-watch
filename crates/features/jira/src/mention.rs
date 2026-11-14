@@ -7,6 +7,7 @@ use prw_core::wire::{refused, Failure};
 use serde_json::{json, Value};
 
 use crate::failure;
+use crate::people::Match;
 
 /// The byte place of the first "@" in `text`, at `from` or after, that starts a name.
 fn name_at(text: &str, from: usize) -> Option<usize> {
@@ -46,14 +47,6 @@ fn worded(part: &Value, text: &str) -> Value {
     let mut copy = part.clone();
     copy["text"] = json!(text);
     copy
-}
-
-/// Whether `name` is the whole name at the start of `after`: the next character ends it.
-fn fits(after: &str, name: &str) -> bool {
-    !name.is_empty()
-        && after
-            .strip_prefix(name)
-            .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
 }
 
 pub(crate) struct Mentions<'a> {
@@ -118,51 +111,23 @@ impl<'a> Mentions<'a> {
 
     /// The one active person whose Jira name starts `after`, asked by its first word.
     fn person(&self, after: &str) -> Result<Value, Failure> {
-        let word: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-        let found = self
-            .jira
-            .get(&format!("/rest/api/3/user/search?query={word}"))
-            .map_err(failure)?;
-        let people: Vec<&Value> = found
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|one| one["active"] != false)
-            .collect();
-        let name_of = |one: &Value| one["displayName"].as_str().unwrap_or_default().to_string();
-        let longest = people
-            .iter()
-            .map(|one| name_of(one))
-            .filter(|name| fits(after, name))
-            .max_by_key(String::len);
-        let Some(name) = longest else {
-            let names: Vec<String> = people.iter().map(|one| name_of(one)).collect();
-            let nearest = if names.is_empty() {
-                String::new()
-            } else {
-                format!(" Nearest: {}", names.join(", "))
-            };
-            return Err(refused(format!(
-                "No mention sent: '@{word}' is nobody in Jira.{nearest}"
-            )));
-        };
-        let same: Vec<&Value> = people
-            .into_iter()
-            .filter(|one| name_of(one) == name)
-            .collect();
-        match same.as_slice() {
-            [one] => Ok((*one).clone()),
-            _ => {
-                let ids: Vec<&str> = same
-                    .iter()
-                    .map(|one| one["accountId"].as_str().unwrap_or_default())
-                    .collect();
+        match Match::find(self.jira, after).map_err(failure)? {
+            Match::One(one) => Ok(one),
+            Match::Nobody { word, names } => {
+                let nearest = if names.is_empty() {
+                    String::new()
+                } else {
+                    format!(" Nearest: {}", names.join(", "))
+                };
                 Err(refused(format!(
-                    "No mention sent: Jira has {} people named '{name}': {}",
-                    ids.len(),
-                    ids.join(", ")
+                    "No mention sent: '@{word}' is nobody in Jira.{nearest}"
                 )))
             }
+            Match::Several { name, ids } => Err(refused(format!(
+                "No mention sent: Jira has {} people named '{name}': {}",
+                ids.len(),
+                ids.join(", ")
+            ))),
         }
     }
 }

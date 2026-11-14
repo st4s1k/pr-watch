@@ -16,7 +16,9 @@ Draft with `prw ticket-draft {id} <word>`: `set <field>=<value>...` (type, proje
 priority, like, looks-like, customfield_<n>, link=<kind> <KEY>, unlink=<KEY>; a value Jira knows by an id is `<id> (<words>)`; \
 labels are only those the ticket's own text supports), `body \"<markdown>\"` (one line, line breaks as \\n; a first line `# <title>` \
 is the summary), `edit <KEY>`, `needs` (the fields Jira requires that nothing fills: ask your user for each, never guess), `like <KEY>` \
-(the ticket whose fields Create copies) and `show` last.\n\
+(the ticket whose fields Create copies) and `show` last. An assignee is the person's Jira name: PR Watch looks it up, and a refusal \
+lists names to ask your user in the chat. `show` prints the whole draft, each field with its id, what Create sends and what is \
+missing: read it before you say it is ready.\n\
 Read before you draft with `prw read`: `board open`, `board \"<words>\"` (search for a duplicate first; then `set looks-like=<KEY>`), \
 `prs all`, `pr <repo> <number>`, `code <repo> \"<pattern>\"`, `refs ...`. One plain command per call, no pipe, `&&` or `$(…)`.\n\
 Jira site: {site}; team: {team}; repos: {repos}.\n{extra}";

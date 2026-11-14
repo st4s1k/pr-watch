@@ -207,7 +207,7 @@ pub fn allowed(field: &Value) -> Vec<String> {
         .collect()
 }
 
-/// What Create would copy and leave, for the preview's two lines: {copied, left, missing}; none while the draft has no
+/// What Create would copy, leave and send, for the preview and `show`: {copied, left, missing, sends}; none while the draft has no
 /// project.
 pub fn plan(jira: &Jira, draft: &Value) -> Result<Option<Value>, Error> {
     let given = &draft["fields"];
@@ -227,8 +227,18 @@ pub fn plan(jira: &Jira, draft: &Value) -> Result<Option<Value>, Error> {
         .iter()
         .filter_map(|one| one["name"].as_str())
         .collect();
+    let mut sends = fields;
+    if let Some(all) = sends.as_object_mut() {
+        all.remove("description");
+        if all
+            .get("assignee")
+            .is_some_and(|one| one["accountId"] == "me")
+        {
+            all.insert("assignee".into(), json!({"accountId": "your own account"}));
+        }
+    }
     Ok(Some(
-        json!({"copied": names, "left": left, "missing": lacks}),
+        json!({"copied": names, "left": left, "missing": lacks, "sends": sends}),
     ))
 }
 

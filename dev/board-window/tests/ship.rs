@@ -439,6 +439,39 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     assert_eq!(run_cargo(&dir, &log, &dir.join("no-cargo"), &mut |run| run(), &mut |_| {}), ["cargo missing"]);
 }
 
+/// A stand-in for cargo: the first whole nextest run is stopped by a signal (nothing failed); with $ALWAYS every one is
+const STOPPED_CARGO: &str = r#"#!/bin/sh
+echo "$*" >> "$CALLS"
+if [ "$*" = "nextest run --no-fail-fast" ]; then
+  n=$(grep -c '^nextest run --no-fail-fast$' "$CALLS")
+  if [ "$n" = 1 ] || [ -n "$ALWAYS" ]; then
+    echo "  Cancelling due to signal: 1 tests still running"
+    echo "     SIGTERM [   0.5s] ( 1/9) prw::testsuite newticket::the_x"
+    exit 100
+  fi
+fi
+echo ok
+"#;
+
+#[test]
+fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
+    let dir = temp("stopped");
+    let (cargo, log, calls) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"), dir.join("calls.txt"));
+    program(&cargo, STOPPED_CARGO);
+    std::env::set_var("CALLS", &calls); // this test's process only (nextest: one each)
+    let mut flakes = vec![];
+    let bad = run_cargo(&dir, &log, &cargo, &mut |run| run(), &mut |tests| flakes.extend_from_slice(tests));
+    assert_eq!((bad, flakes), (Vec::<String>::new(), Vec::<String>::new()));
+    let words = ["fmt --check", "clippy --all-targets -- -D warnings", "nextest run --no-fail-fast", "nextest run --no-fail-fast", "test --doc"];
+    assert_eq!(fs::read_to_string(&calls).unwrap().lines().collect::<Vec<_>>(), words);
+
+    fs::remove_file(&calls).unwrap();
+    std::env::set_var("ALWAYS", "1");
+    let mut flakes = vec![];
+    let bad = run_cargo(&dir, &log, &cargo, &mut |run| run(), &mut |tests| flakes.extend_from_slice(tests));
+    assert_eq!((bad, flakes), (vec!["test".to_string()], Vec::<String>::new()));
+}
+
 /// A stand-in for the built program: it keeps its words in $CALLS, and writes a session's end where `run session` is told
 const PRW_DEV: &str = r#"#!/bin/sh
 printf '%s\n' "$@" > "$CALLS"

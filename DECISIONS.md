@@ -6103,6 +6103,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-27) the Ticket chat has its own session, no borrow (`Spec.borrow` goes). It still never starts or
   closes the ticket's session, and what you type while its question is open goes as the card's answer ("A chat has its
   own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).
+  Then (2026-11-15 01:25, story-header, the dev chat, the maintainer away): a story's cards are as wide as a plain
+  card now. My tickets' `.tgroup` heading rule leaked 18 px of side padding into My PRs' group section, a bug. Later
+  every group with a title line (a story, a ticket with several PRs, "No ticket") is the shared fold piece, the 2x2
+  grid: chevron, title, line under the chevron, content. Its cards start after the line and end at a plain card's
+  right edge. It is open at first and `prw` keeps its fold in `memory`. It is built once `prw` draws the groups (part
+  9 of the My PRs htmx item), never first in the page, and only after a mockup gets a yes. Why: the maintainer,
+  2026-11-14 23:43, "their widths differ visually, which is not clear why right away, how about adding a chevron to
+  the story header, with a vertical line, the 2x2 concept we discussed for devboard?".
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`). Each repo's look and cards run on

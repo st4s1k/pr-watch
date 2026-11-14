@@ -230,6 +230,7 @@ pub fn set_fields(draft: &mut Value, pairs: &[(String, String)]) -> Vec<String> 
                 continue;
             }
             let old = shown(found, name);
+            let old_kept = found["fields"][name].clone();
             let words = (WITH_WORDS.contains(&name.as_str()) || name.starts_with("customfield_"))
                 .then(|| worded(value))
                 .flatten();
@@ -255,10 +256,66 @@ pub fn set_fields(draft: &mut Value, pairs: &[(String, String)]) -> Vec<String> 
                 } else {
                     format!("{name} {} → {}", short(&old), short(&new))
                 });
+            } else if found["fields"][name] != old_kept {
+                parts.push(format!("{name} {}, id → {value}", short(&new)));
             }
         }
         parts
     })
+}
+
+/// The whole draft in lines, for the session's `show`: each field with the id it keeps, the links and the body.
+pub fn lines(draft: &Value) -> String {
+    let mode = if draft["mode"] == "edit" {
+        format!("edit {}", draft["key"].as_str().unwrap_or(""))
+    } else {
+        "create".to_string()
+    };
+    let mut out = format!("Draft {} · {mode}\n", draft["version"]);
+    let custom = draft["fields"]
+        .as_object()
+        .into_iter()
+        .flat_map(|all| all.keys())
+        .filter(|name| name.starts_with("customfield_"))
+        .map(String::as_str);
+    for name in FIELDS.into_iter().chain(custom) {
+        let words = shown(draft, name);
+        let kept = match &draft["fields"][name] {
+            Value::String(text) => text.clone(),
+            _ => words.clone(),
+        };
+        out += &match (words.is_empty(), words == kept) {
+            (true, _) => format!("{name}: (none)\n"),
+            (false, true) => format!("{name}: {words}\n"),
+            (false, false) => format!("{name}: {words} ({kept})\n"),
+        };
+    }
+    let links: Vec<String> = draft["fields"]["links"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|one| {
+            format!(
+                "{} {}",
+                one["kind"].as_str().unwrap_or(""),
+                one["key"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    out += &format!(
+        "links: {}\n",
+        if links.is_empty() {
+            "(none)".into()
+        } else {
+            links.join(", ")
+        }
+    );
+    let body = draft["body"].as_str().unwrap_or("");
+    out + &format!(
+        "body: {} lines, {} criteria\n",
+        body.lines().count(),
+        criteria(body)
+    )
 }
 
 /// How many numbered criteria the body has: its numbered items under the heading that names criteria.

@@ -18,7 +18,7 @@ const chatPart = (() => {
   const ONLINE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // the page on the Mac itself: Open terminal needs it
   const last = list => list.length ? list[list.length - 1].n : 0;
 
-  function Chat({id, open, title = "Chat", letter = "S", slot = null, onCard = () => {}, off = "", data,
+  function Chat({id, open, title = "Chat", letter = "S", slot = null, cardsOff = false, onCard = () => {}, off = "", data,
                  onClose = null, onEnded = null, onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
                  poll = POLL, read = id => api.get(WHERE, {id}), send = (id, body) => api.post(WHERE + "/send", {id, ...body}),
                  call = (path, body) => api.post(WHERE + path, body), quote = null, onUnquote = () => {}}) {
@@ -87,7 +87,7 @@ const chatPart = (() => {
     const ended = chat && chat.state === "ended", fresh = divider != null && divider > 0
       ? messages.find(m => m.n > divider && m.who !== "you") : null;
     const tail = messages[messages.length - 1];
-    const settledAt = m => messages.some(one => one.n > m.n && (one.who === "you" || ((chat || {}).settles || []).includes(one.kind)));   // the card's wait is over
+    const settledAt = m => cardsOff || messages.some(one => one.n > m.n && (one.who === "you" || ((chat || {}).settles || []).includes(one.kind)));   // the card's wait is over, or cardsOff: the page asks for it elsewhere, so no card draws its button
     return html`<section class="cht" aria-label=${title}>
       <div class="cht-head"><div class="cht-av ses" aria-hidden="true">${letter}</div><b>${title}</b><span class="g"></span>
         ${chat && !ended && !chat.borrowed ? html`<button class="small cht-end" aria-label="End chat session" onClick=${act("/close")}>End chat session</button>` : ""}

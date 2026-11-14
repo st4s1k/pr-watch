@@ -450,3 +450,247 @@ mod newticket_error_words {
         );
     }
 }
+
+const PEOPLE: [(&str, &str); 3] = [
+    (
+        "GET /rest/api/3/user/search?query=Dora",
+        r#"[{"accountId":"d-1","displayName":"Dora Kay","active":true}]"#,
+    ),
+    (
+        "GET /rest/api/3/user/search?query=Ann",
+        r#"[{"accountId":"a-1","displayName":"Ann Lee","active":true},{"accountId":"a-2","displayName":"Ann Lee","active":true}]"#,
+    ),
+    (
+        "GET /rest/api/3/user/search?query=Zed",
+        r#"[{"accountId":"z-1","displayName":"Zed Bo","active":true}]"#,
+    ),
+];
+
+fn setup_people(first: &[(&str, &str)]) -> (World, FakeJira) {
+    let mine = [story("API-5121", "Add the void flag to orders")];
+    let all: Vec<(&str, &str)> = first.iter().chain(PEOPLE.iter()).copied().collect();
+    let jira = common::chatworld::jira_with_create_and(&mine, &all);
+    let w = world_of(&jira, &[("acme/orders", "orders")]);
+    let _remote = common::gitworld::remote(&w.s);
+    common::ticketworld::check(&w, T0);
+    (w, jira)
+}
+
+#[test]
+fn an_assignee_named_once_in_jira_keeps_its_id_and_shows_its_name() {
+    let (w, jira) = setup_people(&[]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    let set = run(&[
+        "ticket-draft",
+        &id,
+        "set",
+        "type=Sub-task",
+        "project=api",
+        "parent=API-5121",
+        "summary=A subtask",
+        "assignee=me",
+    ]);
+    assert_eq!(set.code, 0, "{}", set.err);
+    assert!(
+        !jira
+            .seen()
+            .iter()
+            .any(|one| one.path.contains("user/search")),
+        "me is not looked up"
+    );
+    let named = run(&["ticket-draft", &id, "set", "assignee=Dora Kay"]);
+    assert_eq!(named.code, 0, "{}", named.err);
+    let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
+    assert_eq!(draft["assignee"], "Dora Kay", "{draft}");
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], true, "{made}");
+    assert_eq!(sent(&jira, 0)["fields"]["assignee"]["accountId"], "d-1");
+    server.stop();
+}
+
+#[test]
+fn an_assignee_jira_has_twice_or_never_is_refused_with_names() {
+    let (w, _jira) = setup_people(&[]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    assert_eq!(run(&["ticket-draft", &id, "set", "summary=x"]).code, 0);
+    let twice = run(&["ticket-draft", &id, "set", "assignee=Ann Lee"]);
+    assert_eq!(twice.code, 2, "{}", twice.err);
+    assert!(
+        twice.err.contains("a-1") && twice.err.contains("a-2"),
+        "{}",
+        twice.err
+    );
+    let never = run(&["ticket-draft", &id, "set", "assignee=Zed"]);
+    assert_eq!(never.code, 2, "{}", never.err);
+    assert!(never.err.contains("Zed Bo"), "{}", never.err);
+    let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
+    assert_eq!(draft["assignee"], "", "{draft}");
+    assert_eq!(
+        of_kind(&server, &id, "changed").len(),
+        1,
+        "only the summary"
+    );
+    server.stop();
+}
+
+#[test]
+fn a_set_that_changes_only_the_id_says_changed_and_moves_the_version() {
+    let (w, _jira) = setup_people(&[]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    assert_eq!(
+        run(&["ticket-draft", &id, "set", "assignee=a-1 (Ann Lee)"]).code,
+        0
+    );
+    let before = get(&server, &format!("/api/newticket/draft?chat={id}"))["version"]
+        .as_i64()
+        .unwrap();
+    let second = run(&["ticket-draft", &id, "set", "assignee=a-2 (Ann Lee)"]);
+    assert_eq!(second.code, 0, "{}", second.err);
+    assert!(second.out.contains("kept changed"), "{}", second.out);
+    let after = get(&server, &format!("/api/newticket/draft?chat={id}"))["version"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(after, before + 1);
+    assert_eq!(of_kind(&server, &id, "changed").len(), 2);
+    server.stop();
+}
+
+#[test]
+fn show_prints_each_field_and_what_is_missing() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "a task"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    assert_eq!(
+        run(&[
+            "ticket-draft",
+            &id,
+            "set",
+            "type=Task",
+            "project=api",
+            "summary=A task"
+        ])
+        .code,
+        0
+    );
+    let shown = run(&["ticket-draft", &id, "show"]);
+    assert_eq!(shown.code, 0, "{}", shown.err);
+    for line in ["project: api", "summary: A task", "missing: Team"] {
+        assert!(shown.out.contains(line), "{line} in {}", shown.out);
+    }
+    server.stop();
+}
+
+#[test]
+fn a_second_show_of_one_version_adds_no_row() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "a task"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    assert_eq!(
+        run(&["ticket-draft", &id, "set", "project=api", "summary=A task"]).code,
+        0
+    );
+    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
+    let again = run(&["ticket-draft", &id, "show"]);
+    assert!(again.out.contains("already in the chat"), "{}", again.out);
+    assert_eq!(of_kind(&server, &id, "draft").len(), 1);
+    assert_eq!(
+        run(&["ticket-draft", &id, "set", "summary=Another"]).code,
+        0
+    );
+    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
+    assert_eq!(of_kind(&server, &id, "draft").len(), 2);
+    server.stop();
+}
+
+#[test]
+fn a_failed_create_ends_in_one_dot() {
+    let (w, _jira) = setup_people(&[(
+        "POST /rest/api/3/issue",
+        r#"400 {"errors":{"assignee":"Please select a valid user."}}"#,
+    )]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    assert_eq!(
+        run(&[
+            "ticket-draft",
+            &id,
+            "set",
+            "type=Sub-task",
+            "project=api",
+            "parent=API-5121",
+            "summary=A subtask"
+        ])
+        .code,
+        0
+    );
+    let made = post(&server, "/api/newticket/create", &json!({"chat": id}));
+    assert_eq!(made["ok"], false, "{made}");
+    assert_eq!(
+        made["message"],
+        "Jira did not accept it: HTTP 400: assignee: Please select a valid user. Ask in the chat to change it."
+    );
+    server.stop();
+}
+
+#[test]
+fn a_show_after_your_message_adds_a_row_with_a_button() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "a task"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    assert_eq!(
+        run(&["ticket-draft", &id, "set", "project=api", "summary=A task"]).code,
+        0
+    );
+    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
+    let sent = post(
+        &server,
+        "/api/chat/send",
+        &json!({"id": id, "text": "looks good"}),
+    );
+    assert_eq!(sent["ok"], true, "{sent}");
+    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
+    assert_eq!(of_kind(&server, &id, "draft").len(), 2);
+    assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
+    assert_eq!(of_kind(&server, &id, "draft").len(), 2);
+    server.stop();
+}
+
+#[test]
+fn a_name_ending_in_a_bracket_is_looked_up_and_me_is_not_printed_as_an_id() {
+    let (w, _jira) = setup_people(&[(
+        "GET /rest/api/3/user/search?query=Ann",
+        r#"[{"accountId":"a-1","displayName":"Ann Lee","active":true}]"#,
+    )]);
+    let server = serve_at(&w, "nt", T0);
+    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let session = format!("{id}-chat");
+    let run = |words: &[&str]| say(&w, (&session, "nt"), words);
+    assert_eq!(
+        run(&["ticket-draft", &id, "set", "project=api", "summary=A task"]).code,
+        0
+    );
+    let named = run(&["ticket-draft", &id, "set", "assignee=Ann Lee (External)"]);
+    assert_eq!(named.code, 2, "looked up, not kept: {}", named.out);
+    assert!(named.err.contains("Ann Lee"), "{}", named.err);
+    assert_eq!(run(&["ticket-draft", &id, "set", "assignee=me"]).code, 0);
+    let shown = run(&["ticket-draft", &id, "show"]);
+    assert!(!shown.out.contains("\"me\""), "{}", shown.out);
+    server.stop();
+}

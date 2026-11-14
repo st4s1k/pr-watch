@@ -241,12 +241,14 @@ instead of section 9, with the chat's id from your first prompt:
 - `prw ticket-draft <id> set <field>=<value>...`: the type (a Task unless your user says otherwise), the
   project, the parent, the summary, labels, priority, and the ticket to copy fields from (`like=<KEY>`: the newest
   ticket of the epic, as section 9 says). Assignee and sprint stay empty unless your user asks; then pass the id and the
-  words, `"sprint=1234 (Sprint 42)"`. Many fields in one call make one "Changed" line in the chat.
+  words, `"sprint=1234 (Sprint 42)"`. An assignee is the person's Jira name, `assignee="Ann Lee"`: PR Watch looks it up,
+  and when nobody or two people have the name it refuses and lists names; ask your user in the chat. Many fields in one call make one "Changed" line in the chat.
 - `... body "<markdown>"`: the markdown body, whole, in one quoted argument. One plain command: a background session
   refuses a heredoc, a pipe and `$(...)`.
 - `... needs`: the fields Jira requires that nothing fills, with their allowed values. Ask each as a numbered question in
   the chat, never guess.
-- `... show` last: the draft card with the Create in Jira… button. A ticket that may be the same: name it first and
+- `... show` last: it prints the draft (each field with its id, what Create sends, what is missing; read it before you
+  say it is ready) and posts the draft card with the Create in Jira… button, once for each version of the draft. A ticket that may be the same: name it first and
   `set looks-like=<KEY>`.
 - `... edit <KEY>` when your user asks to rewrite a ticket that exists: its summary and body then show before and after.
 

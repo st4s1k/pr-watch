@@ -14,6 +14,8 @@ use crate::minesteps::MineSteps;
 
 /// The row's line of a wait mark: this many characters of its first line.
 const SHORT: usize = 60;
+/// The kinds of missing point a session fixes: findings, fixes kept in the worktree, teammates' comments.
+const FIXES: [&str; 3] = ["findings", "local", "comments"];
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
 
 /// What the card is about: the page picks its sentence and its fold by it.
@@ -176,7 +178,7 @@ impl MineState {
         let left = pr.open_findings();
         if !left.is_empty() || pr.fixed_locally() {
             return MineState {
-                needs: true,
+                needs: pr.yours(&FIXES),
                 when: reviewed(),
                 ..Self::new(Kind::Findings, pr.top(&left), Colour::Amber, 0)
             };
@@ -274,17 +276,25 @@ impl MineState {
     }
 
     /// A clean card with a gap in Review, Comments or Criteria (points 1 to 3) is "Not ready", never "Nothing
-    /// open"; it needs you only when a missing point is yours.
+    /// open"; it needs you only when a missing point is yours. A clean card with no gap and a merge that is yours
+    /// (Merge off) needs you too.
     fn calm(mut self, pr: &Entry) -> Self {
         let missing = list(&pr["ready"]["missing"]);
         let gap = |point: &Value| (1..=3).contains(&point["point"].as_i64().unwrap_or(0));
-        if self.kind != Kind::Clean || !missing.iter().any(gap) {
+        if self.kind != Kind::Clean {
+            return self;
+        }
+        if !missing.iter().any(gap) {
+            if pr["merge"]["kind"] == "merge-you" {
+                self.needs = true;
+                self.rank = 0;
+            }
             return self;
         }
         self.word = "Not ready".to_string();
         self.colour = Colour::Amber;
         self.rank = 0;
-        self.needs = missing.iter().any(|point| point["owner"] == "you");
+        self.needs = pr.yours(&[]);
         self
     }
 
@@ -314,7 +324,7 @@ impl MineState {
         self.kind = Kind::Findings;
         self.colour = Colour::Amber;
         self.rank = 0;
-        self.needs = true;
+        self.needs = self.needs || !asks.is_empty() || pr.yours(&FIXES);
         self
     }
 

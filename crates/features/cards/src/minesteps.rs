@@ -57,6 +57,8 @@ pub(crate) struct Step {
     since: String,
     /// The session the fact names, as `(id, name)`: it ends the fact.
     link: Option<(String, String)>,
+    /// An outside link the fact opens.
+    url: String,
     hint: String,
     /// How many items PR Watch's push of this head fixed.
     push: usize,
@@ -79,6 +81,7 @@ impl Step {
             clock: String::new(),
             since: String::new(),
             link: None,
+            url: String::new(),
             hint: String::new(),
             push: 0,
             person: false,
@@ -125,6 +128,7 @@ impl Step {
         json!({
             "name": self.name, "state": self.state.name(), "word": self.state.word(), "fact": self.fact,
             "lead": self.lead(), "clock": self.clock, "since": self.since, "link": link, "hint": self.hint,
+            "url": self.url,
             "push": self.push, "person": self.person, "life": self.life, "doing": self.doing,
             "doingClock": self.doing_clock, "doingSince": self.doing_since, "label": self.label(),
         })
@@ -425,6 +429,10 @@ impl<'a> MineSteps<'a> {
             return Step::new("Merge", State::You, "yours to merge");
         }
         match text(&merge["kind"]) {
+            "merge-you" => Step {
+                url: text(&merge["url"]).to_string(),
+                ..Step::new("Merge", State::You, "Merge on GitHub ↗")
+            },
             "ready" => Step::new("Merge", State::Run, "merges next"),
             "held" => Step::new("Merge", State::You, "held"),
             "refused" => Step::new("Merge", State::You, "refused"),

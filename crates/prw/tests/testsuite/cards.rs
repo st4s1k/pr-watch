@@ -682,8 +682,63 @@ mod cards_mine_state {
     }
 
     #[test]
+    fn findings_need_you_only_when_their_point_is_yours() {
+        let missing = |owner: &str, kind: &str| json!({"ready": {"missing": [{"point": 1, "kind": kind, "owner": owner}]}});
+        let s = state(reviewed(two_open(), missing("API-12", "findings")));
+        assert_eq!(
+            (&s["word"], &s["colour"], &s["needs"]),
+            (
+                &json!("2 findings · 1 critical"),
+                &json!("amber"),
+                &json!(false)
+            )
+        );
+        let s = state(reviewed(two_open(), missing("you", "findings")));
+        assert_eq!(s["needs"], json!(true), "Auto-fix off: the owner is you");
+        let local = json!([{"id": "f1", "mark": "fixed locally"}]);
+        let s = state(reviewed(local, missing("you", "local")));
+        assert_eq!(s["needs"], json!(true), "a push you must press");
+        let threads = json!({"threads": [{"id": "t1"}]});
+        let mut more = missing("API-12", "comments");
+        more["fromReviewers"] = threads;
+        let s = state(reviewed(json!([]), more));
+        assert_eq!(s["needs"], json!(false), "a session answers the comments");
+        let mut more = missing("API-12", "findings");
+        more["fromReviewers"] = json!({"changesRequested": ["lena"]});
+        let s = state(reviewed(two_open(), more));
+        assert_eq!(
+            s["needs"],
+            json!(true),
+            "a teammate's change request is yours"
+        );
+    }
+
+    #[test]
+    fn a_session_answering_comments_keeps_an_earlier_need() {
+        let mut more = json!({"behindMain": {"conflicts": true}});
+        more["ready"] = json!({"missing": [{"point": 2, "kind": "comments", "owner": "API-12"}]});
+        more["fromReviewers"] = json!({"threads": [{"id": "t1"}]});
+        let s = state(reviewed(json!([]), more));
+        assert_eq!(s["needs"], json!(true), "the conflict is still yours");
+    }
+
+    #[test]
+    fn an_approved_green_pr_with_merge_off_needs_you() {
+        let line = |kind: &str| json!({"merge": {"kind": kind, "text": "x"}});
+        let s = state(reviewed(json!([]), line("merge-you")));
+        assert_eq!(
+            (&s["needs"], &s["rank"], &s["kind"]),
+            (&json!(true), &json!(0), &json!("clean"))
+        );
+        let s = state(reviewed(json!([]), line("ready")));
+        assert_eq!(s["needs"], json!(false), "Merge on: it merges by itself");
+    }
+
+    #[test]
     fn open_findings_are_amber_and_count_the_critical() {
-        let s = state(reviewed(two_open(), json!({})));
+        let yours =
+            json!({"ready": {"missing": [{"point": 1, "kind": "findings", "owner": "you"}]}});
+        let s = state(reviewed(two_open(), yours));
         assert_eq!(
             (
                 &s["kind"],
@@ -970,7 +1025,8 @@ mod cards_mine_state {
             )
         );
         assert_eq!(s["panel"], "test failed");
-        let s = state(reviewed(two_open(), json!({"ci": failing})));
+        let ready = json!({"missing": [{"point": 1, "kind": "findings", "owner": "you"}]});
+        let s = state(reviewed(two_open(), json!({"ci": failing, "ready": ready})));
         assert_eq!(
             (&s["colour"], &s["rank"], &s["panel"]),
             (&json!("red"), &json!(0), &json!("")),
@@ -1096,7 +1152,11 @@ mod cards_mine_state {
         let what = "which markets count as void?";
         let mark = json!({"who": "Lena", "what": what, "link": "https://chat.example/1", "linkName": "Slack",
         "pr": "orders#403", "ticket": "API-12", "by": "you", "at": "2026-11-02T09:00:00Z"});
-        let s = state(reviewed(two_open(), json!({"wait": {"mark": mark}})));
+        let ready = json!({"missing": [{"point": 1, "kind": "findings", "owner": "you"}]});
+        let s = state(reviewed(
+            two_open(),
+            json!({"wait": {"mark": mark}, "ready": ready}),
+        ));
         assert_eq!(
             (&s["kind"], &s["word"], &s["colour"], &s["panel"]),
             (
@@ -1422,6 +1482,12 @@ mod cards_mine_steps {
         assert_eq!(said(&steps(next), "Merge"), pair("run", "merges next"));
         let none = reviewed(json!([]), json!({"reviewDecision": "APPROVED"}));
         assert_eq!(said(&steps(none), "Merge"), pair("you", "yours to merge"));
+        let link = "https://github.com/acme/orders/pull/12";
+        let yours =
+            approved(json!({"kind": "merge-you", "text": "Merge on GitHub ↗", "url": link}));
+        let yours = steps(yours);
+        assert_eq!(said(&yours, "Merge"), pair("you", "Merge on GitHub ↗"));
+        assert_eq!(step(&yours, "Merge")["url"], link);
         let red = reviewed(
             json!([]),
             json!({"reviewDecision": "APPROVED", "ci": {"state": "red"}}),
@@ -3250,8 +3316,14 @@ mod my_prs_band {
     }
 
     /// What makes an entry's review one of its head that left `findings`.
+    /// A review of the head; open findings are yours (Auto-fix off), so the card needs you.
     fn reviewed(findings: Value) -> Value {
-        json!({"current": true, "review": {"findings": findings, "reviewedAt": "2026-11-02T09:22:00Z"}})
+        let missing = if findings.as_array().is_some_and(|found| !found.is_empty()) {
+            json!([{"point": 1, "kind": "findings", "owner": "you"}])
+        } else {
+            json!([])
+        };
+        json!({"current": true, "review": {"findings": findings, "reviewedAt": "2026-11-02T09:22:00Z"}, "ready": {"missing": missing}})
     }
 
     fn band(answer: &Value) -> Value {

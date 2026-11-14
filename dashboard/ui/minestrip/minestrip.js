@@ -18,6 +18,7 @@ const mineStrip = (() => {
 
   const slot = (kind, key, tag = "span") => `<${tag} data-push${kind}="${key}"></${tag}>`;   // ui/autofix/ drawPush() fills it: the fixed button, the phone's word, the panel
   const factHtml = st => st.link ? esc(st.lead) + sessionLink.text(st.link)   // "… · with " and the session's link
+    : st.url ? `<a href="${esc(st.url)}" target="_blank" rel="noopener">${esc(st.fact)}</a>`
     : st.clock ? esc(st.lead) + ownerUi.clock(st.since, esc(st.clock)) : esc(st.fact);   // its clock ticks (ui/owner/)
   function stage(st, view, key = "") {                  // st: a step of pr.mineSteps; the ticket card's has a name, state and fact only
     const now = st.doing || "", time = st.doingSince ? view.span(view.seconds(st.doingSince)) : "";
@@ -32,7 +33,7 @@ const mineStrip = (() => {
     [...(built ? [BUILT] : []), ...(pr.mineSteps || [])], esc(`${pr.repo}#${pr.number}`));   // built: Built first
 
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the gallery's
-  const step = (name, state, fact) => ({name, state, fact, lead: fact, clock: "", since: "", link: null, hint: "", push: 0, person: false, life: "",
+  const step = (name, state, fact) => ({name, state, fact, lead: fact, clock: "", since: "", link: null, url: "", hint: "", push: 0, person: false, life: "",
     doing: "", doingClock: "", doingSince: ""});
   const waits = [step("Push", "wait", "after the fixes"), step("Merge", "wait", "an approval")];
   const pr = mineSteps => ({pr: {repo: "api", number: 195, mineSteps}, view});

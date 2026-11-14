@@ -80,7 +80,7 @@ impl<'a> ReviewMap<'a> {
     }
 
     /// `{"at", "kind", "outcome"}` per round of the key's moves, oldest first; a round still going is "running". A pause and a resume are
-    /// the same round: one per pass that began (a first start or an again).
+    /// the same round, and so is the end it posts: one per pass that began (a first start or an again).
     fn rounds(moves: &[MoveRow]) -> Vec<Value> {
         let mut rounds: Vec<Value> = Vec::new();
         for row in moves {
@@ -90,7 +90,7 @@ impl<'a> ReviewMap<'a> {
                     "kind": if row.from == "ended" { "recheck" } else { "review" },
                     "outcome": "running",
                 })),
-                ("running" | "paused", "ended") => {
+                ("running" | "paused" | "ending", "ended") => {
                     if let Some(last) = rounds.last_mut() {
                         last["outcome"] = json!(Self::outcome(&row.event));
                     }

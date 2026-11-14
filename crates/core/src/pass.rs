@@ -14,6 +14,7 @@ states!(Pass {
     Queued,
     Running,
     Paused,
+    Ending,
     Ended,
 });
 
@@ -29,6 +30,13 @@ events!(
         Pause = "pause",
         Resume = "resume",
         Again = "again",
+        End = "end",
+        Take = "take",
+        LockOff = "lock-off",
+        Verdict = "verdict",
+        Note = "note",
+        Mark = "mark",
+        Fail = "fail",
     }
 );
 
@@ -47,10 +55,10 @@ impl Pass {
         Ok(door::read(conn, Pass::TABLE, key)?.and_then(|kept| Pass::parse(&kept.state)))
     }
 
-    /// Whether the pass is coming: queued, running or paused.
+    /// Whether the pass is coming: queued, running, paused or posting its end.
     pub fn is_coming(self) -> bool {
         match self {
-            Pass::Queued | Pass::Running | Pass::Paused => true,
+            Pass::Queued | Pass::Running | Pass::Paused | Pass::Ending => true,
             Pass::Ended => false,
         }
     }
@@ -82,6 +90,12 @@ pub fn def(state: Pass) -> StateDef {
             },
         ),
         Pass::Paused => waits("paused", "Paused", Owner::App, Limit::reread(15)),
+        Pass::Ending => waits(
+            "ending",
+            "Ending",
+            Owner::App,
+            Limit::Wait("its effects land"),
+        ),
         Pass::Ended => StateDef {
             id: "ended",
             word: "Ended",
@@ -114,6 +128,7 @@ impl State for Pass {
                     &[
                         link(PassEvent::Start, Pass::Running, APP),
                         link(PassEvent::Drop, Pass::Ended, APP),
+                        link(PassEvent::End, Pass::Ending, SESSION),
                     ]
                 }
             }
@@ -124,6 +139,7 @@ impl State for Pass {
                         link(PassEvent::Stop, Pass::Ended, YOU),
                         link(PassEvent::Hung, Pass::Ended, APP),
                         link(PassEvent::Pause, Pass::Paused, APP_OR_YOU),
+                        link(PassEvent::End, Pass::Ending, SESSION),
                     ]
                 }
             }
@@ -133,16 +149,45 @@ impl State for Pass {
                         link(PassEvent::Resume, Pass::Running, APP_OR_YOU),
                         link(PassEvent::Stop, Pass::Ended, YOU),
                         link(PassEvent::Drop, Pass::Ended, APP),
+                        link(PassEvent::End, Pass::Ending, SESSION),
+                    ]
+                }
+            }
+            // the end's four effects each leave a receipt: a move that stays Ending
+            Pass::Ending => {
+                const {
+                    &[
+                        link(PassEvent::Take, Pass::Ending, APP).quiet(),
+                        link(PassEvent::LockOff, Pass::Ending, APP).quiet(),
+                        link(PassEvent::Verdict, Pass::Ending, APP).quiet(),
+                        link(PassEvent::Note, Pass::Ending, APP).quiet(),
+                        link(PassEvent::Mark, Pass::Ending, APP).quiet(),
+                        link(PassEvent::Fail, Pass::Ending, APP).quiet(),
+                        link(PassEvent::End, Pass::Ending, SESSION).quiet(),
+                        link(PassEvent::Stop, Pass::Ended, YOU),
+                        link(PassEvent::Done, Pass::Ended, APP),
                     ]
                 }
             }
             // a pass that ended runs again for the same key
-            Pass::Ended => const { &[link(PassEvent::Again, Pass::Running, APP_OR_SESSION)] },
+            Pass::Ended => {
+                const {
+                    &[
+                        link(PassEvent::Again, Pass::Running, APP_OR_SESSION),
+                        link(PassEvent::End, Pass::Ending, SESSION),
+                    ]
+                }
+            }
         }
     }
 
     fn first() -> &'static [Link<Pass>] {
-        const { &[link(PassEvent::Queue, Pass::Queued, APP)] }
+        const {
+            &[
+                link(PassEvent::Queue, Pass::Queued, APP),
+                link(PassEvent::End, Pass::Ending, SESSION),
+            ]
+        }
     }
 }
 

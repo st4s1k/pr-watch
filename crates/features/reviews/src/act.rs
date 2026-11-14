@@ -220,7 +220,7 @@ impl Act {
     ) -> Result<(), Failure> {
         if matches!(
             ReviewPass::of(key).state(ctx)?.as_deref(),
-            Some("queued" | "running" | "paused")
+            Some("queued" | "running" | "paused" | "ending")
         ) {
             return Ok(());
         }

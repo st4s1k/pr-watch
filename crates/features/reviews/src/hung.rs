@@ -68,7 +68,7 @@ impl Hung {
         })
     }
 
-    /// Ends the pass of `key` (Running or Paused) by `move_by` (event, who): its session closes and its claim goes, its
+    /// Ends the pass of `key` (Running, Paused or Ending) by `move_by` (event, who): its session closes and its claim goes, its
     /// run so far is saved, its worker is free. Works whatever its PR's state.
     pub fn end_running(
         ctx: &mut Ctx,

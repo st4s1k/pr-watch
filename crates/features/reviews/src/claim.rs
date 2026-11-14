@@ -29,6 +29,18 @@ pub struct Claim {
     pub head: String,
     pub author: String,
     pub at: i64,
+    /// What the session asked its end to post, once it asked.
+    pub end: Option<EndAsk>,
+}
+
+/// What a session asked end-pass for: the verdict, the triage text and whether the head stays unmarked.
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct EndAsk {
+    /// approve, request, comment or none
+    pub verdict: String,
+    pub note: Option<String>,
+    pub no_mark: bool,
 }
 
 impl Claim {
@@ -38,6 +50,7 @@ impl Claim {
             head: head.into(),
             author: author.into(),
             at,
+            end: None,
         }
     }
 
@@ -63,6 +76,20 @@ impl Claim {
                 claim.head
             )));
         }
+        Note::write(conn, CLAIM, key, &claim)
+    }
+
+    /// Keep what the held claim's end is to post. Refused when `session` holds no claim.
+    pub fn ask_end(
+        conn: &mut Connection,
+        key: &str,
+        session: &str,
+        ask: &EndAsk,
+    ) -> Result<(), Failure> {
+        let mut claim = Note::read::<Claim>(conn, CLAIM, key)?
+            .filter(|claim| claim.session == session)
+            .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))?;
+        claim.end = Some(ask.clone());
         Note::write(conn, CLAIM, key, &claim)
     }
 
@@ -149,10 +176,17 @@ impl Triage {
     /// This is the newest triage: the one before it goes, a note deleted and a review hidden.
     pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey) -> Result<(), Error> {
         let github = Github::find()?;
-        match old.filter(|old| old.id != self.id) {
-            Some(old) if old.review => github.pr(repo, pr.number()).hide_review(&old.id)?,
-            Some(old) => drop(github.delete_comment(repo, &old.id).landed()?),
-            None => {}
+        let Some(old) = old.filter(|old| old.id != self.id) else {
+            return Ok(());
+        };
+        let wrote = if old.review {
+            github.pr(repo, pr.number()).hide_review(&old.id)
+        } else {
+            github.delete_comment(repo, &old.id)
+        };
+        // the new note is up: an old one that stays shown is a line in the log, never a failed end
+        if let Err(why) = wrote.landed() {
+            prw_core::log::action(&format!("{pr}: the earlier triage {} stays: {why}", old.id));
         }
         Ok(())
     }

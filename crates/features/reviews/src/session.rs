@@ -241,8 +241,8 @@ impl SessionWords {
     pub fn hide(repo: &Repo, pr: &PrKey, review: &str) -> Said {
         Self::gh(
             Github::find()
-                .and_then(|github| github.pr(repo, pr.number()).hide_review(review))
-                .map(|()| format!("review {review}: folded away\n")),
+                .and_then(|github| github.pr(repo, pr.number()).hide_review(review).landed())
+                .map(|_| format!("review {review}: folded away\n")),
         )
     }
 
@@ -337,7 +337,8 @@ impl SessionWords {
         ))
     }
 
-    /// Every lock: one whose pass is gone comes off with its final body; one that runs is refreshed once a minute.
+    /// Every lock: one whose pass is gone comes off with its final body (a lock with no id is adopted first: its post may
+    /// have landed); one that runs is refreshed once a minute.
     /// Then the postings nobody finished are done. How many locks came off.
     pub fn sweep(ctx: &mut Ctx, state_dir: &StateDir) -> usize {
         let mut off = 0;

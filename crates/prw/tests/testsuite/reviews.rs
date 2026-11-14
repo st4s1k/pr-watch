@@ -5105,6 +5105,7 @@ mod reviews_words {
         answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
         answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
         answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
+        answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
         answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
         answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
         answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n".into()),
@@ -5535,13 +5536,15 @@ mod reviews_words {
             "{seen:?}"
         );
 
-        // marks nothing, and the claim is free
-        one_line(&prw(
+        // marks nothing, and the claim stays with s1 (it can end again): another session cannot take it
+        let other = prw(
             &s,
             "s2",
             &["review", "claim", "orders", "301", "--head", "h301"],
-        ));
-        one_line(&prw(&s, "s2", &["review", "release", "orders", "301"]));
+        );
+        assert!(refused(&other).contains("s1"), "the claim stays with s1");
+        // s1 gives it up: GitHub still refuses the lock's final body, so the lock stays for the tidy
+        refused(&prw(&s, "s1", &["review", "release", "orders", "301"]));
 
         // GitHub is back: the next tidy takes the lock off with its final body
         world(&s, vec![]);
@@ -5561,6 +5564,321 @@ mod reviews_words {
             before + 2,
             "a second tidy has nothing to do"
         );
+    }
+
+    /// The lock review as the list of the PR's reviews shows it, left by `me` at `h301`.
+    fn lock_in_the_list(id: u64) -> Value {
+        answer(
+            &["api", &format!("{REVIEWS}?per_page=100")],
+            &[],
+            json!([
+                {"id": id, "user": {"login": "me"}, "state": "CHANGES_REQUESTED", "commit_id": "h301",
+                 "body": "**Reviewing** · step 1 of 6 · under 1 min"},
+                {"id": 8000, "user": {"login": "bob"}, "state": "CHANGES_REQUESTED", "commit_id": "h301",
+                 "body": "**Reviewing** · step 1 of 6 · not mine"},
+            ])
+            .to_string(),
+        )
+    }
+
+    /// A pass whose lock post takes longer than gh may: the start says no, and the lock may have landed.
+    fn start_whose_lock_post_times_out(s: &Sandbox) {
+        s.config(CONFIG);
+        world(
+            s,
+            vec![
+                json!({"args": ["api", REVIEWS], "has": ["event=REQUEST_CHANGES"], "stdout": "9001\n", "sleep_ms": 3000}),
+            ],
+        );
+        let start = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_GH_LIMIT_MS", "300")],
+            "",
+            &["review", "start-pass", "orders", "301"],
+        );
+        refused(&start);
+    }
+
+    #[test]
+    fn a_lock_post_that_times_out_but_lands_is_taken_off_at_the_next_sweep() {
+        let s = Sandbox::new(PRW);
+        start_whose_lock_post_times_out(&s);
+        world(&s, vec![lock_in_the_list(9001)]);
+        assert_eq!(
+            one_line(&prw(&s, "s9", &["review", "tidy"])),
+            "tidy: 1 lock taken off"
+        );
+        let all = writes(&s);
+        assert!(
+            with(&all, "reviews/9001 -X PUT").len() == 1
+                && with(&all, "reviews/9001/dismissals").len() == 1,
+            "{all:?}"
+        );
+        assert!(with(&all, "reviews/8000").is_empty(), "{all:?}");
+    }
+
+    #[test]
+    fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dismissed() {
+        let s = Sandbox::new(PRW);
+        start_whose_lock_post_times_out(&s);
+        // the post never landed: the list holds no lock of ours
+        world(
+            &s,
+            vec![answer(
+                &["api", &format!("{REVIEWS}?per_page=100")],
+                &[],
+                "[]".into(),
+            )],
+        );
+        let before = writes(&s).len();
+        one_line(&prw(&s, "s9", &["review", "tidy"]));
+        assert_eq!(writes(&s).len(), before, "nothing is written to GitHub");
+        // the record is gone: a second tidy has nothing to read
+        let reads = calls(&s).len();
+        one_line(&prw(&s, "s9", &["review", "tidy"]));
+        assert_eq!(calls(&s).len(), reads, "no record is left to look for");
+    }
+
+    #[test]
+    fn two_posters_of_one_end_post_the_verdict_once() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        world(&s, vec![]);
+        prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        // the first poster's verdict POST waits until the test lets it go
+        world(
+            &s,
+            vec![
+                json!({"args": ["api", REVIEWS], "has": ["event=COMMENT"], "stdout": "9002\n", "until": "go"}),
+            ],
+        );
+        let file = note(&s, "Nothing outstanding.");
+        let end = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_ANSWER_MS", "300")],
+            "",
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "301",
+                "--head",
+                "h301",
+                "--verdict",
+                "comment",
+                "--note",
+                &file,
+            ],
+        );
+        assert_eq!(end.code, 0, "{}", end.err);
+        assert!(common::wait(
+            || !with(&calls(&s), "event=COMMENT").is_empty()
+        ));
+        // a second poster comes while the first posts: it does nothing
+        let second = prw(&s, "s1", &["review", "finish", "orders", "301"]);
+        assert_eq!(second.code, 0, "{}", second.err);
+        std::fs::write(s.root().join("go"), "").unwrap();
+        assert!(common::wait(|| prw(
+            &s,
+            "s3",
+            &["review", "status", "orders", "301"]
+        )
+        .out
+        .contains("reviewed h301")));
+        assert_eq!(
+            with(&calls(&s), "event=COMMENT").len(),
+            1,
+            "{:?}",
+            calls(&s)
+        );
+    }
+
+    #[test]
+    fn an_end_that_failed_after_its_verdict_posts_only_the_note_and_the_mark() {
+        let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
+            "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+        );
+        world(&s, vec![]);
+        prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        // the approval goes up, the triage note is refused
+        world(
+            &s,
+            vec![
+                json!({"args": ["api", "repos/acme/orders/issues/301/comments"], "stdout": "", "stderr": "422 no", "code": 1}),
+            ],
+        );
+        let file = note(&s, "Nothing outstanding.");
+        let words = [
+            "review",
+            "end-pass",
+            "orders",
+            "301",
+            "--head",
+            "h301",
+            "--verdict",
+            "approve",
+            "--note",
+            &file,
+        ];
+        let end = prw(&s, "s1", &words);
+        assert!(refused(&end).contains("422"), "{}{}", end.out, end.err);
+        let status = prw(&s, "s3", &["review", "status", "orders", "301"]).out;
+        assert!(!status.contains("reviewed h301"), "{status}");
+        // GitHub is back and the session ends again: no second lock-off, and the note and the mark go
+        world(&s, vec![]);
+        let again = prw(&s, "s1", &words);
+        assert_eq!(again.code, 0, "{}", again.err);
+        let all = calls(&s);
+        assert_eq!(with(&all, "reviews/9001/dismissals").len(), 1, "{all:?}");
+        assert_eq!(with(&all, "issues/301/comments").len(), 2, "{all:?}");
+        assert_eq!(with(&all, "event=APPROVE").len(), 1, "{all:?}");
+        assert!(prw(&s, "s3", &["review", "status", "orders", "301"])
+            .out
+            .contains("reviewed h301"));
+    }
+
+    #[test]
+    fn a_new_ask_after_a_failed_end_posts_its_own_verdict() {
+        let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
+            "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+        );
+        world(&s, vec![]);
+        prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        world(
+            &s,
+            vec![
+                json!({"args": ["api", "repos/acme/orders/issues/301/comments"], "stdout": "", "stderr": "422 no", "code": 1}),
+            ],
+        );
+        let file = note(&s, "Nothing outstanding.");
+        let first = [
+            "review",
+            "end-pass",
+            "orders",
+            "301",
+            "--head",
+            "h301",
+            "--verdict",
+            "approve",
+            "--note",
+            &file,
+        ];
+        assert!(refused(&prw(&s, "s1", &first)).contains("422"));
+        // the session ends again, now with a comment: its verdict goes up, the approval's receipt does not count
+        world(&s, vec![]);
+        let second = [
+            "review",
+            "end-pass",
+            "orders",
+            "301",
+            "--head",
+            "h301",
+            "--verdict",
+            "comment",
+            "--note",
+            &file,
+        ];
+        let again = prw(&s, "s1", &second);
+        assert_eq!(again.code, 0, "{}", again.err);
+        assert_eq!(
+            with(&calls(&s), "event=COMMENT").len(),
+            1,
+            "{:?}",
+            calls(&s)
+        );
+    }
+
+    #[test]
+    fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        world(&s, vec![]);
+        prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        world(
+            &s,
+            vec![
+                json!({"args": ["api", REVIEWS], "has": ["event=COMMENT"], "stdout": "9002\n", "sleep_ms": 3000}),
+                answer(
+                    &["api", &format!("{REVIEWS}?per_page=100")],
+                    &[],
+                    json!([{"id": 9002, "user": {"login": "me"}, "state": "COMMENTED", "commit_id": "h301",
+                            "body": "**Triage: head `h301`.** Nothing outstanding.\n\nFine."}])
+                    .to_string(),
+                ),
+            ],
+        );
+        let file = note(&s, "Fine.");
+        let end = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_GH_LIMIT_MS", "300")],
+            "",
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "301",
+                "--head",
+                "h301",
+                "--verdict",
+                "comment",
+                "--note",
+                &file,
+            ],
+        );
+        assert_eq!(end.code, 0, "{}", end.err);
+        assert!(prw(&s, "s3", &["review", "status", "orders", "301"])
+            .out
+            .contains("reviewed h301"));
+        assert_eq!(
+            with(&calls(&s), "event=COMMENT").len(),
+            1,
+            "{:?}",
+            calls(&s)
+        );
+    }
+
+    #[test]
+    fn a_deleted_old_triage_note_does_not_fail_the_end() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        world(&s, vec![]);
+        prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        let file = note(&s, "First.");
+        let words = [
+            "review",
+            "end-pass",
+            "orders",
+            "301",
+            "--head",
+            "h301",
+            "--verdict",
+            "comment",
+            "--note",
+            &file,
+        ];
+        // the first end's triage is the comment review 9002
+        one_line(&prw(&s, "s1", &words));
+        // a person deleted that review by hand (its read says 404); the next triage is 9003
+        world(
+            &s,
+            vec![
+                json!({"args": ["api", &format!("{REVIEWS}/9002")], "stdout": "", "stderr": "HTTP 404: Not Found", "code": 1}),
+                answer(&["api", REVIEWS], &["event=COMMENT"], "9003\n".into()),
+            ],
+        );
+        one_line(&prw(
+            &s,
+            "s1",
+            &[
+                "review", "claim", "orders", "301", "--head", "h301", "--full",
+            ],
+        ));
+        let second = prw(&s, "s1", &words);
+        assert_eq!(second.code, 0, "{}", second.err);
+        assert!(prw(&s, "s3", &["review", "status", "orders", "301"])
+            .out
+            .contains("reviewed h301"));
     }
 
     #[test]
@@ -5599,6 +5917,7 @@ mod reviews_words {
         );
         refused(&end);
         world(&s, vec![]);
+        one_line(&prw(&s, "s1", &["review", "release", "orders", "301"]));
         one_line(&prw(
             &s,
             "s2",
@@ -7894,6 +8213,8 @@ mod leftovers_locks {
             ],
         );
         assert_eq!(end.code, 1, "{} {}", end.out, end.err);
+        // the claim stays with s1 after a failed end; s1 gives it up and GitHub still refuses, so the lock stays
+        assert_eq!(prw(&s, &["review", "release", "orders", "301"]).code, 1);
         assert!(
             open_errors(&s).is_empty(),
             "nothing in Errors before the one more try"

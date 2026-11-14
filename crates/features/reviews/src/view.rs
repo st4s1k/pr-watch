@@ -172,7 +172,7 @@ impl View {
         }
         let mut running: Vec<String> = Vec::new();
         let session_minutes = Settings::of(state_dir).session_minutes();
-        for (state, paused) in [("running", false), ("paused", true)] {
+        for (state, paused) in [("running", false), ("ending", false), ("paused", true)] {
             for key in ReviewPass::keys_in(ctx, state)? {
                 let since_secs =
                     door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);

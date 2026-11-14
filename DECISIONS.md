@@ -6960,6 +6960,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Was: an item with open needs stayed in the queue as "waits for" (Then 2026-10-27), and later held items kept for a
   reason in words. The maintainer: "the first in the chain to be built, that doesn't wait for anything, should be in
   the queue, other items in chain waiting, should be in Parked, or renamed to Waiting".
+  Then (2026-11-14): a clash with main on the tools lane is settled by a short session, as the other lanes do it. It parks only when that session fails. Why: seven tools items parked on a clash from 2026-11-07 to 2026-11-14, and no runner can check "rebase it by hand". The maintainer's pick through the dev chat in night mode, 09:24, the recommended pick of [add-builder-missing-2].
 - **"Groom the queue" means checking every queued item against the latest decisions; order is not grooming
   (2026-10-13, updated 2026-11-06).** An item that disagrees with a decision is merged into the item it belongs to,
   moved to later if it is valuable, or deleted (git keeps it), as in "Queued, parked, later, deleted". The order is
@@ -7526,6 +7527,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   no note; the window does it after each fetch (restart::rebuild). Was: any commit under src/ restarted the window.
   Why: the maintainer's pick, 12:04, after the note "Devboard updated: 1 change" for a commit that changed only the
   topics hook command.
+  Then (2026-11-14): the tools runner writes a part's commit subject itself, so the note and the Parts list name the part. Prompt step 6 stops telling the session how to write it. Why: "Part 1 of 4:" made the note print "×2", and the Parts list found no commit for parts 1 and 2. The maintainer's pick through the dev chat in night mode, 09:24, the recommended pick of [add-builder-missing-3]. The note keeps printing subjects.
 - **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
   with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
   is) and Read problems; the Watchdog row leaves the Runners card. It has a Builds row too, between Watchdog and Read:

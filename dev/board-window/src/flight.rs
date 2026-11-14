@@ -10,10 +10,9 @@ use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
 use crate::nosession::{action_why, flight_why};
 use crate::icons::Icon;
-use crate::parts::{cut, grid, pill, quiet, row};
+use crate::parts::{cut, grid, grid_least, pill, quiet, row};
 use crate::read::{holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
-use crate::reader::partsrow::PartsRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
@@ -65,7 +64,6 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
             action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, lane]));
         },
         |ui, b| {
-            let r = &b.read;
             if l.key == "tools" {
                 let by = match &l.flight {
                     Ok(InFlight::Item(Flight { by: Some(By::Hand), .. })) => "by hand",
@@ -82,7 +80,8 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                 // not "nothing runs": what runs is not known
                 (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), RED),
                 (_, Ok(InFlight::Item(f))) => {
-                    let pressed = item(ui, l.key, f, unit, &b.web, runner_session(r, l.key), f.vip);
+                    let session = runner_session(&b.read, l.key);
+                    let pressed = item(ui, b, l.key, f, unit, session, f.vip);
                     if pressed == Some(StageName::Check) {
                         if b.check_open(l.key) {
                             b.check = None; // a second press shuts it
@@ -151,52 +150,80 @@ fn this_build(f: &Flight, unit: Option<f64>) -> String {
     }
 }
 
+/// The Size row: the item's size as a pill, then its kind
+fn size_row(ui: &mut Ui, f: &Flight) {
+    row(ui, "Size", |ui| {
+        pill(ui, f.size.map_or("–", |s| s.word()), Tone::Plain, false);
+        ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(TEXT2));
+    });
+}
+
+/// The rows under Parts: the commit, where the build runs, what it cost
+fn rest_rows(ui: &mut Ui, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>) {
+    row(ui, "Commit", |ui| {
+        ui.add(Icon::Commit.image(16.0, TEXT3));
+        match commit(web, f.pushed.as_deref().unwrap_or("")) {
+            Some(url) => web_link(ui, &f.commit, &url),
+            None => {
+                ui.label(RichText::new(&f.commit).monospace().color(TEXT3));
+            }
+        }
+    });
+    if let Some(s) = session {
+        row(ui, "Runs on", |ui| match &s.runs_on {
+            Ok(on) => {
+                let words = on.words(Timestamp::now(), &TimeZone::system()); // cut at the card's edge: the hover says the whole row
+                let hover = match &on.review {
+                    Some((model, effort)) => format!("{words}\nThe review after this build runs on {model} at {effort}."),
+                    None => words.clone(),
+                };
+                ui.add(egui::Label::new(RichText::new(words).color(TEXT3)).truncate()).on_hover_text(hover);
+            }
+            Err(why) => {
+                ui.label(RichText::new("source unknown").color(RED)).on_hover_text(why);
+            }
+        });
+    }
+    row(ui, "This build", |ui| {
+        ui.label(RichText::new(this_build(f, unit)).color(TEXT3));
+    });
+}
+
 /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
 /// `session` is the runner's session that builds it, whose row says where it runs and on which model; a `vip` item has a VIP
 /// pill right of its title and a violet bar; gives the stage whose name was pressed (the Check, once it has a log)
-fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>, vip: bool) -> Option<StageName> {
+fn item(ui: &mut Ui, b: &mut Board, key: &str, f: &Flight, unit: Option<f64>, session: Option<RunnerSession>, vip: bool) -> Option<StageName> {
+    let web = b.web.clone();
+    let web = web.as_str();
     ui.horizontal_wrapped(|ui| {
         ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
         if vip {
             pill(ui, "VIP", Tone::Vip, false);
         }
     });
-    grid(ui, &format!("{key} item facts"), 2, |ui| {
-        row(ui, "Size", |ui| {
-            pill(ui, f.size.map_or("–", |s| s.word()), Tone::Plain, false);
-            ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(TEXT2));
-        });
-        if let Some(p) = &f.parts {
-            row(ui, "Parts", |ui| parts_row(ui, p, web));
-        }
-        row(ui, "Commit", |ui| {
-            ui.add(Icon::Commit.image(16.0, TEXT3));
-            match commit(web, f.pushed.as_deref().unwrap_or("")) {
-                Some(url) => web_link(ui, &f.commit, &url),
-                None => {
-                    ui.label(RichText::new(&f.commit).monospace().color(TEXT3));
-                }
-            }
-        });
-        if let Some(s) = session {
-            row(ui, "Runs on", |ui| match &s.runs_on {
-                Ok(on) => {
-                    let words = on.words(Timestamp::now(), &TimeZone::system()); // cut at the card's edge: the hover says the whole row
-                    let hover = match &on.review {
-                        Some((model, effort)) => format!("{words}\nThe review after this build runs on {model} at {effort}."),
-                        None => words.clone(),
-                    };
-                    ui.add(egui::Label::new(RichText::new(words).color(TEXT3)).truncate()).on_hover_text(hover);
-                }
-                Err(why) => {
-                    ui.label(RichText::new("source unknown").color(RED)).on_hover_text(why);
-                }
+    let labels = width(ui.ctx(), "This build", regular(BODY)); // both grids keep their names this wide, so they line up
+    let id = format!("{key} item facts");
+    match &f.parts {
+        None => grid_least(ui, &id, 2, labels, |ui| {
+            size_row(ui, f);
+            rest_rows(ui, f, unit, web, session);
+        }),
+        Some(p) => {
+            // the Parts block is a fold with a table: it stands between two grids, not in a cell
+            grid_least(ui, &id, 2, labels, |ui| size_row(ui, f));
+            ui.horizontal_top(|ui| {
+                // the name stands in the grids' name column, the fold in their value column
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let name = egui::vec2(labels + 12.0, crate::cards::TITLE_HIGH);
+                ui.allocate_ui_with_layout(name, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.set_min_size(name);
+                    ui.label(RichText::new("Parts").color(TEXT2));
+                });
+                ui.vertical(|ui| crate::partslist::parts(ui, b, p, web));
             });
+            grid_least(ui, &format!("{id} more"), 2, labels, |ui| rest_rows(ui, f, unit, web, session));
         }
-        row(ui, "This build", |ui| {
-            ui.label(RichText::new(this_build(f, unit)).color(TEXT3));
-        });
-    });
+    }
     ui.add(egui::ProgressBar::new(progress(&f.stages)).desired_height(4.0).fill(if vip { VIOLET } else { GREEN }));
     let mut pressed = None;
     if f.stages.is_empty() {
@@ -250,26 +277,6 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
         }
     });
     pressed
-}
-
-/// The Parts row of an item built in parts: the part in hand, then its last push today, that push's commit a
-/// link as on the Commit row, and today's pushes
-fn parts_row(ui: &mut Ui, p: &PartsRow, web: &str) {
-    let (head, before, after) = p.words();
-    let said = |ui: &mut Ui, words: &str| {
-        if !words.is_empty() {
-            ui.label(RichText::new(words.trim_start()).color(TEXT3));
-        }
-    };
-    ui.label(RichText::new(head).font(semibold(BODY)).color(TEXT));
-    said(ui, &before);
-    if let Some((_, sha)) = &p.last_push {
-        match commit(web, sha) {
-            Some(url) => web_link(ui, sha, &url),
-            None => said(ui, sha),
-        }
-    }
-    said(ui, &after);
 }
 
 /// A stage's mark and its colour: done a green check, running a spinner (amber when stuck), waiting a grey dashed circle, failed

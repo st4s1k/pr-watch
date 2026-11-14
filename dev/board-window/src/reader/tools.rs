@@ -215,6 +215,10 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Error
     let began = r.since.map_or(String::new(), hm);
     let (size, kind) = (r.size.map_or("", Size::word), r.kind.as_ref().map_or("", Kind::word));
     let file = queued(kept, tools, &r.item);
+    let where_at = partsrow::Where { repo: &tools.join(".."), plans: &tools.join("state/plans"), lane: "tools" };
+    // pushed (Merge on): the text calls the part built, and the next one is not in hand until its build starts
+    let in_hand = if matches!(r.stage, StageName::Build | StageName::Check) { began.as_str() } else { "" };
+    let parts = file.as_ref().and_then(|(id, md)| partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now));
     Ok(InFlight::Item(Flight {
         item: r.item.clone(),
         commit: String::new(),
@@ -229,7 +233,7 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Error
         release_eta: String::new(),
         vip: file.as_ref().is_some_and(|(id, _)| vipneeds::lifted(kept, tools).contains(id)), // by its id in dev/queue/tools
         check_logs: Some(r.branch.trim_start_matches("tools/")).filter(|b| !b.is_empty()).map(|b| ("check".to_string(), format!("sessions/tools-check-{b}.log"))).into_iter().collect(),
-        parts: file.as_ref().and_then(|(_, md)| partsrow::read(md, &r.item, lines, now)),
+        parts,
         step: last_step(r, sessions, stop),
     }))
 }

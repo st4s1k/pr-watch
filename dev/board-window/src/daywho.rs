@@ -1,6 +1,6 @@
 // Who used the week, split for the Day view (the maintainer, 2026-10-21, to mockups/usage-modes panels 6, 7 and 11: "all
-// looks good"): the builds', PR Watch's and your sessions' use as three bands, bottom to top, each at its level of the
-// week, filled from 0 %; and each hour of the day by who, counted by its climbs. Your sessions are the rest: all use less the builds' and PR Watch's, never
+// looks good"): the builds', PR Watch's and your sessions' use as three bands, bottom to top, the area under the line split by each one's share of the
+// week level (the part over the floor); and each hour of the day by who, counted by its climbs. Your sessions are the rest: all use less the builds' and PR Watch's, never
 // under 0. As the terminal board's daybands.ts (gone with it).
 use crate::gate::At;
 use crate::paths::height_at;
@@ -87,9 +87,10 @@ pub fn allowed_day(used: f64, from: f64, to: f64) -> f64 {
     (100.0 - used) / ((100.0 - from) / (to - from))
 }
 
-/// The day from `from` to `to`: the bands (levels of the week, less the level at `from`: builds, then PR Watch on top of
+/// The day from `from` to `to`: the bands (heights from the level at `from`: all use is its line, and what shows of it,
+/// the part over the chart's `floor`, is split by each one's share of the week level: builds, then PR Watch on top of
 /// them, then all use), each hour's use by who (and all), the day's total and its most in an hour by who. Null without PR Watch's course
-pub fn day_who(s: &WeekSeries, from: f64, to: f64) -> Value {
+pub fn day_who(s: &WeekSeries, from: f64, to: f64, floor: f64) -> Value {
     if s.prwatch.is_empty() {
         return Value::Null;
     }
@@ -108,12 +109,14 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64) -> Value {
         xs.push(to);
     }
     let start = w.at(from, false).all;
+    // a band's top: the visible area (over the floor) under the line, by the band's share of the week level
     let band = |top: &dyn Fn(f64, f64, f64) -> f64| -> Vec<At> {
         xs.iter()
             .enumerate()
             .map(|(i, &x)| {
                 let r = w.at(x, i > 0 && x == xs[i - 1]);
-                [x, top(r.builds, r.prwatch, r.all) - start]
+                let share = if r.all > 0.0 { top(r.builds, r.prwatch, r.all) / r.all } else { 1.0 };
+                [x, floor + (r.all - start - floor) * share]
             })
             .collect()
     };

@@ -17,6 +17,8 @@ use std::time::Instant;
 
 /// The step `cargo` names when the program is not there
 pub const CARGO_MISSING: &str = "cargo missing";
+/// What nextest prints when a signal stops the run: the tests then running did not fail, the rest never ran
+const STOPPED: &str = "Cancelling due to signal";
 const JOBS: &str = "4"; // the rerun's tests at once
 const FREE: [(&str, &[&str]); 2] = [("fmt", &["fmt", "--check"]), ("clippy", &["clippy", "--all-targets", "--", "-D", "warnings"])];
 /// The test steps, under the lock; nextest runs no doctests; --no-fail-fast: a failure never leaves tests unrun
@@ -185,6 +187,7 @@ fn rerun_alone(root: &Path, tests: &[String], log: &Path, cargo: &Path) -> Vec<S
 /// One step into the log, with its clock time and how long it took: the step and the tests nextest named when it failed
 fn step(root: &Path, log: &Path, cargo: &Path, name: &str, args: &[&str]) -> Vec<String> {
     add(log, &format!("$ cargo {} ({})\n", args.join(" "), jiff::Zoned::now().strftime("%H:%M:%S")));
+    let before = fs::metadata(log).map_or(0, |m| m.len() as usize);
     let began = Instant::now();
     let (status, why) = run(cargo, args, root, log, false);
     add(log, &format!("{}\n", took((began.elapsed().as_millis() as f64 / 1000.0).round() as u64)));
@@ -194,14 +197,31 @@ fn step(root: &Path, log: &Path, cargo: &Path, name: &str, args: &[&str]) -> Vec
     if status == 0 {
         return vec![];
     }
-    std::iter::once(name.to_string()).chain(failed_tests(&fs::read_to_string(log).unwrap_or_default())).collect()
+    let all = fs::read_to_string(log).unwrap_or_default();
+    let part = all.get(before..).unwrap_or(&all);
+    if stopped(part) {
+        return vec![name.to_string(), STOPPED.to_string()];
+    }
+    std::iter::once(name.to_string()).chain(failed_tests(part)).collect()
+}
+
+/// Whether a signal stopped the run whose output is `part`
+fn stopped(part: &str) -> bool {
+    part.contains(STOPPED)
 }
 
 /// The first of `steps` that fails. Failed tests rerun alone once; those that pass then are flakes, and the step passes when
-/// none fails twice
+/// none fails twice. A run a signal stopped (tests never ran, none failed) runs again whole, no flakes named; stopped twice,
+/// the step fails alone (the log says why)
 fn first_failing(root: &Path, log: &Path, cargo: &Path, steps: &[(&str, &[&str])], on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
     for (name, args) in steps {
         let mut bad = step(root, log, cargo, name, args);
+        if bad.get(1).is_some_and(|t| t == STOPPED) {
+            bad = step(root, log, cargo, name, args);
+            if bad.get(1).is_some_and(|t| t == STOPPED) {
+                return vec![name.to_string()];
+            }
+        }
         if bad.len() > 1 && bad[0] == "test" {
             let still = rerun_alone(root, &bad[1..], log, cargo);
             let flakes: Vec<String> = bad[1..].iter().filter(|t| !still.contains(t)).cloned().collect();

@@ -10,6 +10,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("stash", "git stash without a message, and stash pop: the stash is shared by every worktree and session"),
     ("stdin-script", "a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the shell line: use a heredoc or a file"),
     ("pkill-self", "pkill/pgrep -f with a pattern that matches its own command line: it kills the calling shell"),
+    ("pkill-wide", "pkill -f with a pattern that names no absolute folder: it ends what other sessions and the runners run"),
     ("airport", "networksetup -getairportnetwork says Wi-Fi is off on working Wi-Fi: use the curl check"),
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
     ("queue-edit", "an edit to a file under dev/queue/ is lost: use prw-dev run queuedir replace, replace-part or drop-part, or queue-add"),
@@ -69,7 +70,8 @@ fn bash(cmd: &str) -> Option<String> {
         let first = words.iter().find(|w| !w.contains('='))?.as_str();
         match first {
             "git" => stash(words),
-            "pkill" | "pgrep" => pkill_self(words, cmd),
+            "pkill" => pkill_self(words, cmd).or_else(|| pkill_wide(words)),
+            "pgrep" => pkill_self(words, cmd),
             _ => None,
         }
     })
@@ -141,7 +143,21 @@ fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
         Err(_) => cmd.contains(pattern.as_str()),
     };
     hit.then(|| {
-        "pkill-self: the pattern matches this command's own text, so it kills the calling shell. Write one letter in brackets, `pkill -f '[p]rw-dev'` or `kill $(cat dev/state/prw-dev.pid)`.".into()
+        "pkill-self: the pattern matches this command's own text, so it kills the calling shell. Write one letter in brackets, `kill $(cat dev/state/prw-dev.pid)`.".into()
+    })
+}
+
+// `pkill -f <pattern>`: refused when the pattern names no absolute folder (it ends other sessions' and the runners' processes)
+fn pkill_wide(words: &[String]) -> Option<String> {
+    let has_f = words.iter().skip(1).any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
+    if !has_f {
+        return None;
+    }
+    let pattern: String = words.iter().skip(1).find(|w| !w.starts_with('-'))?.chars().filter(|c| !matches!(c, '[' | ']')).collect();
+    let home = std::env::var("HOME").unwrap_or_default();
+    let named = pattern.starts_with('/') || (!home.is_empty() && pattern.contains(&format!("{home}/")));
+    (!named).then(|| {
+        "pkill-wide: the pattern can end other sessions' and the runners' processes (2026-11-14 it stopped a full suite). Name your own folder in it, `pkill -f '<your folder>/[t]arget'`, or `kill <pid>` of what you started.".into()
     })
 }
 

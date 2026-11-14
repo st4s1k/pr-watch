@@ -7,7 +7,9 @@ use crate::parts::{cut, pill};
 use crate::rowmenu::{own_tip, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
 use crate::widths::width;
-use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
+use crate::partslist::NO_TITLE;
+use crate::reader::parts::PartMark;
+use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, GREEN, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText, Sense, Ui, UiBuilder,
@@ -76,17 +78,41 @@ fn note(ui: &mut Ui, r: &Row, faded: bool) {
     }
 }
 
+/// A title's colour: plain text; a part still to come is quieter, and a part with no title quieter still
+fn title_ink(words: &str, r: &Row) -> Color32 {
+    match r.mark {
+        _ if words == NO_TITLE => TEXT3,
+        Some(PartMark::ToCome) => TEXT2,
+        _ => TEXT,
+    }
+}
+
+/// A part's mark, then its number: a green check when built, a turning arc when in hand, a grey dashed circle to come
+fn part_mark(ui: &mut Ui, number: &str, r: &Row, faded: bool) {
+    match r.mark {
+        Some(PartMark::Done) => {
+            ui.add(Icon::Check.image(16.0, fade(GREEN, faded)));
+        }
+        Some(PartMark::Hand) => crate::spin::spinner(ui, 13.0, Tone::Accent.colour()),
+        _ => {
+            ui.add(Icon::Pending.image(16.0, fade(TEXT3, faded)));
+        }
+    }
+    ui.label(RichText::new(number).color(fade(TEXT3, faded)));
+}
+
 /// The title cut to the room less the note's, then the note. Says whether the title was cut
 fn titled(ui: &mut Ui, words: &str, r: &Row, faded: bool) -> bool {
+    let ink = fade(title_ink(words, r), faded);
     if r.note.is_empty() {
-        return cut_here(ui, words, regular(BODY), fade(TEXT, faded));
+        return cut_here(ui, words, regular(BODY), ink);
     }
     let gap = 6.0;
     let room = ui.available_width() - gap - width(ui.ctx(), &r.note, regular(SMALL));
     let line = Layout::left_to_right(Align::Center);
     let was_cut = ui
         .allocate_ui_with_layout(vec2(room.max(20.0), ui.available_height()), line, |ui| {
-            cut_here(ui, words, regular(BODY), fade(TEXT, faded))
+            cut_here(ui, words, regular(BODY), ink)
         })
         .inner;
     ui.add_space(gap - ui.spacing().item_spacing.x);
@@ -101,6 +127,11 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) -> 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(RichText::new(words).color(fade(TEXT3, faded)));
             });
+        }
+        Cell::Mark => part_mark(ui, words, r, faded),
+        Cell::Commit if !r.url.is_empty() && !words.is_empty() => crate::controls::web_link(ui, words, &r.url),
+        Cell::Commit => {
+            ui.add(Label::new(RichText::new(words).monospace().color(fade(TEXT3, faded))).truncate());
         }
         Cell::Title => {
             marks(ui, r);

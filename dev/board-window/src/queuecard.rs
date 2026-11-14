@@ -92,6 +92,7 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
                     PauseMark::None
                 },
                 release: left_out == Some(i),
+                ..Row::default()
             }
         })
         .collect();

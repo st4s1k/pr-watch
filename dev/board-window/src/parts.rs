@@ -207,7 +207,14 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
 /// "Off in all small grids"). A row is the cells the caller adds, then `ui.end_row()`; in the last cell, `fill` makes it
 /// as wide as what is left
 pub fn grid<R>(ui: &mut Ui, id: &str, columns: usize, rows: impl FnOnce(&mut Ui) -> R) -> R {
+    let least = ui.spacing().interact_size.x;
+    grid_least(ui, id, columns, least, rows)
+}
+
+/// A grid whose columns are at least `least` wide: two grids with a block between them keep their names in line
+pub fn grid_least<R>(ui: &mut Ui, id: &str, columns: usize, least: f32, rows: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Grid::new(id)
+        .min_col_width(least)
         .num_columns(columns) // the last one may then take what is left (`fill`)
         .spacing(vec2(12.0, 0.0))
         .min_row_height(CONTROL_HIGH)

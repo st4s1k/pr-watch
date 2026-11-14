@@ -4,12 +4,34 @@
 // one build is cut into more parts. Rust only.
 use super::items::{dots_off, is_id};
 use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::LazyLock;
+
+/// Where a part stands in the item's build: built, in hand now, or still to come
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartMark {
+    Done,
+    Hand,
+    ToCome,
+}
+
+/// One line of the Parts list: its number, its mark, when it was built ("MM-DD" from text, "MM-DD HH:MM" from git), its commit and its words
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PartLine {
+    pub n: u32,
+    pub mark: PartMark,
+    pub when: String,
+    pub commit: String,
+    pub words: String,
+}
 
 const NUMBERS: [&str; 12] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
 static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)(?:^|[^"“])\bBuilt in (\w+) parts\b"#).expect("a fixed pattern"));
 static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+) built\b").expect("a fixed pattern"));
+static BUILT_WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+) built(?: (\d{4})-(\d{2}-\d{2}))?[^:.]*: (.+)").expect("a fixed pattern"));
+static LIST_NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((\d+)\)").expect("a fixed pattern"));
 static NEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
 static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
 
@@ -155,6 +177,61 @@ pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     part_title(&head, n, total, &words)
 }
 
+/// The "(1) … ; (2) …" list after the TOTAL match: each part's title in order (1, 2, 3…), stopping at a break
+fn titles_of(own: &str) -> Vec<String> {
+    let Some(m) = TOTAL.find(own) else { return vec![] };
+    let after = &own[m.end()..];
+    let mut spans = vec![];
+    for c in LIST_NUM.captures_iter(after) {
+        let whole = c.get(0).expect("a match");
+        if c[1].parse::<usize>().ok() != Some(spans.len() + 1) {
+            break;
+        }
+        spans.push((whole.start(), whole.end()));
+    }
+    let trim = |s: &str| s.trim_matches(|c: char| c.is_whitespace() || c == ';' || c == '.').to_string();
+    spans
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, from))| match spans.get(i + 1) {
+            Some(&(to, _)) => trim(&after[from..to]),
+            None => {
+                let rest = &after[from..];
+                trim(&rest[..rest.find(". ").unwrap_or(rest.len())])
+            }
+        })
+        .collect()
+}
+
+/// An item's parts as lines for the Parts list; none when the text says it has no parts
+pub fn lines_of(md: &str) -> Vec<PartLine> {
+    let Some(parts) = parts_of(md) else { return vec![] };
+    let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
+    let titles = titles_of(&own);
+    let mut built_lines: HashMap<u32, (String, String)> = HashMap::new();
+    for c in BUILT_WORDS.captures_iter(md) {
+        if let Ok(n) = c[1].parse::<u32>() {
+            let when = c.get(3).map_or(String::new(), |m| m.as_str().to_string());
+            built_lines.insert(n, (when, words_of(&c[4])));
+        }
+    }
+    let count = parts.total.unwrap_or(0).max(parts.built + 1).max(titles.len() as u32);
+    (1..=count)
+        .map(|n| {
+            let title = titles.get((n - 1) as usize).cloned().unwrap_or_default();
+            if n <= parts.built {
+                let (when, said) = built_lines.remove(&n).unwrap_or_default();
+                let words = if said.is_empty() { title } else { said };
+                PartLine { n, mark: PartMark::Done, when, commit: String::new(), words }
+            } else if n == parts.built + 1 {
+                PartLine { n, mark: PartMark::Hand, when: String::new(), commit: String::new(), words: title }
+            } else {
+                PartLine { n, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: title }
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::vipneeds::lifted_of;
@@ -210,5 +287,35 @@ mod tests {
         assert_eq!(need_of("x#5"), ("x", Some(5)));
         assert_eq!(need_of("x"), ("x", None));
         assert!(is_need("x#5") && is_need("x-1") && !is_need("x#05") && !is_need("x#0") && !is_need("x#") && !is_need("#5"));
+    }
+
+    #[test]
+    fn the_lines_read_done_hand_and_to_come() {
+        let md = "Built in 3 parts: (1) the oak; (2) the elm; (3) the ash.\n\
+            Part 1 built 2026-10-27: the oak legs.\n\
+            Part 4, first slice built 2026-10-30: ignored.\n";
+        assert_eq!(
+            lines_of(md),
+            vec![
+                PartLine { n: 1, mark: PartMark::Done, when: "10-27".into(), commit: String::new(), words: "the oak legs".into() },
+                PartLine { n: 2, mark: PartMark::Hand, when: String::new(), commit: String::new(), words: "the elm".into() },
+                PartLine { n: 3, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: "the ash".into() },
+            ]
+        );
+        assert!(lines_of("Why: a plain item with no parts.\n").is_empty());
+    }
+
+    #[test]
+    fn a_part_with_no_title_has_empty_words() {
+        let md = "Built in 4 parts:\n(1) the oak; (2) the elm.\nWhy: the rest has no numbered titles.\n";
+        assert_eq!(
+            lines_of(md),
+            vec![
+                PartLine { n: 1, mark: PartMark::Hand, when: String::new(), commit: String::new(), words: "the oak".into() },
+                PartLine { n: 2, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: "the elm".into() },
+                PartLine { n: 3, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: String::new() },
+                PartLine { n: 4, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: String::new() },
+            ]
+        );
     }
 }

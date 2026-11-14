@@ -1,13 +1,13 @@
 //! The open adapter: a file or a folder shown with the system's own opener (`open` on macOS, `start` on Windows,
 //! `xdg-open` on Linux). `PRW_OPEN_LOG` is the stand-in for tests on every system: each call is one JSON line in that
-//! file, `{"what": "open" | "reveal", "path": ...}`.
+//! file, `{"what": "open" | "reveal" | "app", "path": ...}`.
 #![allow(clippy::disallowed_methods)] // core owns the outside world
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::error::Error;
 
@@ -21,11 +21,89 @@ pub fn reveal(path: &Path) -> Result<(), Error> {
     run("reveal", path)
 }
 
-fn run(what: &str, target: &Path) -> Result<(), Error> {
-    if let Some(log) = std::env::var_os("PRW_OPEN_LOG") {
-        let line = json!({"what": what, "path": target});
+/// Whether the app's window shows when it opens again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Window {
+    Shown,
+    Hidden,
+}
+
+impl Window {
+    pub fn word(self) -> &'static str {
+        match self {
+            Window::Shown => "shown",
+            Window::Hidden => "hidden",
+        }
+    }
+
+    pub fn from_word(word: &str) -> Option<Self> {
+        match word {
+            "shown" => Some(Window::Shown),
+            "hidden" => Some(Window::Hidden),
+            _ => None,
+        }
+    }
+}
+
+/// Open the app `bundle` in the background, its window `window`. macOS waits for `open`; elsewhere the app starts
+/// detached.
+pub fn app(bundle: &Path, window: Window) -> Result<(), Error> {
+    if let Some(done) = logged(json!({"what": "app", "path": bundle, "window": window.word()})) {
+        return done;
+    }
+    start_app(bundle, window)
+}
+
+/// The test stand-in: the call as one line of `PRW_OPEN_LOG`; None when no log is set.
+fn logged(line: Value) -> Option<Result<(), Error>> {
+    let log = std::env::var_os("PRW_OPEN_LOG")?;
+    let write = || -> Result<(), Error> {
         let mut file = OpenOptions::new().create(true).append(true).open(log)?;
-        return Ok(file.write_all(format!("{line}\n").as_bytes())?);
+        Ok(file.write_all(format!("{line}\n").as_bytes())?)
+    };
+    Some(write())
+}
+
+#[cfg(target_os = "macos")]
+fn start_app(bundle: &Path, window: Window) -> Result<(), Error> {
+    let status = Command::new("open")
+        .arg("-g")
+        .arg(bundle)
+        .args(["--args", "--relaunched", window.word()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(Error::OpenerNotStarted)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::OpenerFailed(bundle.to_path_buf()))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn start_app(bundle: &Path, window: Window) -> Result<(), Error> {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/C", "start", ""]).arg(bundle);
+        command
+    } else {
+        Command::new(bundle)
+    };
+    command
+        .args(["--relaunched", window.word()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    command.spawn().map(|_| ()).map_err(Error::OpenerNotStarted)
+}
+
+fn run(what: &str, target: &Path) -> Result<(), Error> {
+    if let Some(done) = logged(json!({"what": what, "path": target})) {
+        return done;
     }
     let mut command = system(what == "reveal", target);
     let status = command

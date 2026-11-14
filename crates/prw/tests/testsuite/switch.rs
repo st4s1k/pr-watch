@@ -417,7 +417,7 @@ mod switch_app {
         );
         for arguments in [
             r#"home + "/bin/prw""#,
-            r#"["serve"]"#,
+            r#"["serve", "--app"]"#,
             r#"["quit"]"#,
             r#"["reopen"]"#,
             r#"["report", "\(message). \(hint)", "--detail", detail]"#,

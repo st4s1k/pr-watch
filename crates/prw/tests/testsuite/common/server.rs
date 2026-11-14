@@ -290,4 +290,15 @@ impl Server {
             body: Vec::new(),
         }
     }
+
+    /// The app's own event stream (`app=1`), open until the returned connection is dropped.
+    pub fn app_stream(&self) -> TcpStream {
+        let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
+        let text = format!(
+            "GET /api/stream?app=1&t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
+            self.token, self.port
+        );
+        stream.write_all(text.as_bytes()).unwrap();
+        stream
+    }
 }

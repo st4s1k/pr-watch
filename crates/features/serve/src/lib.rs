@@ -3,6 +3,7 @@
 mod action;
 mod address;
 mod app;
+mod appwatch;
 mod asked;
 mod cards;
 mod chatroutes;

@@ -11,7 +11,7 @@ use crate::prkey::NotAKey;
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 53] = [
+const VALUED: [&str; 54] = [
     "--after",
     "--again",
     "--base",
@@ -44,6 +44,7 @@ const VALUED: [&str; 53] = [
     "--pr",
     "--project",
     "--recommended",
+    "--reopen",
     "--relates",
     "--reply",
     "--reply-to",
@@ -66,7 +67,8 @@ const VALUED: [&str; 53] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 32] = [
+const PLAIN: [&str; 33] = [
+    "--app",
     "--none",
     "--drop",
     // parsed only so the old `prw reply --description` and `--no-code` get their one-line refusal

@@ -10,6 +10,7 @@ use futures_util::stream::{self, Stream};
 use tokio::sync::{broadcast, watch};
 
 use crate::app::Shared;
+use crate::appwatch::AppHold;
 use crate::dataversion::DataVersion;
 use crate::slices::{self, Sent};
 
@@ -52,21 +53,23 @@ pub async fn watch_db(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
     }
 }
 
-/// The page's stream: the events as they come, a comment line every 15 s, until the other end goes away or `stop`.
+/// The page's stream: the events as they come, a comment line every 15 s, until the other end goes away or `stop`. The app's stream
+/// (`app=1`) keeps its `hold` while it is open.
 pub fn serve(
     hub: &broadcast::Sender<String>,
     stop: watch::Receiver<bool>,
+    hold: Option<AppHold>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let first = stream::once(async { Ok(Event::default().retry(RETRY).comment("open")) });
     let events = stream::unfold(
-        (hub.subscribe(), stop),
-        |(mut events, mut stop)| async move {
+        (hub.subscribe(), stop, hold),
+        |(mut events, mut stop, hold)| async move {
             tokio::select! {
                 _ = stop.changed() => None,
                 heard = events.recv() => match heard {
-                    Ok(data) => Some((Ok(Event::default().data(data)), (events, stop))),
+                    Ok(data) => Some((Ok(Event::default().data(data)), (events, stop, hold))),
                     // a page that read nothing for a while reads everything once back
-                    Err(broadcast::error::RecvError::Lagged(_)) => Some((Ok(Event::default().data(CARDS)), (events, stop))),
+                    Err(broadcast::error::RecvError::Lagged(_)) => Some((Ok(Event::default().data(CARDS)), (events, stop, hold))),
                     Err(broadcast::error::RecvError::Closed) => None,
                 },
             }

@@ -45,14 +45,18 @@ pub fn of(lane: &str, sessions: &[RunnerSession], lines: &[String], table: &[Pro
     Some(Building { item: start_item(start), minutes: s.minutes, seconds, ran, stage, label: s.label.clone(), pid: s.pid.clone(), cost: s.cost.clone(), note: String::new() })
 }
 
+/// The index of the runner's last "start:" line in `lines` while no line after it ends it (a build session result, a park, a stop,
+/// no progress, a push): the item is being built. One judge for the card and for queuedir
+pub fn open_start(lines: &[String]) -> Option<usize> {
+    let at = lines.iter().rposition(|l| l.contains(" start: "))?;
+    let ends = |l: &String| ["build session:", "plan session:", "  parked", "stopp", "no progress", "pushed "].iter().any(|w| l.contains(w));
+    if lines[at + 1..].iter().any(ends) { None } else { Some(at) }
+}
+
 /// A build with no session to see (the Refactor runner's builds, found in no tmux tree): the item of the runner's last "start:" line
 /// while no line after it ends it (a build session result, a park, a stop, no progress). Only for a runner that is alive
 pub fn started(lines: &[String], now: Timestamp) -> Option<Building> {
-    let at = lines.iter().rposition(|l| l.contains(" start: "))?;
-    let ends = |l: &String| ["build session:", "plan session:", "  parked", "stopp", "no progress", "pushed "].iter().any(|w| l.contains(w));
-    if lines[at + 1..].iter().any(ends) {
-        return None;
-    }
+    let at = open_start(lines)?;
     let ran = stamp_at(&lines[at]).map_or(0, |t| u64::try_from(now.as_second() - t.as_second()).unwrap_or(0) / 60);
     Some(Building { item: start_item(&lines[at]), minutes: ran, seconds: ran * 60, ran, stage: Session::Build, label: "build".into(), pid: String::new(), cost: Err("no session seen".into()), note: String::new() })
 }

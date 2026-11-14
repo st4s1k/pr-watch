@@ -1,9 +1,11 @@
 {#- An opened My PRs card's Not ready fold as `minefold` works it out: one row per thing that is not green, the green
     line, the heads-up lines and the fold of optional checks. Each row is written as readyFold.html (dashboard/ui/readyfold/)
-    writes it for the tour's sample: keep both alike. What a row opens to is empty (`data-mobody-kind`, `data-mobody-id`):
-    the page fills it (readyfold.fill). A part of the fold carries `data-mine-part`, the name prw keeps its state by. The
-    Ask › button is askRow.html's, a session's link sessionlink.text's. "You" gets its move for a tooltip from the page
+    writes it for the tour's sample: keep both alike. A finding row, a comment row and the call row open to what
+    `mineopens` works out (`row.opens`, mine_body.html); the other rows open to nothing here (`data-mobody-kind`,
+    `data-mobody-id`): the page fills them (readyfold.fill). A part of the fold carries `data-mine-part`, the name prw
+    keeps its state by. The Ask › button is askRow.html's. "You" gets its move for a tooltip from the page
     (`data-fold-you`). -#}
+{%- import "mine_body.html" as body -%}
 {%- macro caret(open) -%}<span class="fcaret{% if open %} on{% endif %}" aria-hidden="true"></span>{%- endmacro -%}
 {%- macro askbtn(ask) -%}<button type="button" class="askrow " data-askid="{{ ask.id }}" data-askhead="{{ ask.head }}" data-askwords="{{ ask.words }}">Ask ›</button>{%- endmacro -%}
 {%- macro words(line) -%}
@@ -22,7 +24,7 @@
 {%- elif owner.kind == "you" -%}
 <span class="mostate rfwho" title="{{ owner.said }}" data-fold-you>{{ askbtn(owner.ask) }}You</span>
 {%- elif owner.kind == "session" -%}
-<span class="mostate rfwho" title="{{ owner.said }}"><button type="button" class="seslink" data-session-view="{{ owner.id }}" title="See its screen, view only"><svg class="slmk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M4.6 6.4 6.8 8.2 4.6 10M8.4 10.4h3"/></svg><span class="slname">{{ owner.name }}</span>{% if owner.live %}<span class="sllive"> · {{ owner.live }}</span>{% endif %}</button></span>
+<span class="mostate rfwho" title="{{ owner.said }}">{{ body.session(owner.id, owner.name, owner.live) }}</span>
 {%- elif owner.kind == "soft" -%}
 <span class="mostate">not required</span>
 {%- else -%}
@@ -40,7 +42,7 @@
 {%- if row.existing %}<span class="monew">Already there</span>{% endif -%}
 </span>{{ owner(row.owner, key, local) }}
 {%- if row.body %}<button type="button" class="moopen" aria-expanded="{% if row.open %}true{% else %}false{% endif %}" aria-label="{{ row.ref }} {{ row.title }}">{{ caret(row.open) }}</button>{% else %}<span></span>{% endif -%}
-</div><div class="mobody" data-mobody-kind="{{ row.kind }}" data-mobody-id="{{ row.id }}"{% if not row.open %} hidden{% endif %}></div></div>
+</div><div class="mobody" data-mobody-kind="{{ row.kind }}" data-mobody-id="{{ row.id }}"{% if not row.open %} hidden{% endif %}>{% if row.opens %}{{ body.opens(row.opens, key, local) }}{% endif %}</div></div>
 {%- endmacro -%}
 {%- macro tail(fold, key, local) -%}
 {%- for head in fold.heads %}<p class="mrheads">Heads-up: {{ head }}</p>{% endfor -%}

@@ -44,7 +44,8 @@
          "head": "The retry never stops · retry.go:9",
          "words": "The retry never stops."
         }
-       }
+       },
+       "opens": null
       },
       {
        "id": "f2",
@@ -75,7 +76,8 @@
          "head": "A name is unclear · name.rs:3",
          "words": "A name is unclear."
         }
-       }
+       },
+       "opens": null
       }
      ],
      "green": "Comments, criteria: clear",
@@ -123,7 +125,8 @@
         "id": "API-7-api",
         "live": "",
         "said": "API-7"
-       }
+       },
+       "opens": null
       },
       {
        "id": "running-test running",
@@ -149,7 +152,8 @@
         "kind": "plain",
         "name": "GitHub",
         "said": "GitHub"
-       }
+       },
+       "opens": null
       }
      ],
      "green": "Review: clear",
@@ -205,7 +209,8 @@
         },
         "start": true,
         "holds": ""
-       }
+       },
+       "opens": null
       }
      ],
      "green": "",
@@ -261,7 +266,8 @@
         },
         "start": true,
         "holds": ""
-       }
+       },
+       "opens": null
       }
      ],
      "green": "",
@@ -312,7 +318,8 @@
          "head": "A name is unclear · name.rs:3",
          "words": "A name is unclear."
         }
-       }
+       },
+       "opens": null
       }
      ],
      "green": "Comments: clear",
@@ -344,7 +351,8 @@
         "part": "row check:lint",
         "owner": {
          "kind": "soft"
-        }
+        },
+        "opens": null
        }
       ]
      },
@@ -394,7 +402,8 @@
         "part": "row check:lint",
         "owner": {
          "kind": "soft"
-        }
+        },
+        "opens": null
        }
       ]
      },

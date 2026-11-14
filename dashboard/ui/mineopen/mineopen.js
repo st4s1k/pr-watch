@@ -7,8 +7,9 @@
 // focus or a tap), its title, "new", at the end where it is, its clock or what settled it, and the caret that opens
 // it. The Not ready fold (ui/readyfold/) draws the open ones with row(), its own right column in place of the state;
 // settled() is the Review's last fold: "Settled · 12" (every row), closed, opening to a heading per kind and a row
-// each. A row opens under itself (a click, or Enter on its caret) to the item in full (BODIES: ui/findings/ with the
-// change handed for it, ui/teamcomments/, a handed change, ui/ci/, ui/rebase/; a settled finding: SETTLED_BODIES),
+// each. A row opens under itself (a click, or Enter on its caret) to the item in full (prw draws an open finding's and an open
+// comment's: templates/mine_body.html; BODIES: a settled comment's, ui/teamcomments/, a handed change, ui/ci/,
+// ui/rebase/; a settled finding: SETTLED_BODIES),
 // kept as you left it; one that waits for your call starts open. Whether the card itself is open is prw's to say
 // (ui/mineband/), and so is whether a row of the Not ready fold is (its toggle sends the press: data-mine-part). bind() the rows and folds. The page's esc, ICON and mineState; a view gives
 // {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
@@ -17,7 +18,6 @@ const mineGroups = (() => {
   const opened = new Map();                             // "api#195 f1" → open: your click, kept through a redraw
   const folds = new Set();                              // the folds you opened: "also api#195", "settled api#195"
   const BODIES = {                                      // what a row opens to, by its kind: the whole item
-    finding: (pr, i) => findingsUi.one(pr, i.item) + asked(pr, i.item.id),
     comment: (pr, i, v) => teamUi.one(pr, i.item, v.when, ICON.robot, v),
     change: (pr, i, v) => handed(i.item, v),
     check: (pr, i, v) => ciUi.one(pr, i.item, v.when, ICON.robot),
@@ -120,7 +120,7 @@ const mineGroups = (() => {
     handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
       finding: "f2", at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
       done: {did: "renamed it", pushed: true}}]};
-  function open(pr) {                                   // the gallery's open findings, each opened to its handed change (the page's globals findingsUi.one reads are not here)
+  function open(pr) {                                   // the gallery's open findings, each opened to its handed change (prw draws the finding itself: templates/mine_body.html)
     return mineItems.open(pr).filter(i => i.kind === "finding").map(i => {
       opened.set(`${keyOf(pr)} ${i.id}`, true);
       return row(pr, i, {finding: () => asked(pr, i.item.id)}, view);

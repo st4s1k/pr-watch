@@ -3,9 +3,8 @@
 // code blocks, a diff as one line "staged diff · 2 files, +6 −0 · Show"; one past 6 lines folds with Show all
 // (foldUi). Newest last; past 3 the older ones fold behind words: "2 earlier replies". A finding whose last word is
 // your session's question says "waiting for the review's answer since 22:27", and why once late
-// (dashboard/threadcard.py). Send to my session on a finding's row, and Send all in the card's bar, tell the Claude
-// session on the PR's branch (dashboard/minethread.py); one told by itself and not answered has no Send: its owner
-// line (ui/owner/) says when it went. The page's esc, when and act; the gallery gives its own time.
+// (dashboard/threadcard.py). Send all in the card's bar tells the Claude session on the PR's branch
+// (dashboard/minethread.py) the open findings not told yet; a finding's own Send is drawn by prw (templates/mine_body.html). The page's esc, when and act; the gallery gives its own time.
 const threadUi = (() => {
   const SHOWN = 3;                                      // the newest lines shown; the older ones fold
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -34,10 +33,6 @@ const threadUi = (() => {
 
   const toldAt = (pr, f) => ((pr.thread || {}).told || {})[f.id];   // told by itself, no answer yet (Auto-fix on)
   const sessionName = pr => ((pr.thread || {}).tell || {}).name || "your session";
-  function sendButton(pr, f, local) {                   // gone while told by itself and not answered: its owner line says so
-    if (!local || f.mark || toldAt(pr, f)) return "";
-    return `<button class="linkbtn" data-thread-send="${esc(keyOf(pr))}" data-id="${esc(f.id)}" title="Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here">Send to my session</button>`;
-  }
   function sendAllButton(pr, local) {                   // the card's bar: the open findings not told yet
     if (!local || pr.review.findings.every(f => f.mark || toldAt(pr, f))) return "";
     return `<button class="linkbtn" data-thread-send="${esc(keyOf(pr))}" title="The open findings not told yet, to the PR's ticket's Claude session in one message">Send all to my session</button>`;
@@ -72,5 +67,5 @@ const threadUi = (() => {
       {kind: "diff", line: "staged diff · 1 file, +2 −0", text: DIFF})]}}), id: "f1"},
     "long, folded": {shown: sample({threads: {f1: [said("API-12", "2026-10-06T22:27:00Z",
       Array.from({length: 10}, (_, i) => `line ${i + 1} of what the session said`).join("\n"))]}}), id: "f1"},
-  }}), {thread, first, sendButton, sendAllButton, bind, sessionName});
+  }}), {thread, first, sendAllButton, bind, sessionName});
 })();

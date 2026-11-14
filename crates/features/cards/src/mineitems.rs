@@ -166,6 +166,17 @@ impl<'a> MineItems<'a> {
         truthy(&change["finding"]) && self.findings().iter().any(open)
     }
 
+    /// The changes handed for finding `id` that are not done or closed: they ride inside that finding.
+    pub(crate) fn riders(&self, id: &str) -> Vec<&'a Value> {
+        let open = |change: &&Value| !truthy(&change["done"]) && !truthy(&change["closed"]);
+        let named = |change: &&Value| js_string(&change["finding"]) == id && self.rides(change);
+        list(&self.pr.0["handed"])
+            .iter()
+            .filter(open)
+            .filter(named)
+            .collect()
+    }
+
     /// The failing checks, required first as the status lists them.
     fn checks(&self) -> Vec<Item> {
         list(&self.pr["ci"]["failing"]).iter().map(check).collect()

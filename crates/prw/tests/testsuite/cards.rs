@@ -1789,7 +1789,7 @@ mod cards_mine_fold {
         let fill = fold.split("function fill").nth(1).unwrap();
         let fill = fill.split("function you").next().unwrap();
         assert!(
-            fill.contains("kind in mineGroups.BODIES"),
+            fill.contains("kind in ITEMS"),
             "a body is written only for an item the page holds"
         );
         assert!(!dashboard.join("ui/mineowners/mineowners.js").exists());
@@ -1808,6 +1808,474 @@ mod cards_mine_fold {
         assert!(
             on_row.contains("readyFold.fill"),
             "the page fills what a row opens to"
+        );
+    }
+}
+
+mod cards_mine_opens {
+    //! What a finding row, a comment row and the call row of an opened My PRs card open to is worked out by `prw`
+    //! (crates/features/cards/src/mineopens.rs, with `minereplies` and `mineownerline`) and drawn by
+    //! `mine_body.html`: findings.js, teamcomments.js and the rest no longer draw it. Each test reads the fold of one
+    //! entry of `myPrs` at a fixed time, run through `opened`.
+    use std::fs;
+    use std::path::Path;
+
+    use prw_cards::minefold::MineFold;
+    use prw_cards::mineopens::opened;
+    use prw_core::clock;
+    use serde_json::{json, Value};
+
+    const NOW: &str = "2026-11-02T10:00:00Z";
+
+    /// The fold of one entry at `NOW` in a zone with no offset, each row with what it opens to; `kept` is what is kept.
+    fn open_fold(pr: &Value, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        let now = clock::parse(NOW).unwrap();
+        opened(MineFold::json(pr, now), pr, now, kept)
+    }
+
+    /// #12 of orders with `findings`, the ready check's `items` and `more` over it.
+    fn card(findings: Value, items: Value, more: Value) -> Value {
+        let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123", "url": "https://github.example/12",
+            "review": {"findings": findings, "head": "abc1234", "reviewedAt": "2026-11-02T09:22:00Z"},
+            "ready": {"missing": items, "line": {"state": "not", "left": 1, "items": items}}});
+        for (key, value) in more.as_object().unwrap() {
+            pr[key] = value.clone();
+        }
+        pr
+    }
+
+    fn point(number: u32, kind: &str, say: &str, owner: &str) -> Value {
+        json!({"point": number, "kind": kind, "say": say, "owner": owner})
+    }
+
+    fn finding(id: &str, more: Value) -> Value {
+        let mut found = json!({"id": id, "severity": "major", "problem": format!("Problem {id}. More words."),
+            "file": "src/limits.rs", "line": 25, "link": "https://github.example/12/files#L25"});
+        for (key, value) in more.as_object().unwrap() {
+            found[key] = value.clone();
+        }
+        found
+    }
+
+    fn row<'a>(fold: &'a Value, id: &str) -> &'a Value {
+        let rows = fold["rows"].as_array().unwrap();
+        rows.iter()
+            .find(|row| row["id"] == id)
+            .unwrap_or_else(|| panic!("no row {id}: {fold}"))
+    }
+
+    fn said(who: &str, minute: u32, text: &str) -> Value {
+        json!({"who": who, "at": format!("2026-11-02T09:{minute:02}:00Z"), "parts": [{"kind": "text", "text": text}]})
+    }
+
+    fn nothing(_: &str) -> Option<Value> {
+        None
+    }
+
+    fn findings_point() -> Value {
+        json!([point(1, "findings", "findings · you", "you")])
+    }
+
+    #[test]
+    fn a_finding_opens_to_its_debate_owner_and_newest_three_replies() {
+        let mut lines: Vec<Value> = (1..=5)
+            .map(|n| said("review", 50 + n, &format!("reply {n}")))
+            .collect();
+        lines[4] = said("API-12", 57, "use `retry()` and **stop** at 3");
+        let more = json!({
+            "settle": {"findings": {"f1": {"kind": "agreed", "text": "agreed: fix it"}}},
+            "thread": {"threads": {"f1": lines}, "waiting": {},
+                "owners": {"f1": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}}},
+        });
+        let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
+        let fold = open_fold(&pr, &nothing);
+        let opens = &row(&fold, "f1")["opens"];
+        assert_eq!(opens["kind"], "finding");
+        assert_eq!(opens["dom"], "finding-orders-12-f1");
+        assert_eq!(opens["problem"], "Problem f1. More words.");
+        assert_eq!(opens["settle"]["kind"], "agreed");
+        assert_eq!(opens["settle"]["text"], "agreed: fix it");
+        assert_eq!(opens["place"]["text"], "src/limits.rs:25");
+        assert_eq!(opens["place"]["url"], "https://github.example/12/files#L25");
+
+        let owner = &opens["owner"];
+        assert_eq!(owner["tone"], "");
+        assert_eq!(owner["since"], "2026-11-02T09:57:00Z");
+        assert_eq!(
+            owner["pieces"],
+            json!([{"kind": "session", "text": "API-12-orders"}, {"kind": "text", "text": " is on it · "},
+                {"kind": "tick", "text": "3 min"}])
+        );
+
+        let thread = &opens["thread"];
+        let at = |lines: &Value| -> Vec<String> {
+            let each = lines.as_array().unwrap().iter();
+            each.map(|line| line["at"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(
+            at(&thread["older"]),
+            ["09:51", "09:52"],
+            "two older ones apart"
+        );
+        assert_eq!(
+            at(&thread["newest"]),
+            ["09:53", "09:54", "09:57"],
+            "the newest three"
+        );
+        assert_eq!(thread["earlier"], "2 earlier replies");
+        let last = &thread["newest"][2];
+        assert_eq!(last["key"], "orders#12 f1 4");
+        assert_eq!(
+            last["parts"][0]["pieces"],
+            json!([{"kind": "text", "text": "use "}, {"kind": "code", "text": "retry()"},
+                {"kind": "text", "text": " and "}, {"kind": "b", "pieces": [{"kind": "text", "text": "stop"}]},
+                {"kind": "text", "text": " at 3"}]),
+            "a code piece and a bold one are apart"
+        );
+    }
+
+    #[test]
+    fn bold_may_hold_code_and_three_stars_keep_the_bold() {
+        let lines = vec![
+            said("review", 51, "**`name`** is wrong"),
+            said("review", 52, "**see `x` here**"),
+            said("review", 53, "***word***"),
+        ];
+        let more = json!({"thread": {"threads": {"f1": lines}, "waiting": {}}});
+        let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
+        let fold = open_fold(&pr, &nothing);
+        let thread = &row(&fold, "f1")["opens"]["thread"];
+        let pieces = |n: usize| thread["newest"][n]["parts"][0]["pieces"].clone();
+        assert_eq!(
+            pieces(0),
+            json!([{"kind": "b", "pieces": [{"kind": "code", "text": "name"}]},
+                {"kind": "text", "text": " is wrong"}])
+        );
+        assert_eq!(
+            pieces(1),
+            json!([{"kind": "b", "pieces": [{"kind": "text", "text": "see "},
+                {"kind": "code", "text": "x"}, {"kind": "text", "text": " here"}]}])
+        );
+        assert_eq!(
+            pieces(2),
+            json!([{"kind": "text", "text": "*"},
+                {"kind": "b", "pieces": [{"kind": "text", "text": "word"}]}, {"kind": "text", "text": "*"}])
+        );
+    }
+
+    #[test]
+    fn a_calls_positions_name_the_session_that_took_it() {
+        let call =
+            json!({"kind": "call", "text": "your call", "review": "keep it", "session": "drop it"});
+        let more = json!({"settle": {"findings": {"f1": call}}, "thread": {"tell": {"state": "telling",
+            "name": "API-12-orders", "session": "s1"}}});
+        let items = json!([point(7, "calls", "1 call · you", "you")]);
+        let fold = open_fold(
+            &card(json!([finding("f1", json!({}))]), items, more),
+            &nothing,
+        );
+        let opens = &row(&fold, "f1")["opens"];
+        assert_eq!(opens["settle"]["call"], true);
+        assert_eq!(opens["settle"]["review"], "keep it");
+        assert_eq!(opens["settle"]["session"], "drop it");
+        assert_eq!(
+            opens["settle"]["by"],
+            json!({"id": "s1", "name": "API-12-orders", "link": true})
+        );
+        let choices: Vec<Value> =
+            serde_json::from_str(opens["mark"]["choices"].as_str().unwrap()).unwrap();
+        let values: Vec<&str> = choices
+            .iter()
+            .map(|one| one["value"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            values,
+            [
+                "",
+                "pick:review",
+                "pick:session",
+                "done",
+                "not relevant",
+                "left as is"
+            ]
+        );
+        assert_eq!(opens["mark"]["label"], "Your call");
+    }
+
+    #[test]
+    fn send_is_offered_only_for_a_finding_not_told_and_not_a_call() {
+        let found = json!([
+            finding("f1", json!({})),
+            finding("f2", json!({})),
+            finding("f3", json!({}))
+        ]);
+        let items = json!([
+            point(1, "findings", "findings · you", "you"),
+            point(7, "calls", "1 call · you", "you")
+        ]);
+        let more = json!({"settle": {"findings": {"f3": {"kind": "call", "text": "your call"}}},
+            "thread": {"told": {"f2": "2026-11-02T09:55:00Z"}}});
+        let fold = open_fold(&card(found, items, more), &nothing);
+        let send = |id: &str| row(&fold, id)["opens"]["send"].clone();
+        assert_eq!(send("f1"), true);
+        assert_eq!(send("f2"), false, "told by itself, no answer yet");
+        assert_eq!(send("f3"), false, "a call goes to you");
+    }
+
+    #[test]
+    fn a_calls_fix_starts_open_and_a_kept_press_wins() {
+        let found = json!([
+            finding("f1", json!({"fix": "stop at 3"})),
+            finding(
+                "f3",
+                json!({"fix": "stop at 5",
+            "fallback": "return", "stays": "the limit"})
+            )
+        ]);
+        let items = json!([
+            point(1, "findings", "findings · you", "you"),
+            point(7, "calls", "1 call · you", "you")
+        ]);
+        let more = json!({"settle": {"findings": {"f3": {"kind": "call", "text": "your call"}}}});
+        let pr = card(found, items, more);
+        let fold = open_fold(&pr, &nothing);
+        let fix = |fold: &Value, id: &str| row(fold, id)["opens"]["fix"].clone();
+        assert_eq!(fix(&fold, "f3")["open"], true, "a call starts open");
+        assert_eq!(fix(&fold, "f1")["open"], false);
+        assert_eq!(fix(&fold, "f3")["part"], "fix abc1234 f3");
+        assert_eq!(fix(&fold, "f3")["key"], "orders#12 abc1234 f3");
+        assert_eq!(fix(&fold, "f3")["stays"], "the limit");
+        assert_eq!(fix(&fold, "f1")["words"], "The fix");
+
+        let kept = |key: &str| (key == "orders#12 fix abc1234 f3").then_some(Value::Bool(false));
+        assert_eq!(
+            fix(&open_fold(&pr, &kept), "f3")["open"],
+            false,
+            "what you kept wins"
+        );
+        let kept = |key: &str| (key == "orders#12 fix abc1234 f1").then_some(Value::Bool(true));
+        assert_eq!(fix(&open_fold(&pr, &kept), "f1")["open"], true);
+        let older = |key: &str| (key == "orders#12 fix 9999999 f3").then_some(Value::Bool(false));
+        assert_eq!(
+            fix(&open_fold(&pr, &older), "f3")["open"],
+            true,
+            "a fix closed on another review's head does not carry over"
+        );
+
+        let plain = open_fold(
+            &card(
+                json!([finding("f2", json!({}))]),
+                findings_point(),
+                json!({}),
+            ),
+            &nothing,
+        );
+        assert_eq!(
+            row(&plain, "f2")["opens"]["fix"],
+            json!(null),
+            "no fix, no fold"
+        );
+    }
+
+    fn thread(more: Value) -> Value {
+        let mut thread = json!({"id": "PRRT_1", "label": "c1", "by": "lena", "path": "src/a.rs", "line": 8,
+            "url": "https://github.example/c1", "comments": [{"by": "lena", "at": "2026-11-02T09:30:00Z", "text": "Why not reuse it?"}]});
+        for (key, value) in more.as_object().unwrap() {
+            thread[key] = value.clone();
+        }
+        thread
+    }
+
+    fn comment_fold(thread: Value) -> Value {
+        let items = json!([point(2, "comments", "1 comment · you", "you")]);
+        let more = json!({"fromReviewers": {"threads": [thread]}});
+        open_fold(&card(json!([]), items, more), &nothing)
+    }
+
+    #[test]
+    fn a_comments_reply_is_posted_only_once_its_fix_is_pushed() {
+        let word = |more: Value| {
+            let mut word =
+                json!({"state": "fixed", "why": "it reuses it now", "reply": "Reused it."});
+            for (key, value) in more.as_object().unwrap() {
+                word[key] = value.clone();
+            }
+            word
+        };
+        let draft = |thread: Value| row(&comment_fold(thread), "c1")["opens"]["draft"].clone();
+
+        let staged = draft(thread(json!({"said": word(json!({}))})));
+        assert_eq!(staged["head"], "reply to post once the fix is pushed");
+        assert_eq!(staged["post"], json!(null), "no Post yet");
+
+        let pushed = draft(thread(
+            json!({"said": word(json!({"pushed": "4a1b2c3d4e"}))}),
+        ));
+        assert_eq!(pushed["head"], "reply to post");
+        assert_eq!(pushed["post"]["thread"], "PRRT_1");
+        assert_eq!(pushed["text"], "Reused it.");
+
+        let posted = draft(thread(
+            json!({"said": word(json!({"pushed": "4a1b2c3d4e", "posted": "2026-11-02T09:40:00Z"}))}),
+        ));
+        assert_eq!(posted["head"], "your reply, posted 09:40");
+        assert_eq!(posted["post"], json!(null));
+
+        assert_eq!(
+            draft(thread(json!({"said": word(json!({})), "replied": true}))),
+            json!(null),
+            "you replied"
+        );
+        assert_eq!(draft(thread(json!({}))), json!(null), "nothing drafted");
+
+        let shown = comment_fold(thread(
+            json!({"said": word(json!({"pushed": "4a1b2c3d4e"})), "outdated": true}),
+        ));
+        let words = &row(&shown, "c1")["opens"]["state"];
+        assert_eq!(words["outdated"], true);
+        assert_eq!(
+            words["said"],
+            json!({"look": "fixed", "text": "fixed, pushed 4a1b2c3 · it reuses it now"})
+        );
+    }
+
+    #[test]
+    fn a_comment_opens_in_full_with_its_place_and_the_newest_replies_after_its_first() {
+        let comments: Vec<Value> = (0..3)
+            .map(|n| json!({"by": "lena", "at": format!("2026-11-02T09:3{n}:00Z"), "text": format!("Comment {n}")}))
+            .collect();
+        let fold = comment_fold(thread(json!({"comments": comments})));
+        let opens = &row(&fold, "c1")["opens"];
+        assert_eq!(opens["dom"], "team-orders-12-PRRT_1");
+        assert_eq!(opens["first"]["who"], "lena");
+        assert_eq!(opens["first"]["key"], "orders#12 PRRT_1 0");
+        assert_eq!(
+            opens["thread"]["newest"].as_array().unwrap().len(),
+            2,
+            "its first is not a reply"
+        );
+        assert_eq!(opens["place"]["text"], "src/a.rs:8");
+        assert_eq!(opens["marked"], false, "an open comment is not marked");
+        assert_eq!(opens["mark"]["value"], "");
+        assert_eq!(opens["mark"]["label"], "Mark");
+    }
+
+    #[test]
+    fn the_call_row_opens_to_each_open_comment_not_a_call() {
+        let call = json!({"id": "PRRT_1", "label": "c1", "by": "lena", "said": {"state": "your call"},
+            "comments": [{"by": "lena", "text": "Why not reuse it?"}]});
+        let plain = json!({"id": "PRRT_2", "label": "c2", "by": "sam", "comments": [{"by": "sam", "text": "Rename it."}]});
+        let answered = json!({"id": "PRRT_3", "label": "c3", "by": "kim", "answered": true, "comments": [{"by": "kim", "text": "Done?"}]});
+        let items = json!([
+            point(2, "comments", "1 comment · you", "you"),
+            point(7, "calls", "Fix sessions ended · you", "you")
+        ]);
+        let more = json!({"state": "your_call", "fromReviewers": {"threads": [call, plain, answered]},
+            "thread": {"tell": {"state": "none"}}});
+        let fold = open_fold(&card(json!([]), items, more), &nothing);
+        let opens = &row(&fold, "ended")["opens"];
+        assert_eq!(opens["kind"], "ended");
+        let ids: Vec<&Value> = opens["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|part| &part["id"])
+            .collect();
+        assert_eq!(
+            ids,
+            [&json!("PRRT_2")],
+            "the call itself and the answered one are not listed"
+        );
+    }
+
+    #[test]
+    fn a_stuck_owner_offers_its_window_and_where_to_switch_only_for_a_session_it_started() {
+        let owner = json!({"kind": "stuck", "who": "API-12-orders", "since": "2026-11-02T09:38:00Z", "acts": "stuck",
+            "ids": ["f1", "f2"], "nudged": "2026-11-02T09:48:00Z"});
+        let tell = |state: &str| {
+            json!({"state": state, "session": "s1", "name": "API-12-orders",
+            "menu": [{"session": "s1"}, {"session": "s2", "name": "API-7-orders"}]})
+        };
+        let line = |state: &str| {
+            let more = json!({"thread": {"tell": tell(state), "owners": {"f1": owner}}});
+            let fold = open_fold(
+                &card(json!([finding("f1", json!({}))]), findings_point(), more),
+                &nothing,
+            );
+            row(&fold, "f1")["opens"]["owner"].clone()
+        };
+        let started = line("started");
+        assert_eq!(started["tone"], "red");
+        assert_eq!(started["where"], "switch the session above");
+        assert_eq!(started["acts"][0]["text"], "Open its window");
+        assert_eq!(started["acts"][0]["ids"], "f1,f2");
+        assert_eq!(started["pieces"][0]["text"], "Stuck 22 min: ");
+        assert_eq!(
+            started["pieces"][2]["text"],
+            " has not answered · nudged at 09:48"
+        );
+        assert_eq!(
+            line("telling")["acts"],
+            json!([]),
+            "a window it did not start cannot be opened here"
+        );
+    }
+
+    #[test]
+    fn the_page_no_longer_draws_a_finding_or_a_comment_open() {
+        let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
+        let read = |file: &str| fs::read_to_string(dashboard.join("ui").join(file)).unwrap();
+        let findings = read("findings/findings.js");
+        for gone in [
+            "function finding(",
+            "function fix(",
+            "function settleLine(",
+            "const sessionBy",
+            "const foldWords",
+        ] {
+            assert!(!findings.contains(gone), "findings.js still holds {gone}");
+        }
+        let thread = read("thread/thread.js");
+        assert!(
+            !thread.contains("function sendButton("),
+            "thread.js still draws a finding's own Send"
+        );
+        assert!(
+            !thread.contains("{thread, first, sendButton,"),
+            "thread.js still exports sendButton"
+        );
+        assert!(
+            thread.contains("function sendAllButton("),
+            "thread.js keeps the card bar's Send all"
+        );
+        let open = read("mineopen/mineopen.js");
+        let bodies = open.split("const BODIES = {").nth(1).unwrap();
+        let bodies = bodies.split("};").next().unwrap();
+        assert!(
+            !bodies.contains("finding:"),
+            "an open finding's body is prw's"
+        );
+        let fold = read("readyfold/readyfold.js");
+        assert!(!fold.contains("ended:"), "the call row's body is prw's");
+        assert!(
+            !fold.contains("mineGroups.BODIES.comment"),
+            "a comment's body is prw's"
+        );
+        let hidden = read("fold/fold.js");
+        let hidden = hidden.split("function bindHidden").nth(1).unwrap();
+        let hidden = hidden.split("const bind =").next().unwrap();
+        assert!(
+            hidden.contains("show(button, opened.has(button.dataset.unfold))"),
+            "a diff prw drew is as you left it"
+        );
+        let tour = read("tourchapters/tourchapters.js");
+        let sample = tour.split("const foldRow").nth(1).unwrap();
+        let sample = sample.split("const plainRow").next().unwrap();
+        assert!(
+            sample.contains("body: false"),
+            "the tour's sample has no body prw did not draw"
         );
     }
 }
@@ -3369,18 +3837,29 @@ mod my_prs_band {
         server.stop();
     }
 
-    /// The fold template (`mine_fold.html`) written out for a card of `key`, on the Mac itself or not.
+    /// The templates of the fold (`mine_fold.html`, which imports `mine_body.html`) in a strict environment.
+    fn fold_env(read: &dyn Fn(&str) -> String) -> minijinja::Environment<'static> {
+        let mut env = minijinja::Environment::new();
+        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
+        for name in ["mine_fold.html", "mine_body.html"] {
+            env.add_template_owned(name, read(&format!("templates/{name}")))
+                .unwrap();
+        }
+        env
+    }
+
+    fn page_file(file: &str) -> String {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../features/pages");
+        std::fs::read_to_string(format!("{dir}/{file}")).unwrap()
+    }
+
+    /// The fold template written out for a card of `key`, with what its finding and comment rows open to, on the
+    /// Mac itself or not.
     fn fold_html(pr: Value, local: bool) -> String {
         let fold = prw_cards::minefold::MineFold::json(&pr, now());
         let fold = prw_cards::minefold::kept(&fold, "orders#12", &|_| None);
-        let file = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../features/pages/templates/mine_fold.html"
-        );
-        let mut env = minijinja::Environment::new();
-        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
-        env.add_template_owned("mine_fold.html", std::fs::read_to_string(file).unwrap())
-            .unwrap();
+        let fold = prw_cards::mineopens::opened(fold, &pr, now(), &|_| None);
+        let env = fold_env(&page_file);
         let card = json!({"key": "orders#12", "fold": fold});
         let template = env.get_template("mine_fold.html").unwrap();
         template
@@ -3390,13 +3869,8 @@ mod my_prs_band {
 
     #[test]
     fn the_gallerys_fold_states_are_the_template_with_a_fold_as_prw_says_it() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../features/pages");
-        let read = |file: &str| std::fs::read_to_string(format!("{dir}/{file}")).unwrap();
-        let part: Value = serde_json::from_str(&read("gallery/mine_fold.json")).unwrap();
-        let mut env = minijinja::Environment::new();
-        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
-        env.add_template_owned("mine_fold.html", read("templates/mine_fold.html"))
-            .unwrap();
+        let part: Value = serde_json::from_str(&page_file("gallery/mine_fold.json")).unwrap();
+        let env = fold_env(&page_file);
         let states = part["states"].as_object().unwrap();
         assert!(states.len() >= 4, "{part}");
         for (state, fixture) in states {
@@ -3405,6 +3879,73 @@ mod my_prs_band {
                 .render(fixture)
                 .unwrap_or_else(|why| panic!("{state}: {why}"));
             assert!(html.contains("rfold"), "{state}: {html}");
+        }
+    }
+
+    #[test]
+    fn the_gallerys_body_states_draw() {
+        let part: Value = serde_json::from_str(&page_file("gallery/mine_body.json")).unwrap();
+        let env = fold_env(&page_file);
+        let states = part["states"].as_object().unwrap();
+        assert!(states.len() >= 4, "{part}");
+        for (state, fixture) in states {
+            let template = env.get_template("mine_body.html").unwrap();
+            let html = template
+                .render(fixture)
+                .unwrap_or_else(|why| panic!("{state}: {why}"));
+            assert!(html.contains(r#"<div class="finding"#), "{state}: {html}");
+        }
+    }
+
+    /// An entry whose finding f1 is told to API-12 who is stuck on it, and whose comment c1 is a teammate's.
+    fn stuck_on_a_finding() -> Value {
+        let line = json!({"state": "not", "left": 2, "items": [
+            {"point": 1, "kind": "findings", "say": "1 finding · API-12", "owner": "API-12"},
+            {"point": 2, "kind": "comments", "say": "1 comment · you", "owner": "you"}]});
+        let mut stuck = pr(
+            12,
+            "2026-11-02T09:00:00Z",
+            reviewed(json!([{"id": "f1", "severity": "major",
+            "problem": "The retry never stops.", "file": "src/retry.rs", "line": 9, "fix": "stop at 3"}])),
+        );
+        stuck["review"]["head"] = json!("abc1234");
+        stuck["url"] = json!("https://github.example/12");
+        stuck["fromReviewers"] = json!({"threads": [{"id": "PRRT_1", "label": "c1", "by": "lena",
+            "comments": [{"by": "lena", "at": "2026-11-02T09:30:00Z", "text": "Why not reuse it?"}]}]});
+        stuck["thread"] = json!({"tell": {"state": "started", "name": "API-12-orders", "session": "s1",
+            "menu": [{"session": "s2"}]},
+            "owners": {"f1": {"kind": "stuck", "who": "API-12-orders", "since": "2026-11-02T08:30:00Z", "acts": "stuck",
+                "ids": ["f1"]}}});
+        stuck["ready"] = json!({"missing": line["items"], "line": line});
+        stuck
+    }
+
+    #[test]
+    fn send_and_the_owners_moves_show_only_on_the_mac() {
+        let stuck = stuck_on_a_finding();
+        let (mac, phone) = (fold_html(stuck.clone(), true), fold_html(stuck, false));
+        for (what, mark) in [
+            (
+                "Send to my session",
+                r#"data-thread-send="orders#12" data-id="f1""#,
+            ),
+            ("the owner's window", r#"data-owner-do="term""#),
+            ("where to switch", "switch the session above"),
+        ] {
+            assert!(mac.contains(mark), "{what} on the Mac's page: {mac}");
+            assert!(!phone.contains(mark), "{what} on the phone's: {phone}");
+        }
+        for both in [
+            r#"class="finding" id="finding-orders-12-f1""#,
+            r#"class="finding" id="team-orders-12-PRRT_1""#,
+            r#"data-mine-part="fix abc1234 f1""#,
+            r#"data-teammark="orders#12""#,
+            "Why not reuse it?",
+        ] {
+            assert!(
+                phone.contains(both),
+                "the phone's page holds {both}: {phone}"
+            );
         }
     }
 

@@ -7529,6 +7529,20 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (portable-pty, with the page's xterm.js). Why: the maintainer, "maybe we shouldn't use tmux anymore? ... pros, cons",
   quiz "Loops off it with the Rust tools". That night the paused runners kept code from 02:30 in their tmux sessions,
   ignored VIP and pause here, and auto mode refused to end one.
+  Then (2026-11-14 02:47): its first piece is `prw-dev tray`, a menu bar icon that starts at login and lives as long as
+  the work. Its menu shows each lane's state, Open the devboard, Pause all or Resume all, Stop all or Start all, and
+  Stop all and quit last. Cmd+Q in the devboard window closes only the window. Why: Cmd+Q left nine loops running with
+  nothing on screen to show them. The maintainer, 01:54: "what if I want to stop the app, and it turns out there's
+  still stuff working in background?", then "Yes, queue it" to the mockup (topic devboard-tray).
+- **One away mode for the dev chat, and no quiz while away (2026-11-14).** The modes are off and away. Away covers any
+  absence, day or night. While away the dev chat fixes what can be undone. A blocker becomes a topic, raised when the
+  maintainer is back, with no quiz and no phone push. Night and remote fold into away, and backpack goes. The
+  watchdog sends the dev chat each new problem from the two health checks once, so `watch.sh` goes. Why: night and
+  remote did the same thing, backpack paused nothing since 11-12, and the watch missed a park at 19:59 for five hours.
+  The maintainer, 02:45: "fold, but call it away, cause remote means something else", "on away blockers should be
+  topics to be raised with me when I'm not away anymore, cause AskUserQuestion blocks your work", and on backpack: "I
+  have 100GB of internet data per month, there's a reason I don't put the laptop to sleep and want you to work while
+  I'm on the move" (topic modes-review).
 - **The week chart's hover line (2026-10-31, 2026-11-02).** While the pointer is over the Usage card's week chart, a
   dashed line runs across the plot at the pointer's height, in the week line's own colour (grey, amber or red), and
   that height's % is written on the axis in the same colour. It reaches the chart's top and bottom edges (103 % above

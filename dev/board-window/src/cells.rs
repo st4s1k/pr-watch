@@ -11,7 +11,8 @@ use crate::widths::width;
 use crate::partslist::NO_TITLE;
 use crate::reader::parts::PartMark;
 use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, GREEN, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
-use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
+use crate::Board;
+use egui_commonmark::CommonMarkViewer;
 use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText, Sense, Ui, UiBuilder,
     WidgetInfo,
@@ -217,9 +218,9 @@ fn line_breaks(md: &str) -> String {
 }
 
 /// An open row's text, in `area` (under the title, from the Title column's left edge to the table's right edge): the line
-/// under the title, what the read has, the link, then the item's Markdown. Gives the height it takes: egui_extras wants a
+/// under the title, what the read has, the link, the Parts list, then the item's Markdown. Gives the height it takes: egui_extras wants a
 /// row's height before it is drawn, so the table keeps it for the next frame
-pub fn open_text(ui: &mut Ui, area: Rect, r: &Row, faded: bool, cache: &mut CommonMarkCache) -> f32 {
+pub fn open_text(ui: &mut Ui, area: Rect, r: &Row, faded: bool, b: &mut Board) -> f32 {
     let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
     let all = ui.scope_builder(
         UiBuilder::new().max_rect(area).layout(Layout::top_down(Align::Min)),
@@ -236,9 +237,12 @@ pub fn open_text(ui: &mut Ui, area: Rect, r: &Row, faded: bool, cache: &mut Comm
             if let Some((words, url)) = &r.link {
                 crate::controls::web_link(ui, words, url);
             }
+            if let Some(p) = &r.parts {
+                crate::partslist::in_row(ui, b, p);
+            }
             if !r.md.is_empty() {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap); // the table's cell truncates
-                CommonMarkViewer::new().show(ui, cache, &line_breaks(&r.md));
+                CommonMarkViewer::new().show(ui, &mut b.marks, &line_breaks(&r.md));
             }
             ui.add_space(pad);
         },

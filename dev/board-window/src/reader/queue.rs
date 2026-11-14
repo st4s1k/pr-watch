@@ -13,8 +13,10 @@ use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
 use super::order;
 use super::parked::waits_on_you;
 use super::parts;
+use super::partsrow::{self, PartsRow, Where};
 use super::vipneeds::{self, Lift, Lifter};
 use super::runner::Runner;
+use super::shipping::StageState;
 use super::stages::StageName;
 use super::tools::Record;
 use super::Kept;
@@ -55,6 +57,8 @@ pub struct QueueRow {
     /// The spec its text names, its full path, when the file is there
     pub spec: String,
     pub md: String,
+    /// Its Parts row (and list) when the item is built in parts (partsrow::queued)
+    pub parts: Option<PartsRow>,
     /// What its build is expected to cost, M units; none with no build to go by
     pub cost: Option<f64>,
     /// The same in % of the 5-hour window, to a tenth
@@ -252,6 +256,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
             continue;
         }
         let mut r = row(item, md, tools, rows.len() + 1);
+        r.parts = partsrow::queued(kept, &Where { repo: &tools.join(".."), plans: &state.join("plans"), lane: ids.0 }, &item.id, md, &item.title, now);
         if let Some(known) = known_of.as_ref() {
             let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
             let unmet = parts::unmet(&item.needs, done, |id| text_in(kept, &queue, known, id));
@@ -302,6 +307,11 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
             // the items of builders 2..n leave the lane's list: each one's own part shows it
             let others: Vec<&str> = runners.iter().filter(|(key, _)| builder::of_key(key).is_some_and(|(l, _)| l.1 == *name)).filter_map(|(_, r)| Some(r.as_ref().ok()?.building.as_ref()?.item.as_str())).collect();
             let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), &others), &vip, now);
+            // an item whose part is in its check: In flight says that part, so its row says none
+            let in_check = runner.and_then(|r| r.ship.as_ref()).filter(|s| !s.parked && s.push != StageState::Done);
+            for r in listed.rows.iter_mut().filter(|r| in_check.is_some_and(|s| same_title(&r.title, &s.title))) {
+                r.parts = None;
+            }
             price(&mut listed.rows, prices.built, usual, prices.unit, building);
             listed
         };

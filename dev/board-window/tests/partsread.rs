@@ -120,3 +120,17 @@ fn a_plan_is_not_used_when_a_done_part_has_no_commit() {
     let p = read(&t, md, "The oak table: legs and top");
     assert_eq!(p.list[1].words, "the top");
 }
+
+#[test]
+fn no_build_in_hand_reads_no_goal() {
+    let t = Tools::new("no-hand");
+    commit_at(&t, &ago(10), "The oak table, part 1: legs", &[("a.txt", "1")]);
+    on_main(&t);
+    t.file("state/plans/tools-the-oak-table-legs-and-top.md", "- **Goal:** sand the elm top.\n");
+    let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
+    let repo = t.path().parent().unwrap();
+    let plans = t.path().join("state/plans");
+    let w = Where { repo, plans: &plans, lane: "tools" };
+    let p = partsrow::read(&mut Kept::default(), &w, "oak-table", md, "The oak table: legs and top", &[], "", at("2026-10-30 14:30")).unwrap();
+    assert_eq!(p.list[1].words, "the top", "a part not in hand read a plan's Goal");
+}

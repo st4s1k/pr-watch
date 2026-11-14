@@ -69,7 +69,8 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
         .map(|(i, x)| {
             let builds = Some(i) == first && yours != Some(i) && !on.is_empty(); // the row that carries the Builds mark
             let gate = if builds { format!("waits for the usage gate, {wait}") } else { String::new() };
-            let note = [after_note(x, &next), gate].iter().filter(|n| !n.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+            let count = x.parts.as_ref().map_or(String::new(), |p| p.words().0); // "Part 3 of 6 next", "4 parts"
+            let note = [count, after_note(x, &next), gate].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
             Row {
                 cells: vec![(i + 1).to_string(), x.id.clone(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind.clone())],
                 title: x.title.clone(),
@@ -82,6 +83,7 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 under: String::new(),
                 more: queued(x),
                 md: x.md.clone(),
+                parts: x.parts.clone(),
                 link: named("Its spec", file(&x.spec)),
                 goes_on: on.clone(),
                 pause: if yours == Some(i) {

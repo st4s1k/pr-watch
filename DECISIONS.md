@@ -5741,6 +5741,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   row note reads "after <item> (parked)". Why: the refactor lane stood since 03:45 on parked machine-shape, and its
   header named app-root. The maintainer had to ask "what does this wait for". "rest ok" to [refactor-wait-2] to
   [refactor-wait-4].
+  Then (2026-11-14 11:55): a topic can be VIP. Its State line holds the word VIP and names the block. A VIP topic comes
+  first in the start list, /topics, the hand-over and the devboard's Topics section, after a job blocker. Every item
+  that names it in a Topic line is VIP. A topic is VIP on the maintainer's word. It is also VIP when it names a block.
+  The blocks are a parked item no runner brings back, a lane that cannot build, and a red main or waiting release. The dev chat
+  marks it without asking. The release chain marks its fix for a red suite VIP, so the fix starts at once. The tools
+  check runs the code-shape test when the devboard's code changes. Why: a tools clash stayed parked 90 minutes on
+  2026-11-14, and main stayed red 55 minutes, 46 of them at the usage gate. The maintainer, 09:30: "the topic
+  should've been VIP". "yes to all" to [vip-topics-1] to [vip-topics-5]. Items vip-topics-from-dev-topics and the
+  tools check item.
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at

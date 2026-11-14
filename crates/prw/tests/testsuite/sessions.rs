@@ -2578,3 +2578,119 @@ mod sessions_error_words {
         );
     }
 }
+
+mod session_row {
+    //! The plain tests of `session_row` that `chrome.rs` held: no browser runs here.
+    use crate::common;
+    use common::server::Server;
+    use common::World;
+    use serde_json::json;
+
+    const CONFIG: &str =
+        r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
+
+    const REVIEW: &str = "orders-121-review";
+
+    const FIX: &str = "API-1-orders-121-fix";
+
+    #[test]
+    fn a_row_opens_and_exports_its_own_session_by_its_id() {
+        let w = World::new(CONFIG);
+        let (review_folder, fix_folder) = (w.folder("review"), w.folder("fix"));
+        let start = |tag: &str, kind: &str, folder: &std::path::Path, ticket: &[&str]| {
+            let mut flags = vec![
+                "--repo",
+                "orders",
+                "--pr",
+                "121",
+                "--folder",
+                folder.to_str().unwrap(),
+            ];
+            flags.extend_from_slice(ticket);
+            w.start(tag, kind, &flags)["id"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        *w.now.borrow_mut() = "2026-11-05T01:00:00Z".into();
+        assert_eq!(start("r", "review", &review_folder, &[]), REVIEW);
+        *w.now.borrow_mut() = "2026-11-05T02:00:00Z".into();
+        assert_eq!(
+            start("f", "fix", &fix_folder, &["--ticket", "API-1"]),
+            FIX,
+            "the fix began last"
+        );
+        let claude = w.session(REVIEW).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        w.plant_turns(REVIEW);
+        let (args, log) = (w.log("row-args"), w.log("row"));
+        let server = Server::start(&w.s, &common::tag_env(&args, &log));
+        let ask = |session: &str| json!({"repo": "orders", "pr": 121, "session": session});
+        let export = |session: &str| server.api("POST", "/api/terminal/export", &ask(session));
+
+        // the review's row: its own id picks the review, though the fix is newer on the same PR
+        let exported = export(REVIEW);
+        assert_eq!(exported.code, 200, "{}", exported.body);
+        let path = exported.json()["path"].as_str().unwrap().to_string();
+        assert!(
+            path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
+            "{path}"
+        );
+        let term = server.stream("/api/terminal/open", &ask(REVIEW));
+        assert_eq!(
+            term.header("x-terminal-session").as_deref(),
+            Some(REVIEW),
+            "{}",
+            term.head
+        );
+        let term = server.stream("/api/terminal/open", &ask(FIX));
+        assert_eq!(
+            term.header("x-terminal-session").as_deref(),
+            Some(FIX),
+            "{}",
+            term.head
+        );
+
+        // the Claude id (a PR card's closed-session Export, the terminal panel's Export) finds that exact record too, though
+        // the fix is newer on the same PR
+        let by_claude = export(&claude);
+        assert_eq!(by_claude.code, 200, "{}", by_claude.body);
+        let path = by_claude.json()["path"].as_str().unwrap().to_string();
+        assert!(
+            path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
+            "{path}"
+        );
+        let none = export("no-such-session");
+        assert_eq!(none.code, 404, "{}", none.body);
+        server.stop();
+    }
+}
+
+mod session_view {
+    //! The plain tests of `session_view` that `chrome.rs` held: no browser runs here.
+    use crate::common::server::Server;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    #[test]
+    fn the_page_loads_htmx_from_its_own_address_for_the_viewer() {
+        let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
+        let server = Server::start(&s, &[]);
+        let page = server.page("/");
+        assert!(page.body.contains("/vendor/htmx.js"), "the page names htmx");
+        let script = server.api("GET", "/vendor/htmx.js", &json!({}));
+        assert_eq!(script.code, 200);
+        assert!(
+            script
+                .head
+                .to_ascii_lowercase()
+                .contains("content-type: text/javascript"),
+            "{}",
+            script.head
+        );
+        assert!(script.body.contains("htmx"), "the vendored file");
+    }
+}

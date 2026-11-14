@@ -4396,3 +4396,533 @@ mod act_rules_write {
         server.stop();
     }
 }
+
+mod confirm_dangerous {
+    //! The plain tests of `confirm_dangerous` that `chrome.rs` held: no browser runs here.
+    use crate::common;
+    use common::server::Server;
+    use common::PRW;
+    use serde_json::json;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#;
+
+    fn started() -> (Sandbox, Server) {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let server = Server::start(&s, &[]);
+        (s, server)
+    }
+
+    /// The Save press does not wait for the check as you type, so the button may hold no question yet: the server asks then.
+    #[test]
+    fn a_save_that_turns_auto_merge_on_with_no_answer_saves_nothing_and_asks() {
+        let (s, server) = started();
+        // what Save's check of the config asks GitHub
+        s.world(
+            &json!({"answers": [
+                {"args": ["api", "user"], "stdout": "me\n"},
+                {"args": ["api", "repos/acme/api"], "stdout": "{\"n\": \"acme/api\"}"},
+            ]})
+            .to_string(),
+        );
+        let config = || fs::read_to_string(s.state().join("config.json")).unwrap();
+        let saved = server.form("/settings/automation/save", &[("auto_merge.on", "1")]);
+        assert!(
+            saved
+                .body
+                .contains(r#"hx-confirm="Merge your approved PRs by itself?""#),
+            "{}",
+            saved.body
+        );
+        assert!(!config().contains("auto_merge"), "{}", config());
+        let agreed = server.form(
+            "/settings/automation/save",
+            &[("auto_merge.on", "1"), ("sure", "1")],
+        );
+        assert!(agreed.body.contains("Saved."), "{}", agreed.body);
+        let kept: serde_json::Value = serde_json::from_str(&config()).unwrap();
+        assert_eq!(kept["auto_merge"]["on"], true, "{kept}");
+    }
+
+    fn repo() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn scripts(dir: &Path, found: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                scripts(&path, found);
+            } else if path.extension().is_some_and(|e| e == "js") {
+                found.push(path);
+            }
+        }
+    }
+
+    /// A file of `dashboard/ui` that draws a button with the class `danger` (not a dialog's `danger: true`, not
+    /// `dangerouslySetInnerHTML`).
+    fn draws_a_danger_button(text: &str) -> bool {
+        text.lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .any(|line| {
+                line.match_indices("danger").any(|(at, _)| {
+                    let (before, after) = (&line[..at], &line[at + 6..]);
+                    let class = before
+                        .rfind("class=")
+                        .is_some_and(|c| !before[c..].contains('>'))
+                        || before.trim_end().ends_with("\"linkbtn")
+                        || before.ends_with(' ') && before.contains("\"linkbtn");
+                    class && !after.starts_with(':') && !after.starts_with("ously")
+                })
+            })
+    }
+
+    /// Where a file's danger buttons are bound to their ask when it is not the file itself (checked: that file asks).
+    const BOUND_ELSEWHERE: &[(&str, &str)] = &[
+        // the card's Stop is bound by groupCard.bind, which asks "Stop the session on KEY?" first
+        ("ui/minecard/minecard.js", "ui/groupcard/groupcard.js"),
+        // the power button asks "Shut down?" in the page
+        ("ui/shell/shell.js", "index.html"),
+    ];
+
+    #[test]
+    fn every_danger_button_in_the_page_is_bound_to_an_ask() {
+        let mut files = vec![];
+        scripts(&repo().join("dashboard/ui"), &mut files);
+        let asks = |text: &str| {
+            text.contains("await ask(") || text.contains("= ask(") || text.contains("return ask(")
+        };
+        let mut checked = 0;
+        for file in files {
+            let name = file
+                .strip_prefix(repo().join("dashboard"))
+                .unwrap()
+                .to_string_lossy()
+                .to_string();
+            let text = fs::read_to_string(&file).unwrap();
+            if !draws_a_danger_button(&text) {
+                continue;
+            }
+            checked += 1;
+            let binder = BOUND_ELSEWHERE
+                .iter()
+                .find(|(from, _)| *from == name)
+                .map(|(_, to)| *to);
+            let holder = binder.map_or(text.clone(), |to| {
+                fs::read_to_string(repo().join("dashboard").join(to)).unwrap()
+            });
+            assert!(
+                asks(&holder) || holder.contains("groupCard.askStop("),
+                "{name} draws a danger button and nothing {} asks first",
+                binder.map_or("in it".to_string(), |to| format!("in {to}"))
+            );
+        }
+        assert!(
+            checked >= 6,
+            "the guard found only {checked} files with a danger button"
+        );
+    }
+}
+
+mod settings_controls {
+    //! The plain tests of `settings_controls` that `chrome.rs` held: no browser runs here.
+    use crate::common;
+    use common::server::Server;
+    use common::PRW;
+    use serde_json::json;
+    use std::fs;
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}], "check_interval": 90, "review_level": "full",
+ "working_hours": {"on": true, "from": "07:00", "to": "23:59"}}"#;
+
+    #[test]
+    fn the_effort_default_names_the_effort_claude_code_runs_at_from_its_env_or_its_settings() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let claude = s.home().join(".claude");
+        fs::create_dir_all(&claude).unwrap();
+        fs::write(
+            claude.join("settings.json"),
+            json!({"effortLevel": "high"}).to_string(),
+        )
+        .unwrap();
+        let server = Server::start(&s, &[]);
+        let html = server.page("/settings/reviews").body;
+        assert_eq!(
+            html.matches("Default · High").count(),
+            10,
+            "one for each kind of session: {html}"
+        );
+        assert!(!html.contains("Default (Claude Code"), "{html}");
+        server.stop();
+        // the env variable wins, as in Claude Code
+        let server = Server::start(&s, &[("CLAUDE_CODE_EFFORT_LEVEL", "xhigh")]);
+        let html = server.page("/settings/reviews").body;
+        assert_eq!(html.matches("Default · Extra high").count(), 10, "{html}");
+    }
+}
+
+mod settings_general_ux {
+    //! The plain tests of `settings_general_ux` that `chrome.rs` held: no browser runs here.
+    use crate::common;
+    use common::server::Server;
+    use common::PRW;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "title": "Team PR watch", "repos": [{"repo": "acme/api", "name": "api"}], "check_interval": 90}"#;
+
+    fn started() -> (Sandbox, Server) {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let server = Server::start(&s, &[]);
+        (s, server)
+    }
+
+    #[test]
+    fn the_reduce_animations_box_says_when_nothing_is_kept() {
+        let (_s, server) = started();
+        let motion_box = |html: &str| {
+            let at = html.find("data-look=\"motion\"").expect("the motion box");
+            let end = at + html[at..].find('>').unwrap();
+            html[at..end].to_string()
+        };
+        let unset = motion_box(&server.page("/settings/general").body);
+        assert!(unset.contains("data-unset"), "{unset}");
+
+        let kept = server.api("POST", "/api/ui", &json!({"motion": "full"}));
+        assert_eq!(kept.json()["ok"], true, "{}", kept.body);
+        let set = motion_box(&server.page("/settings/general").body);
+        assert!(!set.contains("data-unset"), "{set}");
+    }
+
+    /// The form's check answers every change on the page, a look's pick too, with each field's red line. A look's line
+    /// is the page's own (`look.js`): the check must not send it, or its empty line would wipe "Not kept".
+    #[test]
+    fn the_forms_check_leaves_a_looks_red_line_alone() {
+        let (_s, server) = started();
+        let reply = server.form("/settings/general/check", &[("title", "Team PR watch")]);
+        assert!(reply.body.contains("id=\"e-title\""), "{}", reply.body);
+        for line in ["id=\"e-ui_theme\"", "id=\"e-ui_motion\""] {
+            assert!(!reply.body.contains(line), "{line}: {}", reply.body);
+        }
+    }
+}
+
+mod settings_github_ux {
+    //! The plain tests of `settings_github_ux` that `chrome.rs` held: no browser runs here.
+    use crate::common;
+    use common::server::Server;
+    use common::PRW;
+    use serde_json::{json, Value};
+    use std::fs;
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/gone", "name": "gone"}]}"#;
+
+    fn world(s: &Sandbox) {
+        s.world(
+            &json!({"answers": [
+                {"args": ["api", "user"], "stdout": "me\n"},
+                {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
+                {"args": ["api", "repos/acme/billing"], "stdout": "{\"n\": \"acme/billing\"}"},
+            ]})
+            .to_string(),
+        );
+    }
+
+    fn started(config: &str) -> (Sandbox, Server) {
+        let s = Sandbox::new(PRW);
+        s.config(config);
+        world(&s);
+        let server = Server::start(&s, &[]);
+        (s, server)
+    }
+
+    #[test]
+    fn check_github_access_reads_the_form_and_names_each_problem() {
+        let (s, server) = started(CONFIG);
+        let reply = server.form(
+            "/settings/github/access",
+            &[("github_host", "github.com"), ("me", "other")],
+        );
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        // the page escapes a repo's slash
+        let said = reply.body.replace("&#x2f;", "/");
+        assert!(
+            said.contains("Your login: gh is logged in as me, not other"),
+            "{said}"
+        );
+        assert!(said.contains("acme/gone: not readable with gh"), "{said}");
+        assert!(!said.contains("repos.1"), "{said}");
+        // Check saves nothing
+        let kept: Value =
+            serde_json::from_str(&fs::read_to_string(s.state().join("config.json")).unwrap())
+                .unwrap();
+        assert_eq!(kept["me"], "me", "{kept}");
+        server.stop();
+
+        let (_s, server) = started(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing"}]}"#,
+        );
+        let reply = server.form(
+            "/settings/github/access",
+            &[("github_host", "github.com"), ("me", "me")],
+        );
+        assert!(
+            reply
+                .body
+                .contains("GitHub access is fine. gh is logged in as me, and 2 repos read."),
+            "{}",
+            reply.body
+        );
+        server.stop();
+    }
+
+    /// A host that does not answer is named in grey: never "fine", never a red problem.
+    #[test]
+    fn a_check_while_github_does_not_answer_says_so_for_the_host() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        s.world(
+            &json!({"answers": [
+                {"args": [], "stderr": "error connecting to github.com", "code": 1},
+            ]})
+            .to_string(),
+        );
+        let server = Server::start(&s, &[]);
+        let reply = server.form(
+            "/settings/github/access",
+            &[("github_host", "github.com"), ("me", "other")],
+        );
+        let said = reply.body;
+        assert!(
+            said.contains("github.com: GitHub does not answer"),
+            "{said}"
+        );
+        assert!(!said.contains("GitHub access is fine"), "{said}");
+        assert!(!said.contains(r#"class="err""#), "{said}");
+        server.stop();
+    }
+
+    /// The red box at the top of a page holds the problems of other pages: each by its setting's or its repo's name.
+    #[test]
+    fn the_red_box_names_the_setting_and_the_repo_not_their_keys() {
+        let (_s, server) = started(
+            r#"{"me": "me", "check_interval": -5, "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "nope", "name": "gone"}, {"repo": "", "name": "blank"}]}"#,
+        );
+        let reply = server.form("/settings/general/check", &[]);
+        server.stop();
+        let said = reply.body.replace("&#x2f;", "/");
+        let at = said.find("id=\"strays-general\"").expect("the red box");
+        let said = &said[at..at + said[at..].find("</div></div>").unwrap_or(said.len() - at)];
+        assert!(said.contains("<div>Check PRs every: "), "{said}");
+        assert!(said.contains("<div>nope: "), "{said}");
+        // a row with no repo yet goes by its place
+        assert!(said.contains("<div>Repo 3: "), "{said}");
+        assert!(
+            !said.contains("check_interval") && !said.contains("repos.1"),
+            "{said}"
+        );
+    }
+}
+
+mod settings_help {
+    //! The plain tests of `settings_help` that `chrome.rs` held: no browser runs here.
+    use crate::common;
+    use common::server::Server;
+    use common::PRW;
+    use serde_json::json;
+    use std::fs;
+    use testkit::Sandbox;
+
+    const SECTIONS: [(&str, &str); 14] = [
+        ("general", "general"),
+        ("github", "github"),
+        ("checking", "checking"),
+        ("automation", "automation"),
+        ("reviews", "reviews"),
+        ("usage", "usage"),
+        ("mine", "my-prs"),
+        ("tickets", "tickets"),
+        ("repos", "repos-and-rules"),
+        ("jira", "jira"),
+        ("updates", "updates"),
+        ("claude", "claude-code"),
+        ("phone", "phone"),
+        ("advanced", "advanced"),
+    ];
+
+    /// A server whose copy of PR Watch is an app of the repo `acme/pr-watch` on `github.example`, or one that is
+    /// nowhere (an empty release folder).
+    fn started(place: Option<&str>) -> (Sandbox, Server) {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": []}"#);
+        s.world(&json!({"answers": [{"args": ["api", "user"], "stdout": "me\n"}]}).to_string());
+        let release = s.root().join("Help.app/Contents/Resources/pr-watch");
+        fs::create_dir_all(&release).unwrap();
+        if let Some(place) = place {
+            fs::write(release.join("VERSION"), "1.0.0\n").unwrap();
+            fs::write(release.join("UPSTREAM"), format!("{place}\n")).unwrap();
+        }
+        let release = release.to_string_lossy().into_owned();
+        let server = Server::start(&s, &[("PRW_RELEASE_DIR", release.as_str())]);
+        (s, server)
+    }
+
+    /// The words of each tooltip on a page, with the More link they end in kept as it is written.
+    fn tips(html: &str) -> Vec<&str> {
+        html.split("<span class=\"tip\">")
+            .skip(1)
+            .map(|rest| rest.split("</span>").next().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn every_section_names_what_it_is_for_behind_a_question_mark_with_more_at_its_end() {
+        let (_s, server) = started(Some("github.example/acme/pr-watch"));
+        for (key, docs) in SECTIONS {
+            let html = server.page(&format!("/settings/{key}")).body;
+            assert!(
+                !html.contains("class=\"about\"") && !html.contains("<details class=\"why\""),
+                "{key}: a grey line is still on the page: {html}"
+            );
+            let first = tips(&html)
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| panic!("{key}: no tooltip: {html}"));
+            let more = format!(
+            "<a class=\"more\" href=\"https://github.example/acme/pr-watch/blob/main/docs/configuration/{docs}/README.md\" target=\"_blank\" rel=\"noopener\">More</a>"
+        );
+            assert!(
+                first.ends_with(&more),
+                "{key}: More ends the tooltip: {first}"
+            );
+            assert!(
+                html.contains("<h1>")
+                    && html.split("<h1>").nth(1).is_some_and(|h| h
+                        .split("</h1>")
+                        .next()
+                        .unwrap()
+                        .contains("class=\"swhelp\"")),
+                "{key}: the ? sits in the heading: {html}"
+            );
+        }
+    }
+
+    /// The part of the page from the field named `name` to the next field.
+    fn field_of<'a>(html: &'a str, name: &str) -> &'a str {
+        let from = html
+            .find(&format!("data-name=\"{name}\""))
+            .unwrap_or_else(|| panic!("no field {name}: {html}"));
+        let rest = &html[from..];
+        rest.split("<div class=\"field").next().unwrap()
+    }
+
+    #[test]
+    fn every_field_shows_its_help_as_a_line_under_it_and_no_question_mark() {
+        let (_s, server) = started(Some("github.example/acme/pr-watch"));
+        for (key, _) in SECTIONS {
+            let html = server.page(&format!("/settings/{key}")).body;
+            let form = html.split("<form id=\"form-").nth(1).unwrap_or("");
+            let form = form.split("</form>").next().unwrap();
+            // the "?" stays only on the heading, and on the instructions' "What these may never do"
+            let left = usize::from(key == "claude");
+            assert!(
+                form.contains("class=\"fhelp\"")
+                    && form.matches("class=\"swhelp\"").count() == left,
+                "{key}: a field's help is a line, never a ?: {form}"
+            );
+        }
+        let checking = server.page("/settings/checking").body;
+        let every = field_of(&checking, "Check PRs every");
+        assert!(
+        every.contains("<div class=\"fhelp\">How often PR Watch looks at GitHub for new PR events. Manual: only when you press Check now. <button"),
+        "{every}"
+    );
+        assert!(
+            every
+                .split("class=\"fhelp-rest\"")
+                .nth(1)
+                .is_some_and(|rest| rest.contains("checks never overlap")),
+            "{every}"
+        );
+        let hours = field_of(&checking, "Working hours");
+        assert!(
+            hours
+                .split("class=\"fhelp-rest\"")
+                .nth(1)
+                .is_some_and(|rest| rest.contains("across midnight")),
+            "{hours}"
+        );
+        // the docs' markdown reads as HTML: a heading that ends in (…) names its field, and *italics* are not stars
+        let reviews = server.page("/settings/reviews").body;
+        assert!(
+            field_of(&reviews, "Auto review up to (lines)").contains("class=\"linkbtn more\""),
+            "{reviews}"
+        );
+        // a switch says what Off does, on its line and behind More
+        let background = field_of(&reviews, "Review in the background");
+        assert!(
+            background.contains("Off: only Review now starts one.")
+                && background
+                    .split("class=\"fhelp-rest\"")
+                    .nth(1)
+                    .is_some_and(|rest| rest.contains("Review now still starts one")),
+            "{background}"
+        );
+        let automation = server.page("/settings/automation").body;
+        let reply = field_of(&automation, "Post every reply");
+        assert!(
+            reply.contains("<i>&quot;waits for lena to read your reply&quot;</i>")
+                && !reply.contains("*&quot;"),
+            "{reply}"
+        );
+        // a field the docs do not name has its line and no More
+        let repos = server.page("/settings/repos").body;
+        let effective = field_of(&repos, "Effective settings");
+        assert!(
+            effective.contains("class=\"fhelp\"") && !effective.contains("class=\"linkbtn more\""),
+            "{effective}"
+        );
+    }
+
+    #[test]
+    fn without_a_known_place_the_tooltip_has_its_words_and_no_dead_more_link() {
+        let (_s, server) = started(None);
+        let html = server.page("/settings/general").body;
+        assert!(
+        tips(&html).contains(
+            &"Your dashboard's name, how PR Watch looks, and how long merged PRs and logs stay."
+        ),
+        "{html}"
+    );
+        assert!(!html.contains("<a class=\"more\""), "{html}");
+    }
+
+    #[test]
+    fn the_pages_load_the_script_that_places_a_tooltip_and_opens_it_on_a_tap() {
+        let (_s, server) = started(None);
+        let html = server.page("/settings/general").body;
+        assert!(
+            html.contains(&format!("<script src=\"/tip.js?t={}\"", server.token)),
+            "{html}"
+        );
+        let script = server.page("/tip.js");
+        assert_eq!(script.code, 200, "{}", script.body);
+        // placed inside the window (above where it has no room), opened by a tap, closed by Escape or a tap elsewhere
+        for part in ["getBoundingClientRect", "innerHeight", "click", "Escape"] {
+            assert!(script.body.contains(part), "no {part}: {}", script.body);
+        }
+        let style = server.page("/look.css").body + &html;
+        assert!(
+            style.contains(".swhelp:hover .tip"),
+            "the tooltip stays open while the pointer is on it"
+        );
+        assert!(!html.contains("<summary title=\"What this does\">"));
+    }
+}

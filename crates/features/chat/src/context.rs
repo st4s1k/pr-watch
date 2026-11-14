@@ -5,6 +5,10 @@ use prw_core::chat::{Chat, NEW_TICKET, TICKET};
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
+/// Every chat's first message holds it: the session's window is not read, only the thread.
+const ONLY_THE_CHAT: &str = "You talk to your user only through the chat: they read what you send with `prw chat {id} say`. \
+Nothing else shows in the chat: what you only think or print in your window is not seen.\n";
+
 const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \
 PR Watch creates or edits it only when your user presses Create in Jira… after the preview. Write the ticket with the \
 prw-write-ticket skill and every sentence to the prw-writing-std skill.\n\
@@ -50,7 +54,7 @@ pub fn text(state_dir: &StateDir, chat: &Chat, extra: &str) -> String {
         TICKET => TICKET_TEXT,
         _ => "",
     };
-    template
+    format!("{ONLY_THE_CHAT}{template}")
         .replace("{id}", &chat.id)
         .replace("{key}", chat.args["key"].as_str().unwrap_or(""))
         .replace("{site}", &value("jira_site"))

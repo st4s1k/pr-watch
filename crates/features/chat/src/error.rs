@@ -9,8 +9,10 @@ pub enum Error {
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
     /// What the core said: the chat's rows and the session host.
-    #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    #[error(transparent)]
+    Chat(#[from] prw_core::ChatError),
+    #[error(transparent)]
+    Client(#[from] prw_core::session::ClientError),
     #[error("the chat is gone")]
     Gone,
     #[error("its session did not start")]

@@ -6,10 +6,9 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use crate::error::Error;
 use crate::process::{self, Failed};
-use crate::programs;
 use crate::session::env;
+use crate::{programs, TurnError};
 
 /// What a one-off turn may use: read, never write; the Skill tool so your instructions' skills load.
 pub const TOOLS: [&str; 4] = ["Read", "Glob", "Grep", "Skill"];
@@ -25,8 +24,8 @@ pub struct Turn<'a> {
 }
 
 /// The turn's answer. An error says why there is none: no `claude`, a failure, a stop at the limit.
-pub fn ask(turn: &Turn) -> Result<String, Error> {
-    let claude = programs::find("claude").ok_or(Error::NoClaudeCode)?;
+pub fn ask(turn: &Turn) -> Result<String, TurnError> {
+    let claude = programs::find("claude").ok_or(TurnError::NoClaudeCode)?;
     let tools = TOOLS.join(",");
     let mut command = Command::new(claude);
     env::quiet(&mut command)
@@ -42,7 +41,7 @@ pub fn ask(turn: &Turn) -> Result<String, Error> {
     command.current_dir(turn.folder);
     match process::run(command, "claude", turn.limit) {
         Ok(reply) => Ok(reply.out),
-        Err(Failed::TimedOut) => Err(Error::TurnTimedOut(turn.name.to_string())),
-        Err(Failed::Said(why)) => Err(Error::Said(why)),
+        Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
+        Err(Failed::Said(why)) => Err(TurnError::Said(why)),
     }
 }

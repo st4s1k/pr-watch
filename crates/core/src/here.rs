@@ -4,8 +4,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::error::Error;
 use crate::git::{self, Git};
+use crate::{GitError, HereError};
 
 pub struct Here {
     /// The release folder: the app's `Contents/Resources/pr-watch`, or the checkout.
@@ -15,24 +15,24 @@ pub struct Here {
 }
 
 impl Here {
-    pub fn find() -> Result<Here, Error> {
+    pub fn find() -> Result<Here, HereError> {
         let start = match std::env::var_os("PRW_RELEASE_DIR").filter(|dir| !dir.is_empty()) {
             Some(dir) => PathBuf::from(dir),
-            None => std::env::current_exe().map_err(Error::NoOwnPlace)?,
+            None => std::env::current_exe().map_err(HereError::NoOwnPlace)?,
         };
         Here::find_from(&start)
     }
 
     /// `start` itself is followed to the real file first: prw reached through a link (`~/.local/bin/prw`) is the
     /// app's own.
-    fn find_from(start: &Path) -> Result<Here, Error> {
+    fn find_from(start: &Path) -> Result<Here, HereError> {
         let start = fs::canonicalize(start).unwrap_or_else(|_| start.to_path_buf());
         for dir in start.ancestors() {
             if dir.join("VERSION").is_file() {
                 let app = dir
                     .ancestors()
                     .find(|up| up.extension().is_some_and(|ext| ext == "app"))
-                    .ok_or(Error::NoApp)?;
+                    .ok_or(HereError::NoApp)?;
                 return Ok(Here {
                     dir: dir.into(),
                     app: Some(app.into()),
@@ -45,7 +45,7 @@ impl Here {
                 });
             }
         }
-        Err(Error::NotHere)
+        Err(HereError::NotHere)
     }
 
     fn file(&self, name: &str) -> String {
@@ -98,15 +98,15 @@ impl Here {
 
     /// (remote, branch, ref) a checkout updates from, e.g. ("origin", "main", "origin/main"): `wanted` is the setting
     /// `update_branch` (`main` or `origin/main`); empty, the branch this copy tracks.
-    pub fn track(&self, git: &Git, wanted: &str) -> Result<(String, String, String), Error> {
+    pub fn track(&self, git: &Git, wanted: &str) -> Result<(String, String, String), HereError> {
         let run = |args: &[&str]| {
             git.run(&self.dir, args)
-                .map_err(|failed| Error::Git(said(failed)))
+                .map_err(|failed| HereError::from(GitError::Git(said(failed))))
         };
         let remotes = run(&["remote"])?;
         let wanted = if wanted.is_empty() {
             run(&["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
-                .map_err(|_| Error::NoUpstream)?
+                .map_err(|_| HereError::NoUpstream)?
         } else {
             wanted.to_string()
         };
@@ -127,8 +127,8 @@ impl Here {
         fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default()
     }
 
-    pub fn git(&self) -> Result<Git, Error> {
-        Git::find()
+    pub fn git(&self) -> Result<Git, HereError> {
+        Ok(Git::find()?)
     }
 }
 

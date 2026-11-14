@@ -145,7 +145,7 @@ fn create(
         if again {
             Error::TryAgain(why)
         } else {
-            Error::Core(why)
+            Error::Github(why)
         }
     })
 }

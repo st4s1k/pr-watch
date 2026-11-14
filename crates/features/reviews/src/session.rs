@@ -18,7 +18,7 @@ use crate::{endpass, level, lock, lockqa, runs, standing};
 
 type Said = Result<String, Failure>;
 
-fn gh(result: Result<String, prw_core::Error>) -> Said {
+fn gh(result: Result<String, prw_core::GithubError>) -> Said {
     result.map_err(|e| refused(e.to_string()))
 }
 

@@ -689,8 +689,10 @@ mod chat_error_words {
             "s1 is not kept"
         );
         assert_eq!(
-            said(Error::Core(prw_core::Error::Said("it said".into()))),
-            "it said"
+            said(Error::Client(prw_core::session::ClientError::NotRunning(
+                "s1".into()
+            ))),
+            "no session s1 is running"
         );
         assert_eq!(said(Error::Gone), "the chat is gone");
         assert_eq!(said(Error::NotStarted), "its session did not start");

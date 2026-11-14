@@ -53,7 +53,7 @@ fn plugin(arguments: &[&str]) -> Result<(), Error> {
     match process::run(command, "claude", LIMIT) {
         Ok(_) => Ok(()),
         Err(Failed::TimedOut) => Err(Error::ClaudeTimedOut),
-        Err(Failed::Said(why)) => Err(prw_core::Error::Said(why).into()),
+        Err(Failed::Said(why)) => Err(Error::Said(why)),
     }
 }
 

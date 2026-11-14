@@ -5,8 +5,12 @@ use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
-use crate::error::Error;
 use crate::paths;
+
+/// The home folder is not known and no state folder was given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("the home folder is not known: set PRW_STATE_DIR or pass --state-dir")]
+pub struct NoHome;
 
 /// The state folder: `~/.pr-watch`, or the folder a test or `PRW_HOME` names.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -21,7 +25,7 @@ impl StateDir {
     }
 
     /// The state folder: the flag's, else `PRW_STATE_DIR`, else the home folder's `.pr-watch`.
-    pub fn find(flag: Option<&str>) -> Result<StateDir, Error> {
+    pub fn find(flag: Option<&str>) -> Result<StateDir, NoHome> {
         if let Some(dir) = flag {
             return Ok(StateDir::new(dir));
         }
@@ -30,7 +34,7 @@ impl StateDir {
         }
         dirs::home_dir()
             .map(|home| StateDir::new(home.join(Self::FOLDER)))
-            .ok_or(Error::NoHome)
+            .ok_or(NoHome)
     }
 
     pub fn config(&self) -> PathBuf {

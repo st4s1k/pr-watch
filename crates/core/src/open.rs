@@ -9,15 +9,15 @@ use std::process::{Command, Stdio};
 
 use serde_json::{json, Value};
 
-use crate::error::Error;
+use crate::OpenError;
 
 /// Open `path` with its program.
-pub fn path(path: &Path) -> Result<(), Error> {
+pub fn path(path: &Path) -> Result<(), OpenError> {
     run("open", path)
 }
 
 /// Show `path` where it lives: macOS selects the file in Finder; elsewhere its folder opens.
-pub fn reveal(path: &Path) -> Result<(), Error> {
+pub fn reveal(path: &Path) -> Result<(), OpenError> {
     run("reveal", path)
 }
 
@@ -47,7 +47,7 @@ impl Window {
 
 /// Open the app `bundle` in the background, its window `window`. macOS waits for `open`; elsewhere the app starts
 /// detached.
-pub fn app(bundle: &Path, window: Window) -> Result<(), Error> {
+pub fn app(bundle: &Path, window: Window) -> Result<(), OpenError> {
     if let Some(done) = logged(json!({"what": "app", "path": bundle, "window": window.word()})) {
         return done;
     }
@@ -55,9 +55,9 @@ pub fn app(bundle: &Path, window: Window) -> Result<(), Error> {
 }
 
 /// The test stand-in: the call as one line of `PRW_OPEN_LOG`; None when no log is set.
-fn logged(line: Value) -> Option<Result<(), Error>> {
+fn logged(line: Value) -> Option<Result<(), OpenError>> {
     let log = std::env::var_os("PRW_OPEN_LOG")?;
-    let write = || -> Result<(), Error> {
+    let write = || -> Result<(), OpenError> {
         let mut file = OpenOptions::new().create(true).append(true).open(log)?;
         Ok(file.write_all(format!("{line}\n").as_bytes())?)
     };
@@ -65,7 +65,7 @@ fn logged(line: Value) -> Option<Result<(), Error>> {
 }
 
 #[cfg(target_os = "macos")]
-fn start_app(bundle: &Path, window: Window) -> Result<(), Error> {
+fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
     let status = Command::new("open")
         .arg("-g")
         .arg(bundle)
@@ -74,16 +74,16 @@ fn start_app(bundle: &Path, window: Window) -> Result<(), Error> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .map_err(Error::OpenerNotStarted)?;
+        .map_err(OpenError::OpenerNotStarted)?;
     if status.success() {
         Ok(())
     } else {
-        Err(Error::OpenerFailed(bundle.to_path_buf()))
+        Err(OpenError::OpenerFailed(bundle.to_path_buf()))
     }
 }
 
 #[cfg(not(target_os = "macos"))]
-fn start_app(bundle: &Path, window: Window) -> Result<(), Error> {
+fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
     let mut command = if cfg!(windows) {
         let mut command = Command::new("cmd");
         command.args(["/C", "start", ""]).arg(bundle);
@@ -98,10 +98,13 @@ fn start_app(bundle: &Path, window: Window) -> Result<(), Error> {
         .stderr(Stdio::null());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    command.spawn().map(|_| ()).map_err(Error::OpenerNotStarted)
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(OpenError::OpenerNotStarted)
 }
 
-fn run(what: &str, target: &Path) -> Result<(), Error> {
+fn run(what: &str, target: &Path) -> Result<(), OpenError> {
     if let Some(done) = logged(json!({"what": what, "path": target})) {
         return done;
     }
@@ -111,11 +114,11 @@ fn run(what: &str, target: &Path) -> Result<(), Error> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .map_err(Error::OpenerNotStarted)?;
+        .map_err(OpenError::OpenerNotStarted)?;
     if status.success() {
         Ok(())
     } else {
-        Err(Error::OpenerFailed(target.to_path_buf()))
+        Err(OpenError::OpenerFailed(target.to_path_buf()))
     }
 }
 

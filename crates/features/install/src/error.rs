@@ -34,9 +34,15 @@ pub enum Error {
     NoClaude,
     #[error("claude did not answer in time")]
     ClaudeTimedOut,
-    /// What the core said: Claude Code's settings, the config, the system's installer.
     #[error("{0}")]
-    Core(#[from] prw_core::Error),
+    Said(String),
+    /// What the core said: Claude Code's settings, the config, the system's installer.
+    #[error(transparent)]
+    Claude(#[from] prw_core::ClaudeError),
+    #[error(transparent)]
+    Programs(#[from] prw_core::ProgramsError),
+    #[error(transparent)]
+    Config(#[from] prw_core::ConfigError),
     /// What the settings crate said.
     #[error("{0}")]
     SettingsFile(#[from] prw_settings::Error),

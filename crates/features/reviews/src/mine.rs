@@ -137,7 +137,7 @@ fn change_in(place: &str) -> String {
         Git::find()
             .and_then(|git| {
                 git.run(at, &["diff", "HEAD"])
-                    .map_err(|failed| prw_core::Error::Git(prw_core::git::said(failed)))
+                    .map_err(|failed| prw_core::GitError::Git(prw_core::git::said(failed)))
             })
             .unwrap_or_else(|why| format!("({why})"))
     } else {

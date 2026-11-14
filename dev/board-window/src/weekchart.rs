@@ -218,7 +218,7 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
             }
             p.line(line(series(u, "prwatch")).color(PRWATCH).width(1.5));
             p.line(line(series(u, "builds")).color(BUILDS).width(1.5));
-            area::under(p, &used, week, 0.14);
+            area::under(p, &used, 0.0, week, 0.14);
             p.line(line(used.clone()).color(week).width(2.0));
             p.line(
                 line(ahead.clone())

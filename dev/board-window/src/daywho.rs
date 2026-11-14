@@ -1,6 +1,6 @@
 // Who used the week, split for the Day view (the maintainer, 2026-10-21, to mockups/usage-modes panels 6, 7 and 11: "all
-// looks good"): the builds', PR Watch's and your sessions' use as three bands, bottom to top, counted from 0 at the day's
-// first hour; and each hour of the day by who. Your sessions are the rest: all use less the builds' and PR Watch's, never
+// looks good"): the builds', PR Watch's and your sessions' use as three bands, bottom to top, each at its level of the
+// week, filled from 0 %; and each hour of the day by who, counted by its climbs. Your sessions are the rest: all use less the builds' and PR Watch's, never
 // under 0. As the terminal board's daybands.ts (gone with it).
 use crate::gate::At;
 use crate::paths::height_at;
@@ -40,20 +40,10 @@ struct Courses {
 }
 
 impl Courses {
-    /// Each who's use at `x`
-    fn at(&self, x: f64) -> Who {
-        let course = |path: &[At]| {
-            if path.is_empty() {
-                0.0
-            } else {
-                height_at(path, x)
-            }
-        };
-        Who::of(
-            course(&self.builds),
-            course(&self.prwatch),
-            height_at(&self.all, x),
-        )
+    /// Each who's level at `x`; `after` reads the level after a fall that sits at `x`
+    fn at(&self, x: f64, after: bool) -> Who {
+        let course = |path: &[At]| if path.is_empty() { 0.0 } else { level(path, x, after) };
+        Who::of(course(&self.builds), course(&self.prwatch), level(&self.all, x, after))
     }
 
     /// Each who's use from `a` to `b` by its climbs: a fall's drop is added back, so a reset never takes use away
@@ -68,16 +58,25 @@ impl Courses {
     }
 }
 
-/// A path's rises and its falls (as a positive number) from `a` to `b`, step by step over the points between them
+/// A path's height at `x`; `after`: past a fall that sits at `x` (two points at one x)
+fn level(path: &[At], x: f64, after: bool) -> f64 {
+    match path.iter().rev().find(|p| p[0] <= x) {
+        Some(p) if after && p[0] == x => p[1],
+        _ => height_at(path, x),
+    }
+}
+
+/// A path's rises and its falls (as a positive number) from `a` to `b`, along its own points, so a fall's two points
+/// are a pure fall; a fall right on `a` counts here, one right on `b` in the next
 fn moves(path: &[At], a: f64, b: f64) -> (f64, f64) {
     if path.is_empty() {
         return (0.0, 0.0);
     }
-    let mut xs = vec![a];
-    xs.extend(path.iter().map(|p| p[0]).filter(|x| *x > a && *x < b));
-    xs.push(b);
-    xs.windows(2).fold((0.0, 0.0), |(up, down), w| {
-        let d = height_at(path, w[1]) - height_at(path, w[0]);
+    let mut walk = vec![[a, height_at(path, a)]];
+    walk.extend(path.iter().filter(|p| p[0] >= a && p[0] < b));
+    walk.push([b, height_at(path, b)]);
+    walk.windows(2).fold((0.0, 0.0), |(up, down), w| {
+        let d = w[1][1] - w[0][1];
         (up + d.max(0.0), down + (-d).max(0.0))
     })
 }
@@ -88,8 +87,8 @@ pub fn allowed_day(used: f64, from: f64, to: f64) -> f64 {
     (100.0 - used) / ((100.0 - from) / (to - from))
 }
 
-/// The day from `from` to `to`: the bands (cumulative from 0 at `from`: builds, then PR Watch on top of them, then all
-/// use), each hour's use by who (and all), the day's total and its most in an hour by who. Null without PR Watch's course
+/// The day from `from` to `to`: the bands (levels of the week, less the level at `from`: builds, then PR Watch on top of
+/// them, then all use), each hour's use by who (and all), the day's total and its most in an hour by who. Null without PR Watch's course
 pub fn day_who(s: &WeekSeries, from: f64, to: f64) -> Value {
     if s.prwatch.is_empty() {
         return Value::Null;
@@ -108,19 +107,13 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64) -> Value {
     if last >= to {
         xs.push(to);
     }
-    let start = w.at(from);
+    let start = w.at(from, false).all;
     let band = |top: &dyn Fn(f64, f64, f64) -> f64| -> Vec<At> {
         xs.iter()
-            .map(|&x| {
-                let r = w.at(x);
-                [
-                    x,
-                    top(
-                        r.builds - start.builds,
-                        r.prwatch - start.prwatch,
-                        r.all - start.all,
-                    ),
-                ]
+            .enumerate()
+            .map(|(i, &x)| {
+                let r = w.at(x, i > 0 && x == xs[i - 1]);
+                [x, top(r.builds, r.prwatch, r.all) - start]
             })
             .collect()
     };

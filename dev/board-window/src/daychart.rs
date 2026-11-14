@@ -1,5 +1,4 @@
-// The Day view's chart (egui_plot), as the terminal board's daychart.ts draws it: the day's use from 0 at its first
-// hour as three bands by who (the builds at the foot, PR Watch, your sessions on top), a thin line of the card's colour
+// The Day view's chart (egui_plot), as the terminal board's daychart.ts draws it: the day's use as three bands, levels from 0 %, by who (the builds at the foot, PR Watch, your sessions on top), a thin line of the card's colour
 // on each; the calendar and what the week allowed that day on a ring of that colour; where builds stop (red), the
 // builds' line (blue, dashed) and their own use; on the day that holds now the week from now, dotted, and the gate's
 // room for the next build as a bar on the dot. Every line is cut to the day's height. Under the bands, in the same plot
@@ -15,12 +14,13 @@ use crate::usage::tone;
 use crate::week::hour;
 use eframe::egui::{self, Ui};
 use egui_plot::{
-    Bar, BarChart, GridMark, Line, LineStyle, MarkerShape, Plot, PlotPoints, Points, VLine,
+    AxisHints, Bar, BarChart, GridMark, Line, LineStyle, MarkerShape, Plot, PlotPoints, Points, VLine,
 };
 use egui_plot::HLine;
 use serde_json::Value;
 
 const CHART_HIGH: f32 = 230.0;
+const Y_LABEL_FULL: f32 = 14.0; // the gap in points from which a Y label is at full colour
 const STRIP: f64 = 0.2; // the hours' strip under the bands, as a share of the day's height
 
 pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
@@ -50,7 +50,6 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
         .allow_double_click_reset(false)
         .show_crosshair(false)
         .grid_color(LINE)
-        .y_axis_min_width(36.0)
         .default_x_bounds(from, to)
         .default_y_bounds(foot, high * 1.04)
         .reset() // the range follows the day: egui_plot keeps the first draw's range in memory, and the day grows
@@ -81,20 +80,25 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                 String::new()
             }
         })
-        .y_axis_formatter(move |m, _| {
-            labels
-                .iter()
-                .find(|(value, _)| (m.value - value).abs() < 1e-9)
-                .map(|(_, label)| label.clone())
-                .unwrap_or_default()
-        })
+        .custom_y_axes(vec![AxisHints::new_y()
+            .min_thickness(36.0)
+            .label_spacing(0.0..=Y_LABEL_FULL) // a tall day's 10 % steps sit about 21 pt apart: the labels stay
+            .formatter(move |m, _| {
+                labels
+                    .iter()
+                    .find(|(value, _)| (m.value - value).abs() < 1e-9)
+                    .map(|(_, label)| label.clone())
+                    .unwrap_or_default()
+            })])
         .show(ui, |p| {
             let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
             // the bands, all use first: PR Watch's and the builds' over it, a thin line of the card's colour on each
             for (key, colour) in [("all", SESSIONS), ("prwatch", PRWATCH), ("builds", BUILDS)] {
                 let band = points(&d["who"]["bands"][key]);
-                area::under(p, &band, colour, 0.85);
-                p.line(line(band).color(SURFACE).width(1.0));
+                area::under(p, &band, floor, colour, 0.85);
+                for run in runs(&band, floor, high) {
+                    p.line(line(run).color(SURFACE).width(1.0));
+                }
             }
             hours(p, d, from, hour_x, foot, strip);
             // on a ring of the card's colour, so they read over the bands

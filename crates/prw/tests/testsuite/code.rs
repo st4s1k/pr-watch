@@ -1304,6 +1304,82 @@ mod one_program {
              a new test goes in its family's file as a `mod` block"
         );
     }
+
+    /// The tests and helper fns of `chrome.rs` as `(is a test, name, text)`: an item runs from its `#[test]` or `fn` line to
+    /// the `    }` that a blank line or the module's end follows.
+    fn chunks(text: &str) -> Vec<(bool, String, String)> {
+        let lines: Vec<&str> = text.lines().collect();
+        let (mut out, mut at) = (vec![], 0);
+        while at < lines.len() {
+            let line = lines[at];
+            if !(line.starts_with("    #[test]") || line.starts_with("    fn ")) {
+                at += 1;
+                continue;
+            }
+            let mut end = at;
+            while end < lines.len()
+                && !(lines[end] == "    }"
+                    && lines.get(end + 1).is_none_or(|n| n.is_empty() || *n == "}"))
+            {
+                end += 1;
+            }
+            let body = lines[at..=end.min(lines.len() - 1)].to_vec();
+            let name = body
+                .iter()
+                .find_map(|l| l.strip_prefix("    fn "))
+                .map(|r| r.split(['(', '<']).next().unwrap_or("").to_string())
+                .unwrap_or_default();
+            out.push((line.starts_with("    #[test]"), name, body.join("\n")));
+            at = end + 1;
+        }
+        out
+    }
+
+    /// What a page test calls: the headless browser module.
+    const PAGE: &str = concat!("browser", "::");
+
+    /// `chrome.rs` holds the page tests (each calls the headless browser), so a bug fix that changes a plain test cannot
+    /// ship while a file that uses the headless browser is off limits: a plain test goes to the file of its family.
+    #[test]
+    fn every_test_in_chrome_rs_calls_browser() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/chrome.rs");
+        let all = chunks(&std::fs::read_to_string(file).unwrap());
+        let mut pages: Vec<&str> = all
+            .iter()
+            .filter(|(test, name, body)| !test && !name.is_empty() && body.contains(PAGE))
+            .map(|(_, name, _)| name.as_str())
+            .collect();
+        loop {
+            let more: Vec<&str> = all
+                .iter()
+                .filter(|(test, name, body)| {
+                    !test
+                        && !name.is_empty()
+                        && !pages.contains(&name.as_str())
+                        && pages.iter().any(|p| body.contains(&format!("{p}(")))
+                })
+                .map(|(_, name, _)| name.as_str())
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            pages.extend(more);
+        }
+        let plain: Vec<&str> = all
+            .iter()
+            .filter(|(test, _, body)| {
+                *test
+                    && !body.contains(PAGE)
+                    && !pages.iter().any(|p| body.contains(&format!("{p}(")))
+            })
+            .map(|(_, name, _)| name.as_str())
+            .collect();
+        assert!(
+            plain.is_empty(),
+            "{plain:?} in chrome.rs run no headless browser: a plain test goes to the file of its family \
+             (cards.rs, sessions.rs, settings.rs), so a bug fix never has to change a file that uses the headless browser"
+        );
+    }
 }
 
 mod owners {

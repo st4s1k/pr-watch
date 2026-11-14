@@ -1,18 +1,11 @@
 mod confirm_dangerous {
-    //! Every dangerous action asks first (the maintainer, 2026-11-06 10:13: "all dangerous actions should have a confirmation
-    //! dialog"; his picks at 10:27): End it on the Sessions sheet, Stop on a My tickets row, Auto-merge and Auto-rebase turned
-    //! on, × on Your instructions, Uninstall PR Watch, Delete a preset. Each runs in headless Chrome against the real server
-    //! (`common/browser.rs`): the press shows the question, Cancel sends nothing, the red button sends. A last test holds the
-    //! rule: a `danger` button in `dashboard/ui` is bound to an ask.
     use crate::common;
-
-    use std::fs;
-    use std::path::{Path, PathBuf};
-
     use common::browser;
     use common::server::Server;
     use common::PRW;
     use serde_json::json;
+    use std::fs;
+    use std::path::{Path, PathBuf};
     use testkit::Sandbox;
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#;
@@ -544,37 +537,6 @@ mod confirm_dangerous {
         );
     }
 
-    /// The Save press does not wait for the check as you type, so the button may hold no question yet: the server asks then.
-    #[test]
-    fn a_save_that_turns_auto_merge_on_with_no_answer_saves_nothing_and_asks() {
-        let (s, server) = started();
-        // what Save's check of the config asks GitHub
-        s.world(
-            &json!({"answers": [
-                {"args": ["api", "user"], "stdout": "me\n"},
-                {"args": ["api", "repos/acme/api"], "stdout": "{\"n\": \"acme/api\"}"},
-            ]})
-            .to_string(),
-        );
-        let config = || fs::read_to_string(s.state().join("config.json")).unwrap();
-        let saved = server.form("/settings/automation/save", &[("auto_merge.on", "1")]);
-        assert!(
-            saved
-                .body
-                .contains(r#"hx-confirm="Merge your approved PRs by itself?""#),
-            "{}",
-            saved.body
-        );
-        assert!(!config().contains("auto_merge"), "{}", config());
-        let agreed = server.form(
-            "/settings/automation/save",
-            &[("auto_merge.on", "1"), ("sure", "1")],
-        );
-        assert!(agreed.body.contains("Saved."), "{}", agreed.body);
-        let kept: serde_json::Value = serde_json::from_str(&config()).unwrap();
-        assert_eq!(kept["auto_merge"]["on"], true, "{kept}");
-    }
-
     /// "Save changes?" on leaving: its Save presses the page's Save. When that asks its own question, the leave question
     /// closes and the page stays, whatever the answer (`crates/features/pages/static/dialogs.js`).
     #[test]
@@ -615,81 +577,6 @@ mod confirm_dangerous {
 
     fn repo() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
-    fn scripts(dir: &Path, found: &mut Vec<PathBuf>) {
-        for entry in fs::read_dir(dir).unwrap().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                scripts(&path, found);
-            } else if path.extension().is_some_and(|e| e == "js") {
-                found.push(path);
-            }
-        }
-    }
-
-    /// A file of `dashboard/ui` that draws a button with the class `danger` (not a dialog's `danger: true`, not
-    /// `dangerouslySetInnerHTML`).
-    fn draws_a_danger_button(text: &str) -> bool {
-        text.lines()
-            .filter(|line| !line.trim_start().starts_with("//"))
-            .any(|line| {
-                line.match_indices("danger").any(|(at, _)| {
-                    let (before, after) = (&line[..at], &line[at + 6..]);
-                    let class = before
-                        .rfind("class=")
-                        .is_some_and(|c| !before[c..].contains('>'))
-                        || before.trim_end().ends_with("\"linkbtn")
-                        || before.ends_with(' ') && before.contains("\"linkbtn");
-                    class && !after.starts_with(':') && !after.starts_with("ously")
-                })
-            })
-    }
-
-    /// Where a file's danger buttons are bound to their ask when it is not the file itself (checked: that file asks).
-    const BOUND_ELSEWHERE: &[(&str, &str)] = &[
-        // the card's Stop is bound by groupCard.bind, which asks "Stop the session on KEY?" first
-        ("ui/minecard/minecard.js", "ui/groupcard/groupcard.js"),
-        // the power button asks "Shut down?" in the page
-        ("ui/shell/shell.js", "index.html"),
-    ];
-
-    #[test]
-    fn every_danger_button_in_the_page_is_bound_to_an_ask() {
-        let mut files = vec![];
-        scripts(&repo().join("dashboard/ui"), &mut files);
-        let asks = |text: &str| {
-            text.contains("await ask(") || text.contains("= ask(") || text.contains("return ask(")
-        };
-        let mut checked = 0;
-        for file in files {
-            let name = file
-                .strip_prefix(repo().join("dashboard"))
-                .unwrap()
-                .to_string_lossy()
-                .to_string();
-            let text = fs::read_to_string(&file).unwrap();
-            if !draws_a_danger_button(&text) {
-                continue;
-            }
-            checked += 1;
-            let binder = BOUND_ELSEWHERE
-                .iter()
-                .find(|(from, _)| *from == name)
-                .map(|(_, to)| *to);
-            let holder = binder.map_or(text.clone(), |to| {
-                fs::read_to_string(repo().join("dashboard").join(to)).unwrap()
-            });
-            assert!(
-                asks(&holder) || holder.contains("groupCard.askStop("),
-                "{name} draws a danger button and nothing {} asks first",
-                binder.map_or("in it".to_string(), |to| format!("in {to}"))
-            );
-        }
-        assert!(
-            checked >= 6,
-            "the guard found only {checked} files with a danger button"
-        );
     }
 }
 
@@ -930,413 +817,14 @@ mod handed_done_card {
 }
 
 mod my_prs_band {
-    //! The My PRs band is drawn by `prw` (crates/features/cards/src/mineband.rs, `GET /my-prs`): its order, its counts,
-    //! each card's row and whether it is open. A fold you pressed is kept in the page's small memory until the card's
-    //! word changes. The page only adds the parts it still draws: mineband.js asks for the band and fills its places,
-    //! minecard.js puts the opened card's parts under a row, and minerow.js lost the counts and sends a row's press.
+    //! The page tests of `my_prs_band`: each runs in headless Chrome.
     use crate::common;
-
     use common::ghworld::{node, open_prs};
     use common::server::Server;
     use common::ticketworld::T0;
     use common::PRW;
-    use prw_cards::{mineband, minestate};
-    use prw_core::clock;
     use serde_json::{json, Value};
     use testkit::Sandbox;
-
-    const NOW: &str = "2026-11-02T10:00:00Z";
-
-    /// A status with these entries of `myPrs` and `more` beside them, each entry with its state as `prw serve` adds it.
-    fn status(prs: Value, more: Value) -> Value {
-        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-        let mut answer = more;
-        answer["myPrs"] = prs;
-        minestate::on_cards(&mut answer, now());
-        answer
-    }
-
-    fn now() -> i64 {
-        clock::parse(NOW).unwrap()
-    }
-
-    /// An entry of `myPrs`: `number` of orders, last moved at `active`, with `more` over it.
-    fn pr(number: u64, active: &str, more: Value) -> Value {
-        let mut pr = json!({"repo": "orders", "number": number, "title": format!("PR {number}"), "lines": 40,
-        "url": format!("https://github.example/acme/orders/pull/{number}"), "activeAt": active});
-        for (key, value) in more.as_object().unwrap() {
-            pr[key] = value.clone();
-        }
-        pr
-    }
-
-    /// What makes an entry's review one of its head that left `findings`.
-    fn reviewed(findings: Value) -> Value {
-        json!({"current": true, "review": {"findings": findings, "reviewedAt": "2026-11-02T09:22:00Z"}})
-    }
-
-    fn band(answer: &Value) -> Value {
-        mineband::band(answer, &|_| None, now())
-    }
-
-    fn keys(band: &Value) -> Vec<&str> {
-        let cards = band["cards"].as_array().unwrap();
-        cards
-            .iter()
-            .map(|card| card["key"].as_str().unwrap())
-            .collect()
-    }
-
-    #[test]
-    fn an_opened_card_carries_its_steps_and_a_folded_one_none() {
-        let open = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
-        let clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
-        let drawn = band(&status(json!([open, clean]), json!({})));
-        let cards = drawn["cards"].as_array().unwrap();
-        let names = |card: &Value| -> Vec<String> {
-            let steps = card["steps"].as_array().unwrap();
-            steps.iter().map(|step| step["name"].to_string()).collect()
-        };
-        assert_eq!(cards[0]["open"], true);
-        assert_eq!(
-            names(&cards[0]),
-            ["\"Review\"", "\"Fix\"", "\"Push\"", "\"Merge\""]
-        );
-        assert_eq!(cards[1]["open"], false);
-        assert_eq!(cards[1]["steps"], json!([]), "a folded card draws none");
-    }
-
-    /// The step bar template (`mine_steps.html`) written out for a card of `key` with the steps of `pr`.
-    fn bar(pr: Value) -> String {
-        let steps = prw_cards::minesteps::MineSteps::json(&pr, now());
-        let file = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../features/pages/templates/mine_steps.html"
-        );
-        let mut env = minijinja::Environment::new();
-        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
-        env.add_template_owned("mine_steps.html", std::fs::read_to_string(file).unwrap())
-            .unwrap();
-        let card = json!({"key": "orders#12", "steps": steps});
-        let template = env.get_template("mine_steps.html").unwrap();
-        template.render(json!({ "card": card })).unwrap()
-    }
-
-    #[test]
-    fn a_session_a_clock_and_a_push_are_drawn_where_the_page_fills_them() {
-        let owner = json!({"kind": "on it", "since": "2026-11-02T09:57:00Z"});
-        let mut working = pr(12, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
-        working["thread"] = json!({"owners": {"f1": owner}});
-        working["live"] = json!([{"fix": true, "busy": true, "now": "running tests",
-            "nowSince": "2026-11-02T09:58:00Z"}]);
-        let html = bar(working);
-        for part in [
-            r#"<div class="mstage run active""#,
-            r#"<span class="mfact">0 of 1 · on it <span data-tick="2026-11-02T09:57:00Z">3 min</span></span>"#,
-            r#"<span class="mdoing" title="running tests">running tests · <span data-tick="2026-11-02T09:58:00Z">2 min</span></span>"#,
-        ] {
-            assert!(html.contains(part), "{part} in {html}");
-        }
-
-        let told = json!({"state": "telling", "name": "API-12-orders", "session": "API-12-orders",
-            "told": {"status": "delivered", "at": "2026-11-02T09:55:00Z"}});
-        let told = pr(
-            12,
-            "2026-11-02T09:00:00Z",
-            json!({
-            "current": true, "review": {"findings": [{"id": "f1"}], "reviewedAt": "2026-11-02T09:22:00Z"},
-            "thread": {"tell": told}}),
-        );
-        let html = bar(told);
-        assert!(
-            html.contains(r#"0 of 1 · with <button type="button" class="seslink" data-session-view="API-12-orders""#),
-            "{html}"
-        );
-        assert!(
-            html.contains(r#"<span class="slname">API-12</span></button></span>"#),
-            "{html}"
-        );
-
-        let line = json!({"sha": "abcdef0123", "ids": ["f1", "f2"]});
-        let pushed = pr(
-            12,
-            "2026-11-02T09:00:00Z",
-            json!({
-            "current": true, "head": "abcdef0123", "review": {"findings": [{"id": "f1", "mark": "done"}]},
-            "fixPush": {"line": line}}),
-        );
-        let html = bar(pushed);
-        for part in [
-            r#"<span class="nb">· <span data-pushfix="orders#12"></span></span>"#,
-            r#"<span class="mword"><span data-pushword="orders#12"></span></span>"#,
-            r#"<div data-pushpanel="orders#12"></div>"#,
-        ] {
-            assert!(html.contains(part), "{part} in {html}");
-        }
-        assert!(!bar(pr(12, "2026-11-02T09:00:00Z", json!({}))).contains("data-pushpanel"));
-    }
-
-    #[test]
-    fn the_band_puts_calls_first_then_rank_then_newest() {
-        let call = json!({"calls": [{"key": "call:f2"}]});
-        let open = reviewed(json!([{"id": "f1"}]));
-        let prs = json!([
-            pr(1, "2026-11-02T09:00:00Z", reviewed(json!([]))),
-            pr(2, "2026-11-02T08:00:00Z", open.clone()),
-            pr(3, "2026-11-02T07:00:00Z", call.clone()),
-            pr(4, "2026-11-02T09:30:00Z", call),
-            pr(5, "2026-11-02T09:50:00Z", open),
-            pr(6, "2026-11-02T09:55:00Z", json!({"queued": {"place": 1}})),
-        ]);
-        let drawn = band(&status(prs.clone(), json!({})));
-        assert_eq!(
-            keys(&drawn),
-            ["orders#4", "orders#3", "orders#5", "orders#2", "orders#6", "orders#1"],
-            "your calls, newest first; then findings, the queue and the clean one"
-        );
-        assert_eq!(drawn["count"], 6);
-        assert_eq!(
-            drawn["counts"],
-            json!([
-                {"count": 2, "word": "need you", "strong": true},
-                {"count": 1, "word": "queued", "strong": false},
-                {"count": 2, "word": "not reviewed", "strong": false},
-                {"count": 1, "word": "clean", "strong": false},
-            ])
-        );
-        assert_eq!(drawn["writes"], false);
-        let merging = band(&status(prs, json!({"autoMerge": {"on": true}})));
-        assert_eq!(merging["writes"], true, "Auto-merge sends to GitHub");
-        let none = band(&status(json!([]), json!({"autoRebase": {"on": true}})));
-        assert_eq!(
-            (&none["count"], &none["counts"], &none["writes"]),
-            (&json!(0), &json!([]), &json!(true))
-        );
-    }
-
-    #[test]
-    fn a_card_opens_by_the_rule_until_a_press_and_again_when_its_word_changes() {
-        let open = reviewed(json!([{"id": "f1"}]));
-        let mut called = reviewed(json!([]));
-        called["calls"] = json!([{"key": "call:f2"}]);
-        let answer = status(
-            json!([
-                pr(1, "2026-11-02T09:00:00Z", reviewed(json!([]))),
-                pr(2, "2026-11-02T08:00:00Z", open),
-                pr(3, "2026-11-02T07:00:00Z", called),
-            ]),
-            json!({}),
-        );
-        let opens = |answer: &Value, kept: &dyn Fn(&str) -> Option<Value>| -> Vec<(String, bool)> {
-            let drawn = mineband::band(answer, kept, now());
-            let cards = drawn["cards"].as_array().unwrap();
-            let open = |card: &Value| {
-                (
-                    card["key"].as_str().unwrap().to_string(),
-                    card["open"] == true,
-                )
-            };
-            cards.iter().map(open).collect()
-        };
-        let said = |key: &str, open: bool| (key.to_string(), open);
-        assert_eq!(
-            opens(&answer, &|_| None),
-            [
-                said("orders#3", true),
-                said("orders#2", true),
-                said("orders#1", false)
-            ],
-            "a call and what needs you are open, the rest folded"
-        );
-
-        let folded = mineband::fold(&answer, "orders#2", false).unwrap();
-        assert_eq!(
-            folded,
-            json!({"open": false, "kind": "findings 1 finding needs"})
-        );
-        let opened = mineband::fold(&answer, "orders#1", true).unwrap();
-        assert_eq!(opened, json!({"open": true, "kind": "clean Nothing found"}));
-        assert_eq!(mineband::fold(&answer, "orders#9", true), None);
-        let kept = |key: &str| match key {
-            "orders#2" => Some(folded.clone()),
-            "orders#1" => Some(opened.clone()),
-            _ => None,
-        };
-        assert_eq!(
-            opens(&answer, &kept),
-            [
-                said("orders#3", true),
-                said("orders#2", false),
-                said("orders#1", true)
-            ],
-            "your press is kept"
-        );
-        assert_eq!(
-            mineband::band(&answer, &kept, now())["stale"],
-            json!([]),
-            "both still hold"
-        );
-
-        let other = |key: &str| {
-            (key == "orders#2").then(|| json!({"open": false, "kind": "queued Queued"}))
-        };
-        assert_eq!(
-            opens(&answer, &other)[1],
-            said("orders#2", true),
-            "kept for another word: the rule again"
-        );
-        assert_eq!(
-            mineband::band(&answer, &other, now())["stale"],
-            json!(["orders#2"]),
-            "and that fold is to be forgotten: it must not come back with its word"
-        );
-
-        // the minutes an item is stuck are not a new word
-        let stuck = |since: &str| {
-            let mut late = reviewed(json!([{"id": "f1"}]));
-            late["thread"] = json!({"owners": {"f1": {"kind": "stuck", "since": since}}});
-            status(json!([pr(2, "2026-11-02T08:00:00Z", late)]), json!({}))
-        };
-        let (before, after) = (stuck("2026-11-02T09:40:00Z"), stuck("2026-11-02T09:30:00Z"));
-        let kept = mineband::fold(&before, "orders#2", false).unwrap();
-        assert_eq!(kept["kind"], "findings 1 finding needs");
-        assert_eq!(
-            opens(&after, &|_| Some(kept.clone())),
-            [said("orders#2", false)]
-        );
-    }
-
-    #[test]
-    fn a_row_says_its_mark_its_fact_and_its_age() {
-        let ready = |state: &str, kind: &str| json!({"line": {"state": state, "left": 2, "checks": true, "items": [{"kind": kind}]}, "missing": []});
-        let mut clean = reviewed(json!([]));
-        clean["ready"] = ready("not", "approval");
-        clean["head"] = json!("abc1234def");
-        let mark = json!({"who": "Lena", "what": "an answer", "link": "https://chat.example/1", "linkName": "Slack"});
-        let mut yours = reviewed(json!([{"id": "f1"}]));
-        yours["wait"] = json!({"mark": {"who": "you", "yours": true, "what": "ask QA"}});
-        let prs = json!([
-            pr(1, "2026-11-02T06:59:00Z", clean),
-            pr(
-                2,
-                "2026-11-02T09:58:00Z",
-                json!({"queued": {"place": 1, "pushes": true, "quietUntil": "2026-11-02T10:07:00Z"}})
-            ),
-            pr(3, "2026-11-02T09:00:00Z", json!({"wait": {"mark": mark}})),
-            pr(
-                4,
-                "2026-11-02T09:00:00Z",
-                json!({"background": {"phase": "reviewing", "startedAt": "2026-11-02T09:41:00Z"},
-            "ready": ready("not", "reviewing"), "draft": true})
-            ),
-            pr(5, "2026-11-02T09:00:00Z", yours),
-            pr(
-                6,
-                "",
-                json!({"behindMain": {"branch": "main"}, "stale": true})
-            ),
-        ]);
-        let answer = status(prs, json!({}));
-        let drawn = band(&answer);
-        let card = |number: u64| {
-            let cards = drawn["cards"].as_array().unwrap();
-            let found = cards.iter().find(|card| card["number"] == number);
-            found.unwrap().clone()
-        };
-        let none = json!({"text": "", "link": null, "linkName": null, "ready": null, "left": null, "checks": false,
-        "quiet": null});
-        let fact = |more: Value| {
-            let mut fact = none.clone();
-            for (key, value) in more.as_object().unwrap() {
-                fact[key] = value.clone();
-            }
-            fact
-        };
-
-        let one = card(1);
-        assert_eq!(
-            one,
-            json!({"key": "orders#1", "id": "mine-orders-1", "repo": "orders", "number": 1, "title": "PR 1",
-            "url": "https://github.example/acme/orders/pull/1", "lines": 40, "draft": false, "head7": "abc1234",
-            "stale": false, "colour": "green", "word": "Nothing found", "icon": null, "tip": "", "mark": "idle",
-            "calls": 0, "activeAt": "2026-11-02T06:59:00Z", "age": "3 h", "old": true, "open": false,
-            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null}),
-            "a folded card says how ready it is"
-        );
-        let two = card(2);
-        assert_eq!(
-            (&two["mark"], &two["age"], &two["old"]),
-            (&json!("idle"), &json!("2 min"), &json!(false))
-        );
-        assert_eq!(
-            two["fact"],
-            fact(
-                json!({"quiet": "2026-11-02T10:07:00Z", "text": "waits until you stop pushing · starts 10:07"})
-            ),
-            "the wait's end ticks on"
-        );
-        let three = card(3);
-        assert_eq!(
-            (&three["mark"], &three["colour"]),
-            (&json!("you"), &json!("amber"))
-        );
-        assert_eq!(
-            three["fact"],
-            fact(
-                json!({"text": "an answer", "link": "https://chat.example/1", "linkName": "Slack"})
-            ),
-            "a wait mark's own line"
-        );
-        let four = card(4);
-        assert_eq!(
-            (&four["mark"], &four["icon"], &four["draft"]),
-            (&json!("run"), &json!("spinner"), &json!(true))
-        );
-        assert_eq!(
-            four["fact"],
-            fact(json!({"text": "since 09:41"})),
-            "a review that runs says it itself"
-        );
-        let five = card(5);
-        assert_eq!(
-            (&five["word"], &five["open"], &five["fact"]),
-            (&json!("Your go"), &json!(true), &Value::Null),
-            "your own mark's line shows only while the card is folded"
-        );
-        let six = card(6);
-        assert_eq!(
-            (
-                &six["mark"],
-                &six["age"],
-                &six["old"],
-                &six["stale"],
-                &six["fact"]
-            ),
-            (
-                &json!("fix"),
-                &Value::Null,
-                &json!(false),
-                &json!(true),
-                &Value::Null
-            ),
-            "no time known, and nothing to say after its number"
-        );
-
-        // open, a ready line is the fold's under the row, not the row's
-        let opened = mineband::band(&answer, &|key| mineband::fold(&answer, key, true), now());
-        let first = &opened["cards"].as_array().unwrap();
-        let one = first.iter().find(|card| card["number"] == 1).unwrap();
-        assert_eq!((&one["open"], &one["fact"]), (&json!(true), &Value::Null));
-        let limit = status(
-            json!([pr(1, "2026-11-02T06:59:00Z", json!({}))]),
-            json!({"limits": {"ageOld": 86400}}),
-        );
-        assert_eq!(
-            band(&limit)["cards"][0]["old"],
-            false,
-            "the status names the limit"
-        );
-    }
 
     /// A sandbox that watches orders, checked once with `prs` open.
     fn watching(prs: &[(u32, Value)]) -> Sandbox {
@@ -1353,300 +841,6 @@ mod my_prs_band {
     fn check(s: &Sandbox) {
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
-    }
-
-    #[test]
-    fn a_fold_press_is_kept_and_answers_the_band() {
-        let s = watching(&[]);
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
-        let empty = server.page("/my-prs");
-        assert_eq!(empty.code, 200, "{}", empty.body);
-        assert!(
-            empty.body.contains(r#"<div class="band mine">"#),
-            "{}",
-            empty.body
-        );
-        assert!(
-            empty
-                .body
-                .contains("No open PRs of yours in the watched repos"),
-            "{}",
-            empty.body
-        );
-        server.stop();
-
-        open_prs(&s, &[(401, node(401, "me", "Mine", json!({})))]);
-        check(&s);
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
-        let (folded, open) = (
-            r#"class="card minecard s-grey" id="mine-orders-401" data-key="orders#401""#,
-            r#"class="card minecard s-grey open" id="mine-orders-401" data-key="orders#401""#,
-        );
-        let cards = |html: &str| html.matches("card minecard").count();
-        let first = server.page("/my-prs").body;
-        assert!(first.contains(folded), "{first}");
-        assert!(!first.contains("No open PRs of yours"), "{first}");
-        assert!(
-            first.contains(r#"aria-label="Open orders #401""#),
-            "{first}"
-        );
-        assert!(
-            first.contains(r#"<span class="state grey">Not reviewed yet</span>"#),
-            "{first}"
-        );
-        for press in 1..=2 {
-            let pressed = server.form("/my-prs/fold", &[("key", "orders#401"), ("open", "1")]);
-            assert_eq!(pressed.code, 200, "press {press}: {}", pressed.body);
-            assert!(
-                pressed.body.contains(open),
-                "press {press}: {}",
-                pressed.body
-            );
-            assert_eq!(cards(&pressed.body), 1, "press {press}: {}", pressed.body);
-        }
-        let later = server.page("/my-prs").body;
-        assert!(later.contains(open), "{later}");
-        assert!(
-            later.contains(r#"aria-label="Fold orders #401""#),
-            "{later}"
-        );
-        assert_eq!(cards(&later), 1, "{later}");
-        assert!(!first.contains("mstrip"), "a folded card draws no steps");
-        for drawn in [
-            r#"<b>Built</b>"#,
-            r#"<b>Review</b><span class="mfact">new push</span>"#,
-            r#"aria-label="Fix: ahead, after the review""#,
-            r#"aria-label="Merge: ahead, No private review of this head""#,
-        ] {
-            assert!(later.contains(drawn), "{drawn} in {later}");
-        }
-        let shut = server.form("/my-prs/fold", &[("key", "orders#401"), ("open", "0")]);
-        assert!(shut.body.contains(folded), "{}", shut.body);
-
-        // a fold kept for another word is forgotten at the next read, so it cannot come back with that word
-        let memory = |value: Option<&str>| -> String {
-            let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-            let key = "fold.mine.orders#401";
-            if let Some(value) = value {
-                db.execute("UPDATE memory SET value = ?1 WHERE key = ?2", [value, key])
-                    .unwrap();
-            }
-            db.query_row("SELECT value FROM memory WHERE key = ?1", [key], |row| {
-                row.get(0)
-            })
-            .unwrap()
-        };
-        assert_eq!(
-            memory(None),
-            r#"{"kind":"unreviewed Not reviewed yet","open":false}"#
-        );
-        memory(Some(r#"{"kind":"clean Nothing found","open":true}"#));
-        let ruled = server.page("/my-prs").body;
-        assert!(ruled.contains(folded), "the rule again: {ruled}");
-        assert_eq!(memory(None), "", "forgotten");
-        assert!(server.page("/my-prs").body.contains(folded));
-
-        let unknown = server.form("/my-prs/fold", &[("key", "orders#999"), ("open", "1")]);
-        assert_eq!(unknown.code, 404, "{}", unknown.body);
-        let bad = server.form("/my-prs/fold", &[("key", "orders#401"), ("open", "yes")]);
-        assert_eq!(bad.code, 400, "{}", bad.body);
-        assert!(
-            server.page("/my-prs").body.contains(folded),
-            "a refused press keeps nothing"
-        );
-        server.stop();
-    }
-
-    #[test]
-    fn an_opened_card_carries_its_fold_and_a_folded_one_none() {
-        let line = json!({"state": "not", "left": 2, "checks": false, "items": [
-            {"point": 1, "kind": "findings", "say": "1 finding · you", "owner": "you", "n": 1},
-            {"point": 7, "kind": "calls", "say": "Waits for your call · you", "owner": "you"}]});
-        let found = json!([{"id": "f1", "severity": "major", "problem": "A fault.", "file": "a.rs", "line": 3},
-            {"id": "f2", "severity": "minor", "problem": "A choice.", "file": "b.rs", "line": 9}]);
-        let mut open = pr(1, "2026-11-02T09:00:00Z", reviewed(found));
-        open["settle"] = json!({"findings": {"f2": {"kind": "call"}}});
-        open["calls"] = json!([{"key": "call:f2"}]);
-        open["ready"] = json!({"missing": line["items"], "line": line});
-        let mut clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
-        clean["ready"] = json!({"missing": [], "line": {"state": "ready", "left": 0, "items": []}});
-        let drawn = band(&status(json!([open.clone(), clean]), json!({})));
-        let cards = drawn["cards"].as_array().unwrap();
-        let fold = &cards[0]["fold"];
-        let rows = fold["rows"].as_array().unwrap();
-        let by_id = |id: &str| rows.iter().find(|row| row["id"] == id).unwrap();
-        assert_eq!(cards[0]["open"], true);
-        assert_eq!(fold["open"], true, "the fold starts open");
-        assert_eq!(by_id("f1")["open"], false, "a row starts folded");
-        assert_eq!(by_id("f2")["open"], true, "a call starts open");
-        assert_eq!(cards[1]["open"], false);
-        assert_eq!(cards[1]["fold"], json!(null), "a folded card draws none");
-
-        let kept = |key: &str| match key {
-            "orders#1 ready" => Some(json!(false)),
-            "orders#1 row f1" => Some(json!(true)),
-            "orders#1 row f2" => Some(json!(false)),
-            _ => None,
-        };
-        let drawn = mineband::band(&status(json!([open]), json!({})), &kept, now());
-        let fold = &drawn["cards"][0]["fold"];
-        let open: Vec<&Value> = fold["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|row| &row["open"])
-            .collect();
-        assert_eq!(
-            (&fold["open"], open),
-            (&json!(false), vec![&json!(true), &json!(false)])
-        );
-    }
-
-    #[test]
-    fn a_press_on_a_fold_part_is_kept() {
-        let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
-        let press = |fields: &[(&str, &str)]| server.form("/my-prs/fold", fields);
-        let opened = press(&[("key", "orders#401"), ("open", "1")]);
-        assert_eq!(opened.code, 200, "{}", opened.body);
-        let (open, shut) = (
-            r#"<details class="rfold" data-mine-part="ready" open>"#,
-            r#"<details class="rfold" data-mine-part="ready">"#,
-        );
-        assert!(
-            opened.body.contains(open),
-            "the fold starts open: {}",
-            opened.body
-        );
-
-        let part = [("key", "orders#401"), ("open", "0"), ("part", "ready")];
-        for press_no in 1..=2 {
-            let pressed = press(&part);
-            assert_eq!(pressed.code, 200, "press {press_no}: {}", pressed.body);
-            assert!(
-                pressed.body.contains(shut),
-                "press {press_no}: {}",
-                pressed.body
-            );
-        }
-        assert!(
-            server.page("/my-prs").body.contains(shut),
-            "kept through a read"
-        );
-
-        let rows: Vec<&str> = opened.body.split(r#"data-moitem=""#).skip(1).collect();
-        assert!(!rows.is_empty(), "a row to press: {}", opened.body);
-        let id = rows[0]
-            .split('"')
-            .next()
-            .unwrap()
-            .trim_start_matches("orders#401 ");
-        let part = format!("row {id}");
-        let row = [
-            ("key", "orders#401"),
-            ("open", "1"),
-            ("part", part.as_str()),
-        ];
-        let pressed = press(&row);
-        assert_eq!(pressed.code, 200, "{}", pressed.body);
-        let body = pressed.body.split(r#"data-mobody-id=""#).nth(1).unwrap();
-        assert!(
-            !body.split('>').next().unwrap().contains("hidden"),
-            "the row opens: {body}"
-        );
-
-        let unknown = press(&[("key", "orders#999"), ("open", "1"), ("part", "ready")]);
-        assert_eq!(unknown.code, 404, "{}", unknown.body);
-        let bad = press(&[("key", "orders#401"), ("open", "yes"), ("part", "ready")]);
-        assert_eq!(bad.code, 400, "{}", bad.body);
-        server.stop();
-    }
-
-    /// The fold template (`mine_fold.html`) written out for a card of `key`, on the Mac itself or not.
-    fn fold_html(pr: Value, local: bool) -> String {
-        let fold = prw_cards::minefold::MineFold::json(&pr, now());
-        let fold = prw_cards::minefold::kept(&fold, "orders#12", &|_| None);
-        let file = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../features/pages/templates/mine_fold.html"
-        );
-        let mut env = minijinja::Environment::new();
-        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
-        env.add_template_owned("mine_fold.html", std::fs::read_to_string(file).unwrap())
-            .unwrap();
-        let card = json!({"key": "orders#12", "fold": fold});
-        let template = env.get_template("mine_fold.html").unwrap();
-        template
-            .render(json!({"card": card, "local": local}))
-            .unwrap()
-    }
-
-    #[test]
-    fn the_gallerys_fold_states_are_the_template_with_a_fold_as_prw_says_it() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../features/pages");
-        let read = |file: &str| std::fs::read_to_string(format!("{dir}/{file}")).unwrap();
-        let part: Value = serde_json::from_str(&read("gallery/mine_fold.json")).unwrap();
-        let mut env = minijinja::Environment::new();
-        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
-        env.add_template_owned("mine_fold.html", read("templates/mine_fold.html"))
-            .unwrap();
-        let states = part["states"].as_object().unwrap();
-        assert!(states.len() >= 4, "{part}");
-        for (state, fixture) in states {
-            let template = env.get_template("mine_fold.html").unwrap();
-            let html = template
-                .render(fixture)
-                .unwrap_or_else(|why| panic!("{state}: {why}"));
-            assert!(html.contains("rfold"), "{state}: {html}");
-        }
-    }
-
-    #[test]
-    fn a_fix_session_is_started_only_from_the_mac_itself() {
-        let line = json!({"state": "not", "left": 1, "items": [
-            {"point": 7, "kind": "calls", "say": "Fix sessions ended, 1 comment still open · you", "owner": "you"}]});
-        let thread = json!({"id": "PRRT_1", "label": "c1", "by": "lena", "comments": [{"text": "Why not reuse it?"}]});
-        let mut stuck = pr(12, "2026-11-02T09:00:00Z", reviewed(json!([])));
-        stuck["state"] = json!("your_call");
-        stuck["fromReviewers"] = json!({"threads": [thread]});
-        stuck["thread"] = json!({"tell": {"state": "none"}});
-        stuck["ready"] = json!({"missing": line["items"], "line": line});
-        let start = r#"data-owner-do="start" data-owner="orders#12""#;
-        let (mac, phone) = (
-            fold_html(stuck.clone(), true),
-            fold_html(stuck.clone(), false),
-        );
-        assert!(mac.contains(start), "the Mac's page: {mac}");
-        assert!(!phone.contains(start), "the phone's: {phone}");
-        stuck["thread"]["tell"]["holds"] = json!("API-3");
-        assert!(fold_html(stuck, true).contains("<span>API-3 holds it</span>"));
-    }
-
-    /// The page keeps nothing of what `prw` now says. mineopen.js no longer points at the page's `mineOpen()`, which is
-    /// gone, and scrollhold.js saves only the scroll and the folds through a reload, with no `kept()` for a part's own.
-    #[test]
-    fn the_page_keeps_no_card_fold_of_its_own() {
-        let dashboard = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
-        let read = |name: &str| std::fs::read_to_string(dashboard.join(name)).unwrap();
-        let page = read("index.html");
-        for gone in ["mineOpen", "mineFold", "foldKind", "scrollHold.kept"] {
-            assert!(!page.contains(gone), "index.html still names {gone}");
-        }
-        assert!(
-            !read("ui/mineopen/mineopen.js").contains("mineOpen"),
-            "mineopen.js names the page's mineOpen(), which is gone"
-        );
-        let hold = read("ui/scrollhold/scrollhold.js");
-        assert!(
-            hold.contains("return {keep, moved, reloadWhenStill, restore, settings};"),
-            "scrollHold gives no kept()"
-        );
-        assert!(
-            hold.contains(
-                "{at: Date.now(), y: scrollY, anchor: seen()[0] || null, open: openFolds()}"
-            ),
-            "the saved view is the scroll and the folds, nothing a part hands in"
-        );
     }
 
     /// The page's side of it, with `prw`'s answers handed to the page: it draws the band it asked for with its own parts
@@ -1732,93 +926,17 @@ mod my_prs_band {
 }
 
 mod session_row {
-    //! A Sessions row's buttons act on that row's own session: the page sends the row's record id as `session`, and the
-    //! terminal and the export take exactly that record, not the newest session of its PR and not a Claude id.
     use crate::common;
-
     use common::server::Server;
     use common::World;
     use serde_json::json;
 
     const CONFIG: &str =
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
+
     const REVIEW: &str = "orders-121-review";
+
     const FIX: &str = "API-1-orders-121-fix";
-
-    #[test]
-    fn a_row_opens_and_exports_its_own_session_by_its_id() {
-        let w = World::new(CONFIG);
-        let (review_folder, fix_folder) = (w.folder("review"), w.folder("fix"));
-        let start = |tag: &str, kind: &str, folder: &std::path::Path, ticket: &[&str]| {
-            let mut flags = vec![
-                "--repo",
-                "orders",
-                "--pr",
-                "121",
-                "--folder",
-                folder.to_str().unwrap(),
-            ];
-            flags.extend_from_slice(ticket);
-            w.start(tag, kind, &flags)["id"]
-                .as_str()
-                .unwrap()
-                .to_string()
-        };
-        *w.now.borrow_mut() = "2026-11-05T01:00:00Z".into();
-        assert_eq!(start("r", "review", &review_folder, &[]), REVIEW);
-        *w.now.borrow_mut() = "2026-11-05T02:00:00Z".into();
-        assert_eq!(
-            start("f", "fix", &fix_folder, &["--ticket", "API-1"]),
-            FIX,
-            "the fix began last"
-        );
-        let claude = w.session(REVIEW).unwrap()["claude"]
-            .as_str()
-            .unwrap()
-            .to_string();
-
-        w.plant_turns(REVIEW);
-        let (args, log) = (w.log("row-args"), w.log("row"));
-        let server = Server::start(&w.s, &common::tag_env(&args, &log));
-        let ask = |session: &str| json!({"repo": "orders", "pr": 121, "session": session});
-        let export = |session: &str| server.api("POST", "/api/terminal/export", &ask(session));
-
-        // the review's row: its own id picks the review, though the fix is newer on the same PR
-        let exported = export(REVIEW);
-        assert_eq!(exported.code, 200, "{}", exported.body);
-        let path = exported.json()["path"].as_str().unwrap().to_string();
-        assert!(
-            path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
-            "{path}"
-        );
-        let term = server.stream("/api/terminal/open", &ask(REVIEW));
-        assert_eq!(
-            term.header("x-terminal-session").as_deref(),
-            Some(REVIEW),
-            "{}",
-            term.head
-        );
-        let term = server.stream("/api/terminal/open", &ask(FIX));
-        assert_eq!(
-            term.header("x-terminal-session").as_deref(),
-            Some(FIX),
-            "{}",
-            term.head
-        );
-
-        // the Claude id (a PR card's closed-session Export, the terminal panel's Export) finds that exact record too, though
-        // the fix is newer on the same PR
-        let by_claude = export(&claude);
-        assert_eq!(by_claude.code, 200, "{}", by_claude.body);
-        let path = by_claude.json()["path"].as_str().unwrap().to_string();
-        assert!(
-            path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
-            "{path}"
-        );
-        let none = export("no-such-session");
-        assert_eq!(none.code, 404, "{}", none.body);
-        server.stop();
-    }
 
     /// The page's Sessions sheet in headless Chrome: each row's title and what its buttons send. The terminal's library and
     /// the server's answers to a press are stood in for; the requests are what the page really sends.
@@ -1928,19 +1046,14 @@ mod session_row {
 }
 
 mod session_view {
-    //! The page watches a session, part 2 (sessionlink.js, sessionview.js, sessions.js's rows): the one session link
-    //! (`ui/sessionlink/`) opens the one viewer (`ui/sessionview/`) in a big dialog over the dimmed page, a bottom sheet
-    //! under 820 px; the side column and the ticket chat stay; the Sessions sheet's rows are links; the page loads htmx for
-    //! the card's refresh. The page is a local file in the test's Chrome, so the page's
-    //! own requests are stood in for with what the server answers to the same asks.
     use crate::common::browser;
     use crate::common::server::Server;
     use crate::common::wait;
-
     use serde_json::json;
     use testkit::Sandbox;
 
     const LIVE: &str = "t1";
+
     const OVER: &str = "t2";
 
     fn host(s: &Sandbox, id: &str) {
@@ -2215,25 +1328,6 @@ mod session_view {
             got["sideways"], "auto",
             "the screen scrolls sideways: {got}"
         );
-    }
-
-    #[test]
-    fn the_page_loads_htmx_from_its_own_address_for_the_viewer() {
-        let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
-        let server = Server::start(&s, &[]);
-        let page = server.page("/");
-        assert!(page.body.contains("/vendor/htmx.js"), "the page names htmx");
-        let script = server.api("GET", "/vendor/htmx.js", &json!({}));
-        assert_eq!(script.code, 200);
-        assert!(
-            script
-                .head
-                .to_ascii_lowercase()
-                .contains("content-type: text/javascript"),
-            "{}",
-            script.head
-        );
-        assert!(script.body.contains("htmx"), "the vendored file");
     }
 }
 
@@ -2634,19 +1728,12 @@ mod settings_checkboxes {
 }
 
 mod settings_controls {
-    //! Settings' controls as the old page had them (the maintainer, 2026-11-05: "check the old app, before htmx better ...
-    //! the inputs, the buttons, dropdowns, hovering actions etc", "would be nice to have dropdown pickers with an
-    //! underline, without the background"): our own list for a choice, shown as a word with an underline; an interval as
-    //! "preset or number unit"; the Jira moves' statuses as a pick; a model and effort that name what runs; working hours as
-    //! two 24 h text fields; Usage as a grid. Each runs in headless Chrome against the real server (`common/browser.rs`).
     use crate::common;
-
-    use std::fs;
-
     use common::browser;
     use common::server::Server;
     use common::PRW;
     use serde_json::json;
+    use std::fs;
     use testkit::Sandbox;
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}], "check_interval": 90, "review_level": "full",
@@ -3085,32 +2172,6 @@ mod settings_controls {
             got["rowsUnder"], true,
             "row labels are never bigger than their section's head: {got}"
         );
-    }
-
-    #[test]
-    fn the_effort_default_names_the_effort_claude_code_runs_at_from_its_env_or_its_settings() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        let claude = s.home().join(".claude");
-        fs::create_dir_all(&claude).unwrap();
-        fs::write(
-            claude.join("settings.json"),
-            json!({"effortLevel": "high"}).to_string(),
-        )
-        .unwrap();
-        let server = Server::start(&s, &[]);
-        let html = server.page("/settings/reviews").body;
-        assert_eq!(
-            html.matches("Default · High").count(),
-            10,
-            "one for each kind of session: {html}"
-        );
-        assert!(!html.contains("Default (Claude Code"), "{html}");
-        server.stop();
-        // the env variable wins, as in Claude Code
-        let server = Server::start(&s, &[("CLAUDE_CODE_EFFORT_LEVEL", "xhigh")]);
-        let html = server.page("/settings/reviews").body;
-        assert_eq!(html.matches("Default · Extra high").count(), 10, "{html}");
     }
 }
 
@@ -3832,11 +2893,7 @@ mod settings_general_look {
 }
 
 mod settings_general_ux {
-    //! Settings › General after its ux-check (2026-11-11): on a phone each field's name stands above its control
-    //! (`dashboard/ui/settingsframe/settingsframe.css`), a look PR Watch did not keep says so under its row and the form's
-    //! check leaves that line alone, and the Reduce animations box says when nothing is kept, so the page can follow macOS.
     use crate::common;
-
     use common::browser;
     use common::server::Server;
     use common::PRW;
@@ -3899,23 +2956,6 @@ mod settings_general_ux {
     }
 
     #[test]
-    fn the_reduce_animations_box_says_when_nothing_is_kept() {
-        let (_s, server) = started();
-        let motion_box = |html: &str| {
-            let at = html.find("data-look=\"motion\"").expect("the motion box");
-            let end = at + html[at..].find('>').unwrap();
-            html[at..end].to_string()
-        };
-        let unset = motion_box(&server.page("/settings/general").body);
-        assert!(unset.contains("data-unset"), "{unset}");
-
-        let kept = server.api("POST", "/api/ui", &json!({"motion": "full"}));
-        assert_eq!(kept.json()["ok"], true, "{}", kept.body);
-        let set = motion_box(&server.page("/settings/general").body);
-        assert!(!set.contains("data-unset"), "{set}");
-    }
-
-    #[test]
     fn a_reduce_animations_pick_that_is_not_kept_says_so_under_its_row() {
         let (_s, server) = started();
         let script = r#"
@@ -3936,28 +2976,10 @@ mod settings_general_ux {
             "{got}"
         );
     }
-
-    /// The form's check answers every change on the page, a look's pick too, with each field's red line. A look's line
-    /// is the page's own (`look.js`): the check must not send it, or its empty line would wipe "Not kept".
-    #[test]
-    fn the_forms_check_leaves_a_looks_red_line_alone() {
-        let (_s, server) = started();
-        let reply = server.form("/settings/general/check", &[("title", "Team PR watch")]);
-        assert!(reply.body.contains("id=\"e-title\""), "{}", reply.body);
-        for line in ["id=\"e-ui_theme\"", "id=\"e-ui_motion\""] {
-            assert!(!reply.body.contains(line), "{line}: {}", reply.body);
-        }
-    }
 }
 
 mod settings_github_ux {
-    //! Settings › GitHub after its ux-check (2026-11-11): Check GitHub access reads the form's values, not the saved ones,
-    //! and names each problem as the page names it (`table::named`); a press says "Checking…" and locks the button until
-    //! the answer; an edit empties the old answer (`settings.js`).
     use crate::common;
-
-    use std::fs;
-
     use common::browser;
     use common::server::Server;
     use common::PRW;
@@ -3983,72 +3005,6 @@ mod settings_github_ux {
         world(&s);
         let server = Server::start(&s, &[]);
         (s, server)
-    }
-
-    #[test]
-    fn check_github_access_reads_the_form_and_names_each_problem() {
-        let (s, server) = started(CONFIG);
-        let reply = server.form(
-            "/settings/github/access",
-            &[("github_host", "github.com"), ("me", "other")],
-        );
-        assert_eq!(reply.code, 200, "{}", reply.body);
-        // the page escapes a repo's slash
-        let said = reply.body.replace("&#x2f;", "/");
-        assert!(
-            said.contains("Your login: gh is logged in as me, not other"),
-            "{said}"
-        );
-        assert!(said.contains("acme/gone: not readable with gh"), "{said}");
-        assert!(!said.contains("repos.1"), "{said}");
-        // Check saves nothing
-        let kept: Value =
-            serde_json::from_str(&fs::read_to_string(s.state().join("config.json")).unwrap())
-                .unwrap();
-        assert_eq!(kept["me"], "me", "{kept}");
-        server.stop();
-
-        let (_s, server) = started(
-            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing"}]}"#,
-        );
-        let reply = server.form(
-            "/settings/github/access",
-            &[("github_host", "github.com"), ("me", "me")],
-        );
-        assert!(
-            reply
-                .body
-                .contains("GitHub access is fine. gh is logged in as me, and 2 repos read."),
-            "{}",
-            reply.body
-        );
-        server.stop();
-    }
-
-    /// A host that does not answer is named in grey: never "fine", never a red problem.
-    #[test]
-    fn a_check_while_github_does_not_answer_says_so_for_the_host() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        s.world(
-            &json!({"answers": [
-                {"args": [], "stderr": "error connecting to github.com", "code": 1},
-            ]})
-            .to_string(),
-        );
-        let server = Server::start(&s, &[]);
-        let reply = server.form(
-            "/settings/github/access",
-            &[("github_host", "github.com"), ("me", "other")],
-        );
-        let said = reply.body;
-        assert!(
-            said.contains("github.com: GitHub does not answer"),
-            "{said}"
-        );
-        assert!(!said.contains("GitHub access is fine"), "{said}");
-        assert!(!said.contains(r#"class="err""#), "{said}");
-        server.stop();
     }
 
     /// The script's start: `login` typed in Your login, a press on Check and the wait for its answer. The page is a local
@@ -4167,59 +3123,15 @@ mod settings_github_ux {
             "{got}"
         );
     }
-
-    /// The red box at the top of a page holds the problems of other pages: each by its setting's or its repo's name.
-    #[test]
-    fn the_red_box_names_the_setting_and_the_repo_not_their_keys() {
-        let (_s, server) = started(
-            r#"{"me": "me", "check_interval": -5, "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "nope", "name": "gone"}, {"repo": "", "name": "blank"}]}"#,
-        );
-        let reply = server.form("/settings/general/check", &[]);
-        server.stop();
-        let said = reply.body.replace("&#x2f;", "/");
-        let at = said.find("id=\"strays-general\"").expect("the red box");
-        let said = &said[at..at + said[at..].find("</div></div>").unwrap_or(said.len() - at)];
-        assert!(said.contains("<div>Check PRs every: "), "{said}");
-        assert!(said.contains("<div>nope: "), "{said}");
-        // a row with no repo yet goes by its place
-        assert!(said.contains("<div>Repo 3: "), "{said}");
-        assert!(
-            !said.contains("check_interval") && !said.contains("repos.1"),
-            "{said}"
-        );
-    }
 }
 
 mod settings_help {
-    //! The help of Settings: a section's grey line sits behind a "?" after its name, with its More link at the tooltip's
-    //! end; a field's help is one dim line under it, with a More that opens the rest of its docs in place (the maintainer,
-    //! 2026-11-08). The page loads the one script that places a tooltip. Looks: `settingsframe.css`. `prw serve` runs as a
-    //! program in a sandbox with the fake gh.
     use crate::common;
-
-    use std::fs;
-
     use common::server::Server;
     use common::PRW;
     use serde_json::json;
+    use std::fs;
     use testkit::Sandbox;
-
-    const SECTIONS: [(&str, &str); 14] = [
-        ("general", "general"),
-        ("github", "github"),
-        ("checking", "checking"),
-        ("automation", "automation"),
-        ("reviews", "reviews"),
-        ("usage", "usage"),
-        ("mine", "my-prs"),
-        ("tickets", "tickets"),
-        ("repos", "repos-and-rules"),
-        ("jira", "jira"),
-        ("updates", "updates"),
-        ("claude", "claude-code"),
-        ("phone", "phone"),
-        ("advanced", "advanced"),
-    ];
 
     /// A server whose copy of PR Watch is an app of the repo `acme/pr-watch` on `github.example`, or one that is
     /// nowhere (an empty release folder).
@@ -4236,123 +3148,6 @@ mod settings_help {
         let release = release.to_string_lossy().into_owned();
         let server = Server::start(&s, &[("PRW_RELEASE_DIR", release.as_str())]);
         (s, server)
-    }
-
-    /// The words of each tooltip on a page, with the More link they end in kept as it is written.
-    fn tips(html: &str) -> Vec<&str> {
-        html.split("<span class=\"tip\">")
-            .skip(1)
-            .map(|rest| rest.split("</span>").next().unwrap())
-            .collect()
-    }
-
-    #[test]
-    fn every_section_names_what_it_is_for_behind_a_question_mark_with_more_at_its_end() {
-        let (_s, server) = started(Some("github.example/acme/pr-watch"));
-        for (key, docs) in SECTIONS {
-            let html = server.page(&format!("/settings/{key}")).body;
-            assert!(
-                !html.contains("class=\"about\"") && !html.contains("<details class=\"why\""),
-                "{key}: a grey line is still on the page: {html}"
-            );
-            let first = tips(&html)
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| panic!("{key}: no tooltip: {html}"));
-            let more = format!(
-            "<a class=\"more\" href=\"https://github.example/acme/pr-watch/blob/main/docs/configuration/{docs}/README.md\" target=\"_blank\" rel=\"noopener\">More</a>"
-        );
-            assert!(
-                first.ends_with(&more),
-                "{key}: More ends the tooltip: {first}"
-            );
-            assert!(
-                html.contains("<h1>")
-                    && html.split("<h1>").nth(1).is_some_and(|h| h
-                        .split("</h1>")
-                        .next()
-                        .unwrap()
-                        .contains("class=\"swhelp\"")),
-                "{key}: the ? sits in the heading: {html}"
-            );
-        }
-    }
-
-    /// The part of the page from the field named `name` to the next field.
-    fn field_of<'a>(html: &'a str, name: &str) -> &'a str {
-        let from = html
-            .find(&format!("data-name=\"{name}\""))
-            .unwrap_or_else(|| panic!("no field {name}: {html}"));
-        let rest = &html[from..];
-        rest.split("<div class=\"field").next().unwrap()
-    }
-
-    #[test]
-    fn every_field_shows_its_help_as_a_line_under_it_and_no_question_mark() {
-        let (_s, server) = started(Some("github.example/acme/pr-watch"));
-        for (key, _) in SECTIONS {
-            let html = server.page(&format!("/settings/{key}")).body;
-            let form = html.split("<form id=\"form-").nth(1).unwrap_or("");
-            let form = form.split("</form>").next().unwrap();
-            // the "?" stays only on the heading, and on the instructions' "What these may never do"
-            let left = usize::from(key == "claude");
-            assert!(
-                form.contains("class=\"fhelp\"")
-                    && form.matches("class=\"swhelp\"").count() == left,
-                "{key}: a field's help is a line, never a ?: {form}"
-            );
-        }
-        let checking = server.page("/settings/checking").body;
-        let every = field_of(&checking, "Check PRs every");
-        assert!(
-        every.contains("<div class=\"fhelp\">How often PR Watch looks at GitHub for new PR events. Manual: only when you press Check now. <button"),
-        "{every}"
-    );
-        assert!(
-            every
-                .split("class=\"fhelp-rest\"")
-                .nth(1)
-                .is_some_and(|rest| rest.contains("checks never overlap")),
-            "{every}"
-        );
-        let hours = field_of(&checking, "Working hours");
-        assert!(
-            hours
-                .split("class=\"fhelp-rest\"")
-                .nth(1)
-                .is_some_and(|rest| rest.contains("across midnight")),
-            "{hours}"
-        );
-        // the docs' markdown reads as HTML: a heading that ends in (…) names its field, and *italics* are not stars
-        let reviews = server.page("/settings/reviews").body;
-        assert!(
-            field_of(&reviews, "Auto review up to (lines)").contains("class=\"linkbtn more\""),
-            "{reviews}"
-        );
-        // a switch says what Off does, on its line and behind More
-        let background = field_of(&reviews, "Review in the background");
-        assert!(
-            background.contains("Off: only Review now starts one.")
-                && background
-                    .split("class=\"fhelp-rest\"")
-                    .nth(1)
-                    .is_some_and(|rest| rest.contains("Review now still starts one")),
-            "{background}"
-        );
-        let automation = server.page("/settings/automation").body;
-        let reply = field_of(&automation, "Post every reply");
-        assert!(
-            reply.contains("<i>&quot;waits for lena to read your reply&quot;</i>")
-                && !reply.contains("*&quot;"),
-            "{reply}"
-        );
-        // a field the docs do not name has its line and no More
-        let repos = server.page("/settings/repos").body;
-        let effective = field_of(&repos, "Effective settings");
-        assert!(
-            effective.contains("class=\"fhelp\"") && !effective.contains("class=\"linkbtn more\""),
-            "{effective}"
-        );
     }
 
     #[test]
@@ -4381,41 +3176,6 @@ mod settings_help {
             "{got}"
         );
         assert_eq!(got["closed"], json!([true, "false"]), "{got}");
-    }
-
-    #[test]
-    fn without_a_known_place_the_tooltip_has_its_words_and_no_dead_more_link() {
-        let (_s, server) = started(None);
-        let html = server.page("/settings/general").body;
-        assert!(
-        tips(&html).contains(
-            &"Your dashboard's name, how PR Watch looks, and how long merged PRs and logs stay."
-        ),
-        "{html}"
-    );
-        assert!(!html.contains("<a class=\"more\""), "{html}");
-    }
-
-    #[test]
-    fn the_pages_load_the_script_that_places_a_tooltip_and_opens_it_on_a_tap() {
-        let (_s, server) = started(None);
-        let html = server.page("/settings/general").body;
-        assert!(
-            html.contains(&format!("<script src=\"/tip.js?t={}\"", server.token)),
-            "{html}"
-        );
-        let script = server.page("/tip.js");
-        assert_eq!(script.code, 200, "{}", script.body);
-        // placed inside the window (above where it has no room), opened by a tap, closed by Escape or a tap elsewhere
-        for part in ["getBoundingClientRect", "innerHeight", "click", "Escape"] {
-            assert!(script.body.contains(part), "no {part}: {}", script.body);
-        }
-        let style = server.page("/look.css").body + &html;
-        assert!(
-            style.contains(".swhelp:hover .tip"),
-            "the tooltip stays open while the pointer is on it"
-        );
-        assert!(!html.contains("<summary title=\"What this does\">"));
     }
 }
 

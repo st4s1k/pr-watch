@@ -118,6 +118,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   (the PR, a flaky test, or infra) as a fold's line, with what failed, why and a suggested fix inside, and **Copy as
   prompt**: the investigation as text for a session in the repo. Nothing goes to GitHub; it goes when the check is
   green again or the PR moves to a new head.
+- A card whose findings or comments a session fixes stays amber, but it is not counted in *N need you* and does not
+  open by itself. With Auto-fix off, it needs you.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the row opens or folds it, and its **›** turns (with the keys: Tab to the row, then
   Enter); it stays so until you press it again.
@@ -827,7 +829,9 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   for your call"*, *"waits for 1 open comment"*, *"waits for your push of the fixes"*, *"waits: changes requested"*,
   *"waits for an approval"*, *"waits: it conflicts with main"*, *"waits: behind main"*, *"waits: a check failed"*, *"waits for test (running since 17:24)"* (a required check that runs),
   *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for the next check"* (GitHub has not said yet
-  that it merges), *"waits: Auto-merge is off"*.
+  that it merges).
+- **Merge off**, or the card's own switch off: an approved, green PR with nothing left needs you. Its Merge step says
+  *"Merge on GitHub ↗"*, which opens the PR.
 - **Asked again.** A push that loses someone's approval or change request asks them to review again on GitHub,
   once per push, after their comments are answered ([Ask again after fixes](../../configuration/automation/README.md#ask-again-after-fixes)).
   A push that only rebased loses nothing.

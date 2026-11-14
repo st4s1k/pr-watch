@@ -3,6 +3,5 @@
  ".s2": "rowstate, ticketsubs: rowstate holds every row's hover and lit look (ui/rowstate/rowstate.css, its head).",
  ".tgroup": "mytickets, ticketgroups: two parts style one group, ticketgroups its layout and mytickets its padding and colour; a part around the group removes it.",
  ".tkcard": "rowstate, ticketcard: rowstate holds every row's hover and lit look (ui/rowstate/rowstate.css, its head).",
- ".tkl1": "mytickets, rowstate: rowstate draws it in its row pictures.",
  ".tkrow": "mytickets, rowstate: rowstate holds every row's hover and lit look (ui/rowstate/rowstate.css, its head)."
 }

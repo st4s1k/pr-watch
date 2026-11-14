@@ -6,6 +6,7 @@
 {%- for step in card.steps -%}
 <div class="mstage {{ step.state }}{% if step.life %} {{ step.life }}{% endif %}" role="listitem" aria-label="{{ step.label }}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>{{ step.name }}</b><span class="mfact"{% if step.hint %} title="{{ step.hint }}"{% endif %}>
 {%- if step.link %}{{ step.lead }}<button type="button" class="seslink" data-session-view="{{ step.link.id }}" title="See its screen, view only"><svg class="slmk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M4.6 6.4 6.8 8.2 4.6 10M8.4 10.4h3"/></svg><span class="slname">{{ step.link.name }}</span></button>
+{%- elif step.url %}<a href="{{ step.url }}" target="_blank" rel="noopener">{{ step.fact }}</a>
 {%- elif step.clock %}{{ step.lead }}<span data-tick="{{ step.since }}">{{ step.clock }}</span>
 {%- else %}{{ step.fact }}
 {%- endif -%}

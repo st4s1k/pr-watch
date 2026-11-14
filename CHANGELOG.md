@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### "Need you" counts only what is yours, and an approved green PR with Merge off needs you
+
+- **Fixed** A PR whose findings or comments a session fixes (Auto-fix on) is no longer counted in "N need you" and no
+  longer opens by itself. It stays amber with its words. With Auto-fix off, it needs you as before.
+- **Fixed** With Merge off, an approved, green PR with nothing left needs you. Its Merge step says "Merge on GitHub ↗"
+  and opens the PR. Before, it folded as clean and nobody merged it.
+
 ### Reviews, the session's words, the lock and the short passes: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-reviews`, 12 files now hold one new type each:

@@ -41,6 +41,15 @@ impl<'a> Entry<'a> {
         threads.iter().filter(|thread| !settled(thread)).collect()
     }
 
+    /// A missing point of these kinds is yours; empty kinds: any point.
+    pub(crate) fn yours(&self, kinds: &[&str]) -> bool {
+        let mine = |point: &Value| {
+            point["owner"] == "you"
+                && (kinds.is_empty() || kinds.iter().any(|kind| point["kind"] == *kind))
+        };
+        list(&self["ready"]["missing"]).iter().any(mine)
+    }
+
     /// A finding of this head's review is fixed in the worktree and not pushed.
     pub(crate) fn fixed_locally(&self) -> bool {
         let fixed = |finding: &Value| finding["mark"] == "fixed locally";

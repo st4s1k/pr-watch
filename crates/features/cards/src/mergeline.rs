@@ -71,12 +71,20 @@ impl<'a> MergeLine<'a> {
             .map(|(_, text)| text)
     }
 
-    /// `{kind, text}`, or null while Merge is off (the old card shows no line then): merged, base (the PR is into another branch than the repo's default one), refused (with GitHub's
-    /// why), held, waits, or ready. `auto` is the global Auto-merge switch.
-    pub(crate) fn json(&self, auto: bool) -> Value {
-        if !auto {
-            return Value::Null;
+    /// `{kind, text}`, or null while Merge is off (the old card shows no line then) unless the PR is yours to merge
+    /// (`merge-you`, with its `url`): merged, base (the PR is into another branch than the repo's default one),
+    /// refused (with GitHub's why), held, waits, ready, or merge-you. `auto` is the global Auto-merge switch.
+    pub(crate) fn json(&self, auto: bool, url: &str) -> Value {
+        let line = self.line(auto && self.card.merge.auto, url);
+        if auto || line["kind"] == "merge-you" {
+            line
+        } else {
+            Value::Null
         }
+    }
+
+    /// The line when it merges by itself (`merges`) or is yours to merge once nothing holds it.
+    fn line(&self, merges: bool, url: &str) -> Value {
         let card = self.card;
         if card.state == Pr::Merged {
             return json!({"kind": "merged", "text": "merged"});
@@ -95,10 +103,8 @@ impl<'a> MergeLine<'a> {
         }
         match self.waits() {
             Some(text) => json!({"kind": "waits", "text": text}),
-            None if !card.merge.auto => {
-                json!({"kind": "waits", "text": "waits: Auto-merge is off"})
-            }
-            None => json!({"kind": "ready", "text": "merges when approved and green"}),
+            None if merges => json!({"kind": "ready", "text": "merges when approved and green"}),
+            None => json!({"kind": "merge-you", "text": "Merge on GitHub ↗", "url": url}),
         }
     }
 }

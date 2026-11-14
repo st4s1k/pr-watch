@@ -90,6 +90,16 @@ pub const DECIDE: &str = "You decide every case yourself and ask nobody; report 
 When two decisions disagree, the newer decision wins; a Needs loop is broken by the DECISIONS order, the item the older \
 decision rules keeps its place. What no decision settles stays as it is. ";
 
+/// When items fold: the groom's, the sweep's and queue-add's question say it the same (DECISIONS, the groom's entry, Then of 2026-11-14,
+/// 12:06 and 12:08: by feature, shipped in parts, in every lane; it widens the same-code rule of 2026-11-08)
+pub const FOLD_BY_FEATURE: &str = "Fold by feature, in every lane: all the items for one feature, such as the gallery items or the New ticket chat items, \
+become one item shipped in parts. Items linked by Needs become its parts, in the order of their Needs. \
+A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list.";
+
+/// How a fold writes its parts: the text an item built in parts has (reader/parts.rs reads it)
+pub const FOLD_PARTS: &str = "The merged item's text says \"Built in <N> parts: 1 <what part 1 does>; 2 <what part 2 does>\" \
+and holds each part's own text, part 1 first.";
+
 const END: &str = "Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>.";
 
 /// The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what we did now
@@ -112,13 +122,13 @@ parts, or a new wave; L and XL stay alone. \
 right after the last such item (Pinned: right after \"<title>\"). \
 (d) an item's kind follows the Kinds line in {repo}/WORK.md's Rules for building; a wrong kind you fix yourself \
 ({t}/{PROGRAM} run groom words: the item's text with the right kind). \
-{how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and \
+{how} {FOLD_PARTS} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and \
 the oldest \
 part's Queued: line. \
 An item whose code a queued spec's later step rewrites anyway is left as it is, never dropped. \
 A queued app item that names a loose file for new code (new code goes in bin/<feature>/), or asks to raise \
 tests/architecture.json, is rewritten to follow the rule (groom words). \
-An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item (a fold, an item with several content files, is built whole in one session, XL too)."
+An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item."
     )
 }
 
@@ -152,10 +162,7 @@ pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> Strin
     let keep = format!("{} {DECIDE}", freedom(t, list));
     let folds = fold_rules(t, repo, scope);
     let overlap = format!(
-        "For each new item run {t}/{PROGRAM} run overlap \"<title start>\". It names the items that mention the same files: \
-fold two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing. \
-A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. \
-Items linked by Needs stay apart. "
+        "For each new item run {t}/{PROGRAM} run overlap \"<title start>\". It names the items that mention the same files; the items of one feature may share none. {FOLD_BY_FEATURE} "
     );
     if scope == "tools" {
         return format!(

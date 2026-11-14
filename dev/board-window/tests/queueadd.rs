@@ -268,6 +268,19 @@ fn a_fold_answer_prints_the_fold_command() {
 }
 
 #[test]
+fn the_question_folds_by_feature_in_every_lane() {
+    for lane in ["queue", "bugs", "refactor", "tools"] {
+        let lines = [format!("{lane}/other (Other thing.): a.rs")];
+        let mut w = asking(&[lines[0].as_str()], "ALONE", &[]);
+        propose(&mut w, lane, "new", NEW);
+        let q = &w.asked[0];
+        assert!(q.contains("Fold by feature, in every lane: all the items for one feature, such as the gallery items or the New ticket chat items, become one item shipped in parts. Items linked by Needs become its parts, in the order of their Needs."), "{lane}: {q}");
+        assert!(q.contains("A file both only name is no reason to fold"), "{lane}: {q}");
+        assert!(!q.contains("Items linked by Needs stay apart") && !q.contains("for the same goal"), "{lane}: {q}");
+    }
+}
+
+#[test]
 fn alone_or_no_answer_prints_queued_alone() {
     for answer in ["ALONE", "", "FOLD M new nowhere · X.", "FOLD M other mid · X."] {
         let mut w = asking(&SAME, answer, &[]);

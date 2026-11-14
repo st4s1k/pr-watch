@@ -3760,3 +3760,322 @@ mod title_rename {
         );
     }
 }
+
+mod new_ticket_draft {
+    //! The New ticket draft (`ui/draftview/draftview.js`, `ui/newticket/newticket.js`, `ui/chat/chatmessage.js`): one row in
+    //! the chat, "Open ›" shows it in the main view area beside the chat as Jira will show it, a change the session makes
+    //! redraws it with an Undo, and nothing goes to Jira before Create it. Runs in headless Chrome against the real server,
+    //! the draft's and the chat's calls answered by the test.
+    use crate::common;
+
+    use common::browser;
+    use common::server::Server;
+    use common::PRW;
+    use serde_json::{json, Value};
+    use std::collections::BTreeSet;
+    use testkit::Sandbox;
+
+    const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#;
+
+    /// The page's fetch answers the draft, the chat and the create; `__DRAFT__` is the draft's read, `MESSAGES` the thread.
+    /// `calls` lists each call as "path body"; the Panel is mounted in the page, polling every 100 ms.
+    const SETUP: &str = r#"
+  const LATER = __LATER__, real0 = window.fetch.bind(window);
+  window.fetch = async (url, options = {}) => String(url).split('?')[0].endsWith('/api/later') ? Response.json(LATER) : real0(url, options);
+  await later('mytickets');
+  let draft = __DRAFT__, createAnswer = {ok: true, message: 'API-9 created.'};
+  const calls = [], real = window.fetch.bind(window);
+  const MESSAGES = [
+    {n: 1, at: '2026-10-20T01:51:00Z', who: 'you', kind: 'say', text: 'make a ticket', fields: {}},
+    {n: 3, at: '2026-10-20T01:53:00Z', who: 'session', kind: 'changed', text: 'Changed: type Task', fields: {undo: '1'}}];
+  window.fetch = async (url, options = {}) => {
+    const path = String(url).split('?')[0];
+    if (path.includes('/api/chat') || path.includes('/api/newticket')) calls.push(path.replace(/^.*\/api/, '/api') + ' ' + (options.body || ''));
+    if (path.endsWith('/api/newticket/draft')) return Response.json(draft);
+    if (path.endsWith('/api/newticket/create')) return Response.json(createAnswer);
+    if (path.endsWith('/api/chat/undo') || path.endsWith('/api/chat/seen')) return Response.json({ok: true});
+    if (path.endsWith('/api/chat')) return Response.json({ok: true, chat: {id: 'c1', spec: 'New ticket', state: 'started', hold: '', view: 'ticket-draft', settles: [], buttons: {}}, messages: MESSAGES, live: null, noAnswer: false, seen: 0});
+    return real(url, options);
+  };
+  const host = document.createElement('div');
+  document.querySelector('.grid').appendChild(host);
+  htmPreact.render(htmPreact.html`<${newTicket.Panel} id="c1" preview=${{poll: 100}}/>`, host);
+  const wait = async what => { for (let i = 0; i < 60 && !what(); i++) await sleep(50); };
+  const $ = sel => document.querySelector(sel), texts = sel => [...document.querySelectorAll(sel)].map(e => e.textContent.trim());
+  const press = sel => { const e = $(sel); if (!e) throw new Error('no ' + sel); e.click(); };
+  const view = () => document.getElementById('draftView');
+  const isOpen = () => !!view() && !view().hidden;
+  const openIt = async () => { press('.dvrow .dvacts button'); await wait(() => isOpen() && $('#draftView .xmark')); await sleep(30); };
+  await wait(() => $('.dvrow'));
+"#;
+
+    fn draft(version: i64, body: &str) -> Value {
+        json!({"ok": true, "mode": "create", "key": "", "version": version, "type": "Task", "summary": "Tests compute their SHA-256 values",
+            "body": body, "criteria": 1, "lines": ["Task in api, under API-4657", "Copied from API-4953."], "labels": [],
+            "links": ["relates to API-4815"], "assignee": "", "sprint": "", "looksLike": "", "missing": [], "parent": "API-4657",
+            "like": "API-4953", "copied": ["Team", "Labels"], "empty": ["Assignee", "Sprint"], "change": null, "ready": true})
+    }
+
+    fn run(script: &str, draft: &Value) -> Option<Value> {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let server = Server::start(&s, &[]);
+        let later = browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
+        let setup = SETUP
+            .replace("__DRAFT__", &draft.to_string())
+            .replace("__LATER__", &later);
+        let script = format!("{setup}{script}");
+        browser::run(&server, "/", &script)
+    }
+
+    #[test]
+    fn open_shows_the_draft_beside_the_chat_and_nothing_goes_to_jira_before_create() {
+        let Some(got) = run(
+            r#"
+  const out = {row: texts('.dvrow button'), rowText: $('.dvrow').textContent, shownBefore: isOpen()};
+  await openIt();
+  out.opened = isOpen();
+  out.inBox = !!view() && view().parentNode.classList.contains('prsbox');
+  out.listHidden = getComputedStyle($('#prs')).display === 'none';
+  out.fixed = [...document.querySelectorAll('#draftView, #draftView *')].some(e => getComputedStyle(e).position === 'fixed');
+  const area = $('.tkpanel textarea');
+  area.value = 'hello'; area.dispatchEvent(new Event('input', {bubbles: true}));
+  out.chat = [!!area && !area.disabled, area.value];
+  out.labels = texts('#draftView .dvfields label');
+  out.titleInput = $('#draftView input.dvtitle').value;
+  document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+  await wait(() => !isOpen()); out.escape = !isOpen();
+  await openIt(); press('#draftView .xmark'); await wait(() => !isOpen()); out.mark = !isOpen();
+  await openIt(); press('#draftView .dvfoot button'); await wait(() => !isOpen()); out.foot = !isOpen();
+  out.before = calls.filter(c => c.startsWith('/api/newticket/create'));
+  await openIt();
+  createAnswer = {ok: false, duplicate: 'API-4512', message: 'API-4512 looks close. Create anyway?'};
+  press('#draftView .dvfoot .primary');
+  await wait(() => $('.dvrow .primary').textContent === 'Create anyway'); await sleep(50);
+  out.creates = calls.filter(c => c.startsWith('/api/newticket/create'));
+  out.anyway = [$('.dvrow .primary').textContent, $('#draftView .dvfoot .primary').textContent];
+  return out;"#,
+            &draft(1, "## Context\n\nText"),
+        ) else {
+            return;
+        };
+        assert_eq!(got["row"], json!(["Open ›", "Create it"]), "{got}");
+        let text = got["rowText"].as_str().unwrap();
+        assert!(
+            text.contains("Task under API-4657")
+                && text.contains("Tests compute their SHA-256 values"),
+            "the row: {got}"
+        );
+        assert_eq!(got["shownBefore"], false, "{got}");
+        assert_eq!(got["opened"], true, "{got}");
+        assert_eq!(got["inBox"], true, "in the main view area: {got}");
+        assert_eq!(got["listHidden"], true, "{got}");
+        assert_eq!(got["fixed"], false, "no overlay: {got}");
+        assert_eq!(
+            got["chat"],
+            json!([true, "hello"]),
+            "the chat stays usable: {got}"
+        );
+        assert_eq!(
+            got["labels"],
+            json!([
+                "Title",
+                "Type",
+                "Epic",
+                "Relates to",
+                "Copied from API-4953",
+                "Left empty"
+            ]),
+            "{got}"
+        );
+        assert_eq!(
+            got["titleInput"], "Tests compute their SHA-256 values",
+            "{got}"
+        );
+        for closed in ["escape", "mark", "foot"] {
+            assert_eq!(got[closed], true, "{closed} closes it: {got}");
+        }
+        assert_eq!(
+            got["before"],
+            json!([]),
+            "nothing goes to Jira before Create it: {got}"
+        );
+        assert_eq!(got["creates"].as_array().map(Vec::len), Some(1), "{got}");
+        assert!(
+            got["creates"][0]
+                .as_str()
+                .unwrap()
+                .contains(r#""chat":"c1""#),
+            "{got}"
+        );
+        assert!(
+            got["creates"][0]
+                .as_str()
+                .unwrap()
+                .contains(r#""version":1"#),
+            "{got}"
+        );
+        assert_eq!(
+            got["anyway"],
+            json!(["Create anyway", "Create anyway"]),
+            "{got}"
+        );
+    }
+
+    #[test]
+    fn a_change_while_the_draft_is_open_redraws_it_and_undo_works_from_both() {
+        let newer = {
+            let mut next = draft(2, "## Context\n\nShorter now.");
+            next["change"] = json!({"n": 5, "at": "2026-10-20T01:55:00Z", "text": "Changed: body → 74 lines", "undo": "2", "undone": false});
+            next
+        };
+        let Some(got) = run(
+            &format!(
+                r#"
+  await openIt();
+  const out = {{noteBefore: !!$('.dvupd')}};
+  draft = {newer};
+  await wait(() => $('.dvupd')); await sleep(30);
+  out.body = $('#draftView .dvdoc').textContent;
+  out.note = $('.dvupd').textContent.replace(/\s+/g, ' ').trim();
+  $('.dvupd button').click(); await sleep(100);
+  document.querySelector('.cht-chg .cht-link').click(); await sleep(100);
+  out.undos = calls.filter(c => c.startsWith('/api/chat/undo'));
+  return out;"#
+            ),
+            &draft(1, "## Context\n\nA long text."),
+        ) else {
+            return;
+        };
+        assert_eq!(got["noteBefore"], false, "{got}");
+        assert!(
+            got["body"].as_str().unwrap().contains("Shorter now."),
+            "{got}"
+        );
+        let note = got["note"].as_str().unwrap();
+        assert!(
+            note.starts_with("Updated ")
+                && note.contains("body → 74 lines")
+                && note.ends_with("Undo"),
+            "{got}"
+        );
+        let undos: Vec<&str> = got["undos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(undos.len(), 2, "{got}");
+        assert!(
+            undos[0].contains(r#""n":5"#) && undos[0].contains(r#""id":"c1""#),
+            "the view's: {got}"
+        );
+        assert!(
+            undos[1].contains(r#""n":3"#) && undos[1].contains(r#""id":"c1""#),
+            "the chat's: {got}"
+        );
+    }
+
+    /// The tags a Jira document names, as the page's markup names them: headings, lists, tables, code and bold.
+    fn adf_tags(node: &Value, into: &mut BTreeSet<String>) {
+        let name = match node["type"].as_str().unwrap_or("") {
+            "heading" => format!("h{}", node["attrs"]["level"]),
+            "bulletList" => "ul".into(),
+            "orderedList" => "ol".into(),
+            "table" => "table".into(),
+            "codeBlock" => "pre".into(),
+            _ => String::new(),
+        };
+        if !name.is_empty() {
+            into.insert(name);
+        }
+        for mark in node["marks"].as_array().into_iter().flatten() {
+            match mark["type"].as_str().unwrap_or("") {
+                "strong" => into.insert("strong".into()),
+                "code" => into.insert("code".into()),
+                _ => false,
+            };
+        }
+        for child in node["content"].as_array().into_iter().flatten() {
+            adf_tags(child, into);
+        }
+    }
+
+    #[test]
+    fn the_draft_body_draws_what_jira_gets() {
+        let cases = [
+            ("a heading", "## Context\n\nSome text."),
+            ("single stars", "A *word* here."),
+            ("code", "Run `cargo test` now.\n\n```\nlet x = 1;\n```"),
+            ("a list", "- one\n- two\n\n1. first\n2. second"),
+            (
+                "a table",
+                "| Test file | Lines |\n|---|---|\n| Sha256Test | 11 |",
+            ),
+        ];
+        let bodies: Vec<&str> = cases.iter().map(|(_, body)| *body).collect();
+        let script = format!(
+            r#"
+  const KEPT = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'table', 'pre', 'strong', 'code']);
+  return {}.map(body => {{
+    const el = document.createElement('div');
+    el.innerHTML = chatText.html(body);
+    return [...new Set([...el.querySelectorAll('*')].map(e => e.tagName.toLowerCase()).filter(tag => KEPT.has(tag)))].sort();
+  }});"#,
+            json!(bodies)
+        );
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let server = Server::start(&s, &[]);
+        let later = browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
+        let script = format!("await (async () => {{ const L = {later}; const f = window.fetch.bind(window); window.fetch = async (u, o = {{}}) => String(u).split('?')[0].endsWith('/api/later') ? Response.json(L) : f(u, o); await later('mytickets'); }})();{script}");
+        let Some(got) = browser::run(&server, "/", &script) else {
+            return;
+        };
+        for (at, (name, body)) in cases.iter().enumerate() {
+            let mut want = BTreeSet::new();
+            adf_tags(&prw_jira::markdown_to_adf(body), &mut want);
+            let drawn: Vec<&str> = got[at]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .collect();
+            assert_eq!(
+                drawn,
+                want.iter().map(String::as_str).collect::<Vec<_>>(),
+                "{name}: {got}"
+            );
+        }
+    }
+
+    /// `ui/chat/chattext.js`: a star pair and a link draw as bold and an anchor; a stray "[" stays text.
+    #[test]
+    fn chattext_draws_stars_and_links_without_swallowing_a_stray_bracket() {
+        let Some(got) = run(
+            r#"
+  const html = text => chatText.html(text);
+  return [html('A *word* and *two words* and *x*.'), html('see [a [b](https://x.io) now'), html('[ok](https://y.io)')];"#,
+            &draft(1, "Text"),
+        ) else {
+            return;
+        };
+        let drawn: Vec<&str> = got
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(
+            drawn[0].contains("<strong>word</strong>")
+                && drawn[0].contains("<strong>two words</strong>")
+                && drawn[0].contains("<strong>x</strong>"),
+            "stars: {got}"
+        );
+        assert!(
+            drawn[1].contains(r#">b</a>"#) && !drawn[1].contains(">a [b</a>"),
+            "a stray [ stays text: {got}"
+        );
+        assert!(drawn[2].contains(r#"href="https://y.io""#), "link: {got}");
+    }
+}

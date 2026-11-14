@@ -37,6 +37,7 @@ pub fn routes() -> Router<App> {
         .route("/api/newticket/create", post(create))
         .route("/api/newticket/update", post(update))
         .route("/api/newticket/unlink", post(unlink))
+        .route("/api/newticket/title", post(title))
         .route("/api/newticket/needed", get(needed))
         .route("/api/newticket/needed/open", post(needed_open))
         .route("/api/newticket/needed/dismiss", post(needed_dismiss))
@@ -181,6 +182,13 @@ async fn update(app: State<App>, Json(request): Json<Value>) -> Response {
 
 async fn unlink(app: State<App>, Json(request): Json<Value>) -> Response {
     on_db(app, move |_, conn| newticket::unlink(conn, &request)).await
+}
+
+async fn title(app: State<App>, Json(request): Json<Value>) -> Response {
+    on_db(app, move |_, conn| {
+        newticket::title(&request, conn, clock::now())
+    })
+    .await
 }
 
 async fn needed(app: State<App>) -> Response {

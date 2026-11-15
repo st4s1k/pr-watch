@@ -40,6 +40,7 @@
   --tint-lit-edge: color-mix(in srgb, var(--blue) 72%, transparent);
   --tint-mine: color-mix(in srgb, var(--primary-ink) 12%, transparent);   /* your own chat bubble */
   --tint-ok: color-mix(in srgb, var(--green) 10%, transparent);     /* a note that something went through */
+  --tint-ok-ink: color-mix(in srgb, var(--green) 62%, var(--text));   /* the name of a done step on its tint */
   --row-corner: var(--radius-m); --row-open-corner: var(--radius-l);                      /* a row's hover, picked and lit box; an opened row's surface */
   /* flat: no drop shadow, no lifted card (the maintainer: "3d is too oldschool"); a no-op shadow, so a rule that
      lists it with another shadow stays valid */

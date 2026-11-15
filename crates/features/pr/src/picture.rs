@@ -1,7 +1,13 @@
 //! A PR's whole picture: every fact one check reads, sent as one thing. The latest picture per key is kept, with no
 //! list of past facts. More facts are not GitHub's: they are worked out from what prw keeps (`change_asked`,
 //! `handed`, `staged_fixes`) or from the outcome of the job that just ended (`reviewed_now`).
+use prw_core::keep;
+use prw_core::store::Connection;
+use prw_core::wire::Failure;
 use serde::{Deserialize, Serialize};
+
+use crate::outcome::Outcome;
+use crate::pr::Pr;
 
 /// The states of a review that are a verdict; a comment is none.
 const VERDICTS: [&str; 3] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"];
@@ -137,7 +143,7 @@ pub struct Thread {
     /// A review's own text that approves the PR.
     pub approved: bool,
     /// You closed it here and it is no longer counted: marked Done or Not relevant, or your "not changed" reply went up
-    /// (`closed::settle`).
+    /// (`Picture::settle_closed`).
     pub closed: bool,
     /// Your mark on the card (a note read when the card is built, never kept in the picture).
     #[serde(skip)]
@@ -147,6 +153,15 @@ pub struct Thread {
 }
 
 impl Thread {
+    /// The note of the read (key: `<pr>/<mark>`), written by `prw ack`.
+    pub const READ: &'static str = "read";
+    /// The note of the mark a word was given at (key: `<pr>/<thread>`).
+    pub const SAID_FOR: &'static str = "saidfor";
+    /// The word your session gave the comment (`prw settled`): "not changed: <why>".
+    pub const UNCHANGED: &'static str = "not changed";
+    /// The card's Mark words that close a comment here.
+    const CLOSING: [&'static str; 2] = ["done", "not relevant"];
+
     /// Work for a session: the comment's last word is not ours and you did not close it here.
     pub fn open(&self) -> bool {
         !self.answered && !self.closed
@@ -178,6 +193,64 @@ impl Thread {
             || number
                 .parse::<u64>()
                 .is_ok_and(|n| n != 0 && self.comments.iter().any(|say| say.id == n))
+    }
+
+    fn noted(conn: &Connection, kind: &str, key: &str) -> bool {
+        keep::note_get(conn, kind, key).is_ok_and(|kept| kept.is_some())
+    }
+
+    /// The session has read the thread's newest teammate comment (nothing to read when no comment id is known).
+    pub fn is_read(&self, conn: &Connection, key: &str) -> bool {
+        self.newest() == 0 || Self::noted(conn, Self::READ, &format!("{key}/{}", self.mark()))
+    }
+
+    /// A word of the session covers the thread: given, and given at the thread's mark.
+    pub fn said_holds(&self, conn: &Connection, key: &str) -> bool {
+        let note = format!("{key}/{}", self.id);
+        if !Self::noted(conn, "said", &note) {
+            return false;
+        }
+        match keep::note_get(conn, Self::SAID_FOR, &note) {
+            Ok(Some(mark)) => mark == self.mark(),
+            Ok(None) => self.mark() == self.id,
+            Err(_) => false,
+        }
+    }
+
+    /// The session gives the thread a word now: it covers what the thread holds now.
+    pub fn keep_said_for(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+        keep::note_put(
+            conn,
+            Self::SAID_FOR,
+            &format!("{key}/{}", self.id),
+            &self.mark(),
+        )
+    }
+
+    /// The refusal of a reply on a comment nobody has read.
+    pub fn unread(&self) -> String {
+        let newest = self.newest();
+        let last = self.comments.iter().find(|say| say.id == newest);
+        format!(
+            "{} commented at {} and you have not read it: run `prw open`, then `prw ack` for {}",
+            last.map_or("a teammate", Say::who),
+            last.map_or("", |say| say.at.as_str()),
+            self.id
+        )
+    }
+
+    /// Your "not changed" word on the thread still holds and its reply went up.
+    fn answered_no(&self, conn: &Connection, key: &str) -> bool {
+        keep::note_get(conn, "said", &format!("{key}/{}", self.id))
+            .ok()
+            .flatten()
+            .is_some_and(|word| word.starts_with(Self::UNCHANGED))
+            && self.said_holds(conn, key)
+            && keep::Replies::on(conn)
+                .last(key, &self.id)
+                .ok()
+                .flatten()
+                .is_some_and(|(_, posted)| posted)
     }
 }
 
@@ -309,13 +382,40 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// A teammate's comment you closed here: GitHub cannot resolve a review's own text, so the card's Mark (Done or Not
+    /// relevant) and your "not changed" reply, once it is posted, take it out of the open comments and their count.
+    /// Read each thread's mark and close the open ones you closed (open again when the mark is taken off), keeping the
+    /// count of open comments right. Run again it changes nothing.
+    pub fn settle_closed(&mut self, conn: &Connection) {
+        let key = self.key.clone();
+        let mut open = i64::from(self.teammate_comments);
+        for thread in &mut self.threads {
+            thread.marked = keep::note_get(conn, "mark", &format!("{key}/{}", thread.id))
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            if thread.answered {
+                continue;
+            }
+            let closed =
+                Thread::CLOSING.contains(&thread.marked.as_str()) || thread.answered_no(conn, &key);
+            open += i64::from(thread.closed) - i64::from(closed);
+            thread.closed = closed;
+        }
+        self.teammate_comments = u32::try_from(open.max(0)).unwrap_or(0);
+    }
+
     /// Whether the PR kept under `key` is yours: no picture counts as yours, as `Ctx::picture` does.
     pub fn is_mine_at(conn: &prw_core::store::Connection, key: &str) -> bool {
+        Self::kept(conn, key).is_none_or(|picture| picture.mine)
+    }
+
+    /// The picture kept for a key.
+    pub fn kept(conn: &prw_core::store::Connection, key: &str) -> Option<Picture> {
         prw_core::keep::picture(conn, crate::engine::PR, key)
             .ok()
             .flatten()
-            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-            .is_none_or(|picture| picture.mine)
+            .and_then(|facts| serde_json::from_str(&facts).ok())
     }
 
     /// The card's own label of a teammate's thread: c1, c2, … in the order they are listed (what the page calls it).
@@ -414,8 +514,113 @@ impl Picture {
             && !self.change_asked
             && self.debating == 0
     }
+
+    /// Whether the priority picks Fixing: findings, teammates' comments or a handed change are left to fix.
+    pub fn needs_fix(&self) -> bool {
+        self.pick() == Pr::Fixing
+    }
+
+    /// The highest thing to do: merged or closed; a conflict with main; staged fixes, pushed; behind main, rebased; a
+    /// change you asked for, reworked; a failing check; findings and teammates' comments, fixed; a head not reviewed,
+    /// reviewed; approved and green, merged. Another's PR is In review only while a pass of it is queued, running or
+    /// paused; with none it waits.
+    pub fn pick(&self) -> Pr {
+        if self.merged {
+            return Pr::Merged;
+        }
+        if self.closed {
+            return Pr::Closed;
+        }
+        if !self.mine {
+            return if self.pass_active && !self.reviewed() {
+                Pr::InReview
+            } else {
+                Pr::WaitsForGitHub
+            };
+        }
+        if self.conflicts {
+            Pr::ConflictsWithMain
+        } else if self.staged_fixes {
+            if self.staged_unread {
+                Pr::InReview
+            } else if self.hold_push {
+                Pr::Staged
+            } else {
+                Pr::Pushing
+            }
+        } else if self.behind_main {
+            Pr::BehindMain
+        } else if self.change_asked {
+            Pr::Reworking
+        } else if self.checks.failing > 0 && !self.rerun_due && !self.main_red {
+            Pr::CheckFailing
+        } else if self.debate_unread {
+            // your session answered a finding: the review reads the answer before the fix session hears more
+            Pr::InReview
+        } else if self.findings > 0 || self.teammate_comments > 0 || self.handed > 0 {
+            Pr::Fixing
+        } else if !self.reviewed() {
+            Pr::InReview
+        } else if self.ready_to_merge() && !self.hold_merge {
+            Pr::Merging
+        } else {
+            Pr::WaitsForGitHub
+        }
+    }
+
+    /// The picture as the job that just ended leaves it: a rebase leaves the PR level with main, a push leaves a new
+    /// head.
+    pub(crate) fn after(&self, done: Outcome) -> Picture {
+        let mut p = self.clone();
+        match done {
+            Outcome::ReviewFindings => {
+                p.findings = p.findings.max(1);
+                p.reviewed_now = Some(true);
+            }
+            Outcome::ReviewNothing => p.reviewed_now = Some(true),
+            Outcome::FixStaged | Outcome::CheckFixStaged | Outcome::BuildStaged => {
+                p.staged_fixes = true;
+            }
+            Outcome::Pushed => {
+                // The push carried the fixes: the review reads the new head and what is still open.
+                p.staged_fixes = false;
+                p.findings = 0;
+                p.teammate_comments = 0;
+                p.handed = 0;
+                p.reviewed_now = Some(false);
+            }
+            Outcome::LeaseLost => {
+                p.staged_fixes = false;
+                p.reviewed_now = Some(false);
+            }
+            Outcome::RebaseLeaseLost | Outcome::ConflictLeaseLost => p.reviewed_now = Some(false),
+            // the facts say whether the new head is reviewed: it is when a rebase that changed no patch moved the
+            // private review to it, or when the head did not move and was reviewed already
+            Outcome::Rebased => {
+                p.conflicts = false;
+                p.behind_main = false;
+                p.reviewed_now = None;
+            }
+            Outcome::Solved => {
+                p.conflicts = false;
+                p.behind_main = false;
+                p.reviewed_now = Some(false);
+            }
+            Outcome::PushRefused
+            | Outcome::FixNothing
+            | Outcome::FixYourCall
+            | Outcome::RebaseConflict
+            | Outcome::RebaseYourCall
+            | Outcome::ConflictYourCall
+            | Outcome::CheckTold
+            | Outcome::Merged
+            | Outcome::MergeRefused
+            | Outcome::BuildYourCall => {}
+        }
+        p
+    }
 }
 
 #[cfg(test)]
 #[path = "tests/picture.rs"]
-mod tests;
+pub(crate) mod tests;

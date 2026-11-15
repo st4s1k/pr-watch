@@ -11,9 +11,7 @@ use prw_core::github::{Github, Wrote};
 use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
-use prw_pr::done;
 use prw_pr::engine::Ctx;
-use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 
 /// The note of why GitHub refused a PR's merge.
@@ -36,7 +34,7 @@ pub fn run(ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
         return Ok(());
     }
     let mut over: HashSet<String> = unread.iter().cloned().collect();
-    for key in open_keys(ctx)? {
+    for key in PullRequest::open_keys(ctx)? {
         let Some(kept) = PullRequest::read(ctx, &key)?
             .filter(PullRequest::is_merging)
             .map(PullRequest::into_kept)
@@ -80,7 +78,7 @@ fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
             if let Err(why) = pr.fold_notes_after_merge() {
                 log::action(&format!("{key}: old notes not hidden: {why}"));
             }
-            done::apply(ctx, key, "merged", job)?;
+            PullRequest::done(ctx, key, "merged", job)?;
             Ok(Turn::Merged)
         }
         Wrote::Unsure(why) | Wrote::Unreached(why) => {
@@ -89,7 +87,7 @@ fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
         Wrote::Refused(why) => {
             keep::note_put(ctx.conn, REFUSED, key, &why.to_string())?;
             log::action(&format!("{key}: not merged: {why}"));
-            done::apply(ctx, key, "refused", job)?;
+            PullRequest::done(ctx, key, "refused", job)?;
             Ok(Turn::Refused)
         }
     }

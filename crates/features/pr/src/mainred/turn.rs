@@ -49,57 +49,70 @@ fn told(said: &str) -> String {
     }
 }
 
-/// Main gone red: the failing check, when it failed (as said at `at`), a click opens its page.
-fn went_red(repo: &Repo, ci: &Value, at: &str) -> Notice {
-    let first = &ci["failing"][0];
-    let check = first["name"].as_str().unwrap_or("a check");
-    let moment = first["at"]
-        .as_str()
-        .map(|failed| format!(" {}", told(&when(secs(failed), secs(at)))))
-        .unwrap_or_default();
-    Notice {
-        subtitle: format!("{}: main went red", repo.name),
-        message: format!("{check} failed on main{moment}"),
-        url: first["url"].as_str().unwrap_or_default().to_string(),
-        group: group(repo),
+/// One repo's main turning between two checks, as the check at `at` (a stamp) sees it.
+pub(super) struct Turn<'a> {
+    repo: &'a Repo,
+    at: &'a str,
+}
+
+impl<'a> Turn<'a> {
+    pub fn at(repo: &'a Repo, at: &'a str) -> Turn<'a> {
+        Turn { repo, at }
     }
-}
 
-/// Main green again after red: how long it was red; a click opens the repo's main on GitHub.
-fn green_again(repo: &Repo, red_since: Option<&str>, at: &str) -> Notice {
-    let host = if repo.host.is_empty() {
-        "github.com"
-    } else {
-        &repo.host
-    };
-    Notice {
-        subtitle: format!("{}: main is green again", repo.name),
-        message: red_since.map_or("its checks passed".to_string(), |since| {
-            format!("red for {}", span(secs(at) - secs(since)))
-        }),
-        url: format!("https://{host}/{}/commits/{BRANCH}", repo.repo),
-        group: group(repo),
+    /// Main gone red: the failing check, when it failed (as said at `at`), a click opens its page.
+    fn went_red(&self, ci: &Value) -> Notice {
+        let (repo, at) = (self.repo, self.at);
+        let first = &ci["failing"][0];
+        let check = first["name"].as_str().unwrap_or("a check");
+        let moment = first["at"]
+            .as_str()
+            .map(|failed| format!(" {}", told(&when(secs(failed), secs(at)))))
+            .unwrap_or_default();
+        Notice {
+            subtitle: format!("{}: main went red", repo.name),
+            message: format!("{check} failed on main{moment}"),
+            url: first["url"].as_str().unwrap_or_default().to_string(),
+            group: self.group(),
+        }
     }
-}
 
-fn group(repo: &Repo) -> String {
-    format!("pr-watch-main-{}", repo.name)
-}
+    /// Main green again after red: how long it was red; a click opens the repo's main on GitHub.
+    fn green_again(&self, red_since: Option<&str>) -> Notice {
+        let (repo, at) = (self.repo, self.at);
+        let host = if repo.host.is_empty() {
+            "github.com"
+        } else {
+            &repo.host
+        };
+        Notice {
+            subtitle: format!("{}: main is green again", repo.name),
+            message: red_since.map_or("its checks passed".to_string(), |since| {
+                format!("red for {}", span(secs(at) - secs(since)))
+            }),
+            url: format!("https://{host}/{}/commits/{BRANCH}", repo.repo),
+            group: self.group(),
+        }
+    }
 
-/// (the notification of one repo's main, or None; what to keep of it). `ci`: main's CI now; `before`: what was kept at
-/// the last check (None: main's first sight, no notification); `at`: this check's stamp.
-pub fn turn(repo: &Repo, ci: &Value, before: Option<&Value>, at: &str) -> (Option<Notice>, Value) {
-    let keep = kept(ci, before, at);
-    let was = before.and_then(|kept| kept["settled"].as_str());
-    let now = keep["settled"].as_str();
-    let notice = match (before, now, was) {
-        (None, ..) => None,
-        (_, now, was) if now == was => None,
-        (_, Some("red"), _) => Some(went_red(repo, ci, at)),
-        (Some(old), _, Some("red")) => Some(green_again(repo, old["redSince"].as_str(), at)),
-        _ => None,
-    };
-    (notice, keep)
+    fn group(&self) -> String {
+        format!("pr-watch-main-{}", self.repo.name)
+    }
+    /// (the notification of one repo's main, or None; what to keep of it). `ci`: main's CI now; `before`: what was kept at
+    /// the last check (None: main's first sight, no notification); `at`: this check's stamp.
+    pub fn of(&self, ci: &Value, before: Option<&Value>) -> (Option<Notice>, Value) {
+        let keep = kept(ci, before, self.at);
+        let was = before.and_then(|kept| kept["settled"].as_str());
+        let now = keep["settled"].as_str();
+        let notice = match (before, now, was) {
+            (None, ..) => None,
+            (_, now, was) if now == was => None,
+            (_, Some("red"), _) => Some(self.went_red(ci)),
+            (Some(old), _, Some("red")) => Some(self.green_again(old["redSince"].as_str())),
+            _ => None,
+        };
+        (notice, keep)
+    }
 }
 
 #[cfg(test)]

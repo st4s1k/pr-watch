@@ -24,27 +24,23 @@ fn says() -> Vec<Thread> {
 fn a_link_outranks_a_quote_and_a_quote_an_at() {
     let all = says();
     assert_eq!(
-        answers(
-            "11:00",
-            "see #issuecomment-2 > Rename the flag. @lena",
-            &all
-        ),
+        Comment::of("11:00", "see #issuecomment-2 > Rename the flag. @lena").answers(&all),
         ["2"]
     );
     assert_eq!(
-        answers("11:00", "> Rename the flag.\n@omar ok", &all),
+        Comment::of("11:00", "> Rename the flag.\n@omar ok").answers(&all),
         ["1"]
     );
-    assert_eq!(answers("11:00", "@lena ok", &all), ["3"]);
+    assert_eq!(Comment::of("11:00", "@lena ok").answers(&all), ["3"]);
 }
 
 #[test]
 fn a_reply_that_names_nothing_answers_the_latest_and_one_naming_a_stranger_none() {
     let all = says();
-    assert_eq!(answers("11:00", "Done.", &all), ["3"]);
-    assert!(answers("11:00", "@kim done", &all).is_empty());
+    assert_eq!(Comment::of("11:00", "Done.").answers(&all), ["3"]);
+    assert!(Comment::of("11:00", "@kim done").answers(&all).is_empty());
     assert!(
-        answers("10:00", "Done.", &all).is_empty(),
+        Comment::of("10:00", "Done.").answers(&all).is_empty(),
         "nothing said before it"
     );
 }
@@ -52,22 +48,28 @@ fn a_reply_that_names_nothing_answers_the_latest_and_one_naming_a_stranger_none(
 #[test]
 fn a_quote_in_a_quote_and_an_at_in_code_name_nothing() {
     let all = says();
-    assert_eq!(answers("11:00", ">> Rename the flag.\nDone", &all), ["3"]);
-    assert_eq!(answers("11:00", "use `@omar` here", &all), ["3"]);
+    assert_eq!(
+        Comment::of("11:00", ">> Rename the flag.\nDone").answers(&all),
+        ["3"]
+    );
+    assert_eq!(
+        Comment::of("11:00", "use `@omar` here").answers(&all),
+        ["3"]
+    );
 }
 
 #[test]
 fn a_reply_starts_with_the_link_and_the_quote_unless_it_links_already() {
     let all = says();
-    let named = reply_to(&all[0], "Done.");
+    let named = Comment::quoting(&all[0], "Done.");
     assert_eq!(
         named,
         "> [lena](https://x/pull/1#issuecomment-1): Rename the flag.\n\nDone."
     );
-    assert_eq!(reply_to(&all[0], &named), named);
+    assert_eq!(Comment::quoting(&all[0], &named), named);
     let mut line = all[0].clone();
     line.kind.clear();
-    assert_eq!(reply_to(&line, "Done."), "Done.");
+    assert_eq!(Comment::quoting(&line, "Done."), "Done.");
 }
 
 #[test]

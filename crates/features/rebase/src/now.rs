@@ -10,7 +10,6 @@ use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
-use prw_pr::pictures::open_keys;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
@@ -202,7 +201,7 @@ fn approvals(picture: &Picture) -> Vec<&str> {
 
 /// Your open PRs built on this one's branch.
 fn follow(ctx: &Ctx, picture: &Picture) -> Vec<Value> {
-    open_keys(ctx)
+    PullRequest::open_keys(ctx)
         .unwrap_or_default()
         .into_iter()
         .filter(|key| *key != picture.key)

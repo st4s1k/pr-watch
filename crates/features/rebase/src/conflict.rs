@@ -9,7 +9,6 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, log};
-use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -207,6 +206,6 @@ pub fn call(
     prw_sessions::called::Called { pr: &key, why }.keep(ctx)?;
     start::clear(ctx, &key)?;
     log::action(&format!("{key}: conflict: your call: {why}"));
-    done::apply(ctx, &key, Pr::YourCall.id(), &job)?;
+    PullRequest::done(ctx, &key, Pr::YourCall.id(), &job)?;
     Ok(format!("{key}: your call: {why}\n"))
 }

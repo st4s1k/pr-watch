@@ -7,7 +7,7 @@ use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
-use prw_pr::named;
+use prw_pr::named::Comment;
 
 use crate::reread::{self, Refusal};
 use crate::Error;
@@ -56,7 +56,7 @@ fn send(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Er
     let at = format!("{key}/{}", reply.thread);
     let pr = github.pr(repo, number);
     let wrote = match thread.as_ref().filter(|thread| !thread.kind.is_empty()) {
-        Some(say) => pr.comment(&named::reply_to(say, &Footer::Short.add(&reply.body))),
+        Some(say) => pr.comment(&Comment::quoting(say, &Footer::Short.add(&reply.body))),
         None => pr.reply(&reply.thread, &reply.body),
     };
     match wrote {

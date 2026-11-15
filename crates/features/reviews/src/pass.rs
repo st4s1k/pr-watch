@@ -7,7 +7,6 @@ use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef, Who};
 use prw_core::wire::{usage, Failure};
 use prw_core::{clock, keep};
-use prw_pr::done;
 use prw_pr::engine::{Ctx, PASS_MARK};
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
@@ -184,7 +183,7 @@ impl<'a> ReviewPass<'a> {
         let began = keep::note_get(ctx.conn, prw_pr::engine::PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<prw_pr::picture::Mark>(&mark).ok())
             .map(|mark| mark.at);
-        prw_pr::debate::pass_ended(ctx.conn, key, began.as_deref())?;
+        prw_pr::debate::Debate::of(key).pass_ended(ctx.conn, began.as_deref())?;
         keep::note_put(ctx.conn, prw_pr::engine::PASS_ENDED, key, head)?;
         keep::note_put(
             ctx.conn,
@@ -315,7 +314,7 @@ impl ReviewPass<'_> {
         };
         let kept = pr.kept();
         if pr.is_in_review() && kept.job.starts_with("review-") && !ctx.picture(self.key())?.mine {
-            done::apply(ctx, self.key(), word, &kept.job)?;
+            PullRequest::done(ctx, self.key(), word, &kept.job)?;
         }
         Ok(())
     }

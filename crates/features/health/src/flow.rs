@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::{clock, door, store};
+use prw_pr::autofix::FixOwner;
 
 use crate::problem::{since_words, Problem};
 
@@ -87,7 +88,7 @@ pub fn late(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
             }
             let at = clock::parse(&one.at)?;
             let state =
-                prw_pr::autofix::lived(&conn, settings.auto_fix(), (&one.tbl, &one.key, at), state);
+                FixOwner::of(&conn, settings.auto_fix()).lived(&one.tbl, &one.key, at, state);
             let limit = state.limit?;
             let minutes = (now - at) / 60;
             (minutes > i64::from(limit)).then(|| {

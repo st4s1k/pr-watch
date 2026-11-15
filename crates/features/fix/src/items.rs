@@ -7,10 +7,9 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, ItemRow, PrItem};
+use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
-use prw_pr::seen;
 
 use crate::{finding, message};
 
@@ -30,7 +29,7 @@ pub(crate) fn closable(row: &ItemRow) -> bool {
 const DRAFT_SHOWN: usize = 300;
 
 pub(crate) fn item(ctx: &Ctx, key: &str, id: &str) -> Result<Option<ItemRow>, Failure> {
-    Ok(items::list(ctx, key)?
+    Ok(ItemRow::list(ctx, key)?
         .into_iter()
         .find(|row| row.item == id))
 }
@@ -49,7 +48,7 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     let kept = PullRequest::load(ctx, key)?.into_kept();
     let picture = ctx.picture(key)?;
     let mut lines = String::new();
-    for row in items::list(ctx, key)? {
+    for row in ItemRow::list(ctx, key)? {
         if ANSWERABLE.contains(&row.state.as_str()) || row.state == "your_call" {
             lines.push_str(&format!("{} {} {}\n", row.item, row.kind, row.word));
             if let Some(text) = finding::text(ctx, key, &row.item).filter(|_| row.kind == "finding")
@@ -85,7 +84,7 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {
     PullRequest::load(ctx, key)?;
     let picture = ctx.picture(key)?;
-    let rows = items::list(ctx, key)?;
+    let rows = ItemRow::list(ctx, key)?;
     let asked: Vec<String> = if ids.is_empty() {
         rows.iter()
             .filter(|row| ANSWERABLE.contains(&row.state.as_str()))
@@ -110,7 +109,7 @@ pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {
             .map_or_else(|| id.clone(), Thread::mark);
         keep::note_put(
             ctx.conn,
-            seen::READ,
+            Thread::READ,
             &format!("{key}/{mark}"),
             &ctx.now.to_string(),
         )?;

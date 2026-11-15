@@ -47,7 +47,7 @@ pub struct Round<'a> {
     pub repos: &'a [Repo],
     /// The repos this check could not read, with why.
     pub failed: &'a [(String, String)],
-    /// The pictures this check read, in the type of the crate that owns them: its `pictures::found` hands them to a
+    /// The pictures this check read, in the type of the crate that owns them: its `Pictures::found` hands them to a
     /// step.
     pub found: &'a mut dyn Any,
 }

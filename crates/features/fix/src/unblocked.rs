@@ -10,7 +10,6 @@ use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
-use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_push::checkout;
 use prw_push::stopped::Stopped;
@@ -25,7 +24,7 @@ pub struct Blocked<'a> {
 impl Blocked<'_> {
     /// Each one whose checkout is ready now goes back to Fixing; the others stay.
     pub fn send_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        for key in open_keys(ctx)? {
+        for key in PullRequest::open_keys(ctx)? {
             let Some(pr) = PullRequest::read(ctx, &key)?.filter(blocked_at_its_start) else {
                 continue;
             };

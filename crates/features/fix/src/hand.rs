@@ -10,12 +10,13 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, PrItem, DETAIL, OPEN_FINDING};
-use prw_pr::moves::{self, WHAT};
+use prw_pr::items::{PrItem, DETAIL, OPEN_FINDING};
+use prw_pr::moves::{Moves, WHAT};
 use prw_pr::request::PullRequest;
 use serde_json::json;
 
 use crate::tell;
+use prw_pr::items::ItemRow;
 
 /// The note of the finding a change is the fix of (key: `<pr>/<h-id>`).
 pub(crate) const RIDES: &str = "rides";
@@ -37,7 +38,7 @@ pub fn change(
         )));
     }
     if let Some(finding) = finding {
-        let open: Vec<String> = items::list(ctx, &key)?
+        let open: Vec<String> = ItemRow::list(ctx, &key)?
             .into_iter()
             .filter(|row| row.kind == "finding" && OPEN_FINDING.contains(&row.state.as_str()))
             .map(|row| row.item)
@@ -81,7 +82,7 @@ pub fn change(
     if let Some(finding) = finding {
         keep::note_put(ctx.conn, RIDES, &format!("{key}/{id}"), finding)?;
     }
-    moves::replace_older(ctx, &key, &id)?;
+    Moves::of(&key).replace_older(ctx, &id)?;
     lend(ctx, state_dir, pr_key)?;
     let picture = ctx.picture(&key)?;
     if let Some(to) = pr.takes(&picture) {
@@ -103,7 +104,7 @@ pub fn change(
 pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
     let key = pr.to_string();
     let mut commands: Vec<Vec<String>> = Vec::new();
-    for row in items::list(ctx, &key)?
+    for row in ItemRow::list(ctx, &key)?
         .iter()
         .filter(|row| row.kind == "change" && row.state == "open")
     {

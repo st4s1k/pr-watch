@@ -90,3 +90,147 @@ fn your_own_pr_and_a_head_never_reviewed_have_no_news() {
     picture.reviews.clear();
     assert!(picture.news().is_empty());
 }
+
+#[test]
+fn the_priority_picks_the_highest() {
+    let busy = Picture {
+        conflicts: true,
+        staged_fixes: true,
+        behind_main: true,
+        change_asked: true,
+        checks: Checks {
+            failing: 1,
+            pending: 0,
+            ..Checks::default()
+        },
+        findings: 1,
+        approvals: 1,
+        head: "new".into(),
+        ..mine()
+    };
+    let mut p = busy.clone();
+    let mut order = Vec::new();
+    order.push(
+        Picture {
+            merged: true,
+            ..p.clone()
+        }
+        .pick(),
+    );
+    order.push(
+        Picture {
+            closed: true,
+            ..p.clone()
+        }
+        .pick(),
+    );
+    for clear in 0..7 {
+        order.push(p.pick());
+        match clear {
+            0 => p.conflicts = false,
+            1 => p.staged_fixes = false,
+            2 => p.behind_main = false,
+            3 => p.change_asked = false,
+            4 => p.checks.failing = 0,
+            5 => p.findings = 0,
+            _ => p.head = "h".into(),
+        }
+    }
+    order.push(p.pick());
+    assert_eq!(
+        order,
+        [
+            Pr::Merged,
+            Pr::Closed,
+            Pr::ConflictsWithMain,
+            Pr::Pushing,
+            Pr::BehindMain,
+            Pr::Reworking,
+            Pr::CheckFailing,
+            Pr::Fixing,
+            Pr::InReview,
+            Pr::Merging
+        ]
+    );
+    p.change_asked = true;
+    assert_eq!(
+        p.pick(),
+        Pr::Reworking,
+        "the merge holds while a change is open"
+    );
+}
+
+#[test]
+fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_the_merge() {
+    let unread = Picture {
+        findings: 1,
+        debating: 1,
+        debate_unread: true,
+        approvals: 1,
+        ..mine()
+    };
+    assert_eq!(
+        unread.pick(),
+        Pr::InReview,
+        "the review reads the answer first"
+    );
+    let read = Picture {
+        debate_unread: false,
+        findings: 0,
+        ..unread.clone()
+    };
+    assert_eq!(
+        read.pick(),
+        Pr::WaitsForGitHub,
+        "a finding under debate is not ready to merge"
+    );
+    let settled = Picture {
+        debating: 0,
+        ..read
+    };
+    assert_eq!(settled.pick(), Pr::Merging);
+    let fix_too = Picture {
+        findings: 1,
+        debating: 0,
+        debate_unread: false,
+        ..unread
+    };
+    assert_eq!(
+        fix_too.pick(),
+        Pr::Fixing,
+        "an open finding is still the fix session's"
+    );
+}
+
+#[test]
+fn a_pr_into_another_branch_or_before_the_default_branch_is_read_is_never_picked_to_merge() {
+    let ready = Picture {
+        approvals: 1,
+        ..mine()
+    };
+    assert_eq!(ready.pick(), Pr::Merging);
+    for (base, main) in [("release/1.0", "main"), ("main", "")] {
+        let held = Picture {
+            base: base.into(),
+            main: main.into(),
+            ..ready.clone()
+        };
+        assert_eq!(held.pick(), Pr::WaitsForGitHub, "{base} into {main:?}");
+    }
+}
+
+/// A PR of yours, reviewed at its head, with nothing else going on.
+pub(crate) fn mine() -> Picture {
+    Picture {
+        mine: true,
+        head: "h".into(),
+        base: "main".into(),
+        main: "main".into(),
+        reviews: vec![Review {
+            mine: true,
+            head: "h".into(),
+            ..Review::default()
+        }],
+        ..Picture::default()
+    }
+}

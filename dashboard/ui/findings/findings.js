@@ -48,7 +48,7 @@ const findingsUi = (() => {
       + `<div class="flab">How it was settled</div><div class="fhow">${esc(how)}</div>`
       + `<div class="flab">Where</div><div class="fwhere">${place(pr, f)}</div>`
       + (said.length ? `<details class="ffold" data-ffold="${esc(fold)}"${chosen.get(fold) ? " open" : ""}><summary>${said.length} repl${
-        said.length === 1 ? "y" : "ies"}</summary>${threadUi.thread(pr.thread, f.id, when, key)}</details>` : "")
+        said.length === 1 ? "y" : "ies"}</summary>${threadUi.thread(pr.thread, f.id, v.when, key)}</details>` : "")
       + side("", "", markBox(pr, f), copyButton(pr, f), sideId(pr, f)) + "</div>";
   }
 

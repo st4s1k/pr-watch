@@ -5,7 +5,7 @@
 // something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
 // (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
 // ui/minemove/) while another session runs; nobody: begin(), under the card, only while something is open and no
-// session is on it: "<name> holds it" while your own session holds the ticket, else the one "Start a fix session". A red required check also says PR Watch's re-run
+// session is on it: "<name> holds it" while your own session holds the ticket, else the one "Start a fix session". A check session's call has one act, "Try the fix again" (check-again): the same session is taken up again. A red required check also says PR Watch's re-run
 // (bin/checksession/checktell.py), then its check session is "on it", or the one that looked and told you (its kept screen). candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (prw says both: pr.mineState).
@@ -90,6 +90,7 @@ const ownerUi = (() => {
       if (!pr) return;
       if (button.dataset.ownerDo === "term") openTerminal({dataset: {term: keyOf(pr), dev: "1"}, textContent: "Open its window"});
       else if (button.dataset.ownerDo === "start") act("thread-tell", button, {repo: pr.repo, pr: pr.number, do: "start"});
+      else if (button.dataset.ownerDo === "again") act("check-again", button, {repo: pr.repo, pr: pr.number});
     });
   }
 

@@ -102,6 +102,12 @@ impl Job {
         Self::parse(id.split('-').next().unwrap_or(id))
     }
 
+    /// Who made the call a PR in Your call holds: the id of its move's why starts with the job; only the check
+    /// session and the conflict session make one.
+    pub fn of_call(why: &str) -> Option<Job> {
+        Self::of_id(why.split(' ').next()?).filter(|job| matches!(job, Job::Check | Job::Conflict))
+    }
+
     /// The outcome this job ends with when it says `word`.
     pub fn outcome(self, word: &str) -> Option<Outcome> {
         self.outcomes()

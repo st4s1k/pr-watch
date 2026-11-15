@@ -19,6 +19,7 @@
 <span class="mostate rfwho" title="{{ owner.said }}">{{ askbtn(owner.ask) }}<b class="mmwho blue" data-fold-pick="{{ key }}" data-fold-name="{{ owner.name }}" data-fold-id="{{ owner.id }}" data-fold-words="{{ owner.live }}" title="{{ owner.title }}">{{ owner.name }}</b></span>
 {%- elif owner.kind == "call" -%}
 <span class="mostate rfwho rfcall" title="{{ owner.said }}" data-fold-you><span class="owneracts">
+{%- if local and owner.again %}<button class="olink" data-owner-do="again" data-owner="{{ key }}" data-ids="" title="PR Watch takes up the check session again in its own conversation">Try the fix again</button>{% endif -%}
 {%- if local and owner.start %}{% if owner.holds %}<span>{{ owner.holds }} holds it</span>{% else %}<button class="olink" data-owner-do="start" data-owner="{{ key }}" data-ids="" title="PR Watch starts a fix session for this PR now">Start a fix session</button>{% endif %}{% endif -%}
 </span>{{ askbtn(owner.ask) }}You</span>
 {%- elif owner.kind == "you" -%}

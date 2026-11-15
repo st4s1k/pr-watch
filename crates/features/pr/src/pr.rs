@@ -101,7 +101,8 @@ const OPEN: [Pr; 6] = [
 ];
 
 /// The states the app leaves by what the picture says: those that run a job, and the one that waits for GitHub.
-const WAITS_OR_RUNS: [Pr; 10] = [
+const WAITS_OR_RUNS: [Pr; 11] = [
+    Pr::YourCall,
     Pr::InReview,
     Pr::Fixing,
     Pr::WaitsForGitHub,
@@ -196,6 +197,7 @@ impl State for Pr {
                         link(PrEvent::FixAgain, Pr::Fixing, YOU_OR_APP),
                         link(PrEvent::ReviewAgain, Pr::InReview, YOU),
                         link(PrEvent::RebaseAgain, Pr::BehindMain, YOU),
+                        link(PrEvent::CheckAgain, Pr::CheckFailing, YOU),
                     ]
                 }
             }
@@ -377,7 +379,7 @@ impl Pr {
         }
     }
 
-    /// What the state acts on now. Draft (the check moves it out), Held and Your call are yours; a state that runs a
+    /// What the state acts on now. Draft (the check moves it out) and Held are yours, and Your call is yours but for one made by its check session, which leaves once its check is green; a state that runs a
     /// job waits for its done (In review also leaves when no pass is left to end it; Behind main and Conflicts with
     /// main also leave once the picture is level, for a PR rebased by hand or held by your session, whose job never
     /// ends). A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the next
@@ -401,10 +403,15 @@ impl Pr {
             Pr::InReview => (!picture.pass_active && (!picture.mine || picture.reviewed()))
                 .then(|| picture.pick())
                 .filter(|to| *to != self),
+            // Your call by its check session's call alone leaves once that check is green at the head.
+            Pr::YourCall => {
+                (picture.check_called && picture.checks.failing == 0 && picture.checks.pending == 0)
+                    .then(|| picture.pick())
+                    .filter(|to| *to != self)
+            }
             Pr::Draft
             | Pr::Fixing
             | Pr::Pushing
-            | Pr::YourCall
             | Pr::Held
             | Pr::CheckFailing
             | Pr::Reworking

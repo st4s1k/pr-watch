@@ -352,6 +352,9 @@ pub struct Picture {
     /// Auto-push is off for this PR (its card's switch or the global one): staged fixes wait for you.
     #[serde(skip)]
     pub hold_push: bool,
+    /// The PR is in Your call by its check session's call alone.
+    #[serde(skip)]
+    pub check_called: bool,
     /// A required check is red and has not been run again at this head yet.
     #[serde(skip)]
     pub rerun_due: bool,

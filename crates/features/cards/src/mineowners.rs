@@ -56,6 +56,8 @@ struct Context {
     live_id: String,
     solver: String,
     solver_id: String,
+    /// The PR is in Check failing: its check session works.
+    checks: bool,
 }
 
 /// An owner's tone, its group's head words and a row's clock.
@@ -156,6 +158,7 @@ impl<'a> Groups<'a> {
                 short(solver, repo)
             },
             solver_id: solver.to_string(),
+            checks: self.pr["state"] == "check_failing",
         }
     }
 
@@ -242,7 +245,10 @@ impl<'a> Groups<'a> {
             plain("review", "The review", "")
         } else if has && kind == "waits" {
             nobody("")
-        } else if !has && !c.live.is_empty() && (works || solves) {
+        } else if !has
+            && !c.live.is_empty()
+            && (works || solves || (item.kind == "check" && c.checks))
+        {
             session(&c.live, &c.live_id)
         } else if !has && c.none && (works || solves) {
             nobody("amber")

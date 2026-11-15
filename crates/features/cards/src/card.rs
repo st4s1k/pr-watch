@@ -68,8 +68,7 @@ impl Card {
     /// The call of the check or conflict session that moved the card to Your call (its move says "<job> done: told_you");
     /// any other Your call has none, so an old note shows nowhere.
     pub fn session_call(&self) -> Option<(Job, &Call)> {
-        let job = Job::of_id(self.why.split(' ').next()?)
-            .filter(|job| matches!(job, Job::Check | Job::Conflict))?;
+        let job = Job::of_call(&self.why)?;
         let call = self
             .merge
             .call

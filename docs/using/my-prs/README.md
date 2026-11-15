@@ -113,7 +113,9 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   *"Check session ORD-5-orders-167-check looked at 12:47 and told you"*; the session's name opens its screen, view
   only. After your own **Re-run** it says *"re-running · started 23:38"* until the check reports. When the check
   session gave the PR to you, the call row reads **The check session could not fix test** and starts open on the
-  session's reason (a conflict session's call reads the same way).
+  session's reason (a conflict session's call reads the same way). The check session's call row has one act, **Try the
+  fix again**: the same session is taken up again and the PR is back in Check failing. When the check turns green at
+  the head, the card leaves Your call by itself.
 - A check GitHub requires that still runs, on a card with nothing else open: the row says **Waits for test** (two or
   more: **Waits for 2 checks**) with a still blue dot, *"running since 17:24"* under it, then *"then Merge merges
   it"* when that is all Merge waits for, or *"approved"*. Opened, each such check has a line in **Checks**: its name,

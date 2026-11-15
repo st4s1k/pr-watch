@@ -74,6 +74,36 @@ fn every_pair_of_state_and_outcome_has_its_next() {
 }
 
 #[test]
+fn your_call_by_the_check_session_leaves_once_its_checks_are_green() {
+    let green = Picture {
+        check_called: true,
+        ..mine()
+    };
+    assert_eq!(Pr::YourCall.takes(&green), Some(green.pick()));
+    let failing = Picture {
+        checks: crate::picture::Checks {
+            failing: 1,
+            ..Default::default()
+        },
+        ..green.clone()
+    };
+    assert_eq!(Pr::YourCall.takes(&failing), None);
+    let pending = Picture {
+        checks: crate::picture::Checks {
+            pending: 1,
+            ..Default::default()
+        },
+        ..green
+    };
+    assert_eq!(Pr::YourCall.takes(&pending), None);
+    assert_eq!(
+        Pr::YourCall.takes(&mine()),
+        None,
+        "another call stays yours"
+    );
+}
+
+#[test]
 fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
     let ready = Picture {
         approvals: 1,

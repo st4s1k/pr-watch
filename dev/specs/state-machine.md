@@ -66,7 +66,7 @@ every move with no row is refused".
 | 3 | review | `ABC-11-api-201-review` | In review | PR opened, or a push | findings written | pr-review | Your first private review, Your private recheck |
 | 4 | fix | `ABC-11-api-201-fix` | Fixing (your own session first, this after 10 min) | findings or a comment, Auto-fix | fixes staged | pr-fix | new: Fixing a PR |
 | 5 | conflict | `ABC-11-api-201-conflict` | Conflicts with main | a trial merge conflicts and `git rerere` can't replay it, Solve conflicts | solved and staged, or Your call | new: pr-conflict | Conflict pass |
-| 6 | check | `ABC-11-api-201-check` | Check failing | a required check stays red after the app reruns it once | fix staged, or you are told | new: pr-check (from pr-fix) | Failing-check pass |
+| 6 | check | `ABC-11-api-201-check` | Check failing | a required check stays red after the app reruns it once, or Try the fix again | fix staged, or you are told | new: pr-check (from pr-fix) | Failing-check pass |
 
 Names: `<ticket>-<repo>-<pr>-<job>`; no PR yet: no PR part; no ticket: no ticket part (`api-201-fix`); a second
 session for the same job adds its round (`ABC-11-api-201-fix-2`), a fix session Auto-fix starts again too. Ticket keys keep their case, the rest lower case.
@@ -134,6 +134,9 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   session starts there, unless a live session works in the folder. A PR in Your call because fix starts met one goes
   back to Fixing at the next check, with no press (Your call, `fix_again`, app). Its fix job is new, so its count of
   starts begins again. Real leftover files stay in Your call for Keep or Set aside.
+- Try the fix again (2026-11-15): on the call row of a check session, you move the PR from Your call to Check failing
+  (`check_again`, you), and the ended check session is taken up again in its own conversation. A Your call made only by
+  the check session's call leaves once no required check is red or running at the head, to where the picture says (app).
 - Nothing waits forever: each state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub,
   Your call, Held, Merge refused) reminds once after 4 hours (a setting), on the card and the phone.
 - Finishing waits for every PR of the ticket merged. A closed, unmerged PR: Over, the next subtask starts.

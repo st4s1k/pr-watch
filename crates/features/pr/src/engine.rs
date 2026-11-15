@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 
 use crate::autofix::{FixOwner, TAKEN};
 use crate::items::{ItemRow, DETAIL};
+use crate::jobs::Job;
 use crate::picture::{Mark, Picture, Thread};
 use crate::pr::Pr;
 use crate::request::PullRequest;
@@ -262,7 +263,7 @@ impl Ctx<'_> {
     }
 
     /// The facts of a PR's way to the merge that prw keeps: a red check run again at this head, the base's own checks
-    /// red, Auto-merge off, a wait that holds it.
+    /// red, Auto-merge off, a wait that holds it, a call of its check session that holds it in Your call.
     fn merge_facts(&self, picture: &mut Picture) -> Result<(), Failure> {
         let key = picture.key.as_str();
         picture.rerun_due = picture.checks.failing > 0
@@ -270,6 +271,10 @@ impl Ctx<'_> {
         picture.main_red =
             keep::note_get(self.conn, MAIN_RED, &main_key(key, &picture.base))?.is_some();
         picture.held = Held::of(self.conn, picture)?.map(|held| held.text);
+        picture.check_called = door::read(self.conn, PR, key)?.is_some_and(|kept| {
+            Pr::parse(&kept.state) == Some(Pr::YourCall)
+                && Job::of_call(&kept.why) == Some(Job::Check)
+        });
         let off = !(self.auto_merge && keep::switch(self.conn, key, "auto_merge")?.unwrap_or(true));
         picture.hold_merge = off || (picture.approvals > 0 && self.built_on_open(picture)?);
         Ok(())

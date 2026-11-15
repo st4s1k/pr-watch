@@ -77,6 +77,8 @@ struct Line {
     link: Value,
     /// The one row of your call, which starts a fix session.
     begin: bool,
+    /// The check session's call: its owner cell offers Try the fix again.
+    again: bool,
 }
 
 pub struct MineFold<'a> {
@@ -250,6 +252,7 @@ impl<'a> MineFold<'a> {
             spin,
             link: Value::Null,
             begin: false,
+            again: truthy(&point["again"]),
         }
     }
 
@@ -276,6 +279,7 @@ impl<'a> MineFold<'a> {
             spin: false,
             link,
             begin: true,
+            again: false,
         }
     }
 
@@ -407,7 +411,10 @@ impl<'a> MineFold<'a> {
         }
         if line.begin {
             let holds = text(&tell["holds"]);
-            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": tool.no_session(), "holds": holds});
+            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": tool.no_session(), "holds": holds, "again": false});
+        }
+        if line.again {
+            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": false, "holds": "", "again": true});
         }
         if you {
             return json!({"kind": "you", "name": "You", "said": said, "ask": ask});
@@ -432,6 +439,7 @@ impl Line {
             spin: false,
             link: Value::Null,
             begin: false,
+            again: false,
         }
     }
 }

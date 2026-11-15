@@ -24,6 +24,7 @@ crate::worded! {
         RebaseNow = "rebase-now",
         ConflictSolve = "conflict-solve",
         CheckRerun = "check-rerun",
+        CheckAgain = "check-again",
         TakeWatcher = "take-watcher",
         PauseNoteSeen = "pause-note-seen",
         EndRogue = "end-rogue",
@@ -195,6 +196,8 @@ pub enum Button<'a> {
         pr: PrKey,
         check: &'a str,
     },
+    /// Try the fix again on a check session's call.
+    CheckAgain(PrKey),
     /// A word of the LaunchAgent's watcher, which prw serve replaced: no other copy of the watcher runs.
     TakeWatcher,
     /// The other one: no pause from before waits to be seen.
@@ -231,6 +234,7 @@ impl<'a> Button<'a> {
                 pr: pr(),
                 check: text(request, "check"),
             },
+            ButtonWord::CheckAgain => Button::CheckAgain(pr()),
             ButtonWord::TakeWatcher => Button::TakeWatcher,
             ButtonWord::PauseNoteSeen => Button::PauseNoteSeen,
             // the page's End it names the row's window; `id` is the same

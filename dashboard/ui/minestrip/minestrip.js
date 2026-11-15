@@ -35,12 +35,12 @@ const mineStrip = (() => {
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the gallery's
   const step = (name, state, fact) => ({name, state, fact, lead: fact, clock: "", since: "", link: null, url: "", hint: "", push: 0, person: false, life: "",
     doing: "", doingClock: "", doingSince: ""});
-  const waits = [step("Push", "wait", "after the fixes"), step("Merge", "wait", "an approval")];
+  const waits = [step("Push", "wait", "after the fixes"), step("Merge", "wait", "after the push")];
   const pr = mineSteps => ({pr: {repo: "api", number: 195, mineSteps}, view});
   return Object.assign(part("minestrip", {kind: "bar", note: "Where a PR stands: Review, Fix, Push, Merge.", draw: (el, {pr, view}) => { el.innerHTML = html(pr, view); }, frame: "panel minestrip-frame", states: {
     "a fix stuck": pr([step("Review", "done", "17:23 \u00b7 4 found"), step("Fix", "stuck", "0 of 4 \u00b7 stuck"), ...waits]),
     "a review running": pr([step("Review", "run", "since 17:19"), step("Fix", "wait", "after the review"), ...waits]),
     "fixes staged, Auto-push on": pr([step("Review", "done", "17:23 \u00b7 2 found"), step("Fix", "done", "2 settled"),
-      step("Push", "run", "Auto-push"), step("Merge", "wait", "an approval")]),
+      step("Push", "run", "Auto-push"), step("Merge", "wait", "after the push")]),
   }}), {stage, html, tone});
 })();

@@ -321,6 +321,74 @@ pub(crate) mod pr_merge {
         assert_eq!(point["words"], why);
     }
 
+    /// A PR in Your call by its check session's call: two checks, the call at 12:48.
+    fn called(w: &World, remote: &Remote) {
+        red_with(w, remote, named_test(), vec![main_checks("success")]);
+        let at = |now: &str, args: &[&str]| {
+            let run = w.s.prw_with(&[("PRW_NOW", now)], "", args);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+        at("2026-11-13T12:29:00Z", &["check", "--once"]);
+        at("2026-11-13T12:47:00Z", &["check", "--once"]);
+        at(
+            "2026-11-13T12:48:00Z",
+            &["check-call", "orders", "167", "no network"],
+        );
+        assert_eq!(state(&w.s, "orders#167"), "your_call");
+    }
+
+    #[test]
+    fn try_the_fix_again_moves_your_call_to_check_failing_and_takes_up_the_same_session() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        called(&w, &remote);
+        let id = "ORD-5-orders-167-check";
+        // a program that ends with no done is started again once, then the session is over
+        for round in 0..2 {
+            w.s.prw(&["send", id, "quit"]);
+            assert!(
+                common::wait(|| w.sessions().iter().all(|one| one["id"] != id)),
+                "{round}"
+            );
+            assert_eq!(w.event("end", id, "end", "").code, 0);
+        }
+        assert_eq!(w.state_of(id), "ended");
+        let server = Server::start(&w.s, &[("PRW_NOW", "2026-11-13T12:55:00Z")]);
+        let press = |server: &Server| {
+            server.api(
+                "POST",
+                "/api/action",
+                &json!({"action": "check-again", "repo": "orders", "pr": 167}),
+            )
+        };
+        let first = press(&server);
+        assert_eq!(first.code, 200, "{}", first.body);
+        let second = press(&server);
+        server.stop();
+        assert_eq!(second.code, 400, "{}", second.body);
+        assert_eq!(state(&w.s, "orders#167"), "check_failing");
+        assert_ne!(w.state_of(id), "ended");
+        assert_eq!(w.sessions().len(), 1);
+        assert!(w.session("ORD-5-orders-167-check-2").is_none());
+    }
+
+    #[test]
+    fn a_green_check_takes_the_pr_out_of_the_check_sessions_call() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        called(&w, &remote);
+        let mut green = named_test();
+        green["conclusion"] = json!("SUCCESS");
+        red_with(&w, &remote, green, vec![main_checks("success")]);
+        let run = w.s.prw_with(
+            &[("PRW_NOW", "2026-11-13T13:10:00Z")],
+            "",
+            &["check", "--once"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
+    }
+
     #[test]
     fn your_rerun_says_re_running_on_the_card() {
         let w = World::new(CONFIG);

@@ -1,6 +1,7 @@
 //! Check failing. Main's own checks are read before a check settles the PRs (a red base blames no PR); a required check
 //! that is red runs again once at each head; still red at the next check, the check session starts in the PR's
 //! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
+//! Try the fix again (`again`) takes the check session's call back to Check failing and starts its session at once.
 //! What was tried is kept for the card: each rerun (`prw_pr::rerun`, PR Watch's or yours) and the call (`prw_pr::call`).
 
 use prw_core::check::Round;
@@ -10,6 +11,7 @@ use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
+use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_core::{clock, keep, log};
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
@@ -212,23 +214,7 @@ impl Checks {
     /// The check session of each PR in Check failing: started once in the PR's worktree.
     pub fn sessions(ctx: &mut Ctx) -> Result<(), Failure> {
         for key in PullRequest::open_keys(ctx)? {
-            let Some(kept) = PullRequest::read(ctx, &key)?
-                .filter(PullRequest::is_checking)
-                .map(PullRequest::into_kept)
-            else {
-                continue;
-            };
-            let picture = ctx.picture(&key)?;
-            if let Some(claim) =
-                Owner::of(&key, &picture.ticket, &picture.branch).held(ctx.conn, ctx.state_dir)
-            {
-                log::action(&format!("{key}: left alone: {claim}"));
-                continue;
-            }
-            match Self::start(ctx, &key, &picture) {
-                Ok(said) => log::action(&format!("{key}: {said}")),
-                Err(why) => log::action(&format!("{key}: no check session ({}): {why}", kept.job)),
-            }
+            CheckSession { key: &key }.start(ctx)?;
         }
         Ok(())
     }
@@ -268,5 +254,68 @@ impl Checks {
         log::action(&format!("{key}: check: your call: {why}"));
         PullRequest::done(ctx, &key, "told_you", &kept.job)?;
         Ok(format!("{key}: your call: {why}\n"))
+    }
+}
+
+/// The check session of one PR.
+pub struct CheckSession<'a> {
+    pub key: &'a str,
+}
+
+impl CheckSession<'_> {
+    /// It starts when the PR is in Check failing and no other session holds it.
+    fn start(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        if let Some(said) = self.begin(ctx)? {
+            log::action(&format!("{}: {}", self.key, said.unwrap_or_else(|why| why)));
+        }
+        Ok(())
+    }
+
+    /// `None` when the PR is not in Check failing; else what came of the start: the session's words, or why none runs.
+    fn begin(&self, ctx: &mut Ctx) -> Result<Option<Result<String, String>>, Failure> {
+        let key = self.key;
+        let Some(kept) = PullRequest::read(ctx, key)?
+            .filter(PullRequest::is_checking)
+            .map(PullRequest::into_kept)
+        else {
+            return Ok(None);
+        };
+        let picture = ctx.picture(key)?;
+        if let Some(claim) =
+            Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, ctx.state_dir)
+        {
+            return Ok(Some(Err(format!("left alone: {claim}"))));
+        }
+        Ok(Some(match Checks::start(ctx, key, &picture) {
+            Ok(said) => Ok(said),
+            Err(why) => Err(format!("no check session ({}): {why}", kept.job)),
+        }))
+    }
+
+    /// Try the fix again on its call: the PR goes back to Check failing and the ended session is taken up again at
+    /// once. `(ok, message)` in the toast's words; not ok when no session started.
+    pub fn again(&self, ctx: &mut Ctx) -> (bool, String) {
+        let key = self.key;
+        let toast = key
+            .parse::<PrKey>()
+            .map_or(key.to_string(), |pr| pr.shown());
+        if !ctx.picture(key).is_ok_and(|picture| picture.check_called) {
+            return (
+                false,
+                format!("{toast}: no check session's call waits for you"),
+            );
+        }
+        let moved = PullRequest::load(ctx, key)
+            .and_then(|pr| pr.check_again(ctx, Who::You, "Try the fix again"))
+            .and_then(|_| self.begin(ctx));
+        match moved {
+            Ok(Some(Ok(_))) => (true, format!("{toast}: the check session tries again")),
+            Ok(Some(Err(why))) => (
+                false,
+                format!("{toast}: in Check failing, no session works: {why}"),
+            ),
+            Ok(None) => (false, format!("{toast}: not in Check failing")),
+            Err(why) => (false, format!("{toast}: {}", why.line)),
+        }
     }
 }

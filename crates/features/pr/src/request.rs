@@ -195,6 +195,11 @@ impl PullRequest {
         self.enter(ctx, Pr::Fixing, who, why)
     }
 
+    /// Check failing: its check session is taken up again.
+    pub fn check_again(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
+        self.enter(ctx, Pr::CheckFailing, who, why)
+    }
+
     /// Behind main: its next check rebases it.
     pub fn fall_behind(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
         self.enter(ctx, Pr::BehindMain, who, why)

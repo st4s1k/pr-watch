@@ -1332,6 +1332,39 @@ mod cards_mine_steps {
     }
 
     #[test]
+    fn while_the_check_session_fixes_push_and_merge_wait_for_their_default() {
+        let pr = reviewed(
+            json!([]),
+            json!({"state": "check_failing", "ci": {"state": "red", "failing": [{"name": "test", "required": true}]},
+                "live": [{"fix": true}],
+                "ready": {"line": {"items": [{"kind": "check", "say": "test failed · you", "owner": "you"}]}}}),
+        );
+        let s = steps(pr);
+        assert_eq!(said(&s, "Fix"), pair("run", "fixing test"));
+        assert_eq!(said(&s, "Push"), pair("wait", "after the fixes"));
+        assert_eq!(said(&s, "Merge"), pair("wait", "after the push"));
+    }
+
+    #[test]
+    fn fix_runs_in_check_failing_at_a_head_nobody_reviewed() {
+        let pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
+            "state": "check_failing", "ci": {"state": "red", "failing": [{"name": "test", "required": true}]},
+            "live": [{"fix": true}]});
+        let s = steps(pr);
+        assert_eq!(said(&s, "Fix"), pair("run", "fixing test"));
+        assert_eq!(said(&s, "Merge"), pair("wait", "after the push"));
+    }
+
+    #[test]
+    fn fix_does_not_run_in_check_failing_while_no_check_session_works() {
+        let pr = reviewed(
+            json!([]),
+            json!({"state": "check_failing", "ci": {"state": "red", "failing": [{"name": "test", "required": true}]}}),
+        );
+        assert_eq!(said(&steps(pr), "Fix"), pair("wait", "no session at work"));
+    }
+
+    #[test]
     fn a_running_review_leaves_the_steps_after_it_waiting() {
         let running = json!({"repo": "orders", "number": 12,
             "background": {"phase": "reviewing", "startedAt": REVIEWED}});
@@ -3765,7 +3798,7 @@ mod my_prs_band {
             r#"<b>Built</b>"#,
             r#"<b>Review</b><span class="mfact">new push</span>"#,
             r#"aria-label="Fix: ahead, after the review""#,
-            r#"aria-label="Merge: ahead, No private review of this head""#,
+            r#"aria-label="Merge: ahead, after the push""#,
         ] {
             assert!(later.contains(drawn), "{drawn} in {later}");
         }

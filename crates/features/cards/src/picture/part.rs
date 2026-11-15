@@ -306,6 +306,11 @@ const PR_ROUTES: &[Route] = &[
     },
     Route {
         from: Pr::YourCall.id(),
+        to: Pr::CheckFailing.id(),
+        points: &[(940.0, 904.0), (940.0, 998.0)],
+    },
+    Route {
+        from: Pr::YourCall.id(),
         to: Pr::InReview.id(),
         points: &[
             (830.0, 848.0),

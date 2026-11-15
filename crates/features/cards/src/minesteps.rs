@@ -159,6 +159,7 @@ impl<'a> MineSteps<'a> {
         let review = steps.review();
         let fix = match review.state {
             State::Done => steps.fix(),
+            _ if steps.checks_failing() => steps.fix(),
             State::Stuck | State::Run | State::You | State::Waits | State::Wait => {
                 Step::new("Fix", State::Wait, "after the review")
             }
@@ -242,9 +243,20 @@ impl<'a> MineSteps<'a> {
             .join(" · ")
     }
 
+    /// The PR is in Check failing: Fix is the check session's, whether or not a review ran.
+    fn checks_failing(&self) -> bool {
+        text(&self.pr["state"]) == "check_failing"
+    }
+
     /// The review's findings and the teammates' comments: who has the open ones.
     fn fix(&self) -> Step {
         let pr = &self.pr;
+        if self.checks_failing() {
+            return match self.line(&Step::new("Fix", State::Run, "")) {
+                Some(_) => Step::new("Fix", State::Run, format!("fixing {}", self.failing())),
+                None => Step::new("Fix", State::Wait, "no session at work".to_string()),
+            };
+        }
         let all = list(&pr["review"]["findings"]);
         let left = all.iter().filter(|found| !truthy(&found["mark"])).count();
         let team = pr.open_comments().len();
@@ -263,6 +275,18 @@ impl<'a> MineSteps<'a> {
             fact: format!("{settled} of {} · {}", all.len() + team, step.fact),
             since: on_it.map_or("", |owner| text(&owner["since"])).to_string(),
             ..step
+        }
+    }
+
+    /// The names of the required checks that fail, joined.
+    fn failing(&self) -> String {
+        let required = list(&self.pr["ci"]["failing"])
+            .iter()
+            .filter(|check| truthy(&check["required"]));
+        let names: Vec<&str> = required.map(|check| text(&check["name"])).collect();
+        match names.is_empty() {
+            true => "the check".to_string(),
+            false => names.join(", "),
         }
     }
 
@@ -385,11 +409,12 @@ impl<'a> MineSteps<'a> {
     /// `now_due`: every step before it is done.
     fn merge(&self, now_due: bool) -> Step {
         let pr = &self.pr;
+        if !now_due {
+            return Step::new("Merge", State::Wait, "after the push");
+        }
         let points = self.points();
         if let Some(first) = points.first() {
-            let state = if !now_due {
-                State::Wait
-            } else if points.iter().any(|point| point.yours) {
+            let state = if points.iter().any(|point| point.yours) {
                 State::You
             } else if points
                 .iter()
@@ -409,10 +434,6 @@ impl<'a> MineSteps<'a> {
             .map(|wait| wait.0)
             .collect::<Vec<_>>()
             .join(", ");
-        if !now_due {
-            let fact = if fact.is_empty() { "approved" } else { &fact };
-            return Step::new("Merge", State::Wait, fact);
-        }
         if !waits.is_empty() {
             let state = if waits.iter().any(|wait| wait.1) {
                 State::You

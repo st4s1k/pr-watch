@@ -208,7 +208,8 @@
          "words": ""
         },
         "start": true,
-        "holds": ""
+        "holds": "",
+        "again": false
        },
        "opens": null
       }
@@ -265,7 +266,8 @@
          "words": ""
         },
         "start": true,
-        "holds": ""
+        "holds": "",
+        "again": false
        },
        "opens": null
       }

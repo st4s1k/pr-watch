@@ -322,6 +322,7 @@ impl<'a> Ready<'a> {
         };
         let mut item = plain(7, SESSION_CALL, &say, "you");
         item["words"] = json!(call.why);
+        item["again"] = json!(job == Job::Check);
         Some(item)
     }
 

@@ -3,10 +3,10 @@
 // should be above the queue section"); an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
 use crate::cards::{part, section, Head};
-use crate::checklog;
+use crate::checklog::Open;
 use crate::controls::{action, Kind};
 use crate::run::Then;
-use crate::sessionview;
+use crate::sessionview::View;
 use crate::lanecmd::{mark_seen, suite_log, unpark_command};
 use crate::testruns;
 use crate::topicscard;
@@ -49,15 +49,15 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
         |ui, b| {
             ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l, unit);
-            sessionview::under(ui, b, l.key);
-            checklog::under(ui, b, l.key);
+            View::under(ui, b, l.key);
+            Open::under(ui, b, l.key);
             for each in builders(&b.read, l.key, l.title, l.name) {
                 // a builder shows while it runs or builds; off, nothing is drawn
                 if each.runner.as_ref().is_ok_and(|r| r.running) || matches!(each.flight, Ok(InFlight::Item(_))) {
                     flight(ui, b, &each, unit);
                 }
-                sessionview::under(ui, b, each.key);
-                checklog::under(ui, b, each.key);
+                View::under(ui, b, each.key);
+                Open::under(ui, b, each.key);
             }
             if l.key == "testfix" {
                 testruns::test_runs(ui, b);

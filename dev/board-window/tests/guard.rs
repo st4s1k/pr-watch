@@ -1,5 +1,5 @@
 // The dev session's guard (src/guard.rs): per rule the past mistake is refused and a clean input is allowed.
-use prw_dev::guard::refusal;
+use prw_dev::guard::Guard;
 use serde_json::{json, Value};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -10,74 +10,74 @@ fn bash(cmd: &str) -> Value {
 
 #[test]
 fn stash_pop_is_refused_and_a_named_push_or_list_is_allowed() {
-    assert!(refusal(&bash("git stash pop")).is_some());
-    assert!(refusal(&bash("git -C x stash")).is_some());
-    assert!(refusal(&bash("git stash push -u")).is_some());
-    assert!(refusal(&bash("git stash push -m x")).is_none());
-    assert!(refusal(&bash("git stash list")).is_none());
-    assert!(refusal(&bash("git commit -m 'never git stash pop'")).is_none());
+    assert!(Guard::refusal(&bash("git stash pop")).is_some());
+    assert!(Guard::refusal(&bash("git -C x stash")).is_some());
+    assert!(Guard::refusal(&bash("git stash push -u")).is_some());
+    assert!(Guard::refusal(&bash("git stash push -m x")).is_none());
+    assert!(Guard::refusal(&bash("git stash list")).is_none());
+    assert!(Guard::refusal(&bash("git commit -m 'never git stash pop'")).is_none());
 }
 
 #[test]
 fn pkill_that_matches_itself_is_refused() {
-    assert!(refusal(&bash("pkill -f board-window/target/release/prw-dev")).is_some());
+    assert!(Guard::refusal(&bash("pkill -f board-window/target/release/prw-dev")).is_some());
     let home = std::env::var("HOME").unwrap();
     // the old allowed line, `[b]oard-window/...`, names no absolute folder: pkill-wide refuses it now, on purpose
-    assert!(refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch/dev/[b]oard-window/target/release/prw-dev'"))).is_none());
+    assert!(Guard::refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch/dev/[b]oard-window/target/release/prw-dev'"))).is_none());
 }
 
 #[test]
 fn a_pkill_that_names_no_absolute_folder_is_refused() {
     let home = std::env::var("HOME").unwrap();
-    assert!(refusal(&bash("pkill -f '[n]extest run --no-fail-fast'")).is_some());
-    assert!(refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch-work.noindex/x/[t]arget'"))).is_none());
-    assert!(refusal(&bash("pgrep -f '[n]extest'")).is_none());
+    assert!(Guard::refusal(&bash("pkill -f '[n]extest run --no-fail-fast'")).is_some());
+    assert!(Guard::refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch-work.noindex/x/[t]arget'"))).is_none());
+    assert!(Guard::refusal(&bash("pgrep -f '[n]extest'")).is_none());
 }
 
 #[test]
 fn the_airport_check_is_refused_and_the_curl_line_allowed() {
-    assert!(refusal(&bash("networksetup -getairportnetwork en0")).is_some());
-    assert!(refusal(&bash("curl -sS -m 8 -o /dev/null -w \"%{http_code}\" https://h/api/v3/")).is_none());
+    assert!(Guard::refusal(&bash("networksetup -getairportnetwork en0")).is_some());
+    assert!(Guard::refusal(&bash("curl -sS -m 8 -o /dev/null -w \"%{http_code}\" https://h/api/v3/")).is_none());
 }
 
 #[test]
 fn a_wide_glob_over_the_workspace_is_refused() {
     let home = std::env::var("HOME").unwrap();
     let wide = json!({"tool_name": "Glob", "tool_input": {"path": format!("{home}/Workspace/"), "pattern": "**/cargo-check*.log"}});
-    assert!(refusal(&wide).is_some());
+    assert!(Guard::refusal(&wide).is_some());
     let narrow = json!({"tool_name": "Glob", "tool_input": {"path": format!("{home}/Workspace/pr-watch/dev/sessions"), "pattern": "**/*.log"}});
-    assert!(refusal(&narrow).is_none());
-    assert!(refusal(&bash("ls ~/Workspace/**/x.log")).is_some());
+    assert!(Guard::refusal(&narrow).is_none());
+    assert!(Guard::refusal(&bash("ls ~/Workspace/**/x.log")).is_some());
 }
 
 #[test]
 fn an_edit_of_a_queue_file_is_refused() {
     let edit = |p: &str| json!({"tool_name": "Edit", "tool_input": {"file_path": p}});
-    let said = refusal(&edit("/x/pr-watch/dev/queue/tools/a.json")).unwrap();
+    let said = Guard::refusal(&edit("/x/pr-watch/dev/queue/tools/a.json")).unwrap();
     for verb in ["queuedir replace ", "replace-part", "drop-part", "queue-add"] {
         assert!(said.contains(verb), "{verb} missing in {said}");
     }
-    assert!(refusal(&edit("/x/pr-watch/dev/README.md")).is_none());
+    assert!(Guard::refusal(&edit("/x/pr-watch/dev/README.md")).is_none());
 }
 
 #[test]
 fn an_agent_without_a_model_is_refused() {
     let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
-    assert!(refusal(&agent(json!({"subagent_type": "general-purpose"}))).is_some());
-    assert!(refusal(&agent(json!({"prompt": "x"}))).is_some());
-    assert!(refusal(&agent(json!({"subagent_type": "general-purpose", "model": "sonnet"}))).is_none());
-    assert!(refusal(&agent(json!({"subagent_type": "fork"}))).is_none());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "general-purpose"}))).is_some());
+    assert!(Guard::refusal(&agent(json!({"prompt": "x"}))).is_some());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "general-purpose", "model": "sonnet"}))).is_none());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "fork"}))).is_none());
 }
 
 #[test]
 fn an_agent_at_max_runs_only_on_fable() {
     let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
-    let said = refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "max"}))).unwrap();
+    let said = Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "max"}))).unwrap();
     assert!(said.contains("fable"), "{said}");
-    assert!(refusal(&agent(json!({"subagent_type": "mockup", "effort": "max"}))).is_some());
-    assert!(refusal(&agent(json!({"subagent_type": "dig", "model": "fable", "effort": "max"}))).is_none());
-    assert!(refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "high"}))).is_none());
-    assert!(refusal(&agent(json!({"subagent_type": "fork", "effort": "max"}))).is_none());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "mockup", "effort": "max"}))).is_some());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "fable", "effort": "max"}))).is_none());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "high"}))).is_none());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "fork", "effort": "max"}))).is_none());
 }
 
 #[test]
@@ -96,20 +96,20 @@ fn the_binary_exits_2_with_the_reason_and_lists_seventeen_rules() {
 // 2026-11-09 18:06 and 2026-11-10 00:28: a stray `python3 -` waited on stdin and hung the whole shell line
 #[test]
 fn a_bare_stdin_script_is_refused_and_a_fed_one_allowed() {
-    assert!(refusal(&bash("cd x; python3 - 2>/dev/null; cat > /tmp/a.md")).is_some());
-    assert!(refusal(&bash("node -")).is_some());
-    assert!(refusal(&bash("python3 - <<'EOF'\nprint(1)\nEOF")).is_none());
-    assert!(refusal(&bash("cat a.py | python3 -")).is_none());
-    assert!(refusal(&bash("grep -n - file")).is_none());
+    assert!(Guard::refusal(&bash("cd x; python3 - 2>/dev/null; cat > /tmp/a.md")).is_some());
+    assert!(Guard::refusal(&bash("node -")).is_some());
+    assert!(Guard::refusal(&bash("python3 - <<'EOF'\nprint(1)\nEOF")).is_none());
+    assert!(Guard::refusal(&bash("cat a.py | python3 -")).is_none());
+    assert!(Guard::refusal(&bash("grep -n - file")).is_none());
 }
 
 #[test]
 fn an_rm_with_a_glob_needs_nullglob() {
     let bash = |c: &str| json!({"tool_name": "Bash", "tool_input": {"command": c}});
     let past = r#"for f in $(find . -name '*.md'); do n=$(basename $f .md); rm -f "$f" images/"$n"-*; done"#;
-    assert!(refusal(&bash(past)).unwrap().contains("nullglob"));
-    assert!(refusal(&bash(&format!("setopt nullglob; {past}"))).is_none());
-    assert!(refusal(&bash("rm -f images/a-*(N)")).is_none());
-    assert!(refusal(&bash("rm -f a.md b.md")).is_none());
-    assert!(refusal(&bash("grep -r 'x*' . | wc -l")).is_none());
+    assert!(Guard::refusal(&bash(past)).unwrap().contains("nullglob"));
+    assert!(Guard::refusal(&bash(&format!("setopt nullglob; {past}"))).is_none());
+    assert!(Guard::refusal(&bash("rm -f images/a-*(N)")).is_none());
+    assert!(Guard::refusal(&bash("rm -f a.md b.md")).is_none());
+    assert!(Guard::refusal(&bash("grep -r 'x*' . | wc -l")).is_none());
 }

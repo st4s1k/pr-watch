@@ -2,5 +2,5 @@
 // commit-msg <message file>, pre-commit, pre-push (git's stdin), post-merge. The exit status is the hook's.
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    std::process::exit(prw_dev::githooks::main(&args[0], &args[1..]));
+    std::process::exit(prw_dev::githooks::GitHooks::main(&args[0], &args[1..]));
 }

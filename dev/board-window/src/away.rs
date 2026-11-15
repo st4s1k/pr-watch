@@ -8,34 +8,41 @@ use std::path::{Path, PathBuf};
 /// How much of the transcript's end is read: the turn's start is in it unless the turn is very long
 const TAIL: u64 = 8 << 20;
 
-/// `~/.pr-watch/dev-mode.json`, which `prw-dev run mode` writes
-pub fn mode_file() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".pr-watch/dev-mode.json")
-}
-
-/// The reason to refuse this quiz, or None to let it pass
-pub fn refusal(hook: &Value, mode_file: &Path) -> Option<String> {
-    if hook.get("tool_name")?.as_str()? != "AskUserQuestion" {
-        return None;
-    }
-    let away = away_mode(mode_file).map(|m| format!("mode {m}")).or_else(|| {
-        let path = hook.get("transcript_path")?.as_str()?;
-        started_by_resume(&tail(Path::new(path))?).then(|| "a resume turn".to_string())
-    })?;
-    Some(format!(
-        "No quiz: the maintainer may be away ({away}). Take your Recommended pick when it can be undone, and say \"Went with <pick>, <why>\". Otherwise write a topic in dev/topics/ and go on; it is raised at normal."
-    ))
-}
-
 /// The modes `prw-dev run mode` sets
 pub const MODES: [&str; 2] = ["normal", "away"];
 
-/// The mode in the file when it is away, or night, remote or backpack from before the one away mode; None for normal
-/// (or the old off), no file or a file that is not JSON
-pub fn away_mode(file: &Path) -> Option<String> {
-    let v: Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
-    let mode = v.get("mode")?.as_str()?;
-    ["away", "night", "remote", "backpack"].contains(&mode).then(|| mode.to_string())
+/// The file that says whether the maintainer is away
+pub struct Away {
+    pub file: PathBuf,
+}
+
+impl Away {
+    /// `~/.pr-watch/dev-mode.json`, which `prw-dev run mode` writes
+    pub fn here() -> Away {
+        Away { file: PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".pr-watch/dev-mode.json") }
+    }
+
+    /// The reason to refuse this quiz, or None to let it pass
+    pub fn refusal(&self, hook: &Value) -> Option<String> {
+        if hook.get("tool_name")?.as_str()? != "AskUserQuestion" {
+            return None;
+        }
+        let away = self.mode().map(|m| format!("mode {m}")).or_else(|| {
+            let path = hook.get("transcript_path")?.as_str()?;
+            started_by_resume(&tail(Path::new(path))?).then(|| "a resume turn".to_string())
+        })?;
+        Some(format!(
+            "No quiz: the maintainer may be away ({away}). Take your Recommended pick when it can be undone, and say \"Went with <pick>, <why>\". Otherwise write a topic in dev/topics/ and go on; it is raised at normal."
+        ))
+    }
+
+    /// The mode in the file when it is away, or night, remote or backpack from before the one away mode; None for normal
+    /// (or the old off), no file or a file that is not JSON
+    pub fn mode(&self) -> Option<String> {
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&self.file).ok()?).ok()?;
+        let mode = v.get("mode")?.as_str()?;
+        ["away", "night", "remote", "backpack"].contains(&mode).then(|| mode.to_string())
+    }
 }
 
 // The last TAIL bytes of the transcript, from the first whole line

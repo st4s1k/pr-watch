@@ -1,6 +1,6 @@
 // The dev guard's hold (src/held.rs): a quiz or a session message is held once, with the DECISIONS lines and the
 // session guard's refusals. Made-up world: a temp DECISIONS.md, held folder and sessions list.
-use prw_dev::held::{hold, World};
+use prw_dev::held::World;
 use serde_json::{json, Value};
 
 // the temp folder goes when the test ends, a failed one included
@@ -44,40 +44,40 @@ fn message(m: &str) -> Value {
 #[test]
 fn a_quiz_with_a_draft_pr_is_held_once_with_the_decisions_line() {
     let w = world("quiz");
-    let held = hold(&quiz("Open it as a draft PR?"), &w).expect("held");
+    let held = w.hold(&quiz("Open it as a draft PR?")).expect("held");
     assert!(held.contains("DECISIONS.md:2"), "{held}");
     assert!(!held.contains("DECISIONS.md:5"), "{held}");
-    assert!(hold(&quiz("Open it as a draft PR?"), &w).is_none(), "the second send passes");
+    assert!(w.hold(&quiz("Open it as a draft PR?")).is_none(), "the second send passes");
 }
 
 #[test]
 fn a_quiz_with_no_matching_words_passes() {
-    assert!(hold(&quiz("Which colour for the button?"), &*world("plain")).is_none());
+    assert!(world("plain").hold(&quiz("Which colour for the button?")).is_none());
 }
 
 #[test]
 fn a_message_to_run_prw_repo_is_held_with_the_decisions_line() {
     let w = world("repo");
-    let held = hold(&message("run `prw repo API-4843 team-repo` now"), &w).expect("held");
+    let held = w.hold(&message("run `prw repo API-4843 team-repo` now")).expect("held");
     assert!(held.contains("DECISIONS.md:4"), "{held}");
     assert!(held.contains("session guard: outside its folders"), "{held}");
-    assert!(hold(&message("run `prw repo API-4843 team-repo` now"), &w).is_none());
+    assert!(w.hold(&message("run `prw repo API-4843 team-repo` now")).is_none());
 }
 
 #[test]
 fn a_message_naming_a_path_the_session_guard_refuses_is_held_with_its_words() {
     let w = world("path");
-    let held = hold(&message("work in $TMPDIR/prw-API-4843 please"), &w).expect("held");
+    let held = w.hold(&message("work in $TMPDIR/prw-API-4843 please")).expect("held");
     assert!(held.contains("session guard: outside its folders"), "{held}");
-    assert!(hold(&message("work in $TMPDIR/prw-API-4843 please"), &w).is_none());
+    assert!(w.hold(&message("work in $TMPDIR/prw-API-4843 please")).is_none());
 }
 
 #[test]
 fn a_message_to_no_session_or_a_clean_one_passes() {
     let w = world("clean");
-    assert!(hold(&message("thanks, carry on"), &w).is_none());
+    assert!(w.hold(&message("thanks, carry on")).is_none());
     let other = json!({"tool_name": "SendMessage", "tool_input": {"to": "uds:someone-else", "message": "a draft `prw repo`"}});
-    assert!(hold(&other, &w).is_none());
+    assert!(w.hold(&other).is_none());
 }
 
 // The maintainer, 2026-11-09 12:28, to options "A+D (Recommended)", "B: hide button", "D: words only": "I don't know
@@ -87,11 +87,11 @@ fn a_quiz_with_a_digs_option_letters_is_held_once() {
     let w = world("letters");
     let q = |label: &str| json!({"tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Fix?", "options": [{"label": label, "description": ""}, {"label": "Leave it", "description": ""}]}]}});
     for label in ["A+D (Recommended)", "B: hide button", "D: words only", "Option C"] {
-        let held = hold(&q(label), &w).unwrap_or_else(|| panic!("{label} not held"));
+        let held = w.hold(&q(label)).unwrap_or_else(|| panic!("{label} not held"));
         assert!(held.contains("letter"), "{held}");
     }
     for label in ["Rebase it (Recommended)", "Hide the button", "A teammate approves"] {
-        assert!(hold(&q(label), &w).is_none(), "{label} held");
+        assert!(w.hold(&q(label)).is_none(), "{label} held");
     }
 }
 
@@ -100,7 +100,7 @@ fn a_quiz_with_a_digs_option_letters_is_held_once() {
 fn a_quiz_that_only_names_a_repo_passes() {
     let w = world("repo-word");
     std::fs::write(&w.decisions, "- **Each repo has its own check.**\n").unwrap();
-    assert!(hold(&quiz("Can a session leave out <repo> <pr>?"), &w).is_none());
+    assert!(w.hold(&quiz("Can a session leave out <repo> <pr>?")).is_none());
 }
 
 fn quiz_in(q: &str, session: &str) -> Value {
@@ -113,15 +113,15 @@ fn quiz_in(q: &str, session: &str) -> Value {
 #[test]
 fn a_second_quiz_on_lines_already_shown_in_the_session_passes() {
     let w = world("seen");
-    assert!(hold(&quiz_in("Open it as a draft PR?", "s1"), &w).is_some());
-    assert!(hold(&quiz_in("Is a draft right here?", "s1"), &w).is_none(), "same line, different quiz");
+    assert!(w.hold(&quiz_in("Open it as a draft PR?", "s1")).is_some());
+    assert!(w.hold(&quiz_in("Is a draft right here?", "s1")).is_none(), "same line, different quiz");
 }
 
 #[test]
 fn a_second_quiz_with_a_new_line_is_held_with_only_the_new_line() {
     let w = world("new-line");
-    assert!(hold(&quiz_in("Open it as a draft PR?", "s1"), &w).is_some());
-    let held = hold(&quiz_in("A draft, and prw repo too?", "s1"), &w).expect("held");
+    assert!(w.hold(&quiz_in("Open it as a draft PR?", "s1")).is_some());
+    let held = w.hold(&quiz_in("A draft, and prw repo too?", "s1")).expect("held");
     assert!(held.contains("DECISIONS.md:4"), "{held}");
     assert!(!held.contains("DECISIONS.md:2"), "{held}");
 }
@@ -129,8 +129,8 @@ fn a_second_quiz_with_a_new_line_is_held_with_only_the_new_line() {
 #[test]
 fn another_session_is_held_again() {
     let w = world("other-session");
-    assert!(hold(&quiz_in("Open it as a draft PR?", "s1"), &w).is_some());
-    assert!(hold(&quiz_in("Is a draft right here?", "s2"), &w).is_some());
+    assert!(w.hold(&quiz_in("Open it as a draft PR?", "s1")).is_some());
+    assert!(w.hold(&quiz_in("Is a draft right here?", "s2")).is_some());
 }
 
 // A trial of the session's guard leaves no record in the state folder, and a `<path>` blank is not tried.
@@ -146,8 +146,8 @@ fn a_trial_leaves_no_errors_record_and_a_placeholder_is_not_tried() {
     let sessions = json!({"sessions": [{"id": "plan-API-4843", "command": ["claude", "--settings", settings]}]}).to_string();
     let w = World { decisions: w.decisions.clone(), held_dir: w.held_dir.clone(), sessions };
     std::env::set_var("PRW_STATE_DIR", &state);
-    assert!(hold(&message("run `prw repo API-4843 team-repo` now"), &w).is_some());
-    assert!(hold(&message("read `git show origin/main:<path>` please"), &w).is_none());
+    assert!(w.hold(&message("run `prw repo API-4843 team-repo` now")).is_some());
+    assert!(w.hold(&message("read `git show origin/main:<path>` please")).is_none());
     assert!(!state.join("errors.log").exists());
     let _ = std::fs::remove_dir_all(&state);
 }

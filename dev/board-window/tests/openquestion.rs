@@ -1,5 +1,5 @@
 // The dev chat's Stop hook (src/openquestion.rs): a choice with no quiz is sent back once; the rest passes.
-use prw_dev::openquestion::block;
+use prw_dev::openquestion::OpenQuestion;
 use serde_json::json;
 
 fn said(text: &str) -> String {
@@ -18,24 +18,24 @@ fn turn(lines: &[String]) -> String {
 #[test]
 fn a_choice_with_no_quiz_is_sent_back_once() {
     let t = turn(&[user(), said("Done.\nMove it to next? Yes?")]);
-    assert!(block(&json!({}), &t, false).is_some());
-    assert!(block(&json!({"stop_hook_active": true}), &t, false).is_none()); // the second stop
+    assert!(OpenQuestion::block(&json!({}), &t, false).is_some());
+    assert!(OpenQuestion::block(&json!({"stop_hook_active": true}), &t, false).is_none()); // the second stop
 }
 
 #[test]
 fn a_quiz_in_the_turn_away_mode_and_an_open_question_pass() {
     let quiz = turn(&[user(), asked(), said("Move it to next? Yes?")]);
-    assert!(block(&json!({}), &quiz, false).is_none());
+    assert!(OpenQuestion::block(&json!({}), &quiz, false).is_none());
     let t = turn(&[user(), said("Move it to next? Yes?")]);
-    assert!(block(&json!({}), &t, true).is_none());
-    assert!(block(&json!({}), &turn(&[user(), said("What's next?")]), false).is_none());
-    assert!(block(&json!({}), &turn(&[user(), said("Done, queued.")]), false).is_none());
+    assert!(OpenQuestion::block(&json!({}), &t, true).is_none());
+    assert!(OpenQuestion::block(&json!({}), &turn(&[user(), said("What's next?")]), false).is_none());
+    assert!(OpenQuestion::block(&json!({}), &turn(&[user(), said("Done, queued.")]), false).is_none());
 }
 
 #[test]
 fn a_quiz_of_an_earlier_turn_does_not_count() {
     let t = turn(&[user(), asked(), user(), said("Ship it?")]);
-    assert!(block(&json!({}), &t, false).is_some());
+    assert!(OpenQuestion::block(&json!({}), &t, false).is_some());
 }
 
 /// The hook's binary run in a HOME whose dev-mode.json says `mode`: its exit code on a reply that ends with a choice

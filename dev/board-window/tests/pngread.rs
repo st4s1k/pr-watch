@@ -1,6 +1,6 @@
-// The dev guard's picture rule (src/pngread.rs): a quiz that names a .png is held once unless the session read that
+// The dev guard's picture rule (src/held.rs): a quiz that names a .png is held once unless the session read that
 // picture first. The fixture is the 2026-11-07 02:11 case: a quiz on settings-two-columns.png, the picture never read.
-use prw_dev::held::{hold, World};
+use prw_dev::held::World;
 use serde_json::{json, Value};
 
 const PNG: &str = "dev/mockups/settings-two-columns/settings-two-columns.png";
@@ -22,7 +22,7 @@ fn before_the_quiz() -> Vec<Value> {
     ]
 }
 
-// The picture rule alone: pngopen.rs has its own tests, and these fixtures name a relative path and never open it
+// The picture rule alone: tests/pngopen.rs has its own tests, and these fixtures name a relative path and never open it
 fn unread(held: Option<String>) -> bool {
     held.is_some_and(|h| h.contains("png-unread"))
 }
@@ -49,10 +49,10 @@ fn quiz_after(name: &str, lines: Vec<Value>) -> (Value, World, std::path::PathBu
 #[test]
 fn a_quiz_on_a_picture_the_session_never_read_is_held_once() {
     let (hook, world, dir) = quiz_after("unread", before_the_quiz());
-    let held = hold(&hook, &world).expect("held");
+    let held = world.hold(&hook).expect("held");
     assert!(held.contains("held once") && held.contains(PNG), "{held}");
     assert!(held.contains(&format!("open {PNG}")), "{held}");
-    assert!(hold(&hook, &world).is_none(), "the second send passes");
+    assert!(world.hold(&hook).is_none(), "the second send passes");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -61,7 +61,7 @@ fn a_quiz_passes_when_the_picture_was_read_first() {
     let mut lines = before_the_quiz();
     lines.push(read("/Users/x/Workspace/pr-watch/dev/mockups/settings-two-columns/settings-two-columns.png"));
     let (hook, world, dir) = quiz_after("read", lines);
-    assert!(!unread(hold(&hook, &world)));
+    assert!(!unread(world.hold(&hook)));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -73,11 +73,11 @@ fn a_resized_copy_counts_only_when_the_session_made_it_from_that_picture() {
     let mut ok = before_the_quiz();
     ok.extend([made, read(copy)]);
     let (hook, world, dir) = quiz_after("copy", ok);
-    assert!(!unread(hold(&hook, &world)), "a copy made from the picture counts");
+    assert!(!unread(world.hold(&hook)), "a copy made from the picture counts");
     let mut stray = before_the_quiz();
     stray.extend([other, read(copy)]);
     let (hook, world, dir2) = quiz_after("stray", stray);
-    assert!(unread(hold(&hook, &world)), "a same-named copy made from another picture does not");
+    assert!(unread(world.hold(&hook)), "a same-named copy made from another picture does not");
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(dir2));
 }
 
@@ -85,6 +85,6 @@ fn a_resized_copy_counts_only_when_the_session_made_it_from_that_picture() {
 fn a_quiz_that_names_no_picture_passes() {
     let (mut hook, world, dir) = quiz_after("none", before_the_quiz());
     hook["tool_input"]["questions"][0]["question"] = json!("Which colour for the button?");
-    assert!(hold(&hook, &world).is_none());
+    assert!(world.hold(&hook).is_none());
     let _ = std::fs::remove_dir_all(dir);
 }

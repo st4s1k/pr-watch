@@ -148,7 +148,7 @@ fn start(tools: &Path) -> Option<()> {
     std::io::stdin().read_to_string(&mut input).ok()?;
     let hook: Value = serde_json::from_str(&input).ok()?;
     let source = hook["source"].as_str().unwrap_or("");
-    let dev_chat = crate::devchat::is(&hook); // only it gets /settle's hand-over
+    let dev_chat = crate::devchat::DevChat::is(&hook); // only it gets /settle's hand-over
     if source == "clear" && !dev_chat {
         return Some(()); // another tab's clear starts empty and waits for its message
     }
@@ -157,7 +157,7 @@ fn start(tools: &Path) -> Option<()> {
     }
     let handover_file = tools.join("state/settle-handover.md");
     let handover = if dev_chat { fs::read_to_string(&handover_file).unwrap_or_default() } else { String::new() };
-    let mode = crate::away::away_mode(&crate::away::mode_file());
+    let mode = crate::away::Away::here().mode();
     let text = context(source, mode.as_deref(), &handover, &open(tools));
     println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } }));
     if dev_chat {
@@ -171,7 +171,7 @@ fn check() -> Option<()> {
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).ok()?;
     let hook: Value = serde_json::from_str(&input).ok()?;
-    if crate::devchat::is(&hook) {
+    if crate::devchat::DevChat::is(&hook) {
         println!("Topic check ({}): {CHECK_WORDS}", jiff::Zoned::now().strftime("%H:%M"));
     }
     Some(())

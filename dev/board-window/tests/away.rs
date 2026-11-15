@@ -1,7 +1,7 @@
 // The dev guard refuses a quiz while the maintainer may be away (src/away.rs): mode away (or the old night, remote, backpack), or a
 // turn the settle mod started with "resume" that the maintainer has typed nothing into. The rows are the real shapes
 // of this chat's transcript at 2026-11-06 02:47 (00:47Z), when the 02:50 quiz stood still until 09:20.
-use prw_dev::away::refusal;
+use prw_dev::away::Away;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -68,7 +68,7 @@ fn off(d: &Dir) -> PathBuf {
 #[test]
 fn the_02_50_quiz_on_the_settle_mods_resume_turn_is_refused_with_the_way_out() {
     let d = dir("resume");
-    let why = refusal(&quiz(&d, &resume_turn()), &off(&d)).expect("refused");
+    let why = Away { file: off(&d) }.refusal(&quiz(&d, &resume_turn())).expect("refused");
     assert!(why.starts_with("No quiz: the maintainer may be away (a resume turn)."), "{why}");
     assert!(why.contains("Take your Recommended pick"), "{why}");
     assert!(why.contains("Went with <pick>, <why>"), "{why}");
@@ -80,7 +80,7 @@ fn a_quiz_in_a_turn_the_maintainer_typed_passes_with_mode_normal() {
     let d = dir("typed");
     let mut rows = resume_turn();
     rows.extend([typed(), tool_result()]);
-    assert!(refusal(&quiz(&d, &rows), &off(&d)).is_none());
+    assert!(Away { file: off(&d) }.refusal(&quiz(&d, &rows)).is_none());
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn a_typed_message_with_no_origin_counts_as_typed() {
     let d = dir("noorigin");
     let mut rows = resume_turn();
     rows.push(row("user", json!({"promptId": "bbbb2222", "message": {"role": "user", "content": [{"type": "text", "text": "ok"}]}})));
-    assert!(refusal(&quiz(&d, &rows), &off(&d)).is_none());
+    assert!(Away { file: off(&d) }.refusal(&quiz(&d, &rows)).is_none());
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn mode_away_and_the_old_night_remote_and_backpack_refuse_a_quiz_even_in_a_typed
     let d = dir("modes");
     let rows = [typed(), tool_result()];
     for m in ["away", "night", "remote", "backpack"] {
-        let why = refusal(&quiz(&d, &rows), &mode(&d, m)).unwrap_or_default();
+        let why = Away { file: mode(&d, m) }.refusal(&quiz(&d, &rows)).unwrap_or_default();
         assert!(why.starts_with(&format!("No quiz: the maintainer may be away (mode {m}).")), "{m}: {why}");
         assert!(why.contains("Went with <pick>, <why>"), "{m}: {why}");
         assert!(why.contains("dev/topics/") && why.contains("raised at normal"), "{m}: {why}");
@@ -108,7 +108,7 @@ fn mode_normal_and_the_old_off_pass_a_quiz_in_a_typed_turn() {
     let d = dir("normal");
     let rows = [typed(), tool_result()];
     for m in ["normal", "off"] {
-        assert!(refusal(&quiz(&d, &rows), &mode(&d, m)).is_none(), "{m}");
+        assert!(Away { file: mode(&d, m) }.refusal(&quiz(&d, &rows)).is_none(), "{m}");
     }
 }
 
@@ -116,12 +116,12 @@ fn mode_normal_and_the_old_off_pass_a_quiz_in_a_typed_turn() {
 fn other_modes_a_missing_file_or_a_missing_transcript_pass() {
     let d = dir("pass");
     let rows = [typed()];
-    assert!(refusal(&quiz(&d, &rows), &d.0.join("none.json")).is_none());
+    assert!(Away { file: d.0.join("none.json") }.refusal(&quiz(&d, &rows)).is_none());
     std::fs::write(d.0.join("garbage.json"), "{").unwrap();
-    assert!(refusal(&quiz(&d, &rows), &d.0.join("garbage.json")).is_none());
+    assert!(Away { file: d.0.join("garbage.json") }.refusal(&quiz(&d, &rows)).is_none());
     let mut hook = quiz(&d, &rows);
     hook["transcript_path"] = json!("/nonexistent/transcript.jsonl");
-    assert!(refusal(&hook, &off(&d)).is_none());
+    assert!(Away { file: off(&d) }.refusal(&hook).is_none());
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn only_a_quiz_is_refused() {
     let d = dir("tool");
     let mut hook = quiz(&d, &resume_turn());
     hook["tool_name"] = json!("Bash");
-    assert!(refusal(&hook, &mode(&d, "away")).is_none());
+    assert!(Away { file: mode(&d, "away") }.refusal(&hook).is_none());
 }
 
 #[test]

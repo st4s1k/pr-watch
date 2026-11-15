@@ -1,7 +1,7 @@
-// The dev guard's open rule (src/pngopen.rs): a quiz about a picture is held once unless `open <png>` ran in the
+// The dev guard's open rule (src/held.rs): a quiz about a picture is held once unless `open <png>` ran in the
 // same turn and every png path in the turn's words is absolute. The fixture is the 2026-11-08 02:13 case: a quiz
 // naming dev/topics/images/sources-place-mock.png, the picture read but never opened.
-use prw_dev::held::{hold, World};
+use prw_dev::held::World;
 use serde_json::{json, Value};
 
 const REL: &str = "dev/topics/images/sources-place-mock.png";
@@ -54,10 +54,10 @@ fn read_not_opened(png: &str) -> Vec<Value> {
 #[test]
 fn a_quiz_on_a_picture_never_opened_is_held_once_and_says_so() {
     let (hook, world, dir) = quiz_after("closed", REL, read_not_opened(ABS));
-    let held = hold(&hook, &world).expect("held");
+    let held = world.hold(&hook).expect("held");
     assert!(held.contains("held once") && held.contains("png-not-opened") && held.contains(&format!("open {REL}")), "{held}");
     assert!(held.contains("png-not-absolute") && held.contains(REL), "{held}");
-    assert!(hold(&hook, &world).is_none(), "the second send passes");
+    assert!(world.hold(&hook).is_none(), "the second send passes");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -66,7 +66,7 @@ fn a_quiz_passes_when_open_ran_this_turn_and_the_path_is_absolute() {
     let mut lines = read_not_opened(ABS);
     lines.extend([bash(&format!("open {ABS}")), result(), said(&format!("Picture: {ABS}"))]);
     let (hook, world, dir) = quiz_after("ok", ABS, lines);
-    assert!(hold(&hook, &world).is_none());
+    assert!(world.hold(&hook).is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -75,7 +75,7 @@ fn an_open_from_before_the_maintainers_last_message_does_not_count() {
     let mut lines = vec![user("show it"), bash(&format!("open {ABS}")), result()];
     lines.extend(read_not_opened(ABS));
     let (hook, world, dir) = quiz_after("old", ABS, lines);
-    let held = hold(&hook, &world).expect("held");
+    let held = world.hold(&hook).expect("held");
     assert!(held.contains("png-not-opened") && !held.contains("png-not-absolute"), "{held}");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -85,7 +85,7 @@ fn a_relative_path_in_the_assistants_words_holds_even_when_the_question_is_clean
     let mut lines = read_not_opened(ABS);
     lines.extend([bash(&format!("open {ABS}")), result(), said(&format!("I drew it: {REL}"))]);
     let (hook, world, dir) = quiz_after("said", ABS, lines);
-    let held = hold(&hook, &world).expect("held");
+    let held = world.hold(&hook).expect("held");
     assert!(held.contains("png-not-absolute") && !held.contains("png-not-opened"), "{held}");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -94,8 +94,8 @@ fn a_relative_path_in_the_assistants_words_holds_even_when_the_question_is_clean
 fn a_quiz_that_names_no_picture_passes_and_other_tools_are_never_held() {
     let (mut hook, world, dir) = quiz_after("none", ABS, vec![user("hi")]);
     hook["tool_input"]["questions"][0]["question"] = json!("Which colour?");
-    assert!(hold(&hook, &world).is_none());
+    assert!(world.hold(&hook).is_none());
     let bash_call = json!({"tool_name": "Bash", "tool_input": {"command": format!("ls {REL}")}, "transcript_path": hook["transcript_path"]});
-    assert!(hold(&bash_call, &world).is_none());
+    assert!(world.hold(&bash_call).is_none());
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -1,0 +1,29 @@
+use super::*;
+
+#[test]
+fn attribution_lines_go_in_any_case_and_the_end_is_trimmed() {
+    let text = "Subject\n\nBody\n\nco-AUTHORED-by: x\n  \n\u{1F916} Generated with [Claude Code](u)\nGenerated with Claude Code\n\n";
+    assert_eq!(GitHooks::strip_attribution(text), "Subject\n\nBody\n");
+    assert_eq!(GitHooks::strip_attribution("only\n"), "only\n");
+}
+
+#[test]
+fn only_a_push_to_main_counts() {
+    assert!(pushes_main("refs/heads/x a refs/heads/main b\n"));
+    assert!(!pushes_main("refs/heads/x a refs/heads/queue b\nrefs/heads/main a refs/runner/lock b\n"));
+}
+
+#[test]
+fn a_note_with_a_colon_names_whose_what() {
+    assert_eq!(waits_for("the runner: release v1", "9"), "the runner's release v1");
+    assert_eq!(waits_for("", "9"), "the ship lock's holder (pid 9)");
+}
+
+#[test]
+fn the_parts_come_from_the_live_after_lines_in_order_without_repeats() {
+    let real = "Part 1.\n\nLive after prw-dev run setup board githooks. Until it runs, git finds no hook.\n";
+    assert_eq!(live_after_parts(real), ["board", "githooks"]);
+    assert_eq!(live_after_parts("x\nLive after prw-dev run setup githooks board\nLive after prw-dev run setup board memory"), ["githooks", "board", "memory"]);
+    assert_eq!(live_after_parts("Live after prw-dev run setup hooks, then more"), ["hooks"]);
+    assert!(live_after_parts("Live after nothing\nlive after prw-dev run setup board\n  see Live after prw-dev run setup x").is_empty());
+}

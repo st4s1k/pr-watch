@@ -92,7 +92,7 @@ fn part_mark(ui: &mut Ui, number: &str, r: &Row, faded: bool) {
         Some(PartMark::Done) => {
             ui.add(Icon::Check.image(16.0, fade(GREEN, faded)));
         }
-        Some(PartMark::Hand) => crate::spin::spinner(ui, 13.0, Tone::Accent.colour()),
+        Some(PartMark::Hand) => crate::spin::Spin::spinner(ui, 13.0, Tone::Accent.colour()),
         _ => {
             ui.add(Icon::Pending.image(16.0, fade(TEXT3, faded)));
         }

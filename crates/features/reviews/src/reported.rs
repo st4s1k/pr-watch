@@ -59,7 +59,7 @@ impl Reported {
             &format!("a review's report (record {id}) was not told to {session}: {why}"),
         );
         error.fix_hint = Some("The report stays in Errors; copy it to the session by hand.".into());
-        prw_errors::report(state_dir, &error);
+        error.send(state_dir);
     }
 
     /// The report (record `id`, its `text`) filed by the session `reporter`, told to its story's session when `reporter` is

@@ -10,22 +10,24 @@ use prw_core::daily::Daily;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, keep, log, store, uncounted};
+use prw_core::{clock, keep, log, process, store, uncounted};
 use prw_pr::check::Check;
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
+use tokio::task::JoinHandle;
 
-use crate::chip::{self, Facts};
+use crate::chip::Facts;
 use crate::pause::Pause;
-use crate::round::{self, Outcome};
+use crate::round::Outcome;
 use crate::schedule::{self, Timing};
-use crate::stuck;
 
 /// How often, in the clock's seconds, the settings and the power are looked at.
 const SLICE: f64 = 5.0;
 /// A check that runs past this is stopped and said.
 const LIMIT_SECS: u64 = 600;
 const DAILY: &str = "daily";
+/// How long, in real seconds, the stopped check has to unwind before the commands of others run again.
+const UNWIND: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 struct Mark {
@@ -124,6 +126,14 @@ impl Watcher {
         )
     }
 
+    /// A check that ran past its limit is ended, not only left behind: what it started stops, and what it would start
+    /// next fails at once, so no gh or git command of it runs any more. The next check starts clean.
+    async fn end(work: JoinHandle<Outcome>) {
+        process::halt(true);
+        let _ = tokio::time::timeout(UNWIND, work).await;
+        process::halt(false);
+    }
+
     #[allow(clippy::disallowed_methods)] // stray until app-root
     async fn check(&self) {
         {
@@ -133,15 +143,15 @@ impl Watcher {
         }
         self.asked.store(false, Ordering::SeqCst);
         let (state_dir, checker) = (self.state_dir.clone(), self.checker.clone());
-        let mut work = tokio::task::spawn_blocking(move || round::run(&state_dir, &*checker));
+        let mut work = tokio::task::spawn_blocking(move || Outcome::run(&state_dir, &*checker));
         let outcome = match tokio::time::timeout(limit(), &mut work).await {
             Ok(Ok(outcome)) => outcome,
             Ok(Err(_)) => Outcome::failed("a check panicked".into()),
             Err(_) => {
                 let said = format!("check: stopped after {} s, its limit", limit().as_secs());
                 log::action(&said);
-                round::reported(&self.state_dir, None, &said);
-                stuck::end(work).await;
+                Outcome::reported(&self.state_dir, None, &said);
+                Self::end(work).await;
                 Outcome::failed(said)
             }
         };
@@ -186,7 +196,10 @@ impl Watcher {
                 return None;
             }
             Daily::new(&state_dir).run(&registry).ok()?;
-            prw_errors::forget_old(&state_dir, Settings::of(&state_dir).keep_logs_days());
+            prw_errors::Occurrence::forget_old(
+                &state_dir,
+                Settings::of(&state_dir).keep_logs_days(),
+            );
             keep::serve_put(&mut conn, DAILY, &today).ok()
         })
         .await;
@@ -251,7 +264,7 @@ impl Watcher {
         json!({"ok": ok, "message": message})
     }
 
-    /// The watcher as the page reads it (`chip::watcher`).
+    /// The watcher as the page reads it (`Facts::watcher`).
     pub fn status(&self) -> Value {
         let (timing, minutes) = self.timing();
         let mark = self.mark();
@@ -263,6 +276,6 @@ impl Watcher {
             last: mark.last.clone(),
             checks: *self.ended.borrow(),
         };
-        chip::watcher(&self.state_dir, &timing, minutes, clock::now(), &facts)
+        facts.watcher(&self.state_dir, &timing, minutes, clock::now())
     }
 }

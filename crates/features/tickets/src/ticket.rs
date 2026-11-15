@@ -284,7 +284,7 @@ impl Ticket {
             "It did not say `step {key} done` within {} hours of the merge.",
             LATE_LIMIT / 3600
         ));
-        prw_errors::report(state_dir, &error);
+        error.send(state_dir);
         let _ = keep::note_put(conn, LATE_KIND, key, &since.to_string());
         log::action(&what);
         what

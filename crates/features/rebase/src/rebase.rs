@@ -209,7 +209,7 @@ pub fn ended(
         let why = "the base moved while the conflict was solved; the next check rebases again";
         return parked(ctx, key, job, ("base moved", why));
     }
-    if !prw_errors::login::confirmed(state_dir, repo) {
+    if !(prw_errors::Login { state_dir, repo }).confirmed() {
         return Ok(Ran::Waits(
             "gh does not post as you: nothing is pushed".into(),
         ));

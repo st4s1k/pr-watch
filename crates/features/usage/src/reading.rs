@@ -198,7 +198,7 @@ impl Current {
                 if matches!(found, Current::Failed { .. }) {
                     let mut report = Report::new("usage", "warning", MESSAGE);
                     report.detail = Some(why);
-                    prw_errors::report(state_dir, &report);
+                    report.send(state_dir);
                 }
                 Ok(found)
             }
@@ -212,7 +212,7 @@ impl Current {
                 reading.keep(conn)?;
                 FAILED.del(conn)?;
                 Span::learn(conn, &reading)?;
-                prw_errors::recovered(state_dir, "usage");
+                prw_errors::Record::recovered(state_dir, "usage");
                 Ok(Current::Read(reading))
             }
         }

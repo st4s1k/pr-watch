@@ -81,7 +81,7 @@ impl Local<'_> {
     /// A step of the last check that failed.
     pub(crate) fn last_check(&self) -> Vec<Problem> {
         let state_dir = self.state_dir;
-        let round = prw_loop::check_steps(state_dir);
+        let round = prw_loop::Steps::new(state_dir).shown();
         round["steps"]
             .as_array()
             .into_iter()
@@ -152,7 +152,7 @@ impl Local<'_> {
             return Vec::new();
         };
         let now = clock::now();
-        let records: Vec<Record> = prw_errors::list(&conn, false).unwrap_or_default();
+        let records: Vec<Record> = prw_errors::Record::list(&conn, false).unwrap_or_default();
         records
             .iter()
             .filter(|record| {

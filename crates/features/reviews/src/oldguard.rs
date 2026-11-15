@@ -267,7 +267,7 @@ impl OldGuard {
                             "It blocks nothing once released; it is tried again at the next check."
                                 .into(),
                         );
-                        prw_errors::report(state_dir, &error);
+                        error.send(state_dir);
                     }
                 }
             }

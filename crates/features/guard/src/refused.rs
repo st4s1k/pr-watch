@@ -75,7 +75,7 @@ impl Refused<'_> {
         );
         error.detail = Some(line.to_string());
         error.fix_hint = Some(format!("{WENT_ON} {hint}"));
-        error.reporter = prw_errors::caller();
-        prw_errors::report(&state_dir, &error);
+        error.reporter = prw_errors::Report::caller();
+        error.send(&state_dir);
     }
 }

@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use prw_activity::sessionlog;
+use prw_activity::sessionlog::SessionLog;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, open, store};
@@ -90,14 +90,19 @@ impl<'a> Export<'a> {
                 )
             })?;
         let (title, facts) = self.facts_of(&session, now);
-        sessionlog::export(self.state_dir, (&session.id, &log), (&title, &facts), now).map_err(
-            |why| {
-                refuse(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("The export failed: {why}"),
-                )
-            },
-        )
+        SessionLog {
+            name: &session.id,
+            log: &log,
+            title: &title,
+            facts: &facts,
+        }
+        .export(self.state_dir, now)
+        .map_err(|why| {
+            refuse(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("The export failed: {why}"),
+            )
+        })
     }
 }
 

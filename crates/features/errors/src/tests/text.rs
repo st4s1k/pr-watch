@@ -12,45 +12,31 @@ fn secrets_are_blanked_wherever_they_sit() {
         "GH_TOKEN=abc123".to_string(),
         r#"{"password": "abc123"}"#.to_string(),
     ] {
-        let said = redact(&text);
+        let said = Message(&text).redacted();
         assert!(said.contains(BLANK), "{text} -> {said}");
         for secret in [token, "abcd1234", "hunter2", "abc123", "abcdefghijklmnop"] {
             assert!(!said.contains(secret), "{text} -> {said}");
         }
     }
     assert_eq!(
-        redact("the push of orders failed"),
+        Message("the push of orders failed").redacted(),
         "the push of orders failed"
     );
 }
 
 #[test]
 fn two_occurrences_of_one_error_share_a_key() {
-    let one = key(
-        "pushes",
-        "push of orders #167 failed: HTTP 403 at 2026-11-02T10:00:00Z",
-        Some("orders"),
-    );
-    let two = key(
-        "pushes",
-        "push of orders #168 failed: HTTP 403 at 2026-11-03T11:30:00Z",
-        Some("orders"),
-    );
+    let one = Message("push of orders #167 failed: HTTP 403 at 2026-11-02T10:00:00Z")
+        .key("pushes", Some("orders"));
+    let two = Message("push of orders #168 failed: HTTP 403 at 2026-11-03T11:30:00Z")
+        .key("pushes", Some("orders"));
     assert_eq!(one, two);
     assert_ne!(
         one,
-        key(
-            "pushes",
-            "push of orders #168 failed: HTTP 500",
-            Some("orders")
-        )
+        Message("push of orders #168 failed: HTTP 500").key("pushes", Some("orders"))
     );
     assert_ne!(
         one,
-        key(
-            "pushes",
-            "push of orders #167 failed: HTTP 403",
-            Some("billing")
-        )
+        Message("push of orders #167 failed: HTTP 403").key("pushes", Some("billing"))
     );
 }

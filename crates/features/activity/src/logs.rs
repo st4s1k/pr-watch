@@ -10,7 +10,10 @@ use prw_core::store::Connection;
 use prw_core::{log, settings};
 use serde_json::{json, Value};
 
-use crate::{lines, Error};
+use prw_errors::Occurrence;
+
+use crate::lines::LogFile;
+use crate::Error;
 
 const LIMIT: usize = 1000;
 const MOST: usize = 5000;
@@ -58,6 +61,109 @@ impl Ask {
             limit,
         })
     }
+
+    pub fn answer(
+        &self,
+        state_dir: &StateDir,
+        conn: &Connection,
+        now: i64,
+    ) -> Result<Value, Error> {
+        if self.name == "errors" {
+            return self.errors(state_dir, conn);
+        }
+        let settings = Settings::of(state_dir);
+        let repos = settings.watched();
+        let path = state_dir.log(log::EVENTS);
+        let bytes = fs::read(&path).unwrap_or_default();
+        let size = bytes.len() as i64;
+        let mut answer = json!({"name": "events", "file": "events.log", "path": path, "lines": [], "end": 0, "older": false});
+        let mut after = self.after;
+        if after.is_some_and(|after| after > size) {
+            after = None;
+            answer["reset"] = json!(true);
+        }
+        let start = after.unwrap_or(0);
+        let stop = self
+            .before
+            .map_or(size, |before| before.min(size))
+            .max(start);
+        let data = &bytes[start as usize..stop as usize];
+        let whole = &data[..data
+            .iter()
+            .rposition(|b| *b == b'\n')
+            .map_or(0, |at| at + 1)];
+        let mut found: Vec<(i64, String)> = Vec::new();
+        let mut offset = start;
+        for raw in whole.split_inclusive(|b| *b == b'\n') {
+            let line = String::from_utf8_lossy(raw)
+                .trim_end_matches('\n')
+                .to_string();
+            if LogFile::is_entry(&line) {
+                found.push((offset, line));
+            }
+            offset += raw.len() as i64;
+        }
+        answer["end"] = json!(start + whole.len() as i64);
+        if after.is_none() {
+            if found.len() <= self.limit {
+                let past: Vec<String> = LogFile {
+                    state_dir,
+                    name: log::EVENTS,
+                }
+                .archived(settings.keep_logs_days(), now);
+                let count = past.len() as i64;
+                let archived = past
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, line)| (at as i64 - count, line));
+                let before = self.before;
+                let mut all: Vec<(i64, String)> = archived
+                    .filter(|(n, _)| before.is_none_or(|b| *n < b))
+                    .collect();
+                all.extend(found);
+                found = all;
+            }
+            if self.before.is_none() {
+                answer["total"] = json!(found.len());
+            }
+            if found.len() > self.limit {
+                found = found.split_off(found.len() - self.limit);
+                answer["older"] = json!(true);
+            }
+        } else if found.len() > self.limit {
+            answer["end"] = json!(found[self.limit].0);
+            found.truncate(self.limit);
+        }
+        answer["lines"] = found
+            .iter()
+            .map(|(n, line)| {
+                let mut row = event(line, &repos);
+                row["n"] = json!(n);
+                row
+            })
+            .collect();
+        Ok(answer)
+    }
+
+    fn errors(&self, state_dir: &StateDir, conn: &Connection) -> Result<Value, Error> {
+        let all = Occurrence::history(conn, self.after.unwrap_or(0), usize::MAX >> 16)?;
+        let mut rows: Vec<_> = all
+            .iter()
+            .filter(|row| self.before.is_none_or(|before| row.n < before))
+            .collect();
+        let older = self.after.is_none() && rows.len() > self.limit;
+        let total = rows.len();
+        if self.after.is_none() && older {
+            rows = rows.split_off(rows.len() - self.limit);
+        } else {
+            rows.truncate(self.limit);
+        }
+        let end = rows.last().map_or(self.after.unwrap_or(0), |row| row.n);
+        Ok(json!({
+            "name": "errors", "file": "pr-watch.db", "path": state_dir.db(), "older": older, "total": total,
+            "end": end, "lines": rows.iter().map(|row| row.json()).collect::<Vec<_>>(),
+        }))
+    }
 }
 
 /// One events line as a row.
@@ -79,113 +185,4 @@ fn event(line: &str, repos: &[settings::Repo]) -> Value {
         .find(|(words, _)| rest.starts_with(words))
         .map_or("update", |(_, kind)| kind);
     json!({"at": at, "repo": repo, "number": number, "url": url, "kind": kind, "text": rest, "details": []})
-}
-
-pub fn answer(
-    state_dir: &StateDir,
-    conn: &Connection,
-    ask: &Ask,
-    now: i64,
-) -> Result<Value, Error> {
-    if ask.name == "errors" {
-        return errors(state_dir, conn, ask);
-    }
-    let settings = Settings::of(state_dir);
-    let repos = settings.watched();
-    let path = state_dir.log(log::EVENTS);
-    let bytes = fs::read(&path).unwrap_or_default();
-    let size = bytes.len() as i64;
-    let mut answer = json!({"name": "events", "file": "events.log", "path": path, "lines": [], "end": 0, "older": false});
-    let mut after = ask.after;
-    if after.is_some_and(|after| after > size) {
-        after = None;
-        answer["reset"] = json!(true);
-    }
-    let start = after.unwrap_or(0);
-    let stop = ask
-        .before
-        .map_or(size, |before| before.min(size))
-        .max(start);
-    let data = &bytes[start as usize..stop as usize];
-    let whole = &data[..data
-        .iter()
-        .rposition(|b| *b == b'\n')
-        .map_or(0, |at| at + 1)];
-    let mut found: Vec<(i64, String)> = Vec::new();
-    let mut offset = start;
-    for raw in whole.split_inclusive(|b| *b == b'\n') {
-        let line = String::from_utf8_lossy(raw)
-            .trim_end_matches('\n')
-            .to_string();
-        if lines::is_entry(&line) {
-            found.push((offset, line));
-        }
-        offset += raw.len() as i64;
-    }
-    answer["end"] = json!(start + whole.len() as i64);
-    if after.is_none() {
-        if found.len() <= ask.limit {
-            let past: Vec<String> =
-                lines::archived(state_dir, log::EVENTS, settings.keep_logs_days(), now);
-            let count = past.len() as i64;
-            let archived = past
-                .into_iter()
-                .enumerate()
-                .map(|(at, line)| (at as i64 - count, line));
-            let before = ask.before;
-            let mut all: Vec<(i64, String)> = archived
-                .filter(|(n, _)| before.is_none_or(|b| *n < b))
-                .collect();
-            all.extend(found);
-            found = all;
-        }
-        if ask.before.is_none() {
-            answer["total"] = json!(found.len());
-        }
-        if found.len() > ask.limit {
-            found = found.split_off(found.len() - ask.limit);
-            answer["older"] = json!(true);
-        }
-    } else if found.len() > ask.limit {
-        answer["end"] = json!(found[ask.limit].0);
-        found.truncate(ask.limit);
-    }
-    answer["lines"] = found
-        .iter()
-        .map(|(n, line)| {
-            let mut row = event(line, &repos);
-            row["n"] = json!(n);
-            row
-        })
-        .collect();
-    Ok(answer)
-}
-
-fn errors(state_dir: &StateDir, conn: &Connection, ask: &Ask) -> Result<Value, Error> {
-    let all = prw_errors::history(conn, ask.after.unwrap_or(0), usize::MAX >> 16)?;
-    let mut rows: Vec<_> = all
-        .iter()
-        .filter(|row| ask.before.is_none_or(|before| row.n < before))
-        .collect();
-    let older = ask.after.is_none() && rows.len() > ask.limit;
-    let total = rows.len();
-    if ask.after.is_none() && older {
-        rows = rows.split_off(rows.len() - ask.limit);
-    } else {
-        rows.truncate(ask.limit);
-    }
-    let end = rows.last().map_or(ask.after.unwrap_or(0), |row| row.n);
-    Ok(json!({
-        "name": "errors", "file": "pr-watch.db", "path": state_dir.db(), "older": older, "total": total,
-        "end": end, "lines": rows.iter().map(|row| prw_errors::json::occurrence(row)).collect::<Vec<_>>(),
-    }))
-}
-
-/// The file of log `name` for "Show the file", None for a name that is not a log of the sheet.
-pub fn file_of(state_dir: &StateDir, name: &str) -> Option<std::path::PathBuf> {
-    match name {
-        "events" | "actions" => Some(state_dir.log(name)),
-        "errors" => Some(state_dir.db()),
-        _ => None,
-    }
 }

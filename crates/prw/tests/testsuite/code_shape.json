@@ -1,13 +1,13 @@
 {
   "activity": {
     "collection_aliases": 0,
-    "context_first": 8,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 2,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 1
+    "tuple_args": 0
   },
   "board-window": {
     "fat_libs": 1,
@@ -47,9 +47,9 @@
   },
   "errors": {
     "collection_aliases": 0,
-    "context_first": 15,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 4,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
@@ -119,7 +119,7 @@
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 2,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
@@ -127,13 +127,13 @@
   },
   "loop": {
     "collection_aliases": 0,
-    "context_first": 14,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 4,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 1
+    "tuple_args": 0
   },
   "merge": {
     "collection_aliases": 0,
@@ -197,13 +197,13 @@
   },
   "reads": {
     "collection_aliases": 0,
-    "context_first": 13,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 4,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 1
+    "tuple_args": 0
   },
   "rebase": {
     "collection_aliases": 0,
@@ -319,7 +319,7 @@
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 2,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,

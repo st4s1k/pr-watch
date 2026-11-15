@@ -21,7 +21,11 @@ fn the_triage_note_starts_with_the_line_pr_watch_builds_and_the_sessions_file_go
 fn the_built_first_line_passes_the_writing_check() {
     for open in [true, false] {
         let note = EndPass::framed("abc1234def", open, "");
-        let (lines, _) = prw_writing::report("note", &note);
+        let (lines, _) = prw_writing::Check {
+            path: "note",
+            text: &note,
+        }
+        .report();
         assert!(
             !lines.iter().any(|l| l.contains("unslop 13")),
             "{note}: {lines:?}"

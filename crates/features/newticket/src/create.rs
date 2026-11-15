@@ -49,7 +49,7 @@ fn failed(state_dir: &StateDir, fail: &Fail, what: &str) -> (u16, Value) {
                 &format!("Jira did not take {what}: HTTP {status}"),
             );
             error.detail = None;
-            prw_errors::report(state_dir, &error);
+            error.send(state_dir);
             let message = match fail {
                 Fail::Refused(_) | Fail::NoLogin(_) => "Jira refused: your login or its rights do not let you do this. Check your email and token on the setup page, then try again.".to_string(),
                 Fail::Failed { line, .. } => format!("Jira did not answer well ({line}). The draft is kept: try again in a minute."),

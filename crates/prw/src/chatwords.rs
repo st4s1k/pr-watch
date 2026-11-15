@@ -8,7 +8,9 @@ use prw_chat::words::{ChatWord, Flags};
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word};
 use prw_core::clock;
 use prw_core::wire::{refused, usage, Args, Reply};
-use prw_reads::{github, jira};
+use prw_reads::addresses::Address;
+use prw_reads::github::GitHubRead;
+use prw_reads::jira::JiraRead;
 
 use crate::app::App;
 
@@ -93,7 +95,7 @@ impl ChatWords<'_> {
 
     /// One address of the page, read from the server that runs.
     fn address(&self, at: &str) -> Reply {
-        prw_reads::addresses::read(at, |path| {
+        Address(at).read(|path| {
             let (status, body) = prw_serve::Serve::of(self.app.state_dir()).get(path)?;
             if status == 200 {
                 Ok(body)
@@ -125,18 +127,46 @@ impl ChatWords<'_> {
             return Err(usage(Self::read_usage(kind)));
         };
         match said {
-            Read::List => Ok(prw_reads::addresses::list()),
+            Read::List => Ok(Address::list()),
             Read::Address(at) => self.address(at),
-            Read::Pr { repo, n } => github::pr(state_dir, repo, n),
-            Read::PrDiff { repo, n, from } => github::pr_diff(state_dir, repo, n, from),
-            Read::PrRange { repo, n, old, new } => github::pr_range(state_dir, repo, n, (old, new)),
-            Read::PrFile { repo, n, path } => github::pr_file(state_dir, repo, n, path),
-            Read::Prs(which) => github::prs(state_dir, which.unwrap_or("all")),
-            Read::Ticket(key) => jira::ticket(state_dir, key),
-            Read::Board(words) => jira::board(state_dir, words),
-            Read::Log { repo, path } => github::log(state_dir, repo, path),
-            Read::Code { repo, pattern } => github::code(state_dir, repo, pattern),
-            Read::CodeShow { repo, path } => github::show(state_dir, repo, path),
+            Read::Pr { repo, n } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .pr(n),
+            Read::PrDiff { repo, n, from } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .pr_diff(n, from),
+            Read::PrRange { repo, n, old, new } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .pr_range(n, old, new),
+            Read::PrFile { repo, n, path } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .pr_file(n, path),
+            Read::Prs(which) => GitHubRead::prs(state_dir, which.unwrap_or("all")),
+            Read::Ticket(key) => JiraRead { state_dir }.ticket(key),
+            Read::Board(words) => JiraRead { state_dir }.board(words),
+            Read::Log { repo, path } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .log(path),
+            Read::Code { repo, pattern } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .code(pattern),
+            Read::CodeShow { repo, path } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .show(path),
         }
     }
 }

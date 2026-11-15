@@ -1,17 +1,14 @@
 //! When an error is announced: the first time in each stretch, "still failing" every `errors.still_failing_minutes`
-//! while it goes on, "works again" once it stayed fixed. Rules only: records.rs keeps them and sends the notice.
+//! while it goes on, "works again" once it stayed fixed. Rules only: report.rs keeps them and sends the notice.
 use prw_core::clock;
-use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
 
-use crate::text;
+use crate::text::Message;
 
 pub const SEVERITIES: [&str; 4] = ["info", "warning", "error", "critical"];
 /// An acknowledged error this long quiet comes back when it happens again (unless its caller says when it works again).
 pub const REOPEN_AFTER: i64 = 60 * 60;
 /// An announced error fixed this long is announced as working again; one back before that goes on in the same stretch.
 pub const STAYS_FIXED: i64 = 10 * 60;
-const STILL_FAILING_MINUTES: i64 = 30;
 /// Errors with one cause announced this close (seconds) are one notification.
 pub const SAME_CAUSE: i64 = 10 * 60;
 
@@ -31,13 +28,6 @@ pub fn fixing(facts: &Facts, now: i64) -> bool {
         && facts
             .recovered_at
             .is_some_and(|fixed| now - fixed < STAYS_FIXED)
-}
-
-/// How often "still failing" is said, in minutes (0: never).
-pub fn still_failing_minutes(state_dir: &StateDir) -> i64 {
-    Settings::of(state_dir).setting("errors")["still_failing_minutes"]
-        .as_i64()
-        .map_or(STILL_FAILING_MINUTES, |minutes| minutes.max(0))
 }
 
 /// What to announce about a record just counted: "failing", "still", or nothing. Only an error or critical one.
@@ -63,7 +53,7 @@ pub fn cause(message: &str) -> String {
     let said = message
         .split_once(" failed: ")
         .map_or(message, |(_, why)| why);
-    text::key("", without_gh_command(said), None)
+    Message(without_gh_command(said)).key("", None)
 }
 
 /// A failure without the `gh pr list: ` gh puts in front of it.

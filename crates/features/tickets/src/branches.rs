@@ -88,7 +88,7 @@ impl Branches<'_> {
             let source = format!("tickets:branches:{}", repo.name);
             let named = match listed {
                 Ok(listed) => {
-                    prw_errors::recovered(state_dir, &source);
+                    prw_errors::Record::recovered(state_dir, &source);
                     naming_any(&repo.name, &listed, &keys)
                 }
                 Err(why) => {
@@ -99,7 +99,7 @@ impl Branches<'_> {
                         "The last branches it read are kept; it is tried again at the next check."
                             .into(),
                     );
-                    prw_errors::report(state_dir, &error);
+                    error.send(state_dir);
                     lines.push(format!("{what}: {why}"));
                     had(&before, &repo.name, &keys)
                 }

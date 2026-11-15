@@ -18,6 +18,38 @@ pub struct Event {
     pub text: String,
 }
 
+impl Event {
+    /// Inside the working hours now.
+    fn working(state_dir: &StateDir) -> bool {
+        Timing::read(state_dir).working(clock::local_minutes(clock::now()))
+    }
+
+    /// Write each event to events.log and send the notifications. Outside the working hours only a critical one is sent,
+    /// and no change of a PR is critical.
+    pub fn tell(state_dir: &StateDir, events: &[Event]) {
+        let settings = Settings::of(state_dir);
+        let (working, title) = (Self::working(state_dir), title(&settings));
+        for event in events {
+            log::event(&event.text);
+            if working && wanted(&settings, event.kind) {
+                notify::send(&title, &event.text, &event.key.replacen('#', "/", 1));
+            }
+        }
+    }
+
+    /// The notifications of main gone red or green again, by the same rule: the Notifications switch and the working hours.
+    pub fn tell_main(state_dir: &StateDir, notices: &[Notice]) {
+        let settings = Settings::of(state_dir);
+        if !(settings.notifications_on() && Self::working(state_dir)) {
+            return;
+        }
+        let title = title(&settings);
+        for notice in notices {
+            notice.send(&title);
+        }
+    }
+}
+
 /// A kind of change: what it sees between the picture before and the picture now, in words.
 struct Kind {
     id: &'static str,
@@ -123,34 +155,4 @@ fn title(settings: &Settings) -> String {
         .filter(|title| !title.is_empty())
         .unwrap_or("PR Watch")
         .to_string()
-}
-
-/// Inside the working hours now.
-fn working(state_dir: &StateDir) -> bool {
-    Timing::read(state_dir).working(clock::local_minutes(clock::now()))
-}
-
-/// Write each event to events.log and send the notifications. Outside the working hours only a critical one is sent,
-/// and no change of a PR is critical.
-pub fn tell(state_dir: &StateDir, events: &[Event]) {
-    let settings = Settings::of(state_dir);
-    let (working, title) = (working(state_dir), title(&settings));
-    for event in events {
-        log::event(&event.text);
-        if working && wanted(&settings, event.kind) {
-            notify::send(&title, &event.text, &event.key.replacen('#', "/", 1));
-        }
-    }
-}
-
-/// The notifications of main gone red or green again, by the same rule: the Notifications switch and the working hours.
-pub fn tell_main(state_dir: &StateDir, notices: &[Notice]) {
-    let settings = Settings::of(state_dir);
-    if !(settings.notifications_on() && working(state_dir)) {
-        return;
-    }
-    let title = title(&settings);
-    for notice in notices {
-        notice.send(&title);
-    }
 }

@@ -10,4 +10,4 @@ mod plain;
 mod sentences;
 mod tells;
 
-pub use check::{report, run};
+pub use check::Check;

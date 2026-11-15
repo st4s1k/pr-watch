@@ -248,7 +248,7 @@ impl PlanLimit {
             && Self::until(ctx.conn, ctx.now)?.is_none()
         {
             keep::note_del(ctx.conn, HOLD, "all")?;
-            prw_errors::recovered(state_dir, SOURCE);
+            prw_errors::Record::recovered(state_dir, SOURCE);
         }
         for key in ReviewPass::keys_in(ctx, "running")? {
             let Some((said, written)) = Self::met(ctx, state_dir, &key)? else {
@@ -277,7 +277,7 @@ impl PlanLimit {
                 "Reviews go on by themselves after {}.",
                 LockBody::utc_time(reset)
             ));
-            prw_errors::report(state_dir, &error);
+            error.send(state_dir);
         }
         Ok(())
     }

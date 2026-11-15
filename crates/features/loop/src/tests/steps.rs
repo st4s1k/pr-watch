@@ -6,9 +6,9 @@ use super::*;
 fn a_check_the_loop_began_runs_for_the_power_until_the_loop_ends_it() {
     let dir = StateDir::new(std::env::temp_dir().join(format!("prw-steps-{}", std::process::id())));
     let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
-    begin(&dir, began);
+    Steps::new(&dir).begin(began);
     assert!(Power::of(&dir).checking(began + 60));
-    failed(&dir, "stopped", began + 30);
+    Steps::new(&dir).failed("stopped", began + 30);
     assert!(!Power::of(&dir).checking(began + 60));
     let _ = std::fs::remove_dir_all(&dir);
 }

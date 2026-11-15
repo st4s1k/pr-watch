@@ -83,6 +83,6 @@ impl Buttons {
     }
 
     async fn steps(State(app): State<App>) -> Json<Value> {
-        Json(prw_loop::check_steps(&app.shared.state_dir))
+        Json(prw_loop::Steps::new(&app.shared.state_dir).shown())
     }
 }

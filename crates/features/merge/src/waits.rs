@@ -48,7 +48,7 @@ pub fn set(ctx: &mut Ctx, key: &str, said: Said, story: bool) -> Result<String, 
         who: said.who.into(),
         what: said.what.into(),
         link: said.link.into(),
-        by: prw_errors::caller(),
+        by: prw_errors::Report::caller(),
         at: clock::stamp(ctx.now),
     };
     mark.put(ctx.conn, &at)?;

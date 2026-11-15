@@ -2,7 +2,7 @@
 //! are the ones of a read; a POST address is refused. `fetch` asks the running prw serve.
 use prw_core::wire::{usage, Failure};
 
-use crate::cut;
+use crate::cut::Cut;
 
 /// (address, what it holds): the page's reads, each as JSON.
 pub const ADDRESSES: [(&str, &str); 22] = [
@@ -54,38 +54,44 @@ pub const ADDRESSES: [(&str, &str); 22] = [
     ),
 ];
 
-/// The list, one address a line with what it holds.
-pub fn list() -> String {
-    ADDRESSES
-        .iter()
-        .map(|(address, what)| format!("{address}  {what}\n"))
-        .collect()
-}
+/// An address as a chat typed it.
+pub struct Address<'a>(pub &'a str);
 
-/// The address, checked: one of the list, with a query of plain characters only.
-pub fn checked(address: &str) -> Result<&str, Failure> {
-    let (path, query) = address.split_once('?').unwrap_or((address, ""));
-    if !ADDRESSES.iter().any(|(known, _)| *known == path) {
-        return Err(usage(format!(
-            "{path} is not an address a chat reads; `prw read list` names them"
-        )));
+impl Address<'_> {
+    /// The list, one address a line with what it holds.
+    pub fn list() -> String {
+        ADDRESSES
+            .iter()
+            .map(|(address, what)| format!("{address}  {what}\n"))
+            .collect()
     }
-    if !query
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || "=&,-_.#".contains(c))
-    {
-        return Err(usage(
-            "the query of an address takes letters, digits and = & , - _ . only",
-        ));
-    }
-    Ok(address)
-}
 
-/// What the address gives, secrets cut.
-pub fn read(
-    address: &str,
-    fetch: impl FnOnce(&str) -> Result<String, Failure>,
-) -> Result<String, Failure> {
-    let body = fetch(checked(address)?)?;
-    Ok(format!("{}\n", cut::body(&body)))
+    /// The address, checked: one of the list, with a query of plain characters only.
+    pub fn checked(&self) -> Result<&str, Failure> {
+        let address = self.0;
+        let (path, query) = address.split_once('?').unwrap_or((address, ""));
+        if !ADDRESSES.iter().any(|(known, _)| *known == path) {
+            return Err(usage(format!(
+                "{path} is not an address a chat reads; `prw read list` names them"
+            )));
+        }
+        if !query
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "=&,-_.#".contains(c))
+        {
+            return Err(usage(
+                "the query of an address takes letters, digits and = & , - _ . only",
+            ));
+        }
+        Ok(address)
+    }
+
+    /// What the address gives, secrets cut.
+    pub fn read(
+        &self,
+        fetch: impl FnOnce(&str) -> Result<String, Failure>,
+    ) -> Result<String, Failure> {
+        let body = fetch(self.checked()?)?;
+        Ok(format!("{}\n", Cut(&body).body()))
+    }
 }

@@ -37,7 +37,11 @@ impl LogActs {
                 "The logs are on the computer: open them there".into(),
             );
         }
-        let Some(file) = prw_activity::logs::file_of(&app.shared.state_dir, name) else {
+        let Some(file) = prw_activity::lines::LogFile {
+            state_dir: &app.shared.state_dir,
+            name,
+        }
+        .path() else {
             return Self::said(false, "which log? events or errors".into());
         };
         Self::shown(open::reveal(&file), format!("Showing {}", file.display()))
@@ -62,7 +66,12 @@ impl LogActs {
     pub fn support_bundle(app: &App) -> Response {
         let shared = &app.shared;
         let made = shared.reader().and_then(|conn| {
-            prw_activity::bundle::make(&shared.state_dir, &conn, clock::now()).map_err(Read::from)
+            prw_activity::bundle::Bundle {
+                state_dir: &shared.state_dir,
+                conn: &conn,
+            }
+            .make(clock::now())
+            .map_err(Read::from)
         });
         match made {
             Err(why) => Self::said(false, why.to_string()),

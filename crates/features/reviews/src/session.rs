@@ -405,7 +405,7 @@ impl SessionWords {
         error.link = Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
         error.repo = Some(repo.name.clone());
         error.pr = i64::try_from(number).ok();
-        prw_errors::report(state_dir, &error);
+        error.send(state_dir);
         log::action(&format!(
             "{what}: the lock end-pass left is still on after one more try"
         ));
@@ -413,6 +413,6 @@ impl SessionWords {
 
     /// The lock is off: its error works again.
     fn lock_recovered(state_dir: &StateDir, key: &str) {
-        prw_errors::recovered(state_dir, &Self::lock_error_source(key));
+        prw_errors::Record::recovered(state_dir, &Self::lock_error_source(key));
     }
 }

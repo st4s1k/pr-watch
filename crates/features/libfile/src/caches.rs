@@ -4,7 +4,9 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{archive, fail, folder, search, text, Failure, Reply, USAGE};
+use super::archive::Archive;
+use super::folder::Folder;
+use super::{fail, search, text, Failure, Reply, USAGE};
 
 /// Where a row's root is: under the home folder, or under the checkout the command runs in.
 enum Base {
@@ -193,9 +195,14 @@ pub fn read(args: &[String]) -> Reply {
     let real = resolve(shown, &home)?;
     caches.check(&real, shown)?;
     if real.is_dir() {
-        folder::read(&caches, &real, shown, entry)
+        Folder {
+            caches: &caches,
+            real: &real,
+            shown,
+        }
+        .read(entry)
     } else if real.extension().is_some_and(|ext| ext == "jar") {
-        archive::read(&real, shown, entry)
+        Archive { real: &real, shown }.read(entry)
     } else if entry.is_empty() {
         text(
             fs::read(&real).map_err(|why| fail(2, format!("{shown} could not be read: {why}")))?,

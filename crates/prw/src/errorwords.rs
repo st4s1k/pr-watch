@@ -3,7 +3,7 @@
 use prw_core::clock;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
-use prw_errors::{json as record_json, Record, Report};
+use prw_errors::{Record, Report};
 use serde_json::json;
 
 use crate::app::App;
@@ -24,7 +24,7 @@ impl ErrorWords<'_> {
         let args = self.args;
         let mut error = Report::new("report", "error", text);
         error.detail = args.flag("--detail").map(String::from);
-        error.reporter = prw_errors::caller();
+        error.reporter = prw_errors::Report::caller();
         if let Some(pr) = args.flag("--pr") {
             let not_a_number = || usage("the PR is a number");
             let named = match (pr.contains('#'), number) {
@@ -40,14 +40,15 @@ impl ErrorWords<'_> {
             return Err(usage(REPORT));
         }
         let state_dir = self.app.state_dir();
-        let (record, new) = prw_errors::report(state_dir, &error)
+        let (record, new) = error
+            .send(state_dir)
             .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
         // a private review's report also reaches its story's session
-        if let (Some(session), Ok(conn)) = (prw_errors::session(), self.app.open()) {
+        if let (Some(session), Ok(conn)) = (prw_errors::Report::session(), self.app.open()) {
             prw_reviews::Reported::told(state_dir, &conn, &session, (&record.id, text));
         }
         Ok(if args.json() {
-            let mut one = record_json::record(&record);
+            let mut one = record.json();
             one["new"] = json!(new);
             wire::json(json!({"error": one}))
         } else {
@@ -79,14 +80,14 @@ impl ErrorWords<'_> {
     pub fn errors(&self) -> Reply {
         let args = self.args;
         let conn = self.app.open()?;
-        let all = prw_errors::list(&conn, true).map_err(|why| usage(why.to_string()))?;
-        let (open, worst) = prw_errors::summary(&all);
+        let all = prw_errors::Record::list(&conn, true).map_err(|why| usage(why.to_string()))?;
+        let (open, worst) = prw_errors::Record::summary(&all);
         let shown: Vec<&Record> = all
             .iter()
             .filter(|r| args.has("--all") || !r.resolved())
             .collect();
         if args.json() {
-            let records: Vec<_> = shown.iter().map(|r| record_json::record(r)).collect();
+            let records: Vec<_> = shown.iter().map(|r| r.json()).collect();
             return Ok(wire::json_versioned(
                 ERRORS_SHAPE,
                 json!({"errors": records, "summary": {"open": open, "worst": worst}}),
@@ -111,7 +112,7 @@ impl ErrorWords<'_> {
         } else {
             Some(ids.as_slice())
         };
-        let done = prw_errors::acknowledge(&mut conn, wanted, clock::now())
+        let done = prw_errors::Record::acknowledge(&mut conn, wanted, clock::now())
             .map_err(|why| usage(why.to_string()))?;
         if done == 0 {
             return Err(refused("nothing to acknowledge"));

@@ -15,26 +15,10 @@ const DIFF_LINES: usize = 400;
 const COMMITS: &str = "30";
 const FOUND: usize = 200;
 
-pub fn repo(state_dir: &StateDir, name: &str) -> Result<Repo, Failure> {
-    if !name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
-        || name.is_empty()
-    {
-        return Err(usage(format!("{name:?} is not a repo name")));
-    }
-    let watched = Settings::of(state_dir).watched();
-    watched
-        .iter()
-        .find(|one| one.name == name)
-        .cloned()
-        .ok_or_else(|| {
-            let names: Vec<&str> = watched.iter().map(|one| one.name.as_str()).collect();
-            usage(format!(
-                "{name} is not one of your repos: {}",
-                names.join(", ")
-            ))
-        })
+/// The reads of one watched repo: `name` is as the chat typed it, checked before anything runs.
+pub struct GitHubRead<'a> {
+    pub state_dir: &'a StateDir,
+    pub name: &'a str,
 }
 
 fn number(text: &str) -> Result<u64, Failure> {
@@ -72,267 +56,294 @@ fn login(value: &Value) -> String {
         .to_string()
 }
 
-/// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
-/// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
-pub fn pr(state_dir: &StateDir, name: &str, n: &str) -> Result<String, Failure> {
-    let (repo, n) = (repo(state_dir, name)?, number(n)?);
-    let github = Github::find().map_err(|e| usage(e.to_string()))?;
-    let on = github.pr(&repo, n);
-    let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
-    let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
-    let mut out = format!(
-        "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n\n{}\n",
-        name,
-        text(&pr, "title"),
-        text(&pr, "state"),
-        login(&pr),
-        text(&pr, "headRefName"),
-        text(&pr, "baseRefName"),
-        text(&pr, "body").trim()
-    );
-    out.push_str("\nchanged files:\n");
-    for file in pr["files"].as_array().into_iter().flatten() {
-        out.push_str(&format!(
-            "  {} +{} -{}\n",
-            text(file, "path"),
-            file["additions"].as_i64().unwrap_or(0),
-            file["deletions"].as_i64().unwrap_or(0)
-        ));
-    }
-    let failing: Vec<String> = pr["statusCheckRollup"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|check| {
-            [
-                "FAILURE",
-                "TIMED_OUT",
-                "CANCELLED",
-                "ERROR",
-                "ACTION_REQUIRED",
-            ]
-            .contains(&check["conclusion"].as_str().unwrap_or(""))
-        })
-        .map(|check| {
-            format!(
-                "failing: {} ({})",
-                text(check, "name"),
-                text(check, "conclusion")
-            )
-        })
-        .collect();
-    out.push_str(&format!(
-        "\nchecks:\n{}\n",
-        if failing.is_empty() {
-            "  none failing".to_string()
-        } else {
-            failing
-                .iter()
-                .map(|one| format!("  {one}"))
-                .collect::<Vec<_>>()
-                .join("\n")
+impl<'a> GitHubRead<'a> {
+    pub fn repo(&self) -> Result<Repo, Failure> {
+        let (state_dir, name) = (self.state_dir, self.name);
+        if !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+            || name.is_empty()
+        {
+            return Err(usage(format!("{name:?} is not a repo name")));
         }
-    ));
-    if let Ok(diff) = on.diff() {
-        out.push_str("\ndiff:\n");
-        out.push_str(&page(&diff, 1, name, n));
+        let watched = Settings::of(state_dir).watched();
+        watched
+            .iter()
+            .find(|one| one.name == name)
+            .cloned()
+            .ok_or_else(|| {
+                let names: Vec<&str> = watched.iter().map(|one| one.name.as_str()).collect();
+                usage(format!(
+                    "{name} is not one of your repos: {}",
+                    names.join(", ")
+                ))
+            })
     }
-    out.push_str("\ncomments:\n");
-    for comment in pr["comments"].as_array().into_iter().flatten() {
-        out.push_str(&format!(
-            "  {}: {}\n",
-            login(comment),
-            text(comment, "body").trim()
-        ));
-    }
-    for review in pr["reviews"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|one| !text(one, "body").is_empty())
-    {
-        out.push_str(&format!(
-            "  {} ({}): {}\n",
-            login(review),
-            text(review, "state"),
-            text(review, "body").trim()
-        ));
-    }
-    out.push_str("\nthreads:\n");
-    for line in on.line_comments().unwrap_or_default() {
-        out.push_str(&format!(
-            "  {}:{} {}: {}\n",
-            text(&line, "path"),
-            line["line"].as_i64().unwrap_or(0),
-            login(&line),
-            text(&line, "body").trim()
-        ));
-    }
-    Ok(out)
-}
 
-/// Lines `from` (1-based) on of `diff`, up to a page; the cut says the word for the next page, the end says it is the end.
-fn page(diff: &str, from: usize, name: &str, n: u64) -> String {
-    let lines: Vec<&str> = diff.lines().collect();
-    let mut out: String = lines
-        .iter()
-        .skip(from - 1)
-        .take(DIFF_LINES)
-        .map(|line| format!("{line}\n"))
-        .collect();
-    let next = from + DIFF_LINES;
-    if lines.len() >= next {
+    /// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
+    /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
+    pub fn pr(&self, n: &str) -> Result<String, Failure> {
+        let name = self.name;
+        let (repo, n) = (self.repo()?, number(n)?);
+        let github = Github::find().map_err(|e| usage(e.to_string()))?;
+        let on = github.pr(&repo, n);
+        let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
+        let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
+        let mut out = format!(
+            "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n\n{}\n",
+            name,
+            text(&pr, "title"),
+            text(&pr, "state"),
+            login(&pr),
+            text(&pr, "headRefName"),
+            text(&pr, "baseRefName"),
+            text(&pr, "body").trim()
+        );
+        out.push_str("\nchanged files:\n");
+        for file in pr["files"].as_array().into_iter().flatten() {
+            out.push_str(&format!(
+                "  {} +{} -{}\n",
+                text(file, "path"),
+                file["additions"].as_i64().unwrap_or(0),
+                file["deletions"].as_i64().unwrap_or(0)
+            ));
+        }
+        let failing: Vec<String> = pr["statusCheckRollup"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|check| {
+                [
+                    "FAILURE",
+                    "TIMED_OUT",
+                    "CANCELLED",
+                    "ERROR",
+                    "ACTION_REQUIRED",
+                ]
+                .contains(&check["conclusion"].as_str().unwrap_or(""))
+            })
+            .map(|check| {
+                format!(
+                    "failing: {} ({})",
+                    text(check, "name"),
+                    text(check, "conclusion")
+                )
+            })
+            .collect();
         out.push_str(&format!(
+            "\nchecks:\n{}\n",
+            if failing.is_empty() {
+                "  none failing".to_string()
+            } else {
+                failing
+                    .iter()
+                    .map(|one| format!("  {one}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
+        ));
+        if let Ok(diff) = on.diff() {
+            out.push_str("\ndiff:\n");
+            out.push_str(&self.page(&diff, 1, n));
+        }
+        out.push_str("\ncomments:\n");
+        for comment in pr["comments"].as_array().into_iter().flatten() {
+            out.push_str(&format!(
+                "  {}: {}\n",
+                login(comment),
+                text(comment, "body").trim()
+            ));
+        }
+        for review in pr["reviews"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|one| !text(one, "body").is_empty())
+        {
+            out.push_str(&format!(
+                "  {} ({}): {}\n",
+                login(review),
+                text(review, "state"),
+                text(review, "body").trim()
+            ));
+        }
+        out.push_str("\nthreads:\n");
+        for line in on.line_comments().unwrap_or_default() {
+            out.push_str(&format!(
+                "  {}:{} {}: {}\n",
+                text(&line, "path"),
+                line["line"].as_i64().unwrap_or(0),
+                login(&line),
+                text(&line, "body").trim()
+            ));
+        }
+        Ok(out)
+    }
+
+    /// Lines `from` (1-based) on of `diff`, up to a page; the cut says the word for the next page, the end says it is the end.
+    fn page(&self, diff: &str, from: usize, n: u64) -> String {
+        let name = self.name;
+        let lines: Vec<&str> = diff.lines().collect();
+        let mut out: String = lines
+            .iter()
+            .skip(from - 1)
+            .take(DIFF_LINES)
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let next = from + DIFF_LINES;
+        if lines.len() >= next {
+            out.push_str(&format!(
             "[cut at {} of {} lines; read the rest with `prw read pr {name} {n} diff {next}`]\n",
             next - 1,
             lines.len()
         ));
-    } else if from > 1 {
-        out.push_str(&format!("[end of the diff ({} lines)]\n", lines.len()));
-    }
-    out
-}
-
-/// `read pr <repo> <n> diff <from>`: the diff from line `from` on, one page.
-pub fn pr_diff(state_dir: &StateDir, name: &str, n: &str, from: &str) -> Result<String, Failure> {
-    let (repo, n) = (repo(state_dir, name)?, number(n)?);
-    let from: usize = from
-        .parse()
-        .ok()
-        .filter(|from| *from >= 1)
-        .ok_or_else(|| usage(format!("{from:?} is not a line number")))?;
-    let diff = Github::find()
-        .and_then(|github| github.pr(&repo, n).diff())
-        .map_err(|e| usage(e.to_string()))?;
-    let lines = diff.lines().count();
-    if from > lines {
-        return Err(usage(format!("the diff has {lines} lines")));
-    }
-    Ok(page(&diff, from, name, n))
-}
-
-/// `read pr <repo> <n> range <old> <new>`: what changed between two heads of the PR, fetched here, so a recheck reads
-/// only the new commits (`git diff <old>..<new>`).
-pub fn pr_range(
-    state_dir: &StateDir,
-    name: &str,
-    n: &str,
-    (old, new): (&str, &str),
-) -> Result<String, Failure> {
-    let (repo, n) = (repo(state_dir, name)?, number(n)?);
-    for sha in [old, new] {
-        if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
-            return Err(usage(format!("{sha:?} is not a commit")));
+        } else if from > 1 {
+            out.push_str(&format!("[end of the diff ({} lines)]\n", lines.len()));
         }
+        out
     }
-    let git = Git::find().map_err(usage)?;
-    let clone = checkouts::clone_fetch_pr(&git, state_dir, &repo, n).map_err(usage)?;
-    git.run(&clone, &["diff", &format!("{old}..{new}")])
-        .map_err(|why| usage(said(why)))
-}
 
-/// `read pr <repo> <n> file <path>`: one file at the PR's head, fetched here, so a file only the PR has is read.
-pub fn pr_file(state_dir: &StateDir, name: &str, n: &str, path: &str) -> Result<String, Failure> {
-    let (repo, n, path) = (repo(state_dir, name)?, number(n)?, inside(path)?);
-    let git = Git::find().map_err(usage)?;
-    let clone = checkouts::clone_fetch_pr(&git, state_dir, &repo, n).map_err(usage)?;
-    let (_, out) = git
-        .read(
-            &clone,
-            &["show", &format!("refs/remotes/pr/{n}:{path}")],
-            &[],
-        )
-        .map_err(|why| usage(said(why)))?;
-    Ok(out)
-}
-
-/// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
-pub fn prs(state_dir: &StateDir, which: &str) -> Result<String, Failure> {
-    let repos: Vec<Repo> = if which == "all" {
-        Settings::of(state_dir).watched()
-    } else {
-        vec![repo(state_dir, which)?]
-    };
-    let github = Github::find().map_err(|e| usage(e.to_string()))?;
-    let mut out = String::new();
-    for one in repos {
-        for pr in github.open_prs(&one).map_err(|e| usage(e.to_string()))? {
-            out.push_str(&format!(
-                "{} #{} · {} · {} · {}\n",
-                one.name,
-                pr["number"],
-                text(&pr, "title"),
-                login(&pr),
-                text(&pr, "headRefName")
-            ));
+    /// `read pr <repo> <n> diff <from>`: the diff from line `from` on, one page.
+    pub fn pr_diff(&self, n: &str, from: &str) -> Result<String, Failure> {
+        let (repo, n) = (self.repo()?, number(n)?);
+        let from: usize = from
+            .parse()
+            .ok()
+            .filter(|from| *from >= 1)
+            .ok_or_else(|| usage(format!("{from:?} is not a line number")))?;
+        let diff = Github::find()
+            .and_then(|github| github.pr(&repo, n).diff())
+            .map_err(|e| usage(e.to_string()))?;
+        let lines = diff.lines().count();
+        if from > lines {
+            return Err(usage(format!("the diff has {lines} lines")));
         }
+        Ok(self.page(&diff, from, n))
     }
-    Ok(out)
-}
 
-/// The repo's clone with origin's main fetched, and the repo as settings list it: a log and a search start with its
-/// full name as `gh -R` takes it, so no session guesses it (a review of one repo guessed another's and read the wrong
-/// repo, 2026-11-11).
-fn clone_of(state_dir: &StateDir, name: &str) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
-    let repo = repo(state_dir, name)?;
-    let git = Git::find().map_err(usage)?;
-    let clone = checkouts::clone_fetch(&git, state_dir, &repo, &["main"]).map_err(usage)?;
-    Ok((git, clone, repo))
-}
+    /// `read pr <repo> <n> range <old> <new>`: what changed between two heads of the PR, fetched here, so a recheck reads
+    /// only the new commits (`git diff <old>..<new>`).
+    pub fn pr_range(&self, n: &str, old: &str, new: &str) -> Result<String, Failure> {
+        let (repo, n) = (self.repo()?, number(n)?);
+        for sha in [old, new] {
+            if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err(usage(format!("{sha:?} is not a commit")));
+            }
+        }
+        let git = Git::find().map_err(usage)?;
+        let clone = checkouts::clone_fetch_pr(&git, self.state_dir, &repo, n).map_err(usage)?;
+        git.run(&clone, &["diff", &format!("{old}..{new}")])
+            .map_err(|why| usage(said(why)))
+    }
 
-/// `read log <repo> [<path>]`: the repo's full name, then origin's main, the last 30 commits, fetched first.
-pub fn log(state_dir: &StateDir, name: &str, path: Option<&str>) -> Result<String, Failure> {
-    let (git, clone, repo) = clone_of(state_dir, name)?;
-    let mut args = vec![
-        "log",
-        "origin/main",
-        "-n",
-        COMMITS,
-        "--date=short",
-        "--format=%h %ad %an %s",
-    ];
-    if let Some(path) = path {
-        args.extend(["--", inside(path)?]);
+    /// `read pr <repo> <n> file <path>`: one file at the PR's head, fetched here, so a file only the PR has is read.
+    pub fn pr_file(&self, n: &str, path: &str) -> Result<String, Failure> {
+        let (repo, n, path) = (self.repo()?, number(n)?, inside(path)?);
+        let git = Git::find().map_err(usage)?;
+        let clone = checkouts::clone_fetch_pr(&git, self.state_dir, &repo, n).map_err(usage)?;
+        let (_, out) = git
+            .read(
+                &clone,
+                &["show", &format!("refs/remotes/pr/{n}:{path}")],
+                &[],
+            )
+            .map_err(|why| usage(said(why)))?;
+        Ok(out)
     }
-    git.run(&clone, &args)
-        .map(|out| format!("gh -R {}\n{out}\n", repo.gh_arg()))
-        .map_err(|why| usage(said(why)))
-}
 
-/// `read code <repo> <pattern>`: the repo's full name, then a search in its code at main.
-pub fn code(state_dir: &StateDir, name: &str, pattern: &str) -> Result<String, Failure> {
-    if pattern.is_empty() || pattern.starts_with('-') {
-        return Err(usage(format!("{pattern:?} is not a pattern")));
+    /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
+    pub fn prs(state_dir: &'a StateDir, which: &'a str) -> Result<String, Failure> {
+        let repos: Vec<Repo> = if which == "all" {
+            Settings::of(state_dir).watched()
+        } else {
+            vec![Self {
+                state_dir,
+                name: which,
+            }
+            .repo()?]
+        };
+        let github = Github::find().map_err(|e| usage(e.to_string()))?;
+        let mut out = String::new();
+        for one in repos {
+            for pr in github.open_prs(&one).map_err(|e| usage(e.to_string()))? {
+                out.push_str(&format!(
+                    "{} #{} · {} · {} · {}\n",
+                    one.name,
+                    pr["number"],
+                    text(&pr, "title"),
+                    login(&pr),
+                    text(&pr, "headRefName")
+                ));
+            }
+        }
+        Ok(out)
     }
-    let (git, clone, repo) = clone_of(state_dir, name)?;
-    let (_, out) = git
-        .read(
-            &clone,
-            &["grep", "-n", "-I", "-e", pattern, "origin/main"],
-            &[1],
-        )
-        .map_err(|why| usage(said(why)))?;
-    let lines: Vec<&str> = out.lines().collect();
-    let mut shown: String = lines
-        .iter()
-        .take(FOUND)
-        .map(|line| format!("{}\n", line.strip_prefix("origin/main:").unwrap_or(line)))
-        .collect();
-    if lines.len() > FOUND {
-        shown.push_str(&format!("[cut at {FOUND} of {} matches]\n", lines.len()));
-    }
-    if shown.is_empty() {
-        shown.push_str("no match\n");
-    }
-    Ok(format!("gh -R {}\n{shown}", repo.gh_arg()))
-}
 
-/// `read code <repo> show <path>`: one file there.
-pub fn show(state_dir: &StateDir, name: &str, path: &str) -> Result<String, Failure> {
-    let path = inside(path)?;
-    let (git, clone, _) = clone_of(state_dir, name)?;
-    let (_, out) = git
-        .read(&clone, &["show", &format!("origin/main:{path}")], &[])
-        .map_err(|why| usage(said(why)))?;
-    Ok(out)
+    /// The repo's clone with origin's main fetched, and the repo as settings list it: a log and a search start with its
+    /// full name as `gh -R` takes it, so no session guesses it (a review of one repo guessed another's and read the wrong
+    /// repo, 2026-11-11).
+    fn clone_of(&self) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
+        let repo = self.repo()?;
+        let git = Git::find().map_err(usage)?;
+        let clone =
+            checkouts::clone_fetch(&git, self.state_dir, &repo, &["main"]).map_err(usage)?;
+        Ok((git, clone, repo))
+    }
+
+    /// `read log <repo> [<path>]`: the repo's full name, then origin's main, the last 30 commits, fetched first.
+    pub fn log(&self, path: Option<&str>) -> Result<String, Failure> {
+        let (git, clone, repo) = self.clone_of()?;
+        let mut args = vec![
+            "log",
+            "origin/main",
+            "-n",
+            COMMITS,
+            "--date=short",
+            "--format=%h %ad %an %s",
+        ];
+        if let Some(path) = path {
+            args.extend(["--", inside(path)?]);
+        }
+        git.run(&clone, &args)
+            .map(|out| format!("gh -R {}\n{out}\n", repo.gh_arg()))
+            .map_err(|why| usage(said(why)))
+    }
+
+    /// `read code <repo> <pattern>`: the repo's full name, then a search in its code at main.
+    pub fn code(&self, pattern: &str) -> Result<String, Failure> {
+        if pattern.is_empty() || pattern.starts_with('-') {
+            return Err(usage(format!("{pattern:?} is not a pattern")));
+        }
+        let (git, clone, repo) = self.clone_of()?;
+        let (_, out) = git
+            .read(
+                &clone,
+                &["grep", "-n", "-I", "-e", pattern, "origin/main"],
+                &[1],
+            )
+            .map_err(|why| usage(said(why)))?;
+        let lines: Vec<&str> = out.lines().collect();
+        let mut shown: String = lines
+            .iter()
+            .take(FOUND)
+            .map(|line| format!("{}\n", line.strip_prefix("origin/main:").unwrap_or(line)))
+            .collect();
+        if lines.len() > FOUND {
+            shown.push_str(&format!("[cut at {FOUND} of {} matches]\n", lines.len()));
+        }
+        if shown.is_empty() {
+            shown.push_str("no match\n");
+        }
+        Ok(format!("gh -R {}\n{shown}", repo.gh_arg()))
+    }
+
+    /// `read code <repo> show <path>`: one file there.
+    pub fn show(&self, path: &str) -> Result<String, Failure> {
+        let path = inside(path)?;
+        let (git, clone, _) = self.clone_of()?;
+        let (_, out) = git
+            .read(&clone, &["show", &format!("origin/main:{path}")], &[])
+            .map_err(|why| usage(said(why)))?;
+        Ok(out)
+    }
 }

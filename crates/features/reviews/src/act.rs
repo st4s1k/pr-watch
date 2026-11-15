@@ -272,9 +272,9 @@ impl Act {
                 .into(),
         );
             error.recovers = true;
-            prw_errors::report(state_dir, &error);
+            error.send(state_dir);
         } else {
-            prw_errors::recovered(state_dir, LACKING_SOURCE);
+            prw_errors::Record::recovered(state_dir, LACKING_SOURCE);
         }
     }
 }

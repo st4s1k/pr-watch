@@ -26,27 +26,27 @@ impl Place {
     pub fn text(self) -> String {
         format!("paused: can't reach {}", self.name())
     }
-}
 
-/// What the loop waits for: GitHub, else Claude (its login fails and its servers do not answer), else nothing.
-pub fn waiting_for(state_dir: &StateDir) -> Option<Place> {
-    if github_gone(state_dir) {
-        Some(Place::GitHub)
-    } else if ClaudeNet::new(state_dir).gone() {
-        Some(Place::Claude)
-    } else {
-        None
+    /// What the loop waits for: GitHub, else Claude (its login fails and its servers do not answer), else nothing.
+    pub fn waiting_for(state_dir: &StateDir) -> Option<Self> {
+        if Self::github_gone(state_dir) {
+            Some(Self::GitHub)
+        } else if ClaudeNet::new(state_dir).gone() {
+            Some(Self::Claude)
+        } else {
+            None
+        }
     }
-}
 
-/// True when a host of the watched repos does not answer.
-fn github_gone(state_dir: &StateDir) -> bool {
-    let repos = Settings::of(state_dir).watched();
-    let Ok(github) = Github::find() else {
-        return false;
-    };
-    let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host.as_str()).collect();
-    hosts.sort_unstable();
-    hosts.dedup();
-    hosts.into_iter().any(|host| github.unreachable(host))
+    /// True when a host of the watched repos does not answer.
+    fn github_gone(state_dir: &StateDir) -> bool {
+        let repos = Settings::of(state_dir).watched();
+        let Ok(github) = Github::find() else {
+            return false;
+        };
+        let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host.as_str()).collect();
+        hosts.sort_unstable();
+        hosts.dedup();
+        hosts.into_iter().any(|host| github.unreachable(host))
+    }
 }

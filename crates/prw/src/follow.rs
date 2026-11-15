@@ -55,9 +55,9 @@ impl Seen {
             self.moves = id;
             out.push(value);
         }
-        for one in prw_errors::history(conn, self.errors, 1000).unwrap_or_default() {
+        for one in prw_errors::Occurrence::history(conn, self.errors, 1000).unwrap_or_default() {
             self.errors = one.n;
-            out.push(Self::line("error", prw_errors::json::occurrence(&one)));
+            out.push(Self::line("error", one.json()));
         }
         let mut sessions = conn.prepare(
             "SELECT id, event, event_at FROM sessions WHERE event_at > ?1 ORDER BY event_at",

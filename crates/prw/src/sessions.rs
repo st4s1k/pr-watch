@@ -179,7 +179,7 @@ impl SessionsWords<'_> {
                 "A ticket's session did not start again",
             );
             error.detail = Some(format!("{id}: {why}"));
-            prw_errors::report(state_dir, &error);
+            error.send(state_dir);
         }
         went.map_err(refused)?;
         Ok(format!("{id} goes on\n"))

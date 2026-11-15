@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### activity, errors, libfile, loop, reads and writing: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-activity`, `prw-errors`, `prw-libfile`, `prw-loop`,
+  `prw-reads` and `prw-writing`, every file now holds a type. Their functions are methods.
+- **Changed** `prw-errors` has `Record`, `Report`, `Occurrence`, `Login` and `Message`. `records.rs` held three types, so
+  each has its own file, and `json.rs` is gone. A report is sent with `Report::send`.
+- **Changed** `prw-activity` has `Bundle`, `LogFile`, `SessionLog`, `Sheet`, `Said` and `Turn`. `prw-reads` has
+  `GitHubRead`, `JiraRead`, `Address` and `Cut`. `prw-libfile` has `Archive` and `Folder`. `prw-writing` has `Check`
+  and `Sentences`.
+- **Changed** `prw-loop` has `Steps`, `Changes` and `Reads`. `Outcome`, `Event`, `Place` and `Facts` took the functions
+  of their files. `stuck.rs` is folded into `Watcher`.
+- **Changed** Files without a type fall to 0 in all six crates. Functions with the context first fall to 0 in
+  `prw-activity`, `prw-errors`, `prw-loop` and `prw-reads`. Functions that take a tuple fall to 0 in `prw-activity`,
+  `prw-loop` and `prw-reads`.
+
 ## v1.379.5 · 2026-11-15
 
 ### updates and install: one file per type

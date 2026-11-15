@@ -310,9 +310,9 @@ pub fn follow(
             let mut error = Report::new(SOURCE, "warning", WHAT);
             error.detail = Some(why.chars().take(200).collect());
             error.fix_hint = Some("My tickets sorts again at the next read of Jira.".into());
-            prw_errors::report(state_dir, &error);
+            error.send(state_dir);
         }
-        None => prw_errors::recovered(state_dir, SOURCE),
+        None => prw_errors::Record::recovered(state_dir, SOURCE),
     }
     for line in &lines {
         log::action(&format!("tickets: {line}"));

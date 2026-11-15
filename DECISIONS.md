@@ -4531,6 +4531,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   adds both with the tests job's step that runs them. It queues the faults the first run finds, so no release ends red
   on them. Where no shell is found they print one line and skip.
   Why: a mockup redrew parts by hand, and they drifted from the real ones.
+  Then (2026-11-15). `prw gallery` opens `/gallery` of the running serve in the browser, as `prw setup` opens
+  `/setup`. `prw gallery --json` prints the address with its token and opens nothing. The devboard's top bar gets an
+  icon-only button, Lucide `swatch-book`, left of Status, with a hover text. It runs the word, so it shows the
+  installed release, not main. At 1100 pt "follows changes" drops out of the bar. Why: nothing opened the page; its
+  address needs a token only PR Watch knows. The maintainer, 01:03, "gallery should open with a button in
+  devboard, maybe a small icon in status bar"; 12:34, icon only and the installed gallery; 13:02, "B1 swatch-book".
 - **The queue runner builds the queue, one fresh session per item** (`dev/run-queue.sh`, in tmux). A session builds and
   commits. The script checks that its scripts parse, pushes and releases. A tests job beside it runs the full suite (4
   jobs) on each release, without tokens. The next item builds while the one before is tested. A lost network waits and
@@ -6377,6 +6383,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer, 2026-10-05 and 2026-10-06: "why do we track PR Watch (the app) sessions? it is not related to
   the development pipeline", "devdashboard is only about PR watch"; one board, because two means drawing every change
   twice.
+  Then (2026-11-15). A link out to a development page fits, such as the parts catalogue's button in the top bar.
 - **PR Watch never depends on the dev board; the board depends on PR Watch (2026-10-06).** The board and the tools
   call PR Watch through its public command `pr-watch-ctl.sh` (`errors --json`, `errors-ack` since v1.89.0). Such
   commands are general, worded for a terminal and scripts, and PR Watch's code, docs and commands never name the

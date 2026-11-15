@@ -94,7 +94,7 @@ impl CardRoutes {
         let mut watcher = shared.watcher.status();
         watcher["intervalRules"] =
             json!({"check": rules["check_interval"], "after": rules["after_hours_interval"]});
-        answer["health"] = prw_loop::health(&watcher);
+        answer["health"] = prw_loop::Facts::health(&watcher);
         answer["watcher"] = watcher;
         let today = prw_reviews::Day::started(conn, now).unwrap_or(0);
         answer["autoReview"] =

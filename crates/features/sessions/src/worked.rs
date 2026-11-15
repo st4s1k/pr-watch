@@ -207,14 +207,14 @@ impl<'a> Worked<'a> {
                             ));
                         }
                     }
-                    prw_errors::recovered(self.state_dir, &name);
+                    prw_errors::Record::recovered(self.state_dir, &name);
                 }
                 Err(fail) => {
                     let mut error = Report::new(&name, "error", &what);
                     error.detail = Some(fail.to_string());
                     error.fix_hint =
                         Some("It is tried again when the session ends or the ticket moves.".into());
-                    prw_errors::report(self.state_dir, &error);
+                    error.send(self.state_dir);
                 }
             }
         }

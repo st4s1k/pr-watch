@@ -67,6 +67,6 @@ fn run(raw: &[String]) -> Reply {
     let args = Args::parse(raw)?;
     let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
     Logs::new(&state_dir).init();
-    prw_errors::release_from(Here::running_version);
+    prw_errors::Report::release_from(Here::running_version);
     App::new(state_dir).run(&args, command)
 }

@@ -15,9 +15,9 @@ impl<'a> ErrorSlice<'a> {
 
     /// The Errors badge and the recent announcements; None when the records cannot be read.
     pub fn read(&self, now: i64) -> Option<Value> {
-        let records = prw_errors::list(self.0, true).ok()?;
-        let (open, worst) = prw_errors::summary(&records);
-        let notices = prw_errors::json::notices(&records, now - TOASTS);
+        let records = prw_errors::Record::list(self.0, true).ok()?;
+        let (open, worst) = prw_errors::Record::summary(&records);
+        let notices = prw_errors::Record::notices(&records, now - TOASTS);
         Some(json!({"errors": {"open": open, "worst": worst}, "notices": notices}))
     }
 }

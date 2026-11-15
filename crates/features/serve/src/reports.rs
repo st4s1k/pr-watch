@@ -7,9 +7,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_activity::logs::{self, Ask};
+use prw_activity::logs::Ask;
+use prw_activity::sheet::Sheet;
 use prw_core::clock;
-use prw_errors::{json as record_json, Report};
+use prw_errors::{Record, Report};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -44,14 +45,14 @@ impl Reports {
         let shared = &app.shared;
         let read = shared
             .reader()
-            .and_then(|conn| prw_errors::list(&conn, true).map_err(Read::from));
+            .and_then(|conn| prw_errors::Record::list(&conn, true).map_err(Read::from));
         match read {
             Err(why) => Self::failed(why),
             Ok(records) => {
-                let (open, worst) = prw_errors::summary(&records);
+                let (open, worst) = prw_errors::Record::summary(&records);
                 Json(json!({
                     "ok": true, "message": message, "summary": {"open": open, "worst": worst},
-                    "errors": records.iter().map(record_json::record).collect::<Vec<_>>(),
+                    "errors": records.iter().map(Record::json).collect::<Vec<_>>(),
                     "path": shared.state_dir.db(),
                 }))
                 .into_response()
@@ -82,7 +83,7 @@ impl Reports {
             } else {
                 ids.as_deref()
             };
-            prw_errors::acknowledge(db, wanted, clock::now())
+            prw_errors::Record::acknowledge(db, wanted, clock::now())
         });
         match done {
             Err(why) => Self::failed(why),
@@ -128,7 +129,7 @@ impl Reports {
         report.fix_hint = Some(if late { LATE_HINT } else { START_HINT }.into());
         report.reporter = "the page".into();
         let state_dir = app.shared.state_dir.clone();
-        let _ = tokio::task::spawn_blocking(move || prw_errors::report(&state_dir, &report)).await;
+        let _ = tokio::task::spawn_blocking(move || report.send(&state_dir)).await;
         Json(json!({"ok": true})).into_response()
     }
 
@@ -153,13 +154,12 @@ impl Reports {
     async fn activity(State(app): State<App>, Query(ask): Query_) -> Json<Value> {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
         let now = clock::now();
-        let mut sheet = prw_activity::sheet::answer(
-            &app.shared.state_dir,
-            get("kind"),
-            get("repo"),
-            get("page"),
-            now,
-        );
+        let mut sheet = Sheet {
+            kind: get("kind"),
+            repo: get("repo"),
+            page: get("page"),
+        }
+        .answer(&app.shared.state_dir, now);
         sheet["models"] = Self::models_of_week(&app, now);
         Json(sheet)
     }
@@ -185,7 +185,8 @@ impl Reports {
             return (StatusCode::BAD_REQUEST, Json(said)).into_response();
         };
         let read = app.shared.reader().and_then(|conn| {
-            logs::answer(&app.shared.state_dir, &conn, &ask, clock::now()).map_err(Read::from)
+            ask.answer(&app.shared.state_dir, &conn, clock::now())
+                .map_err(Read::from)
         });
         read.map_or_else(Self::failed, |found| Json(found).into_response())
     }

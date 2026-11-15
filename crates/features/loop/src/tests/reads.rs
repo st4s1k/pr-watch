@@ -27,7 +27,7 @@ fn a_repo_far_over_the_others_is_slow_and_so_is_its_longest_call() {
         repo("b", 1000, 2100, &[(1000, 2100, 1)]),
         repo("c", 1000, 9000, &[(1000, 2000, 1), (2000, 9000, 1)]),
     ];
-    let (_, _, step) = of(&repos);
+    let (_, _, step) = Reads(&repos).of();
     let slow: Vec<bool> = step["repos"]
         .as_array()
         .unwrap()
@@ -44,7 +44,7 @@ fn a_repo_far_over_the_others_is_slow_and_so_is_its_longest_call() {
 fn a_call_tried_again_is_slow_and_a_repo_that_failed_is_an_amber_line() {
     let mut failed = repo("web", 1000, 2000, &[(1000, 2000, 2)]);
     failed.error = Some("took too long".into());
-    let (summary, lines, step) = of(&[repo("api", 1000, 4200, &[(1000, 4200, 1)]), failed]);
+    let (summary, lines, step) = Reads(&[repo("api", 1000, 4200, &[(1000, 4200, 1)]), failed]).of();
     assert_eq!(summary, "2 repos, 1 PRs");
     assert_eq!(lines[0]["text"], "api: 1 PR · 3.2 s");
     assert_eq!(

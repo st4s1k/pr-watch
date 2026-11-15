@@ -202,7 +202,7 @@ impl Kind {
         (repo, pr): (&Repo, &PrKey),
         body: &str,
     ) -> Result<String, Failure> {
-        if !prw_errors::login::confirmed(state_dir, repo) {
+        if !(prw_errors::Login { state_dir, repo }).confirmed() {
             return Err(refused(
                 "not posted: gh does not post as you on this host".to_string(),
             ));

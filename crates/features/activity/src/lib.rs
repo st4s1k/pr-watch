@@ -2,9 +2,11 @@
 //! support bundle. They only read: the logs are written by prw-core's log.
 pub mod bundle;
 mod error;
-mod lines;
+pub mod lines;
 pub mod logs;
+mod said;
 pub mod sessionlog;
 pub mod sheet;
+mod turn;
 
 pub use error::Error;

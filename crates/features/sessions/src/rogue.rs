@@ -35,7 +35,7 @@ impl Rogue {
             .filter(|id| before.split(',').any(|seen| seen == id.as_str()))
             .collect();
         if shown.is_empty() {
-            prw_errors::recovered(state_dir, Self::SOURCE);
+            prw_errors::Record::recovered(state_dir, Self::SOURCE);
             return;
         }
         let names = shown.iter().map(|id| id.as_str()).collect::<Vec<_>>();
@@ -51,6 +51,6 @@ impl Rogue {
         );
         error.fix_hint =
             Some("Sessions (beside Activity) shows each as a red row: End it closes it.".into());
-        prw_errors::report(state_dir, &error);
+        error.send(state_dir);
     }
 }

@@ -10,10 +10,9 @@ mod reads;
 mod round;
 mod schedule;
 mod steps;
-mod stuck;
 mod watcher;
 
-pub use chip::health;
+pub use chip::Facts;
 pub use schedule::Timing;
-pub use steps::shown as check_steps;
+pub use steps::Steps;
 pub use watcher::Watcher;

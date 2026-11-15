@@ -206,7 +206,7 @@ impl<'a> RefRepos<'a> {
         let source = Self::source(record["name"].as_str().unwrap_or_default());
         let name = record["name"].as_str().unwrap_or_default();
         let Some(why) = record["error"].as_str() else {
-            return prw_errors::recovered(self.state_dir, &source);
+            return prw_errors::Record::recovered(self.state_dir, &source);
         };
         let reads = !record["sha"].is_null();
         let meanwhile = if reads {
@@ -225,7 +225,7 @@ impl<'a> RefRepos<'a> {
             "{meanwhile} Check the folder and its access to origin, then ⚙ Settings → Reference repos → Fetch now."
         ));
         error.recovers = true;
-        prw_errors::report(self.state_dir, &error);
+        error.send(self.state_dir);
     }
 
     fn source(name: &str) -> String {
@@ -237,13 +237,13 @@ impl<'a> RefRepos<'a> {
         let Ok(conn) = store::open(&self.state_dir.db()) else {
             return;
         };
-        for record in prw_errors::list(&conn, false).unwrap_or_default() {
+        for record in prw_errors::Record::list(&conn, false).unwrap_or_default() {
             let gone = record.source.starts_with(Self::SOURCE)
                 && !kept
                     .iter()
                     .any(|(_, name)| Self::source(name) == record.source);
             if gone {
-                prw_errors::recovered(self.state_dir, &record.source);
+                prw_errors::Record::recovered(self.state_dir, &record.source);
             }
         }
     }

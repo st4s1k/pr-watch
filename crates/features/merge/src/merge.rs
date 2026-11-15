@@ -65,7 +65,12 @@ fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
     let repo = settings
         .repo(name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-    if !prw_errors::login::confirmed(ctx.state_dir, &repo) {
+    if !(prw_errors::Login {
+        state_dir: ctx.state_dir,
+        repo: &repo,
+    })
+    .confirmed()
+    {
         return Ok(Turn::Waits);
     }
     let method = settings.merge_method();

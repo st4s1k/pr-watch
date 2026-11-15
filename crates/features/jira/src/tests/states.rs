@@ -2,7 +2,7 @@ use super::*;
 
 /// A text the check flags is a failure; a sentence over 25 words or an AI tell is one.
 fn passes(name: &str, text: &str) {
-    let (lines, flagged) = prw_writing::report(name, text);
+    let (lines, flagged) = prw_writing::Check { path: name, text }.report();
     assert!(
         !flagged,
         "{name} fails the writing check:\n{}",

@@ -69,7 +69,7 @@ pub fn stranded(
     };
     let pr_key: PrKey = picture.key.parse()?;
     let own = pr_key.number();
-    if !prw_errors::login::confirmed(state_dir, repo) {
+    if !(prw_errors::Login { state_dir, repo }).confirmed() {
         return Err(refused(format!(
             "{}: #{number} merged, but gh does not post as you: its base stays {}",
             picture.key, picture.base

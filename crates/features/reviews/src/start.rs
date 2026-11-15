@@ -394,7 +394,7 @@ impl Start {
             &format!("{key}: the review has not started for 10 minutes"),
         );
         error.detail = Some(why.to_string());
-        prw_errors::report(state_dir, &error);
+        error.send(state_dir);
         let _ = keep::note_put(ctx.conn, FAULT_KIND, key, &since.to_string());
     }
 }

@@ -336,7 +336,7 @@ fn make(
     }
     match to_status(jira, key, status, (point, words), columns) {
         Ok(said) => {
-            prw_errors::recovered(state_dir, &source(key, point));
+            prw_errors::Record::recovered(state_dir, &source(key, point));
             if said.starts_with(PAST) {
                 keep_record(conn, now, (key, point), status, "declined", "", words);
                 return None;
@@ -356,7 +356,7 @@ fn make(
             let mut error = Report::new(&source(key, point), "error", &what);
             error.detail = Some(fail.to_string());
             error.fix_hint = Some("It is tried again at the next check.".into());
-            prw_errors::report(state_dir, &error);
+            error.send(state_dir);
             let said = format!(
                 "Move to {status} failed: {}; tried again at the next check",
                 fail.to_string().chars().take(200).collect::<String>()
@@ -524,7 +524,7 @@ pub fn follow(
         }
         if state == Some("waits") {
             // the wait is over: its row words go before anything else is read
-            prw_errors::recovered(state_dir, &source(key, point));
+            prw_errors::Record::recovered(state_dir, &source(key, point));
             let _ = keep::note_del(conn, KIND, &format!("{key}:{point}"));
         }
         let mut empty = None;
@@ -537,7 +537,7 @@ pub fn follow(
             }
         }
         if passed(&status) {
-            prw_errors::recovered(state_dir, &source(key, point));
+            prw_errors::Record::recovered(state_dir, &source(key, point));
             keep_record(conn, now, (key, point), &status, "declined", "", words);
         } else if let Some(link) = empty {
             // no QA note: nothing moves, Fully automatic too, until the note is written or "It needs none" is pressed
@@ -608,9 +608,9 @@ impl Held<'_> {
             let mut error = Report::new(&source(key, point), "error", &what);
             error.detail = Some(fail.clone());
             error.fix_hint = Some("It is tried again at the next check.".into());
-            prw_errors::report(state_dir, &error);
+            error.send(state_dir);
         } else {
-            prw_errors::recovered(state_dir, &source(key, point));
+            prw_errors::Record::recovered(state_dir, &source(key, point));
         }
         let new = before.is_none_or(|one| one["said"] != said.as_str());
         let record = json!({"key": key, "point": point, "status": status, "state": "waits", "said": said, "url": url, "why": why, "at": now});
@@ -637,7 +637,7 @@ fn forget_failures(
                 *p == point && status.as_deref() == record["status"].as_str()
             });
         if matches!(record["state"].as_str(), Some("failed" | "waits")) && !still {
-            prw_errors::recovered(state_dir, &source(key, point));
+            prw_errors::Record::recovered(state_dir, &source(key, point));
             let _ = keep::note_del(conn, KIND, &slot);
         }
     }

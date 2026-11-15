@@ -51,7 +51,7 @@ impl FirstRun {
                     let said = watcher.check_now().await;
                     json!({
                         "ok": said["ok"], "message": said["message"],
-                        "steps": prw_loop::check_steps(&state_dir),
+                        "steps": prw_loop::Steps::new(&state_dir).shown(),
                     })
                 })
             }),

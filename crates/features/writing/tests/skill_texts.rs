@@ -6,7 +6,7 @@
 //! - No skill forbids `find` (record 16d5c5d01349): a session may have no Glob tool, and `find` in Bash is then its
 //!   only way to look for a file. The first fix changed one of the three places that said it, and no test held the
 //!   other two.
-use prw_writing::report;
+use prw_writing::Check;
 
 fn skills_dir() -> String {
     format!("{}/../../../skills-prw", env!("CARGO_MANIFEST_DIR"))
@@ -41,7 +41,11 @@ fn the_skills_section_heading_passes_the_long_dash_rule() {
         .lines()
         .find(|l| l.starts_with("## 6. Triage"))
         .expect("section 6");
-    let (lines, _) = report("skill", heading);
+    let (lines, _) = Check {
+        path: "skill",
+        text: heading,
+    }
+    .report();
     assert!(
         !lines.iter().any(|l| l.contains("unslop 13")),
         "{heading}: {lines:?}"

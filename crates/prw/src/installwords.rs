@@ -93,7 +93,8 @@ impl InstallWords<'_> {
     /// `prw install --old-files [--dry-run]`: the first update after the switch does this by itself; this does it now.
     pub fn old_files(&self) -> Reply {
         let dry = self.args.has("--dry-run");
-        let lines = prw_switch::old_files(self.app.state_dir(), dry)
+        let lines = prw_switch::OldFiles::new(self.app.state_dir())
+            .run(dry)
             .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, dry))
     }

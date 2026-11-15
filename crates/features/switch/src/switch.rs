@@ -2,13 +2,15 @@ use prw_core::here::Here;
 use prw_core::memory::Memory;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, log};
+use prw_core::{clock, log, store};
 use prw_install::merge::Merge;
 use prw_install::release::Release;
 use prw_install::SkillsError;
 
+use crate::agent::Agent;
+use crate::carry::Plan;
 use crate::claude::Claude;
-use crate::{agent, carry, tmux, Error};
+use crate::{tmux, Error};
 
 pub(crate) const VERSION: &str = "switch-version";
 pub(crate) const TIME: &str = "switch-time";
@@ -34,7 +36,9 @@ impl<'a> Switch<'a> {
     /// touched without one of them (a sandbox or a fresh install has none).
     fn old_app(&self) -> bool {
         self.state_dir.join("actions.log").is_file()
-            || agent::plist(self.state_dir).is_some_and(|plist| plist.is_file())
+            || Agent::new(self.state_dir)
+                .plist()
+                .is_some_and(|plist| plist.is_file())
     }
 
     /// The release's skills over the installed copies, as an update merges them.
@@ -62,11 +66,11 @@ impl<'a> Switch<'a> {
         let mut lines = Vec::new();
         let mut conn = None;
         if !dry {
-            conn = Some(carry::open(self.state_dir)?);
+            conn = Some(store::open(&self.state_dir.db())?);
         }
         let now = clock::now();
         if old {
-            lines.push(agent::retire(self.state_dir, dry));
+            lines.push(Agent::new(self.state_dir).retire(dry));
             let step = tmux::end(dry);
             lines.push(step.line);
             if let (Some(conn), Some(state)) = (conn.as_ref(), step.state) {
@@ -75,7 +79,7 @@ impl<'a> Switch<'a> {
         }
         lines.extend(self.skills(dry));
         lines.extend(Claude::new(self.state_dir).lines(dry));
-        let plan = carry::plan(self.state_dir);
+        let plan = Plan::read(self.state_dir);
         match conn.as_mut() {
             None => lines.push(format!("carry-over: would copy {}", plan.words())),
             Some(conn) if Memory::on(conn).get(CARRIED)?.is_some() => {
@@ -108,7 +112,7 @@ impl<'a> Switch<'a> {
     /// have brought back: the old LaunchAgent (the old release's Install writes it again) and the old tmux server while a
     /// session of it was at work. Never stops the start: what it could not do is in the actions log.
     pub fn on_start(&self) {
-        let Ok(conn) = carry::open(self.state_dir) else {
+        let Ok(conn) = store::open(&self.state_dir.db()) else {
             return;
         };
         if Memory::on(&conn).get(TIME).ok().flatten().is_none() {
@@ -121,8 +125,14 @@ impl<'a> Switch<'a> {
         if !self.old_app() {
             return;
         }
-        if agent::plist(self.state_dir).is_some_and(|plist| plist.is_file()) {
-            log::action(&format!("switch: {}", agent::retire(self.state_dir, false)));
+        if Agent::new(self.state_dir)
+            .plist()
+            .is_some_and(|plist| plist.is_file())
+        {
+            log::action(&format!(
+                "switch: {}",
+                Agent::new(self.state_dir).retire(false)
+            ));
         }
         if Memory::on(&conn).get(TMUX).ok().flatten().as_deref() == Some("waiting") {
             let step = tmux::end(false);

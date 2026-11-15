@@ -3,7 +3,8 @@
 //! prw-core (`Merge`); here they print the answer; what they do is in prw-merge.
 use prw_core::action::{Merge, Parsed};
 use prw_core::wire::{Args, Reply};
-use prw_merge::{checks, waits};
+use prw_merge::checks::Checks;
+use prw_merge::waits::Waits;
 
 use crate::app::App;
 
@@ -19,16 +20,17 @@ impl MergeWords<'_> {
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
         match said? {
-            Merge::Wait { pr, said } => {
-                let flags = (
-                    args.flag("--link"),
-                    args.has("--story"),
-                    args.flag("--after"),
-                );
-                waits::word(&mut ctx, &pr, said, flags).map(|line| format!("{}\n", line.trim_end()))
-            }
-            Merge::Unwait(pr) => waits::unwait(&mut ctx, &pr),
-            Merge::CheckCall { pr, why } => checks::call(&mut ctx, &pr, why),
+            Merge::Wait { pr, said } => Waits::word(
+                &mut ctx,
+                &pr,
+                said,
+                args.flag("--link"),
+                args.has("--story"),
+                args.flag("--after"),
+            )
+            .map(|line| format!("{}\n", line.trim_end())),
+            Merge::Unwait(pr) => Waits::unwait(&mut ctx, &pr),
+            Merge::CheckCall { pr, why } => Checks::call(&mut ctx, &pr, why),
         }
     }
 }

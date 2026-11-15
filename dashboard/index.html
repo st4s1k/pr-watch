@@ -958,17 +958,7 @@ function lightCard() {                                  // #api/209, #my-prs/api
 
 // ---------- My PRs: a private review of your own PRs; nothing of it goes to GitHub ----------
 const reviewMinePending = new Set(), reviewMineSaid = {};   // "api#199": Queuing…; why its Review now did not start it
-function anyOpen(r) { return !!r && (r.findings || []).some(f => !f.mark); }   // a review with a finding not marked yet
 function withFindings() { return (state.myPrs || []).filter(p => mineState(p).needs).length; }  // tab badge and panel: the PRs the band's "need you" counts
-// one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
-// are too crammed, it's blending everything together color-wise as well"). prw works it out, as plain text
-// (pr.mineState: crates/features/cards/src/minestate.rs), where a queued PR waits included; here it only becomes
-// HTML: the word with its icon, and a wait mark's line with its link (ui/waitmark/)
-const MINE_ICON = {spinner: () => ICON.spinner, pause: () => queueRow.PAUSE};
-function mineState(pr) {                                // {kind, word, colour, rank, needs, when, mark, line, title, panel, say, shut}
-  const s = pr.mineState;
-  return Object.assign({}, s, {word: (s.icon ? MINE_ICON[s.icon]() : "") + esc(s.word), line: s.line ? esc(s.line.text) + waitMark.link(s.line) : ""});
-}
 function hoursStart() { return ((state.autoReview || {}).hours || {}).from || "the start of the hours"; }
 const stageProps = (pr, queue, q = pr.queued) => ({page: {when, span}, queueWords: q && (q.quietUntil && !q.pushes && !queueRow.limited(q) ? quietText(q.quietUntil, q.unanswered, q.open) : queueLineText(q, queue).replace(/^Queued · /, ""))});   // ui/stageline/
 const BLOCKED = {working: "working", waits_for_approval: "waits for approval", waits_for_answer: "waits for your answer", open_in_terminal: "open in a terminal"};

@@ -6,7 +6,7 @@
 use prw_core::action::{Parsed, Watch, WatchMove};
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Reply};
+use prw_core::wire::{usage, Failure, Reply};
 use prw_core::{clock, door, store};
 use prw_pr::engine::PR;
 use prw_sessions::judge::{Judge, Resumed};
@@ -16,12 +16,20 @@ use prw_tickets::STEP_TABLE;
 use crate::app::App;
 
 /// The state folder and the connection of one `prw watch` word.
-struct Words<'a> {
+pub struct WatchWords<'a> {
     state_dir: &'a StateDir,
     conn: store::Connection,
 }
 
-impl Words<'_> {
+impl WatchWords<'_> {
+    /// The words over `app`'s state folder and its database, opened.
+    pub fn of(app: &App) -> Result<WatchWords<'_>, Failure> {
+        Ok(WatchWords {
+            state_dir: app.state_dir(),
+            conn: app.open()?,
+        })
+    }
+
     /// Parks what the closed session worked on: its ticket's step (a plan or build), else its PR (a review only reads,
     /// its pass ends by itself), with `line` as the why.
     fn your_call(&mut self, session: &Record, line: &str) {
@@ -38,7 +46,7 @@ impl Words<'_> {
     }
 
     /// A judge looks at the one session it was woken for (its key), nobody else's.
-    fn judges(&self, id: &str) -> Result<(), prw_core::wire::Failure> {
+    fn judges(&self, id: &str) -> Result<(), Failure> {
         let caller = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default();
         let judge = prw_sessions::record::get(&self.conn, &caller)
             .ok()
@@ -60,7 +68,7 @@ impl Words<'_> {
     }
 
     /// A call in a wrong shape says its line once the judge is checked against the session it names.
-    fn run(&mut self, said: Parsed<Watch>) -> Reply {
+    pub fn run(&mut self, said: Parsed<Watch>) -> Reply {
         let now = clock::now();
         let Watch { id, asks } = said?;
         self.judges(id)?;
@@ -93,13 +101,4 @@ impl Words<'_> {
             }
         }
     }
-}
-
-pub fn run(app: &App, said: Parsed<Watch>) -> Reply {
-    let conn = app.open()?;
-    Words {
-        state_dir: app.state_dir(),
-        conn,
-    }
-    .run(said)
 }

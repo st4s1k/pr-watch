@@ -14,7 +14,7 @@ use prw_pr::picture::Picture;
 use prw_sessions::listed::Listed;
 use prw_sessions::once::{self, Once};
 
-use crate::message::{self, Open};
+use crate::message::Open;
 
 /// Seconds an item told has to be answered before the fix session takes the PR.
 const WAIT: i64 = 10 * 60;
@@ -25,34 +25,6 @@ pub const SINCE: &str = autofix::HELD_SINCE;
 /// The words to answer with, after "Answer" or "Answer within 10 minutes".
 const COMMANDS: &str = ", one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
 
-/// How to answer what was told: with the takeover and its 10 minutes only when the fix session `takes` the PR.
-fn answer(takes: bool) -> String {
-    if takes {
-        format!(" Answer within 10 minutes{COMMANDS} No answer, and PR Watch's own session takes the PR.")
-    } else {
-        format!(" Answer{COMMANDS}")
-    }
-}
-
-fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {
-    keep::note_get(conn, kind, key).ok()??.parse().ok()
-}
-
-/// When the item was told to the holder (`id` is a finding's id or a comment's mark: `Open::marks`).
-pub fn told(conn: &Connection, key: &str, id: &str) -> Option<i64> {
-    Once::at(conn, key, id)
-}
-
-/// When the PR was first seen held by a session of yours.
-pub fn since(conn: &Connection, key: &str) -> Option<i64> {
-    at(conn, SINCE, key)
-}
-
-/// Whether the holder answered the item: `prw ack` reads it.
-pub fn answered(conn: &Connection, key: &str, id: &str) -> bool {
-    keep::note_get(conn, "read", &format!("{key}/{id}")).is_ok_and(|read| read.is_some())
-}
-
 /// A PR (`key`) of `ticket` that a session of yours holds.
 pub struct Held<'a> {
     pub conn: &'a Connection,
@@ -61,6 +33,34 @@ pub struct Held<'a> {
 }
 
 impl Held<'_> {
+    /// How to answer what was told: with the takeover and its 10 minutes only when the fix session `takes` the PR.
+    fn answer(takes: bool) -> String {
+        if takes {
+            format!(" Answer within 10 minutes{COMMANDS} No answer, and PR Watch's own session takes the PR.")
+        } else {
+            format!(" Answer{COMMANDS}")
+        }
+    }
+
+    fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {
+        keep::note_get(conn, kind, key).ok()??.parse().ok()
+    }
+
+    /// When the item was told to the holder (`id` is a finding's id or a comment's mark: `Open::marks`).
+    pub fn told(conn: &Connection, key: &str, id: &str) -> Option<i64> {
+        Once::at(conn, key, id)
+    }
+
+    /// When the PR was first seen held by a session of yours.
+    pub fn since(conn: &Connection, key: &str) -> Option<i64> {
+        Self::at(conn, SINCE, key)
+    }
+
+    /// Whether the holder answered the item: `prw ack` reads it.
+    pub fn answered(conn: &Connection, key: &str, id: &str) -> bool {
+        keep::note_get(conn, "read", &format!("{key}/{id}")).is_ok_and(|read| read.is_some())
+    }
+
     /// Whether the fix session may take the PR from your session: never while a claim holds the ticket.
     fn takes(&self) -> bool {
         claimed::held(self.conn, self.ticket).is_none()
@@ -72,70 +72,75 @@ impl Held<'_> {
         let Self { conn, key, .. } = *self;
         self.takes()
             && open.iter().any(|id| {
-                told(conn, key, id).is_some_and(|at| now - at >= WAIT) && !answered(conn, key, id)
+                Self::told(conn, key, id).is_some_and(|at| now - at >= WAIT)
+                    && !Self::answered(conn, key, id)
             })
     }
-}
 
-/// The PR is held by `one` (none: no longer): the time it was first seen is kept for the card.
-pub fn hold(ctx: &mut Ctx, key: &str, one: Option<&Listed>) -> Result<(), Failure> {
-    match (one, since(ctx.conn, key)) {
-        (Some(_), None) => keep::note_put(ctx.conn, SINCE, key, &ctx.now.to_string())?,
-        (None, Some(_)) => keep::note_del(ctx.conn, SINCE, key)?,
-        _ => {}
-    }
-    match one {
-        Some(one) => {
-            let name = if one.name.is_empty() {
-                "an unnamed session"
-            } else {
-                &one.name
-            };
-            keep::note_put(ctx.conn, autofix::HELD_BY, key, name)
+    /// The PR is held by `one` (none: no longer): the time it was first seen is kept for the card.
+    pub fn hold(ctx: &mut Ctx, key: &str, one: Option<&Listed>) -> Result<(), Failure> {
+        match (one, Self::since(ctx.conn, key)) {
+            (Some(_), None) => keep::note_put(ctx.conn, SINCE, key, &ctx.now.to_string())?,
+            (None, Some(_)) => keep::note_del(ctx.conn, SINCE, key)?,
+            _ => {}
         }
-        None => keep::note_del(ctx.conn, autofix::HELD_BY, key),
-    }
-}
-
-/// The fix session takes the PR from its holder at `ctx.now`: the hold ends for the clock (once per stay).
-pub fn take(ctx: &mut Ctx, key: &str, stay: i64) -> Result<(), Failure> {
-    let kept = keep::note_get(ctx.conn, autofix::TAKEN, key)?.and_then(|at| at.parse::<i64>().ok());
-    if kept.is_some_and(|at| at >= stay) {
-        return Ok(());
-    }
-    keep::note_put(ctx.conn, autofix::TAKEN, key, &ctx.now.to_string())
-}
-
-/// Tell `one` the open items it was not told yet, once each.
-pub fn tell(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    key: &str,
-    (picture, open): (&Picture, &Open),
-    one: &Listed,
-) {
-    let new: Vec<String> = open
-        .marks()
-        .into_iter()
-        .filter(|id| told(ctx.conn, key, id).is_none())
-        .collect();
-    if new.is_empty() {
-        return;
-    }
-    let text = message::work(ctx, key, picture, &open.clone().only(&new, picture), None)
-        + &answer(
-            Held {
-                conn: ctx.conn,
-                key,
-                ticket: &picture.ticket,
+        match one {
+            Some(one) => {
+                let name = if one.name.is_empty() {
+                    "an unnamed session"
+                } else {
+                    &one.name
+                };
+                keep::note_put(ctx.conn, autofix::HELD_BY, key, name)
             }
-            .takes(),
-        );
-    Once {
-        state_dir,
-        key,
-        ids: &new,
-        one,
+            None => keep::note_del(ctx.conn, autofix::HELD_BY, key),
+        }
     }
-    .send(ctx, &text);
+
+    /// The fix session takes the PR from its holder at `ctx.now`: the hold ends for the clock (once per stay).
+    pub fn take(ctx: &mut Ctx, key: &str, stay: i64) -> Result<(), Failure> {
+        let kept =
+            keep::note_get(ctx.conn, autofix::TAKEN, key)?.and_then(|at| at.parse::<i64>().ok());
+        if kept.is_some_and(|at| at >= stay) {
+            return Ok(());
+        }
+        keep::note_put(ctx.conn, autofix::TAKEN, key, &ctx.now.to_string())
+    }
+
+    /// Tell `one` the open items it was not told yet, once each.
+    pub fn tell(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        key: &str,
+        (picture, open): (&Picture, &Open),
+        one: &Listed,
+    ) {
+        let new: Vec<String> = open
+            .marks()
+            .into_iter()
+            .filter(|id| Self::told(ctx.conn, key, id).is_none())
+            .collect();
+        if new.is_empty() {
+            return;
+        }
+        let text = open
+            .clone()
+            .only(&new, picture)
+            .work(ctx, key, picture, None)
+            + &Self::answer(
+                Held {
+                    conn: ctx.conn,
+                    key,
+                    ticket: &picture.ticket,
+                }
+                .takes(),
+            );
+        Once {
+            state_dir,
+            key,
+            ids: &new,
+            one,
+        }
+        .send(ctx, &text);
+    }
 }

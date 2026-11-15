@@ -5,6 +5,7 @@
 use prw_core::statedir::StateDir;
 
 use crate::effective;
+use crate::file::ConfigFile;
 use serde_json::Value;
 
 pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
@@ -100,10 +101,7 @@ impl Level {
     }
 
     fn resolve(state_dir: &StateDir, repo: &str, author: &str, switch_asks: bool) -> Level {
-        let config: Value = std::fs::read_to_string(state_dir.config())
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+        let config = ConfigFile::of(state_dir).read_or_empty();
         let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
         let repo_entry = config["repos"]
             .as_array()

@@ -2,11 +2,13 @@
 //! state, a route for an arrow that a straight line would draw across a box. Nothing is laid out by itself: `check`
 //! lists what a layout gets wrong, so it is corrected by hand and tested. A state added to a table needs its place here.
 
-use prw_core::table::{Owner, StateDef};
+use std::fmt::Write;
 
-pub type Pt = (f64, f64);
-/// x, y, width, height.
-pub type Rect = (f64, f64, f64, f64);
+use prw_core::html::escape;
+use prw_core::table::{Owner, StateDef, TableDef};
+
+use super::geometry::{first_note, num, Pt, Rect};
+use crate::map::kind;
 
 /// A state's box: its place, and the extra lines under the owner. `owner`: the owner's words where the table's own
 /// would not say it; `end`: a state that ends something (a ring inside); `dashed`: a state nothing moves into.
@@ -37,6 +39,64 @@ impl Place {
         self.owner
             .map(str::to_string)
             .or_else(|| (state.owner != Owner::Nobody).then(|| state.owner.word()))
+    }
+
+    /// The state's box as SVG, with its title, owner line and notes, onto `out`; nothing for a state the table lacks.
+    pub fn draw(&self, out: &mut String, part: &str, table: &TableDef) {
+        let Some(state) = table.state(self.id) else {
+            return;
+        };
+        let (x, y, w, h) = self.rect;
+        let owner = self.owner_line(state);
+        let name = escape(state.word);
+        let mut classes = format!("b {}", class(state.owner));
+        if self.dashed {
+            classes.push_str(" dashed");
+        }
+        if self.end {
+            classes.push_str(" end");
+        }
+        let _ = write!(
+            out,
+            "<g class=\"{classes}\" data-state=\"{part}:{name}\" data-id=\"{}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"10\"/>",
+            state.id, num(x), num(y), num(w), num(h)
+        );
+        if self.end {
+            let _ = write!(
+                out,
+                "<rect class=\"inner\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"7\"/>",
+                num(x + 4.0),
+                num(y + 4.0),
+                num(w - 8.0),
+                num(h - 8.0)
+            );
+        }
+        let _ = write!(
+            out,
+            "<text class=\"t\" x=\"{}\" y=\"{}\">{name}</text>",
+            num(x + 12.0),
+            num(y + 23.0)
+        );
+        if let Some(owner) = &owner {
+            let _ = write!(
+                out,
+                "<text class=\"s o\" x=\"{}\" y=\"{}\">{}</text>",
+                num(x + 12.0),
+                num(y + 42.0),
+                escape(owner)
+            );
+        }
+        for (number, note) in self.notes.iter().enumerate() {
+            let at = y + first_note(owner.is_some()) + 16.0 * number as f64;
+            let _ = write!(
+                out,
+                "<text class=\"s\" x=\"{}\" y=\"{}\">{}</text>",
+                num(x + 12.0),
+                num(at),
+                escape(note)
+            );
+        }
+        out.push_str("</g>");
     }
 
     pub const fn owner(self, words: &'static str) -> Place {
@@ -168,5 +228,16 @@ impl Layout {
             .iter()
             .find(|(state, _)| *state == to)
             .map(|(_, at)| *at)
+    }
+}
+
+/// An owner's colour class.
+fn class(owner: Owner) -> &'static str {
+    match kind(owner) {
+        "session" => "ses",
+        "app" => "code",
+        "you" => "you",
+        "github" => "hold",
+        _ => "stop",
     }
 }

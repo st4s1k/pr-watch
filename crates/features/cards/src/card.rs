@@ -10,11 +10,11 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{claimed, clock, door, keep};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
-use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS};
+use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE};
 use prw_pr::jobs::Job;
-use prw_pr::picture::{Mark, Picture};
+use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::items::Items;
 use crate::merge_notes::MergeNotes;
@@ -49,7 +49,7 @@ pub struct Card {
     pub merge: MergeNotes,
     /// Who decides each question for others that blocks the PR's ticket and has no answer (`for` of each).
     pub questions: Vec<String>,
-    /// What your session said of each teammate's comment, by thread (see `said.rs`).
+    /// What your session said of each teammate's comment, by thread (see `Card::said`).
     pub said: Value,
     /// The author as people read them: the name GitHub gave, else the login.
     pub author_name: String,
@@ -187,7 +187,7 @@ impl Card {
             cards.push(Card {
                 claim: claimed::Claims(conn).holder(&pic.ticket),
                 questions: Self::blocking_questions(conn, &pic.ticket),
-                said: crate::said::of(conn, &kept.key, &pic.threads, &push.pushed)?,
+                said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
                 review: ReviewNotes::of(conn, &kept.key, &pic.ticket)?,
                 merge: MergeNotes::of(conn, &kept.key, &pic)?,
                 items: Items::of(conn, &kept.key, &listed)?,
@@ -261,6 +261,40 @@ impl Card {
             |row| row.get(0),
         )
         .unwrap_or(0)
+    }
+
+    /// {<thread id>: {state, why, reply, posted, pushed, unsure}} for the threads your session has said a word on (`prw settled`,
+    /// `prw your-call`): its word and why, the reply it drafted, when that went up (or got no answer), and the push that carried
+    /// the fix. The page draws "fixed, pushed abc1234 · replied".
+    fn said(
+        conn: &Connection,
+        key: &str,
+        threads: &[Thread],
+        pushed: &Value,
+    ) -> Result<Value, Failure> {
+        let mut found = Map::new();
+        for thread in threads {
+            let at = format!("{key}/{}", thread.id);
+            let Some(said) = keep::note_get(conn, "said", &at)? else {
+                continue;
+            };
+            let (state, why) = said.split_once(": ").unwrap_or((&said, ""));
+            let reply = keep::Replies::on(conn).last(key, &thread.id)?;
+            let posted = keep::note_get(conn, REPLY_POSTED_AT, &at)?
+                .filter(|_| reply.as_ref().is_some_and(|(_, up)| *up));
+            let carried = pushed["ids"]
+                .as_array()
+                .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(thread.id.as_str())));
+            found.insert(
+                thread.id.clone(),
+                json!({
+                    "state": state, "why": why, "reply": reply.map(|(body, _)| body).unwrap_or_default(), "posted": posted,
+                    "pushed": pushed["sha"].as_str().filter(|_| carried),
+                    "unsure": keep::note_get(conn, REPLY_UNSURE, &at)?.is_some(),
+                }),
+            );
+        }
+        Ok(Value::Object(found))
     }
 
     /// Who decides each question of `ticket` for others that blocks it and has no answer yet.

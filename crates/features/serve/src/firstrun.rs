@@ -99,8 +99,8 @@ impl FirstRun {
                 },
             },
             cards: Cards {
-                band: prw_cards::mineband::band,
-                has: prw_cards::mineband::has,
+                band: prw_cards::mineband::MineBand::band,
+                has: prw_cards::mineband::MineBand::has,
             },
         }
     }

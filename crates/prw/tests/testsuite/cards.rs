@@ -3285,7 +3285,7 @@ mod my_prs_band {
     use common::server::Server;
     use common::ticketworld::T0;
     use common::PRW;
-    use prw_cards::{mineband, minestate};
+    use prw_cards::{mineband::MineBand, minestate};
     use prw_core::clock;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -3327,7 +3327,7 @@ mod my_prs_band {
     }
 
     fn band(answer: &Value) -> Value {
-        mineband::band(answer, &|_| None, now())
+        MineBand::band(answer, &|_| None, now())
     }
 
     fn keys(band: &Value) -> Vec<&str> {
@@ -3479,7 +3479,7 @@ mod my_prs_band {
             json!({}),
         );
         let opens = |answer: &Value, kept: &dyn Fn(&str) -> Option<Value>| -> Vec<(String, bool)> {
-            let drawn = mineband::band(answer, kept, now());
+            let drawn = MineBand::band(answer, kept, now());
             let cards = drawn["cards"].as_array().unwrap();
             let open = |card: &Value| {
                 (
@@ -3500,8 +3500,8 @@ mod my_prs_band {
             "a call and what needs you are open, the rest folded"
         );
 
-        assert!(mineband::has(&answer, "orders#2"));
-        assert!(!mineband::has(&answer, "orders#9"));
+        assert!(MineBand::has(&answer, "orders#2"));
+        assert!(!MineBand::has(&answer, "orders#9"));
         let (folded, opened) = (json!(false), json!(true));
         let kept = |key: &str| match key {
             "orders#2" => Some(folded.clone()),
@@ -3653,7 +3653,7 @@ mod my_prs_band {
         );
 
         // open, a ready line is the fold's under the row, not the row's
-        let opened = mineband::band(&answer, &|_| Some(json!(true)), now());
+        let opened = MineBand::band(&answer, &|_| Some(json!(true)), now());
         let first = &opened["cards"].as_array().unwrap();
         let one = first.iter().find(|card| card["number"] == 1).unwrap();
         assert_eq!((&one["open"], &one["fact"]), (&json!(true), &Value::Null));
@@ -3835,7 +3835,7 @@ mod my_prs_band {
             "orders#1 row f2" => Some(json!(false)),
             _ => None,
         };
-        let drawn = mineband::band(&status(json!([open]), json!({})), &kept, now());
+        let drawn = MineBand::band(&status(json!([open]), json!({})), &kept, now());
         let fold = &drawn["cards"][0]["fold"];
         let open: Vec<&Value> = fold["rows"]
             .as_array()

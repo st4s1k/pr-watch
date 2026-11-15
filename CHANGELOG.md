@@ -8,6 +8,38 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Cards and fix: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-cards` and `prw-fix`, every file now holds a type. New
+  types are `MineBand`, `Check`, `Act`, `Claim`, `Comments`, `Finding`, `Hand`, `Items`, `Nudge`, `Press`, `Report` and
+  `Lines`. Their functions are methods.
+- **Changed** In `prw-cards`, `rounds` folded into `ReviewMap`, `said` into `Card`, and `steps` into `Shown`.
+  `failing` became `Failing::of`, and `draw` folded into `Map`, `Place`, `Label` and `Arrow`. The status card reads
+  `config.json` through `ConfigFile::read_or_empty`, which the settings level uses too, and `Timeline::of` holds the status timeline. The picture helpers `num` and
+  `first_note` moved down to `geometry.rs`, so no picture type imports `Map`.
+- **Changed** The four layout files and `diagram` became one file, `picture/part.rs`, with `Part::layout` and
+  `Part::diagram`. The layout tests moved to `picture/tests/part.rs`.
+- **Changed** In `prw-fix`, `holder` and `message` functions became methods of `Held` and `Open`. `finding`, `place`
+  and `staged` became `Finding`, `Place::of` and `Place::staged`, and `on` became `Wait::on`.
+- **Changed** Files without a type fall from 11 to 0 in cards and from 9 to 0 in fix. Impl blocks outside their type's
+  file fall from 2 to 0 in cards. Functions with the context first fall from 9 to 4 in cards and from 62 to 0 in fix.
+
+### Cards and fix: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-cards` and `prw-fix`, every file now holds a type. New
+  types are `MineBand`, `Check`, `Act`, `Claim`, `Comments`, `Finding`, `Hand`, `Items`, `Nudge`, `Press`, `Report` and
+  `Lines`. Their functions are methods.
+- **Changed** In `prw-cards`, `rounds` folded into `ReviewMap`, `said` into `Card`, and `steps` into `Shown`.
+  `failing` became `Failing::of`, and `draw` folded into `Map`, `Place`, `Label` and `Arrow`. The status card reads
+  `config.json` through `ConfigFile::read_or_empty`, which the settings level uses too, and `Timeline::of` holds the status timeline. The picture helpers `num` and
+  `first_note` moved down to `geometry.rs`, so no picture type imports `Map`.
+- **Changed** The four layout files and `diagram` became one file, `picture/part.rs`, with `Part::layout` and
+  `Part::diagram`. The layout tests moved to `picture/tests/part.rs`.
+- **Changed** In `prw-fix`, `holder` and `message` functions became methods of `Held` and `Open`. `finding`, `place`
+  and `staged` became `Finding`, `Place::of` and `Place::staged`, and `on` became `Wait::on`.
+- **Changed** Files without a type fall from 11 to 0 in cards and from 9 to 0 in fix. Impl blocks outside their type's
+  file fall from 2 to 0 in cards. Functions with the context first fall from 9 to 4 in cards and from 62 to 0 in fix.
+
 ### PR: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-pr`, every file now holds a type. New types are

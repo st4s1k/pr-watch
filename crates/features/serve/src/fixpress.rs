@@ -10,7 +10,7 @@ use prw_core::action::FixButton;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
-use prw_fix::press::{self, Said};
+use prw_fix::press::{Press, Said};
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
@@ -27,7 +27,7 @@ impl FixPress {
                 post(
                     |State(app): State<App>, Json(request): Json<Value>| async move {
                         let (pr, id) = (PrKey::pressed(&request), Self::text(&request, "id"));
-                        Self::run(&app, |ctx, dir| press::post(ctx, dir, &pr, id))
+                        Self::run(&app, |ctx, dir| Press::post(ctx, dir, &pr, id))
                     },
                 ),
             )
@@ -37,7 +37,7 @@ impl FixPress {
                     |State(app): State<App>, Json(request): Json<Value>| async move {
                         let (pr, id) = (PrKey::pressed(&request), Self::text(&request, "id"));
                         Self::run(&app, |ctx, dir| {
-                            press::mark(ctx, dir, &pr, id, Self::text(&request, "mark"))
+                            Press::mark(ctx, dir, &pr, id, Self::text(&request, "mark"))
                         })
                     },
                 ),
@@ -52,10 +52,10 @@ impl FixPress {
     /// A button of the fix session's card (`POST /api/action`): its owner's press, run.
     pub fn button(app: &App, button: FixButton) -> Response {
         Self::run(app, |ctx, dir| match button {
-            FixButton::Send { pr, ids } => press::send(ctx, dir, &pr, &ids),
-            FixButton::AutoFix { pr, on } => press::switch(ctx, dir, &pr, on),
-            FixButton::AutoPush { pr, on } => press::push_switch(ctx, dir, &pr, on),
-            FixButton::Tell { pr, how } => press::tell_row(ctx, dir, &pr, how),
+            FixButton::Send { pr, ids } => Press::send(ctx, dir, &pr, &ids),
+            FixButton::AutoFix { pr, on } => Press::switch(ctx, dir, &pr, on),
+            FixButton::AutoPush { pr, on } => Press::push_switch(ctx, dir, &pr, on),
+            FixButton::Tell { pr, how } => Press::tell_row(ctx, dir, &pr, how),
         })
     }
 

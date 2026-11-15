@@ -7,8 +7,13 @@ use prw_core::action::{Fix, Parsed, Word};
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
+use prw_fix::claim::Claim;
+use prw_fix::comments::Comments;
+use prw_fix::hand::Hand;
+use prw_fix::items::{Items, GONE};
+use prw_fix::report::Report;
 use prw_fix::settled::{Close, Outcome, Place};
-use prw_fix::{claim, comments, hand, items, report, taken};
+use prw_fix::taken;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::waiting as push_waiting;
@@ -26,8 +31,8 @@ pub fn run(app: &App, args: &Args, said: Parsed<Fix>) -> Reply {
         taken::Taken(pr).refuse_yours(&ctx)?;
     }
     match said {
-        Fix::Open(pr) => items::open(&ctx, &pr.to_string()),
-        Fix::Ack { pr, ids } => items::ack(&mut ctx, &pr.to_string(), ids),
+        Fix::Open(pr) => Items::open(&ctx, &pr.to_string()),
+        Fix::Ack { pr, ids } => Items::ack(&mut ctx, &pr.to_string(), ids),
         Fix::Settled {
             pr,
             ids,
@@ -35,18 +40,18 @@ pub fn run(app: &App, args: &Args, said: Parsed<Fix>) -> Reply {
             why,
         } => settled(&mut ctx, state_dir, &pr, ids, outcome, why, args),
         Fix::YourCall { pr, id, why } => {
-            comments::your_call(&mut ctx, &pr, (id, why), args.flag("--reply"))
+            Comments::your_call(&mut ctx, &pr, (id, why), args.flag("--reply"))
         }
-        Fix::Change { pr, what } => hand::change(
+        Fix::Change { pr, what } => Hand::change(
             &mut ctx,
             state_dir,
             &pr,
             (what, args.flag("--why"), args.flag("--finding")),
         ),
-        Fix::Claim(pr) => claim::take(&mut ctx, &pr),
-        Fix::Unclaim(pr) => claim::give_back(&mut ctx, &pr),
-        Fix::NetFailed { pr, step, error } => report::net_failed(&mut ctx, &pr, step, error),
-        Fix::PostReplies(pr) => report::post_replies(&mut ctx, state_dir, &pr),
+        Fix::Claim(pr) => Claim::take(&mut ctx, &pr),
+        Fix::Unclaim(pr) => Claim::give_back(&mut ctx, &pr),
+        Fix::NetFailed { pr, step, error } => Report::net_failed(&mut ctx, &pr, step, error),
+        Fix::PostReplies(pr) => Report::post_replies(&mut ctx, state_dir, &pr),
         Fix::Waiting(pr) => waiting(&ctx, &pr.to_string()),
         Fix::Threads(pr) => SessionWords::threads(&app.watched(pr.repo())?, &pr),
         Fix::Resolve { repo, thread } => SessionWords::resolve(&app.watched(repo)?, thread),
@@ -58,9 +63,9 @@ pub fn run(app: &App, args: &Args, said: Parsed<Fix>) -> Reply {
 /// The old words answer one line that names the new word, and do nothing.
 fn gone(word: Word) -> String {
     if word == Word::Comment {
-        format!("{}, or prw your-call <id> <why>", items::GONE)
+        format!("{}, or prw your-call <id> <why>", GONE)
     } else {
-        items::GONE.to_string()
+        GONE.to_string()
     }
 }
 
@@ -113,5 +118,5 @@ fn now(ctx: &mut Ctx, args: &Args, doing: Parsed<&str>) -> Reply {
         (None, None) => None,
         _ => return Err(usage("--waits and --on go together")),
     };
-    report::now(ctx, &session, doing?, waits)
+    Report::now(ctx, &session, doing?, waits)
 }

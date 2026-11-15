@@ -1,10 +1,12 @@
 //! The checks of `check.rs` run on the layouts, and on layouts made wrong on purpose.
 use prw_core::table::{Registry, TableDef};
 
-use super::arrows::moves;
-use super::layout::{Layout, Pt, Route};
-use super::{Map, PR, REVIEW, STEP};
-use crate::reviewed;
+use crate::picture::arrows::moves;
+use crate::picture::check::Check;
+use crate::picture::geometry::Pt;
+use crate::picture::layout::{Layout, Route};
+use crate::picture::{Map, Part};
+use crate::reviewed::Reviewed;
 
 fn registry() -> Registry {
     let mut reg = Registry::default();
@@ -16,7 +18,8 @@ fn registry() -> Registry {
 
 fn faults(name: &str, layout: &Layout) -> Vec<String> {
     let table = kept(name);
-    Map::from_config(name, name, &table, layout)
+    let map = Map::from_config(name, name, &table, layout);
+    Check(&map)
         .faults()
         .iter()
         .map(ToString::to_string)
@@ -32,15 +35,24 @@ fn kept(name: &str) -> TableDef {
 
 #[test]
 fn the_prs_layout_gets_nothing_wrong() {
-    assert_eq!(faults("pr", &PR), Vec::<String>::new());
+    assert_eq!(faults("pr", Part::Pr.layout()), Vec::<String>::new());
 }
 
 #[test]
 fn the_reviewed_prs_layout_gets_nothing_wrong_and_nothing_slants() {
-    let table = reviewed::table();
-    let map = Map::from_config("review", "A reviewed PR's states", &table, &REVIEW);
+    let table = Reviewed::table();
+    let map = Map::from_config(
+        "review",
+        "A reviewed PR's states",
+        &table,
+        Part::Review.layout(),
+    );
     let svg = map.svg();
-    let found: Vec<String> = map.faults().iter().map(ToString::to_string).collect();
+    let found: Vec<String> = Check(&map)
+        .faults()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert_eq!(found, Vec::<String>::new());
     assert_eq!(svg.matches("<path class=\"e\"").count(), 24);
     assert_eq!(
@@ -53,7 +65,7 @@ fn the_reviewed_prs_layout_gets_nothing_wrong_and_nothing_slants() {
 
 #[test]
 fn the_tickets_layout_gets_nothing_wrong() {
-    assert_eq!(faults("step", &STEP), Vec::<String>::new());
+    assert_eq!(faults("step", Part::Step.layout()), Vec::<String>::new());
 }
 
 /// Where `bin/tickets/statelayout.py` placed each box of a PR (its states Rust has), as (id, x, y, w, h).
@@ -79,9 +91,9 @@ const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 16] = [
 #[test]
 fn the_prs_boxes_are_where_the_old_picture_had_them() {
     for (id, x, y, w, h) in OLD_PR_PLACES {
-        assert_eq!(PR.rect_of(id), Some((x, y, w, h)), "{id}");
+        assert_eq!(Part::Pr.layout().rect_of(id), Some((x, y, w, h)), "{id}");
     }
-    assert_eq!(PR.boxes.len(), OLD_PR_PLACES.len());
+    assert_eq!(Part::Pr.layout().boxes.len(), OLD_PR_PLACES.len());
 }
 
 #[test]
@@ -104,14 +116,14 @@ fn the_apps_picks_and_the_checks_closings_are_not_drawn() {
 /// The PR's layout with `change` made to a copy of it.
 fn changed(change: impl FnOnce(&mut Layout)) -> Vec<String> {
     let mut layout = Layout {
-        boxes: PR.boxes,
-        groups: PR.groups,
-        starts: PR.starts,
-        routes: PR.routes,
-        sides: PR.sides,
-        lands: PR.lands,
-        says: PR.says,
-        view: PR.view,
+        boxes: Part::Pr.layout().boxes,
+        groups: Part::Pr.layout().groups,
+        starts: Part::Pr.layout().starts,
+        routes: Part::Pr.layout().routes,
+        sides: Part::Pr.layout().sides,
+        lands: Part::Pr.layout().lands,
+        says: Part::Pr.layout().says,
+        view: Part::Pr.layout().view,
     };
     change(&mut layout);
     faults("pr", &layout)
@@ -119,7 +131,7 @@ fn changed(change: impl FnOnce(&mut Layout)) -> Vec<String> {
 
 #[test]
 fn a_state_with_no_box_and_the_moves_of_it_are_refused() {
-    let found = changed(|layout| layout.boxes = &PR.boxes[1..]);
+    let found = changed(|layout| layout.boxes = &Part::Pr.layout().boxes[1..]);
     assert!(
         found.contains(&"in_review has no place".to_string()),
         "{found:?}"
@@ -185,13 +197,13 @@ fn an_arrow_on_a_slant_is_refused() {
 fn a_ticket_move_with_no_route_is_refused() {
     let bare = Layout {
         routes: &[],
-        boxes: STEP.boxes,
-        groups: STEP.groups,
-        starts: STEP.starts,
-        sides: STEP.sides,
-        lands: STEP.lands,
-        says: STEP.says,
-        view: STEP.view,
+        boxes: Part::Step.layout().boxes,
+        groups: Part::Step.layout().groups,
+        starts: Part::Step.layout().starts,
+        sides: Part::Step.layout().sides,
+        lands: Part::Step.layout().lands,
+        says: Part::Step.layout().says,
+        view: Part::Step.layout().view,
     };
     let found = faults("step", &bare);
     assert!(

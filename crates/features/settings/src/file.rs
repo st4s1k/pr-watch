@@ -38,6 +38,11 @@ impl<'a> ConfigFile<'a> {
         }
     }
 
+    /// config.json as it is read for a setting: nothing (`Null`) when it is not there or does not read.
+    pub fn read_or_empty(&self) -> Value {
+        self.read_raw().ok().flatten().unwrap_or_default()
+    }
+
     /// What keeps config.json from being read, in one line; None when it reads or is not there yet.
     pub fn broken(&self) -> Option<String> {
         self.read_raw().err().map(|why| why.to_string())

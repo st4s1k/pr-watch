@@ -1,5 +1,11 @@
 //! The arithmetic of a picture: where a straight arrow runs between two boxes, where its words sit.
-use super::layout::{Pt, Rect};
+use std::fmt::Write;
+
+use prw_core::html::escape;
+
+pub type Pt = (f64, f64);
+/// x, y, width, height.
+pub type Rect = (f64, f64, f64, f64);
 
 /// Pixels between the two arrows of a pair.
 pub const GAP: f64 = 7.0;
@@ -18,6 +24,51 @@ pub struct Label {
     pub anchor: &'static str,
     pub lines: Vec<String>,
     pub rotated: bool,
+}
+
+impl Label {
+    /// The words as SVG text onto `out`, a line per row, turned when they run along a vertical arrow.
+    pub fn draw(&self, out: &mut String) {
+        let (x, y) = self.at;
+        let turn = if self.rotated {
+            format!(" transform=\"rotate(90 {} {})\"", num(x), num(y))
+        } else {
+            String::new()
+        };
+        let _ = write!(
+            out,
+            "<text class=\"lbl\" x=\"{}\" y=\"{}\" text-anchor=\"{}\"{turn}>",
+            num(x),
+            num(y),
+            self.anchor
+        );
+        for (number, line) in self.lines.iter().enumerate() {
+            let dy = if number == 0 { 0.0 } else { LINE };
+            let _ = write!(
+                out,
+                "<tspan x=\"{}\" dy=\"{}\">{}</tspan>",
+                num(x),
+                num(dy),
+                escape(line)
+            );
+        }
+        out.push_str("</text>");
+    }
+}
+
+/// A number as short as it can be: one decimal, none when whole.
+pub fn num(value: f64) -> String {
+    let text = format!("{value:.1}");
+    text.strip_suffix(".0").unwrap_or(&text).to_string()
+}
+
+/// The baseline of a box's first note: under the owner line, or where that line would be with none.
+pub fn first_note(owner_line: bool) -> f64 {
+    if owner_line {
+        58.0
+    } else {
+        42.0
+    }
 }
 
 /// The middle of where two ranges overlap, or None when they share less than 24 px.

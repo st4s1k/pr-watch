@@ -12,10 +12,17 @@ use prw_core::wire::Failure;
 use prw_errors::Report;
 use serde_json::{json, Value};
 
-use crate::share::{self, Passes, Span};
-use crate::store;
+use crate::share::{Passes, Span};
+use crate::store::Note;
 
-const KIND: &str = "usage-plan";
+const LAST: Note = Note {
+    kind: "usage-plan",
+    key: "last",
+};
+const FAILED: Note = Note {
+    kind: "usage-plan",
+    key: "failed",
+};
 /// Seconds a reading is used again.
 const KEPT: i64 = 300;
 /// Seconds a failed read is covered by an estimate.
@@ -36,7 +43,19 @@ pub struct Reading {
     pub estimated: bool,
 }
 
+/// The ISO time of the plan's answer as seconds.
+fn moment(text: &str) -> Option<i64> {
+    DateTime::parse_from_rfc3339(text)
+        .ok()
+        .map(|at| at.timestamp())
+}
+
 impl Reading {
+    /// True once the person turned the read on.
+    pub fn on(state_dir: &StateDir) -> bool {
+        Settings::of(state_dir).setting("usage")["read"] == json!(true)
+    }
+
     /// % used of a period; None for a period the plan does not have.
     pub fn used(&self, span: Span) -> Option<f64> {
         match span {
@@ -51,6 +70,90 @@ impl Reading {
             Span::Week => Some(self.week_reset),
             Span::Window => self.window_reset,
         }
+    }
+
+    fn of_plan(plan: &Plan, at: i64) -> Option<Reading> {
+        Some(Reading {
+            week: plan.week,
+            week_reset: moment(&plan.week_reset)?,
+            window: plan.window,
+            window_reset: match &plan.window_reset {
+                Some(text) => Some(moment(text)?),
+                None => None,
+            },
+            kind: plan.kind.clone(),
+            at,
+            estimated: false,
+        })
+    }
+
+    fn kept(conn: &Connection) -> Result<Option<Reading>, Failure> {
+        let found = LAST.get(conn)?;
+        Ok((|| {
+            Some(Reading {
+                week: found["week"].as_f64()?,
+                week_reset: found["week_reset"].as_i64()?,
+                window: found["window"].as_f64(),
+                window_reset: found["window_reset"].as_i64(),
+                kind: found["kind"].as_str().map(String::from),
+                at: found["at"].as_i64()?,
+                estimated: false,
+            })
+        })())
+    }
+
+    fn keep(&self, conn: &mut Connection) -> Result<(), Failure> {
+        LAST.put(
+            conn,
+            &json!({"week": self.week, "week_reset": self.week_reset, "window": self.window,
+                "window_reset": self.window_reset, "kind": self.kind, "at": self.at}),
+        )
+    }
+
+    /// The last good reading, as kept, when the read is on.
+    pub fn last(conn: &Connection, state_dir: &StateDir) -> Result<Option<Reading>, Failure> {
+        if Reading::on(state_dir) {
+            Reading::kept(conn)
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// `self` with each period's % grown by PR Watch's units since (over the units a % costs: `per_point`, week then
+    /// window). A period that reset since starts again from nothing: the week's next reset is a week on, the window has
+    /// none until a pass opens one.
+    pub fn estimate(
+        &self,
+        now: i64,
+        per_point: [Option<f64>; 2],
+        units_since: impl Fn(i64) -> f64,
+    ) -> Reading {
+        let mut found = Reading {
+            estimated: true,
+            ..self.clone()
+        };
+        for (span, per_point) in Span::ALL.into_iter().zip(per_point) {
+            let Some(used) = self.used(span) else {
+                continue;
+            };
+            let reset = self.reset(span);
+            let gone = reset.filter(|reset| *reset <= now);
+            let (base, since) = gone.map_or((used, self.at), |reset| (0.0, reset));
+            if let Some(reset) = gone {
+                match span {
+                    Span::Week => found.week_reset = reset + span.length(),
+                    Span::Window => found.window_reset = None,
+                }
+            }
+            let grown = per_point.map_or(base, |per_point| {
+                (base + units_since(since) / per_point).min(100.0)
+            });
+            match span {
+                Span::Week => found.week = grown,
+                Span::Window => found.window = Some(grown),
+            }
+        }
+        found
     }
 }
 
@@ -67,176 +170,77 @@ pub enum Current {
     },
 }
 
-/// True once the person turned the read on.
-pub fn on(state_dir: &StateDir) -> bool {
-    Settings::of(state_dir).setting("usage")["read"] == json!(true)
-}
+impl Current {
+    /// The plan's reading now. `passes` is PR Watch's use, for the estimate of a failed read.
+    pub fn now(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        now: i64,
+        passes: &Passes,
+    ) -> Result<Current, Failure> {
+        if !Reading::on(state_dir) {
+            return Ok(Current::Off);
+        }
+        let (last, failure) = (Reading::kept(conn)?, FAILED.get(conn)?);
+        if let Some(last) = last.as_ref().filter(|last| now - last.at < KEPT) {
+            return Ok(Current::Read(last.clone()));
+        }
+        if failure["at"].as_i64().is_some_and(|at| now - at < KEPT) {
+            return Current::unread(conn, now, last, &failure, passes);
+        }
+        match plan::read() {
+            Err(why) => {
+                let why = why.to_string();
+                let since = failure["since"].as_i64().unwrap_or(now);
+                let failure = json!({"since": since, "at": now, "why": why});
+                FAILED.put(conn, &failure)?;
+                let found = Current::unread(conn, now, last, &failure, passes)?;
+                if matches!(found, Current::Failed { .. }) {
+                    let mut report = Report::new("usage", "warning", MESSAGE);
+                    report.detail = Some(why);
+                    prw_errors::report(state_dir, &report);
+                }
+                Ok(found)
+            }
+            Ok(got) => {
+                let Some(reading) = Reading::of_plan(&got, now) else {
+                    return Ok(Current::Failed {
+                        since: now,
+                        why: "the answer changed".into(),
+                    });
+                };
+                reading.keep(conn)?;
+                FAILED.del(conn)?;
+                Span::learn(conn, &reading)?;
+                prw_errors::recovered(state_dir, "usage");
+                Ok(Current::Read(reading))
+            }
+        }
+    }
 
-/// The ISO time of the plan's answer as seconds.
-fn moment(text: &str) -> Option<i64> {
-    DateTime::parse_from_rfc3339(text)
-        .ok()
-        .map(|at| at.timestamp())
-}
-
-fn of_plan(plan: &Plan, at: i64) -> Option<Reading> {
-    Some(Reading {
-        week: plan.week,
-        week_reset: moment(&plan.week_reset)?,
-        window: plan.window,
-        window_reset: match &plan.window_reset {
-            Some(text) => Some(moment(text)?),
-            None => None,
-        },
-        kind: plan.kind.clone(),
-        at,
-        estimated: false,
-    })
-}
-
-fn kept(conn: &Connection) -> Result<Option<Reading>, Failure> {
-    let found = store::get(conn, KIND, "last")?;
-    Ok((|| {
-        Some(Reading {
-            week: found["week"].as_f64()?,
-            week_reset: found["week_reset"].as_i64()?,
-            window: found["window"].as_f64(),
-            window_reset: found["window_reset"].as_i64(),
-            kind: found["kind"].as_str().map(String::from),
-            at: found["at"].as_i64()?,
-            estimated: false,
+    /// What a failed read gives: the last reading estimated for an hour, then the failure (since the last reading, or
+    /// since the first failed read when there was none).
+    fn unread(
+        conn: &Connection,
+        now: i64,
+        last: Option<Reading>,
+        failure: &Value,
+        passes: &Passes,
+    ) -> Result<Current, Failure> {
+        if let Some(last) = last.as_ref().filter(|last| now - last.at < ESTIMATED_FOR) {
+            let per_point = [Span::Week.learned(conn)?, Span::Window.learned(conn)?];
+            return Ok(Current::Read(
+                last.estimate(now, per_point, |since| passes.total(since)),
+            ));
+        }
+        Ok(Current::Failed {
+            since: last
+                .map(|last| last.at)
+                .or(failure["since"].as_i64())
+                .unwrap_or(now),
+            why: failure["why"].as_str().unwrap_or("").into(),
         })
-    })())
-}
-
-fn put_kept(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
-    store::put(
-        conn,
-        KIND,
-        "last",
-        &json!({"week": reading.week, "week_reset": reading.week_reset, "window": reading.window,
-            "window_reset": reading.window_reset, "kind": reading.kind, "at": reading.at}),
-    )
-}
-
-/// The last good reading, as kept, when the read is on.
-pub fn last(conn: &Connection, state_dir: &StateDir) -> Result<Option<Reading>, Failure> {
-    if on(state_dir) {
-        kept(conn)
-    } else {
-        Ok(None)
     }
-}
-
-/// The plan's reading now. `passes` is PR Watch's use, for the estimate of a failed read.
-pub fn current(
-    conn: &mut Connection,
-    state_dir: &StateDir,
-    now: i64,
-    passes: &Passes,
-) -> Result<Current, Failure> {
-    if !on(state_dir) {
-        return Ok(Current::Off);
-    }
-    let (last, failure) = (kept(conn)?, store::get(conn, KIND, "failed")?);
-    if let Some(last) = last.as_ref().filter(|last| now - last.at < KEPT) {
-        return Ok(Current::Read(last.clone()));
-    }
-    if failure["at"].as_i64().is_some_and(|at| now - at < KEPT) {
-        return unread(conn, now, last, &failure, passes);
-    }
-    match plan::read() {
-        Err(why) => {
-            let why = why.to_string();
-            let since = failure["since"].as_i64().unwrap_or(now);
-            let failure = json!({"since": since, "at": now, "why": why});
-            store::put(conn, KIND, "failed", &failure)?;
-            let found = unread(conn, now, last, &failure, passes)?;
-            if matches!(found, Current::Failed { .. }) {
-                let mut report = Report::new("usage", "warning", MESSAGE);
-                report.detail = Some(why);
-                prw_errors::report(state_dir, &report);
-            }
-            Ok(found)
-        }
-        Ok(got) => {
-            let Some(reading) = of_plan(&got, now) else {
-                return Ok(Current::Failed {
-                    since: now,
-                    why: "the answer changed".into(),
-                });
-            };
-            put_kept(conn, &reading)?;
-            store::del(conn, KIND, "failed")?;
-            share::learn(conn, &reading)?;
-            prw_errors::recovered(state_dir, "usage");
-            Ok(Current::Read(reading))
-        }
-    }
-}
-
-/// What a failed read gives: the last reading estimated for an hour, then the failure (since the last reading, or since
-/// the first failed read when there was none).
-fn unread(
-    conn: &Connection,
-    now: i64,
-    last: Option<Reading>,
-    failure: &Value,
-    passes: &Passes,
-) -> Result<Current, Failure> {
-    if let Some(last) = last.as_ref().filter(|last| now - last.at < ESTIMATED_FOR) {
-        let per_point = [
-            share::learned(conn, Span::Week)?,
-            share::learned(conn, Span::Window)?,
-        ];
-        return Ok(Current::Read(estimate(last, now, per_point, |since| {
-            passes.total(since)
-        })));
-    }
-    Ok(Current::Failed {
-        since: last
-            .map(|last| last.at)
-            .or(failure["since"].as_i64())
-            .unwrap_or(now),
-        why: failure["why"].as_str().unwrap_or("").into(),
-    })
-}
-
-/// `last` with each period's % grown by PR Watch's units since (over the units a % costs: `per_point`, week then
-/// window). A period that reset since starts again from nothing: the week's next reset is a week on, the window has
-/// none until a pass opens one.
-pub fn estimate(
-    last: &Reading,
-    now: i64,
-    per_point: [Option<f64>; 2],
-    units_since: impl Fn(i64) -> f64,
-) -> Reading {
-    let mut found = Reading {
-        estimated: true,
-        ..last.clone()
-    };
-    for (span, per_point) in Span::ALL.into_iter().zip(per_point) {
-        let Some(used) = last.used(span) else {
-            continue;
-        };
-        let reset = last.reset(span);
-        let gone = reset.filter(|reset| *reset <= now);
-        let (base, since) = gone.map_or((used, last.at), |reset| (0.0, reset));
-        if let Some(reset) = gone {
-            match span {
-                Span::Week => found.week_reset = reset + span.length(),
-                Span::Window => found.window_reset = None,
-            }
-        }
-        let grown = per_point.map_or(base, |per_point| {
-            (base + units_since(since) / per_point).min(100.0)
-        });
-        match span {
-            Span::Week => found.week = grown,
-            Span::Window => found.window = Some(grown),
-        }
-    }
-    found
 }
 
 #[cfg(test)]

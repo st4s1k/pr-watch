@@ -33,7 +33,7 @@ fn the_line_reaches_a_need_at_the_first_moment_it_can() {
 
 #[test]
 fn a_limit_the_page_saved_as_text_is_a_number() {
-    let found = settings(
+    let found = Limits::of(
         &serde_json::json!({"week": "20", "window": null, "stop_week": 90, "resume": true, "gap": "x"}),
     );
     assert_eq!(

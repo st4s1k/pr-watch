@@ -1,8 +1,6 @@
 //! The repo's own build and test commands, for the kinds that build. A table, one row per tool; a step that ships the
 //! build (`deploy`, `publish`, `release`) is never allowed.
-use std::path::Path;
-
-use crate::limits::Limits;
+use crate::tools::ToolCall;
 use crate::Error;
 
 /// (the program, the first words after it that make it a build: none means any)
@@ -42,44 +40,52 @@ pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
     (starts.is_empty() || starts.contains(&word(0))) && (!python || word(1) == "pytest")
 }
 
-/// `docker info` and `docker version` only read the daemon's state, with the `--format` option and its template. Light:
-/// no wait for a loaded computer.
-pub fn docker(args: &[String]) -> Result<(), Error> {
-    if docker_read(args) {
-        Ok(())
-    } else {
-        Err(Error::Refused(
-            "docker runs only as docker info or docker version (with --format)".into(),
-        ))
-    }
+/// A command of the words of a Bash call that may be a build: the program and the words after it.
+pub(crate) struct BuildCall<'a> {
+    pub(crate) call: &'a ToolCall<'a>,
+    pub(crate) words: &'a [String],
 }
 
-fn docker_read(args: &[String]) -> bool {
-    match args {
-        [word, rest @ ..] if word == "info" || word == "version" => match rest {
-            [] => true,
-            [flag, template] => (flag == "--format" || flag == "-f") && !template.is_empty(),
+impl BuildCall<'_> {
+    /// `docker info` and `docker version` only read the daemon's state, with the `--format` option and its template.
+    /// Light: no wait for a loaded computer.
+    pub(crate) fn docker(&self) -> Result<(), Error> {
+        if self.docker_read() {
+            Ok(())
+        } else {
+            Err(Error::Refused(
+                "docker runs only as docker info or docker version (with --format)".into(),
+            ))
+        }
+    }
+
+    fn docker_read(&self) -> bool {
+        match self.words.get(1..) {
+            Some([word, rest @ ..]) if word == "info" || word == "version" => match rest {
+                [] => true,
+                [flag, template] => (flag == "--format" || flag == "-f") && !template.is_empty(),
+                _ => false,
+            },
             _ => false,
-        },
-        _ => false,
+        }
     }
-}
 
-/// `Ok` when `words` is a build in a folder of the session; `Err(None)` when it is no build at all.
-pub fn check(words: &[String], cwd: &Path, limits: &Limits) -> Result<(), Option<Error>> {
-    let (program, args) = words.split_first().ok_or(None)?;
-    if !starts_build(program, args) {
-        return Err(None);
+    /// `Ok` when the words are a build in a folder of the session; `Err(None)` when it is no build at all.
+    pub(crate) fn check(&self) -> Result<(), Option<Error>> {
+        let (program, args) = self.words.split_first().ok_or(None)?;
+        if !starts_build(program, args) {
+            return Err(None);
+        }
+        if let Some(step) = args.iter().find(|arg| NEVER.contains(&arg.as_str())) {
+            return Err(Some(Error::Refused(format!(
+                "{step} ships the build; PR Watch does that"
+            ))));
+        }
+        if !self.call.limits.may_write(".", &self.call.cwd) {
+            return Err(Some(Error::Refused(format!(
+                "{program} runs only in your own folder"
+            ))));
+        }
+        Ok(())
     }
-    if let Some(step) = args.iter().find(|arg| NEVER.contains(&arg.as_str())) {
-        return Err(Some(Error::Refused(format!(
-            "{step} ships the build; PR Watch does that"
-        ))));
-    }
-    if !limits.may_write(".", cwd) {
-        return Err(Some(Error::Refused(format!(
-            "{program} runs only in your own folder"
-        ))));
-    }
-    Ok(())
 }

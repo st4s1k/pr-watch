@@ -6,10 +6,11 @@
 use prw_core::clock::{self, DAY};
 use serde_json::{json, Value};
 
+use crate::chartwords::{self, Cycle};
 use crate::limits::{self, Limits};
 use crate::share::Span;
+use crate::words::UsageWords;
 use crate::zigzag::{self, Lines, Point, Start, Turn, Zig};
-use crate::{chartwords, words};
 
 /// The week's last hours, where the shares hold nothing.
 const FREE_HOURS: f64 = 12.0;
@@ -88,18 +89,18 @@ impl Week {
 
     /// The time of an x, as the page says it.
     fn time(&self, x: f64, now: i64) -> String {
-        words::at(self.at(x), now)
+        UsageWords::at(self.at(x), now)
     }
 
     /// The days as the row under the week names them: the week's start, then each midnight of this Mac.
     fn days(&self) -> Vec<Value> {
         let offset = clock::local_offset(self.start);
         let first = (self.start + offset).div_euclid(DAY);
-        let mut found = vec![json!({"x": 0.0, "label": words::weekday(first)})];
+        let mut found = vec![json!({"x": 0.0, "label": UsageWords::weekday(first)})];
         for n in 1..8 {
             let x = self.x(first * DAY - offset + n * DAY);
             if x < 100.0 {
-                found.push(json!({"x": round(x), "label": words::weekday(first + n)}));
+                found.push(json!({"x": round(x), "label": UsageWords::weekday(first + n)}));
             }
         }
         found
@@ -233,100 +234,100 @@ impl Drawn<'_> {
     }
 }
 
-/// The chart's two views, or None without a week budget, two points kept, or a week still ahead.
-pub fn build(facts: &Facts) -> Option<Value> {
-    let (limits, now, used) = (facts.limits, facts.now, facts.used);
-    let budget = limits.week?;
-    if facts.points.len() < 2 || facts.week_reset <= now {
-        return None;
-    }
-    let week = Week {
-        start: facts.week_reset - Span::Week.length(),
-        budget,
-        resume: limits.resume,
-        one: facts.one,
-        gap: limits
-            .gap
-            .filter(|gap| *gap > 0.0)
-            .unwrap_or_else(|| limits::default_gap(budget)),
-        free: 100.0 - FREE_HOURS * zigzag::HOUR,
-    };
-    let mut series: Vec<Point> = facts
-        .points
-        .iter()
-        .map(|(at, y)| (week.x(*at), *y))
-        .collect();
-    series.push((week.x(now), used));
-    let here = *series.last()?;
-    let fits = used + facts.running + facts.one <= week.line(here.0);
-    let rate = zigzag::usual_pace(&series);
-    let zig = rate.map(|rate| {
-        let held = facts.held || (used + facts.running > week.pause(here.0) && here.0 < week.free);
-        zigzag::zigzag(
-            &Start {
-                at: here,
-                rate,
-                held,
-                rides: !week.resume,
-            },
-            &Lines {
-                pause: &|x| week.pause(x),
-                go_on: &|x| week.go_on(x),
-                budget,
-                free_from: week.free,
-            },
-        )
-    });
-    let out = zig.as_ref().and_then(|zig| zig.out);
-    let caught = (used > week.line(here.0))
-        .then(|| {
-            week.curve(|x| week.line(x))
-                .into_iter()
-                .find(|(x, line)| *x > here.0 && *line >= used)
-        })
-        .flatten()
-        .map(|(x, _)| x)
-        .filter(|caught| out.is_none_or(|out| *caught <= out));
-    let said = zig
-        .as_ref()
-        .map(|zig| chartwords::cycle(zig, |x| week.time(x, now)));
-    let mut week_texts = Vec::new();
-    if let (Some(x), Some(rate), Some(said)) = (out, rate, &said) {
-        week_texts.push(chartwords::out(&week.time(x, now), rate, said));
-    }
-    let catch_mark = caught.map(|x| json!({"x": x, "y": used, "time": week.time(x, now)}));
-    if let Some(mark) = &catch_mark {
-        week_texts.push(chartwords::catch(mark["time"].as_str().unwrap_or("")));
-    }
-    let mut day_texts: Vec<String> = said
-        .iter()
-        .map(|said| chartwords::day(said, week.resume))
-        .collect();
-    if !week.resume {
-        day_texts.push(chartwords::room(fits, facts.one, facts.minutes));
-    }
-    let drawn = Drawn {
-        week: &week,
-        rings: zig
+impl Facts<'_> {
+    /// The chart's two views, or None without a week budget, two points kept, or a week still ahead.
+    pub fn chart(&self) -> Option<Value> {
+        let (limits, now, used) = (self.limits, self.now, self.used);
+        let budget = limits.week?;
+        if self.points.len() < 2 || self.week_reset <= now {
+            return None;
+        }
+        let week = Week {
+            start: self.week_reset - Span::Week.length(),
+            budget,
+            resume: limits.resume,
+            one: self.one,
+            gap: limits
+                .gap
+                .filter(|gap| *gap > 0.0)
+                .unwrap_or_else(|| limits::default_gap(budget)),
+            free: 100.0 - FREE_HOURS * zigzag::HOUR,
+        };
+        let mut series: Vec<Point> = self
+            .points
             .iter()
-            .flat_map(|zig| zig.turns.iter())
-            .map(|(turn, x)| match turn {
-                Turn::Pause => ("pause", *x, week.pause(*x)),
-                Turn::GoOn => ("go on", *x, week.go_on(*x)),
+            .map(|(at, y)| (week.x(*at), *y))
+            .collect();
+        series.push((week.x(now), used));
+        let here = *series.last()?;
+        let fits = used + self.running + self.one <= week.line(here.0);
+        let rate = zigzag::usual_pace(&series);
+        let zig = rate.map(|rate| {
+            let held =
+                self.held || (used + self.running > week.pause(here.0) && here.0 < week.free);
+            Zig::of(
+                &Start {
+                    at: here,
+                    rate,
+                    held,
+                    rides: !week.resume,
+                },
+                &Lines {
+                    pause: &|x| week.pause(x),
+                    go_on: &|x| week.go_on(x),
+                    budget,
+                    free_from: week.free,
+                },
+            )
+        });
+        let out = zig.as_ref().and_then(|zig| zig.out);
+        let caught = (used > week.line(here.0))
+            .then(|| {
+                week.curve(|x| week.line(x))
+                    .into_iter()
+                    .find(|(x, line)| *x > here.0 && *line >= used)
             })
-            .collect(),
-        out: out.map_or(Value::Null, |x| json!({"x": x, "time": week.time(x, now)})),
-        catch: catch_mark.unwrap_or(Value::Null),
-        series,
-        zig,
-    };
-    let offset = clock::local_offset(now);
-    let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
-    let window = (week.x(midnight).max(0.0), week.x(midnight + DAY).min(100.0));
-    Some(json!({
-        "week": drawn.view(Pick::Week, (0.0, 100.0), week.days(), &week_texts),
-        "day": drawn.view(Pick::Day, window, hours_of_day(), &day_texts),
-    }))
+            .flatten()
+            .map(|(x, _)| x)
+            .filter(|caught| out.is_none_or(|out| *caught <= out));
+        let said = zig
+            .as_ref()
+            .map(|zig| Cycle::of(zig, |x| week.time(x, now)));
+        let mut week_texts = Vec::new();
+        if let (Some(x), Some(rate), Some(said)) = (out, rate, &said) {
+            week_texts.push(said.out(&week.time(x, now), rate));
+        }
+        let catch_mark = caught.map(|x| json!({"x": x, "y": used, "time": week.time(x, now)}));
+        if let Some(mark) = &catch_mark {
+            week_texts.push(chartwords::catch(mark["time"].as_str().unwrap_or("")));
+        }
+        let mut day_texts: Vec<String> = said.iter().map(|said| said.day(week.resume)).collect();
+        if !week.resume {
+            day_texts.push(chartwords::room(fits, self.one, self.minutes));
+        }
+        let drawn = Drawn {
+            week: &week,
+            rings: zig
+                .iter()
+                .flat_map(|zig| zig.turns.iter())
+                .map(|(turn, x)| match turn {
+                    Turn::Pause => ("pause", *x, week.pause(*x)),
+                    Turn::GoOn => ("go on", *x, week.go_on(*x)),
+                })
+                .collect(),
+            out: out.map_or(Value::Null, |x| json!({"x": x, "time": week.time(x, now)})),
+            catch: catch_mark.unwrap_or(Value::Null),
+            series,
+            zig,
+        };
+        let offset = clock::local_offset(now);
+        let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
+        let window = (week.x(midnight).max(0.0), week.x(midnight + DAY).min(100.0));
+        Some(json!({
+            "week": drawn.view(Pick::Week, (0.0, 100.0), week.days(), &week_texts),
+            "day": drawn.view(Pick::Day, window, hours_of_day(), &day_texts),
+        }))
+    }
 }
 
 #[cfg(test)]

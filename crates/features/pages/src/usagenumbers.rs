@@ -24,12 +24,7 @@ impl UsageNumbers {
     fn answer(state_dir: &StateDir) -> Result<Value, Error> {
         let mut conn = store::open(&state_dir.db())?;
         let passes = prw_sessions::usage::SessionUsage::passes(&conn)?;
-        Ok(prw_usage::answer::answer(
-            &mut conn,
-            state_dir,
-            clock::now(),
-            &passes,
-        )?)
+        Ok(prw_usage::answer::Answer::new(&mut conn, state_dir, clock::now(), &passes).json()?)
     }
 
     async fn numbers(State(pages): State<Pages>) -> Response {

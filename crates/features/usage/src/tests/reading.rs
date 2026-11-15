@@ -14,19 +14,19 @@ fn last() -> Reading {
 
 #[test]
 fn an_estimate_grows_a_period_by_the_units_since_over_the_units_a_percent_costs() {
-    let found = estimate(&last(), 95_000, [Some(100.0), Some(100.0)], |since| {
+    let found = last().estimate(95_000, [Some(100.0), Some(100.0)], |since| {
         assert_eq!(since, 90_000);
         500.0
     });
     assert!(found.estimated);
     assert_eq!((found.week, found.window), (35.0, Some(15.0)));
-    let capped = estimate(&last(), 95_000, [Some(1.0), None], |_| 1000.0);
+    let capped = last().estimate(95_000, [Some(1.0), None], |_| 1000.0);
     assert_eq!((capped.week, capped.window), (100.0, Some(10.0)));
 }
 
 #[test]
 fn a_period_that_reset_since_starts_again_from_nothing() {
-    let found = estimate(&last(), 100_500, [Some(100.0), Some(100.0)], |since| {
+    let found = last().estimate(100_500, [Some(100.0), Some(100.0)], |since| {
         if since == 100_000 {
             200.0
         } else {
@@ -35,7 +35,7 @@ fn a_period_that_reset_since_starts_again_from_nothing() {
     });
     assert_eq!((found.window, found.window_reset), (Some(2.0), None));
     assert_eq!(found.week, 100.0);
-    let week_over = estimate(&last(), 1_000_500, [Some(100.0), None], |since| {
+    let week_over = last().estimate(1_000_500, [Some(100.0), None], |since| {
         assert_eq!(since, 1_000_000);
         300.0
     });
@@ -51,7 +51,7 @@ fn a_plan_with_no_window_grows_only_its_week() {
         kind: Some("ultra".into()),
         ..last()
     };
-    let found = estimate(&ultra, 95_000, [Some(100.0), Some(100.0)], |_| 500.0);
+    let found = ultra.estimate(95_000, [Some(100.0), Some(100.0)], |_| 500.0);
     assert_eq!(
         (found.week, found.window, found.window_reset),
         (35.0, None, None)

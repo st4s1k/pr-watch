@@ -30,14 +30,17 @@ fn number(value: &Value) -> Option<f64> {
     }
 }
 
-pub fn settings(usage: &Value) -> Limits {
-    Limits {
-        week: number(&usage["week"]),
-        window: number(&usage["window"]),
-        stop_week: number(&usage["stop_week"]),
-        stop_window: number(&usage["stop_window"]),
-        resume: usage["resume"] == Value::Bool(true),
-        gap: number(&usage["gap"]),
+impl Limits {
+    /// The limits of the settings' `usage` block.
+    pub fn of(usage: &Value) -> Limits {
+        Limits {
+            week: number(&usage["week"]),
+            window: number(&usage["window"]),
+            stop_week: number(&usage["stop_week"]),
+            stop_window: number(&usage["stop_window"]),
+            resume: usage["resume"] == Value::Bool(true),
+            gap: number(&usage["gap"]),
+        }
     }
 }
 

@@ -11,6 +11,19 @@ pub struct Allowed {
     pub says: &'static str,
 }
 
+impl Allowed {
+    /// Each way to run the word: `prw read pr`, or `prw ack` where it runs bare.
+    pub fn commands(&self) -> Vec<String> {
+        self.forms
+            .iter()
+            .map(|form| match *form {
+                "" => format!("prw {}", self.name),
+                form => format!("prw {} {form}", self.name),
+            })
+            .collect()
+    }
+}
+
 const fn word(name: Word, forms: &'static [&'static str], says: &'static str) -> Allowed {
     Allowed { name, forms, says }
 }

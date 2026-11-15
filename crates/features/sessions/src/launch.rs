@@ -378,7 +378,7 @@ impl<'a> Launcher<'a> {
             prw.display(),
             limits.to_string().replace('\'', "'\\''")
         );
-        let mut allow = prw_guard::permissions(options.words);
+        let mut allow = prw_guard::KindWords(options.words).permissions();
         allow.extend(["Read", "Write", "Edit", "Glob", "Grep"].map(String::from));
         // The repo's own build and test commands are many; the guard (above) checks every one of them, so the kinds that
         // build may run any Bash call that passes it.

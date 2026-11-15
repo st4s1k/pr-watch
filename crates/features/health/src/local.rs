@@ -1,4 +1,5 @@
 //! What can be told from the state folder: the config, its size, the last check, the sessions and the open errors.
+use prw_core::claudenet::{self, ClaudeNet};
 use prw_core::config::Settings;
 use std::fs;
 use std::path::Path;
@@ -11,20 +12,15 @@ use crate::problem::Problem;
 
 /// The state folder's size limit in MB (`state_limit_mb` in the config).
 const LIMIT_MB: u64 = 1024;
+const OTHER_FIX: &str = "Open Logs.";
 /// What the folder holds that is not PR Watch's to count: the clones.
 const NOT_COUNTED: [&str; 2] = ["checkouts", "hosts"];
-
-/// The config's own line, when it does not read.
-pub fn config(state_dir: &StateDir) -> Option<Problem> {
-    let file = state_dir.config();
-    let text = match fs::read_to_string(&file) {
-        Ok(text) => text,
-        Err(_) => return Some(Problem::new("config", "config.json is not there".into())),
-    };
-    serde_json::from_str::<serde_json::Value>(&text)
-        .err()
-        .map(|why| Problem::new("config", format!("config.json does not parse: {why}")))
-}
+/// A live session waits on PR Watch this long before it is a problem.
+const WAIT_MINUTES: i64 = 30;
+/// An error is a problem once it has failed this long since it was first seen ...
+const ERROR_MINUTES: i64 = 60;
+/// ... and was seen again within this long.
+const SEEN_MINUTES: i64 = 30;
 
 fn size(folder: &Path, skip: &[&str]) -> u64 {
     fs::read_dir(folder)
@@ -48,109 +44,141 @@ fn size(folder: &Path, skip: &[&str]) -> u64 {
         .sum()
 }
 
-pub fn folder(state_dir: &StateDir) -> Option<Problem> {
-    let limit = Settings::of(state_dir)
-        .setting("state_limit_mb")
-        .as_u64()
-        .unwrap_or(LIMIT_MB);
-    let used = size(state_dir, &NOT_COUNTED) / (1024 * 1024);
-    (used > limit).then(|| {
-        Problem::new(
-            "state",
-            format!("the state folder is {used} MB, over its limit of {limit} MB"),
-        )
-    })
+/// The probes of what the state folder itself tells.
+pub(crate) struct Local<'a> {
+    pub(crate) state_dir: &'a StateDir,
 }
 
-/// A step of the last check that failed.
-pub fn last_check(state_dir: &StateDir) -> Vec<Problem> {
-    let round = prw_loop::check_steps(state_dir);
-    round["steps"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|step| step["state"] == "failed")
-        .map(|step| {
-            let (name, said) = (
-                step["name"].as_str().unwrap_or("a step"),
-                step["summary"].as_str().unwrap_or(""),
-            );
+impl Local<'_> {
+    /// The config's own line, when it does not read.
+    pub(crate) fn config(&self) -> Option<Problem> {
+        let state_dir = self.state_dir;
+        let file = state_dir.config();
+        let text = match fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(_) => return Some(Problem::new("config", "config.json is not there".into())),
+        };
+        serde_json::from_str::<serde_json::Value>(&text)
+            .err()
+            .map(|why| Problem::new("config", format!("config.json does not parse: {why}")))
+    }
+
+    pub(crate) fn folder(&self) -> Option<Problem> {
+        let state_dir = self.state_dir;
+        let limit = Settings::of(state_dir)
+            .setting("state_limit_mb")
+            .as_u64()
+            .unwrap_or(LIMIT_MB);
+        let used = size(state_dir, &NOT_COUNTED) / (1024 * 1024);
+        (used > limit).then(|| {
             Problem::new(
-                &format!("check:{}", step["key"].as_str().unwrap_or("")),
-                format!("the last check failed at {name}: {said}"),
+                "state",
+                format!("the state folder is {used} MB, over its limit of {limit} MB"),
             )
         })
-        .collect()
-}
+    }
 
-pub fn sessions(state_dir: &StateDir) -> Vec<Problem> {
-    let Ok(conn) = store::open(&state_dir.db()) else {
-        return Vec::new();
-    };
-    prw_sessions::view::View::of(state_dir, &conn)
-        .sheet()
-        .unwrap_or_default()
-        .iter()
-        .filter(|one| one["rogue"] == true)
-        .map(|one| {
-            let id = one["id"].as_str().unwrap_or("");
-            Problem::new(
-                &format!("session:{id}"),
-                format!("session {id} runs and nothing of PR Watch owns it"),
-            )
-        })
-        .collect()
-}
+    /// A step of the last check that failed.
+    pub(crate) fn last_check(&self) -> Vec<Problem> {
+        let state_dir = self.state_dir;
+        let round = prw_loop::check_steps(state_dir);
+        round["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|step| step["state"] == "failed")
+            .map(|step| {
+                let (name, said) = (
+                    step["name"].as_str().unwrap_or("a step"),
+                    step["summary"].as_str().unwrap_or(""),
+                );
+                Problem::new(
+                    &format!("check:{}", step["key"].as_str().unwrap_or("")),
+                    format!("the last check failed at {name}: {said}"),
+                )
+            })
+            .collect()
+    }
 
-/// A live session waits on PR Watch this long before it is a problem.
-const WAIT_MINUTES: i64 = 30;
-/// An error is a problem once it has failed this long since it was first seen ...
-const ERROR_MINUTES: i64 = 60;
-/// ... and was seen again within this long.
-const SEEN_MINUTES: i64 = 30;
+    pub(crate) fn sessions(&self) -> Vec<Problem> {
+        let state_dir = self.state_dir;
+        let Ok(conn) = store::open(&state_dir.db()) else {
+            return Vec::new();
+        };
+        prw_sessions::view::View::of(state_dir, &conn)
+            .sheet()
+            .unwrap_or_default()
+            .iter()
+            .filter(|one| one["rogue"] == true)
+            .map(|one| {
+                let id = one["id"].as_str().unwrap_or("");
+                Problem::new(
+                    &format!("session:{id}"),
+                    format!("session {id} runs and nothing of PR Watch owns it"),
+                )
+            })
+            .collect()
+    }
 
-/// Each live session whose own line (`prw now`) waits on PR Watch for over 30 minutes.
-pub fn waits(state_dir: &StateDir) -> Vec<Problem> {
-    let Ok(conn) = store::open(&state_dir.db()) else {
-        return Vec::new();
-    };
-    let now = clock::now();
-    prw_sessions::record::Record::live(&conn)
-        .unwrap_or_default()
-        .iter()
-        .filter(|one| {
-            one.line.on.eq_ignore_ascii_case("pr watch") && now - one.line.at > WAIT_MINUTES * 60
-        })
-        .map(|one| {
-            Problem::new(
-                &format!("waits:{}", one.id),
-                format!("session {} waits for PR Watch", one.id),
-            )
-            .since(one.line.at, &one.line.waits)
-        })
-        .collect()
-}
+    /// Each live session whose own line (`prw now`) waits on PR Watch for over 30 minutes.
+    pub(crate) fn waits(&self) -> Vec<Problem> {
+        let state_dir = self.state_dir;
+        let Ok(conn) = store::open(&state_dir.db()) else {
+            return Vec::new();
+        };
+        let now = clock::now();
+        prw_sessions::record::Record::live(&conn)
+            .unwrap_or_default()
+            .iter()
+            .filter(|one| {
+                one.line.on.eq_ignore_ascii_case("pr watch")
+                    && now - one.line.at > WAIT_MINUTES * 60
+            })
+            .map(|one| {
+                Problem::new(
+                    &format!("waits:{}", one.id),
+                    format!("session {} waits for PR Watch", one.id),
+                )
+                .since(one.line.at, &one.line.waits)
+            })
+            .collect()
+    }
 
-/// Each open error above info that was first seen over an hour ago and seen in the last 30 minutes. The health
-/// check's own records are left out.
-pub fn errors(state_dir: &StateDir) -> Vec<Problem> {
-    let Ok(conn) = store::open(&state_dir.db()) else {
-        return Vec::new();
-    };
-    let now = clock::now();
-    let records: Vec<Record> = prw_errors::list(&conn, false).unwrap_or_default();
-    records
-        .iter()
-        .filter(|record| {
-            record.severity != "info"
-                && record.source != "health"
-                && record.recovered_at.is_none()
-                && now - record.first_seen > ERROR_MINUTES * 60
-                && now - record.last_seen <= SEEN_MINUTES * 60
+    /// Each open error above info that was first seen over an hour ago and seen in the last 30 minutes. The health
+    /// check's own records are left out.
+    pub(crate) fn errors(&self) -> Vec<Problem> {
+        let state_dir = self.state_dir;
+        let Ok(conn) = store::open(&state_dir.db()) else {
+            return Vec::new();
+        };
+        let now = clock::now();
+        let records: Vec<Record> = prw_errors::list(&conn, false).unwrap_or_default();
+        records
+            .iter()
+            .filter(|record| {
+                record.severity != "info"
+                    && record.source != "health"
+                    && record.recovered_at.is_none()
+                    && now - record.first_seen > ERROR_MINUTES * 60
+                    && now - record.last_seen <= SEEN_MINUTES * 60
+            })
+            .map(|record| {
+                Problem::new(&format!("error:{}", record.id), record.source.clone())
+                    .since(record.first_seen, &record.message)
+            })
+            .collect()
+    }
+
+    /// Is Claude Code logged in? The line of Health's tab; the asking (and the 10 minutes it is kept) is `claudenet`'s.
+    pub(crate) fn claude(&self) -> Option<Problem> {
+        ClaudeNet::new(self.state_dir).login_problem().map(|why| {
+            let problem = Problem::new("background", format!("Claude Code cannot be used: {why}"));
+            // A login fixes only a logout Claude itself reports; any other failure points to the log.
+            if claudenet::is_logged_out(&why) {
+                problem
+            } else {
+                problem.with_fix(OTHER_FIX)
+            }
         })
-        .map(|record| {
-            Problem::new(&format!("error:{}", record.id), record.source.clone())
-                .since(record.first_seen, &record.message)
-        })
-        .collect()
+    }
 }

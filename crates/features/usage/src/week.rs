@@ -12,44 +12,57 @@ use crate::units;
 const DAYS: i64 = 7;
 const NOT_KEPT: &str = "not kept";
 
-/// A line's kind and model, and each of its passes' units: None for one with no log.
-type Group<'a> = ((&'a str, &'static str), Vec<Option<f64>>);
+/// One line of the week: a kind and a model, and each of its passes' units: None for one with no log.
+pub struct Group<'a> {
+    kind: &'a str,
+    model: &'static str,
+    used: Vec<Option<f64>>,
+}
 
-/// The lines, in Settings' order of kinds, then by model: kind, label, model, passes, found, missed, units (a pass;
-/// null with no log) and share (% of all the lines' units; null with none). `logs`: Claude Code's (`units::all_logs`).
-pub fn lines(passes: &[Pass], logs: &[PathBuf], now: i64) -> Vec<Value> {
-    let since = now - DAYS * 86_400;
-    let mut groups: Vec<Group> = Vec::new();
-    for pass in passes.iter().filter(|pass| pass.began >= since) {
-        let log = units::log_in(logs, &pass.claude);
-        let model = log
-            .and_then(|log| units::models(log).first().copied())
-            .unwrap_or(NOT_KEPT);
-        let used = log.map(|log| units::since([log], pass.began));
-        let key = (kind_key(&pass.kind), model);
-        match groups.iter_mut().find(|(one, _)| *one == key) {
-            Some((_, uses)) => uses.push(used),
-            None => groups.push((key, vec![used])),
+impl<'a> Group<'a> {
+    /// The lines, in Settings' order of kinds, then by model: kind, label, model, passes, found, missed, units (a pass;
+    /// null with no log) and share (% of all the lines' units; null with none). `logs`: Claude Code's (`units::all_logs`).
+    pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64) -> Vec<Value> {
+        let since = now - DAYS * 86_400;
+        let mut groups: Vec<Group> = Vec::new();
+        for pass in passes.iter().filter(|pass| pass.began >= since) {
+            let log = units::log_in(logs, &pass.claude);
+            let model = log
+                .and_then(|log| units::models(log).first().copied())
+                .unwrap_or(NOT_KEPT);
+            let used = log.map(|log| units::since([log], pass.began));
+            let kind = kind_key(&pass.kind);
+            match groups
+                .iter_mut()
+                .find(|one| one.kind == kind && one.model == model)
+            {
+                Some(group) => group.used.push(used),
+                None => groups.push(Group {
+                    kind,
+                    model,
+                    used: vec![used],
+                }),
+            }
         }
-    }
-    groups.sort_by_key(|((kind, model), _)| (kind_place(kind), *model));
-    let total: f64 = groups
-        .iter()
-        .flat_map(|(_, uses)| uses.iter().flatten())
-        .sum();
-    groups
-        .into_iter()
-        .map(|((kind, model), uses)| {
-            let used: Vec<f64> = uses.iter().flatten().copied().collect();
-            let spent: f64 = used.iter().sum();
-            let units = (!used.is_empty()).then(|| (spent / used.len() as f64).round() as i64);
-            let share = (total > 0.0).then(|| (spent * 100.0 / total).round() as i64);
-            json!({
-                "kind": kind, "label": kind_label(kind), "model": model, "passes": uses.len(),
-                "found": null, "missed": null, "units": units, "share": share,
+        groups.sort_by_key(|group| (kind_place(group.kind), group.model));
+        let total: f64 = groups
+            .iter()
+            .flat_map(|group| group.used.iter().flatten())
+            .sum();
+        groups
+            .into_iter()
+            .map(|group| {
+                let used: Vec<f64> = group.used.iter().flatten().copied().collect();
+                let spent: f64 = used.iter().sum();
+                let units = (!used.is_empty()).then(|| (spent / used.len() as f64).round() as i64);
+                let share = (total > 0.0).then(|| (spent * 100.0 / total).round() as i64);
+                json!({
+                    "kind": group.kind, "label": kind_label(group.kind), "model": group.model,
+                    "passes": group.used.len(), "found": null, "missed": null, "units": units, "share": share,
+                })
             })
-        })
-        .collect()
+            .collect()
+    }
 }
 
 #[cfg(test)]

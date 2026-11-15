@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Stages popup reads clean in every theme
+
+- **Fixed** In a ticket's Stages popup, "Done" in the Now row was too faint in Light, Auto, GitHub Light and GitHub Auto. It now mixes in the text colour, as Building and Waiting do.
+
 ### push and rebase: one file per type
 
 - **Changed** Nothing changes for you, only the code of pushing and rebasing. Each file of `prw-push` and `prw-rebase` now holds one type, and its loose functions are that type's methods.

@@ -57,7 +57,7 @@ const mineGroups = (() => {
     finding: ["Finding", "Findings"], comment: ["Comment", "Comments"],
     change: ["Change handed to the session", "Changes handed to the session"],
   };
-  const SETTLED_BODIES = Object.assign({}, BODIES, {finding: (pr, i) => findingsUi.settled(pr, i.item)});
+  const SETTLED_BODIES = Object.assign({}, BODIES, {finding: (pr, i, v) => findingsUi.settled(pr, i.item, v)});
   function settled(pr, {view = ownerUi.view(), bodies = SETTLED_BODIES} = {}) {   // the Settled part's body; "" with nothing settled
     const done = mineItems.settled(pr), by = Object.fromEntries(Object.keys(SETTLED).map(kind => [kind, done.filter(i => i.kind === kind)]));
     const kinds = Object.keys(SETTLED).filter(kind => by[kind].length);

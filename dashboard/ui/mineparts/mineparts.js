@@ -4,13 +4,13 @@
 // reviewRow() is the Review row under the fold (card-redesign.md, round 10): "Review", the criteria's count that opens
 // the review (summary, criteria, what it fixed, the facts, "Settled · N"), What it did › (ui/cardsteps/) at the right;
 // the steps while it runs. The open items, the waits, the branch and the merge are the Not ready fold's rows
-// (ui/readyfold/). The page's esc, pushNext and reviewMineSaid.
+// (ui/readyfold/). The page's esc; a view gives said and next (mineCard.view()).
 const mineParts = (() => {
   const short = h => esc(String(h || "").slice(0, 7));
   const running = mineItems.running;
   const keyOf = pr => `${pr.repo}#${pr.number}`;
 
-  function reviewFacts(pr, s) {                         // {byline, hint}: the review's facts (HTML), what starts the next one
+  function reviewFacts(pr, s, v) {                         // {byline, hint}: the review's facts (HTML), what starts the next one
     const r = pr.review, b = pr.background;
     let byline = "", hint = "";
     if (running(pr) && b.asking) byline += " · may be waiting for your answer";
@@ -24,7 +24,7 @@ const mineParts = (() => {
       }
       if (r.carried) byline += r.carried.local ? " · reviewed before the push" : ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;
       const onGitHub = all.filter(f => !f.mark).every(f => f.where);   // only the PR's description or title: an edit there, no push
-      if (left || local) hint = `<span class="pushhint">${left ? pushNext(pr, onGitHub ? "an edit of the PR" : "a push") : "A push of what the review read locally needs no new review."}</span>`;
+      if (left || local) hint = `<span class="pushhint">${left ? v.next(pr, onGitHub ? "an edit of the PR" : "a push") : "A push of what the review read locally needs no new review."}</span>`;
     } else if (r) byline += (pr.changedSince ? ` · ${esc(pr.changedSince)} since the review of ${short(r.head)}`
       : pr.edited ? ` · title or description edited since the review of ${short(r.head)}` : ` · pushed since the review of ${short(r.head)}`)
       + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${pr.edited || pr.changedSince ? "it again" : short(pr.head)}` : "");
@@ -35,8 +35,8 @@ const mineParts = (() => {
   // too, unless link is false), what starts the next review above it; with no finished pass here, one muted line
   const doneOf = pr => running(pr) ? null : (pr.background || pr.past || {}).reviewed;   // the finished pass here
   const foundOf = pr => pr.review && pr.current ? stageLine.found((pr.review.findings || []).length) : null;   // the panel's summary
-  function reviewLine(pr, s, link = true) {
-    const r = pr.review, {byline, hint} = reviewFacts(pr, s), done = doneOf(pr);
+  function reviewLine(pr, s, link = true, v = mineCard.view()) {
+    const r = pr.review, {byline, hint} = reviewFacts(pr, s, v), done = doneOf(pr);
     const session = sessionLine.brief(pr, r && pr.current ? short(r.head) : "", !!done);
     const notes = [...session.notes, !tellingUi.note(pr) && hint].filter(Boolean);   // nobody claimed it: how to, under the sentence
     const facts = byline && `<span class="mfacts">${byline.replace(/^reviewed at /, "at ")}</span>`;
@@ -50,11 +50,11 @@ const mineParts = (() => {
   // The Review row: "Review", the criteria's count as the button that opens the review (the summary, the criteria, what
   // it fixed, the review's facts, Settled), What it did › at the right; the steps while it runs; why Review now did not
   // start above it
-  function reviewRow(pr, s) {
-    const key = keyOf(pr), said = reviewMineSaid[key], head = more => `<div class="mrrow"><span class="mrhead">Review</span>${more}</div>`;
+  function reviewRow(pr, s, v = mineCard.view()) {
+    const key = keyOf(pr), said = v.said[key], head = more => `<div class="mrrow"><span class="mrhead">Review</span>${more}</div>`;
     const refused = said ? `<div class="bgline refused"><span class="meta">${esc(said)}</span></div>` : "";
-    if (running(pr)) return `${refused}<div class="mreview">${head("")}${cardSteps.running(key, pr.background.progress)}${reviewLine(pr, s)}</div>`;
-    const inner = (pr.review ? findingsUi.review(pr) : "") + reviewLine(pr, s, false) + mineGroups.settled(pr), open = opened.has(key);
+    if (running(pr)) return `${refused}<div class="mreview">${head("")}${cardSteps.running(key, pr.background.progress)}${reviewLine(pr, s, true, v)}</div>`;
+    const inner = (pr.review ? findingsUi.review(pr) : "") + reviewLine(pr, s, false, v) + mineGroups.settled(pr, {view: v}), open = opened.has(key);
     return !inner ? refused : `${refused}<div class="mreview">${head(`<button class="mrtoggle" data-mrfold="${esc(key)}" aria-expanded="${open}">`
       + `<span class="mrac">${esc(criteriaUi.count(pr) || "Summary")}</span>${caretUi.html(open)}</button>${cardSteps.didLink(key, doneOf(pr), foundOf(pr))}`)}`
       + `<div class="mrbody"${open ? "" : " hidden"}>${inner}</div></div>`;

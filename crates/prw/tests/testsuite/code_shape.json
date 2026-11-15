@@ -177,13 +177,13 @@
   },
   "prw": {
     "collection_aliases": 0,
-    "context_first": 3,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 19,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 4
+    "tuple_args": 0
   },
   "push": {
     "collection_aliases": 1,

@@ -10,164 +10,187 @@ use prw_tickets::{Asked, Restart};
 
 use crate::app::App;
 
-fn session() -> String {
-    std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
-}
-
-/// Who runs `claim-ticket`: the Claude session that runs it, else the tool `PR_WATCH_BY` names, else a terminal.
-fn claimer() -> String {
-    let named = std::env::var("PR_WATCH_BY").unwrap_or_default();
-    [session(), named]
-        .into_iter()
-        .find(|who| !who.is_empty() && who != "pr-watch-ctl")
-        .unwrap_or_else(|| "a terminal".into())
-}
-
-/// Do one word of a ticket's own session. A call in a wrong shape says its line once the db is open, and a `step`
-/// or a `question` says it after its ticket is checked.
-pub fn run(app: &App, args: &Args, said: Parsed<Ticket>) -> Reply {
-    let (state_dir, registry) = (app.state_dir(), app.registry());
-    let mut conn = app.open()?;
-    let (me, now) = (session(), clock::now());
-    let said = said?;
-    // a ticket you are on stops its session before its next word
-    if let Some(line) = stops_on(&said).and_then(|key| prw_tickets::held(&conn, key)) {
-        return Err(Failure { code: 3, line });
-    }
-    // a ticket that left My tickets opens no PR
-    let still_here = |conn: &store::Connection, key: &str| {
-        prw_tickets::Left { state_dir }
-            .stop(conn, key)
-            .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
-    };
-    let line = match said {
-        Ticket::Claim(key) => {
-            prw_tickets::claim(state_dir, registry, &mut conn, (key, &claimer()), now)
-        }
-        Ticket::Unclaim(key) => prw_tickets::unclaim(state_dir, registry, &mut conn, key, now),
-        Ticket::Own { key, why } => {
-            prw_tickets::own(state_dir, registry, &mut conn, (key, &claimer(), why), now)
-        }
-        Ticket::Step { key, step } => {
-            if step == "pr" {
-                still_here(&conn, key)?;
-            }
-            prw_tickets::Words { session: &me, key }.step(registry, state_dir, &mut conn, step, now)
-        }
-        Ticket::PrStaged(key) => {
-            still_here(&conn, key)?;
-            let given = |name| args.flag(name).unwrap_or("");
-            let first = prw_tickets::FirstPr {
-                title: given("--title"),
-                message_file: given("--message-file"),
-                body_file: given("--body-file"),
-            };
-            prw_tickets::open_first_pr(state_dir, registry, &mut conn, (key, &me), &first, now)
-        }
-        Ticket::Ask(key) if args.has("--again") => {
-            if args.words().len() > 2 {
-                return Err(usage(ASK_USAGE));
-            }
-            let reply = args.flag("--again").unwrap_or("");
-            prw_tickets::Words { session: &me, key }.ask_again(registry, &mut conn, reply, now)
-        }
-        Ticket::Ask(key) => {
-            let asked = round_of(args).ok_or_else(|| usage(ASK_USAGE))?;
-            let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
-            let questions =
-                if questions.len() > 1 || asked.iter().any(|one| !one.recommended.is_empty()) {
-                    questions
-                } else {
-                    Vec::new()
-                };
-            prw_tickets::Words { session: &me, key }.ask(
-                registry,
-                &mut conn,
-                (&line, &questions),
-                now,
-            )
-        }
-        Ticket::Unask { key, why } => {
-            prw_tickets::Words { session: &me, key }.unask(registry, &mut conn, &why.join(" "), now)
-        }
-        Ticket::Question(key) => {
-            let given = ["--for", "--blocks", "--file", "--pr"].map(|name| (name, args.flag(name)));
-            prw_tickets::Words { session: &me, key }.question(&mut conn, &given, now)
-        }
-        Ticket::Decided { key, id, read } => {
-            prw_tickets::Words { session: &me, key }.decided(&mut conn, id, &read.join(" "))
-        }
-        Ticket::Repo { key, name } => {
-            prw_tickets::move_repo(state_dir, &mut conn, key, name, &Restart::Detached)
-        }
-        Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
-            &mut conn,
-            (
-                args.flag("--what").unwrap_or(""),
-                args.flag("--why").unwrap_or(""),
-            ),
-            now,
-        ),
-        Ticket::NeededDone { key, id } => {
-            // the ticket of the session that runs it speaks for its story
-            let own = || {
-                let kept = record::get(&conn, &me).ok().flatten();
-                kept.map(|own| own.key).unwrap_or_default()
-            };
-            let key = key.map_or_else(own, String::from);
-            prw_tickets::Words {
-                session: &me,
-                key: &key,
-            }
-            .ticket_needed_done(&mut conn, id, args.flag("--why").unwrap_or(""), now)
-        }
-        Ticket::Wrong { how, .. } => return Err(how),
-    };
-    line.map(|line| format!("{line}\n")).map_err(usage)
-}
-
-/// The ticket whose hold stops `said`: `step`, `ask` and `question` name one.
-fn stops_on<'a>(said: &Ticket<'a>) -> Option<&'a str> {
-    match said {
-        Ticket::Step { key, .. }
-        | Ticket::Ask(key)
-        | Ticket::Question(key)
-        | Ticket::Wrong { key, .. } => Some(key),
-        Ticket::Claim(_)
-        | Ticket::Unclaim(_)
-        | Ticket::Own { .. }
-        | Ticket::PrStaged(_)
-        | Ticket::Unask { .. }
-        | Ticket::Decided { .. }
-        | Ticket::Repo { .. }
-        | Ticket::Needed(_)
-        | Ticket::NeededDone { .. } => None,
-    }
-}
-
 const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | prw ask <KEY> --again \"<reply>\"";
 
-/// The questions of `prw ask <KEY> <words>`: a text starts a question, --recommended and --why set the question just
-/// before them. None for no question, or a flag with no question before it or no value.
-fn round_of(args: &Args) -> Option<Vec<Asked>> {
-    let mut asked: Vec<Asked> = args.words()[2..]
-        .iter()
-        .map(|text| Asked {
-            question: text.to_string(),
-            ..Asked::default()
-        })
-        .collect();
-    for name in ["--recommended", "--why"] {
-        for (before, value) in args.placed(name) {
-            // the words before the flag include `ask` and the key: the question just before it is one after those
-            let one = asked.get_mut(before.checked_sub(3)?)?;
-            let value = value?.to_string();
-            if name == "--recommended" {
-                one.recommended = value;
-            } else {
-                one.why = value;
+pub struct TicketWords<'a> {
+    pub(crate) app: &'a App,
+    pub(crate) args: &'a Args,
+}
+
+impl TicketWords<'_> {
+    fn session() -> String {
+        std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
+    }
+
+    /// Who runs `claim-ticket`: the Claude session that runs it, else the tool `PR_WATCH_BY` names, else a terminal.
+    fn claimer() -> String {
+        let named = std::env::var("PR_WATCH_BY").unwrap_or_default();
+        [Self::session(), named]
+            .into_iter()
+            .find(|who| !who.is_empty() && who != "pr-watch-ctl")
+            .unwrap_or_else(|| "a terminal".into())
+    }
+
+    /// Do one word of a ticket's own session. A call in a wrong shape says its line once the db is open, and a `step`
+    /// or a `question` says it after its ticket is checked.
+    pub fn run(&self, said: Parsed<Ticket>) -> Reply {
+        let args = self.args;
+        let (state_dir, registry) = (self.app.state_dir(), self.app.registry());
+        let mut conn = self.app.open()?;
+        let (me, now) = (Self::session(), clock::now());
+        let said = said?;
+        // a ticket you are on stops its session before its next word
+        if let Some(line) = Self::stops_on(&said).and_then(|key| prw_tickets::held(&conn, key)) {
+            return Err(Failure { code: 3, line });
+        }
+        // a ticket that left My tickets opens no PR
+        let still_here = |conn: &store::Connection, key: &str| {
+            prw_tickets::Left { state_dir }
+                .stop(conn, key)
+                .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
+        };
+        let line = match said {
+            Ticket::Claim(key) => {
+                prw_tickets::claim(state_dir, registry, &mut conn, (key, &Self::claimer()), now)
             }
+            Ticket::Unclaim(key) => prw_tickets::unclaim(state_dir, registry, &mut conn, key, now),
+            Ticket::Own { key, why } => prw_tickets::own(
+                state_dir,
+                registry,
+                &mut conn,
+                (key, &Self::claimer(), why),
+                now,
+            ),
+            Ticket::Step { key, step } => {
+                if step == "pr" {
+                    still_here(&conn, key)?;
+                }
+                prw_tickets::Words { session: &me, key }
+                    .step(registry, state_dir, &mut conn, step, now)
+            }
+            Ticket::PrStaged(key) => {
+                still_here(&conn, key)?;
+                let given = |name| args.flag(name).unwrap_or("");
+                let first = prw_tickets::FirstPr {
+                    title: given("--title"),
+                    message_file: given("--message-file"),
+                    body_file: given("--body-file"),
+                };
+                prw_tickets::open_first_pr(state_dir, registry, &mut conn, (key, &me), &first, now)
+            }
+            Ticket::Ask(key) if args.has("--again") => {
+                if args.words().len() > 2 {
+                    return Err(usage(ASK_USAGE));
+                }
+                let reply = args.flag("--again").unwrap_or("");
+                prw_tickets::Words { session: &me, key }.ask_again(registry, &mut conn, reply, now)
+            }
+            Ticket::Ask(key) => {
+                let asked = self.round_of().ok_or_else(|| usage(ASK_USAGE))?;
+                let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
+                let questions =
+                    if questions.len() > 1 || asked.iter().any(|one| !one.recommended.is_empty()) {
+                        questions
+                    } else {
+                        Vec::new()
+                    };
+                prw_tickets::Words { session: &me, key }.ask(
+                    registry,
+                    &mut conn,
+                    (&line, &questions),
+                    now,
+                )
+            }
+            Ticket::Unask { key, why } => prw_tickets::Words { session: &me, key }.unask(
+                registry,
+                &mut conn,
+                &why.join(" "),
+                now,
+            ),
+            Ticket::Question(key) => {
+                let given =
+                    ["--for", "--blocks", "--file", "--pr"].map(|name| (name, args.flag(name)));
+                prw_tickets::Words { session: &me, key }.question(&mut conn, &given, now)
+            }
+            Ticket::Decided { key, id, read } => {
+                prw_tickets::Words { session: &me, key }.decided(&mut conn, id, &read.join(" "))
+            }
+            Ticket::Repo { key, name } => {
+                prw_tickets::move_repo(state_dir, &mut conn, key, name, &Restart::Detached)
+            }
+            Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
+                &mut conn,
+                (
+                    args.flag("--what").unwrap_or(""),
+                    args.flag("--why").unwrap_or(""),
+                ),
+                now,
+            ),
+            Ticket::NeededDone { key, id } => {
+                // the ticket of the session that runs it speaks for its story
+                let own = || {
+                    let kept = record::get(&conn, &me).ok().flatten();
+                    kept.map(|own| own.key).unwrap_or_default()
+                };
+                let key = key.map_or_else(own, String::from);
+                prw_tickets::Words {
+                    session: &me,
+                    key: &key,
+                }
+                .ticket_needed_done(
+                    &mut conn,
+                    id,
+                    args.flag("--why").unwrap_or(""),
+                    now,
+                )
+            }
+            Ticket::Wrong { how, .. } => return Err(how),
+        };
+        line.map(|line| format!("{line}\n")).map_err(usage)
+    }
+
+    /// The ticket whose hold stops `said`: `step`, `ask` and `question` name one.
+    fn stops_on<'a>(said: &Ticket<'a>) -> Option<&'a str> {
+        match said {
+            Ticket::Step { key, .. }
+            | Ticket::Ask(key)
+            | Ticket::Question(key)
+            | Ticket::Wrong { key, .. } => Some(key),
+            Ticket::Claim(_)
+            | Ticket::Unclaim(_)
+            | Ticket::Own { .. }
+            | Ticket::PrStaged(_)
+            | Ticket::Unask { .. }
+            | Ticket::Decided { .. }
+            | Ticket::Repo { .. }
+            | Ticket::Needed(_)
+            | Ticket::NeededDone { .. } => None,
         }
     }
-    (!asked.is_empty()).then_some(asked)
+
+    /// The questions of `prw ask <KEY> <words>`: a text starts a question, --recommended and --why set the question just
+    /// before them. None for no question, or a flag with no question before it or no value.
+    fn round_of(&self) -> Option<Vec<Asked>> {
+        let args = self.args;
+        let mut asked: Vec<Asked> = args.words()[2..]
+            .iter()
+            .map(|text| Asked {
+                question: text.to_string(),
+                ..Asked::default()
+            })
+            .collect();
+        for name in ["--recommended", "--why"] {
+            for (before, value) in args.placed(name) {
+                // the words before the flag include `ask` and the key: the question just before it is one after those
+                let one = asked.get_mut(before.checked_sub(3)?)?;
+                let value = value?.to_string();
+                if name == "--recommended" {
+                    one.recommended = value;
+                } else {
+                    one.why = value;
+                }
+            }
+        }
+        (!asked.is_empty()).then_some(asked)
+    }
 }

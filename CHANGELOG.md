@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### prw: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw`, every file now holds a type. New types are `Words`,
+  `StateWords`, `FlowWords`, `Help`, `SettingsWords`, `InstallWords`, `PushWords`, `FixWords`, `PassWords`,
+  `ReviewWords`, `RebaseWords`, `MergeWords`, `UpdateWords`, `TicketWords`, `ErrorWords`, `ChatWords`,
+  `SessionsWords` and `Acts`. Their functions are methods.
+- **Changed** `cards`, `tickets` and `open_log` folded into `Words`, and `app/acts.rs` moved up a level as `Acts`.
+  `Seen` holds the events stream, and `WatchWords::of` opens the words of `prw watch`.
+- **Changed** Files without a type fall from 19 to 0 in `prw`. Functions with the context first fall from 3 to 0, and
+  functions with a tuple argument fall from 4 to 0.
+
 ### Cards and fix: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-cards` and `prw-fix`, every file now holds a type. New

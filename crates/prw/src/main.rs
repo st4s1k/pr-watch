@@ -1,8 +1,8 @@
 //! prw: PR Watch's own commands, one word each. This file only starts: the guard's hook and `libfile` answer at
 //! once; any other call is read with its state folder, the log starts, and the `App` built over that folder does it.
 //! Everything that touches the outside is in prw-core.
+mod acts;
 mod app;
-mod cards;
 mod chatwords;
 mod errorwords;
 mod fixwords;
@@ -18,7 +18,6 @@ mod reviewwords;
 mod sessions;
 mod settingswords;
 mod state;
-mod tickets;
 mod ticketwords;
 mod updatewords;
 mod watchwords;

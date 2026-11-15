@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use prw_jira::IssueXml;
 
 use crate::facts::Facts;
-use crate::words::{basename, is_key};
+use crate::words::Words;
 
 /// What a Jira XML export says of its ticket: the first item's own fields.
 #[derive(Clone, Default)]
@@ -55,7 +55,7 @@ impl Tickets {
             files
                 .entry(dir.to_path_buf())
                 .or_default()
-                .push(basename(&path));
+                .push(Words::basename(&path));
             for above in dir
                 .ancestors()
                 .skip(1)
@@ -84,7 +84,7 @@ impl Tickets {
     fn walk(dir: &Path, kids: &mut BTreeMap<PathBuf, Vec<PathBuf>>, order: &mut Vec<PathBuf>) {
         order.push(dir.to_path_buf());
         let mut below = kids.remove(dir).unwrap_or_default();
-        below.sort_by_key(|k| basename(k));
+        below.sort_by_key(|k| Words::basename(k));
         for kid in below {
             Self::walk(&kid, kids, order);
         }
@@ -125,7 +125,7 @@ impl Tickets {
         for dir in &self.order {
             for file in self.files.get(dir).into_iter().flatten() {
                 let key = file.strip_suffix(".xml").unwrap_or("");
-                if !key.is_empty() && is_key(key) && !out.contains_key(key) {
+                if !key.is_empty() && Words::is_key(key) && !out.contains_key(key) {
                     out.insert(key.to_string(), self.story_of(dir));
                 }
             }

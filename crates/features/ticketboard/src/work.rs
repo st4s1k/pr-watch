@@ -3,7 +3,7 @@
 //! Acceptance. Pure.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::words::{code_len, first_clause, first_key, key_len, keys_in, plain, trim_chars};
+use crate::words::Words;
 
 #[derive(Clone)]
 pub struct Bullet {
@@ -280,7 +280,7 @@ fn utf16_before(text: &str, at: usize) -> usize {
 fn starred_key(text: &str) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
     let at = chars.iter().position(|c| *c != '*').unwrap_or(chars.len());
-    key_len(&chars, at).map(|len| chars[at..at + len].iter().collect())
+    Words::key_len(&chars, at).map(|len| chars[at..at + len].iter().collect())
 }
 
 /// The key of a build-order line: "2. **ABC-2** next".
@@ -332,13 +332,13 @@ fn heading(line: &str) -> Option<[String; 3]> {
     if key_at == 0 {
         return None;
     }
-    let key_len = key_len(&chars, key_at)?;
+    let key_len = Words::key_len(&chars, key_at)?;
     let dash = skip_space(&chars, key_at + key_len);
     if !matches!(chars.get(dash), Some('—' | '–' | '-')) {
         return None;
     }
     let at = skip_space(&chars, dash + 1);
-    let code = code_len(&chars, at).filter(|len| chars.get(at + len) == Some(&':'));
+    let code = Words::code_len(&chars, at).filter(|len| chars.get(at + len) == Some(&':'));
     let key = chars[key_at..key_at + key_len].iter().collect();
     Some(match code {
         Some(len) => [
@@ -525,10 +525,13 @@ impl Work {
         let mut said = BTreeMap::new();
         if let Some(block) = Self::section(secs, "blocker").filter(|b| !has_none(&b.name)) {
             let name = block.name.as_str();
-            let heading_rest = plain(strip_blockers(name));
+            let heading_rest = Words::plain(strip_blockers(name));
             let items = Self::bullets(&block.lines);
-            let first = items.first().map(|b| plain(&b.full)).unwrap_or_default();
-            for key in keys_in(name) {
+            let first = items
+                .first()
+                .map(|b| Words::plain(&b.full))
+                .unwrap_or_default();
+            for key in Words::keys_in(name) {
                 said.insert(
                     key.clone(),
                     if first.is_empty() {
@@ -541,18 +544,22 @@ impl Work {
             }
             for item in &items {
                 if let Some((at, key)) =
-                    first_key(&item.text).filter(|(at, _)| utf16_before(&item.text, *at) < 4)
+                    Words::first_key(&item.text).filter(|(at, _)| utf16_before(&item.text, *at) < 4)
                 {
-                    said.entry(key.clone()).or_insert_with(|| plain(&item.full));
+                    said.entry(key.clone())
+                        .or_insert_with(|| Words::plain(&item.full));
                     let after: String = item.text.chars().skip(at + key.chars().count()).collect();
-                    why.entry(key)
-                        .or_insert_with(|| trim_chars(&first_clause(&after), " *:—-"));
+                    why.entry(key).or_insert_with(|| {
+                        Words::trim_chars(&Words::first_clause(&after), " *:—-")
+                    });
                 }
             }
         }
         for sub in Self::subsections(Self::body(secs, "todo")) {
-            if let (Some(key), Some(on)) = (keys_in(&sub.name).first(), blocked_on(&sub.name)) {
-                why.insert(key.clone(), plain(&on));
+            if let (Some(key), Some(on)) =
+                (Words::keys_in(&sub.name).first(), blocked_on(&sub.name))
+            {
+                why.insert(key.clone(), Words::plain(&on));
             }
         }
         let keys: Vec<String> = why.keys().cloned().collect();
@@ -563,7 +570,7 @@ impl Work {
         let mut rows = Vec::new();
         for row in Self::table(Self::body(secs, "acceptance"), "ac") {
             let get = |name: &str| row.get(name).cloned().unwrap_or_default();
-            let cell = plain(&get("ac"));
+            let cell = Words::plain(&get("ac"));
             let digits: String = cell
                 .chars()
                 .skip_while(|c| !c.is_ascii_digit())
@@ -574,7 +581,7 @@ impl Work {
                 continue;
             }
             let proven = get("proven by");
-            let said = plain(&proven);
+            let said = Words::plain(&proven);
             let ignored = proven
                 .trim_start_matches(|c: char| !is_word(c))
                 .to_ascii_lowercase()
@@ -586,8 +593,11 @@ impl Work {
                     digits.parse().unwrap_or(0)
                 },
                 nfr: nfr.unwrap_or_default(),
-                what: plain(&get("what")),
-                story: keys_in(&get("in")).into_iter().next().unwrap_or_default(),
+                what: Words::plain(&get("what")),
+                story: Words::keys_in(&get("in"))
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default(),
                 tests: tests_of(&proven),
                 ignored: if ignored { said.clone() } else { String::new() },
                 other: if said.is_empty() || said == "—" || said == "-" {
@@ -639,7 +649,7 @@ impl Work {
         let mut todo = BTreeMap::new();
         let mut todo_blocks: BTreeMap<String, Vec<TodoBlock>> = BTreeMap::new();
         for sub in Self::subsections(Self::body(&secs, "todo")) {
-            let Some(key) = keys_in(&sub.name).into_iter().next() else {
+            let Some(key) = Words::keys_in(&sub.name).into_iter().next() else {
                 continue;
             };
             let (items, rest): (Vec<Bullet>, Vec<Bullet>) = Self::bullets(&sub.lines)
@@ -664,9 +674,9 @@ impl Work {
         Work {
             key,
             code,
-            title: plain(&title),
+            title: Words::plain(&title),
             kind: if meta.contains('·') {
-                plain(meta.split('·').next().unwrap_or("")).to_lowercase()
+                Words::plain(meta.split('·').next().unwrap_or("")).to_lowercase()
             } else {
                 String::new()
             },

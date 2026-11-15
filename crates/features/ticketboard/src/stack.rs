@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::facts::Facts;
 use crate::subtask::Subtask;
-use crate::words::{basename, keys_in};
+use crate::words::Words;
 
 const DEFAULT_BRANCHES: [&str; 3] = ["main", "master", "develop"];
 /// A chain longer than this is a loop in the bases.
@@ -64,7 +64,10 @@ impl Reader<'_> {
             })
             .map(|p| (p.number, p.url, p.base))
         });
-        let key = keys_in(branch).into_iter().next().unwrap_or_default();
+        let key = Words::keys_in(branch)
+            .into_iter()
+            .next()
+            .unwrap_or_default();
         let sub = self
             .rows
             .get(&(repo, key.as_str()))
@@ -145,7 +148,7 @@ pub fn stack(facts: &dyn Facts, subs: &[Subtask]) -> Vec<Chain> {
                 path[0].base.clone()
             };
             chains.push((
-                s.repo.as_deref().map_or(String::new(), basename),
+                s.repo.as_deref().map_or(String::new(), Words::basename),
                 base,
                 path,
             ));

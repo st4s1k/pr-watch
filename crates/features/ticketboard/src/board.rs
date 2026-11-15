@@ -13,7 +13,7 @@ use crate::locate::Story;
 use crate::model::{StepState, Tone};
 use crate::stack::{stack, Chain};
 use crate::subtask::{Job, Part, Subtask};
-use crate::words::{basename, keys_in, plain, repo_alias, short, where_repos, CLOSED, STEPS};
+use crate::words::{Words, CLOSED, STEPS};
 use crate::work::TodoBlock;
 
 /// Subtasks are read this many at a time.
@@ -148,7 +148,10 @@ fn says(heading: &str, name: &str) -> bool {
 /// architecture and platform hid behind a 100% bar).
 fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
     let work = at.work.as_ref();
-    let current_key = keys_in(&at.head).into_iter().next().unwrap_or_default();
+    let current_key = Words::keys_in(&at.head)
+        .into_iter()
+        .next()
+        .unwrap_or_default();
     let in_progress: BTreeSet<&str> = work.map_or_else(BTreeSet::new, |w| {
         w.progress.keys().map(String::as_str).collect()
     });
@@ -170,10 +173,10 @@ fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
             .map(|x| x.summary.clone())
             .unwrap_or_default();
         let named = titled.unwrap_or(summary);
-        let title = plain(without_tag(&named));
+        let title = Words::plain(without_tag(&named));
         // One row per repo the Where cell names, home first; a later name that is no repo is a word of the note
         let mut parts: Vec<(String, Option<PathBuf>, String)> = Vec::new();
-        let mut names = where_repos(&cell("where"));
+        let mut names = Words::where_repos(&cell("where"));
         if names.is_empty() {
             names.push(String::new());
         }
@@ -199,7 +202,7 @@ fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
             }
         }
         for repo in elsewhere.get(k).into_iter().flatten() {
-            let alias = repo_alias(&at.service, &basename(repo));
+            let alias = Words::repo_alias(&at.service, &Words::basename(repo));
             if parts.iter().all(|q| q.1.as_ref() != Some(repo)) {
                 parts.push((alias.clone(), Some(repo.clone()), alias));
             }
@@ -382,7 +385,7 @@ impl Board {
         let story_title = work
             .map(|w| w.title.clone())
             .filter(|t| !t.is_empty())
-            .unwrap_or_else(|| plain(without_code(&sx.summary)));
+            .unwrap_or_else(|| Words::plain(without_code(&sx.summary)));
         let story_kind = work
             .map(|w| w.kind.clone())
             .filter(|k| !k.is_empty())
@@ -405,7 +408,7 @@ impl Board {
                         } else {
                             String::new()
                         };
-                        format!("{}{part} {}", short(&s.key), s.brief)
+                        format!("{}{part} {}", Words::short(&s.key), s.brief)
                     }),
             )
             .collect::<Vec<_>>()

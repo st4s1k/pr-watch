@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::ci::check_of;
-use crate::says::pr_says;
+use crate::says::Says;
 
 /// A name in a folder, and whether it is a folder.
 pub struct Entry {
@@ -200,7 +200,7 @@ impl Review {
             changes: count(state("CHANGES_REQUESTED")),
             threads: count(threads.len()),
             comments: count(threads.iter().filter(|t| last(t) != me).count()),
-            said: pr_says(p),
+            said: Says::of(p).all(),
         }
     }
 }

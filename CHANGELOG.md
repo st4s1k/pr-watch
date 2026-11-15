@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### newticket and ticketboard: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-newticket` and `prw-ticketboard`, every file now holds a
+  type. Their functions are methods.
+- **Changed** `prw-newticket` has `ChatCard`, `Draft`, `Plan`, `Press`, `NewTicketApi` and `DraftWords`. `Create` and
+  `Update` share `Press`. `Draft::changed_line` writes the Changed line of the chat's draft.
+- **Changed** `prw-ticketboard` has `Says` and `Words`. `Says::of(pull).all()` replaces `pr_says`.
+- **Changed** Files without a type fall to 0 in both crates. In `prw-newticket`, functions with the context first and
+  functions that take a tuple fall to 0 too.
+
 ### The questions for others read clean in every theme
 
 - **Fixed** In Questions for others, the links in an open question were too faint in GitHub Light, GitHub Dark and Steampunk. The open card no longer adds a second shade under them.

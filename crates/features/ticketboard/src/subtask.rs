@@ -7,7 +7,7 @@ use crate::ci::{pr_status, severity, with_number, Ci, CiState};
 use crate::facts::{Check, Facts, GhPr, PrSay, Review, Run};
 use crate::linked::{followed, host_repo, pr_state, Deploy};
 use crate::model::{Step, StepState, Tone};
-use crate::words::{basename, branch_stem, first_clause, has_word, key_of, plain, STEPS};
+use crate::words::{Words, STEPS};
 use crate::work::{Bullet, TodoBlock, Work};
 
 /// A subtask's row in one repo of several: `id` is its key, or key@repo for the rows after the first.
@@ -109,21 +109,21 @@ pub fn kind(text: &str) -> &'static str {
             && t[at + 3..].starts_with(|c: char| c.is_ascii_digit())
     });
     if t.contains("reactor")
-        || has_word(&t, "verify", false)
+        || Words::has_word(&t, "verify", false)
         || t.contains("build success")
         || t.contains("checkstyle")
     {
         "verify"
-    } else if has_word(&t, "stage", true)
-        || has_word(&t, "staged", true)
+    } else if Words::has_word(&t, "stage", true)
+        || Words::has_word(&t, "staged", true)
         || t.contains("hand over")
         || t.contains("pr text")
-        || has_word(&t, "push", true)
-        || has_word(&t, "commit", true)
+        || Words::has_word(&t, "push", true)
+        || Words::has_word(&t, "commit", true)
     {
         "hand"
-    } else if has_word(&t, "test", true)
-        || has_word(&t, "tests", true)
+    } else if Words::has_word(&t, "test", true)
+        || Words::has_word(&t, "tests", true)
         || after_ac
         || t.contains("it helper")
         || t.contains("undo check")
@@ -243,11 +243,11 @@ fn full_run(notes: &str) -> Option<&str> {
 /// What the notes say about the tests: the full run's count, else the module tests' line.
 pub fn tests_fact(notes: &str) -> String {
     if let Some(found) = full_run(notes) {
-        return plain(found);
+        return Words::plain(found);
     }
     notes
         .find("module tests green:")
-        .map(|at| plain(notes[at..].split('\n').next().unwrap_or_default()))
+        .map(|at| Words::plain(notes[at..].split('\n').next().unwrap_or_default()))
         .map_or(String::new(), |line| line.chars().take(60).collect())
 }
 
@@ -356,13 +356,13 @@ impl Subtask {
         // of each stem, open or merged; a closed one that never merged is left out.
         let ours: Vec<String> = names
             .iter()
-            .filter(|n| !key_of(n, &[key.to_string()]).is_empty())
+            .filter(|n| !Words::key_of(n, &[key.to_string()]).is_empty())
             .cloned()
             .collect();
         let own_stem = format!("feature/{key}");
         let side_stems: BTreeSet<String> = ours
             .iter()
-            .map(|n| branch_stem(n, key))
+            .map(|n| Words::branch_stem(n, key))
             .filter(|s| *s != own_stem)
             .collect();
         let stems: Vec<String> = std::iter::once(own_stem.clone())
@@ -484,7 +484,7 @@ impl Subtask {
                 number: p.number,
                 url: p.url.clone(),
                 state: p.state.clone(),
-                title: plain(without_key_tag(&p.title)),
+                title: Words::plain(without_key_tag(&p.title)),
                 follow: pr.is_none_or(|main| main.number != p.number),
                 ci: ci.as_ref().map_or(String::new(), |c| c.text.clone()),
                 ci_state: ci.as_ref().map_or("", |c| c.state.word()).into(),
@@ -579,7 +579,7 @@ impl Subtask {
             "no branch yet".into()
         };
         said[CODE] = if let (Some(r), false) = (repo, job.place.is_empty()) {
-            format!("in {}", basename(r))
+            format!("in {}", Words::basename(r))
         } else if drafted && pr.is_none() {
             format!("drafted in draft-{key}/")
         } else if !items.is_empty() {
@@ -713,7 +713,7 @@ impl Subtask {
                 .iter()
                 .chain(&acs)
                 .find(|i| i.boxed != Some(true))
-                .map_or(String::new(), |i| first_clause(&i.text));
+                .map_or(String::new(), |i| Words::first_clause(&i.text));
         }
         let blocker = blocker_of
             .and_then(|b| b.said.get(key))
@@ -721,7 +721,7 @@ impl Subtask {
             .unwrap_or_default();
         if blocked && (next.is_empty() || sees_blocker(&next)) {
             // "see Blocker" says nothing on its own: the blocker's plan, else its first sentence
-            next = first_clause(plan_of(&blocker).unwrap_or(&blocker));
+            next = Words::first_clause(plan_of(&blocker).unwrap_or(&blocker));
         }
         let shown = live.or(pr);
         Subtask {

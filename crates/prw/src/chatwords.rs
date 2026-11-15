@@ -59,19 +59,18 @@ impl ChatWords<'_> {
         CardWords::new(self.app.state_dir(), &me, clock::now()).run(
             &mut self.app.open()?,
             said,
-            prw_newticket::card::of,
+            prw_newticket::card::ChatCard::of,
         )
     }
 
     /// `prw ticket-draft <chat> set|body|edit|needs|like|show ...`
     pub fn ticket_draft(&self, said: Parsed<TicketDraft>) -> Reply {
-        prw_newticket::words::run(
+        prw_newticket::words::DraftWords::new(
             self.app.state_dir(),
             &mut self.app.open()?,
-            said,
-            &Self::session(),
             clock::now(),
         )
+        .run(said, &Self::session())
     }
 
     /// The usage of `prw read` for the calling session's kind: only the reads its kind may run, so the line never points a

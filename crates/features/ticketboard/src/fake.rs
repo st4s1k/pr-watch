@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::facts::{text, Check, Entry, Facts, GhPr, PrSay, Review, Run};
-use crate::words::{basename, key_of};
+use crate::words::Words;
 
 pub const ROOT: &str = "/fixture";
 pub const TICKETS: &str = "/fixture/tickets";
@@ -109,7 +109,7 @@ impl Fake {
 
     /// The PRs asked for in `repo`: its own, else the shared ones.
     fn prs_in(&self, repo: &Path) -> Value {
-        let own = &self.facts["repo_prs"][basename(repo)];
+        let own = &self.facts["repo_prs"][Words::basename(repo)];
         match own.is_null() {
             true => self.facts["prs"].clone(),
             false => own.clone(),
@@ -183,7 +183,7 @@ impl Facts for Fake {
     }
 
     fn head(&self, repo: &Path) -> String {
-        match self.facts["repo"].as_str() == Some(&basename(repo)) {
+        match self.facts["repo"].as_str() == Some(&Words::basename(repo)) {
             true => self.facts["head"].as_str().unwrap_or("").to_string(),
             false => String::new(),
         }
@@ -194,7 +194,7 @@ impl Facts for Fake {
     }
 
     fn branches(&self, repo: &Path) -> Vec<String> {
-        self.facts["refs"][basename(repo)]
+        self.facts["refs"][Words::basename(repo)]
             .as_array()
             .into_iter()
             .flatten()
@@ -204,7 +204,7 @@ impl Facts for Fake {
     }
 
     fn default_branch(&self, repo: &Path) -> String {
-        self.facts["default_branch"][basename(repo)]
+        self.facts["default_branch"][Words::basename(repo)]
             .as_str()
             .unwrap_or("main")
             .to_string()
@@ -261,12 +261,12 @@ impl Facts for Fake {
     }
 
     fn key_branches(&self, repo: &Path, keys: &[String]) -> Vec<String> {
-        let refs = self.facts["refs"][basename(repo)].as_array();
+        let refs = self.facts["refs"][Words::basename(repo)].as_array();
         let mut found: Vec<String> = refs
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .filter(|n| !key_of(n, keys).is_empty())
+            .filter(|n| !Words::key_of(n, keys).is_empty())
             .map(String::from)
             .collect();
         found.sort();
@@ -314,7 +314,7 @@ impl Facts for Fake {
         let name = path.to_string_lossy();
         self.files.contains_key(name.as_ref())
             || self.list(path).is_some()
-            || !self.facts["refs"][basename(path)].is_null()
+            || !self.facts["refs"][Words::basename(path)].is_null()
             || !self.facts["git"][name.as_ref()].is_null()
     }
 

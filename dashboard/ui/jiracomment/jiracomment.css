@@ -12,7 +12,7 @@
   .cmt { color: var(--muted); text-decoration: none; margin-left: auto; white-space: nowrap; }
   .cmt:hover { color: var(--text); text-decoration: underline; }
   .cmt .tgo { font-size: var(--size-tiny); color: var(--blue); }
-  .cmx { font-size: var(--size-body); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+  .cmx { --fold-lines: 8; font-size: var(--size-body); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
   .cmx p { margin: 0 0 6px; }
   .cmx p:last-child { margin-bottom: 0; }
   .cmx .cmplain { white-space: pre-wrap; }
@@ -32,8 +32,6 @@
   .cmx table { border-collapse: collapse; margin: 4px 0 6px; font-size: var(--size-small); }
   .cmx th, .cmx td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; }
   .cmx th { color: var(--muted); font-weight: 600; }
-  .cmx.long { max-height: calc(8 * 1.5em); overflow: hidden;
-    -webkit-mask: linear-gradient(to bottom, black 70%, transparent); mask: linear-gradient(to bottom, black 70%, transparent); }
   .cmall { padding: 2px 0; font-size: var(--size-small); }
   @container (max-width: 760px) {
     .cm { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }

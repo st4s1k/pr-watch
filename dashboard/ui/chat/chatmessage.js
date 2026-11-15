@@ -1,6 +1,6 @@
 // ---------- chatmessage: one message of a chat's thread, by who wrote it and its kind ----------
 // You and the session: a bubble (yours at the right, the session's at the left, no mark and no name: the chat's head
-// says who), the text (chattext.js) and the time inside at its bottom right; past 12 lines it folds ("Show all ›").
+// says who), the text (chattext.js) and the time inside at its bottom right; past 12 lines of source it folds (ui/fold/'s box, "Show all ›") when its drawn lines are cut.
 // The session's say and ask have "Read in <sources>" as the bubble's last line and, pointed at, Copy and Quote on its
 // top edge; a right click or a long press opens the menu (chatmenu.js). An ask has the amber edge and, while it is the last message,
 // "Waits for you" before the time. The time is drawn on the bubble's corner; a hidden spacer of its words ends the last
@@ -11,7 +11,7 @@
 // with a button (Start the session and send). Any other kind is the use's: a bubble with its label, title and the
 // buttons its spec lists. The look: mockups/chat-compact (extra.css .mk5f, .mk6-*).
 const chatMessage = (() => {
-  const {html, useState, useEffect} = htmPreact;
+  const {html, useState, useEffect, useRef} = htmPreact;
   const FOLD = 12;                                      // lines: an answer past this folds
   const RUN = 5 * 60e3;                                 // ms: messages of one sender closer than this sit together
   const clock = at => new Date(at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hour12: false});
@@ -23,9 +23,12 @@ const chatMessage = (() => {
     ? html`<a href=${to} target="_blank" rel="noopener">${label}</a>` : html`<span>${label}</span>`;
 
   const Text = ({text, words}) => {                      // words: the time's words, when the spacer ends this text
-    const [open, setOpen] = useState(false);
-    const long = String(text || "").split("\n").length > FOLD;
-    return html`<div class=${"cht-text" + (long && !open ? " folded" : "")} dangerouslySetInnerHTML=${{__html: chatText.html(text, words && !long ? spacer(words) : "")}}></div>
+    const box = useRef(null);
+    const [open, setOpen] = useState(false), [over, setOver] = useState(null);   // over: measured folded, null until it is on the page
+    const lines = String(text || "").split("\n").length > FOLD;
+    useEffect(() => { const el = box.current; if (lines && el) setOver(el.scrollHeight > el.clientHeight + 1); }, [text]);
+    const long = lines && over !== false;                // lines the text draws may be fewer than its source's: only a cut one folds
+    return html`<div class=${"cht-text" + (long && !open ? " fold" : "")} data-fold="" ref=${box} dangerouslySetInnerHTML=${{__html: chatText.html(text, words && !long ? spacer(words) : "")}}></div>
       ${long && html`<div class="cht-more"><button class="cht-link" onClick=${() => setOpen(!open)}>${open ? "Show less" : "Show all ›"}</button>${words ? html`<${Spacer} words=${words}/>` : ""}</div>`}`;
   };
   const Sources = ({sources, words}) => html`<span class="cht-src">Read in ${sources.map((one, i) =>

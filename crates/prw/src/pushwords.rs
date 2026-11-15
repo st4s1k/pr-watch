@@ -6,8 +6,11 @@ use prw_core::github::Edit;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
+use prw_push::checkout::{Checkout, Press};
+use prw_push::fixes::Staged;
+use prw_push::note::PushNote;
 use prw_push::predit::Ask;
-use prw_push::{checkout, fixes, note};
+use prw_push::reply::ReplyDraft;
 use serde_json::json;
 
 use crate::app::App;
@@ -30,30 +33,31 @@ impl PushWords<'_> {
     pub fn checkout(&self, pr: Parsed<PrKey>) -> Reply {
         let mut conn = self.app.open()?;
         let ctx = self.app.ctx(&mut conn);
-        let folder = checkout::run(&ctx, self.app.state_dir(), &pr?)?;
+        let folder = Checkout::run(&ctx, self.app.state_dir(), &pr?)?;
         Ok(format!("{}\n", folder.display()))
     }
 
     /// `prw checkout-keep` and `prw checkout-throw`: the unsaved changes of a PR's checkout that no session works in.
-    pub fn checkout_press(&self, pr: Parsed<PrKey>, how: checkout::Press) -> Reply {
+    pub fn checkout_press(&self, pr: Parsed<PrKey>, how: Press) -> Reply {
         let mut conn = self.app.open()?;
         let ctx = self.app.ctx(&mut conn);
-        let folder = checkout::press(&ctx, self.app.state_dir(), &pr?, how)?;
+        let folder = Checkout::press(&ctx, self.app.state_dir(), &pr?, how)?;
         Ok(format!("{}\n", folder.display()))
     }
 
     pub fn fixes_staged(&self, pr: Parsed<PrKey>) -> Reply {
         let args = self.args;
-        let note = args.flag("--note").map(note::read).transpose()?;
+        let note = args.flag("--note").map(PushNote::read).transpose()?;
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
         let pr = pr?;
-        let staged = fixes::run(
+        let staged = Staged::run(
             &mut ctx,
             state_dir,
             &pr,
-            (args.flag("--folder"), note.as_deref()),
+            args.flag("--folder"),
+            note.as_deref(),
             prw_reviews::Rules::private_review_on(state_dir, pr.repo()),
         )?;
         Ok(if args.json() {
@@ -130,7 +134,7 @@ impl PushWords<'_> {
         }
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
-        prw_push::reply::discard(&mut ctx, &pr?, id)
+        ReplyDraft::discard(&mut ctx, &pr?, id)
     }
 
     pub fn switch(&self, key: &str, name: &str, value: &str) -> Reply {

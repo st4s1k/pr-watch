@@ -1565,7 +1565,6 @@ mod push_moved_mergeable {
     use prw_core::{keep, store};
     use prw_pr::engine::{Ctx, PR};
     use prw_pr::picture::Picture;
-    use prw_push::lease;
     use prw_reviews::Standing;
     use testkit::Sandbox;
 
@@ -1602,7 +1601,7 @@ mod push_moved_mergeable {
             auto_push: true,
             auto_merge: false,
         };
-        lease::moved(&mut ctx, KEY, "new", level).unwrap();
+        Picture::moved(&mut ctx, KEY, "new", level).unwrap();
         let kept = keep::picture(&conn, PR, KEY).unwrap().unwrap();
         let after: Picture = serde_json::from_str(&kept).unwrap();
         assert_eq!(after.head, "new");

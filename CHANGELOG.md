@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### push and rebase: one file per type
+
+- **Changed** Nothing changes for you, only the code of pushing and rebasing. Each file of `prw-push` and `prw-rebase` now holds one type, and its loose functions are that type's methods.
+- **Changed** `Rebase` holds the places of one rebase, `Pushed` how a pushed rebase moved the PR, and `Local` your own folder of a repo. `Told` in the rebase crate was renamed `Pushed`.
+
 ### The session viewer reads clean in every theme
 
 - **Fixed** In the session viewer, green and red text on a session's screen were too faint in Light and GitHub Dark. The screen now sits on the panel's colour.

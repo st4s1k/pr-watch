@@ -38,14 +38,15 @@ impl RebasePress {
     /// Rebase now on the PRs of `keys`; with `ask`, only what it would do.
     pub fn run(app: &App, keys: &[&str], ask: bool) -> Response {
         Self::pressed(app, |ctx| {
-            prw_rebase::now::press(ctx, &app.shared.state_dir, keys, ask)
+            prw_rebase::now::Pressed::press(ctx, &app.shared.state_dir, keys, ask)
         })
     }
 
     /// Solve on a conflict's row.
     pub fn solve(app: &App, pr: &PrKey) -> Response {
         Self::pressed(app, |ctx| {
-            let (ok, message) = prw_rebase::conflict::press(ctx, &app.shared.state_dir, pr);
+            let (ok, message) =
+                prw_rebase::conflict::ConflictJob::press(ctx, &app.shared.state_dir, pr);
             (ok, json!({"ok": ok, "message": message}))
         })
     }

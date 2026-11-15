@@ -8,8 +8,8 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_push::post;
-use prw_push::waiting::{self, Tally};
+use prw_push::post::Post;
+use prw_push::waiting::Tally;
 use prw_sessions::event::Event;
 use prw_sessions::record::{Line, Record};
 
@@ -75,8 +75,8 @@ impl Report {
         let watched = Settings::of(state_dir)
             .repo(repo)
             .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
-        let before = waiting::tally(ctx.conn, &key)?;
-        let sent = post::due(ctx, &watched, &key);
+        let before = Tally::of(ctx.conn, &key)?;
+        let sent = Post::due(ctx, &watched, &key);
         Ok(format!("{key}: {}\n", Self::says(&before, sent)))
     }
 

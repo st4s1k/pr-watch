@@ -111,7 +111,7 @@ impl Comments {
         let draft = keep::Replies::on(ctx.conn)
             .draft(&key, thread)?
             .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
-        match prw_push::post::one(ctx, &watched, &key, &draft) {
+        match prw_push::post::Post::one(ctx, &watched, &key, &draft) {
             Sent::Posted => Ok(format!("{key}: posted in {thread}\n")),
             Sent::Dropped(why) | Sent::Held(why) | Sent::Failed(why) => {
                 Err(refused(format!("{key}: not posted: {why}")))

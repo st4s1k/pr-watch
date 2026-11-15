@@ -15,38 +15,11 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
 use prw_sessions::{owner::Owner, record::Record};
 
 use crate::Error;
-
-/// `prw_push::checkout::ensure`; a refusal for unsaved changes also moves the PR to Your call, and the refusal is
-/// still returned for the caller's one line in the actions log.
-pub fn ensure(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    (repo, pr): (&Repo, &PrKey),
-    picture: &Picture,
-) -> Result<PathBuf, Error> {
-    let found = prw_push::checkout::ensure(ctx, state_dir, repo, pr, picture).map_err(Error::Push);
-    if !unsaved(&found) {
-        return found;
-    }
-    let key = picture.key.as_str();
-    if let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) {
-        let because = format!(
-            "{REBASE_STOPPED}: {}. Keep or Throw away",
-            found.as_ref().unwrap_err()
-        );
-        let _ = PullRequest::done_because(ctx, key, Pr::YourCall.id(), &kept.job, Some(&because));
-    }
-    found
-}
-
-/// True when the checkout was refused for unsaved changes, which is only said of one no live session works in.
-fn unsaved(found: &Result<PathBuf, Error>) -> bool {
-    matches!(found, Err(Error::Push(prw_push::Error::Unsaved(_))))
-}
 
 /// The PR's worktree, as a rebase finds it.
 pub struct Worktree<'a> {
@@ -111,9 +84,34 @@ impl Worktree<'_> {
     /// rebase stopped there and no live session working in it. `ensure` would refuse it.
     pub fn blocks(&self, ctx: &Ctx, head: &str) -> bool {
         !self.stopped()
-            && prw_push::checkout::session_in(ctx, &self.folder()).is_none()
+            && Checkout::session_in(ctx, &self.folder()).is_none()
             && Git::find().is_ok_and(|git| {
                 !checkouts::leftovers(&git, self.state_dir, self.pr, head).is_empty()
             })
+    }
+
+    /// `Checkout::ensure` (prw_push); a refusal for unsaved changes also moves the PR to Your call, and the refusal is
+    /// still returned for the caller's one line in the actions log.
+    pub fn ensure(&self, ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<PathBuf, Error> {
+        let found =
+            Checkout::ensure(ctx, self.state_dir, repo, self.pr, picture).map_err(Error::Push);
+        if !Self::unsaved(&found) {
+            return found;
+        }
+        let key = picture.key.as_str();
+        if let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) {
+            let because = format!(
+                "{REBASE_STOPPED}: {}. Keep or Throw away",
+                found.as_ref().unwrap_err()
+            );
+            let _ =
+                PullRequest::done_because(ctx, key, Pr::YourCall.id(), &kept.job, Some(&because));
+        }
+        found
+    }
+
+    /// True when the checkout was refused for unsaved changes, which is only said of one no live session works in.
+    fn unsaved(found: &Result<PathBuf, Error>) -> bool {
+        matches!(found, Err(Error::Push(prw_push::Error::Unsaved(_))))
     }
 }

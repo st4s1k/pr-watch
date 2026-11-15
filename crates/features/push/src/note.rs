@@ -9,52 +9,57 @@ use prw_core::settings::Repo;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE};
 
-use crate::post;
+use crate::post::Post;
 use crate::Error;
 
 /// The first line of the comment: hidden on GitHub, it tells PR Watch the comment is its own, so a teammate's comment
 /// before it is not read as answered by it.
 pub const MARKER: &str = "<!-- pr-watch:push-note -->";
 
-/// The text of the note file a session wrote.
-pub fn read(file: &str) -> Result<String, Failure> {
-    std::fs::read_to_string(file)
-        .map_err(|why| usage(format!("the note file {file} cannot be read: {why}")))
-}
+/// The note a fix session leaves for its push.
+pub struct PushNote;
 
-/// Keep the note of the PR's next push, in place of one kept before; no text is no note.
-pub fn keep_for(ctx: &mut Ctx, key: &str, text: &str) -> Result<(), Failure> {
-    if text.trim().is_empty() {
-        return Ok(());
+impl PushNote {
+    /// The text of the note file a session wrote.
+    pub fn read(file: &str) -> Result<String, Failure> {
+        std::fs::read_to_string(file)
+            .map_err(|why| usage(format!("the note file {file} cannot be read: {why}")))
     }
-    keep::note_put(ctx.conn, PUSH_NOTE, key, text)
-}
 
-/// After a push that landed: the kept note goes up as one comment, and only a comment that went up drops it. One GitHub
-/// did not take stays kept, marked due, and the next check posts it.
-pub fn post_kept(ctx: &mut Ctx, repo: &Repo, key: &str) {
-    let Ok(Some(text)) = keep::note_get(ctx.conn, PUSH_NOTE, key) else {
-        return;
-    };
-    let Ok(pr_key) = key.parse::<PrKey>() else {
-        return;
-    };
-    let again = keep::note_get(ctx.conn, PUSH_NOTE_DUE, key).is_ok_and(|due| due.is_some());
-    let posted = Github::find().map_err(Error::from).and_then(|github| {
-        let pr = github.pr(repo, pr_key.number());
-        post::comment(&pr, &format!("{MARKER}\n{text}"), again)
-    });
-    match posted {
-        Ok(()) => {
-            let _ = keep::note_del(ctx.conn, PUSH_NOTE, key);
-            let _ = keep::note_del(ctx.conn, PUSH_NOTE_DUE, key);
-            log::action(&format!("{key}: the push note is posted"));
+    /// Keep the note of the PR's next push, in place of one kept before; no text is no note.
+    pub fn keep_for(ctx: &mut Ctx, key: &str, text: &str) -> Result<(), Failure> {
+        if text.trim().is_empty() {
+            return Ok(());
         }
-        Err(why) => {
-            let _ = keep::note_put(ctx.conn, PUSH_NOTE_DUE, key, "1");
-            log::action(&format!(
-                "{key}: pushed, but the note was not posted, the next check tries again: {why}"
-            ));
+        keep::note_put(ctx.conn, PUSH_NOTE, key, text)
+    }
+
+    /// After a push that landed: the kept note goes up as one comment, and only a comment that went up drops it. One GitHub
+    /// did not take stays kept, marked due, and the next check posts it.
+    pub fn post_kept(ctx: &mut Ctx, repo: &Repo, key: &str) {
+        let Ok(Some(text)) = keep::note_get(ctx.conn, PUSH_NOTE, key) else {
+            return;
+        };
+        let Ok(pr_key) = key.parse::<PrKey>() else {
+            return;
+        };
+        let again = keep::note_get(ctx.conn, PUSH_NOTE_DUE, key).is_ok_and(|due| due.is_some());
+        let posted = Github::find().map_err(Error::from).and_then(|github| {
+            let pr = github.pr(repo, pr_key.number());
+            Post::comment(&pr, &format!("{MARKER}\n{text}"), again)
+        });
+        match posted {
+            Ok(()) => {
+                let _ = keep::note_del(ctx.conn, PUSH_NOTE, key);
+                let _ = keep::note_del(ctx.conn, PUSH_NOTE_DUE, key);
+                log::action(&format!("{key}: the push note is posted"));
+            }
+            Err(why) => {
+                let _ = keep::note_put(ctx.conn, PUSH_NOTE_DUE, key, "1");
+                log::action(&format!(
+                    "{key}: pushed, but the note was not posted, the next check tries again: {why}"
+                ));
+            }
         }
     }
 }

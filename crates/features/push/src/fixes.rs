@@ -19,8 +19,10 @@ use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
 
-use crate::rangediff::{self, Span};
-use crate::{nopush, note, push};
+use crate::nopush::NoPush;
+use crate::note::PushNote;
+use crate::push::{Push, REBASED_FROM};
+use crate::rangediff::{Compared, Span};
 use prw_pr::items::ItemRow;
 
 /// The jobs whose done is "fixes staged", and the word each one ends with.
@@ -78,92 +80,117 @@ impl Staged {
             held: None,
         }
     }
-}
 
-/// The session's word that it staged its fixes in `folder` (the PR's worktree when none is said), with the text of its
-/// push `note` if it wrote one. `review`: Private review reads the PR's staged findings before the push.
-pub fn run(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    pr: &PrKey,
-    (folder, note): (Option<&str>, Option<&str>),
-    review: bool,
-) -> Result<Staged, Failure> {
-    let key = pr.to_string();
-    let kept = PullRequest::load(ctx, &key)?.into_kept();
-    let job = kept.job.clone();
-    let ends = Ends {
-        state_dir,
-        key: &key,
-        job: &job,
-    };
-    let Some(word) = ends.word(ctx) else {
-        return Err(refused(format!(
-            "no fix job runs on {key}: it is {}",
-            ctx.word(&kept.state)
-        )));
-    };
-    let folder: PathBuf =
-        folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(pr), PathBuf::from);
-    let git = Git::find().map_err(usage)?;
-    in_worktree(&folder)?;
-    let local = git
-        .run(&folder, &["rev-parse", "HEAD"])
-        .map_err(|why| usage(said(why)))?;
-    let staged = git.run(&folder, &["diff", "--cached", "--quiet"]).is_err();
-    let origin = ctx.picture(&key)?;
-    let moved = !origin.head.is_empty() && origin.head != local;
-    let rebased = moved
-        && Branch {
-            git: &git,
-            folder: &folder,
-            picture: &origin,
-            local: &local,
+    /// The session's word that it staged its fixes in `folder` (the PR's worktree when none is said), with the text of its
+    /// push `note` if it wrote one. `review`: Private review reads the PR's staged findings before the push.
+    pub fn run(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        pr: &PrKey,
+        folder: Option<&str>,
+        note: Option<&str>,
+        review: bool,
+    ) -> Result<Staged, Failure> {
+        let key = pr.to_string();
+        let kept = PullRequest::load(ctx, &key)?.into_kept();
+        let job = kept.job.clone();
+        let ends = Ends {
+            state_dir,
+            key: &key,
+            job: &job,
+        };
+        let Some(word) = ends.word(ctx) else {
+            return Err(refused(format!(
+                "no fix job runs on {key}: it is {}",
+                ctx.word(&kept.state)
+            )));
+        };
+        let folder: PathBuf =
+            folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(pr), PathBuf::from);
+        let git = Git::find().map_err(usage)?;
+        Self::in_worktree(&folder)?;
+        let local = git
+            .run(&folder, &["rev-parse", "HEAD"])
+            .map_err(|why| usage(said(why)))?;
+        let staged = git.run(&folder, &["diff", "--cached", "--quiet"]).is_err();
+        let origin = ctx.picture(&key)?;
+        let moved = !origin.head.is_empty() && origin.head != local;
+        let rebased = moved
+            && Branch {
+                git: &git,
+                folder: &folder,
+                picture: &origin,
+                local: &local,
+            }
+            .rebased(ctx);
+        if !staged && !rebased {
+            return NoPush::run(ctx, state_dir, &key, &job, &folder);
         }
-        .rebased(ctx);
-    if !staged && !rebased {
-        return nopush::run(ctx, state_dir, (&key, &job), &folder);
+        if moved && !rebased {
+            return Err(refused(format!(
+                "your branch and origin have diverged: rebase onto origin/{} and stage again",
+                origin.branch
+            )));
+        }
+        let read = if moved { &origin.head } else { &local };
+        let staged = keep::Staged {
+            folder: folder.to_string_lossy().into_owned(),
+            head: local.clone(),
+            read: read.clone(),
+        };
+        keep::put_staged(ctx.conn, &key, &staged, ctx.now)?;
+        if let Some(text) = note {
+            PushNote::keep_for(ctx, &key, text)?;
+        }
+        Self::stage_items(ctx, &key, &job)?;
+        Self::wait_for_review(ctx, &key, review)?;
+        let answer = PullRequest::done(ctx, &key, word, &job)?;
+        let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
+            return Ok(Staged::new(answer, "staged"));
+        };
+        if let Some(why) = Push::held(ctx, state_dir, &key)? {
+            return Ok(Staged {
+                held: Some(why),
+                ..Staged::new(answer, "held")
+            });
+        }
+        let (outcome, answer) = Push::run(ctx, state_dir, &key, &start.job)?;
+        Ok(Staged::new(answer, outcome.word()))
     }
-    if moved && !rebased {
-        return Err(refused(format!(
-            "your branch and origin have diverged: rebase onto origin/{} and stage again",
-            origin.branch
-        )));
-    }
-    let read = if moved { &origin.head } else { &local };
-    let staged = keep::Staged {
-        folder: folder.to_string_lossy().into_owned(),
-        head: local.clone(),
-        read: read.clone(),
-    };
-    keep::put_staged(ctx.conn, &key, &staged, ctx.now)?;
-    if let Some(text) = note {
-        note::keep_for(ctx, &key, text)?;
-    }
-    stage_items(ctx, &key, &job)?;
-    wait_for_review(ctx, &key, review)?;
-    let answer = PullRequest::done(ctx, &key, word, &job)?;
-    let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
-        return Ok(Staged::new(answer, "staged"));
-    };
-    if let Some(why) = push::held(ctx, state_dir, &key)? {
-        return Ok(Staged {
-            held: Some(why),
-            ..Staged::new(answer, "held")
-        });
-    }
-    let (outcome, answer) = push::run(ctx, state_dir, &key, &start.job)?;
-    Ok(Staged::new(answer, outcome.word()))
-}
 
-fn in_worktree(folder: &Path) -> Result<(), Failure> {
-    if folder.join(".git").exists() {
-        return Ok(());
+    /// The review's own findings among the staged fixes wait for the review to read them; the end of a pass takes the wait
+    /// away (reviews' `ReviewPass::ended_on`).
+    fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure> {
+        let finding_staged = ItemRow::list(ctx, key)?
+            .iter()
+            .any(|row| row.kind == "finding" && row.state == "staged");
+        if review && finding_staged {
+            keep::note_put(ctx.conn, STAGED_UNREAD, key, "1")
+        } else {
+            keep::note_del(ctx.conn, STAGED_UNREAD, key)
+        }
     }
-    Err(refused(format!(
-        "{} is no worktree: `prw checkout` makes the PR's",
-        folder.display()
-    )))
+
+    /// Each item the session fixed is staged with them.
+    fn stage_items(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
+        for row in ItemRow::list(ctx, key)?
+            .iter()
+            .filter(|row| row.state == "fixed_locally")
+        {
+            PrItem::of(key, &row.item).advance(ctx, ItemEvent::Stage, Who::Session(job), job)?;
+        }
+        Ok(())
+    }
+
+    fn in_worktree(folder: &Path) -> Result<(), Failure> {
+        if folder.join(".git").exists() {
+            return Ok(());
+        }
+        Err(refused(format!(
+            "{} is no worktree: `prw checkout` makes the PR's",
+            folder.display()
+        )))
+    }
 }
 
 /// The branch at `local` in `folder`, against origin's (`picture.head`).
@@ -195,7 +222,7 @@ impl Branch<'_> {
         let below = (picture.base_pr > 0)
             .then(|| {
                 let under = format!("{}#{}", PrKey::repo_of(&picture.key)?, picture.base_pr);
-                keep::note_get(ctx.conn, push::REBASED_FROM, &under).ok()?
+                keep::note_get(ctx.conn, REBASED_FROM, &under).ok()?
             })
             .flatten()
             .filter(|sha| {
@@ -205,7 +232,7 @@ impl Branch<'_> {
         let Some(old_base) = below.or_else(|| merge_base(origin, &new_base)) else {
             return false;
         };
-        let compared = rangediff::compare(
+        let compared = Compared::compare(
             git,
             folder,
             Span {
@@ -236,28 +263,4 @@ impl Branch<'_> {
             .ok()?;
         Some(log.lines().map(String::from).collect())
     }
-}
-
-/// The review's own findings among the staged fixes wait for the review to read them; the end of a pass takes the wait
-/// away (reviews' `ReviewPass::ended_on`).
-fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure> {
-    let finding_staged = ItemRow::list(ctx, key)?
-        .iter()
-        .any(|row| row.kind == "finding" && row.state == "staged");
-    if review && finding_staged {
-        keep::note_put(ctx.conn, STAGED_UNREAD, key, "1")
-    } else {
-        keep::note_del(ctx.conn, STAGED_UNREAD, key)
-    }
-}
-
-/// Each item the session fixed is staged with them.
-fn stage_items(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
-    for row in ItemRow::list(ctx, key)?
-        .iter()
-        .filter(|row| row.state == "fixed_locally")
-    {
-        PrItem::of(key, &row.item).advance(ctx, ItemEvent::Stage, Who::Session(job), job)?;
-    }
-    Ok(())
 }

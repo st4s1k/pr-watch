@@ -6,8 +6,10 @@ use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde::{Deserialize, Serialize};
 
+use crate::engine::{Ctx, PR};
 use crate::outcome::Outcome;
 use crate::pr::Pr;
+use crate::replaced::Replaced;
 
 /// The states of a review that are a verdict; a comment is none.
 const VERDICTS: [&str; 3] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"];
@@ -419,6 +421,30 @@ impl Picture {
             .ok()
             .flatten()
             .and_then(|facts| serde_json::from_str(&facts).ok())
+    }
+
+    /// The PR's head is what was just pushed: the kept picture says so until the next check reads GitHub. A rebase's push
+    /// (`level`) also leaves the PR level with its base, so a review that ends before then does not send it back to
+    /// Behind main. The conflict and the merge state GitHub reported were the old head's: after it they are unknown.
+    pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
+        let Some(facts) = keep::picture(ctx.conn, PR, key)? else {
+            return Ok(());
+        };
+        let Ok(mut picture) = serde_json::from_str::<Picture>(&facts) else {
+            return Ok(());
+        };
+        if picture.head != head {
+            Replaced::of(key).keep(ctx, &picture.head)?;
+        }
+        picture.head = head.into();
+        if level {
+            picture.behind_main = false;
+            picture.conflicts = false;
+            picture.merge_state.clear();
+        }
+        let at = keep::picture_at(ctx.conn, PR, key)?.unwrap_or(ctx.now);
+        let kept = serde_json::to_string(&picture).unwrap_or(facts);
+        keep::put_picture(ctx.conn, PR, key, at, &kept)
     }
 
     /// The card's own label of a teammate's thread: c1, c2, … in the order they are listed (what the page calls it).

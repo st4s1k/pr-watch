@@ -44,26 +44,6 @@ pub struct Last {
     pub pushes: Vec<[String; 3]>,
 }
 
-pub fn read(ctx: &Ctx, key: &str) -> Option<Last> {
-    let kept = keep::note_get(ctx.conn, KEPT, key).ok().flatten()?;
-    serde_json::from_str(&kept).ok()
-}
-
-fn put(ctx: &mut Ctx, key: &str, last: &Last) -> Result<(), Failure> {
-    let kept = serde_json::to_string(last).unwrap_or_default();
-    keep::note_put(ctx.conn, KEPT, key, &kept)
-}
-
-fn started(ctx: &Ctx, key: &str, (head, main): (&str, &str)) -> Last {
-    Last {
-        head: head.into(),
-        main: main.into(),
-        at: clock::stamp(ctx.now),
-        pushes: read(ctx, key).map(|last| last.pushes).unwrap_or_default(),
-        ..Last::default()
-    }
-}
-
 /// A rebase that pushed: `picture` is the PR as the rebase read it, `onto` the head of `base` it moved onto.
 pub struct Rebased<'a> {
     pub picture: &'a Picture,
@@ -78,89 +58,115 @@ pub struct Rebased<'a> {
     pub told: String,
 }
 
-/// Keep the push as the PR's last result, with the last five pushes, and tell the ticket's session.
-pub fn rebased(ctx: &mut Ctx, state_dir: &StateDir, pushed: Rebased) -> Result<(), Failure> {
-    let (key, head) = (pushed.picture.key.as_str(), pushed.picture.head.as_str());
-    let mut last = started(ctx, key, (head, pushed.onto));
-    last.state = "rebased".into();
-    last.text = pushed.text;
-    last.new_head = pushed.new_head.into();
-    last.base = pushed.base.into();
-    last.carried = pushed.carried;
-    last.patches = pushed.patches;
-    last.pushes
-        .push([head.into(), pushed.new_head.into(), pushed.onto.into()]);
-    let from = last.pushes.len().saturating_sub(PUSHES);
-    last.pushes.drain(..from);
-    put(ctx, key, &last)?;
-    tell_ticket(ctx, state_dir, pushed.picture, &pushed.told);
-    Ok(())
-}
-
-/// The rebase of `picture` was left alone: the card says "not rebased: <text>".
-pub fn skipped(
-    ctx: &mut Ctx,
-    state_dir: &StateDir,
-    picture: &Picture,
-    skip: &Skip,
-) -> Result<(), Failure> {
-    let mut last = started(ctx, &picture.key, (&picture.head, &picture.tip));
-    last.state = "skipped".into();
-    last.why = skip.why.into();
-    last.text = format!("not rebased: {}", skip.text);
-    last.detail = skip.detail.clone();
-    put(ctx, &picture.key, &last)?;
-    let again = if skip.why == "lease" && Settings::of(state_dir).auto_rebase() {
-        "PR Watch tries again at its next check"
-    } else {
-        "yours to do"
-    };
-    let line = format!(
-        "PR Watch did not rebase {}: {}, {again}",
-        picture.key, skip.text
-    );
-    tell_ticket(ctx, state_dir, picture, &line);
-    Ok(())
-}
-
-/// False while the last result is a skip of this very head against this very base: a skip is tried again only once
-/// either moves. A base head not read yet (`tip` empty) is always due.
-pub fn due(ctx: &Ctx, picture: &Picture) -> bool {
-    let Some(last) = read(ctx, &picture.key) else {
-        return true;
-    };
-    !(last.state == "skipped"
-        && !picture.tip.is_empty()
-        && last.head == picture.head
-        && last.main == picture.tip)
-}
-
-// The one line to the ticket's session after PR Watch rebased its PR or left it alone, so the session never rebases the
-// same branch at once. Auto-fix's rule holds: only while the PR's Auto-fix is on, never to a session you stopped
-// telling.
-/// Tell the live plan or build session of the PR's ticket `line`. A word that did not arrive is only logged.
-fn tell_ticket(ctx: &Ctx, state_dir: &StateDir, picture: &Picture, line: &str) {
-    let key = picture.key.as_str();
-    let Some(session) = Record::of_ticket(ctx.conn, &picture.ticket)
-        .ok()
-        .flatten()
-        .filter(|session| {
-            session.state != "ended" && !Tell::of(&session.id, key).stopped(ctx.conn)
-        })
-    else {
-        return;
-    };
-    if !keep::switch(ctx.conn, key, "auto_fix")
-        .ok()
-        .flatten()
-        .unwrap_or(true)
-    {
-        return;
+impl Last {
+    pub fn read(ctx: &Ctx, key: &str) -> Option<Last> {
+        let kept = keep::note_get(ctx.conn, KEPT, key).ok().flatten()?;
+        serde_json::from_str(&kept).ok()
     }
-    if let Err(why) = Tell::send(state_dir, &session, line) {
-        log::action(&format!(
-            "{key}: the session {} was not told of the rebase: {why}",
-            session.id
-        ));
+
+    fn put(ctx: &mut Ctx, key: &str, last: &Last) -> Result<(), Failure> {
+        let kept = serde_json::to_string(last).unwrap_or_default();
+        keep::note_put(ctx.conn, KEPT, key, &kept)
+    }
+
+    fn started(ctx: &Ctx, key: &str, head: &str, main: &str) -> Last {
+        Last {
+            head: head.into(),
+            main: main.into(),
+            at: clock::stamp(ctx.now),
+            pushes: Self::read(ctx, key)
+                .map(|last| last.pushes)
+                .unwrap_or_default(),
+            ..Last::default()
+        }
+    }
+
+    /// The rebase of `picture` was left alone: the card says "not rebased: <text>".
+    pub fn skipped(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        picture: &Picture,
+        skip: &Skip,
+    ) -> Result<(), Failure> {
+        let mut last = Self::started(ctx, &picture.key, &picture.head, &picture.tip);
+        last.state = "skipped".into();
+        last.why = skip.why.into();
+        last.text = format!("not rebased: {}", skip.text);
+        last.detail = skip.detail.clone();
+        Self::put(ctx, &picture.key, &last)?;
+        let again = if skip.why == "lease" && Settings::of(state_dir).auto_rebase() {
+            "PR Watch tries again at its next check"
+        } else {
+            "yours to do"
+        };
+        let line = format!(
+            "PR Watch did not rebase {}: {}, {again}",
+            picture.key, skip.text
+        );
+        Self::tell_ticket(ctx, state_dir, picture, &line);
+        Ok(())
+    }
+
+    /// False while the last result is a skip of this very head against this very base: a skip is tried again only once
+    /// either moves. A base head not read yet (`tip` empty) is always due.
+    pub fn due(ctx: &Ctx, picture: &Picture) -> bool {
+        let Some(last) = Self::read(ctx, &picture.key) else {
+            return true;
+        };
+        !(last.state == "skipped"
+            && !picture.tip.is_empty()
+            && last.head == picture.head
+            && last.main == picture.tip)
+    }
+
+    // The one line to the ticket's session after PR Watch rebased its PR or left it alone, so the session never rebases the
+    // same branch at once. Auto-fix's rule holds: only while the PR's Auto-fix is on, never to a session you stopped
+    // telling.
+    /// Tell the live plan or build session of the PR's ticket `line`. A word that did not arrive is only logged.
+    fn tell_ticket(ctx: &Ctx, state_dir: &StateDir, picture: &Picture, line: &str) {
+        let key = picture.key.as_str();
+        let Some(session) = Record::of_ticket(ctx.conn, &picture.ticket)
+            .ok()
+            .flatten()
+            .filter(|session| {
+                session.state != "ended" && !Tell::of(&session.id, key).stopped(ctx.conn)
+            })
+        else {
+            return;
+        };
+        if !keep::switch(ctx.conn, key, "auto_fix")
+            .ok()
+            .flatten()
+            .unwrap_or(true)
+        {
+            return;
+        }
+        if let Err(why) = Tell::send(state_dir, &session, line) {
+            log::action(&format!(
+                "{key}: the session {} was not told of the rebase: {why}",
+                session.id
+            ));
+        }
+    }
+}
+
+impl Rebased<'_> {
+    /// Keep the push as the PR's last result, with the last five pushes, and tell the ticket's session.
+    pub fn keep(self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+        let (key, head) = (self.picture.key.as_str(), self.picture.head.as_str());
+        let mut last = Last::started(ctx, key, head, self.onto);
+        last.state = "rebased".into();
+        last.text = self.text;
+        last.new_head = self.new_head.into();
+        last.base = self.base.into();
+        last.carried = self.carried;
+        last.patches = self.patches;
+        last.pushes
+            .push([head.into(), self.new_head.into(), self.onto.into()]);
+        let from = last.pushes.len().saturating_sub(PUSHES);
+        last.pushes.drain(..from);
+        Last::put(ctx, key, &last)?;
+        Last::tell_ticket(ctx, state_dir, self.picture, &self.told);
+        Ok(())
     }
 }

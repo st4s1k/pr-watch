@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The close mark sits inside its frame in the catalogue
+
+- **Fixed** Nothing changes for you, only the gallery. The × of the Close button now has room in its frame.
+
 ## v1.379.6 · 2026-11-15
 
 ### The Stages button reads clean in every theme

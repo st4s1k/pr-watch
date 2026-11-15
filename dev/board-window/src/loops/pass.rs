@@ -102,9 +102,9 @@ pub fn gate_sleep(room: &str, now: &Zoned) -> (u64, String) {
 }
 
 /// The usage gate is closed: said, then until the gate's room time (or 30 min), ended early by its stop or by a change to the
-/// gate itself (the board's Gate box: switched off, more points), looked at every LOOK seconds. The maintainer, 2026-10-09:
+/// gate itself (the board's Gate box: switched off, more points) or by `stir` (a VIP item that can build), looked at every LOOK seconds. The maintainer, 2026-10-09:
 /// "why didn't it unpause as soon as I disabled the gate? check all runners for that bug"
-pub fn gate_wait(w: &mut dyn PassWorld) {
+pub fn gate_wait<W: PassWorld + ?Sized>(w: &mut W, stir: &mut dyn FnMut(&mut W) -> bool) {
     let (room, now) = (w.room(), w.now());
     let (seconds, at) = gate_sleep(&room, &now);
     let again = if at.is_empty() { "in 30 min".to_string() } else { format!("about {at}") };
@@ -114,14 +114,18 @@ pub fn gate_wait(w: &mut dyn PassWorld) {
     let was = w.gate_file();
     let mut reads = was.clone();
     let mut looks = seconds.div_ceil(LOOK);
-    while looks > 0 && !w.came() && reads == was {
+    let mut stirred = false;
+    while looks > 0 && !w.came() && reads == was && !stirred {
         w.sleep(LOOK);
         reads = w.gate_file();
+        stirred = stir(w);
         looks -= 1;
     }
     w.waiting("");
     if w.came() {
         w.say(STOP_WAIT);
+    } else if stirred {
+        w.say("a VIP item can build: going on");
     } else if reads != was {
         w.say("gate changed: going on");
     } else {

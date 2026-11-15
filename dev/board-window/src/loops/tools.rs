@@ -304,7 +304,7 @@ pub fn tools_loop(w: &mut dyn ToolsWorld) -> LoopEnd {
         let agy = w.agy_on(); // an Antigravity build spends none of the week
         vip_past_gate(w, vip.as_ref().map(|vip| vip.title.as_str()), agy);
         if !agy && vip.is_none() && !w.gate() {
-            gate_wait(w);
+            gate_wait(w, &mut |_| false);
             continue;
         }
         if !lock.take(w) {

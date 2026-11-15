@@ -48,6 +48,7 @@ struct Kit {
     gates: Vec<bool>,                 // the usage gate at each look; none left: open
     bug_counts: Vec<usize>,           // the Bugs queue's size at each look (the last one stays)
     vips: Vec<Pick>,                  // the VIP marks' items, in mark order
+    hide_shipping: bool,              // the VIP ask skips the item whose ship is in flight (as the real one does)
     on_main: Vec<String>,             // the commits already on origin/main
     head: String,                     // origin/main ("": main0)
     rechecks: Vec<Vec<String>>,       // the tests still failing at each recheck; none left: all of them
@@ -307,7 +308,8 @@ impl BuildWorld for Kit {
         item != self.refused
     }
     fn vip_item(&mut self) -> Option<Pick> {
-        self.vips.first().cloned()
+        let shipping = self.flying.is_some().then(|| self.titles.last().cloned()).flatten().filter(|_| self.hide_shipping);
+        self.vips.iter().find(|vip| Some(&vip.title) != shipping.as_ref()).cloned() // the item being shipped is taken
     }
     fn vip_done(&mut self, name: &str) {
         self.step("vip done".into());
@@ -903,4 +905,33 @@ fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_it
     (l.raw_work, l.stop_after) = (Some(vec![Pick { size: "L".into(), ..pick("Item.", "x") }]), 3);
     run(&mut l);
     assert!(l.says("review: L, opus high, 0 finds, 0 fixed"), "{:?}", l.said); // the row says Fable, the session ran on Opus
+}
+
+// the gate holds only a new start (the maintainer, 2026-11-15, [refactor-stuck-1], [inflight-stale-3])
+#[test]
+fn a_vip_part_starts_after_the_last_one_is_pushed_with_the_gate_shut() {
+    let mut w = kit("", &["First.", "First.", ""], vec![ready("sha1", "C."), ready("sha2", "C.")]);
+    (w.vips, w.gates, w.hide_shipping) = (vec![mark("C.")], vec![false; 6], true);
+    w.ships = vec!["shipped".into(); 2];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.count("session build"), 2, "{:?}", w.steps);
+    assert!(!w.said.iter().any(|l| l.starts_with("paused by the usage gate")) || w.said.iter().position(|l| l.starts_with("start: C.")).unwrap() < w.said.iter().position(|l| l.starts_with("paused by the usage gate")).unwrap());
+}
+
+#[test]
+fn a_held_commit_ships_with_the_gate_shut_once_bugs_are_empty() {
+    let mut w = kit("", &[""], vec![]);
+    (w.record, w.gates, w.bug_counts) = (Some(("sha9".into(), "First.".into())), vec![false; 4], vec![0]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.starting("ship"), ["ship sha9"]);
+    assert_eq!(w.count("session"), 0);
+}
+
+#[test]
+fn a_lane_with_no_vip_and_nothing_held_starts_nothing_at_a_shut_gate() {
+    let mut w = kit("", &[""], vec![]);
+    w.gates = vec![false];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.count("session"), 0, "{:?}", w.steps);
+    assert!(w.said[0].starts_with("paused by the usage gate"));
 }

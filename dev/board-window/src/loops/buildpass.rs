@@ -67,11 +67,15 @@ impl Run<'_> {
                 STOPPING
             });
         }
-        let vip = self.w.vip_item(); // a VIP mark: past the usage gate and the Bugs wait (your Pause still holds it)
-        vip_past_gate(self.w, vip.as_ref().map(|vip| vip.title.as_str()), agy);
-        if !agy && vip.is_none() && !self.w.gate() {
-            return Err(self.wait(|w| gate_wait(w))); // an Antigravity build spends none of the week
+        let mut vip = self.w.vip_item(); // a VIP mark: past the usage gate and the Bugs wait (your Pause still holds it)
+        let shut = !agy && vip.is_none() && !self.w.gate(); // an Antigravity build spends none of the week; a VIP's gate is asked by vip_past_gate
+        if shut && self.shipping {
+            if !self.finish(false) {
+                return Err(STOPPING);
+            }
+            vip = self.w.vip_item(); // the item shipped hid its own next part: the VIP ask again (2026-11-15, [inflight-stale-3])
         }
+        vip_past_gate(self.w, vip.as_ref().map(|vip| vip.title.as_str()), agy);
         if !lock.take(self.w) {
             return Err(self.wait(|w| lock.wait(w))); // another Mac builds: its queue changes too
         }
@@ -93,6 +97,9 @@ impl Run<'_> {
                 (self.shipping, self.base) = (true, sha);
                 self.start.clear();
             }
+        }
+        if shut && vip.is_none() {
+            return Err(self.wait(|w| gate_wait(w, &mut |w| w.vip_item().is_some()))); // a shut gate holds only a new start: a held commit shipped above
         }
         if !self.base.is_empty() && self.start.is_empty() && self.w.on_main(&self.base.clone()) {
             self.base.clear(); // its item shipped: main's list is the one to read

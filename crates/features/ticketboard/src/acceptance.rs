@@ -9,7 +9,7 @@ use prw_core::clock;
 use crate::facts::Facts;
 use crate::model::{Step, StepState, Tone};
 use crate::subtask::Subtask;
-use crate::words::{first_clause, has_word};
+use crate::words::Words;
 use crate::work::{AcRow, Work};
 
 /// A state, the words about it, and what it needs.
@@ -227,7 +227,7 @@ impl Acceptance {
         for s in subs {
             for (n, boxed, line) in &s.acs {
                 let (note, rest) = split_ac(line);
-                let text = first_clause(&rest);
+                let text = Words::first_clause(&rest);
                 let g = if *boxed == Some(true) {
                     met.insert(*n);
                     group_of("met", &format!("met in {}", s.key), "")
@@ -400,7 +400,8 @@ impl Planning {
         let briefed = have("BRIEFING.md");
         let lower = work_text.to_lowercase();
         let checked = lower.contains("architecture checked");
-        let surveyed = lower.contains("already in the repo") || has_word(&lower, "survey", true);
+        let surveyed =
+            lower.contains("already in the repo") || Words::has_word(&lower, "survey", true);
         let state = |done: bool| {
             if done {
                 StepState::Done

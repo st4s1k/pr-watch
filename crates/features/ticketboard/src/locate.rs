@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::facts::Facts;
 use crate::real::Real;
 use crate::tickets::{Tickets, Xml};
-use crate::words::{basename, key_of, keys_in};
+use crate::words::Words;
 use crate::work::Work;
 use crate::Error;
 
@@ -75,7 +75,7 @@ impl Story {
         tickets: &Tickets,
         key: &str,
     ) -> Result<PathBuf, Error> {
-        let here = basename(root);
+        let here = Words::basename(root);
         let shown = tickets.root.display();
         if key.is_empty() {
             return Err(Error::NoTicketsFolder {
@@ -121,7 +121,7 @@ impl Story {
         };
         let own = root.clone();
         let tickets = Tickets::read(facts, tickets_root);
-        let away = !Self::is_service(facts, tickets_root, &basename(&root));
+        let away = !Self::is_service(facts, tickets_root, &Words::basename(&root));
         if away {
             match Self::story_repo(facts, &root, &tickets, key) {
                 Ok(repo) => root = repo,
@@ -133,16 +133,16 @@ impl Story {
                 }
             }
         }
-        let service = basename(&root);
+        let service = Words::basename(&root);
         let head = facts.head(&root);
         let keys: Vec<String> = if key.is_empty() {
             let local: Vec<String> = facts
                 .local(&root)
                 .iter()
-                .flat_map(|branch| keys_in(branch))
+                .flat_map(|branch| Words::keys_in(branch))
                 .collect();
             let mut seen = BTreeSet::new();
-            keys_in(&head)
+            Words::keys_in(&head)
                 .into_iter()
                 .chain(local)
                 .filter(|k| seen.insert(k.clone()))
@@ -270,7 +270,7 @@ impl Story {
             let found: BTreeSet<String> = facts
                 .key_branches(&repo, keys)
                 .iter()
-                .map(|branch| key_of(branch, keys))
+                .map(|branch| Words::key_of(branch, keys))
                 .collect();
             for key in found {
                 out.entry(key).or_default().push(repo.clone());
@@ -282,7 +282,7 @@ impl Story {
     /// A repo beside this one named `alias`, or ending in `-alias` (a platform repo next to a service repo).
     pub fn sibling_repo(facts: &dyn Facts, root: &Path, alias: &str) -> Option<PathBuf> {
         facts.siblings(root).into_iter().find(|repo| {
-            let name = basename(repo);
+            let name = Words::basename(repo);
             name == alias || name.ends_with(&format!("-{alias}"))
         })
     }
@@ -307,7 +307,7 @@ impl Probe {
                 away: false,
             };
         };
-        let service = basename(&root);
+        let service = Words::basename(&root);
         if !Story::is_service(facts, tickets_root, &service) {
             return Probe {
                 service: Some(service),
@@ -318,11 +318,11 @@ impl Probe {
         }
         let head = facts.head(&root);
         let tickets = Tickets::read(facts, tickets_root);
-        let head_keys = keys_in(&head);
+        let head_keys = Words::keys_in(&head);
         let local: Vec<String> = facts
             .local(&root)
             .iter()
-            .flat_map(|branch| keys_in(branch))
+            .flat_map(|branch| Words::keys_in(branch))
             .collect();
         let with_story = head_keys
             .iter()

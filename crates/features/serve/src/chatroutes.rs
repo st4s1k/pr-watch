@@ -12,7 +12,7 @@ use prw_chat::view::View;
 use prw_core::chat::{Chat, TICKET};
 use prw_core::clock;
 use prw_core::store::Connection;
-use prw_newticket::api as newticket;
+use prw_newticket::api::NewTicketApi;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -138,7 +138,7 @@ impl ChatRoutes {
     async fn undo(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now()).undo(&request, newticket::undo)
+                Api::new(&shared.state_dir, conn, clock::now()).undo(&request, NewTicketApi::undo)
             })
             .await
     }
@@ -167,14 +167,17 @@ impl ChatRoutes {
 
     async fn draft(app: State<App>, Query(ask): Ask) -> Response {
         app.0
-            .on_db(move |_, conn| newticket::read(conn, &json!({"chat": ask.get("chat")})))
+            .on_db(move |shared, conn| {
+                NewTicketApi::new(&shared.state_dir, conn, clock::now())
+                    .read(&json!({"chat": ask.get("chat")}))
+            })
             .await
     }
 
     async fn create(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                newticket::make(&shared.state_dir, conn, &request, clock::now())
+                NewTicketApi::new(&shared.state_dir, conn, clock::now()).make(&request)
             })
             .await
     }
@@ -182,38 +185,46 @@ impl ChatRoutes {
     async fn update(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                newticket::change(&shared.state_dir, conn, &request, clock::now())
+                NewTicketApi::new(&shared.state_dir, conn, clock::now()).change(&request)
             })
             .await
     }
 
     async fn unlink(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .on_db(move |_, conn| newticket::unlink(conn, &request))
+            .on_db(move |shared, conn| {
+                NewTicketApi::new(&shared.state_dir, conn, clock::now()).unlink(&request)
+            })
             .await
     }
 
     async fn title(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .on_db(move |_, conn| newticket::title(&request, conn, clock::now()))
+            .on_db(move |shared, conn| {
+                NewTicketApi::new(&shared.state_dir, conn, clock::now()).title(&request)
+            })
             .await
     }
 
     async fn needed(app: State<App>) -> Response {
-        app.0.on_db(|_, conn| newticket::needed(conn)).await
+        app.0
+            .on_db(|shared, conn| NewTicketApi::new(&shared.state_dir, conn, clock::now()).needed())
+            .await
     }
 
     async fn needed_open(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                newticket::needed_open(&shared.state_dir, conn, &request, clock::now())
+                NewTicketApi::new(&shared.state_dir, conn, clock::now()).needed_open(&request)
             })
             .await
     }
 
     async fn needed_dismiss(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .on_db(move |_, conn| newticket::dismiss(conn, &request))
+            .on_db(move |shared, conn| {
+                NewTicketApi::new(&shared.state_dir, conn, clock::now()).dismiss(&request)
+            })
             .await
     }
 }

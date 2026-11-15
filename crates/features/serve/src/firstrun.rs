@@ -71,7 +71,7 @@ impl FirstRun {
                 .join("presets")
                 .join("default-presets.json"),
             support: Self::install_dir(app).join("support.json"),
-            docs: prw_updates::docs_base(),
+            docs: prw_updates::Look::docs_base(),
             tickets: Tickets {
                 instructions: |state_dir| prw_tickets::Instructions { state_dir }.listed(),
                 add_instruction: |state_dir, asked| {

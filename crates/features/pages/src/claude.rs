@@ -11,8 +11,9 @@ use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
 use prw_core::open;
 use prw_install::board::Board;
-use prw_install::extras::{self, Extra};
-use prw_install::{howto, skills};
+use prw_install::extras::{Extra, State as Extras};
+use prw_install::howto::{self, HowTo};
+use prw_install::skills::Skills;
 use prw_settings::permissions::Permissions;
 use serde_json::{json, Map, Value};
 
@@ -69,7 +70,7 @@ async fn switch(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
         return (StatusCode::BAD_REQUEST, "Which switch?").into_response();
     };
     let (on, dir) = (sent.one("on") == "1", pages.state_dir.clone());
-    let done = blocking(move || extras::set(&dir, extra, on).map_err(Error::from))
+    let done = blocking(move || extra.set(&dir, on).map_err(Error::from))
         .await
         .unwrap_or(Err(Error::NotDone));
     // what was done goes beside Undo last save; why it was not, in red under the switch itself
@@ -115,7 +116,7 @@ fn section(one: &howto::Part) -> Value {
 async fn how(State(pages): State<Pages>, Query(query): Query<HashMap<String, String>>) -> Response {
     let name = query.get("name").cloned().unwrap_or_default();
     let (dir, asked) = (pages.state_dir.clone(), name.clone());
-    let Some(found) = blocking(move || howto::sections(&dir, &asked))
+    let Some(found) = blocking(move || HowTo::new(&dir, &asked).sections())
         .await
         .flatten()
     else {
@@ -152,7 +153,8 @@ async fn reveal(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respo
     );
     let shown = file.clone();
     let done = blocking(move || {
-        howto::file_for(&dir, &name, &file)
+        HowTo::new(&dir, &name)
+            .file_for(&file)
             .map_err(Error::from)
             .and_then(|path| open::reveal(&path).map_err(Error::from))
     })
@@ -209,7 +211,7 @@ impl<'a> ClaudeSection<'a> {
 
     /// What the tools of the section show: each switch as it stands, and the rules Permission rules adds.
     pub(crate) fn data(&self) -> Value {
-        let now = extras::state(&self.pages.state_dir);
+        let now = Extras::of(&self.pages.state_dir);
         let mut board = extra(
             "ticket_board",
             now.ticket_board != Board::Off,
@@ -224,7 +226,7 @@ impl<'a> ClaudeSection<'a> {
         board["picture"] = json!(self.board_picture());
         json!({
             "review_skills": extra("review_skills", now.review_skills,
-                status(now.review_skills, "Installed as your copy: your edits stay.", "Not installed."), &skills::review_names()),
+                status(now.review_skills, "Installed as your copy: your edits stay.", "Not installed."), &Skills::review_names()),
             "waiting_prs": extra("waiting_prs", now.waiting_prs,
                 status(now.waiting_prs, "Claude lists your waiting PRs when it starts.", "Off."), &[]),
             "ticket_workflow": extra("ticket_workflow", now.ticket_workflow,

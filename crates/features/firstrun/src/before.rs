@@ -2,7 +2,7 @@
 //! beside a blocker and never block. What is ready folds under one line.
 use prw_core::statedir::StateDir;
 
-use prw_install::check::{items_for, Item, State};
+use prw_install::check::{Check, Item, State};
 use serde_json::{json, Value};
 
 /// What a row says and offers, by the dependency's key: its title, the button of its fix and the line beside it.
@@ -55,7 +55,7 @@ impl Before {
 
     /// The data of screen 1 for `host`: `blocked` is false on a ready computer, which never sees the screen.
     pub fn read(state_dir: &StateDir, host: &str) -> Value {
-        let items = items_for(state_dir, host);
+        let items = Check::new(state_dir).items_for(host);
         let blockers: Vec<&Item> = items
             .iter()
             .filter(|item| NEEDED.contains(&item.key) && item.state == State::Missing)

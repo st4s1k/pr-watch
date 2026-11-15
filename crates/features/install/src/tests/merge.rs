@@ -32,7 +32,7 @@ fn a_skill_the_release_renamed_merges_into_the_copy_using_the_old_base() {
         release.join("skills-prw/prw-ticket-workflow/SKILL.md"),
         &OLD.replace("line one", "line one of the release"),
     );
-    let done = update(&state, &release).unwrap();
+    let done = Merge::new(&state).update(&release).unwrap();
     let merged = fs::read_to_string(state.join("skills/prw-ticket-workflow/SKILL.md")).unwrap();
     assert!(
         merged.contains("line one of the release") && merged.contains("line five of mine"),
@@ -57,7 +57,7 @@ fn a_skill_with_a_copy_and_no_base_is_kept_as_yours_and_named() {
     let (state, release, home) = world("merge-no-base");
     write(state.join("skills/pr-fix/SKILL.md"), "mine\n");
     write(release.join("skills/pr-fix/SKILL.md"), "the release\n");
-    let done = update(&state, &release).unwrap();
+    let done = Merge::new(&state).update(&release).unwrap();
     assert_eq!(done.kept, ["pr-fix"]);
     assert_eq!(
         fs::read_to_string(state.join("skills/pr-fix/SKILL.md")).unwrap(),
@@ -70,7 +70,7 @@ fn a_skill_with_a_copy_and_no_base_is_kept_as_yours_and_named() {
 fn a_skill_with_no_copy_is_not_reported() {
     let (state, release, home) = world("merge-no-copy");
     write(release.join("skills/pr-fix/SKILL.md"), "the release\n");
-    let done = update(&state, &release).unwrap();
+    let done = Merge::new(&state).update(&release).unwrap();
     assert!(done.kept.is_empty());
     let _ = fs::remove_dir_all(home);
 }

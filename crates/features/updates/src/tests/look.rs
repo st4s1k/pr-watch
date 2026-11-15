@@ -12,10 +12,10 @@ fn a_look_refused_here_leaves_the_saved_status_as_it_was() {
     let _ = fs::remove_dir_all(&state);
     fs::create_dir_all(&state).unwrap();
     let before = json!({"checkedAt": "2026-11-01T12:00:00Z", "newVersion": "v1.0.0"});
-    saved::write(&state, &before);
+    Saved(&state).write(&before);
     std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
-    let said = look_now(&state);
-    let after = saved::read(&state);
+    let said = Look::of(&state).look_now();
+    let after = Saved(&state).read();
     let _ = fs::remove_dir_all(&state);
     assert_eq!(said["ok"], false);
     assert!(said["message"]

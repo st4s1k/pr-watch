@@ -1,7 +1,7 @@
 //! The review skills Start watching installs.
 use crate::Error;
 use prw_core::statedir::StateDir;
-use prw_install::skills;
+use prw_install::skills::{self, Skills};
 
 pub struct ReviewSkills<'a> {
     pub state_dir: &'a StateDir,
@@ -16,7 +16,7 @@ impl ReviewSkills<'_> {
             review: true,
             extras: &[],
         };
-        skills::install(self.state_dir, &ask)?;
+        Skills::new(self.state_dir).install(&ask)?;
         Ok("Review skills installed".into())
     }
 }

@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The sessions list reads clean in the catalogue
+
+- **Fixed** A long session name in Sessions now wraps inside its row. Before, it ran past the row's edge.
+
 ### Try the fix again takes up the check session, and a green check leaves Your call
 
 - **Added** The call row of a check session has **Try the fix again**. It takes up the same check session in its own

@@ -281,6 +281,7 @@ impl<'a> Sheet<'a> {
         ("rowstates", &["ui/rowstate/rowstates.js"]),
         ("buttonstates", &["ui/button/buttonstates.js"]),
         ("prrowstates", &["ui/prrow/prrowstates.js"]),
+        ("findingsstates", &["ui/findings/findingsstates.js"]),
         (
             "settings",
             &[

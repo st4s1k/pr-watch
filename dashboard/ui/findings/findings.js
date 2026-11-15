@@ -6,7 +6,7 @@
 // settled one opened, settled() (the Settled fold, ui/mineopen/): what it found, how it was settled (green when
 // fixed), where, its replies behind a fold; the Review part's fold: the review's summary, the ticket's criteria
 // (criteriaUi) and what the head fixed, per file (a long fix folds: foldUi); the marks, Copy as prompt's text and the
-// fold toggles (bind(): prw keeps a fix's, data-mine-part). The page's esc, when, ICON, threadUi, LOCAL_PAGE and fixedShown.
+// fold toggles (bind(): prw keeps a fix's, data-mine-part). The page's esc, when, ICON, threadUi and LOCAL_PAGE.
 const findingsUi = (() => {
   const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -24,6 +24,7 @@ const findingsUi = (() => {
   const settles = value => !!value && !value.startsWith("pick:");   // a mark; a pick of a fix keeps the finding open
   const fallbackText = f => f.fallback ? `\n\nFallback, which leaves open ${f.stays || ""}:\n${f.fallback.trimEnd()}` : "";   // Copy as prompt's
 
+  const fixedShown = new Set();                           // "api#199 <head>": its Fixed since list opened; a new head starts folded
   const chosen = new Map();                             // "replies api#199 f1" → open: your click, kept through a redraw
   function place(pr, f) {                               // where in full: "src/retry.py:48", "description", on GitHub
     if (f.where || !f.file) return `<a class="fline" href="${esc(pr.url)}" target="_blank" rel="noopener" title="The PR on GitHub">${esc(f.where || "the PR")}</a>`;
@@ -39,7 +40,7 @@ const findingsUi = (() => {
   const sideId = (pr, f) => `fside-${pr.repo}-${pr.number}-${f.id}`;
 
   const FIXED = ["fixed", "done", "fixed locally"];     // a mark that says the finding is dealt with: its settle line is green
-  function settled(pr, f) {                             // a settled finding opened: what it found, how it was settled, where, its replies
+  function settled(pr, f, v = ownerUi.view()) {                             // a settled finding opened: what it found, how it was settled, where, its replies
     const key = keyOf(pr), said = ((pr.thread || {}).threads || {})[f.id] || [], fold = `replies ${key} ${f.id}`;
     const how = (settleOf(pr, f) || {}).text || f.why || `Marked ${f.mark}`;
     return `<div class="finding fsettled marked${FIXED.includes(f.mark) ? " fixed" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">`
@@ -83,6 +84,8 @@ const findingsUi = (() => {
       chosen.set(d.dataset.ffold, d.open);
       if (d.open) foldUi.bind(d);
     });
+    root.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
+      d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   }
 
   return {settled, side, ordered, isCall, left, review, bind, settles, fallbackText};

@@ -1,9 +1,12 @@
 //! A table's moves as arrows: each drawn move one arrow, a move that all of a group's states make (or take) one arrow
 //! of the group, a move from no state a short arrow from a start dot.
+use std::fmt::Write;
+
+use prw_core::html::escape;
 use prw_core::table::TableDef;
 
-use super::geometry::{self, Label};
-use super::layout::{Layout, Pt};
+use super::geometry::{self, num, Label, Pt};
+use super::layout::Layout;
 
 /// A state, or None for "no state yet".
 pub type End = Option<&'static str>;
@@ -17,6 +20,44 @@ pub struct Arrow {
     pub covers: Vec<Pair>,
     pub points: Vec<Pt>,
     pub label: Option<Label>,
+}
+
+impl Arrow {
+    /// The arrow as an SVG path onto `out`, with the moves it covers, and its words.
+    pub fn draw(&self, out: &mut String, part: &str, table: &TableDef) {
+        let path: Vec<String> = self
+            .points
+            .iter()
+            .map(|(x, y)| format!("{} {}", num(*x), num(*y)))
+            .collect();
+        let word = |id: &str| {
+            table
+                .state(id)
+                .map_or(id.to_string(), |state| state.word.to_string())
+        };
+        let moves: Vec<String> = self
+            .covers
+            .iter()
+            .map(|(from, to)| {
+                format!(
+                    "{}&gt;{}",
+                    from.map(word).map(|w| escape(&w)).unwrap_or_default(),
+                    escape(&word(to))
+                )
+            })
+            .collect();
+        let _ = write!(
+            out,
+            "<path class=\"e\" d=\"M{}\" marker-end=\"url(#a)\" data-part=\"{part}\" data-from=\"{}\" data-to=\"{}\" data-moves=\"{}\"/>",
+            path.join(" L"),
+            self.ends.0.unwrap_or_default(),
+            self.ends.1,
+            moves.join(";")
+        );
+        if let Some(label) = &self.label {
+            label.draw(out);
+        }
+    }
 }
 
 /// Each drawn move once, in the table's order: (from, to, its words). Two events between the same states are one move

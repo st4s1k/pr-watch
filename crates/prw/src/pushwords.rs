@@ -86,7 +86,7 @@ pub fn reply(app: &App, args: &Args, (pr, id): (Parsed<PrKey>, &str), text: &str
     prw_fix::taken::Taken(&on).refuse_yours(&ctx)?;
     // the ids of one answer, comma between: each gets it
     id.split(',')
-        .map(|id| prw_fix::items::reply(&mut ctx, &on, (id, text)))
+        .map(|id| prw_fix::items::Items::reply(&mut ctx, &on, (id, text)))
         .collect()
 }
 

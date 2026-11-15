@@ -77,7 +77,7 @@ impl CardRoutes {
         Self::add_header(shared, &conn, &mut answer);
         prw_sessions::page::on_cards(&conn, &mut answer)?;
         prw_reviews::Runs::on_cards(&conn, &mut answer)?;
-        prw_fix::thread::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
+        prw_fix::thread::Lines::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
         // last: a card's state reads what the calls above put on it (its thread's owners)
         prw_cards::minestate::on_cards(&mut answer, clock::now());
         shared.last.keep(started, &answer);
@@ -236,7 +236,7 @@ impl CardRoutes {
     }
 
     async fn picture(State(app): State<App>, part: Option<Part>) -> Response {
-        match part.and_then(|part| prw_cards::diagram(&app.shared.registry, &part)) {
+        match part.and_then(|part| part.diagram(&app.shared.registry)) {
             Some((svg, css)) => Json(json!({"ok": true, "svg": svg, "css": css})).into_response(),
             None => (
                 StatusCode::BAD_REQUEST,

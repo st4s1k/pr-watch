@@ -1,6 +1,6 @@
 //! A teammate's PR's Stages map, GET /api/map/review: the ten states it went through and is in. Nothing is kept for
 //! it: Now is the card's band (`Turn::stage`), Done is walked from the kept pass moves, and the rounds are the ones the
-//! card already reads (`rounds.rs`).
+//! card already reads (`ReviewMap::rounds`).
 use prw_core::door::{self, MoveRow};
 use prw_core::prkey::PrKey;
 use prw_core::table::TableDef;
@@ -11,7 +11,6 @@ use serde_json::{json, Value};
 use crate::card::Card;
 use crate::map::{kind, ticket_prs};
 use crate::reviewed::{self, Reviewed};
-use crate::rounds;
 use crate::turn::Turn;
 
 /// One step of the walk: the state it went to, from where, and the move's own facts.
@@ -66,7 +65,7 @@ fn done_row(table: &TableDef, steps: &[Step], state: Reviewed, pass: &[MoveRow])
         "kind": owner.map_or("stopped", kind),
         "first": first.map(|step| step.at.clone()), "last": last.map(|step| step.at.clone()), "count": into.len(),
         "by": last.map(|step| step.by.clone()), "why": last.map(|step| step.why.clone()),
-        "rounds": if state == Reviewed::ReviewingNow { rounds::of(pass) } else { Vec::new() },
+        "rounds": if state == Reviewed::ReviewingNow { ReviewMap::rounds(pass) } else { Vec::new() },
     })
 }
 
@@ -78,6 +77,38 @@ pub struct ReviewMap<'a> {
 impl<'a> ReviewMap<'a> {
     pub fn new(card: &'a Card) -> Self {
         Self { card }
+    }
+
+    /// `{"at", "kind", "outcome"}` per round of the key's moves, oldest first; a round still going is "running". A pause and a resume are
+    /// the same round: one per pass that began (a first start or an again).
+    fn rounds(moves: &[MoveRow]) -> Vec<Value> {
+        let mut rounds: Vec<Value> = Vec::new();
+        for row in moves {
+            match (row.from.as_str(), row.to.as_str()) {
+                ("queued" | "ended", "running") => rounds.push(json!({
+                    "at": row.at,
+                    "kind": if row.from == "ended" { "recheck" } else { "review" },
+                    "outcome": "running",
+                })),
+                ("running" | "paused", "ended") => {
+                    if let Some(last) = rounds.last_mut() {
+                        last["outcome"] = json!(Self::outcome(&row.event));
+                    }
+                }
+                _ => {}
+            }
+        }
+        rounds
+    }
+
+    /// How a round ended, by the move that ended it.
+    fn outcome(event: &str) -> &'static str {
+        match event {
+            "done" => "reviewed",
+            "stop" => "stopped",
+            "hung" => "hung",
+            _ => "dropped",
+        }
     }
 
     /// The map; `cards` are all the cards, for the ticket's other PRs.
@@ -108,7 +139,7 @@ impl<'a> ReviewMap<'a> {
                 seen.push(step.to);
             }
         }
-        let table = reviewed::table();
+        let table = Reviewed::table();
         let done: Vec<Value> = seen
             .iter()
             .filter(|state| **state != now)

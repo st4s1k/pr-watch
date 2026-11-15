@@ -6,8 +6,9 @@ use prw_pr::engine::Ctx;
 use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
 
-use crate::finding;
 use prw_pr::items::ItemRow;
+
+use crate::finding::Finding;
 
 /// The states of an item that still wait for the fix session. A finding in Debating waits for the review.
 pub(crate) const OPEN: [&str; 3] = ["open", "asked", "agreed"];
@@ -28,7 +29,7 @@ impl Open {
             .collect();
         Ok(Open {
             items,
-            threads: unanswered(&picture.threads),
+            threads: Self::unanswered(&picture.threads),
         })
     }
 
@@ -81,112 +82,112 @@ impl Open {
         });
         self
     }
-}
 
-/// The comments whose last word is not ours: one our own reply ends, or you closed here, is not work for a session.
-pub(crate) fn unanswered(threads: &[Thread]) -> Vec<Thread> {
-    threads
-        .iter()
-        .filter(|thread| thread.open())
-        .cloned()
-        .collect()
-}
-
-/// A comment's text as one line.
-pub(crate) fn fold(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// The later comments of a thread (its first one is not among them), each as `<id> <who> at <when>: <text>`.
-pub(crate) fn later(thread: &Thread) -> impl Iterator<Item = String> + '_ {
-    thread
-        .comments
-        .iter()
-        .filter(|say| say.url != thread.url)
-        .map(|say| {
-            format!(
-                "{} {} at {}: {}",
-                say.id,
-                say.who(),
-                say.at,
-                fold(&say.text)
-            )
-        })
-}
-
-/// The one who wrote the first comment of a thread.
-pub(crate) fn author(thread: &Thread) -> &str {
-    if thread.name.is_empty() {
-        &thread.by
-    } else {
-        &thread.name
-    }
-}
-
-/// A thread as one line: its first comment with who and when, then the later ones.
-pub(crate) fn comment(thread: &Thread) -> String {
-    let mut line = format!(
-        "{} by {} at {} on {}:{}: {}",
-        thread.id,
-        author(thread),
-        thread.at,
-        thread.path,
-        thread.line,
-        fold(&thread.body)
-    );
-    for later in later(thread) {
-        line.push_str(&format!("; then {later}"));
-    }
-    line
-}
-
-/// What a finding says, or what a change asks.
-fn what(ctx: &Ctx, key: &str, id: &str, kind: &str) -> Option<String> {
-    if kind == "finding" {
-        return finding::text(ctx, key, id);
-    }
-    keep::note_get(ctx.conn, WHAT, &format!("{key}/{id}")).ok()?
-}
-
-/// What the fix session is told: the work, and the folder it is done in.
-pub fn work(ctx: &Ctx, key: &str, picture: &Picture, open: &Open, folder: Option<&str>) -> String {
-    let mut text = format!("PR Watch: {key} ({}) has work for you.", picture.title);
-    if let Some(folder) = folder {
-        text.push_str(&format!(" Work in {folder}."));
-    }
-    for (kind, label) in [
-        ("finding", "Findings"),
-        ("check", "Failing checks"),
-        ("change", "Changes handed to you"),
-    ] {
-        let of_kind: Vec<String> = open
-            .items
+    /// The comments whose last word is not ours: one our own reply ends, or you closed here, is not work for a session.
+    pub(crate) fn unanswered(threads: &[Thread]) -> Vec<Thread> {
+        threads
             .iter()
-            .filter(|(_, item_kind)| item_kind == kind)
-            .map(|(id, _)| match what(ctx, key, id, kind) {
-                Some(what) => format!("{id} ({what})"),
-                None => id.clone(),
+            .filter(|thread| thread.open())
+            .cloned()
+            .collect()
+    }
+
+    /// A comment's text as one line.
+    pub(crate) fn fold(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// The later comments of a thread (its first one is not among them), each as `<id> <who> at <when>: <text>`.
+    pub(crate) fn later(thread: &Thread) -> impl Iterator<Item = String> + '_ {
+        thread
+            .comments
+            .iter()
+            .filter(|say| say.url != thread.url)
+            .map(|say| {
+                format!(
+                    "{} {} at {}: {}",
+                    say.id,
+                    say.who(),
+                    say.at,
+                    Self::fold(&say.text)
+                )
             })
-            .collect();
-        if !of_kind.is_empty() {
-            text.push_str(&format!(" {label}: {}.", of_kind.join(", ")));
+    }
+
+    /// The one who wrote the first comment of a thread.
+    pub(crate) fn author(thread: &Thread) -> &str {
+        if thread.name.is_empty() {
+            &thread.by
+        } else {
+            &thread.name
         }
     }
-    if !open.threads.is_empty() {
-        let comments: Vec<String> = open.threads.iter().map(comment).collect();
-        text.push_str(&format!(" Teammates' comments: {}.", comments.join("; ")));
-    }
-    text
-}
 
-/// What a session is told of comments that came after the PR merged.
-pub fn merged(key: &str, picture: &Picture) -> String {
-    let comments: Vec<String> = picture.threads.iter().map(comment).collect();
-    format!(
-        "PR Watch: {key} ({}) is MERGED. A teammate commented after the merge: {}. Ask your user first: the PR is merged, change nothing before they answer.",
-        picture.title,
-        comments.join("; ")
-    )
+    /// A thread as one line: its first comment with who and when, then the later ones.
+    pub(crate) fn comment(thread: &Thread) -> String {
+        let mut line = format!(
+            "{} by {} at {} on {}:{}: {}",
+            thread.id,
+            Self::author(thread),
+            thread.at,
+            thread.path,
+            thread.line,
+            Self::fold(&thread.body)
+        );
+        for later in Self::later(thread) {
+            line.push_str(&format!("; then {later}"));
+        }
+        line
+    }
+
+    /// What a finding says, or what a change asks.
+    fn what(ctx: &Ctx, key: &str, id: &str, kind: &str) -> Option<String> {
+        if kind == "finding" {
+            return Finding::text(ctx, key, id);
+        }
+        keep::note_get(ctx.conn, WHAT, &format!("{key}/{id}")).ok()?
+    }
+
+    /// What the fix session is told: the work, and the folder it is done in.
+    pub fn work(&self, ctx: &Ctx, key: &str, picture: &Picture, folder: Option<&str>) -> String {
+        let mut text = format!("PR Watch: {key} ({}) has work for you.", picture.title);
+        if let Some(folder) = folder {
+            text.push_str(&format!(" Work in {folder}."));
+        }
+        for (kind, label) in [
+            ("finding", "Findings"),
+            ("check", "Failing checks"),
+            ("change", "Changes handed to you"),
+        ] {
+            let of_kind: Vec<String> = self
+                .items
+                .iter()
+                .filter(|(_, item_kind)| item_kind == kind)
+                .map(|(id, _)| match Self::what(ctx, key, id, kind) {
+                    Some(what) => format!("{id} ({what})"),
+                    None => id.clone(),
+                })
+                .collect();
+            if !of_kind.is_empty() {
+                text.push_str(&format!(" {label}: {}.", of_kind.join(", ")));
+            }
+        }
+        if !self.threads.is_empty() {
+            let comments: Vec<String> = self.threads.iter().map(Self::comment).collect();
+            text.push_str(&format!(" Teammates' comments: {}.", comments.join("; ")));
+        }
+        text
+    }
+
+    /// What a session is told of comments that came after the PR merged.
+    pub fn merged(key: &str, picture: &Picture) -> String {
+        let comments: Vec<String> = picture.threads.iter().map(Self::comment).collect();
+        format!(
+            "PR Watch: {key} ({}) is MERGED. A teammate commented after the merge: {}. Ask your user first: the PR is merged, change nothing before they answer.",
+            picture.title,
+            comments.join("; ")
+        )
+    }
 }
 
 #[cfg(test)]

@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The draft's buttons keep one line on a phone
+
+- **Fixed** On a phone, the draft view's Update and Create it buttons no longer break onto two lines and spill out of their box.
+
 ### The close mark sits inside its frame in the catalogue
 
 - **Fixed** Nothing changes for you, only the gallery. The × of the Close button now has room in its frame.

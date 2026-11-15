@@ -114,7 +114,7 @@ const draftView = (() => {
             <div class="cht-text dvdoc" dangerouslySetInnerHTML=${rendered(shown.before.body || "(empty)")}></div></details>` : ""}</div></div>
       ${said && !said.ok ? html`<p class="dvwhy" role="alert">${said.message}</p>` : ""}
       <div class="dvfoot"><span>Nothing goes to Jira before Create it. Esc closes.</span>
-        <button onClick=${onClose}>Close</button><${Create} d=${d}/></div></div>`;
+        <div class="dvacts"><button onClick=${onClose}>Close</button><${Create} d=${d}/></div></div></div>`;
   }
 
   // the view's place: one section, the last child of My tickets' cell, outside #prs (its redraws never touch it)

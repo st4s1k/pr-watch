@@ -15,7 +15,7 @@ const MOMENT: i64 = 1_791_000_000;
 
 /// Fails on a sentence over 25 words or on any AI tell. `marks`: the marks DECISIONS sets are allowed (unslop 18, 33).
 fn check(name: &str, text: &str, marks: bool) {
-    let (lines, _) = prw_writing::report(name, text);
+    let (lines, _) = prw_writing::Check { path: name, text }.report();
     let set_by_decisions =
         |line: &String| marks && (line.contains(": unslop 18:") || line.contains(": unslop 33:"));
     let problems: Vec<&String> = lines[..lines.len() - 1]

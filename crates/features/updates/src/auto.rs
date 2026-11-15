@@ -142,7 +142,7 @@ impl<'a> Auto<'a> {
             );
             report.fix_hint =
                 Some("Open Update on the dashboard: it says what to fix first.".into());
-            prw_errors::report(state_dir, &report);
+            report.send(state_dir);
             (
                 format!("Update not installed: {reason}")
                     .chars()

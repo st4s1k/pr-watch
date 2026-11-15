@@ -297,16 +297,14 @@ impl<'a> Look<'a> {
     fn report(&self, info: &Value, previous: &Value, failure: Option<&str>) {
         let state_dir = self.state_dir;
         if let Some(why) = failure {
-            prw_errors::report(
-                state_dir,
-                &Report {
-                    detail: Some(why.into()),
-                    fix_hint: Some("It is tried again in 30 min at most. Check for updates on the dashboard tries now.".into()),
-                    ..Report::new("updates", "warning", &format!("Update check failed: {why}"))
-                },
-            );
+            Report {
+                detail: Some(why.into()),
+                fix_hint: Some("It is tried again in 30 min at most. Check for updates on the dashboard tries now.".into()),
+                ..Report::new("updates", "warning", &format!("Update check failed: {why}"))
+            }
+            .send(state_dir);
         } else if !previous["error"].is_null() && info["error"].is_null() {
-            prw_errors::recovered(state_dir, "updates");
+            prw_errors::Record::recovered(state_dir, "updates");
         }
     }
 

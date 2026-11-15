@@ -156,7 +156,7 @@ impl<'a> Apply<'a> {
             report.fix_hint = Some(refusal.hint().into());
             report.link = Some(entry.url.clone()).filter(|url| !url.is_empty());
             report.quiet = how.quiet();
-            prw_errors::report(state_dir, &report);
+            report.send(state_dir);
             json!({"ok": false, "retry": true, "message": format!("not updated: {why}")})
         };
         let old = match AppSwap::new(state_dir, here).install(&entry) {
@@ -265,7 +265,7 @@ impl<'a> Apply<'a> {
                         ),
                     );
                     report.detail = Some(format!("Yours stays active. The release's text is next to it as {}.new; delete that file when you are done with it.", clash.file));
-                    prw_errors::report(state_dir, &report);
+                    report.send(state_dir);
                 }
                 let kept = if done.kept.is_empty() {
                     String::new()

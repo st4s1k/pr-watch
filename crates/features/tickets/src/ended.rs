@@ -103,7 +103,7 @@ impl Ended<'_> {
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
             let Some(session) = self.of(conn, key) else {
                 if keep::note_get(conn, NOTE, key).ok().flatten().is_some() {
-                    prw_errors::recovered(state_dir, &source(key));
+                    prw_errors::Record::recovered(state_dir, &source(key));
                     let _ = keep::note_del(conn, NOTE, key);
                 }
                 continue;
@@ -145,7 +145,7 @@ impl Ended<'_> {
         let mut error = Report::new(&source(key), "error", &what);
         error.detail =
             Some("PR Watch started it again once. Resume on its row goes on from its plan.".into());
-        prw_errors::report(self.state_dir, &error);
+        error.send(self.state_dir);
         let _ = keep::note_put(conn, NOTE, key, "1");
         log::action(&what);
         Some(what)

@@ -41,7 +41,7 @@ impl Check<'_> {
         let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
         error.detail = Some(fail.to_string());
         error.fix_hint = Some("It is tried again at the next check.".into());
-        prw_errors::report(state_dir, &error);
+        error.send(state_dir);
         JiraStep {
             state: "failed",
             summary: "Jira did not answer".into(),
@@ -75,7 +75,7 @@ impl Check<'_> {
         read::keep_read(conn, &data);
         Columns::follow(state_dir, conn, &jira, &data, now);
         Keys { state_dir, conn }.renew(&data);
-        prw_errors::recovered(state_dir, SOURCE);
+        prw_errors::Record::recovered(state_dir, SOURCE);
         let mut lines = Branches { state_dir }.look(conn, &data);
         lines.extend(moves::follow(state_dir, conn, &jira, &data, now));
         lines.extend(flow::follow(state_dir, reg, conn, &data, now));

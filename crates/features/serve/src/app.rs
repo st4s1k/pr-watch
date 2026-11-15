@@ -79,7 +79,7 @@ impl App {
         std::panic::set_hook(Box::new(move |info| {
             let said = format!("serve: a task panicked: {info}");
             log::action(&said);
-            prw_errors::report(&kept, &prw_errors::Report::new("serve", "error", &said));
+            prw_errors::Report::new("serve", "error", &said).send(&kept);
         }));
         let (hub, _) = broadcast::channel(64);
         let (quit, mut quit_heard) = watch::channel(false);

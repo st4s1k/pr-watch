@@ -7,19 +7,28 @@ use prw_core::{log, settings::Repo};
 
 use crate::Report;
 
-/// True when gh posts as you on the repo's host. Otherwise the refusal is in the actions log and, when gh named another
-/// account, in Errors (a login gh could not name is not an error: the health check says when gh is not logged in).
-pub fn confirmed(state_dir: &StateDir, repo: &Repo) -> bool {
-    let Err(wrong) = login::confirm(repo) else {
-        return true;
-    };
-    let line = wrong.line(repo);
-    log::action(&line);
-    if matches!(wrong, Wrong::Other(_)) {
-        let mut error = Report::new("login", "error", &line);
-        error.repo = Some(repo.name.clone());
-        error.fix_hint = Some("Nothing was written. Log gh in as your account.".into());
-        crate::report(state_dir, &error);
+/// The check of one repo's host for one state folder.
+pub struct Login<'a> {
+    pub state_dir: &'a StateDir,
+    pub repo: &'a Repo,
+}
+
+impl Login<'_> {
+    /// True when gh posts as you on the repo's host. Otherwise the refusal is in the actions log and, when gh named another
+    /// account, in Errors (a login gh could not name is not an error: the health check says when gh is not logged in).
+    pub fn confirmed(&self) -> bool {
+        let (state_dir, repo) = (self.state_dir, self.repo);
+        let Err(wrong) = login::confirm(repo) else {
+            return true;
+        };
+        let line = wrong.line(repo);
+        log::action(&line);
+        if matches!(wrong, Wrong::Other(_)) {
+            let mut error = Report::new("login", "error", &line);
+            error.repo = Some(repo.name.clone());
+            error.fix_hint = Some("Nothing was written. Log gh in as your account.".into());
+            error.send(state_dir);
+        }
+        false
     }
-    false
 }

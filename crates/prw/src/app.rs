@@ -237,7 +237,7 @@ impl App {
                 args,
             }
             .run(said),
-            Action::WritingCheck(paths) => prw_writing::run(paths),
+            Action::WritingCheck(paths) => prw_writing::Check::run(paths),
         }
     }
 

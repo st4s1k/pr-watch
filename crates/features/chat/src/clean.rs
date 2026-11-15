@@ -2,7 +2,7 @@
 //! block. It says what it cut, so the chat can tell you. A line is cut when the error record's secret rules blank a
 //! value that looks like a secret (long, or letters with digits), or when a rule of its own matches: a password line,
 //! an Atlassian token, an AWS key, `curl -u user:pass`.
-use prw_errors::text::redact;
+use prw_errors::Message;
 
 const CUT_LINE: &str = "[a line was cut here: it looked like a secret]";
 const CUT_KEY: &str = "[a private key was cut here]";
@@ -62,7 +62,7 @@ impl Cleaned {
         if Self::own_rule(line) {
             return true;
         }
-        let blanked = redact(line);
+        let blanked = Message(line).redacted();
         if blanked == line {
             return false;
         }

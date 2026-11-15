@@ -77,7 +77,7 @@ fn not_asked(state_dir: &StateDir, key: &str, why: &str) {
     let mut error = Report::new(&source(key), "warning", &message);
     error.fix_hint = Some("The next check tries again.".into());
     error.recovers = true;
-    prw_errors::report(state_dir, &error);
+    error.send(state_dir);
 }
 
 /// The login asked to review: true when asked, false when GitHub refused the request, or why not when it gave no answer.
@@ -178,7 +178,7 @@ fn first(
                 return Ok(());
             }
         };
-        prw_errors::recovered(ctx.state_dir, &source(key));
+        prw_errors::Record::recovered(ctx.state_dir, &source(key));
         keep::note_put(ctx.conn, TURN, &repo.name, &login)?;
         if asked {
             keep::note_put(ctx.conn, ASKED, key, &login)?;
@@ -207,7 +207,7 @@ fn ask_group(
             }
         }
     }
-    prw_errors::recovered(ctx.state_dir, &source(key));
+    prw_errors::Record::recovered(ctx.state_dir, &source(key));
     keep::note_put(ctx.conn, ASKED, key, group)?;
     let people = asked.len();
     log::action(&format!(

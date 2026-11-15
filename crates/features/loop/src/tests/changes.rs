@@ -16,7 +16,11 @@ fn red(names: &[&str]) -> Checks {
 }
 
 fn said(old: &Picture, new: &Picture) -> Vec<String> {
-    moved(old, new).into_iter().map(|(text, _)| text).collect()
+    Changes { old, new }
+        .moved()
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect()
 }
 
 #[test]
@@ -47,7 +51,15 @@ fn a_push_a_check_a_review_a_conflict_and_an_end_each_have_their_words() {
             "closed or merged"
         ]
     );
-    assert!(moved(&old, &new)[2].1, "a check that failed needs a look");
+    assert!(
+        Changes {
+            old: &old,
+            new: &new
+        }
+        .moved()[2]
+            .1,
+        "a check that failed needs a look"
+    );
     assert_eq!(said(&new, &new), Vec::<String>::new());
 }
 
@@ -83,7 +95,7 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
         key: key(1),
         text: "orders #1: comment from dana".into(),
     }];
-    let told = of(&report, &news);
+    let told = Changes::of(&report, &news);
     let said = |at: usize| {
         told[at]["said"]
             .as_array()
@@ -102,5 +114,5 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
         unread: Vec::new(),
         ..report
     };
-    assert_eq!(of(&fresh, &[])[0]["said"][0]["text"], "first look");
+    assert_eq!(Changes::of(&fresh, &[])[0]["said"][0]["text"], "first look");
 }

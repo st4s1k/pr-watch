@@ -122,7 +122,7 @@ impl SkillEdits<'_> {
              copies in the state folder (skills/), and edits there stay across updates."
                 .into(),
         );
-        prw_errors::report(state_dir, &report);
+        report.send(state_dir);
         let settings = Settings::of(state_dir);
         if settings.notifications_on() && !time::after_hours(settings.working_hours(), clock::now())
         {

@@ -3999,6 +3999,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   commits. The changed-files pick of the tests job is gone, so every run is the whole workspace. The suite's 14 min is
   over the 10 min goal of "The suite has a budget", and the goal stays. Each release now waits about 14 min, and the
   ship lock is held through it.
+  Then (2026-11-15 15:03). No hourly cut. A cut is due when a feature waits on main unreleased. With no feature, it is
+  due when the oldest unreleased fix of a shipped file is 24 h old. The newest tag must still be 1 h old. The watchdog starts
+  the chain only when nothing it waits for is left, so no "release waits" line each hour. Why: on 2026-11-14 the
+  hourly line started 17 cuts and 4 released. Topic cron-settings, the maintainer, "your picks".
 - **Bugs have their own queue and their own runner, and run before features.** WORK.md's "Bugs (in order)" holds every
   item tagged bug. These are the maintainer's bug reports and the errors triage's defects. The tests job's failures no
   longer are, because they have their own queue, below. A second runner works it beside the feature runner, in its own
@@ -4103,6 +4107,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-09 19:45) when the usage gate holds the builds for more than 3 hours, the release goes out at once.
   Why: the maintainer, 19:45, "if waits for limit is more than 3 hours, doesn't make sense to wait".
   The 3 hours after the last release stays too, for short holds one after another. Why: the maintainer, 20:01, "ok".
+  Then (2026-11-15 15:03). A feature on main starts the release, and bugs, docs and refactor changes ride with it. With
+  no feature, one patch release goes out once the oldest unreleased fix is 24 h old, with one suite run for the batch.
+  `prw-dev run release` by hand still starts it at once. Why: the maintainer, 01:09, "we release on features no? +
+  bugs, docs, and refactoring that wait for tests for the feature release", and 01:15, to batch bugs and refactorings
+  into "one test sweep" and "one release". Batching by time since the first fix is bors-ng's and GitHub's merge queue
+  pattern with nobody pressing. Topic cron-settings, "your picks" at 15:03.
 - **One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.** The
   picture scripts live in `docs/development/`. Settings has a folder per section (`docs/configuration/<section>/`). The
   dashboard has one per part (`docs/using/<part>/`, with what it is for first, then each control). An item that adds or
@@ -6394,8 +6404,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   then? for the error ack", "yes".
   Then (2026-10-29): the board and every dev tool depend only on PR Watch's public interface ("PR Watch's public
   interface is `prw <word> --json`").
-- **Each visible item names its docs page and pictures; a daily docs sweep catches drift.** A queued item that adds
-  something visible says in Expected where it goes in the docs (docs/using/…, README) and which pictures change. The
+- **Each visible item names its docs page and pictures; a docs sweep in each release catches drift.** A queued item
+  that adds something visible says in Expected where it goes in the docs (docs/using/…, README) and which pictures change. The
   same holds for the dev board (its README, preview.txt) and plugins. Once a day a short docs sweep queues one S ·
   docs item
   per drifted page; it changes nothing itself.
@@ -6404,6 +6414,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   docs etc".
   Then (2026-11-07, 03:10). The watchdog starts the docs sweep in a tmux session of its own. It has its own model,
   effort and source ("Background Claude jobs are jobs, not runners").
+  Then (2026-11-15 15:03). The docs sweep is a step of the release cut, after the suite is green and before the tag. It
+  reads the pages the release touched, and every page once 7 days passed. Drift queues one docs item, and the release
+  waits for it, at most 3 h. A sweep that fails or may not start lets the release go. Run now stays.
+  Was: the heading said "a daily docs sweep", and the watchdog started it at a cron time. Why: the maintainer, 01:08,
+  "same docs sweep", "before release, after tests are green". Topic cron-settings, "your picks" at 15:03.
 - **Automated runs use only headless Chrome; no cloud builds and no workflows unless the maintainer asks.** Every
   automated Chrome run (the runners, the tests job, release pictures, mockups) uses $CHROME, Chrome for Testing's
   headless shell, never the branded Google Chrome. Every runner's cloud switch stays off; the cloud code stays for
@@ -7273,8 +7288,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   being able to see the big picture over all queues", then 01:01: "the groom can edit any way it sees fit the queues,
   with one exception, when it deletes, it must open a topic". This replaces the 00:59 quiz (pin, VIP only for a stall)
   and the moves kept as the maintainer's at 18:40.
-- **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, and each has its own cron line,
-  model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane and
+  Then (2026-11-15 15:03). The groom's sweep has no time of day. It runs after an add, on a refill and on Run now. On
+  news, a new DECISIONS title or a new flag, it runs at most once in 24 h. Every live item is read once 7 days passed. Its off switch is
+  the row's Pause; `groom-check sweep on|off` goes. Why: the maintainer, 01:07, "I think the groom should be
+  conditional only, a fixed time is too arbitrary". Topic cron-settings, "your picks" at 15:03.
+- **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, on its own conditions, and each
+  has its own model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane and
   no items. The devboard shows them in a Jobs table under Runners, in the same look. Each row has the job's state, its
   last run, its next run ("on trouble" for the doctors), its share of the week and its Session. The groom and the docs
   sweep also have Run now. The Settings table has a row for each job, with one model, one effort and a source. Each
@@ -7329,10 +7348,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-13). The devboard's group "Waiting on the side" is gone, and so are `dev/inbox/` and `inbox-take`. An
   inbox file never waited on the maintainer. The runner took it in at its next pass. "Needs your answer" stays in
   /progress only. Why: the maintainer on 2026-11-11, "your picks btw". The picks were to remove the group and its inbox
+  count, with no "Needs your answer" in its place. Tools item inbox-goes.
   Then (2026-11-14). A runner's and a job's "Share of the week" is called "Share of use". It is each one's part of what
   the week used, and the parts add up to 100 %. It was a runner's units over 1 % of the week with the resets added back,
   so five runners read 131 % while This week said 49.7 %. Why, the maintainer, 2026-11-14 04:08, "2. yes". Tools item
-  `share-of-use`. count, with no "Needs your answer" in its place. Tools item inbox-goes.
+  `share-of-use`.
+  Then (2026-11-15 15:03). No cron lines. Every job runs on its own conditions, and Next run says them in words, as
+  Doctors and Errors triage do. The When column, the Timer table and the croner crate go. Each job's rule lives in its
+  own entry. Was: the heading said "each has its own cron line, model, effort and source". Why: no When box was ever
+  changed, and a box showed a gate as the schedule. Groom said "At 12:15" and ran 19 times at other hours on
+  2026-11-14. The maintainer, 2026-11-15 01:06, "these crons are confusing", then "your picks" at 15:03. Topic
+  cron-settings.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,
@@ -8049,6 +8075,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Part 2 of linux-test-command stays parked until the Windows work is queued, and goes with it. Why: on the last run
   (2026-11-01 19:38) Linux and macOS were red and Windows did not answer. So a gate now would stop every release, the
   live bugs' fixes too. The maintainer, quiz 2026-11-02: "Record it, start with the Windows work".
+  Then (2026-11-15 15:03). Until the Windows work, the check runs after each release that changed `crates/`, not at a
+  time of day. It still blocks nothing. Was: "once a day on main's head". Why: topic cron-settings, question 3, "your
+  picks" at 15:03.
 
 - **Test programs start without macOS's first-start check: the Rust tests are one program, and a developer's terminal
   is listed under Developer Tools (2026-11-02).** crates/prw/tests is one test program (tests/testsuite/), and a test

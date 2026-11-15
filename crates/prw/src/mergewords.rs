@@ -7,20 +7,28 @@ use prw_merge::{checks, waits};
 
 use crate::app::App;
 
-/// Do one word of what a PR needs to merge. A call in a wrong shape says its line once the db is open.
-pub fn run(app: &App, args: &Args, said: Parsed<Merge>) -> Reply {
-    let mut conn = app.open()?;
-    let mut ctx = app.ctx(&mut conn);
-    match said? {
-        Merge::Wait { pr, said } => {
-            let flags = (
-                args.flag("--link"),
-                args.has("--story"),
-                args.flag("--after"),
-            );
-            waits::word(&mut ctx, &pr, said, flags).map(|line| format!("{}\n", line.trim_end()))
+pub struct MergeWords<'a> {
+    pub(crate) app: &'a App,
+    pub(crate) args: &'a Args,
+}
+
+impl MergeWords<'_> {
+    /// Do one word of what a PR needs to merge. A call in a wrong shape says its line once the db is open.
+    pub fn run(&self, said: Parsed<Merge>) -> Reply {
+        let args = self.args;
+        let mut conn = self.app.open()?;
+        let mut ctx = self.app.ctx(&mut conn);
+        match said? {
+            Merge::Wait { pr, said } => {
+                let flags = (
+                    args.flag("--link"),
+                    args.has("--story"),
+                    args.flag("--after"),
+                );
+                waits::word(&mut ctx, &pr, said, flags).map(|line| format!("{}\n", line.trim_end()))
+            }
+            Merge::Unwait(pr) => waits::unwait(&mut ctx, &pr),
+            Merge::CheckCall { pr, why } => checks::call(&mut ctx, &pr, why),
         }
-        Merge::Unwait(pr) => waits::unwait(&mut ctx, &pr),
-        Merge::CheckCall { pr, why } => checks::call(&mut ctx, &pr, why),
     }
 }

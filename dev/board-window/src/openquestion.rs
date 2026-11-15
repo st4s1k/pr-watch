@@ -6,22 +6,27 @@ use serde_json::Value;
 
 pub const REASON: &str = "open-question: your reply ends with a choice and no quiz. An open choice goes in AskUserQuestion, never in prose. Ask it as a quiz.";
 
-/// The reason to send the reply back, or None to let it end. `away`: the maintainer is away, no quizzes.
-pub fn block(hook: &Value, transcript: &str, away: bool) -> Option<String> {
-    if away || hook["stop_hook_active"].as_bool().unwrap_or(false) {
-        return None;
-    }
-    let (last, asked) = turn(transcript);
-    let last = hook["last_assistant_message"].as_str().map(String::from).unwrap_or(last);
-    (!asked && is_choice(&last)).then(|| REASON.to_string())
-}
+/// The dev chat's Stop hook that sends a reply back when it ends with a choice and no quiz
+pub struct OpenQuestion;
 
-/// A last line that ends with "?" and does not open with what, why, how, when, where or who: a yes or no, or an either/or
-pub fn is_choice(text: &str) -> bool {
-    let line = text.trim().lines().last().unwrap_or("").trim().trim_end_matches(['*', '_', '`', ' ']);
-    let first = line.trim_start_matches(['*', '_', '`', '-', '>', ' ']).split_whitespace().next().unwrap_or("");
-    let first = first.split(['\'', '’']).next().unwrap_or("").trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    line.ends_with('?') && !["what", "why", "how", "when", "where", "who"].contains(&first.as_str())
+impl OpenQuestion {
+    /// The reason to send the reply back, or None to let it end. `away`: the maintainer is away, no quizzes.
+    pub fn block(hook: &Value, transcript: &str, away: bool) -> Option<String> {
+        if away || hook["stop_hook_active"].as_bool().unwrap_or(false) {
+            return None;
+        }
+        let (last, asked) = turn(transcript);
+        let last = hook["last_assistant_message"].as_str().map(String::from).unwrap_or(last);
+        (!asked && Self::is_choice(&last)).then(|| REASON.to_string())
+    }
+
+    /// A last line that ends with "?" and does not open with what, why, how, when, where or who: a yes or no, or an either/or
+    pub fn is_choice(text: &str) -> bool {
+        let line = text.trim().lines().last().unwrap_or("").trim().trim_end_matches(['*', '_', '`', ' ']);
+        let first = line.trim_start_matches(['*', '_', '`', '-', '>', ' ']).split_whitespace().next().unwrap_or("");
+        let first = first.split(['\'', '’']).next().unwrap_or("").trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+        line.ends_with('?') && !["what", "why", "how", "when", "where", "who"].contains(&first.as_str())
+    }
 }
 
 /// The turn's last assistant text, and whether the turn (since the last real user message) called AskUserQuestion

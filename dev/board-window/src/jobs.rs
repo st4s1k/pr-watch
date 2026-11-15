@@ -14,7 +14,7 @@ use crate::reader::holds::pause_id;
 use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job, usage as usage_of};
 use crate::run::{cmd, Cmd};
 use crate::runners::{share, share_words, Share};
-use crate::sessionview::{self, Target};
+use crate::sessionview::{Target, View};
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::tips::tip;
@@ -201,5 +201,5 @@ fn table(ui: &mut Ui, b: &mut Board) {
                     })
             });
         });
-    sessionview::under(ui, b, "jobs");
+    View::under(ui, b, "jobs");
 }

@@ -1,5 +1,5 @@
 // The board's icons: Lucide's (assets/icons, ISC), drawn white so each takes the colour of the words beside it.
-// egui_extras' SVG loader draws them (setup.rs installs it), at the size they are shown, so they stay sharp.
+// egui_extras' SVG loader draws them (board.rs installs it), at the size they are shown, so they stay sharp.
 use eframe::egui::{include_image, vec2, Image, ImageSource};
 use std::f32::consts::FRAC_PI_2;
 

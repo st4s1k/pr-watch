@@ -246,7 +246,7 @@ fn item(ui: &mut Ui, b: &mut Board, key: &str, f: &Flight, unit: Option<f64>, se
                         ui.add(icon.image(16.0, colour));
                     }
                     None => {
-                        crate::spin::spinner(ui, 13.0, colour);
+                        crate::spin::Spin::spinner(ui, 13.0, colour);
                     }
                 }
                 let name = RichText::new(s.name.word()).font(semibold(BODY)).color(if colour == TEXT3 { TEXT2 } else { TEXT });

@@ -77,7 +77,7 @@ fn main() -> eframe::Result {
     let _ = std::fs::create_dir_all(tools.join("state"));
     let _ = std::fs::write(&pid_file, std::process::id().to_string());
     let options = eframe::NativeOptions {
-        viewport: prw_dev::icon::viewport(), // title, size and icon (icon.rs)
+        viewport: prw_dev::window::Window::viewport(), // title, size and icon (window.rs)
         ..Default::default()
     };
     let shell = Arc::new(Shell {

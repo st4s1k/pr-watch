@@ -1,6 +1,6 @@
 // The dev chat's hooks act only in the session named pr-watch-dev (devchat.rs): the topic check, the size reminder, the
 // open-question check, the settle-due check. A tab of another name is never quizzed from: the guard refuses its AskUserQuestion.
-use prw_dev::devchat;
+use prw_dev::devchat::DevChat;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Write;
@@ -65,14 +65,14 @@ impl Drop for World {
 #[test]
 fn the_name_is_the_hook_s_own_word_else_the_transcript_s_last_title() {
     let w = World::new("name");
-    assert_eq!(devchat::name(&json!({"session_title": "temp-worker-1"})).as_deref(), Some("temp-worker-1"));
+    assert_eq!(DevChat::name(&json!({"session_title": "temp-worker-1"})).as_deref(), Some("temp-worker-1"));
     let renamed = w.transcript(&["temp-worker-1", "pr-watch-dev"], 0);
-    assert_eq!(devchat::name(&json!({"transcript_path": renamed})).as_deref(), Some("pr-watch-dev"));
-    assert!(devchat::is(&json!({"transcript_path": renamed})));
-    assert!(devchat::is(&json!({"session_title": "pr-watch-dev"})));
-    assert!(!devchat::is(&json!({"session_title": "temp-worker-1", "transcript_path": renamed}))); // the hook's word wins
-    assert_eq!(devchat::name(&json!({"transcript_path": "/no/such.jsonl"})), None);
-    assert!(!devchat::is(&json!({})));
+    assert_eq!(DevChat::name(&json!({"transcript_path": renamed})).as_deref(), Some("pr-watch-dev"));
+    assert!(DevChat::is(&json!({"transcript_path": renamed})));
+    assert!(DevChat::is(&json!({"session_title": "pr-watch-dev"})));
+    assert!(!DevChat::is(&json!({"session_title": "temp-worker-1", "transcript_path": renamed}))); // the hook's word wins
+    assert_eq!(DevChat::name(&json!({"transcript_path": "/no/such.jsonl"})), None);
+    assert!(!DevChat::is(&json!({})));
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn a_tab_of_another_name_never_quizzes_the_maintainer() {
         let mut hook = hook;
         hook["tool_name"] = json!("AskUserQuestion");
         hook["tool_input"] = json!({"questions": []});
-        prw_dev::guard::refusal(&hook)
+        prw_dev::guard::Guard::refusal(&hook)
     };
     let said = quiz(json!({"session_title": "temp-worker-1"})).unwrap();
     assert!(said.starts_with("worker-quiz:") && said.contains("pr-watch-dev"), "{said}");

@@ -5,7 +5,7 @@
 const jiraComment = (() => {
   const {html, render, useState, useEffect, useRef} = htmPreact;
 
-  // Its body is cut at 8 lines (class long, measured once it is on the page) until "Show all" is pressed.
+  // Its body is cut at 8 lines (class fold, ui/fold/'s box, measured once it is on the page) until "Show all" is pressed.
   function Comment({c}) {
     const text = useRef(null);
     const [over, setOver] = useState(null), [all, setAll] = useState(false);
@@ -14,7 +14,7 @@ const jiraComment = (() => {
     return html`<div class="cm"><span class="av" aria-hidden="true">${(c.who || "?").charAt(0).toUpperCase()}</span>
       <div class="cmb"><div class="cmh"><b>${c.who}</b><a class="cmt" href=${c.url} target="_blank" rel="noopener"
         title=${c.full}>${c.ago}<span class="tgo"> ↗</span></a></div>
-        <div class=${"cmx" + (cut ? " long" : "")} ref=${text}>${commentBody.of(c.body)}</div>
+        <div class=${"cmx" + (cut ? " fold" : "")} data-fold="" ref=${text}>${commentBody.of(c.body)}</div>
         ${cut && over && html`<button class="linkbtn cmall" onClick=${() => setAll(true)}>Show all</button>`}</div></div>`;
   }
 

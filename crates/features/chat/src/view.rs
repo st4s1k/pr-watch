@@ -4,7 +4,9 @@ use prw_core::clock;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::{session, spec, time};
+use crate::ask::Ask;
+use crate::session::ChatSession;
+use crate::spec::Spec;
 
 const LONGEST: usize = 120;
 /// What the session puts to you: it waits for your move.
@@ -14,110 +16,121 @@ const ENDS: [&str; 2] = ["status", "pr-ready"];
 /// Not worth a line.
 pub(crate) const QUIET: [&str; 2] = ["status", "working"];
 
-fn said(message: &Value) -> String {
-    let text = message["fields"]["label"]
-        .as_str()
-        .filter(|label| !label.is_empty())
-        .or_else(|| message["text"].as_str())
-        .unwrap_or("");
-    text.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(LONGEST)
-        .collect()
+/// What the page reads of the chats in one db.
+pub struct View<'a> {
+    conn: &'a Connection,
 }
 
-/// (the line, whether it waits for you): the newest ask, plan or ticket-needed with no message of yours and no ending
-/// after it, else the last message that is no status or working line.
-pub fn line_of(messages: &[Value]) -> (String, bool) {
-    for message in messages.iter().rev() {
-        let kind = message["kind"].as_str().unwrap_or("");
-        if message["who"] == "you" || ENDS.contains(&kind) {
-            break;
-        }
-        if ASKS.contains(&kind) {
-            return (said(message), true);
-        }
+impl<'a> View<'a> {
+    pub fn of(conn: &'a Connection) -> Self {
+        Self { conn }
     }
-    let shown = messages
-        .iter()
-        .rev()
-        .find(|one| !QUIET.contains(&one["kind"].as_str().unwrap_or("")));
-    (shown.map_or_else(String::new, said), false)
-}
 
-/// Whether the session said something (no status or working line) after message number `seen`.
-pub fn unread(messages: &[Value], seen: i64) -> bool {
-    messages.iter().any(|one| {
-        one["who"] == "session"
-            && !QUIET.contains(&one["kind"].as_str().unwrap_or(""))
-            && one["n"].as_i64().unwrap_or(0) > seen
-    })
-}
-
-/// `GET /api/chat?id=&since=`.
-pub fn read(conn: &Connection, id: &str, since: i64, now: i64) -> (u16, Value) {
-    let Some(chat) = Chat::get(conn, id) else {
-        return (
-            404,
-            json!({"ok": false, "message": "That chat is not there."}),
-        );
-    };
-    let doing = session::live(conn, &chat);
-    let all = Chat::messages(conn, &chat.id, 0);
-    let unanswered = doing.is_some()
-        && all.last().is_some_and(|last| {
-            last["who"] == "you"
-                && clock::parse(last["at"].as_str().unwrap_or(""))
-                    .is_some_and(|at| time::unanswered(at, now))
-        });
-    let messages: Vec<Value> = all
-        .into_iter()
-        .filter(|one| one["n"].as_i64().unwrap_or(0) > since)
-        .collect();
-    let (live, busy, doing_now, since_tool) = doing.map_or(
-        (Value::Null, false, String::new(), String::new()),
-        |record| {
-            (
-                if record.now.is_empty() {
-                    Value::Null
-                } else {
-                    json!(record.now)
-                },
-                record.state == "working",
-                record.tool.clone(),
-                if record.tool_at > 0 {
-                    clock::stamp(record.tool_at)
-                } else {
-                    String::new()
-                },
-            )
-        },
-    );
-    (
-        200,
-        json!({"ok": true, "chat": spec::public(&chat), "messages": messages, "live": live, "busy": busy,
-            "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen}),
-    )
-}
-
-/// `GET /api/ticketchat?keys=A-1,B-2`: for each key with a Ticket chat that has not ended, its id, whether its session
-/// runs, the line, whether it waits for you and whether it said something new since you looked.
-pub fn ticket_chats(conn: &Connection, keys: &[&str]) -> Value {
-    let mut found = serde_json::Map::new();
-    for chat in Chat::all(conn) {
-        let key = chat.args["key"].as_str().unwrap_or("");
-        if chat.spec != TICKET || chat.state == ENDED || !keys.contains(&key) {
-            continue;
-        }
-        let messages = Chat::messages(conn, &chat.id, 0);
-        let (line, waits) = line_of(&messages);
-        found.insert(
-            key.to_string(),
-            json!({"id": chat.id, "on": session::live(conn, &chat).is_some(), "line": line, "waits": waits,
-                "unread": unread(&messages, chat.seen)}),
-        );
+    fn said(message: &Value) -> String {
+        let text = message["fields"]["label"]
+            .as_str()
+            .filter(|label| !label.is_empty())
+            .or_else(|| message["text"].as_str())
+            .unwrap_or("");
+        text.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(LONGEST)
+            .collect()
     }
-    json!({"ok": true, "chats": found})
+
+    /// (the line, whether it waits for you): the newest ask, plan or ticket-needed with no message of yours and no ending
+    /// after it, else the last message that is no status or working line.
+    fn line_of(messages: &[Value]) -> (String, bool) {
+        for message in messages.iter().rev() {
+            let kind = message["kind"].as_str().unwrap_or("");
+            if message["who"] == "you" || ENDS.contains(&kind) {
+                break;
+            }
+            if ASKS.contains(&kind) {
+                return (Self::said(message), true);
+            }
+        }
+        let shown = messages
+            .iter()
+            .rev()
+            .find(|one| !QUIET.contains(&one["kind"].as_str().unwrap_or("")));
+        (shown.map_or_else(String::new, Self::said), false)
+    }
+
+    /// Whether the session said something (no status or working line) after message number `seen`.
+    fn unread(messages: &[Value], seen: i64) -> bool {
+        messages.iter().any(|one| {
+            one["who"] == "session"
+                && !QUIET.contains(&one["kind"].as_str().unwrap_or(""))
+                && one["n"].as_i64().unwrap_or(0) > seen
+        })
+    }
+
+    /// `GET /api/chat?id=&since=`.
+    pub fn read(&self, id: &str, since: i64, now: i64) -> (u16, Value) {
+        let Some(chat) = Chat::get(self.conn, id) else {
+            return (
+                404,
+                json!({"ok": false, "message": "That chat is not there."}),
+            );
+        };
+        let doing = ChatSession::live(self.conn, &chat);
+        let all = Chat::messages(self.conn, &chat.id, 0);
+        let unanswered = doing.is_some()
+            && all.last().is_some_and(|last| {
+                last["who"] == "you"
+                    && clock::parse(last["at"].as_str().unwrap_or(""))
+                        .is_some_and(|at| Ask::unanswered(at, now))
+            });
+        let messages: Vec<Value> = all
+            .into_iter()
+            .filter(|one| one["n"].as_i64().unwrap_or(0) > since)
+            .collect();
+        let (live, busy, doing_now, since_tool) = doing.map_or(
+            (Value::Null, false, String::new(), String::new()),
+            |record| {
+                (
+                    if record.now.is_empty() {
+                        Value::Null
+                    } else {
+                        json!(record.now)
+                    },
+                    record.state == "working",
+                    record.tool.clone(),
+                    if record.tool_at > 0 {
+                        clock::stamp(record.tool_at)
+                    } else {
+                        String::new()
+                    },
+                )
+            },
+        );
+        (
+            200,
+            json!({"ok": true, "chat": Spec::public(&chat), "messages": messages, "live": live, "busy": busy,
+                "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen}),
+        )
+    }
+
+    /// `GET /api/ticketchat?keys=A-1,B-2`: for each key with a Ticket chat that has not ended, its id, whether its session
+    /// runs, the line, whether it waits for you and whether it said something new since you looked.
+    pub fn ticket_chats(&self, keys: &[&str]) -> Value {
+        let mut found = serde_json::Map::new();
+        for chat in Chat::all(self.conn) {
+            let key = chat.args["key"].as_str().unwrap_or("");
+            if chat.spec != TICKET || chat.state == ENDED || !keys.contains(&key) {
+                continue;
+            }
+            let messages = Chat::messages(self.conn, &chat.id, 0);
+            let (line, waits) = Self::line_of(&messages);
+            found.insert(
+                key.to_string(),
+                json!({"id": chat.id, "on": ChatSession::live(self.conn, &chat).is_some(), "line": line, "waits": waits,
+                    "unread": Self::unread(&messages, chat.seen)}),
+            );
+        }
+        json!({"ok": true, "chats": found})
+    }
 }

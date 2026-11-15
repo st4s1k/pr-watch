@@ -17,202 +17,236 @@ use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use serde_json::{json, Value};
 
-use crate::attach::{self, Offered};
-use crate::{ask, clean, context, spec, time};
+use crate::ask::Ask;
+use crate::attach::Offered;
+use crate::clean::Cleaned;
+use crate::context::Context;
+use crate::spec::Spec;
 
-/// The chat's live session, if it has one.
-pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
-    if chat.session.is_empty() {
-        return None;
-    }
-    Record::get(conn, &chat.session)
-        .ok()
-        .flatten()
-        .filter(|record| record.state != "ended")
-}
-
-fn status(conn: &mut Connection, chat: &str, text: &str, now: i64) {
-    let _ = Chat::add(conn, chat, "app", "status", text, &json!({}), now);
-}
-
-/// Starts the chat's session (or takes the one it had up again) with the chat's context as its first message. True when
-/// this start made the session, so its first message holds the thread; false when a live one already held the chat.
-pub fn start(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    chat: &Chat,
-    extra: &str,
-    now: i64,
-) -> Result<bool, Error> {
-    let input = context::text(state_dir, chat, extra, &Chat::messages(conn, &chat.id, 0));
-    let job = Job {
-        kind: Kind::Chat,
-        repo: "",
-        pr: "",
-        ticket: &chat.id,
-        folder: Some(state_dir.chat_folder(&chat.id)),
-        input: &input,
-        short: false,
-    };
-    match Launcher::of(state_dir).start(&job) {
-        Ok(started) => {
-            let (Started::Started(id) | Started::Has(id)) = &started;
-            Chat::set(conn, &chat.id, Some(id), "started", "")?;
-            Ok(matches!(started, Started::Started(_)))
-        }
-        Err(why) => {
-            status(
-                conn,
-                &chat.id,
-                &format!("Its session did not start: {why}"),
-                now,
-            );
-            Err(why.into())
-        }
-    }
-}
-
-/// The chat's live session, started first when it has none; true when this call started it (see `start`).
-pub fn ensure(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    chat: &Chat,
-    now: i64,
-) -> Result<(Record, bool), Error> {
-    if let Some(record) = live(conn, chat) {
-        return Ok((record, false));
-    }
-    let made = start(state_dir, conn, chat, "", now)?;
-    let started = Chat::get(conn, &chat.id).ok_or(Error::Gone)?;
-    Ok((live(conn, &started).ok_or(Error::NotStarted)?, made))
-}
-
-/// A text through the chat's secret cut: the New ticket chat cuts, the Ticket chat keeps all. (The text, what was cut.)
-fn cleaned(chat: &Chat, text: &str) -> (String, Vec<String>) {
-    if chat.spec == NEW_TICKET {
-        clean::clean(text)
-    } else {
-        (text.to_string(), Vec::new())
-    }
-}
-
-/// Your message: kept in the thread with its files and texts (`attach/<n>` of the chat's folder) and typed into the
-/// chat's session; a message that starts the session is in its first prompt instead. The replies of told sessions since your last message go along
-/// with it ("Since your last message: …"); each attachment goes by its name and where it is. While a told session
-/// waits for your answer (it asked back), the message goes to that session instead, and the chat's own is not started.
-pub fn send(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    chat: &Chat,
-    (text, offered): (&str, &Offered),
-    now: i64,
-) -> Result<Vec<Value>, Error> {
-    let (text, cut) = cleaned(chat, text);
-    let since = ask::replies_since_you(conn, &chat.id);
-    let n = Chat::add(
-        conn,
-        &chat.id,
-        "you",
-        "say",
-        &text,
-        &json!({"sent": true, "attachments": []}),
-        now,
-    )?;
-    let (kept, more) = attach::keep(state_dir, &chat.id, n, offered, |text| cleaned(chat, text));
-    if !kept.is_empty() {
-        Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
-    }
-    let mut first = n;
-    let line = attach::said_cut(&[cut, more].concat());
-    if !line.is_empty() {
-        first = first.min(Chat::add(
-            conn,
-            &chat.id,
-            "app",
-            "status",
-            &line,
-            &json!({}),
-            now,
-        )?);
-    }
-    let told = attach::told(&text, &kept);
-    // a told session waits for this answer: it goes to that session, and the chat's own gets nothing
-    let waiting = ask::Ask::waiting(conn, &chat.id);
-    if let Some(sent) = waiting.and_then(|one| one.answer(state_dir, conn, chat, &told, now)) {
-        sent?;
-        return Ok(Chat::messages(conn, &chat.id, first - 1));
-    }
-    let (record, in_prompt) = match ensure(state_dir, conn, chat, now) {
-        Ok(found) => found,
-        Err(why) => {
-            Chat::mark(conn, &chat.id, n, "sent", json!(false));
-            return Err(why);
-        }
-    };
-    if in_prompt {
-        return Ok(Chat::messages(conn, &chat.id, first - 1));
-    }
-    let typed = if since.is_empty() {
-        told
-    } else {
-        format!("Since your last message: {since}\n{told}")
-    };
-    let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
-    Client::new(state_dir)
-        .send(&record.host, &typed)
-        .inspect_err(|why| {
-            status(
-                conn,
-                &chat.id,
-                &format!("Its session did not take your message: {why}"),
-                now,
-            );
-        })?;
-    let change = Change {
-        state: Some(Session::Working),
-        event: "prompt",
-        ..Change::default()
-    };
-    let _ = Record::change(conn, &record.id, &change, now);
-    Ok(Chat::messages(conn, &chat.id, first - 1))
-}
-
+/// Seconds with no message either side before a chat's session ends.
+const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
 
-/// The chat's session ends and the chat with it, or, for a use that keeps its thread open, the next message starts the
-/// session again. `why` is the reason said in the thread.
-pub fn end(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    chat: &Chat,
-    why: &str,
-    now: i64,
-) -> Result<(), Error> {
-    if let Some(record) = live(conn, chat) {
-        End::of(state_dir).close(conn, &record)?;
+/// One chat's own session: its start, your messages, its end.
+pub struct ChatSession<'a> {
+    state_dir: &'a StateDir,
+    chat: &'a Chat,
+}
+
+impl<'a> ChatSession<'a> {
+    pub fn of(state_dir: &'a StateDir, chat: &'a Chat) -> Self {
+        Self { state_dir, chat }
     }
-    let keeps = spec::of(&chat.spec).is_some_and(|spec| !spec.ends_with_session);
-    Chat::set(
-        conn,
-        &chat.id,
-        None,
-        if keeps { "stopped" } else { ENDED },
-        "",
-    )?;
-    ask::close_all(conn, &chat.id)?;
-    let said = match why {
-        IDLE_WHY => "Its session ended after 30 idle minutes.".to_string(),
-        "closed by you" => "You closed this chat.".to_string(),
-        "stopped by you" => "Its session stopped.".to_string(),
-        other => format!("Its session ended: {other}."),
-    };
-    let again = if keeps && why != "closed by you" {
-        " Your next message starts it again."
-    } else {
-        ""
-    };
-    status(conn, &chat.id, &format!("{said}{again}"), now);
-    Ok(())
+
+    /// The chat's live session, if it has one.
+    pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
+        if chat.session.is_empty() {
+            return None;
+        }
+        Record::get(conn, &chat.session)
+            .ok()
+            .flatten()
+            .filter(|record| record.state != "ended")
+    }
+
+    /// Whether a chat whose last message was at `last` has been idle long enough at `now`.
+    pub fn idle_over(last: i64, now: i64) -> bool {
+        now - last >= IDLE
+    }
+
+    /// Starts the chat's session (or takes the one it had up again) with the chat's context as its first message. True
+    /// when this start made the session, so its first message holds the thread; false when a live one already held the
+    /// chat.
+    pub fn start(&self, conn: &mut Connection, extra: &str, now: i64) -> Result<bool, Error> {
+        let (state_dir, chat) = (self.state_dir, self.chat);
+        let input = Context::of(state_dir, chat).text(extra, &Chat::messages(conn, &chat.id, 0));
+        let job = Job {
+            kind: Kind::Chat,
+            repo: "",
+            pr: "",
+            ticket: &chat.id,
+            folder: Some(state_dir.chat_folder(&chat.id)),
+            input: &input,
+            short: false,
+        };
+        match Launcher::of(state_dir).start(&job) {
+            Ok(started) => {
+                let (Started::Started(id) | Started::Has(id)) = &started;
+                Chat::set(conn, &chat.id, Some(id), "started", "")?;
+                Ok(matches!(started, Started::Started(_)))
+            }
+            Err(why) => {
+                Chat::status(
+                    conn,
+                    &chat.id,
+                    &format!("Its session did not start: {why}"),
+                    now,
+                );
+                Err(why.into())
+            }
+        }
+    }
+
+    /// The chat's live session, started first when it has none; true when this call started it (see `start`).
+    pub fn ensure(&self, conn: &mut Connection, now: i64) -> Result<(Record, bool), Error> {
+        if let Some(record) = Self::live(conn, self.chat) {
+            return Ok((record, false));
+        }
+        let made = self.start(conn, "", now)?;
+        let started = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
+        Ok((Self::live(conn, &started).ok_or(Error::NotStarted)?, made))
+    }
+
+    /// A text through the chat's secret cut: the New ticket chat cuts, the Ticket chat keeps all. (The text, what was
+    /// cut.)
+    fn cleaned(&self, text: &str) -> (String, Vec<String>) {
+        if self.chat.spec == NEW_TICKET {
+            let Cleaned { text, cut } = Cleaned::of(text);
+            (text, cut)
+        } else {
+            (text.to_string(), Vec::new())
+        }
+    }
+
+    /// Your message: kept in the thread with its files and texts (`attach/<n>` of the chat's folder) and typed into the
+    /// chat's session; a message that starts the session is in its first prompt instead. The replies of told sessions
+    /// since your last message go along with it ("Since your last message: …"); each attachment goes by its name and
+    /// where it is. While a told session waits for your answer (it asked back), the message goes to that session
+    /// instead, and the chat's own is not started.
+    pub fn send(
+        &self,
+        conn: &mut Connection,
+        text: &str,
+        offered: &Offered,
+        now: i64,
+    ) -> Result<Vec<Value>, Error> {
+        let (state_dir, chat) = (self.state_dir, self.chat);
+        let (text, cut) = self.cleaned(text);
+        let since = Ask::replies_since_you(conn, &chat.id);
+        let n = Chat::add(
+            conn,
+            &chat.id,
+            "you",
+            "say",
+            &text,
+            &json!({"sent": true, "attachments": []}),
+            now,
+        )?;
+        let (kept, more) = offered.keep(state_dir, &chat.id, n, |text| self.cleaned(text));
+        if !kept.is_empty() {
+            Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
+        }
+        let mut first = n;
+        let line = Offered::said_cut(&[cut, more].concat());
+        if !line.is_empty() {
+            first = first.min(Chat::add(
+                conn,
+                &chat.id,
+                "app",
+                "status",
+                &line,
+                &json!({}),
+                now,
+            )?);
+        }
+        let told = Offered::told(&text, &kept);
+        // a told session waits for this answer: it goes to that session, and the chat's own gets nothing
+        let waiting = Ask::waiting(conn, &chat.id);
+        if let Some(sent) = waiting.and_then(|one| one.answer(state_dir, conn, chat, &told, now)) {
+            sent?;
+            return Ok(Chat::messages(conn, &chat.id, first - 1));
+        }
+        let (record, in_prompt) = match self.ensure(conn, now) {
+            Ok(found) => found,
+            Err(why) => {
+                Chat::mark(conn, &chat.id, n, "sent", json!(false));
+                return Err(why);
+            }
+        };
+        if in_prompt {
+            return Ok(Chat::messages(conn, &chat.id, first - 1));
+        }
+        let typed = if since.is_empty() {
+            told
+        } else {
+            format!("Since your last message: {since}\n{told}")
+        };
+        let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
+        Client::new(state_dir)
+            .send(&record.host, &typed)
+            .inspect_err(|why| {
+                Chat::status(
+                    conn,
+                    &chat.id,
+                    &format!("Its session did not take your message: {why}"),
+                    now,
+                );
+            })?;
+        let change = Change {
+            state: Some(Session::Working),
+            event: "prompt",
+            ..Change::default()
+        };
+        let _ = Record::change(conn, &record.id, &change, now);
+        Ok(Chat::messages(conn, &chat.id, first - 1))
+    }
+
+    /// The chat's session ends and the chat with it, or, for a use that keeps its thread open, the next message starts
+    /// the session again. `why` is the reason said in the thread.
+    pub fn end(&self, conn: &mut Connection, why: &str, now: i64) -> Result<(), Error> {
+        let chat = self.chat;
+        if let Some(record) = Self::live(conn, chat) {
+            End::of(self.state_dir).close(conn, &record)?;
+        }
+        let keeps = Spec::of(&chat.spec).is_some_and(|spec| !spec.ends_with_session);
+        Chat::set(
+            conn,
+            &chat.id,
+            None,
+            if keeps { "stopped" } else { ENDED },
+            "",
+        )?;
+        Ask::close_all(conn, &chat.id)?;
+        let said = match why {
+            IDLE_WHY => "Its session ended after 30 idle minutes.".to_string(),
+            "closed by you" => "You closed this chat.".to_string(),
+            "stopped by you" => "Its session stopped.".to_string(),
+            other => format!("Its session ended: {other}."),
+        };
+        let again = if keeps && why != "closed by you" {
+            " Your next message starts it again."
+        } else {
+            ""
+        };
+        Chat::status(conn, &chat.id, &format!("{said}{again}"), now);
+        Ok(())
+    }
+
+    /// A chat the page closes: its session ends, the thread stays. Returns the reason for a chat that cannot be closed.
+    pub fn close(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+        if self.chat.state == ENDED {
+            return Ok(());
+        }
+        self.end(conn, "closed by you", now)?;
+        Ok(Chat::set(conn, &self.chat.id, None, ENDED, "")?)
+    }
+
+    /// Stop: the session ends, the chat stays.
+    pub fn stop(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+        let chat = self.chat;
+        if Self::live(conn, chat).is_some() {
+            let record = Self::live(conn, chat).ok_or(Error::NoSession)?;
+            End::of(self.state_dir).close(conn, &record)?;
+            Chat::set(conn, &chat.id, None, "stopped", "")?;
+            Chat::status(
+                conn,
+                &chat.id,
+                "Its session stopped. Your next message starts it again.",
+                now,
+            );
+        }
+        Ok(())
+    }
 }
 
 /// After each check: a chat whose session is gone, or that sat idle for 30 minutes, ends; a told session gets what
@@ -223,11 +257,11 @@ pub(crate) fn sweep(round: &mut Round) {
         if chat.state != "started" {
             continue;
         }
-        let gone = live(conn, &chat).is_none();
-        let outcome = if gone {
-            end(state_dir, conn, &chat, "its window went", now)
-        } else if time::idle_over(chat.last, now) {
-            end(state_dir, conn, &chat, IDLE_WHY, now)
+        let session = ChatSession::of(state_dir, &chat);
+        let outcome = if ChatSession::live(conn, &chat).is_none() {
+            session.end(conn, "its window went", now)
+        } else if ChatSession::idle_over(chat.last, now) {
+            session.end(conn, IDLE_WHY, now)
         } else {
             Ok(())
         };
@@ -235,46 +269,15 @@ pub(crate) fn sweep(round: &mut Round) {
             prw_core::log::action(&format!("chat {}: {why}", chat.id));
         }
     }
-    ask::deliver_queued(state_dir, conn, now);
-    ask::late(conn, now);
-}
-
-/// A chat the page closes: its session ends, the thread stays. Returns the reason for a chat that cannot be closed.
-pub fn close(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    chat: &Chat,
-    now: i64,
-) -> Result<(), Error> {
-    if chat.state == ENDED {
-        return Ok(());
-    }
-    end(state_dir, conn, chat, "closed by you", now)?;
-    Ok(Chat::set(conn, &chat.id, None, ENDED, "")?)
-}
-
-/// Stop: the session ends, the chat stays.
-pub fn stop(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    chat: &Chat,
-    now: i64,
-) -> Result<(), Error> {
-    if live(conn, chat).is_some() {
-        let record = live(conn, chat).ok_or(Error::NoSession)?;
-        End::of(state_dir).close(conn, &record)?;
-        Chat::set(conn, &chat.id, None, "stopped", "")?;
-        status(
-            conn,
-            &chat.id,
-            "Its session stopped. Your next message starts it again.",
-            now,
-        );
-    }
-    Ok(())
+    Ask::deliver_queued(state_dir, conn, now);
+    Ask::late(conn, now);
 }
 
 /// The chats are swept after each check.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::After, sweep);
 }
+
+#[cfg(test)]
+#[path = "tests/session.rs"]
+mod tests;

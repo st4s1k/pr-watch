@@ -349,11 +349,12 @@ impl Probe {
 
 /// `prw ticketboard probe <folder>`: one JSON line, what the board's session start asks of a folder.
 fn probe(state_dir: &StateDir, folder: &str) -> Reply {
-    let tickets = prw_jira::tickets_dir(state_dir)?;
+    let tickets = prw_jira::Filing::of(state_dir)?;
+    let tickets = tickets.dir();
     let real = Real::open().map_err(|why| usage(why.to_string()))?;
     Ok(format!(
         "{}\n",
-        Probe::of(&real, Path::new(folder), &tickets).to_json()
+        Probe::of(&real, Path::new(folder), tickets).to_json()
     ))
 }
 

@@ -370,7 +370,8 @@ pub fn run(
             Ok(changed(conn, id, &found, &parts, now))
         }
         DraftWord::Body(text) => {
-            let (text, cut) = prw_chat::clean::clean(&body_of(text?)?);
+            let prw_chat::clean::Cleaned { text, cut } =
+                prw_chat::clean::Cleaned::of(&body_of(text?)?);
             let (found, parts) =
                 draft::update(conn, id, |one| draft::set_body(one, &text)).map_err(usage)?;
             if !cut.is_empty() {

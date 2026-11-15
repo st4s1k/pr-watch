@@ -63,7 +63,7 @@ impl Back<'_> {
             if !STEPS.contains(&ticket.id()) || ticket.last_session(conn).is_none() {
                 continue;
             }
-            let Ok(mut found) = prw_jira::comments(jira, &key) else {
+            let Ok(mut found) = prw_jira::Issue::of(jira, &key).comments() else {
                 continue;
             };
             found.retain(|one| one["author"]["displayName"].as_str() != Some(me));

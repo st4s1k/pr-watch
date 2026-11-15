@@ -12,11 +12,20 @@ fn story(id: &str) -> Record {
 
 #[test]
 fn a_second_story_session_is_named_by_its_repo_from_its_record() {
-    assert_eq!(role(&story("API-5121-trading-build"), 2), "story@trading");
-    assert_eq!(role(&story("plan-API-5121-trading"), 2), "story@trading");
+    assert_eq!(
+        Member::role_of(&story("API-5121-trading-build"), 2),
+        "story@trading"
+    );
+    assert_eq!(
+        Member::role_of(&story("plan-API-5121-trading"), 2),
+        "story@trading"
+    );
 }
 
 #[test]
 fn the_first_story_session_is_the_story() {
-    assert_eq!(role(&story("API-5121-trading-build"), 1), "story");
+    assert_eq!(
+        Member::role_of(&story("API-5121-trading-build"), 1),
+        "story"
+    );
 }

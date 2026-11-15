@@ -8,6 +8,7 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
 use prw_core::{claimed, clock, door, keep};
+use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS};
 use prw_pr::jobs::Job;
@@ -168,7 +169,7 @@ impl Card {
             let mut pic: Picture = keep::picture(conn, PR, &kept.key)?
                 .and_then(|facts| serde_json::from_str(&facts).ok())
                 .unwrap_or_default();
-            prw_pr::closed::settle(conn, &mut pic);
+            pic.settle_closed(conn);
             pic.private_head = keep::note_get(conn, PRIVATE, &kept.key)?.unwrap_or_default();
             pic.marked = keep::note_get(conn, PASS_MARK, &kept.key)?
                 .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
@@ -227,8 +228,9 @@ impl Card {
             let level = prw_settings::level::Level::of(state_dir, &card.repo, &card.pic.author);
             card.level = level.pass();
             card.level_why = level.why;
-            let stay = (card.key.as_str(), card.state.id(), card.since);
-            if let Some(who) = prw_pr::autofix::waits_on(conn, auto_fix, stay) {
+            if let Some(who) =
+                FixOwner::of(conn, auto_fix).waits_on(&card.key, card.state.id(), card.since)
+            {
                 card.owner = who;
             }
         }

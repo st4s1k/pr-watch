@@ -8,7 +8,7 @@ use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
-use prw_pr::waits::{self, Mark};
+use prw_pr::waits::Mark;
 use serde_json::{json, Value};
 
 /// A mark as it is asked for: who the merge waits for, what for, and a link or "".
@@ -51,7 +51,7 @@ pub fn set(ctx: &mut Ctx, key: &str, said: Said, story: bool) -> Result<String, 
         by: prw_errors::caller(),
         at: clock::stamp(ctx.now),
     };
-    waits::put(ctx.conn, &at, &mark)?;
+    mark.put(ctx.conn, &at)?;
     log::action(&format!("{key}: waits for {}: {}", mark.who, mark.what));
     Ok(if story {
         format!(
@@ -76,7 +76,7 @@ pub fn word(
     let key = pr.to_string();
     if let Some(after) = after {
         let then = other(pr.repo(), after)?;
-        waits::put_after(ctx.conn, &key, &then)?;
+        Mark::put_after(ctx.conn, &key, &then)?;
         log::action(&format!("{key}: merges after {then}"));
         return Ok(format!("{key} merges after {then}\n"));
     }
@@ -95,14 +95,14 @@ pub fn word(
 
 /// Take every wait of the PR and of its story off. Says what it did.
 pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> {
-    let mut had = waits::clear(ctx.conn, key)?;
+    let mut had = Mark::clear(ctx.conn, key)?;
     if !ticket.is_empty() {
-        had |= waits::clear(ctx.conn, ticket)?;
+        had |= Mark::clear(ctx.conn, ticket)?;
         if let Some(story) = prw_core::claimed::story_of(ctx.conn, ticket) {
-            had |= waits::clear(ctx.conn, &story)?;
+            had |= Mark::clear(ctx.conn, &story)?;
         }
     }
-    had |= waits::clear_after(ctx.conn, key)?;
+    had |= Mark::clear_after(ctx.conn, key)?;
     if had {
         log::action(&format!("{key}: waits for nobody now"));
     }
@@ -172,7 +172,7 @@ pub fn press_after_clear(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
         return wrong("{\"repo\": <name>, \"pr\": <number>}");
     };
     let key = PrKey::new(&repo, number).to_string();
-    match waits::clear_after(ctx.conn, &key) {
+    match Mark::clear_after(ctx.conn, &key) {
         Ok(true) => (
             200,
             json!({"ok": true, "message": format!("{key} waits for no other PR now")}),

@@ -11,8 +11,9 @@ use prw_core::settings;
 use prw_core::{clock, log};
 use serde_json::Value;
 
-use super::behind;
-use super::query::{self, BATCH};
+use super::behind::Behind;
+use super::node::Node;
+use super::query::{Query, BATCH};
 use crate::Error;
 
 /// When one repo's read ran and its gh calls, whether it came out or not.
@@ -113,7 +114,7 @@ impl<'a> Repo<'a> {
                 }),
             }
         };
-        let listed = ask("open PRs".into(), query::open_numbers(&repo.repo))?;
+        let listed = ask("open PRs".into(), Query::of(&repo.repo).open_numbers())?;
         let mut numbers: Vec<u64> = listed
             .lines()
             .filter_map(|line| line.trim().parse().ok())
@@ -127,7 +128,7 @@ impl<'a> Repo<'a> {
         for (at, batch) in numbers.chunks(BATCH).enumerate() {
             let first = at * BATCH + 1;
             let name = format!("PRs {first}–{}", first + batch.len() - 1);
-            let answer = ask(name, query::graphql(&repo.repo, batch))?;
+            let answer = ask(name, Query::of(&repo.repo).graphql(batch))?;
             let body: Value = serde_json::from_str(&answer).map_err(|why| Error::NoJson {
                 repo: repo.name.clone(),
                 why,
@@ -138,45 +139,23 @@ impl<'a> Repo<'a> {
             for number in batch {
                 let node = &body["data"]["repository"][format!("pr{number}")];
                 if node.is_object() {
-                    let (mut picture, who) = super::node::picture(&repo.name, &repo.me, node);
+                    let (mut picture, who) = Node::of(&repo.name, &repo.me, node).picture();
                     picture.main = main.into();
                     if picture.mine {
                         hide_old_notes(github, repo, node, picture.merged);
                     }
                     pictures.push(picture);
-                    ran.push(behind::ran(node));
+                    ran.push(Behind::ran(node));
                     names.extend(who);
                 }
             }
         }
-        behind::fill_missing(&mut pictures, &ran);
-        for at in 0..pictures.len() {
-            // The open PR a picture is built on is named at every check: the readers take 0 as "it merged or closed".
-            let sibling = behind::sibling_tip(&pictures, &pictures[at].base);
-            pictures[at].base_pr = sibling.as_ref().map_or(0, |(_, number)| *number);
-            if behind::wanted(&pictures[at]) {
-                let pic = pictures[at].clone();
-                let tip = match sibling {
-                    Some((tip, _)) => tip,
-                    None => ask(
-                        format!("{} base", pic.base),
-                        behind::tip_args(&repo.repo, &pic.base),
-                    )
-                    .map(|out| out.trim().to_string())
-                    .unwrap_or_default(),
-                };
-                if tip.is_empty() {
-                    continue;
-                }
-                let compare = behind::compare_args(&repo.repo, &tip, &pic.head);
-                if let Ok(out) = ask(format!("{} compare", pic.key), compare) {
-                    let (lacks, forked) = behind::compared(&out);
-                    pictures[at].behind_by = lacks;
-                    pictures[at].forked = forked;
-                }
-                pictures[at].tip = tip.chars().take(7).collect();
-            }
-        }
-        Ok(Got { pictures, names })
+        let mut behind = Behind::of(&repo.repo, pictures);
+        behind.fill_missing(&ran);
+        behind.fill_tips(&mut ask);
+        Ok(Got {
+            pictures: behind.into_pictures(),
+            names,
+        })
     }
 }

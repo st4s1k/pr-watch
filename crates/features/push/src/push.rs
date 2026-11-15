@@ -10,14 +10,15 @@ use prw_core::settings::Repo;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
-use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, PrItem};
+use prw_pr::items::PrItem;
 use prw_sessions::tell;
 
 use crate::lease::{self, Sent};
 use crate::{local, note, post, Error};
+use prw_pr::items::ItemRow;
+use prw_pr::request::PullRequest;
 
 /// The note that keeps the head a push replaced (key: the PR): a PR built on it is moved `--onto` the new head from it.
 pub const REBASED_FROM: &str = "rebased-from";
@@ -141,13 +142,13 @@ pub fn run(
     if let Some(words) = outcome.reason() {
         log::action(&format!("{key}: the push is refused: {words}"));
     }
-    let answer = done::apply_because(ctx, key, outcome.word(), job, outcome.reason())?;
+    let answer = PullRequest::done_because(ctx, key, outcome.word(), job, outcome.reason())?;
     Ok((outcome, answer))
 }
 
 /// The ids of the items the staged fixes are for.
 fn staged_ids(ctx: &Ctx, key: &str) -> Result<Vec<String>, Failure> {
-    Ok(items::list(ctx, key)?
+    Ok(ItemRow::list(ctx, key)?
         .into_iter()
         .filter(|row| row.state == "staged")
         .map(|row| row.item)
@@ -188,7 +189,7 @@ fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> R
         // a refused push ends nothing: the staged rows and the replies stay
         Outcome::Refused(_) => return Ok(()),
     };
-    for row in items::list(ctx, key)?
+    for row in ItemRow::list(ctx, key)?
         .iter()
         .filter(|row| row.state == "staged")
     {

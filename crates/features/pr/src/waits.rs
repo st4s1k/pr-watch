@@ -28,6 +28,91 @@ pub struct Mark {
     pub at: String,
 }
 
+impl Mark {
+    /// Keep the mark under `key`.
+    pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+        let text = serde_json::to_string(self).map_err(|why| usage(why.to_string()))?;
+        keep::note_put(conn, MARK, key, &text)
+    }
+
+    /// Take a mark off. True when there was one.
+    pub fn clear(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
+        let had = keep::note_get(conn, MARK, key)?.is_some();
+        keep::note_del(conn, MARK, key)?;
+        Ok(had)
+    }
+
+    fn get(conn: &Connection, key: &str) -> Result<Option<Mark>, Failure> {
+        Ok(keep::note_get(conn, MARK, key)?.and_then(|text| serde_json::from_str(&text).ok()))
+    }
+
+    /// Keep that the PR `key` merges only after `other`.
+    pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
+        keep::note_put(conn, AFTER, key, other)
+    }
+
+    /// Take the "merges after" off. True when there was one.
+    pub fn clear_after(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
+        let had = keep::note_get(conn, AFTER, key)?.is_some();
+        keep::note_del(conn, AFTER, key)?;
+        Ok(had)
+    }
+
+    /// A mark on you: the word "you", or your login, your GitHub name or its first word (on a PR of yours).
+    fn is_you(&self, conn: &Connection, picture: &Picture) -> bool {
+        let who = self.who.trim();
+        if who.eq_ignore_ascii_case("you") {
+            return true;
+        }
+        if !picture.mine {
+            return false;
+        }
+        let name = keep::name_of(conn, &picture.author)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let first = name.split_whitespace().next().unwrap_or_default();
+        [picture.author.as_str(), name.as_str(), first]
+            .iter()
+            .any(|yours| !yours.is_empty() && yours.eq_ignore_ascii_case(who))
+    }
+
+    fn words(&self, conn: &Connection, picture: &Picture) -> String {
+        if self.is_you(conn, picture) {
+            "held: your go".into()
+        } else {
+            format!("held: waits for {}", self.who)
+        }
+    }
+
+    /// A PR that is no longer open takes its marks with it, and its story's mark once no PR of the story is open.
+    pub fn clear_closed(conn: &mut Connection, picture: &Picture) -> Result<(), Failure> {
+        if !(picture.merged || picture.closed) {
+            return Ok(());
+        }
+        Self::clear(conn, &picture.key)?;
+        Self::clear_after(conn, &picture.key)?;
+        if picture.ticket.is_empty() {
+            return Ok(());
+        }
+        let story =
+            prw_core::claimed::story_of(conn, &picture.ticket).unwrap_or(picture.ticket.clone());
+        let in_story = |ticket: &str| {
+            ticket == story
+                || prw_core::claimed::story_of(conn, ticket).as_deref() == Some(story.as_str())
+        };
+        let still_open = keep::picture_keys(conn, PR)?
+            .into_iter()
+            .filter_map(|key| Picture::kept(conn, &key))
+            .any(|other| !(other.merged || other.closed) && in_story(&other.ticket));
+        if !still_open {
+            Self::clear(conn, &story)?;
+            Self::clear(conn, &picture.ticket)?;
+        }
+        Ok(())
+    }
+}
+
 /// Why a PR's merge is held: the words of its card, and the mark when it is one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
@@ -39,149 +124,62 @@ pub struct Held {
     pub after: Option<String>,
 }
 
-pub fn put(conn: &mut Connection, key: &str, mark: &Mark) -> Result<(), Failure> {
-    let text = serde_json::to_string(mark).map_err(|why| usage(why.to_string()))?;
-    keep::note_put(conn, MARK, key, &text)
-}
-
-/// Take a mark off. True when there was one.
-pub fn clear(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
-    let had = keep::note_get(conn, MARK, key)?.is_some();
-    keep::note_del(conn, MARK, key)?;
-    Ok(had)
-}
-
-fn get(conn: &Connection, key: &str) -> Result<Option<Mark>, Failure> {
-    Ok(keep::note_get(conn, MARK, key)?.and_then(|text| serde_json::from_str(&text).ok()))
-}
-
-pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
-    keep::note_put(conn, AFTER, key, other)
-}
-
-/// Take the "merges after" off. True when there was one.
-pub fn clear_after(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
-    let had = keep::note_get(conn, AFTER, key)?.is_some();
-    keep::note_del(conn, AFTER, key)?;
-    Ok(had)
-}
-
-/// A mark on you: the word "you", or your login, your GitHub name or its first word (on a PR of yours).
-fn is_you(conn: &Connection, mark: &Mark, picture: &Picture) -> bool {
-    let who = mark.who.trim();
-    if who.eq_ignore_ascii_case("you") {
-        return true;
+impl Held {
+    /// Why `picture`'s merge is held by a wait, or None.
+    pub fn of(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failure> {
+        if let Some((place, mark)) = Self::marked(conn, picture)? {
+            return Ok(Some(Held {
+                text: mark.words(conn, picture),
+                mark: Some(mark),
+                place,
+                after: None,
+            }));
+        }
+        let Some(other) = keep::note_get(conn, AFTER, &picture.key)? else {
+            return Ok(None);
+        };
+        let name = PrKey::shown_of(&other);
+        let text = match Picture::kept(conn, &other) {
+            Some(theirs) if theirs.merged => return Ok(None),
+            Some(theirs) if theirs.closed => format!("held: {name} closed unmerged"),
+            Some(_) | None => format!("held: waits for {name} to merge"),
+        };
+        Ok(Some(Held {
+            text,
+            mark: None,
+            place: String::new(),
+            after: Some(other),
+        }))
     }
-    if !picture.mine {
-        return false;
-    }
-    let name = keep::name_of(conn, &picture.author)
-        .ok()
-        .flatten()
-        .unwrap_or_default();
-    let first = name.split_whitespace().next().unwrap_or_default();
-    [picture.author.as_str(), name.as_str(), first]
-        .iter()
-        .any(|yours| !yours.is_empty() && yours.eq_ignore_ascii_case(who))
-}
 
-fn words(conn: &Connection, mark: &Mark, picture: &Picture) -> String {
-    if is_you(conn, mark, picture) {
-        "held: your go".into()
-    } else {
-        format!("held: waits for {}", mark.who)
-    }
-}
-
-/// A PR that is no longer open takes its marks with it, and its story's mark once no PR of the story is open.
-pub fn closed(conn: &mut Connection, picture: &Picture) -> Result<(), Failure> {
-    if !(picture.merged || picture.closed) {
-        return Ok(());
-    }
-    clear(conn, &picture.key)?;
-    clear_after(conn, &picture.key)?;
-    if picture.ticket.is_empty() {
-        return Ok(());
-    }
-    let story =
-        prw_core::claimed::story_of(conn, &picture.ticket).unwrap_or(picture.ticket.clone());
-    let in_story = |ticket: &str| {
-        ticket == story
-            || prw_core::claimed::story_of(conn, ticket).as_deref() == Some(story.as_str())
-    };
-    let still_open = keep::picture_keys(conn, PR)?
-        .into_iter()
-        .filter_map(|key| picture_of(conn, &key))
-        .any(|other| !(other.merged || other.closed) && in_story(&other.ticket));
-    if !still_open {
-        clear(conn, &story)?;
-        clear(conn, &picture.ticket)?;
-    }
-    Ok(())
-}
-
-/// The picture kept for a key.
-fn picture_of(conn: &Connection, key: &str) -> Option<Picture> {
-    keep::picture(conn, PR, key)
-        .ok()
-        .flatten()
-        .and_then(|facts| serde_json::from_str(&facts).ok())
-}
-
-/// The mark that holds `picture` and the key it is kept under: its own, its ticket's, its story's, or one on a PR of
-/// yours it is built on.
-fn marked(conn: &Connection, picture: &Picture) -> Result<Option<(String, Mark)>, Failure> {
-    let mut at = picture.clone();
-    let mut keys = vec![picture.key.clone()];
-    if !picture.ticket.is_empty() {
-        keys.push(picture.ticket.clone());
-        keys.extend(prw_core::claimed::story_of(conn, &picture.ticket));
-    }
-    for _ in 0..DEPTH {
-        for key in &keys {
-            if let Some(mark) = get(conn, key)? {
-                return Ok(Some((key.clone(), mark)));
+    /// The mark that holds `picture` and the key it is kept under: its own, its ticket's, its story's, or one on a PR of
+    /// yours it is built on.
+    fn marked(conn: &Connection, picture: &Picture) -> Result<Option<(String, Mark)>, Failure> {
+        let mut at = picture.clone();
+        let mut keys = vec![picture.key.clone()];
+        if !picture.ticket.is_empty() {
+            keys.push(picture.ticket.clone());
+            keys.extend(prw_core::claimed::story_of(conn, &picture.ticket));
+        }
+        for _ in 0..DEPTH {
+            for key in &keys {
+                if let Some(mark) = Mark::get(conn, key)? {
+                    return Ok(Some((key.clone(), mark)));
+                }
+            }
+            let base = keep::picture_keys(conn, PR)?
+                .into_iter()
+                .filter(|key| PrKey::same_repo(&at.key, key))
+                .filter_map(|key| Picture::kept(conn, &key))
+                .find(|other| !other.branch.is_empty() && other.branch == at.base);
+            match base {
+                Some(base) => {
+                    keys = vec![base.key.clone()];
+                    at = base;
+                }
+                None => break,
             }
         }
-        let base = keep::picture_keys(conn, PR)?
-            .into_iter()
-            .filter(|key| PrKey::same_repo(&at.key, key))
-            .filter_map(|key| picture_of(conn, &key))
-            .find(|other| !other.branch.is_empty() && other.branch == at.base);
-        match base {
-            Some(base) => {
-                keys = vec![base.key.clone()];
-                at = base;
-            }
-            None => break,
-        }
+        Ok(None)
     }
-    Ok(None)
-}
-
-/// Why `picture`'s merge is held by a wait, or None.
-pub fn held(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failure> {
-    if let Some((place, mark)) = marked(conn, picture)? {
-        return Ok(Some(Held {
-            text: words(conn, &mark, picture),
-            mark: Some(mark),
-            place,
-            after: None,
-        }));
-    }
-    let Some(other) = keep::note_get(conn, AFTER, &picture.key)? else {
-        return Ok(None);
-    };
-    let name = PrKey::shown_of(&other);
-    let text = match picture_of(conn, &other) {
-        Some(theirs) if theirs.merged => return Ok(None),
-        Some(theirs) if theirs.closed => format!("held: {name} closed unmerged"),
-        Some(_) | None => format!("held: waits for {name} to merge"),
-    };
-    Ok(Some(Held {
-        text,
-        mark: None,
-        place: String::new(),
-        after: Some(other),
-    }))
 }

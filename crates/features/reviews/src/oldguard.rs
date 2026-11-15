@@ -14,7 +14,7 @@ use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use prw_pr::lockline;
-use prw_pr::pictures;
+use prw_pr::pictures::Pictures;
 use serde_json::Value;
 
 use crate::Error;
@@ -233,7 +233,7 @@ impl OldGuard {
     /// teammate on which a review of yours stands is tidied; a repo is swept for good once none failed or waited.
     pub(crate) fn sweep(round: &mut Round) {
         let (state_dir, repos) = (round.state_dir, round.read_well());
-        let found = pictures::found(round.found);
+        let found = Pictures::found(round.found);
         let mut swept = Self::done(state_dir);
         let before = swept.len();
         let todo: Vec<&Repo> = repos

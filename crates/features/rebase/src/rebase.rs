@@ -11,10 +11,8 @@ use prw_core::git::Git;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep, log};
-use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::picture::Picture;
-use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_push::lease::{self, Leased};
 
@@ -160,7 +158,7 @@ pub fn run_under(
                 "{key}: the rebase stopped on {}: Conflicts with main",
                 files.join(", ")
             ));
-            let answer = done::apply(ctx, key, "conflict", &kept.job)?;
+            let answer = PullRequest::done(ctx, key, "conflict", &kept.job)?;
             Ok(Ran::Done(answer, "conflict"))
         }
     }
@@ -204,7 +202,7 @@ pub fn ended(
     {
         log::action(&format!("{key}: already on its base"));
         start::clear(ctx, key)?;
-        let answer = done::apply(ctx, key, "rebased", job)?;
+        let answer = PullRequest::done(ctx, key, "rebased", job)?;
         return Ok(Ran::Done(answer, "already on its base"));
     }
     if start::base_moved(git, folder, &from) {
@@ -257,7 +255,7 @@ pub fn ended(
     }
     log::action(&format!("{key}: {said}"));
     start::clear(ctx, key)?;
-    let answer = done::apply(ctx, key, word, job)?;
+    let answer = PullRequest::done(ctx, key, word, job)?;
     Ok(Ran::Done(answer, said))
 }
 
@@ -271,7 +269,7 @@ fn parked(
 ) -> Result<Ran, Failure> {
     log::action(&format!("{key}: {why}"));
     start::clear(ctx, key)?;
-    let answer = done::apply(ctx, key, "lease_lost", job)?;
+    let answer = PullRequest::done(ctx, key, "lease_lost", job)?;
     Ok(Ran::Done(answer, said))
 }
 
@@ -279,7 +277,7 @@ fn parked(
 fn base_of(ctx: &Ctx, picture: &Picture) -> Result<Option<(String, Picture)>, Failure> {
     let pr_key: PrKey = picture.key.parse()?;
     let repo = pr_key.repo();
-    for key in open_keys(ctx)? {
+    for key in PullRequest::open_keys(ctx)? {
         if key == picture.key || PrKey::repo_of(&key) != Some(repo) {
             continue;
         }

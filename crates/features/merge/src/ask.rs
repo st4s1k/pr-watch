@@ -16,10 +16,10 @@ use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
-use prw_pr::pictures::open_keys;
 use serde_json::Value;
 
 use crate::Error;
+use prw_pr::request::PullRequest;
 
 const ASKED: &str = "asked";
 const AGAIN: &str = "asked-again";
@@ -37,7 +37,7 @@ pub fn run(ctx: &mut Ctx) -> Result<(), Failure> {
         // asking a person again is a request to them: only inside the working hours
         settings.ask_again() && settings.working_at(ctx.now),
     );
-    let mut keys = open_keys(ctx)?;
+    let mut keys = PullRequest::open_keys(ctx)?;
     keys.sort();
     for key in keys {
         let picture = ctx.picture(&key)?;

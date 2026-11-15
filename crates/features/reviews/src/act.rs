@@ -11,7 +11,6 @@ use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
-use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end, record};
 
@@ -153,7 +152,7 @@ impl Act {
 
     fn discover(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
-        let open = open_keys(ctx)?;
+        let open = PullRequest::open_keys(ctx)?;
         for key in ReviewPass::keys_in(ctx, "queued")? {
             let asked = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
             let retry = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
@@ -243,7 +242,7 @@ impl Act {
         }
         if !Self::by_itself(ctx, state_dir, rules, key) {
             // no review will read the staged fixes or the answers: they go on
-            prw_pr::debate::forget(ctx.conn, key)?;
+            prw_pr::debate::Debate::of(key).forget(ctx.conn)?;
             return keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key);
         }
         if let Some(why) = rules.too_big(picture.size) {

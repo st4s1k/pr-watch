@@ -14,7 +14,6 @@ use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
-use prw_pr::pictures::open_keys;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::end;
@@ -43,7 +42,7 @@ pub(crate) fn run(round: &mut Round) {
 /// The PRs in Fixing, with their rows.
 fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
     let mut found = Vec::new();
-    for key in open_keys(ctx)? {
+    for key in PullRequest::open_keys(ctx)? {
         if let Some(pr) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_fixing) {
             found.push((key, pr.into_kept()));
         }
@@ -167,7 +166,7 @@ fn start_or_ask(
         .and_then(|count| count.parse().ok())
         .unwrap_or(0);
     if started >= STARTS {
-        prw_pr::done::apply(ctx, key, Pr::YourCall.id(), &kept.job)?;
+        PullRequest::done(ctx, key, Pr::YourCall.id(), &kept.job)?;
         log::action(&format!(
             "{key}: {started} fix sessions ended with work waiting: your call"
         ));
@@ -196,7 +195,7 @@ fn failed_start(ctx: &mut Ctx, key: &str, job: &str, why: &str) -> Result<(), Fa
     }
     keep::note_del(ctx.conn, FAILED, job)?;
     let because = format!("{FIX_STOPPED} {FAILS} times: {why}");
-    prw_pr::done::apply_because(ctx, key, Pr::YourCall.id(), job, Some(&because))?;
+    PullRequest::done_because(ctx, key, Pr::YourCall.id(), job, Some(&because))?;
     log::action(&format!("{key}: {because}: your call"));
     Ok(())
 }
@@ -214,7 +213,7 @@ fn nothing_to_fix(ctx: &mut Ctx, key: &str, kept: &Kept, picture: &Picture) -> R
     {
         return Ok(());
     }
-    prw_pr::done::apply(ctx, key, "nothing_to_fix", &kept.job)?;
+    PullRequest::done(ctx, key, "nothing_to_fix", &kept.job)?;
     log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
     Ok(())
 }

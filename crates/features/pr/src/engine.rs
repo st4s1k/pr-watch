@@ -18,13 +18,12 @@ use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 
-use crate::autofix::{self, noted, TAKEN};
-use crate::closed::UNCHANGED;
-use crate::items::DETAIL;
-use crate::picture::{Mark, Picture};
+use crate::autofix::{FixOwner, TAKEN};
+use crate::items::{ItemRow, DETAIL};
+use crate::picture::{Mark, Picture, Thread};
 use crate::pr::Pr;
-use crate::read::oldrows::old_prefixes;
-use crate::waits;
+use crate::request::PullRequest;
+use crate::waits::Held;
 
 pub const PR: &str = "pr";
 /// The note of the head the private review of your own PR read last (key: the PR).
@@ -184,7 +183,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// The check as its steps see it: the `repos` it watched, the ones it could not read (`failed`, with why) and the
-    /// pictures it read, which `pictures::found` hands back to a step.
+    /// pictures it read, which `Pictures::found` hands back to a step.
     pub fn round<'b>(
         &'b mut self,
         repos: &'b [Repo],
@@ -232,7 +231,7 @@ impl Ctx<'_> {
         };
         picture.change_asked = keep::change_open(self.conn, key)?;
         picture.handed = u32::try_from(
-            crate::items::list(self, key)?
+            ItemRow::list(self, key)?
                 .iter()
                 .filter(|row| row.kind == "change" && row.state == "open")
                 .count(),
@@ -241,8 +240,8 @@ impl Ctx<'_> {
         // a finding of the private review is an item: it holds the PR in Fixing like a thread of yours
         picture.findings = picture
             .findings
-            .max(crate::items::open_findings(self, key)?.len() as u32);
-        let debating = crate::debate::debating(self, key)?;
+            .max(ItemRow::open_findings(self, key)?.len() as u32);
+        let debating = crate::debate::Debate::of(key).debating(self)?;
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
         picture.debate_unread = debating.iter().any(|(_, unread)| *unread);
         picture.private_head = keep::note_get(self.conn, PRIVATE, key)?.unwrap_or_default();
@@ -270,7 +269,7 @@ impl Ctx<'_> {
             && keep::note_get(self.conn, RERUN, key)?.as_deref() != Some(picture.head.as_str());
         picture.main_red =
             keep::note_get(self.conn, MAIN_RED, &main_key(key, &picture.base))?.is_some();
-        picture.held = waits::held(self.conn, picture)?.map(|held| held.text);
+        picture.held = Held::of(self.conn, picture)?.map(|held| held.text);
         let off = !(self.auto_merge && keep::switch(self.conn, key, "auto_merge")?.unwrap_or(true));
         picture.hold_merge = off || (picture.approvals > 0 && self.built_on_open(picture)?);
         Ok(())
@@ -278,7 +277,7 @@ impl Ctx<'_> {
 
     /// The PR's base is the branch of another open PR of the same repo: its base merges it, never itself.
     fn built_on_open(&self, picture: &Picture) -> Result<bool, Failure> {
-        for key in crate::pictures::open_keys(self)? {
+        for key in PullRequest::open_keys(self)? {
             if key == picture.key || !PrKey::same_repo(&picture.key, &key) {
                 continue;
             }
@@ -313,7 +312,7 @@ impl Ctx<'_> {
         }
         let state = self.table()?.state(&kept.state).copied();
         let state =
-            state.map(|def| autofix::lived(self.conn, self.auto_fix, (PR, key, kept.since), def));
+            state.map(|def| FixOwner::of(self.conn, self.auto_fix).lived(PR, key, kept.since, def));
         // a PR In review with no pass is the owner's while its session beats (the session watch writes the beat)
         let since = if in_review {
             kept.since.max(self.owner_beat(key))
@@ -334,7 +333,9 @@ impl Ctx<'_> {
 
     /// Whether the fix session took the PR `key` in the stay that began at `since`.
     pub fn fix_took(&self, key: &str, since: i64) -> bool {
-        noted(self.conn, TAKEN, key, since).is_some()
+        FixOwner::of(self.conn, self.auto_fix)
+            .noted(TAKEN, key, since)
+            .is_some()
     }
 
     /// Whether the finding is on a line the PR did not change (Already there): it holds nothing.
@@ -366,11 +367,23 @@ impl Ctx<'_> {
         Ok(keys)
     }
 
+    /// The key starts a repo's old rows can have: `owner/name#` and `name#`, but never the short name's own. A repo's
+    /// old long name (`acme/team-orders#202`, or without the owner `team-orders#202`) is not a row's name any more:
+    /// `fold_old_rows` folds each such row into the row under the repo's short name (`orders#202`), so one PR has one
+    /// row.
+    pub(crate) fn old_prefixes(repo: &Repo) -> Vec<String> {
+        let bare = repo.repo.rsplit('/').next().unwrap_or(&repo.repo);
+        let mut starts = vec![format!("{}#", repo.repo), format!("{bare}#")];
+        starts.dedup();
+        starts.retain(|start| *start != format!("{}#", repo.name));
+        starts
+    }
+
     /// Fold every row under a watched repo's long name into the short-name row.
     pub fn fold_old_rows(&mut self, repos: &[Repo]) -> Result<(), Failure> {
         let kept = door::list(self.conn, self.reg, Some(PR))?;
         for repo in repos {
-            for prefix in old_prefixes(repo) {
+            for prefix in Ctx::old_prefixes(repo) {
                 for row in &kept {
                     let old = row.key.strip_prefix(&prefix);
                     if let Some(number) = old.and_then(|number| number.parse().ok()) {
@@ -393,7 +406,7 @@ impl Ctx<'_> {
                 keep::note_get(conn, "said", &format!("{key}/{id}"))
                     .ok()
                     .flatten()
-                    .is_some_and(|word| word.starts_with(UNCHANGED))
+                    .is_some_and(|word| word.starts_with(Thread::UNCHANGED))
             };
             let (muted, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut picture.threads)
                 .into_iter()

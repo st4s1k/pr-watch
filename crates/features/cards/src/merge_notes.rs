@@ -33,7 +33,7 @@ impl MergeNotes {
     pub(crate) fn of(conn: &Connection, key: &str, pic: &Picture) -> Result<Self, Failure> {
         Ok(Self {
             auto: keep::switch(conn, key, "auto_merge")?.unwrap_or(true),
-            held: prw_pr::waits::held(conn, pic)?,
+            held: Held::of(conn, pic)?,
             refused: keep::note_get(conn, "refused", key)?.unwrap_or_default(),
             gone: keep::note_get(conn, "merged-gone", key)?.is_some(),
             branch_deleted: keep::note_get(conn, "branch-deleted", key)?.is_some(),

@@ -7,7 +7,7 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, mark_of, ItemRow, PrItem, DETAIL};
+use prw_pr::items::{mark_of, ItemRow, PrItem, DETAIL};
 use prw_pr::request::PullRequest;
 use serde::{Deserialize, Serialize};
 
@@ -96,7 +96,7 @@ impl Found {
     /// The lines that tell a pass which findings your session answered and has not heard the review's verdict on, with
     /// its answer; empty when none is in Debating.
     pub fn debating_lines(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-        let rows = prw_pr::debate::debating(ctx, key)?;
+        let rows = prw_pr::debate::Debate::of(key).debating(ctx)?;
         if rows.is_empty() {
             return Ok(String::new());
         }
@@ -179,7 +179,7 @@ impl Found {
         }
         let by = Who::Session(job);
         let owner = PullRequest::load(ctx, key)?.into_kept().job;
-        let rows: Vec<ItemRow> = items::list(ctx, key)?
+        let rows: Vec<ItemRow> = ItemRow::list(ctx, key)?
             .into_iter()
             .filter(|row| row.kind == "finding")
             .collect();

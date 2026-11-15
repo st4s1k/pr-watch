@@ -6,7 +6,7 @@ use prw_core::github::Github;
 use prw_core::keep::Reply;
 use prw_core::settings::Repo;
 use prw_core::GithubError as Failed;
-use prw_pr::conversation;
+use prw_pr::conversation::Conversation;
 use prw_pr::picture::Thread;
 use serde_json::Value;
 
@@ -81,7 +81,7 @@ fn conversation(
     let query = format!(
         "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
          again: pullRequest(number: {number}) {{ {} }} }} }}",
-        conversation::fields()
+        Conversation::fields()
     );
     let (owner, name) = repo.repo.split_once('/').unwrap_or((&repo.repo, ""));
     let answer = ask(
@@ -98,7 +98,7 @@ fn conversation(
             &format!("name={name}"),
         ],
     )?;
-    let says = conversation::threads(&answer["data"]["repository"]["again"], &repo.me);
+    let says = Conversation::of(&answer["data"]["repository"]["again"], &repo.me).threads();
     let Some(this) = says.iter().find(|say| say.id == thread.id) else {
         return Ok(Err(GONE));
     };

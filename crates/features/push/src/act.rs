@@ -11,9 +11,7 @@ use prw_core::git::Git;
 use prw_core::table::Registry;
 use prw_core::{checkouts, keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
-use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
-use prw_pr::unsent;
 use prw_sessions::record;
 
 use crate::{note, post, push, reply};
@@ -21,7 +19,7 @@ use crate::{note, post, push, reply};
 pub(crate) fn run(round: &mut Round) {
     let state_dir = round.state_dir;
     let ctx = &mut Ctx::of(round);
-    if let Err(why) = unsent::sweep(ctx)
+    if let Err(why) = PullRequest::sweep_unsent(ctx)
         .and_then(|()| pushes(ctx, state_dir))
         .and_then(|()| notes(ctx, state_dir))
         .and_then(|()| reply::not_changed_due(ctx, state_dir))
@@ -34,7 +32,7 @@ pub(crate) fn run(round: &mut Round) {
 
 /// A PR in Pushing whose push has not run, or failed on the network: it runs now.
 fn pushes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
-    for key in open_keys(ctx)? {
+    for key in PullRequest::open_keys(ctx)? {
         let Some(pr) = PullRequest::read(ctx, &key)? else {
             continue;
         };

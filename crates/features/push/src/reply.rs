@@ -7,9 +7,7 @@ use prw_core::statedir::StateDir;
 use prw_core::keep;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
-use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
-use prw_pr::seen;
 
 pub fn write(ctx: &mut Ctx, pr: &PrKey, thread: &str, text: &str) -> Result<String, Failure> {
     let key = pr.to_string();
@@ -18,8 +16,8 @@ pub fn write(ctx: &mut Ctx, pr: &PrKey, thread: &str, text: &str) -> Result<Stri
     let Some(open) = picture.threads.iter().find(|open| open.id == thread) else {
         return Err(refused(format!("{key} has no open comment {thread}")));
     };
-    if !seen::read(ctx.conn, &key, open) {
-        return Err(refused(seen::unread(open)));
+    if !open.is_read(ctx.conn, &key) {
+        return Err(refused(open.unread()));
     }
     keep::Replies::on(ctx.conn).put(&key, thread, text, ctx.now)?;
     Ok(format!(
@@ -51,7 +49,7 @@ pub fn not_changed_due(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failur
     if !Settings::of(state_dir).post_every_reply() {
         return Ok(());
     }
-    for key in open_keys(ctx)? {
+    for key in PullRequest::open_keys(ctx)? {
         let written = keep::Replies::on(ctx.conn).written(&key)?;
         if written.is_empty() {
             continue;

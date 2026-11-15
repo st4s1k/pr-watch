@@ -8,10 +8,10 @@ use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{clock, keep};
-use prw_pr::debate;
+use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, ItemRow, PrItem, FIXED_AT, SAID};
+use prw_pr::items::{ItemRow, PrItem, FIXED_AT, SAID};
 use prw_pr::request::PullRequest;
 use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
@@ -133,7 +133,7 @@ impl Close<'_> {
             ));
         }
         let asked: Vec<String> = if ids == "all" {
-            items::list(ctx, &key)?
+            ItemRow::list(ctx, &key)?
                 .into_iter()
                 .filter(closable)
                 .map(|row| row.item)
@@ -265,7 +265,7 @@ impl Of<'_, '_> {
             if let Some(finding) =
                 keep::note_get(ctx.conn, hand::RIDES, &format!("{}/{}", self.key, row.item))?
             {
-                let waits = items::list(ctx, self.key)?
+                let waits = ItemRow::list(ctx, self.key)?
                     .iter()
                     .any(|row| row.item == finding && ANSWERABLE.contains(&row.state.as_str()));
                 if waits {
@@ -385,7 +385,8 @@ impl Of<'_, '_> {
             }
             _ => return Err(refused(format!("{id} is {}: nothing to dispute", row.word))),
         }
-        if let Some(why) = debate::answered(ctx, (key, id), &row.state, (Who::Session(&job), &job))?
+        if let Some(why) =
+            Debate::of(key).answered(ctx, id, &row.state, Who::Session(&job), &job)?
         {
             return Ok(format!("{id} goes to you ({why})"));
         }

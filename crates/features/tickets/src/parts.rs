@@ -14,7 +14,7 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log, paths};
-use prw_pr::waits;
+use prw_pr::waits::Mark;
 use prw_sessions::options::Job;
 use prw_sessions::record::{self, Record};
 use prw_sessions::{end, launch};
@@ -282,7 +282,7 @@ fn order(state_dir: &StateDir, conn: &mut Connection, ticket: &str) -> Vec<Strin
         {
             continue;
         }
-        if waits::put_after(conn, &key, &after).is_ok() {
+        if Mark::put_after(conn, &key, &after).is_ok() {
             let line = format!("{key}: merges after {after}");
             log::action(&line);
             lines.push(line);

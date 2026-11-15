@@ -114,6 +114,22 @@ impl<'a> PrItem<'a> {
         Ok(())
     }
 
+    /// The PR ended: its open items are done.
+    pub fn close_all(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
+        // with no item table registered this refuses, as it did when the end of a state was read from the table
+        ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
+        for (item, _) in keep::items_of(ctx.conn, pr)? {
+            let machine = PrItem::of(pr, &item).machine(ctx.conn)?;
+            if machine.state().is_some_and(|state| !state.has_ended()) {
+                machine
+                    .advance(ItemEvent::PrEnded, Who::App)
+                    .why(&format!("{PR} {pr} ended"))
+                    .send(ctx.conn, ctx.reg, ctx.now)?;
+            }
+        }
+        Ok(())
+    }
+
     /// The item as the door keeps it, with no look at who owns its PR: the app's own moves start here.
     pub fn machine(&self, conn: &Connection) -> Result<Machine<Item>, Failure> {
         Machine::read(conn, &key_of(self.pr, self.item))
@@ -140,33 +156,6 @@ impl<'a> PrItem<'a> {
 /// review's (its answer to your session), so it holds the merge but not the fix session (`picture.debating`).
 pub const OPEN_FINDING: [&str; 5] = ["open", "asked", "agreed", "fixed_locally", "your_call"];
 
-/// The findings of the PR (items of kind finding) that still wait for a fix.
-pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-    let mut rows = list(ctx, pr)?;
-    rows.retain(|row| {
-        row.kind == "finding"
-            && OPEN_FINDING.contains(&row.state.as_str())
-            && !ctx.existing(pr, &row.item)
-    });
-    Ok(rows)
-}
-
-/// The PR ended: its open items are done.
-pub fn close(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
-    // with no item table registered this refuses, as it did when the end of a state was read from the table
-    ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
-    for (item, _) in keep::items_of(ctx.conn, pr)? {
-        let machine = PrItem::of(pr, &item).machine(ctx.conn)?;
-        if machine.state().is_some_and(|state| !state.has_ended()) {
-            machine
-                .advance(ItemEvent::PrEnded, Who::App)
-                .why(&format!("{PR} {pr} ended"))
-                .send(ctx.conn, ctx.reg, ctx.now)?;
-        }
-    }
-    Ok(())
-}
-
 #[derive(Serialize)]
 pub struct ItemRow {
     pub item: String,
@@ -179,26 +168,39 @@ pub struct ItemRow {
     pub why: String,
 }
 
-/// The items of a PR, in the order they were found.
-pub fn list(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
-    let table = ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
-    let mut rows = Vec::new();
-    for (item, kind) in keep::items_of(ctx.conn, pr)? {
-        let Some(kept) = door::read(ctx.conn, ITEM, &key_of(pr, &item))? else {
-            continue;
-        };
-        rows.push(ItemRow {
-            word: table
-                .state(&kept.state)
-                .map_or(kept.state.clone(), |s| s.word.into()),
-            item,
-            kind,
-            state: kept.state,
-            version: kept.version,
-            since: kept.since,
-            parked: kept.parked,
-            why: if kept.parked { kept.why } else { String::new() },
-        });
+impl ItemRow {
+    /// The items of a PR, in the order they were found.
+    pub fn list(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let table = ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
+        let mut rows = Vec::new();
+        for (item, kind) in keep::items_of(ctx.conn, pr)? {
+            let Some(kept) = door::read(ctx.conn, ITEM, &key_of(pr, &item))? else {
+                continue;
+            };
+            rows.push(ItemRow {
+                word: table
+                    .state(&kept.state)
+                    .map_or(kept.state.clone(), |s| s.word.into()),
+                item,
+                kind,
+                state: kept.state,
+                version: kept.version,
+                since: kept.since,
+                parked: kept.parked,
+                why: if kept.parked { kept.why } else { String::new() },
+            });
+        }
+        Ok(rows)
     }
-    Ok(rows)
+
+    /// The findings of the PR (items of kind finding) that still wait for a fix.
+    pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let mut rows = ItemRow::list(ctx, pr)?;
+        rows.retain(|row| {
+            row.kind == "finding"
+                && OPEN_FINDING.contains(&row.state.as_str())
+                && !ctx.existing(pr, &row.item)
+        });
+        Ok(rows)
+    }
 }

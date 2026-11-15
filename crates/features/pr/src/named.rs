@@ -25,21 +25,6 @@ fn own(text: &str) -> String {
         .join("\n")
 }
 
-/// The lines a comment quotes once (a quote in a quote is someone else's), each plain, a cut's "…" dropped.
-fn quotes(text: &str) -> Vec<String> {
-    text.lines()
-        .filter_map(|line| {
-            let rest = line.trim_start().strip_prefix('>')?;
-            if rest.trim_start().starts_with('>') {
-                return None;
-            }
-            let rest = rest.strip_prefix(' ').unwrap_or(rest);
-            Some(plain(rest).trim_end_matches('…').trim().to_string())
-                .filter(|part| !part.is_empty())
-        })
-        .collect()
-}
-
 fn word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
@@ -63,21 +48,6 @@ fn posted_line(line: &str) -> bool {
                 && rest.split_once("):").is_some_and(|(link, _)| {
                     !link.is_empty() && !link.contains(char::is_whitespace)
                 })
-        })
-}
-
-/// The text links the say: its URL's anchor, in its own words or in the first line of a reply posted here.
-fn linked(text: &str, say: &Thread) -> bool {
-    let Some((_, anchor)) = say.url.split_once('#') else {
-        return false;
-    };
-    let mark = format!("#{anchor}");
-    text.lines()
-        .filter(|line| !quoted(line) || posted_line(line))
-        .any(|line| {
-            line.match_indices(&mark).any(|(at, found)| {
-                !line[at + found.len()..].starts_with(|c: char| c.is_ascii_digit())
-            })
         })
 }
 
@@ -111,66 +81,8 @@ fn inline_free(line: &str) -> String {
         .join(" ")
 }
 
-/// The logins a comment @mentions in its own words, out of its code, in lower case.
-fn mentioned(text: &str) -> Vec<String> {
-    let text = without_code(&own(text));
-    let mut found = Vec::new();
-    let chars: Vec<char> = text.chars().collect();
-    for (at, c) in chars.iter().enumerate() {
-        let before = at.checked_sub(1).map(|n| chars[n]);
-        if *c != '@' || before.is_some_and(|b| word_char(b) || "@/.-".contains(b)) {
-            continue;
-        }
-        let login: String = chars[at + 1..]
-            .iter()
-            .take_while(|c| word_char(**c) || **c == '-')
-            .collect();
-        if login.chars().next().is_some_and(char::is_alphanumeric) {
-            found.push(login.to_lowercase());
-        }
-    }
-    found
-}
-
 fn latest<'a>(says: impl Iterator<Item = &'a Thread>) -> Option<&'a Thread> {
     says.max_by(|a, b| a.at.cmp(&b.at))
-}
-
-/// The ids of the says a comment of yours (its time and text) answers, of those said before it.
-pub fn answers(at: &str, text: &str, says: &[Thread]) -> Vec<String> {
-    let before: Vec<&Thread> = says.iter().filter(|say| say.at.as_str() < at).collect();
-    let (quotes, mentions) = (quotes(text), mentioned(text));
-    let by_link: Vec<&Thread> = before
-        .iter()
-        .copied()
-        .filter(|say| linked(text, say))
-        .collect();
-    let by_quote: Vec<&Thread> = quotes
-        .iter()
-        .filter_map(|part| latest(before.iter().copied().filter(|say| holds(say, part))))
-        .collect();
-    let by_login: Vec<&Thread> = mentions
-        .iter()
-        .filter_map(|login| {
-            latest(
-                before
-                    .iter()
-                    .copied()
-                    .filter(|say| say.by.to_lowercase() == *login),
-            )
-        })
-        .collect();
-    let found = [by_link, by_quote, by_login]
-        .into_iter()
-        .find(|way| !way.is_empty());
-    let found = match found {
-        Some(found) => found,
-        None if quotes.is_empty() && mentions.is_empty() => {
-            latest(before.iter().copied()).into_iter().collect()
-        }
-        None => Vec::new(),
-    };
-    found.into_iter().map(|say| say.id.clone()).collect()
 }
 
 /// The say's line a reply quotes: its first that is no quote of its own nor a code fence, cut after a word within
@@ -198,28 +110,133 @@ fn quotable(text: &str) -> String {
     )
 }
 
-/// What is posted as the reply to the say: in the conversation (a thread with a kind), the draft after a quote of the
-/// say that links it, `> [lena](<link>): Rename the flag…`, unless the draft links it already; a line comment's as it is.
-pub fn reply_to(say: &Thread, reply: &str) -> String {
-    if say.kind.is_empty() || linked(reply, say) {
-        return reply.to_string();
+/// A comment of yours in the PR's conversation: when it was posted and its text.
+pub struct Comment<'a> {
+    at: &'a str,
+    text: &'a str,
+}
+
+impl<'a> Comment<'a> {
+    pub fn of(at: &'a str, text: &'a str) -> Comment<'a> {
+        Comment { at, text }
     }
-    let line = quotable(&say.body);
-    let who = if say.url.is_empty() {
-        String::new()
-    } else {
-        format!("[{}]({})", say.by, say.url)
-    };
-    let named = match (who.is_empty(), line.is_empty()) {
-        (false, false) => format!("> {who}: {line}"),
-        (true, false) => format!("> {line}"),
-        (false, true) => who,
-        (true, true) => String::new(),
-    };
-    if named.is_empty() {
-        reply.to_string()
-    } else {
-        format!("{named}\n\n{reply}")
+
+    /// The ids of the says a comment of yours (its time and text) answers, of those said before it.
+    pub fn answers(&self, says: &[Thread]) -> Vec<String> {
+        let before: Vec<&Thread> = says
+            .iter()
+            .filter(|say| say.at.as_str() < self.at)
+            .collect();
+        let (quotes, mentions) = (self.quotes(), self.mentioned());
+        let by_link: Vec<&Thread> = before
+            .iter()
+            .copied()
+            .filter(|say| self.links(say))
+            .collect();
+        let by_quote: Vec<&Thread> = quotes
+            .iter()
+            .filter_map(|part| latest(before.iter().copied().filter(|say| holds(say, part))))
+            .collect();
+        let by_login: Vec<&Thread> = mentions
+            .iter()
+            .filter_map(|login| {
+                latest(
+                    before
+                        .iter()
+                        .copied()
+                        .filter(|say| say.by.to_lowercase() == *login),
+                )
+            })
+            .collect();
+        let found = [by_link, by_quote, by_login]
+            .into_iter()
+            .find(|way| !way.is_empty());
+        let found = match found {
+            Some(found) => found,
+            None if quotes.is_empty() && mentions.is_empty() => {
+                latest(before.iter().copied()).into_iter().collect()
+            }
+            None => Vec::new(),
+        };
+        found.into_iter().map(|say| say.id.clone()).collect()
+    }
+
+    /// The lines a comment quotes once (a quote in a quote is someone else's), each plain, a cut's "…" dropped.
+    fn quotes(&self) -> Vec<String> {
+        self.text
+            .lines()
+            .filter_map(|line| {
+                let rest = line.trim_start().strip_prefix('>')?;
+                if rest.trim_start().starts_with('>') {
+                    return None;
+                }
+                let rest = rest.strip_prefix(' ').unwrap_or(rest);
+                Some(plain(rest).trim_end_matches('…').trim().to_string())
+                    .filter(|part| !part.is_empty())
+            })
+            .collect()
+    }
+
+    /// The text links the say: its URL's anchor, in its own words or in the first line of a reply posted here.
+    fn links(&self, say: &Thread) -> bool {
+        let Some((_, anchor)) = say.url.split_once('#') else {
+            return false;
+        };
+        let mark = format!("#{anchor}");
+        self.text
+            .lines()
+            .filter(|line| !quoted(line) || posted_line(line))
+            .any(|line| {
+                line.match_indices(&mark).any(|(at, found)| {
+                    !line[at + found.len()..].starts_with(|c: char| c.is_ascii_digit())
+                })
+            })
+    }
+
+    /// The logins a comment @mentions in its own words, out of its code, in lower case.
+    fn mentioned(&self) -> Vec<String> {
+        let text = without_code(&own(self.text));
+        let mut found = Vec::new();
+        let chars: Vec<char> = text.chars().collect();
+        for (at, c) in chars.iter().enumerate() {
+            let before = at.checked_sub(1).map(|n| chars[n]);
+            if *c != '@' || before.is_some_and(|b| word_char(b) || "@/.-".contains(b)) {
+                continue;
+            }
+            let login: String = chars[at + 1..]
+                .iter()
+                .take_while(|c| word_char(**c) || **c == '-')
+                .collect();
+            if login.chars().next().is_some_and(char::is_alphanumeric) {
+                found.push(login.to_lowercase());
+            }
+        }
+        found
+    }
+
+    /// What is posted as the reply to the say: in the conversation (a thread with a kind), the draft after a quote of the
+    /// say that links it, `> [lena](<link>): Rename the flag…`, unless the draft links it already; a line comment's as it is.
+    pub fn quoting(say: &Thread, reply: &str) -> String {
+        if say.kind.is_empty() || Comment::of("", reply).links(say) {
+            return reply.to_string();
+        }
+        let line = quotable(&say.body);
+        let who = if say.url.is_empty() {
+            String::new()
+        } else {
+            format!("[{}]({})", say.by, say.url)
+        };
+        let named = match (who.is_empty(), line.is_empty()) {
+            (false, false) => format!("> {who}: {line}"),
+            (true, false) => format!("> {line}"),
+            (false, true) => who,
+            (true, true) => String::new(),
+        };
+        if named.is_empty() {
+            reply.to_string()
+        } else {
+            format!("{named}\n\n{reply}")
+        }
     }
 }
 

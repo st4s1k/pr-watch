@@ -3,10 +3,8 @@
 mod behind;
 mod faillog;
 mod node;
-pub(crate) mod oldrows;
 mod query;
 mod repo;
-mod ticket;
 
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
@@ -16,7 +14,7 @@ use std::time::Duration;
 use crate::check::{Call, JiraStep, RepoRead, Report};
 use crate::engine::{Answer, Ctx, PR};
 use crate::picture::Picture;
-use crate::pictures;
+use crate::request::PullRequest;
 use crate::Error;
 use prw_core::check::Place;
 use prw_core::github::Github;
@@ -114,7 +112,7 @@ impl Repos {
         } else {
             Some(Github::find().map_err(|e| usage(e.to_string()))?)
         };
-        let open = pictures::open_keys(ctx)?;
+        let open = PullRequest::open_keys(ctx)?;
         let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
         let reads = read_all(github.as_ref(), repos, &known, &again);
@@ -193,7 +191,7 @@ impl Repos {
         ctx.mute_settled(&mut self.found);
         self.found
             .iter_mut()
-            .for_each(|picture| crate::closed::settle(ctx.conn, picture));
+            .for_each(|picture| picture.settle_closed(ctx.conn));
         ctx.round(repos, &self.failed, &mut self.found)
             .run(Place::Read);
         self.main = self

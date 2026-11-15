@@ -3,12 +3,11 @@
 use prw_core::keep;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
-use prw_pr::items;
 use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
-use prw_pr::seen;
 
 use crate::finding;
+use prw_pr::items::ItemRow;
 
 /// The states of an item that still wait for the fix session. A finding in Debating waits for the review.
 pub(crate) const OPEN: [&str; 3] = ["open", "asked", "agreed"];
@@ -22,7 +21,7 @@ pub struct Open {
 
 impl Open {
     pub fn read(ctx: &Ctx, key: &str, picture: &Picture) -> Result<Open, Failure> {
-        let items = items::list(ctx, key)?
+        let items = ItemRow::list(ctx, key)?
             .into_iter()
             .filter(|row| OPEN.contains(&row.state.as_str()))
             .map(|row| (row.item, row.kind))
@@ -45,7 +44,7 @@ impl Open {
             threads: self
                 .threads
                 .iter()
-                .filter(|thread| !seen::holds(ctx.conn, key, thread))
+                .filter(|thread| !thread.said_holds(ctx.conn, key))
                 .cloned()
                 .collect(),
         }

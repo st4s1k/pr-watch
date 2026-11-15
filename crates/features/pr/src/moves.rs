@@ -6,7 +6,7 @@ use prw_core::wire::Failure;
 
 use crate::engine::Ctx;
 use crate::item::ItemEvent;
-use crate::items::{self, ItemRow, PrItem};
+use crate::items::{ItemRow, PrItem};
 
 /// The note of what a handed change asks (key: `<pr>/<h-id>`).
 pub const WHAT: &str = "change";
@@ -25,47 +25,60 @@ pub fn moved_onto(what: &str) -> Option<&str> {
     })
 }
 
-/// The open handed changes that move the branch, with the commit each names.
-fn open_moves(ctx: &Ctx, key: &str) -> Result<Vec<(ItemRow, String)>, Failure> {
-    let mut found = Vec::new();
-    for row in items::list(ctx, key)? {
-        if row.kind != "change" || row.state != "open" {
-            continue;
-        }
-        let what = keep::note_get(ctx.conn, WHAT, &format!("{key}/{}", row.item))?;
-        if let Some(sha) = what.as_deref().and_then(moved_onto) {
-            let sha = sha.to_string();
-            found.push((row, sha));
-        }
-    }
-    Ok(found)
+/// The handed changes of one PR that move the branch.
+pub struct Moves<'a> {
+    key: &'a str,
 }
 
-fn close(ctx: &mut Ctx, key: &str, id: &str, words: &str) -> Result<(), Failure> {
-    PrItem::of(key, id)
-        .machine(ctx.conn)?
-        .advance(ItemEvent::Carried, Who::App)
-        .why(words)
-        .send(ctx.conn, ctx.reg, ctx.now)?;
-    keep::note_put(ctx.conn, CLOSED, &format!("{key}/{id}"), words)
-}
-
-/// A change `newer` was handed: the moves before it are replaced.
-pub fn replace_older(ctx: &mut Ctx, key: &str, newer: &str) -> Result<(), Failure> {
-    for (row, _) in open_moves(ctx, key)? {
-        if row.item != newer {
-            close(ctx, key, &row.item, &format!("replaced by {newer}"))?;
-        }
+impl<'a> Moves<'a> {
+    pub fn of(key: &'a str) -> Moves<'a> {
+        Moves { key }
     }
-    Ok(())
-}
 
-/// The PR's head is the commit a move names: the push carried it.
-pub fn settle_by_head(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
-    for (row, sha) in open_moves(ctx, key)? {
-        if head.starts_with(&sha) {
-            close(ctx, key, &row.item, &format!("done in {sha}"))?;
+    /// The open handed changes that move the branch, with the commit each names.
+    fn open_moves(&self, ctx: &Ctx) -> Result<Vec<(ItemRow, String)>, Failure> {
+        let key = self.key;
+        let mut found = Vec::new();
+        for row in ItemRow::list(ctx, key)? {
+            if row.kind != "change" || row.state != "open" {
+                continue;
+            }
+            let what = keep::note_get(ctx.conn, WHAT, &format!("{key}/{}", row.item))?;
+            if let Some(sha) = what.as_deref().and_then(moved_onto) {
+                let sha = sha.to_string();
+                found.push((row, sha));
+            }
         }
+        Ok(found)
     }
-    Ok(())
+
+    fn close(&self, ctx: &mut Ctx, id: &str, words: &str) -> Result<(), Failure> {
+        let key = self.key;
+        PrItem::of(key, id)
+            .machine(ctx.conn)?
+            .advance(ItemEvent::Carried, Who::App)
+            .why(words)
+            .send(ctx.conn, ctx.reg, ctx.now)?;
+        keep::note_put(ctx.conn, CLOSED, &format!("{key}/{id}"), words)
+    }
+
+    /// A change `newer` was handed: the moves before it are replaced.
+    pub fn replace_older(&self, ctx: &mut Ctx, newer: &str) -> Result<(), Failure> {
+        for (row, _) in self.open_moves(ctx)? {
+            if row.item != newer {
+                self.close(ctx, &row.item, &format!("replaced by {newer}"))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The PR's head is the commit a move names: the push carried it.
+    pub fn settle_by_head(&self, ctx: &mut Ctx, head: &str) -> Result<(), Failure> {
+        for (row, sha) in self.open_moves(ctx)? {
+            if head.starts_with(&sha) {
+                self.close(ctx, &row.item, &format!("done in {sha}"))?;
+            }
+        }
+        Ok(())
+    }
 }

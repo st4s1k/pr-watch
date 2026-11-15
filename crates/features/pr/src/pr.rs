@@ -2,7 +2,9 @@
 //! Closed as moves, Closed's way out once GitHub shows the PR open again, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
 use crate::engine::PR;
 use crate::event::PrEvent;
-use crate::flow::PICKS;
+use crate::jobs::Job;
+use crate::outcome::Outcome;
+use crate::picture::Picture;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
@@ -272,7 +274,7 @@ impl State for Pr {
         let holds = OPEN.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
         // from a state that runs a job (its done) or waits for GitHub, any state the priority can pick
         let picks = WAITS_OR_RUNS.into_iter().flat_map(|from| {
-            PICKS
+            Self::PICKS
                 .into_iter()
                 .filter(move |to| *to != from)
                 .map(move |to| {
@@ -301,6 +303,20 @@ impl State for Pr {
 }
 
 impl Pr {
+    /// The states the priority can pick, highest first after merged and closed.
+    pub const PICKS: [Pr; 10] = [
+        Pr::ConflictsWithMain,
+        Pr::Pushing,
+        Pr::Staged,
+        Pr::BehindMain,
+        Pr::Reworking,
+        Pr::CheckFailing,
+        Pr::Fixing,
+        Pr::InReview,
+        Pr::Merging,
+        Pr::WaitsForGitHub,
+    ];
+
     /// The word the db keeps for a state.
     pub const fn id(self) -> &'static str {
         def(self).id
@@ -359,6 +375,82 @@ impl Pr {
             | Pr::Merged
             | Pr::Closed => false,
         }
+    }
+
+    /// What the state acts on now. Draft (the check moves it out), Held and Your call are yours; a state that runs a
+    /// job waits for its done (In review also leaves when no pass is left to end it; Behind main and Conflicts with
+    /// main also leave once the picture is level, for a PR rebased by hand or held by your session, whose job never
+    /// ends). A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the next
+    /// check: it moves on when the picture no longer says merge.
+    pub fn takes(self, picture: &Picture) -> Option<Pr> {
+        match self {
+            Pr::WaitsForGitHub | Pr::Merging => Some(picture.pick()).filter(|to| *to != self),
+            Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
+            // The rebase's done is not the only way out: a PR rebased by hand, or one your session holds (the job
+            // never runs), is level on the next picture and leaves, as the old app worked the state out again at each
+            // check.
+            Pr::BehindMain => (!picture.behind_main && !picture.conflicts)
+                .then(|| picture.pick())
+                .filter(|to| *to != self),
+            Pr::ConflictsWithMain => (!picture.conflicts)
+                .then(|| picture.pick())
+                .filter(|to| *to != self),
+            // With no pass queued, running or paused, nothing will end this state: another's PR waits; yours leaves
+            // once its head is reviewed (a pass that ended on it, or a rebase that kept it), where the picture sends
+            // it.
+            Pr::InReview => (!picture.pass_active && (!picture.mine || picture.reviewed()))
+                .then(|| picture.pick())
+                .filter(|to| *to != self),
+            Pr::Draft
+            | Pr::Fixing
+            | Pr::Pushing
+            | Pr::YourCall
+            | Pr::Held
+            | Pr::CheckFailing
+            | Pr::Reworking
+            | Pr::MergeRefused
+            | Pr::Merged
+            | Pr::Closed => None,
+        }
+    }
+
+    /// Where the done of the job that runs in this state leads; None when the outcome is not one of that job's.
+    pub fn next(self, done: Outcome, picture: &Picture) -> Option<Pr> {
+        if !Job::of(self).is_some_and(|job| job.outcomes().contains(&done)) {
+            return None;
+        }
+        let p = picture.after(done);
+        if p.merged || p.closed {
+            return Some(p.pick());
+        }
+        Some(match done {
+            Outcome::FixYourCall
+            | Outcome::PushRefused
+            | Outcome::RebaseYourCall
+            | Outcome::ConflictYourCall
+            | Outcome::CheckTold
+            | Outcome::BuildYourCall => Pr::YourCall,
+            Outcome::RebaseConflict => Pr::ConflictsWithMain,
+            // Someone pushed meanwhile: the head moved, the review reads it again.
+            Outcome::LeaseLost | Outcome::RebaseLeaseLost | Outcome::ConflictLeaseLost => {
+                Pr::InReview
+            }
+            Outcome::Merged => Pr::Merged,
+            Outcome::MergeRefused => Pr::MergeRefused,
+            Outcome::ReviewFindings
+            | Outcome::ReviewNothing
+            | Outcome::FixStaged
+            | Outcome::FixNothing
+            | Outcome::Pushed
+            | Outcome::Rebased
+            | Outcome::Solved
+            | Outcome::CheckFixStaged
+            | Outcome::BuildStaged => match p.pick() {
+                // The same job again would find the same: wait for GitHub, the next check reads the picture.
+                again if again == self => Pr::WaitsForGitHub,
+                to => to,
+            },
+        })
     }
 }
 

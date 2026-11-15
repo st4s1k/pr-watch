@@ -15,15 +15,16 @@ use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
-use prw_pr::closed::UNCHANGED;
-use prw_pr::done;
 use prw_pr::engine::{Ctx, PASS_ENDED, PRIVATE};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
+use prw_pr::picture::Thread;
 
 use crate::fixes::Staged;
 use crate::post;
 use crate::predit::Edited;
+use prw_pr::items::ItemRow;
+use prw_pr::request::PullRequest;
 
 /// The outcome the session hears: its fixes are settled and nothing was pushed.
 pub const NO_PUSH: &str = "no_push";
@@ -67,7 +68,7 @@ pub fn run(
     if !job.starts_with("fix-") {
         return Err(nothing());
     }
-    let fixed: Vec<String> = items::list(ctx, key)?
+    let fixed: Vec<String> = ItemRow::list(ctx, key)?
         .into_iter()
         .filter(|row| row.state == "fixed_locally")
         .map(|row| row.item)
@@ -119,7 +120,7 @@ pub fn run(
         .repo(name)
         .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
     post::due(ctx, &repo, key);
-    let answer = done::apply(ctx, key, "nothing_to_fix", job)?;
+    let answer = PullRequest::done(ctx, key, "nothing_to_fix", job)?;
     Ok(Staged::new(answer, NO_PUSH))
 }
 
@@ -128,7 +129,7 @@ pub fn run(
 fn speaks_of_change(ctx: &Ctx, key: &str, thread: &str) -> Result<bool, Failure> {
     let word =
         keep::note_get(ctx.conn, items::SAID, &format!("{key}/{thread}"))?.unwrap_or_default();
-    Ok(!(word.starts_with(UNCHANGED) || word.starts_with("your call")))
+    Ok(!(word.starts_with(Thread::UNCHANGED) || word.starts_with("your call")))
 }
 
 /// The diff at `place` changes only files on this Mac by their absolute path, as a document written in the session's

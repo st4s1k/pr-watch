@@ -5,34 +5,46 @@ use std::path::Path;
 use prw_settings::presets::Presets;
 use serde_json::Value;
 
-fn all(state_dir: &StateDir, builtin: &Path) -> Vec<Value> {
-    Presets::of(state_dir, builtin).answer()["presets"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
+/// The presets of one state folder, and the built-in file beside them.
+pub struct Team<'a> {
+    state_dir: &'a StateDir,
+    builtin: &'a Path,
 }
 
-/// The titles to pick from; none when there is no preset file, or it does not read.
-pub fn titles(state_dir: &StateDir, builtin: &Path) -> Vec<String> {
-    all(state_dir, builtin)
-        .iter()
-        .filter_map(|preset| preset["title"].as_str().map(String::from))
-        .collect()
-}
+impl<'a> Team<'a> {
+    pub fn new(state_dir: &'a StateDir, builtin: &'a Path) -> Team<'a> {
+        Team { state_dir, builtin }
+    }
 
-/// The preset called `title`, whole.
-pub fn find(state_dir: &StateDir, builtin: &Path, title: &str) -> Option<Value> {
-    all(state_dir, builtin)
-        .into_iter()
-        .find(|preset| preset["title"].as_str() == Some(title))
-}
+    fn all(&self) -> Vec<Value> {
+        Presets::of(self.state_dir, self.builtin).answer()["presets"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    }
 
-/// The repos of a preset.
-pub fn repos(preset: &Value) -> Vec<String> {
-    preset["repos"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|repo| repo["repo"].as_str().map(String::from))
-        .collect()
+    /// The titles to pick from; none when there is no preset file, or it does not read.
+    pub fn titles(&self) -> Vec<String> {
+        self.all()
+            .iter()
+            .filter_map(|preset| preset["title"].as_str().map(String::from))
+            .collect()
+    }
+
+    /// The preset called `title`, whole.
+    pub fn find(&self, title: &str) -> Option<Value> {
+        self.all()
+            .into_iter()
+            .find(|preset| preset["title"].as_str() == Some(title))
+    }
+
+    /// The repos of a preset.
+    pub fn repos(preset: &Value) -> Vec<String> {
+        preset["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|repo| repo["repo"].as_str().map(String::from))
+            .collect()
+    }
 }

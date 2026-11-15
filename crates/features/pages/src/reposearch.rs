@@ -1,5 +1,5 @@
 //! Settings' repo search: the repos you can see on your GitHub host that have the words in their name, each a button
-//! that adds a row to the Repos list. The list of repos is the first run's (`prw_firstrun::repos::seen_kept`).
+//! that adds a row to the Repos list. The list of repos is the first run's (`prw_firstrun::repos::Seen::kept`).
 use std::collections::HashMap;
 
 use axum::extract::{Query, State};
@@ -25,7 +25,7 @@ impl RepoSearch {
 
     /// The found repos `{repo, private}` with the words in their name, at most `SHOWN`; Err says why gh did not answer.
     async fn find(host: String, words: String) -> Result<(Vec<Value>, usize), Error> {
-        let list = blocking(move || repos::seen_kept(&host).map_err(Error::from))
+        let list = blocking(move || repos::Seen::kept(&host).map_err(Error::from))
             .await
             .unwrap_or(Err(Error::GhStopped))?;
         let words = words.to_lowercase();

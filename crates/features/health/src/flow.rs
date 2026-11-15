@@ -42,17 +42,6 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
     })
 }
 
-/// `, parked 15:00 UTC` for a key whose park flag is set; the time is left out for a park that did not keep it.
-fn parked_words(conn: &store::Connection, table: &str, key: &str) -> String {
-    match door::read(conn, table, key) {
-        Ok(Some(kept)) if kept.parked && kept.parked_at > 0 => {
-            format!(", parked {}", since_words(kept.parked_at))
-        }
-        Ok(Some(kept)) if kept.parked => ", parked".into(),
-        _ => String::new(),
-    }
-}
-
 /// `45 min`, `2 h`, `2 h 5 min`.
 fn spent(minutes: i64) -> String {
     match (minutes / 60, minutes % 60) {
@@ -62,59 +51,79 @@ fn spent(minutes: i64) -> String {
     }
 }
 
-pub fn late(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
-    let Ok(conn) = store::open(&state_dir.db()) else {
-        return Vec::new();
-    };
-    let now = clock::now();
-    let moves = door::moves(&conn, now - DAY).unwrap_or_default();
-    let last: HashMap<(&str, &str), _> = moves
-        .iter()
-        .filter(|one| !one.refused)
-        .map(|one| ((one.tbl.as_str(), one.key.as_str()), one))
-        .collect();
-    let settings = Settings::of(state_dir);
-    let manual = settings.setting("check_interval").as_u64() == Some(0);
-    let mut found: Vec<Problem> = last
-        .values()
-        .filter_map(|one| {
-            let state = *registry.table(&one.tbl)?.state(&one.to)?;
-            // a PR In review whose pass is coming waits on the pass, which has its own limits
-            if one.tbl == "pr"
-                && one.to == prw_pr::pr::Pr::InReview.id()
-                && prw_pr::engine::pass_active(&conn, &one.key).unwrap_or(false)
-            {
-                return None;
+/// The probe of the late moves: the state folder and the tables' limits.
+pub(crate) struct Flow<'a> {
+    pub(crate) state_dir: &'a StateDir,
+    pub(crate) registry: &'a Registry,
+}
+
+impl Flow<'_> {
+    /// `, parked 15:00 UTC` for a key whose park flag is set; the time is left out for a park that did not keep it.
+    fn parked_words(conn: &store::Connection, table: &str, key: &str) -> String {
+        match door::read(conn, table, key) {
+            Ok(Some(kept)) if kept.parked && kept.parked_at > 0 => {
+                format!(", parked {}", since_words(kept.parked_at))
             }
-            let at = clock::parse(&one.at)?;
-            let state =
-                FixOwner::of(&conn, settings.auto_fix()).lived(&one.tbl, &one.key, at, state);
-            let limit = state.limit?;
-            let minutes = (now - at) / 60;
-            (minutes > i64::from(limit)).then(|| {
-                let problem = Problem::new(
-                    &format!("late:{}:{}", one.tbl, one.key),
-                    format!("{} {} in {}", one.tbl, one.key, state.word),
-                )
-                .since(
-                    at,
-                    &format!(
-                        "{}, limit {limit} min, owner {}{}",
-                        spent(minutes),
-                        state.owner.word(),
-                        parked_words(&conn, &one.tbl, &one.key)
-                    ),
-                );
-                match manual
-                    .then_some(MANUAL_FIX)
-                    .or_else(|| state_fix(&one.tbl, &one.to))
+            Ok(Some(kept)) if kept.parked => ", parked".into(),
+            _ => String::new(),
+        }
+    }
+
+    pub(crate) fn late(&self) -> Vec<Problem> {
+        let (state_dir, registry) = (self.state_dir, self.registry);
+        let Ok(conn) = store::open(&state_dir.db()) else {
+            return Vec::new();
+        };
+        let now = clock::now();
+        let moves = door::moves(&conn, now - DAY).unwrap_or_default();
+        let last: HashMap<(&str, &str), _> = moves
+            .iter()
+            .filter(|one| !one.refused)
+            .map(|one| ((one.tbl.as_str(), one.key.as_str()), one))
+            .collect();
+        let settings = Settings::of(state_dir);
+        let manual = settings.setting("check_interval").as_u64() == Some(0);
+        let mut found: Vec<Problem> = last
+            .values()
+            .filter_map(|one| {
+                let state = *registry.table(&one.tbl)?.state(&one.to)?;
+                // a PR In review whose pass is coming waits on the pass, which has its own limits
+                if one.tbl == "pr"
+                    && one.to == prw_pr::pr::Pr::InReview.id()
+                    && prw_pr::engine::pass_active(&conn, &one.key).unwrap_or(false)
                 {
-                    Some(fix) => problem.with_fix(fix),
-                    None => problem,
+                    return None;
                 }
+                let at = clock::parse(&one.at)?;
+                let state =
+                    FixOwner::of(&conn, settings.auto_fix()).lived(&one.tbl, &one.key, at, state);
+                let limit = state.limit?;
+                let minutes = (now - at) / 60;
+                (minutes > i64::from(limit)).then(|| {
+                    let problem = Problem::new(
+                        &format!("late:{}:{}", one.tbl, one.key),
+                        format!("{} {} in {}", one.tbl, one.key, state.word),
+                    )
+                    .since(
+                        at,
+                        &format!(
+                            "{}, limit {limit} min, owner {}{}",
+                            spent(minutes),
+                            state.owner.word(),
+                            Self::parked_words(&conn, &one.tbl, &one.key)
+                        ),
+                    );
+                    match manual
+                        .then_some(MANUAL_FIX)
+                        .or_else(|| state_fix(&one.tbl, &one.to))
+                    {
+                        Some(fix) => problem.with_fix(fix),
+                        None => problem,
+                    }
+                })
             })
-        })
-        .collect();
-    found.sort_by(|a, b| a.id.cmp(&b.id));
-    found
+            .collect();
+        found.sort_by(|a, b| a.id.cmp(&b.id));
+        found
+    }
 }

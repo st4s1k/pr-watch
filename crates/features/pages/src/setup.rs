@@ -14,10 +14,13 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
 use prw_core::{clock, programs};
+use prw_firstrun::before::Before;
+use prw_firstrun::checkline::CheckLine;
 use prw_firstrun::login::DeviceLogin;
-use prw_firstrun::repos::{self, Seen};
-use prw_firstrun::start::{self, Ask};
-use prw_firstrun::{before, team};
+use prw_firstrun::repos::{self, Seen, Worked};
+use prw_firstrun::reviewskills::ReviewSkills;
+use prw_firstrun::start::{Ask, Saved};
+use prw_firstrun::team::Team;
 use serde_json::{json, Value};
 
 use crate::cards::Cards;
@@ -99,7 +102,7 @@ impl Run {
     fn preset_interval(&self, fields: &Form) -> Option<u64> {
         fields
             .first("preset")
-            .and_then(|title| team::find(&self.pages.state_dir, &self.setup.presets, title))
+            .and_then(|title| Team::new(&self.pages.state_dir, &self.setup.presets).find(title))
             .and_then(|preset| preset["check_interval"].as_u64())
     }
 
@@ -150,7 +153,7 @@ impl Run {
 
     /// Screen 1's data: what blocks, the sign-in under way on this host, and the rows' last problems and busy words.
     fn before_context(&self, host: &str) -> Value {
-        let data = before::read(&self.pages.state_dir, host);
+        let data = Before::read(&self.pages.state_dir, host);
         let login = lock(&self.login)
             .as_ref()
             .filter(|login| login.host() == host)
@@ -184,9 +187,9 @@ impl Run {
     fn repos_context(&self, host: &str, chosen: Choice) -> Value {
         let state_dir = &self.pages.state_dir;
         let found = look(host);
-        let saved = start::saved(state_dir);
+        let saved = Saved::of(state_dir);
         let claude = programs::find("claude").is_some();
-        let worked: &[repos::Worked] = found.worked.as_deref().unwrap_or_default();
+        let worked: &[Worked] = found.worked.as_deref().unwrap_or_default();
         let seen: &[Seen] = found.seen.as_ref().map_or(&[], |list| list.as_slice());
         let ticked = chosen.ticked.clone().unwrap_or_else(|| match &saved {
             Some(saved) => saved.repos.clone(),
@@ -219,7 +222,7 @@ impl Run {
         let interval = chosen
             .preset
             .as_deref()
-            .and_then(|title| team::find(state_dir, &self.setup.presets, title))
+            .and_then(|title| Team::new(state_dir, &self.setup.presets).find(title))
             .and_then(|preset| preset["check_interval"].as_u64());
         let mut context = self.summary_context(ticked.len(), interval);
         context["host"] = json!(host);
@@ -229,7 +232,7 @@ impl Run {
         context["rows"] = json!(rows);
         context["empty_note"] = json!(empty_note);
         context["total"] = json!(seen.len());
-        context["presets"] = json!(team::titles(state_dir, &self.setup.presets));
+        context["presets"] = json!(Team::new(state_dir, &self.setup.presets).titles());
         context["preset"] = json!(chosen.preset.unwrap_or_default());
         context["claude"] = json!(claude);
         context["review"] = json!(review);
@@ -344,7 +347,7 @@ fn choice(fields: &Form) -> Choice {
 
 struct Looked {
     login: Result<String, Error>,
-    worked: Result<Vec<repos::Worked>, Error>,
+    worked: Result<Vec<Worked>, Error>,
     seen: Result<Arc<Vec<Seen>>, Error>,
 }
 
@@ -352,8 +355,8 @@ struct Looked {
 fn look(host: &str) -> Looked {
     let now = clock::now();
     std::thread::scope(|scope| {
-        let worked = scope.spawn(|| repos::worked(host, now).map_err(Error::from));
-        let seen = scope.spawn(|| repos::seen_kept(host).map_err(Error::from));
+        let worked = scope.spawn(|| Worked::of_host(host, now).map_err(Error::from));
+        let seen = scope.spawn(|| Seen::kept(host).map_err(Error::from));
         Looked {
             login: repos::login(host).map_err(Error::from),
             worked: worked.join().unwrap_or(Err(Error::GhStopped)),
@@ -528,9 +531,9 @@ async fn use_team(State(run): State<Run>, Posted(form): Posted<Form>) -> Respons
     };
     let again = run.clone();
     let found = blocking(move || {
-        let preset = team::find(&again.pages.state_dir, &again.setup.presets, &title)?;
+        let preset = Team::new(&again.pages.state_dir, &again.setup.presets).find(&title)?;
         let mut ticked = form.all("repo");
-        for repo in team::repos(&preset) {
+        for repo in Team::repos(&preset) {
             if !ticked.contains(&repo) {
                 ticked.push(repo);
             }
@@ -558,7 +561,7 @@ async fn search(State(run): State<Run>, Query(query): Query<Form>) -> Response {
     let typed = query.first("q").unwrap_or_default().trim().to_string();
     let words = typed.to_lowercase();
     let (ticked, listed) = (query.all("repo"), query.all("shown"));
-    let found = blocking(move || repos::seen_kept(&host)).await;
+    let found = blocking(move || Seen::kept(&host)).await;
     let Some(found) = found else {
         return broken();
     };
@@ -675,14 +678,14 @@ async fn start_watching(State(run): State<Run>, Posted(form): Posted<Form>) -> R
     );
     let saved = blocking(move || {
         let preset = title
-            .and_then(|title| team::find(&again.pages.state_dir, &again.setup.presets, &title));
+            .and_then(|title| Team::new(&again.pages.state_dir, &again.setup.presets).find(&title));
         let ask = Ask {
             host: &asked_host,
             repos: &asked_repos,
             review,
             preset: preset.as_ref(),
         };
-        start::save_config(&again.pages.state_dir, &ask)
+        ask.save_config(&again.pages.state_dir)
     })
     .await;
     let mut done = match saved {
@@ -695,7 +698,7 @@ async fn start_watching(State(run): State<Run>, Posted(form): Posted<Form>) -> R
     done.push("The watcher started".into());
     if review {
         let dir = run.pages.state_dir.clone();
-        match blocking(move || start::install_skills(&dir)).await {
+        match blocking(move || ReviewSkills { state_dir: &dir }.install()).await {
             Some(Ok(line)) => done.push(line),
             Some(Err(why)) => {
                 return run.failed(
@@ -710,10 +713,11 @@ async fn start_watching(State(run): State<Run>, Posted(form): Posted<Form>) -> R
         }
     }
     let checked = (run.setup.first_check)().await;
-    match start::checked(
-        &checked["steps"],
-        checked["message"].as_str().unwrap_or_default(),
-    ) {
+    let line = CheckLine {
+        steps: &checked["steps"],
+        said: checked["message"].as_str().unwrap_or_default(),
+    };
+    match line.result() {
         Ok(line) => done.push(line),
         Err(why) => {
             return run.failed(

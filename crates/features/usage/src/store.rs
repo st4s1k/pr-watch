@@ -4,16 +4,24 @@ use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde_json::Value;
 
-pub fn get(conn: &Connection, kind: &str, key: &str) -> Result<Value, Failure> {
-    Ok(keep::note_get(conn, kind, key)?
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(Value::Null))
+/// One note: a kind and a key.
+pub(crate) struct Note<'a> {
+    pub(crate) kind: &'a str,
+    pub(crate) key: &'a str,
 }
 
-pub fn put(conn: &mut Connection, kind: &str, key: &str, value: &Value) -> Result<(), Failure> {
-    keep::note_put(conn, kind, key, &value.to_string())
-}
+impl Note<'_> {
+    pub(crate) fn get(&self, conn: &Connection) -> Result<Value, Failure> {
+        Ok(keep::note_get(conn, self.kind, self.key)?
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or(Value::Null))
+    }
 
-pub fn del(conn: &mut Connection, kind: &str, key: &str) -> Result<(), Failure> {
-    keep::note_del(conn, kind, key)
+    pub(crate) fn put(&self, conn: &mut Connection, value: &Value) -> Result<(), Failure> {
+        keep::note_put(conn, self.kind, self.key, &value.to_string())
+    }
+
+    pub(crate) fn del(&self, conn: &mut Connection) -> Result<(), Failure> {
+        keep::note_del(conn, self.kind, self.key)
+    }
 }

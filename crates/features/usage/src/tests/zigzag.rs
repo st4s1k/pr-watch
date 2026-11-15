@@ -30,7 +30,7 @@ fn the_last_short_step_to_now_is_left_out() {
 
 /// The pause line rises 0.1 % per % of the week from 10, the go-on line a point under it; nothing holds from 90.
 fn climbing(start: Start, budget: f64) -> Zig {
-    zigzag(
+    Zig::of(
         &start,
         &Lines {
             pause: &|x| 10.0 + x * 0.1,
@@ -93,7 +93,7 @@ fn with_the_resume_row_off_it_rides_the_pause_line_with_no_turn() {
 
 #[test]
 fn a_path_held_now_waits_until_the_go_on_line_reaches_it() {
-    let held = zigzag(
+    let held = Zig::of(
         &Start {
             at: (0.0, 12.0),
             rate: HOUR,

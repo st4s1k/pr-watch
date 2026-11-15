@@ -37,7 +37,7 @@ impl SessionUsage {
     /// a failed check.
     pub(crate) fn keep_series(round: &mut Round) {
         let kept = Self::passes(round.conn).and_then(|passes| {
-            prw_usage::series::keep(round.conn, round.state_dir, round.now, &passes)
+            prw_usage::series::Series::keep(round.conn, round.state_dir, round.now, &passes)
         });
         if let Err(why) = kept {
             prw_core::log::action(&format!("usage chart: {}", why.line));
@@ -52,7 +52,7 @@ impl SessionUsage {
         now: i64,
     ) -> Result<Option<String>, Error> {
         let passes = Self::passes(conn)?;
-        let held = prw_usage::hold::check(conn, state_dir, kind.word(), now, &passes)?;
+        let held = prw_usage::hold::Held::check(conn, state_dir, kind.word(), now, &passes)?;
         Ok(held.map(|held| held.refusal(now)))
     }
 }

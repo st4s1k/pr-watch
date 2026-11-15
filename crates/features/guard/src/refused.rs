@@ -19,47 +19,63 @@ const KEPT_OFF_HINT: &str = "This step is kept off on purpose, so nothing is to 
 const QUOTES_HINT: &str =
     "This step is allowed, only its quotes were refused, so nothing is to add.";
 
-/// Why a refusal with `line` shows no gap in a list; None when the list may lack the step.
-fn no_gap(line: &Error) -> Option<&'static str> {
-    match line {
-        Error::KeptOff(_) => Some(KEPT_OFF_HINT),
-        Error::Expands => Some(QUOTES_HINT),
-        Error::Refused(_)
-        | Error::Stdin(_)
-        | Error::Call(_)
-        | Error::Limits(_)
-        | Error::NoKind { .. } => None,
+/// A refusal the hook told a session: the session's kind, its tool call and the line it heard.
+pub(crate) struct Refused<'a> {
+    pub(crate) kind: &'a str,
+    pub(crate) call: &'a Value,
+    pub(crate) line: &'a Error,
+}
+
+impl Refused<'_> {
+    /// Why this refusal shows no gap in a list; None when the list may lack the step.
+    fn no_gap(&self) -> Option<&'static str> {
+        match self.line {
+            Error::KeptOff(_) => Some(KEPT_OFF_HINT),
+            Error::Expands => Some(QUOTES_HINT),
+            Error::Refused(_)
+            | Error::Stdin(_)
+            | Error::Call(_)
+            | Error::Limits(_)
+            | Error::NoKind { .. } => None,
+        }
     }
-}
 
-/// The step of a tool call: a Bash command, else the tool's name.
-fn step(call: &Value) -> String {
-    let command = call["tool_input"]["command"].as_str();
-    let said = command.or(call["tool_name"].as_str()).unwrap_or("a tool");
-    said.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(STEP_MAX)
-        .collect()
-}
+    /// The step of the tool call: a Bash command, else the tool's name.
+    fn step(&self) -> String {
+        let command = self.call["tool_input"]["command"].as_str();
+        let said = command
+            .or(self.call["tool_name"].as_str())
+            .unwrap_or("a tool");
+        said.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(STEP_MAX)
+            .collect()
+    }
 
-/// `line` is what the guard told the session; `kind` the session's kind.
-pub(crate) fn told(kind: &str, call: &Value, line: &Error) {
-    let Ok(state_dir) = StateDir::find(None) else {
-        return;
-    };
-    let (severity, hint) = match no_gap(line) {
-        Some(why) => ("info", format!("{why} The session heard: {line}.")),
-        None => ("warning", GAP_HINT.to_string()),
-    };
-    let mut error = Report::new(
-        SOURCE,
-        severity,
-        &format!("A {kind} session: a step was refused: {}", step(call)),
-    );
-    error.detail = Some(line.to_string());
-    error.fix_hint = Some(format!("{WENT_ON} {hint}"));
-    error.reporter = prw_errors::caller();
-    prw_errors::report(&state_dir, &error);
+    /// Records the refusal in Errors.
+    pub(crate) fn told(&self) {
+        let Ok(state_dir) = StateDir::find(None) else {
+            return;
+        };
+        let line = self.line;
+        let (severity, hint) = match self.no_gap() {
+            Some(why) => ("info", format!("{why} The session heard: {line}.")),
+            None => ("warning", GAP_HINT.to_string()),
+        };
+        let mut error = Report::new(
+            SOURCE,
+            severity,
+            &format!(
+                "A {} session: a step was refused: {}",
+                self.kind,
+                self.step()
+            ),
+        );
+        error.detail = Some(line.to_string());
+        error.fix_hint = Some(format!("{WENT_ON} {hint}"));
+        error.reporter = prw_errors::caller();
+        prw_errors::report(&state_dir, &error);
+    }
 }

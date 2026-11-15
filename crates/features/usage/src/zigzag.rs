@@ -75,49 +75,52 @@ pub struct Zig {
     pub turns: Vec<(Turn, f64)>,
 }
 
-pub fn zigzag(start: &Start, lines: &Lines) -> Zig {
-    let k = start.rate / HOUR; // % used per % of time
-    let (mut x, mut y) = start.at;
-    let (mut held, mut path, mut turns) = (start.held, vec![start.at], Vec::new());
-    while x < 100.0 && y < lines.budget - ON {
-        x = (x + STEP).min(100.0);
-        if x >= lines.free_from {
-            held = false;
-        }
-        if held {
-            if start.rides {
-                let line = (lines.pause)(x);
-                if line >= y - ON {
-                    y = line; // on the line, or flat until it rises to the use
-                    if (x / STEP).round() as i64 % 10 == 0 {
-                        path.push((x, y));
-                    }
-                }
-            } else if y <= (lines.go_on)(x) + ON {
+impl Zig {
+    /// The path from `start` between `lines`.
+    pub fn of(start: &Start, lines: &Lines) -> Zig {
+        let k = start.rate / HOUR; // % used per % of time
+        let (mut x, mut y) = start.at;
+        let (mut held, mut path, mut turns) = (start.held, vec![start.at], Vec::new());
+        while x < 100.0 && y < lines.budget - ON {
+            x = (x + STEP).min(100.0);
+            if x >= lines.free_from {
                 held = false;
-                path.push((x, y));
-                turns.push((Turn::GoOn, x));
             }
-            continue;
+            if held {
+                if start.rides {
+                    let line = (lines.pause)(x);
+                    if line >= y - ON {
+                        y = line; // on the line, or flat until it rises to the use
+                        if (x / STEP).round() as i64 % 10 == 0 {
+                            path.push((x, y));
+                        }
+                    }
+                } else if y <= (lines.go_on)(x) + ON {
+                    held = false;
+                    path.push((x, y));
+                    turns.push((Turn::GoOn, x));
+                }
+                continue;
+            }
+            y += k * STEP;
+            if x < lines.free_from && y >= (lines.pause)(x) - ON {
+                y = (lines.pause)(x);
+                held = true;
+                path.push((x, y));
+                turns.push((Turn::Pause, x));
+            }
         }
-        y += k * STEP;
-        if x < lines.free_from && y >= (lines.pause)(x) - ON {
-            y = (lines.pause)(x);
-            held = true;
-            path.push((x, y));
-            turns.push((Turn::Pause, x));
-        }
+        let out = if y >= lines.budget - ON {
+            path.push((x, lines.budget));
+            Some(x)
+        } else {
+            if path.last().is_some_and(|last| last.0 < x) {
+                path.push((x, y));
+            }
+            None
+        };
+        Zig { path, out, turns }
     }
-    let out = if y >= lines.budget - ON {
-        path.push((x, lines.budget));
-        Some(x)
-    } else {
-        if path.last().is_some_and(|last| last.0 < x) {
-            path.push((x, y));
-        }
-        None
-    };
-    Zig { path, out, turns }
 }
 
 #[cfg(test)]

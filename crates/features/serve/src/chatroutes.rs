@@ -7,7 +7,8 @@ use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_chat::{api, view};
+use prw_chat::api::Api;
+use prw_chat::view::View;
 use prw_core::chat::{Chat, TICKET};
 use prw_core::clock;
 use prw_core::store::Connection;
@@ -53,8 +54,7 @@ impl ChatRoutes {
                     .get("since")
                     .and_then(|since| since.parse().ok())
                     .unwrap_or(0);
-                view::read(
-                    conn,
+                View::of(conn).read(
                     ask.get("id").map_or("", String::as_str),
                     since,
                     clock::now(),
@@ -66,7 +66,7 @@ impl ChatRoutes {
     async fn open(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                api::open(&shared.state_dir, conn, &request, "", clock::now())
+                Api::new(&shared.state_dir, conn, clock::now()).open(&request, "")
             })
             .await
     }
@@ -114,31 +114,41 @@ impl ChatRoutes {
             .on_db(move |shared, conn| {
                 let now = clock::now();
                 Self::ticket_answer(shared, conn, &request, now)
-                    .unwrap_or_else(|| api::send(&shared.state_dir, conn, &request, now))
+                    .unwrap_or_else(|| Api::new(&shared.state_dir, conn, now).send(&request))
             })
             .await
     }
 
     async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .on_db(move |shared, conn| api::stop(&shared.state_dir, conn, &request, clock::now()))
+            .on_db(move |shared, conn| {
+                Api::new(&shared.state_dir, conn, clock::now()).stop(&request)
+            })
             .await
     }
 
     async fn close(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .on_db(move |shared, conn| api::close(&shared.state_dir, conn, &request, clock::now()))
+            .on_db(move |shared, conn| {
+                Api::new(&shared.state_dir, conn, clock::now()).close(&request)
+            })
             .await
     }
 
     async fn undo(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .on_db(move |_, conn| api::undo(conn, &request, newticket::undo, clock::now()))
+            .on_db(move |shared, conn| {
+                Api::new(&shared.state_dir, conn, clock::now()).undo(&request, newticket::undo)
+            })
             .await
     }
 
     async fn seen(app: State<App>, Json(request): Json<Value>) -> Response {
-        app.0.on_db(move |_, conn| api::seen(conn, &request)).await
+        app.0
+            .on_db(move |shared, conn| {
+                Api::new(&shared.state_dir, conn, clock::now()).seen(&request)
+            })
+            .await
     }
 
     async fn ticket_chats(app: State<App>, Query(ask): Ask) -> Response {
@@ -150,7 +160,7 @@ impl ChatRoutes {
                     .map(str::trim)
                     .filter(|key| !key.is_empty())
                     .collect();
-                (200, view::ticket_chats(conn, &wanted))
+                (200, View::of(conn).ticket_chats(&wanted))
             })
             .await
     }

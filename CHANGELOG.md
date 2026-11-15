@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### chat and jira: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-chat` and `prw-jira`, every file now holds a type. New
+  types are `ChatSession`, `Api`, `View`, `Context`, `Cleaned`, `CardWords`, `ChatWord`, `Members`, `Word`, `Export`,
+  `Filing`, `Issue`, `IssueXml` and `StatusTable`. Their functions are methods.
+- **Changed** `Ask` holds its chat, and `Chat::status` is the one line the app adds to a thread. `time` folded into
+  `ChatSession` and `Ask`, and `status` is now `Issue`. Each word of `prw jira` has a type of its own.
+- **Changed** Files without a type fall from 7 to 0 in `prw-chat` and from 15 to 0 in `prw-jira`. Functions with the
+  context first fall from 32 to 0 and from 12 to 0.
+
 ## v1.379.2 · 2026-11-15
 
 ### sessions: one file per type

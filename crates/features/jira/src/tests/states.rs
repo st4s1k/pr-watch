@@ -16,7 +16,7 @@ fn every_word_prw_writes_in_jira_passes_the_writing_check() {
     for (name, text) in [("open", OPEN), ("closed", CLOSED), ("unknown", UNKNOWN)] {
         passes(name, text);
     }
-    passes("merged", &merged("1a2b3c4d5e6f"));
-    assert_eq!(merged("1a2b3c4d5e6f"), "Merged (`1a2b3c4`)");
+    passes("merged", &StatusTable::merged("1a2b3c4d5e6f"));
+    assert_eq!(StatusTable::merged("1a2b3c4d5e6f"), "Merged (`1a2b3c4`)");
     passes("merged with no commit", MERGED);
 }

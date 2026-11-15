@@ -4,6 +4,7 @@
 //! description after reading it again: a ticket someone changed since it was read is shown again, never overwritten
 //! unseen. Both answer (status, {ok, message, ...}); a Jira that refuses or fails leaves the draft as it is.
 
+use prw_chat::session::ChatSession;
 use prw_core::chat::{Chat, NEW_TICKET};
 use prw_core::jira::{adf, Fail, Jira};
 use prw_core::statedir::StateDir;
@@ -158,7 +159,7 @@ fn finish(
     );
     draft::drop(conn, chat);
     if let Some(record) = Chat::get(conn, chat) {
-        let _ = prw_chat::session::close(state_dir, conn, &record, now);
+        let _ = ChatSession::of(state_dir, &record).close(conn, now);
     }
 }
 
@@ -374,7 +375,7 @@ pub fn update(
             // the Ticket chat stays; the New ticket chat ends with its ticket
             if Chat::get(conn, chat).is_some_and(|record| record.spec == NEW_TICKET) {
                 if let Some(record) = Chat::get(conn, chat) {
-                    let _ = prw_chat::session::close(state_dir, conn, &record, now);
+                    let _ = ChatSession::of(state_dir, &record).close(conn, now);
                 }
             }
             answer(

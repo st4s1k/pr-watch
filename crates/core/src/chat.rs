@@ -201,6 +201,11 @@ impl Chat {
         Ok(n)
     }
 
+    /// One status line of the app at the thread's end; a line that cannot be kept is lost, as nothing waits for it.
+    pub fn status(conn: &mut Connection, id: &str, text: &str, now: i64) {
+        let _ = Self::add(conn, id, "app", "status", text, &json!({}), now);
+    }
+
     /// The undo token of message `n`, taken: the message is marked undone in the same step, so a second press finds
     /// nothing.
     pub fn claim_undo(conn: &mut Connection, id: &str, n: i64) -> Option<String> {

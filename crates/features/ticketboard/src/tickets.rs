@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use prw_jira::xml;
+use prw_jira::IssueXml;
 
 use crate::facts::Facts;
 use crate::words::{basename, is_key};
@@ -26,15 +26,15 @@ impl Xml {
     /// escaped, so a tag is found by its name. None when it has no item.
     pub fn read(text: Option<&str>) -> Option<Xml> {
         let text = text.filter(|t| t.contains("<item>"))?;
-        let item = xml::item_of(text);
-        let tag = |name: &str| xml::decode(xml::field(item, name)).trim().to_string();
+        let item = IssueXml::of(text).item();
+        let tag = |name: &str| IssueXml::decode(item.field(name)).trim().to_string();
         Some(Xml {
             key: tag("key"),
             summary: tag("summary"),
             kind: tag("type"),
             parent: tag("parent"),
             status: tag("status"),
-            subtasks: xml::subtasks(item),
+            subtasks: item.subtasks(),
             updated: tag("updated"),
         })
     }

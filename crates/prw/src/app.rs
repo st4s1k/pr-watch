@@ -63,7 +63,7 @@ impl App {
                 return Err(refused(line));
             }
         }
-        prw_jira::run(self.state_dir(), args, said)
+        prw_jira::Word::new(self.state_dir(), args).run(said)
     }
 
     /// The app over `state_dir`. Each feature's tables, and its steps of one place in the check, keep the order the

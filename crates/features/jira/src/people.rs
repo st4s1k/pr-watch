@@ -18,18 +18,6 @@ pub enum Match {
     },
 }
 
-/// Whether `name` is the whole name at the start of `after`: the next character ends it.
-fn fits(after: &str, name: &str) -> bool {
-    !name.is_empty()
-        && after
-            .strip_prefix(name)
-            .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
-}
-
-fn name_of(one: &Value) -> String {
-    one["displayName"].as_str().unwrap_or_default().to_string()
-}
-
 impl Match {
     /// The active person whose Jira name starts `after`, the longest such name, asked by its first word.
     pub fn find(jira: &Jira, after: &str) -> Result<Match, Fail> {
@@ -43,16 +31,16 @@ impl Match {
             .collect();
         let longest = people
             .iter()
-            .map(|one| name_of(one))
-            .filter(|name| fits(after, name))
+            .map(|one| Self::name_of(one))
+            .filter(|name| Self::fits(after, name))
             .max_by_key(String::len);
         let Some(name) = longest else {
-            let names = people.iter().map(|one| name_of(one)).collect();
+            let names = people.iter().map(|one| Self::name_of(one)).collect();
             return Ok(Match::Nobody { word, names });
         };
         let same: Vec<&Value> = people
             .into_iter()
-            .filter(|one| name_of(one) == name)
+            .filter(|one| Self::name_of(one) == name)
             .collect();
         match same.as_slice() {
             [one] => Ok(Match::One((*one).clone())),
@@ -64,5 +52,17 @@ impl Match {
                 name,
             }),
         }
+    }
+
+    /// Whether `name` is the whole name at the start of `after`: the next character ends it.
+    fn fits(after: &str, name: &str) -> bool {
+        !name.is_empty()
+            && after
+                .strip_prefix(name)
+                .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+    }
+
+    fn name_of(one: &Value) -> String {
+        one["displayName"].as_str().unwrap_or_default().to_string()
     }
 }

@@ -146,7 +146,7 @@ enum Qa {
 /// "For QA" heading. Any "No: <why>" but `NOT_YET` is a note.
 fn qa_read(jira: &Jira, story: &str) -> Result<Qa, Fail> {
     let page = format!("{}/browse/{story}", jira.site());
-    for comment in prw_jira::comments(jira, story)? {
+    for comment in prw_jira::Issue::of(jira, story).comments()? {
         let Some(text) = prw_jira::status_text(&comment) else {
             continue;
         };
@@ -267,7 +267,7 @@ fn to_status(
 }
 
 fn send(jira: &Jira, key: &str, chosen: &Value) -> Result<(), Fail> {
-    prw_jira::send_transition(jira, key, chosen["id"].as_str().unwrap_or(""))
+    prw_jira::Issue::of(jira, key).transition(chosen["id"].as_str().unwrap_or(""))
 }
 
 /// The transitions of `route` (status names, the target last), each step after the first read fresh from Jira; a step

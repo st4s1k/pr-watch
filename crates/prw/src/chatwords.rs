@@ -3,6 +3,8 @@
 //! `TicketDraft`, `Read`). The session is the one named in `PR_WATCH_BACKGROUND`, which PR Watch sets in every
 //! session it starts.
 
+use prw_chat::card_words::CardWords;
+use prw_chat::words::{ChatWord, Flags};
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word};
 use prw_core::clock;
 use prw_core::wire::{refused, usage, Args, Reply};
@@ -39,31 +41,23 @@ impl ChatWords<'_> {
     /// `prw chat <id> say|ask|changed|working "<text>" ...`
     pub fn chat(&self, said: Parsed<ChatPost>) -> Reply {
         let args = self.args;
-        let flags = prw_chat::words::Flags {
+        let flags = Flags {
             file: args.flag("--file"),
             old: args.flag("--old"),
             new: args.flag("--new"),
             undo: args.flag("--undo"),
             sources: args.all("--source"),
         };
-        prw_chat::words::run(
-            &mut self.app.open()?,
-            said,
-            &flags,
-            &Self::session(),
-            clock::now(),
-        )
+        ChatWord::new(flags, &Self::session(), clock::now()).run(&mut self.app.open()?, said)
     }
 
     /// `prw sessions <chat> list | read <who> [--last <n>] | tell <who> "<text>"`
     pub fn sessions(&self, said: CardTalk) -> Reply {
-        prw_chat::card_words::run(
-            self.app.state_dir(),
+        let me = Self::session();
+        CardWords::new(self.app.state_dir(), &me, clock::now()).run(
             &mut self.app.open()?,
             said,
-            &Self::session(),
             prw_newticket::card::of,
-            clock::now(),
         )
     }
 

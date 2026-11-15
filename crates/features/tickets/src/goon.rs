@@ -11,7 +11,7 @@ use prw_core::door;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_sessions::keepgoing::{self, Nudges};
+use prw_sessions::keepgoing::Nudges;
 use prw_sessions::record::Record;
 
 use crate::dialog;
@@ -34,7 +34,7 @@ impl GoOn<'_> {
         } else {
             "planning"
         };
-        keepgoing::opus(&Settings::of(self.state_dir).model_of(row).0)
+        Nudges::opus(&Settings::of(self.state_dir).model_of(row).0)
     }
 
     /// What is open for the session on `key` now, empty when it is owed no message: its step, no question asked, no prompt
@@ -47,7 +47,7 @@ impl GoOn<'_> {
         let Some(items) = Ticket::of(conn, key)
             .step_word()
             .as_deref()
-            .and_then(keepgoing::ticket_items)
+            .and_then(Nudges::ticket_items)
         else {
             return "";
         };
@@ -59,7 +59,7 @@ impl GoOn<'_> {
 
     /// The check's turn: one message to each session due. Failures are logged; the next check tries again.
     pub fn run(&self, conn: &mut Connection) {
-        let mut keys: Vec<String> = prw_sessions::record::live(conn)
+        let mut keys: Vec<String> = prw_sessions::record::Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .map(|one| one.key)

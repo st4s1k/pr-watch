@@ -10,10 +10,10 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_sessions::end;
-use prw_sessions::launch::{self, Started};
+use prw_sessions::end::End;
+use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
-use prw_sessions::record::{self, Change, Record};
+use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use serde_json::{json, Value};
 
@@ -25,7 +25,7 @@ pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
     if chat.session.is_empty() {
         return None;
     }
-    record::get(conn, &chat.session)
+    Record::get(conn, &chat.session)
         .ok()
         .flatten()
         .filter(|record| record.state != "ended")
@@ -54,7 +54,7 @@ pub fn start(
         input: &input,
         short: false,
     };
-    match launch::start(state_dir, &job) {
+    match Launcher::of(state_dir).start(&job) {
         Ok(started) => {
             let (Started::Started(id) | Started::Has(id)) = &started;
             Chat::set(conn, &chat.id, Some(id), "started", "")?;
@@ -173,7 +173,7 @@ pub fn send(
         event: "prompt",
         ..Change::default()
     };
-    let _ = record::change(conn, &record.id, &change, now);
+    let _ = Record::change(conn, &record.id, &change, now);
     Ok(Chat::messages(conn, &chat.id, first - 1))
 }
 
@@ -189,7 +189,7 @@ pub fn end(
     now: i64,
 ) -> Result<(), Error> {
     if let Some(record) = live(conn, chat) {
-        end::close(conn, state_dir, &record)?;
+        End::of(state_dir).close(conn, &record)?;
     }
     let keeps = spec::of(&chat.spec).is_some_and(|spec| !spec.ends_with_session);
     Chat::set(
@@ -262,7 +262,7 @@ pub fn stop(
 ) -> Result<(), Error> {
     if live(conn, chat).is_some() {
         let record = live(conn, chat).ok_or(Error::NoSession)?;
-        end::close(conn, state_dir, &record)?;
+        End::of(state_dir).close(conn, &record)?;
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         status(
             conn,

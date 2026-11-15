@@ -13,9 +13,9 @@ use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
-use prw_sessions::launch::{self, Started};
+use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
-use prw_sessions::{owner, record};
+use prw_sessions::{owner::Owner, record::Record};
 
 use crate::attempt::{self, Attempt};
 use crate::rebase::{self, tools, Ran};
@@ -57,7 +57,8 @@ fn brief(key: &PrKey, base: &str, files: &[String]) -> String {
 pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, Error> {
     let job = job_of(ctx, key)?;
     let picture = ctx.picture(key)?;
-    if let Some(claim) = owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch)) {
+    if let Some(claim) = Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir)
+    {
         return Err(Error::Held(claim));
     }
     let (repo, git, pr) = tools(state_dir, key)?;
@@ -94,14 +95,14 @@ pub fn start(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, E
         short: false,
     };
     let tree = Worktree { state_dir, pr: &pr };
-    let mut started = launch::start(state_dir, &job)?;
+    let mut started = Launcher::of(state_dir).start(&job)?;
     if let Started::Has(holder) = &started {
         if tree.made_way(ctx, holder)? {
-            started = launch::start(state_dir, &job)?;
+            started = Launcher::of(state_dir).start(&job)?;
         }
     }
     let of_conflict = |id: &str| {
-        let found = record::get(ctx.conn, id).ok().flatten();
+        let found = Record::get(ctx.conn, id).ok().flatten();
         found.is_some_and(|session| session.kind == Kind::Conflict)
     };
     match started {

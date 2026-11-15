@@ -5,7 +5,7 @@ use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::once::Once;
-use prw_sessions::owner;
+use prw_sessions::owner::Owner;
 
 pub(crate) struct Told<'a> {
     pub state_dir: &'a StateDir,
@@ -22,7 +22,8 @@ impl Told<'_> {
             key,
             picture,
         } = self;
-        let Some(one) = owner::holder(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch))
+        let Some(one) =
+            Owner::of(key, &picture.ticket, &picture.branch).holder(ctx.conn, state_dir)
         else {
             return false;
         };

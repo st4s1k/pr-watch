@@ -285,7 +285,7 @@ pub fn follow(
 ) -> Vec<String> {
     let mut lines = Vec::new();
     let mut failure = None;
-    let waiting = prw_sessions::usage::held(conn, state_dir, Kind::Plan, now)
+    let waiting = prw_sessions::usage::SessionUsage::held(conn, state_dir, Kind::Plan, now)
         .map_or(true, |held| held.is_some());
     let rows = read::all(data);
     let answers = kept(conn);

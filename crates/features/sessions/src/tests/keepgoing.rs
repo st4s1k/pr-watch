@@ -11,19 +11,23 @@ fn session(event: &str, event_at: i64) -> Record {
 
 #[test]
 fn opus_is_named_by_any_model_word_that_holds_it() {
-    assert!(opus_named("opus") && opus_named("opusplan") && opus_named("claude-opus-5-5"));
-    assert!(!opus_named("sonnet") && !opus("sonnet"));
-    assert!(opus("opus"));
+    assert!(
+        Nudges::opus_named("opus")
+            && Nudges::opus_named("opusplan")
+            && Nudges::opus_named("claude-opus-5-5")
+    );
+    assert!(!Nudges::opus_named("sonnet") && !Nudges::opus("sonnet"));
+    assert!(Nudges::opus("opus"));
 }
 
 #[test]
 fn due_after_a_stop_or_the_idle_notice_idle_for_two_minutes() {
-    assert!(!due(&session("stop", 100), 0, 100 + IDLE - 1));
-    assert!(due(&session("stop", 100), 0, 100 + IDLE));
-    assert!(due(&session("idle", 100), 0, 100 + IDLE));
-    assert!(!due(&session("tool", 100), 0, 100 + IDLE));
+    assert!(!Nudges::due(&session("stop", 100), 0, 100 + IDLE - 1));
+    assert!(Nudges::due(&session("stop", 100), 0, 100 + IDLE));
+    assert!(Nudges::due(&session("idle", 100), 0, 100 + IDLE));
+    assert!(!Nudges::due(&session("tool", 100), 0, 100 + IDLE));
     assert!(
-        !due(&session("stop", 100), 100, 1000),
+        !Nudges::due(&session("stop", 100), 100, 1000),
         "it did not work since the last message"
     );
 }

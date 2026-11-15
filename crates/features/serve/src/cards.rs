@@ -75,7 +75,7 @@ impl CardRoutes {
         let mut answer =
             prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())?;
         Self::add_header(shared, &conn, &mut answer);
-        prw_sessions::page::on_cards(&conn, &mut answer)?;
+        prw_sessions::page::Page::on_cards(&conn, &mut answer)?;
         prw_reviews::Runs::on_cards(&conn, &mut answer)?;
         prw_fix::thread::Lines::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
         // last: a card's state reads what the calls above put on it (its thread's owners)
@@ -100,7 +100,7 @@ impl CardRoutes {
         answer["autoReview"] =
             ConfigFile::of(state_dir).auto_review(today, minutes, timing.after_hours());
         answer["background"] = prw_reviews::View::background(conn, state_dir);
-        let mut running: Vec<String> = prw_sessions::page::solving(conn)
+        let mut running: Vec<String> = prw_sessions::page::Page::solving(conn)
             .map(|solving| solving.into_keys().collect())
             .unwrap_or_default();
         running.sort();
@@ -109,7 +109,7 @@ impl CardRoutes {
             answer["errors"] = errors["errors"].clone();
             answer["notices"] = errors["notices"].clone();
         }
-        if let Ok(badge) = prw_sessions::view::badge(state_dir, conn) {
+        if let Ok(badge) = prw_sessions::view::View::of(state_dir, conn).badge() {
             answer["sessions"] = badge;
         }
         let ui = Routes::look(shared);

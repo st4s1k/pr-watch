@@ -16,8 +16,8 @@ use prw_core::store::Connection;
 use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
-use prw_sessions::record::{self, Record};
-use prw_sessions::tell;
+use prw_sessions::record::Record;
+use prw_sessions::tell::Tell;
 
 /// The PR of yours that the review session `session` reads.
 struct Reviewed {
@@ -29,7 +29,7 @@ struct Reviewed {
 
 impl Reviewed {
     fn of(conn: &Connection, session: &str) -> Option<Self> {
-        let review: Record = record::get(conn, session).ok()??;
+        let review: Record = Record::get(conn, session).ok()??;
         if review.kind != Kind::Review {
             return None;
         }
@@ -71,14 +71,14 @@ impl Reported {
         (id, text): (&str, &str),
     ) -> Option<String> {
         let review = Reviewed::of(conn, reporter)?;
-        let session = record::story_of(conn, &review.ticket).ok()??;
+        let session = Record::story_of(conn, &review.ticket).ok()??;
         let said = format!(
             "{} review of #{} reported: {} (record {id})",
             review.story,
             review.number,
             text.trim()
         );
-        match tell::send(state_dir, &session, &said) {
+        match Tell::send(state_dir, &session, &said) {
             Ok(()) => {
                 log::action(&format!(
                     "{}: review of #{} reported (record {id}): told {}",

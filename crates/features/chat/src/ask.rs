@@ -8,7 +8,7 @@ use prw_core::chat::Chat;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
-use prw_sessions::record::{self, Change, Record};
+use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use rusqlite::{params, OptionalExtension};
 use serde_json::json;
@@ -105,7 +105,7 @@ impl Ask {
         text: &str,
         now: i64,
     ) -> Option<Result<String, Error>> {
-        let Some(record) = record::get(conn, &self.session)
+        let Some(record) = Record::get(conn, &self.session)
             .ok()
             .flatten()
             .filter(|one| one.state != "ended")
@@ -165,7 +165,7 @@ fn deliver(
         event: "prompt",
         ..Change::default()
     };
-    record::change(conn, &session.id, &change, now)?;
+    Record::change(conn, &session.id, &change, now)?;
     Ok(Delivery::Sent)
 }
 
@@ -247,7 +247,7 @@ pub fn deliver_queued(state_dir: &StateDir, conn: &mut Connection, now: i64) {
         .unwrap_or_default();
     drop(query);
     for (chat, mut ask) in queued {
-        let Some(session) = record::get(conn, &ask.session)
+        let Some(session) = Record::get(conn, &ask.session)
             .ok()
             .flatten()
             .filter(|one| one.state != "ended")

@@ -16,10 +16,10 @@ use prw_core::table::{Owner, Registry, Who};
 use prw_core::wire::Failure;
 use prw_core::{clock, keep, log};
 use prw_errors::Report;
-use prw_sessions::end;
-use prw_sessions::launch::{self, Started};
+use prw_sessions::end::End;
+use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
-use prw_sessions::record::{self, Record};
+use prw_sessions::record::Record;
 use serde_json::Value;
 
 use crate::branches::Branches;
@@ -92,7 +92,7 @@ impl Ticket {
 
     /// The ticket keys (a subtask's too) a plan or build session is alive on.
     pub fn working_keys(conn: &Connection) -> Vec<String> {
-        record::live(conn)
+        Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .filter(is_work)
@@ -143,7 +143,7 @@ impl Ticket {
 
     /// The plan and build sessions of this ticket alive now.
     pub fn sessions(&self, conn: &Connection) -> Vec<Record> {
-        record::live(conn)
+        Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .filter(|one| one.key == self.key() && is_work(one))
@@ -484,7 +484,8 @@ impl Ticket {
             .sessions(conn)
             .iter()
             .filter_map(|session| {
-                end::close(conn, state_dir, session)
+                End::of(state_dir)
+                    .close(conn, session)
                     .ok()
                     .map(|()| session.id.clone())
             })
@@ -499,7 +500,7 @@ impl Ticket {
     /// The session of this ticket that goes on: its build once Build it started one (the plan's record stays, ended),
     /// else its plan; the newest of the kind.
     pub fn last_session(&self, conn: &Connection) -> Option<Record> {
-        record::all(conn)
+        Record::all(conn)
             .ok()?
             .into_iter()
             .filter(|one| one.key == self.key() && one.kind.on_ticket())
@@ -549,10 +550,10 @@ impl Ticket {
             ));
         };
         for live in self.sessions(conn) {
-            end::close(conn, state_dir, &live)?;
+            End::of(state_dir).close(conn, &live)?;
         }
         if session.kind == Kind::Build {
-            launch::resume_with(state_dir, &session.id, input)?;
+            Launcher::of(state_dir).resume_with(&session.id, input)?;
             return Ok(format!("{key}: building, session {} goes on", session.id));
         }
         // the plan's conversation goes on in a session of its own, named for what it is; the plan's record stays ended
@@ -568,7 +569,7 @@ impl Ticket {
             short: false,
         };
         let (Started::Started(id) | Started::Has(id)) =
-            launch::start_from(state_dir, &job, &session.claude)?;
+            Launcher::of(state_dir).start_from(&job, &session.claude)?;
         Ok(format!(
             "{key}: building, session {id} goes on from {}",
             session.id
@@ -588,7 +589,7 @@ impl Ticket {
             .last_session(conn)
             .or_else(|| Ticket::of(conn, &Story::of(conn, key).key).last_session(conn))
             .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;
-        let text = &prw_sessions::story::added(state_dir, &session, text);
+        let text = &prw_sessions::story::StoryLine::of(state_dir).added(&session, text);
         if Ticket::of(conn, &session.key)
             .sessions(conn)
             .iter()
@@ -735,7 +736,7 @@ pub(crate) fn finish_late(
                 lines.push(ticket.report_late(state_dir, conn, since));
             }
             for session in ticket.sessions(conn) {
-                if let Err(why) = end::close(conn, state_dir, &session) {
+                if let Err(why) = End::of(state_dir).close(conn, &session) {
                     lines.push(format!(
                         "{}: session {} did not end: {why}",
                         one.key, session.id

@@ -19,7 +19,7 @@ use prw_pr::event::PrEvent;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
-use prw_sessions::record;
+use prw_sessions::record::Record;
 use serde::Deserialize;
 
 use crate::closes::Close;
@@ -127,7 +127,7 @@ impl PrivateReview {
         }
         if kept.job.starts_with("review-") {
             Ok(kept.job)
-        } else if record::get(ctx.conn, session)
+        } else if Record::get(ctx.conn, session)
             .ok()
             .flatten()
             .is_some_and(|one| one.kind == Kind::Review)
@@ -144,7 +144,7 @@ impl PrivateReview {
 
     /// The session you answer to: the ticket's plan or build session that runs.
     fn yours(ctx: &Ctx, ticket: &str) -> String {
-        let found = record::story_of(ctx.conn, ticket).ok().flatten();
+        let found = Record::story_of(ctx.conn, ticket).ok().flatten();
         found.map_or_else(|| "nobody".into(), |session| session.id)
     }
 

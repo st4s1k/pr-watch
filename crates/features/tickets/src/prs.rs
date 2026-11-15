@@ -15,7 +15,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
 use prw_pr::pr::Pr as PrState;
 use prw_pr::request::PullRequest;
-use prw_sessions::record;
+use prw_sessions::record::Record;
 
 /// One PR of a ticket.
 #[derive(Clone, Debug)]
@@ -119,9 +119,9 @@ impl Pr {
             return;
         }
         let _ = card.enter(ctx, PrState::YourCall, Who::App, why);
-        for session in record::live(ctx.conn).unwrap_or_default() {
+        for session in Record::live(ctx.conn).unwrap_or_default() {
             if session.pr == named && session.kind == Kind::Fix {
-                let _ = prw_sessions::end::close(ctx.conn, ctx.state_dir, &session);
+                let _ = prw_sessions::end::End::of(ctx.state_dir).close(ctx.conn, &session);
             }
         }
     }

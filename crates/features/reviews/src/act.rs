@@ -12,7 +12,7 @@ use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_sessions::{end, record};
+use prw_sessions::{end::End, record::Record};
 
 use crate::claim::Claim;
 use crate::closes::Close;
@@ -86,7 +86,7 @@ impl Act {
 
     /// A pass whose session ended is over; it does not start again by itself for that head.
     fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let _ = end::reap(ctx.conn, state_dir);
+        let _ = End::of(state_dir).reap(ctx.conn);
         PlanLimit::run(ctx, state_dir)?;
         Goon::new(ctx, state_dir).run();
         Hung::run(ctx, state_dir)?;
@@ -94,7 +94,7 @@ impl Act {
             for key in ReviewPass::keys_in(ctx, state)? {
                 let pass = ReviewPass::of(&key);
                 let id = pass.session(ctx)?.unwrap_or_default();
-                let live = record::get(ctx.conn, &id)
+                let live = Record::get(ctx.conn, &id)
                     .ok()
                     .flatten()
                     .is_some_and(|session| session.state != "ended");

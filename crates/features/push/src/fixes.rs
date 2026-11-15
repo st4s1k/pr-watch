@@ -17,7 +17,7 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_sessions::owner;
+use prw_sessions::owner::Owner;
 
 use crate::rangediff::{self, Span};
 use crate::{nopush, note, push};
@@ -54,7 +54,9 @@ impl Ends<'_> {
         }
         let picture = ctx.picture(key).ok()?;
         (job.starts_with("conflict-")
-            && owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch)).is_some())
+            && Owner::of(key, &picture.ticket, &picture.branch)
+                .held(ctx.conn, state_dir)
+                .is_some())
         .then_some("solved")
     }
 }

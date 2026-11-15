@@ -10,7 +10,7 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep, log};
-use prw_sessions::launch;
+use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::Job;
 use serde_json::{json, Value};
 
@@ -179,7 +179,7 @@ impl Work {
             input: &input,
             short: false,
         };
-        Ok(started(launch::start(state_dir, &job)?, key))
+        Ok(started(Launcher::of(state_dir).start(&job)?, key))
     }
 
     /// Build it puts the ticket's folder on the plan's base (`Base: API-5443`): the session's tests need the base

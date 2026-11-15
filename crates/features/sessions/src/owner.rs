@@ -10,94 +10,107 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 
-use crate::listed::{self, Listed};
-use crate::record;
-use crate::yours::{git, repo_of};
+use crate::listed::Listed;
+use crate::record::Record;
+use crate::yours::Yours;
 
-/// True when `key` stands in `text` as a word of its own: "API-5121" is in "API-5121 void flag", not in "API-51213".
-fn names(text: &str, key: &str) -> bool {
-    if key.is_empty() {
-        return false;
-    }
-    let (text, key) = (text.to_ascii_uppercase(), key.to_ascii_uppercase());
-    let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
-    text.match_indices(&key).any(|(at, found)| {
-        !word(text[..at].chars().next_back()) && !word(text[at + found.len()..].chars().next())
-    })
+/// A PR's place, to find who holds its ticket: the PR's key (`<repo>#<number>`), its ticket (empty for a PR that names
+/// none, then only its branch can find the session) and its branch.
+pub struct Owner<'a> {
+    pub key: &'a str,
+    pub ticket: &'a str,
+    pub branch: &'a str,
 }
 
-/// Whether this session of yours is on the PR of `repo` with this `branch` and these ticket `keys`.
-fn on(state_dir: &StateDir, one: &Listed, (repo, branch): (&str, &str), keys: &[String]) -> bool {
-    if keys.iter().any(|key| names(&one.name, key)) {
-        return true;
+impl<'a> Owner<'a> {
+    pub fn of(key: &'a str, ticket: &'a str, branch: &'a str) -> Self {
+        Self {
+            key,
+            ticket,
+            branch,
+        }
     }
-    let Some(there) = repo_of(state_dir, &one.folder) else {
-        return false;
-    };
-    let at = git(&one.folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
-    !at.is_empty()
-        && ((there.name == repo && at == branch) || keys.iter().any(|key| names(&at, key)))
-}
 
-/// The session of yours that is on the PR, as it runs: its name never the claim's. `key` is the PR's
-/// (`<repo>#<number>`); its `ticket` may be empty (a PR that names none), then only its branch can find the session.
-fn found(
-    conn: &Connection,
-    state_dir: &StateDir,
-    (key, ticket, branch): (&str, &str, &str),
-) -> Option<Listed> {
-    let repo = PrKey::repo_of(key).unwrap_or(key);
-    let keys: Vec<String> = [
-        Some(ticket.to_string()),
-        claimed::story_of(conn, ticket),
-        claimed::story_label(conn, ticket),
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|key| !key.is_empty())
-    .collect();
-    let ours = record::all(conn).ok()?;
-    listed::yours(&ours)
+    /// True when `key` stands in `text` as a word of its own: "API-5121" is in "API-5121 void flag", not in "API-51213".
+    fn names(text: &str, key: &str) -> bool {
+        if key.is_empty() {
+            return false;
+        }
+        let (text, key) = (text.to_ascii_uppercase(), key.to_ascii_uppercase());
+        let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+        text.match_indices(&key).any(|(at, found)| {
+            !word(text[..at].chars().next_back()) && !word(text[at + found.len()..].chars().next())
+        })
+    }
+
+    /// Whether this session of yours is on the PR of `repo` with this `branch` and these ticket `keys`.
+    fn on(&self, state_dir: &StateDir, one: &Listed, repo: &str, keys: &[String]) -> bool {
+        if keys.iter().any(|key| Self::names(&one.name, key)) {
+            return true;
+        }
+        let Some(there) = Yours::of(state_dir).repo_of(&one.folder) else {
+            return false;
+        };
+        let at = Yours::git(&one.folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
+        !at.is_empty()
+            && ((there.name == repo && at == self.branch)
+                || keys.iter().any(|key| Self::names(&at, key)))
+    }
+
+    /// The session of yours that is on the PR, as it runs: its name never the claim's.
+    fn found(&self, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
+        let repo = PrKey::repo_of(self.key).unwrap_or(self.key);
+        let keys: Vec<String> = [
+            Some(self.ticket.to_string()),
+            claimed::story_of(conn, self.ticket),
+            claimed::story_label(conn, self.ticket),
+        ]
         .into_iter()
-        .find(|one| on(state_dir, one, (repo, branch), &keys))
-}
-
-fn called(one: &Listed) -> &str {
-    if one.name.is_empty() {
-        "an unnamed session"
-    } else {
-        &one.name
+        .flatten()
+        .filter(|key| !key.is_empty())
+        .collect();
+        let ours = Record::all(conn).ok()?;
+        Listed::yours(&ours)
+            .into_iter()
+            .find(|one| self.on(state_dir, one, repo, &keys))
     }
-}
 
-/// The line saying whose a PR is when a claim or a session of yours holds its ticket, none when nobody does. `key` is
-/// the PR's (`<repo>#<number>`); its `ticket` may be empty (a PR that names none), then only its branch can find the
-/// session.
-pub fn held(
-    conn: &Connection,
-    state_dir: &StateDir,
-    (key, ticket, branch): (&str, &str, &str),
-) -> Option<String> {
-    if let Some(claim) = claimed::held(conn, ticket) {
-        return Some(claim);
+    fn called(one: &Listed) -> &str {
+        if one.name.is_empty() {
+            "an unnamed session"
+        } else {
+            &one.name
+        }
     }
-    let one = found(conn, state_dir, (key, ticket, branch))?;
-    Some(format!(
-        "{} is held by your session {} in {}: PR Watch's session stops here",
-        if ticket.is_empty() { key } else { ticket },
-        called(&one),
-        one.folder
-    ))
-}
 
-/// The name of the session of yours that holds the PR's ticket while it runs; none when no session of yours does.
-/// The card names it as the owner of the PR's open work.
-pub fn session(conn: &Connection, state_dir: &StateDir, pr: (&str, &str, &str)) -> Option<String> {
-    found(conn, state_dir, pr).map(|one| called(&one).to_string())
-}
+    /// The line saying whose a PR is when a claim or a session of yours holds its ticket, none when nobody does.
+    pub fn held(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
+        if let Some(claim) = claimed::held(conn, self.ticket) {
+            return Some(claim);
+        }
+        let one = self.found(conn, state_dir)?;
+        Some(format!(
+            "{} is held by your session {} in {}: PR Watch's session stops here",
+            if self.ticket.is_empty() {
+                self.key
+            } else {
+                self.ticket
+            },
+            Self::called(&one),
+            one.folder
+        ))
+    }
 
-/// The session of yours that holds the PR's ticket while it runs, under a claim too: PR Watch tells it what waits on
-/// the PR. Its fix session may take the PR from it only when no claim holds the ticket (see `prw_fix::holder`).
-pub fn holder(conn: &Connection, state_dir: &StateDir, pr: (&str, &str, &str)) -> Option<Listed> {
-    found(conn, state_dir, pr)
+    /// The name of the session of yours that holds the PR's ticket while it runs; none when no session of yours does.
+    /// The card names it as the owner of the PR's open work.
+    pub fn session(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
+        self.found(conn, state_dir)
+            .map(|one| Self::called(&one).to_string())
+    }
+
+    /// The session of yours that holds the PR's ticket while it runs, under a claim too: PR Watch tells it what waits on
+    /// the PR. Its fix session may take the PR from it only when no claim holds the ticket (see `prw_fix::holder`).
+    pub fn holder(&self, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
+        self.found(conn, state_dir)
+    }
 }

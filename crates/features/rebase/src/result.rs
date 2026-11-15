@@ -11,7 +11,7 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
-use prw_sessions::{record, tell};
+use prw_sessions::{record::Record, tell::Tell};
 use serde::{Deserialize, Serialize};
 
 use crate::guards::Skip;
@@ -141,10 +141,12 @@ pub fn due(ctx: &Ctx, picture: &Picture) -> bool {
 /// Tell the live plan or build session of the PR's ticket `line`. A word that did not arrive is only logged.
 fn tell_ticket(ctx: &Ctx, state_dir: &StateDir, picture: &Picture, line: &str) {
     let key = picture.key.as_str();
-    let Some(session) = record::of_ticket(ctx.conn, &picture.ticket)
+    let Some(session) = Record::of_ticket(ctx.conn, &picture.ticket)
         .ok()
         .flatten()
-        .filter(|session| session.state != "ended" && !tell::stopped(ctx.conn, key, &session.id))
+        .filter(|session| {
+            session.state != "ended" && !Tell::of(&session.id, key).stopped(ctx.conn)
+        })
     else {
         return;
     };
@@ -155,7 +157,7 @@ fn tell_ticket(ctx: &Ctx, state_dir: &StateDir, picture: &Picture, line: &str) {
     {
         return;
     }
-    if let Err(why) = tell::send(state_dir, &session, line) {
+    if let Err(why) = Tell::send(state_dir, &session, line) {
         log::action(&format!(
             "{key}: the session {} was not told of the rebase: {why}",
             session.id

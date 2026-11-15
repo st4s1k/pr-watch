@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The session viewer reads clean in every theme
+
+- **Fixed** In the session viewer, green and red text on a session's screen were too faint in Light and GitHub Dark. The screen now sits on the panel's colour.
+
 ### newticket and ticketboard: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-newticket` and `prw-ticketboard`, every file now holds a

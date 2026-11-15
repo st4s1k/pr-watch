@@ -126,7 +126,7 @@ mod tests {
         let mut h = egui_kittest::Harness::builder()
             .with_size(vec2(width, 400.0))
             .with_pixels_per_point(2.0)
-            .with_context_setup(crate::fonts::install)
+            .with_context_setup(crate::fonts::Fonts::install)
             .build_ui(move |ui| figures(ui, &u, ""));
         h.run_ok();
         assert!(h.query_by_label("This week").is_some());

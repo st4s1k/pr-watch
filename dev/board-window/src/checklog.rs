@@ -27,31 +27,24 @@ pub struct Open {
     rx: Receiver<Option<CheckLog>>,
 }
 
-impl Board {
-    /// Opens the Check log of `logs` under the card `at`; `live` while the check runs
-    pub fn open_check(&mut self, at: &str, logs: &[(String, String)], live: bool) {
-        self.folded.remove(&format!("{} CHECK LOG", at.to_uppercase()));
-        self.check = Some(self.read_check(at, logs, None, live));
+impl Open {
+    /// Whether this is the log opened under the card `at`
+    pub fn is_at(&self, at: &str) -> bool {
+        self.at == at
     }
 
-    /// Whether the Check log is open under the card `at`
-    pub fn check_open(&self, at: &str) -> bool {
-        self.check.as_ref().is_some_and(|o| o.at == at)
-    }
-
-    /// What the lane's card shows now: `logs` of the item in flight (none: no item) and whether its check runs. A log opened for
-    /// another item shuts; one whose check ended stops being read again
-    pub fn sync_check(&mut self, at: &str, logs: &[(String, String)], live: bool) {
-        match self.check.as_ref().filter(|o| o.at == at) {
-            Some(open) if open.logs == logs => open.live.store(live, Ordering::Relaxed),
-            Some(_) => self.check = None,
-            None => {}
+    /// Whether the card still shows the same logs: then `live` is kept for the next reading, else false
+    pub fn keeps(&self, logs: &[(String, String)], live: bool) -> bool {
+        let same = self.logs == logs;
+        if same {
+            self.live.store(live, Ordering::Relaxed);
         }
+        same
     }
 
     /// The reading, on a thread of its own: it sends at once, and again every 2 s while `live`, until nobody takes it (Close)
-    fn read_check(
-        &self,
+    pub fn read(
+        b: &Board,
         at: &str,
         logs: &[(String, String)],
         pick: Option<String>,
@@ -59,7 +52,7 @@ impl Board {
     ) -> Open {
         let (send, rx) = channel();
         let live = Arc::new(AtomicBool::new(live));
-        let (tools, again, mine, flag) = (self.tools.clone(), self.ctx.clone(), logs.to_vec(), live.clone());
+        let (tools, again, mine, flag) = (b.tools.clone(), b.ctx.clone(), logs.to_vec(), live.clone());
         std::thread::spawn(move || loop {
             let got = tools
                 .as_deref()
@@ -83,42 +76,42 @@ impl Board {
             rx,
         }
     }
-}
 
-/// The Check log, when it is the one opened under the card `at`
-pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
-    let Some(open) = b.check.as_mut().filter(|o| o.at == at) else {
-        return;
-    };
-    while let Ok(got) = open.rx.try_recv() {
-        open.got = Some(got);
-    }
-    let (got, live, logs) = (open.got.clone(), open.live.load(Ordering::Relaxed), open.logs.clone());
-    let mut picked = None;
-    part(
-        ui,
-        b,
-        false,
-        Head::new(&format!("{} CHECK LOG", at.to_uppercase()), "Check log"),
-        |ui, b| {
-            if live {
-                pill(ui, "live", Tone::Accent, true);
-            }
-            if let Some(log) = got.clone().flatten().filter(|l| l.steps.len() > 1) {
-                picked = dropdown(ui, "Check log step", &log.step, &log.steps, &[]);
-            }
-            if controls::quiet(ui, b, Icon::Close, "Close log", "check", true, vec![]) {
-                b.check = None;
-            }
-        },
-        |ui, _| match &got {
-            None => quiet(ui, "loading", TEXT3),
-            Some(None) => quiet(ui, "log removed", TEXT3),
-            Some(Some(log)) => body(ui, log),
-        },
-    );
-    if let Some(step) = picked {
-        b.check = Some(b.read_check(at, &logs, Some(step), live));
+    /// The Check log, when it is the one opened under the card `at`
+    pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
+        let Some(open) = b.check.as_mut().filter(|o| o.is_at(at)) else {
+            return;
+        };
+        while let Ok(got) = open.rx.try_recv() {
+            open.got = Some(got);
+        }
+        let (got, live, logs) = (open.got.clone(), open.live.load(Ordering::Relaxed), open.logs.clone());
+        let mut picked = None;
+        part(
+            ui,
+            b,
+            false,
+            Head::new(&format!("{} CHECK LOG", at.to_uppercase()), "Check log"),
+            |ui, b| {
+                if live {
+                    pill(ui, "live", Tone::Accent, true);
+                }
+                if let Some(log) = got.clone().flatten().filter(|l| l.steps.len() > 1) {
+                    picked = dropdown(ui, "Check log step", &log.step, &log.steps, &[]);
+                }
+                if controls::quiet(ui, b, Icon::Close, "Close log", "check", true, vec![]) {
+                    b.check = None;
+                }
+            },
+            |ui, _| match &got {
+                None => quiet(ui, "loading", TEXT3),
+                Some(None) => quiet(ui, "log removed", TEXT3),
+                Some(Some(log)) => body(ui, log),
+            },
+        );
+        if let Some(step) = picked {
+            b.check = Some(Self::read(b, at, &logs, Some(step), live));
+        }
     }
 }
 

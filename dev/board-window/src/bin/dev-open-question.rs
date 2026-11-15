@@ -6,11 +6,11 @@ fn main() {
     let mut input = String::new();
     let _ = std::io::stdin().read_to_string(&mut input);
     let Ok(hook) = serde_json::from_str::<serde_json::Value>(&input) else { return };
-    if !prw_dev::devchat::is(&hook) {
+    if !prw_dev::devchat::DevChat::is(&hook) {
         return; // a worker tab reports to the dev chat: its reply ends as it is
     }
     let transcript = hook["transcript_path"].as_str().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-    if let Some(reason) = prw_dev::openquestion::block(&hook, &transcript, prw_dev::away::away_mode(&prw_dev::away::mode_file()).is_some()) {
+    if let Some(reason) = prw_dev::openquestion::OpenQuestion::block(&hook, &transcript, prw_dev::away::Away::here().mode().is_some()) {
         eprintln!("{reason}");
         std::process::exit(2);
     }

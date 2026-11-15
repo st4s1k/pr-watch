@@ -18,94 +18,99 @@ const SUBTITLE: &str = "What the development flow runs";
 const GAP: f32 = 8.0; // the room one part keeps beside the next
 const SIDES: f32 = 40.0; // the bar's edges, the spacer between the load and Status, the fixed gaps
 
-/// Which of the four droppable parts show, in the order they are kept (time, cores, subtitle, follows changes), from
-/// their widths: the last goes first, until the rest and the fixed parts fit in `room`
-pub fn fit(room: f32, fixed: f32, parts: [f32; 4]) -> [bool; 4] {
-    let mut kept = [false; 4];
-    let mut used = fixed;
-    for (i, w) in parts.iter().enumerate() {
-        used += w + GAP;
-        if used > room {
-            break;
-        }
-        kept[i] = true;
-    }
-    kept
-}
+/// The bar over the cards
+pub struct Header;
 
-/// The header bar: the board's name and what it shows, and at the right that it is live
-pub fn header(ui: &mut Ui, b: &mut Board) {
-    let ctx = ui.ctx().clone();
-    let now = text(&b.read, "now").to_string();
-    let fixed = width(&ctx, "pr-watch dev", semibold(TITLE))
-        + width(&ctx, "Read failed", regular(BODY)) // the widest of Live, Reading and Read failed
-        + 8.0 // the dot
-        + restart::width(&ctx, b)
-        + loadmeter::width(&ctx)
-        + width(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
-        + status::width(ui, b)
-        + SIDES;
-    let parts = [
-        width(&ctx, &now, semibold(BODY)),
-        loadmeter::cores_width(&ctx),
-        width(&ctx, SUBTITLE, regular(BODY)),
-        width(&ctx, FOLLOWS, regular(SMALL)),
-    ];
-    let [time, cores, subtitle, follows] = fit(ui.available_width(), fixed, parts);
-    ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        ui.add_space(4.0);
-        if follows {
-            ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(TEXT3));
-        }
-        if time {
-            ui.label(RichText::new(&now).font(semibold(BODY)).color(TEXT2));
-        }
-        // a failed read keeps the last board and says so, with the time of the read it shows (honest state)
-        let (words, colour) = if b.read_failed {
-            ("Read failed", RED)
-        } else if b.read.is_null() {
-            ("Reading", TEXT3)
-        } else {
-            ("Live", GREEN)
-        };
-        ui.label(RichText::new(words).color(colour));
-        dot(ui, colour, true);
-        restart::button(ui, b); // left of Live
-        loadmeter::show(ui, cores); // and left of that: the Mac's load
-        ui.add_space(12.0);
-        week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
-        ui.add_space(12.0);
-        status::show(ui, b); // and left of that: Status
-        // the title takes what is left
-        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            ui.add_space(4.0);
-            ui.add(Label::new(RichText::new("pr-watch dev").font(semibold(TITLE)).color(TEXT)).truncate());
-            if subtitle {
-                ui.add(Label::new(RichText::new(SUBTITLE).color(TEXT3)).truncate());
+impl Header {
+    /// Which of the four droppable parts show, in the order they are kept (time, cores, subtitle, follows changes), from
+    /// their widths: the last goes first, until the rest and the fixed parts fit in `room`
+    pub fn fit(room: f32, fixed: f32, parts: [f32; 4]) -> [bool; 4] {
+        let mut kept = [false; 4];
+        let mut used = fixed;
+        for (i, w) in parts.iter().enumerate() {
+            used += w + GAP;
+            if used > room {
+                break;
             }
-        });
-    }));
-}
+            kept[i] = true;
+        }
+        kept
+    }
 
-/// "Week 98.6 %" in the week's tone, as the Usage card colours it; "Week -" while it is not read. A click opens the
-/// Usage card's four rows (the maintainer, 2026-10-31: "you can add some extra info on click", "all this info can fit
-/// in a popup"): the same function draws both
-fn week(ui: &mut Ui, b: &Board) {
-    let u = crate::read::usage(&b.read);
-    let (figure, colour) = match u.used() {
-        Some(used) => (format!("{used:.1} %"), crate::usage::tone(&u).colour()),
-        None => ("-".into(), TEXT3),
-    };
-    let name = u.line().filter(|l| !l.plan.is_empty()).map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
-    let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(TEXT2));
-    atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
-    let r = ui.add(egui::Button::new(atoms).frame_when_inactive(false));
-    egui::Popup::from_toggle_button_response(&r)
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .gap(3.0)
-        .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
-        .show(|ui| {
-            ui.set_max_width(420.0); // under 700: the card's figures in one column
-            crate::usage::figures(ui, &u, &crate::read::next_build(&b.read));
-        });
+    /// The header bar: the board's name and what it shows, and at the right that it is live
+    pub fn show(ui: &mut Ui, b: &mut Board) {
+        let ctx = ui.ctx().clone();
+        let now = text(&b.read, "now").to_string();
+        let fixed = width(&ctx, "pr-watch dev", semibold(TITLE))
+            + width(&ctx, "Read failed", regular(BODY)) // the widest of Live, Reading and Read failed
+            + 8.0 // the dot
+            + restart::width(&ctx, b)
+            + loadmeter::width(&ctx)
+            + width(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
+            + status::width(ui, b)
+            + SIDES;
+        let parts = [
+            width(&ctx, &now, semibold(BODY)),
+            loadmeter::cores_width(&ctx),
+            width(&ctx, SUBTITLE, regular(BODY)),
+            width(&ctx, FOLLOWS, regular(SMALL)),
+        ];
+        let [time, cores, subtitle, follows] = Self::fit(ui.available_width(), fixed, parts);
+        ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.add_space(4.0);
+            if follows {
+                ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(TEXT3));
+            }
+            if time {
+                ui.label(RichText::new(&now).font(semibold(BODY)).color(TEXT2));
+            }
+            // a failed read keeps the last board and says so, with the time of the read it shows (honest state)
+            let (words, colour) = if b.read_failed {
+                ("Read failed", RED)
+            } else if b.read.is_null() {
+                ("Reading", TEXT3)
+            } else {
+                ("Live", GREEN)
+            };
+            ui.label(RichText::new(words).color(colour));
+            dot(ui, colour, true);
+            restart::button(ui, b); // left of Live
+            loadmeter::show(ui, cores); // and left of that: the Mac's load
+            ui.add_space(12.0);
+            Self::week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
+            ui.add_space(12.0);
+            status::show(ui, b); // and left of that: Status
+            // the title takes what is left
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.add_space(4.0);
+                ui.add(Label::new(RichText::new("pr-watch dev").font(semibold(TITLE)).color(TEXT)).truncate());
+                if subtitle {
+                    ui.add(Label::new(RichText::new(SUBTITLE).color(TEXT3)).truncate());
+                }
+            });
+        }));
+    }
+
+    /// "Week 98.6 %" in the week's tone, as the Usage card colours it; "Week -" while it is not read. A click opens the
+    /// Usage card's four rows (the maintainer, 2026-10-31: "you can add some extra info on click", "all this info can fit
+    /// in a popup"): the same function draws both
+    fn week(ui: &mut Ui, b: &Board) {
+        let u = crate::read::usage(&b.read);
+        let (figure, colour) = match u.used() {
+            Some(used) => (format!("{used:.1} %"), crate::usage::tone(&u).colour()),
+            None => ("-".into(), TEXT3),
+        };
+        let name = u.line().filter(|l| !l.plan.is_empty()).map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
+        let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(TEXT2));
+        atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
+        let r = ui.add(egui::Button::new(atoms).frame_when_inactive(false));
+        egui::Popup::from_toggle_button_response(&r)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .gap(3.0)
+            .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
+            .show(|ui| {
+                ui.set_max_width(420.0); // under 700: the card's figures in one column
+                crate::usage::figures(ui, &u, &crate::read::next_build(&b.read));
+            });
+    }
 }

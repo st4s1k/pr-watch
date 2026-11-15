@@ -10,10 +10,10 @@
     "tuple_args": 0
   },
   "board-window": {
-    "fat_libs": 1,
-    "files_without_type": 149,
-    "impls_outside_type_file": 15,
-    "inline_tests": 47
+    "fat_libs": 0,
+    "files_without_type": 129,
+    "impls_outside_type_file": 10,
+    "inline_tests": 44
   },
   "cards": {
     "collection_aliases": 0,

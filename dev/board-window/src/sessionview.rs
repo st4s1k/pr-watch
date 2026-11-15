@@ -5,7 +5,7 @@
 // to its end; an ended one is read once. Text can be selected and copied. Close stops the thread.
 use crate::cards::{chevron, part, Head};
 use crate::cells::ROW_HIGH;
-use crate::cmds::files::{alive, claude_dir};
+use crate::cmds::files::alive;
 use crate::controls::quiet;
 use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
@@ -19,12 +19,12 @@ use eframe::egui::{self, vec2, scroll_area::ScrollSource, Align, CursorIcon, Lab
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const KEY: &str = "SESSION"; // the part's key, in the board's folds
+pub(crate) const KEY: &str = "SESSION"; // the part's key, in the board's folds
 const SHOWN: usize = 3; // a step's lines shown before its chevron opens the rest
 const TIME: f32 = 40.0; // the columns: the time, the word, the chevron
 const WORD: f32 = 52.0;
@@ -221,58 +221,6 @@ pub fn follow(
     }
 }
 
-impl Board {
-    /// Shows the session `t` under the card `at` (a part's key, or "SESSIONS"); one session shows at a time
-    pub fn open_session(&mut self, at: &str, t: Target) {
-        self.folded.remove(KEY);
-        let claude: PathBuf = claude_dir();
-        self.session = Some(View::open(&claude, at, t, self.ctx.clone()));
-    }
-}
-
-/// The session's part, when it is the one opened under the card `at`
-pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
-    let Some(view) = b.session.as_mut().filter(|v| v.at == at) else { return };
-    view.poll();
-    let title = view.title();
-    let top = ui.cursor().top();
-    let window = ui.ctx().content_rect().height();
-    let most = (window - ROOM).max(LEAST);
-    let high = b.session_high.unwrap_or(SHARE * window).clamp(LEAST, most);
-    let mut moved = 0.0;
-    let mut steps = None;
-    part(
-        ui,
-        b,
-        false,
-        Head::new(KEY, &title),
-        |ui, b| {
-            if quiet(ui, b, Icon::Close, "Close", "session", true, vec![]) {
-                b.session = None;
-            }
-        },
-        |ui, b| {
-            if let Some(view) = b.session.as_mut() {
-                let selected = b.selected.as_deref() == Some(KEY);
-                (moved, steps) = view.show(ui, high, selected);
-                if let Some(area) = steps {
-                    if select(ui, b, KEY, area) {
-                        keep(ui, area); // the steps took what they could; the board gets no rest
-                    }
-                }
-            }
-        },
-    );
-    if moved != 0.0 {
-        b.session_high = Some((high + moved).clamp(LEAST, most));
-    }
-    if let Some(view) = b.session.as_mut().filter(|v| v.fresh) {
-        view.fresh = false;
-        let shown = egui::Rect::from_min_max(egui::pos2(ui.max_rect().left(), top), egui::pos2(ui.max_rect().right(), ui.min_rect().bottom()));
-        ui.scroll_to_rect(shown, Some(Align::TOP)); // a press from the top finds it
-    }
-}
-
 /// A box `width` wide and one row high, its content at its left
 fn column(ui: &mut Ui, width: f32, content: impl FnOnce(&mut Ui)) {
     ui.allocate_ui_with_layout(vec2(width, ROW_HIGH), Layout::left_to_right(Align::Center), |ui| {
@@ -291,6 +239,49 @@ fn line(ui: &mut Ui, words: &str, colour: egui::Color32, mono: bool) {
 }
 
 impl View {
+    /// The session's part, when it is the one opened under the card `at`
+    pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
+        let Some(view) = b.session.as_mut().filter(|v| v.at == at) else { return };
+        view.poll();
+        let title = view.title();
+        let top = ui.cursor().top();
+        let window = ui.ctx().content_rect().height();
+        let most = (window - ROOM).max(LEAST);
+        let high = b.session_high.unwrap_or(SHARE * window).clamp(LEAST, most);
+        let mut moved = 0.0;
+        let mut steps = None;
+        part(
+            ui,
+            b,
+            false,
+            Head::new(KEY, &title),
+            |ui, b| {
+                if quiet(ui, b, Icon::Close, "Close", "session", true, vec![]) {
+                    b.session = None;
+                }
+            },
+            |ui, b| {
+                if let Some(view) = b.session.as_mut() {
+                    let selected = b.selected.as_deref() == Some(KEY);
+                    (moved, steps) = view.show(ui, high, selected);
+                    if let Some(area) = steps {
+                        if select(ui, b, KEY, area) {
+                            keep(ui, area); // the steps took what they could; the board gets no rest
+                        }
+                    }
+                }
+            },
+        );
+        if moved != 0.0 {
+            b.session_high = Some((high + moved).clamp(LEAST, most));
+        }
+        if let Some(view) = b.session.as_mut().filter(|v| v.fresh) {
+            view.fresh = false;
+            let shown = egui::Rect::from_min_max(egui::pos2(ui.max_rect().left(), top), egui::pos2(ui.max_rect().right(), ui.min_rect().bottom()));
+            ui.scroll_to_rect(shown, Some(Align::TOP)); // a press from the top finds it
+        }
+    }
+
     /// The steps in an area `high` tall, and the grip under it; how far the grip was dragged this frame
     fn show(&mut self, ui: &mut Ui, high: f32, selected: bool) -> (f32, Option<egui::Rect>) {
         if let Some(said) = &self.said {
@@ -386,18 +377,5 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
 }
 
 #[cfg(test)]
-mod no_steps_tests {
-    use super::*;
-    use crate::reader::sessions::{On, RunsOn};
-
-    fn on(on: On) -> RunnerSession {
-        let runs_on = Ok(RunsOn { on, model: "Sonnet 5.5".into(), effort: String::new(), out_till: None, review: None });
-        RunnerSession { label: "triage".into(), pid: "1".into(), minutes: 0, lane: "errors".into(), cost: Err(String::new()), runs_on, step: String::new(), step_words: String::new(), step_at: None }
-    }
-
-    #[test]
-    fn an_antigravity_session_greys_its_session_button_with_why() {
-        assert_eq!(no_steps(&on(On::Antigravity)).as_deref(), Some("Antigravity keeps no transcript, so there are no steps to show."));
-        assert_eq!(no_steps(&on(On::Claude)), None);
-    }
-}
+#[path = "tests/sessionview.rs"]
+mod tests;

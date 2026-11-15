@@ -289,7 +289,7 @@ mod tests {
         let (seen, shown) = (d.clone(), top.clone());
         let mut h = egui_kittest::Harness::builder()
             .with_size(egui::vec2(600.0, 400.0))
-            .with_context_setup(crate::fonts::install)
+            .with_context_setup(crate::fonts::Fonts::install)
             .build_ui(move |ui| {
                 chart(ui, &Usage::default(), &seen.borrow());
                 let id = egui::Id::new(("day chart", 1i64));

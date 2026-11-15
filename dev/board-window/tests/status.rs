@@ -4,7 +4,7 @@
 // and its cells from the left. A narrow window drops "follows changes", the subtitle, "· N cores" and the time, in that order.
 mod common;
 use common::saved;
-use prw_dev::header::fit;
+use prw_dev::header::Header;
 use prw_dev::loadmeter::Meter;
 use prw_dev::reader::stuck::{StuckRow, Tone as Row};
 use prw_dev::theme::{Tone, AMBER, RED, TEXT};
@@ -221,8 +221,8 @@ fn the_header_drops_its_parts_in_order() {
 fn fit_drops_follows_first_then_subtitle_cores_time() {
     let parts = [40.0, 50.0, 200.0, 100.0]; // time, cores, subtitle, follows
     let all = 300.0 + 390.0 + 4.0 * 8.0; // fixed + parts + their spacing
-    assert_eq!(fit(all, 300.0, parts), [true; 4]);
-    assert_eq!(fit(all - 1.0, 300.0, parts), [true, true, true, false]);
-    assert_eq!(fit(all - 100.0 - 8.0 - 1.0, 300.0, parts), [true, true, false, false]);
-    assert_eq!(fit(100.0, 300.0, parts), [false; 4]);
+    assert_eq!(Header::fit(all, 300.0, parts), [true; 4]);
+    assert_eq!(Header::fit(all - 1.0, 300.0, parts), [true, true, true, false]);
+    assert_eq!(Header::fit(all - 100.0 - 8.0 - 1.0, 300.0, parts), [true, true, false, false]);
+    assert_eq!(Header::fit(100.0, 300.0, parts), [false; 4]);
 }

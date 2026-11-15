@@ -1,6 +1,6 @@
 // `prw-dev run git-hooks` (githooks::install): four links in state/git-hooks to the built dev-git-hook, and the clone's
 // core.hooksPath at that folder, an absolute path so every worktree runs the main clone's program.
-use prw_dev::githooks;
+use prw_dev::githooks::GitHooks;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -26,7 +26,7 @@ fn hooks_path(repo: &PathBuf) -> String {
 #[test]
 fn four_links_and_an_absolute_hooks_path_then_nothing_changes() {
     let (repo, tools) = clone("links", true);
-    let said = githooks::install(&tools).unwrap();
+    let said = GitHooks::install(&tools).unwrap();
     assert!(said.contains("core.hooksPath"), "{said}");
     let folder = tools.join("state/git-hooks");
     for name in ["commit-msg", "pre-commit", "pre-push", "post-merge"] {
@@ -34,14 +34,14 @@ fn four_links_and_an_absolute_hooks_path_then_nothing_changes() {
         assert_eq!(target, tools.join("board-window/target/release/dev-git-hook"));
     }
     assert_eq!(hooks_path(&repo), folder.to_str().unwrap());
-    assert_eq!(githooks::install(&tools).unwrap(), "git hooks: nothing changed");
+    assert_eq!(GitHooks::install(&tools).unwrap(), "git hooks: nothing changed");
     std::fs::remove_dir_all(&repo).unwrap();
 }
 
 #[test]
 fn a_program_not_built_is_an_error_and_nothing_is_set() {
     let (repo, tools) = clone("none", false);
-    assert_eq!(githooks::install(&tools).unwrap_err().to_string(), "dev-git-hook not built: prw-dev run setup board first");
+    assert_eq!(GitHooks::install(&tools).unwrap_err().to_string(), "dev-git-hook not built: prw-dev run setup board first");
     assert_eq!(hooks_path(&repo), "");
     std::fs::remove_dir_all(&repo).unwrap();
 }

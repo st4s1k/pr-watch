@@ -191,7 +191,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "test-sweep" => testsweep::run(tools, rest),
         "vip" | "unvip" => told::press(crate::queue::vip::main(tools, args)),
         n if control::NAMES.contains(&n) => control::press(tools, args, board),
-        "git-hooks" => crate::githooks::install(tools),
+        "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::press(tools, rest),
         "errorwatch" => crate::errors::cmd::press(tools, rest), // the devboard's Clear: no node
         _ => return None,
@@ -253,7 +253,7 @@ pub fn main(args: &[String]) -> i32 {
         "errors" => return crate::errors::cmd::loop_main(&tools), // 0 at Stop too
         "errorwatch" => return crate::errors::cmd::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
-        "live-after" => return crate::githooks::live_after(&tools, &args[1..]), // setup's exit status, 1 a build that failed
+        "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]), // setup's exit status, 1 a build that failed
         "release-mirror" => return devsetup::mirror::main(&tools),
         "session-size-reminder" => return sizereminder::main(&tools), // a hook: it never blocks, exit 0
         "buildcost" => return buildcost::main(&tools, &args[1..]),

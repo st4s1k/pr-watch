@@ -55,48 +55,53 @@ fn face((blob, index): &Found, weight: f32, optical: f32) -> Arc<FontData> {
     }))
 }
 
-/// Puts the system's fonts first in every family, egui's own after them for what they lack
-pub fn install(ctx: &Context) {
-    let mut defs = FontDefinitions::default();
-    let mut c = Collection::new(CollectionOptions {
-        shared: false,
-        system_fonts: true,
-    });
-    let mut cache = SourceCache::default();
-    let fallback = |defs: &FontDefinitions, family: FontFamily| {
-        defs.families.get(&family).cloned().unwrap_or_default()
-    };
-    let proportional = fallback(&defs, FontFamily::Proportional);
-    let mut semibold = proportional.clone();
-    let mut display = proportional.clone();
-    if let Some(ui) = find(
-        &mut c,
-        &mut cache,
-        &[QueryFamily::Generic(GenericFamily::SystemUi)],
-    ) {
-        defs.font_data
-            .insert("system".into(), face(&ui, 400.0, 14.0));
-        defs.font_data
-            .insert("system semibold".into(), face(&ui, 600.0, 14.0));
-        defs.font_data
-            .insert("system display".into(), face(&ui, 600.0, 28.0));
-        if let Some(p) = defs.families.get_mut(&FontFamily::Proportional) {
-            p.insert(0, "system".into());
+/// The window's fonts
+pub struct Fonts;
+
+impl Fonts {
+    /// Puts the system's fonts first in every family, egui's own after them for what they lack
+    pub fn install(ctx: &Context) {
+        let mut defs = FontDefinitions::default();
+        let mut c = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: true,
+        });
+        let mut cache = SourceCache::default();
+        let fallback = |defs: &FontDefinitions, family: FontFamily| {
+            defs.families.get(&family).cloned().unwrap_or_default()
+        };
+        let proportional = fallback(&defs, FontFamily::Proportional);
+        let mut semibold = proportional.clone();
+        let mut display = proportional.clone();
+        if let Some(ui) = find(
+            &mut c,
+            &mut cache,
+            &[QueryFamily::Generic(GenericFamily::SystemUi)],
+        ) {
+            defs.font_data
+                .insert("system".into(), face(&ui, 400.0, 14.0));
+            defs.font_data
+                .insert("system semibold".into(), face(&ui, 600.0, 14.0));
+            defs.font_data
+                .insert("system display".into(), face(&ui, 600.0, 28.0));
+            if let Some(p) = defs.families.get_mut(&FontFamily::Proportional) {
+                p.insert(0, "system".into());
+            }
+            semibold.insert(0, "system semibold".into());
+            display.insert(0, "system display".into());
         }
-        semibold.insert(0, "system semibold".into());
-        display.insert(0, "system display".into());
-    }
-    let named: Vec<QueryFamily<'_>> = MONO.iter().map(|n| QueryFamily::Named(n)).collect();
-    if let Some(mono) = find(&mut c, &mut cache, &named) {
-        defs.font_data
-            .insert("system mono".into(), face(&mono, 400.0, 12.0));
-        if let Some(m) = defs.families.get_mut(&FontFamily::Monospace) {
-            m.insert(0, "system mono".into());
+        let named: Vec<QueryFamily<'_>> = MONO.iter().map(|n| QueryFamily::Named(n)).collect();
+        if let Some(mono) = find(&mut c, &mut cache, &named) {
+            defs.font_data
+                .insert("system mono".into(), face(&mono, 400.0, 12.0));
+            if let Some(m) = defs.families.get_mut(&FontFamily::Monospace) {
+                m.insert(0, "system mono".into());
+            }
         }
+        defs.families
+            .insert(FontFamily::Name(SEMIBOLD.into()), semibold);
+        defs.families
+            .insert(FontFamily::Name(DISPLAY.into()), display);
+        ctx.set_fonts(defs);
     }
-    defs.families
-        .insert(FontFamily::Name(SEMIBOLD.into()), semibold);
-    defs.families
-        .insert(FontFamily::Name(DISPLAY.into()), display);
-    ctx.set_fonts(defs);
 }

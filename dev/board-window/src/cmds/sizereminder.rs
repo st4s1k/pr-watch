@@ -38,7 +38,7 @@ fn remind(tools: &Path) -> Option<String> {
     let mut text = String::new();
     std::io::stdin().read_to_string(&mut text).ok()?;
     let hook: Value = serde_json::from_str(&text).ok()?;
-    if !crate::devchat::is(&hook) {
+    if !crate::devchat::DevChat::is(&hook) {
         return None; // a worker tab is cleared by message, never asked to hand over
     }
     let path = hook["transcript_path"].as_str().unwrap_or("");

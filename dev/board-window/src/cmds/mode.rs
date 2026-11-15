@@ -3,7 +3,7 @@
 // a blocker becomes a topic. No word prints the mode and, when away, the notes file. A mode file from before the one away
 // mode (night, remote, backpack) reads as away until the next press (away.rs).
 use super::files::update_record;
-use crate::away::{away_mode, mode_file, MODES};
+use crate::away::{Away, MODES};
 use crate::error::Error;
 use std::path::Path;
 
@@ -23,11 +23,11 @@ impl<'a> Mode<'a> {
     }
 
     pub fn run(&self, args: &[String]) -> Result<String, Error> {
-        let file = mode_file();
+        let away = Away::here();
         match args {
-            [] => Ok(self.show(&file)),
+            [] => Ok(self.show(&away)),
             [mode] if MODES.contains(&mode.as_str()) => {
-                update_record(&file, |record| {
+                update_record(&away.file, |record| {
                     record.insert("mode".into(), mode.clone().into());
                     BACKPACK_KEYS.iter().for_each(|key| {
                         record.remove(*key);
@@ -40,8 +40,8 @@ impl<'a> Mode<'a> {
     }
 
     /// The mode, and while away the notes file with its line count
-    fn show(&self, file: &Path) -> String {
-        if away_mode(file).is_none() {
+    fn show(&self, away: &Away) -> String {
+        if away.mode().is_none() {
             return "mode: normal".into();
         }
         let notes = self.tools.join("topics/away.md");

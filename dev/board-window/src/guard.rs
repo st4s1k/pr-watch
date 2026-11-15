@@ -2,8 +2,9 @@
 // refused with the reason and the way out. `refusal` reads the hook's JSON and decides; RULES is the list `dev-guard
 // --list` prints. Anything it cannot read is allowed (the maintainer, 2026-11-02: mechanical rules become checks).
 use regex::Regex;
-use jiff::civil::DateTime;
+use jiff::civil::{Date, DateTime};
 use serde_json::Value;
+use std::sync::OnceLock;
 
 /// (name, why): one line each for `dev-guard --list`
 pub const RULES: &[(&str, &str)] = &[
@@ -19,37 +20,42 @@ pub const RULES: &[(&str, &str)] = &[
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("quiz-decisions", "a quiz whose words match DECISIONS.md lines is held once, with the lines (held.rs)"),
     ("quiz-away", "a quiz in mode away, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
-    ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
+    ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (guard.rs)"),
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
-    ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (pngread.rs)"),
-    ("quiz-png-open", "a quiz that names a picture is held once when no `open <png>` ran since the maintainer's last message, or a .png path in the turn's words is not absolute (pngopen.rs)"),
+    ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (held.rs)"),
+    ("quiz-png-open", "a quiz that names a picture is held once when no `open <png>` ran since the maintainer's last message, or a .png path in the turn's words is not absolute (held.rs)"),
     ("worker-quiz", "a quiz from a tab with a name other than pr-watch-dev: a worker tab reports to the dev chat, it never quizzes the maintainer (devchat.rs)"),
 ];
 
-/// The reason to refuse this tool call, or None to allow it
-pub fn refusal(hook: &Value) -> Option<String> {
-    refusal_at(hook, jiff::Zoned::now().datetime())
-}
+/// The guard's check of one tool call
+pub struct Guard;
 
-/// `refusal` with the local clock given (a test sets it)
-pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
-    let input = hook.get("tool_input")?;
-    let text = |k: &str| input.get(k).and_then(Value::as_str);
-    let tool = hook.get("tool_name")?.as_str()?;
-    if let Some(late) = crate::notetime::refusal(tool, input, now) {
-        return Some(late);
+impl Guard {
+    /// The reason to refuse this tool call, or None to allow it
+    pub fn refusal(hook: &Value) -> Option<String> {
+        Self::refusal_at(hook, jiff::Zoned::now().datetime())
     }
-    match tool {
-        "Bash" => bash(text("command")?),
-        "Glob" => glob(text("path")?, text("pattern").unwrap_or("")),
-        "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/")).map(|_| {
-            "queue-edit: never edit a file under dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
-        }),
-        "Agent" => agent(input),
-        "AskUserQuestion" => crate::devchat::name(hook).filter(|name| name != crate::devchat::NAME).map(|name| {
-            format!("worker-quiz: this tab ({name}) never quizzes the maintainer. Report to pr-watch-dev with SendMessage and let it ask.")
-        }),
-        _ => None,
+
+    /// `refusal` with the local clock given (a test sets it)
+    pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
+        let input = hook.get("tool_input")?;
+        let text = |k: &str| input.get(k).and_then(Value::as_str);
+        let tool = hook.get("tool_name")?.as_str()?;
+        if let Some(late) = note_time(tool, input, now) {
+            return Some(late);
+        }
+        match tool {
+            "Bash" => bash(text("command")?),
+            "Glob" => glob(text("path")?, text("pattern").unwrap_or("")),
+            "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/")).map(|_| {
+                "queue-edit: never edit a file under dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
+            }),
+            "Agent" => agent(input),
+            "AskUserQuestion" => crate::devchat::DevChat::name(hook).filter(|name| name != crate::devchat::NAME).map(|name| {
+                format!("worker-quiz: this tab ({name}) never quizzes the maintainer. Report to pr-watch-dev with SendMessage and let it ask.")
+            }),
+            _ => None,
+        }
     }
 }
 
@@ -198,4 +204,63 @@ fn stdin_script(cmd: &str) -> bool {
     let re = Regex::new(r"(?m)(?:^|[;&(])\s*(?:python3?|node|perl|ruby)\s+-(?:\s|$)(.*)$").unwrap();
     let fed = re.captures_iter(cmd).all(|c| c[1].contains('<'));
     !fed
+}
+
+// The note-time rule: a note written into dev/topics/ or dev/memory/ whose time is later than the clock is
+// refused (the maintainer, 2026-11-06: the dev chat guessed times ahead of `date` seven times on 2026-11-05 and 06). Only
+// the times a note leads with are read: a bullet's "- HH:MM", a heading's "(date HH:MM)", "Opened: date HH:MM", and the
+// "(date HH:MM)" after a line's first words. Quoted lines and times inside a sentence are not read.
+const DATE: &str = r"(?P<d>\d{4}-\d{2}-\d{2})";
+const TIME: &str = r"(?P<h>\d{2}):(?P<m>\d{2})";
+
+/// The four note-head shapes; each names the time h:m and, when it has one, the date d
+fn heads() -> &'static [Regex] {
+    static HEADS: OnceLock<Vec<Regex>> = OnceLock::new();
+    HEADS.get_or_init(|| {
+        [
+            format!(r"^- {TIME}(?: \({DATE}\))?(?:[.,\s]|$)"),
+            format!(r"^##.*\({DATE} {TIME}\)"),
+            format!(r"Opened: {DATE} {TIME}"),
+            format!(r"^(?:- )?\w[^()>]{{0,60}}?\({DATE} {TIME}\)"),
+        ]
+        .iter()
+        .map(|p| Regex::new(p).expect("note-time pattern"))
+        .collect()
+    })
+}
+
+/// The refusal for this Bash, Write or Edit call, or None: it writes into dev/topics/ or dev/memory/ a note time past `now`
+fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
+    let text = |k: &str| input.get(k).and_then(Value::as_str);
+    let (target, body) = match tool {
+        "Bash" => (text("command")?, text("command")?),
+        "Write" => (text("file_path")?, text("content")?),
+        "Edit" => (text("file_path")?, text("new_string")?),
+        _ => return None,
+    };
+    if !["dev/topics/", "dev/memory/"].iter().any(|d| target.contains(d)) {
+        return None;
+    }
+    body.lines().filter(|l| !l.trim_start().starts_with('>')).find_map(|line| later_than(line, now))
+}
+
+fn later_than(line: &str, now: DateTime) -> Option<String> {
+    let (hour, minute) = (now.hour() as i32, now.minute() as i32);
+    heads().iter().find_map(|re| {
+        let c = re.captures(line)?;
+        let (h, m) = (c["h"].parse::<i8>().ok()?, c["m"].parse::<i8>().ok()?);
+        let date = c.name("d").and_then(|d| d.as_str().parse::<Date>().ok());
+        let ahead = match date {
+            Some(d) => d.at(h, m, 0, 0) > now.date().at(hour as i8, minute as i8, 0, 0),
+            // no date: today, unless it is over 12 hours ahead (at 00:06 "23:56" is yesterday)
+            None => (1..=720).contains(&(h as i32 * 60 + m as i32 - hour * 60 - minute)),
+        };
+        let time = match date {
+            Some(d) => format!("{d} {h:02}:{m:02}"),
+            None => format!("{h:02}:{m:02}"),
+        };
+        ahead.then(|| {
+            format!("{time} is later than now ({hour:02}:{minute:02}): run date in a call of its own, then write the note with the time it printed.")
+        })
+    })
 }

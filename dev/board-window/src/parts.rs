@@ -102,7 +102,7 @@ pub fn pill_within(ui: &mut Ui, words: &str, tone: Tone, busy: bool, room: f32) 
         .rect_filled(rect, PILL_CORNER, tone.wash(0.14));
     if busy {
         let at = Rect::from_center_size(pos2(rect.left() + 6.0 + SPINNER / 2.0, rect.center().y), vec2(SPINNER, SPINNER));
-        crate::spin::paint(ui, at, tone.colour());
+        crate::spin::Spin::paint(ui, at, tone.colour());
     }
     let at = pos2(rect.left() + 6.0 + spin, rect.center().y - galley.size().y / 2.0);
     ui.painter().galley(at, galley, tone.colour());

@@ -6,20 +6,25 @@ use serde_json::Value;
 
 pub const NAME: &str = "pr-watch-dev";
 
-/// The session's name: the hook's own word for it (SessionStart and UserPromptSubmit carry one), else the last
-/// custom-title record of its transcript; none for a chat nobody named
-pub fn name(hook: &Value) -> Option<String> {
-    if let Some(title) = hook["session_title"].as_str() {
-        return Some(title.to_string());
-    }
-    let log = std::fs::read_to_string(hook["transcript_path"].as_str()?).ok()?;
-    log.lines().rev().filter(|l| l.contains("\"custom-title\"")).find_map(|l| {
-        let record: Value = serde_json::from_str(l).ok()?;
-        (record["type"] == "custom-title").then(|| record["customTitle"].as_str().map(String::from))?
-    })
-}
+/// The dev chat: the session named pr-watch-dev
+pub struct DevChat;
 
-/// Whether the hook runs in the dev chat
-pub fn is(hook: &Value) -> bool {
-    name(hook).as_deref() == Some(NAME)
+impl DevChat {
+    /// The session's name: the hook's own word for it (SessionStart and UserPromptSubmit carry one), else the last
+    /// custom-title record of its transcript; none for a chat nobody named
+    pub fn name(hook: &Value) -> Option<String> {
+        if let Some(title) = hook["session_title"].as_str() {
+            return Some(title.to_string());
+        }
+        let log = std::fs::read_to_string(hook["transcript_path"].as_str()?).ok()?;
+        log.lines().rev().filter(|l| l.contains("\"custom-title\"")).find_map(|l| {
+            let record: Value = serde_json::from_str(l).ok()?;
+            (record["type"] == "custom-title").then(|| record["customTitle"].as_str().map(String::from))?
+        })
+    }
+
+    /// Whether the hook runs in the dev chat
+    pub fn is(hook: &Value) -> bool {
+        Self::name(hook).as_deref() == Some(NAME)
+    }
 }

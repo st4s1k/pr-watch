@@ -117,7 +117,7 @@ fn reading(h: &Harness<'static, Board>) -> Vec<Drawn> {
 
 const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
-/// The cards folded at first (lib.rs's FOLDED), by their titles
+/// The cards folded at first (board.rs's FOLDED), by their titles
 const FOLDED: [&str; 6] = ["Settings", "Jobs settings", "Notifications", "Errors", "Sessions", "Tools"];
 
 /// The text marks the terminal board drew for its controls and rules; the window draws egui's own instead

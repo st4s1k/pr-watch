@@ -104,7 +104,7 @@ pub fn board(s: &mut Setup) {
 
 pub fn githooks(s: &mut Setup) {
     println!("Git hooks, core.hooksPath");
-    match crate::githooks::install(&s.t) {
+    match crate::githooks::GitHooks::install(&s.t) {
         Ok(said) => s.say(said),
         Err(said) => {
             s.say(said.to_string());

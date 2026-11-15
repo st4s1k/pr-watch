@@ -10,7 +10,7 @@ use eframe::egui::{self, Rect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 
-/// Where the cards stop growing (lib.rs's WIDEST), in points
+/// Where the cards stop growing (board.rs's WIDEST), in points
 const CAP: f32 = 1100.0;
 
 fn at(h: &Harness<'static, Board>, key: &str) -> Rect {

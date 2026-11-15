@@ -11,7 +11,9 @@ use axum::{Json, Router};
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
-use prw_merge::{branch, checks, waits};
+use prw_merge::branch::Branch;
+use prw_merge::checks::Checks;
+use prw_merge::waits::Waits;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
@@ -25,25 +27,25 @@ const PRESSES: [(&str, Press); 8] = [
         prw_reviews::Approve::press(ctx, dir, request)
     }),
     ("/api/waits/set", |ctx, _, request| {
-        waits::press_set(ctx, request)
+        Waits::press_set(ctx, request)
     }),
     ("/api/waits/clear", |ctx, _, request| {
-        waits::press_clear(ctx, request)
+        Waits::press_clear(ctx, request)
     }),
     ("/api/waits/after/clear", |ctx, _, request| {
-        waits::press_after_clear(ctx, request)
+        Waits::press_after_clear(ctx, request)
     }),
     ("/api/merged/remove", |ctx, _, request| {
-        branch::remove(ctx, request)
+        Branch::remove(ctx, request)
     }),
     ("/api/merged/branch", |ctx, _, request| {
-        branch::branch(ctx, request)
+        Branch::branch(ctx, request)
     }),
     ("/api/merged/clear", |ctx, _, request| {
-        branch::clear(ctx, request)
+        Branch::clear(ctx, request)
     }),
     ("/api/merged/branches", |ctx, _, request| {
-        branch::branches(ctx, request)
+        Branch::branches(ctx, request)
     }),
 ];
 
@@ -69,7 +71,7 @@ impl MergePress {
     /// again.
     pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
         Self::run(app, |ctx, _| {
-            let (ok, message) = checks::press(ctx, pr, check);
+            let (ok, message) = Checks::press(ctx, pr, check);
             (
                 if ok { 200 } else { 400 },
                 json!({"ok": ok, "message": message}),

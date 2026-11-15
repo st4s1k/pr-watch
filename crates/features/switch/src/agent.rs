@@ -16,59 +16,70 @@ const LIMIT: Duration = Duration::from_secs(90);
 /// What launchd says of a job that is not loaded: as good as booted out.
 const NOT_LOADED: &str = "No such process";
 
-fn label(state_dir: &StateDir) -> String {
-    Settings::of(state_dir)
-        .setting("label")
-        .as_str()
-        .filter(|label| !label.is_empty())
-        .unwrap_or(LABEL)
-        .to_string()
+/// The old LaunchAgent of one state folder.
+pub(crate) struct Agent<'a> {
+    state_dir: &'a StateDir,
 }
 
-/// The plist of the old LaunchAgent, when this system has a place for it.
-pub fn plist(state_dir: &StateDir) -> Option<PathBuf> {
-    machine::user_dir().map(|dir| {
-        dir.join("Library")
-            .join("LaunchAgents")
-            .join(format!("{}.plist", label(state_dir)))
-    })
-}
-
-/// Boot the job out and remove its plist; one line says what happened. A job that is not loaded does not stop the
-/// plist from going; a boot-out launchd refuses leaves the plist where it is, and says why.
-#[allow(clippy::disallowed_methods)] // stray: no owner item yet
-pub fn retire(state_dir: &StateDir, dry: bool) -> String {
-    let Some(plist) = plist(state_dir).filter(|plist| plist.is_file()) else {
-        return "LaunchAgent: absent".into();
-    };
-    if dry {
-        return format!(
-            "LaunchAgent: would be booted out, and {} removed",
-            plist.display()
-        );
+impl<'a> Agent<'a> {
+    pub(crate) fn new(state_dir: &'a StateDir) -> Self {
+        Self { state_dir }
     }
-    if let Some(launchctl) = programs::find("launchctl") {
-        let mut command = Command::new(launchctl);
-        command.args([
-            "bootout",
-            &format!("gui/{}/{}", machine::user_id(), label(state_dir)),
-        ]);
-        match process::run(command, "launchctl", LIMIT) {
-            Err(Failed::Said(said)) if !said.contains(NOT_LOADED) => {
-                return format!("LaunchAgent: not booted out ({said}); its plist stays");
-            }
-            Err(Failed::TimedOut) => {
-                return "LaunchAgent: not booted out (launchctl did not answer); its plist stays"
-                    .into();
-            }
-            _ => {}
+
+    fn label(&self) -> String {
+        Settings::of(self.state_dir)
+            .setting("label")
+            .as_str()
+            .filter(|label| !label.is_empty())
+            .unwrap_or(LABEL)
+            .to_string()
+    }
+
+    /// The plist of the old LaunchAgent, when this system has a place for it.
+    pub(crate) fn plist(&self) -> Option<PathBuf> {
+        machine::user_dir().map(|dir| {
+            dir.join("Library")
+                .join("LaunchAgents")
+                .join(format!("{}.plist", self.label()))
+        })
+    }
+
+    /// Boot the job out and remove its plist; one line says what happened. A job that is not loaded does not stop the
+    /// plist from going; a boot-out launchd refuses leaves the plist where it is, and says why.
+    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    pub(crate) fn retire(&self, dry: bool) -> String {
+        let Some(plist) = self.plist().filter(|plist| plist.is_file()) else {
+            return "LaunchAgent: absent".into();
+        };
+        if dry {
+            return format!(
+                "LaunchAgent: would be booted out, and {} removed",
+                plist.display()
+            );
         }
-    }
-    match fs::remove_file(&plist) {
-        Ok(()) => "LaunchAgent: booted out, its plist removed".into(),
-        Err(why) => format!(
-            "LaunchAgent: booted out, but {} stays: {why}",
-            plist.display()
-        ),
+        if let Some(launchctl) = programs::find("launchctl") {
+            let mut command = Command::new(launchctl);
+            command.args([
+                "bootout",
+                &format!("gui/{}/{}", machine::user_id(), self.label()),
+            ]);
+            match process::run(command, "launchctl", LIMIT) {
+                Err(Failed::Said(said)) if !said.contains(NOT_LOADED) => {
+                    return format!("LaunchAgent: not booted out ({said}); its plist stays");
+                }
+                Err(Failed::TimedOut) => {
+                    return "LaunchAgent: not booted out (launchctl did not answer); its plist stays"
+                        .into();
+                }
+                _ => {}
+            }
+        }
+        match fs::remove_file(&plist) {
+            Ok(()) => "LaunchAgent: booted out, its plist removed".into(),
+            Err(why) => format!(
+                "LaunchAgent: booted out, but {} stays: {why}",
+                plist.display()
+            ),
+        }
     }
 }

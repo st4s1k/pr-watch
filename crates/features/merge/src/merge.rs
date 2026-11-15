@@ -27,73 +27,78 @@ enum Turn {
     Waits,
 }
 
-/// Merge the PRs in Merging, one per repo: only inside the working hours, never in a repo this check could not read
-/// (`unread`: its PRs' facts are from an earlier check), only while gh posts as you.
-pub fn run(ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
-    if !Settings::of(ctx.state_dir).working_at(ctx.now) {
-        return Ok(());
-    }
-    let mut over: HashSet<String> = unread.iter().cloned().collect();
-    for key in PullRequest::open_keys(ctx)? {
-        let Some(kept) = PullRequest::read(ctx, &key)?
-            .filter(PullRequest::is_merging)
-            .map(PullRequest::into_kept)
-        else {
-            continue;
-        };
-        let pr_key: PrKey = key.parse()?;
-        let name = pr_key.repo();
-        if over.contains(name) {
-            continue;
-        }
-        let turn = one(ctx, &key, &kept.job).unwrap_or_else(|why| {
-            log::action(&format!("{key}: {}", why.line));
-            Turn::Waits
-        });
-        if !matches!(turn, Turn::Refused) {
-            over.insert(name.to_string());
-        }
-    }
-    Ok(())
-}
+/// The merge of the PRs in Merging.
+pub struct Merge;
 
-fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
-    let picture = ctx.picture(key)?;
-    let pr_key: PrKey = key.parse()?;
-    let (name, number) = (pr_key.repo(), pr_key.number());
-    let settings = Settings::of(ctx.state_dir);
-    let repo = settings
-        .repo(name)
-        .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-    if !(prw_errors::Login {
-        state_dir: ctx.state_dir,
-        repo: &repo,
-    })
-    .confirmed()
-    {
-        return Ok(Turn::Waits);
-    }
-    let method = settings.merge_method();
-    let github = Github::find().map_err(|e| refused(e.to_string()))?;
-    let pr = github.pr(&repo, number);
-    match pr.merge(method, &picture.head) {
-        Wrote::Done(_) | Wrote::Already => {
-            keep::note_del(ctx.conn, REFUSED, key)?;
-            log::action(&format!("{key}: merged #{number} · {method}"));
-            if let Err(why) = pr.fold_notes_after_merge() {
-                log::action(&format!("{key}: old notes not hidden: {why}"));
+impl Merge {
+    /// Merge the PRs in Merging, one per repo: only inside the working hours, never in a repo this check could not read
+    /// (`unread`: its PRs' facts are from an earlier check), only while gh posts as you.
+    pub fn run(ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
+        if !Settings::of(ctx.state_dir).working_at(ctx.now) {
+            return Ok(());
+        }
+        let mut over: HashSet<String> = unread.iter().cloned().collect();
+        for key in PullRequest::open_keys(ctx)? {
+            let Some(kept) = PullRequest::read(ctx, &key)?
+                .filter(PullRequest::is_merging)
+                .map(PullRequest::into_kept)
+            else {
+                continue;
+            };
+            let pr_key: PrKey = key.parse()?;
+            let name = pr_key.repo();
+            if over.contains(name) {
+                continue;
             }
-            PullRequest::done(ctx, key, "merged", job)?;
-            Ok(Turn::Merged)
+            let turn = Self::one(ctx, &key, &kept.job).unwrap_or_else(|why| {
+                log::action(&format!("{key}: {}", why.line));
+                Turn::Waits
+            });
+            if !matches!(turn, Turn::Refused) {
+                over.insert(name.to_string());
+            }
         }
-        Wrote::Unsure(why) | Wrote::Unreached(why) => {
-            Err(refused(format!("not merged, GitHub did not answer: {why}")))
+        Ok(())
+    }
+
+    fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
+        let picture = ctx.picture(key)?;
+        let pr_key: PrKey = key.parse()?;
+        let (name, number) = (pr_key.repo(), pr_key.number());
+        let settings = Settings::of(ctx.state_dir);
+        let repo = settings
+            .repo(name)
+            .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
+        if !(prw_errors::Login {
+            state_dir: ctx.state_dir,
+            repo: &repo,
+        })
+        .confirmed()
+        {
+            return Ok(Turn::Waits);
         }
-        Wrote::Refused(why) => {
-            keep::note_put(ctx.conn, REFUSED, key, &why.to_string())?;
-            log::action(&format!("{key}: not merged: {why}"));
-            PullRequest::done(ctx, key, "refused", job)?;
-            Ok(Turn::Refused)
+        let method = settings.merge_method();
+        let github = Github::find().map_err(|e| refused(e.to_string()))?;
+        let pr = github.pr(&repo, number);
+        match pr.merge(method, &picture.head) {
+            Wrote::Done(_) | Wrote::Already => {
+                keep::note_del(ctx.conn, REFUSED, key)?;
+                log::action(&format!("{key}: merged #{number} · {method}"));
+                if let Err(why) = pr.fold_notes_after_merge() {
+                    log::action(&format!("{key}: old notes not hidden: {why}"));
+                }
+                PullRequest::done(ctx, key, "merged", job)?;
+                Ok(Turn::Merged)
+            }
+            Wrote::Unsure(why) | Wrote::Unreached(why) => {
+                Err(refused(format!("not merged, GitHub did not answer: {why}")))
+            }
+            Wrote::Refused(why) => {
+                keep::note_put(ctx.conn, REFUSED, key, &why.to_string())?;
+                log::action(&format!("{key}: not merged: {why}"));
+                PullRequest::done(ctx, key, "refused", job)?;
+                Ok(Turn::Refused)
+            }
         }
     }
 }

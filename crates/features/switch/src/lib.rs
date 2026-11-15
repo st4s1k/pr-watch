@@ -14,5 +14,5 @@ mod switch;
 mod tmux;
 
 pub use error::Error;
-pub use old_files::{on_listen, run as old_files};
+pub use old_files::OldFiles;
 pub use switch::Switch;

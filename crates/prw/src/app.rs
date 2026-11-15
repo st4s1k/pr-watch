@@ -252,7 +252,7 @@ impl App {
             args,
             app.registry.clone(),
             app.clone(),
-            Box::new(move || prw_switch::on_listen(&kept)),
+            Box::new(move || prw_switch::OldFiles::new(&kept).on_listen()),
         )
     }
 

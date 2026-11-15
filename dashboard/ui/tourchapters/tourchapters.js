@@ -65,7 +65,7 @@ const TOUR = (() => {
     life: "", doing: "", doingClock: "", doingSince: ""}, more);   // as prw says it (pr.mineSteps)
   const mineSteps = () => [step("Review", "done", `${when(ago(3600))} \u00b7 3 found`),
     step("Fix", "run", "1 of 3 \u00b7 on it 3 min", {lead: "1 of 3 \u00b7 on it ", clock: "3 min", since: ago(180), life: "active", doing: "running tests", doingSince: ago(120)}),
-    step("Push", "wait", "after the fixes"), step("Merge", "wait", "2 findings")];
+    step("Push", "wait", "after the fixes"), step("Merge", "wait", "after the push")];
   // body: false until part 9 draws the sample from prw: the page no longer writes a finding open (templates/mine_body.html)
   const foldRow = (id, severity, title, where, problem) => ({id, point: 1, kind: "finding", ref: id, mark: severity === "critical" ? "crit" : "minor", severity, glyph: "", title,
     who: "", words: "", link: null, fresh: false, existing: false, call: false, clock: null, tip: severity === "critical" ? "Critical: the review found a real fault" : "Minor: a small point, worth fixing",

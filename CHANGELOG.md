@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Try the fix again takes up the check session, and a green check leaves Your call
+
+- **Added** The call row of a check session has **Try the fix again**. It takes up the same check session in its own
+  conversation. The PR is back in Check failing, and its Fix step says "fixing".
+- **Fixed** A PR left to you by its check session moves on by itself once the check is green at the head. It stayed in
+  Your call before.
+- **Fixed** The steps after one that is not done say their own wait. Merge says "after the push" while Fix runs, never
+  an old fact such as "test failed".
+
 ### switch and merge: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-switch` and `prw-merge`, every file now holds a type.

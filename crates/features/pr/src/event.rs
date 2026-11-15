@@ -23,6 +23,7 @@ events!(PrEvent {
     Pushed = "pushed",
     PushRefused = "push_refused",
     FixAgain = "fix_again",
+    CheckAgain = "check_again",
     RebaseAgain = "rebase_again",
     Release = "release",
     Rebased = "rebased",

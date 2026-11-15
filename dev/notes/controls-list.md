@@ -49,6 +49,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Rebase now and Rebase all behind (button) · `POST /api/action rebase-now` · rust-pr-actions · test: pr_rebase
 - Solve a conflict (button) · `POST /api/action conflict-solve` · rust-switch · test: controls
 - Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls
+- Try the fix again, on a check session's call (button) · `POST /api/action check-again` · rust-pr-actions · test: merge
 - Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls_own
 - Clear a wait and Clear the after-wait (button) · `POST /api/waits/clear` `POST /api/waits/after/clear` · rust-pr-actions · test: pr_merge
 - From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix

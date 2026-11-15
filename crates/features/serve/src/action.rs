@@ -65,6 +65,7 @@ impl Buttons {
             Button::RebaseNow { keys, ask } => RebasePress::run(app, &keys, ask),
             Button::ConflictSolve(pr) => RebasePress::solve(app, &pr),
             Button::CheckRerun { pr, check } => MergePress::rerun(app, &pr, check),
+            Button::CheckAgain(pr) => MergePress::again(app, &pr),
             Button::TakeWatcher => {
                 Self::retired("the check loop runs in this prw: nothing to move")
             }

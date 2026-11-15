@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### switch and merge: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-switch` and `prw-merge`, every file now holds a type.
+  Their functions are methods.
+- **Changed** `prw-switch` has `Agent`, `OldFiles`, `Remove`, `Tally` and `Worktrees`. `Plan::read` and `Final::close`
+  took the functions of `carry.rs`. `OldFiles::new(dir).run(dry)` and `.on_listen()` replace the two loose functions.
+- **Changed** `prw-merge` has `Act`, `Ask`, `Branch`, `Checks`, `Merge` and `Waits`. `Waits::word` takes its three
+  flags as plain arguments, not a tuple.
+- **Changed** Files without a type fall to 0 in both crates. Functions with the context first fall to 0, and so do
+  functions that take a tuple in `prw-merge`.
+
 ### activity, errors, libfile, loop, reads and writing: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw-activity`, `prw-errors`, `prw-libfile`, `prw-loop`,

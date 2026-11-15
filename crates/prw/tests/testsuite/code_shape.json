@@ -137,13 +137,13 @@
   },
   "merge": {
     "collection_aliases": 0,
-    "context_first": 31,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 4,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 2
+    "tuple_args": 0
   },
   "newticket": {
     "collection_aliases": 0,
@@ -257,9 +257,9 @@
   },
   "switch": {
     "collection_aliases": 0,
-    "context_first": 22,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 2,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,

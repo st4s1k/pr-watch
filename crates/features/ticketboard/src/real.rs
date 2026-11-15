@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use crate::ci::PR_QUERY;
 use crate::facts::{Entry, Facts, GhPr, Review, Run};
 use crate::linked::host_repo;
-use crate::words::key_of;
+use crate::words::Words;
 
 /// How long a GitHub answer is kept.
 const GH_KEEP_S: i64 = 30;
@@ -298,7 +298,7 @@ impl Facts for Real {
         ));
         let found: BTreeSet<String> = names
             .into_iter()
-            .filter(|n| n != "HEAD" && !key_of(n, keys).is_empty())
+            .filter(|n| n != "HEAD" && !Words::key_of(n, keys).is_empty())
             .collect();
         found.into_iter().collect()
     }

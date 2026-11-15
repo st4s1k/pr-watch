@@ -30,7 +30,7 @@
 .gfix textarea { box-sizing: border-box; width: 100%; min-height: 8rem; font: inherit; font-size: var(--size-small); }
 .gfix textarea[aria-invalid="true"] { border-color: var(--red); }
 .gerror { color: var(--red); white-space: pre-wrap; }
-.button-frame { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s) var(--space-m); }
+.button-frame { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s) var(--space-m); padding-block: var(--space-xs); } /* room for a close mark's -4px pull-in (ui/button: .xmark), as its hosts in the app give it */
 }
 /*{{UI_CSS}}*/
 /*{{LATER_CSS}}*/

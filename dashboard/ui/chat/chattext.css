@@ -12,5 +12,4 @@
   .cht-text table { border-collapse: collapse; font-size: var(--size-body); }
   .cht-text th, .cht-text td { padding: 2px 8px; border: 1px solid var(--line); text-align: left; }
   .cht-text blockquote { padding: 2px 0 2px 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: var(--size-body); }
-  .cht-text.folded { max-height: calc(12 * 1.4em); overflow: hidden; }
 }

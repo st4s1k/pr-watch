@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A long chat answer fades at its fold
+
+- **Changed** A long answer in a chat fades its last lines above "Show all ›", like every other fold.
+
 ### The draft's buttons keep one line on a phone
 
 - **Fixed** On a phone, the draft view's Update and Create it buttons no longer break onto two lines and spill out of their box.

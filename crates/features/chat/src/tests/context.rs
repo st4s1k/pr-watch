@@ -26,7 +26,7 @@ fn both_chats_first_message_says_you_read_only_the_chat() {
             last: 0,
             seen: 0,
         };
-        let first = text(&state_dir, &chat, "", &[]);
+        let first = Context::of(&state_dir, &chat).text("", &[]);
         assert!(
             first.contains("only through the chat") && first.contains("is not seen"),
             "{spec}: {first}"
@@ -44,7 +44,7 @@ fn the_thread_so_far_skips_app_lines_and_keeps_the_newest_40() {
         3,
         serde_json::json!({"who": "app", "kind": "status", "text": "app line", "fields": {}}),
     );
-    let said = so_far(&thread);
+    let said = Context::so_far(&thread);
     let lines: Vec<&str> = said
         .lines()
         .filter(|one| one.starts_with("You: "))
@@ -52,7 +52,7 @@ fn the_thread_so_far_skips_app_lines_and_keeps_the_newest_40() {
     assert_eq!(lines.len(), 40);
     assert!(!said.contains("app line"));
     assert_eq!(lines.last(), Some(&"You: m44"));
-    assert_eq!(so_far(&[]), "");
+    assert_eq!(Context::so_far(&[]), "");
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn the_newest_message_goes_in_whole_and_older_ones_are_cut() {
         .iter()
         .map(|text| serde_json::json!({"who": "you", "kind": "say", "text": text, "fields": {}}))
         .collect();
-    let said = so_far(&thread);
+    let said = Context::so_far(&thread);
     let lines: Vec<&str> = said
         .lines()
         .filter(|one| one.starts_with("You: "))

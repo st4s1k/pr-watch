@@ -10,9 +10,9 @@ pub mod card_words;
 pub mod clean;
 mod context;
 mod error;
+pub mod members;
 pub mod session;
 pub mod spec;
-pub mod time;
 pub mod view;
 pub mod words;
 

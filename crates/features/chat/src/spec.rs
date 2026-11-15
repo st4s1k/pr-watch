@@ -44,31 +44,31 @@ const SPECS: [Spec; 2] = [
     },
 ];
 
-pub fn of(name: &str) -> Option<&'static Spec> {
-    SPECS.iter().find(|spec| spec.name == name)
-}
-
 impl Spec {
+    pub fn of(name: &str) -> Option<&'static Spec> {
+        SPECS.iter().find(|spec| spec.name == name)
+    }
+
     pub fn tools(&self) -> Vec<&'static str> {
         let own = ChatTool::ALL.iter().map(|tool| tool.as_str());
         own.chain(self.tools.iter().copied()).collect()
     }
-}
 
-/// The chat as the page needs it: its use's words and cards, no session ids.
-pub fn public(chat: &Chat) -> Value {
-    let spec = of(&chat.spec);
-    let buttons: serde_json::Map<String, Value> = spec
-        .map(|spec| {
-            spec.buttons
-                .iter()
-                .map(|(kind, labels)| (kind.to_string(), json!(labels)))
-                .collect()
-        })
-        .unwrap_or_default();
-    json!({"id": chat.id, "spec": chat.spec, "state": chat.state, "hold": chat.hold,
-        "view": spec.map_or("", |spec| spec.view), "buttons": buttons,
-        "settles": spec.map_or(&[][..], |spec| spec.settles),
-        "tools": spec.map(Spec::tools).unwrap_or_default(), "borrowed": false,
-        "at": prw_core::clock::stamp(chat.at), "last": prw_core::clock::stamp(chat.last)})
+    /// The chat as the page needs it: its use's words and cards, no session ids.
+    pub fn public(chat: &Chat) -> Value {
+        let spec = Self::of(&chat.spec);
+        let buttons: serde_json::Map<String, Value> = spec
+            .map(|spec| {
+                spec.buttons
+                    .iter()
+                    .map(|(kind, labels)| (kind.to_string(), json!(labels)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        json!({"id": chat.id, "spec": chat.spec, "state": chat.state, "hold": chat.hold,
+            "view": spec.map_or("", |spec| spec.view), "buttons": buttons,
+            "settles": spec.map_or(&[][..], |spec| spec.settles),
+            "tools": spec.map(Spec::tools).unwrap_or_default(), "borrowed": false,
+            "at": prw_core::clock::stamp(chat.at), "last": prw_core::clock::stamp(chat.last)})
+    }
 }

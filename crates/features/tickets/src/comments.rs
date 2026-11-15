@@ -61,7 +61,7 @@ impl Comments<'_> {
         };
         let mut rows: Vec<Value> = Vec::new();
         for one in self.keys_of(&read::kept(conn)) {
-            match prw_jira::comments(&jira, &one) {
+            match prw_jira::Issue::of(&jira, &one).comments() {
                 Ok(found) => {
                     for comment in found {
                         rows.push(Self::row(jira.site(), &one, &comment));

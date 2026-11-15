@@ -8,7 +8,7 @@ use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, log};
-use prw_sessions::record;
+use prw_sessions::record::Record;
 use serde_json::Value;
 
 use crate::prs;
@@ -27,7 +27,7 @@ impl Cleanup<'_> {
     pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
         let steps = Ticket::with_steps(conn, rows);
         let prs = prs::by_ticket(conn);
-        let live = record::live(conn).unwrap_or_default();
+        let live = Record::live(conn).unwrap_or_default();
         let mut lines = Vec::new();
         for (key, ticket) in &steps {
             let Some(work) = Work::of(conn, key).filter(|work| !work.folder.is_empty()) else {

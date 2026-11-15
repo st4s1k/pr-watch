@@ -11,9 +11,9 @@ use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_core::wire::{self, Failure};
 use prw_pr::engine::{Ctx, PASS};
-use prw_sessions::launch::{self, Started};
+use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
-use prw_sessions::record;
+use prw_sessions::record::Record;
 
 use crate::act::Act;
 use crate::closes::Close;
@@ -122,7 +122,7 @@ impl Start {
                 holds.push(hold("limit", Day::midnight(ctx.now)));
             }
         }
-        let passes = prw_sessions::usage::passes(ctx.conn)?;
+        let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
         if let Some(held) = prw_usage::hold::check(ctx.conn, state_dir, "review", ctx.now, &passes)?
         {
             holds.push(Hold {
@@ -162,7 +162,7 @@ impl Start {
     /// The sessions that work for a PR, as (the PR's key, the session's id).
     fn working_sessions(ctx: &Ctx) -> Result<Vec<(String, String)>, Failure> {
         let paused = ReviewPass::keys_in(ctx, "paused")?;
-        let sessions = record::live(ctx.conn).map_err(wire::refused)?;
+        let sessions = Record::live(ctx.conn).map_err(wire::refused)?;
         Ok(sessions
             .into_iter()
             .filter(|session| {
@@ -243,9 +243,9 @@ impl Start {
         };
         let go = || {
             if picture.mine {
-                launch::start_resuming(state_dir, &job)
+                Launcher::of(state_dir).start_resuming(&job)
             } else {
-                launch::start(state_dir, &job)
+                Launcher::of(state_dir).start(&job)
             }
         };
         let mut started = go()?;
@@ -274,7 +274,7 @@ impl Start {
                     .and_then(|()| Day::count_start(ctx.conn, ctx.now));
                 kept?;
                 if let Some((kind, _)) = short {
-                    record::relabel(ctx.conn, &id, kind.session)?;
+                    Record::relabel(ctx.conn, &id, kind.session)?;
                 }
                 Ok(Some(id))
             }
@@ -303,7 +303,7 @@ impl Start {
             .session(ctx)
             .ok()
             .flatten()
-            .and_then(|id| record::get(ctx.conn, &id).ok().flatten());
+            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten());
         if let Some(session) = session {
             let _ = Client::new(state_dir).send(&session.host, text);
         }

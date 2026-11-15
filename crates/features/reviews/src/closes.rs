@@ -9,7 +9,7 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
-use prw_sessions::{end, record};
+use prw_sessions::{end::End, record::Record};
 
 /// When the private pass of a PR ended, as seconds.
 const ENDED: &str = "private-ended";
@@ -29,28 +29,28 @@ impl Close {
     }
 
     /// A review session that works on a message since its pass ended at `ended`.
-    fn busy(session: &record::Record, ended: i64) -> bool {
+    fn busy(session: &Record, ended: i64) -> bool {
         matches!(session.state.as_str(), "working" | "waits_for_approval")
             && session.event_at > ended
     }
 
     /// A session a start just placed: no pass ended since it began and it has not said a word yet, so it is not an older
     /// review to replace.
-    fn fresh(session: &record::Record, ended: i64) -> bool {
+    fn fresh(session: &Record, ended: i64) -> bool {
         ended < session.began
             && (session.state == "starting"
                 || (session.state == "working" && session.event_at == 0))
     }
 
     /// Someone has the session's terminal open.
-    fn attached(state_dir: &StateDir, session: &record::Record) -> bool {
+    fn attached(state_dir: &StateDir, session: &Record) -> bool {
         Client::new(state_dir)
             .info(&session.host)
             .is_ok_and(|info| info["attached"] == true)
     }
 
     /// A session that stays open: its terminal is open, or it works on a message since its pass ended at `ended`.
-    fn held(state_dir: &StateDir, session: &record::Record, ended: i64) -> bool {
+    fn held(state_dir: &StateDir, session: &Record, ended: i64) -> bool {
         Self::busy(session, ended) || Self::attached(state_dir, session)
     }
 
@@ -58,11 +58,7 @@ impl Close {
     /// it may close. A review session is held by a message since its pass ended or by an open terminal (see `held`). A
     /// session of another kind is held while it works, waits for an approval or for an answer, or has a terminal open;
     /// idle with nothing to wait for, its job has ended.
-    pub fn blocked(
-        state_dir: &StateDir,
-        session: &record::Record,
-        ended: i64,
-    ) -> Option<&'static str> {
+    pub fn blocked(state_dir: &StateDir, session: &Record, ended: i64) -> Option<&'static str> {
         if session.kind == Kind::Review {
             return if Self::busy(session, ended) || Self::fresh(session, ended) {
                 Some("working")
@@ -86,7 +82,7 @@ impl Close {
         key: &str,
         id: &str,
     ) -> Result<bool, Failure> {
-        let Some(session) = record::get(ctx.conn, id)
+        let Some(session) = Record::get(ctx.conn, id)
             .map_err(refused)?
             .filter(|session| session.pr == key)
         else {
@@ -98,7 +94,9 @@ impl Close {
         if Self::blocked(state_dir, &session, ended).is_some() {
             return Ok(false);
         }
-        end::close(ctx.conn, state_dir, &session).map_err(refused)?;
+        End::of(state_dir)
+            .close(ctx.conn, &session)
+            .map_err(refused)?;
         let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind.noun);
         log::action(&format!(
             "{key}: {id} closed: {}",
@@ -126,7 +124,7 @@ impl Close {
         let ended = keep::note_get(ctx.conn, ENDED, key)?
             .and_then(|at| at.parse::<i64>().ok())
             .unwrap_or_default();
-        Ok(record::live(ctx.conn)
+        Ok(Record::live(ctx.conn)
         .map_err(refused)?
         .into_iter()
         .filter(|session| session.pr == key)
@@ -147,7 +145,7 @@ impl Close {
         else {
             return Ok(());
         };
-        let Some(session) = record::of_pr(ctx.conn, key)
+        let Some(session) = Record::of_pr(ctx.conn, key)
             .map_err(refused)?
             .filter(|session| session.kind == Kind::Review)
         else {
@@ -163,14 +161,16 @@ impl Close {
         {
             return Ok(());
         }
-        end::close(ctx.conn, state_dir, &session).map_err(refused)?;
+        End::of(state_dir)
+            .close(ctx.conn, &session)
+            .map_err(refused)?;
         log::action(&format!("{key}: {} closed: nothing to answer", session.id));
         Ok(())
     }
 
     /// `check` for every PR whose private pass ended and whose session still runs.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        for session in record::live(ctx.conn).map_err(refused)? {
+        for session in Record::live(ctx.conn).map_err(refused)? {
             if session.kind == Kind::Review && !session.pr.is_empty() {
                 Self::check(ctx, state_dir, &session.pr)?;
             }

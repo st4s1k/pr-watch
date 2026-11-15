@@ -10,8 +10,8 @@ use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::post;
 use prw_push::waiting::{self, Tally};
-use prw_sessions::event::one_line;
-use prw_sessions::record::{self, Line};
+use prw_sessions::event::Event;
+use prw_sessions::record::{Line, Record};
 
 /// The steps that can fail on the network.
 const STEPS: [&str; 2] = ["replies", "description"];
@@ -27,17 +27,17 @@ impl Report {
         text: &str,
         waits: Option<(&str, &str)>,
     ) -> Result<String, Failure> {
-        record::get(ctx.conn, id)
+        Record::get(ctx.conn, id)
             .map_err(refused)?
             .ok_or_else(|| refused(format!("{id} is no session of PR Watch")))?;
         let (waits, on) = waits.unwrap_or_default();
         let line = Line {
-            doing: one_line(text),
+            doing: Event::one_line(text),
             waits: waits.into(),
             on: on.into(),
             at: if text.is_empty() { 0 } else { ctx.now },
         };
-        record::set_line(ctx.conn, id, &line).map_err(refused)?;
+        Record::set_line(ctx.conn, id, &line).map_err(refused)?;
         Ok(match (text.is_empty(), waits.is_empty()) {
             (true, _) => format!("{id}: line cleared\n"),
             (false, true) => format!("{id}: {}\n", line.doing),

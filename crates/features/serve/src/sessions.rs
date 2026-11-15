@@ -9,8 +9,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use prw_sessions::end::End;
+use prw_sessions::page::Page;
 use prw_sessions::pulse::Pulse;
-use prw_sessions::{end, page, view};
+use prw_sessions::view::View;
 use serde_json::json;
 use tokio::sync::watch;
 
@@ -41,7 +43,7 @@ impl SessionRoutes {
         let read = app
             .shared
             .reader()
-            .and_then(|conn| page::sheet(&app.shared.state_dir, &conn, page).map_err(Read::from));
+            .and_then(|conn| Page::sheet(&app.shared.state_dir, &conn, page).map_err(Read::from));
         match read {
             Ok(sheet) => Json(sheet).into_response(),
             Err(why) => Self::failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
@@ -51,10 +53,11 @@ impl SessionRoutes {
     /// `POST /api/action {"action": "end-rogue", "tmux"}`: ends the host in the window `id`, one no live record knows.
     /// A host with a live record is never called rogue.
     pub async fn end_rogue(app: &App, id: &str) -> Response {
-        let sheet = app
-            .shared
-            .reader()
-            .and_then(|conn| view::sheet(&app.shared.state_dir, &conn).map_err(Read::from));
+        let sheet = app.shared.reader().and_then(|conn| {
+            View::of(&app.shared.state_dir, &conn)
+                .sheet()
+                .map_err(Read::from)
+        });
         let Ok(sheet) = sheet else {
             return Self::failed(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -88,7 +91,7 @@ impl SessionRoutes {
             let looking = shared.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 looking.with_db(|db| {
-                    let reaped = end::reap(db, &looking.state_dir);
+                    let reaped = End::of(&looking.state_dir).reap(db);
                     Pulse::new(db, &looking.state_dir).run();
                     reaped
                 })

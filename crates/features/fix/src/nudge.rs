@@ -7,7 +7,7 @@ use prw_core::store::Connection;
 use prw_core::{clock::stamp, keep};
 use prw_sessions::record::Record;
 
-use crate::tell::{self, TOLD, TOLD_AT};
+use crate::tell::{Tell, TOLD, TOLD_AT};
 use crate::Error;
 
 /// Seconds a session has to answer before it is reminded.
@@ -55,7 +55,7 @@ impl Nudge {
         key: &str,
         (session, open): (&Record, &str),
     ) -> Result<(), Error> {
-        if session.event == "approval" || tell::stopped(conn, key, &session.id) {
+        if session.event == "approval" || Tell::of(&session.id, key).stopped(conn) {
             return Ok(());
         }
         let note = format!("{}/{key}", session.id);
@@ -72,7 +72,7 @@ impl Nudge {
         if due.is_empty() || now - told < AFTER {
             return Ok(());
         }
-        tell::send(state_dir, session, &Self::words(&due, told))?;
+        Tell::send(state_dir, session, &Self::words(&due, told))?;
         for id in due {
             keep::note_put(
                 conn,

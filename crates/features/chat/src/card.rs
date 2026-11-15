@@ -7,7 +7,7 @@ use prw_core::chat::Chat;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
-use prw_sessions::record::{self, Record};
+use prw_sessions::record::Record;
 use serde_json::Value;
 
 /// What the card is made of, given by the use: the tickets whose sessions are the story's, the PRs whose fix and review
@@ -59,7 +59,7 @@ fn role(record: &Record, stories: usize) -> String {
 
 /// The card's sessions, newest story session first among the story's.
 pub fn members(conn: &Connection, chat: &Chat, card: &Card) -> Vec<Member> {
-    let mut found: Vec<Record> = record::all(conn)
+    let mut found: Vec<Record> = Record::all(conn)
         .unwrap_or_default()
         .into_iter()
         .filter(|record| {

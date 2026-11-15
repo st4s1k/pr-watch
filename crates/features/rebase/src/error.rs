@@ -22,7 +22,7 @@ pub enum Error {
     Sessions(#[from] prw_sessions::Error),
     #[error("{0}")]
     Push(#[from] prw_push::Error),
-    /// Who holds the PR, in the words of `owner::held`.
+    /// Who holds the PR, in the words of `Owner::held`.
     #[error("{0}")]
     Held(String),
     #[error("{id} holds {key}")]

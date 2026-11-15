@@ -87,7 +87,8 @@ pub fn sessions(state_dir: &StateDir) -> Vec<Problem> {
     let Ok(conn) = store::open(&state_dir.db()) else {
         return Vec::new();
     };
-    prw_sessions::view::sheet(state_dir, &conn)
+    prw_sessions::view::View::of(state_dir, &conn)
+        .sheet()
         .unwrap_or_default()
         .iter()
         .filter(|one| one["rogue"] == true)
@@ -114,7 +115,7 @@ pub fn waits(state_dir: &StateDir) -> Vec<Problem> {
         return Vec::new();
     };
     let now = clock::now();
-    prw_sessions::record::live(&conn)
+    prw_sessions::record::Record::live(&conn)
         .unwrap_or_default()
         .iter()
         .filter(|one| {

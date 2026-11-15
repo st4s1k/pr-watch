@@ -8,67 +8,74 @@ use std::process::Command;
 use prw_core::{keep, store::Connection};
 use serde_json::Value;
 
-use crate::record;
-use crate::tell;
-use crate::yours::OpenPr;
+use crate::record::Record;
+use crate::tell::Tell;
+use crate::yours::{OpenPr, Yours};
 
-/// Whether the checkout in `folder` has the commit `sha` in its history.
-#[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn has(folder: &str, sha: &str) -> bool {
-    Command::new("git")
-        .args(["-C", folder, "merge-base", "--is-ancestor", sha, "HEAD"])
-        .output()
-        .is_ok_and(|run| run.status.success())
+/// The Claude `session` in `folder`, a checkout of a PR's branch.
+pub struct Pulled<'a> {
+    pub folder: &'a str,
+    pub session: &'a str,
 }
 
-#[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn branch(folder: &str) -> String {
-    Command::new("git")
-        .args(["-C", folder, "symbolic-ref", "--short", "-q", "HEAD"])
-        .output()
-        .map(|run| String::from_utf8_lossy(&run.stdout).trim().to_string())
-        .unwrap_or_default()
-}
-
-/// The note for the Claude `session` in `folder` (a checkout of a PR's branch), or "": said once per push to each
-/// session.
-pub fn note(conn: &mut Connection, prs: &[OpenPr], (folder, session): (&str, &str)) -> String {
-    let branch = branch(folder);
-    let Some(pr) = prs
-        .iter()
-        .find(|pr| pr.mine && !branch.is_empty() && pr.branch == branch)
-    else {
-        return String::new();
-    };
-    let pushed: Value = keep::note_get(conn, "pushed", &pr.key)
-        .ok()
-        .flatten()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    let (sha, own) = (
-        pushed["sha"].as_str().unwrap_or(""),
-        pushed["own"].as_str().unwrap_or(""),
-    );
-    // the holder's id, and the Claude id the hook gives for it
-    let holder = record::get(conn, own).ok().flatten();
-    let is_holder = own == session || holder.is_some_and(|one| one.claude == session);
-    let told = format!("pulled:{session}:{}@{sha}", pr.key);
-    if own.is_empty()
-        || is_holder
-        || sha.is_empty()
-        || sha != pr.head
-        || tell::stopped(conn, &pr.key, session)
-        || has(folder, sha)
-        || keep::serve_get(conn, &told).ok().flatten().is_some()
-        || keep::serve_put(conn, &told, "1").is_err()
-    {
-        return String::new();
+impl Pulled<'_> {
+    /// Whether the checkout in `folder` has the commit `sha` in its history.
+    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    fn has(&self, sha: &str) -> bool {
+        Command::new("git")
+            .args([
+                "-C",
+                self.folder,
+                "merge-base",
+                "--is-ancestor",
+                sha,
+                "HEAD",
+            ])
+            .output()
+            .is_ok_and(|run| run.status.success())
     }
-    format!(
-        "PR Watch pushed {} on {}: pull before you work. Its own session folded the fixes of {} #{} into the PR's commit, so your copy is behind.\n",
-        &sha[..sha.len().min(7)],
-        branch,
-        pr.repo,
-        pr.number
-    )
+
+    /// The note for the Claude `session` in `folder` (a checkout of a PR's branch), or "": said once per push to each
+    /// session.
+    pub fn note(&self, conn: &mut Connection, prs: &[OpenPr]) -> String {
+        let session = self.session;
+        let branch = Yours::git(self.folder, &["symbolic-ref", "--short", "-q", "HEAD"]);
+        let Some(pr) = prs
+            .iter()
+            .find(|pr| pr.mine && !branch.is_empty() && pr.branch == branch)
+        else {
+            return String::new();
+        };
+        let pushed: Value = keep::note_get(conn, "pushed", &pr.key)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let (sha, own) = (
+            pushed["sha"].as_str().unwrap_or(""),
+            pushed["own"].as_str().unwrap_or(""),
+        );
+        // the holder's id, and the Claude id the hook gives for it
+        let holder = Record::get(conn, own).ok().flatten();
+        let is_holder = own == session || holder.is_some_and(|one| one.claude == session);
+        let told = format!("pulled:{session}:{}@{sha}", pr.key);
+        if own.is_empty()
+            || is_holder
+            || sha.is_empty()
+            || sha != pr.head
+            || Tell::of(session, &pr.key).stopped(conn)
+            || self.has(sha)
+            || keep::serve_get(conn, &told).ok().flatten().is_some()
+            || keep::serve_put(conn, &told, "1").is_err()
+        {
+            return String::new();
+        }
+        format!(
+            "PR Watch pushed {} on {}: pull before you work. Its own session folded the fixes of {} #{} into the PR's commit, so your copy is behind.\n",
+            &sha[..sha.len().min(7)],
+            branch,
+            pr.repo,
+            pr.number
+        )
+    }
 }

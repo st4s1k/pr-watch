@@ -1,4 +1,4 @@
-//! Your session that holds a PR (`prw_sessions::owner::holder`) is told what waits on it, each item once by its own id,
+//! Your session that holds a PR (`Owner::holder`) is told what waits on it, each item once by its own id,
 //! with the words to answer. An item told and not answered (`prw ack` or `prw settled`) in 10 minutes lets the
 //! fix session take the PR, never while your session waits at a prompt: it cannot answer before you do. Under a claim
 //! on the ticket the session is told the same, and the fix session never takes the PR: the message says nothing of it.

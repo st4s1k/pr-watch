@@ -15,7 +15,7 @@ use prw_pr::moves::{Moves, WHAT};
 use prw_pr::request::PullRequest;
 use serde_json::json;
 
-use crate::tell;
+use crate::tell::Tell;
 use prw_pr::items::ItemRow;
 
 /// The note of the finding a change is the fix of (key: `<pr>/<h-id>`).
@@ -92,12 +92,12 @@ impl Hand {
         if let Some(to) = pr.takes(&picture) {
             pr.enter(ctx, to, Who::App, "a change was handed")?;
         }
-        if let Some(session) = tell::holder(ctx.conn, &key) {
+        if let Some(session) = Tell::holder(ctx.conn, &key) {
             let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));
             let why = why.as_deref().filter(|why| !why.is_empty());
             let why = why.map_or(String::new(), |why| format!(" ({why})"));
             let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, then run `prw settled <repo> <pr> {id} fixed` (staged), or `no-code` when nothing is staged.");
-            let _ = tell::send(state_dir, &session, &text);
+            let _ = Tell::send(state_dir, &session, &text);
         }
         let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));
         Ok(format!("{key}: {id} handed to the fix session{with}\n"))

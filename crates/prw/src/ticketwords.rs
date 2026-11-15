@@ -5,7 +5,7 @@
 use prw_core::action::{Parsed, Ticket};
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, store};
-use prw_sessions::record;
+use prw_sessions::record::Record;
 use prw_tickets::{Asked, Restart};
 
 use crate::app::App;
@@ -129,7 +129,7 @@ impl TicketWords<'_> {
             Ticket::NeededDone { key, id } => {
                 // the ticket of the session that runs it speaks for its story
                 let own = || {
-                    let kept = record::get(&conn, &me).ok().flatten();
+                    let kept = Record::get(&conn, &me).ok().flatten();
                     kept.map(|own| own.key).unwrap_or_default()
                 };
                 let key = key.map_or_else(own, String::from);

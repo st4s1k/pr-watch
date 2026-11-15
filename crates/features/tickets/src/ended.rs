@@ -13,8 +13,8 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
 use prw_errors::Report;
-use prw_sessions::end;
-use prw_sessions::record::{self, Record};
+use prw_sessions::end::End;
+use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
 use crate::auto::Auto;
@@ -67,7 +67,7 @@ impl Ended<'_> {
         }
         ticket
             .last_session(conn)
-            .filter(|one| one.state == "ended" && !record::done_since(conn, one).unwrap_or(true))
+            .filter(|one| one.state == "ended" && !one.done_since(conn).unwrap_or(true))
             .filter(|_| !self.over(conn, key))
     }
 
@@ -87,7 +87,7 @@ impl Ended<'_> {
         if let Some(line) = Ticket::of(conn, key).on_it(self.state_dir, conn)? {
             return Err(Error::Refused(line));
         }
-        record::set_restarted(conn, &session.id, false)?;
+        Record::set_restarted(conn, &session.id, false)?;
         session.go_on(self.state_dir, GO_ON)?;
         Ok(format!("{key}: resumed, session {} goes on", session.id))
     }
@@ -97,7 +97,7 @@ impl Ended<'_> {
     /// clears.
     pub fn follow(&self, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
         let state_dir = self.state_dir;
-        let _ = end::reap(conn, state_dir);
+        let _ = End::of(state_dir).reap(conn);
         let auto = Auto { state_dir };
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
@@ -122,7 +122,7 @@ impl Ended<'_> {
     }
 
     fn again(&self, conn: &mut Connection, key: &str, session: &Record, now: i64) -> String {
-        let said = record::set_restarted(conn, &session.id, true)
+        let said = Record::set_restarted(conn, &session.id, true)
             .and_then(|()| session.go_on(self.state_dir, GO_ON))
             .map_or_else(
                 |why| format!("{key}: its session ended; starting it again failed: {why}"),

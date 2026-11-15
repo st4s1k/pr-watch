@@ -13,7 +13,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::checkout;
-use prw_sessions::owner;
+use prw_sessions::owner::Owner;
 
 use crate::act::Act;
 use crate::autofix::Wait;
@@ -65,7 +65,7 @@ impl Press {
         if open.is_empty() {
             return (false, format!("{toast}: no open findings to send"));
         }
-        let Some(session) = tell::holder(ctx.conn, &key) else {
+        let Some(session) = tell::Tell::holder(ctx.conn, &key) else {
             let on = if picture.ticket.is_empty() {
                 &picture.branch
             } else {
@@ -73,7 +73,7 @@ impl Press {
             };
             return (false, format!("{toast}: no Claude session on {on} to tell"));
         };
-        if tell::stopped(ctx.conn, &key, &session.id) {
+        if tell::Tell::of(&session.id, &key).stopped(ctx.conn) {
             return (
                 false,
                 format!(
@@ -91,9 +91,9 @@ impl Press {
                 .map(String::as_str),
         );
         let ids = open.ids();
-        match tell::send(state_dir, &session, &text) {
+        match tell::Tell::send(state_dir, &session, &text) {
             Ok(()) => {
-                let _ = tell::heard(ctx.conn, (&session.id, &key), &open.heard(), ctx.now);
+                let _ = tell::Tell::of(&session.id, &key).heard(ctx.conn, &open.heard(), ctx.now);
                 (
                     true,
                     format!(
@@ -178,7 +178,7 @@ impl Press {
         if let Err(why) = checkout::press(ctx, state_dir, &pr_key, how) {
             return (false, format!("{toast}: {}", why.line));
         }
-        let held = owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch));
+        let held = Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir);
         let (checkout::Press::Keep, None) = (how, &held) else {
             let done = match how {
                 checkout::Press::Keep => format!("{toast}: changes kept"),
@@ -308,9 +308,9 @@ impl Press {
         }
         let name = if name.is_empty() { session } else { name };
         let done = if stop {
-            tell::stop(ctx.conn, &key, session)
+            tell::Tell::of(session, &key).stop(ctx.conn)
         } else {
-            tell::again(ctx.conn, &key, session)
+            tell::Tell::of(session, &key).again(ctx.conn)
         };
         match done {
             Ok(()) if stop => (

@@ -17,9 +17,9 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::request::PullRequest;
 use prw_pr::rerun::Rerun;
-use prw_sessions::launch::{self, Started};
+use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
-use prw_sessions::owner;
+use prw_sessions::owner::Owner;
 
 use crate::Error;
 
@@ -215,11 +215,9 @@ pub fn sessions(ctx: &mut Ctx) -> Result<(), Failure> {
             continue;
         };
         let picture = ctx.picture(&key)?;
-        if let Some(claim) = owner::held(
-            ctx.conn,
-            ctx.state_dir,
-            (&key, &picture.ticket, &picture.branch),
-        ) {
+        if let Some(claim) =
+            Owner::of(&key, &picture.ticket, &picture.branch).held(ctx.conn, ctx.state_dir)
+        {
             log::action(&format!("{key}: left alone: {claim}"));
             continue;
         }
@@ -245,7 +243,7 @@ fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, Error> {
         input: &text,
         short: false,
     };
-    match launch::start(ctx.state_dir, &job)? {
+    match Launcher::of(ctx.state_dir).start(&job)? {
         Started::Started(id) => Ok(format!("the check session {id} started")),
         Started::Has(id) => Ok(format!("{id} holds it already")),
     }

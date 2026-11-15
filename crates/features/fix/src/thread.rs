@@ -12,8 +12,8 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep};
-use prw_sessions::owner;
-use prw_sessions::record::{self, Record};
+use prw_sessions::owner::Owner;
+use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
 use crate::autofix::Wait;
@@ -21,7 +21,7 @@ use crate::holder::Held;
 use crate::items::SAID_AT;
 use crate::message::OPEN;
 use crate::nudge::Nudge;
-use crate::tell::{self, TOLD, TOLD_AT};
+use crate::tell::{Tell, TOLD, TOLD_AT};
 use crate::Error;
 
 /// Seconds a session has to answer what it was told before the card calls it stuck.
@@ -64,7 +64,7 @@ impl<'a> Told<'a> {
                 })
                 .unwrap_or_default(),
             at: get(TOLD_AT).and_then(|at| at.parse().ok()),
-            stopped: tell::stopped(conn, key, &session.id),
+            stopped: Tell::of(&session.id, key).stopped(conn),
         }
     }
 }
@@ -221,7 +221,7 @@ impl Lines {
     ) -> Result<Value, Error> {
         let repo = card["repo"].as_str().unwrap_or_default();
         let key = PrKey::new(repo, card["number"].as_u64().unwrap_or(0)).to_string();
-        let session = tell::holder(conn, &key);
+        let session = Tell::holder(conn, &key);
         let told = session.as_ref().map(|one| Told::of(conn, &key, one));
         let auto = Wait::on(conn, state_dir, &key)?;
         let state = match (&told, auto) {
@@ -254,7 +254,7 @@ impl Lines {
             })
             .and_then(|()| {
                 let branch = card["branch"].as_str().unwrap_or_default();
-                owner::session(conn, state_dir, (&key, ticket, branch))
+                Owner::of(&key, ticket, branch).session(conn, state_dir)
             });
         let mut owners: BTreeMap<String, Value> = work
             .iter()
@@ -309,7 +309,7 @@ impl Lines {
         now: i64,
         status: &mut Value,
     ) -> Result<(), Error> {
-        let live = record::live(conn)?;
+        let live = Record::live(conn)?;
         for card in status["myPrs"].as_array_mut().into_iter().flatten() {
             card["thread"] = Self::thread(conn, state_dir, now, &live, card)?;
         }

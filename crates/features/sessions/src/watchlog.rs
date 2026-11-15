@@ -5,6 +5,7 @@ use prw_core::store::Connection;
 use prw_core::{clock, door, keep};
 
 use crate::record::Record;
+use crate::Session;
 use serde::{Deserialize, Serialize};
 
 const NOTE: &str = "watchlog";
@@ -56,7 +57,7 @@ impl Entry {
             .then(|| door::read(conn, "step", &session.key).ok().flatten())
             .flatten()
             .map_or_else(|| session.kind.word().to_string(), |kept| kept.state);
-        let state = crate::state_word(&session.state);
+        let state = Session::state_word(&session.state);
         Entry::new(now, &state, silent / 60, &step, note)
     }
 
@@ -77,11 +78,11 @@ impl Entry {
         let note = match (self.note.is_empty(), self.count) {
             (false, _) => self.note.clone(),
             (true, 0 | 1) => "ok".into(),
-            (true, count) => format!("ok ×{count} since {}", hour(self.from)),
+            (true, count) => format!("ok ×{count} since {}", Entry::hour(self.from)),
         };
         let silent = format!("silent {} min", self.silent);
         [
-            hour(self.at),
+            Entry::hour(self.at),
             self.state.clone(),
             silent,
             self.step.clone(),
@@ -92,11 +93,11 @@ impl Entry {
         .collect::<Vec<_>>()
         .join(" · ")
     }
-}
 
-fn hour(at: i64) -> String {
-    let minutes = clock::local_minutes(at);
-    format!("{:02}:{:02}", minutes / 60, minutes % 60)
+    fn hour(at: i64) -> String {
+        let minutes = clock::local_minutes(at);
+        format!("{:02}:{:02}", minutes / 60, minutes % 60)
+    }
 }
 
 /// A session's log: its lines, oldest first.

@@ -19,7 +19,7 @@ fn equal_lines_fold_to_ok_times_n() {
     let shown = WatchLog::read(&conn, "s").lines();
     assert_eq!(shown.len(), 1, "{shown:?}");
     assert!(
-        shown[0].ends_with(&format!("ok ×4 since {}", hour(0))),
+        shown[0].ends_with(&format!("ok ×4 since {}", Entry::hour(0))),
         "{shown:?}"
     );
     assert!(
@@ -39,7 +39,10 @@ fn a_move_is_its_own_line_and_the_next_ok_starts_again() {
     assert_eq!(log.lines().len(), 3);
     assert_eq!(
         log.newest().unwrap(),
-        format!("{} · working · silent 0 min · build · ok", hour(1200))
+        format!(
+            "{} · working · silent 0 min · build · ok",
+            Entry::hour(1200)
+        )
     );
     drop(std::fs::remove_dir_all(dir));
 }

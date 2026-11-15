@@ -9,7 +9,7 @@ use prw_core::claimed;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_sessions::record;
+use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
 use crate::claims::{self, Yours};
@@ -35,7 +35,7 @@ impl Button<'_> {
     /// teammate's PR that names it is no work on the ticket.
     pub fn no_session(&self) -> bool {
         let key = self.key;
-        record::all(self.conn).is_ok_and(|all| {
+        Record::all(self.conn).is_ok_and(|all| {
             all.iter().all(|one| {
                 one.key != key || !matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine)
             })

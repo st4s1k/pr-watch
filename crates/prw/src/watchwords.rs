@@ -48,7 +48,7 @@ impl WatchWords<'_> {
     /// A judge looks at the one session it was woken for (its key), nobody else's.
     fn judges(&self, id: &str) -> Result<(), Failure> {
         let caller = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default();
-        let judge = prw_sessions::record::get(&self.conn, &caller)
+        let judge = prw_sessions::record::Record::get(&self.conn, &caller)
             .ok()
             .flatten();
         match judge {
@@ -85,7 +85,7 @@ impl WatchWords<'_> {
             WatchMove::Resume => match self.judge().resume(id, now).map_err(usage)? {
                 Resumed::Again => Ok(format!("{id}: closed, started again\n")),
                 Resumed::YourCall => {
-                    let session = prw_sessions::record::get(&self.conn, id)
+                    let session = prw_sessions::record::Record::get(&self.conn, id)
                         .map_err(usage)?
                         .ok_or_else(|| usage(format!("no session {id} is kept")))?;
                     let line = format!("{id} was stuck again after a restart: your call");

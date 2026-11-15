@@ -5,7 +5,7 @@ use prw_core::session::Kind;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_sessions::record;
+use prw_sessions::record::Record;
 
 /// The PR the words are said on.
 pub struct Taken<'a>(pub &'a PrKey);
@@ -32,7 +32,7 @@ impl Taken<'_> {
     fn by_the_fix_session(&self, ctx: &Ctx) -> bool {
         std::env::var("PR_WATCH_BACKGROUND")
             .ok()
-            .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
+            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
             .is_some_and(|one| one.kind == Kind::Fix)
     }
 }

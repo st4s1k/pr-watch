@@ -123,7 +123,7 @@ impl ChatWords<'_> {
                 .open()
                 .ok()
                 .and_then(|conn| {
-                    prw_sessions::record::get(&conn, &Self::session())
+                    prw_sessions::record::Record::get(&conn, &Self::session())
                         .ok()
                         .flatten()
                 })

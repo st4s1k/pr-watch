@@ -15,9 +15,10 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log, paths};
 use prw_pr::waits::Mark;
+use prw_sessions::launch::Launcher;
 use prw_sessions::options::Job;
-use prw_sessions::record::{self, Record};
-use prw_sessions::{end, launch};
+use prw_sessions::record::Record;
+use prw_sessions::{end::End, launch};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
@@ -68,7 +69,7 @@ fn keep_it(conn: &mut Connection, unit: &str, now: &Kept) {
 
 /// The live part sessions: `(ticket, repo, record)`.
 fn live_parts(conn: &Connection) -> Vec<(String, String, Record)> {
-    record::live(conn)
+    Record::live(conn)
         .unwrap_or_default()
         .into_iter()
         .filter(|one| one.kind == Kind::Build)
@@ -133,7 +134,7 @@ fn end_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
         if why.is_empty() {
             continue;
         }
-        if end::close(conn, state_dir, &session).is_ok() {
+        if End::of(state_dir).close(conn, &session).is_ok() {
             let mut now = kept(conn, &session.key).unwrap_or_default();
             now.ended = why.clone();
             keep_it(conn, &session.key, &now);
@@ -185,7 +186,7 @@ fn begin_one(
         input: &input,
         short: false,
     };
-    match launch::start(state_dir, &job) {
+    match Launcher::of(state_dir).start(&job) {
         Ok(launch::Started::Started(id)) => {
             keep_it(
                 conn,

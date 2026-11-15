@@ -10,7 +10,7 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_sessions::owner;
+use prw_sessions::owner::Owner;
 
 use crate::rebase::By;
 use crate::told::Told;
@@ -22,7 +22,7 @@ pub(crate) fn run(round: &mut Round) {
     let state_dir = round.state_dir;
     let ctx = &mut Ctx::of(round);
     // a fix session that has ended is known as ended before its PR is looked at
-    let _ = prw_sessions::end::reap(ctx.conn, state_dir);
+    let _ = prw_sessions::end::End::of(state_dir).reap(ctx.conn);
     if let Err(why) = each(ctx, state_dir) {
         log::action(&format!("rebase: {}", why.line));
     }
@@ -41,7 +41,7 @@ fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullReques
         return Ok(None);
     }
     let picture = ctx.picture(key)?;
-    let held = prw_sessions::record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
+    let held = prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
     if !picture.mine
         || !picture.behind_main
         || picture.conflicts
@@ -60,7 +60,7 @@ fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullReques
 fn move_off_merged(ctx: &mut Ctx, state_dir: &StateDir, pr: &PullRequest) -> Result<bool, Failure> {
     let key = pr.key();
     let picture = ctx.picture(key)?;
-    let held = prw_sessions::record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
+    let held = prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
     let (repo, git, pr_key) = rebase::tools(state_dir, key)?;
     if !picture.mine
         || held.is_some()
@@ -100,11 +100,9 @@ fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let (behind, conflict) = (pr.is_rebasing(), pr.is_solving_conflict());
         if behind || conflict {
             let picture = ctx.picture(&key)?;
-            if let Some(claim) = owner::held(
-                ctx.conn,
-                state_dir,
-                (&key, &picture.ticket, &picture.branch),
-            ) {
+            if let Some(claim) =
+                Owner::of(&key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir)
+            {
                 // your hold is no refusal of PR Watch's: Health does not list it
                 Refused::clear(ctx.conn, &key);
                 let told = conflict

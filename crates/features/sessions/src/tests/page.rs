@@ -19,7 +19,7 @@ fn record(id: &str, kind: Kind, key: &str, pr: &str, folder: &str) -> Record {
 fn a_restarted_session_row_shows_its_latest_start() {
     let mut review = record("review-refunds-138", Kind::Review, "", "refunds#138", "");
     review.began = 1_200_000;
-    let row = of_record(&review, true);
+    let row = Page::of_record(&review, true);
     assert_eq!(row["startedAt"], clock::stamp(1_200_000), "{row}");
 }
 
@@ -27,7 +27,7 @@ fn a_restarted_session_row_shows_its_latest_start() {
 fn a_plan_row_names_its_repo_from_its_folder_and_has_both_links() {
     let folder = "/h/.pr-watch/checkouts/tickets/refunds-ABC-8209";
     let plan = record("plan-ABC-8209-refunds", Kind::Plan, "ABC-8209", "", folder);
-    let row = of_record(&plan, true);
+    let row = Page::of_record(&plan, true);
     assert_eq!(
         (
             row["repo"].as_str(),
@@ -40,7 +40,7 @@ fn a_plan_row_names_its_repo_from_its_folder_and_has_both_links() {
     assert_eq!(row["job"], "plan session");
     assert_eq!(row["can"]["term"], true, "{row}");
     assert_eq!(row["can"]["export"], true, "{row}");
-    let ended = of_record(&plan, false);
+    let ended = Page::of_record(&plan, false);
     assert_eq!(ended["can"]["term"], false, "an ended one opens no window");
     assert_eq!(ended["can"]["export"], true, "{ended}");
 }
@@ -49,7 +49,7 @@ fn a_plan_row_names_its_repo_from_its_folder_and_has_both_links() {
 fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
     let folder = "/h/.pr-watch/checkouts/tickets/refunds-ABC-8208";
     let build = record("plan-ABC-8208", Kind::Build, "ABC-8208", "", folder);
-    assert_eq!(of_record(&build, true)["repo"], "refunds");
+    assert_eq!(Page::of_record(&build, true)["repo"], "refunds");
     let part = record(
         "build-ABC-8208-orders",
         Kind::Build,
@@ -58,7 +58,7 @@ fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
         folder,
     );
     assert_eq!(
-        of_record(&part, true)["repo"],
+        Page::of_record(&part, true)["repo"],
         "orders",
         "a part names its repo"
     );
@@ -67,13 +67,13 @@ fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
 #[test]
 fn a_row_with_no_repo_to_find_stays_without_one_and_a_chat_gets_no_links() {
     let plan = record("plan-API-8104", Kind::Plan, "API-8104", "", "");
-    let row = of_record(&plan, true);
+    let row = Page::of_record(&plan, true);
     assert_eq!(
         (&row["repo"], row["can"]["term"].as_bool()),
         (&Value::Null, Some(true))
     );
     let chat = record("chat-1", Kind::Chat, "", "", "");
-    let row = of_record(&chat, true);
+    let row = Page::of_record(&chat, true);
     assert_eq!(
         (row["can"]["term"].as_bool(), row["can"]["export"].as_bool()),
         (Some(false), Some(false))

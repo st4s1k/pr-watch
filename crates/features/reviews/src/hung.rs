@@ -10,7 +10,7 @@ use prw_core::table::Who;
 use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
-use prw_sessions::{end, record};
+use prw_sessions::{end::End, record::Record};
 
 use crate::act::Act;
 use crate::claim::Claim;
@@ -38,7 +38,7 @@ impl Hung {
             };
             let idle = ReviewPass::of(&key)
                 .session(ctx)?
-                .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
+                .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
                 .is_some_and(|session| session.state == "idle")
                 && !Goon::new(ctx, state_dir).holds(&key);
             let late = uncounted::awake(kept.since, ctx.now) >= seconds;
@@ -105,10 +105,12 @@ impl Hung {
     fn end_session(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
         let session = ReviewPass::of(key)
             .session(ctx)?
-            .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
+            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
             .filter(|session| session.state != "ended");
         if let Some(session) = session {
-            end::close(ctx.conn, state_dir, &session).map_err(usage)?;
+            End::of(state_dir)
+                .close(ctx.conn, &session)
+                .map_err(usage)?;
             // a later pass is a new session: it takes the PR at once, not after the claim goes stale
             for held in Claim::of_session(ctx.conn, &session.id)? {
                 Claim::release(ctx.conn, &held, &session.id)?;

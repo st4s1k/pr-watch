@@ -14,12 +14,13 @@ use prw_pr::engine::{OWNER_BEAT, PASS};
 use prw_usage::units;
 
 use crate::judge::Judge;
-use crate::keepgoing::{self, Nudges};
+use crate::keepgoing::Nudges;
 use crate::owed::Owed;
-use crate::record::{self, Record};
+use crate::record::Record;
 use crate::signs::{self, Seen, Sign};
+use crate::tail::Call;
 use crate::watchlog::{Entry, WatchLog};
-use crate::{end, tail, tell};
+use crate::{end::End, tell::Tell};
 
 /// How often the watch looks.
 const EVERY: i64 = 60;
@@ -86,50 +87,6 @@ pub enum Act {
     CloseJudge(Record),
 }
 
-/// The latest change of the transcript file, in seconds; 0 when it is not there.
-fn changed(path: Option<&std::path::PathBuf>) -> i64 {
-    path.and_then(|path| std::fs::metadata(path).ok())
-        .and_then(|meta| meta.modified().ok())
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
-}
-
-/// The latest the session showed any sign of life.
-fn beat(session: &Record, transcript: i64) -> i64 {
-    [
-        session.event_at,
-        session.tool_at,
-        session.line.at,
-        session.began,
-        transcript,
-    ]
-    .into_iter()
-    .max()
-    .unwrap_or_default()
-}
-
-/// A mark of a run that waits for the Mac under the session's folder or ticket.
-fn waits_for_the_mac(marks: &[macwait::Mark], session: &Record) -> bool {
-    marks.iter().any(|mark| {
-        (!session.folder.is_empty() && mark.folder.starts_with(&session.folder))
-            || (!session.key.is_empty() && mark.key.as_deref() == Some(session.key.as_str()))
-    })
-}
-
-/// What a sign's message says: the open items, or for a review that is done, that it may stop.
-fn message(sign: Sign, items: &str) -> String {
-    match sign {
-        Sign::DoneStillRunning => {
-            "Your pass is over. Stop here unless you are asked something.".into()
-        }
-        Sign::Silent
-        | Sign::RefusedThenStopped
-        | Sign::RefusalRun
-        | Sign::Question
-        | Sign::Looping => keepgoing::message(items),
-    }
-}
-
 /// The watch's turn: the connection it reads and writes and the state folder.
 pub struct Pulse<'a> {
     conn: &'a mut Connection,
@@ -168,8 +125,7 @@ impl<'a> Pulse<'a> {
     /// waits (`prw now --waits`), its ticket's question is asked, its step waits for someone else, or its PR has no item
     /// and no comment left for a fix session.
     fn open_items(&self, session: &Record) -> Option<String> {
-        if !session.line.waits.is_empty() || record::done_since(self.conn, session).unwrap_or(false)
-        {
+        if !session.line.waits.is_empty() || session.done_since(self.conn).unwrap_or(false) {
             return None;
         }
         match session.kind {
@@ -187,7 +143,7 @@ impl<'a> Pulse<'a> {
                     .flatten()
                     .is_some_and(|kept| kept.state == "asked");
                 let step = door::read(self.conn, "step", &session.key).ok().flatten()?;
-                keepgoing::ticket_items(&step.state)
+                Nudges::ticket_items(&step.state)
                     .filter(|_| !asked)
                     .map(String::from)
             }
@@ -222,7 +178,7 @@ impl<'a> Pulse<'a> {
 
     /// What the watch does now, for the live sessions at `now`.
     pub fn look(&self, now: i64) -> Vec<Act> {
-        let live = record::live(self.conn).unwrap_or_default();
+        let live = Record::live(self.conn).unwrap_or_default();
         let logs = units::all_logs();
         let marks = Macwait::new(self.state_dir).live();
         let mut acts = Vec::new();
@@ -238,7 +194,7 @@ impl<'a> Pulse<'a> {
         // every Working session silent at once is the Mac or the network: the watch only waits
         let seen_at = |session: &Record| {
             let transcript = units::log_in(&logs, &session.claude);
-            uncounted::awake(beat(session, changed(transcript)), now)
+            uncounted::awake(Pulse::beat(session, Pulse::changed(transcript)), now)
         };
         let working: Vec<&&Record> = watched
             .iter()
@@ -250,9 +206,9 @@ impl<'a> Pulse<'a> {
                 .all(|session| seen_at(session) > signs::SILENT);
         for session in watched {
             let transcript = units::log_in(&logs, &session.claude);
-            let latest = beat(session, changed(transcript));
+            let latest = Pulse::beat(session, Pulse::changed(transcript));
             let silent = uncounted::awake(latest, now);
-            let calls = transcript.map_or_else(Vec::new, |path| tail::calls(path, CALLS));
+            let calls = transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS));
             let items = self.open_items(session);
             let seen = Seen {
                 session,
@@ -274,17 +230,13 @@ impl<'a> Pulse<'a> {
                 let entry = Entry::of_session(self.conn, session, silent, now, "");
                 acts.push(Act::Log(session.id.clone(), entry));
             }
-            let skip: &[Sign] = if all_silent || waits_for_the_mac(&marks, session) {
+            let skip: &[Sign] = if all_silent || Pulse::waits_for_the_mac(&marks, session) {
                 &[Sign::Silent]
             } else {
                 &[]
             };
             let waits_on_you = matches!(session.state.as_str(), "starting" | "waits_for_approval");
-            let sign = if waits_on_you {
-                None
-            } else {
-                signs::of(&seen, skip)
-            };
+            let sign = if waits_on_you { None } else { seen.sign(skip) };
             acts.extend(self.decide(session, sign, items, now));
         }
         acts
@@ -320,10 +272,11 @@ impl<'a> Pulse<'a> {
                 if sent > 0 && now - sent < LOOK_AFTER {
                     return Some(Act::Count(session.clone(), sign, sent));
                 }
-                if count >= keepgoing::LIMIT {
+                if count >= crate::keepgoing::LIMIT {
                     return Some(Act::Count(session.clone(), sign, now));
                 }
-                if session.kind != Kind::Watch && tell::stopped(self.conn, &session.pr, &session.id)
+                if session.kind != Kind::Watch
+                    && Tell::of(&session.id, &session.pr).stopped(self.conn)
                 {
                     return None;
                 }
@@ -357,7 +310,7 @@ impl<'a> Pulse<'a> {
                 },
             ),
             Act::Nudge(session, sign, items) => {
-                match tell::send(self.state_dir, &session, &message(sign, &items)) {
+                match Tell::send(self.state_dir, &session, &Pulse::message(sign, &items)) {
                     Ok(()) => {
                         let why = format!("told: {}", sign.says());
                         log::action(&format!("{}: {why}", session.id));
@@ -405,7 +358,7 @@ impl<'a> Pulse<'a> {
                 self.put_told(&session, told);
             }
             Act::CloseJudge(session) => {
-                let _ = end::close(self.conn, self.state_dir, &session);
+                let _ = End::of(self.state_dir).close(self.conn, &session);
             }
         }
     }
@@ -426,6 +379,50 @@ impl<'a> Pulse<'a> {
         uncounted::tick();
         for act in self.look(now) {
             self.do_act(act, now);
+        }
+    }
+
+    /// The latest change of the transcript file, in seconds; 0 when it is not there.
+    fn changed(path: Option<&std::path::PathBuf>) -> i64 {
+        path.and_then(|path| std::fs::metadata(path).ok())
+            .and_then(|meta| meta.modified().ok())
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
+    }
+
+    /// The latest the session showed any sign of life.
+    fn beat(session: &Record, transcript: i64) -> i64 {
+        [
+            session.event_at,
+            session.tool_at,
+            session.line.at,
+            session.began,
+            transcript,
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or_default()
+    }
+
+    /// A mark of a run that waits for the Mac under the session's folder or ticket.
+    fn waits_for_the_mac(marks: &[macwait::Mark], session: &Record) -> bool {
+        marks.iter().any(|mark| {
+            (!session.folder.is_empty() && mark.folder.starts_with(&session.folder))
+                || (!session.key.is_empty() && mark.key.as_deref() == Some(session.key.as_str()))
+        })
+    }
+
+    /// What a sign's message says: the open items, or for a review that is done, that it may stop.
+    fn message(sign: Sign, items: &str) -> String {
+        match sign {
+            Sign::DoneStillRunning => {
+                "Your pass is over. Stop here unless you are asked something.".into()
+            }
+            Sign::Silent
+            | Sign::RefusedThenStopped
+            | Sign::RefusalRun
+            | Sign::Question
+            | Sign::Looping => Nudges::message(items),
         }
     }
 }

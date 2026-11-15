@@ -6,7 +6,7 @@ use axum::{Json, Router};
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::{clock, store};
-use prw_sessions::mine;
+use prw_sessions::mine::Mine;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -19,7 +19,8 @@ impl UsagePress {
         let dir = app.shared.state_dir.clone();
         let answer = tokio::task::spawn_blocking(move || {
             let mut conn = store::open(&dir.db()).map_err(|why| why.to_string())?;
-            let passes = prw_sessions::usage::passes(&conn).map_err(|why| why.line)?;
+            let passes =
+                prw_sessions::usage::SessionUsage::passes(&conn).map_err(|why| why.line)?;
             prw_usage::answer::answer(&mut conn, &dir, clock::now(), &passes)
                 .map_err(|why| why.line)
         })
@@ -58,7 +59,7 @@ impl UsagePress {
             Ok(folder) => folder,
             Err(why) => return refuse(409, why.to_string()),
         };
-        match mine::open(&shared.state_dir, &pr, &folder, &prompt) {
+        match Mine::of(&shared.state_dir, &folder, &prompt).open(&pr) {
             Ok(_) => (
                 200,
                 json!({"ok": true, "message": format!("Your session on {} is open", pr.shown())}),

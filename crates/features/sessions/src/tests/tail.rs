@@ -25,7 +25,7 @@ fn the_last_calls_come_with_their_results_and_a_refusal_is_told_from_an_error() 
         made("d", "pwd"),
     ]
     .join("\n");
-    let last = calls_in(&text, 3);
+    let last = Call::calls_in(&text, 3);
     assert_eq!(last.len(), 3);
     assert_eq!((last[0].error, last[0].refused), (true, false));
     assert_eq!((last[1].error, last[1].refused), (true, true));
@@ -40,5 +40,5 @@ fn a_cut_first_line_is_skipped() {
         made("a", "ls"),
         came("a", "x", false)
     );
-    assert_eq!(calls_in(&text, 20).len(), 1);
+    assert_eq!(Call::calls_in(&text, 20).len(), 1);
 }

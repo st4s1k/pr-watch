@@ -145,7 +145,7 @@ fn first(
     }
     // a PR you opened yourself asks nobody: only the PR of a ticket PR Watch's session worked on
     if picture.ticket.is_empty()
-        || prw_sessions::record::of_ticket(ctx.conn, &picture.ticket)
+        || prw_sessions::record::Record::of_ticket(ctx.conn, &picture.ticket)
             .map_err(prw_core::wire::usage)?
             .is_none()
     {

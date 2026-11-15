@@ -4,7 +4,8 @@
 use crate::Error;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_sessions::{end, launch, record};
+use prw_sessions::launch::Launcher;
+use prw_sessions::{end::End, record::Record};
 
 use crate::ticket::Ticket;
 use crate::words::Words;
@@ -22,10 +23,12 @@ fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<
     match how {
         Restart::Now => {
             let mut conn = prw_core::store::open(&state_dir.db())?;
-            let session = record::get(&conn, id)?
+            let session = Record::get(&conn, id)?
                 .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
-            end::close(&mut conn, state_dir, &session)?;
-            launch::resume_with(state_dir, id, text).map_err(Error::from)
+            End::of(state_dir).close(&mut conn, &session)?;
+            Launcher::of(state_dir)
+                .resume_with(id, text)
+                .map_err(Error::from)
         }
         Restart::Detached => {
             let mut command = std::process::Command::new(std::env::current_exe()?);
@@ -63,7 +66,7 @@ pub fn move_repo(
         folder: folder.clone(),
     }
     .keep(conn, key)?;
-    record::retarget(conn, &session.id, session.kind, &folder)?;
+    Record::retarget(conn, &session.id, session.kind, &folder)?;
     let line = Words::moved_line(name);
     restart(
         state_dir,

@@ -143,7 +143,7 @@ fn keep_claim(
             ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
         {
             for session in ticket.sessions(conn) {
-                let _ = prw_sessions::end::close(conn, state_dir, &session);
+                let _ = prw_sessions::end::End::of(state_dir).close(conn, &session);
             }
         }
     }

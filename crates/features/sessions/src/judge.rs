@@ -10,12 +10,13 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log};
 
-use crate::launch::{self, Started};
+use crate::launch::{Launcher, Started};
 use crate::options::Job;
-use crate::record::{self, Change, Record};
+use crate::record::{Change, Record};
 use crate::signs::Sign;
+use crate::tail::Call;
 use crate::watchlog::{Entry, WatchLog};
-use crate::{end, tail, tell};
+use crate::{end::End, tell::Tell};
 
 /// The note of the looks a session had (key: its id): the times, as JSON.
 const LOOKS: &str = "watchlooks";
@@ -26,16 +27,6 @@ const WINDOW: i64 = 12 * 3600;
 const GO_ON: &str = "Go on where you stopped.";
 /// The calls `prw watch log` shows.
 const CALLS: usize = 20;
-
-/// What the judge is told first: the session and its sign.
-fn prompt(session: &Record, sign: Sign) -> String {
-    format!(
-        "The session {id} ({kind}) shows a sign: {says}. Run `prw watch log {id}`, then ask for exactly one move: `prw watch note {id} \"<why>\"` to leave it, `tell`, `resume` or `close`.",
-        id = session.id,
-        kind = session.kind,
-        says = sign.says(),
-    )
-}
 
 /// What `resume` did.
 #[derive(Debug, PartialEq, Eq)]
@@ -74,7 +65,7 @@ impl Judge<'_> {
             ));
             return Ok(false);
         }
-        let text = prompt(session, sign);
+        let text = Judge::prompt(session, sign);
         let job = Job {
             kind: Kind::Watch,
             repo: "",
@@ -84,7 +75,7 @@ impl Judge<'_> {
             input: &text,
             short: false,
         };
-        if let Started::Started(judge) = launch::start(self.state_dir, &job)? {
+        if let Started::Started(judge) = Launcher::of(self.state_dir).start(&job)? {
             log::action(&format!(
                 "{}: a look at it started ({}): {}",
                 session.id,
@@ -110,7 +101,7 @@ impl Judge<'_> {
     }
 
     fn live(&self, id: &str) -> Result<Record, Error> {
-        record::get(self.conn, id)?
+        Record::get(self.conn, id)?
             .filter(|session| session.state != "ended")
             .ok_or_else(|| Error::NotLive(id.into()))
     }
@@ -125,7 +116,7 @@ impl Judge<'_> {
     /// `tell`: one message to the session.
     pub fn tell(&mut self, id: &str, text: &str, now: i64) -> Result<(), Error> {
         let session = self.live(id)?;
-        tell::send(self.state_dir, &session, text)?;
+        Tell::send(self.state_dir, &session, text)?;
         self.moved(&session, &format!("told: {text}"), now);
         Ok(())
     }
@@ -136,7 +127,7 @@ impl Judge<'_> {
         let session = self.live(id)?;
         if session.restarted {
             self.moved(&session, "stuck again after a restart: Your call", now);
-            end::close(self.conn, self.state_dir, &session)?;
+            End::of(self.state_dir).close(self.conn, &session)?;
             return Ok(Resumed::YourCall);
         }
         let again = Change {
@@ -144,10 +135,10 @@ impl Judge<'_> {
             event: "end",
             ..Change::default()
         };
-        record::change(self.conn, id, &again, now)?;
+        Record::change(self.conn, id, &again, now)?;
         self.moved(&session, "closed and started again", now);
-        end::close(self.conn, self.state_dir, &session)?;
-        launch::resume_with(self.state_dir, id, GO_ON)?;
+        End::of(self.state_dir).close(self.conn, &session)?;
+        Launcher::of(self.state_dir).resume_with(id, GO_ON)?;
         Ok(Resumed::Again)
     }
 
@@ -155,13 +146,13 @@ impl Judge<'_> {
     pub fn close(&mut self, id: &str, why: &str, now: i64) -> Result<Record, Error> {
         let session = self.live(id)?;
         self.moved(&session, &format!("closed: {why}"), now);
-        end::close(self.conn, self.state_dir, &session)?;
+        End::of(self.state_dir).close(self.conn, &session)?;
         Ok(session)
     }
 
     /// What `prw watch log <session>` prints: the watch log, then the last calls.
     pub fn log_text(&self, id: &str) -> Result<String, Error> {
-        let session = record::get(self.conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
+        let session = Record::get(self.conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
         let mut text = format!(
             "{id} · {} · {} · since {}\n\nWatch log:\n",
             session.kind,
@@ -173,12 +164,22 @@ impl Judge<'_> {
         }
         text.push_str("\nLast calls:\n");
         let calls = prw_usage::units::log_of(&session.claude)
-            .map(|path| tail::calls(&path, CALLS))
+            .map(|path| Call::calls(&path, CALLS))
             .unwrap_or_default();
         for call in &calls {
-            text.push_str(&format!("{}\n", tail::line(call)));
+            text.push_str(&format!("{}\n", call.line()));
         }
         Ok(text)
+    }
+
+    /// What the judge is told first: the session and its sign.
+    fn prompt(session: &Record, sign: Sign) -> String {
+        format!(
+            "The session {id} ({kind}) shows a sign: {says}. Run `prw watch log {id}`, then ask for exactly one move: `prw watch note {id} \"<why>\"` to leave it, `tell`, `resume` or `close`.",
+            id = session.id,
+            kind = session.kind,
+            says = sign.says(),
+        )
     }
 }
 

@@ -12,7 +12,7 @@ fn world() -> (Connection, StateDir) {
         host: "API-1-plan".into(),
         ..Record::default()
     };
-    record::claim(&mut conn, &session, false).unwrap();
+    Record::claim(&mut conn, &session, false).unwrap();
     (conn, dir)
 }
 

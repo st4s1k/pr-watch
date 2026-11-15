@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### sessions: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-sessions`, every file now holds a type. New types are
+  `End`, `Event`, `Owner`, `Tell`, `Mine`, `Transcript`, `Page`, `View`, `Rogue`, `StoryLine`, `SessionUsage`,
+  `Pulled`, `Messenger`, `Launcher`, `Worked`, `Stretch` and `Yours`. Their functions are methods.
+
 ### prw: one file per type
 
 - **Changed** Nothing changes for you, only the code. In `prw`, every file now holds a type. New types are `Words`,

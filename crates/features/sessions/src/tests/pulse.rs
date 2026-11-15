@@ -49,15 +49,15 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
         state: "starting".into(),
         ..Record::default()
     };
-    record::claim(&mut w.conn, &wanted, false).unwrap();
+    Record::claim(&mut w.conn, &wanted, false).unwrap();
     let tool = Change {
         state: Some(Session::Working),
         event: "tool",
         tool: Some("Bash"),
         ..Change::default()
     };
-    record::change(&mut w.conn, id, &tool, T0).unwrap();
-    record::get(&w.conn, id).unwrap().unwrap()
+    Record::change(&mut w.conn, id, &tool, T0).unwrap();
+    Record::get(&w.conn, id).unwrap().unwrap()
 }
 
 /// A finding of `pr`, moved by the app through `events`.
@@ -173,7 +173,7 @@ fn a_sleep_over_the_gap_counts_as_nothing() {
 fn a_closed_idle_session_is_not_watched() {
     let mut w = world("closed");
     working(&mut w, "fix-1", Kind::Fix);
-    record::set_state(&mut w.conn, "fix-1", Session::Ended).unwrap();
+    Record::set_state(&mut w.conn, "fix-1", Session::Ended).unwrap();
     assert_eq!(look_at(&mut w, T0 + 60 * MINUTE), []);
 }
 
@@ -181,7 +181,7 @@ fn a_closed_idle_session_is_not_watched() {
 fn a_judge_that_made_its_move_is_closed() {
     let mut w = world("judge");
     let judge = working(&mut w, "fix-1-watch", Kind::Watch);
-    record::set_state(&mut w.conn, "fix-1-watch", Session::Idle).unwrap();
+    Record::set_state(&mut w.conn, "fix-1-watch", Session::Idle).unwrap();
     let acts = look_at(&mut w, T0 + MINUTE);
     assert_eq!(acts.len(), 1, "{acts:?}");
     assert!(matches!(&acts[0], Act::CloseJudge(closed) if closed.id == judge.id));
@@ -200,7 +200,7 @@ fn every_session_silent_at_once_is_a_wait_of_the_mac_and_one_alone_is_not() {
         tool: Some("Bash"),
         ..Change::default()
     };
-    record::change(&mut w.conn, "fix-2", &beat, T0 + 19 * MINUTE).unwrap();
+    Record::change(&mut w.conn, "fix-2", &beat, T0 + 19 * MINUTE).unwrap();
     let acts = look_at(&mut w, T0 + 20 * MINUTE);
     assert_eq!(nudges(&acts), 1, "{acts:?}");
 }
@@ -220,8 +220,14 @@ fn a_run_under_a_mac_wait_mark_is_not_silence() {
     std::fs::write(marks.join("1.json"), serde_json::to_string(&mark).unwrap()).unwrap();
     let mut under = session.clone();
     under.folder = w.dir.display().to_string();
-    assert!(waits_for_the_mac(&Macwait::new(&w.dir).live(), &under));
-    assert!(!waits_for_the_mac(&Macwait::new(&w.dir).live(), &session));
+    assert!(Pulse::waits_for_the_mac(
+        &Macwait::new(&w.dir).live(),
+        &under
+    ));
+    assert!(!Pulse::waits_for_the_mac(
+        &Macwait::new(&w.dir).live(),
+        &session
+    ));
 }
 
 #[test]
@@ -271,7 +277,7 @@ fn a_sign_gets_one_look_and_the_watch_sends_two_messages_a_start() {
     assert_eq!(looks(&acts), 0, "{acts:?}");
 
     keep::note_del(&mut w.conn, SIGN, "fix-1").unwrap();
-    let sent = format!("{}:{}:{T0}", session.began, keepgoing::LIMIT);
+    let sent = format!("{}:{}:{T0}", session.began, crate::keepgoing::LIMIT);
     keep::note_put(&mut w.conn, NUDGES, "fix-1", &sent).unwrap();
     let at = T0 + 30 * MINUTE;
     let acts = look_at(&mut w, at);
@@ -286,7 +292,9 @@ fn a_sign_gets_one_look_and_the_watch_sends_two_messages_a_start() {
 fn a_session_you_stopped_telling_gets_no_message() {
     let mut w = world("stopped");
     working(&mut w, "fix-1", Kind::Fix);
-    tell::stop(&mut w.conn, "acme-orders#171", "fix-1").unwrap();
+    Tell::of("fix-1", "acme-orders#171")
+        .stop(&mut w.conn)
+        .unwrap();
     let acts = look_at(&mut w, T0 + 16 * MINUTE);
     assert_eq!(nudges(&acts), 0, "{acts:?}");
 }

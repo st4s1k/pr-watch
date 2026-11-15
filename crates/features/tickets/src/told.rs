@@ -4,7 +4,7 @@ use prw_core::check::Round;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
-use prw_sessions::record::{self, Record};
+use prw_sessions::record::Record;
 use rusqlite::params;
 use serde_json::{json, Value};
 
@@ -42,11 +42,11 @@ impl<'a> Told<'a> {
 
     /// The asking session when it still runs, else the story's running session.
     fn session_of(&self, ask: &Value) -> Option<Record> {
-        record::get(self.conn, ask["session"].as_str().unwrap_or(""))
+        Record::get(self.conn, ask["session"].as_str().unwrap_or(""))
             .ok()
             .flatten()
             .filter(|one| one.state != "ended")
-            .or_else(|| record::story_of(self.conn, ask["story"].as_str().unwrap_or("")).ok()?)
+            .or_else(|| Record::story_of(self.conn, ask["story"].as_str().unwrap_or("")).ok()?)
     }
 
     /// Takes the telling of a created ask's key: true once, for the one that sends it. A second asker finds it taken.

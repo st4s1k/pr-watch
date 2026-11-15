@@ -16,7 +16,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::stopped::Stopped;
-use prw_sessions::{owner, record};
+use prw_sessions::{owner::Owner, record::Record};
 
 use crate::Error;
 
@@ -76,13 +76,13 @@ impl Worktree<'_> {
     /// conflict session's. Its Claude conversation is kept and Auto-fix takes it up again. True when it was closed.
     /// Any other holder stays, and so does a fix session with a file of its own staged or unsaved in the folder.
     pub fn made_way(&self, ctx: &mut Ctx, holder: &str) -> Result<bool, Error> {
-        let Some(fix) = record::get(ctx.conn, holder)?.filter(|one| one.kind == Kind::Fix) else {
+        let Some(fix) = Record::get(ctx.conn, holder)?.filter(|one| one.kind == Kind::Fix) else {
             return Ok(false);
         };
         if !Stopped(&self.folder()).holds_only_the_rebase() {
             return Ok(false);
         }
-        prw_sessions::end::close(ctx.conn, self.state_dir, &fix)?;
+        prw_sessions::end::End::of(self.state_dir).close(ctx.conn, &fix)?;
         log::action(&format!(
             "{}: {holder} closed: the conflict session takes the PR",
             self.pr
@@ -94,15 +94,14 @@ impl Worktree<'_> {
     /// session that holds it, your hold on it, or nobody, with what starts a conflict session.
     pub fn who_is_on(&self, ctx: &Ctx) -> String {
         let key = self.pr.to_string();
-        match record::worker_of_pr(ctx.conn, &key).ok().flatten() {
+        match Record::worker_of_pr(ctx.conn, &key).ok().flatten() {
             Some(one) if one.kind == Kind::Conflict => "its conflict session is on it".into(),
             Some(one) => format!("{} holds it", one.id),
             None => ctx
                 .picture(&key)
                 .ok()
                 .and_then(|picture| {
-                    let names = (key.as_str(), &*picture.ticket, &*picture.branch);
-                    owner::held(ctx.conn, self.state_dir, names)
+                    Owner::of(&key, &picture.ticket, &picture.branch).held(ctx.conn, self.state_dir)
                 })
                 .unwrap_or_else(|| "no conflict session runs, Solve starts one".into()),
         }

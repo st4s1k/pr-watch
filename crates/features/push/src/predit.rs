@@ -12,7 +12,7 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{clock, keep, log, paths};
 use prw_pr::engine::Ctx;
-use prw_sessions::{owner, record};
+use prw_sessions::{owner::Owner, record::Record};
 
 /// The note kept for a PR whose title or description a session had edited, until a reply uses it up.
 const EDITED: &str = "description_edited";
@@ -44,7 +44,7 @@ pub struct Ask<'a, 'c> {
 /// Who asks for the edit.
 enum Asker {
     /// A session PR Watch started.
-    Ours(Box<record::Record>),
+    Ours(Box<Record>),
     /// The session of yours that holds the PR, by the name the card gives it.
     Yours(String),
 }
@@ -90,7 +90,7 @@ fn named(edit: &Edit) -> String {
 
 impl Ask<'_, '_> {
     /// Whether the PR belongs to the session: its own, or a PR of yours that names the session's ticket.
-    fn owns(&self, session: &record::Record, key: &str) -> Result<bool, Failure> {
+    fn owns(&self, session: &Record, key: &str) -> Result<bool, Failure> {
         if session.pr == key {
             return Ok(true);
         }
@@ -109,7 +109,7 @@ impl Ask<'_, '_> {
     /// Who asks: the session PR Watch started when it owns the PR, else the session of yours that holds the PR.
     fn asker(&self, key: &str) -> Result<Asker, Failure> {
         let ours = match self.session {
-            Some(id) => record::get(self.ctx.conn, id).map_err(usage)?,
+            Some(id) => Record::get(self.ctx.conn, id).map_err(usage)?,
             None => None,
         };
         if let Some(session) = ours {
@@ -120,8 +120,8 @@ impl Ask<'_, '_> {
             };
         }
         let picture = self.ctx.picture(key)?;
-        let place = (key, picture.ticket.as_str(), picture.branch.as_str());
-        owner::session(self.ctx.conn, self.state_dir, place)
+        Owner::of(key, &picture.ticket, &picture.branch)
+            .session(self.ctx.conn, self.state_dir)
             .filter(|_| picture.mine)
             .map(Asker::Yours)
             .ok_or_else(|| refused(format!("{key}: no session of yours holds it")))

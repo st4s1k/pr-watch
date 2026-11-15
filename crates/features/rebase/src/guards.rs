@@ -6,12 +6,11 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use prw_core::git::Git;
 use prw_core::github::Github;
-use prw_core::prkey::PrKey;
 use prw_core::process::{self, Failed};
-use prw_core::settings::Repo;
+use prw_push::local::Local;
 
+use crate::rebase::Rebase;
 use crate::Error;
 
 /// The check command runs at most this long.
@@ -35,6 +34,64 @@ impl Skip {
             text,
             detail: String::new(),
         }
+    }
+
+    /// Why the PR's branch is not rebased now, if it is not: your own checkout holds work the push would not carry
+    /// (`folder` is the PR's worktree, which has the commits on GitHub), or someone else made commits on it. A read of the
+    /// commits that fails is an error: nothing is pushed over commits that were not looked at.
+    pub fn before(rebase: &Rebase) -> Result<Option<Skip>, Error> {
+        let Rebase {
+            git,
+            repo,
+            pr,
+            folder,
+            picture,
+            ..
+        } = *rebase;
+        let head = picture.head.as_str();
+        if let Some(text) = Local::problem(git, repo, folder, &picture.branch, [head, head]) {
+            return Ok(Some(Skip::new("local", text)));
+        }
+        let github = Github::find()?;
+        let people = github.pr(repo, pr.number()).commits()?;
+        let others = foreign(&people, &repo.me);
+        Ok((!others.is_empty()).then(|| {
+            let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();
+            Skip::new(
+                "foreign",
+                format!("the branch has commits by {}", names.join(", ")),
+            )
+        }))
+    }
+
+    /// The repo's check command, run with sh in the worktree before the push. None: it passed (or there is none).
+    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    pub fn check(command: &str, folder: &Path) -> Option<Skip> {
+        if command.is_empty() {
+            return None;
+        }
+        let mut run = Command::new("/bin/sh");
+        run.current_dir(folder)
+            .args(["-c", &format!("( {command}\n) 2>&1; echo \"{EXIT}$?\"")]);
+        let (passed, output) = match process::run(run, "the check", CHECK_LIMIT) {
+            Ok(reply) => {
+                let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
+                (code.trim() == "0", said.to_string())
+            }
+            Err(Failed::TimedOut) => (
+                false,
+                format!("stopped after {} min", CHECK_LIMIT.as_secs() / 60),
+            ),
+            Err(Failed::Said(why)) => (false, why),
+        };
+        if passed {
+            return None;
+        }
+        let lines: Vec<&str> = output.trim().lines().collect();
+        let tail = lines[lines.len().saturating_sub(TAIL)..].join("\n");
+        let mut skip = Skip::new("check", format!("the check failed ({command})"));
+        skip.detail = tail;
+        Some(skip)
     }
 }
 
@@ -60,58 +117,4 @@ fn foreign(people: &[(String, String)], me: &str) -> Vec<String> {
     others.sort();
     others.dedup();
     others
-}
-
-/// Why the PR's branch is not rebased now, if it is not: your own checkout holds work the push would not carry
-/// (`folder` is the PR's worktree, which has the commits on GitHub), or someone else made commits on it. A read of the
-/// commits that fails is an error: nothing is pushed over commits that were not looked at.
-pub fn before(
-    git: &Git,
-    repo: &Repo,
-    pr: &PrKey,
-    (folder, branch, head): (&Path, &str, &str),
-) -> Result<Option<Skip>, Error> {
-    if let Some(text) = prw_push::local::problem(git, repo, (folder, branch, [head, head])) {
-        return Ok(Some(Skip::new("local", text)));
-    }
-    let github = Github::find()?;
-    let people = github.pr(repo, pr.number()).commits()?;
-    let others = foreign(&people, &repo.me);
-    Ok((!others.is_empty()).then(|| {
-        let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();
-        Skip::new(
-            "foreign",
-            format!("the branch has commits by {}", names.join(", ")),
-        )
-    }))
-}
-
-/// The repo's check command, run with sh in the worktree before the push. None: it passed (or there is none).
-#[allow(clippy::disallowed_methods)] // stray: no owner item yet
-pub fn check(command: &str, folder: &Path) -> Option<Skip> {
-    if command.is_empty() {
-        return None;
-    }
-    let mut run = Command::new("/bin/sh");
-    run.current_dir(folder)
-        .args(["-c", &format!("( {command}\n) 2>&1; echo \"{EXIT}$?\"")]);
-    let (passed, output) = match process::run(run, "the check", CHECK_LIMIT) {
-        Ok(reply) => {
-            let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
-            (code.trim() == "0", said.to_string())
-        }
-        Err(Failed::TimedOut) => (
-            false,
-            format!("stopped after {} min", CHECK_LIMIT.as_secs() / 60),
-        ),
-        Err(Failed::Said(why)) => (false, why),
-    };
-    if passed {
-        return None;
-    }
-    let lines: Vec<&str> = output.trim().lines().collect();
-    let tail = lines[lines.len().saturating_sub(TAIL)..].join("\n");
-    let mut skip = Skip::new("check", format!("the check failed ({command})"));
-    skip.detail = tail;
-    Some(skip)
 }

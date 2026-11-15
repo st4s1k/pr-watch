@@ -11,7 +11,7 @@ use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_push::checkout;
+use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
 
 const WHY: &str = "the rebase stopped in its folder is given up";
@@ -32,7 +32,7 @@ impl Blocked<'_> {
                 continue;
             };
             if Stopped(&Checkouts::new(self.state_dir).pr_worktree(&pr_key)).is()
-                && checkout::run(ctx, self.state_dir, &pr_key).is_ok()
+                && Checkout::run(ctx, self.state_dir, &pr_key).is_ok()
             {
                 pr.fix_again(ctx, Who::App, WHY)?;
                 log::action(&format!("{key}: {WHY}: back in Fixing"));

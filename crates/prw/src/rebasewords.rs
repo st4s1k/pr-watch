@@ -2,7 +2,7 @@
 //! The call is parsed in prw-core (`Conflict`); here they print the answer; what they do is in prw-rebase.
 use prw_core::action::{Conflict, Parsed};
 use prw_core::wire::{Args, Reply};
-use prw_rebase::conflict;
+use prw_rebase::conflict::ConflictJob;
 
 use crate::app::App;
 
@@ -19,8 +19,8 @@ impl RebaseWords<'_> {
         let state_dir = self.app.state_dir();
         let folder = self.args.flag("--folder");
         match said? {
-            Conflict::Solved(pr) => conflict::solved(&mut ctx, state_dir, &pr, folder),
-            Conflict::Call { pr, why } => conflict::call(&mut ctx, state_dir, &pr, why, folder),
+            Conflict::Solved(pr) => ConflictJob::solved(&mut ctx, state_dir, &pr, folder),
+            Conflict::Call { pr, why } => ConflictJob::call(&mut ctx, state_dir, &pr, why, folder),
         }
     }
 }

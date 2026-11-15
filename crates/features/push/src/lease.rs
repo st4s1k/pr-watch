@@ -3,10 +3,7 @@
 use std::path::Path;
 
 use prw_core::git::{said, Git};
-use prw_core::keep;
 use prw_core::reach::reach;
-use prw_core::wire::Failure;
-use prw_pr::engine::{Ctx, PR};
 
 use crate::Error;
 
@@ -27,60 +24,40 @@ pub enum Sent {
     Refused(String),
 }
 
-/// Push the folder's HEAD to `branch` with a lease on `read`, and say how it ended. A push that failed with the remote
-/// still at `read` is a refusal, unless it failed on the network: that is an error, the next check tries again.
-pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, Error> {
-    let target = format!("HEAD:refs/heads/{branch}");
-    let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
-    match git.run(folder, &["push", "--quiet", &lease, "origin", &target]) {
-        Ok(_) => Ok(Sent::Pushed),
-        Err(why) => {
-            let remote = format!("refs/heads/{branch}");
-            let now = git
-                .run(folder, &["ls-remote", "origin", &remote])
-                .map_err(|why| Error::Git(said(why)))?;
-            if now.split_whitespace().next() != Some(read) {
-                return Ok(Sent::Lost);
-            }
-            let words = said(why);
-            if reach(&words).unanswered() {
-                Err(Error::Git(words))
-            } else {
-                Ok(Sent::Refused(words))
+impl Sent {
+    /// Push the folder's HEAD to `branch` with a lease on `read`, and say how it ended. A push that failed with the remote
+    /// still at `read` is a refusal, unless it failed on the network: that is an error, the next check tries again.
+    pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, Error> {
+        let target = format!("HEAD:refs/heads/{branch}");
+        let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
+        match git.run(folder, &["push", "--quiet", &lease, "origin", &target]) {
+            Ok(_) => Ok(Sent::Pushed),
+            Err(why) => {
+                let remote = format!("refs/heads/{branch}");
+                let now = git
+                    .run(folder, &["ls-remote", "origin", &remote])
+                    .map_err(|why| Error::Git(said(why)))?;
+                if now.split_whitespace().next() != Some(read) {
+                    return Ok(Sent::Lost);
+                }
+                let words = said(why);
+                if reach(&words).unanswered() {
+                    Err(Error::Git(words))
+                } else {
+                    Ok(Sent::Refused(words))
+                }
             }
         }
     }
 }
 
-/// `send` for a caller that tries again on any failure (a rebase): a refusal is an error too.
-pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, Error> {
-    match send(git, folder, branch, read)? {
-        Sent::Pushed => Ok(Leased::Pushed),
-        Sent::Lost => Ok(Leased::Lost),
-        Sent::Refused(words) => Err(Error::Refused(words)),
+impl Leased {
+    /// `send` for a caller that tries again on any failure (a rebase): a refusal is an error too.
+    pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, Error> {
+        match Sent::send(git, folder, branch, read)? {
+            Sent::Pushed => Ok(Leased::Pushed),
+            Sent::Lost => Ok(Leased::Lost),
+            Sent::Refused(words) => Err(Error::Refused(words)),
+        }
     }
-}
-
-/// The PR's head is what was just pushed: the kept picture says so until the next check reads GitHub. A rebase's push
-/// (`level`) also leaves the PR level with its base, so a review that ends before then does not send it back to
-/// Behind main. The conflict and the merge state GitHub reported were the old head's: after it they are unknown.
-pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
-    let Some(facts) = keep::picture(ctx.conn, PR, key)? else {
-        return Ok(());
-    };
-    let Ok(mut picture) = serde_json::from_str::<prw_pr::picture::Picture>(&facts) else {
-        return Ok(());
-    };
-    if picture.head != head {
-        prw_pr::replaced::Replaced::of(key).keep(ctx, &picture.head)?;
-    }
-    picture.head = head.into();
-    if level {
-        picture.behind_main = false;
-        picture.conflicts = false;
-        picture.merge_state.clear();
-    }
-    let at = keep::picture_at(ctx.conn, PR, key)?.unwrap_or(ctx.now);
-    let kept = serde_json::to_string(&picture).unwrap_or(facts);
-    keep::put_picture(ctx.conn, PR, key, at, &kept)
 }

@@ -7,7 +7,7 @@ use prw_core::git::{self, Git};
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 
-use crate::checkout::session_in;
+use crate::checkout::Checkout;
 use crate::Error;
 
 /// What a rebase stopped in the PR's worktree `0` left there.
@@ -67,7 +67,7 @@ impl Stopped<'_> {
         if !self.is() {
             return;
         }
-        let ours_to_give_up = match session_in(ctx, self.0).map(|one| one.kind) {
+        let ours_to_give_up = match Checkout::session_in(ctx, self.0).map(|one| one.kind) {
             None => true,
             Some(Kind::Conflict | Kind::Mine) => false,
             Some(_) => self.holds_only_the_rebase(),

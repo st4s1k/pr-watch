@@ -107,6 +107,22 @@ impl Git {
         })
     }
 
+    /// The repo's default branch as the clone in `dir` knows it (main when it does not say).
+    pub fn default_branch(&self, dir: &Path) -> String {
+        self.run(
+            dir,
+            &[
+                "symbolic-ref",
+                "--quiet",
+                "--short",
+                "refs/remotes/origin/HEAD",
+            ],
+        )
+        .ok()
+        .and_then(|name| name.strip_prefix("origin/").map(String::from))
+        .unwrap_or_else(|| "main".into())
+    }
+
     /// The head the rebase stopped in the worktree `dir` started from, none while no rebase is stopped there.
     pub fn rebasing_from(&self, dir: &Path) -> Option<String> {
         ["rebase-merge/orig-head", "rebase-apply/orig-head"]

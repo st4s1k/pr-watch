@@ -163,6 +163,6 @@ impl Items {
         if Self::item(ctx, &pr.to_string(), id)?.is_some() {
             return Err(refused(GONE));
         }
-        prw_push::reply::write(ctx, pr, id, text)
+        prw_push::reply::ReplyDraft::write(ctx, pr, id, text)
     }
 }

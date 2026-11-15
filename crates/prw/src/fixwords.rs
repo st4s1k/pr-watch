@@ -15,7 +15,7 @@ use prw_fix::settled::{Close, Outcome, Place};
 use prw_fix::taken;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_push::waiting as push_waiting;
+use prw_push::waiting::Tally;
 use prw_reviews::SessionWords;
 
 use crate::app::App;
@@ -101,7 +101,7 @@ impl FixWords<'_> {
     /// `prw waiting <repo> <pr>`: one line for each write the PR still has to post or push, from the owner of each; nothing is written.
     fn waiting(ctx: &Ctx, key: &str) -> Reply {
         PullRequest::load(ctx, key)?;
-        let mut lines = push_waiting::lines(ctx.conn, key)?;
+        let mut lines = Tally::lines(ctx.conn, key)?;
         lines.extend(prw_reviews::ReviewPass::of(key).end_waiting(ctx));
         if lines.is_empty() {
             lines.push("nothing waits".into());

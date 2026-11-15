@@ -187,13 +187,13 @@
   },
   "push": {
     "collection_aliases": 1,
-    "context_first": 47,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 4,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 5
+    "tuple_args": 0
   },
   "reads": {
     "collection_aliases": 0,
@@ -207,13 +207,13 @@
   },
   "rebase": {
     "collection_aliases": 0,
-    "context_first": 47,
+    "context_first": 0,
     "fat_libs": 0,
-    "files_without_type": 3,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 14
+    "tuple_args": 0
   },
   "reviews": {
     "collection_aliases": 2,

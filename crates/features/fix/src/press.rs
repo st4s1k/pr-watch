@@ -12,7 +12,7 @@ use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_push::checkout;
+use prw_push::checkout::{self, Checkout};
 use prw_sessions::owner::Owner;
 
 use crate::act::Act;
@@ -175,7 +175,7 @@ impl Press {
         let Ok(pr_key) = key.parse::<PrKey>() else {
             return (false, format!("{toast}: which PR?"));
         };
-        if let Err(why) = checkout::press(ctx, state_dir, &pr_key, how) {
+        if let Err(why) = Checkout::press(ctx, state_dir, &pr_key, how) {
             return (false, format!("{toast}: {}", why.line));
         }
         let held = Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir);

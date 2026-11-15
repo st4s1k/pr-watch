@@ -222,7 +222,7 @@ impl Checks {
     fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
-        let folder = prw_push::checkout::run(ctx, ctx.state_dir, &pr_key)?;
+        let folder = prw_push::checkout::Checkout::run(ctx, ctx.state_dir, &pr_key)?;
         let (number, text) = (number.to_string(), Self::brief(&pr_key));
         let job = Job {
             kind: Kind::Check,

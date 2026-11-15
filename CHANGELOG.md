@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.379.1 · 2026-11-15
 
 ### A failing check's card says what PR Watch tried
 - **Added** The opened card of a failing check says "PR Watch ran it again at 12:29 · failed again" and "Check session

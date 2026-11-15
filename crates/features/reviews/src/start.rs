@@ -123,7 +123,8 @@ impl Start {
             }
         }
         let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
-        if let Some(held) = prw_usage::hold::check(ctx.conn, state_dir, "review", ctx.now, &passes)?
+        if let Some(held) =
+            prw_usage::hold::Held::check(ctx.conn, state_dir, "review", ctx.now, &passes)?
         {
             holds.push(Hold {
                 limit: Some(held.limit.into()),

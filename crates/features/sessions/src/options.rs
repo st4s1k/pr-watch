@@ -116,7 +116,7 @@ impl Options {
             .into_iter()
             .find(|subject| !subject.is_empty())
             .unwrap_or_else(|| "the work PR Watch names".into());
-        let skill = prw_guard::skill_name(
+        let skill = prw_guard::KindWords::skill_name(
             prw_guard::spec(job.kind)
                 .skills
                 .first()
@@ -130,7 +130,7 @@ impl Options {
             prompt.push('\n');
         }
         prompt.push('\n');
-        prompt.push_str(&prw_guard::block(job.kind));
+        prompt.push_str(&prw_guard::KindWords(job.kind).block());
         if job.kind.on_ticket() {
             prompt.push_str(REFUSED);
             prompt.push('\n');

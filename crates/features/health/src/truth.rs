@@ -20,102 +20,114 @@ struct Said {
     words: String,
 }
 
-/// What GitHub says of a PR, from the picture the check kept.
-fn pr_facts(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
-    let at = picture_at(conn, "pr", key).ok().flatten()?;
-    let pic: Value = serde_json::from_str(&keep::picture(conn, "pr", key).ok().flatten()?).ok()?;
-    if now - at > FRESH {
-        return None;
+impl Said {
+    /// What GitHub says of a PR, from the picture the check kept.
+    fn of_pr(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
+        let at = picture_at(conn, "pr", key).ok().flatten()?;
+        let pic: Value =
+            serde_json::from_str(&keep::picture(conn, "pr", key).ok().flatten()?).ok()?;
+        if now - at > FRESH {
+            return None;
+        }
+        let facts: Vec<&str> = if pic["merged"] == true {
+            vec!["merged"]
+        } else if pic["closed"] == true {
+            vec!["gone"]
+        } else {
+            let mut open = vec!["open"];
+            open.extend((pic["conflicts"] == true).then_some("conflicts"));
+            open.extend((pic["checks"]["failing"].as_u64() > Some(0)).then_some("failing"));
+            open
+        };
+        let says = |fact: &&str| match *fact {
+            "merged" => "merged",
+            "gone" => "not open",
+            "open" => "open",
+            "conflicts" => "conflicts with main",
+            _ => "a check failing",
+        };
+        Some((
+            "GitHub",
+            Said {
+                words: facts.iter().map(says).collect::<Vec<_>>().join(" and "),
+                facts: facts.iter().map(|fact| fact.to_string()).collect(),
+            },
+        ))
     }
-    let facts: Vec<&str> = if pic["merged"] == true {
-        vec!["merged"]
-    } else if pic["closed"] == true {
-        vec!["gone"]
-    } else {
-        let mut open = vec!["open"];
-        open.extend((pic["conflicts"] == true).then_some("conflicts"));
-        open.extend((pic["checks"]["failing"].as_u64() > Some(0)).then_some("failing"));
-        open
-    };
-    let says = |fact: &&str| match *fact {
-        "merged" => "merged",
-        "gone" => "not open",
-        "open" => "open",
-        "conflicts" => "conflicts with main",
-        _ => "a check failing",
-    };
-    Some((
-        "GitHub",
-        Said {
-            words: facts.iter().map(says).collect::<Vec<_>>().join(" and "),
-            facts: facts.iter().map(|fact| fact.to_string()).collect(),
-        },
-    ))
-}
 
-/// What Jira says of a ticket, from the read the check kept.
-fn step_facts(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
-    let read: Value =
-        serde_json::from_str(&keep::serve_get(conn, claimed::READ).ok().flatten()?).ok()?;
-    if now - clock::parse(read["at"].as_str()?)? > FRESH {
-        return None;
+    /// What Jira says of a ticket, from the read the check kept.
+    fn of_step(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
+        let read: Value =
+            serde_json::from_str(&keep::serve_get(conn, claimed::READ).ok().flatten()?).ok()?;
+        if now - clock::parse(read["at"].as_str()?)? > FRESH {
+            return None;
+        }
+        let rows = ["rows", "family"]
+            .iter()
+            .flat_map(|name| read[name].as_array().into_iter().flatten());
+        let row = rows.into_iter().find(|row| row["key"] == key)?;
+        let category = row["category"].as_str()?;
+        let words = row["status"].as_str().unwrap_or(category);
+        Some((
+            "Jira",
+            Said {
+                facts: vec![category.into()],
+                words: words.into(),
+            },
+        ))
     }
-    let rows = ["rows", "family"]
-        .iter()
-        .flat_map(|name| read[name].as_array().into_iter().flatten());
-    let row = rows.into_iter().find(|row| row["key"] == key)?;
-    let category = row["category"].as_str()?;
-    let words = row["status"].as_str().unwrap_or(category);
-    Some((
-        "Jira",
-        Said {
-            facts: vec![category.into()],
-            words: words.into(),
-        },
-    ))
 }
 
 type Facts = fn(&Connection, &str, i64) -> Option<(&'static str, Said)>;
 
 /// Where a table's facts come from: one row per table that has a `truth` column.
-const SOURCES: [(&str, Facts); 2] = [("pr", pr_facts), ("step", step_facts)];
+const SOURCES: [(&str, Facts); 2] = [("pr", Said::of_pr), ("step", Said::of_step)];
 
-pub fn truth(state_dir: &StateDir, registry: &Registry) -> Vec<Problem> {
-    let Ok(conn) = store::open(&state_dir.db()) else {
-        return Vec::new();
-    };
-    let now = clock::now();
-    let mut found = Vec::new();
-    for (name, facts) in SOURCES {
-        let Some(table) = registry.table(name) else {
-            continue;
+/// The probe of the kept states against the world: the state folder and the tables' `truth` column.
+pub(crate) struct Truth<'a> {
+    pub(crate) state_dir: &'a StateDir,
+    pub(crate) registry: &'a Registry,
+}
+
+impl Truth<'_> {
+    pub(crate) fn truth(&self) -> Vec<Problem> {
+        let (state_dir, registry) = (self.state_dir, self.registry);
+        let Ok(conn) = store::open(&state_dir.db()) else {
+            return Vec::new();
         };
-        for kept in door::list(&conn, registry, Some(name)).unwrap_or_default() {
-            let (Some(allowed), Some(since)) =
-                (table.truth_of(&kept.state), clock::parse(&kept.since))
-            else {
+        let now = clock::now();
+        let mut found = Vec::new();
+        for (name, facts) in SOURCES {
+            let Some(table) = registry.table(name) else {
                 continue;
             };
-            let Some((source, said)) = facts(&conn, &kept.key, now) else {
-                continue;
-            };
-            if now - since <= FRESH
-                || said
-                    .facts
-                    .iter()
-                    .all(|fact| allowed.contains(&fact.as_str()))
-            {
-                continue;
+            for kept in door::list(&conn, registry, Some(name)).unwrap_or_default() {
+                let (Some(allowed), Some(since)) =
+                    (table.truth_of(&kept.state), clock::parse(&kept.since))
+                else {
+                    continue;
+                };
+                let Some((source, said)) = facts(&conn, &kept.key, now) else {
+                    continue;
+                };
+                if now - since <= FRESH
+                    || said
+                        .facts
+                        .iter()
+                        .all(|fact| allowed.contains(&fact.as_str()))
+                {
+                    continue;
+                }
+                found.push(
+                    Problem::new(
+                        &format!("truth:{name}:{}", kept.key),
+                        format!("{}: the app says {}", kept.key, kept.word),
+                    )
+                    .since(since, &format!("{source} says {}", said.words)),
+                );
             }
-            found.push(
-                Problem::new(
-                    &format!("truth:{name}:{}", kept.key),
-                    format!("{}: the app says {}", kept.key, kept.word),
-                )
-                .since(since, &format!("{source} says {}", said.words)),
-            );
         }
+        found.sort_by(|a, b| a.id.cmp(&b.id));
+        found
     }
-    found.sort_by(|a, b| a.id.cmp(&b.id));
-    found
 }

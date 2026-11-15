@@ -46,37 +46,39 @@ fn lines(out: &str, since: &str) -> Vec<String> {
         .collect()
 }
 
-/// The repos where you opened or reviewed a PR in the last 90 days before `now`, the most worked first.
-pub fn worked(host: &str, now: i64) -> Result<Vec<Worked>, Error> {
-    let since = clock::day(now - DAYS * 86_400);
-    let github = Github::find()?;
-    let search = |query: String, date: &str| {
-        github
-            .searched(host, &query, date)
-            .map(|out| lines(&out, &since))
-    };
-    let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")?;
-    let reviewed = search(
-        format!("is:pr reviewed-by:@me updated:>={since}"),
-        "updated_at",
-    )?;
-    let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
-    for repo in opened {
-        counts.entry(repo).or_default().0 += 1;
+impl Worked {
+    /// The repos where you opened or reviewed a PR in the last 90 days before `now`, the most worked first.
+    pub fn of_host(host: &str, now: i64) -> Result<Vec<Worked>, Error> {
+        let since = clock::day(now - DAYS * 86_400);
+        let github = Github::find()?;
+        let search = |query: String, date: &str| {
+            github
+                .searched(host, &query, date)
+                .map(|out| lines(&out, &since))
+        };
+        let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")?;
+        let reviewed = search(
+            format!("is:pr reviewed-by:@me updated:>={since}"),
+            "updated_at",
+        )?;
+        let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        for repo in opened {
+            counts.entry(repo).or_default().0 += 1;
+        }
+        for repo in reviewed {
+            counts.entry(repo).or_default().1 += 1;
+        }
+        let mut found: Vec<Worked> = counts
+            .into_iter()
+            .map(|(repo, (prs, reviews))| Worked { repo, prs, reviews })
+            .collect();
+        found.sort_by(|a, b| {
+            (b.prs + b.reviews)
+                .cmp(&(a.prs + a.reviews))
+                .then(a.repo.cmp(&b.repo))
+        });
+        Ok(found)
     }
-    for repo in reviewed {
-        counts.entry(repo).or_default().1 += 1;
-    }
-    let mut found: Vec<Worked> = counts
-        .into_iter()
-        .map(|(repo, (prs, reviews))| Worked { repo, prs, reviews })
-        .collect();
-    found.sort_by(|a, b| {
-        (b.prs + b.reviews)
-            .cmp(&(a.prs + a.reviews))
-            .then(a.repo.cmp(&b.repo))
-    });
-    Ok(found)
 }
 
 /// A repo you can see and whether it is private.
@@ -85,42 +87,44 @@ pub struct Seen {
     pub private: bool,
 }
 
-/// Every repo you can see on `host`: your own, your orgs' and where you collaborate, archived ones left out.
-pub fn seen(host: &str) -> Result<Vec<Seen>, Error> {
-    let out = Github::find().and_then(|github| github.visible(host))?;
-    Ok(out
-        .lines()
-        .filter_map(|line| {
-            let (repo, private) = line.split_once('\t')?;
-            Some(Seen {
-                repo: repo.into(),
-                private: private == "true",
-            })
-        })
-        .collect())
-}
-
 type Remembered = (Instant, Arc<Vec<Seen>>);
 static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None);
 
-/// `seen`, asked of gh at most every five minutes per host (the first run's search and Settings' search share it).
-#[allow(clippy::disallowed_methods)] // stray until app-root
-pub fn seen_kept(host: &str) -> Result<Arc<Vec<Seen>>, Error> {
-    let held = || {
-        REMEMBERED
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    };
-    if let Some((at, list)) = held().get_or_insert_with(HashMap::new).get(host) {
-        if at.elapsed() < KEPT {
-            return Ok(list.clone());
-        }
+impl Seen {
+    /// Every repo you can see on `host`: your own, your orgs' and where you collaborate, archived ones left out.
+    pub fn of_host(host: &str) -> Result<Vec<Seen>, Error> {
+        let out = Github::find().and_then(|github| github.visible(host))?;
+        Ok(out
+            .lines()
+            .filter_map(|line| {
+                let (repo, private) = line.split_once('\t')?;
+                Some(Seen {
+                    repo: repo.into(),
+                    private: private == "true",
+                })
+            })
+            .collect())
     }
-    let list = Arc::new(seen(host)?);
-    held()
-        .get_or_insert_with(HashMap::new)
-        .insert(host.to_string(), (Instant::now(), list.clone()));
-    Ok(list)
+
+    /// `of_host`, asked of gh at most every five minutes per host (the first run's search and Settings' search share it).
+    #[allow(clippy::disallowed_methods)] // stray until app-root
+    pub fn kept(host: &str) -> Result<Arc<Vec<Seen>>, Error> {
+        let held = || {
+            REMEMBERED
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+        };
+        if let Some((at, list)) = held().get_or_insert_with(HashMap::new).get(host) {
+            if at.elapsed() < KEPT {
+                return Ok(list.clone());
+            }
+        }
+        let list = Arc::new(Seen::of_host(host)?);
+        held()
+            .get_or_insert_with(HashMap::new)
+            .insert(host.to_string(), (Instant::now(), list.clone()));
+        Ok(list)
+    }
 }
 
 /// None when gh can read `repo` on `host`, else gh's reason.

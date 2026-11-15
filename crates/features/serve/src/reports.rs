@@ -136,7 +136,7 @@ impl Reports {
         let (state_dir, registry) = (app.shared.state_dir.clone(), app.shared.registry.clone());
         let fresh = ask.get("fresh").is_some_and(|v| v == "1");
         match tokio::task::spawn_blocking(move || {
-            prw_health::answer(
+            prw_health::Health::answer(
                 &state_dir,
                 &registry,
                 |dir| prw_updates::Saved(dir).failure(),
@@ -172,7 +172,7 @@ impl Reports {
             .ok()
             .and_then(|conn| prw_sessions::usage::SessionUsage::passes(&conn).ok())
             .unwrap_or_default();
-        json!(prw_usage::week::lines(
+        json!(prw_usage::week::Group::lines(
             &passes,
             &prw_usage::units::all_logs(),
             now

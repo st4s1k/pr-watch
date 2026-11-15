@@ -1,5 +1,5 @@
 //! The words under the Usage chart, in the page's words.
-use crate::words;
+use crate::words::UsageWords;
 use crate::zigzag::{Turn, Zig, HOUR};
 
 /// "about 3 h", "under 1 h".
@@ -33,58 +33,61 @@ pub struct Cycle {
     pub sentence: String,
 }
 
-pub fn cycle(zig: &Zig, time: impl Fn(f64) -> String) -> Cycle {
-    let first = |kind: Turn, after: Option<f64>| {
-        zig.turns
-            .iter()
-            .find(|(turn, x)| *turn == kind && after.is_none_or(|after| *x > after))
-            .map(|(_, x)| *x)
-    };
-    let pause = first(Turn::Pause, None);
-    let back = pause.and_then(|pause| first(Turn::GoOn, Some(pause)));
-    let again = back.and_then(|back| first(Turn::Pause, Some(back)));
-    let wait = pause.zip(back).map(|(pause, back)| (back - pause) / HOUR);
-    let run = back.zip(again).map(|(back, again)| (again - back) / HOUR);
-    Cycle {
-        pause: pause.map(&time),
-        wait: wait.map(hours),
-        back: back.map(&time),
-        sentence: run.zip(wait).map_or_else(String::new, |(run, wait)| {
-            format!("passes run {}, then wait {}", hours(run), hours(wait))
-        }),
+impl Cycle {
+    /// The first turn of `zig`, with each x said by `time`.
+    pub fn of(zig: &Zig, time: impl Fn(f64) -> String) -> Cycle {
+        let first = |kind: Turn, after: Option<f64>| {
+            zig.turns
+                .iter()
+                .find(|(turn, x)| *turn == kind && after.is_none_or(|after| *x > after))
+                .map(|(_, x)| *x)
+        };
+        let pause = first(Turn::Pause, None);
+        let back = pause.and_then(|pause| first(Turn::GoOn, Some(pause)));
+        let again = back.and_then(|back| first(Turn::Pause, Some(back)));
+        let wait = pause.zip(back).map(|(pause, back)| (back - pause) / HOUR);
+        let run = back.zip(again).map(|(back, again)| (again - back) / HOUR);
+        Cycle {
+            pause: pause.map(&time),
+            wait: wait.map(hours),
+            back: back.map(&time),
+            sentence: run.zip(wait).map_or_else(String::new, |(run, wait)| {
+                format!("passes run {}, then wait {}", hours(run), hours(wait))
+            }),
+        }
     }
-}
 
-/// Where the week runs out: "runs out · Sat 12:40 · at its usual pace, 4 % an hour: passes run under 1 h, then wait about 8 h".
-pub fn out(time: &str, rate: f64, cycle: &Cycle) -> String {
-    let said = format!(
-        "runs out · {time} · at its usual pace, {} % an hour",
-        per_hour(rate)
-    );
-    if cycle.sentence.is_empty() {
-        said
-    } else {
-        format!("{said}: {}", cycle.sentence)
+    /// Where the week runs out: "runs out · Sat 12:40 · at its usual pace, 4 % an hour: passes run under 1 h, then wait about 8 h".
+    pub fn out(&self, time: &str, rate: f64) -> String {
+        let said = format!(
+            "runs out · {time} · at its usual pace, {} % an hour",
+            per_hour(rate)
+        );
+        if self.sentence.is_empty() {
+            said
+        } else {
+            format!("{said}: {}", self.sentence)
+        }
+    }
+
+    /// The Day view's sentence about the next turns of the path.
+    pub fn day(&self, resume: bool) -> String {
+        match (&self.pause, &self.wait, &self.back) {
+            (Some(pause), Some(wait), Some(back)) => {
+                format!(
+                    "At its usual pace: passes pause about {pause}, wait {wait}, go on about {back}."
+                )
+            }
+            (Some(pause), _, _) if !resume => {
+                format!("At its usual pace: passes keep to the budget line from about {pause}.")
+            }
+            _ => "At its usual pace: no pause today.".into(),
+        }
     }
 }
 
 pub fn catch(time: &str) -> String {
     format!("catches up · {time} · if PR Watch uses nothing more")
-}
-
-/// The Day view's sentence about the next turns of the path.
-pub fn day(cycle: &Cycle, resume: bool) -> String {
-    match (&cycle.pause, &cycle.wait, &cycle.back) {
-        (Some(pause), Some(wait), Some(back)) => {
-            format!(
-                "At its usual pace: passes pause about {pause}, wait {wait}, go on about {back}."
-            )
-        }
-        (Some(pause), _, _) if !resume => {
-            format!("At its usual pace: passes keep to the budget line from about {pause}.")
-        }
-        _ => "At its usual pace: no pause today.".into(),
-    }
 }
 
 /// Whether one more pass fits, with the resume row off: "next pass fits · about 0.2 % · 12 min · under the budget line".
@@ -97,7 +100,7 @@ pub fn room(fits: bool, one: f64, minutes: Option<f64>) -> String {
     format!(
         "next pass {} · about {} %{long} · {} the budget line",
         if fits { "fits" } else { "does not fit" },
-        words::percent(one),
+        UsageWords::percent(one),
         if fits { "under" } else { "over" }
     )
 }

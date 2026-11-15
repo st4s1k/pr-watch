@@ -41,15 +41,15 @@ fn there_is_no_chart_without_a_budget_two_points_or_a_week_ahead() {
         ..Limits::default()
     };
     let points = [(86_400 * 2, 1.0), (86_400 * 2 + 900, 1.5)];
-    assert!(build(&facts(&on, &points)).is_some());
+    assert!(facts(&on, &points).chart().is_some());
     assert!(
-        build(&facts(&Limits::default(), &points)).is_none(),
+        facts(&Limits::default(), &points).chart().is_none(),
         "no budget"
     );
-    assert!(build(&facts(&on, &points[..1])).is_none(), "one point");
+    assert!(facts(&on, &points[..1]).chart().is_none(), "one point");
     let past = Facts {
         now: 8 * 86_400,
         ..facts(&on, &points)
     };
-    assert!(build(&past).is_none(), "the week has reset");
+    assert!(past.chart().is_none(), "the week has reset");
 }

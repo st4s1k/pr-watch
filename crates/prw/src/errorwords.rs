@@ -121,7 +121,7 @@ impl ErrorWords<'_> {
 
     /// `prw health [--json]`: "PR Watch: green" (exit 0), or one line per problem (exit 1).
     pub fn health(&self) -> Reply {
-        let found = prw_health::check(self.app.state_dir(), self.app.registry(), |dir| {
+        let found = prw_health::Health::check(self.app.state_dir(), self.app.registry(), |dir| {
             prw_updates::Saved(dir).failure()
         });
         let answer = if self.args.json() {

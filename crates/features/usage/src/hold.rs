@@ -17,15 +17,22 @@ use prw_core::{clock, notify};
 use serde_json::json;
 
 use crate::limits::{self, Limits};
-use crate::reading::{self, Current};
+use crate::reading::{Current, Reading};
 use crate::share::{self, KindRow, Pass, Passes, Span};
-use crate::{store, words};
+use crate::store::Note;
+use crate::words::UsageWords;
 
 /// The week's end, where the shares stop holding (the stops hold).
 const LAST_HOURS: i64 = 12 * 3600;
 const WAITS: &str = "usage-waits";
-const HELD: &str = "usage-held";
-const TOLD: &str = "usage-told";
+const WEEK_HELD: Note = Note {
+    kind: "usage-held",
+    key: "week",
+};
+const TOLD_DAY: Note = Note {
+    kind: "usage-told",
+    key: "day",
+};
 
 /// What holds a pass: the limit's name and when the pass may start.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,7 +45,7 @@ impl Held {
     /// The one-sentence reason a pass of this kind is held now, as a start refuses: "PR Watch waits for its week
     /// budget until about Tue 23:30".
     pub fn refusal(&self, now: i64) -> String {
-        words::waits_told(self, now)
+        UsageWords::waits_told(self, now)
     }
 }
 
@@ -91,39 +98,12 @@ pub fn owed_units(passes: &Passes, rows: &Rows) -> f64 {
         .sum()
 }
 
-fn periods(
-    conn: &mut Connection,
-    state_dir: &StateDir,
-    now: i64,
-    kind: &str,
-    passes: &Passes,
-) -> Result<Option<[Option<Period>; 2]>, Failure> {
-    let Current::Read(found) = reading::current(conn, state_dir, now, passes)? else {
-        return Ok(None);
-    };
-    let rows = passes.by_kind(now - Span::Week.length());
-    let (owed, one) = (owed_units(passes, &rows), average(&rows, kind));
-    let mut made = [None, None];
-    for (slot, span) in made.iter_mut().zip(Span::ALL) {
-        let (Some(plan), Some(per_point)) = (found.used(span), share::learned(conn, span)?) else {
-            continue;
-        };
-        let start = share::period_start(&found, span);
-        *slot = Some(Period {
-            plan,
-            use_: start.map_or(0.0, |start| passes.total(start) / per_point),
-            running: owed / per_point,
-            one: one / per_point,
-            reset: found.reset(span),
-            start,
-        });
+impl Period {
+    /// The hold of a stop at `stop` % of the plan, until this period resets.
+    fn stop_hold(&self, stop: Option<f64>, name: &'static str) -> Option<Held> {
+        let (stop, until) = (stop?, self.reset?);
+        (self.plan + self.running + self.one >= stop).then_some(Held { limit: name, until })
     }
-    Ok(Some(made))
-}
-
-fn stop_hold(stop: Option<f64>, name: &'static str, period: &Period) -> Option<Held> {
-    let (stop, until) = (stop?, period.reset?);
-    (period.plan + period.running + period.one >= stop).then_some(Held { limit: name, until })
 }
 
 /// True in the week's last 12 hours, where the shares stop holding.
@@ -132,149 +112,180 @@ fn last_hours(week: Option<&Period>, now: i64) -> bool {
         .is_some_and(|reset| reset - now <= LAST_HOURS)
 }
 
-/// The week budget's hold, as the resume row picks.
-fn budget_hold(
-    conn: &mut Connection,
-    limits: &Limits,
-    week: &Period,
-    now: i64,
-) -> Result<Option<Held>, Failure> {
-    let was = week_held(conn)?;
-    let (Some(budget), Some(reset), Some(start)) = (limits.week, week.reset, week.start) else {
-        store::put(conn, HELD, "week", &json!(false))?;
-        return Ok(None);
-    };
-    if last_hours(Some(week), now) {
-        store::put(conn, HELD, "week", &json!(false))?;
-        return Ok(None);
+impl Held {
+    fn periods(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        now: i64,
+        kind: &str,
+        passes: &Passes,
+    ) -> Result<Option<[Option<Period>; 2]>, Failure> {
+        let Current::Read(found) = Current::now(conn, state_dir, now, passes)? else {
+            return Ok(None);
+        };
+        let rows = passes.by_kind(now - Span::Week.length());
+        let (owed, one) = (owed_units(passes, &rows), average(&rows, kind));
+        let mut made = [None, None];
+        for (slot, span) in made.iter_mut().zip(Span::ALL) {
+            let (Some(plan), Some(per_point)) = (found.used(span), span.learned(conn)?) else {
+                continue;
+            };
+            let start = span.start_of(&found);
+            *slot = Some(Period {
+                plan,
+                use_: start.map_or(0.0, |start| passes.total(start) / per_point),
+                running: owed / per_point,
+                one: one / per_point,
+                reset: found.reset(span),
+                start,
+            });
+        }
+        Ok(Some(made))
     }
-    let line = limits::budget_at(budget, start, reset, now);
-    let need = if limits.resume {
-        let gap = limits
-            .gap
-            .filter(|gap| *gap > 0.0)
-            .unwrap_or_else(|| limits::default_gap(budget));
-        let stopped = week.use_ >= line || (was && week.use_ >= line - gap);
-        store::put(conn, HELD, "week", &json!(stopped))?;
-        if !stopped {
-            return Ok(None);
-        }
-        week.use_ + gap
-    } else {
-        store::put(conn, HELD, "week", &json!(false))?;
-        if limits::fits(week.use_, week.running, week.one, line) {
-            return Ok(None);
-        }
-        week.use_ + week.running + week.one
-    };
-    let until = limits::until_line(budget, start, reset, need).min(reset - LAST_HOURS);
-    Ok(Some(Held {
-        limit: "week budget",
-        until,
-    }))
-}
 
-fn decide(
-    conn: &mut Connection,
-    state_dir: &StateDir,
-    kind: &str,
-    now: i64,
-    passes: &Passes,
-) -> Result<Option<Held>, Failure> {
-    if !reading::on(state_dir) {
-        return Ok(None);
+    /// The week budget's hold, as the resume row picks.
+    fn budget_hold(
+        conn: &mut Connection,
+        limits: &Limits,
+        week: &Period,
+        now: i64,
+    ) -> Result<Option<Held>, Failure> {
+        let was = Held::week(conn)?;
+        let (Some(budget), Some(reset), Some(start)) = (limits.week, week.reset, week.start) else {
+            WEEK_HELD.put(conn, &json!(false))?;
+            return Ok(None);
+        };
+        if last_hours(Some(week), now) {
+            WEEK_HELD.put(conn, &json!(false))?;
+            return Ok(None);
+        }
+        let line = limits::budget_at(budget, start, reset, now);
+        let need = if limits.resume {
+            let gap = limits
+                .gap
+                .filter(|gap| *gap > 0.0)
+                .unwrap_or_else(|| limits::default_gap(budget));
+            let stopped = week.use_ >= line || (was && week.use_ >= line - gap);
+            WEEK_HELD.put(conn, &json!(stopped))?;
+            if !stopped {
+                return Ok(None);
+            }
+            week.use_ + gap
+        } else {
+            WEEK_HELD.put(conn, &json!(false))?;
+            if limits::fits(week.use_, week.running, week.one, line) {
+                return Ok(None);
+            }
+            week.use_ + week.running + week.one
+        };
+        let until = limits::until_line(budget, start, reset, need).min(reset - LAST_HOURS);
+        Ok(Some(Held {
+            limit: "week budget",
+            until,
+        }))
     }
-    let limits = limits::settings(&Settings::of(state_dir).setting("usage"));
-    let Some([week, window]) = periods(conn, state_dir, now, kind, passes)? else {
-        return Ok(None);
-    };
-    if let Some(held) = week
-        .as_ref()
-        .and_then(|week| stop_hold(limits.stop_week, "week stop", week))
-    {
-        return Ok(Some(held));
-    }
-    if let Some(held) = window
-        .as_ref()
-        .and_then(|window| stop_hold(limits.stop_window, "5 h stop", window))
-    {
-        return Ok(Some(held));
-    }
-    if let Some(week) = &week {
-        if let Some(held) = budget_hold(conn, &limits, week, now)? {
+
+    fn decide(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        kind: &str,
+        now: i64,
+        passes: &Passes,
+    ) -> Result<Option<Held>, Failure> {
+        if !Reading::on(state_dir) {
+            return Ok(None);
+        }
+        let limits = Limits::of(&Settings::of(state_dir).setting("usage"));
+        let Some([week, window]) = Held::periods(conn, state_dir, now, kind, passes)? else {
+            return Ok(None);
+        };
+        if let Some(held) = week
+            .as_ref()
+            .and_then(|week| week.stop_hold(limits.stop_week, "week stop"))
+        {
             return Ok(Some(held));
         }
-    }
-    let capped = |window: &Period| {
-        let (cap, reset) = (limits.window?, window.reset?);
-        (!last_hours(week.as_ref(), now)
-            && !limits::fits(window.use_, window.running, window.one, cap))
-        .then_some(Held {
-            limit: "5 h window",
-            until: reset,
-        })
-    };
-    Ok(window.as_ref().and_then(capped))
-}
-
-/// The limit that holds a pass of `kind` now, or None. Keeps the answer for the tab, and tells the person once a day.
-pub fn check(
-    conn: &mut Connection,
-    state_dir: &StateDir,
-    kind: &str,
-    now: i64,
-    passes: &[Pass],
-) -> Result<Option<Held>, Failure> {
-    if !reading::on(state_dir) {
-        store::del(conn, WAITS, kind)?;
-        return Ok(None);
-    }
-    let answer = decide(conn, state_dir, kind, now, &Passes::of(passes))?;
-    match &answer {
-        Some(held) => {
-            store::put(
-                conn,
-                WAITS,
-                kind,
-                &json!({"limit": held.limit, "until": held.until}),
-            )?;
-            tell(conn, state_dir, held, now)?;
+        if let Some(held) = window
+            .as_ref()
+            .and_then(|window| window.stop_hold(limits.stop_window, "5 h stop"))
+        {
+            return Ok(Some(held));
         }
-        None => store::del(conn, WAITS, kind)?,
-    }
-    Ok(answer)
-}
-
-/// One notification a day: PR Watch waits, for which limit and until about when.
-fn tell(conn: &mut Connection, state_dir: &StateDir, held: &Held, now: i64) -> Result<(), Failure> {
-    let day = clock::day(now);
-    if store::get(conn, TOLD, "day")? == json!(day) {
-        return Ok(());
-    }
-    store::put(conn, TOLD, "day", &json!(day))?;
-    if Settings::of(state_dir).notifications_on() {
-        notify::send("PR Watch", &words::waits_told(held, now), "");
-    }
-    Ok(())
-}
-
-/// True while the week budget holds a pass back (the resume row keeps it until the use is under the resume line).
-pub fn week_held(conn: &Connection) -> Result<bool, Failure> {
-    Ok(store::get(conn, HELD, "week")? == json!(true))
-}
-
-/// "Waits: week budget · goes on about Tue 23:30" while a limit holds a pass (the soonest to go on), else "".
-pub fn waits_line(conn: &Connection, now: i64) -> Result<String, Failure> {
-    let mut soonest: Option<(String, i64)> = None;
-    for (_, text) in prw_core::keep::notes(conn, WAITS)? {
-        let one: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
-        if let (Some(limit), Some(until)) = (one["limit"].as_str(), one["until"].as_i64()) {
-            if until > now && soonest.as_ref().is_none_or(|(_, best)| until < *best) {
-                soonest = Some((limit.to_string(), until));
+        if let Some(week) = &week {
+            if let Some(held) = Held::budget_hold(conn, &limits, week, now)? {
+                return Ok(Some(held));
             }
         }
+        let capped = |window: &Period| {
+            let (cap, reset) = (limits.window?, window.reset?);
+            (!last_hours(week.as_ref(), now)
+                && !limits::fits(window.use_, window.running, window.one, cap))
+            .then_some(Held {
+                limit: "5 h window",
+                until: reset,
+            })
+        };
+        Ok(window.as_ref().and_then(capped))
     }
-    Ok(soonest.map_or_else(String::new, |(limit, until)| {
-        words::waits(&limit, until, now)
-    }))
+
+    /// The limit that holds a pass of `kind` now, or None. Keeps the answer for the tab, and tells the person once a day.
+    pub fn check(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        kind: &str,
+        now: i64,
+        passes: &[Pass],
+    ) -> Result<Option<Held>, Failure> {
+        let waits = Note {
+            kind: WAITS,
+            key: kind,
+        };
+        if !Reading::on(state_dir) {
+            waits.del(conn)?;
+            return Ok(None);
+        }
+        let answer = Held::decide(conn, state_dir, kind, now, &Passes::of(passes))?;
+        match &answer {
+            Some(held) => {
+                waits.put(conn, &json!({"limit": held.limit, "until": held.until}))?;
+                held.tell(conn, state_dir, now)?;
+            }
+            None => waits.del(conn)?,
+        }
+        Ok(answer)
+    }
+
+    /// One notification a day: PR Watch waits, for which limit and until about when.
+    fn tell(&self, conn: &mut Connection, state_dir: &StateDir, now: i64) -> Result<(), Failure> {
+        let day = clock::day(now);
+        if TOLD_DAY.get(conn)? == json!(day) {
+            return Ok(());
+        }
+        TOLD_DAY.put(conn, &json!(day))?;
+        if Settings::of(state_dir).notifications_on() {
+            notify::send("PR Watch", &UsageWords::waits_told(self, now), "");
+        }
+        Ok(())
+    }
+
+    /// True while the week budget holds a pass back (the resume row keeps it until the use is under the resume line).
+    pub fn week(conn: &Connection) -> Result<bool, Failure> {
+        Ok(WEEK_HELD.get(conn)? == json!(true))
+    }
+
+    /// "Waits: week budget · goes on about Tue 23:30" while a limit holds a pass (the soonest to go on), else "".
+    pub fn waits_line(conn: &Connection, now: i64) -> Result<String, Failure> {
+        let mut soonest: Option<(String, i64)> = None;
+        for (_, text) in prw_core::keep::notes(conn, WAITS)? {
+            let one: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+            if let (Some(limit), Some(until)) = (one["limit"].as_str(), one["until"].as_i64()) {
+                if until > now && soonest.as_ref().is_none_or(|(_, best)| until < *best) {
+                    soonest = Some((limit.to_string(), until));
+                }
+            }
+        }
+        Ok(soonest.map_or_else(String::new, |(limit, until)| {
+            UsageWords::waits(&limit, until, now)
+        }))
+    }
 }

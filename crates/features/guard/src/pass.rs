@@ -9,7 +9,9 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{json, Args, Reply};
 use serde_json::{json, Value};
 
-use crate::{limits, refused, tools, Error};
+use crate::refused::Refused;
+use crate::tools::ToolCall;
+use crate::{limits, Error};
 
 /// How a call the guard lets through passes: a build waits for the computer when it is loaded; a command a handed
 /// change lends is said allowed, beyond the session's launch list.
@@ -32,8 +34,13 @@ pub fn hook(limits: &str) -> ExitCode {
         .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
         .and_then(|call| {
             let limits = limits::Limits::parse(limits)?;
-            let heavy = tools::check(&call, &limits).inspect_err(|line| {
-                refused::told(limits.kind.word(), &call, line);
+            let heavy = ToolCall::of(&call, &limits).check().inspect_err(|line| {
+                Refused {
+                    kind: limits.kind.word(),
+                    call: &call,
+                    line,
+                }
+                .told();
             })?;
             Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
         });

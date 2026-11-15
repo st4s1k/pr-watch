@@ -6,8 +6,13 @@ use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use serde_json::{json, Value};
 
+use crate::flow::Flow;
+use crate::github::Remote;
+use crate::lines::Line;
+use crate::local::Local;
+use crate::missed::Missed;
 use crate::problem::Problem;
-use crate::{claude, flow, github, lines, local, missed, truth};
+use crate::truth::Truth;
 
 /// Each rule in the order the tab lists it: its id, its name and what to do when it is red.
 const RULES: [(&str, &str, &str); 14] = [
@@ -78,7 +83,7 @@ fn red(problem: &Problem, name: &str, fix: &str) -> Value {
 pub struct Health {
     pub problems: Vec<Problem>,
     pub at: i64,
-    listed: Vec<lines::Line>,
+    listed: Vec<Line>,
 }
 
 /// What to do when the rule is red.
@@ -140,62 +145,85 @@ impl Health {
             .map(|problem| format!("{}\n", problem.line()))
             .collect()
     }
+
+    pub fn check(
+        state_dir: &StateDir,
+        registry: &Registry,
+        update_warning: UpdateWarning,
+    ) -> Health {
+        let at = clock::now();
+        let here = Local { state_dir };
+        if let Some(broken) = here.config() {
+            return Health {
+                problems: vec![broken],
+                at,
+                listed: Vec::new(),
+            };
+        }
+        // gh is the slow probe: it runs beside the local ones, not before them.
+        let (mut problems, local) = std::thread::scope(|scope| {
+            let remote = scope.spawn(|| Remote { state_dir }.problems());
+            let mut local: Vec<Problem> = here.folder().into_iter().collect();
+            local.extend(here.last_check());
+            local.extend(here.sessions());
+            local.extend(here.waits());
+            local.extend(here.errors());
+            local.extend(here.claude());
+            local.extend(
+                Flow {
+                    state_dir,
+                    registry,
+                }
+                .late(),
+            );
+            local.extend(
+                Missed {
+                    state_dir,
+                    registry,
+                }
+                .missed(),
+            );
+            local.extend(
+                Truth {
+                    state_dir,
+                    registry,
+                }
+                .truth(),
+            );
+            local.extend(Problem::refused(state_dir));
+            (remote.join().unwrap_or_default(), local)
+        });
+        problems.extend(local);
+        let listed = Line::listed(state_dir, &problems, update_warning);
+        Health {
+            problems,
+            at,
+            listed,
+        }
+    }
+
+    /// The page's answer: the last result at once (it carries its time in `at`); a new run only when `fresh` or when
+    /// there is none yet.
+    pub fn answer(
+        state_dir: &StateDir,
+        registry: &Registry,
+        update_warning: UpdateWarning,
+        fresh: bool,
+    ) -> Value {
+        if !fresh {
+            if let Some(last) = LAST.lock().ok().and_then(|last| last.clone()) {
+                return last;
+            }
+        }
+        let found = Self::check(state_dir, registry, update_warning).json();
+        if let Ok(mut last) = LAST.lock() {
+            *last = Some(found.clone());
+        }
+        found
+    }
 }
 
 /// What the Updates line warns of, told by the caller: the last look's failure, or None.
 pub type UpdateWarning = fn(&StateDir) -> Option<String>;
 
-pub fn check(state_dir: &StateDir, registry: &Registry, update_warning: UpdateWarning) -> Health {
-    let at = clock::now();
-    if let Some(broken) = local::config(state_dir) {
-        return Health {
-            problems: vec![broken],
-            at,
-            listed: Vec::new(),
-        };
-    }
-    // gh is the slow probe: it runs beside the local ones, not before them.
-    let (mut problems, local) = std::thread::scope(|scope| {
-        let remote = scope.spawn(|| github::problems(state_dir));
-        let mut local: Vec<Problem> = local::folder(state_dir).into_iter().collect();
-        local.extend(local::last_check(state_dir));
-        local.extend(local::sessions(state_dir));
-        local.extend(local::waits(state_dir));
-        local.extend(local::errors(state_dir));
-        local.extend(claude::problem(state_dir));
-        local.extend(flow::late(state_dir, registry));
-        local.extend(missed::missed(state_dir, registry));
-        local.extend(truth::truth(state_dir, registry));
-        local.extend(Problem::refused(state_dir));
-        (remote.join().unwrap_or_default(), local)
-    });
-    problems.extend(local);
-    let listed = lines::listed(state_dir, &problems, update_warning);
-    Health {
-        problems,
-        at,
-        listed,
-    }
-}
-
 static LAST: Mutex<Option<Value>> = Mutex::new(None);
-
-/// The page's answer: the last result at once (it carries its time in `at`); a new run only when `fresh` or when
-/// there is none yet.
-pub fn answer(
-    state_dir: &StateDir,
-    registry: &Registry,
-    update_warning: UpdateWarning,
-    fresh: bool,
-) -> Value {
-    if !fresh {
-        if let Some(last) = LAST.lock().ok().and_then(|last| last.clone()) {
-            return last;
-        }
-    }
-    let found = check(state_dir, registry, update_warning).json();
-    if let Ok(mut last) = LAST.lock() {
-        *last = Some(found.clone());
-    }
-    found
-}

@@ -30,76 +30,83 @@ const WORDS: [(&str, &str, &str, &str); 5] = [
 ];
 const NEEDED: [&str; 3] = ["git", "gh", "login"];
 
-/// `after` is the line of a row that waits for another step, with no button; else empty.
-fn row(item: &Item, after: &str) -> Value {
-    let (_, title, button, note) = WORDS
-        .iter()
-        .find(|(key, ..)| *key == item.key)
-        .copied()
-        .unwrap_or(("", "", "", ""));
-    let fix = item.fix.as_ref();
-    json!({
-        "key": item.key, "title": title, "button": button, "note": note,
-        "optional": item.state == State::Optional,
-        // a fix is a button that runs the system's installer when there is one, else the download page
-        "installer": fix.is_some_and(|fix| fix.command.is_some()),
-        "link": fix.map_or("", |fix| fix.link),
-        "signin": item.key == "login",
-        "after": after,
-    })
-}
+/// Screen 1's data.
+pub struct Before;
 
-/// The data of screen 1 for `host`: `blocked` is false on a ready computer, which never sees the screen.
-pub fn read(state_dir: &StateDir, host: &str) -> Value {
-    let items = items_for(state_dir, host);
-    let blockers: Vec<&Item> = items
-        .iter()
-        .filter(|item| NEEDED.contains(&item.key) && item.state == State::Missing)
-        .collect();
-    // Without gh there is no login item: its row waits for the install, with no button.
-    let waiting = Item {
-        key: "login",
-        state: State::Missing,
-        text: String::new(),
-        fix: None,
-    };
-    let waits = blockers.iter().any(|item| item.key == "gh")
-        && !blockers.iter().any(|item| item.key == "login");
-    let optional: Vec<&Item> = items
-        .iter()
-        .filter(|item| item.state == State::Optional && ["claude", "docker"].contains(&item.key))
-        .collect();
-    let ready: Vec<&Item> = items
-        .iter()
-        .filter(|item| {
-            item.state == State::Ok
-                && ["git", "gh", "login", "docker", "claude"].contains(&item.key)
+impl Before {
+    /// `after` is the line of a row that waits for another step, with no button; else empty.
+    fn row(item: &Item, after: &str) -> Value {
+        let (_, title, button, note) = WORDS
+            .iter()
+            .find(|(key, ..)| *key == item.key)
+            .copied()
+            .unwrap_or(("", "", "", ""));
+        let fix = item.fix.as_ref();
+        json!({
+            "key": item.key, "title": title, "button": button, "note": note,
+            "optional": item.state == State::Optional,
+            // a fix is a button that runs the system's installer when there is one, else the download page
+            "installer": fix.is_some_and(|fix| fix.command.is_some()),
+            "link": fix.map_or("", |fix| fix.link),
+            "signin": item.key == "login",
+            "after": after,
         })
-        .collect();
-    let names: Vec<&str> = ready
-        .iter()
-        .map(|item| match item.key {
-            "gh" => "GitHub CLI",
-            "login" => "GitHub sign-in",
-            "docker" => "Docker",
-            "claude" => "Claude Code",
-            other => other,
+    }
+
+    /// The data of screen 1 for `host`: `blocked` is false on a ready computer, which never sees the screen.
+    pub fn read(state_dir: &StateDir, host: &str) -> Value {
+        let items = items_for(state_dir, host);
+        let blockers: Vec<&Item> = items
+            .iter()
+            .filter(|item| NEEDED.contains(&item.key) && item.state == State::Missing)
+            .collect();
+        // Without gh there is no login item: its row waits for the install, with no button.
+        let waiting = Item {
+            key: "login",
+            state: State::Missing,
+            text: String::new(),
+            fix: None,
+        };
+        let waits = blockers.iter().any(|item| item.key == "gh")
+            && !blockers.iter().any(|item| item.key == "login");
+        let optional: Vec<&Item> = items
+            .iter()
+            .filter(|item| {
+                item.state == State::Optional && ["claude", "docker"].contains(&item.key)
+            })
+            .collect();
+        let ready: Vec<&Item> = items
+            .iter()
+            .filter(|item| {
+                item.state == State::Ok
+                    && ["git", "gh", "login", "docker", "claude"].contains(&item.key)
+            })
+            .collect();
+        let names: Vec<&str> = ready
+            .iter()
+            .map(|item| match item.key {
+                "gh" => "GitHub CLI",
+                "login" => "GitHub sign-in",
+                "docker" => "Docker",
+                "claude" => "Claude Code",
+                other => other,
+            })
+            .collect();
+        let stop = if blockers.iter().any(|item| item.key == "login") {
+            "Sign in to GitHub first."
+        } else {
+            "Install what is missing first."
+        };
+        json!({
+            "blocked": !blockers.is_empty(), "stop": stop,
+            "host": host,
+            "rows": blockers.iter().map(|item| Self::row(item, ""))
+                .chain(waits.then(|| Self::row(&waiting, "After the GitHub CLI is installed.")))
+                .chain(optional.iter().map(|item| Self::row(item, "")))
+                .collect::<Vec<_>>(),
+            "ready_title": format!("Ready: {}", names.join(", ")),
+            "ready": ready.iter().map(|item| item.text.clone()).collect::<Vec<_>>(),
+            "claude": ready.iter().any(|item| item.key == "claude"),
         })
-        .collect();
-    let stop = if blockers.iter().any(|item| item.key == "login") {
-        "Sign in to GitHub first."
-    } else {
-        "Install what is missing first."
-    };
-    json!({
-        "blocked": !blockers.is_empty(), "stop": stop,
-        "host": host,
-        "rows": blockers.iter().map(|item| row(item, ""))
-            .chain(waits.then(|| row(&waiting, "After the GitHub CLI is installed.")))
-            .chain(optional.iter().map(|item| row(item, "")))
-            .collect::<Vec<_>>(),
-        "ready_title": format!("Ready: {}", names.join(", ")),
-        "ready": ready.iter().map(|item| item.text.clone()).collect::<Vec<_>>(),
-        "claude": ready.iter().any(|item| item.key == "claude"),
-    })
+    }
 }

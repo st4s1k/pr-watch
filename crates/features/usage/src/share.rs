@@ -72,39 +72,40 @@ pub struct KindRow {
     pub units: f64,
 }
 
-/// The units a % costs, for `span`; None until a reading of 10 % or more taught it.
-pub fn learned(conn: &Connection, span: Span) -> Result<Option<f64>, Failure> {
-    Ok(keep::note_get(conn, KIND, span.name())?
-        .and_then(|text| text.parse().ok())
-        .filter(|per_point: &f64| *per_point > 0.0))
-}
-
-/// When the period of `span` the reading is in began; None when its reset is not known (a plan idle for 5 hours has no
-/// window).
-pub fn period_start(reading: &Reading, span: Span) -> Option<i64> {
-    reading.reset(span).map(|reset| reset - span.length())
-}
-
-/// Learns the units a % costs from `reading`, for each period at 10 % or more.
-pub fn learn(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
-    for span in Span::ALL {
-        let (Some(start), Some(used)) = (
-            period_start(reading, span),
-            reading.used(span).filter(|used| *used >= LEAST),
-        ) else {
-            continue;
-        };
-        let logs: Vec<PathBuf> = units::all_logs()
-            .into_iter()
-            .filter(|path| units::written(path).is_some_and(|at| at >= start))
-            .collect();
-        let here = units::since(&logs, start);
-        if here > 0.0 {
-            let per_point = here / used;
-            keep::note_put(conn, KIND, span.name(), &per_point.to_string())?;
-        }
+impl Span {
+    /// The units a % costs, for this period; None until a reading of 10 % or more taught it.
+    pub fn learned(self, conn: &Connection) -> Result<Option<f64>, Failure> {
+        Ok(keep::note_get(conn, KIND, self.name())?
+            .and_then(|text| text.parse().ok())
+            .filter(|per_point: &f64| *per_point > 0.0))
     }
-    Ok(())
+
+    /// When this period of `reading` began; None when its reset is not known (a plan idle for 5 hours has no window).
+    pub fn start_of(self, reading: &Reading) -> Option<i64> {
+        reading.reset(self).map(|reset| reset - self.length())
+    }
+
+    /// Learns the units a % costs from `reading`, for each period at 10 % or more.
+    pub fn learn(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
+        for span in Span::ALL {
+            let (Some(start), Some(used)) = (
+                span.start_of(reading),
+                reading.used(span).filter(|used| *used >= LEAST),
+            ) else {
+                continue;
+            };
+            let logs: Vec<PathBuf> = units::all_logs()
+                .into_iter()
+                .filter(|path| units::written(path).is_some_and(|at| at >= start))
+                .collect();
+            let here = units::since(&logs, start);
+            if here > 0.0 {
+                let per_point = here / used;
+                keep::note_put(conn, KIND, span.name(), &per_point.to_string())?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// PR Watch's passes that have a Claude Code log here.

@@ -19,7 +19,7 @@ fn a_week_counts_the_passes_begun_in_it_by_kind_with_no_log_not_kept() {
         pass("review", now - 8 * 86_400), // before the week
         pass("review", now - 60),
     ];
-    let lines = lines(&passes, &[], now);
+    let lines = Group::lines(&passes, &[], now);
     let kinds: Vec<(&str, u64)> = lines
         .iter()
         .map(|line| {

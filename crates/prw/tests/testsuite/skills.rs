@@ -673,7 +673,7 @@ fn pr_review_names_the_two_checks() {
 /// guard's one plain command per call has neither, so the block is not asked.
 const OWN_SHELL: &str = "# With a shell of your own";
 
-/// What the guard's reading of a command (`shell::words`) says when it refuses one.
+/// What the guard's reading of a command (`Words::split`) says when it refuses one.
 const NOT_PLAIN: [&str; 4] = [
     "one plain command per call",
     "is expanded by the shell",

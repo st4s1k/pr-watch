@@ -91,6 +91,8 @@ a.button, button {
 /* these darken under the mouse: 1.08 takes their white under 4.5 */
 :root[data-theme="ocean"] :is(button, a.button), :root[data-theme="steampunk"] :is(button, a.button),
 :root[data-theme="githublight"] :is(button, a.button), :root[data-theme="githubdark"] :is(button, a.button) { --btn-hover: brightness(.94); }
+/* Steampunk's Stages ink takes more of its text colour, or it fades into the amber fill under the mouse */
+:root[data-theme="steampunk"] a.button, :root[data-theme="steampunk"] button { --btn-stages-ink: color-mix(in srgb, var(--blue) 70%, var(--text)); }
 /* Steampunk has no white (its text is the lightest colour): its knob and titles are its text colour */
 :root[data-theme="steampunk"] { --knob: var(--text); --title: var(--text); }
 /* The four light themes, over the shared tokens: solid colours, an outlined switch, no blur */

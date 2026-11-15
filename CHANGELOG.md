@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Stages button reads clean in every theme
+
+- **Fixed** In Steampunk, the Stages button's word was too faint under the mouse. It now mixes in more of the text colour.
+
 ### The Stages popup reads clean in every theme
 
 - **Fixed** In a ticket's Stages popup, "Done" in the Now row was too faint in Light, Auto, GitHub Light and GitHub Auto. It now mixes in the text colour, as Building and Waiting do.

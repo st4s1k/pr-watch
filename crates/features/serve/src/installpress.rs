@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use prw_install::uninstall::{self, Ask, Outcome};
+use prw_install::uninstall::{Ask, Outcome, Uninstall as Removal};
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -22,7 +22,7 @@ impl InstallPress {
     /// Uninstall, then stop this prw serve a second after the answer went out.
     pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, Uninstall> {
         let dir = shared.state_dir.clone();
-        let done = tokio::task::spawn_blocking(move || uninstall::run(&dir, &ask)).await??;
+        let done = tokio::task::spawn_blocking(move || Removal::new(&dir, &ask).run()).await??;
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(1)).await;
             let _ = shared.quit.send(true);

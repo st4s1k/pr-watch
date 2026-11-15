@@ -196,7 +196,8 @@ impl SessionsWords<'_> {
     pub fn session_start(&self) -> Reply {
         let state_dir = self.app.state_dir();
         if self.args.has("--install") {
-            let done = prw_install::hook::change(state_dir, false, false)
+            let done = prw_install::hook::Hook::new(state_dir)
+                .change(false, false)
                 .map_err(|why| usage(why.to_string()))?;
             return Ok(format!(
                 "session-start: {} in {}\n",

@@ -3,7 +3,9 @@ use prw_core::memory::Memory;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::{clock, log};
-use prw_install::{merge, release, SkillsError};
+use prw_install::merge::Merge;
+use prw_install::release::Release;
+use prw_install::SkillsError;
 
 use crate::claude::Claude;
 use crate::{agent, carry, tmux, Error};
@@ -40,9 +42,9 @@ impl<'a> Switch<'a> {
         if dry {
             return vec!["skills: would be merged with the release's".into()];
         }
-        let merged = release::folder()
+        let merged = Release::folder()
             .map_err(SkillsError::from)
-            .and_then(|folder| merge::update(self.state_dir, &folder));
+            .and_then(|folder| Merge::new(self.state_dir).update(&folder));
         match merged {
             Ok(done) if done.clashes.is_empty() => vec![format!("skills: {} files taken from the release", done.merged)],
             Ok(done) => done

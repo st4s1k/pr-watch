@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The questions for others read clean in every theme
+
+- **Fixed** In Questions for others, the links in an open question were too faint in GitHub Light, GitHub Dark and Steampunk. The open card no longer adds a second shade under them.
+
 ### The sessions list reads clean in the catalogue
 
 - **Fixed** A long session name in Sessions now wraps inside its row. Before, it ran past the row's edge.

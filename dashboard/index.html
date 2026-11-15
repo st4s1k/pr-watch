@@ -958,7 +958,6 @@ function lightCard() {                                  // #api/209, #my-prs/api
 
 // ---------- My PRs: a private review of your own PRs; nothing of it goes to GitHub ----------
 const reviewMinePending = new Set(), reviewMineSaid = {};   // "api#199": Queuing…; why its Review now did not start it
-const fixedShown = new Set();                           // "api#199 <head>": its Fixed since list opened; a new head starts folded
 function anyOpen(r) { return !!r && (r.findings || []).some(f => !f.mark); }   // a review with a finding not marked yet
 function withFindings() { return (state.myPrs || []).filter(p => mineState(p).needs).length; }  // tab badge and panel: the PRs the band's "need you" counts
 // one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
@@ -1004,8 +1003,6 @@ function renderMine() {
   mineFlow.mount(document); mineSwitches.bind(); autofixUi.mount(document); bindButtons(document); cardBar.bind(document);
   document.querySelectorAll("button[data-mark]").forEach(box => box.onchange = () => markFinding(box));
   threadUi.bind(document); mineMove.mount(document, state.myPrs || []); readyFold.mount(document, state.myPrs || []); ownerUi.bind(document, state.myPrs || []); tellingUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
-  document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
-    d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); readyFold.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers; the fold's rows; Review's fold
   stateMap.bind(document, key => prs.find(p => keyOf(p) === key));   // "Stages" opens its popup (ui/statemap/)
   if (mineBand.settled()) lightCard();                  // a link's card waits for prw's answer: it may be new in it, or opening

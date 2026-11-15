@@ -15,10 +15,10 @@
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
-use prw_pr::debate;
+use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, ItemRow, PrItem, SAID};
+use prw_pr::items::{ItemRow, PrItem, SAID};
 use prw_pr::request::PullRequest;
 
 /// A position or a why, in characters.
@@ -89,7 +89,7 @@ impl Settle {
     }
 
     fn waiting(ctx: &Ctx, key: &str, id: &str) -> Result<ItemRow, Failure> {
-        let row = items::list(ctx, key)?
+        let row = ItemRow::list(ctx, key)?
             .into_iter()
             .find(|row| row.item == id && row.kind == "finding")
             .ok_or_else(|| refused(format!("{key} has no finding {id}")))?;
@@ -132,7 +132,7 @@ impl Settle {
             PullRequest::load(ctx, key)?.into_kept().job,
         );
         let at = format!("{key}/{id}");
-        debate::read(ctx.conn, (key, id))?;
+        Debate::of(key).read(ctx.conn, id)?;
         let ends = |ctx: &mut Ctx, event: ItemEvent| {
             PrItem::of(key, id).advance(ctx, event, by, &job)?;
             keep::note_put(ctx.conn, SAID, &at, &texts[0])
@@ -156,7 +156,7 @@ impl Settle {
                 let again = Self::said_again(ctx, &at, &texts)? || word == "repeated";
                 if again {
                     let why = "a position repeated";
-                    debate::to_you(ctx, (key, id), why, (by, &job))?;
+                    Debate::of(key).to_you(ctx, id, why, by, &job)?;
                     format!("your call ({why}): it is yours now, answer it no more")
                 } else {
                     if row.state != "debating" {

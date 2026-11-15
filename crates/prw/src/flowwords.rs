@@ -6,9 +6,11 @@ use prw_core::action::{Flow, Parsed};
 use prw_core::door::Moved;
 use prw_core::wire::{self, usage, Args, Reply};
 use prw_pr::engine::Answer;
-use prw_pr::items::PrItem;
+use prw_pr::items::{ItemRow, PrItem};
+use prw_pr::job;
 use prw_pr::picture::Picture;
-use prw_pr::{change, done, items, job, pictures};
+use prw_pr::pictures::Pictures;
+use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -21,19 +23,19 @@ pub fn run(app: &App, args: &Args, said: Parsed<Flow>) -> Reply {
     let mut ctx = app.ctx(&mut conn);
     match said? {
         Flow::Pictures => {
-            let found = pictures::apply(&mut ctx, &read_pictures()?)?;
+            let found = Pictures::of(&read_pictures()?).apply(&mut ctx)?;
             Ok(answers_of(args, &found))
         }
         Flow::Done { key, outcome } => {
             let job = args
                 .flag("--job")
                 .ok_or_else(|| usage("usage: prw state done <key> <outcome> --job <id>"))?;
-            let answer = done::apply(&mut ctx, key, outcome, job)?;
+            let answer = PullRequest::done(&mut ctx, key, outcome, job)?;
             Ok(answer_of(args, &answer))
         }
         Flow::Job { key, id, verb } => {
             let by = args.flag("--by").unwrap_or("app");
-            let reply = job::ask(&mut ctx, key, id, verb, by)?;
+            let reply = job::Reply::ask(&mut ctx, key, id, verb, by)?;
             Ok(if args.json() {
                 wire::json(
                     json!({"key": key, "job": id, "answer": reply.word(), "why": reply.why()}),
@@ -43,7 +45,7 @@ pub fn run(app: &App, args: &Args, said: Parsed<Flow>) -> Reply {
             })
         }
         Flow::Change(key) => {
-            let answer = change::ask(
+            let answer = PullRequest::ask_change(
                 &mut ctx,
                 key,
                 args.flag("--why").unwrap_or("a change was asked"),
@@ -59,7 +61,7 @@ pub fn run(app: &App, args: &Args, said: Parsed<Flow>) -> Reply {
             Ok(item_answer(args, pr, item, &moved))
         }
         Flow::Items(pr) => {
-            let rows = items::list(&ctx, pr)?;
+            let rows = ItemRow::list(&ctx, pr)?;
             Ok(if args.json() {
                 wire::json(json!({"items": rows}))
             } else {

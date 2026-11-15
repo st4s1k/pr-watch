@@ -12,6 +12,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, keep, log, notify};
+use prw_pr::autofix::FixOwner;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
 
@@ -95,12 +96,9 @@ impl Remind<'_> {
                 .iter()
                 .any(|(tbl, states)| *tbl == one.tbl && states.contains(&one.state.as_str()))
                 || (one.tbl == "pr"
-                    && prw_pr::autofix::waits_on(
-                        conn,
-                        settings.auto_fix(),
-                        (&one.key, &one.state, clock::parse(&one.since).unwrap_or(0)),
-                    )
-                    .is_some());
+                    && FixOwner::of(conn, settings.auto_fix())
+                        .waits_on(&one.key, &one.state, clock::parse(&one.since).unwrap_or(0))
+                        .is_some());
             let own_done = one.tbl == "step"
                 && one.state == "done"
                 && claims::own_task(conn, &one.key).is_some();

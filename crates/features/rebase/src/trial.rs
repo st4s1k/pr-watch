@@ -11,7 +11,7 @@ use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::{checkouts, log};
 use prw_pr::picture::Picture;
-use prw_pr::pictures;
+use prw_pr::pictures::Pictures;
 
 use crate::rebase::By;
 use crate::retarget::default_branch;
@@ -26,7 +26,7 @@ pub(crate) fn run(round: &mut Round) {
     let Ok(git) = Git::find() else { return };
     let state_dir = round.state_dir;
     let settings = Settings::of(state_dir);
-    for picture in pictures::found(round.found)
+    for picture in Pictures::found(round.found)
         .iter_mut()
         .filter(|one| one.mine && !one.draft && !one.merged && !one.closed)
     {

@@ -9,7 +9,6 @@ use prw_core::table::{Registry, Who};
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
-use prw_pr::pictures::open_keys;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner;
 
@@ -86,7 +85,7 @@ fn move_off_merged(ctx: &mut Ctx, state_dir: &StateDir, pr: &PullRequest) -> Res
 }
 
 fn each(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-    let mut keys = open_keys(ctx)?;
+    let mut keys = PullRequest::open_keys(ctx)?;
     keys.sort();
     // Auto-rebase runs only inside the working hours; Rebase now and the conflict session do not wait for them.
     let settings = Settings::of(state_dir);

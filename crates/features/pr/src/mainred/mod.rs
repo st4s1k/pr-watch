@@ -4,7 +4,6 @@
 //! main with no checks, for a read that failed, or for a run again that fails again. A repo's first sight tells
 //! nothing. The two share a group per repo: green again takes the place of its red.
 mod ci;
-mod read;
 mod turn;
 
 use std::thread;
@@ -17,6 +16,9 @@ use prw_core::notify::Notice;
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use serde_json::Value;
+
+use self::ci::Ci;
+use self::turn::Turn;
 
 /// The branch whose checks are read: every repo's main.
 pub const BRANCH: &str = "main";
@@ -62,10 +64,10 @@ impl<'a> Main<'a> {
     }
 }
 
-/// Main's run of one commit (a merge commit) at `at`, judged by `ci::of`: `state` green, running, red, none, or unknown
+/// Main's run of one commit (a merge commit) at `at`, judged by `Ci::of`: `state` green, running, red, none, or unknown
 /// with `error`.
 pub fn run_of(github: &Github, repo: &Repo, sha: &str, at: &str) -> Value {
-    read::read(github, repo, sha, None, at)
+    Ci::at(None, at).read(github, repo, sha)
 }
 
 /// The check's turn: main's CI read for each of `repos` (in parallel), kept, and the notifications of the repos whose
@@ -82,7 +84,7 @@ pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -
             .iter()
             .zip(&before)
             .map(|(repo, before)| {
-                scope.spawn(move || read::read(github, repo, BRANCH, before.as_ref(), at))
+                scope.spawn(move || Ci::at(before.as_ref(), at).read(github, repo, BRANCH))
             })
             .collect();
         tasks
@@ -90,7 +92,7 @@ pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -
             .zip(&before)
             .map(|(task, before)| {
                 task.join()
-                    .unwrap_or_else(|_| ci::failed(before.as_ref(), "a read panicked", at))
+                    .unwrap_or_else(|_| Ci::at(before.as_ref(), at).failed("a read panicked"))
             })
             .collect()
     });
@@ -101,7 +103,7 @@ pub fn check(github: &Github, conn: &mut Connection, repos: &[Repo], now: i64) -
             continue;
         }
         let was = main.note(conn, TURN);
-        let (notice, kept) = turn::turn(repo, &now_ci, was.as_ref(), at);
+        let (notice, kept) = Turn::at(repo, at).of(&now_ci, was.as_ref());
         if main.keep_note(conn, TURN, &kept) {
             notices.extend(notice);
         }

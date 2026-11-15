@@ -8,7 +8,6 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
-use prw_pr::seen;
 use prw_push::post::Sent;
 
 /// The longest mark the card keeps.
@@ -42,8 +41,8 @@ pub(crate) fn say(
     (word, why): (&str, &str),
     reply: Option<&str>,
 ) -> Result<&'static str, Failure> {
-    if reply.is_some() && !seen::read(ctx.conn, key, open) {
-        return Err(refused(seen::unread(open)));
+    if reply.is_some() && !open.is_read(ctx.conn, key) {
+        return Err(refused(open.unread()));
     }
     let note = if why.is_empty() {
         word.to_string()
@@ -51,7 +50,7 @@ pub(crate) fn say(
         format!("{word}: {why}")
     };
     keep::note_put(ctx.conn, "said", &format!("{key}/{}", open.id), &note)?;
-    seen::said_for(ctx.conn, key, open)?;
+    open.keep_said_for(ctx.conn, key)?;
     Ok(match reply {
         Some(text) => {
             keep::Replies::on(ctx.conn).put(key, &open.id, text, ctx.now)?;

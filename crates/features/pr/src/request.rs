@@ -1,13 +1,12 @@
 //! A PR as prw holds it: its key, the row the door kept for it and the state that row names. Its actions are methods:
 //! callers ask the PR, they do not read the row and name states.
 use prw_core::door::{self, Kept, Machine, Moved};
-use prw_core::keep;
+use prw_core::keep::{self, Done};
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
+use prw_core::wire::{refused, usage, Failure};
 
-use crate::engine::{Answer, Ctx, Start, PR};
+use crate::engine::{Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE};
 use crate::event::PrEvent;
-use crate::flow;
 use crate::jobs::Job;
 use crate::picture::Picture;
 use crate::pr::Pr;
@@ -134,7 +133,7 @@ impl PullRequest {
     /// Move the PR into `to` as `who`, at the version just read: the event is the table's for that way, else the one
     /// that enters `to`. The state that runs a job gets its id on the row; the answer names the owner to start.
     pub fn enter(&self, ctx: &mut Ctx, to: Pr, who: Who, why: &str) -> Result<Answer, Failure> {
-        let event = flow::event(ctx.table()?, self.state.id(), to.id(), who)
+        let event = PrEvent::between(ctx.table()?, self.state.id(), to.id(), who)
             .unwrap_or_else(|| PrEvent::entering(to));
         let moved = self
             .machine
@@ -207,8 +206,8 @@ impl PullRequest {
         match to {
             Pr::Reworking => keep::clear_change(ctx.conn, self.key()),
             Pr::Merged | Pr::Closed => {
-                crate::items::close(ctx, self.key())?;
-                crate::unsent::forget(ctx, self.key())
+                crate::items::PrItem::close_all(ctx, self.key())?;
+                PullRequest::forget_unsent(ctx, self.key())
             }
             Pr::Draft
             | Pr::InReview
@@ -224,6 +223,154 @@ impl PullRequest {
             | Pr::Merging
             | Pr::MergeRefused => Ok(()),
         }
+    }
+
+    /// `prw state change <key>`: a change you asked for in a chat is a fact of the PR, kept until its owner's done, then
+    /// Reworking, owned by the ticket's build session. The merge holds while it is open.
+    pub fn ask_change(ctx: &mut Ctx, key: &str, why: &str) -> Result<Answer, Failure> {
+        let pr = PullRequest::load(ctx, key)?;
+        if !pr.is_open() {
+            return Err(refused(format!(
+                "{key} is {}: nothing to change",
+                ctx.word(&pr.kept().state)
+            )));
+        }
+        keep::put_change(ctx.conn, key, why, ctx.now)?;
+        let picture = pr.picture(ctx)?;
+        let mut answer = Answer::new(key, pr.id());
+        match pr.takes(&picture) {
+            Some(to) => answer = pr.enter(ctx, to, Who::App, "a change was asked")?,
+            None if Job::of(pr.state()).is_some() => {
+                answer.why = "waits for the owner's done".into();
+            }
+            None => {}
+        }
+        Ok(answer)
+    }
+
+    /// `prw state done <key> <outcome> --job <id>`: an owner ends its job. The table picks the next state, by the
+    /// priority, and the answer names its owner to start. A done from a job that does not own the state is kept and
+    /// taken once the row allows.
+    pub fn done(ctx: &mut Ctx, key: &str, word: &str, job: &str) -> Result<Answer, Failure> {
+        PullRequest::done_because(ctx, key, word, job, None)
+    }
+
+    /// `done` that gives the move's reason (the card shows it) instead of "<job> done: <word>".
+    pub fn done_because(
+        ctx: &mut Ctx,
+        key: &str,
+        word: &str,
+        job: &str,
+        because: Option<&str>,
+    ) -> Result<Answer, Failure> {
+        let pr = PullRequest::load(ctx, key)?;
+        let (kept, state) = (pr.kept(), pr.state());
+        let outcome = Job::of_id(job)
+            .and_then(|kind| kind.outcome(word))
+            .ok_or_else(|| {
+                let kind = job.split('-').next().unwrap_or(job);
+                usage(format!("{job} is a {kind} job and has no outcome {word}"))
+            })?;
+        let mut answer = Answer::new(key, pr.id());
+        match keep::done_state(ctx.conn, key, job)? {
+            Done::Taken => {
+                answer.why = format!("{job} was done already");
+                return Ok(answer);
+            }
+            Done::New | Done::Waiting => {}
+        }
+        if kept.job != job {
+            keep::put_done(ctx.conn, key, job, word, false, ctx.now)?;
+            answer.kept = true;
+            answer.why = format!(
+                "{word} of {job} waits for its turn: {key} is {}{}",
+                ctx.word(&kept.state),
+                if kept.job.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (job {})", kept.job)
+                }
+            );
+            return Ok(answer);
+        }
+        let picture = ctx.picture(key)?;
+        let to = state.next(outcome, &picture).ok_or_else(|| {
+            refused(format!(
+                "{word} does not end what {} runs",
+                ctx.word(&kept.state)
+            ))
+        })?;
+        let who = if matches!(to, Pr::Merged | Pr::Closed) && !matches!(state, Pr::Merging) {
+            Who::Check
+        } else {
+            Who::App
+        };
+        let why = because.map_or_else(|| format!("{job} done: {word}"), str::to_string);
+        answer = pr.enter(ctx, to, who, &why)?;
+        keep::put_done(ctx.conn, key, job, word, true, ctx.now)?;
+        PullRequest::take_waiting(ctx, key, &mut answer)?;
+        Ok(answer)
+    }
+
+    /// The key just entered a state with a job: a done that waited for that job is taken now (and the next one after
+    /// it).
+    pub(crate) fn take_waiting(
+        ctx: &mut Ctx,
+        key: &str,
+        answer: &mut Answer,
+    ) -> Result<(), Failure> {
+        while let Some(start) = answer.start.clone() {
+            let Some(word) = keep::waiting_done(ctx.conn, key, &start.job)? else {
+                return Ok(());
+            };
+            let taken = PullRequest::done(ctx, key, &word, &start.job)?;
+            answer.state = taken.state;
+            answer.moved = true;
+            answer.start = taken.start;
+        }
+        Ok(())
+    }
+
+    /// What a PR leaves unsent when it ends (Merged or Closed): replies not posted, staged fixes, the push note and
+    /// the notes of a reply that got no answer. Nothing can still be posted to it, so nothing is kept.
+    fn forget_unsent(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        keep::Replies::on(ctx.conn).drop_unposted(key)?;
+        keep::clear_staged(ctx.conn, key)?;
+        keep::note_del(ctx.conn, PUSH_NOTE, key)?;
+        keep::note_del(ctx.conn, PUSH_NOTE_DUE, key)?;
+        keep::note_del_under(ctx.conn, REPLY_UNSURE, &format!("{key}/"))
+    }
+
+    /// The same for the PRs that ended before the move did it.
+    pub fn sweep_unsent(ctx: &mut Ctx) -> Result<(), Failure> {
+        let table = ctx.reg.table(PR).ok_or_else(|| usage("no table pr"))?;
+        let mut keys = keep::keys_with_unsent(ctx.conn)?;
+        keys.extend(
+            keep::notes(ctx.conn, PUSH_NOTE)?
+                .into_iter()
+                .map(|(key, _)| key),
+        );
+        keys.sort();
+        keys.dedup();
+        for key in keys {
+            let ended = door::read(ctx.conn, PR, &key)?
+                .and_then(|kept| table.state(&kept.state).map(|state| state.end))
+                .unwrap_or(false);
+            if ended {
+                PullRequest::forget_unsent(ctx, &key)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The PR keys with a state that has not ended.
+    pub fn open_keys(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+        let table = ctx.table()?;
+        Ok(door::list(ctx.conn, ctx.reg, Some(PR))?
+            .into_iter()
+            .filter(|kept| table.state(&kept.state).is_some_and(|state| !state.end))
+            .map(|kept| kept.key)
+            .collect())
     }
 }
 

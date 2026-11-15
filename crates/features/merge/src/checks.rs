@@ -12,10 +12,9 @@ use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{clock, keep, log};
-use prw_pr::done;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::picture::Picture;
-use prw_pr::pictures::{self, open_keys};
+use prw_pr::pictures::Pictures;
 use prw_pr::request::PullRequest;
 use prw_pr::rerun::Rerun;
 use prw_sessions::launch::{self, Started};
@@ -47,7 +46,7 @@ fn red(picture: &Picture) -> bool {
 pub(crate) fn main(round: &mut Round) {
     let (state_dir, conn) = (round.state_dir, &mut *round.conn);
     let mut seen: Vec<String> = Vec::new();
-    for picture in pictures::found(round.found)
+    for picture in Pictures::found(round.found)
         .iter()
         .filter(|picture| red(picture))
     {
@@ -91,7 +90,7 @@ fn base_red(repo: &Repo, base: &str, name: &str) -> Option<bool> {
 
 /// After the check settled: each red required check not yet run again at its head runs again, once.
 pub fn rerun(ctx: &mut Ctx) -> Result<(), Failure> {
-    for key in open_keys(ctx)? {
+    for key in PullRequest::open_keys(ctx)? {
         let picture = ctx.picture(&key)?;
         let Some(repo) = repo_of(ctx.state_dir, &key)
             .filter(|_| red(&picture) && picture.rerun_due && !picture.main_red)
@@ -208,7 +207,7 @@ fn brief(key: &PrKey) -> String {
 
 /// The check session of each PR in Check failing: started once in the PR's worktree.
 pub fn sessions(ctx: &mut Ctx) -> Result<(), Failure> {
-    for key in open_keys(ctx)? {
+    for key in PullRequest::open_keys(ctx)? {
         let Some(kept) = PullRequest::read(ctx, &key)?
             .filter(PullRequest::is_checking)
             .map(PullRequest::into_kept)
@@ -265,6 +264,6 @@ pub fn call(ctx: &mut Ctx, pr_key: &PrKey, why: &str) -> Result<String, Failure>
     let kept = pr.into_kept();
     prw_sessions::called::Called { pr: &key, why }.keep(ctx)?;
     log::action(&format!("{key}: check: your call: {why}"));
-    done::apply(ctx, &key, "told_you", &kept.job)?;
+    PullRequest::done(ctx, &key, "told_you", &kept.job)?;
     Ok(format!("{key}: your call: {why}\n"))
 }

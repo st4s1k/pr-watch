@@ -203,7 +203,7 @@ mod code_layout {
                             }
                         }
                     }
-                    for word in ["states!", "events!", "worded!"] {
+                    for word in ["states!", "events!", "worded!", "outcomes!"] {
                         if b[i..].starts_with(word.as_bytes()) && (i == 0 || !is_ident(b[i - 1])) {
                             let open = skip_space(b, i + word.len());
                             if matches!(b.get(open), Some(b'{' | b'(')) {
@@ -361,8 +361,8 @@ mod code_layout {
                 ("Card".to_string(), 10)
             ]
         );
-        let word = declared("crate::worded! {\n    /// A word.\n    Word { A = \"a\" }\n}\n");
-        assert_eq!(word.types, vec!["Word"]);
+        let word = declared("crate::worded! {\n    /// A word.\n    Word { A = \"a\" }\n}\noutcomes!(Outcome { A = \"a\" });\n");
+        assert_eq!(word.types, vec!["Word", "Outcome"]);
         let files = vec![
             ("crates/x/src/card.rs".to_string(), own),
             (
@@ -2093,7 +2093,7 @@ mod table_senders {
     //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
     //!   word, a move by name), or, for the `pr` table, when the lookup of `PullRequest::enter` picks it: for each `who`
     //!   of the row that some `.enter(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session(` in a file
-    //!   that calls `.enter(`), `flow::event(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
+    //!   that calls `.enter(`), `PrEvent::between(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
     //! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
     //!   of a ticket's `.advance((conn, reg), (`, `.move_as((conn, reg), (`, `.press((conn, reg), ` or its own
     //!   `self.machine.advance(` (spaces ignored), or a typed event among the arguments of an `.advance(`, up to its
@@ -2105,7 +2105,6 @@ mod table_senders {
     use prw_core::state::{Event, State};
     use prw_core::table::{Registry, TableDef, Who};
     use prw_pr::event::PrEvent;
-    use prw_pr::flow;
     use prw_pr::item::ItemEvent;
     use prw_pr::pr::Pr;
     use prw_tickets::event::StepEvent;
@@ -2330,7 +2329,7 @@ mod table_senders {
             return false;
         };
         by.iter().filter(|who| sent_as.contains(who)).any(|&who| {
-            flow::event(table, from, to, who)
+            PrEvent::between(table, from, to, who)
                 .unwrap_or(entering)
                 .as_str()
                 == event

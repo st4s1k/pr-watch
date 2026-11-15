@@ -14,9 +14,8 @@ use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_pr::done;
 use prw_pr::engine::{Ctx, PRIVATE};
-use prw_pr::flow;
+use prw_pr::event::PrEvent;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -98,7 +97,7 @@ impl PrivateReview {
         let table = ctx.table()?;
         [Who::You, Who::App]
             .into_iter()
-            .find(|who| flow::event(table, state, Pr::InReview.id(), *who).is_some())
+            .find(|who| PrEvent::between(table, state, Pr::InReview.id(), *who).is_some())
             .ok_or_else(|| {
                 refused(format!(
                     "it is {}: its review waits for that",
@@ -222,7 +221,7 @@ impl PrivateReview {
         if !short {
             TicketPrint::take(ctx, state_dir, key, &picture.ticket)?;
         }
-        let rows = items::list(ctx, key)?;
+        let rows = ItemRow::list(ctx, key)?;
         let mut said = format!(
         "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\n{}ticket: {}\nfindings file: {}\nyou answer to: {}\n",
         picture.head,
@@ -376,13 +375,13 @@ impl PrivateReview {
         if read == Read::Code || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
             keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
         }
-        let open = items::open_findings(ctx, key)?;
+        let open = ItemRow::open_findings(ctx, key)?;
         let word = if open.is_empty() {
             "nothing"
         } else {
             "findings"
         };
-        done::apply(ctx, key, word, &job)?;
+        PullRequest::done(ctx, key, word, &job)?;
         let how = runs::How::Finished {
             findings: open.len(),
         };

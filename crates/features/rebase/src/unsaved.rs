@@ -11,7 +11,6 @@ use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
-use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -39,7 +38,7 @@ pub fn ensure(
             "{REBASE_STOPPED}: {}. Keep or Throw away",
             found.as_ref().unwrap_err()
         );
-        let _ = done::apply_because(ctx, key, Pr::YourCall.id(), &kept.job, Some(&because));
+        let _ = PullRequest::done_because(ctx, key, Pr::YourCall.id(), &kept.job, Some(&because));
     }
     found
 }

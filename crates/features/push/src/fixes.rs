@@ -12,16 +12,16 @@ use prw_core::git::{said, Git};
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
-use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::item::ItemEvent;
-use prw_pr::items::{self, PrItem};
+use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner;
 
 use crate::rangediff::{self, Span};
 use crate::{nopush, note, push};
+use prw_pr::items::ItemRow;
 
 /// The jobs whose done is "fixes staged", and the word each one ends with.
 const STAGERS: [(&str, &str); 3] = [
@@ -140,7 +140,7 @@ pub fn run(
     }
     stage_items(ctx, &key, &job)?;
     wait_for_review(ctx, &key, review)?;
-    let answer = done::apply(ctx, &key, word, &job)?;
+    let answer = PullRequest::done(ctx, &key, word, &job)?;
     let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
         return Ok(Staged::new(answer, "staged"));
     };
@@ -239,7 +239,7 @@ impl Branch<'_> {
 /// The review's own findings among the staged fixes wait for the review to read them; the end of a pass takes the wait
 /// away (reviews' `ReviewPass::ended_on`).
 fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure> {
-    let finding_staged = items::list(ctx, key)?
+    let finding_staged = ItemRow::list(ctx, key)?
         .iter()
         .any(|row| row.kind == "finding" && row.state == "staged");
     if review && finding_staged {
@@ -251,7 +251,7 @@ fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure
 
 /// Each item the session fixed is staged with them.
 fn stage_items(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
-    for row in items::list(ctx, key)?
+    for row in ItemRow::list(ctx, key)?
         .iter()
         .filter(|row| row.state == "fixed_locally")
     {

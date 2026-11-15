@@ -8,7 +8,7 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
-use prw_pr::items;
+use prw_pr::items::ItemRow;
 use prw_sessions::{end, record};
 
 /// When the private pass of a PR ended, as seconds.
@@ -159,7 +159,7 @@ impl Close {
         }
         if Self::held(state_dir, &session, ended)
             || !ctx.picture(key)?.mine
-            || !items::open_findings(ctx, key)?.is_empty()
+            || !ItemRow::open_findings(ctx, key)?.is_empty()
         {
             return Ok(());
         }

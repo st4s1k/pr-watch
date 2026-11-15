@@ -18,7 +18,6 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
-use prw_pr::pictures::open_keys;
 
 use crate::act::Act;
 use crate::hung::Hung;
@@ -27,6 +26,7 @@ use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::rules::Rules;
 use crate::view::View;
+use prw_pr::request::PullRequest;
 
 /// The note of a queued or running short pass (key: the PR): `<kind key>\t<what made it due>`.
 pub const NOTE: &str = "pass-short";
@@ -145,7 +145,7 @@ impl Kind {
     /// limit hold a queued pass at its start (`Start::holds_for`), like any other.
     pub fn look(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let rules = Rules::read(state_dir);
-        for key in open_keys(ctx)? {
+        for key in PullRequest::open_keys(ctx)? {
             if !Act::reviewable(ctx, &key)
                 || matches!(
                     ReviewPass::of(&key).state(ctx)?.as_deref(),

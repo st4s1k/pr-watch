@@ -1,6 +1,7 @@
 //! A PR's messages: every word the `pr` table holds as an event. The table, the logs and the stored rows keep the
 //! word (`as_str`); a word that arrives as text is read back once with `parse`.
 use prw_core::events;
+use prw_core::table::{TableDef, Who};
 
 use crate::pr::Pr;
 
@@ -44,6 +45,15 @@ events!(PrEvent {
 });
 
 impl PrEvent {
+    /// The event that moves a key from `from` to `to` for `who`, if the table has such a row.
+    pub fn between(table: &TableDef, from: &str, to: &str, who: Who) -> Option<PrEvent> {
+        table
+            .rows
+            .iter()
+            .find(|row| row.from == Some(from) && row.to == to && who.is_among(row.by))
+            .and_then(|row| PrEvent::parse(row.event))
+    }
+
     /// The event that leads into `to` when the app picks it from the picture.
     pub fn entering(to: Pr) -> PrEvent {
         match to {

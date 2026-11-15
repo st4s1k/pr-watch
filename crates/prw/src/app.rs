@@ -19,7 +19,7 @@ use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{keep, log};
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
-use prw_pr::pictures;
+use prw_pr::pictures::Pictures;
 use prw_pr::read::Repos;
 use prw_push::checkout::Press;
 use prw_tickets::ticket::Ticket;
@@ -242,7 +242,7 @@ impl App {
     ) -> Result<(usize, Vec<Answer>), Failure> {
         read.finish(ctx, repos);
         let names = keep::put_names(ctx.conn, &read.names, ctx.now)?;
-        let answers = pictures::apply(ctx, &read.found)?;
+        let answers = Pictures::of(&read.found).apply(ctx)?;
         let read_well = |repo: &Repo| !read.failed.iter().any(|(name, _)| *name == repo.name);
         let looked: Vec<(String, bool)> = repos
             .iter()

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### PR: one file per type
+
+- **Changed** Nothing changes for you, only the code. In `prw-pr`, every file now holds a type. New types are
+  `FixOwner`, `Debate`, `Moves`, `Conversation`, `Comment`, `Pictures`, `Query`, `Behind`, `Node`, `Ci` and `Turn`.
+  Their functions are methods.
+- **Changed** `flow` folded into `Picture`, `Pr` and `PrEvent`. `seen` and `closed` folded into `Thread` and
+  `Picture`. `change`, `done` and `unsent` folded into `PullRequest`, and `news` into `Conversation`.
+- **Changed** `open_keys` became `PullRequest::open_keys`, `list` and `open_findings` became `ItemRow` methods, and
+  `waits` became methods of `Mark` and `Held`. `ticket`, `oldrows` and `read` folded away too.
+- **Changed** Files without a type fall from 21 to 0 and impl blocks outside their type's file from 2 to 0. Functions
+  with the context first fall from 51 to 1 and tuple arguments from 6 to 0.
+
 ## v1.379.1 · 2026-11-15
 
 ### A failing check's card says what PR Watch tried

@@ -14,7 +14,7 @@ use prw_core::table::{Registry, Who};
 use prw_core::{keep, store};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL};
-use prw_pr::waits::{self, Mark};
+use prw_pr::waits::Mark;
 use serde_json::Value;
 
 use crate::Error;
@@ -197,10 +197,10 @@ impl Plan {
     /// Put everything in pr-watch.db: a mark or switch is replaced, an item already there is left as it is.
     pub fn apply(&self, reg: &Registry, conn: &mut Connection, now: i64) -> Result<(), Error> {
         for (key, mark) in &self.waits {
-            waits::put(conn, key, mark)?;
+            mark.put(conn, key)?;
         }
         for (pr, first) in &self.afters {
-            waits::put_after(conn, pr, first)?;
+            Mark::put_after(conn, pr, first)?;
         }
         for (pr, name, on) in &self.switches {
             keep::put_switch(conn, pr, name, *on)?;

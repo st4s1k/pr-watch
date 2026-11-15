@@ -447,7 +447,9 @@ async fn fix(State(run): State<Run>, Posted(form): Posted<Form>) -> Response {
     // the closure: it runs to the end even when the request is dropped meanwhile.
     lock(&pressed).began(&tool);
     let problem = blocking(move || {
-        let problem = prw_install::fix(&asked).err().map(|why| why.to_string());
+        let problem = prw_install::Install::fix(&asked)
+            .err()
+            .map(|why| why.to_string());
         lock(&pressed).ended(&asked, problem.clone());
         problem
     })

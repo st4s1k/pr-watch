@@ -131,7 +131,8 @@ impl CardRoutes {
     /// The answer with `update`: what the updates know now (prw-updates reads git, so off the async thread).
     async fn add_update(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
-        let update = tokio::task::spawn_blocking(move || prw_updates::status(&dir)).await;
+        let update =
+            tokio::task::spawn_blocking(move || prw_updates::Look::of(&dir).status()).await;
         read.map(|mut answer| {
             answer["update"] = update.unwrap_or(Value::Null);
             answer
@@ -141,7 +142,8 @@ impl CardRoutes {
     /// The summary's `update`: the version on offer while one is, else null (the menu bar's badge).
     async fn add_offer(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
-        let update = tokio::task::spawn_blocking(move || prw_updates::status(&dir)).await;
+        let update =
+            tokio::task::spawn_blocking(move || prw_updates::Look::of(&dir).status()).await;
         read.map(|mut answer| {
             let offered = update
                 .ok()

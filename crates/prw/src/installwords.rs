@@ -4,8 +4,9 @@ use std::path::Path;
 
 use prw_core::open;
 use prw_core::wire::{self, refused, usage, Args, Reply};
-use prw_install::uninstall::{self, Ask};
-use prw_install::{check, Install};
+use prw_install::check::Check;
+use prw_install::uninstall::{Ask, Uninstall};
+use prw_install::Install;
 use serde_json::json;
 
 use crate::app::App;
@@ -47,12 +48,12 @@ impl InstallWords<'_> {
     pub fn install(&self) -> Reply {
         let (state_dir, args) = (self.app.state_dir(), self.args);
         if let Some(tool) = args.flag("--fix") {
-            return prw_install::fix(tool)
+            return Install::fix(tool)
                 .map(|line| format!("{line}\n"))
                 .map_err(|why| refused(why.to_string()));
         }
         if args.has("--check") {
-            let (lines, missing) = check::report(state_dir);
+            let (lines, missing) = Check::new(state_dir).report();
             if missing {
                 print!("{lines}");
                 return Err(refused(
@@ -108,7 +109,9 @@ impl InstallWords<'_> {
         if !ask.dry {
             prw_serve::Serve::of(state_dir).quit()?;
         }
-        let done = uninstall::run(state_dir, &ask).map_err(|why| refused(why.to_string()))?;
+        let done = Uninstall::new(state_dir, &ask)
+            .run()
+            .map_err(|why| refused(why.to_string()))?;
         if args.json() {
             return Ok(wire::json(json!({"lines": done.lines, "left": done.left})));
         }

@@ -16,7 +16,7 @@ use prw_core::{claude, clock, keep, log};
 
 use crate::options::Job;
 use crate::record::Record;
-use crate::{now as turn, tell};
+use crate::{now::Transcript, tell::Tell};
 
 /// Messages to a session a start; after the second it is left as before.
 pub const LIMIT: u32 = 2;
@@ -37,62 +37,6 @@ the user's answer. If you notice yourself inviting the user to redirect you or o
 the next thing. The stops the user does want are the ones where nothing can move without them, or where the \
 thing blocking you is deliberately protected from you. This does not override the need for confirmation on \
 risky or destructive actions.";
-
-/// What a ticket's step leaves open, as the message says it; none for a step that waits for someone else (a plan
-/// written waits for Build it, the PR's step is the PR's).
-pub fn ticket_items(step: &str) -> Option<&'static str> {
-    match step {
-        "read" => Some("reading the ticket, the plan in plan.md, then the step planned"),
-        "plan" => Some("the plan in plan.md, then the step planned"),
-        "build" => Some("the change, a test per criterion, the tests, the PR"),
-        "test" => Some("the tests, then the PR"),
-        _ => None,
-    }
-}
-
-/// What the message says: the items still open.
-pub fn message(items: &str) -> String {
-    format!("Your task still has open items: {items}. Continue with them. If one is blocked, say what is blocking it.")
-}
-
-/// Whether a model word is Opus: "opus", "opusplan", "claude-opus-5-5".
-pub fn opus_named(model: &str) -> bool {
-    model.to_lowercase().contains("opus")
-}
-
-/// Whether a session whose kind is set to the model `named` runs on Opus: the one named, else Claude Code's own (its
-/// env, then its settings.json; none named: Opus, Claude Code's default).
-pub fn opus(named: &str) -> bool {
-    if !named.is_empty() {
-        return opus_named(named);
-    }
-    let own = std::env::var("ANTHROPIC_MODEL")
-        .ok()
-        .filter(|model| !model.is_empty())
-        .or_else(|| {
-            let kept = claude::read_settings(&claude::settings_path()?).ok()?;
-            kept["model"].as_str().map(String::from)
-        })
-        .unwrap_or_default();
-    own.is_empty() || opus_named(&own)
-}
-
-/// Whether the first prompt of `job`, on the model `model`, ends with `STANDING`: a session that runs alone (a full
-/// pass, not a short one; a plan or a build) on Opus.
-pub fn stands(job: &Job, model: &str) -> bool {
-    !job.short && matches!(job.kind, Kind::Review | Kind::Plan | Kind::Build) && opus(model)
-}
-
-/// Idle for `IDLE`: its turn ended (a Stop, or the idle notice after it) after the last message, and no run of its
-/// latest turn goes on.
-pub fn due(session: &Record, last: i64, now: i64) -> bool {
-    let ended = matches!(session.event.as_str(), "stop" | "idle")
-        && session.event_at > last
-        && now - session.event_at >= IDLE;
-    ended
-        && !prw_usage::units::log_of(&session.claude)
-            .is_some_and(|log| turn::runs_in_background(&log.to_string_lossy()))
-}
 
 /// The messages sent for one key (a ticket's or a PR's) in one note, to the session's current start.
 pub struct Nudges<'a> {
@@ -133,11 +77,11 @@ impl Nudges<'_> {
         now: i64,
     ) -> bool {
         let (count, last) = self.sent(conn, session.began);
-        if count >= LIMIT || !due(session, last, now) {
+        if count >= LIMIT || !Nudges::due(session, last, now) {
             return false;
         }
         let key = self.key;
-        match tell::send(state_dir, session, &message(items)) {
+        match Tell::send(state_dir, session, &Nudges::message(items)) {
             Ok(()) => {
                 let kept = format!("{}:{}:{now}", session.began, count + 1);
                 let _ = keep::note_put(conn, self.note, key, &kept);
@@ -155,6 +99,64 @@ impl Nudges<'_> {
                 false
             }
         }
+    }
+
+    /// What a ticket's step leaves open, as the message says it; none for a step that waits for someone else (a plan
+    /// written waits for Build it, the PR's step is the PR's).
+    pub fn ticket_items(step: &str) -> Option<&'static str> {
+        match step {
+            "read" => Some("reading the ticket, the plan in plan.md, then the step planned"),
+            "plan" => Some("the plan in plan.md, then the step planned"),
+            "build" => Some("the change, a test per criterion, the tests, the PR"),
+            "test" => Some("the tests, then the PR"),
+            _ => None,
+        }
+    }
+
+    /// What the message says: the items still open.
+    pub fn message(items: &str) -> String {
+        format!("Your task still has open items: {items}. Continue with them. If one is blocked, say what is blocking it.")
+    }
+
+    /// Whether a model word is Opus: "opus", "opusplan", "claude-opus-5-5".
+    pub fn opus_named(model: &str) -> bool {
+        model.to_lowercase().contains("opus")
+    }
+
+    /// Whether a session whose kind is set to the model `named` runs on Opus: the one named, else Claude Code's own (its
+    /// env, then its settings.json; none named: Opus, Claude Code's default).
+    pub fn opus(named: &str) -> bool {
+        if !named.is_empty() {
+            return Nudges::opus_named(named);
+        }
+        let own = std::env::var("ANTHROPIC_MODEL")
+            .ok()
+            .filter(|model| !model.is_empty())
+            .or_else(|| {
+                let kept = claude::read_settings(&claude::settings_path()?).ok()?;
+                kept["model"].as_str().map(String::from)
+            })
+            .unwrap_or_default();
+        own.is_empty() || Nudges::opus_named(&own)
+    }
+
+    /// Whether the first prompt of `job`, on the model `model`, ends with `STANDING`: a session that runs alone (a full
+    /// pass, not a short one; a plan or a build) on Opus.
+    pub fn stands(job: &Job, model: &str) -> bool {
+        !job.short
+            && matches!(job.kind, Kind::Review | Kind::Plan | Kind::Build)
+            && Nudges::opus(model)
+    }
+
+    /// Idle for `IDLE`: its turn ended (a Stop, or the idle notice after it) after the last message, and no run of its
+    /// latest turn goes on.
+    pub fn due(session: &Record, last: i64, now: i64) -> bool {
+        let ended = matches!(session.event.as_str(), "stop" | "idle")
+            && session.event_at > last
+            && now - session.event_at >= IDLE;
+        ended
+            && !prw_usage::units::log_of(&session.claude)
+                .is_some_and(|log| Transcript::at(&log.to_string_lossy()).runs_in_background())
     }
 }
 

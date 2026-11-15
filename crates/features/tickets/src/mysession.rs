@@ -11,8 +11,8 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_sessions::mine::open_ticket;
-use prw_sessions::record;
+use prw_sessions::mine::Mine;
+use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
 use crate::instructions::Instructions;
@@ -32,7 +32,7 @@ pub struct MySession<'a> {
 impl MySession<'_> {
     /// True when a session of yours that Start in my session opened on `key` runs.
     fn yours_runs(conn: &Connection, key: &str) -> bool {
-        record::live(conn)
+        Record::live(conn)
             .unwrap_or_default()
             .iter()
             .any(|one| one.kind == Kind::Mine && one.key == key)
@@ -110,7 +110,7 @@ impl MySession<'_> {
         let made = claims::held(conn, key).is_none();
         claims::claim(state_dir, reg, conn, (key, BY), now)?;
         let prompt = format!("Use the {skill} skill: let's work on {key}");
-        match open_ticket(state_dir, key, &named, &folder, &prompt) {
+        match Mine::of(state_dir, &folder, &prompt).open_ticket(key, &named) {
             Ok(id) => {
                 log::action(&format!(
                     "tickets: {key}: Start in my session: your session {id} opened in {} with the {skill} skill",

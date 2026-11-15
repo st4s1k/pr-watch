@@ -7,8 +7,8 @@ use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 use prw_pr::engine::Ctx;
-use prw_sessions::keepgoing::{self, Nudges};
-use prw_sessions::record::{self, Record};
+use prw_sessions::keepgoing::Nudges;
+use prw_sessions::record::Record;
 
 use crate::pass::ReviewPass;
 use crate::passsteps::PRIVATE;
@@ -70,11 +70,11 @@ impl<'a, 'c> Goon<'a, 'c> {
     fn on_opus(&self, key: &str) -> Option<Record> {
         let ctx = &*self.ctx;
         let id = ReviewPass::of(key).session(ctx).ok().flatten()?;
-        let session = record::get(ctx.conn, &id)
+        let session = Record::get(ctx.conn, &id)
             .ok()
             .flatten()
             .filter(|session| session.state != "ended")?;
-        keepgoing::opus(&Settings::of(self.state_dir).model_of("full").0).then_some(session)
+        Nudges::opus(&Settings::of(self.state_dir).model_of("full").0).then_some(session)
     }
 
     /// Whether a message may still come to the running pass of `key`: its items are open, it runs on Opus and the

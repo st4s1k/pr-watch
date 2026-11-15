@@ -20,7 +20,7 @@ use crate::Error;
 /// The live session that works in the PR's worktree, none while nobody does.
 pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
     let place = place.to_string_lossy();
-    prw_sessions::record::live(ctx.conn)
+    prw_sessions::record::Record::live(ctx.conn)
         .unwrap_or_default()
         .into_iter()
         .find(|session| session.folder == place)

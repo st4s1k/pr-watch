@@ -75,87 +75,97 @@ impl Sign {
     }
 }
 
-/// A Working session with no beat for over `SILENT`.
-pub fn silent(seen: &Seen) -> bool {
-    seen.session.state == "working" && seen.silent > SILENT
-}
-
-/// The last call was refused, then the session stopped with its work open.
-pub fn refused_then_stopped(seen: &Seen) -> bool {
-    seen.open && seen.session.event == "stop" && seen.calls.last().is_some_and(|call| call.refused)
-}
-
-/// A session at work with work owed, whose last calls were all refused. An idle one keeps its old calls: no sign.
-pub fn refusal_run(seen: &Seen) -> bool {
-    seen.open
-        && seen.session.state == "working"
-        && seen.calls.len() >= REFUSALS
-        && seen.calls[seen.calls.len() - REFUSALS..]
-            .iter()
-            .all(|call| call.refused)
-}
-
-/// Idle with work open, its last words a question, and no line saying whom it waits for.
-pub fn question(seen: &Seen) -> bool {
-    seen.open
-        && seen.session.state == "idle"
-        && seen.session.line.waits.is_empty()
-        && seen.session.now.trim_end().ends_with('?')
-}
-
-/// The last `count` calls are all the same call with the same result.
-fn repeats(calls: &[Call], count: usize, same: impl Fn(&Call, &Call) -> bool) -> bool {
-    calls.len() >= count
-        && calls[calls.len() - count..]
-            .windows(2)
-            .all(|pair| same(&pair[0], &pair[1]))
-}
-
-/// A session at work with work owed, making the same call and getting the same result 4 times, the same call and error
-/// 3 times, or two calls taking turns 6 times (OpenHands' rule).
-pub fn looping(seen: &Seen) -> bool {
-    if !seen.open || seen.session.state != "working" {
-        return false;
-    }
-    let calls = seen.calls;
-    let same_call = |a: &Call, b: &Call| a.what == b.what && a.result == b.result;
-    let same_error = |a: &Call, b: &Call| a.error && b.error && same_call(a, b);
-    let turns = calls.len() >= TURNS
-        && calls[calls.len() - TURNS..]
-            .windows(3)
-            .all(|three| three[0].what == three[2].what)
-        && calls[calls.len() - 1].what != calls[calls.len() - 2].what;
-    repeats(calls, SAME_CALL, same_call) || repeats(calls, SAME_ERROR, same_error) || turns
-}
-
-/// A review still Working `OVER` after its pass ended, and no beat for `QUIET`: one that answers a question after its
-/// pass keeps calling tools.
-pub fn done_still_running(seen: &Seen) -> bool {
-    seen.session.state == "working"
-        && seen.silent > QUIET
-        && seen.over_for.is_some_and(|over| over >= OVER)
-}
-
 /// A sign and the function that finds it.
 type Finds = (Sign, fn(&Seen) -> bool);
 
 /// The signs in the order they are looked for.
 const TABLE: [Finds; 6] = [
-    (Sign::DoneStillRunning, done_still_running),
-    (Sign::RefusalRun, refusal_run),
-    (Sign::RefusedThenStopped, refused_then_stopped),
-    (Sign::Looping, looping),
-    (Sign::Question, question),
-    (Sign::Silent, silent),
+    (Sign::DoneStillRunning, |seen: &Seen| {
+        seen.done_still_running()
+    }),
+    (Sign::RefusalRun, |seen: &Seen| seen.refusal_run()),
+    (Sign::RefusedThenStopped, |seen: &Seen| {
+        seen.refused_then_stopped()
+    }),
+    (Sign::Looping, |seen: &Seen| seen.looping()),
+    (Sign::Question, |seen: &Seen| seen.question()),
+    (Sign::Silent, |seen: &Seen| seen.silent()),
 ];
 
-/// The first sign the session shows, with those `skip` names left out.
-pub fn of(seen: &Seen, skip: &[Sign]) -> Option<Sign> {
-    TABLE
-        .iter()
-        .filter(|(sign, _)| !skip.contains(sign))
-        .find(|(_, shows)| shows(seen))
-        .map(|(sign, _)| *sign)
+impl Seen<'_> {
+    /// A Working session with no beat for over `SILENT`.
+    pub fn silent(&self) -> bool {
+        self.session.state == "working" && self.silent > SILENT
+    }
+
+    /// The last call was refused, then the session stopped with its work open.
+    pub fn refused_then_stopped(&self) -> bool {
+        self.open
+            && self.session.event == "stop"
+            && self.calls.last().is_some_and(|call| call.refused)
+    }
+
+    /// A session at work with work owed, whose last calls were all refused. An idle one keeps its old calls: no sign.
+    pub fn refusal_run(&self) -> bool {
+        self.open
+            && self.session.state == "working"
+            && self.calls.len() >= REFUSALS
+            && self.calls[self.calls.len() - REFUSALS..]
+                .iter()
+                .all(|call| call.refused)
+    }
+
+    /// Idle with work open, its last words a question, and no line saying whom it waits for.
+    pub fn question(&self) -> bool {
+        self.open
+            && self.session.state == "idle"
+            && self.session.line.waits.is_empty()
+            && self.session.now.trim_end().ends_with('?')
+    }
+
+    /// The last `count` calls are all the same call with the same result.
+    fn repeats(calls: &[Call], count: usize, same: impl Fn(&Call, &Call) -> bool) -> bool {
+        calls.len() >= count
+            && calls[calls.len() - count..]
+                .windows(2)
+                .all(|pair| same(&pair[0], &pair[1]))
+    }
+
+    /// A session at work with work owed, making the same call and getting the same result 4 times, the same call and error
+    /// 3 times, or two calls taking turns 6 times (OpenHands' rule).
+    pub fn looping(&self) -> bool {
+        if !self.open || self.session.state != "working" {
+            return false;
+        }
+        let calls = self.calls;
+        let same_call = |a: &Call, b: &Call| a.what == b.what && a.result == b.result;
+        let same_error = |a: &Call, b: &Call| a.error && b.error && same_call(a, b);
+        let turns = calls.len() >= TURNS
+            && calls[calls.len() - TURNS..]
+                .windows(3)
+                .all(|three| three[0].what == three[2].what)
+            && calls[calls.len() - 1].what != calls[calls.len() - 2].what;
+        Self::repeats(calls, SAME_CALL, same_call)
+            || Self::repeats(calls, SAME_ERROR, same_error)
+            || turns
+    }
+
+    /// A review still Working `OVER` after its pass ended, and no beat for `QUIET`: one that answers a question after its
+    /// pass keeps calling tools.
+    pub fn done_still_running(&self) -> bool {
+        self.session.state == "working"
+            && self.silent > QUIET
+            && self.over_for.is_some_and(|over| over >= OVER)
+    }
+
+    /// The first sign the session shows, with those `skip` names left out.
+    pub fn sign(&self, skip: &[Sign]) -> Option<Sign> {
+        TABLE
+            .iter()
+            .filter(|(sign, _)| !skip.contains(sign))
+            .find(|(_, shows)| shows(self))
+            .map(|(sign, _)| *sign)
+    }
 }
 
 #[cfg(test)]

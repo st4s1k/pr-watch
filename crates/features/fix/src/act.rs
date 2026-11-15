@@ -16,18 +16,19 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
-use prw_sessions::end;
-use prw_sessions::launch::{self, Started};
+use prw_sessions::end::End;
+use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
-use prw_sessions::owner;
-use prw_sessions::record::{self, Record};
+use prw_sessions::owner::Owner;
+use prw_sessions::record::Record;
 
 use crate::autofix::Wait;
 use crate::claim::Claim;
 use crate::holder::Held;
 use crate::message::Open;
 use crate::nudge::Nudge;
-use crate::{tell, unblocked, Error};
+use crate::tell::Tell;
+use crate::{unblocked, Error};
 
 /// The note that the skip was logged (key: the fix job); a new stay in Fixing is a new job.
 const SKIPPED: &str = "fixoff";
@@ -68,7 +69,7 @@ impl Act {
     }
 
     fn fixing(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let _ = end::reap(ctx.conn, state_dir);
+        let _ = End::of(state_dir).reap(ctx.conn);
         let fixing = Self::in_fixing(ctx)?;
         let keys: Vec<String> = fixing.iter().map(|(key, _)| key.clone()).collect();
         Claim::clear_left(ctx, &keys)?;
@@ -84,13 +85,9 @@ impl Act {
                 Self::off_once(ctx, &key, &kept.job)?;
                 continue;
             }
-            let place = (
-                key.as_str(),
-                picture.ticket.as_str(),
-                picture.branch.as_str(),
-            );
-            let held = owner::held(ctx.conn, state_dir, place);
-            let yours = owner::holder(ctx.conn, state_dir, place);
+            let place = Owner::of(&key, &picture.ticket, &picture.branch);
+            let held = place.held(ctx.conn, state_dir);
+            let yours = place.holder(ctx.conn, state_dir);
             Held::hold(ctx, &key, yours.as_ref())?;
             let unsaid = open.unsaid(ctx, &key);
             if let Some(one) = &yours {
@@ -107,13 +104,14 @@ impl Act {
                 .silent(&unsaid.marks(), ctx.now);
             // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
             let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
-            if let Some(session) = tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
+            if let Some(session) = Tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
                 let open = unsaid;
                 let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
                 let text = open.work(ctx, &key, &picture, folder);
-                let told = tell::once(
+                let told = Tell::once(
                     ctx.conn,
-                    (state_dir, ctx.now),
+                    state_dir,
+                    ctx.now,
                     &session,
                     &key,
                     &open.heard(),
@@ -133,7 +131,7 @@ impl Act {
                 }
             }
             // Any live session on the PR, a conflict or failing-check session too: no fix session starts beside it.
-            let taken = matches!(record::worker_of_pr(ctx.conn, &key), Ok(Some(_)));
+            let taken = matches!(Record::worker_of_pr(ctx.conn, &key), Ok(Some(_)));
             let wait = Wait::of(ctx.conn, &kept, &key)?;
             if !taken && wait.over(ctx.now) && Claim::held(ctx.conn, &key)?.is_none() {
                 let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
@@ -215,7 +213,7 @@ impl Act {
         kept: &Kept,
         picture: &Picture,
     ) -> Result<(), Failure> {
-        let working = prw_sessions::record::of_pr(ctx.conn, key)
+        let working = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(usage)?
             .is_some_and(|session| session.state != "idle");
         if working
@@ -252,9 +250,9 @@ impl Act {
             input: &text,
             short: false,
         };
-        match launch::start(state_dir, &job)? {
+        match Launcher::of(state_dir).start(&job)? {
             Started::Started(id) => {
-                tell::heard(ctx.conn, (&id, key), &open.heard(), ctx.now)?;
+                Tell::of(&id, key).heard(ctx.conn, &open.heard(), ctx.now)?;
                 Ok(format!("the fix session {id} started"))
             }
             Started::Has(id) => Ok(format!("{id} holds it already")),
@@ -272,14 +270,15 @@ impl Act {
                 items: Vec::new(),
                 threads: picture.threads.clone(),
             };
-            let Some(session) = tell::holder(ctx.conn, &kept.key).filter(|_| !open.is_empty())
+            let Some(session) = Tell::holder(ctx.conn, &kept.key).filter(|_| !open.is_empty())
             else {
                 continue;
             };
             let text = Open::merged(&kept.key, &picture);
-            tell::once(
+            Tell::once(
                 ctx.conn,
-                (state_dir, ctx.now),
+                state_dir,
+                ctx.now,
                 &session,
                 &kept.key,
                 &open.heard(),
@@ -297,9 +296,9 @@ impl Act {
             if keep::picture_at(ctx.conn, PR, key)? != Some(ctx.now) {
                 continue;
             }
-            if let Some(session) = tell::holder(ctx.conn, key) {
+            if let Some(session) = Tell::holder(ctx.conn, key) {
                 let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
-                let _ = tell::send(state_dir, &session, &text);
+                let _ = Tell::send(state_dir, &session, &text);
             }
             keep::note_del(ctx.conn, "net", &name)?;
         }

@@ -51,24 +51,24 @@ impl<'a> Images<'a> {
         if !done {
             return;
         }
-        if let Some((count, freed)) = removed(&String::from_utf8_lossy(&out.stdout)) {
+        if let Some((count, freed)) = Images::removed(&String::from_utf8_lossy(&out.stdout)) {
             log::action(&format!(
                 "docker: removed {count} unnamed images, {freed} freed"
             ));
         }
     }
-}
 
-/// How many images the prune's answer says went, and the room it says came back; nothing when none went.
-fn removed(answer: &str) -> Option<(usize, String)> {
-    let count = answer
-        .lines()
-        .filter(|line| line.starts_with("deleted:"))
-        .count();
-    let freed = answer
-        .lines()
-        .find_map(|line| line.strip_prefix("Total reclaimed space:"))?;
-    (count > 0).then(|| (count, freed.trim().to_string()))
+    /// How many images the prune's answer says went, and the room it says came back; nothing when none went.
+    fn removed(answer: &str) -> Option<(usize, String)> {
+        let count = answer
+            .lines()
+            .filter(|line| line.starts_with("deleted:"))
+            .count();
+        let freed = answer
+            .lines()
+            .find_map(|line| line.strip_prefix("Total reclaimed space:"))?;
+        (count > 0).then(|| (count, freed.trim().to_string()))
+    }
 }
 
 #[cfg(test)]

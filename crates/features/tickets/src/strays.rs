@@ -1,6 +1,6 @@
 //! A fix session of PR Watch that no record knows (a start that lost its record, or one the app never saw) ends once
 //! its work is over: its ticket is Done in Jira's kept read, its PR is merged or closed, and it has run an hour with
-//! nobody's terminal open. Its host is closed and one line says so. A session that has a record is `end::reap`'s.
+//! nobody's terminal open. Its host is closed and one line says so. A session that has a record is `End::reap`'s.
 
 use prw_core::prkey::PrKey;
 use prw_core::session::client::Client;
@@ -8,7 +8,7 @@ use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, door};
-use prw_sessions::record;
+use prw_sessions::record::Record;
 
 use crate::read;
 
@@ -56,7 +56,7 @@ impl Strays<'_> {
             data,
             now,
         } = *self;
-        let owned: Vec<String> = record::live(conn)
+        let owned: Vec<String> = Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .map(|one| one.host)

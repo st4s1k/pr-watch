@@ -12,7 +12,7 @@ use prw_core::table::Registry;
 use prw_core::{checkouts, keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::request::PullRequest;
-use prw_sessions::record;
+use prw_sessions::record::Record;
 
 use crate::{note, post, push, reply};
 
@@ -90,7 +90,7 @@ fn replies(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Fa
 /// A worktree whose PR ended and where no session runs goes.
 fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
     let Ok(git) = Git::find() else { return };
-    let busy: Vec<String> = record::live(ctx.conn)
+    let busy: Vec<String> = Record::live(ctx.conn)
         .unwrap_or_default()
         .into_iter()
         .map(|session| session.folder)

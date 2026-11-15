@@ -4,8 +4,8 @@ use prw_core::prkey::PrKey;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store;
-use prw_sessions::launch;
-use prw_sessions::record::{self, Record};
+use prw_sessions::launch::Launcher;
+use prw_sessions::record::Record;
 use serde_json::Value;
 
 use crate::terminal::{refuse, Refused};
@@ -36,7 +36,7 @@ impl<'a> Asked<'a> {
         let yours =
             |one: &Record| self.0["mine"] != true || one.kind == prw_core::session::Kind::Mine;
         let all =
-            record::all(conn).map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
+            Record::all(conn).map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
         all.into_iter()
             .find(|one| {
                 (!session.is_empty() && (one.id == session || one.claude == session))
@@ -63,7 +63,7 @@ impl<'a> Asked<'a> {
         if session.state != "ended" && Client::new(state_dir).info(&session.host).is_ok() {
             return Ok((session, false));
         }
-        launch::resume(state_dir, &session.id).map_err(|why| {
+        Launcher::of(state_dir).resume(&session.id).map_err(|why| {
             refuse(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("The session did not reopen: {why}"),

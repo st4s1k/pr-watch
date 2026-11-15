@@ -13,7 +13,7 @@ use prw_core::{keep, log};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
-use prw_sessions::tell;
+use prw_sessions::tell::Tell;
 
 use crate::lease::{self, Sent};
 use crate::{local, note, post, Error};
@@ -158,7 +158,8 @@ fn staged_ids(ctx: &Ctx, key: &str) -> Result<Vec<String>, Failure> {
 /// The push the card's Push step lists: the head it made and the items it fixed (the note `pushed`, key: the PR).
 fn record(ctx: &mut Ctx, key: &str, head: &str, ids: &[String]) -> Result<(), Failure> {
     // `own`: the session that held the PR for this push; a copy of yours made before it hears of it (sessions/pulled.rs)
-    let own = prw_sessions::tell::holder(ctx.conn, key).map_or_else(String::new, |one| one.id);
+    let own =
+        prw_sessions::tell::Tell::holder(ctx.conn, key).map_or_else(String::new, |one| one.id);
     let note = serde_json::json!({"sha": head, "ids": ids, "own": own}).to_string();
     keep::note_put(ctx.conn, "pushed", key, &note)
 }
@@ -233,10 +234,10 @@ fn pushed_text(key: &PrKey, head: &str, ids: &[String]) -> String {
 
 /// Tell the session that holds the PR, if one does, that its fixes are pushed. A word that did not arrive is only logged.
 fn tell_pushed(ctx: &Ctx, state_dir: &StateDir, key: &str, (head, ids): (&str, &[String])) {
-    let (Some(session), Ok(named)) = (tell::holder(ctx.conn, key), key.parse::<PrKey>()) else {
+    let (Some(session), Ok(named)) = (Tell::holder(ctx.conn, key), key.parse::<PrKey>()) else {
         return;
     };
-    if let Err(why) = tell::send(state_dir, &session, &pushed_text(&named, head, ids)) {
+    if let Err(why) = Tell::send(state_dir, &session, &pushed_text(&named, head, ids)) {
         log::action(&format!(
             "{key}: the session {} was not told of the push: {why}",
             session.id

@@ -332,7 +332,7 @@ fn make(
     let what = format!("{key}: its move to {status} in Jira failed");
     if point == "pr" || point == "hand" {
         // Jira refuses Pending on a subtask with no time: log what the live sessions worked so far first
-        prw_sessions::worked::log_live(conn, state_dir, jira, key);
+        prw_sessions::worked::Worked::of(state_dir).log_live(conn, jira, key);
     }
     match to_status(jira, key, status, (point, words), columns) {
         Ok(said) => {

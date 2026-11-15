@@ -54,7 +54,7 @@ fn looks_older_than_12_hours_do_not_count() {
 
 #[test]
 fn the_judge_is_told_the_sign_and_the_one_word_to_read() {
-    let said = prompt(&session(), Sign::Looping);
+    let said = Judge::prompt(&session(), Sign::Looping);
     assert!(said.contains("prw watch log fix-1"), "{said}");
     assert!(said.contains(Sign::Looping.says()), "{said}");
 }

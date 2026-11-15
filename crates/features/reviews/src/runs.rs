@@ -7,7 +7,7 @@ use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
-use prw_sessions::did;
+use prw_sessions::did::Done;
 use serde_json::{json, Value};
 
 use crate::lock::Lock;
@@ -60,7 +60,7 @@ impl Runs {
     /// A pass begins at step `first`: what the session did before is forgotten.
     pub fn begin(ctx: &mut Ctx, key: &str, session: &str, first: usize) -> Result<(), Failure> {
         let now = ctx.now;
-        did::clear(ctx.conn, session).map_err(usage)?;
+        Done::clear(ctx.conn, session).map_err(usage)?;
         Self::put_moves(ctx.conn, key, &[(first, now)])?;
         keep::note_put(ctx.conn, COMMENTS, key, "0")
     }
@@ -102,7 +102,7 @@ impl Runs {
         let Some(&(_, began)) = moves.first() else {
             return Ok(None);
         };
-        let rows = did::of(ctx.conn, ended.session).map_err(usage)?;
+        let rows = Done::of(ctx.conn, ended.session).map_err(usage)?;
         let skips: &[(usize, &str)] = if ended.private {
             &passsteps::PRIVATE
         } else {
@@ -167,7 +167,7 @@ impl Runs {
             keep::note_del(ctx.conn, RUN, &name)?;
         }
         keep::note_put(ctx.conn, RUNS, key, &json!(listed).to_string())?;
-        did::clear(ctx.conn, ended.session).map_err(usage)?;
+        Done::clear(ctx.conn, ended.session).map_err(usage)?;
         keep::note_del(ctx.conn, MOVES, key)?;
         keep::note_del(ctx.conn, COMMENTS, key)
     }
@@ -207,7 +207,7 @@ impl Runs {
             return Ok(None);
         };
         let session = ReviewPass::of(key).session_in(conn)?.unwrap_or_default();
-        let rows = did::of(conn, &session).map_err(usage)?;
+        let rows = Done::of(conn, &session).map_err(usage)?;
         let pass = Pass {
             moves: &moves,
             skips: &[],

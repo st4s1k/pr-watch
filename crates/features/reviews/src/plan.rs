@@ -14,7 +14,7 @@ use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
-use prw_sessions::record;
+use prw_sessions::record::Record;
 use prw_usage::units;
 use serde_json::Value;
 
@@ -229,7 +229,7 @@ impl PlanLimit {
     ) -> Result<Option<(String, Option<i64>)>, Failure> {
         let Some(session) = ReviewPass::of(key)
             .session(ctx)?
-            .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
+            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
             .filter(|session| session.state != "ended")
         else {
             return Ok(None);

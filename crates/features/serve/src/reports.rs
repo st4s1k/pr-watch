@@ -170,7 +170,7 @@ impl Reports {
             .shared
             .reader()
             .ok()
-            .and_then(|conn| prw_sessions::usage::passes(&conn).ok())
+            .and_then(|conn| prw_sessions::usage::SessionUsage::passes(&conn).ok())
             .unwrap_or_default();
         json!(prw_usage::week::lines(
             &passes,

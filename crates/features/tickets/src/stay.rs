@@ -9,7 +9,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{door, log};
 use prw_pr::engine::PR;
-use prw_sessions::end;
+use prw_sessions::end::End;
 use serde_json::Value;
 
 use crate::prs::{self, Pr};
@@ -68,7 +68,7 @@ impl Stay<'_> {
                 continue;
             }
             for session in Ticket::of(conn, &key).sessions(conn) {
-                let line = match end::close(conn, state_dir, &session) {
+                let line = match End::of(state_dir).close(conn, &session) {
                     Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),
                     Err(why) => format!("{key}: session {} did not end: {why}", session.id),
                 };

@@ -14,7 +14,7 @@ use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_sessions::{end, record};
+use prw_sessions::{end::End, record::Record};
 use serde_json::{json, Value};
 
 use crate::holds::Hold;
@@ -429,12 +429,12 @@ impl Press {
         ) {
             return Self::failed(&toast, "its review has not ended: Stop ends it");
         }
-        let session = record::of_pr(ctx.conn, &key)
+        let session = Record::of_pr(ctx.conn, &key)
             .ok()
             .flatten()
             .filter(|session| session.kind == Kind::Review);
         match session {
-            Some(session) => match end::close(ctx.conn, state_dir, &session) {
+            Some(session) => match End::of(state_dir).close(ctx.conn, &session) {
                 Ok(()) => Said::new(true, format!("{toast}: its session is closed")),
                 Err(why) => Self::failed(&toast, why),
             },

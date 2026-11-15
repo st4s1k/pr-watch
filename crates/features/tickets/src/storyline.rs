@@ -66,7 +66,7 @@ impl StoryLine {
     pub(crate) fn write(round: &mut Round) {
         let (state_dir, conn) = (round.state_dir, &*round.conn);
         let all = prs::by_ticket(conn);
-        let mut running: Vec<String> = prw_sessions::record::live(conn)
+        let mut running: Vec<String> = prw_sessions::record::Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .map(|one| paths::ticket_of(&one.key).to_string())
@@ -76,7 +76,7 @@ impl StoryLine {
         running.dedup();
         for ticket in running {
             let story = Self {
-                path: prw_sessions::story::file(state_dir, &ticket),
+                path: prw_sessions::story::StoryLine::of(state_dir).file(&ticket),
             };
             let found: Vec<(&Pr, Picture)> = all
                 .get(&ticket)

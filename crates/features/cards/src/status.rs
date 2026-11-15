@@ -3,26 +3,22 @@
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
-use prw_core::table::Registry;
+use prw_core::store::Connection;
+use prw_core::table::{Owner, Registry};
 use prw_core::wire::Failure;
 use prw_core::{clock, door};
 use prw_pr::picture::Picture;
 use prw_settings::actions::interval_text;
+use prw_settings::file::ConfigFile;
 use serde_json::{json, Value};
 
 use crate::card::Card;
+use crate::github::{self, Failing};
+use crate::merged;
 use crate::mergeline::MergeLine;
 use crate::ready::Ready;
 use crate::team::Team;
 use crate::turn::Turn;
-use crate::{github, merged, steps};
-
-fn config(state_dir: &StateDir) -> Value {
-    std::fs::read_to_string(state_dir.config())
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
-}
 
 /// The red line of a PR that lacks its base: the base, its short head (main's, not another PR's branch), where the
 /// branch left it, how many commits it lacks and the PR whose branch the base is.
@@ -56,6 +52,36 @@ fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
             .all(|part| card.review.note[*part].is_null())
 }
 
+/// The status answer's timeline.
+struct Timeline;
+
+impl Timeline {
+    /// The last check's moves, newest first.
+    fn of(conn: &Connection) -> Result<Vec<Value>, Failure> {
+        let moves = door::moves(conn, 0)?;
+        Ok(moves
+            .iter()
+            .rev()
+            .filter(|row| !row.refused)
+            .take(80)
+            .map(|row| {
+                let from = if row.from.is_empty() { "new".to_string() } else { row.from.clone() };
+                json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": PrKey::repo_of(&row.key).unwrap_or(&row.key)})
+            })
+            .collect())
+    }
+}
+
+const STEP: &str = "step";
+/// The steps strip's stages and the step states that stand at each.
+const STAGES: [(&str, &[&str]); 5] = [
+    ("Read", &["read"]),
+    ("Plan", &["plan", "plan_ready"]),
+    ("Build", &["build"]),
+    ("Test", &["test"]),
+    ("PR", &["pr"]),
+];
+
 /// One card as /api/status shows it, on the host and under the repo name that GitHub knows it by.
 struct Shown<'a> {
     card: &'a Card,
@@ -66,6 +92,37 @@ struct Shown<'a> {
 impl<'a> Shown<'a> {
     fn new(card: &'a Card, host: &'a str, repo: &'a str) -> Self {
         Self { card, host, repo }
+    }
+
+    /// A ticket's steps under its card, Read to PR: the strip the card shows while the ticket works. They come from the
+    /// ticket's kept step; a ticket with none kept has no steps. A stage is `done` behind the step, `you` or `run` at it
+    /// (by its owner), and `wait` ahead of it.
+    fn steps(conn: &Connection, reg: &Registry, ticket: &str) -> Result<Vec<Value>, Failure> {
+        let (Some(table), false) = (reg.table(STEP), ticket.is_empty()) else {
+            return Ok(Vec::new());
+        };
+        let Some(kept) = door::read(conn, STEP, ticket)? else {
+            return Ok(Vec::new());
+        };
+        let at = STAGES
+            .iter()
+            .position(|(_, states)| states.contains(&kept.state.as_str()));
+        let def = table.state(&kept.state);
+        let owner = def.map_or(Owner::Nobody, |state| state.owner);
+        let words = def.map_or("", |state| state.word);
+        Ok(STAGES
+            .iter()
+            .enumerate()
+            .map(|(n, (name, _))| {
+                let (state, said) = match at {
+                    None => ("done", ""),
+                    Some(at) if n < at => ("done", ""),
+                    Some(at) if n == at => (if owner == Owner::You { "you" } else { "run" }, words),
+                    Some(_) => ("wait", ""),
+                };
+                json!({"name": name, "state": state, "words": said})
+            })
+            .collect())
     }
 
     /// A card's facts as the cards read them, and the owner's words.
@@ -176,7 +233,7 @@ pub fn status(
     let cards = Card::all_in(conn, reg, state_dir)?;
     let settings = Settings::of(state_dir);
     let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
-    let setup = config(state_dir);
+    let setup = ConfigFile::of(state_dir).read_or_empty();
     let mut repos = Vec::new();
     let mut tried: Option<i64> = None;
     let mut mine_cards: Vec<((String, i64), Value)> = Vec::new();
@@ -188,7 +245,7 @@ pub fn status(
         let host = host_of(&repo.host);
         let read_at = own.iter().map(|card| card.read_at).max();
         for card in own.iter().filter(|card| card.pic.mine) {
-            let steps = steps::of(conn, reg, &card.pic.ticket)?;
+            let steps = Shown::steps(conn, reg, &card.pic.ticket)?;
             mine_cards.push((
                 (card.pic.updated_at.clone(), card.since),
                 Shown::new(card, host, &repo.repo).mine(
@@ -203,7 +260,7 @@ pub fn status(
             .filter(|card| !card.pic.mine)
             .map(|card| Shown::new(card, host, &repo.repo).theirs())
             .collect();
-        let failing = github::failing(conn, &repo.name);
+        let failing = Failing::of(conn, &repo.name);
         tried = tried.max(failing.as_ref().map(|one| one.tried));
         repos.push(json!({
             "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
@@ -230,7 +287,7 @@ pub fn status(
         "configured": state_dir.config().is_file(), "loading": loading,
         "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
         "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
-        "timeline": timeline(conn)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
+        "timeline": Timeline::of(conn)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
         "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
         "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
     }))
@@ -251,21 +308,6 @@ fn switch(setup: &Value, name: &str, default: bool) -> Value {
     json!({"on": setup[name]["on"].as_bool().unwrap_or(default)})
 }
 
-/// The last check's moves, newest first.
-fn timeline(conn: &prw_core::store::Connection) -> Result<Vec<Value>, Failure> {
-    let moves = door::moves(conn, 0)?;
-    Ok(moves
-        .iter()
-        .rev()
-        .filter(|row| !row.refused)
-        .take(80)
-        .map(|row| {
-            let from = if row.from.is_empty() { "new".to_string() } else { row.from.clone() };
-            json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": PrKey::repo_of(&row.key).unwrap_or(&row.key)})
-        })
-        .collect())
-}
-
 /// The header's check buttons, in seconds (0 is manual).
 const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];
 
@@ -276,7 +318,7 @@ pub fn summary(
     reg: &Registry,
 ) -> Result<Value, Failure> {
     let cards = Card::all_in(conn, reg, state_dir)?;
-    let setup = config(state_dir);
+    let setup = ConfigFile::of(state_dir).read_or_empty();
     let interval = setup["check_interval"].as_i64().unwrap_or(60);
     let open = cards.iter().filter(|card| card.open());
     let your_turn = open
@@ -302,7 +344,7 @@ pub fn public(
 ) -> Result<Value, Failure> {
     let settings = Settings::of(state_dir);
     let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
-    let setup = config(state_dir);
+    let setup = ConfigFile::of(state_dir).read_or_empty();
     let cards = Card::all_in(conn, reg, state_dir)?
         .iter()
         .map(|card| -> Result<Value, Failure> {
@@ -312,7 +354,7 @@ pub fn public(
             });
             let mut one = if card.pic.mine {
                 Shown::new(card, host, name).mine(
-                    steps::of(conn, reg, &card.pic.ticket)?,
+                    Shown::steps(conn, reg, &card.pic.ticket)?,
                     auto_merge,
                     starts_by_itself(&setup, name, card),
                 )

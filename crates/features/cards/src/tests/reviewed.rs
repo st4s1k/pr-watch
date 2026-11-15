@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn the_table_is_whole() {
-    table().check().unwrap();
+    Reviewed::table().check().unwrap();
 }
 
 #[test]

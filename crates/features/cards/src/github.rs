@@ -25,32 +25,34 @@ pub struct Failing {
     pub tried: i64,
 }
 
-fn kind_of(why: &str) -> &'static str {
-    let why = why.to_lowercase();
-    if prw_core::reach::says_network(&why) {
-        return "offline";
+impl Failing {
+    /// `repo`'s failing read, none when its last read worked.
+    pub fn of(conn: &Connection, repo: &str) -> Option<Failing> {
+        let note = keep::note_get(conn, keep::READ_FAILING, repo).ok()??;
+        let why = note.splitn(3, '|').nth(2)?.to_string();
+        let tried = keep::note_get(conn, keep::READ_TRIED, repo)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
+            .or_else(|| clock::parse(note.split('|').nth(1)?))
+            .unwrap_or_default();
+        Some(Failing {
+            kind: Self::kind_of(&why),
+            why,
+            tried,
+        })
     }
-    KINDS
-        .iter()
-        .find(|(_, words)| words.iter().any(|word| why.contains(word)))
-        .map_or("error", |(kind, _)| kind)
-}
 
-/// `repo`'s failing read, none when its last read worked.
-pub fn failing(conn: &Connection, repo: &str) -> Option<Failing> {
-    let note = keep::note_get(conn, keep::READ_FAILING, repo).ok()??;
-    let why = note.splitn(3, '|').nth(2)?.to_string();
-    let tried = keep::note_get(conn, keep::READ_TRIED, repo)
-        .ok()
-        .flatten()
-        .and_then(|text| text.parse().ok())
-        .or_else(|| clock::parse(note.split('|').nth(1)?))
-        .unwrap_or_default();
-    Some(Failing {
-        kind: kind_of(&why),
-        why,
-        tried,
-    })
+    fn kind_of(why: &str) -> &'static str {
+        let why = why.to_lowercase();
+        if prw_core::reach::says_network(&why) {
+            return "offline";
+        }
+        KINDS
+            .iter()
+            .find(|(_, words)| words.iter().any(|word| why.contains(word)))
+            .map_or("error", |(kind, _)| kind)
+    }
 }
 
 /// The status's `github` block over the repos with an `error`: the one kind they share (else "down" when all are down

@@ -16,8 +16,10 @@ use prw_pr::request::PullRequest;
 use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
 
-use crate::items::{closable, cut, item, ANSWERABLE, SAID_AT};
-use crate::{comments, finding, hand, items as fixes};
+use crate::comments::Comments;
+use crate::finding::Finding;
+use crate::hand::{Hand, RIDES};
+use crate::items::{Items, ANSWERABLE, SAID_AT};
 
 /// What a refusal says to a session whose fix needs no staging: the review agreed, and the head has it already.
 const IN_HEAD: &str =
@@ -67,10 +69,41 @@ pub enum Place<'a> {
 }
 
 impl Place<'_> {
+    /// Where a fix is: the folder named, else the folder the word runs in. It must be a worktree.
+    fn of(folder: Option<&str>) -> Result<String, Failure> {
+        let there = match folder {
+            Some(folder) => Path::new(folder).to_path_buf(),
+            None => std::env::current_dir().unwrap_or_default(),
+        };
+        if there.join(".git").exists() {
+            Ok(there.display().to_string())
+        } else {
+            Err(refused(format!(
+                "say where the fix is: {} is no worktree (--folder <path>)",
+                there.display()
+            )))
+        }
+    }
+
+    /// A fix of code is staged in `folder` (a worktree): the mark "fixed locally" waits for it.
+    fn staged(folder: &str) -> Result<(), Failure> {
+        let git = Git::find().map_err(usage)?;
+        if git
+            .run(Path::new(folder), &["diff", "--cached", "--quiet"])
+            .is_ok()
+        {
+            return Err(refused(format!(
+                "nothing is staged in {folder}: `git add` the fix first ({})",
+                prw_push::nopush::NO_STAGE
+            )));
+        }
+        Ok(())
+    }
+
     /// The place exists (a worktree, or a diff file).
     fn there(self) -> Result<String, Failure> {
         match self {
-            Place::Folder(folder) => place(folder),
+            Place::Folder(folder) => Self::of(folder),
             Place::Diff(file) if Path::new(file).is_file() => Ok(file.into()),
             Place::Diff(file) => Err(refused(format!(
                 "say where the fix is: {file} is no diff file (--diff <file>)"
@@ -90,7 +123,7 @@ impl Place<'_> {
     fn at(self) -> Result<String, Failure> {
         let at = self.there()?;
         if matches!(self, Place::Folder(_)) {
-            staged(&at)?;
+            Self::staged(&at)?;
         }
         Ok(at)
     }
@@ -135,14 +168,14 @@ impl Close<'_> {
         let asked: Vec<String> = if ids == "all" {
             ItemRow::list(ctx, &key)?
                 .into_iter()
-                .filter(closable)
+                .filter(Items::closable)
                 .map(|row| row.item)
                 .collect()
         } else {
             let mut named: Vec<String> = Vec::new();
             for id in ids.split(',') {
-                let known = comments::named_thread(ctx, &key, id)?.is_some()
-                    || item(ctx, &key, id)?.is_some();
+                let known = Comments::named_thread(ctx, &key, id)?.is_some()
+                    || Items::item(ctx, &key, id)?.is_some();
                 if !known {
                     return Err(refused(format!("{key} has no open {id}")));
                 }
@@ -169,7 +202,7 @@ impl Close<'_> {
             if riders.contains(id) {
                 continue;
             }
-            lines += &match comments::named_thread(ctx, &key, id)? {
+            lines += &match Comments::named_thread(ctx, &key, id)? {
                 Some(thread) => of.on_thread(ctx, &thread)?,
                 None => of.on_item(ctx, id, (&mut edit_used, &mut riders))?,
             };
@@ -182,6 +215,20 @@ impl Close<'_> {
 }
 
 impl Of<'_, '_> {
+    /// The job the fix session runs on `key` (its id), or why none runs.
+    fn fix_job(&self, ctx: &Ctx) -> Result<String, Failure> {
+        let kept = PullRequest::load(ctx, self.key)?.into_kept();
+        if kept.job.starts_with("fix-") {
+            Ok(kept.job)
+        } else {
+            Err(refused(format!(
+                "no fix job runs on {}: it is {}",
+                self.key,
+                ctx.word(&kept.state)
+            )))
+        }
+    }
+
     /// The note of an item: the why, or the outcome's word when none was given (the card needs a said text).
     fn said(&self, ctx: &mut Ctx, id: &str) -> Result<(), Failure> {
         let text = if self.close.why.is_empty() {
@@ -220,14 +267,14 @@ impl Of<'_, '_> {
                 )))
             }
         };
-        let posted = comments::say(ctx, self.key, thread, (word, why), reply)?;
+        let posted = Comments::say(ctx, self.key, thread, (word, why), reply)?;
         prw_core::log::action(&format!(
             "{}: {} settled {} by session:{} ({})",
             self.key,
             thread.id,
             outcome.word(),
             self.job,
-            cut(why)
+            Items::cut(why)
         ));
         Ok(format!("{}: {} {word}, {posted}\n", self.key, thread.id))
     }
@@ -242,7 +289,8 @@ impl Of<'_, '_> {
             return Err(usage("--reply is for a comment: an item has no draft"));
         }
         let key = self.key;
-        let row = item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no open {id}")))?;
+        let row =
+            Items::item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no open {id}")))?;
         let line = match self.close.outcome {
             Outcome::Fixed => self.fixed(ctx, &row, riders)?,
             Outcome::NoCode => self.no_code(ctx, &row, (edit_used, riders))?,
@@ -263,7 +311,7 @@ impl Of<'_, '_> {
         close(ctx, &row.item)?;
         if row.kind == "change" {
             if let Some(finding) =
-                keep::note_get(ctx.conn, hand::RIDES, &format!("{}/{}", self.key, row.item))?
+                keep::note_get(ctx.conn, RIDES, &format!("{}/{}", self.key, row.item))?
             {
                 let waits = ItemRow::list(ctx, self.key)?
                     .iter()
@@ -279,7 +327,7 @@ impl Of<'_, '_> {
 
     fn lend_if_change(&self, ctx: &Ctx, row: &ItemRow) -> Result<(), Failure> {
         if row.kind == "change" {
-            hand::lend(ctx, self.state_dir, self.pr)?;
+            Hand::lend(ctx, self.state_dir, self.pr)?;
         }
         Ok(())
     }
@@ -290,7 +338,7 @@ impl Of<'_, '_> {
         row: &ItemRow,
         riders: &mut Vec<String>,
     ) -> Result<String, Failure> {
-        let job = fix_job(ctx, self.key)?;
+        let job = self.fix_job(ctx)?;
         let place = self.close.place;
         // only a finding the review agreed on: an open one is fixed here, or the review's next pass finds it gone
         let at = if row.state == "agreed" && place.in_head(ctx, self.key)? {
@@ -302,7 +350,7 @@ impl Of<'_, '_> {
             ctx,
             row,
             |ctx, id| {
-                fixes::fixed(ctx, self.key, id, &job)?;
+                Items::fixed(ctx, self.key, id, &job)?;
                 keep::note_put(ctx.conn, FIXED_AT, &format!("{}/{id}", self.key), &at)
             },
             riders,
@@ -318,9 +366,9 @@ impl Of<'_, '_> {
         row: &ItemRow,
         (edit_used, riders): Done,
     ) -> Result<String, Failure> {
-        let job = fix_job(ctx, self.key)?;
+        let job = self.fix_job(ctx)?;
         if row.kind != "change" {
-            if !finding::about_description(ctx, self.key, &row.item) {
+            if !Finding::about_description(ctx, self.key, &row.item) {
                 return Err(refused(format!(
                     "{} is about the code: stage the fix and say fixed, or say no-change with the why ({IN_HEAD})",
                     row.item
@@ -336,7 +384,7 @@ impl Of<'_, '_> {
         self.with_rider(
             ctx,
             row,
-            |ctx, id| fixes::edited(ctx, self.key, id, &job),
+            |ctx, id| Items::edited(ctx, self.key, id, &job),
             riders,
         )?;
         self.said(ctx, &row.item)?;
@@ -356,9 +404,9 @@ impl Of<'_, '_> {
             )?;
             return Ok(format!("{id} word kept on the card"));
         }
-        let job = fix_job(ctx, key)?;
+        let job = self.fix_job(ctx)?;
         if row.kind == "change" {
-            if !closable(row) {
+            if !Items::closable(row) {
                 return Err(refused(format!(
                     "{id} is {}: it cannot be left as is",
                     row.word
@@ -395,8 +443,8 @@ impl Of<'_, '_> {
     }
 
     fn not_mine(&self, ctx: &mut Ctx, row: &ItemRow) -> Result<String, Failure> {
-        let job = fix_job(ctx, self.key)?;
-        if !closable(row) {
+        let job = self.fix_job(ctx)?;
+        if !Items::closable(row) {
             return Err(refused(format!(
                 "{} is {}: it cannot be not mine",
                 row.item, row.word
@@ -412,48 +460,4 @@ impl Of<'_, '_> {
         self.lend_if_change(ctx, row)?;
         Ok(format!("{} not mine", row.item))
     }
-}
-
-/// The job the fix session runs on `key` (its id), or why none runs.
-fn fix_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-    let kept = PullRequest::load(ctx, key)?.into_kept();
-    if kept.job.starts_with("fix-") {
-        Ok(kept.job)
-    } else {
-        Err(refused(format!(
-            "no fix job runs on {key}: it is {}",
-            ctx.word(&kept.state)
-        )))
-    }
-}
-
-/// Where a fix is: the folder named, else the folder the word runs in. It must be a worktree.
-fn place(folder: Option<&str>) -> Result<String, Failure> {
-    let there = match folder {
-        Some(folder) => Path::new(folder).to_path_buf(),
-        None => std::env::current_dir().unwrap_or_default(),
-    };
-    if there.join(".git").exists() {
-        Ok(there.display().to_string())
-    } else {
-        Err(refused(format!(
-            "say where the fix is: {} is no worktree (--folder <path>)",
-            there.display()
-        )))
-    }
-}
-
-/// A fix of code is staged in `folder` (a worktree): the mark "fixed locally" waits for it.
-fn staged(folder: &str) -> Result<(), Failure> {
-    let git = Git::find().map_err(usage)?;
-    if git
-        .run(Path::new(folder), &["diff", "--cached", "--quiet"])
-        .is_ok()
-    {
-        return Err(refused(format!(
-            "nothing is staged in {folder}: `git add` the fix first ({})",
-            prw_push::nopush::NO_STAGE
-        )));
-    }
-    Ok(())
 }

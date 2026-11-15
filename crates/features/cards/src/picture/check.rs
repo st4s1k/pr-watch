@@ -3,9 +3,7 @@
 //! a route that does not start and end at its boxes, an arrow on a slant, an arrow through a box, two arrows on one line, words over a box,
 //! an arrow or other words, a group arrow whose moves have different words, and a drawn move with no arrow.
 use super::arrows::{moves, Arrow};
-use super::draw::first_note;
-use super::geometry::{label_box, CHAR};
-use super::layout::{Pt, Rect};
+use super::geometry::{first_note, label_box, Pt, Rect, CHAR};
 use super::map::Map;
 
 /// A title's width per character.
@@ -201,7 +199,10 @@ fn name(end: Option<&str>) -> &str {
     end.unwrap_or("no state")
 }
 
-impl Map<'_> {
+/// A map's drawing, checked.
+pub struct Check<'m, 'a>(pub &'m Map<'a>);
+
+impl Check<'_, '_> {
     /// The faults of the drawing; [] for a drawing that is right.
     pub fn faults(&self) -> Vec<Fault> {
         [
@@ -216,7 +217,8 @@ impl Map<'_> {
 
     /// The arrows that run on a slant.
     fn slanted(&self) -> Vec<Fault> {
-        self.arrows
+        self.0
+            .arrows
             .iter()
             .filter(|arrow| slants(&arrow.points))
             .map(|arrow| Fault::Slant(Move::of(arrow)))
@@ -224,7 +226,7 @@ impl Map<'_> {
     }
 
     fn boxes(&self) -> Vec<Fault> {
-        let (table, layout) = (self.table, self.layout);
+        let (table, layout) = (self.0.table, self.0.layout);
         let mut faults = Vec::new();
         for state in &table.states {
             let Some(one) = layout.boxes.iter().find(|one| one.id == state.id) else {
@@ -281,9 +283,10 @@ impl Map<'_> {
     }
 
     fn routes(&self) -> Vec<Fault> {
-        let layout = self.layout;
+        let layout = self.0.layout;
         let has = |from: &str, to: &str| {
-            self.arrows
+            self.0
+                .arrows
                 .iter()
                 .any(|arrow| arrow.ends.0 == Some(from) && arrow.ends.1 == to)
         };
@@ -320,8 +323,9 @@ impl Map<'_> {
     }
 
     fn arrows_and_words(&self) -> Vec<Fault> {
-        let drawn = &self.arrows;
+        let drawn = &self.0.arrows;
         let solid: Vec<(&str, Rect)> = self
+            .0
             .layout
             .boxes
             .iter()
@@ -384,9 +388,9 @@ impl Map<'_> {
     /// The words of every move an arrow stands for are the same (unless the layout says which), and every drawn move
     /// has an arrow.
     fn covered(&self) -> Vec<Fault> {
-        let all = moves(self.table);
+        let all = moves(self.0.table);
         let mut faults = Vec::new();
-        for arrow in self.arrows.iter() {
+        for arrow in self.0.arrows.iter() {
             let said: Vec<_> = arrow
                 .covers
                 .iter()
@@ -396,13 +400,14 @@ impl Map<'_> {
             let chosen = arrow
                 .ends
                 .0
-                .is_some_and(|from| self.layout.say(from, arrow.ends.1).is_some());
+                .is_some_and(|from| self.0.layout.say(from, arrow.ends.1).is_some());
             if !chosen && said.windows(2).any(|two| two[0] != two[1]) {
                 faults.push(Fault::DifferentWords(Move::of(arrow)));
             }
         }
         for (from, to, _) in &all {
             if !self
+                .0
                 .arrows
                 .iter()
                 .any(|arrow| arrow.covers.contains(&(*from, *to)))

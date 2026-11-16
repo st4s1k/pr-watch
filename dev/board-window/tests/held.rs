@@ -151,3 +151,34 @@ fn a_trial_leaves_no_errors_record_and_a_placeholder_is_not_tried() {
     assert!(!state.join("errors.log").exists());
     let _ = std::fs::remove_dir_all(&state);
 }
+
+fn quiz_with(question: &str, label: &str, description: &str) -> Value {
+    json!({"tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": question, "options": [{"label": label, "description": description}, {"label": "Leave it", "description": ""}]}]}})
+}
+
+// 2026-11-16: an option "Ship the fix, then judge it with `reader/done.rs` timing". The maintainer sees the screen, not the code.
+#[test]
+fn a_quiz_with_code_words_is_held_once_and_the_same_call_passes() {
+    let w = world("code-words");
+    for label in ["Option A", "`kept_git` stamped on MAIN", "Judge it with `reader/done.rs` timing", "Edit board.toml", "Call do_it()", "Make it a fn"] {
+        let held = w.hold(&quiz_with("Fix?", label, "")).unwrap_or_else(|| panic!("{label} not held"));
+        assert!(held.contains("held once") && held.contains("quiz-words: say what the maintainer will see, not code words"), "{held}");
+        assert!(w.hold(&quiz_with("Fix?", label, "")).is_none(), "{label}: the second send passes");
+    }
+}
+
+#[test]
+fn code_words_in_a_description_or_the_question_are_held() {
+    let w = world("code-words-places");
+    assert!(w.hold(&quiz_with("Fix?", "Ship it", "Change `reader/done.rs`")).is_some_and(|h| h.contains("quiz-words")));
+    assert!(w.hold(&quiz_with("Does read_done::wait matter?", "Ship it", "")).is_some_and(|h| h.contains("quiz-words")));
+    assert!(w.hold(&quiz_with("Rename a.json or b.ts or c.js?", "Ship it", "")).is_some_and(|h| h.contains("quiz-words")));
+}
+
+#[test]
+fn plain_words_in_a_quiz_pass() {
+    let w = world("plain-words");
+    for label in ["Queue after refactor", "0.3 s is enough", "Rebuild the window (Recommended)", "Ship it, v1.2 or later"] {
+        assert!(w.hold(&quiz_with("Is a 3-second wait fine?", label, "Hide the button, keep the rest.")).is_none(), "{label} held");
+    }
+}

@@ -42,6 +42,7 @@ pub mod held;
 pub mod away;
 pub mod livestate;
 pub mod openquestion;
+pub mod quizwords;
 pub mod settledue;
 pub mod header;
 pub mod window;

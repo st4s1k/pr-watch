@@ -1,5 +1,5 @@
 // The dev chat's second guard (`dev-guard`): a quiz or a message to a PR Watch session is held once, with the DECISIONS
-// lines on its words, the pictures it names that the session never read or never opened and the refusals of that session's own guard. The same call sent again passes
+// lines on its words, its code words (quizwords.rs), the pictures it names that the session never read or never opened and the refusals of that session's own guard. The same call sent again passes
 // (the maintainer, 2026-11-03: "Queue it").
 use regex::Regex;
 use serde_json::{json, Value};
@@ -47,7 +47,7 @@ impl World {
         lines.truncate(MOST_LINES);
         let fresh = lines.clone();
         if hook["tool_name"] == "AskUserQuestion" {
-            lines.extend(letters(input));
+            lines.extend(crate::quizwords::QuizWords::lines(input));
         }
         if session.is_none() {
             let transcript = hook["transcript_path"].as_str().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
@@ -187,18 +187,6 @@ fn already_held(hook: &Value, dir: &Path) -> bool {
         let _ = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&mark, ""));
     }
     seen
-}
-
-// Option labels named by a dig's letters ("A+D", "B: hide button", "Option C"): the maintainer reads none of them
-// (2026-11-09 12:28: "I don't know what A B C D means"). Each option says what the press does.
-fn letters(input: &Value) -> Vec<String> {
-    let named = Regex::new(r"^(Option )?[A-F]\d?(\+[A-F]\d?)*([:)]| \(|$)").expect("pattern");
-    let labels = input["questions"].as_array().into_iter().flatten().flat_map(|q| q["options"].as_array().into_iter().flatten());
-    labels
-        .filter_map(|o| o["label"].as_str())
-        .filter(|l| named.is_match(l))
-        .map(|l| format!("option \"{l}\" is named by a letter: say what the press does instead"))
-        .collect()
 }
 
 // The picture rule that holds a quiz about a picture unless `open <png>` ran in the same turn (since the maintainer's last real

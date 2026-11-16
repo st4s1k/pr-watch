@@ -1,4 +1,4 @@
-// dev-open-question: the dev chat's Stop hook (openquestion.rs). The hook's JSON on stdin; a reply to send back: its
+// dev-open-question: the dev chat's Stop hook (openquestion.rs): a choice with no quiz, a relative file link. The hook's JSON on stdin; a reply to send back: its
 // reason on stderr and exit 2 (the reply goes on once); else exit 0.
 use std::io::Read;
 

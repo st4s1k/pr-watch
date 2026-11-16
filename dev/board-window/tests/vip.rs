@@ -66,10 +66,10 @@ fn marks_append_in_order_and_a_second_mark_is_one() {
 #[test]
 fn the_line_says_first_or_after_the_older_queued_mark() {
     let w = items("vip-line", "app");
-    assert_eq!(vip(&w.q, &["queue", "second-item"]).out, "the runner builds \"Second item.\" first, past the gate and Bugs; your Pause still holds it\n");
+    assert_eq!(vip(&w.q, &["queue", "second-item"]).out, "the runner builds \"Second item.\" first, past Bugs; the gate and your Pause still hold it\n");
     assert_eq!(
         vip(&w.q, &["queue", "first-item"]).out,
-        "the runner builds \"First item.\" after \"Second item.\" (VIP 2 of 2), past the gate and Bugs; your Pause still holds it\n"
+        "the runner builds \"First item.\" after \"Second item.\" (VIP 2 of 2), past Bugs; the gate and your Pause still hold it\n"
     );
     let gone = items("vip-line-gone", "app");
     fs::write(gone.q.tools.join("state/vip-queue.json"), json!([{"item": "gone", "title": "Gone.", "who": "you", "at": "x"}]).to_string()).unwrap();

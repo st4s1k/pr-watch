@@ -24,7 +24,6 @@ const PLAN: &str = "/t/state/plans/tools-first-item.md";
 const TREE: Tree = Tree { wt: WT, branch: BRANCH, head: "wthead0000" };
 const STARTED: &str = "started: the queue folder, one item at a time";
 const EMPTY: &str = "the tools' queue is empty: waiting for an item";
-const VIP_LINE: &str = "VIP \"Asked.\" builds past the shut usage gate";
 
 /// The made-up runner: what it answers comes from its fields, which a test changes before the call. Everything goes well unless
 /// a test says otherwise
@@ -373,28 +372,33 @@ fn another_mac_holds_the_lock() {
 }
 
 #[test]
-fn a_vip_builds_past_a_shut_gate() {
+fn a_vip_waits_at_a_shut_gate_and_starts_when_it_opens() {
     let mut w = kit();
-    w.gates = vec![false, false]; // shut for the VIP's look, and for the next item's
+    w.gates = vec![false]; // shut for the first look, open after the wait
     w.req = Some(asked());
     w.items = vec![Some(small())];
     w.sessions = vec![ended("READY abc Asked.", "opus")];
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
-    let line = |words: &str| w.said.iter().position(|said| said == words).unwrap_or_else(|| panic!("not said: {words}"));
-    let start = line("start: Asked.");
-    assert!(start < line("start: First item."));
-    let paused = |lines: &[String]| lines.iter().any(|said| said.starts_with("paused by the usage gate"));
-    assert!(!paused(&w.said[..start]) && paused(&w.said[start..]), "the gate holds only the item that is not VIP");
+    let line = |words: &str| w.said.iter().position(|said| said.starts_with(words)).unwrap_or_else(|| panic!("not said: {words}"));
+    let (paused, opened, start) = (line("paused by the usage gate"), line("gate open: going on"), line("start: Asked."));
+    assert!(paused < opened && opened < start, "the VIP item waits for the gate like any other: {:?}", w.said);
+    assert!(w.slept >= GATE_WAIT);
     assert!(w.at("session build") < w.at("vip done b.json"));
     assert_eq!(w.req, None);
-    assert_eq!(w.said.iter().filter(|said| *said == VIP_LINE).count(), 1, "said once, for the board to keep the pause");
-    assert!(line(VIP_LINE) < start);
+    assert!(!w.said.iter().any(|said| said.contains("past the shut usage gate")), "nothing says a VIP goes past the gate");
 
-    let mut open = kit(); // an open gate says nothing of a VIP past it
+    let mut open = kit(); // an open gate: it starts with no wait
     open.req = Some(asked());
     open.sessions = vec![ended("READY abc Asked.", "opus")];
     assert_eq!(ToolsLoop::run(&mut open), LoopEnd::Stopped);
-    assert!(!open.said.iter().any(|said| said.contains("past the shut usage gate")));
+    assert!(!open.said.iter().any(|said| said.starts_with("paused by the usage gate")));
+    assert!(open.said.iter().any(|said| said == "start: Asked."));
+
+    let mut agy = kit(); // Antigravity has no gate: a VIP starts at once
+    (agy.agy, agy.gates, agy.req) = (true, vec![false], Some(asked()));
+    agy.sessions = vec![ended("READY abc Asked.", "opus")];
+    assert_eq!(ToolsLoop::run(&mut agy), LoopEnd::Stopped);
+    assert!(agy.said.iter().any(|said| said == "start: Asked.") && !agy.said.iter().any(|said| said.starts_with("paused by the usage gate")));
 
     let mut cut = kit(); // a build cut off by the usage limit keeps its mark
     cut.req = Some(asked());

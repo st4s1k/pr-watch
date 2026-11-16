@@ -203,10 +203,10 @@ impl Did<'_> {
 const REBASE_SWITCH: &str = "auto_rebase";
 const SOLVE_SWITCH: &str = "solve_conflicts";
 
-/// Each check trial-merges the PRs it read before their cards are written, reads a PR past its limit again once its
-/// cards are written, and Auto-rebase acts in its turn among the switches.
+/// Each check trial-merges the PRs it read before their cards are written, reads a PR past its limit again at the end of
+/// the check (after the fix step noted who holds a PR), and Auto-rebase acts in its turn among the switches.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Read, Trial::run);
-    registry.add_step(Place::Cards, Reread::run);
+    registry.add_step(Place::After, Reread::run);
     registry.add_step(Place::Rebase, Act::run);
 }

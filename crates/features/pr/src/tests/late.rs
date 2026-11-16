@@ -147,7 +147,7 @@ fn a_step_is_late_by_its_tables_overdue() {
         id: "build",
         word: "Building",
         owner: Owner::Session(prw_core::session::Kind::Build),
-        limit: Some(Limit::late(75)),
+        limit: Some(Limit::reread(75)),
         end: false,
     };
     let late = Late::of(&conn, false);

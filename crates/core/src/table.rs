@@ -174,11 +174,9 @@ pub enum Minutes {
 pub enum Then {
     /// The app sends this move out of the state (a row out of it that the app or the check may send).
     Send(&'static str),
-    /// The check reads the key again from the world (its sessions, its folder and GitHub) and moves it when they say
-    /// another state; nothing parks.
+    /// The check reads the key again from the world (its sessions, its folder, GitHub or Jira) and moves it when they
+    /// say another state; nothing parks.
     Reread,
-    /// Health and the flow watch tell of a key that sits; nothing moves.
-    Late,
 }
 
 /// A state's limit. Every state but an end says one.
@@ -195,10 +193,6 @@ pub enum Limit {
 impl Limit {
     pub const fn reread(minutes: u32) -> Limit {
         Limit::after(minutes, Then::Reread)
-    }
-
-    pub const fn late(minutes: u32) -> Limit {
-        Limit::after(minutes, Then::Late)
     }
 
     pub const fn send(minutes: u32, event: &'static str) -> Limit {

@@ -634,7 +634,7 @@ mod held_session_told {
     fn reread(w: &World) -> Option<String> {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.query_row(
-            "SELECT value FROM serve WHERE name = 'note:reread:orders#167'",
+            "SELECT value FROM serve WHERE name = 'note:reread:pr orders#167'",
             [],
             |row| row.get::<_, String>(0),
         )

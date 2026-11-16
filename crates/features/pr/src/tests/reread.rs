@@ -13,7 +13,7 @@ const HEAD: &str = "def5678abc";
 const BEGAN: i64 = 1_000_000;
 
 /// The PR `KEY` in `state`, its kept picture as `scene` makes it (a PR of yours at `HEAD`), read again against `world`.
-fn read_again(name: &str, state: Pr, scene: impl FnOnce(&mut Picture), world: &World) -> Found {
+fn read_again(name: &str, state: Pr, scene: impl FnOnce(&mut Picture), world: &World) -> Found<Pr> {
     let path = std::env::temp_dir().join(format!("prw-reread-{}-{name}", std::process::id()));
     let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
@@ -176,12 +176,30 @@ fn case_6_a_clean_folder_at_the_pushed_head_with_a_finding_open_says_github_stil
 fn what_the_read_found_is_kept_for_the_stay_it_was_read_in_alone() {
     let path = std::env::temp_dir().join(format!("prw-reread-note-{}", std::process::id()));
     let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
-    assert_eq!(Reread::said(&conn, KEY, BEGAN), None);
-    Reread::keep(&mut conn, KEY, BEGAN, "the world agrees").unwrap();
+    assert_eq!(Reread::said(&conn, PR, KEY, BEGAN), None);
+    Reread::keep(&mut conn, PR, KEY, BEGAN, "the world agrees").unwrap();
     assert_eq!(
-        Reread::said(&conn, KEY, BEGAN).as_deref(),
+        Reread::said(&conn, PR, KEY, BEGAN).as_deref(),
         Some("the world agrees")
     );
-    assert_eq!(Reread::said(&conn, KEY, BEGAN + 1), None);
+    assert_eq!(Reread::said(&conn, PR, KEY, BEGAN + 1), None);
+    drop(std::fs::remove_dir_all(path));
+}
+
+#[test]
+fn the_note_of_one_table_is_not_the_note_of_another() {
+    let path = std::env::temp_dir().join(format!("prw-reread-tables-{}", std::process::id()));
+    let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
+    Reread::keep(&mut conn, "pass", KEY, BEGAN, "its session ended").unwrap();
+    Reread::keep(&mut conn, PR, KEY, BEGAN, "the world agrees").unwrap();
+    assert_eq!(
+        Reread::said(&conn, "pass", KEY, BEGAN).as_deref(),
+        Some("its session ended")
+    );
+    assert_eq!(
+        Reread::said(&conn, PR, KEY, BEGAN).as_deref(),
+        Some("the world agrees")
+    );
+    assert_eq!(Reread::said(&conn, "step", KEY, BEGAN), None);
     drop(std::fs::remove_dir_all(path));
 }

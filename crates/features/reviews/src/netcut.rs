@@ -14,7 +14,7 @@ use crate::pass::ReviewPass;
 use crate::screen::Screen;
 
 /// The hold's reason: the card says the pass waits for the network.
-const REASON: &str = "network";
+pub(crate) const REASON: &str = "network";
 /// The end of the screen says how the session stopped; the lines above are its work.
 const LAST_LINES: usize = 12;
 /// In Claude Code's own "API Error" line, the words for a connection that failed.

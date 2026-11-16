@@ -214,7 +214,6 @@ fn a_broken_table_is_caught() {
 #[test]
 fn only_a_reread_limit_rereads() {
     assert!(Limit::reread(5).rereads());
-    assert!(!Limit::late(5).rereads());
     assert!(!Limit::send(5, "hung").rereads());
     assert!(!Limit::Remind.rereads());
     assert!(!Limit::Wait("x").rereads());

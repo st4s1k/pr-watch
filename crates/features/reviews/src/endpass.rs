@@ -290,7 +290,15 @@ impl EndPass {
         } else {
             format!("**Triage: head `{short}`.** Nothing outstanding.")
         };
-        match text.trim() {
+        let text = text.trim();
+        // The session may have written its own first line; the app's is the only one.
+        let text = match text.starts_with("**Triage: head") {
+            true => text
+                .split_once('\n')
+                .map_or("", |(_, rest)| rest.trim_start()),
+            false => text,
+        };
+        match text {
             "" => first,
             under => format!("{first}\n\n{under}"),
         }

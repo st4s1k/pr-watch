@@ -3,7 +3,7 @@
 // `groom settle <id> delete|keep|later ["<why>"]` carries out the maintainer's pick and marks the topic settled.
 use super::files::with_lock;
 use super::groom::{changing, chop, note};
-use super::told::{failed, said, Told};
+use super::told::Told;
 use crate::error::Error;
 use crate::queue::pairs::Pairs;
 use crate::queue::Queue;
@@ -64,11 +64,11 @@ impl Cut {
 pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
-        Err(e) => return failed(1, format!("groom cut: {file}: {e}")),
+        Err(e) => return Told::failed(1, format!("groom cut: {file}: {e}")),
     };
     let lines = match Cut::read(&text) {
         Ok(lines) => lines,
-        Err(why) => return failed(1, format!("groom cut: {why}")),
+        Err(why) => return Told::failed(1, format!("groom cut: {why}")),
     };
     let done = changing(q, "cut", list, start, |hit| {
         if q.is_building(hit.lane, &hit.title) {
@@ -103,7 +103,7 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     });
     done.map_or_else(|told| told, |(hit, ())| {
         note(q, "changed", list, &hit.title, &lines.why, "topic");
-        said(format!("cut in {list}: {} → topics/delete-{}.md\n", hit.title, hit.name))
+        Told::said(format!("cut in {list}: {} → topics/delete-{}.md\n", hit.title, hit.name))
     })
 }
 
@@ -120,28 +120,28 @@ fn parse_was(line: &str) -> (&str, Option<&str>) {
 /// `groom settle <id> delete|keep|later ["<why>"]`: runs the maintainer's pick and marks the topic settled
 pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
     if pick == "later" && why.trim().is_empty() {
-        return failed(1, "groom settle: later needs a why".into());
+        return Told::failed(1, "groom settle: later needs a why".into());
     }
     let path = q.tools.join(format!("topics/delete-{id}.md"));
     let Ok(text) = fs::read_to_string(&path) else {
-        return failed(1, format!("groom settle: no topic topics/delete-{id}.md"));
+        return Told::failed(1, format!("groom settle: no topic topics/delete-{id}.md"));
     };
     let field = |prefix: &str| text.lines().find_map(|l| l.strip_prefix(prefix).map(str::trim));
     let Some(state_line) = field("State: ") else {
-        return failed(1, format!("groom settle: topics/delete-{id}.md has no State line"));
+        return Told::failed(1, format!("groom settle: topics/delete-{id}.md has no State line"));
     };
     if !state_line.starts_with("waiting") {
-        return failed(1, format!("groom settle: delete-{id} is settled already"));
+        return Told::failed(1, format!("groom settle: delete-{id} is settled already"));
     }
     let opened = state_line.split_once("Opened: ").map_or("", |(_, o)| o.trim_end_matches('.'));
     let list = field("Item: ").and_then(|s| s.split_whitespace().next()).unwrap_or("");
     let Some(lane) = lanes().find(|(_, s)| *s == list).map(|(l, _)| l) else {
-        return failed(1, format!("groom settle: unknown list '{list}' in delete-{id}"));
+        return Told::failed(1, format!("groom settle: unknown list '{list}' in delete-{id}"));
     };
     let (was_state, was_why) = parse_was(field("Was: ").unwrap_or("queued"));
     let cut_why = field("Why: ").unwrap_or("");
     if !q.branch.ensure() {
-        return failed(1, "groom settle: the queue folder dev/queue is not there (see queue.log)".into());
+        return Told::failed(1, "groom settle: the queue folder dev/queue is not there (see queue.log)".into());
     }
     std::env::remove_var("QUEUE_BY"); // the maintainer's pick, run by hand
     let res = with_lock(&q.tools.join("state/queue-folder.lock.d"), || -> Result<(), Error> {
@@ -170,10 +170,10 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
         Ok(())
     });
     match res.and_then(|r| r) {
-        Ok(()) => said(format!("settled delete-{id}: {pick}\n")),
+        Ok(()) => Told::said(format!("settled delete-{id}: {pick}\n")),
         Err(e) => {
             q.not_queued(&format!("queue move: {e}"));
-            failed(1, format!("groom settle: {e}"))
+            Told::failed(1, format!("groom settle: {e}"))
         }
     }
 }

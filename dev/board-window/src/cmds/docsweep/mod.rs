@@ -28,7 +28,7 @@ pub mod sweep;
 
 use super::files::{object, update_record};
 use super::queueadd;
-use super::told::{failed, print, said, Told};
+use super::told::Told;
 use crate::control::RealTmux;
 use crate::error::IoAt;
 use crate::pictures::pngdpi::PngDpi;
@@ -250,8 +250,8 @@ fn queue(q: &Queue, finished: bool) -> Told {
         r.insert("finished".to_string(), json!(finished));
     });
     match wrote {
-        Ok(()) => said(format!("{}\n", summary(&went.queued, &went.waiting, &went.failed))),
-        Err(why) => failed(1, format!("docsweep queue: {why}")),
+        Ok(()) => Told::said(format!("{}\n", summary(&went.queued, &went.waiting, &went.failed))),
+        Err(why) => Told::failed(1, format!("docsweep queue: {why}")),
     }
 }
 
@@ -266,8 +266,8 @@ fn begin(q: &Queue) -> Told {
         *r = fresh.as_object().cloned().unwrap_or_default();
     });
     match wrote {
-        Ok(()) => said(format!("{{\"from\": {}, \"upto\": {}}}\n", json!(from), json!(upto))), // as Python's json.dumps
-        Err(why) => failed(1, format!("docsweep begin: {why}")),
+        Ok(()) => Told::said(format!("{{\"from\": {}, \"upto\": {}}}\n", json!(from), json!(upto))), // as Python's json.dumps
+        Err(why) => Told::failed(1, format!("docsweep begin: {why}")),
     }
 }
 
@@ -281,13 +281,13 @@ fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
             notes.push(entry);
         }
     });
-    wrote.map_or_else(|why| failed(1, format!("docsweep: {why}")), |()| said(format!("{line}\n")))
+    wrote.map_or_else(|why| Told::failed(1, format!("docsweep: {why}")), |()| Told::said(format!("{line}\n")))
 }
 
 /// `run`: the sweep session in this process; it says what it does as it goes
 fn ran(q: &Queue) -> Told {
     sweep::run(q);
-    said(String::new())
+    Told::said(String::new())
 }
 
 /// The words after `docsweep` on the queue `q`: the exit status (0 done, 1 a wrong call or a record not written), stdout, stderr
@@ -308,13 +308,13 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("run", 1) => ran(q),
         ("start", 1) => {
             let mut world = Ship::at(&q.tools, "");
-            said(format!("{}\n", sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))))
+            Told::said(format!("{}\n", sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))))
         }
-        _ => failed(1, format!("usage: prw-dev run docsweep {ARGS}")),
+        _ => Told::failed(1, format!("usage: prw-dev run docsweep {ARGS}")),
     }
 }
 
 /// `prw-dev run docsweep <verb> ...`: what the call said; its exit status
 pub fn main(tools: &Path, args: &[String]) -> i32 {
-    print(run_on(&Queue::at(tools), args))
+    run_on(&Queue::at(tools), args).print()
 }

@@ -5,10 +5,11 @@
 // session in the worktree; the restart; why the clone waits (livewait.rs). Every git path it hands the pure parts is the tools' own, from
 // the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'. The tools loop's world
 // (loops/toolsworld.rs) holds one of these for every landing, and makes each item's worktree with `fresh_tree`.
-use super::checkparts::run_with_rerun;
-use super::livewait;
-use super::notes::notes_to_main;
-use super::{LandWorld, Live};
+use super::checkparts::CheckParts;
+use super::livewait::LiveWait;
+use super::notes::Notes;
+use super::taken::Taken;
+use super::LandWorld;
 use crate::program::Program;
 use crate::cmds::sonarscan::copy_tree;
 use crate::cmds::{queuedir, toolsflight};
@@ -43,17 +44,17 @@ pub struct Real {
     pub start: fn(&Path, &Path, &str, &str, Opts) -> End, // a Claude session: tools, folder, task, label (session/cmd.rs's start; a test's made-up one)
 }
 
-/// git status --porcelain's paths
-fn paths(porcelain: &str) -> Vec<String> {
-    porcelain.lines().filter_map(|line| line.get(3..)).filter(|path| !path.is_empty()).map(String::from).collect()
-}
-
-fn lines(text: &str) -> Vec<String> {
-    text.trim().lines().map(String::from).collect()
-}
-
 impl Real {
-    /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
+    /// git status --porcelain's paths
+    fn paths(porcelain: &str) -> Vec<String> {
+        porcelain.lines().filter_map(|line| line.get(3..)).filter(|path| !path.is_empty()).map(String::from).collect()
+    }
+
+    fn lines(text: &str) -> Vec<String> {
+        text.trim().lines().map(String::from).collect()
+    }
+
+    /// The world of this tools folder; LANE says the runner (`ToolsLand::main` sets tools)
     pub fn at(tools: &Path) -> Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: Program::cargo_run, start: SessionCmd::start }
@@ -126,7 +127,7 @@ impl Real {
     /// The files in conflict, from the tools root; pr-watch's own files as ../<path>
     fn conflicts(&self) -> Vec<String> {
         let mut files: Vec<String> = vec![];
-        for line in lines(&self.git(&self.in_tree(), &["ls-files", "-u", "--", ":/"]).stdout) {
+        for line in Self::lines(&self.git(&self.in_tree(), &["ls-files", "-u", "--", ":/"]).stdout) {
             let path = line.split_once('\t').map_or(line.as_str(), |(_, path)| path).to_string();
             if !files.contains(&path) {
                 files.push(path);
@@ -213,7 +214,7 @@ impl LandWorld for Real {
     }
 
     fn dirty(&mut self) -> Vec<String> {
-        paths(&self.git(&self.tree(), &["status", "--porcelain"]).stdout)
+        Self::paths(&self.git(&self.tree(), &["status", "--porcelain"]).stdout)
     }
 
     fn ahead(&mut self, branch: &str) -> u64 {
@@ -222,7 +223,7 @@ impl LandWorld for Real {
 
     fn page_tests(&mut self) -> Vec<String> {
         let tree = self.tree();
-        let files = lines(&self.git(&tree, &["diff", "--name-only", "--no-renames", "--diff-filter=AM", &format!("{MAIN}...HEAD")]).stdout);
+        let files = Self::lines(&self.git(&tree, &["diff", "--name-only", "--no-renames", "--diff-filter=AM", &format!("{MAIN}...HEAD")]).stdout);
         Covered::page_tests(&files, &mut |path| fs::read_to_string(tree.join(path)).ok().filter(|text| !text.is_empty()))
     }
 
@@ -244,12 +245,12 @@ impl LandWorld for Real {
             check.status().ok().and_then(|status| status.code()).unwrap_or(-1)
         };
         let mut flakes: Vec<String> = vec![];
-        let first = run_with_rerun(&mut run, &FIRST_RUN, log, false, &mut |parts| flakes.extend_from_slice(parts));
+        let first = CheckParts::run(&mut run, &FIRST_RUN, log, false, &mut |parts| flakes.extend_from_slice(parts));
         self.flaky(&mut flakes);
         self.flight(&["check", "--if", "check", "--note", "waits for the cargo lock"]); // the board says the wait
         self.ship.take_lock(&self.cargo_lock, "devboard window tests", "runs devboard window tests", Some(log));
         self.flight(&["check", "--if", "check", "--note", "the runner's own check"]);
-        let window = run_with_rerun(&mut run, &["window"], log, true, &mut |parts| flakes.extend_from_slice(parts));
+        let window = CheckParts::run(&mut run, &["window"], log, true, &mut |parts| flakes.extend_from_slice(parts));
         let _ = fs::remove_dir_all(&self.cargo_lock);
         self.flaky(&mut flakes);
         window && first
@@ -309,7 +310,7 @@ impl LandWorld for Real {
 
     fn changed_since(&mut self, sha: &str) -> Option<Vec<String>> {
         let diff = self.git(&self.tree(), &["diff", "--name-only", "--no-renames", &format!("--relative={}", self.own()), sha, "HEAD"]);
-        diff.ok().then(|| lines(&diff.stdout))
+        diff.ok().then(|| Self::lines(&diff.stdout))
     }
 
     fn drop_tree(&mut self, branch: &str) {
@@ -349,15 +350,15 @@ impl LandWorld for Real {
 
     /// A fast-forward, never over its own commits or edits. Its own memory and notes it commits and pushes first (notes.rs),
     /// unless a runner holds the ship lock (the next pass does it)
-    fn take_main(&mut self) -> Live {
+    fn take_main(&mut self) -> Taken {
         let repo = self.ship.q.branch.repo.clone();
         let behind = self.out(&repo, &["rev-list", "--count", &format!("HEAD..{MAIN}")]).parse().unwrap_or(0);
-        let waits = |why: String| Live { waits: why, moved: vec![], behind };
+        let waits = |why: String| Taken { waits: why, moved: vec![], behind };
         if self.out(&repo, &["symbolic-ref", "-q", "--short", "HEAD"]) != "main" {
             return waits("the clone is not on main".to_string());
         }
         if self.ok(&repo, &["merge-base", "--is-ancestor", MAIN, "HEAD"]) {
-            return Live::default(); // it has main
+            return Taken::default(); // it has main
         }
         if !self.ok(&repo, &["merge-base", "--is-ancestor", "HEAD", MAIN]) {
             return waits("the clone has commits of its own not on GitHub".to_string());
@@ -366,14 +367,14 @@ impl LandWorld for Real {
         if !self.ship.state(SHIP_LOCK).exists() {
             let own = self.own();
             self.hold_ship();
-            let why = notes_to_main(&self.ship.q, &[format!("{own}/memory"), format!("{own}/notes")], MAIN, &self.ship.work.join(NOTES_TREE));
+            let why = Notes { q: &self.ship.q, dirs: &[format!("{own}/memory"), format!("{own}/notes")], main: MAIN, tree: &self.ship.work.join(NOTES_TREE) }.to_main();
             self.let_go_ship();
             if !why.is_empty() {
                 return waits(why);
             }
         }
-        let coming = lines(&self.git(&repo, &["diff", "--name-only", "HEAD", MAIN]).stdout);
-        let mine: Vec<String> = paths(&self.git(&repo, &["status", "--porcelain", "-uall"]).stdout).into_iter().filter(|path| coming.contains(path)).take(5).collect();
+        let coming = Self::lines(&self.git(&repo, &["diff", "--name-only", "HEAD", MAIN]).stdout);
+        let mine: Vec<String> = Self::paths(&self.git(&repo, &["status", "--porcelain", "-uall"]).stdout).into_iter().filter(|path| coming.contains(path)).take(5).collect();
         if !mine.is_empty() {
             return waits(format!("your edits to {} in the clone", mine.join(" ")));
         }
@@ -382,19 +383,19 @@ impl LandWorld for Real {
             let said = format!("{}{}", merged.stdout, merged.stderr);
             return waits(said.lines().find(|line| !line.trim().is_empty()).unwrap_or("git could not fast-forward the clone").to_string()); // never "": that reads as taken
         }
-        Live { waits: String::new(), moved: lines(&self.git(&repo, &["diff", "--name-only", "--no-renames", &format!("--relative={}", self.own()), &before, "HEAD"]).stdout), behind: 0 }
+        Taken { waits: String::new(), moved: Self::lines(&self.git(&repo, &["diff", "--name-only", "--no-renames", &format!("--relative={}", self.own()), &before, "HEAD"]).stdout), behind: 0 }
     }
 
     fn clone_waits(&mut self, why: &str, behind: u64) -> (String, bool) {
-        livewait::waits(&self.ship.state(livewait::FILE), why, behind)
+        LiveWait::waits(&self.ship.state(LiveWait::FILE), why, behind)
     }
 
     fn clone_told(&mut self) {
-        livewait::told(&self.ship.state(livewait::FILE));
+        LiveWait::told(&self.ship.state(LiveWait::FILE));
     }
 
     fn clone_free(&mut self) {
-        livewait::free(&self.ship.state(livewait::FILE));
+        LiveWait::free(&self.ship.state(LiveWait::FILE));
     }
 
     fn tell_dev(&mut self, line: &str) -> bool {
@@ -402,9 +403,9 @@ impl LandWorld for Real {
     }
 
     fn restart(&mut self) -> String {
-        let (_, said, errors) = control::World::main(&self.ship.q.tools, &["restart".to_string()], false);
-        self.errors(&errors);
-        said.trim().to_string()
+        let told = control::World::main(&self.ship.q.tools, &["restart".to_string()], false);
+        self.errors(&told.err);
+        told.out.trim().to_string()
     }
 
     fn restarting(&mut self) -> bool {

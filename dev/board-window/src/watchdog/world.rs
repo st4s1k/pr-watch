@@ -9,7 +9,8 @@ use super::dark::Dark;
 use super::WatchWorld;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
-use crate::cmds::{files, groomcheck, healthcheck, told};
+use crate::cmds::survived::Survived;
+use crate::cmds::{files, groomcheck, healthcheck};
 use crate::control::holds::{Holds, Kind, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
 use crate::loops::cmd::LoopCmd;
@@ -283,12 +284,12 @@ impl WatchWorld for Real {
 
     /// In this process; a tick that failed or panicked printed nothing
     fn groom_tick(&mut self) -> String {
-        told::survived(|| groomcheck::run(&self.ship.q.tools, &["tick".to_string()])).and_then(Result::ok).unwrap_or_default()
+        Survived::of(|| groomcheck::run(&self.ship.q.tools, &["tick".to_string()])).and_then(Result::ok).unwrap_or_default()
     }
 
     /// In this process; its lines are in queue.log
     fn target_net(&mut self) {
-        let _ = told::survived(|| TargetSweep::run(&self.ship.q.tools, &["net".to_string()]));
+        let _ = Survived::of(|| TargetSweep::run(&self.ship.q.tools, &["net".to_string()]));
     }
 
     fn orphan_net(&mut self) {

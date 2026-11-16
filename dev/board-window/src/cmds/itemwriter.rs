@@ -7,7 +7,7 @@
 //   item run <id>   the session itself, in this process (the tmux session runs it)
 //
 // No Confirmed words: refused. No size: M. Model and effort: `prw-dev run settings <lane> --stage plan --size <size>`.
-use super::told::{failed, print, said, Told};
+use super::told::Told;
 use crate::program::Program;
 use crate::control::{RealTmux, Tmux};
 use crate::session::pool::Pool;
@@ -107,47 +107,47 @@ fn request_file(tools: &Path, id: &str) -> PathBuf {
 
 /// `item run <id>`: the session, in this process; its answer in sessions/item-<id>.answer
 fn run(tools: &Path, id: &str) -> Told {
-    let Ok(text) = fs::read_to_string(request_file(tools, id)) else { return failed(1, format!("item: no request {id}")) };
-    let Ok(r) = serde_json::from_str::<Request>(&text) else { return failed(1, format!("item: request {id} is not readable")) };
+    let Ok(text) = fs::read_to_string(request_file(tools, id)) else { return Told::failed(1, format!("item: no request {id}")) };
+    let Ok(r) = serde_json::from_str::<Request>(&text) else { return Told::failed(1, format!("item: request {id} is not readable")) };
     let said_by = SettingsLine::at(tools, &settings_call(&r.lane, &r.size), Pool::Claude);
     let repo = tools.parent().map(Path::to_path_buf).unwrap_or_default();
     let opts = Opts { size: r.size.clone(), settings: Some(Settings::of(&said_by)), ..Opts::default() };
     let end = SessionCmd::start(tools, &repo, &task(&r, tools), "item", opts);
     let line = if end.result.is_empty() { "FAILED no result line".to_string() } else { end.result };
     let _ = fs::write(tools.join("sessions").join(format!("item-{id}.answer")), format!("{line}\n"));
-    said(String::new())
+    Told::said(String::new())
 }
 
 /// The call: the request kept, the session started in tmux and waited for, its answer printed. `poll`: seconds between looks
 pub fn item_on(tools: &Path, tmux: &dyn Tmux, args: &[String], poll: Duration) -> Told {
     let r = match parse(args) {
         Ok(r) => r,
-        Err(why) => return failed(1, format!("item: {why}")),
+        Err(why) => return Told::failed(1, format!("item: {why}")),
     };
     let id = id_of(&r.words);
     let name = format!("{PREFIX}{id}");
     if tmux.has(&name) {
-        return failed(1, format!("item: {name} is already running"));
+        return Told::failed(1, format!("item: {name} is already running"));
     }
     let _ = fs::remove_file(tools.join("sessions").join(format!("item-{id}.answer")));
     let wrote = fs::create_dir_all(tools.join("sessions")).and_then(|()| fs::write(request_file(tools, &id), serde_json::to_string(&r).unwrap_or_default()));
     if let Err(why) = wrote {
-        return failed(1, format!("item: {why}"));
+        return Told::failed(1, format!("item: {why}"));
     }
     tmux.start(&name, &format!("{} item run {id}", Program::run_line(tools)));
     while tmux.has(&name) {
         sleep(poll);
     }
     match fs::read_to_string(tools.join("sessions").join(format!("item-{id}.answer"))) {
-        Ok(answer) => said(answer),
-        Err(_) => failed(1, format!("item: {name} ended with no answer")),
+        Ok(answer) => Told::said(answer),
+        Err(_) => Told::failed(1, format!("item: {name} ended with no answer")),
     }
 }
 
 /// `prw-dev run item ...`: what the call said; its exit status (1 refused or no answer)
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     match args {
-        [word, id] if word == "run" => print(run(tools, id)),
-        _ => print(item_on(tools, &RealTmux, args, Duration::from_secs(3))),
+        [word, id] if word == "run" => run(tools, id).print(),
+        _ => item_on(tools, &RealTmux, args, Duration::from_secs(3)).print(),
     }
 }

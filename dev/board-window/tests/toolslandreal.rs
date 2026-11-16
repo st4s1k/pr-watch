@@ -10,10 +10,11 @@ use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::{End, Opts};
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::lane::Lane;
-use prw_dev::toolsland::notes::NOTES_COMMIT;
-use prw_dev::toolsland::versionclash::PLUGIN;
+use prw_dev::toolsland::notes::Notes;
+use prw_dev::toolsland::taken::Taken;
+use prw_dev::toolsland::versionclash::VersionClash;
 use prw_dev::toolsland::world::Real;
-use prw_dev::toolsland::{land, park_item, LandWorld, Live};
+use prw_dev::toolsland::{LandWorld, ToolsLand};
 use queueworld::{git, json_of, log, on_origin, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
 use std::fs;
@@ -135,7 +136,7 @@ impl Made {
 fn lands_for_real() {
     let mut m = made("lands", &[]);
     m.built(&[("devboard/x.ts", "built\n")]);
-    land(&mut m.real, ITEM, BRANCH);
+    ToolsLand::land(&mut m.real, ITEM, BRANCH);
     let built = m.origin(&["rev-parse", "--short=7", "main"]);
     assert_eq!(m.origin(&["log", "-1", "--format=%s", "main"]), "The item", "{}", log(&m.w.q));
     assert_eq!(m.clone(&["rev-parse", "main"]), m.origin(&["rev-parse", "main"]), "the clone took it");
@@ -164,7 +165,7 @@ fn parks_for_real() {
     m.built(&[("devboard/y.ts", "built\n")]);
     write(&m.tree.join("dev/half.ts"), "left uncommitted\n");
     let main = m.origin(&["rev-parse", "main"]);
-    park_item(&mut m.real, ITEM, BRANCH, "the build session says: not now");
+    ToolsLand::park_item(&mut m.real, ITEM, BRANCH, "the build session says: not now");
     assert_eq!(m.origin(&["log", "-1", "--format=%s", "queue"]), format!("parked: {ITEM}"), "{}", log(&m.w.q));
     assert_eq!(json_of(&m.w.q, "parked/tools/first-item.json")["parked"]["why"], format!("the build session says: not now; its branch: {BRANCH}"));
     assert_eq!(m.origin(&["rev-parse", "main"]), main, "main did not move");
@@ -176,30 +177,30 @@ fn parks_for_real() {
 
 #[test]
 fn only_the_version_clashes() {
-    let mut m = made("version", &[(PLUGIN, &board("1.40.1", "The board."))]);
-    m.built(&[(PLUGIN, &board("1.41.0", "The board.")), ("devboard/x.ts", "built\n")]);
-    m.ahead(&[(PLUGIN, &board("1.42.0", "The board."))], "Main moved");
-    land(&mut m.real, ITEM, BRANCH);
+    let mut m = made("version", &[(VersionClash::PLUGIN, &board("1.40.1", "The board."))]);
+    m.built(&[(VersionClash::PLUGIN, &board("1.41.0", "The board.")), ("devboard/x.ts", "built\n")]);
+    m.ahead(&[(VersionClash::PLUGIN, &board("1.42.0", "The board."))], "Main moved");
+    ToolsLand::land(&mut m.real, ITEM, BRANCH);
     assert_eq!(m.origin(&["log", "-2", "--format=%s", "main"]), "The item\nMain moved", "{}", log(&m.w.q));
-    assert_eq!(m.origin(&["show", &format!("main:dev/{PLUGIN}")]) + "\n", board("1.43.0", "The board."));
+    assert_eq!(m.origin(&["show", &format!("main:dev/{}", VersionClash::PLUGIN)]) + "\n", board("1.43.0", "The board."));
     assert!(log(&m.w.q).contains("[tools]   only the board's version clashed with main: 1.42.0 bumped to 1.43.0, as the item bumped its own"));
     assert!(log(&m.w.q).contains("[tools]   rebased on main: "));
-    assert_eq!(m.in_clone(&format!("dev/{PLUGIN}")), board("1.43.0", "The board."), "the clone took it");
+    assert_eq!(m.in_clone(&format!("dev/{}", VersionClash::PLUGIN)), board("1.43.0", "The board."), "the clone took it");
 }
 
 #[test]
 fn another_line_clashes_gives_up() {
-    let mut m = made("about", &[(PLUGIN, &board("1.40.1", "The board.")), ("app.ts", "start\n")]);
+    let mut m = made("about", &[(VersionClash::PLUGIN, &board("1.40.1", "The board.")), ("app.ts", "start\n")]);
     m.real.start = failing_session;
-    m.built(&[(PLUGIN, &board("1.41.0", "The item says.")), ("app.ts", "item\n")]);
-    m.ahead(&[(PLUGIN, &board("1.42.0", "Main says.")), ("app.ts", "main\n")], "Main moved");
-    land(&mut m.real, ITEM, BRANCH);
+    m.built(&[(VersionClash::PLUGIN, &board("1.41.0", "The item says.")), ("app.ts", "item\n")]);
+    m.ahead(&[(VersionClash::PLUGIN, &board("1.42.0", "Main says.")), ("app.ts", "main\n")], "Main moved");
+    ToolsLand::land(&mut m.real, ITEM, BRANCH);
     assert_eq!(m.origin(&["log", "-1", "--format=%s", "main"]), "Main moved", "nothing landed: {}", log(&m.w.q));
     let why = json_of(&m.w.q, "parked/tools/first-item.json")["parked"]["why"].as_str().unwrap().to_string();
     let files = why.strip_prefix("it clashes with main (").and_then(|rest| rest.strip_suffix(&format!(") and the short session did not settle it: rebase · x; its branch: {BRANCH}")));
     let mut files: Vec<&str> = files.unwrap_or_else(|| panic!("{why}")).split(' ').collect();
     files.sort();
-    assert_eq!(files, ["app.ts", PLUGIN]);
+    assert_eq!(files, ["app.ts", VersionClash::PLUGIN]);
     assert_eq!(m.clone(&["log", "-1", "--format=%s", BRANCH]), "The item", "the item is back on its own commit");
     assert!(!fs::read_to_string(m.checks).is_ok_and(|ran| !ran.is_empty()), "no check ran");
 }
@@ -210,7 +211,7 @@ fn a_clash_the_session_settles_lands() {
     m.real.start = settling_session;
     m.built(&[("app.ts", "item\n")]);
     m.ahead(&[("app.ts", "main\n")], "Main moved");
-    land(&mut m.real, ITEM, BRANCH);
+    ToolsLand::land(&mut m.real, ITEM, BRANCH);
     assert_eq!(m.origin(&["log", "-2", "--format=%s", "main"]), "The item\nMain moved", "{}", log(&m.w.q));
     assert_eq!(m.origin(&["show", "main:dev/app.ts"]), "both");
     assert!(fs::read_to_string(&m.checks).is_ok_and(|ran| !ran.is_empty()), "the check ran");
@@ -229,9 +230,9 @@ fn notes_go_to_main() {
     write(&m.w.clone.join("dev/README.md"), "mine\n"); // an edit elsewhere is not committed
     let mut took = m.real.take_main();
     took.moved.sort();
-    assert_eq!(took, Live { waits: String::new(), moved: ["memory/a.md", "notes/n.md", "notes/new.md", "other.md"].map(String::from).to_vec(), behind: 0 }, "{}", log(&m.w.q));
+    assert_eq!(took, Taken { waits: String::new(), moved: ["memory/a.md", "notes/n.md", "notes/new.md", "other.md"].map(String::from).to_vec(), behind: 0 }, "{}", log(&m.w.q));
     let top = m.origin(&["show", "--stat", "--format=%s", "main"]);
-    assert!(top.starts_with(NOTES_COMMIT), "{top}");
+    assert!(top.starts_with(Notes::COMMIT), "{top}");
     assert!(top.contains("a.md") && top.contains("new.md") && top.contains("n.md") && !top.contains("other.md") && !top.contains("README"), "{top}");
     assert_eq!(m.origin(&["show", "main:dev/notes/n.md"]), "top main\nmiddle\nbottom mine");
     assert_eq!(m.clone(&["rev-parse", "HEAD"]), m.origin(&["rev-parse", "main"]), "the clone took main");
@@ -247,7 +248,7 @@ fn same_line_keeps_the_edit() {
     write(&m.w.clone.join("dev/notes/n.md"), "my edit\n");
     write(&m.w.clone.join("dev/memory/b.md"), "b\n");
     let head = m.clone(&["rev-parse", "HEAD"]);
-    assert_eq!(m.real.take_main(), Live { waits: "your edits to dev/notes/n.md in the clone clash with main".into(), moved: vec![], behind: 1 });
+    assert_eq!(m.real.take_main(), Taken { waits: "your edits to dev/notes/n.md in the clone clash with main".into(), moved: vec![], behind: 1 });
     assert_eq!((m.in_clone("dev/notes/n.md"), m.in_clone("dev/memory/b.md")), ("my edit\n".into(), "b\n".into()));
     assert_eq!(m.origin(&["log", "-1", "--format=%s", "main"]), "ahead", "nothing pushed");
     assert_eq!(m.clone(&["rev-parse", "HEAD"]), head);
@@ -271,11 +272,11 @@ fn clone_waits_for_own_edits() {
     m.ahead(&[("devboard/x.ts", "main\n"), ("devboard/z.ts", "main\n")], "ahead");
     write(&m.w.clone.join("dev/devboard/x.ts"), "mine, not committed\n");
     let head = m.clone(&["rev-parse", "HEAD"]);
-    assert_eq!(m.real.take_main(), Live { waits: "your edits to dev/devboard/x.ts in the clone".into(), moved: vec![], behind: 1 });
+    assert_eq!(m.real.take_main(), Taken { waits: "your edits to dev/devboard/x.ts in the clone".into(), moved: vec![], behind: 1 });
     assert_eq!(m.clone(&["rev-parse", "HEAD"]), head, "the clone is left as it is");
     assert_eq!(m.in_clone("dev/devboard/z.ts"), "start\n");
     git(&m.w.clone, &["checkout", "-q", "--", "dev/devboard/x.ts"]); // the edit gone: taken at the next pass
-    assert_eq!(m.real.take_main(), Live { waits: String::new(), moved: ["devboard/x.ts", "devboard/z.ts"].map(String::from).to_vec(), behind: 0 });
+    assert_eq!(m.real.take_main(), Taken { waits: String::new(), moved: ["devboard/x.ts", "devboard/z.ts"].map(String::from).to_vec(), behind: 0 });
     git(&m.w.clone, &["checkout", "-q", "-b", "side"]);
     assert_eq!(m.real.take_main().waits, "the clone is not on main");
 }

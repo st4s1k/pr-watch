@@ -315,7 +315,7 @@ impl ToolsLoop {
             w.drop_tree(&branch); // its stop came while paused: nothing kept, built afresh
             w.flight(&["clear"]);
             return Built::Again;
-        } else if end.limited || end.offline || end.login || end.credit {
+        } else if end.cut_off() {
             w.say(&if end.limited {
                 format!("  the account's usage limit: the same item {}", end.limit_wait.again)
             } else if end.login {

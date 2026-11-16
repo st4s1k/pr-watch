@@ -6,9 +6,11 @@
 // versionclash.test.mjs and checkparts.test.mjs. The real git: toolslandreal.rs.
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
-use prw_dev::toolsland::checkparts::{failed_parts, run_with_rerun};
-use prw_dev::toolsland::versionclash::{bump_of, bumped, rebase_settled, PLUGIN, SETTLES};
-use prw_dev::toolsland::{failed_checks, failed_what, fix_prompt, land, notes_only, settle_live, LandWorld, Live, CUT_WAIT};
+use prw_dev::toolsland::checkfailed::CheckFailed;
+use prw_dev::toolsland::checkparts::CheckParts;
+use prw_dev::toolsland::taken::Taken;
+use prw_dev::toolsland::versionclash::VersionClash;
+use prw_dev::toolsland::{LandWorld, ToolsLand, CUT_WAIT};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -50,7 +52,7 @@ struct Kit {
     clone_row: Option<(String, u64, bool)>, // state/live-wait.json: why, behind, told
     told: Vec<String>,
     tell_works: bool,
-    takes: Vec<Live>,                   // the clone taking main at each look; none left: after a push it moved, the files in `changed`
+    takes: Vec<Taken>,                   // the clone taking main at each look; none left: after a push it moved, the files in `changed`
     page_test_files: Vec<String>,
     changed: Vec<String>,               // the tools' files the clone took
     since: Vec<Option<Vec<String>>>,    // the files changed since its check passed at each look (none: git failed); the last stays
@@ -247,9 +249,9 @@ impl LandWorld for Kit {
     fn delete_branch(&mut self, branch: &str) {
         self.step(format!("delete {branch}"));
     }
-    fn take_main(&mut self) -> Live {
+    fn take_main(&mut self) -> Taken {
         let moved = if self.landed { self.changed.clone() } else { vec![] };
-        let take = next(&mut self.takes).unwrap_or(Live { waits: String::new(), moved, behind: 0 });
+        let take = next(&mut self.takes).unwrap_or(Taken { waits: String::new(), moved, behind: 0 });
         if take.waits.is_empty() {
             self.landed = false;
         }
@@ -330,7 +332,7 @@ fn board(version: &str, about: &str) -> String {
 #[test]
 fn passes_and_lands() {
     let mut w = kit();
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     let steps = [&format!("checkout {BRANCH}"), "check", "hold", "hold ship", "push", "let go ship", &format!("queue done {ITEM} wthead0"), &format!("drop tree {BRANCH}"), "take main", "let go"];
     assert_eq!(w.steps, steps);
     assert_eq!(w.flights, ["check --note the runner's own check", "merge --note onto main, pushed", "done --note the board reloads by itself"]);
@@ -343,69 +345,69 @@ fn runner_files_restart() {
     w.changed = names(&["runner/x.sh", "devboard/y.ts"]);
     w.restart_said = "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs".into();
     w.restart_marks = true; // the feature runner marked
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert!(w.has("restart"));
     assert_eq!(w.flights.last().unwrap(), "live --note waits for the runners' restart, each after its item; the board reloads by itself");
     assert!(w.says("  restart on the new files (restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs)"));
-    settle_live(&mut w);
+    ToolsLand::settle_live(&mut w);
     assert_eq!(w.flights.len(), 3, "it still waits for the restart");
     w.restart_marks = false;
-    settle_live(&mut w);
+    ToolsLand::settle_live(&mut w);
     assert_eq!(w.flights.last().unwrap(), "done --if live --note the runners restarted on it");
 
     let mut none = kit(); // every runner that runs was stopped by you: none restarts, so the item is done at once
     none.changed = names(&["runner/x.sh"]);
     none.restart_said = "stays stopped: pr-watch-bugs pr-watch-tools-runner".into();
-    land(&mut none, ITEM, BRANCH);
+    ToolsLand::land(&mut none, ITEM, BRANCH);
     assert!(none.says("  restart on the new files (stays stopped: pr-watch-bugs pr-watch-tools-runner)"));
     assert_eq!(none.flights.last().unwrap(), "done --note no runner to restart: each starts on the new files");
 
     for (file, restarts) in [("runner/prompt.md", true), ("run-queue.sh", false), ("devboard/hooks/register.tsx", false), ("devboard/hooks/reader/queue.ts", false), ("board-window/src/x.rs", false)] {
         let mut board = kit(); // the runner's own files restart the runners; the plugin folder, where the TypeScript reader was, and the program's code do not
         board.changed = names(&[file]);
-        land(&mut board, ITEM, BRANCH);
+        ToolsLand::land(&mut board, ITEM, BRANCH);
         assert_eq!(board.has("restart"), restarts, "{file}");
     }
 
     let mut other = kit(); // tools files from another Mac come in at a pass: runner files among them restart the runners
-    other.takes = vec![Live { waits: String::new(), moved: names(&["runner/prompt.md"]), behind: 0 }];
-    settle_live(&mut other);
+    other.takes = vec![Taken { waits: String::new(), moved: names(&["runner/prompt.md"]), behind: 0 }];
+    ToolsLand::settle_live(&mut other);
     assert!(other.has("restart"));
     assert_eq!(other.flights.last().unwrap(), "done --if live --note no runner to restart: each starts on the new files");
     let mut quiet = kit();
-    settle_live(&mut quiet);
+    ToolsLand::settle_live(&mut quiet);
     assert_eq!((quiet.steps, quiet.flights), (names(&["take main"]), names(&["done --if live --note the runners restarted on it"])));
 }
 
 #[test]
 fn clone_waits_then_goes_live() {
-    let waits = |why: &str, behind: u64| Live { waits: why.into(), moved: vec![], behind };
+    let waits = |why: &str, behind: u64| Taken { waits: why.into(), moved: vec![], behind };
     let mut w = kit();
     w.takes = vec![waits("your edits to dev/devboard/x.ts in the clone", 1)];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert!(w.says("  the clone takes it later: your edits to dev/devboard/x.ts in the clone"));
     assert_eq!(w.flights.last().unwrap(), "live --note waits: your edits to dev/devboard/x.ts in the clone");
     assert!(w.has("let go"), "the land lock goes: the item is on main");
-    settle_live(&mut w);
+    ToolsLand::settle_live(&mut w);
     assert_eq!(w.flights.last().unwrap(), "done --if live --note the board reloads by itself");
 
     let mut c = kit(); // the wait is written with its why and how far behind, told to pr-watch-dev once, removed once it has main
-    c.takes = vec![waits("the clone is not on main", 7), waits("the clone is not on main", 8), waits("your edits to dev/README.md in the clone", 9), Live::default()];
-    settle_live(&mut c);
+    c.takes = vec![waits("the clone is not on main", 7), waits("the clone is not on main", 8), waits("your edits to dev/README.md in the clone", 9), Taken::default()];
+    ToolsLand::settle_live(&mut c);
     assert_eq!(c.clone_row, Some(("the clone is not on main".into(), 7, true)));
     assert_eq!(c.told, ["Clone waits: the clone is not on main · 7 behind · since 14:23"]);
-    settle_live(&mut c); // the same why: nothing more told
+    ToolsLand::settle_live(&mut c); // the same why: nothing more told
     assert_eq!(c.told.len(), 1);
-    settle_live(&mut c); // a new why: told
+    ToolsLand::settle_live(&mut c); // a new why: told
     assert_eq!(c.told.last().unwrap(), "Clone waits: your edits to dev/README.md in the clone · 9 behind · since 14:23");
-    settle_live(&mut c);
+    ToolsLand::settle_live(&mut c);
     assert_eq!(c.clone_row, None);
 
     let mut deaf = kit(); // a tell that did not go is tried again at the next pass
     deaf.tell_works = false;
     deaf.takes = vec![waits("x", 1), waits("x", 1)];
-    settle_live(&mut deaf);
-    settle_live(&mut deaf);
+    ToolsLand::settle_live(&mut deaf);
+    ToolsLand::settle_live(&mut deaf);
     assert_eq!(deaf.told.len(), 2);
 }
 
@@ -414,19 +416,19 @@ fn failed_check_one_fix_then_lands() {
     let mut w = kit();
     w.checks = vec![false, true];
     w.sessions = vec![ended("READY abc fix", "opus")];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert!(w.says("  check failed: (tests types)"));
-    assert_eq!(w.tasks, [fix_prompt(T, WT, ITEM, BRANCH, WHY, LOG)]);
+    assert_eq!(w.tasks, [ToolsLand::fix_prompt(T, WT, ITEM, BRANCH, WHY, LOG)]);
     assert_eq!(w.retries, [false]);
     assert!(w.flights.contains(&format!("check --note a fix session: {WHY} --failed tests, type check")));
     assert!(w.landed());
-    assert_eq!(failed_checks("x\nFAILED: tests types\ny\nFAILED: window\n"), "tests types window"); // both runs
-    assert_eq!(failed_what("the fix said no"), "check");
+    assert_eq!(CheckFailed::checks("x\nFAILED: tests types\ny\nFAILED: window\n"), "tests types window"); // both runs
+    assert_eq!(CheckFailed::what("the fix said no"), "check");
 
     let mut dirty = kit(); // what the fix session is told: files left uncommitted, five named at most
     dirty.dirty_files = names(&["a", "b", "c", "d", "e", "f"]);
     dirty.sessions = vec![ended("PARKED cannot", "opus")];
-    land(&mut dirty, ITEM, BRANCH);
+    ToolsLand::land(&mut dirty, ITEM, BRANCH);
     assert!(dirty.tasks[0].contains("check failed there: uncommitted changes in the worktree: a b c d e (its output"));
     assert!(!dirty.has("check"));
 
@@ -434,7 +436,7 @@ fn failed_check_one_fix_then_lands() {
     none.item_file = "/t/queue/tools/first-item.json".into();
     none.ahead_count = 0;
     none.sessions = vec![ended("FAILED fix · no idea", "opus")];
-    land(&mut none, ITEM, BRANCH);
+    ToolsLand::land(&mut none, ITEM, BRANCH);
     assert!(none.tasks[0].contains("check failed there: nothing was committed on tools/first-item ("));
     assert!(none.has(&format!("delete {BRANCH}")));
     assert_eq!(none.said.last().unwrap(), &format!("  parked \"{ITEM}\": the fix session says: fix · no idea"));
@@ -442,7 +444,7 @@ fn failed_check_one_fix_then_lands() {
     let mut page = kit(); // a page test in the commit goes to the fix session as the check failure, and no check runs
     page.page_test_files = names(&["crates/prw/tests/testsuite/x.rs"]);
     page.sessions = vec![ended("PARKED cannot", "opus")];
-    land(&mut page, ITEM, BRANCH);
+    ToolsLand::land(&mut page, ITEM, BRANCH);
     assert!(page.tasks[0].contains("check failed there: a page test in a bug or tools commit: crates/prw/tests/testsuite/x.rs (its output"));
     assert!(!page.has("check"));
 }
@@ -453,7 +455,7 @@ fn still_failing_parks_with_log() {
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.checks = vec![false, false];
     w.sessions = vec![ended("READY abc fix", "opus")];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     let why = format!("{WHY} after a fix session (log: {LOG})");
     assert_eq!(w.steps[w.steps.len() - 4..], ["keep left".to_string(), "drop tree".into(), format!("queue parked {ITEM} · {why}; its branch: {BRANCH}"), "drop tree".into()]);
     assert!(w.says(&format!("  parked \"{ITEM}\": {why} (its branch: {BRANCH})")));
@@ -468,7 +470,7 @@ fn clash_goes_to_a_short_session_then_the_check() {
     w.on_main_now = false;
     w.clash = Some(names(&["a.ts"]));
     w.clash_settles = vec![Ok(())];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap();
     assert!(at("give up") < at("clash session") && at("clash session") < at("check"));
     assert!(w.landed());
@@ -482,7 +484,7 @@ fn clash_the_session_cannot_settle_parks() {
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.on_main_now = false;
     w.clash = Some(names(&["a.ts", "b.ts"]));
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts b.ts) and the short session did not settle it: no result line; its branch: {BRANCH}")));
     assert!(w.has("clash session") && !w.has("check"));
     assert!(w.tasks.is_empty(), "no fix session");
@@ -497,7 +499,7 @@ fn clash_session_failure_names_why_and_a_cut_waits() {
     let mut cut = ended("", "sonnet");
     cut.limited = true;
     w.clash_settles = vec![Err(cut), Err(ended("FAILED rebase · both sides moved a.ts", "sonnet"))];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert_eq!(w.slept, [1800]); // the cut waited, then the session ran again
     assert_eq!(w.count("clash session"), 2);
     assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts) and the short session did not settle it: rebase · both sides moved a.ts; its branch: {BRANCH}")));
@@ -510,7 +512,7 @@ fn clash_session_ready_but_not_on_main_says_so() {
     w.on_main_now = false;
     w.clash = Some(names(&["a.ts"]));
     w.clash_settles = vec![Err(ended("READY abc rebase", "sonnet"))];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts) and the short session did not settle it: its result is not on main; its branch: {BRANCH}")));
 }
 
@@ -521,7 +523,7 @@ fn settled_clash_checks_again_after_words_only() {
     w.clash = Some(names(&["specs/x.md"]));
     w.since = vec![Some(names(&["specs/x.md"]))];
     w.clash_settles = vec![Ok(())];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert_eq!((w.count("clash session"), w.count("check")), (1, 2));
     assert!(!w.says("  no new check: since it passed, main gained only words or pr-watch's own files"));
     assert!(w.landed());
@@ -531,36 +533,36 @@ fn settled_clash_checks_again_after_words_only() {
 fn clash_cases() {
     let mut moved = kit(); // main moved with no clash: rebased, said
     moved.on_main_now = false;
-    land(&mut moved, ITEM, BRANCH);
+    ToolsLand::land(&mut moved, ITEM, BRANCH);
     assert_eq!(moved.said[0], "  rebased on main: wthead0");
 
     let mut version = kit(); // only the board's version clashes: main's bumped as the item bumped its own, checked, landed
     version.on_main_now = false;
-    version.clash = Some(names(&[PLUGIN]));
+    version.clash = Some(names(&[VersionClash::PLUGIN]));
     version.stages_now = [board("1.40.1", "The board."), board("1.42.0", "The board."), board("1.41.0", "The board.")];
-    land(&mut version, ITEM, BRANCH);
+    ToolsLand::land(&mut version, ITEM, BRANCH);
     assert_eq!(version.settled, board("1.43.0", "The board."));
     assert!(version.landed());
     assert_eq!(version.said[..2], ["  only the board's version clashed with main: 1.42.0 bumped to 1.43.0, as the item bumped its own".to_string(), "  rebased on main: wthead0".into()]);
     let at = |step: &str| version.steps.iter().position(|s| s == step).unwrap();
-    assert!(at(&format!("settle {PLUGIN}")) < at("check"));
+    assert!(at(&format!("settle {}", VersionClash::PLUGIN)) < at("check"));
     assert!(!version.has("clash session"));
 
     let mut about = kit(); // the description clashes too: parked, the rebase given up
     about.item_file = "/t/queue/tools/first-item.json".into();
     about.on_main_now = false;
-    about.clash = Some(names(&[PLUGIN]));
+    about.clash = Some(names(&[VersionClash::PLUGIN]));
     about.stages_now = [board("1.40.1", "The board."), board("1.42.0", "Main."), board("1.41.0", "Item.")];
-    land(&mut about, ITEM, BRANCH);
-    assert!(about.has(&format!("queue parked {ITEM} · it clashes with main ({PLUGIN}) and the short session did not settle it: no result line; its branch: {BRANCH}")));
-    assert!(about.has("clash session") && !about.has(&format!("settle {PLUGIN}")));
+    ToolsLand::land(&mut about, ITEM, BRANCH);
+    assert!(about.has(&format!("queue parked {ITEM} · it clashes with main ({}) and the short session did not settle it: no result line; its branch: {BRANCH}", VersionClash::PLUGIN)));
+    assert!(about.has("clash session") && !about.has(&format!("settle {}", VersionClash::PLUGIN)));
 }
 
 #[test]
 fn main_moved_before_push_checks_again() {
     let mut w = kit();
     w.mains = vec![true, false, false]; // the check's look, then the push's: main moved; the next look too
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert_eq!((w.count("check"), w.count("push")), (2, 1));
     let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap();
     assert!(at("rebase") > at("check"), "rebased between the two checks");
@@ -570,7 +572,7 @@ fn main_moved_before_push_checks_again() {
     let mut blind = kit(); // git failed to say what changed since the check passed: checked again
     blind.mains = vec![true, false];
     blind.since = vec![None];
-    land(&mut blind, ITEM, BRANCH);
+    ToolsLand::land(&mut blind, ITEM, BRANCH);
     assert_eq!(blind.count("check"), 2);
 }
 
@@ -580,20 +582,20 @@ fn words_only_no_new_check() {
     let mut w = kit();
     w.mains = vec![true, false];
     w.since = vec![Some(words.clone())];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert_eq!(w.count("check"), 1);
     assert!(w.landed());
     assert!(w.says("  no new check: since it passed, main gained only words or pr-watch's own files"));
 
-    assert!(notes_only(&words) && notes_only(&[]));
+    assert!(ToolsLand::notes_only(&words) && ToolsLand::notes_only(&[]));
     for code in ["runner/x.ts", "devboard/work.md", "work.md.bak", "runner/charter.mdx", "specsheet.md", "README.md"] {
-        assert!(!notes_only(&names(&["work.md", code])), "{code}");
+        assert!(!ToolsLand::notes_only(&names(&["work.md", code])), "{code}");
     }
 
     let mut first = kit(); // the first check always runs, words only or not
     first.on_main_now = false;
     first.since = vec![Some(names(&["work.md"]))];
-    land(&mut first, ITEM, BRANCH);
+    ToolsLand::land(&mut first, ITEM, BRANCH);
     assert_eq!(first.count("check"), 1);
 
     let mut fixed = kit(); // passed; main gained code: failed; fixed: checked, words or not
@@ -601,7 +603,7 @@ fn words_only_no_new_check() {
     fixed.mains = vec![true, false];
     fixed.sessions = vec![ended("READY abc fix", "opus")];
     fixed.since = vec![Some(names(&["runner/x.ts"])), Some(vec![])];
-    land(&mut fixed, ITEM, BRANCH);
+    ToolsLand::land(&mut fixed, ITEM, BRANCH);
     assert_eq!((fixed.count("check"), fixed.tasks.len()), (3, 1));
 }
 
@@ -609,7 +611,7 @@ fn words_only_no_new_check() {
 fn push_waits_for_github() {
     let mut w = kit();
     w.pushes = vec![false, false, true];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert_eq!(w.said.iter().filter(|line| line.starts_with("  push failed")).collect::<Vec<_>>(), ["  push failed (GitHub not reachable?): trying again every 1 min"]);
     assert_eq!(w.slept, [60, 120]);
     assert_eq!(w.count("hold ship"), w.count("let go ship"));
@@ -623,7 +625,7 @@ fn opus_fix_then_no_third() {
         let said = first.result.clone();
         w.checks = if said.starts_with("READY") { vec![false, false, true] } else { vec![false, true] };
         w.sessions = vec![first, ended("READY abd fix", "opus")];
-        land(&mut w, ITEM, BRANCH);
+        ToolsLand::land(&mut w, ITEM, BRANCH);
         assert_eq!(w.retries, [false, true], "{said}");
         assert!(w.has("push"), "{said}");
         assert!(w.flights.contains(&format!("check --note one more fix session, on Opus: {WHY} --failed tests, type check")), "{said}");
@@ -634,20 +636,20 @@ fn opus_fix_then_no_third() {
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.checks = vec![false, false, false];
     w.sessions = vec![ended("READY abc fix", "sonnet"), ended("READY abd fix", "opus")];
-    land(&mut w, ITEM, BRANCH);
+    ToolsLand::land(&mut w, ITEM, BRANCH);
     assert_eq!(w.retries.len(), 2);
     assert!(w.steps.iter().any(|s| s.starts_with("queue parked")) && !w.has("push"));
 
     let mut opus = kit(); // a fix that ran on Opus: parked after it
     opus.checks = vec![false, false];
     opus.sessions = vec![ended("READY abc fix", "opus")];
-    land(&mut opus, ITEM, BRANCH);
+    ToolsLand::land(&mut opus, ITEM, BRANCH);
     assert_eq!(opus.retries, [false]);
 
     let mut silent = kit(); // a fix session on Opus that did not finish parks
     silent.item_file = "/t/queue/tools/first-item.json".into();
     silent.checks = vec![false];
-    land(&mut silent, ITEM, BRANCH);
+    ToolsLand::land(&mut silent, ITEM, BRANCH);
     assert_eq!(silent.said.last().unwrap(), &format!("  parked \"{ITEM}\": the fix session did not finish (no result line) (its branch: {BRANCH})"));
 }
 
@@ -659,7 +661,7 @@ fn fix_cut_off_checks_again() {
         change(&mut end);
         w.checks = vec![false, false];
         w.sessions = vec![end, ended("READY abc fix", "opus")];
-        land(&mut w, ITEM, BRANCH);
+        ToolsLand::land(&mut w, ITEM, BRANCH);
         assert!(w.landed(), "the second session's fix passed: {:?}", w.steps);
         assert_eq!(w.retries, [false, false], "no Opus retry after a cut");
         assert!(!w.steps.iter().any(|s| s.starts_with("queue parked")) && !w.said.iter().any(|line| line.contains("parked")), "no park");
@@ -685,37 +687,37 @@ fn fix_cut_off_checks_again() {
 #[test]
 fn queue_done_or_part() {
     let mut done = kit();
-    land(&mut done, ITEM, BRANCH);
+    ToolsLand::land(&mut done, ITEM, BRANCH);
     assert!(done.has(&format!("queue done {ITEM} wthead0")));
 
     let mut part = kit(); // a part built: the new text in its part file replaces the item, with the commit's sha
     part.part = format!("**{ITEM}** *(S · bug)* Part 1 built.");
-    land(&mut part, ITEM, BRANCH);
+    ToolsLand::land(&mut part, ITEM, BRANCH);
     assert!(part.has(&format!("queue part {ITEM} /t/state/items/tools-x.item wthead0")));
     assert!(!part.steps.iter().any(|s| s.starts_with("queue done")));
     assert_eq!(part.part, "", "the part file is gone once used");
 
     let mut stay = kit(); // two parts left and no part text: it stays queued, done is never called
     stay.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\n".into();
-    land(&mut stay, ITEM, BRANCH);
+    ToolsLand::land(&mut stay, ITEM, BRANCH);
     assert!(!stay.steps.iter().any(|s| s.starts_with("queue ")));
     assert!(stay.says(&format!("  \"{ITEM}\" has parts left and its build wrote no part text: it stays queued")));
     assert!(stay.has("take main"));
 
     let mut closes = kit(); // one part left and no part text: this build was the last part, the item is done
     closes.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2 built: b.\n".into();
-    land(&mut closes, ITEM, BRANCH);
+    ToolsLand::land(&mut closes, ITEM, BRANCH);
     assert!(closes.has(&format!("queue done {ITEM} wthead0")));
     assert!(!closes.said.iter().any(|line| line.contains("stays queued")));
 
     let mut last = kit(); // every part built: closed
     last.text = "**X** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n".into();
-    land(&mut last, ITEM, BRANCH);
+    ToolsLand::land(&mut last, ITEM, BRANCH);
     assert!(last.has(&format!("queue done {ITEM} wthead0")));
 
     let mut refused = kit(); // a queue folder that does not take the change is said, the landing goes on
     refused.queue_saves = false;
-    land(&mut refused, ITEM, BRANCH);
+    ToolsLand::land(&mut refused, ITEM, BRANCH);
     assert!(refused.says(&format!("  the queue folder did not take \"{ITEM}\" (see queue.log): it stays queued")));
     assert!(refused.has("take main") && refused.has("let go"));
 }
@@ -727,7 +729,7 @@ fn park_with_and_without_file() {
         w.checks = vec![false];
         w.sessions = vec![ended("PARKED not now", "opus")];
         change(&mut w);
-        land(&mut w, ITEM, BRANCH);
+        ToolsLand::land(&mut w, ITEM, BRANCH);
         assert!(!w.has("push") && !w.has("hold"), "nothing pushed: {:?}", w.steps);
         w
     };
@@ -749,25 +751,25 @@ fn park_with_and_without_file() {
 
 #[test]
 fn version_bump_table() {
-    assert_eq!(bump_of("1.40.1", "1.41.0"), Some(1));
-    assert_eq!(bump_of("1.40.1", "1.40.2"), Some(2));
-    assert_eq!(bump_of("1.40.1", "2.0.0"), Some(0));
+    assert_eq!(VersionClash::bump_of("1.40.1", "1.41.0"), Some(1));
+    assert_eq!(VersionClash::bump_of("1.40.1", "1.40.2"), Some(2));
+    assert_eq!(VersionClash::bump_of("1.40.1", "2.0.0"), Some(0));
     for (from, to) in [("1.41.0", "1.40.1"), ("1.40.1", "1.40.1"), ("", "1.0.0"), ("1.0", "1.1")] {
-        assert_eq!(bump_of(from, to), None, "{from} to {to}");
+        assert_eq!(VersionClash::bump_of(from, to), None, "{from} to {to}");
     }
-    assert_eq!(bumped("1.42.0", 1), "1.43.0");
-    assert_eq!(bumped("1.42.0", 2), "1.42.1");
-    assert_eq!(bumped("1.42.3", 0), "2.0.0");
+    assert_eq!(VersionClash::bumped("1.42.0", 1), "1.43.0");
+    assert_eq!(VersionClash::bumped("1.42.0", 2), "1.42.1");
+    assert_eq!(VersionClash::bumped("1.42.3", 0), "2.0.0");
 }
 
 #[test]
 fn version_settles_at_most_50() {
     let mut w = kit(); // a rebase that stops on the version over and over is given up
-    w.clash = Some(names(&[PLUGIN]));
-    w.clash_after = Some(names(&[PLUGIN]));
+    w.clash = Some(names(&[VersionClash::PLUGIN]));
+    w.clash_after = Some(names(&[VersionClash::PLUGIN]));
     w.stages_now = [board("1.40.1", "The board."), board("1.42.0", "The board."), board("1.41.0", "The board.")];
-    assert_eq!(rebase_settled(&mut w), Some(names(&[PLUGIN])));
-    assert_eq!(w.count(&format!("settle {PLUGIN}")), SETTLES);
+    assert_eq!(VersionClash::rebase_settled(&mut w), Some(names(&[VersionClash::PLUGIN])));
+    assert_eq!(w.count(&format!("settle {}", VersionClash::PLUGIN)), VersionClash::SETTLES);
     assert_eq!(w.steps.last().unwrap(), "give up");
 }
 
@@ -798,7 +800,7 @@ impl Runs {
             fs::write(to, was + &if status == 0 { "ALL BOARD CHECKS PASSED\n".to_string() } else { format!("FAILED: {failing}\n") }).unwrap();
             status
         };
-        run_with_rerun(&mut run, parts, &log, false, &mut |parts| flakes.push(parts.join(" ")))
+        CheckParts::run(&mut run, parts, &log, false, &mut |parts| flakes.push(parts.join(" ")))
     }
 }
 
@@ -832,6 +834,6 @@ fn rerun_fails_twice_fails() {
     let mut left = Runs::of("left", &[1], "tests-left-behind"); // a failure that names no part is not rerun
     assert!(!left.go(&["tests", "strings"]));
     assert_eq!(left.runs.len(), 1);
-    assert!(failed_parts("FAILED: tests-left-behind").is_empty());
-    assert_eq!(failed_parts("FAILED: tests\nok\nFAILED: types window\n"), ["types", "window"]);
+    assert!(CheckParts::failed("FAILED: tests-left-behind").is_empty());
+    assert_eq!(CheckParts::failed("FAILED: tests\nok\nFAILED: types window\n"), ["types", "window"]);
 }

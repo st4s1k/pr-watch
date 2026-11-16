@@ -629,12 +629,12 @@ fn target_sweep_keeps_its_exit_code() {
 
 #[test]
 fn a_press_that_ends_with_code_2_is_the_part_words_not_a_wrong_call() {
-    use prw_dev::cmds::told::{failed, press};
+    use prw_dev::cmds::told::Told;
     use prw_dev::Error;
-    let refusal = press(failed(2, "\"X\" is not VIP".into())).unwrap_err();
+    let refusal = Told::failed(2, "\"X\" is not VIP".into()).press().unwrap_err();
     assert!(matches!(refusal, Error::Part(_)), "{refusal:?}");
     assert_eq!(refusal.to_string(), "\"X\" is not VIP");
-    assert!(matches!(press(failed(1, "no".into())), Err(Error::Part(_))));
+    assert!(matches!(Told::failed(1, "no".into()).press(), Err(Error::Part(_))));
 }
 
 #[test]

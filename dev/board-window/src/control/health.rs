@@ -6,7 +6,7 @@ use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, HEALTH, WATCHDOG};
 use super::World;
-use crate::cmds::told::{self, Told};
+use crate::cmds::told::Told;
 use crate::reader::doctors::LANES;
 use crate::reader::lanes::{self, stamp_at, text as said};
 use crate::reader::{holds::iso, Kept};
@@ -325,9 +325,9 @@ impl Facts {
     /// prw-dev run health [--json]
     pub(crate) fn told(w: &World, first: &str) -> Told {
         if !first.is_empty() && first != "--json" {
-            return told::failed(2, "usage: prw-dev run health [--json]".into());
+            return Told::failed(2, "usage: prw-dev run health [--json]".into());
         }
         let (text, code) = Self::read(w).answer(first == "--json");
-        (code, format!("{text}\n"), String::new())
+        Told { code, out: format!("{text}\n"), err: String::new() }
     }
 }

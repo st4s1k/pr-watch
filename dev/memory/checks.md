@@ -110,5 +110,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A serve note's `at` is its last write, renewed every check. The move count in actions.log shows the change. | dev/memory/checks.md | Read a serve note's `at` as when its words changed and claimed an 8-minute lag. |
 | Copy a carried picture only from the session's own images folder; never rename another picture to pass the save. | dev/memory/checks.md | The hand-over copied main-run-wait-1.png as main-run-wait-59.png to pass the save, so the next chat took an old picture as new. |
 | Settle digs run on Sonnet. | .claude/skills/settle/SKILL.md | Three Fable digs at once ate the week too fast. |
-| A serve note's `at` is its last write, renewed every check. The move count in actions.log shows the change. | dev/memory/checks.md | Read a serve note's `at` as when its words changed and claimed an 8-minute lag. |
 | Fable only plans, orchestrates and decides; digs and builds run on Sonnet or Opus. | dev/memory/fable-role.md | A Fable dig on this topic was stopped at 16:13 for usage. |
+| board-window is the old name of prw-dev; any word but `run` opens a window. Only call `prw-dev run <command>`. | dev/memory/checks.md | `board-window help` opened a second, stale devboard. |
+| To smooth usage, slow the builds with a rate; never pick a mode that stops them all. | dev/memory/checks.md | I set "up to the calendar" to smooth usage; it stopped every build at once. |

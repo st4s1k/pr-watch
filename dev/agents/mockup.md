@@ -15,3 +15,4 @@ You draw one mockup of a pr-watch screen, as the brief says.
 - A dashboard sheet: `body.html` and `extra.css` in the mockup folder, shot by `dev/board-window/target/release/prw-dev run mock <folder> --no-open` with the page's real styles; it prints the PNG's path. Look at the picture before you hand it in.
 - Check the picture yourself before you report. Every label sits on its line, and nothing is cut at the bottom.
 - Report the picture's full path and what each numbered part shows.
+- Draw code is scratch. Before you report, delete every file you added and undo every line you changed in the repo, so `git status` shows only the picture and the topic line. On 2026-11-14 two mockups left a test file and a stray `#[cfg(test)]` in `lib.rs`.

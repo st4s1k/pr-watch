@@ -777,7 +777,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "crates/features/pages/templates/pieces.css", 16),
     ("spacing", "crates/features/pages/templates/setup.css", 44),
     ("spacing", "dashboard/common.css", 34),
-    ("spacing", "dashboard/index.html", 146),
+    ("spacing", "dashboard/index.html", 145),
     ("spacing", "dashboard/ui/answerbox/answerbox.css", 5),
     ("spacing", "dashboard/ui/askrow/askrow.css", 1),
     ("spacing", "dashboard/ui/bandfold/bandfold.css", 3),

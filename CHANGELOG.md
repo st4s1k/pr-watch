@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A PR past its time limit is read again, not parked
+
+- **Changed** A PR past its state's time limit is no longer parked. PR Watch reads its sessions, its folder and GitHub again, once a stay. It moves the PR when they say another state.
+- **Changed** A PR whose fix, conflict, check or rework session never started goes to Your call at its limit. The card says what the read found.
+- **Changed** A card parked at its limit before this release is read again at the next check, and loses the park.
+- **Changed** The Late line of a PR in `prw health` no longer says that Check now moves it. The check reads it once at its limit; the line says what still holds it.
+
 ### Every state says its limit, part 2: one function says a key is late
 
 - **Changed** Health's Late line and the check now agree about every card, and both count awake time. After the Mac sleeps, Health shows no Late line for the time asleep. A PR In review whose session still beats has no Late line.

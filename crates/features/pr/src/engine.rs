@@ -20,7 +20,6 @@ use serde_json::{json, Value};
 use crate::autofix::{FixOwner, TAKEN};
 use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
-use crate::late::Late;
 use crate::picture::{Mark, Picture, Thread};
 use crate::pr::Pr;
 use crate::request::PullRequest;
@@ -294,29 +293,6 @@ impl Ctx<'_> {
             }
         }
         Ok(false)
-    }
-
-    /// A key past its state's time limit parks with one line. Ok(true): it parked now.
-    pub fn park_if_overdue(&mut self, key: &str) -> Result<bool, Failure> {
-        let Some(kept) = door::read(self.conn, PR, key)? else {
-            return Ok(false);
-        };
-        let Some(def) = self.table()?.state(&kept.state).copied() else {
-            return Ok(false);
-        };
-        if kept.parked {
-            return Ok(false);
-        }
-        let settings = Settings::of(self.state_dir);
-        let late = Late::of(self.conn, self.auto_fix);
-        match late.state(PR, key, kept.since, def, &settings, self.now)? {
-            Some(state) => {
-                let minutes = state.minutes(&settings).unwrap_or(0);
-                let line = format!("{} for over {minutes} minutes: parked", state.word);
-                door::park(self.conn, PR, key, &line)
-            }
-            None => Ok(false),
-        }
     }
 
     /// Whether the fix session took the PR `key` in the stay that began at `since`.

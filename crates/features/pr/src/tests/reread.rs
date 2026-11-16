@@ -1,0 +1,187 @@
+use prw_core::door::Call;
+use prw_core::store;
+use prw_core::table::Registry;
+
+use crate::engine::PR;
+use crate::event::PrEvent;
+use crate::picture::Picture;
+
+use super::*;
+
+const KEY: &str = "acme-orders#171";
+const HEAD: &str = "def5678abc";
+const BEGAN: i64 = 1_000_000;
+
+/// The PR `KEY` in `state`, its kept picture as `scene` makes it (a PR of yours at `HEAD`), read again against `world`.
+fn read_again(name: &str, state: Pr, scene: impl FnOnce(&mut Picture), world: &World) -> Found {
+    let path = std::env::temp_dir().join(format!("prw-reread-{}-{name}", std::process::id()));
+    let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let mut events = vec![("seen_draft", "check"), ("new_head", "app")];
+    if state != Pr::InReview {
+        events.push((PrEvent::entering(state).as_str(), "app"));
+    }
+    for (event, by) in events {
+        let call = Call {
+            tbl: PR,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        };
+        call.send(&mut conn, &reg, BEGAN).unwrap();
+    }
+    let mut picture = Picture {
+        key: KEY.into(),
+        mine: true,
+        head: HEAD.into(),
+        ..Picture::default()
+    };
+    scene(&mut picture);
+    let facts = serde_json::to_string(&picture).unwrap();
+    keep::put_picture(&mut conn, PR, KEY, BEGAN, &facts).unwrap();
+    let state_dir = prw_core::statedir::StateDir::new(&path);
+    let ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: BEGAN + 100 * 60,
+        auto_fix: true,
+        auto_push: true,
+        auto_merge: false,
+    };
+    let pr = PullRequest::load(&ctx, KEY).unwrap();
+    let found = world.reread(&pr, &ctx).unwrap();
+    drop(std::fs::remove_dir_all(path));
+    found
+}
+
+fn findings(picture: &mut Picture) {
+    picture.findings = 1;
+}
+
+fn nothing_open(picture: &mut Picture) {
+    picture.reviews.push(crate::picture::Review {
+        mine: true,
+        head: HEAD.into(),
+        ..crate::picture::Review::default()
+    });
+}
+
+fn alive() -> World {
+    World {
+        owner_alive: true,
+        owner_began: true,
+        folder_head: Some(HEAD.into()),
+        ..World::default()
+    }
+}
+
+fn died() -> World {
+    World {
+        owner_began: true,
+        ..World::default()
+    }
+}
+
+#[test]
+fn fixing_whose_fix_session_never_began_goes_to_your_call_with_the_reason() {
+    let found = read_again("never", Pr::Fixing, findings, &World::default());
+    assert_eq!(found.to, Some(Pr::YourCall));
+    assert!(found.words.contains("no fix session lives (none started)"));
+}
+
+#[test]
+fn a_living_owner_gets_no_move_even_when_github_says_another_state() {
+    let found = read_again("living", Pr::Fixing, nothing_open, &alive());
+    assert_eq!(found.to, None);
+    assert!(
+        found.words.contains("GitHub says Waits for GitHub"),
+        "{}",
+        found.words
+    );
+}
+
+#[test]
+fn pushing_past_its_limit_takes_the_fresh_pick() {
+    let found = read_again("pushing", Pr::Pushing, |_| {}, &World::default());
+    assert_eq!(found.to, Some(Pr::InReview));
+    assert!(found.words.contains("GitHub says In review"));
+}
+
+#[test]
+fn case_2_behind_main_names_the_idle_fix_session_in_its_folder_and_moves_nothing() {
+    let world = World {
+        in_folder: Some("fix session f-3".into()),
+        ..World::default()
+    };
+    let found = read_again("case2", Pr::BehindMain, |p| p.behind_main = true, &world);
+    assert_eq!(found.to, None);
+    assert_eq!(found.words, "fix session f-3 is in its folder");
+}
+
+#[test]
+fn case_3_fixing_with_only_the_conflict_session_says_no_fix_session_lives() {
+    let world = World {
+        in_folder: Some("conflict session c-12".into()),
+        ..died()
+    };
+    let found = read_again("case3", Pr::Fixing, findings, &world);
+    assert_eq!(found.to, None, "a fix session began, it is the watch's");
+    assert!(found.words.starts_with("no fix session lives, "));
+    assert!(found
+        .words
+        .contains("conflict session c-12 is in its folder"));
+}
+
+#[test]
+fn case_4_names_the_stopped_rebase_head_and_github_s_head() {
+    let world = World {
+        stopped_from: Some("abc1234xyz".into()),
+        unsaved: 2,
+        ..World::default()
+    };
+    let found = read_again("case4", Pr::BehindMain, |p| p.behind_main = true, &world);
+    assert!(found
+        .words
+        .contains("a rebase is stopped there from abc1234, GitHub's head is def5678"));
+    assert!(found.words.contains("2 unsaved files"));
+}
+
+#[test]
+fn case_5_a_world_that_agrees_gets_no_move() {
+    let found = read_again("case5", Pr::Fixing, findings, &alive());
+    assert_eq!(found.to, None);
+    assert_eq!(found.words, "the world agrees");
+}
+
+#[test]
+fn case_6_a_clean_folder_at_the_pushed_head_with_a_finding_open_says_github_still_says_fixing() {
+    let world = World {
+        folder_head: Some(HEAD.into()),
+        ..died()
+    };
+    let found = read_again("case6", Pr::Fixing, findings, &world);
+    assert_eq!(found.to, None);
+    assert_eq!(
+        found.words,
+        "no fix session lives, GitHub still says Fixing"
+    );
+}
+
+#[test]
+fn what_the_read_found_is_kept_for_the_stay_it_was_read_in_alone() {
+    let path = std::env::temp_dir().join(format!("prw-reread-note-{}", std::process::id()));
+    let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
+    assert_eq!(Reread::said(&conn, KEY, BEGAN), None);
+    Reread::keep(&mut conn, KEY, BEGAN, "the world agrees").unwrap();
+    assert_eq!(
+        Reread::said(&conn, KEY, BEGAN).as_deref(),
+        Some("the world agrees")
+    );
+    assert_eq!(Reread::said(&conn, KEY, BEGAN + 1), None);
+    drop(std::fs::remove_dir_all(path));
+}

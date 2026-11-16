@@ -22,9 +22,15 @@ fn the_app_registers_the_story_line_one_step_for_each_switch_and_five_for_after(
 #[test]
 fn the_app_registers_one_step_for_each_place_that_works_on_the_pictures() {
     let app = App::new(StateDir::new(""));
-    for place in [Place::Read, Place::Base, Place::Cards] {
+    for place in [Place::Read, Place::Base] {
         assert_eq!(app.registry.steps(place).count(), 1, "{place:?}");
     }
+}
+
+#[test]
+fn the_app_registers_two_steps_on_the_written_cards_the_old_guard_sweep_and_the_read_again() {
+    let app = App::new(StateDir::new(""));
+    assert_eq!(app.registry.steps(Place::Cards).count(), 2);
 }
 
 #[test]

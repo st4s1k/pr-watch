@@ -4857,6 +4857,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   its row. A story whose sessions all said done, with main's run green and For QA still empty, never moves by itself.
   Its row asks, in Fully automatic too, with two answers, write the note or "it needs none", which moves it. One block
   per subtask under For QA was dropped.
+  Then (2026-11-16, qa-last-merge): only the maintainer's own subtasks hold the note. A subtask of someone else, like a
+  DevOps subtask made from a ticket-needed ask, never does. Why: API-5739 on API-5673 has no PR and never merges, so
+  the note could never be written.
   Why: on API-5082 the last subtask's note, for a change with tests only, replaced the whole For QA part. The line about
   an earlier subtask's two new columns was gone. The same story had moved to Ready to Test with no note at all. The
   maintainer, 2026-11-12 14:38, to one block per subtask: "No, one note"; and on a story with no note: "why does the

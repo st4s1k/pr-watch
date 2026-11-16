@@ -4,7 +4,7 @@
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::keep;
-use prw_core::pass::PassEvent;
+use prw_core::pass::{def as pass_def, Pass, PassEvent};
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::uncounted;
@@ -31,7 +31,9 @@ pub struct Hung;
 impl Hung {
     /// Ends each Running pass whose session is idle or whose time is up.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let seconds = Settings::of(state_dir).session_minutes() * 60;
+        // the table's limit for a running pass is the setting's minutes: Health's Late line and this end share it
+        let minutes = pass_def(Pass::Running).minutes(&Settings::of(state_dir));
+        let seconds = i64::from(minutes.unwrap_or(0)) * 60;
         for key in ReviewPass::keys_in(ctx, "running")? {
             let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
                 continue;

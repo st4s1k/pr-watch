@@ -248,3 +248,23 @@ fn a_rebase_that_went_through_ends_the_conflict_read_for_the_old_head() {
         Some(Pr::ConflictsWithMain)
     );
 }
+
+#[test]
+fn held_is_a_wait_set_aside_by_you() {
+    let held = def(Pr::Held);
+    assert!(matches!(held.limit, Some(Limit::Wait("you set it aside"))));
+    assert_eq!(held.word, "Quiet");
+    assert_eq!(held.id, "held", "the id the rows and the history keep");
+    assert!(!held.reminds());
+}
+
+#[test]
+fn only_in_review_and_waits_for_github_take_hold() {
+    let table = table_of::<Pr>();
+    let takes = |state: Pr| table.row(Some(state.id()), "hold", Who::You).is_some();
+    for state in Pr::ALL {
+        let expected = matches!(state, Pr::InReview | Pr::WaitsForGitHub);
+        assert_eq!(takes(*state), expected, "{state:?}");
+    }
+    assert!(table.row(Some("held"), "release", Who::You).is_some());
+}

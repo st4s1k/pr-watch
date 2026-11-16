@@ -547,6 +547,28 @@ mod pr_reopened {
         assert_eq!(kept(&s, KEY)["state"], "draft");
     }
 
+    /// An item in Your call reminds after its hours; a PR that merged closes it first, so it never reminds for a PR
+    /// that is gone.
+    #[test]
+    fn a_merged_pr_closes_its_item_in_your_call() {
+        let s = world();
+        let remote = remote(&s);
+        send(&s, vec![picture(&remote.head, json!({}))]);
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO items (pr, item, kind) VALUES (?1, 'f1', 'finding')",
+            [KEY],
+        )
+        .unwrap();
+        for (event, by) in [("found", "app"), ("your_call", "you")] {
+            let moved = s.prw(&["state", "move", "item", "orders#167/f1", event, "--by", by]);
+            assert_eq!(moved.code, 0, "{}", moved.err);
+        }
+        send(&s, vec![picture(&remote.head, json!({"merged": true}))]);
+        let items = s.prw(&["state", "list", "item", "--json"]).json();
+        assert_eq!(items["states"][0]["state"], "done", "{items}");
+    }
+
     #[test]
     fn a_merged_pr_stays_merged() {
         let s = world();

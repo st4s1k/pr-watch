@@ -2,7 +2,7 @@
 //! (it waits for a worker), `ready` (a pass found nothing outstanding and left the approval to you), `me` (it waits for
 //! your review), `author`, `done` (a draft, held, or settled: approved on GitHub, or a Comments-only pass left nothing open) or `skipped`
 //! (a rule leaves the author out: Not reviewed). The state says the last four; the review's note the rest.
-//! A teammate's PR moves to Quiet by hand (Held by you) and stays there until you bring it back (`quiet_by_hand`).
+//! A teammate's PR moves to Quiet by hand (Quiet by you) and stays there until you bring it back (`quiet_by_hand`).
 //! What waits for you reads as the old app read it (`waiting_for_review` of dashboard/server.py): a PR no pass of yours
 //! has ended on is "New PR by <name>", a push after the last pass "<name> pushed new commits", words after it
 //! "<names> replied". The old app kept a mark per PR for that; here the mark is the pass's end (`pass-ended`, `pass-mark`).
@@ -156,7 +156,7 @@ impl<'a> Turn<'a> {
             "queued" | "me" if self.base() == "me" => self
                 .news()
                 .unwrap_or_else(|| format!("Needs your review · {who}")),
-            "done" if card.state == Pr::Held => "Held by you".into(),
+            "done" if card.state == Pr::Held => "Quiet by you".into(),
             "done" if card.state.is_set_aside() => card.word.clone(),
             "done" => self
                 .settled()

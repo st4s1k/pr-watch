@@ -5,6 +5,7 @@ use crate::Error;
 use std::collections::HashMap;
 
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::session::client::Client;
 use prw_core::session::Kind;
@@ -88,7 +89,7 @@ impl Page {
     }
 
     /// A session's row. `live`: its host answers and its record has not ended.
-    fn of_record(record: &Record, live: bool) -> Value {
+    fn of_record(record: &Record, live: bool, settings: &Settings) -> Value {
         let (mut repo, number) = Self::split(&record.pr);
         if record.pr.is_empty() {
             repo = Self::repo_of_ticket(record);
@@ -99,7 +100,7 @@ impl Page {
             (true, _) => "running",
         };
         let closed = (state == "open")
-            .then(|| Session::closes_at(&record.state, record.event_at.max(record.began)))
+            .then(|| Session::closes_at(&record.state, record.event_at.max(record.began), settings))
             .flatten();
         let ended = state == "ended" && record.event == "end";
         // a job with a ticket and no PR yet (a plan or build session) opens and exports like a fix session
@@ -168,13 +169,14 @@ impl Page {
     /// `GET /api/sessions`: one page of rows, with the counts of the whole sheet.
     pub fn sheet(state_dir: &StateDir, conn: &Connection, page: usize) -> Result<Value, Error> {
         let hosts = Client::new(state_dir).list();
+        let settings = Settings::of(state_dir);
         let records = Record::all(conn)?;
         let mut rows: Vec<Value> = records
             .iter()
             .map(|record| {
                 let held = hosts.iter().any(|host| host["id"] == record.host);
                 let live = held && record.state != "ended";
-                let mut row = Self::of_record(record, live);
+                let mut row = Self::of_record(record, live, &settings);
                 if live {
                     row["watchlog"] = json!(WatchLog::read(conn, &record.id).lines());
                 }

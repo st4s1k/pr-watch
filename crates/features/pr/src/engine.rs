@@ -315,6 +315,7 @@ impl Ctx<'_> {
         if in_review && pass_active(self.conn, key)? {
             return Ok(false);
         }
+        let settings = Settings::of(self.state_dir);
         let state = self.table()?.state(&kept.state).copied();
         let state =
             state.map(|def| FixOwner::of(self.conn, self.auto_fix).lived(PR, key, kept.since, def));
@@ -327,8 +328,8 @@ impl Ctx<'_> {
         // a limit counts awake time: the Mac asleep or PR Watch paused is not waiting
         let from = self.now - uncounted::awake(since, self.now);
         match state {
-            Some(def) if !kept.parked && def.overdue(from, self.now) => {
-                let minutes = def.limit.unwrap_or(0);
+            Some(def) if !kept.parked && def.overdue(from, self.now, &settings) => {
+                let minutes = def.minutes(&settings).unwrap_or(0);
                 let line = format!("{} for over {minutes} minutes: parked", def.word);
                 door::park(self.conn, PR, key, &line)
             }

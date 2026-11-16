@@ -2,7 +2,7 @@
 //! starts then, so nothing but you can move the PR on), and your own session while it holds the ticket (the fix
 //! session leaves the PR to it until it stays silent for 10 minutes).
 use prw_core::state::State;
-use prw_core::table::{Owner, StateDef};
+use prw_core::table::{Limit, Owner, StateDef};
 use prw_core::wire::Failure;
 use prw_core::{keep, store::Connection};
 
@@ -59,8 +59,8 @@ impl<'a> FixOwner<'a> {
         keep::note_get(self.conn, HELD_BY, key).ok().flatten()
     }
 
-    /// The state as this one PR lives it: in `tbl`'s Fixing, whoever `waits_on` owns it with no time limit; after the
-    /// take the fix session's limit counts from the take, so the wait on the holder is added to it.
+    /// The state as this one PR lives it: in `tbl`'s Fixing, whoever `waits_on` owns it, and a reminder is all its
+    /// limit is; after the take the fix session's limit counts from the take, so the wait on the holder is added to it.
     pub fn lived(&self, tbl: &str, key: &str, since: i64, def: StateDef) -> StateDef {
         if tbl != PR {
             return def;
@@ -68,7 +68,7 @@ impl<'a> FixOwner<'a> {
         if self.waits_on(key, def.id, since).is_some() {
             return StateDef {
                 owner: Owner::You,
-                limit: None,
+                limit: Some(Limit::Remind),
                 ..def
             };
         }
@@ -78,7 +78,7 @@ impl<'a> FixOwner<'a> {
         StateDef {
             limit: def
                 .limit
-                .map(|minutes| minutes + u32::try_from(waited).unwrap_or(0)),
+                .map(|limit| limit.later(u32::try_from(waited).unwrap_or(0))),
             ..def
         }
     }

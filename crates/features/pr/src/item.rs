@@ -3,7 +3,7 @@ use prw_core::events;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Owner, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
 
 states!(Item {
     Open,
@@ -46,12 +46,12 @@ events!(
     }
 );
 
-const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Option<u32>) -> StateDef {
+const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Limit) -> StateDef {
     StateDef {
         id,
         word,
         owner,
-        limit,
+        limit: Some(limit),
         end: false,
     }
 }
@@ -68,27 +68,52 @@ const fn over(id: &'static str, word: &'static str) -> StateDef {
 
 fn def(state: Item) -> StateDef {
     match state {
-        Item::Open => waits("open", "Open", Owner::Session(Kind::Fix), None),
-        Item::Asked => waits("asked", "Asked", Owner::Session(Kind::Review), Some(10)),
+        Item::Open => waits(
+            "open",
+            "Open",
+            Owner::Session(Kind::Fix),
+            Limit::Wait("the fix session takes it"),
+        ),
+        Item::Asked => waits(
+            "asked",
+            "Asked",
+            Owner::Session(Kind::Review),
+            Limit::late(10),
+        ),
         Item::Debating => waits(
             "debating",
             "Debating",
             Owner::Session(Kind::Review),
-            Some(30),
+            Limit::late(30),
         ),
-        Item::Agreed => waits("agreed", "Agreed", Owner::Session(Kind::Fix), None),
+        Item::Agreed => waits(
+            "agreed",
+            "Agreed",
+            Owner::Session(Kind::Fix),
+            Limit::Wait("the fix session fixes it"),
+        ),
         Item::FixedLocally => waits(
             "fixed_locally",
             "Fixed locally",
             Owner::Session(Kind::Fix),
-            None,
+            Limit::Wait("the fix session stages it"),
         ),
-        Item::Staged => waits("staged", "Staged", Owner::App, None),
-        Item::Pushed => waits("pushed", "Pushed", Owner::App, None),
+        Item::Staged => waits(
+            "staged",
+            "Staged",
+            Owner::App,
+            Limit::Wait("the push takes it"),
+        ),
+        Item::Pushed => waits(
+            "pushed",
+            "Pushed",
+            Owner::App,
+            Limit::Wait("the review reads it"),
+        ),
         Item::Done => over("done", "Done"),
         Item::NotRelevant => over("not_relevant", "Not relevant"),
         Item::LeftAsIs => over("left_as_is", "Left as is"),
-        Item::YourCall => waits("your_call", "Your call", Owner::You, None),
+        Item::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
     }
 }
 

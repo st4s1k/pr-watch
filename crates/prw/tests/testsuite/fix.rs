@@ -2313,7 +2313,11 @@ mod late_fix_lines {
         let at = prw_core::clock::parse("2026-11-08T01:00:00Z").unwrap();
         let mut rows = Vec::new();
         for table in registry.tables() {
-            for state in table.states.iter().filter(|state| state.limit.is_some()) {
+            for state in table
+                .states
+                .iter()
+                .filter(|state| matches!(state.limit, Some(prw_core::table::Limit::After { .. })))
+            {
                 let key = format!("{}-{}", table.name, state.id);
                 db.execute(
                 "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused)

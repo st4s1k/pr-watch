@@ -74,16 +74,16 @@ impl Record {
         &self,
         conn: &Connection,
         attached: bool,
-        state_dir: &StateDir,
+        settings: &Settings,
         now: i64,
     ) -> bool {
         let since = self.event_at.max(self.began);
         if self.kind != Kind::Review {
-            return Session::overdue(&self.state, since, now);
+            return Session::overdue(&self.state, since, now, settings);
         }
         self.state == "idle"
             && !attached
-            && now > since + Settings::of(state_dir).stay_open_minutes() * 60
+            && now > since + settings.stay_open_minutes() * 60
             && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
 

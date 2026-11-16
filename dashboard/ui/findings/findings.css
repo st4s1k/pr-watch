@@ -30,7 +30,7 @@
   .finding .fsettle { display: block; margin-top: 3px; color: var(--muted); }   /* its state, as the owner's line */
   .finding .fpos { display: block; color: var(--muted); font-size: var(--size-small); }
   .finding .fsettle.fs-call { color: var(--amber); font-weight: 600; }
-  .finding .fsettle.fs-fixed { color: var(--green); }
+  .finding .fsettle.fs-fixed { color: color-mix(in srgb, var(--green) 85%, var(--text)); }
   .finding .fpos { padding-left: 10px; }
   .finding .ffallback { font-size: var(--size-small); color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
   .finding.fsettled { margin: 4px 0 6px; padding: 10px 12px; border-radius: var(--radius-m);

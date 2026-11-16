@@ -27,7 +27,7 @@
   .dvf label { display: block; margin-bottom: var(--space-xs); color: var(--muted); font-size: var(--size-small); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
   .dvv { overflow-wrap: anywhere; }
   .dvtitle { width: 100%; font: inherit; font-weight: 600; color: var(--title); background: var(--well); border: 1px solid var(--line);
-    border-radius: var(--radius-m); padding: var(--space-s); }
+    border-radius: var(--radius-m); padding: var(--space-s); text-overflow: ellipsis; }
   .dvtitle:focus { outline: 2px solid var(--blue); }
   .dvnote { color: var(--muted); font-size: var(--size-small); }
   .dvread { min-width: 0; overflow: auto; padding: var(--space-l); }

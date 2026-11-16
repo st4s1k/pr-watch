@@ -1,5 +1,5 @@
 // The runner that ships: its names and folders by its lane (LANE).
-use crate::control::builder;
+use crate::control::builder::LaneBuilder;
 use crate::reader::doctors::{LANES, RUNNERS};
 
 /// The runner that ships: its lane as LANE names it ("" the feature runner), who it is in a lock ("the bug runner"), its
@@ -33,15 +33,15 @@ impl Lane {
             "testfix" => ("testfix", "testfix-fix"),
             _ => ("refactor", "refactor-fix"),
         };
-        let (dev, fix) = if n >= 2 { builder::folders(dev, n) } else { (dev.to_string(), fix.to_string()) };
+        let (dev, fix) = if n >= 2 { LaneBuilder::folders(dev, n) } else { (dev.to_string(), fix.to_string()) };
         Lane {
             dev,
             fix,
             builder: n,
             env: lane.to_string(),
             who: if who.is_empty() { Self::runner(state).to_string() } else { who.to_string() },
-            tag: builder::tag(state, n),
-            marks: builder::marks(own, state, n),
+            tag: LaneBuilder::tag(state, n),
+            marks: LaneBuilder::marks(own, state, n),
             folder: if folder.is_empty() { crate::read::folder(state).to_string() } else { folder.to_string() },
         }
     }

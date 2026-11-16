@@ -7,8 +7,8 @@ use super::look::{ended, life_of, procs_of, release_in, said, stop_in, stuck_in,
 use super::{look_at, mark, see_now, seen, WatchWorld};
 use crate::program::Program;
 use crate::control::holds::OFF_WHY;
-use crate::control::builder::of_tmux;
-use crate::control::runners::{key_of, TESTS};
+use crate::control::builder::LaneBuilder;
+use crate::control::runners::{LoopSessions, TESTS};
 use crate::progress::lines::hm;
 use crate::reader::hang::{awake, hours_minutes, usually};
 use crate::reader::procs::labels;
@@ -38,7 +38,7 @@ fn start_lane(w: &mut dyn WatchWorld, l: &Lane, first: &str) {
 
 /// The lane ended and started again; a runner the maintainer asked to stop after its item still stops after it
 pub fn restart_lane(w: &mut dyn WatchWorld, l: &Lane, first: &str) {
-    let id = key_of(l.tmux);
+    let id = LoopSessions::key_of(l.tmux);
     let kept = w.holds().stopped.get(id).cloned().filter(|_| l.runner);
     w.kill(l.tmux);
     start_lane(w, l, first);
@@ -54,7 +54,7 @@ fn after(words: &str, then: &str) -> String {
 
 /// LANE= of that runner ("" for the feature runner), then BUILDER= for builder 2 up
 fn env_of(l: &Lane) -> String {
-    let Some((row, n)) = of_tmux(l.tmux) else { return String::new() };
+    let Some(LaneBuilder { row, n }) = LaneBuilder::of_tmux(l.tmux) else { return String::new() };
     let state = if row.0 == "app" { "" } else { row.1 };
     if n >= 2 { format!("{state} BUILDER={n}") } else { state.to_string() }
 }
@@ -124,7 +124,7 @@ pub fn down(w: &mut dyn WatchWorld, l: &Lane, k: &Look, was_up: bool) -> bool {
         w.say(&format!("watchdog: {} {what}: {}", l.name, after(&words, &format!("started again{first}"))));
         return true;
     }
-    let off = w.holds().waiting.get(key_of(l.tmux)).is_some_and(|why| why == OFF_WHY);
+    let off = w.holds().waiting.get(LoopSessions::key_of(l.tmux)).is_some_and(|why| why == OFF_WHY);
     if (!was_up && !ALWAYS.contains(&l.tmux)) || off || (l.runner && ended(k.lines)) {
         return false; // never seen running, turned off by you, or it said why it ended
     }

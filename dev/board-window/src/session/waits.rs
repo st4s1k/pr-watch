@@ -6,7 +6,7 @@
 // writes state/login-failed; one small probe, at most every 5 min, finds when the login works again.
 // Pure: the world comes in as a `World`.
 use super::World;
-use crate::control::stops_now;
+use crate::control::stop::StopAll;
 use crate::ship::macwait::{Hold, POLL};
 
 pub const LOOK: u64 = 30; // seconds between two looks while a session may not start
@@ -51,7 +51,7 @@ pub fn login_why(w: &mut dyn World) -> String {
 /// Why no Claude session may start now, "" when one may; `held`: the lock this runner holds, so its sessions start while
 /// stopping now
 pub fn why_not(w: &mut dyn World, held: &str) -> String {
-    if stops_now(&w.stopped()) && held.is_empty() {
+    if StopAll::stops_now(&w.stopped()) && held.is_empty() {
         return STOP_WHY.to_string();
     }
     if w.paused() {

@@ -227,7 +227,7 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
     } else {
         (stage(got.get("plan"), &format!("{id} plan"), "opus"), stage(got.get("build"), &format!("{id} build"), "sonnet"))
     };
-    LaneSet { plan, build, workflows, source: source(got, id).map_err(|why| why.to_string()), builders: crate::control::builder::count(Some(&Value::Object(got.clone()))) }
+    LaneSet { plan, build, workflows, source: source(got, id).map_err(|why| why.to_string()), builders: crate::control::builder::LaneBuilder::count(Some(&Value::Object(got.clone()))) }
 }
 
 /// One row of By size: each size of `got` checked, `defaults` where it is not there

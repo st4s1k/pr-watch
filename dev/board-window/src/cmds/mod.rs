@@ -210,7 +210,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "overlap" => overlap::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
         "vip" | "unvip" => told::press(crate::queue::vip::Vip::main(tools, args)),
-        n if control::NAMES.contains(&n) => control::press(tools, args, board),
+        n if control::NAMES.contains(&n) => control::World::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::Park::press(tools, rest),
         "errorwatch" => crate::errors::cmd::press(tools, rest), // the devboard's Clear: no node
@@ -262,7 +262,7 @@ pub fn main(args: &[String]) -> i32 {
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     crate::pictures::chrome::export(); // every headless page a command shoots uses the headless shell
     match name.as_str() {
-        n if control::NAMES.contains(&n) => return told::print(control::main(&tools, args, board)), // the runners' switches: 2 a wrong call
+        n if control::NAMES.contains(&n) => return told::print(control::World::main(&tools, args, board)), // the runners' switches: 2 a wrong call
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
         "sonar-check" => return sonarcheck::main(&tools, &args[1..]), // 0 whatever it found (a check that cannot run says skipped), 2 a wrong call
         "linux-test" => return linuxtest::main(&tools, &args[1..]), // 0 green, 1 not

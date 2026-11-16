@@ -14,8 +14,7 @@ use super::tools::Pick;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groom, queuedir};
-use crate::control::builder::{builders_of, BUILD_LANES};
-use crate::control::stopworld::keep_work;
+use crate::control::builder::{LaneBuilder, BUILD_LANES};
 use crate::queue::ran::Ran;
 use crate::queue::pairs::Pairs;
 use crate::queue::text::slug_of;
@@ -67,7 +66,7 @@ impl Real {
         (pass.waits.ship.lane, pass.waits.ship.work, pass.waits.ship.loud) = (ship.lane.clone(), ship.work.clone(), ship.loud);
         let lane = build_lane(&ship);
         let claims = lane.map(|l| (ship.state(&format!("builders-{}.json", l.1)), ship.lane.builder.to_string()));
-        let count = lane.map_or(1, |l| builders_of(&fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(), l.0));
+        let count = lane.map_or(1, |l| LaneBuilder::builders_of(&fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(), l.0));
         Real { pass, builder: Builder::new(claims, count), ship, how }
     }
 
@@ -255,7 +254,7 @@ impl BuildWorld for Real {
     fn keep(&mut self) {
         let dev = self.dev();
         let name = name_of(&dev);
-        match keep_work(&self.ship.q, Path::new(&dev), name, "Left by an earlier build") {
+        match self.ship.q.branch.keep_work(Path::new(&dev), name, "Left by an earlier build") {
             Some((branch, true)) => self.ship.say(&format!("kept what {name} had uncommitted: branch {branch}")),
             Some(_) => self.ship.say(&format!("could not keep what {name} had uncommitted (git -C {dev} status)")),
             None => {}
@@ -339,7 +338,7 @@ impl BuildWorld for Real {
 
     fn over(&mut self) -> Option<u32> {
         let lane = build_lane(&self.ship)?;
-        let count = builders_of(&fs::read_to_string(self.ship.state("sessions.json")).unwrap_or_default(), lane.0);
+        let count = LaneBuilder::builders_of(&fs::read_to_string(self.ship.state("sessions.json")).unwrap_or_default(), lane.0);
         (self.ship.lane.builder > count).then_some(count)
     }
 

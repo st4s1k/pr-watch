@@ -1,7 +1,7 @@
 // The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of a
 // rule"): the five runners, the tests job, the errors loop and the health loop, then the build lanes' builders 2..n. Each
 // has its tmux session and its own lines in queue.log. It was devboard/hooks/reader/watchlanes.ts.
-use crate::control::builder::{key, kept, name, present, tmux};
+use crate::control::builder::LaneBuilder;
 use crate::reader::doctors::{LANES as ROWS, RUNNERS};
 use crate::reader::lanes::watched;
 
@@ -32,11 +32,11 @@ pub fn lanes() -> Vec<Lane> {
     ROWS.iter().enumerate().map(row).collect()
 }
 
-/// The build lanes' builders 2 up (see `builder::present`)
+/// The build lanes' builders 2 up (see `LaneBuilder::present`)
 pub fn builders(sessions: &str, panes: &[(String, String)]) -> Vec<Lane> {
-    present(sessions, panes)
+    LaneBuilder::present(sessions, panes)
         .into_iter()
-        .map(|(r, n)| Lane { key: key(r, n), name: kept(name(r.3, n)), tmux: kept(tmux(r.4, n)), runner: true, pause: Some(r.1) })
+        .map(|b| Lane { key: b.key(), name: LaneBuilder::kept(LaneBuilder::name(b.row.3, b.n)), tmux: LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)), runner: true, pause: Some(b.row.1) })
         .collect()
 }
 

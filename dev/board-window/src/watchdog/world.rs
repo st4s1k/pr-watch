@@ -10,10 +10,10 @@ use super::WatchWorld;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groomcheck, healthcheck, told};
-use crate::control::holds::{self, set_hold, Holds, Kind, Stop, ALL};
-use crate::control::runners::{retried, start_named, start_runner, watchdog_command, WATCHDOG};
+use crate::control::holds::{Holds, Kind, Stop, ALL};
+use crate::control::runners::{LoopSessions, WATCHDOG};
 use crate::loops::cmd as loops;
-use crate::control::{real_on, RealTmux, Tmux};
+use crate::control::{RealTmux, Tmux, World};
 use crate::loops::lane::stamp_of;
 use crate::reader::log::PastLog;
 use crate::reader::procs::{self, Proc};
@@ -78,7 +78,7 @@ impl Real {
 
     /// `run` on the switches' world of this tools folder, with this tmux
     fn control<T>(&self, run: impl FnOnce(&crate::control::World) -> T) -> T {
-        real_on(&self.ship.q.tools, self.tmux.as_ref(), false, run)
+        World::real_on(&self.ship.q.tools, self.tmux.as_ref(), false, run)
     }
 }
 
@@ -156,20 +156,20 @@ impl WatchWorld for Real {
 
     fn start_runner(&mut self, name: &str, first: &str) {
         self.control(|w| {
-            start_runner(w, name, first);
+            LoopSessions { w }.start_runner(name, first);
         });
     }
 
     fn start_loop(&mut self, name: &str) {
-        self.control(|w| start_named(w, name));
+        self.control(|w| LoopSessions { w }.start_named(name));
     }
 
     fn holds(&mut self) -> Holds {
-        holds::read(&self.state())
+        Holds::read(&self.state())
     }
 
     fn keep_stop(&mut self, id: &str, stop: &Stop) {
-        set_hold(&self.state(), Kind::Stopped, id, &json!({"at": stop.at, "why": stop.why}));
+        Holds::set(&self.state(), Kind::Stopped, id, &json!({"at": stop.at, "why": stop.why}));
     }
 
     fn running(&mut self, pattern: &str) -> bool {
@@ -250,7 +250,7 @@ impl WatchWorld for Real {
 
     /// Its pane's process ended and the watchdog started in it afresh
     fn again(&mut self) {
-        let command = retried(&watchdog_command(&self.tools())); // the new build may be half written
+        let command = LoopSessions::retried(&LoopSessions::watchdog_command(&self.tools())); // the new build may be half written
         let _ = Command::new("tmux").args(["respawn-pane", "-k", "-t", WATCHDOG, &command]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
 
@@ -269,7 +269,7 @@ impl WatchWorld for Real {
     }
 
     fn dev_problems(&mut self) -> Vec<crate::control::health::Problem> {
-        self.control(|w| crate::control::health::problems(&crate::control::health::facts(w)))
+        self.control(|w| crate::control::health::Facts::read(w).problems())
     }
 
     fn app_health(&mut self) -> Result<Value, Error> {

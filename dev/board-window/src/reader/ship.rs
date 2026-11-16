@@ -56,8 +56,8 @@ impl ShipTimes<'_> {
         let own = |key: &'static str| (key, of(key).or_else(|| of("queue")));
         let mut all = vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("refactor")];
         for (key, _) in apart {
-            if let Some((lane, _)) = crate::control::builder::of_key(key) {
-                all.push((key, of(key).or_else(|| of(lane.1)).or_else(|| of("queue")))); // its own, else its lane's, else the queue's
+            if let Some(b) = crate::control::builder::LaneBuilder::of_key(key) {
+                all.push((key, of(key).or_else(|| of(b.row.1)).or_else(|| of("queue")))); // its own, else its lane's, else the queue's
             }
         }
         all

@@ -29,7 +29,6 @@ use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, queuedir};
-use crate::control::stopworld::keep_work;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::ran::Ran;
@@ -498,7 +497,7 @@ impl ShipWorld for Real {
     fn fix_tree(&mut self, sha: &str) -> bool {
         let fix = self.fix();
         // a doctor may be working here (2026-10-29): what is uncommitted goes on a stopped/ branch, not wiped
-        if let Some((branch, _)) = keep_work(&self.q, &fix, "fix", "Left in the fix folder") {
+        if let Some((branch, _)) = self.q.branch.keep_work(&fix, "fix", "Left in the fix folder") {
             self.say(&format!("kept what the fix folder had uncommitted: branch {branch}"));
         }
         self.tree_at(&fix, sha) && self.q.branch.run(&fix, &["clean", "-fdq"], "").ok() // no file a session left

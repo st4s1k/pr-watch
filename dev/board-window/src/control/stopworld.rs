@@ -1,7 +1,7 @@
 // Stop's world, for real (the twin of runner/ts/stopworld.mjs): the processes alive, the runners' Claude sessions (ps), git in the
 // build folders and the lock on origin (originlock.rs). Git runs through the queue's own runner (a 60 s limit, PR_WATCH_REPO).
-// `keep_work` is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
-use super::originlock::{let_go, Origin};
+// `Branch::keep_work` (queue/branch.rs) is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
+use super::originlock::Origin;
 use crate::cmds::files;
 use crate::queue::Queue;
 use crate::reader::procs::run_of;
@@ -31,38 +31,20 @@ pub struct RealEnds<'a> {
     pub tools: &'a Path,
 }
 
-/// Whether the command is a runner's session ("claude -p " or "agy -p " at its start or after a "/"), and its pid ran at least as
-/// long as its file is old (less 2 s): a pid used again later is someone else's
-pub fn ours(command: &str, ran_secs: u64, file_age_secs: u64) -> bool {
-    let session = ["claude -p ", "agy -p "].iter().any(|word| command.match_indices(word).any(|(at, _)| at == 0 || command[..at].ends_with('/')));
-    session && ran_secs + 2 >= file_age_secs
-}
-
-/// `file`'s pid still is the runner's session
-fn still_ours(file: &Path, pid: i32) -> bool {
-    let Some((ran, command)) = run_of(&pid.to_string()) else { return false };
-    let age = std::fs::metadata(file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map_or(0, |d| d.as_secs());
-    ours(&command, ran, age)
-}
-
-/// What <dir> has uncommitted goes on a new branch stopped/<name>-<time> made at its HEAD, its commit's message opening with
-/// <why>; the folder is left clean for the next build. None: no folder, or nothing to keep
-pub fn keep_work(q: &Queue, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
-    if !dir.is_dir() {
-        return None;
+impl RealEnds<'_> {
+    /// Whether the command is a runner's session ("claude -p " or "agy -p " at its start or after a "/"), and its pid ran at least as
+    /// long as its file is old (less 2 s): a pid used again later is someone else's
+    pub fn ours(command: &str, ran_secs: u64, file_age_secs: u64) -> bool {
+        let session = ["claude -p ", "agy -p "].iter().any(|word| command.match_indices(word).any(|(at, _)| at == 0 || command[..at].ends_with('/')));
+        session && ran_secs + 2 >= file_age_secs
     }
-    let git = |args: &[&str]| q.branch.run(dir, args, "");
-    git(&["rebase", "--abort"]); // a rebase settled halfway: its commit stays as it was
-    if git(&["status", "--porcelain"]).stdout.trim().is_empty() {
-        return None;
+
+    /// `file`'s pid still is the runner's session
+    fn still_ours(file: &Path, pid: i32) -> bool {
+        let Some((ran, command)) = run_of(&pid.to_string()) else { return false };
+        let age = std::fs::metadata(file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map_or(0, |d| d.as_secs());
+        Self::ours(&command, ran, age)
     }
-    let branch = format!("stopped/{name}-{}", Zoned::now().strftime("%Y%m%d-%H%M%S"));
-    let message = format!("{why}: what the session left uncommitted");
-    let ok = git(&["add", "-A"]).ok() // first: it settles an unmerged path as it is, markers included
-        && git(&["checkout", "-q", "-b", &branch]).ok()
-        && git(&["commit", "-q", "--no-verify", "-m", &message]).ok();
-    git(&["checkout", "-q", "--detach"]);
-    Some((branch, ok))
 }
 
 impl Ends for RealEnds<'_> {
@@ -76,7 +58,7 @@ impl Ends for RealEnds<'_> {
         let mut left = vec![];
         for file in files {
             let pid = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse::<i32>().ok());
-            if let Some(pid) = pid.filter(|pid| still_ours(&file, *pid)) {
+            if let Some(pid) = pid.filter(|pid| Self::still_ours(&file, *pid)) {
                 left.push(pid);
             }
             let _ = std::fs::remove_file(&file);
@@ -84,10 +66,10 @@ impl Ends for RealEnds<'_> {
         left
     }
     fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
-        keep_work(&Queue::at(self.tools), dir, name, why)
+        Queue::at(self.tools).branch.keep_work(dir, name, why)
     }
     fn free_origin(&self) {
-        let_go(&Origin::real(self.tools));
+        Origin::real(self.tools).let_go();
     }
     fn work(&self, name: &str) -> PathBuf {
         work_of(self.tools).join(name)

@@ -3,6 +3,8 @@
 // offline (it has renewed 0) is read before that age. A file that is no JSON is an error, shown red: never "none held". Node's
 // own `origin_lock` sentence could not tell "Here" from none, so nothing uses it any more.
 use crate::Error;
+use super::holds::iso;
+use super::when::When;
 use super::Kept;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -21,9 +23,37 @@ pub(crate) struct LockFile {
     pub(crate) offline: bool,
 }
 
-/// The file's text as read: none when there is none, it is no JSON or it holds no lock (prw-dev run status says it so)
-pub(crate) fn file(text: &str) -> Option<LockFile> {
-    serde_json::from_str::<Option<LockFile>>(text).ok().flatten()
+impl LockFile {
+    /// The file's text as read: none when there is none, it is no JSON or it holds no lock (prw-dev run status says it so)
+    pub(crate) fn parse(text: &str) -> Option<LockFile> {
+        serde_json::from_str::<Option<LockFile>>(text).ok().flatten()
+    }
+
+    /// " since 14:41" (pr-watch's way to say a time), "" when it has no time
+    fn since(&self, now: &jiff::Zoned) -> String {
+        iso(&self.since).map_or(String::new(), |at| format!(" since {}", When::said(at, now)))
+    }
+
+    /// Why no build starts, "" while this Mac may build (or holds nothing)
+    pub(crate) fn words(lock: Option<&LockFile>, now: &jiff::Zoned) -> String {
+        match lock {
+            None => String::new(),
+            Some(l) if l.offline && l.mine => "no network: the lock on origin is not renewed, so no new build starts".into(),
+            Some(l) if l.offline => "no network: the lock on origin cannot be taken, so no build starts".into(),
+            Some(l) if l.mine => String::new(),
+            Some(l) => format!("another Mac runs the builds: {}{}", l.host, l.since(now)),
+        }
+    }
+
+    /// The words above, or who holds the lock here
+    pub(crate) fn line(lock: Option<&LockFile>, now: &jiff::Zoned) -> String {
+        let words = Self::words(lock, now);
+        match lock {
+            _ if !words.is_empty() => words,
+            Some(l) if l.mine => format!("lock on origin: this Mac's ({}){}", l.host, l.since(now)),
+            _ => "lock on origin: none held".into(),
+        }
+    }
 }
 
 /// Which Mac builds

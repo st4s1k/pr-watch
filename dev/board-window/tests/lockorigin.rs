@@ -2,7 +2,7 @@
 // of two Macs (mac-a, mac-b), and a clock each test moves. One Mac takes it and builds, the other waits and says who holds it; a
 // lock 31 min old is taken, one 29 min old is not; the renewal every 5 min while a runner runs, and the lock let go once none runs;
 // a renewal that does not reach origin keeps the lock and starts no new build until one does. These were node's originlock tests.
-use prw_dev::control::originlock::{keep_lock, take, Origin};
+use prw_dev::control::originlock::Origin;
 use prw_dev::queue::Queue;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -78,12 +78,12 @@ fn utc(at: i64) -> String {
 #[test]
 fn the_first_mac_takes_it_and_the_other_says_who_holds_it() {
     let mut lab = Lab::new("first");
-    assert_eq!(take(&lab.a), "");
+    assert_eq!(lab.a.take(), "");
     assert_eq!(lab.on_origin(), format!("mac-a {}", utc(NOW)));
     let since = utc(NOW);
     assert_eq!(state(&lab.a), format!("{{\"host\":\"mac-a\",\"since\":\"{since}\",\"mine\":true,\"renewed\":{NOW},\"offline\":false}}\n"));
     lab.b.now = NOW + 60;
-    let why = take(&lab.b);
+    let why = lab.b.take();
     assert!(why.starts_with("another Mac runs the builds: mac-a"), "{why}");
     assert_eq!(lab.on_origin(), format!("mac-a {since}"), "the other Mac pushed nothing");
     assert!(state(&lab.b).contains("\"host\":\"mac-a\"") && state(&lab.b).contains("\"mine\":false"), "{}", state(&lab.b));
@@ -93,27 +93,27 @@ fn the_first_mac_takes_it_and_the_other_says_who_holds_it() {
 fn a_lock_31_min_old_is_taken_and_29_is_not() {
     let lab = Lab::new("age");
     lab.lock_of("mac-a", 31);
-    assert_eq!(take(&lab.b), "", "not renewed for 31 min: free");
+    assert_eq!(lab.b.take(), "", "not renewed for 31 min: free");
     assert_eq!(lab.on_origin(), format!("mac-b {}", utc(NOW)));
     let lab = Lab::new("age-29");
     lab.lock_of("mac-a", 29);
-    assert!(take(&lab.b).starts_with("another Mac runs the builds: mac-a"));
+    assert!(lab.b.take().starts_with("another Mac runs the builds: mac-a"));
     assert!(lab.on_origin().starts_with("mac-a "));
 }
 
 #[test]
 fn renewed_every_5_min_while_a_runner_runs_and_let_go_once_none_runs() {
     let mut lab = Lab::new("renew");
-    take(&lab.a);
+    lab.a.take();
     let first = lab.sha();
     lab.a.now = NOW + 4 * 60;
-    keep_lock(&lab.a, true);
+    lab.a.keep_lock(true);
     assert_eq!(lab.sha(), first, "no new commit at 4 min");
     lab.a.now = NOW + 5 * 60;
-    keep_lock(&lab.a, true);
+    lab.a.keep_lock(true);
     assert_ne!(lab.sha(), first, "a new one at 5 min");
     assert_eq!(lab.on_origin(), format!("mac-a {}", utc(NOW)), "with the same since");
-    keep_lock(&lab.a, false);
+    lab.a.keep_lock(false);
     assert_eq!(lab.sha(), "", "no runner runs: the lock is let go");
     assert_eq!(state(&lab.a), "", "and the state file is gone");
 }
@@ -121,17 +121,17 @@ fn renewed_every_5_min_while_a_runner_runs_and_let_go_once_none_runs() {
 #[test]
 fn a_lost_renewal_keeps_the_lock_and_stops_new_builds() {
     let mut lab = Lab::new("lost");
-    take(&lab.a);
+    lab.a.take();
     let moved = lab.base.join("origin-away.git");
     fs::rename(lab.origin(), &moved).unwrap();
     lab.a.now = NOW + 5 * 60;
-    let why = take(&lab.a);
+    let why = lab.a.take();
     assert_eq!(why, "no network: the lock on origin is not renewed, so no new build starts");
     assert!(state(&lab.a).contains("\"mine\":true") && state(&lab.a).contains("\"offline\":true"), "{}", state(&lab.a));
     fs::rename(moved, lab.origin()).unwrap();
     lab.a.now = NOW + 6 * 60; // less than 5 min since the lost renewal's clock, yet it renews at once
     let first = lab.sha();
-    keep_lock(&lab.a, true);
+    lab.a.keep_lock(true);
     assert_ne!(lab.sha(), first, "the renewal that did not reach origin is made again at once");
     assert!(state(&lab.a).contains("\"offline\":false"), "{}", state(&lab.a));
 }

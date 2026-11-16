@@ -3,7 +3,7 @@
 // The tests job's own lines are found in jobs.rs.
 use super::doctors::{LANES, RUNNERS};
 use super::jobs::job_lines;
-use crate::control::builder::{self, kept, BUILD_LANES};
+use crate::control::builder::{LaneBuilder, BUILD_LANES};
 use super::Kept;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -127,7 +127,7 @@ fn builders_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
             seen.push((state.to_string(), n));
         }
     }
-    seen.into_iter().map(|(state, n)| (kept(builder::marks("", &state, n)), tagged(log, &builder::tag(&state, n)))).collect()
+    seen.into_iter().map(|(state, n)| (LaneBuilder::kept(LaneBuilder::marks("", &state, n)), tagged(log, &LaneBuilder::tag(&state, n)))).collect()
 }
 
 /// The lines of the runner whose queue.log lines start `tag`, the tag taken off; its gate notes kept as they are

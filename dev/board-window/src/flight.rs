@@ -36,9 +36,9 @@ impl FlightPart {
     pub fn show(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
         let key = format!("{} IN FLIGHT", l.title);
         let owner = l.name.to_lowercase();
-        let builder = crate::control::builder::of_key(l.key);
-        let lane = builder.map_or(l.key, |(row, _)| row.1); // a lane's builders share its Pause
-        let head = builder.map_or("In flight".to_string(), |(_, n)| format!("In flight, builder {n}"));
+        let builder = crate::control::builder::LaneBuilder::of_key(l.key);
+        let lane = builder.map_or(l.key, |b| b.row.1); // a lane's builders share its Pause
+        let head = builder.map_or("In flight".to_string(), |b| format!("In flight, builder {}", b.n));
         let (logs, running) = match &l.flight {
             Ok(InFlight::Item(f)) => (f.check_logs.as_slice(), f.stages.iter().any(|s| s.name == StageName::Check && s.state == StageState::Running)),
             _ => (&[][..], false),

@@ -2,7 +2,7 @@
 // it runs and on which model; yours and the other Claude sessions on this Mac, and what Clean up ends (claudes.rs); a
 // record that does not parse or a ps that cannot run is a red line, a cost or a source it cannot read is an error drawn
 // red and counted in the header, never a 0 or nothing. It was devboard/hooks/reader/sessions.ts.
-use crate::control::builder;
+use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::claudes::Claudes;
 use super::laststep;
@@ -211,10 +211,10 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
     }
     let mut lanes = vec![("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("refactor", "pr-watch-refactor")];
     for (tmux, _) in panes {
-        if let Some((row, n)) = builder::of_tmux(tmux).filter(|(_, n)| *n >= 2) {
-            let key = builder::key(row, n);
+        if let Some(b) = LaneBuilder::of_tmux(tmux).filter(|b| b.n >= 2) {
+            let key = b.key();
             if !lanes.iter().any(|(k, _)| *k == key) {
-                lanes.push((key, builder::kept(tmux.clone())));
+                lanes.push((key, LaneBuilder::kept(tmux.clone())));
             }
         }
     }

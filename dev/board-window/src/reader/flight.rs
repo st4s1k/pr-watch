@@ -3,7 +3,7 @@
 // built; else the last release, or nothing. For the Features, Bugs, Tests and Refactor lanes (the Tools lane's is tools.rs). A stage
 // that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
 // and counted in the header: never a guess. Rust only.
-use crate::control::builder::{self, kept};
+use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::building::{Building, Session};
 use super::buildcosts::{self, Built};
@@ -107,9 +107,9 @@ const ROWS: [Row; 4] = [
 fn rows(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<Row> {
     let mut all: Vec<Row> = ROWS.into();
     for (key, _) in runners {
-        let Some((lane, n)) = builder::of_key(key) else { continue };
+        let Some(LaneBuilder { row: lane, n }) = LaneBuilder::of_key(key) else { continue };
         let Some(base) = ROWS.iter().find(|r| r.key == lane.1) else { continue };
-        all.push(Row { key, folder: base.folder, how: base.how, dog: kept(builder::name(base.dog, n)), own: key });
+        all.push(Row { key, folder: base.folder, how: base.how, dog: LaneBuilder::kept(LaneBuilder::name(base.dog, n)), own: key });
     }
     all
 }
@@ -226,7 +226,7 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
     for row in &rows(with.runners) {
         let Some(runner) = with.runners.iter().find(|(k, _)| *k == row.key).and_then(|(_, r)| r.as_ref().ok()) else { continue };
         let lines = with.apart.iter().find(|(k, _)| *k == row.key).map_or(&[][..], |(_, l)| l.as_slice());
-        let held = with.held.pause.is_some() || with.held.lanes.contains_key(builder::of_key(row.key).map_or(row.key, |(lane, _)| lane.1));
+        let held = with.held.pause.is_some() || with.held.lanes.contains_key(LaneBuilder::of_key(row.key).map_or(row.key, |b| b.row.1));
         let others = |pid: &str| keys.iter().enumerate().any(|(i, k)| *k != row.key && *k != "tools" && trees[i].contains(pid)); // not its own, nor the tools runner's
         let theirs = !lock.is_empty() && others(&lock);
         let cargo = !cargo_lock.is_empty() && others(&cargo_lock);

@@ -21,7 +21,7 @@ use self::pairs::Pairs;
 use self::text::{from_text, no_dots, slug, slug_of, text_of, title_of_text};
 use self::vip::Vip;
 use crate::cmds::files;
-use crate::control::builder;
+use crate::control::builder::LaneBuilder;
 use crate::reader::building::open_start;
 use crate::reader::items::{dots_off, is_version, lanes, Done, Item, Why};
 use crate::reader::lanes::{split, stamp_at, start_item};
@@ -386,7 +386,7 @@ impl Queue {
         let Ok(log) = fs::read_to_string(self.tools.join("state/queue.log")) else { return false };
         let log: Vec<String> = log.split('\n').map(str::to_string).collect();
         let state = match lane { "tests" => "testfix", "refactor" => "refactor", "bugs" => "bugs", "tools" => "tools", _ => "queue" };
-        split(&log).iter().filter(|(key, _)| *key == state || builder::of_key(key).is_some_and(|(l, _)| l.1 == state)).any(|(_, lines)| open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title)))
+        split(&log).iter().filter(|(key, _)| *key == state || LaneBuilder::of_key(key).is_some_and(|b| b.row.1 == state)).any(|(_, lines)| open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title)))
     }
 
     /// The path under the queue folder of the pair `name` in `state`, when its JSON is there; else why not: an old .item file waits

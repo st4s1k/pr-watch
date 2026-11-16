@@ -43,7 +43,7 @@ pub fn session_name(lane: &str, label: &str) -> String {
     if let Some((_, name, _)) = crate::reader::settings::JOBS.iter().find(|(key, ..)| *key == label) {
         return name.to_string();
     }
-    let lane = crate::control::builder::of_key(lane).map_or(lane, |(row, _)| if row.1 == "queue" { "" } else { row.1 }); // Features is the empty key
+    let lane = crate::control::builder::LaneBuilder::of_key(lane).map_or(lane, |b| if b.row.1 == "queue" { "" } else { b.row.1 }); // Features is the empty key
     let lane = RUNNERS.iter().find(|(key, _)| *key == lane).map_or("", |(_, name)| *name);
     format!("{lane} {label}").trim().to_string()
 }

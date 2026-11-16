@@ -17,7 +17,7 @@ fn the_readers_find_the_parts_this_program_starts_of_its_own() {
     assert_eq!(sessions_in(&table, &pids), [("/t/dev/sessions/1-doctor.txt".to_string(), "doctor".to_string())], "the session's live");
     let life = crate::watchdog::look::life_files(&table, &pids); // the watchdog's ship, in this tools folder
     assert!(life.contains(&"/t/dev/sessions/tests-abc1234.log".to_string()), "{life:?}");
-    let doctor = regex::Regex::new(&crate::control::restart::doctor_pattern(Path::new("/t/dev"))).unwrap(); // the restart's look for a doctor
+    let doctor = regex::Regex::new(&crate::control::restart::Restarts::doctor_pattern(Path::new("/t/dev"))).unwrap(); // the restart's look for a doctor
     assert!(doctor.is_match(&table[1].command), "{}", table[1].command);
 }
 

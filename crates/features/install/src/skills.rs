@@ -98,7 +98,44 @@ impl<'a> Skills<'a> {
         for (name, into) in RETIRED {
             lines.extend(Skill::new(self.state_dir, name).retire(into, dry)?);
         }
+        lines.extend(self.unlink_session_only(dry));
         Ok(lines)
+    }
+
+    /// Links that would shadow the plugin's session-only skills taken out: one in `~/.claude/skills` to PR Watch's copy
+    /// of a session-only skill, and one in the plugin folder to a PR Watch copy under another name. A link or folder
+    /// of yours stays.
+    fn unlink_session_only(&self, dry: bool) -> Vec<String> {
+        let copies = self.state_dir.join("skills");
+        let mut found: Vec<(String, std::path::PathBuf)> = Vec::new();
+        if let Some(folder) = claude::skills_folder() {
+            for name in paths::SESSION_ONLY {
+                let at = folder.join(name);
+                if fs::read_link(&at).ok().as_deref() == Some(copies.join(name).as_path()) {
+                    found.push((
+                        format!("skill {name}: link removed (a session-only skill)"),
+                        at,
+                    ));
+                }
+            }
+        }
+        let plugin = self.state_dir.session_skills().join("skills");
+        for entry in fs::read_dir(&plugin).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let ours = fs::read_link(entry.path()).is_ok_and(|to| to.starts_with(&copies));
+            if ours && !paths::SESSION_ONLY.iter().any(|only| *only == name) {
+                found.push((
+                    format!("skill {name}: plugin link removed (not a session-only skill)"),
+                    entry.path(),
+                ));
+            }
+        }
+        found.sort();
+        found
+            .into_iter()
+            .filter(|(_, at)| dry || Skill::unlink(at).is_ok())
+            .map(|(line, _)| line)
+            .collect()
     }
 
     /// The skills an earlier release shipped under a plain name, carried to their `prw-` name: the copy (with your edits)

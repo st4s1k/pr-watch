@@ -16,7 +16,7 @@ impl Tips {
         ("Mark all seen", "", "Empties this lane's Done. What finishes after this shows again."),
         ("Mark all seen", "notifications", "Hides these notifications. A new one shows again."),
         ("Clear done", "", "Takes the errors marked done off this list."),
-        ("VIP", "", "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it."),
+        ("VIP", "", "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it."),
         ("Pause here", "", "The runner stops before this item; the items above it still build."),
         ("Unpause", "", "The runner no longer stops before this item."),
         ("Queue it", "", "Back into its lane's queue, as newly queued."),

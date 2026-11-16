@@ -134,7 +134,7 @@ impl Vip<'_> {
             return Told::failed(1, why.to_string()); // nothing is said to be marked that is not
         }
         files::say(&self.0.tools, &format!("{}VIP: {} (by you)", tag_of(state), hit.title));
-        Told::said(format!("{label} builds \"{}\" {place}, past the gate and Bugs; your Pause still holds it\n", hit.title))
+        Told::said(format!("{label} builds \"{}\" {place}, past Bugs; the gate and your Pause still hold it\n", hit.title))
     }
 
     /// `unvip <lane> <item name or title start>`: 0 taken off; 2 a wrong call, no such item or not marked

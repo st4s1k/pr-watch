@@ -170,7 +170,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("groom", groom::ARGS, groom::HELP),
     ("docsweep", docsweep::ARGS, docsweep::HELP),
     ("item", itemwriter::ARGS, itemwriter::HELP),
-    ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it."),
+    ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the Bugs wait only.\nThe usage gate, Pause, Pause here and Stop still hold it."),
     ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
     ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),

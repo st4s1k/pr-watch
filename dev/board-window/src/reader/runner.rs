@@ -162,7 +162,7 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], gate: Option<&Gat
     let building_now = if tools { tools_builds(kept, w.state) } else { building.is_some() };
     let lane_id = match row.stop { "queue" => "app", "testfix" => "tests", other => other };
     let asleep = gated && w.held.gate_wait.iter().any(|id| id == lane_id);
-    let paused = if asleep { Some(gate.cloned().unwrap_or_default()) } else { gate.cloned().filter(|_| gated && building_now) }; // asleep in the gate's wait, or building past the shut gate (a VIP item)
+    let paused = if asleep { Some(gate.cloned().unwrap_or_default()) } else { gate.cloned().filter(|_| gated && building_now) }; // asleep in the gate's wait, or building on while it is shut
     let shipping_now = ship.as_ref().is_some_and(Ship::shipping);
     let idle = match row.idle {
         None => true,
@@ -175,7 +175,7 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], gate: Option<&Gat
     } else if stop_file {
         State::Stopping
     } else if building_now {
-        State::Building // a VIP item builds past the shut gate: the pause stays in `paused`
+        State::Building // a build begun before the gate shut goes on: the pause stays in `paused`
     } else if paused.is_some() {
         State::Paused
     } else if shipping_now {

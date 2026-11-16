@@ -1038,7 +1038,7 @@ fn vague_buttons_say_what_they_do() {
     tall(&mut h);
     says(&mut h, Some("ERRORS"), "Clear done", "Takes the errors marked done off this list.");
     right_click(&mut h, &first(&next(&r, "queue", 0)));
-    says(&mut h, None, "VIP", "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it.");
+    says(&mut h, None, "VIP", "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it.");
     says(&mut h, None, "Pause here", "The runner stops before this item; the items above it still build.");
     set_stop(&mut r, How::Now);
     let mut h = running(r, &Recorder::new(), WIDE);

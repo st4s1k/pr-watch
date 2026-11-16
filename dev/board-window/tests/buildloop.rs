@@ -773,15 +773,12 @@ fn mark(title: &str) -> Pick {
 
 // :788
 #[test]
-fn vip_marks_build_in_mark_order_past_the_shut_gate_and_bugs() {
+fn vip_marks_build_in_mark_order_past_the_bugs() {
     let mut w = kit("", &["First.", "First.", "First.", ""], vec![ready("sha1", "C."), ready("sha2", "A."), ready("sha3", "B.")]);
-    (w.vips, w.gates) = (vec![mark("C."), mark("A."), mark("B.")], vec![false; 4]);
+    w.vips = vec![mark("C."), mark("A."), mark("B.")];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["C.", "A.", "B."]);
     assert_eq!(w.pasts, [true, true, true]);
-    let at = |line: &str| w.said.iter().position(|said| said.starts_with(line)).unwrap();
-    assert!(at("start: B.") < at("paused by the usage gate")); // the gate holds the next pass again
-    assert!(w.says("VIP \"C.\" builds past the shut usage gate"));
     assert_eq!(w.count("vip done"), 3);
     assert!(w.vips.is_empty());
 }
@@ -907,15 +904,29 @@ fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_it
     assert!(l.says("review: L, opus high, 0 finds, 0 fixed"), "{:?}", l.said); // the row says Fable, the session ran on Opus
 }
 
-// the gate holds only a new start (the maintainer, 2026-11-15, [refactor-stuck-1], [inflight-stale-3])
+// the gate holds a new start, a VIP item's too: it waits while the gate is shut and starts when it opens
 #[test]
-fn a_vip_part_starts_after_the_last_one_is_pushed_with_the_gate_shut() {
+fn a_vip_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
+    let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
+    (w.vips, w.gates) = (vec![mark("C.")], vec![false]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    let at = |line: &str| w.said.iter().position(|said| said.starts_with(line)).unwrap_or_else(|| panic!("not said: {line}: {:?}", w.said));
+    assert!(at("paused by the usage gate") < at("gate open: going on") && at("gate open: going on") < at("start: C."), "{:?}", w.said);
+    assert_eq!(w.built(), ["C."]);
+    assert!(w.slept >= GATE_WAIT);
+    assert!(!w.said.iter().any(|l| l.contains("past the shut usage gate")));
+}
+
+// the gate holds a new start (the maintainer, 2026-11-15, [refactor-stuck-1], [inflight-stale-3]): a VIP part waits behind it too
+#[test]
+fn a_vip_part_starts_after_the_last_one_is_pushed_when_the_gate_opens() {
     let mut w = kit("", &["First.", "First.", ""], vec![ready("sha1", "C."), ready("sha2", "C.")]);
-    (w.vips, w.gates, w.hide_shipping) = (vec![mark("C.")], vec![false; 6], true);
+    (w.vips, w.gates, w.hide_shipping) = (vec![mark("C.")], vec![true, false], true);
     w.ships = vec!["shipped".into(); 2];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("session build"), 2, "{:?}", w.steps);
-    assert!(!w.said.iter().any(|l| l.starts_with("paused by the usage gate")) || w.said.iter().position(|l| l.starts_with("start: C.")).unwrap() < w.said.iter().position(|l| l.starts_with("paused by the usage gate")).unwrap());
+    let at = |line: &str| w.said.iter().rposition(|said| said.starts_with(line)).unwrap_or_else(|| panic!("not said: {line}: {:?}", w.said));
+    assert!(at("paused by the usage gate") < at("start: "), "the second part waits for the gate: {:?}", w.said);
 }
 
 #[test]

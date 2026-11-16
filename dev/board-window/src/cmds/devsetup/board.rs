@@ -1,6 +1,7 @@
 // The parts `board` (node, tsc, the skill links, the window built) and `githooks`.
 use super::{executable, home, output, quiet, Setup};
-use crate::node;
+use crate::node::Node;
+use crate::which::Which;
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::symlink;
@@ -55,14 +56,14 @@ fn skill_names(tools: &Path) -> Vec<String> {
 
 pub fn board(s: &mut Setup) {
     println!("Dev board");
-    match node::find() {
+    match Node::find() {
         Some(n) => s.say(format!("node: {} ({})", n.display(), output(Command::new(&n).arg("--version")).unwrap_or_default())),
         None => {
             s.say("node: none that runs .ts files (22.18 or newer)");
             s.need("brew install node");
         }
     }
-    match node::on_path("tsc") {
+    match Which::on_path("tsc") {
         Some(tsc) => s.say(format!("tsc: {}", output(Command::new(tsc).arg("--version")).unwrap_or_default())),
         None => {
             s.say("tsc: none (the board's type check needs it)");

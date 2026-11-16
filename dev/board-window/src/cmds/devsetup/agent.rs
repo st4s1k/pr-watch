@@ -1,6 +1,6 @@
 // The part `agent`: the LaunchAgent that runs `prw-dev run boot` at login, the program itself with no shell above it.
 use super::{home, quiet, Setup};
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use std::fs;
 use std::process::Command;
 

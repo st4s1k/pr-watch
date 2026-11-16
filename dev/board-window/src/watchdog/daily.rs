@@ -10,7 +10,7 @@ use super::trouble::CUT;
 use super::WatchWorld;
 pub use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 pub use crate::cmds::groomcheck::SWEEP;
-use crate::bundle::run_line;
+use crate::program::Program;
 use crate::devchat::NAME as DEV;
 use crate::reader::holds::pause_id;
 use crate::reader::jobclock::{self, line_in, stamp, DAY};
@@ -61,7 +61,7 @@ pub fn cut_left(w: &mut dyn WatchWorld) {
         return; // a cut that released nothing is tried again at the line's next time
     }
     w.write(CUT_TRIED, &format!("{now}\n"));
-    w.start(CUT, &format!("LANE= {} release", run_line(Path::new(&w.tools()))));
+    w.start(CUT, &format!("LANE= {} release", Program::run_line(Path::new(&w.tools()))));
     w.say("watchdog: unreleased commits on main: release cut");
 }
 
@@ -69,7 +69,7 @@ pub fn cut_left(w: &mut dyn WatchWorld) {
 fn start_refactor(w: &mut dyn WatchWorld, session: &str, file: &str, command: &str) {
     let now = w.seconds();
     w.write(file, &format!("{now}\n"));
-    w.start(session, &format!("LANE=refactor {} {command}", run_line(Path::new(&w.tools()))));
+    w.start(session, &format!("LANE=refactor {} {command}", Program::run_line(Path::new(&w.tools()))));
 }
 
 /// The three systems' run, with the Refactor lane's tag in queue.log, at its When time (18:40 till set) unless you paused it.
@@ -111,7 +111,7 @@ pub fn groom_look(w: &mut dyn WatchWorld) {
     }
     let due = said.lines().find_map(|line| line.strip_prefix("sweep due: ").filter(|kind| matches!(*kind, "daily" | "weekly" | "refill")));
     let Some(kind) = due.filter(|_| !w.has(SWEEP) && !w.held()) else { return };
-    w.start(SWEEP, &format!("{} groom sweep", run_line(Path::new(&w.tools()))));
+    w.start(SWEEP, &format!("{} groom sweep", Program::run_line(Path::new(&w.tools()))));
     w.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
 }
 
@@ -122,7 +122,7 @@ pub fn docs_look(w: &mut dyn WatchWorld) -> bool {
     if w.has(DOCS_SWEEP) || w.held() || paused(w, "docsweep") || !at_time(w, "docsweep", began) {
         return false;
     }
-    w.start(DOCS_SWEEP, &format!("{} docsweep run", run_line(Path::new(&w.tools()))));
+    w.start(DOCS_SWEEP, &format!("{} docsweep run", Program::run_line(Path::new(&w.tools()))));
     w.say(&format!("watchdog: started {DOCS_SWEEP}"));
     true
 }

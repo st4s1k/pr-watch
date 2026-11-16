@@ -9,7 +9,7 @@ use super::checkparts::run_with_rerun;
 use super::livewait;
 use super::notes::notes_to_main;
 use super::{LandWorld, Live};
-use crate::bundle::cargo_run;
+use crate::program::Program;
 use crate::cmds::sonarscan::copy_tree;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
@@ -54,7 +54,7 @@ impl Real {
     /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: cargo_run, start }
+        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: Program::cargo_run, start }
     }
 
     pub(crate) fn tree(&self) -> PathBuf {

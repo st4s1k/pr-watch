@@ -14,7 +14,7 @@ use crate::read::{next_build, usage as usage_of};
 use crate::reader::gaterule::{Mode, MODES};
 use crate::reader::usage::Usage;
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT2, TEXT3};
-use crate::widths::width;
+use crate::widths::Widths;
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::Board;
@@ -205,8 +205,8 @@ fn stacked(ui: &mut Ui, (name, value, tone, beside, note): &Figure, above: bool)
 fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
     let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
     let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
-    let value = widest(&|f| width(ctx, &f.1, semibold(BODY)).max(width(ctx, &f.4, regular(BODY))));
-    widest(&|f| width(ctx, f.0, regular(BODY))) + value + gap + 4.0
+    let value = widest(&|f| Widths::text(ctx, &f.1, semibold(BODY)).max(Widths::text(ctx, &f.4, regular(BODY))));
+    widest(&|f| Widths::text(ctx, f.0, regular(BODY))) + value + gap + 4.0
 }
 
 /// The gap between two figures' cells in a row
@@ -217,8 +217,8 @@ const CELL_GAP: f32 = 48.0;
 fn cell(ui: &Ui, all: &[Figure]) -> f32 {
     let ctx = ui.ctx();
     all.iter().map(|(name, value, _, pills, note)| {
-        let pill = pills.iter().map(|p| width(ctx, &p.0, semibold(SMALL)) + 12.0).fold(0.0, f32::max);
-        width(ctx, name, regular(BODY)).max(width(ctx, value, semibold(BODY))).max(width(ctx, note, regular(BODY))).max(pill)
+        let pill = pills.iter().map(|p| Widths::text(ctx, &p.0, semibold(SMALL)) + 12.0).fold(0.0, f32::max);
+        Widths::text(ctx, name, regular(BODY)).max(Widths::text(ctx, value, semibold(BODY))).max(Widths::text(ctx, note, regular(BODY))).max(pill)
     }).fold(0.0, f32::max) + 4.0
 }
 

@@ -4,7 +4,7 @@
 // repo's Cargo files use an older egui than the references describe. --accept stamps references/VERSIONS with the
 // latest versions, after the references were rewritten for them. Versions compare by minor (0.37), since egui breaks
 // its API per minor.
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use crate::error::Error;
 use regex::Regex;
 use std::collections::BTreeMap;

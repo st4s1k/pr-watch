@@ -7,17 +7,16 @@
 // the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand in place": no window over the
 // board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). In flight shows it by a VIP pill and a violet bar (flight.rs). The row where builds pause is amber with a pause mark, and it and the rows
 // under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
-use crate::cells::{first_line, open_text, open_title, show_cell, ROW_HIGH, TWO_HIGH};
-use crate::tablesort::{sort_by, sorted};
+use crate::cells::{Cells, ROW_HIGH, TWO_HIGH};
 use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
 use crate::reader::vipneeds::Lifter;
-use crate::rowmenu::{actions, has_action, menu, tint};
+use crate::rowmenu::RowMenu;
 use crate::run::Cmd;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
-use crate::wheel::wheel;
-use crate::widths::{fit_all, width};
+use crate::wheel::Wheel;
+use crate::widths::Widths;
 use crate::theme::{regular, COLUMNS, LINE, BODY, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Sense, Ui};
@@ -181,7 +180,7 @@ fn lit(ctx: &egui::Context, name: &str) -> f32 {
 
 /// The room at the end of the last column for the row actions: each one's words, its icon and its padding
 fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)]) -> f32 {
-    actions.iter().map(|(_, w)| width(ctx, w, regular(BODY)) + 40.0).sum()
+    actions.iter().map(|(_, w)| Widths::text(ctx, w, regular(BODY)) + 40.0).sum()
 }
 
 /// A table's inset: the half-gap a striped row and the column names' strip run past the cells, so they end where the
@@ -208,7 +207,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     // a click in an unselected table only selects it; the table's own controls work once it is (wheel.rs), but the Rows menu
     let armed = b.selected.as_deref() == Some(t.key);
     let sorted_now = b.sorts.contains_key(t.key);
-    let mut all = sorted(b, t.key, rows);
+    let mut all = b.sorts.sorted(t.key, rows);
     if sorted_now {
         all.iter_mut().for_each(|r| r.release = false); // a sorted list shows no mark, as no pause mark's fade
     }
@@ -223,7 +222,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let ctx = ui.ctx().clone();
     let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions));
     // fit to every row, so the columns stay put while the rows move
-    let widths = fit_all(&ctx, t.columns, &all, ui_room, slot);
+    let widths = Widths::new(&ctx, &all).fit_all(t.columns, ui_room, slot);
     let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
     let top = ui.cursor().top();
     let was = hovered_row(&ctx, t.key);
@@ -250,7 +249,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         )
                         .frame(false);
                         if ui.add(head).on_hover_text("Queue order").clicked() && armed {
-                            b.sorts.remove(t.key); // back to queue order
+                            b.sorts.off(t.key); // back to queue order
                         }
                         return;
                     }
@@ -271,7 +270,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         .clicked()
                         && armed
                     {
-                        sort_by(b, t.key, i);
+                        b.sorts.click(t.key, i);
                     }
                     if let Some(up) = sorted_here {
                         let icon = if up { Icon::SortUp } else { Icon::SortDown };
@@ -298,7 +297,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 } else {
                     closed
                 };
-                crate::rowmenu::new_row(&ctx); // its own hover texts are counted from here
+                RowMenu::new_row(&ctx); // its own hover texts are counted from here
+                let cells = Cells::new(r, faded);
                 let (mut took, mut title_at, mut title_high) = (None, None, closed); // the Title cell's left edge and the height of its whole title
                 let gap = ctx.global_style().spacing.item_spacing.y;
                 body.row(high, |mut row| {
@@ -307,10 +307,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     row.set_hovered(open || was == Some(i));
                     for (c, cell) in r.cells.iter().enumerate() {
                         let kind = t.columns[c].cell;
-                        let acts = c == last && was == Some(i) && has_action(t.actions, t.act, r);
+                        let acts = c == last && was == Some(i) && RowMenu::has_action(t.actions, t.act, r);
                         let room = if c == last { slot } else { 0.0 }; // the end of the last cell is the actions'
                         row.col(|ui| {
-                            tint(ui, r, c == 0);
+                            RowMenu::tint(ui, r, c == 0);
                             let (left, top) = (ui.max_rect().left(), ui.max_rect().top());
                             if kind == Cell::Title {
                                 title_at = Some(left);
@@ -321,32 +321,32 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                 let words = (ui.available_width() - room).max(0.0);
                                 ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
                                     let wrapped = Layout::top_down(Align::Min);
-                                    let own = ui.allocate_ui_with_layout(vec2(words, 0.0), wrapped, |ui| open_title(ui, cell, r, faded));
+                                    let own = ui.allocate_ui_with_layout(vec2(words, 0.0), wrapped, |ui| cells.open_title(ui, cell));
                                     title_high = title_high.max(own.inner);
                                     if acts {
-                                        actions(ui, b, t.actions, t.act, r);
+                                        RowMenu::actions(ui, b, t.actions, t.act, r);
                                     }
                                 });
                             } else {
                                 let mut draw = |ui: &mut Ui| {
                                     if room == 0.0 {
-                                        return show_cell(ui, kind, cell, r, faded);
+                                        return cells.show(ui, kind, cell);
                                     }
                                     let line = Layout::left_to_right(Align::Center);
                                     let words = vec2((ui.available_width() - room).max(0.0), closed);
-                                    ui.allocate_ui_with_layout(words, line, |ui| show_cell(ui, kind, cell, r, faded));
+                                    ui.allocate_ui_with_layout(words, line, |ui| cells.show(ui, kind, cell));
                                     if acts {
-                                        ui.with_layout(line, |ui| actions(ui, b, t.actions, t.act, r));
+                                        ui.with_layout(line, |ui| RowMenu::actions(ui, b, t.actions, t.act, r));
                                     }
                                 };
                                 if !open {
                                     return draw(ui);
                                 }
-                                first_line(ui, closed, draw);
+                                Cells::first_line(ui, closed, draw);
                             }
                             if open && c == last {
                                 let area = Rect::from_min_max(pos2(title_at.unwrap_or(left), top + title_high), pos2(right, top + 10_000.0));
-                                took = Some(title_high + open_text(ui, area, r, faded, b));
+                                took = Some(title_high + cells.open_text(ui, area, b));
                             }
                         });
                     }
@@ -359,7 +359,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         let fill = crate::theme::ACCENT.gamma_multiply(0.25 * glow);
                         ctx.layer_painter(res.layer_id).rect_filled(res.rect, 0.0, fill);
                     }
-                    menu(res.clone(), b, &t, r);
+                    RowMenu::menu(res.clone(), b, &t, r);
                     // the row and the strip under it, so no point of the body is outside every row
                     let pitch = res.rect.with_max_y(res.rect.max.y + gap);
                     if res
@@ -397,7 +397,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         footer(ui, b, t.key, Page { from, count: rows.len(), total }, armed);
     }
     let area = Rect::from_min_max(pos2(ui.min_rect().left(), top), ui.min_rect().right_bottom());
-    if let Some(first) = wheel(ui, b, t.key, area, (from, n, total)) {
+    if let Some(first) = Wheel::scroll(ui, b, t.key, area, (from, n, total)) {
         b.pages.insert(t.key.into(), first);
     }
 }

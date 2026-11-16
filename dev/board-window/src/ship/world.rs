@@ -13,7 +13,7 @@ use super::freeze;
 use super::release::{keep_failed, ships};
 use super::suite::Suite;
 use super::{short, Lane, World, MAIN};
-use crate::bundle::{part, run_line};
+use crate::program::Program;
 use crate::cmds::{files, lanemark, queuedir};
 use crate::queue::git::Ran;
 use crate::queue::pair::{md_of, pairs_in, read_item, rel_of};
@@ -254,7 +254,7 @@ impl Real {
     /// One part of this program (`prw-dev run <words>`), a process of its own in this tools folder. A session it starts is no
     /// runner: the `QUEUE_BY` this command set for its own queue moves does not reach it
     pub(crate) fn own_part(&self, words: &[&str]) -> Command {
-        let mut part = part(&self.q.tools);
+        let mut part = Program::part(&self.q.tools);
         part.args(words);
         if runner_named() {
             part.env_remove("QUEUE_BY");
@@ -311,7 +311,7 @@ impl Real {
 /// The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep main's
 /// (runner/changelog.attributes; the drivers are the program's own parts, cmds/mergedrivers.rs)
 pub fn drivers(tools: &Path) -> Vec<String> {
-    let (t, run) = (tools.display(), run_line(tools));
+    let (t, run) = (tools.display(), Program::run_line(tools));
     let pairs = [
         format!("core.attributesFile={t}/runner/changelog.attributes"),
         format!("merge.changelog.driver={run} changelog-merge %O %A %B"),

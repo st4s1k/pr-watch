@@ -5,7 +5,7 @@ use super::doctor::{doctor, one_more, Cure};
 use super::lanes::Lane;
 use super::look::{ended, life_of, procs_of, release_in, said, stop_in, stuck_in, Look};
 use super::{look_at, mark, see_now, seen, WatchWorld};
-use crate::bundle::run_line;
+use crate::program::Program;
 use crate::control::holds::OFF_WHY;
 use crate::control::builder::of_tmux;
 use crate::control::runners::{key_of, TESTS};
@@ -85,7 +85,7 @@ pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
     let busy = w.has(CUT);
     if !busy {
         // the doctor's own commit is pushed first (a push releases nothing), then the cut again: never a cut without it
-        let run = format!("LANE={} {}", env_of(l), run_line(Path::new(&w.tools())));
+        let run = format!("LANE={} {}", env_of(l), Program::run_line(Path::new(&w.tools())));
         let again = format!("{run} release again");
         w.start(CUT, &if sha.is_empty() { again } else { format!("{run} push {sha} && {again}") });
     }

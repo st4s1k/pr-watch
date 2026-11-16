@@ -5,7 +5,7 @@ use crate::icons::Icon;
 use crate::theme::{
     regular, semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL, TEXT, TEXT2, TEXT3,
 };
-use crate::widths::width;
+use crate::widths::Widths;
 use eframe::egui::{
     self, text::{LayoutJob, TextWrapping}, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Rect, Response, RichText, Sense, Ui,
     WidgetInfo,
@@ -175,12 +175,12 @@ const AIR: f32 = 3.0; // between the cut head's … and the end that stays
 pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response, bool) {
     let label = |w: &str| Label::new(RichText::new(w).font(font.clone()).color(colour));
     let room = ui.available_width();
-    let fits = width(ui.ctx(), words, font.clone()) <= room;
+    let fits = Widths::text(ui.ctx(), words, font.clone()) <= room;
     let Some(at) = time_tail(words).filter(|_| !fits) else {
         return (ui.add(label(words).truncate()), !fits);
     };
     let (head, tail) = words.split_at(at);
-    let left = room - width(ui.ctx(), tail, font.clone()) - AIR;
+    let left = room - Widths::text(ui.ctx(), tail, font.clone()) - AIR;
     if left < 0.0 {
         return (ui.add(label(words).truncate()), true); // not even the end fits: cut as any text
     }
@@ -189,7 +189,7 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
     let res = ui
         .allocate_ui_with_layout(vec2(room, high), layout, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            if left >= width(ui.ctx(), "…", font.clone()) {
+            if left >= Widths::text(ui.ctx(), "…", font.clone()) {
                 ui.allocate_ui_with_layout(vec2(left, high), layout, |ui| {
                     ui.add(label(head).truncate().show_tooltip_when_elided(false))
                 });

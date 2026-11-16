@@ -124,7 +124,7 @@ pub fn row_action(
         "" => {}
         tip => res = res.on_hover_text(tip),
     }
-    crate::rowmenu::own_tip(&res); // the row's tip stays away while this has its own text
+    crate::rowmenu::RowMenu::own_tip(&res); // the row's tip stays away while this has its own text
     let pressed = res.clicked();
     if pressed {
         b.press(what.trim_end(), cmd);

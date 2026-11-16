@@ -3,7 +3,7 @@
 // for that lane, the test rule, the item. Word for word as node said them. The test rule is written once: WORK.md's
 // "### Tests" section, read from the base commit (the maintainer, 2026-10-27: "no, drop the old switch, queue it").
 
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 
 /// What a build prompt says about cargo, for every lane that builds Rust: the feature, bug and Refactor runners
 pub const CARGO_NOTE: &str = " Use cargo by its path, `$HOME/.cargo/bin/cargo`, never through PATH. Before READY, at the build folder root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo nextest run <each test you wrote, by name>` must pass, never the whole suite (the runner's check runs it, one at a time on this Mac); the runner checks the same before it ships. Windows and Linux run once a day on main's head (board-window/src/cmds/systemsday.rs), never before a ship; if you must test on Linux, only through `prw-dev run linux-test <your build folder>` (one named container, always removed), never your own `docker run`. Your push is released at once (the maintainer, 2026-11-06): when it changes what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.";

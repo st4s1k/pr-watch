@@ -3,7 +3,7 @@
 // commit, the part's words). The one drawer of the list; the reads are in reader/partsrow.rs.
 use crate::cards::{part, Head};
 use crate::controls::web_link;
-use crate::links::commit;
+use crate::links::Links;
 use crate::reader::parts::{PartLine, PartMark};
 use crate::reader::partsrow::PartsRow;
 use crate::tables::{self, col, table, Cell, Row, Table};
@@ -41,7 +41,7 @@ impl PartsList<'_> {
                     cells: vec![l.n.to_string(), when(l, &self.row.since), l.commit.clone(), l.words.clone()],
                     title: format!("part {}", l.n), // one title for each row: a press opens that row only
                     mark: Some(if l.mark == PartMark::Hand && self.row.since.is_empty() { PartMark::ToCome } else { l.mark }), // no build in hand: no spinner
-                    url: commit(self.web, &l.commit).unwrap_or_default(),
+                    url: Links::commit(self.web, &l.commit).unwrap_or_default(),
                     fixed: self.in_row,
                     ..Row::default()
                 }
@@ -65,7 +65,7 @@ impl PartsList<'_> {
         let rest = |ui: &mut Ui| {
             said(ui, &before);
             if let Some((_, sha)) = &p.last_push {
-                match commit(self.web, sha) {
+                match Links::commit(self.web, sha) {
                     Some(url) => web_link(ui, sha, &url),
                     None => said(ui, sha),
                 }
@@ -99,5 +99,5 @@ pub fn parts(ui: &mut Ui, b: &mut Board, p: &PartsRow, web: &str) {
 pub fn in_row(ui: &mut Ui, b: &mut Board, p: &PartsRow) {
     let web = b.web.clone();
     let ctx = ui.ctx().clone();
-    crate::rowmenu::inside(&ctx, || PartsList { row: p, web: &web, in_row: true }.show(ui, b)); // its rows are no new row of the table
+    crate::rowmenu::RowMenu::inside(&ctx, || PartsList { row: p, web: &web, in_row: true }.show(ui, b)); // its rows are no new row of the table
 }

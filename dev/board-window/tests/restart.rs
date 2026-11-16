@@ -2,7 +2,7 @@
 // program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
 // over. No window opens.
 use prw_dev::restart::{due, handed, let_go, rebuild, Restart};
-use prw_dev::stamp::older;
+use prw_dev::stamp::Stamp;
 use eframe::egui::{pos2, vec2};
 use std::path::Path;
 use std::process::Command;
@@ -36,19 +36,19 @@ fn the_built_commit_is_older_only_when_main_has_newer_program_code() {
     std::fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
     let a = commit(&dir, "src/a.rs", "a");
-    assert!(!older(&dir, Some(&a)), "main's newest is the built one");
+    assert!(!Stamp::older(&dir, Some(&a)), "main's newest is the built one");
     let b = commit(&dir, "src/a.rs", "b");
-    assert!(older(&dir, Some(&a)), "main has newer program code");
-    assert!(!older(&dir, Some(&b)));
+    assert!(Stamp::older(&dir, Some(&a)), "main has newer program code");
+    assert!(!Stamp::older(&dir, Some(&b)));
     commit(&dir, "tests/x.rs", "x");
-    assert!(!older(&dir, Some(&b)), "a commit that only changes tests offers no restart");
-    assert!(older(&dir, Some(&a)));
+    assert!(!Stamp::older(&dir, Some(&b)), "a commit that only changes tests offers no restart");
+    assert!(Stamp::older(&dir, Some(&a)));
     git(&dir, &["checkout", "-q", "-b", "side", &b]);
     let d = commit(&dir, "src/a.rs", "d");
     git(&dir, &["checkout", "-q", "main"]);
-    assert!(!older(&dir, Some(&d)), "a commit off main is not older");
-    assert!(!older(&dir, None), "no stamp, no button");
-    assert!(!older(&dir, Some(&"0".repeat(40))), "a commit git cannot place, no button");
+    assert!(!Stamp::older(&dir, Some(&d)), "a commit off main is not older");
+    assert!(!Stamp::older(&dir, None), "no stamp, no button");
+    assert!(!Stamp::older(&dir, Some(&"0".repeat(40))), "a commit git cannot place, no button");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -63,9 +63,9 @@ fn a_built_commit_rebased_off_main_is_older() {
     git(&dir, &["checkout", "-q", "-B", "main", &a]);
     commit(&dir, "src/c.rs", "c");
     git(&dir, &["cherry-pick", &built]);
-    assert!(older(&dir, Some(&built)), "a rebased-away build offered no restart");
+    assert!(Stamp::older(&dir, Some(&built)), "a rebased-away build offered no restart");
     commit(&dir, "src/a.rs", "again");
-    assert!(older(&dir, Some(&built)));
+    assert!(Stamp::older(&dir, Some(&built)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -137,7 +137,7 @@ fn a_commit_of_only_dev_commands_offers_no_restart() {
         "dev/runner/ts/tests/setup.test.mjs",
         "dev/setup.sh",
     ]);
-    assert!(!older(&krate, Some(&built)), "a topics-only commit offered a restart");
+    assert!(!Stamp::older(&krate, Some(&built)), "a topics-only commit offered a restart");
     // each other command-only file: the guard and its hooks, away, a moved command, the groom check
     for file in [
         "src/guard.rs", "src/away.rs", "src/held.rs", "src/openquestion.rs", "src/settledue.rs", "src/settle.rs",
@@ -146,7 +146,7 @@ fn a_commit_of_only_dev_commands_offers_no_restart() {
         "src/cmds/groomcheck/checks.rs", "src/cmds/devsetup/mod.rs",
     ] {
         commit_all(&dir, &[&format!("{CRATE}/{file}")]);
-        assert!(!older(&krate, Some(&built)), "{file} offered a restart");
+        assert!(!Stamp::older(&krate, Some(&built)), "{file} offered a restart");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -161,7 +161,7 @@ fn a_commit_of_window_code_still_offers_a_restart() {
         "src/cmds/restart.rs", "src/stamp.rs", "src/main.rs", "assets/a.png", "fixtures/a.json", "Cargo.toml", "Cargo.lock",
     ] {
         commit_all(&dir, &[&format!("{CRATE}/{file}")]);
-        assert!(older(&krate, Some(&built)), "{file} offered no restart");
+        assert!(Stamp::older(&krate, Some(&built)), "{file} offered no restart");
         built = git(&dir, &["rev-parse", "HEAD"]);
     }
     let _ = std::fs::remove_dir_all(&dir);

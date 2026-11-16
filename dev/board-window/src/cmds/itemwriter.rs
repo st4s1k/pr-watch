@@ -8,7 +8,7 @@
 //
 // No Confirmed words: refused. No size: M. Model and effort: `prw-dev run settings <lane> --stage plan --size <size>`.
 use super::told::{failed, print, said, Told};
-use crate::bundle::run_line;
+use crate::program::Program;
 use crate::control::{RealTmux, Tmux};
 use crate::session::cmd::start;
 use crate::session::{settings_of, settingsline, Opts};
@@ -96,7 +96,7 @@ Steps. 1. Read the last lines of {t}/state/queue.log for the lane. Grep {t}/queu
 4. Run `{run} queue-add item-{id} {t}/sessions/item-{id}.item --lane {lane}`, then `{run} overlap <id>`. \
 5. Print the id, the lane and the place in the queue. If queue-add ends with \"Fold proposed\", print that word for word with its command and do not run the fold. \
 Write no file under {t}/queue/ yourself. End with exactly one last line: READY <id> <lane> <place>, or FAILED <why>.",
-        lane = r.lane, size = r.size, words = r.words, confirmed = r.confirmed, id = id_of(&r.words), run = run_line(tools)
+        lane = r.lane, size = r.size, words = r.words, confirmed = r.confirmed, id = id_of(&r.words), run = Program::run_line(tools)
     )
 }
 
@@ -133,7 +133,7 @@ pub fn item_on(tools: &Path, tmux: &dyn Tmux, args: &[String], poll: Duration) -
     if let Err(why) = wrote {
         return failed(1, format!("item: {why}"));
     }
-    tmux.start(&name, &format!("{} item run {id}", run_line(tools)));
+    tmux.start(&name, &format!("{} item run {id}", Program::run_line(tools)));
     while tmux.has(&name) {
         sleep(poll);
     }

@@ -12,7 +12,7 @@
 use super::diff::Added;
 use crate::Error;
 use super::Ran;
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use crate::pictures::realwords::{said, Shown};
 use crate::reader::log::split_lines;
 use regex::Regex;

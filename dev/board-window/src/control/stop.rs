@@ -15,7 +15,7 @@ use crate::reader::doctors::{LANES, RUNNERS};
 use crate::ship::Lane;
 use super::start::STOPPED;
 use super::{lines, refused, stops_now, World};
-use crate::bundle::run_line;
+use crate::program::Program;
 use crate::cmds::files;
 use crate::cmds::told::Told;
 use jiff::Zoned;
@@ -104,7 +104,7 @@ pub(crate) fn stop_all(w: &World, how: &str) -> Told {
         say(w, "Stop pressed (after the current items): each loop finishes its item, then everything ends");
     }
     if !w.tmux.has(STOP) {
-        w.tmux.start(STOP, &format!("LANE= {} stop-wait", run_line(&w.tools)));
+        w.tmux.start(STOP, &format!("LANE= {} stop-wait", Program::run_line(&w.tools)));
     }
     let way = if how == "now" { "now" } else { "after the current items" };
     lines(&[format!("stopping {way} (state/STOPPED)")])

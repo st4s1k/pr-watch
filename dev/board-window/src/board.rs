@@ -8,6 +8,7 @@ use crate::lane::Lanes;
 use crate::reader::suitelog::{self, SuiteLog};
 use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
 use crate::sessionview::{self, Target};
+use crate::tablesort::Sorts;
 use crate::{
     cards, chart, checklog, confirm, header, hold, jobs, live, notes, now, parts, pin, read,
     restart, runners, seen, side, theme, topics, usage, whatsnew, Error,
@@ -27,7 +28,7 @@ pub struct Board {
     pub read: Arc<Value>,
     pub folded: HashSet<String>,
     pub touched: HashMap<String, bool>, // the parts you folded or opened, and whether each is folded now (kept)
-    pub sorts: HashMap<String, (usize, bool)>, // a table's column and whether it goes up
+    pub sorts: Sorts, // each table's column and whether it goes up
     pub rows: HashMap<String, usize>,
     pub pages: HashMap<String, usize>, // a cut table's first row shown (pages.rs, wheel.rs)
     pub selected: Option<String>, // the one table that takes the wheel, and shows a border (wheel.rs)
@@ -118,7 +119,7 @@ impl Board {
             read: Arc::new(read),
             folded: FOLDED.iter().map(|k| k.to_string()).collect(),
             touched: HashMap::new(),
-            sorts: HashMap::new(),
+            sorts: Sorts::default(),
             rows: HashMap::new(),
             pages: HashMap::new(),
             selected: None,

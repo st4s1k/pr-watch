@@ -7,7 +7,7 @@
 use super::daily::paused;
 use super::lanes::Lane;
 use super::WatchWorld;
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
 use crate::session::ends::{no_reset, LIMIT_WAIT};
 

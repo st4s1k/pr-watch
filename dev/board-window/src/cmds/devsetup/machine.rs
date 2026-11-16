@@ -2,7 +2,7 @@
 // maintainer's: a sudo asks for a password and the login opens a browser (README.md, "SonarQube").
 use super::{executable, git, home, output, quiet, Setup};
 use crate::cmds::sonar::{Real, Up};
-use crate::node::on_path;
+use crate::which::Which;
 use regex::Regex;
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -14,7 +14,7 @@ const SWEEP: &str = "0.8.0"; // the pinned cargo-sweep (target-sweep), built by 
 pub fn rust(s: &mut Setup) {
     println!("Rust");
     let from_env = std::env::var_os("CARGO").map(std::path::PathBuf::from);
-    let cargo = from_env.or_else(|| on_path("cargo")).unwrap_or_else(|| home().join(".cargo/bin/cargo"));
+    let cargo = from_env.or_else(|| Which::on_path("cargo")).unwrap_or_else(|| home().join(".cargo/bin/cargo"));
     if !executable(&cargo) {
         s.say("cargo: none"); // rustup comes first by hand: no program is built without cargo
         s.need("install rustup (README.md, \"Continue on another Mac\"), then prw-dev run setup rust");
@@ -74,7 +74,7 @@ pub fn sonar(s: &mut Setup) {
         s.say("host.docker.internal: not in /etc/hosts");
         s.need("echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts");
     }
-    if on_path("docker").is_none() {
+    if Which::on_path("docker").is_none() {
         s.say("Docker: not installed");
         s.need("install Docker Desktop, then prw-dev run setup sonar");
         return;
@@ -105,7 +105,7 @@ pub fn check(s: &mut Setup) {
     let host = host_of(&git(&s.repo, &["remote", "get-url", "origin"]).unwrap_or_default());
     if host.is_empty() {
         s.say("gh: no origin to log in to");
-    } else if on_path("gh").is_none() {
+    } else if Which::on_path("gh").is_none() {
         s.say("gh: not installed");
         s.need("brew install gh");
     } else if quiet(Command::new("gh").args(["auth", "status", "--hostname", &host])) {
@@ -115,7 +115,7 @@ pub fn check(s: &mut Setup) {
         s.need(format!("gh auth login --hostname {host}"));
     }
     let logged_in = Regex::new(r#""loggedIn": *true"#).expect("a pattern");
-    if on_path("claude").is_none() {
+    if Which::on_path("claude").is_none() {
         s.say("Claude Code: not installed");
         s.need("curl -fsSL https://claude.ai/install.sh | bash");
     } else if output(Command::new("claude").args(["auth", "status"])).is_some_and(|text| logged_in.is_match(&text)) {

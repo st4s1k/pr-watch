@@ -56,7 +56,7 @@ impl Calls {
     /// (`prw-dev run usage --figures` and `--series`: no bash, no node)
     pub fn of(tools: &Path) -> Calls {
         let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect();
-        let prw_dev = crate::bundle::program_of(tools).display().to_string();
+        let prw_dev = crate::program::Program::of(tools).display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         let agy = agy::agy_program();

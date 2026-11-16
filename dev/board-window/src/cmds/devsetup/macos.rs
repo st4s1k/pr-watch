@@ -2,7 +2,7 @@
 // Tools; the maintainer, 2026-11-02: Rust ships waited an hour, a listed Ghostty started a new program in 0.13 s.
 // PRW_FIRST_START_MS stands in for the timing (the tests); the wait stops at 5 s. Never fails setup.
 use super::{quiet, Setup};
-use crate::node::on_path;
+use crate::which::Which;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -51,7 +51,7 @@ pub fn macos(s: &mut Setup) {
     let ms = match from_env("PRW_FIRST_START_MS") {
         Some(ms) => ms,
         None => {
-            if on_path("cc").is_none() {
+            if Which::on_path("cc").is_none() {
                 s.say("no compiler: not timed");
                 return;
             }
@@ -77,7 +77,7 @@ fn tmux(s: &Setup) {
     let ms = match from_env("PRW_FIRST_START_TMUX_MS") {
         Some(ms) => ms,
         None => {
-            if on_path("cc").is_none() || !quiet(Command::new("tmux").arg("has-session")) {
+            if Which::on_path("cc").is_none() || !quiet(Command::new("tmux").arg("has-session")) {
                 return;
             }
             let Some(ms) = with_new_program(|program| {

@@ -11,7 +11,7 @@ use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
 use crate::steps::{self, Step, Tone};
-use crate::wheel::{keep, select};
+use crate::wheel::Wheel;
 use crate::theme::{ACCENT, GREEN, LINE, RED, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::accesskit::Role;
@@ -265,8 +265,8 @@ impl View {
                     let selected = b.selected.as_deref() == Some(KEY);
                     (moved, steps) = view.show(ui, high, selected);
                     if let Some(area) = steps {
-                        if select(ui, b, KEY, area) {
-                            keep(ui, area); // the steps took what they could; the board gets no rest
+                        if Wheel::select(ui, b, KEY, area) {
+                            Wheel::keep(ui, area); // the steps took what they could; the board gets no rest
                         }
                     }
                 }

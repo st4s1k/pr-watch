@@ -18,7 +18,7 @@ use crate::sessionview::{Target, View};
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::tips::tip;
-use crate::widths::width;
+use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
@@ -40,8 +40,8 @@ pub fn card(ui: &mut Ui, b: &mut Board) {
 }
 
 fn col_width(ctx: &egui::Context, head: &str, cells: impl Iterator<Item = String>, extra: f32) -> f32 {
-    let h = width(ctx, head, regular(BODY));
-    cells.map(|c| width(ctx, &c, regular(BODY)) + extra).fold(h, f32::max) + 2.0
+    let h = Widths::text(ctx, head, regular(BODY));
+    cells.map(|c| Widths::text(ctx, &c, regular(BODY)) + extra).fold(h, f32::max) + 2.0
 }
 
 /// What Run now does on a job's row: its command, or why it cannot act. Groom and the docs sweep start by hand (not while
@@ -100,7 +100,7 @@ fn table(ui: &mut Ui, b: &mut Board) {
     let ctx = ui.ctx();
     let job_w = col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
     let state_w = col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
-    let last_min = width(ctx, "Last run", regular(BODY)) + 2.0;
+    let last_min = Widths::text(ctx, "Last run", regular(BODY)) + 2.0;
     let share_w = col_width(ctx, "Share of the week", rows.iter().map(|(_, s)| s.words.clone()), 4.0);
     let room = ui.available_width();
     let next_w = col_width(

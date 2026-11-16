@@ -2,7 +2,7 @@
 // keepworking.ts): the workflows note, what a cut-off session reads when it goes on, the screen rule and its guard, and the
 // paragraphs a build or fix on a model that stops early ends with, and a prompt's folders filled in.
 use super::Settings;
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use std::path::Path;
 
 /// The words a build prompt gets when the dev board turned workflows on for this lane

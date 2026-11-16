@@ -48,6 +48,7 @@ Suggest /clear when a session grows big, after saving the open topic to `dev/top
 - Restart the dev watch with Bash `run_in_background`, never `& disown` (2026-11-07).
 - A check on the live page masks its key in every printed line, the key rides in its links (2026-11-05).
 - `tail -F | grep -m1` never ends.
+- A word that starts with `=` (`echo ===`, `echo ==HEAD`, unquoted) is a command lookup in zsh and stops the call. Quote it or use `--- name` (2026-11-17, twice in one cleanup).
 - Edit DECISIONS.md with Edit, never `perl -0pi` or `sed` over many lines. A perl replace joined two lines, and only the diff caught it (2026-11-10).
 - The terminal is gvmux, which has Ghostty inside it. There is no separate Ghostty app. `gvmux +new-tab` opens no tab and starts a stray app copy that hangs, and `gvmux --help` opens the app (2026-11-10).
 - Why the tabs are temporary: Claude Code's model list has no Fable 5.2, so a Fable 5.2 session must be started by hand (`claude --model claude-fable-5-2`). The maintainer opened 5 reusable tabs to bridge that. They go once this chat can start Fable 5.2 agents itself. When the model list or the Agent tool gains Fable 5.2, say so and propose dropping the tabs (the maintainer, 2026-11-10 17:38, "I created those reusable 5 workers until you can spawn fable 5.2 agents yourself").

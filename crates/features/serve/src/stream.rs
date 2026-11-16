@@ -9,12 +9,15 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::stream::{self, Stream};
 use tokio::sync::{broadcast, watch};
 
+use prw_core::clock;
+
 use crate::app::Shared;
 use crate::appwatch::AppHold;
 use crate::dataversion::DataVersion;
 use crate::slices::Sent;
 
-const LOOK: Duration = Duration::from_millis(500);
+/// How often the db is looked at, in the clock's seconds: a slowed clock (`PRW_TIME_SCALE`) slows the look too.
+const LOOK: f64 = 0.5;
 const BEAT: Duration = Duration::from_secs(15);
 const RETRY: Duration = Duration::from_secs(3);
 
@@ -45,7 +48,7 @@ impl Events {
         loop {
             tokio::select! {
                 _ = stop.changed() => return,
-                _ = tokio::time::sleep(LOOK) => {}
+                _ = tokio::time::sleep(clock::real(LOOK)) => {}
             }
             let now = db.now();
             if now != seen {

@@ -15,7 +15,7 @@ use super::{fill_prompt, guard_settings, mcp_without, settings_of, settingsline,
 use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
-use crate::control::{builder, holds, id_of, start::STOPPED};
+use crate::control::{builder::LaneBuilder, holds::{Holds, ALL}, id_of, start::STOPPED};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::progress::lines::hm;
 use crate::reader::agy::AgyCatalog;
@@ -73,7 +73,7 @@ fn bin(name: &str) -> PathBuf {
 /// The runner's tmux session, by its lane ("" for a lane that is no runner's)
 fn tmux_named(lane: &Lane) -> String {
     let state = if lane.env.is_empty() { "queue" } else { lane.env.as_str() };
-    LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| builder::tmux(l.4, lane.builder))
+    LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
 }
 
 /// The key of the API credit from the keychain, "" when it gave none
@@ -207,8 +207,8 @@ impl World for Real {
 
     /// The top Pause or the lane's own, read as they are: a Stop on top never hides one
     fn paused(&mut self) -> bool {
-        let paused = holds::read(&self.state()).paused;
-        paused.contains_key(holds::ALL) || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
+        let paused = Holds::read(&self.state()).paused;
+        paused.contains_key(ALL) || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
     }
 
     fn came(&mut self, stop: &str) -> bool {
@@ -218,13 +218,13 @@ impl World for Real {
             STOPPED => state.join(STOPPED).is_file(),
             // this runner's own restart: each builder ends at its own mark, though the other cleared the shared stop
             _ if !self.tmux.is_empty() && state.join(format!(".restart-{}", self.tmux)).is_file() => true,
-            lane => holds::held(&holds::read(&state), state.join(STOPPED).exists(), lane).held == "stopped",
+            lane => Holds::read(&state).held(state.join(STOPPED).exists(), lane).held == "stopped",
         }
     }
 
     fn waiting(&mut self, why: &str) {
         if !self.pauses.is_empty() {
-            holds::set_wait(&self.state(), &id_of(&self.pauses), why); // a loop has no lane
+            Holds::set_wait(&self.state(), &id_of(&self.pauses), why); // a loop has no lane
         }
     }
 

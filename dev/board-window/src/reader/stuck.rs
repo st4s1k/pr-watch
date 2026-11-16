@@ -3,7 +3,7 @@
 // lane out of the watchdog's doctors (red only while it is down: doctors.rs). Red first, then amber. The watchdog off is no row
 // here: Status's Watchdog row says it, so it is counted once. It was stuck() in devboard/hooks/reader/stuck.ts and failing() in
 // lanes.ts.
-use crate::control::builder;
+use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::donegit::git;
 use super::doctors::MOST;
@@ -80,9 +80,9 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
         .runners
         .iter()
         .filter_map(|(key, _)| {
-            let (lane, n) = builder::of_key(key)?;
+            let LaneBuilder { row: lane, n } = LaneBuilder::of_key(key)?;
             let (_, name, noun) = WAITING.iter().chain([&FEATURE]).find(|w| w.0 == lane.1)?;
-            Some((*key, builder::name(name, n), lane.1, *noun))
+            Some((*key, LaneBuilder::name(name, n), lane.1, *noun))
         })
         .collect();
     let lanes = WAITING.iter().map(|(key, name, noun)| (*key, name.to_string(), *key, *noun)).chain(builders);

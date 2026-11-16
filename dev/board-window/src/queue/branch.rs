@@ -49,6 +49,26 @@ impl Branch {
         ran.ok()
     }
 
+    /// What <dir> has uncommitted goes on a new branch stopped/<name>-<time> made at its HEAD, its commit's message opening with
+    /// <why>; the folder is left clean for the next build. None: no folder, or nothing to keep
+    pub fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
+        if !dir.is_dir() {
+            return None;
+        }
+        let git = |args: &[&str]| self.run(dir, args, "");
+        git(&["rebase", "--abort"]); // a rebase settled halfway: its commit stays as it was
+        if git(&["status", "--porcelain"]).stdout.trim().is_empty() {
+            return None;
+        }
+        let branch = format!("stopped/{name}-{}", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
+        let message = format!("{why}: what the session left uncommitted");
+        let ok = git(&["add", "-A"]).ok() // first: it settles an unmerged path as it is, markers included
+            && git(&["checkout", "-q", "-b", &branch]).ok()
+            && git(&["commit", "-q", "--no-verify", "-m", &message]).ok();
+        git(&["checkout", "-q", "--detach"]);
+        Some((branch, ok))
+    }
+
     /// `git -C <folder> <args>` with `input` on its stdin; killed (one queue.log line) after the timeout
     pub(crate) fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {
         self.run_env(folder, args, input, &[])

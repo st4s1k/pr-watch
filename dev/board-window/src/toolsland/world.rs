@@ -401,7 +401,7 @@ impl LandWorld for Real {
     }
 
     fn restart(&mut self) -> String {
-        let (_, said, errors) = control::main(&self.ship.q.tools, &["restart".to_string()], false);
+        let (_, said, errors) = control::World::main(&self.ship.q.tools, &["restart".to_string()], false);
         self.errors(&errors);
         said.trim().to_string()
     }

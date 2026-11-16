@@ -4,7 +4,7 @@
 // runner/ts/trouble.ts; tests/watchstuck.rs.
 use super::lanes::{lines_of, Lane};
 use crate::program::PROGRAM;
-use crate::control::builder::of_tmux;
+use crate::control::builder::LaneBuilder;
 use crate::reader::hang::{self, Note, Step};
 use crate::reader::jobs::{suite_minutes, walk};
 use crate::reader::lanes::{stamp_at, text};
@@ -84,7 +84,7 @@ fn last_step(steps: &str, now: Timestamp) -> Option<Timestamp> {
 pub fn look_of<'a>(l: &Lane, s: &'a Seen, steps_of: &mut dyn FnMut(&str) -> String, mtime_of: &mut dyn FnMut(&str) -> Option<i64>) -> Look<'a> {
     let tree_of = |o: &Lane| procs::trees_in(&s.table, &s.panes, &[o.tmux]).remove(0);
     let tree = tree_of(l);
-    let mut names: Vec<&str> = s.panes.iter().map(|(name, _)| name.as_str()).filter(|name| *name != l.tmux && of_tmux(name).is_some_and(|(row, _)| row.0 != "tools")).collect();
+    let mut names: Vec<&str> = s.panes.iter().map(|(name, _)| name.as_str()).filter(|name| *name != l.tmux && LaneBuilder::of_tmux(name).is_some_and(|b| b.row.0 != "tools")).collect();
     names.sort();
     names.dedup();
     let others = procs::trees_in(&s.table, &s.panes, &names); // every other runner's, builders too

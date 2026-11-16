@@ -1,6 +1,6 @@
 // What the cards say, picked from the read (reader/, made by the window itself; /progress prints it too, progress/): a lane
 // gathered from its parts, and the small getters every card uses.
-use crate::control::builder;
+use crate::control::builder::LaneBuilder;
 use crate::reader::done::LaneDone;
 use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
@@ -227,9 +227,9 @@ pub fn lanes(r: &Value) -> Vec<Lane> {
 
 /// The builders 2..n of the lane `key` (its title and name given), by number: not lanes of their own, each In flight is a part of the lane's card
 pub fn builders(r: &Value, key: &str, title: &str, name: &str) -> Vec<Lane> {
-    let mut found: Vec<(u32, &str)> = r["runners"].as_object().into_iter().flatten().filter_map(|(k, _)| builder::of_key(k).filter(|(row, _)| row.1 == key).map(|(_, n)| (n, k.as_str()))).collect();
+    let mut found: Vec<(u32, &str)> = r["runners"].as_object().into_iter().flatten().filter_map(|(k, _)| LaneBuilder::of_key(k).filter(|b| b.row.1 == key).map(|b| (b.n, k.as_str()))).collect();
     found.sort_unstable();
-    found.into_iter().map(|(n, k)| lane_of(r, builder::kept(k.to_string()), builder::kept(format!("{title} {n}")), builder::kept(format!("{name} {n}")))).collect()
+    found.into_iter().map(|(n, k)| lane_of(r, LaneBuilder::kept(k.to_string()), LaneBuilder::kept(format!("{title} {n}")), LaneBuilder::kept(format!("{name} {n}")))).collect()
 }
 
 /// What is stuck (reader/stuck.rs): none before it is made, and rows that are odd say so

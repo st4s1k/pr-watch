@@ -201,7 +201,7 @@ parks and the queue goes on. A release waits for the full suite.
 - Held (2026-10-27, the maintainer: "one writer keeps it all, one reader answers held, by whom, why"): a runner is
   paused (by you, stops now, goes on at Resume), stopped (by you after its item, or by a rule: a restart on new code)
   or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop
-  switched off). They live in `state/holds.json`, written under one lock by `set_hold` in
+  switched off). They live in `state/holds.json`, written under one lock by `Holds::set` in
   `board-window/src/control/holds.rs`; `held` in the same file answers "held, by whom, why" for the runners, the watchdog and the board;
   `prw-dev run status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
@@ -475,7 +475,7 @@ pass, any process with no parent under the work folders (never tmux or `prw-dev`
 ## Health, the dev board and the session
 
 - `prw-dev run health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
-  I healthy?" itself, six rules (the sixth: log cleanup ran today or yesterday), each a function and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
+  I healthy?" itself, six rules (the sixth: log cleanup ran today or yesterday), each a method of `Facts` and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
 - `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board`) ends "by you, on the board" or "by
   Claude, from the command line".
 - `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps

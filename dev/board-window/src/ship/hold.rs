@@ -5,7 +5,7 @@
 // under way finishes, then the stop ends everything (control/stop.rs). The folder and its two files are real; the rest of the
 // world comes in as a `LockWorld`.
 use super::lane::Lane;
-use crate::control::stops_now;
+use crate::control::stop::StopAll;
 use crate::progress::lines::hm;
 use std::fs;
 use std::path::Path;
@@ -68,10 +68,10 @@ impl LockWorld<'_> {
     pub fn hold(&self, lock: &Path, pid: &str, step: &Step) {
         let mut told = String::new(); // the holder said last
         loop {
-            if !stops_now(&(self.stopped)()) && fs::create_dir(lock).is_ok() {
+            if !StopAll::stops_now(&(self.stopped)()) && fs::create_dir(lock).is_ok() {
                 Self::put(lock, "for", &Self::note_of(step.who, step.what)); // before the pid: one that sees the pid finds the note too
                 Self::put(lock, "pid", pid);
-                if !stops_now(&(self.stopped)()) {
+                if !StopAll::stops_now(&(self.stopped)()) {
                     return;
                 }
                 let _ = fs::remove_dir_all(lock); // Stop now came this moment: let go again

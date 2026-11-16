@@ -3,7 +3,7 @@
 // the hold files and what it builds and ships. It was laneRunner() in devboard/hooks/reader/building.ts, the feature
 // runner's block in progress.ts and runner() in tools.ts. A runner whose
 // state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
-use crate::control::builder::{self, kept};
+use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::building::{self, Building};
 use super::holds::Holds;
@@ -77,16 +77,16 @@ const ROWS: [Row; 5] = [
 ];
 
 /// The five runners, then one row per builder 2 or more (its lane's, by its key, its tmux and its stop)
-fn rows(builders: &[(&'static builder::LaneRow, u32)]) -> Vec<Row> {
+fn rows(builders: &[LaneBuilder]) -> Vec<Row> {
     let mut all: Vec<Row> = ROWS.into();
-    all.extend(builders.iter().map(|(lane, n)| Row {
-        key: builder::key(lane, *n),
-        tmux: kept(builder::tmux(lane.4, *n)),
+    all.extend(builders.iter().map(|b| Row {
+        key: b.key(),
+        tmux: LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)),
         alive: r"prw-dev run loop",
         idle: None,
-        empty: ROWS.iter().find(|r| r.stop == lane.1).map_or("", |r| r.empty),
-        n: *n,
-        stop: lane.1,
+        empty: ROWS.iter().find(|r| r.stop == b.row.1).map_or("", |r| r.empty),
+        n: b.n,
+        stop: b.row.1,
     }));
     all
 }
@@ -96,7 +96,7 @@ pub(crate) fn tmux_of(key: &str) -> Option<&'static str> {
     if let Some(r) = ROWS.iter().find(|r| r.key == key) {
         return Some(r.tmux);
     }
-    builder::of_key(key).map(|(lane, n)| kept(builder::tmux(lane.4, n)))
+    LaneBuilder::of_key(key).map(|b| LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)))
 }
 
 /// The processes under each runner's tmux session, one for each of the read keys `keys`
@@ -219,7 +219,7 @@ pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)]
 pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs, log_there: bool) -> Vec<(&'static str, Result<Runner, Error>)> {
     let state = tools.join("state");
     let sessions = kept.read(&state.join("sessions.json")).unwrap_or_default();
-    let rows = rows(&builder::present(&sessions, with.panes));
+    let rows = rows(&LaneBuilder::present(&sessions, with.panes));
     let failed = |why: Error| rows.iter().map(|r| (r.key, Err(why.again()))).collect();
     let table = match with.table {
         Ok(t) => t,

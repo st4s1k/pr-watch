@@ -11,7 +11,7 @@ use crate::error::IoAt;
 use crate::Error;
 use crate::cmds::livestream::py_json;
 use crate::cmds::{files, healthcheck, queueadd};
-use crate::control::holds::{self, ALL};
+use crate::control::holds::{Holds, ALL};
 use crate::loops::cmd as loops;
 use crate::reader::holds::pause_id;
 use crate::session::world::{tell_dev, Flags};
@@ -177,7 +177,7 @@ impl ErrorsWorld for Real {
 
     /// The top Pause or the triage's own: the loop is no runner, so no runner's own Pause holds it
     fn paused(&mut self) -> bool {
-        held_by_you(&holds::read(&self.ship.q.tools.join("state")).paused)
+        held_by_you(&Holds::read(&self.ship.q.tools.join("state")).paused)
     }
 
     fn nap(&mut self, seconds: u64) {

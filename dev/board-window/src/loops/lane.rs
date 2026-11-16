@@ -8,8 +8,8 @@ use super::pass::PassWorld;
 use super::tools::Pick;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
-use crate::control::holds::{self, Kind};
-use crate::control::originlock::{self, Origin};
+use crate::control::holds::{Holds, Kind};
+use crate::control::originlock::Origin;
 use crate::queue::vip::Vip;
 use crate::reader::doctors::LANES;
 use crate::reader::items::{self, Item};
@@ -166,7 +166,7 @@ impl Pass {
     }
 
     pub fn unstop(&mut self) {
-        holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
+        Holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
     }
 
     /// The gate's ask (gate.rs: the build's cost, the other runners' claims, then `usage --gate`), in this process
@@ -190,7 +190,7 @@ impl Pass {
     }
 
     pub fn lock(&mut self) -> String {
-        originlock::take(&Origin::real(&self.waits.ship.q.tools))
+        Origin::real(&self.waits.ship.q.tools).take()
     }
 
     fn idle_mark(&self) -> std::path::PathBuf {
@@ -211,7 +211,7 @@ impl Pass {
     }
 
     pub fn wait_now(&mut self) -> String {
-        holds::read(&self.state()).waiting.get(&self.id()).cloned().unwrap_or_default()
+        Holds::read(&self.state()).waiting.get(&self.id()).cloned().unwrap_or_default()
     }
 
     pub fn waiting(&mut self, why: &str) {
@@ -226,7 +226,7 @@ impl Pass {
     /// The lane's own tmux session is asked to start again
     pub fn restart_me(&mut self) {
         let tmux = LANES.iter().find(|lane| lane.1 == self.name()).map_or(LANES[0].4, |lane| lane.4);
-        crate::control::ask_restart(&self.waits.ship.q.tools, &[tmux]);
+        crate::control::World::ask_restart(&self.waits.ship.q.tools, &[tmux]);
     }
 }
 

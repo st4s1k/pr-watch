@@ -5,10 +5,10 @@ use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::cmds::told::Told;
-use prw_dev::control::holds::{set_hold, Kind};
-use prw_dev::control::originlock::{let_go, Origin};
-use prw_dev::control::stopworld::{keep_work, ours};
-use prw_dev::control::{run_on, Ends, Tmux, World};
+use prw_dev::control::holds::{Holds, Kind};
+use prw_dev::control::originlock::Origin;
+use prw_dev::control::stopworld::RealEnds;
+use prw_dev::control::{Ends, Tmux, World};
 use prw_dev::queue::Queue;
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
@@ -122,7 +122,7 @@ impl Lab {
             self.running.get()
         };
         let w = World { tools: &self.t, tmux: &self.tmux, ends: &FakeEnds(self), end: &end, sleep: &sleep, running: &running, now, board };
-        run_on(&w, &words.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+        w.run(&words.iter().map(|s| s.to_string()).collect::<Vec<_>>())
     }
     fn remove(&self, name: &str) {
         let _ = fs::remove_file(self.t.join(name));
@@ -341,13 +341,13 @@ fn set_hold_keeps_both_of_two_writers_and_deletes_the_old_file() {
             let state = &state;
             s.spawn(move || {
                 for i in 0..20 {
-                    set_hold(state, Kind::Waiting, &format!("{who}{i}"), &json!("why"));
+                    Holds::set(state, Kind::Waiting, &format!("{who}{i}"), &json!("why"));
                 }
             });
         }
     });
     assert_eq!(lab.holds()["waiting"].as_object().unwrap().len(), 40);
-    set_hold(&state, Kind::Paused, "all", &json!("2026-10-07T17:00:00"));
+    Holds::set(&state, Kind::Paused, "all", &json!("2026-10-07T17:00:00"));
     lab.put("PAUSED", "2026-10-07T17:00:00\n");
     lab.run(&["resume"]);
     assert!(!lab.state("PAUSED").exists());
@@ -785,12 +785,12 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
 #[test]
 fn only_a_runner_session_is_ended() {
     for command in ["claude -p build", "agy -p build", "/x/claude -p y"] {
-        assert!(ours(command, 100, 100), "{command}");
+        assert!(RealEnds::ours(command, 100, 100), "{command}");
     }
     for command in ["claude", "sleep 60", "sleep-not-a-session", "xclaude -p y"] {
-        assert!(!ours(command, 100, 100), "{command}");
+        assert!(!RealEnds::ours(command, 100, 100), "{command}");
     }
-    assert!(!ours("claude -p review", 60, 3660), "a pid file an hour older than its process: the pid is someone else's");
+    assert!(!RealEnds::ours("claude -p review", 60, 3660), "a pid file an hour older than its process: the pid is someone else's");
 }
 
 fn git(repo: &Path, args: &[&str]) -> String {
@@ -821,11 +821,11 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
     take("mac-a"); // the commit is not in the clone: it is fetched to be read
     assert!(!lock().is_empty());
     let mac_a = Origin { q: queue, host: "mac-a".into(), now: 0 };
-    let_go(&mac_a);
+    mac_a.let_go();
     assert_eq!(lock(), "", "this Mac's lock is gone");
     assert!(!tools.join("state/origin-lock.json").exists());
     take("mac-b");
-    let_go(&mac_a);
+    mac_a.let_go();
     assert!(lock().contains("refs/runner/lock"), "another Mac's lock stays");
     assert!(!tools.join("state/origin-lock.json").exists(), "the state file goes both times");
     let _ = fs::remove_dir_all(&base);
@@ -862,11 +862,11 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
     git(&dev, &["add", "-A"]);
     git(&dev, &["commit", "-q", "-m", "first"]);
     let queue = Queue::new(&base, dev.clone(), PathBuf::from("/usr/bin/git"), std::time::Duration::from_secs(60));
-    assert_eq!(keep_work(&queue, &dev, "dev", "Stopped by you"), None, "nothing to keep");
-    assert_eq!(keep_work(&queue, &base.join("nothing"), "dev", "Stopped by you"), None, "no folder");
+    assert_eq!(queue.branch.keep_work(&dev, "dev", "Stopped by you"), None, "nothing to keep");
+    assert_eq!(queue.branch.keep_work(&base.join("nothing"), "dev", "Stopped by you"), None, "no folder");
     fs::write(dev.join("a.txt"), "two\n").unwrap(); // changed
     fs::write(dev.join("b.txt"), "new\n").unwrap(); // and new
-    let (branch, ok) = keep_work(&queue, &dev, "dev", "Stopped by you").unwrap();
+    let (branch, ok) = queue.branch.keep_work(&dev, "dev", "Stopped by you").unwrap();
     assert!(ok && branch.starts_with("stopped/dev-"), "{branch}");
     assert_eq!(git(&dev, &["status", "--porcelain"]), "", "the folder is clean");
     assert_eq!(git(&dev, &["rev-parse", "--abbrev-ref", "HEAD"]), "HEAD", "left on a detached head");

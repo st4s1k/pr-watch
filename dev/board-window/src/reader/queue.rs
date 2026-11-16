@@ -5,7 +5,7 @@
 // "about 0 min". The Tools lane's rows are read the same way (part 8): the item in flight first and marked while it is built
 // or checked, with what its build session spent so far, out of the queue once it waits to merge or go live (tools.rs reads
 // its record).
-use crate::control::builder;
+use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
@@ -333,7 +333,7 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
             let runner = runners.iter().find(|(key, _)| key == name).and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
             // the items of builders 2..n leave the lane's list: each one's own part shows it
-            let others: Vec<&str> = runners.iter().filter(|(key, _)| builder::of_key(key).is_some_and(|(l, _)| l.1 == *name)).filter_map(|(_, r)| Some(r.as_ref().ok()?.building.as_ref()?.item.as_str())).collect();
+            let others: Vec<&str> = runners.iter().filter(|(key, _)| LaneBuilder::of_key(key).is_some_and(|b| b.row.1 == *name)).filter_map(|(_, r)| Some(r.as_ref().ok()?.building.as_ref()?.item.as_str())).collect();
             let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), &others), &vip, now);
             // an item whose part is in its check: In flight says that part, so its row says none
             let in_check = runner.and_then(|r| r.ship.as_ref()).filter(|s| !s.parked && s.push != StageState::Done);

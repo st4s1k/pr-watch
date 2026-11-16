@@ -5256,7 +5256,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and the world disagreed, and nothing acted on it. The maintainer: "state machine always moves towards something,
   if it doesn't, something is wrong and has to be fixed", then "Yes, widen the watch (Recommended)" on [doctor-1]
   and [doctor-2]. Layer 1 is built by part 1 of `state-limits-watch`: `TableDef::check` fails a state with no limit, no
-  owner or a limit that sends no move. Layer 2 waits for the items `reread-at-limit` and `watch-key` (topic doctor).
+  owner or a limit that sends no move. Layer 2 is built by parts 3 to 6 of `state-limits-watch`; the idle sign is
+  part 7 (topic doctor).
   Then (2026-11-12): a session leaves the state it owns in two ways only. It reports a result, and the table picks
   the next state with no model. Or it goes idle with no result. That is a result too, and the watch's Sonnet session
   picks the next move. So idle with no result is a sixth sign. "Your task still has open items" goes after 2 idle
@@ -5269,14 +5270,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   of some sort and the next appropriate step/state stars working", and "if the state machine session sent a
   notification about it's result, then the next appropriate step/stage starts automatically, without analyzing the
   result of the previous one". At 11:21, "your picks on earlier questions" on [doctor-6] and [doctor-7], the times.
-  Not built yet: it is part of the queued app item `watch-key` (topic doctor).
+  Not built yet: it is part 7 of the queued app item `state-limits-watch` (topic doctor).
   Then (2026-11-12 11:39): the watch is the one sender of "Your task still has open items". Both `goon.rs` files
   go, and the notes `reviewgoon` and `ticketgoon` go with them. The watch's list of what is open takes the review's
   step names. It keeps every case where no message is owed today. The check that ends an idle pass asks the watch
   whether a message may still come. One note counts the 2 messages a start. Why: three senders each had their own
   list and their own count. With the Opus test gone they would hold one rule at the same 2 idle minutes. The
-  maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-3]. Not built yet: part of the
-  queued app item `watch-key` (topic workflow-duplications).
+  maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-3]. Not built yet: part 7 of the
+  queued app item `state-limits-watch` (topic workflow-duplications).
 
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays

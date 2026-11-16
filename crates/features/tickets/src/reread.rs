@@ -1,7 +1,8 @@
 //! A ticket's step past its limit is read again from the world, once a stay: its plan and build sessions, and Jira
 //! (`flow::follow` read Jira's moves earlier in the same check, so a step still here is yours and not done;
 //! `Ticket::reread` decides). It moves when the world says another state; a step whose session never was is Stopped,
-//! which reminds you. Nothing parks.
+//! which reminds you. A step with no living session that was not moved gets one look by the watch
+//! (`Judge::wake_key`); with the 3 looks of 12 hours used it goes to Your call, which is its park.
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
 use prw_core::log;
@@ -9,6 +10,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_pr::reread::Reread as Said;
+use prw_sessions::judge::{Judge, KeyLook};
 
 use crate::flow::TABLE;
 use crate::ticket::Ticket;
@@ -25,6 +27,9 @@ impl Reread<'_> {
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
         for one in door::list(conn, reg, Some(TABLE)).unwrap_or_default() {
+            if Judge::watching(conn, &one.key) {
+                continue;
+            }
             let due = Said::due(
                 conn,
                 reg,
@@ -34,12 +39,13 @@ impl Reread<'_> {
                 &settings,
                 now,
             );
-            let Ok(Some((kept, _))) = due else {
+            let Ok(Some((kept, def))) = due else {
                 continue;
             };
             let ticket = Ticket::of(conn, &one.key);
             let found = ticket.reread(conn);
             let mut line = format!("{}: read again at its limit: {}", one.key, found.words);
+            let mut looking = false;
             if let Some(event) = found.to {
                 let why = format!("read again at its limit: {}", found.words);
                 match ticket.advance((conn, reg), (event, &why), Who::Check, now) {
@@ -47,14 +53,59 @@ impl Reread<'_> {
                     Ok(Moved::Same { .. }) => {}
                     Err(why) => line.push_str(&format!(", not moved: {why}")),
                 }
+            } else if ticket.sessions(conn).is_empty() {
+                let look = KeyLook {
+                    tbl: TABLE,
+                    key: &one.key,
+                    state: def.word,
+                    found: &found.words,
+                };
+                let (said, again) = Self::look(state_dir, conn, &look, now);
+                line.push_str(&said);
+                looking = again;
             }
-            if let Err(why) = Said::keep(conn, TABLE, &one.key, kept.since, &found.words) {
+            let keep = if looking {
+                Said::keep_looking
+            } else {
+                Said::keep
+            };
+            if let Err(why) = keep(conn, TABLE, &one.key, kept.since, &found.words) {
                 line.push_str(&format!(", not kept: {}", why.line));
             }
             log::action(&line);
             lines.push(line);
         }
         lines
+    }
+}
+
+impl Reread<'_> {
+    /// The look by the watch at a step the read did not move: one start, or Your call (the park) when the step had its
+    /// looks of 12 hours. The words are what the line of the read adds, and whether the step is read again when the
+    /// look is over (a look started, or failed to start).
+    fn look(
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        look: &KeyLook,
+        now: i64,
+    ) -> (String, bool) {
+        let started = Judge {
+            state_dir,
+            conn: &mut *conn,
+        }
+        .wake_key(look, now);
+        match started {
+            Ok(true) => (", the watch looks at it".into(), true),
+            Ok(false) => {
+                let why = format!("the watch looked at it {}", Judge::limit_words());
+                let said = match door::park(conn, look.tbl, look.key, &why) {
+                    Ok(_) => format!(", Your call: {why}"),
+                    Err(err) => format!(", not sent to Your call: {}", err.line),
+                };
+                (said, false)
+            }
+            Err(why) => (format!(", the watch did not start: {why}"), true),
+        }
     }
 }
 

@@ -18,7 +18,7 @@ pub mod settled;
 pub use prw_sessions::tell;
 pub mod taken;
 pub mod thread;
-mod unblocked;
+pub mod unblocked;
 
 pub use act::register;
 pub use error::Error;

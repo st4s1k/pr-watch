@@ -5730,6 +5730,63 @@ mod tickets_on_it {
         server.stop();
     }
 
+    /// API-5121 read at 09:00 with a plan session of its own that `sql` changes in its record (none: no session ever
+    /// was), and the check two hours on, past every limit of a step.
+    fn late_after(sql: Option<&str>) -> World {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let moved = w.run(
+            &[],
+            "",
+            &[
+                "state",
+                "move",
+                "step",
+                "API-5121",
+                "plan",
+                "--by",
+                "session:t",
+            ],
+        );
+        assert_eq!(moved.code, 0, "{}", moved.err);
+        if let Some(sql) = sql {
+            let folder = w.folder("plan").display().to_string();
+            w.start(
+                "late",
+                "plan",
+                &["--ticket", "API-5121", "--folder", &folder],
+            );
+            let conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            conn.execute(sql, []).unwrap();
+        }
+        github(&w, &[]);
+        check(&w, "2026-11-02T11:30:00Z");
+        w
+    }
+
+    /// The watch sessions that look at API-5121.
+    fn watches(w: &World) -> Vec<Value> {
+        w.sessions()
+            .into_iter()
+            .filter(|one| one["kind"] == "watch" && one["key"] == "API-5121")
+            .collect()
+    }
+
+    #[test]
+    fn a_late_step_whose_session_ended_gets_one_look() {
+        let w = late_after(Some("UPDATE sessions SET state = 'ended'"));
+        assert_eq!(watches(&w).len(), 1, "{:?}", w.sessions());
+        check(&w, "2026-11-02T11:40:00Z");
+        assert_eq!(watches(&w).len(), 1, "one look a stay");
+        assert_ne!(kept(&w, "API-5121")["state"], "stopped");
+    }
+
+    #[test]
+    fn a_step_no_session_was_ever_on_is_stopped_and_the_watch_is_not_asked() {
+        let w = late_after(None);
+        assert_eq!(kept(&w, "API-5121")["state"], "stopped");
+        assert!(watches(&w).is_empty(), "{:?}", w.sessions());
+    }
+
     #[test]
     fn an_unclaim_with_a_teammates_pr_refuses_and_the_claim_stays() {
         let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);

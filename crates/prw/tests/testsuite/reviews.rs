@@ -3141,6 +3141,61 @@ mod reviews_private {
     }
 
     #[test]
+    fn review_by_the_watch_asks_one_pass_and_a_second_asks_nothing() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        check(&w, T0);
+        let asked = prw(&w, T1, &["watch", "review", "orders#167"]);
+        assert_eq!(asked.code, 0, "{}", asked.err);
+        assert!(wait(|| w.session(REVIEW).is_some()), "one review session");
+        let again = prw(&w, T2, &["watch", "review", "orders#167"]);
+        assert_eq!(again.code, 0, "{}", again.err);
+        assert!(
+            again.out.contains("a review is asked for already"),
+            "{}",
+            again.out
+        );
+        let reviews = w
+            .sessions()
+            .into_iter()
+            .filter(|one| one["kind"] == "review");
+        assert_eq!(reviews.count(), 1, "the second word started nothing");
+    }
+
+    #[test]
+    fn a_review_the_watch_cannot_ask_for_sends_the_pr_to_your_call_with_the_reason() {
+        let w = World::new(&CONFIG.replace("\"on\": true,", "\"on\": true, \"max_lines\": 5,"));
+        let remote = remote(&w.s);
+        // a teammate's open comment keeps the PR in Fixing, where no fix session runs
+        let comment = json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
+            "comments": {"nodes": [{"author": {"login": "cy", "name": "CY"}, "body": "why?",
+            "url": "https://github.com/acme/orders/pull/167#t-1", "createdAt": "2026-11-02T09:00:00Z"}]}});
+        let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
+        w.s.world(
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+                answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            ]})
+            .to_string(),
+        );
+        check(&w, T0);
+        assert_eq!(state(&w), "fixing");
+        let asked = prw(&w, T1, &["watch", "review", "orders#167"]);
+        assert_eq!(asked.code, 0, "{} {}", asked.out, asked.err);
+        assert!(w.sessions().is_empty(), "no pass was allowed");
+        let pr = kept(&w.s, "orders#167");
+        assert_eq!(pr["state"], "your_call", "{pr}");
+        assert!(
+            pr["why"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("asked for a review again"),
+            "{pr}"
+        );
+    }
+
+    #[test]
     fn reviews_part_three_the_private_review_of_your_own_pr() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);

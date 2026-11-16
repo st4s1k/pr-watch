@@ -2373,7 +2373,11 @@ mod word_checks_first {
         );
         let own = as_judge(&["watch", "stop", "0a1b2c3d"]);
         assert_eq!(own.code, 2, "{}", own.err);
-        assert!(own.err.contains("prw watch log <session>"), "{}", own.err);
+        assert!(
+            own.err.contains("prw watch log <session or key>"),
+            "{}",
+            own.err
+        );
     }
 
     #[test]

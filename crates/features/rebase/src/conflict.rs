@@ -103,18 +103,18 @@ impl ConflictJob {
         };
         let tree = Worktree { state_dir, pr: &pr };
         let mut started = Launcher::of(state_dir).start(&job)?;
-        if let Started::Has(holder) = &started {
-            if tree.made_way(ctx, holder)? {
-                started = Launcher::of(state_dir).start(&job)?;
-            }
-        }
-        let of_conflict = |id: &str| {
+        let of_conflict = |ctx: &Ctx, id: &str| {
             let found = Record::get(ctx.conn, id).ok().flatten();
             found.is_some_and(|session| session.kind == Kind::Conflict)
         };
+        if let Started::Has(holder) = &started {
+            if !of_conflict(ctx, holder) && tree.made_way(ctx, holder)? {
+                started = Launcher::of(state_dir).start(&job)?;
+            }
+        }
         match started {
             Started::Started(id) => Ok(format!("the conflict session {id} started")),
-            Started::Has(id) if of_conflict(&id) => Ok(format!("{id} holds it already")),
+            Started::Has(id) if of_conflict(ctx, &id) => Ok(format!("{id} holds it already")),
             Started::Has(id) => Err(Error::HeldBy {
                 id,
                 key: key.into(),

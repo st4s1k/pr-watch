@@ -1791,7 +1791,7 @@ pub(crate) mod rebase_own_session {
     use common::server::Server;
     use common::World;
     use serde_json::{json, Value};
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     fn actions(w: &World) -> String {
         std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
@@ -2094,6 +2094,255 @@ pub(crate) mod rebase_own_session {
         drop(turn);
         check(&w.s);
         assert!(clash_in_the_picture(&w), "{}", actions(&w));
+    }
+
+    /// `prw watch <word> orders#167`.
+    fn watch(w: &World, word: &str) -> testkit::Run {
+        w.s.prw(&["watch", word, "orders#167"])
+    }
+
+    fn set_state(w: &World, state: &str) {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "UPDATE states SET state = ?1 WHERE tbl = 'pr' AND key = 'orders#167'",
+            [state],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn the_watch_unblocks_the_idle_fix_session_and_gives_up_the_rebase() {
+        let (w, _) = clashing_and_behind(OFF);
+        let folder = stop_a_rebase(&w);
+        git(&w.s, &folder, &["rm", "-q", "-f", "staged.txt"]);
+        let fix = fix_session_in(&w, &folder);
+        assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
+
+        let freed = watch(&w, "unblock");
+        assert_eq!(freed.code, 0, "{}", freed.err);
+        assert!(
+            freed.out.contains(&format!("closed {fix}")),
+            "{}",
+            freed.out
+        );
+        assert_eq!(w.state_of(&fix), "ended", "the fix session was closed");
+        let given = watch(&w, "give-up-rebase");
+        assert_eq!(given.code, 0, "{}", given.err);
+        assert!(given.out.contains("given up"), "{}", given.out);
+        assert!(!rebasing(&w.s), "nothing is rebasing");
+
+        let (again, nothing) = (watch(&w, "unblock"), watch(&w, "give-up-rebase"));
+        assert!(
+            again.out.contains("nothing holds its folder"),
+            "{}",
+            again.out
+        );
+        assert!(
+            nothing.out.contains("no rebase is stopped there"),
+            "{}",
+            nothing.out
+        );
+
+        w.s.config(ON);
+        check(&w.s);
+        assert_eq!(state(&w.s), "conflicts_with_main", "{}", actions(&w));
+        assert!(
+            actions(&w).contains("orders#167: the watch unblock"),
+            "{}",
+            actions(&w)
+        );
+    }
+
+    #[test]
+    fn the_watch_unblocks_the_conflict_session_of_a_pr_in_fixing() {
+        let (w, _) = clashing_and_behind(OFF);
+        let folder = stop_a_rebase(&w);
+        git(&w.s, &folder, &["rm", "-q", "-f", "staged.txt"]);
+        let at = folder.to_str().unwrap();
+        let conflict = w.start(
+            "conflict167",
+            "conflict",
+            &[
+                "--repo", "orders", "--pr", "167", "--ticket", "ORD-5", "--folder", at,
+            ],
+        );
+        let id = conflict["id"].as_str().unwrap().to_string();
+        set_state(&w, "fixing");
+
+        let freed = watch(&w, "unblock");
+        assert_eq!(freed.code, 0, "{}", freed.err);
+        assert!(freed.out.contains(&format!("closed {id}")), "{}", freed.out);
+        assert_eq!(w.state_of(&id), "ended");
+    }
+
+    #[test]
+    fn the_watch_keeps_the_session_the_state_waits_for() {
+        let (w, _) = clashing_and_behind(OFF);
+        let folder = stop_a_rebase(&w);
+        git(&w.s, &folder, &["rm", "-q", "-f", "staged.txt"]);
+        let fix = fix_session_in(&w, &folder);
+        set_state(&w, "fixing");
+
+        let freed = watch(&w, "unblock");
+        assert!(freed.out.contains("holds work of its own"), "{}", freed.out);
+        assert_ne!(
+            w.state_of(&fix),
+            "ended",
+            "its fix session is the state's job"
+        );
+    }
+
+    #[test]
+    fn unblock_refuses_your_own_session() {
+        let (w, _) = yours_in_the_folder();
+        let refused = watch(&w, "unblock");
+        assert_ne!(refused.code, 0, "{}", refused.out);
+        assert!(refused.err.contains("your own session"), "{}", refused.err);
+        assert_ne!(w.state_of("by-hand"), "ended", "your session lives");
+    }
+
+    /// orders#167 behind main, its rebase given up so the folder is clean, and an idle fix session in it.
+    fn fix_session_in_a_clean_folder() -> (World, PathBuf, String) {
+        let (w, _) = clashing_and_behind(OFF);
+        let folder = stop_a_rebase(&w);
+        git(&w.s, &folder, &["rebase", "--abort"]);
+        assert!(!rebasing(&w.s));
+        let fix = fix_session_in(&w, &folder);
+        assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
+        (w, folder, fix)
+    }
+
+    #[test]
+    fn the_watch_unblocks_a_session_that_holds_a_clean_folder_no_rebase_is_stopped_in() {
+        let (w, _, fix) = fix_session_in_a_clean_folder();
+        let freed = watch(&w, "unblock");
+        assert_eq!(freed.code, 0, "{}", freed.err);
+        assert!(
+            freed.out.contains(&format!("closed {fix}")),
+            "{}",
+            freed.out
+        );
+        assert_eq!(w.state_of(&fix), "ended", "the fix session was closed");
+    }
+
+    #[test]
+    fn the_watch_keeps_a_session_with_a_staged_file_of_its_own_in_a_clean_folder() {
+        let (w, folder, fix) = fix_session_in_a_clean_folder();
+        std::fs::write(folder.join("own.txt"), "the session's work\n").unwrap();
+        git(&w.s, &folder, &["add", "own.txt"]);
+        let kept_run = watch(&w, "unblock");
+        assert!(
+            kept_run.out.contains("holds work of its own"),
+            "{}",
+            kept_run.out
+        );
+        assert_ne!(w.state_of(&fix), "ended", "its staged work is not lost");
+    }
+
+    /// orders#167 behind main with Auto-rebase off: nothing runs, and the PR waits.
+    fn behind_and_waiting() -> World {
+        let w = World::new(OFF);
+        let remote = common::gitworld::remote(&w.s);
+        remote.main_moves(&w.s, "c.txt", "from main\n");
+        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+        check(&w.s);
+        assert_eq!(state(&w.s), "behind_main");
+        w
+    }
+
+    /// Past Behind main's 25 minutes, long after the state began.
+    const LATE: &str = "2026-11-20T00:00:00Z";
+
+    fn check_at(w: &World, now: &str) {
+        let run = w.s.prw_with(&[("PRW_NOW", now)], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    /// The watch sessions that look at PR 167.
+    fn watches(w: &World) -> Vec<Value> {
+        w.sessions()
+            .into_iter()
+            .filter(|one| one["kind"] == "watch" && one["key"] == "orders#167")
+            .collect()
+    }
+
+    #[test]
+    fn a_late_pr_the_read_did_not_move_gets_one_look_by_the_watch() {
+        let w = behind_and_waiting();
+        check_at(&w, LATE);
+        assert_eq!(watches(&w).len(), 1, "{:?}", w.sessions());
+        check_at(&w, LATE);
+        check_at(&w, LATE);
+        assert_eq!(watches(&w).len(), 1, "one look a stay: {:?}", w.sessions());
+        assert_eq!(state(&w.s), "behind_main", "the watch moves nothing itself");
+    }
+
+    /// How many looks the note of orders#167 holds.
+    fn looks_of_167(w: &World) -> usize {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let kept: String = db
+            .query_row(
+                "SELECT value FROM serve WHERE name = 'note:watchlooks:orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or_else(|_| "[]".into());
+        serde_json::from_str::<Vec<i64>>(&kept).unwrap().len()
+    }
+
+    #[test]
+    fn a_look_that_moved_nothing_is_followed_by_another_when_it_is_over() {
+        let w = behind_and_waiting();
+        check_at(&w, LATE);
+        assert_eq!(looks_of_167(&w), 1, "{:?}", w.sessions());
+        check_at(&w, LATE);
+        assert_eq!(looks_of_167(&w), 1, "no second look while one runs");
+        let id = watches(&w)[0]["id"].as_str().unwrap().to_string();
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id])
+            .unwrap();
+        drop(db);
+        check_at(&w, LATE);
+        assert_eq!(
+            looks_of_167(&w),
+            2,
+            "the stay is read again: {}",
+            actions(&w)
+        );
+        assert_eq!(state(&w.s), "behind_main");
+    }
+
+    #[test]
+    fn a_note_by_the_watch_leaves_the_stay_alone_and_no_look_follows() {
+        let w = behind_and_waiting();
+        check_at(&w, LATE);
+        let id = watches(&w)[0]["id"].as_str().unwrap().to_string();
+        let noted =
+            w.s.prw(&["watch", "note", "orders#167", "it", "ends", "by", "itself"]);
+        assert_eq!(noted.code, 0, "{}", noted.err);
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id])
+            .unwrap();
+        drop(db);
+        check_at(&w, LATE);
+        check_at(&w, LATE);
+        assert_eq!(looks_of_167(&w), 1, "no look after a note: {}", actions(&w));
+        assert_eq!(state(&w.s), "behind_main");
+    }
+
+    #[test]
+    fn the_fourth_look_in_12_hours_sends_the_pr_to_your_call() {
+        let w = behind_and_waiting();
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:watchlooks:orders#167', ?1)",
+            [json!([1_795_100_000i64, 1_795_110_000i64, 1_795_120_000i64]).to_string()],
+        )
+        .unwrap();
+        drop(db);
+        check_at(&w, LATE);
+        assert!(watches(&w).is_empty(), "{:?}", w.sessions());
+        assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
     }
 }
 

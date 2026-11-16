@@ -1644,6 +1644,45 @@ mod fix_start_stopped_rebase {
     }
 
     #[test]
+    fn the_watch_gives_up_a_stopped_rebase_of_an_older_head() {
+        let (w, _, _, _) = stopped_from_an_older_head();
+        let given = w.s.prw(&["watch", "give-up-rebase", FIXING]);
+        assert_eq!(given.code, 0, "{}", given.err);
+        assert!(given.out.contains("given up"), "{}", given.out);
+        assert!(!rebasing(&w.s), "the stopped rebase is given up");
+        let again = w.s.prw(&["watch", "give-up-rebase", FIXING]);
+        assert!(
+            again.out.contains("no rebase is stopped there"),
+            "{}",
+            again.out
+        );
+    }
+
+    #[test]
+    fn the_watch_keeps_a_stopped_rebase_a_session_of_yours_works_in() {
+        let (w, _, folder, _) = stopped_from_an_older_head();
+        session_of_yours_in(&w, &folder);
+        let kept_run = w.s.prw(&["watch", "give-up-rebase", FIXING]);
+        assert!(kept_run.out.contains("kept: "), "{}", kept_run.out);
+        assert!(rebasing(&w.s), "the rebase is left as it is");
+    }
+
+    #[test]
+    fn a_close_on_a_prs_session_writes_no_park_and_sends_your_call() {
+        let (w, _, _, _) = stopped_from_an_older_head();
+        check(&w);
+        assert!(w.session(FIX).is_some(), "the fix session started");
+        let closed = w.s.prw(&["watch", "close", FIX, "it", "loops"]);
+        assert_eq!(closed.code, 0, "{}", closed.err);
+        let pr = kept(&w.s, FIXING);
+        assert_eq!(pr["state"], "your_call", "{pr}");
+        assert_eq!(pr["parked"], false, "{pr}");
+        let why = pr["why"].as_str().unwrap_or_default();
+        assert!(why.contains("closed by the watch: it loops"), "{why}");
+        assert!(why.contains("the read found"), "{why}");
+    }
+
+    #[test]
     fn the_checkout_every_start_asks_for_gives_a_stopped_rebase_up() {
         let (w, _, folder, pushed) = stopped_from_an_older_head();
         // the check reads the pushed head; Auto-fix is off for the PR, so no session starts
@@ -1718,6 +1757,19 @@ mod fix_start_stopped_rebase {
         let fixes = w.sessions();
         let fixes: Vec<_> = fixes.iter().filter(|one| one["kind"] == "fix").collect();
         assert_eq!(fixes.len(), 1, "one fix session: {fixes:?}");
+    }
+
+    #[test]
+    fn a_your_call_over_a_stopped_rebase_leaves_once_the_watch_gives_the_rebase_up() {
+        let (w, folder) = in_your_call();
+        git(&w.s, &folder, &["checkout", "--", "b.txt"]);
+        stop_a_rebase_in(&w, &folder);
+        let given = w.s.prw(&["watch", "give-up-rebase", FIXING]);
+        assert!(given.out.contains("given up"), "{}", given.out);
+        assert!(!rebasing(&w.s), "the rebase is given up");
+        check(&w);
+        let pr = kept(&w.s, FIXING);
+        assert_eq!(pr["state"], "fixing", "the card leaves Your call: {pr}");
     }
 
     #[test]

@@ -259,3 +259,24 @@ fn the_note_of_one_table_is_not_the_note_of_another() {
     assert_eq!(Reread::said(&conn, "step", KEY, BEGAN), None);
     drop(std::fs::remove_dir_all(path));
 }
+
+#[test]
+fn a_read_that_led_to_a_look_says_so_and_says_its_words_alone() {
+    let path = std::env::temp_dir().join(format!("prw-reread-looking-{}", std::process::id()));
+    let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
+    Reread::keep(&mut conn, PR, KEY, BEGAN, "the world agrees").unwrap();
+    assert_eq!(
+        Reread::read(&conn, PR, KEY, BEGAN),
+        Some(("the world agrees".into(), false))
+    );
+    Reread::keep_looking(&mut conn, PR, KEY, BEGAN, "no fix session lives").unwrap();
+    assert_eq!(
+        Reread::read(&conn, PR, KEY, BEGAN),
+        Some(("no fix session lives".into(), true))
+    );
+    assert_eq!(
+        Reread::said(&conn, PR, KEY, BEGAN).as_deref(),
+        Some("no fix session lives")
+    );
+    drop(std::fs::remove_dir_all(path));
+}

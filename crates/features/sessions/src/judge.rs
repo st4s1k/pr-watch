@@ -1,14 +1,17 @@
-//! The judge of a stuck session: a fresh Sonnet session (kind `watch`) that reads the session's watch log and asks for
-//! one move; the app makes it. A session gets 3 looks in 12 hours. The moves, each one line in the watch log and one in
-//! actions.log: `note` (leave it), `tell` (a message), `resume` (close and start it again, once), `close` (end it; the
-//! caller then sends its PR or ticket to Your call). "No session starts another or hands it work"
-//! (dev/specs/state-machine.md): the judge asks, the app moves.
+//! The judge of a stuck session or key: a fresh Sonnet session (kind `watch`) that reads the watch log and asks for one
+//! move; the app makes it. A session or a key (a PR, a ticket's step) gets 3 looks in 12 hours. The moves of a session,
+//! each one line in the watch log and one in actions.log: `note` (leave it), `tell` (a message), `resume` (close and
+//! start it again, once), `close` (end it; the caller then sends its PR or ticket to Your call). The moves of a key
+//! are in `PR_MOVES` and `STEP_MOVES`; the app sends Your call, never the judge. "No session starts another or hands
+//! it work" (dev/specs/state-machine.md): the judge asks, the app moves.
 
 use crate::Error;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, keep, log};
+use prw_core::{clock, door, keep, log};
+use prw_pr::engine::PR;
+use prw_pr::reread::Reread;
 
 use crate::launch::{Launcher, Started};
 use crate::options::Job;
@@ -20,13 +23,73 @@ use crate::{end::End, tell::Tell};
 
 /// The note of the looks a session had (key: its id): the times, as JSON.
 const LOOKS: &str = "watchlooks";
-/// Looks a session gets in `WINDOW`.
+/// Looks a session or key gets in `WINDOW`.
 const LIMIT: usize = 3;
 const WINDOW: i64 = 12 * 3600;
 /// What a session started again hears: its conversation has its first prompt already.
 const GO_ON: &str = "Go on where you stopped.";
 /// The calls `prw watch log` shows.
 const CALLS: usize = 20;
+/// The moves of a key `prw watch log` shows.
+const MOVES: usize = 5;
+/// The table of a ticket's step.
+const STEP: &str = "step";
+
+/// What the judge may ask for on a PR: each word and when to pick it.
+pub const PR_MOVES: &[(&str, &str)] = &[
+    (
+        "note",
+        "`prw watch note <key> \"<why>\"`: leave it, it ends by itself",
+    ),
+    (
+        "unblock",
+        "`prw watch unblock <key>`: close the PR Watch session that holds its folder",
+    ),
+    (
+        "give-up-rebase",
+        "`prw watch give-up-rebase <key>`: give up a rebase left stopped in its folder",
+    ),
+    (
+        "review",
+        "`prw watch review <key>`: one more review pass, for a finding nobody can close",
+    ),
+    (
+        "your-call",
+        "`prw watch your-call <key> \"<why>\"`: send it to Your call, when none fits",
+    ),
+];
+/// What the judge may ask for on a ticket's step.
+pub const STEP_MOVES: &[(&str, &str)] = &[
+    (
+        "note",
+        "`prw watch note <key> \"<why>\"`: leave it, it ends by itself",
+    ),
+    (
+        "your-call",
+        "`prw watch your-call <key> \"<why>\"`: send it to Your call, when none fits",
+    ),
+];
+
+/// A key past its limit that the read of the world did not move: what the judge is woken for.
+pub struct KeyLook<'a> {
+    pub tbl: &'a str,
+    pub key: &'a str,
+    /// The state's word.
+    pub state: &'a str,
+    /// What the read found, in words.
+    pub found: &'a str,
+}
+
+impl KeyLook<'_> {
+    /// The words the judge may ask for on this key, each written for it.
+    fn moves(&self) -> Vec<String> {
+        let table = if self.tbl == PR { PR_MOVES } else { STEP_MOVES };
+        table
+            .iter()
+            .map(|(_, line)| line.replace("<key>", self.key))
+            .collect()
+    }
+}
 
 /// What `resume` did.
 #[derive(Debug, PartialEq, Eq)]
@@ -44,9 +107,13 @@ pub struct Judge<'a> {
 }
 
 impl Judge<'_> {
-    /// The times of the looks the session had in the last 12 hours.
+    /// The times of the looks the session or key had in the last 12 hours.
     fn looks(&self, id: &str, now: i64) -> Vec<i64> {
-        let kept: Vec<i64> = keep::note_get(self.conn, LOOKS, id)
+        Self::looks_of(self.conn, id, now)
+    }
+
+    fn looks_of(conn: &Connection, id: &str, now: i64) -> Vec<i64> {
+        let kept: Vec<i64> = keep::note_get(conn, LOOKS, id)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -54,41 +121,60 @@ impl Judge<'_> {
         kept.into_iter().filter(|at| now - at < WINDOW).collect()
     }
 
+    /// Whether `id` (a session or a key) had all its looks in the last 12 hours.
+    pub fn spent(conn: &Connection, id: &str, now: i64) -> bool {
+        Self::looks_of(conn, id, now).len() >= LIMIT
+    }
+
+    /// The limit of the looks in words, for a reason or a line: "3 times in 12 hours".
+    pub fn limit_words() -> String {
+        format!("{LIMIT} times in {} hours", WINDOW / 3600)
+    }
+
+    /// Whether a watch session looks at the key now: its look is not over, so no second starts and the key is not
+    /// read again meanwhile.
+    pub fn watching(conn: &Connection, key: &str) -> bool {
+        Record::live(conn).is_ok_and(|live| {
+            live.iter()
+                .any(|one| one.kind == Kind::Watch && one.key == key)
+        })
+    }
+
     /// Starts the judge for `session`, which shows `sign`. Ok(false): the session had its 3 looks in 12 hours, none
     /// starts (one line in actions.log).
     pub fn wake(&mut self, session: &Record, sign: Sign, now: i64) -> Result<bool, Error> {
-        let mut kept = self.looks(&session.id, now);
+        self.start(&session.id, &Judge::prompt(session, sign), sign.word(), now)
+    }
+
+    /// Starts the judge for the key `look` names. Ok(false): the key had its 3 looks in 12 hours, none starts (one
+    /// line in actions.log). The judge's job is on no PR, so no session of the PR's is mistaken for it.
+    pub fn wake_key(&mut self, look: &KeyLook, now: i64) -> Result<bool, Error> {
+        self.start(look.key, &Judge::prompt_key(look), look.found, now)
+    }
+
+    /// The looks of `id` counted and kept; the judge starts when it has one left.
+    fn start(&mut self, id: &str, text: &str, why: &str, now: i64) -> Result<bool, Error> {
+        let mut kept = self.looks(id, now);
         if kept.len() >= LIMIT {
             log::action(&format!(
-                "{}: no look at it: {LIMIT} looks in 12 hours already",
-                session.id
+                "{id}: no look at it: {} already",
+                Self::limit_words()
             ));
             return Ok(false);
         }
-        let text = Judge::prompt(session, sign);
         let job = Job {
             kind: Kind::Watch,
             repo: "",
             pr: "",
-            ticket: &session.id,
+            ticket: id,
             folder: None,
-            input: &text,
+            input: text,
             short: false,
         };
         if let Started::Started(judge) = Launcher::of(self.state_dir).start(&job)? {
-            log::action(&format!(
-                "{}: a look at it started ({}): {}",
-                session.id,
-                judge,
-                sign.word()
-            ));
+            log::action(&format!("{id}: a look at it started ({judge}): {why}"));
             kept.push(now);
-            let _ = keep::note_put(
-                self.conn,
-                LOOKS,
-                &session.id,
-                &serde_json::json!(kept).to_string(),
-            );
+            let _ = keep::note_put(self.conn, LOOKS, id, &serde_json::json!(kept).to_string());
         }
         Ok(true)
     }
@@ -152,7 +238,9 @@ impl Judge<'_> {
 
     /// What `prw watch log <session>` prints: the watch log, then the last calls.
     pub fn log_text(&self, id: &str) -> Result<String, Error> {
-        let session = Record::get(self.conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
+        let Some(session) = Record::get(self.conn, id)? else {
+            return self.key_log_text(id);
+        };
         let mut text = format!(
             "{id} · {} · {} · since {}\n\nWatch log:\n",
             session.kind,
@@ -170,6 +258,54 @@ impl Judge<'_> {
             text.push_str(&format!("{}\n", call.line()));
         }
         Ok(text)
+    }
+
+    /// What `prw watch log <key>` prints: the key's state, its last moves, what the read of its stay found and the moves
+    /// the judge may ask for.
+    fn key_log_text(&self, key: &str) -> Result<String, Error> {
+        let (tbl, kept) = [PR, STEP]
+            .into_iter()
+            .find_map(|tbl| {
+                let kept = door::read(self.conn, tbl, key).ok().flatten()?;
+                Some((tbl, kept))
+            })
+            .ok_or_else(|| Error::NoSession(key.into()))?;
+        let mut text = format!(
+            "{key} · {} · since {}\n\nLast moves:\n",
+            kept.state,
+            clock::stamp(kept.since)
+        );
+        for one in door::MoveRow::recent(self.conn, tbl, key, MOVES).unwrap_or_default() {
+            text.push_str(&format!(
+                "{} · {} -> {} · {} · {}\n",
+                one.at, one.from, one.to, one.by, one.why
+            ));
+        }
+        let found = Reread::said(self.conn, tbl, key, kept.since)
+            .unwrap_or_else(|| "not read in this stay".into());
+        text.push_str(&format!("\nThe read found: {found}\n\nMoves:\n"));
+        let look = KeyLook {
+            tbl,
+            key,
+            state: &kept.state,
+            found: &found,
+        };
+        for line in look.moves() {
+            text.push_str(&format!("{line}\n"));
+        }
+        Ok(text)
+    }
+
+    /// What the judge is told first about a key: its state, what the read found, and the moves it may ask for.
+    fn prompt_key(look: &KeyLook) -> String {
+        let moves = look.moves();
+        format!(
+            "The key {key} has sat in {state} past its limit, and the read of the world did not move it: {found}. Run `prw watch log {key}`, then ask for exactly one move: {moves}.",
+            key = look.key,
+            state = look.state,
+            found = look.found,
+            moves = moves.join("; "),
+        )
     }
 
     /// What the judge is told first: the session and its sign.

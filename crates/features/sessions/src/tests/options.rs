@@ -103,6 +103,11 @@ fn a_repo_with_a_dot_or_capitals_is_lowered_and_dashed() {
 }
 
 #[test]
+fn a_watch_on_a_pr_key_is_named_without_its_hash() {
+    assert_eq!(name(Kind::Watch, "orders#167", "", ""), "orders-167-watch");
+}
+
+#[test]
 fn a_part_of_a_ticket_in_another_repo_names_its_repo_once() {
     assert_eq!(
         name(Kind::Build, "API-4934@trading", "trading", ""),

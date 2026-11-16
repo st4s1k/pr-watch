@@ -43,7 +43,7 @@ impl Runner for Shell {
         if let Some(answer) = crate::cmds::run(&self.tools, args, true) {
             return answer;
         }
-        let out = crate::bundle::part(&self.tools)
+        let out = crate::program::Program::part(&self.tools)
             .args(args)
             .current_dir(&self.tools)
             .env("PRW_BY", "board")

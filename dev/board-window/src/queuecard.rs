@@ -7,7 +7,7 @@ use crate::cards::{part, Head};
 use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::lanecmd::LaneCmd;
-use crate::links::{file, named};
+use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::read::{gate_wait, goes_on, holds, Lane};
 use crate::reader::items::{Kind, Size};
@@ -87,7 +87,7 @@ impl QueueCard {
                     more: Self::queued(x),
                     md: x.md.clone(),
                     parts: x.parts.clone(),
-                    link: named("Its spec", file(&x.spec)),
+                    link: Links::named("Its spec", Links::file(&x.spec)),
                     goes_on: on.clone(),
                     pause: if yours == Some(i) {
                         PauseMark::Yours

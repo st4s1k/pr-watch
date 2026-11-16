@@ -13,7 +13,7 @@ use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
 use crate::reader::flight::InFlight;
 use crate::reader::releases::{Made, Release};
 use crate::reader::testsjob::Outcome as JobOutcome;
-use crate::links::{named, page};
+use crate::links::Links;
 use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, CONTROL_HIGH, TEXT, TEXT2};
 use crate::whatsnew::head;
@@ -253,7 +253,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                     under: x.outcome.as_ref().map(decided).unwrap_or_default(),
                     more: reported(&x.source),
                     md: String::new(),
-                    link: named("Its record", page(&x.link)),
+                    link: Links::named("Its record", Links::page(&x.link)),
                     ..Row::default()
                 })
                 .collect();

@@ -3,7 +3,7 @@
 // short. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use crate::reader::items::{dots_off, lanes};
 use crate::reader::jobclock::{DAY, WEEK};
 use crate::reader::order;

@@ -23,7 +23,7 @@ fn main() {
     if let Some(log) = head_log {
         println!("cargo:rerun-if-changed={log}");
     }
-    if let Some(sha) = stamp::newest(Path::new(&dir), "HEAD") {
+    if let Some(sha) = stamp::Stamp::newest(Path::new(&dir), "HEAD") {
         println!("cargo:rustc-env=BOARD_COMMIT={sha}");
     }
 }

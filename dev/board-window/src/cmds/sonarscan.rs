@@ -10,7 +10,8 @@
 // --dir <path> (scan that folder, not origin/main: no fetch) and --only <a,b> (just those files of it, plus the
 // properties file). A killed scan stops at once and revokes its token at once.
 use crate::error::IoAt;
-use crate::{node, Error};
+use crate::node::Node;
+use crate::Error;
 use std::fs::File;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -216,7 +217,7 @@ pub fn rescan(tools: &Path, args: &[String]) -> i32 {
         println!("{line}"); // Docker down, the server down and not startable: skipped
         return 3;
     }
-    let Some(node) = node::find() else {
+    let Some(node) = Node::find() else {
         println!("no node 22.18 or newer");
         return 1;
     };

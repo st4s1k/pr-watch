@@ -7,7 +7,7 @@
 // A VIP item (its flight says so, by the item's id) has a VIP pill right of its title and a violet bar, not green.
 use crate::cards::{part, Head};
 use crate::controls::{action, web_link, Kind};
-use crate::links::commit;
+use crate::links::Links;
 use crate::nosession::NoSession;
 use crate::icons::Icon;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
@@ -19,7 +19,7 @@ use crate::reader::shipping::StageState;
 use crate::reader::stages::{Stage, StageName};
 use crate::run::cmd;
 use crate::sessionview::Target;
-use crate::widths::width;
+use crate::widths::Widths;
 use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
@@ -122,8 +122,8 @@ impl FlightPart {
                 let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
                 // the title leaves room for how long, so the line ends inside the card
                 let gap = ui.spacing().item_spacing.x;
-                let tag = if vip { width(ui.ctx(), "VIP", semibold(SMALL)) + 12.0 + gap } else { 0.0 };
-                let room = tag + ran.as_ref().map_or(0.0, |w| width(ui.ctx(), w, regular(BODY)) + gap);
+                let tag = if vip { Widths::text(ui.ctx(), "VIP", semibold(SMALL)) + 12.0 + gap } else { 0.0 };
+                let room = tag + ran.as_ref().map_or(0.0, |w| Widths::text(ui.ctx(), w, regular(BODY)) + gap);
                 let line = egui::Layout::left_to_right(egui::Align::Center);
                 ui.allocate_ui_with_layout(egui::vec2((ui.available_width() - room).max(0.0), ui.available_height()), line, |ui| {
                     ui.label(RichText::new(&x.id).monospace().color(TEXT3)); // its name, as the queue rows show it
@@ -167,7 +167,7 @@ impl FlightPart {
     fn rest_rows(ui: &mut Ui, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>) {
         row(ui, "Commit", |ui| {
             ui.add(Icon::Commit.image(16.0, TEXT3));
-            match commit(web, f.pushed.as_deref().unwrap_or("")) {
+            match Links::commit(web, f.pushed.as_deref().unwrap_or("")) {
                 Some(url) => web_link(ui, &f.commit, &url),
                 None => {
                     ui.label(RichText::new(&f.commit).monospace().color(TEXT3));
@@ -206,7 +206,7 @@ impl FlightPart {
                 pill(ui, "VIP", Tone::Vip, false);
             }
         });
-        let labels = width(ui.ctx(), "This build", regular(BODY)); // both grids keep their names this wide, so they line up
+        let labels = Widths::text(ui.ctx(), "This build", regular(BODY)); // both grids keep their names this wide, so they line up
         let id = format!("{key} item facts");
         match &f.parts {
             None => grid_least(ui, &id, 2, labels, |ui| {

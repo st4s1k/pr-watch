@@ -11,7 +11,7 @@
 use super::files::{age_of, alive};
 use super::told::{printed, survived};
 use super::{groom, groomcheck};
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use crate::devchat::NAME as DEV;
 use crate::queue::Queue;
 use crate::session::cmd::start;

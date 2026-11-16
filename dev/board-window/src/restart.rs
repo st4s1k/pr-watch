@@ -6,9 +6,9 @@
 // the button is the retry, so a broken build never loops (the item, 2026-11-01: the app restarts itself on new code).
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
-use crate::stamp;
+use crate::stamp::Stamp;
 use crate::theme::{regular, ACCENT, BODY, TEXT3};
-use crate::widths;
+use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Pos2, RichText, Ui, Vec2, ViewportCommand};
 use std::path::Path;
@@ -20,7 +20,7 @@ pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
 
 /// Whether main, in the clone of the tools folder `tools`, has newer program code than this program
 pub fn newer(tools: &Path) -> bool {
-    stamp::older(&tools.join("board-window"), BUILT)
+    Stamp::older(&tools.join("board-window"), BUILT)
 }
 
 /// What the window knows of its restart
@@ -79,7 +79,7 @@ pub fn width(ctx: &egui::Context, b: &Board) -> f32 {
         return 0.0;
     }
     let s = ctx.global_style().spacing.clone();
-    widths::width(ctx, "Building…", regular(BODY)) + 16.0 + s.icon_spacing + 2.0 * s.button_padding.x + 8.0
+    Widths::text(ctx, "Building…", regular(BODY)) + 16.0 + s.icon_spacing + 2.0 * s.button_padding.x + 8.0
 }
 
 /// This window's place and size as "x,y,w,h", rounded; none while egui does not know them
@@ -127,7 +127,7 @@ pub fn let_go(pid_file: &Path, own: u32) {
 /// run` need the new program. A window with newer code builds by its restart. `last` is kept even when the build fails,
 /// so a broken build is not repeated every fetch; the build's error comes back once
 pub fn rebuild(crate_dir: &Path, window_newer: bool, last: &mut Option<String>, build: impl FnOnce() -> Result<(), crate::Error>) -> Option<String> {
-    let main = stamp::newest_program(crate_dir, "main").filter(|m| !window_newer && last.as_ref() != Some(m))?;
+    let main = Stamp::newest_program(crate_dir, "main").filter(|m| !window_newer && last.as_ref() != Some(m))?;
     *last = Some(main);
     build().err().map(|said| crate::cmds::restart::last_error(&said.to_string()))
 }

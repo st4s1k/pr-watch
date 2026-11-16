@@ -153,7 +153,7 @@ pub fn main(tools: &Path) -> i32 {
 /// The part `mirror`: the config that has bin/release.sh run the copy after each release, then a catch-up
 pub fn part(s: &mut Setup) {
     println!("Personal copy, prwatch.afterRelease");
-    let step = format!("'{}' run release-mirror", crate::bundle::program_of(&s.t).display());
+    let step = format!("'{}' run release-mirror", crate::program::Program::of(&s.t).display());
     if second_address(&s.repo).is_none() {
         s.say("origin has no second push address on github.com: nothing to set");
     } else if git(&s.repo, &["config", "--get", "prwatch.afterRelease"]).as_deref() == Some(step.as_str()) {

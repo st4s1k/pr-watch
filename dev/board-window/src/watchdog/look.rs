@@ -3,7 +3,7 @@
 // failed. Pure: what is seen comes in as a Look. It was devboard/hooks/reader/lanehang.ts and
 // runner/ts/trouble.ts; tests/watchstuck.rs.
 use super::lanes::{lines_of, Lane};
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use crate::control::builder::of_tmux;
 use crate::reader::hang::{self, Note, Step};
 use crate::reader::jobs::{suite_minutes, walk};

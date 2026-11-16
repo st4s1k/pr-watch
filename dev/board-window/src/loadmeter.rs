@@ -4,7 +4,7 @@
 // Above the cores the hover also names the top three processes (`ps`, run only while the hover is open).
 // The cores go when the header says so (header.rs: it measures its room). It reads the system at most every 5 s while the header is drawn and never asks for a frame of its own.
 use crate::theme::{regular, semibold, AMBER, BODY, RAISED, RED, TEXT2, TEXT3};
-use crate::widths;
+use crate::widths::Widths;
 use eframe::egui::{pos2, vec2, Color32, Context, Id, Rect, Response, RichText, Sense, Ui};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -124,13 +124,13 @@ pub fn show(ui: &mut Ui, cores: bool) {
 /// How wide the meter is drawn without its cores: "Load", a figure of up to five characters and the cells
 pub fn width(ctx: &Context) -> f32 {
     let spacing = ctx.global_style().spacing.item_spacing.x;
-    widths::width(ctx, "Load", regular(BODY)) + widths::width(ctx, "888.8", semibold(BODY)) + CELLS as f32 * 4.0 - 1.0 + 2.0 * spacing
+    Widths::text(ctx, "Load", regular(BODY)) + Widths::text(ctx, "888.8", semibold(BODY)) + CELLS as f32 * 4.0 - 1.0 + 2.0 * spacing
 }
 
 /// How wide " · N cores" is drawn, with the gap before it; none when the cores cannot be read
 pub fn cores_width(ctx: &Context) -> f32 {
     let Ok(n) = std::thread::available_parallelism() else { return 0.0 };
-    widths::width(ctx, &cores_words(n.get()), regular(BODY)) + ctx.global_style().spacing.item_spacing.x
+    Widths::text(ctx, &cores_words(n.get()), regular(BODY)) + ctx.global_style().spacing.item_spacing.x
 }
 
 fn cores_words(cores: usize) -> String {

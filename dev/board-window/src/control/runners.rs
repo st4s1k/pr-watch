@@ -4,7 +4,7 @@
 use super::holds::{set_hold, set_text, set_wait, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::builder::{builders_of, of_tmux, tmux, BUILD_LANES};
 use super::{lines, tag_of, World};
-use crate::bundle::run_line;
+use crate::program::Program;
 use crate::cmds::files::update_record;
 use crate::cmds::told::Told;
 use crate::reader::doctors::LANES;
@@ -41,7 +41,7 @@ pub(crate) fn key_of(tmux: &str) -> &'static str {
 
 /// A builder's tmux command; `first`: a built commit the runner ships first (the watchdog's restart of a lane whose ship hung)
 pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
-    let run = run_line(Path::new(t));
+    let run = Program::run_line(Path::new(t));
     let (lane, builder) = match of_tmux(name) {
         Some((row, n)) => (if row.0 == "app" { String::new() } else { format!("LANE={} ", row.1) }, if n >= 2 { format!("BUILDER={n} ") } else { String::new() }),
         None => (String::new(), String::new()),
@@ -51,12 +51,12 @@ pub(crate) fn runner_command(t: &str, name: &str, first: &str) -> String {
 
 /// The tests job's tmux command (its own start again too)
 pub(crate) fn tests_command(t: &str) -> String {
-    format!("{NICE} {} tests", run_line(Path::new(t)))
+    format!("{NICE} {} tests", Program::run_line(Path::new(t)))
 }
 
 /// The watchdog's tmux command: awake while it watches
 pub(crate) fn watchdog_command(t: &str) -> String {
-    format!("{NICE} {} watch", run_line(Path::new(t)))
+    format!("{NICE} {} watch", Program::run_line(Path::new(t)))
 }
 
 /// A command that starts again, up to 12 times 10 s apart, while it ends with a failure: a respawn on a new build meets the
@@ -69,8 +69,8 @@ pub(crate) fn retried(command: &str) -> String {
 /// Watch's new error records triaged, the full suite on each release
 fn loop_command(t: &str, name: &str) -> String {
     match name {
-        HEALTH => format!("{} health-loop", run_line(Path::new(t))),
-        ERRORS => format!("nice -n 10 {} errors", run_line(Path::new(t))),
+        HEALTH => format!("{} health-loop", Program::run_line(Path::new(t))),
+        ERRORS => format!("nice -n 10 {} errors", Program::run_line(Path::new(t))),
         _ => tests_command(t),
     }
 }

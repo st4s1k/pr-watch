@@ -21,7 +21,7 @@ use crate::reader::stuck::Tone as Weight;
 use crate::reader::watchdog::Watchdog;
 use crate::reader::when;
 use crate::theme::{regular, semibold, Tone, BODY, LINE, RAISED, TEXT, TEXT2};
-use crate::widths;
+use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{
     accesskit::Role, text::LayoutJob, Atoms, Button, Frame, Id, Label, Popup, PopupCloseBehavior, RichText, Sense, Stroke,
@@ -184,9 +184,9 @@ fn popup_id() -> Id {
 pub fn width(ui: &Ui, b: &Board) -> f32 {
     let (things, _) = summary(b);
     let s = ui.spacing();
-    let mut w = ICON + s.icon_spacing + widths::width(ui.ctx(), "Status", regular(BODY)) + 2.0 * s.button_padding.x;
+    let mut w = ICON + s.icon_spacing + Widths::text(ui.ctx(), "Status", regular(BODY)) + 2.0 * s.button_padding.x;
     if things > 0 {
-        w += s.icon_spacing + widths::width(ui.ctx(), &things.to_string(), semibold(BODY));
+        w += s.icon_spacing + Widths::text(ui.ctx(), &things.to_string(), semibold(BODY));
     }
     w
 }
@@ -222,7 +222,7 @@ pub fn show(ui: &mut Ui, b: &Board) {
         .show(|ui| {
             ui.set_max_width(480.0);
             ui.spacing_mut().item_spacing.y = 2.0;
-            let name_w = NAMES.iter().map(|n| widths::width(&ctx, n, regular(BODY))).fold(0.0, f32::max);
+            let name_w = NAMES.iter().map(|n| Widths::text(&ctx, n, regular(BODY))).fold(0.0, f32::max);
             for c in checks(b) {
                 row(ui, &c, name_w);
             }

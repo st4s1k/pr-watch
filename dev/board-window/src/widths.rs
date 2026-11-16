@@ -13,59 +13,73 @@ const GAP: f32 = 6.0; // the space between two pills of a cell
 const MARK: f32 = 24.0; // a part's mark and its gap, before its number
 const SORT: f32 = 20.0; // a sorted name's arrow and its gap, and the name button's padding
 
-/// The width of `words` in `font`, with the window's fonts
-pub fn width(ctx: &Context, words: &str, font: FontId) -> f32 {
-    ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font, Color32::WHITE).size().x)
+/// A table's rows, measured with the window's fonts
+pub struct Widths<'a> {
+    ctx: &'a Context,
+    rows: &'a [Row],
 }
 
-/// The widest cell of column `i` in `font`, `extra` added to each
-fn widest(ctx: &Context, i: usize, rows: &[Row], font: FontId, extra: f32) -> f32 {
-    rows.iter()
-        .filter_map(|r| r.cells.get(i))
-        .map(|w| width(ctx, w, font.clone()) + extra)
-        .fold(0.0, f32::max)
-}
-
-/// The widest Size cell of column `i`: its pill, and on a VIP row the VIP pill after it
-fn widest_size(ctx: &Context, i: usize, rows: &[Row]) -> f32 {
-    let pill = |words: &str| if words.is_empty() { 0.0 } else { width(ctx, words, semibold(SMALL)) + PILL };
-    let vip = GAP + pill("VIP");
-    rows.iter()
-        .map(|r| pill(r.cells.get(i).map_or("", String::as_str)) + if r.vip { vip } else { 0.0 })
-        .fold(0.0, f32::max)
-}
-
-/// The width of column `i`: its widest cell or its name; the title's is not measured (it takes the rest)
-fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
-    let (font, extra) = match c.cell {
-        Cell::Pill => (semibold(SMALL), PILL),
-        Cell::Hash | Cell::Commit | Cell::Name => (FontId::monospace(12.0), 0.0),
-        Cell::Mark => (regular(BODY), MARK), // the mark, then the number
-        _ => (regular(BODY), 0.0),
-    };
-    let cells = if c.cell == Cell::Size { widest_size(ctx, i, rows) } else { widest(ctx, i, rows, font, extra) };
-    let name = width(ctx, c.name, semibold(SMALL)) + SORT;
-    cells.max(name) + SIDES
-}
-
-/// Every column's width: the fitted ones (the last one with `slot` more, the room of the row actions, unless it is the
-/// title), the widest cut back only when they would leave the title under `TITLE`
-pub fn fit_all(ctx: &Context, cols: &[Col], rows: &[Row], room: f32, slot: f32) -> Vec<f32> {
-    let mut w: Vec<f32> = cols
-        .iter()
-        .enumerate()
-        .map(|(i, c)| match c.cell {
-            Cell::Title => 0.0,
-            Cell::Number => NUMBER.max(widest(ctx, i, rows, regular(BODY), SIDES)), // a place is a figure: "40" fits
-            _ => fit(ctx, c, i, rows),
-        })
-        .collect();
-    if let Some(l) = w.last_mut().filter(|_| cols.last().is_some_and(|c| c.cell != Cell::Title)) {
-        *l += slot;
+impl<'a> Widths<'a> {
+    pub fn new(ctx: &'a Context, rows: &'a [Row]) -> Self {
+        Self { ctx, rows }
     }
-    let spare = (room - TITLE - w.iter().sum::<f32>()).min(0.0);
-    if let Some(i) = (0..w.len()).max_by(|&a, &b| w[a].total_cmp(&w[b])) {
-        w[i] = (w[i] + spare).max(40.0);
+
+    /// The width of `words` in `font`, with the window's fonts
+    pub fn text(ctx: &Context, words: &str, font: FontId) -> f32 {
+        ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font, Color32::WHITE).size().x)
     }
-    w
+
+    /// The widest cell of column `i` in `font`, `extra` added to each
+    fn widest(&self, i: usize, font: FontId, extra: f32) -> f32 {
+        self.rows
+            .iter()
+            .filter_map(|r| r.cells.get(i))
+            .map(|w| Self::text(self.ctx, w, font.clone()) + extra)
+            .fold(0.0, f32::max)
+    }
+
+    /// The widest Size cell of column `i`: its pill, and on a VIP row the VIP pill after it
+    fn widest_size(&self, i: usize) -> f32 {
+        let pill = |words: &str| if words.is_empty() { 0.0 } else { Self::text(self.ctx, words, semibold(SMALL)) + PILL };
+        let vip = GAP + pill("VIP");
+        self.rows
+            .iter()
+            .map(|r| pill(r.cells.get(i).map_or("", String::as_str)) + if r.vip { vip } else { 0.0 })
+            .fold(0.0, f32::max)
+    }
+
+    /// The width of column `i`: its widest cell or its name; the title's is not measured (it takes the rest)
+    fn fit(&self, c: &Col, i: usize) -> f32 {
+        let (font, extra) = match c.cell {
+            Cell::Pill => (semibold(SMALL), PILL),
+            Cell::Hash | Cell::Commit | Cell::Name => (FontId::monospace(12.0), 0.0),
+            Cell::Mark => (regular(BODY), MARK), // the mark, then the number
+            _ => (regular(BODY), 0.0),
+        };
+        let cells = if c.cell == Cell::Size { self.widest_size(i) } else { self.widest(i, font, extra) };
+        let name = Self::text(self.ctx, c.name, semibold(SMALL)) + SORT;
+        cells.max(name) + SIDES
+    }
+
+    /// Every column's width: the fitted ones (the last one with `slot` more, the room of the row actions, unless it is the
+    /// title), the widest cut back only when they would leave the title under `TITLE`
+    pub fn fit_all(&self, cols: &[Col], room: f32, slot: f32) -> Vec<f32> {
+        let mut w: Vec<f32> = cols
+            .iter()
+            .enumerate()
+            .map(|(i, c)| match c.cell {
+                Cell::Title => 0.0,
+                Cell::Number => NUMBER.max(self.widest(i, regular(BODY), SIDES)), // a place is a figure: "40" fits
+                _ => self.fit(c, i),
+            })
+            .collect();
+        if let Some(l) = w.last_mut().filter(|_| cols.last().is_some_and(|c| c.cell != Cell::Title)) {
+            *l += slot;
+        }
+        let spare = (room - TITLE - w.iter().sum::<f32>()).min(0.0);
+        if let Some(i) = (0..w.len()).max_by(|&a, &b| w[a].total_cmp(&w[b])) {
+            w[i] = (w[i] + spare).max(40.0);
+        }
+        w
+    }
 }

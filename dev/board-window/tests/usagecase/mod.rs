@@ -5,7 +5,7 @@
 
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use prw_dev::cmds::usage::{figures_text, report_text, series_text, text, World};
+use prw_dev::cmds::usage::World;
 use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
@@ -65,7 +65,7 @@ impl Case {
     }
 
     pub fn series_with(&self, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
-        serde_json::from_str(&series_text(&self.world(fetch), now())).unwrap()
+        serde_json::from_str(&self.world(fetch).series_text(now())).unwrap()
     }
 
     /// The figures text of a world with no Anthropic at `at`, parsed: {"Ok": {...}} or {"Err": "..."}
@@ -75,26 +75,26 @@ impl Case {
 
     /// The same with Anthropic made up to answer `fetch`
     pub fn figures_with(&self, at: i64, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
-        serde_json::from_str(&figures_text(&self.world(fetch), at)).unwrap()
+        serde_json::from_str(&self.world(fetch).figures_text(at)).unwrap()
     }
 
     /// The same, with the login naming the plan `kind`
     pub fn figures_as(&self, at: i64, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
         let mut world = self.world(fetch);
         world.kind = Box::new(move || kind.map(str::to_string));
-        serde_json::from_str(&figures_text(&world, at)).unwrap()
+        serde_json::from_str(&world.figures_text(at)).unwrap()
     }
 
     /// The plain run's lines with the login naming the plan `kind`
     pub fn report_as(&self, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Vec<String> {
         let mut world = self.world(fetch);
         world.kind = Box::new(move || kind.map(str::to_string));
-        report_text(&world, now()).lines().map(str::to_string).collect()
+        world.report_text(now()).lines().map(str::to_string).collect()
     }
 
     /// The plain run's lines of a world whose Anthropic answers `fetch`
     pub fn report(&self, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Vec<String> {
-        report_text(&self.world(fetch), now()).lines().map(str::to_string).collect()
+        self.world(fetch).report_text(now()).lines().map(str::to_string).collect()
     }
 
     /// `usage --gate <args>` at `now()`: its exit status (0 room, 2 a build waits, 1 failed) and the words it said
@@ -105,7 +105,7 @@ impl Case {
     /// `usage <args>` at `now()`: its exit status and the words it printed or said
     pub fn said(&self, args: &[&str]) -> (i32, String) {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-        match text(&self.world(|| Ok(Value::Null)), &args, now()) {
+        match self.world(|| Ok(Value::Null)).text(&args, now()) {
             Ok(said) => (0, said),
             Err(why) => (why.exit_code(), why.to_string()),
         }

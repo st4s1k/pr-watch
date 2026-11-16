@@ -192,7 +192,7 @@ const HELP: &[(&str, &str, &str)] = &[
 pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, Error>> {
     let (name, rest) = args.split_first()?;
     let done = match name.as_str() {
-        "usage" => usage::run(tools, rest),
+        "usage" => usage::World::run(tools, rest),
         "set-setting" => SetSetting::run(tools, rest, board),
         "side-by-side" => sidebyside::run(tools, rest),
         "mock" => mock::run(tools, rest),

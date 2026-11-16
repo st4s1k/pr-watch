@@ -601,7 +601,7 @@ mod ground_and_door {
         let version = version.json();
         assert_eq!(version["version"], 1);
         assert_eq!(version["prw"], env!("CARGO_PKG_VERSION"));
-        assert_eq!(version["schema"], 13);
+        assert_eq!(version["schema"], 14);
 
         let unknown = sandbox.prw(&["frobnicate"]);
         assert_eq!(unknown.code, 2);
@@ -631,7 +631,7 @@ mod ground_and_door {
 
         let db = sandbox.prw(&["db", "--json"]).json();
         assert_eq!(db["journal_mode"], "wal");
-        assert_eq!(db["schema"], 13);
+        assert_eq!(db["schema"], 14);
         assert!(db["path"].as_str().unwrap().ends_with("pr-watch.db"));
         assert!(sandbox.state().join("pr-watch.db").exists());
 

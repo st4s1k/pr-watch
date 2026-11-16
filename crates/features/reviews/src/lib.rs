@@ -12,7 +12,6 @@ mod endpass;
 mod error;
 mod findings;
 mod firstlook;
-mod goon;
 mod holds;
 mod hung;
 pub use prw_settings::level;

@@ -12,7 +12,7 @@ use prw_core::github::{Github, Thread};
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, REVIEW_END};
 
 use crate::claim;
 use crate::claim::Claim;
@@ -20,7 +20,7 @@ use crate::claim::Triage;
 use crate::level::Level;
 use crate::lock::Lock;
 use crate::lockqa::Plan;
-use crate::pass::{End, ReviewPass, END};
+use crate::pass::{End, ReviewPass};
 use crate::view::View;
 use crate::Error;
 
@@ -188,7 +188,7 @@ impl EndPass {
 
     /// Pending posts nobody is doing any more, done by the check.
     pub fn resume(ctx: &mut Ctx, state_dir: &StateDir) {
-        let Ok(ends) = keep::notes(ctx.conn, END) else {
+        let Ok(ends) = keep::notes(ctx.conn, REVIEW_END) else {
             return;
         };
         let settings = Settings::of(state_dir);

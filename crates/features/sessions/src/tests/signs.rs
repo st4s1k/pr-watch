@@ -22,6 +22,8 @@ fn seen<'a>(session: &'a Record, calls: &'a [Call]) -> Seen<'a> {
     Seen {
         session,
         silent: 0,
+        idle: 0,
+        held: false,
         open: true,
         over_for: None,
         calls,
@@ -164,4 +166,38 @@ fn the_first_sign_found_wins_and_a_skipped_one_is_left_out() {
     assert_eq!(Seen::sign(&slow, &[Sign::Silent]), None);
     assert_eq!(Sign::parse("looping"), Some(Sign::Looping));
     assert_eq!(Sign::parse("none"), None);
+}
+
+#[test]
+fn idle_with_work_open_and_no_result_is_a_sign_after_two_minutes() {
+    let idle = session("idle", "stop", "");
+    let at = |idle_for| Seen {
+        idle: idle_for,
+        ..seen(&idle, &[])
+    };
+    assert!(!Seen::idle_open(&at(crate::keepgoing::IDLE - 1)));
+    assert!(Seen::idle_open(&at(crate::keepgoing::IDLE)));
+    assert_eq!(at(crate::keepgoing::IDLE).sign(&[]), Some(Sign::IdleOpen));
+    let closed = Seen {
+        open: false,
+        ..at(3600)
+    };
+    assert!(!Seen::idle_open(&closed), "nothing is owed");
+    let working = session("working", "tool", "");
+    let busy = Seen {
+        idle: 3600,
+        ..seen(&working, &[])
+    };
+    assert!(!Seen::idle_open(&busy), "it works");
+}
+
+#[test]
+fn a_prompt_or_a_run_that_holds_the_window_is_no_idle_sign() {
+    let idle = session("idle", "stop", "");
+    let held = Seen {
+        idle: 3600,
+        held: true,
+        ..seen(&idle, &[])
+    };
+    assert!(!Seen::idle_open(&held));
 }

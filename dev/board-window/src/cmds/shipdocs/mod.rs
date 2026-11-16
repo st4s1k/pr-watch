@@ -11,6 +11,8 @@
 pub mod checks;
 pub mod diff;
 pub mod world;
+
+use checks::Refusal;
 use crate::pictures::realwords::Shown;
 use crate::Error;
 use crate::reader::log::split_lines;
@@ -66,81 +68,86 @@ pub trait World {
     fn writing(&mut self, section: &str) -> Option<Ran>;
 }
 
-/// The lines that break the rule: in a bare section (`everywhere`), or under "## Unreleased" and "## vX.Y.Z"
-pub fn untagged(text: &str, everywhere: bool) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut release = everywhere;
-    for line in split_lines(text) {
-        if line.starts_with("## ") {
-            release = everywhere || RELEASE.is_match(&line);
-        } else if release && !line.trim().is_empty() && !line.starts_with(char::is_whitespace) && !line.starts_with("### ") && !TAGGED.is_match(&line) {
-            found.push(line);
+/// A queue item's docs applied at push time, as one type
+pub struct ShipDocs;
+
+impl ShipDocs {
+    /// The lines that break the rule: in a bare section (`everywhere`), or under "## Unreleased" and "## vX.Y.Z"
+    pub fn untagged(text: &str, everywhere: bool) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut release = everywhere;
+        for line in split_lines(text) {
+            if line.starts_with("## ") {
+                release = everywhere || RELEASE.is_match(&line);
+            } else if release && !line.trim().is_empty() && !line.starts_with(char::is_whitespace) && !line.starts_with("### ") && !TAGGED.is_match(&line) {
+                found.push(line);
+            }
         }
+        found
     }
-    found
-}
 
-/// CHANGELOG.md with the section in, as "### <title>" under "## Unreleased" (made when there is none)
-pub fn with_section(text: &str, section: &str) -> Result<String, Error> {
-    let Some(first) = text.find("\n## ") else { return Err(Error::Refused("CHANGELOG.md has no \"## \" section".into())) };
-    let (intro, rest) = text.split_at(first + 1);
-    let section = UNRELEASED.replace(section, "");
-    let section = TITLE.replace(&section, "### ");
-    let rest = rest.strip_prefix("## Unreleased\n").unwrap_or(rest);
-    let rest = rest.strip_prefix('\n').unwrap_or(rest); // the blank line under the heading
-    Ok(format!("{intro}## Unreleased\n\n{section}\n\n{rest}"))
-}
-
-/// What the format rule says of these lines; none when there are none
-fn format_refusal(bad: &[String]) -> Option<String> {
-    (!bad.is_empty()).then(|| format!("{FORMAT}{}", bad.join("\n  ")))
-}
-
-/// The run: Ok when it went, else what it refuses (all at once, so one fix and one rerun). `args`: the options after the
-/// worktree, in pairs
-pub fn ship_docs(w: &mut dyn World, wt: &str, args: &[String]) -> Result<(), Error> {
-    let opts: HashMap<&str, &str> = args.chunks_exact(2).map(|pair| (pair[0].as_str(), pair[1].as_str())).collect();
-    let failed = |why: Error| Error::Failed(format!("ship-docs: {why}"));
-    let (pictures, tools) = (w.pictures(), w.tools());
-    let mut refused = vec![checks::hand_refusal(w.added(&[PAGES]))]; // the hand cursor, copied from a mockup
-    refused.push(checks::name_refusal(&pictures, &mut |name| w.shows(name), &tools)); // real names
-    let file = opts.get("--changelog").copied();
-    let mut section = String::new();
-    let folder = w.folder();
-    let quiet = Path::new(&folder).file_name().is_some_and(|name| QUIET.iter().any(|q| name == *q));
-    if file.is_some() && quiet {
-        refused.push(Some("ship-docs: a tests or tools build adds no CHANGELOG section: it waits for the next app release (nothing was written)".into()));
-    } else if let Some(file) = file {
-        section = w.read(file).map_err(failed)?.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}').to_string(); // a file's first mark (BOM) is no text
-        refused.push(format_refusal(&untagged(&section, true)));
-        refused.push(checks::writing_refusal(w.writing(file).as_ref())); // a sentence over 25 words
+    /// CHANGELOG.md with the section in, as "### <title>" under "## Unreleased" (made when there is none)
+    pub fn with_section(text: &str, section: &str) -> Result<String, Error> {
+        let Some(first) = text.find("\n## ") else { return Err(Error::Refused("CHANGELOG.md has no \"## \" section".into())) };
+        let (intro, rest) = text.split_at(first + 1);
+        let section = UNRELEASED.replace(section, "");
+        let section = TITLE.replace(&section, "### ");
+        let rest = rest.strip_prefix("## Unreleased\n").unwrap_or(rest);
+        let rest = rest.strip_prefix('\n').unwrap_or(rest); // the blank line under the heading
+        Ok(format!("{intro}## Unreleased\n\n{section}\n\n{rest}"))
     }
-    let told: Vec<String> = refused.into_iter().flatten().collect();
-    if !told.is_empty() {
-        return Err(Error::Refused(told.join("\n\n")));
+
+    /// What the format rule says of these lines; none when there are none
+    fn format_refusal(bad: &[String]) -> Option<String> {
+        (!bad.is_empty()).then(|| format!("{FORMAT}{}", bad.join("\n  ")))
     }
-    if file.is_some() {
-        let path = format!("{wt}/CHANGELOG.md");
-        let text = with_section(&w.read(&path).map_err(failed)?, &section).map_err(failed)?;
-        if let Some(bad) = format_refusal(&untagged(&text, false)) {
-            return Err(Error::Refused(format!("{bad}\n(already in CHANGELOG.md: fix them there; nothing was written)"))); // also lines written into it by hand
+
+    /// The run: Ok when it went, else what it refuses (all at once, so one fix and one rerun). `args`: the options after the
+    /// worktree, in pairs
+    pub fn run(w: &mut dyn World, wt: &str, args: &[String]) -> Result<(), Error> {
+        let opts: HashMap<&str, &str> = args.chunks_exact(2).map(|pair| (pair[0].as_str(), pair[1].as_str())).collect();
+        let failed = |why: Error| Error::Failed(format!("ship-docs: {why}"));
+        let (pictures, tools) = (w.pictures(), w.tools());
+        let mut refused = vec![Refusal::hand(w.added(&[PAGES]))]; // the hand cursor, copied from a mockup
+        refused.push(Refusal::name(&pictures, &mut |name| w.shows(name), &tools)); // real names
+        let file = opts.get("--changelog").copied();
+        let mut section = String::new();
+        let folder = w.folder();
+        let quiet = Path::new(&folder).file_name().is_some_and(|name| QUIET.iter().any(|q| name == *q));
+        if file.is_some() && quiet {
+            refused.push(Some("ship-docs: a tests or tools build adds no CHANGELOG section: it waits for the next app release (nothing was written)".into()));
+        } else if let Some(file) = file {
+            section = w.read(file).map_err(failed)?.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}').to_string(); // a file's first mark (BOM) is no text
+            refused.push(Self::format_refusal(&Self::untagged(&section, true)));
+            refused.push(Refusal::writing(w.writing(file).as_ref())); // a sentence over 25 words
         }
-        w.write(&path, &text).map_err(failed)?;
+        let told: Vec<String> = refused.into_iter().flatten().collect();
+        if !told.is_empty() {
+            return Err(Error::Refused(told.join("\n\n")));
+        }
+        if file.is_some() {
+            let path = format!("{wt}/CHANGELOG.md");
+            let text = Self::with_section(&w.read(&path).map_err(failed)?, &section).map_err(failed)?;
+            if let Some(bad) = Self::format_refusal(&Self::untagged(&text, false)) {
+                return Err(Error::Refused(format!("{bad}\n(already in CHANGELOG.md: fix them there; nothing was written)"))); // also lines written into it by hand
+            }
+            w.write(&path, &text).map_err(failed)?;
+        }
+        Ok(())
     }
-    Ok(())
-}
 
-/// `ship-docs <worktree> [--changelog FILE]` in the tools folder `tools`: 0 when it went; 1 with what it refuses on stderr
-pub fn main(tools: &Path, args: &[String]) -> i32 {
-    let Some((wt, rest)) = args.split_first() else {
-        eprintln!("usage: prw-dev run ship-docs {ARGS}");
-        return 1;
-    };
-    match ship_docs(&mut world::Real::at(tools, wt), wt, rest) {
-        Ok(()) => 0,
-        Err(why) => {
-            eprintln!("{why}");
-            1
+    /// `ship-docs <worktree> [--changelog FILE]` in the tools folder `tools`: 0 when it went; 1 with what it refuses on stderr
+    pub fn main(tools: &Path, args: &[String]) -> i32 {
+        let Some((wt, rest)) = args.split_first() else {
+            eprintln!("usage: prw-dev run ship-docs {ARGS}");
+            return 1;
+        };
+        match Self::run(&mut world::Real::at(tools, wt), wt, rest) {
+            Ok(()) => 0,
+            Err(why) => {
+                eprintln!("{why}");
+                1
+            }
         }
     }
 }

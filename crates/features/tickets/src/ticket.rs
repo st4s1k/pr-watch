@@ -14,7 +14,7 @@ use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Owner, Registry, Who};
 use prw_core::wire::Failure;
-use prw_core::{clock, keep, log};
+use prw_core::{clock, keep, log, uncounted};
 use prw_errors::Report;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
@@ -274,7 +274,13 @@ impl Ticket {
     }
 
     /// The one record in Errors of the stay at finishing since `since`; the line for the log.
-    fn report_late(&self, state_dir: &StateDir, conn: &mut Connection, since: i64) -> String {
+    fn report_late(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        since: i64,
+        limit: i64,
+    ) -> String {
         let key = self.key();
         let number = merged_number(conn, key);
         let what =
@@ -282,7 +288,7 @@ impl Ticket {
         let mut error = Report::new(&format!("finish-late:{key}"), "error", &what);
         error.detail = Some(format!(
             "It did not say `step {key} done` within {} hours of the merge.",
-            LATE_LIMIT / 3600
+            limit / 3600
         ));
         error.send(state_dir);
         let _ = keep::note_put(conn, LATE_KIND, key, &since.to_string());
@@ -685,21 +691,22 @@ pub(crate) fn tell_to_finish(
 }
 
 // A ticket at finishing that nobody finishes goes to Over (the step table's `late`, by the check). Its session is
-// told once to finish (`tell_to_finish`) and has `LATE_LIMIT` to say `step <KEY> done`. After that, one record in Errors (once
-// per stay at finishing; none for a stay older than `LATE_LIMIT` plus a day, which was before PR Watch looked), the
+// told once to finish (`tell_to_finish`) and has the step table's Finishing limit to say `step <KEY> done`. After that, one
+// record in Errors (once per stay at finishing; none for a stay older than that limit plus a day, which was before PR
+// Watch looked), the
 // ticket's session ends and the step is over. With no plan or build session on the ticket nobody was told
 // (`Ticket::told`): the step is over at once, with no record. With Finish in Jira off the rule does nothing: Jira's
 // own Done ends the step. No timer: the step's stamp is the clock.
 const LATE_KIND: &str = "finish late";
-const LATE_LIMIT: i64 = 2 * 3600;
 const LATE_STALE: i64 = clock::DAY;
 const LATE_BY: Who = Who::Check;
 
 /// Whether the stay at finishing since `since` is late at `now` and not reported yet (`reported`: the `since` of the
-/// stay that was).
-fn due(since: i64, now: i64, reported: Option<i64>) -> bool {
-    let waited = now - since;
-    (LATE_LIMIT..=LATE_LIMIT + LATE_STALE).contains(&waited) && reported != Some(since)
+/// stay that was). `limit`: the seconds the step table gives Finishing. The wait counts awake time, as the table's
+/// `overdue` does, so the two never disagree about a stay the Mac slept through.
+fn due(since: i64, now: i64, limit: i64, reported: Option<i64>) -> bool {
+    let waited = uncounted::awake(since, now);
+    (limit..=limit + LATE_STALE).contains(&waited) && reported != Some(since)
 }
 
 fn reported(conn: &Connection, key: &str) -> Option<i64> {
@@ -719,9 +726,14 @@ pub(crate) fn finish_late(
     now: i64,
 ) -> Vec<String> {
     let mut lines = Vec::new();
+    let Some(finishing) = reg.table(TABLE).and_then(|step| step.state("finishing")) else {
+        return lines;
+    };
     if !finishes(state_dir) {
         return lines;
     }
+    let settings = Settings::of(state_dir);
+    let limit = i64::from(finishing.minutes(&settings).unwrap_or(0)) * 60;
     for one in door::list(conn, reg, None).unwrap_or_default() {
         let Some(since) = clock::parse(&one.since)
             .filter(|_| one.tbl == "step" && one.state == "finishing" && !one.parked)
@@ -731,9 +743,9 @@ pub(crate) fn finish_late(
         let ticket = Ticket::of(conn, &one.key);
         let why = if !ticket.told(conn, state_dir) {
             "no session of PR Watch's is on it"
-        } else if now - since >= LATE_LIMIT {
-            if due(since, now, reported(conn, &one.key)) {
-                lines.push(ticket.report_late(state_dir, conn, since));
+        } else if finishing.overdue(since, now, &settings) {
+            if due(since, now, limit, reported(conn, &one.key)) {
+                lines.push(ticket.report_late(state_dir, conn, since, limit));
             }
             for session in ticket.sessions(conn) {
                 if let Err(why) = End::of(state_dir).close(conn, &session) {

@@ -7,7 +7,6 @@ use prw_core::keep;
 use prw_core::pass::{def as pass_def, Pass, PassEvent};
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_sessions::{end::End, record::Record};
@@ -32,8 +31,7 @@ impl Hung {
     /// Ends each Running pass whose session is idle or whose time is up.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         // the table's limit for a running pass is the setting's minutes: Health's Late line and this end share it
-        let minutes = pass_def(Pass::Running).minutes(&Settings::of(state_dir));
-        let seconds = i64::from(minutes.unwrap_or(0)) * 60;
+        let (running, settings) = (pass_def(Pass::Running), Settings::of(state_dir));
         for key in ReviewPass::keys_in(ctx, "running")? {
             let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
                 continue;
@@ -43,7 +41,7 @@ impl Hung {
                 .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
                 .is_some_and(|session| session.state == "idle")
                 && !Goon::new(ctx, state_dir).holds(&key);
-            let late = uncounted::awake(kept.since, ctx.now) >= seconds;
+            let late = running.overdue(kept.since, ctx.now, &settings);
             if idle || late {
                 Self::end_running(ctx, state_dir, &key, (PassEvent::Hung, Who::App))?;
                 let head = Self::ended_head(ctx, &key)?;

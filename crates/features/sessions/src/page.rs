@@ -100,7 +100,14 @@ impl Page {
             (true, _) => "running",
         };
         let closed = (state == "open")
-            .then(|| Session::closes_at(&record.state, record.event_at.max(record.began), settings))
+            .then(|| {
+                Session::closes_at(
+                    &record.state,
+                    record.event_at.max(record.began),
+                    clock::now(),
+                    settings,
+                )
+            })
             .flatten();
         let ended = state == "ended" && record.event == "end";
         // a job with a ticket and no PR yet (a plan or build session) opens and exports like a fix session

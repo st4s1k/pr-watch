@@ -4,6 +4,7 @@ use prw_core::events;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::uncounted;
 
 states!(Session {
     Starting,
@@ -134,8 +135,8 @@ impl Session {
         Session::parse(state).map(State::def)
     }
 
-    /// True when a session in `state` since `since` has lasted past that state's time at `now` (Starting 10 minutes,
-    /// Idle 30): it is closed. An unknown state is never overdue.
+    /// True when a session in `state` since `since` has lasted past that state's time at `now` (Starting 10 awake
+    /// minutes, Idle 30): it is closed. An unknown state is never overdue.
     pub fn overdue(state: &str, since: i64, now: i64, settings: &Settings) -> bool {
         Self::known(state).is_some_and(|known| known.overdue(since, now, settings))
     }
@@ -146,11 +147,11 @@ impl Session {
     }
 
     /// When a session in `state` since `since` is closed for lasting too long; none for a state that waits as long as it
-    /// takes (or one nobody knows).
-    pub fn closes_at(state: &str, since: i64, settings: &Settings) -> Option<i64> {
+    /// takes (or one nobody knows). The time asleep or paused between `since` and `now` is not counted.
+    pub fn closes_at(state: &str, since: i64, now: i64, settings: &Settings) -> Option<i64> {
         Self::known(state)
             .and_then(|known| known.minutes(settings))
-            .map(|minutes| since + i64::from(minutes) * 60)
+            .map(|minutes| since + i64::from(minutes) * 60 + uncounted::since(since, now))
     }
 
     fn table() -> TableDef {

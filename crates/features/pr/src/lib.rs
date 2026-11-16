@@ -13,6 +13,7 @@ pub mod item;
 pub mod items;
 pub mod job;
 pub mod jobs;
+pub mod late;
 pub mod lockline;
 pub mod mainred;
 pub mod moves;

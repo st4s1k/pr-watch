@@ -4,7 +4,7 @@
 // runner/ts/tests/rebase.test.mjs and its shipkit.mjs.
 use prw_dev::session::ends::no_reset;
 use prw_dev::session::End;
-use prw_dev::ship::rebase::{rebase_fix, rebase_prompt, replay, RebaseWorld};
+use prw_dev::ship::rebase::{Rebase, RebaseWorld};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -99,7 +99,7 @@ fn clash(result: &str) -> Made {
 #[test]
 fn gits_rebase_goes_with_no_session() {
     let mut w = Made::default();
-    assert_eq!(replay(&mut w, Path::new(DEV), "item", "shipped0", "base0"), "item'");
+    assert_eq!(Rebase::replay(&mut w, Path::new(DEV), "item", "shipped0", "base0"), "item'");
     assert_eq!(w.steps, [format!("rebase {DEV} item onto shipped0 from base0")]);
     assert!(w.said.is_empty(), "{:?}", w.said);
 }
@@ -107,7 +107,7 @@ fn gits_rebase_goes_with_no_session() {
 #[test]
 fn a_clash_gets_one_session_in_the_fix_folder_then_is_checked_out() {
     let mut w = clash("READY settled rebase");
-    assert_eq!(replay(&mut w, Path::new(DEV), "item", "shipped0", "base0"), "settled");
+    assert_eq!(Rebase::replay(&mut w, Path::new(DEV), "item", "shipped0", "base0"), "settled");
     let steps = [
         format!("rebase {DEV} item onto shipped0 from base0"),
         format!("abort {DEV}"),
@@ -118,13 +118,13 @@ fn a_clash_gets_one_session_in_the_fix_folder_then_is_checked_out() {
     ];
     assert_eq!(w.steps, steps);
     assert_eq!(w.said, ["  item clashes with main (CHANGELOG.md app/x.py): a short session settles it"]);
-    assert_eq!(w.tasks, [rebase_prompt("item", "shipped0", "base0", "../pr-watch-work/fix")]);
+    assert_eq!(w.tasks, [Rebase::prompt("item", "shipped0", "base0", "../pr-watch-work/fix")]);
 }
 
 #[test]
 fn no_from_takes_the_fork_for_the_session() {
     let mut w = Made { moved: false, ..clash("READY settled rebase") };
-    replay(&mut w, Path::new("/w/pr-watch-work/ship"), "item", "origin/main", "");
+    Rebase::replay(&mut w, Path::new("/w/pr-watch-work/ship"), "item", "origin/main", "");
     assert_eq!(w.steps[0], "rebase /w/pr-watch-work/ship item onto origin/main from "); // git: the commits not on main
     assert_eq!(w.steps[3], format!("rebase {FIX} item onto origin/main from fork"));
 }
@@ -133,7 +133,7 @@ fn no_from_takes_the_fork_for_the_session() {
 fn an_answer_not_on_main_or_none_is_given_up() {
     for result in ["READY elsewhere rebase", "FAILED rebase · both sides rewrote it", ""] {
         let mut w = clash(result);
-        assert_eq!(replay(&mut w, Path::new(DEV), "item", "shipped0", "base0"), "", "{result}");
+        assert_eq!(Rebase::replay(&mut w, Path::new(DEV), "item", "shipped0", "base0"), "", "{result}");
         assert_eq!(w.steps[w.steps.len() - 2..], ["session rebase".to_string(), format!("abort {FIX}")], "{result}"); // nothing checked out
     }
 }
@@ -141,21 +141,21 @@ fn an_answer_not_on_main_or_none_is_given_up() {
 #[test]
 fn a_dropped_network_tries_again_and_the_waits_double_to_an_hour() {
     let mut w = Made { rebases: vec![false; 9], sessions: vec![offline(); 8], ..Made::default() };
-    assert_eq!(rebase_fix(&mut w, "item", "shipped0", "base0"), ""); // the ninth session gave no answer
+    assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), ""); // the ninth session gave no answer
     assert_eq!(w.slept, [300, 600, 1200, 2400, 3600, 3600, 3600, 3600]);
     assert_eq!(w.steps.iter().filter(|step| *step == "fetch").count(), 8); // one for each wait
     assert_eq!(w.said[1], "  the network or the API is down: the rebase again in 5 min");
     assert_eq!(w.said[3], "  the network or the API is down: the rebase again in 10 min");
     // the network back: the same rebase goes
     let mut w = Made { rebases: vec![false, false], sessions: vec![offline(); 2], ..Made::default() };
-    assert_eq!(rebase_fix(&mut w, "item", "shipped0", "base0"), "item'");
+    assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), "item'");
     assert_eq!(w.slept, [300, 600]);
 }
 
 #[test]
 fn a_failed_login_tries_again_at_once() {
     let mut w = Made { rebases: vec![false], sessions: vec![End { login: true, ..end("") }], ..Made::default() }; // the second goes
-    assert_eq!(rebase_fix(&mut w, "item", "shipped0", "base0"), "item'");
+    assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), "item'");
     assert!(w.slept.is_empty(), "{:?}", w.slept); // the login wait holds the next session
     assert_eq!(w.said[1], "  the login failed: the rebase again once it works");
 }
@@ -163,6 +163,6 @@ fn a_failed_login_tries_again_at_once() {
 #[test]
 fn the_task_is_nodes_word_for_word() {
     let nodes = include_str!("ship/rebase-prompt.txt"); // written by node's rebasePrompt before it went
-    assert_eq!(rebase_prompt("abc", "origin/main", "fork", "../pr-watch-work/bugfix"), nodes);
+    assert_eq!(Rebase::prompt("abc", "origin/main", "fork", "../pr-watch-work/bugfix"), nodes);
     assert!(nodes.contains("Run no tests at all") && nodes.ends_with("or FAILED rebase · <why>."), "{nodes}");
 }

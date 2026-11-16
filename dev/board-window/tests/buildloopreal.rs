@@ -14,7 +14,7 @@ use prw_dev::loops::cmd::exit_of;
 use prw_dev::loops::pass::LoopEnd;
 use prw_dev::loops::shipbeside::{ship_beside, How};
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::ship::Lane;
+use prw_dev::ship::lane::Lane;
 use queueworld::{git, json_of, log, put, queue_of, ready, World};
 use serde_json::{json, Value};
 use std::cell::RefCell;

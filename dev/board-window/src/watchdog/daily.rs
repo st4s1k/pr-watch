@@ -14,7 +14,7 @@ use crate::program::Program;
 use crate::devchat::NAME as DEV;
 use crate::reader::holds::pause_id;
 use crate::reader::jobclock::{JobClock, DAY};
-use crate::ship::release::next_version;
+use crate::ship::release::ReleaseCut;
 use crate::ship::World as Ship;
 use jiff::{tz::TimeZone, Timestamp};
 use regex::Regex;
@@ -30,7 +30,7 @@ const FINDER_TRIED: &str = ".watchdog-finder"; // when it last started that pass
 /// Whether main at `sha` has a release to cut: a file the app ships changed since the newest tag and CHANGELOG.md has an
 /// Unreleased section on top
 pub fn app_unreleased(w: &mut dyn Ship, sha: &str) -> bool {
-    !w.shipped_since(sha).is_empty() && !next_version(&w.newest_tag(), &w.changelog_at(sha), "").is_empty()
+    !w.shipped_since(sha).is_empty() && !ReleaseCut::next_version(&w.newest_tag(), &w.changelog_at(sha), "").is_empty()
 }
 
 /// Whether the watchdog cuts now: main has an app change after the newest tag, and that tag is 1 h old (so nothing finished

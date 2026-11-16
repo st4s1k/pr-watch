@@ -6,10 +6,11 @@
 use prw_dev::Error;
 use std::collections::BTreeMap;
 use prw_dev::ship::macwait::MacWait;
-use prw_dev::ship::mark::Flight;
+use prw_dev::ship::flight::Flight;
 use prw_dev::ship::suite::Suite;
-use prw_dev::ship::syntax::Parsed;
-use prw_dev::ship::{Commit, SessionEnd, ShipWorld, World};
+use prw_dev::ship::parsed::Parsed;
+use prw_dev::ship::sessionend::SessionEnd;
+use prw_dev::ship::{Commit, ShipWorld, World};
 
 pub struct Kit {
     pub steps: Vec<String>,

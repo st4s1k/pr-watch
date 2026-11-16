@@ -55,6 +55,17 @@ impl Parts {
     pub fn left(&self) -> u32 {
         self.total.unwrap_or(0).saturating_sub(self.built)
     }
+
+    /// More parts to build, by the item's text
+    pub fn more(text: &str) -> bool {
+        parts_left(text) > 0
+    }
+
+    /// A build that shipped with no part text was not the last part: two or more parts are left by the item's text. With one left
+    /// it was the last part (the prompt tells the last part to write no file), and the item is done
+    pub fn not_last(text: &str) -> bool {
+        parts_left(text) > 1
+    }
 }
 
 /// The parts still to build by an item's text: the one count the ship, the landing, the VIP mark and the card all use

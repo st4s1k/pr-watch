@@ -11,7 +11,7 @@ use prw_dev::cmds::refactorfind::{find_item, Kind, Measure};
 use prw_dev::cmds::systemsday::{fix_item, systems_check, systems_day, DayWorld, Real, QUEUE_FIX_ITEMS};
 use prw_dev::reader::systems;
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::ship::Lane;
+use prw_dev::ship::lane::Lane;
 use queueworld::*;
 use std::collections::BTreeMap;
 use std::fs;

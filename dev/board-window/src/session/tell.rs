@@ -5,7 +5,7 @@
 // in the tools' state folder. No AI runs when nothing is told.
 use crate::cmds::files;
 use crate::devchat::NAME as DEV_CHAT;
-use crate::ship::world::output_within;
+use crate::ship::process::Process;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -74,7 +74,7 @@ pub fn tell(name: &str, text: &str, folder: &Path, sessions: &Path, repo: &Path)
     let mut claude = Command::new("claude");
     claude.arg("-p").arg(prompt(&socket, name, text)).args(["--name", "Dev tools · flow watch", "--model", "haiku", "--tools", &TOOLS.join(",")]);
     claude.arg("--allowedTools").args(TOOLS).args(["--permission-mode", "dontAsk", "--strict-mcp-config", "--safe-mode"]).current_dir(folder);
-    let ran = match output_within(&mut claude, SEND_LIMIT) {
+    let ran = match Process::output_within(&mut claude, SEND_LIMIT) {
         Ok(Some(ran)) => ran,
         Ok(None) => return Some(format!("no answer in {} s", SEND_LIMIT.as_secs())),
         Err(why) => return Some(why.to_string().chars().take(WHY_LIMIT).collect()),

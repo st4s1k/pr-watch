@@ -3,7 +3,7 @@
 // test counts as failing; what the build prompt says for a batch. Ported from runner/ts/tests/testbatch.test.mjs.
 use prw_dev::loops::batch::{batch_note, failing_of, flaky, names_of, pick_batch, plan_batch_note, recheck, retried, BatchItem, RecheckWorld};
 use prw_dev::loops::tools::Pick;
-use prw_dev::ship::cargo::nextest_filter;
+use prw_dev::ship::cargo::Cargo;
 
 const SHA: &str = "abcdef0123";
 
@@ -13,7 +13,7 @@ fn x(n: u32) -> String {
 
 /// An item of that size whose text names those tests by their filters
 fn item(n: u32, size: &str, tests: &[String], extra: &str) -> Pick {
-    let alone: Vec<String> = tests.iter().map(|test| format!("`cargo nextest run -E '{}'`", nextest_filter(test))).collect();
+    let alone: Vec<String> = tests.iter().map(|test| format!("`cargo nextest run -E '{}'`", Cargo::nextest_filter(test))).collect();
     let title = format!("Item {n}.");
     Pick { name: format!("item-{n}.json"), text: format!("**{title}** *({size} · bug)* Found. {} {extra}\nQueued: 2026-10-24 10:00", alone.join("; ")), title, size: size.into() }
 }

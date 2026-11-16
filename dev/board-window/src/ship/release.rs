@@ -8,11 +8,12 @@
 // items queued at the last release are done (freeze.rs), but for a doctor's cut again, whose version was decided; then the items a
 // red suite queued (suite.rs); then the full suite on main's head, on every head a cut tries. Red: its failures are queued in the tests
 // lane and nothing is cut; green: the release goes. Pushes keep their bump (state/.release-kind) and release nothing.
-use super::freeze;
-use super::macwait::{hold_while, Hold};
-use super::suite;
+use super::freeze::Freeze;
+use super::held::Held;
+use super::macwait::{Hold, MacWait};
+use super::suite::Suite;
 use super::world::Real;
-use super::{short, Held, World};
+use super::{short, World};
 use crate::progress::lines::hm;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,125 +28,130 @@ const APP_PATHS: [&str; 20] = [
 ];
 const NOT_SHIPPED: [&str; 9] = ["tests/", "dev/", "plugins/", ".github/", "AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "DECISIONS.md", "WORK.md"];
 
-fn named(path: &str, paths: &[&str]) -> bool {
-    paths.iter().any(|known| path == *known || (known.ends_with('/') && path.starts_with(known)))
-}
+/// The release cut of main's head
+pub struct ReleaseCut;
 
-/// Whether a release gives users this file
-pub fn ships(path: &str) -> bool {
-    (named(path, &JOB_PATHS) || named(path, &APP_PATHS)) && !named(path, &NOT_SHIPPED)
-}
-
-/// The version after `last` (vX.Y.Z; "" as v0.0.0) for this changelog and kind; "" when it has no Unreleased section on top.
-/// No kind (a cut by hand): minor when the section has an **Added**
-pub fn next_version(last: &str, changelog: &str, kind: &str) -> String {
-    let mut sections = changelog.lines().skip_while(|l| !l.starts_with("## "));
-    if !sections.next().is_some_and(|top| top.starts_with("## Unreleased")) {
-        return String::new();
+impl ReleaseCut {
+    fn named(path: &str, paths: &[&str]) -> bool {
+        paths.iter().any(|known| path == *known || (known.ends_with('/') && path.starts_with(known)))
     }
-    let added = if kind.is_empty() { sections.take_while(|l| !l.starts_with("## ")).any(|l| l.contains("**Added**")) } else { kind == "minor" };
-    let mut numbers = last.strip_prefix('v').unwrap_or(last).split('.').map(|n| n.parse::<u64>().unwrap_or(0));
-    let (major, minor, patch) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
-    if added { format!("v{major}.{}.0", minor + 1) } else { format!("v{major}.{minor}.{}", patch + 1) }
-}
 
-/// main's head released as the next version, once the bugs queued at the last release are done; said in queue.log either way (a
-/// release that fails stops nothing)
-pub fn release_cut(w: &mut dyn World) {
-    cut_main(w, true);
-}
+    /// Whether a release gives users this file
+    pub fn ships(path: &str) -> bool {
+        (Self::named(path, &JOB_PATHS) || Self::named(path, &APP_PATHS)) && !Self::named(path, &NOT_SHIPPED)
+    }
 
-/// main's head released as the version already decided (a doctor's cut again): no wait for the bugs
-pub fn release_decided(w: &mut dyn World) {
-    cut_main(w, false);
-}
-
-/// `waits`: the cut holds while a bug of the last release's list is left
-fn cut_main(w: &mut dyn World, waits: bool) {
-    hold_while(w, &mut Hold::default()); // a ticket session waits for the Mac: no cut starts
-    w.fetch();
-    let mut head = w.main_head();
-    for again in 0.. {
-        if w.shipped_since(&head).is_empty() {
-            w.keep_kind(""); // no app change since the newest tag: no bump is owed
-            return w.say("  nothing to release: no file the app ships changed");
+    /// The version after `last` (vX.Y.Z; "" as v0.0.0) for this changelog and kind; "" when it has no Unreleased section on top.
+    /// No kind (a cut by hand): minor when the section has an **Added**
+    pub fn next_version(last: &str, changelog: &str, kind: &str) -> String {
+        let mut sections = changelog.lines().skip_while(|l| !l.starts_with("## "));
+        if !sections.next().is_some_and(|top| top.starts_with("## Unreleased")) {
+            return String::new();
         }
-        let next = next_version(&w.newest_tag(), &w.changelog_at(&head), &w.kind_left());
-        if next.is_empty() {
-            return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
+        let added = if kind.is_empty() { sections.take_while(|l| !l.starts_with("## ")).any(|l| l.contains("**Added**")) } else { kind == "minor" };
+        let mut numbers = last.strip_prefix('v').unwrap_or(last).split('.').map(|n| n.parse::<u64>().unwrap_or(0));
+        let (major, minor, patch) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
+        if added { format!("v{major}.{}.0", minor + 1) } else { format!("v{major}.{minor}.{}", patch + 1) }
+    }
+
+    /// main's head released as the next version, once the bugs queued at the last release are done; said in queue.log either way (a
+    /// release that fails stops nothing)
+    pub fn cut(w: &mut dyn World) {
+        Self::cut_main(w, true);
+    }
+
+    /// main's head released as the version already decided (a doctor's cut again): no wait for the bugs
+    pub fn decided(w: &mut dyn World) {
+        Self::cut_main(w, false);
+    }
+
+    /// `waits`: the cut holds while a bug of the last release's list is left
+    fn cut_main(w: &mut dyn World, waits: bool) {
+        MacWait::hold_while(w, &mut Hold::default()); // a ticket session waits for the Mac: no cut starts
+        w.fetch();
+        let mut head = w.main_head();
+        for again in 0.. {
+            if w.shipped_since(&head).is_empty() {
+                w.keep_kind(""); // no app change since the newest tag: no bump is owed
+                return w.say("  nothing to release: no file the app ships changed");
+            }
+            let next = Self::next_version(&w.newest_tag(), &w.changelog_at(&head), &w.kind_left());
+            if next.is_empty() {
+                return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
+            }
+            if again == 0 {
+                let held = if waits { Freeze::hold(w) } else { None }; // a doctor's cut again: no wait for the bugs
+                if let Some(why) = held.or_else(|| Suite::waits(w)) {
+                    return w.say(&why); // the kind stays kept
+                }
+            }
+            if let Some(why) = Suite::run(w, &head) {
+                return w.say(&why); // red or not counted: nothing is cut, the kind stays kept
+            }
+            if w.cut(&next, &head) {
+                w.keep_kind("");
+                Freeze::reset(w);
+                return w.say(&format!("  released {next}"));
+            }
+            let log = w.keep_failed(&next);
+            w.fetch();
+            let moved = w.main_head();
+            let out = w.newest_tag() == next; // its tag is out: what failed came after it, and the bump was spent
+            if out {
+                w.keep_kind("");
+                Freeze::reset(w);
+            }
+            // its own fault, its own push or main keeps moving: the doctor
+            if moved == head || out || again == RECUTS {
+                return w.say(&format!("  release {next} failed (see {log})"));
+            }
+            w.say(&format!("  main moved during the cut: cut again at {}", short(&moved)));
+            head = moved;
         }
-        if again == 0 {
-            let held = if waits { freeze::hold(w) } else { None }; // a doctor's cut again: no wait for the bugs
-            if let Some(why) = held.or_else(|| suite::waits(w)) {
-                return w.say(&why); // the kind stays kept
+    }
+
+    /// Under the ship lock: main's head released, once more (a release that failed, its cause fixed by the watchdog's doctor)
+    pub fn again(w: &mut dyn World) {
+        let held = Held::take(w, "release again", "releases main again");
+        Self::decided(&mut *held.0);
+    }
+
+    /// Under the ship lock: main's head cut as the next release (the watchdog's hourly cut), after the bugs of the last release
+    pub fn left(w: &mut dyn World) {
+        let held = Held::take(w, "release cut", "cuts main's head as the next release");
+        Self::cut(&mut *held.0);
+    }
+
+    /// `log` (release-<version>.log) moved to release-<version>-failed-<HHMM>.log, -2, -3 … when that name is taken, so the next cut
+    /// of the same version does not wipe the reason; the path it is at now (`log` itself when the cut wrote none)
+    pub fn keep_failed(log: &Path, now: jiff::Timestamp) -> PathBuf {
+        if !log.exists() {
+            return log.to_path_buf();
+        }
+        let shown = log.display().to_string();
+        let base = format!("{}-failed-{}", shown.strip_suffix(".log").unwrap_or(&shown), hm(now).replace(':', ""));
+        let mut kept = PathBuf::from(format!("{base}.log"));
+        let mut n = 2;
+        while kept.exists() {
+            kept = PathBuf::from(format!("{base}-{n}.log"));
+            n += 1;
+        }
+        let _ = fs::rename(log, &kept);
+        kept
+    }
+
+    /// `prw-dev run release [again]`: main's head cut as the next release, under the ship lock; it waits for the bugs queued at the last
+    /// release, then runs the full suite. `again`: a doctor's cut again, which does not wait for the bugs but runs the suite. Exit 0 whatever the cut did (queue.log says); 2 a wrong call
+    pub fn main(tools: &Path, args: &[String]) -> i32 {
+        let mut w = Real::at(tools, "");
+        match args {
+            [] => Self::left(&mut w),
+            [again] if again == "again" => Self::again(&mut w),
+            _ => {
+                eprintln!("usage: prw-dev run release [again]");
+                return 2;
             }
         }
-        if let Some(why) = suite::run(w, &head) {
-            return w.say(&why); // red or not counted: nothing is cut, the kind stays kept
-        }
-        if w.cut(&next, &head) {
-            w.keep_kind("");
-            freeze::reset(w);
-            return w.say(&format!("  released {next}"));
-        }
-        let log = w.keep_failed(&next);
-        w.fetch();
-        let moved = w.main_head();
-        let out = w.newest_tag() == next; // its tag is out: what failed came after it, and the bump was spent
-        if out {
-            w.keep_kind("");
-            freeze::reset(w);
-        }
-        // its own fault, its own push or main keeps moving: the doctor
-        if moved == head || out || again == RECUTS {
-            return w.say(&format!("  release {next} failed (see {log})"));
-        }
-        w.say(&format!("  main moved during the cut: cut again at {}", short(&moved)));
-        head = moved;
+        0
     }
-}
-
-/// Under the ship lock: main's head released, once more (a release that failed, its cause fixed by the watchdog's doctor)
-pub fn release_again(w: &mut dyn World) {
-    let held = Held::take(w, "release again", "releases main again");
-    release_decided(&mut *held.0);
-}
-
-/// Under the ship lock: main's head cut as the next release (the watchdog's hourly cut), after the bugs of the last release
-pub fn release_left(w: &mut dyn World) {
-    let held = Held::take(w, "release cut", "cuts main's head as the next release");
-    release_cut(&mut *held.0);
-}
-
-/// `log` (release-<version>.log) moved to release-<version>-failed-<HHMM>.log, -2, -3 … when that name is taken, so the next cut
-/// of the same version does not wipe the reason; the path it is at now (`log` itself when the cut wrote none)
-pub fn keep_failed(log: &Path, now: jiff::Timestamp) -> PathBuf {
-    if !log.exists() {
-        return log.to_path_buf();
-    }
-    let shown = log.display().to_string();
-    let base = format!("{}-failed-{}", shown.strip_suffix(".log").unwrap_or(&shown), hm(now).replace(':', ""));
-    let mut kept = PathBuf::from(format!("{base}.log"));
-    let mut n = 2;
-    while kept.exists() {
-        kept = PathBuf::from(format!("{base}-{n}.log"));
-        n += 1;
-    }
-    let _ = fs::rename(log, &kept);
-    kept
-}
-
-/// `prw-dev run release [again]`: main's head cut as the next release, under the ship lock; it waits for the bugs queued at the last
-/// release, then runs the full suite. `again`: a doctor's cut again, which does not wait for the bugs but runs the suite. Exit 0 whatever the cut did (queue.log says); 2 a wrong call
-pub fn main(tools: &Path, args: &[String]) -> i32 {
-    let mut w = Real::at(tools, "");
-    match args {
-        [] => release_left(&mut w),
-        [again] if again == "again" => release_again(&mut w),
-        _ => {
-            eprintln!("usage: prw-dev run release [again]");
-            return 2;
-        }
-    }
-    0
 }

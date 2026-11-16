@@ -4,7 +4,7 @@
 // flaky.log, and the part goes on.
 use super::Check;
 use crate::cmds::devsetup::Setup;
-use crate::ship::cargo::{failed_tests, home, nextest_filter};
+use crate::ship::cargo::Cargo;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ impl WindowTests {
 
     /// The window's tests, then its doctests: whether they passed, and all they said
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
-        let cargo = std::env::var_os("CARGO").filter(|path| !path.is_empty()).map_or_else(|| home().join("bin/cargo"), PathBuf::from);
+        let cargo = std::env::var_os("CARGO").filter(|path| !path.is_empty()).map_or_else(crate::program::Program::cargo, PathBuf::from);
         let manifest = tools.join("board-window/Cargo.toml");
         let nextest = |more: &[&str]| {
             let mut cmd = Command::new(&cargo);
@@ -50,11 +50,11 @@ impl WindowTests {
         };
         let (passed, mut said) = Check::command(&mut nextest(&[]), tmp);
         if !passed {
-            let tests: Vec<String> = failed_tests(&said).iter().map(|test| test.replacen(' ', "::", 1)).collect(); // "<binary> <test>" in nextest's lines
+            let tests: Vec<String> = Cargo::failed_tests(&said).iter().map(|test| test.replacen(' ', "::", 1)).collect(); // "<binary> <test>" in nextest's lines
             if tests.is_empty() {
                 return (false, said);
             }
-            let filter = tests.iter().map(|test| nextest_filter(test)).collect::<Vec<_>>().join(" | ");
+            let filter = tests.iter().map(|test| Cargo::nextest_filter(test)).collect::<Vec<_>>().join(" | ");
             said += &format!("rerunning {} failed test(s) alone\n", tests.len());
             let (alone, again) = Check::command(&mut nextest(&["--no-fail-fast", "-E", &filter]), tmp);
             said += &again;

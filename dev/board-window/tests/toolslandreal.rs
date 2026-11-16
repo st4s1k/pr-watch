@@ -9,7 +9,7 @@ mod queueworld;
 use prw_dev::session::ends::LimitWait;
 use prw_dev::session::{End, Opts};
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::ship::Lane;
+use prw_dev::ship::lane::Lane;
 use prw_dev::toolsland::notes::NOTES_COMMIT;
 use prw_dev::toolsland::versionclash::PLUGIN;
 use prw_dev::toolsland::world::Real;

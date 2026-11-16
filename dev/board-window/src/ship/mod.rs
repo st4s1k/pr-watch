@@ -1,95 +1,42 @@
-// The shipping, in Rust (part 6 of the dev tools' move): `prw-dev run ship` (ship.rs: the checks, a fix session for each that
+// The shipping, in Rust (part 6 of the dev tools' move): `prw-dev run ship` (shipping.rs: the checks, a fix session for each that
 // fails, the push and the release of a built commit), `prw-dev run park` (park.rs), `prw-dev run release` (release.rs) and
-// `prw-dev run push` (push.rs, the doctor's push; an item's mark is mark.rs), all under the ship lock (hold.rs), a check and a
-// release held while a ticket session waits for the Mac (macwait.rs). The checks: syntax.rs, cargo.rs, covered.rs; a tests
-// batch: each.rs. The fix session is a process of its own (`prw-dev run session`, started by shipworld.rs). The build loop
-// (loops/) parks and retries through park.rs.
-// The world comes in as a `World` (a ship's as a `ShipWorld`); the real one is world.rs and shipworld.rs.
+// `prw-dev run push` (push.rs, the doctor's push; an item's mark is flight.rs), all under the ship lock (hold.rs, held.rs), a
+// check and a release held while a ticket session waits for the Mac (macwait.rs). The checks: checked.rs, parsed.rs, cargo.rs, covered.rs
+// (what they found wrong: wrong.rs); a tests batch: each.rs. The fix session is a process of its own (`prw-dev run session`,
+// started by world.rs). The build loop (loops/) parks and retries through park.rs.
+// The world comes in as a `World` (a ship's as a `ShipWorld`); the real one is world.rs. The runner's names are lane.rs; the
+// word it says in the queue, queueby.rs; the commands it starts, process.rs and prw.rs.
 pub mod cargo;
+pub mod checked;
+pub mod clash;
 pub mod covered;
 pub mod each;
+pub mod flight;
 pub mod freeze;
+pub mod held;
 pub mod hold;
+pub mod lane;
 pub mod leftovers;
 pub mod macwait;
-pub mod mark;
 pub mod park;
+pub mod parsed;
+pub mod process;
+pub mod prw;
 pub mod push;
+pub mod queueby;
 pub mod rebase;
-pub mod rebaseworld;
 pub mod release;
-#[allow(clippy::module_inception)] // the ship itself, among the shipping's files
-pub mod ship;
-pub mod shipworld;
+pub mod sessionend;
+pub mod shipped;
+pub mod shipping;
 pub mod suite;
-pub mod syntax;
 pub mod world;
+pub mod wrong;
 
-use crate::control::builder;
 use crate::Error;
-use crate::reader::doctors::{LANES, RUNNERS};
+use flight::Flight;
 use macwait::MacWait;
-use mark::Flight;
-
-/// The runner that ships: its lane as LANE names it ("" the feature runner), who it is in a lock ("the bug runner"), its
-/// queue.log tag, the lane whose file keeps the last sha it shipped, its queue folder, and the names of its build and fix
-/// folders among the work folders (twin of `OWN` and `folders()` in runner/ts/world.mjs)
-#[derive(Clone)]
-pub struct Lane {
-    pub env: String,
-    pub who: String,
-    pub tag: String,
-    pub marks: String,
-    pub folder: String,
-    pub dev: String,
-    pub fix: String,
-    pub builder: u32, // this builder's number in its lane: 1, or 2 and up for the lane's other builders
-}
-
-/// A runner's name in a lock by its lane (twin of `RUNNERS` in hold.ts); a lane that is no runner's is the feature runner
-fn runner(state: &str) -> &'static str {
-    LANES.iter().take(RUNNERS).find(|l| l.1 == state).map_or(LANES[0].3, |l| l.3)
-}
-
-/// Whether a lock's holder or waiter is one of the runners (any other names itself in its wait: "a doctor waits for …")
-pub(crate) fn is_runner(who: &str) -> bool {
-    LANES.iter().take(RUNNERS).any(|l| l.3 == who)
-}
-
-/// A runner's state name by its lane as LANE names it: its own, and "queue" for the feature runner
-pub(crate) fn state_of(lane: &str) -> &str {
-    if matches!(lane, "bugs" | "testfix" | "tools" | "refactor") { lane } else { "queue" }
-}
-
-impl Lane {
-    /// `lane`: LANE; `builder`: BUILDER ("2" and up are a build lane's other builders); `who`: WHO, another name in a lock (a
-    /// doctor's push says so); `folder`: the queue folder a park looks in, "" for the lane's own
-    pub fn of(lane: &str, builder: &str, who: &str, folder: &str) -> Lane {
-        let state = state_of(lane);
-        let n = if state == "tools" { 1 } else { builder.parse::<u32>().unwrap_or(1).max(1) }; // the tools runner has one builder
-        let own = match state {
-            "queue" | "tools" => "", // the tools runner shares the feature runner's mark
-            own => own,
-        };
-        let (dev, fix) = match state {
-            "queue" | "tools" => ("dev", "fix"), // the tools runner's ship by hand uses the feature runner's
-            "bugs" => ("bugs", "bugfix"),
-            "testfix" => ("testfix", "testfix-fix"),
-            _ => ("refactor", "refactor-fix"),
-        };
-        let (dev, fix) = if n >= 2 { builder::folders(dev, n) } else { (dev.to_string(), fix.to_string()) };
-        Lane {
-            dev,
-            fix,
-            builder: n,
-            env: lane.to_string(),
-            who: if who.is_empty() { runner(state).to_string() } else { who.to_string() },
-            tag: builder::tag(state, n),
-            marks: builder::marks(own, state, n),
-            folder: if folder.is_empty() { crate::read::folder(state).to_string() } else { folder.to_string() },
-        }
-    }
-}
+use sessionend::SessionEnd;
 
 /// What a park, a release and a push need of the world: the ship lock, git in the clone, the queue folder, the release's files,
 /// the ticket sessions that wait for the Mac, and queue.log
@@ -178,22 +125,6 @@ pub struct Commit {
     pub subject: String,
 }
 
-/// How a fix session ended (twin of `SessionEnd` in runner/ts/session.ts, the fields a ship reads): its last line, the model it
-/// ran on, what cut it off (the usage limit, the network, the login, the API credit), whether its wait to start ended with the
-/// item, and the wait a usage limit asks for ("again at 14:05")
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SessionEnd {
-    pub result: String,
-    pub model: String,
-    pub limited: bool,
-    pub offline: bool,
-    pub login: bool,
-    pub credit: bool,
-    pub stopped: bool,
-    pub limit_seconds: u64,
-    pub limit_again: String,
-}
-
 /// What a ship needs of the world besides a push's: the commit's files read from git, the parser, the fix folder, cargo there,
 /// the item in the runner's own queue folder, the Bugs queue's size, and one fix session
 pub trait ShipWorld: World {
@@ -202,7 +133,7 @@ pub trait ShipWorld: World {
     /// That file's text at that sha; none: the item removed it
     fn file_at(&mut self, sha: &str, path: &str) -> Option<String>;
     /// bash -n on that text, 60 s at most
-    fn parse(&mut self, path: &str, text: &str) -> syntax::Parsed;
+    fn parse(&mut self, path: &str, text: &str) -> parsed::Parsed;
     fn write(&mut self, path: &str, text: &str);
     /// sessions/<kind>-<sha>.log
     fn log_of(&mut self, kind: &str, sha: &str) -> String;
@@ -227,22 +158,6 @@ pub trait ShipWorld: World {
     /// One fix session in the clone; `retry`: on Opus, high. Its wait to start ends when the item of `sha` and `title`, read as
     /// `seen` when the ship began, ended meanwhile
     fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, title: &str, seen: Option<&str>) -> SessionEnd;
-}
-
-/// The ship lock, held: let go when dropped, so every way out lets go (a lock left behind would stop every push)
-pub(crate) struct Held<'a, W: World + ?Sized = dyn World>(pub &'a mut W);
-
-impl<'a, W: World + ?Sized> Held<'a, W> {
-    pub(crate) fn take(w: &'a mut W, what: &str, next: &str) -> Held<'a, W> {
-        w.hold(what, next);
-        Held(w)
-    }
-}
-
-impl<W: World + ?Sized> Drop for Held<'_, W> {
-    fn drop(&mut self) {
-        self.0.let_go();
-    }
 }
 
 /// The branch every push lands on, as the clone names it

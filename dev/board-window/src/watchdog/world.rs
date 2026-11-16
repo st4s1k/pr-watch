@@ -21,9 +21,12 @@ use crate::reader::sessions::work_of;
 use crate::reader::Kept;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, End, Opts};
-use crate::ship::world::{ask_prw, ask_prw_ok, line_out, prw_path, Real as Ship};
+use crate::ship::prw::Prw;
+use crate::ship::world::Real as Ship;
 use crate::Error;
-use crate::ship::{cargo, leftovers, World as _};
+use crate::ship::cargo::Cargo;
+use crate::ship::leftovers::Leftovers;
+use crate::ship::World as _;
 use crate::testsjob::yielding::clocks_slept;
 use serde_json::{json, Value};
 use std::fs;
@@ -109,7 +112,7 @@ impl WatchWorld for Real {
     }
 
     fn say(&mut self, line: &str) {
-        line_out(&self.ship.q.tools, "", line, true);
+        Ship::line_out(&self.ship.q.tools, "", line, true);
     }
 
     fn lines(&mut self) -> Vec<String> {
@@ -210,7 +213,7 @@ impl WatchWorld for Real {
     }
 
     fn cargo_lock(&mut self) -> String {
-        fs::read_to_string(cargo::home().join("prw-test.lock/pid")).unwrap_or_default().trim().to_string()
+        fs::read_to_string(Cargo::home().join("prw-test.lock/pid")).unwrap_or_default().trim().to_string()
     }
 
     fn steps(&mut self, answer: &str) -> String {
@@ -258,11 +261,11 @@ impl WatchWorld for Real {
     }
 
     fn tables(&mut self) -> Result<Value, Error> {
-        ask_prw(&prw_path(), &["tables", "--json"], PRW_LIMIT)
+        Prw::ask(&Prw::path(), &["tables", "--json"], PRW_LIMIT)
     }
 
     fn moves(&mut self, since: &str) -> Result<Value, Error> {
-        ask_prw(&prw_path(), &["state", "moves", "--since", since, "--json"], PRW_LIMIT)
+        Prw::ask(&Prw::path(), &["state", "moves", "--since", since, "--json"], PRW_LIMIT)
     }
 
     fn dev_problems(&mut self) -> Vec<crate::control::health::Problem> {
@@ -270,7 +273,7 @@ impl WatchWorld for Real {
     }
 
     fn app_health(&mut self) -> Result<Value, Error> {
-        ask_prw_ok(&prw_path(), &["health", "--json"], PRW_LIMIT, &[0, 1])
+        Prw::ask_ok(&Prw::path(), &["health", "--json"], PRW_LIMIT, &[0, 1])
     }
 
     fn tell(&mut self, text: &str) -> Option<String> {
@@ -288,7 +291,7 @@ impl WatchWorld for Real {
     }
 
     fn orphan_net(&mut self) {
-        let line = leftovers::end_orphans(&work_of(&self.ship.q.tools));
+        let line = Leftovers::end_orphans(&work_of(&self.ship.q.tools));
         if !line.is_empty() {
             self.say(&line);
         }

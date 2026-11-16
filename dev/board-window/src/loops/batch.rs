@@ -3,7 +3,7 @@
 // session; the first item and the S items after it go to one session, up to 5 items or every item of the first one's test
 // file. Pure: the runner's world comes in as a `RecheckWorld` (the build loop's: builditem.rs).
 use super::tools::Pick;
-use crate::ship::cargo::failed_tests;
+use crate::ship::cargo::Cargo;
 use crate::ship::short;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -110,7 +110,7 @@ pub fn failing_of(tests: &[String], log: &str, passed: bool) -> Option<Vec<Strin
         return Some(vec![]);
     }
     ran_of(log)?;
-    let failed: Vec<String> = failed_tests(log).iter().map(|pair| pair.replacen(' ', "::", 1)).collect();
+    let failed: Vec<String> = Cargo::failed_tests(log).iter().map(|pair| pair.replacen(' ', "::", 1)).collect();
     let named: Vec<String> = tests.iter().filter(|test| failed.contains(test)).cloned().collect();
     Some(if named.is_empty() { tests.to_vec() } else { named })
 }

@@ -1,4 +1,4 @@
-// An item leaves the queue when a doctor's push lands it (src/ship/mark.rs, the twin of markShipped, recordOf and markPushedIn in
+// An item leaves the queue when a doctor's push lands it (src/ship/flight.rs, the twin of markShipped, recordOf and markPushedIn in
 // runner/ts/shipmark.ts): by the title its build recorded, else by the commit's subject, in the queue folder that has it; a mark
 // that fails is said and kept in the record. They were in runner/ts/tests/shipmark.test.mjs. The last two are new: the parts left
 // by an item's words, and the real world's mark of a part on a made-up clone with a bare origin.
@@ -6,9 +6,11 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::ship::mark::{follow, held_behind, mark_pushed_in, note_ship, resumable, Flight};
-use prw_dev::ship::world::{more_parts, not_last_part, Real};
-use prw_dev::ship::{Lane, World};
+use prw_dev::ship::flight::Flight;
+use prw_dev::ship::world::Real;
+use prw_dev::reader::parts::Parts;
+use prw_dev::ship::lane::Lane;
+use prw_dev::ship::World;
 use serde_json::json;
 use shipkit::{kit, Kit};
 use std::fs;
@@ -27,7 +29,7 @@ fn marked(flights: Vec<(String, Flight)>, sha: &str, change: impl FnOnce(&mut Ki
     let mut w = kit();
     w.flights = flights;
     change(&mut w);
-    mark_pushed_in(&mut w, "app", &FOLDERS, sha);
+    Flight::mark_pushed_in(&mut w, "app", &FOLDERS, sha);
     w
 }
 
@@ -69,17 +71,17 @@ fn a_mark_that_fails_is_said_and_kept_in_the_record() {
 
 #[test]
 fn parts_left_are_counted_from_the_items_words() {
-    assert!(more_parts("Built in 3 parts: a, b, c.\nPart 1 built 2026-11-07.\nPart 2 built.\n"));
-    assert!(!more_parts("Built in 2 parts.\nPart 1 built.\nPart 2 built.\n"));
-    assert!(!more_parts("Part 1 built.\n")); // no "Built in" line: the mark stays to the last part
-    assert!(more_parts("Built in 2 parts.\nParts are built one by one.\n")); // no part named: none built
-    assert!(!not_last_part("Built in 3 parts.\nPart 1 built.\nPart 2 built.\n")); // one left: a build with no part text was the last
-    assert!(not_last_part("Built in 3 parts.\nPart 1 built.\n"));
-    assert!(more_parts("Built in three parts.\nPart 1 built.\nPart 2 built.\n")); // a total in words counts too
-    assert!(not_last_part("Built in five parts.\nPart 1 built.\n"));
-    assert!(!not_last_part("Words only.\n"));
-    assert!(!more_parts("Tests: an item \"Built in 3 parts\" with two lines is done.\n")); // a quoted one is talk about parts, not the item's own line
-    assert!(not_last_part("He asked for \"Built in 9 parts\". Built in 3 parts.\nPart 1 built.\n")); // the item's own line still counts
+    assert!(Parts::more("Built in 3 parts: a, b, c.\nPart 1 built 2026-11-07.\nPart 2 built.\n"));
+    assert!(!Parts::more("Built in 2 parts.\nPart 1 built.\nPart 2 built.\n"));
+    assert!(!Parts::more("Part 1 built.\n")); // no "Built in" line: the mark stays to the last part
+    assert!(Parts::more("Built in 2 parts.\nParts are built one by one.\n")); // no part named: none built
+    assert!(!Parts::not_last("Built in 3 parts.\nPart 1 built.\nPart 2 built.\n")); // one left: a build with no part text was the last
+    assert!(Parts::not_last("Built in 3 parts.\nPart 1 built.\n"));
+    assert!(Parts::more("Built in three parts.\nPart 1 built.\nPart 2 built.\n")); // a total in words counts too
+    assert!(Parts::not_last("Built in five parts.\nPart 1 built.\n"));
+    assert!(!Parts::not_last("Words only.\n"));
+    assert!(!Parts::more("Tests: an item \"Built in 3 parts\" with two lines is done.\n")); // a quoted one is talk about parts, not the item's own line
+    assert!(Parts::not_last("He asked for \"Built in 9 parts\". Built in 3 parts.\nPart 1 built.\n")); // the item's own line still counts
 }
 
 #[test]
@@ -118,23 +120,23 @@ fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
     gone.flights[0].1.checked = true;
     queued(&mut gone);
     gone.subject = String::new();
-    assert!(resumable(&mut gone, "app").is_none() && gone.flights.is_empty());
+    assert!(Flight::resumable(&mut gone, "app").is_none() && gone.flights.is_empty());
     assert_eq!(gone.said, ["  built00 dropped from the shipping record: its commit is gone"]);
     let mut left = kit();
     left.flights = in_flight("Another item.");
     left.flights[0].1.checked = true;
     queued(&mut left);
-    assert!(resumable(&mut left, "app").is_none() && left.flights.is_empty());
+    assert!(Flight::resumable(&mut left, "app").is_none() && left.flights.is_empty());
     assert_eq!(left.said, ["  built00 dropped from the shipping record: its item left the queue"]);
     let mut stopped = kit(); // a ship that stopped left its record: not shipped again
     stopped.flights = in_flight("First item.");
     queued(&mut stopped);
-    assert!(resumable(&mut stopped, "app").is_none() && stopped.said.is_empty());
+    assert!(Flight::resumable(&mut stopped, "app").is_none() && stopped.said.is_empty());
     let mut good = kit();
     good.flights = in_flight("First item.");
     good.flights[0].1.checked = true;
     queued(&mut good);
-    assert_eq!(resumable(&mut good, "app"), good.flights.pop().map(|(_, record)| record));
+    assert_eq!(Flight::resumable(&mut good, "app"), good.flights.pop().map(|(_, record)| record));
     assert!(good.said.is_empty());
 }
 
@@ -143,14 +145,14 @@ fn a_kept_commit_follows_a_held_record_built_on_it() {
     let mut w = kit();
     w.flights = in_flight("First item.");
     w.texts = vec![Some("Second text.".into())];
-    follow(&mut w, "app", "kept00bbb", "Second item.");
+    Flight::follow(&mut w, "app", "kept00bbb", "Second item.");
     let record = &w.flights[0].1;
     assert_eq!(record.later, [("Second item.".to_string(), "Second text.".to_string())]);
     assert_eq!((record.sha.as_str(), record.titles.clone(), record.pushed), ("kept00bbb", vec!["First item.".into(), "Second item.".to_string()], false));
     let mut no = kit();
     no.flights = in_flight("First item.");
     no.ancestors = vec![false];
-    follow(&mut no, "app", "kept00bbb", "Second item.");
+    Flight::follow(&mut no, "app", "kept00bbb", "Second item.");
     assert_eq!(no.flights, in_flight("First item."));
 }
 
@@ -159,13 +161,13 @@ fn a_vip_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_when
     let mut w = kit();
     w.flights = in_flight("Held item.");
     w.flights[0].1.checked = true;
-    note_ship(&mut w, "app", "vip00bbb", "Vip item.", None);
-    assert!(held_behind(&mut w, "app"));
+    Flight::note_ship(&mut w, "app", "vip00bbb", "Vip item.", None);
+    assert!(Flight::held_behind(&mut w, "app"));
     let mut record = w.flights[0].1.clone();
     assert_eq!((record.sha.as_str(), record.behind.as_ref().map(|held| held.sha.as_str())), ("vip00bbb", Some(BUILT)));
     record.pushed = true;
     w.flights = vec![("app".into(), record)];
-    mark_pushed_in(&mut w, "app", &FOLDERS, "vip00bbb");
+    Flight::mark_pushed_in(&mut w, "app", &FOLDERS, "vip00bbb");
     let now = &w.flights[0].1;
     assert_eq!((now.sha.as_str(), now.titles.as_slice(), now.pushed), (BUILT, ["Held item.".to_string()].as_slice(), false));
 }

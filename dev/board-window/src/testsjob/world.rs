@@ -14,9 +14,9 @@ use crate::control::id_of;
 use crate::loops::cmd as loops;
 use crate::loops::lane::stamp_of;
 use crate::reader::testsjob::newest_release;
-use crate::ship::cargo::{self, nextest_filter, rust_root};
-use crate::ship::macwait::{self, Hold, MacWait, POLL};
-use crate::ship::world::{quiet_git, Real as Ship};
+use crate::ship::cargo::Cargo;
+use crate::ship::macwait::{Hold, MacWait, POLL};
+use crate::ship::world::Real as Ship;
 use crate::ship::suite::Suite;
 use crate::ship::{short, World as _};
 use crate::Error;
@@ -48,7 +48,7 @@ impl Drop for Free {
 
 impl Real {
     pub fn on(ship: Ship) -> Real {
-        Real { ship, cargo: cargo::home(), asked: Hold::default() }
+        Real { ship, cargo: Cargo::home(), asked: Hold::default() }
     }
 
     /// No runner: no LANE names it, so no runner's own Pause holds it
@@ -79,16 +79,16 @@ impl Real {
     /// One command of a run into `log`, stopped while a ticket session waits for the Mac
     fn yielding(&mut self, log: &Path, root: &Path, command: &[String], append: bool) -> Ran {
         let (ship, asked) = (&mut self.ship, &mut self.asked);
-        run_yielding(log, root, command, &mut || macwait::waiting(ship, asked), Duration::from_secs(POLL), append)
+        run_yielding(log, root, command, &mut || MacWait::waiting(ship, asked), Duration::from_secs(POLL), append)
     }
 
     /// cargo nextest, then with no names the gallery's page tests and the doctests too: the first status that is not 0, in that order, and the log's lines
     fn steps(&mut self, cargo: &str, names: &[String], jobs: u32, log: &Path) -> Ran {
-        let root = rust_root(&self.test());
+        let root = Cargo::rust_root(&self.test());
         let mut nextest: Vec<String> = [cargo, "nextest", "run", "--no-fail-fast", "--test-threads", &jobs.to_string(), "--workspace"].map(String::from).to_vec();
         if !names.is_empty() {
             nextest.extend(["--run-ignored".to_string(), "all".to_string()]);
-            nextest.extend(["-E".to_string(), names.iter().map(|name| nextest_filter(name)).collect::<Vec<_>>().join(" | ")]);
+            nextest.extend(["-E".to_string(), names.iter().map(|name| Cargo::nextest_filter(name)).collect::<Vec<_>>().join(" | ")]);
         }
         let ran = self.yielding(log, &root, &nextest, false);
         let Ran::Done { status, .. } = ran else { return ran };
@@ -154,7 +154,7 @@ impl TestsWorld for Real {
     /// A read that fails is said once, whether a look or a run found it
     fn holds(&mut self, hold: &mut Hold) -> bool {
         hold.told.clone_from(&self.asked.told);
-        let held = macwait::holds(&mut self.ship, hold, "tests: ");
+        let held = MacWait::holds(&mut self.ship, hold, "tests: ");
         self.asked.told.clone_from(&hold.told);
         held
     }
@@ -164,7 +164,7 @@ impl TestsWorld for Real {
     }
 
     fn newest_tag(&mut self) -> String {
-        quiet_git(&self.ship.q, &self.ship.q.branch.repo, &["fetch", "-q", "--tags", "origin"], self.ship.loud);
+        self.ship.q.branch.quiet(&self.ship.q.branch.repo, &["fetch", "-q", "--tags", "origin"], self.ship.loud);
         newest_release(&self.ship.q.branch.repo)
     }
 

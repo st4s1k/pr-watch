@@ -12,7 +12,7 @@ use super::holds::{set_hold, Kind};
 use super::builder::{builders_of, folders, of_tmux, BUILD_LANES};
 use super::runners::{running, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG};
 use crate::reader::doctors::{LANES, RUNNERS};
-use crate::ship::Lane;
+use crate::ship::lane::Lane;
 use super::start::STOPPED;
 use super::{lines, refused, stops_now, World};
 use crate::program::Program;

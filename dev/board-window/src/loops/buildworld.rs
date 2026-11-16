@@ -23,9 +23,13 @@ use crate::reader::doctors::LANES;
 use crate::reader::items::same_title;
 use crate::reader::Kept;
 use crate::session::End;
-use crate::ship::cargo::run_alone;
-use crate::ship::world::{as_runner, Real as Ship};
-use crate::ship::{mark, park, state_of, ShipWorld, World as _, MAIN};
+use crate::ship::cargo::Cargo;
+use crate::ship::queueby::QueueBy;
+use crate::ship::world::Real as Ship;
+use crate::ship::flight::Flight;
+use crate::ship::lane::Lane;
+use crate::ship::park::Park;
+use crate::ship::{ShipWorld, World as _, MAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -40,7 +44,7 @@ pub struct Real {
 
 /// The lanes table's row of a build lane's ship, none for the tools runner
 fn build_lane(ship: &Ship) -> Option<&'static (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str)> {
-    LANES.iter().find(|l| l.1 == state_of(&ship.lane.env)).filter(|l| BUILD_LANES.contains(&l.0))
+    LANES.iter().find(|l| l.1 == Lane::state_of(&ship.lane.env)).filter(|l| BUILD_LANES.contains(&l.0))
 }
 
 impl HasPass for Real {
@@ -134,7 +138,7 @@ impl BuildWorld for Real {
 
     /// The titles of the items added since the last look (queuedir sync first)
     fn new_items(&mut self) -> Vec<String> {
-        as_runner(|| lane::new_items(&self.ship))
+        QueueBy::as_runner(|| lane::new_items(&self.ship))
     }
 
     /// The tests runner has no groom: its items are the tests job's
@@ -147,7 +151,7 @@ impl BuildWorld for Real {
 
     fn turn(&mut self, item: &str) {
         let words = ["turn".to_string(), self.ship.q.pairs.root.join(self.folder()).display().to_string(), self.list().to_lowercase(), item.to_string()];
-        let (_, _, errors) = as_runner(|| groom::run_on(&self.ship.q, &words));
+        let (_, _, errors) = QueueBy::as_runner(|| groom::run_on(&self.ship.q, &words));
         if !errors.trim().is_empty() {
             files::say(&self.ship.q.tools, errors.trim_end());
         }
@@ -190,13 +194,13 @@ impl BuildWorld for Real {
 
     fn resumable(&mut self) -> Option<(String, String)> {
         let folder = self.folder();
-        let record = mark::resumable(&mut self.ship, &folder)?;
+        let record = Flight::resumable(&mut self.ship, &folder)?;
         Some((record.sha, record.titles.into_iter().next()?))
     }
 
     fn held_behind(&mut self) -> bool {
         let folder = self.folder();
-        mark::held_behind(&mut self.ship, &folder)
+        Flight::held_behind(&mut self.ship, &folder)
     }
 
     fn follow(&mut self, sha: &str, from: &str, title: &str) -> String {
@@ -204,7 +208,7 @@ impl BuildWorld for Real {
         let Some(record) = self.ship.flight(&folder).filter(|record| !record.pushed) else { return sha.to_string() };
         let kept = if self.ship.is_ancestor(&record.sha, sha) { sha.to_string() } else { self.replay(sha, &record.sha, from) };
         if !kept.is_empty() {
-            mark::follow(&mut self.ship, &folder, &kept, title);
+            Flight::follow(&mut self.ship, &folder, &kept, title);
         }
         kept
     }
@@ -224,11 +228,11 @@ impl BuildWorld for Real {
     }
 
     fn park(&mut self, sha: &str, why: &str, title: &str) -> bool {
-        as_runner(|| park::park(&mut self.ship, sha, why, title))
+        QueueBy::as_runner(|| Park::run(&mut self.ship, sha, why, title))
     }
 
     fn retry_alone(&mut self, title: &str, why: &str) -> bool {
-        as_runner(|| park::retry_alone(&mut self.ship, title, why))
+        QueueBy::as_runner(|| Park::retry_alone(&mut self.ship, title, why))
     }
 
     fn part_path(&mut self, item: &str) -> String {
@@ -290,13 +294,13 @@ impl BuildWorld for Real {
         }
         let log = self.ship.q.tools.join("sessions").join(format!("recheck-{}.log", crate::ship::short(sha)));
         let _ = fs::create_dir_all(self.ship.q.tools.join("sessions"));
-        let passed = run_alone(&dev, &log, tests);
+        let passed = Cargo::alone(&dev, &log, tests);
         failing_of(tests, &fs::read_to_string(&log).unwrap_or_default(), passed)
     }
 
     fn drop_item(&mut self, title: &str, why: &str) {
         let words = ["drop".to_string(), self.folder(), title.to_string(), why.to_string()];
-        let dropped = as_runner(|| queuedir::run_on(&self.ship.q, &words)); // the queue's own line says the runner did it
+        let dropped = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words)); // the queue's own line says the runner did it
         self.refused(dropped);
     }
 

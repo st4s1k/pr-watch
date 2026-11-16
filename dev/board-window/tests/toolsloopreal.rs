@@ -9,7 +9,7 @@ use prw_dev::loops::tools::{free_branch, Pick};
 use prw_dev::cmds::lanemark::LaneMark;
 use prw_dev::loops::lane::{first_item, new_items, pause_mark, stamp_of, unread_line, vip_done};
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::ship::Lane;
+use prw_dev::ship::lane::Lane;
 use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::LandWorld;
 use queueworld::{git, log, put, queue_of, ready, second, World};

@@ -6,7 +6,7 @@ use super::told::{self, Told};
 use crate::error::Error;
 use crate::queue::pairs::Pairs;
 use crate::queue::Queue;
-use crate::ship::Lane;
+use crate::ship::lane::Lane;
 use crate::reader::lanes::{split, start_item, tagged};
 use crate::reader::log::PastLog;
 use crate::reader::Kept;

@@ -17,7 +17,7 @@ pub mod vendor;
 pub mod world;
 pub mod yielding;
 
-use crate::ship::macwait::{who_waits, Hold, MacWait, POLL};
+use crate::ship::macwait::{Hold, MacWait, POLL};
 use crate::loops::batch::is_page_test;
 use bugs::{failed_of, BugWorld};
 use jiff::Zoned;
@@ -208,9 +208,9 @@ pub fn release_suite(w: &mut dyn TestsWorld, sha: &str) -> Suite {
             Suite::Stopped("the Mac slept during it".to_string())
         }
         End::Yielded => {
-            w.say(&format!("tests {tag}: yielded: {}", who_waits(&ran.yielded)));
+            w.say(&format!("tests {tag}: yielded: {}", MacWait::who_waits(&ran.yielded)));
             w.tests_job(Step::Idle, "", "");
-            Suite::Stopped(who_waits(&ran.yielded))
+            Suite::Stopped(MacWait::who_waits(&ran.yielded))
         }
     }
 }

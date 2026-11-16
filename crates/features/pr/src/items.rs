@@ -39,6 +39,11 @@ fn key_of(pr: &str, item: &str) -> String {
     format!("{pr}/{item}")
 }
 
+/// The PR and the item an item's key names: the inverse of `key_of`.
+pub fn split_key(key: &str) -> Option<(&str, &str)> {
+    key.rsplit_once('/')
+}
+
 /// One item of a PR. Only the PR's owner moves it: you, or the job that runs the PR.
 pub struct PrItem<'a> {
     pr: &'a str,

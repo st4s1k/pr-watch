@@ -38,6 +38,11 @@ fn a_stay_left_over_a_weekend_asleep_is_still_reported() {
 /// The step table with Finishing at 30 minutes, a ticket in it since `BEGAN` and a build session on the ticket.
 /// What the check's `finish_late` says of it `minutes` later: the step's state.
 fn finishing_after(minutes: i64, name: &str) -> String {
+    finishing(minutes, name, true).state
+}
+
+/// The same with `session` false: no session of PR Watch's was ever on the ticket. The step's kept row after it.
+fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
     use prw_core::door::Call;
     use prw_core::state::table_of;
     use prw_core::table::Limit;
@@ -54,14 +59,16 @@ fn finishing_after(minutes: i64, name: &str) -> String {
     }
     let mut reg = Registry::default();
     reg.add(table);
-    let session = Record {
+    let record = Record {
         id: "API-1-build".into(),
         kind: Kind::Build,
         key: "API-1".into(),
         host: "API-1-build".into(),
         ..Record::default()
     };
-    Record::claim(&mut conn, &session, false).unwrap();
+    if session {
+        Record::claim(&mut conn, &record, false).unwrap();
+    }
     let steps = [
         ("plan", "session:API-1-build"),
         ("written", "session:API-1-build"),
@@ -85,7 +92,15 @@ fn finishing_after(minutes: i64, name: &str) -> String {
     finish_late(&dir, &reg, &mut conn, BEGAN + minutes * 60);
     let kept = door::read(&conn, TABLE, "API-1").unwrap().unwrap();
     drop(std::fs::remove_dir_all(path));
-    kept.state
+    kept
+}
+
+/// Passes without the change too (8fdcfbbbb made a step nobody is on go Over with no model); it holds that rule.
+#[test]
+fn finishing_with_no_session_ever_goes_over_and_asks_no_model() {
+    let kept = finishing(1, "never", false);
+    assert_eq!(kept.state, "over");
+    assert_eq!(kept.why, "no session of PR Watch's is on it");
 }
 
 #[test]

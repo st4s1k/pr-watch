@@ -16,6 +16,7 @@ use prw_core::table::{Owner, Registry, Who};
 use prw_core::wire::Failure;
 use prw_core::{clock, keep, log, uncounted};
 use prw_errors::Report;
+use prw_pr::reread::Found;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
@@ -33,6 +34,9 @@ use crate::step::Step;
 use crate::who::OnTicket;
 use crate::work::Work;
 use crate::{claims, prs, read};
+
+/// What Jira says of a step that is still here after the check read it.
+const JIRA_SAYS: &str = ", Jira still says yours, not done";
 
 pub const STALE: &str = "This ticket changed: reload";
 
@@ -463,16 +467,37 @@ impl Ticket {
             )?;
             return Ok(format!("{key}: session {} goes on", session.id));
         }
-        let work = match Work::of(conn, key) {
-            Some(work) => work,
-            None => {
-                let work = Work::prepare(state_dir, conn, row)?;
-                work.keep(conn, key)?;
-                Left::keep_sprint(conn, row);
-                work
-            }
-        };
+        let work = self.work_for(state_dir, conn, row)?;
         Ok(work.launch_plan(state_dir, row, true)?)
+    }
+
+    /// Where the ticket works: kept from its start, else prepared now from its row.
+    fn work_for(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        row: &Value,
+    ) -> Result<Work, Error> {
+        let key = self.key();
+        if let Some(work) = Work::of(conn, key) {
+            return Ok(work);
+        }
+        let work = Work::prepare(state_dir, conn, row)?;
+        work.keep(conn, key)?;
+        Left::keep_sprint(conn, row);
+        Ok(work)
+    }
+
+    /// A stopped ticket that no session was ever on starts its plan session again, as the step Read.
+    fn fresh_plan(&self, state_dir: &StateDir, conn: &mut Connection) -> Result<String, Error> {
+        let key = self.key();
+        let data = read::kept(conn);
+        let row = read::all(&data)
+            .into_iter()
+            .find(|row| row["key"] == key)
+            .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
+        let work = self.work_for(state_dir, conn, row)?;
+        Ok(work.launch_plan(state_dir, row, false)?)
     }
 
     /// Stop on this ticket: the step stops, its plan and build sessions end. Its branch, folder and plan stay.
@@ -513,6 +538,35 @@ impl Ticket {
             .max_by_key(|one| (one.kind == Kind::Build, one.began))
     }
 
+    /// Read the step again at its limit: a live plan or build session decides by its own report, so there is no move;
+    /// none ever on the ticket stops the step; one that ended is named and the step stays. Jira was read by the check
+    /// before, so a step still here is yours and not done. The words name each thing found.
+    pub fn reread(&self, conn: &Connection) -> Found<StepEvent> {
+        if let Some(one) = self.sessions(conn).first() {
+            return Found {
+                words: format!(
+                    "its {} session {} lives{JIRA_SAYS}",
+                    one.kind.word(),
+                    one.id
+                ),
+                to: None,
+            };
+        }
+        match self.last_session(conn) {
+            Some(one) => Found {
+                words: format!(
+                    "its {} session ended and none lives{JIRA_SAYS}",
+                    one.kind.word()
+                ),
+                to: None,
+            },
+            None => Found {
+                words: format!("no plan or build session was ever on it{JIRA_SAYS}"),
+                to: Some(StepEvent::Stop),
+            },
+        }
+    }
+
     /// Resume on a stopped ticket: the step reads again, its conversation goes on (`claude --resume`, the same id).
     pub fn resume(
         &self,
@@ -524,21 +578,22 @@ impl Ticket {
     ) -> Result<String, Error> {
         let key = self.key();
         let pinned = self.pinned(version)?;
-        let session = self
-            .last_session(conn)
-            .ok_or_else(|| Error::Refused(format!("{key} has no session to resume")))?;
+        let session = self.last_session(conn);
         if let Some(line) = self.on_it(state_dir, conn)? {
             return Err(Error::Refused(line));
         }
         self.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
-        let said = format!("{key}: resumed, session {} goes on", session.id);
-        match session.go_on(state_dir, "Go on where you stopped.") {
-            Ok(()) => Ok(said),
-            Err(why) => {
-                let _ = self.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
-                Err(why.into())
-            }
+        let resumed = match &session {
+            Some(session) => session
+                .go_on(state_dir, "Go on where you stopped.")
+                .map(|()| format!("{key}: resumed, session {} goes on", session.id))
+                .map_err(Error::from),
+            None => self.fresh_plan(state_dir, conn),
+        };
+        if resumed.is_err() {
+            let _ = self.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
         }
+        resumed
     }
 
     /// Build it, after the step moved to Building: the plan session's conversation goes on as the build session.

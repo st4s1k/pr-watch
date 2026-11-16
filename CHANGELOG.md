@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket's step, a finding and a paused review past their time limit are read again
+
+- **Changed** A ticket's step past its time limit is read again once a stay, from its sessions and Jira. A step that no plan or build session was ever on goes to Stopped, and you get the reminder.
+- **Changed** A finding the review has not answered past its limit is done when its PR ended. Else the line says what holds it.
+- **Changed** A paused review past its limit says why it waits, or that its session ended; the review's own check then ends it.
+- **Changed** `prw health`'s Late line for these says what still holds them, and no longer says that Check now moves them.
+
 ### A PR past its time limit is read again, not parked
 
 - **Changed** A PR past its state's time limit is no longer parked. PR Watch reads its sessions, its folder and GitHub again, once a stay. It moves the PR when they say another state.

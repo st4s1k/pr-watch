@@ -72,7 +72,7 @@ pub fn def(state: Pass) -> StateDef {
                 then: Then::Send("hung"),
             },
         ),
-        Pass::Paused => waits("paused", "Paused", Owner::App, Limit::late(15)),
+        Pass::Paused => waits("paused", "Paused", Owner::App, Limit::reread(15)),
         Pass::Ended => StateDef {
             id: "ended",
             word: "Ended",

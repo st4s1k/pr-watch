@@ -2200,8 +2200,7 @@ mod late_fix_lines {
 
     const OLD_LINE: &str = "Open the card that stays in this state.";
     const MANUAL: &str = "Checks are Manual: press Check now in the header.";
-    const DEBATING: &str =
-        "Press Check now. The review reads your session's answer at the next check.";
+    const DEBATING: &str = "The check read it again at its limit, once. The review has not read your session's answer. Open the card.";
     const FIXING: &str = "The check read it again at its limit, once. If your own session holds the ticket, answer on the card, or wait for that session.";
 
     fn sandbox(interval: u32) -> Sandbox {

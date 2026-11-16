@@ -16,7 +16,8 @@ pub(crate) const DAY: i64 = 24 * 3600;
 /// While checks are Manual, only Check now moves a key on, whatever its state.
 const MANUAL_FIX: &str = "Checks are Manual: press Check now in the header.";
 
-/// The line of a PR state: the check reads the PR again once at its limit, so no check moves it on after that.
+/// The line of a state whose limit reads again: the check reads the key again once at its limit, so no check moves it on
+/// after that.
 macro_rules! read_again {
     ($rest:literal) => {
         concat!("The check read it again at its limit, once. ", $rest)
@@ -45,15 +46,17 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
         }
         ("pr", "merging") => read_again!("The merge has not ended. Open the card."),
         ("item", "asked") => {
-            "Press Check now. The review gives its verdict on the finding at the next check."
+            read_again!("No review pass has read the finding. Open the card.")
         }
         ("item", "debating") => {
-            "Press Check now. The review reads your session's answer at the next check."
+            read_again!("The review has not read your session's answer. Open the card.")
         }
         ("pass", "running") => {
             "Press Check now. The review ends when it is done, or the app ends it as hung."
         }
-        ("pass", "paused") => "Press Check now. The app resumes the paused review, or drops it.",
+        ("pass", "paused") => {
+            read_again!("It waits for a free worker, or for you. Open the card.")
+        }
         ("session", "starting") => {
             "Press Check now. The session starts working, or the app ends it as stalled."
         }
@@ -61,15 +64,17 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
             "Press Check now. A prompt wakes the idle session, or the app ends it."
         }
         ("step", "read") => {
-            "Press Check now. The plan session reads the ticket and begins its plan."
+            read_again!("The plan session has not begun its plan. Open the ticket.")
         }
         ("step", "plan") => {
-            "Press Check now. The plan session writes the plan, and it waits in Plan ready for you."
+            read_again!("The plan session has not written the plan. Open the ticket.")
         }
         ("step", "build") => {
-            "Press Check now. The build session moves the ticket to Testing when the work is built."
+            read_again!("The build session has not moved it to Testing. Open the ticket.")
         }
-        ("step", "test") => "Press Check now. The build session fixes what fails, or opens the PR.",
+        ("step", "test") => {
+            read_again!("The build session has not opened the PR. Open the ticket.")
+        }
         ("step", "finishing") => {
             "Press Check now. The build session delivers the ticket, or the check ends it as Over."
         }

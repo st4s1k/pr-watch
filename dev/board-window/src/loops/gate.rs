@@ -153,7 +153,7 @@ impl GateWorld for Real<'_> {
     /// `usage --gate <figures>`, in this process. A usage tool that fails in the program: no build starts, said
     fn usage(&mut self, figures: &[String]) -> bool {
         let args = [&["--gate".to_string()], figures].concat();
-        match catch_unwind(AssertUnwindSafe(|| crate::cmds::usage::run(self.tools, &args))) {
+        match catch_unwind(AssertUnwindSafe(|| crate::cmds::usage::World::run(self.tools, &args))) {
             Ok(Ok(_)) => true,
             Ok(Err(why)) => {
                 log_wait(self.tools, &why.to_string());

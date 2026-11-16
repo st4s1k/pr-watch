@@ -123,3 +123,27 @@ fn the_plugin_folder_keeps_only_session_only_links() {
     assert!(Skills::new(&state).retire(false).unwrap().is_empty());
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn an_old_copy_at_a_plain_name_follows_the_current_text() {
+    let (home, state, _one) = home("follow_current");
+    for (name, text) in [("diagnose", "old\n"), ("prw-diagnose", "current\n")] {
+        fs::create_dir_all(state.join("skills").join(name)).unwrap();
+        fs::write(state.join("skills").join(name).join("SKILL.md"), text).unwrap();
+    }
+    let plain = home.join(".claude/skills/diagnose");
+    Skill::link(&state.join("skills/diagnose"), &plain).unwrap();
+    let lines = Skills::new(&state).retire(false).unwrap();
+    assert_eq!(lines, ["skill diagnose: follows prw-diagnose"]);
+    assert_eq!(
+        fs::read_to_string(plain.join("SKILL.md")).unwrap(),
+        "current\n"
+    );
+    let kept: Vec<_> = fs::read_dir(home.join(".claude/skill-backups"))
+        .unwrap()
+        .flatten()
+        .collect();
+    assert_eq!(kept.len(), 1, "the old text is kept");
+    assert!(Skills::new(&state).retire(false).unwrap().is_empty());
+    let _ = fs::remove_dir_all(home);
+}

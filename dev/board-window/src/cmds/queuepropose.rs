@@ -6,7 +6,7 @@
 // `ProposeWorld`; the real one is below.
 use super::groomrun::FOLD_BY_FEATURE;
 use super::overlap;
-use super::told::survived;
+use super::survived::Survived;
 use crate::queue::checks::Checks;
 use crate::queue::text::text_of;
 use crate::queue::Queue;
@@ -122,7 +122,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let there = q.pairs.in_dir(lane).into_iter().chain(q.pairs.in_dir(&format!("later/{lane}")));
     if let Some(item) = there.into_iter().find(|i| i.id == *id) {
         // a question that broke leaves the add as it is: saved, and queue-add's own exit status
-        let _ = survived(|| propose(&mut Real { q: &q, lane }, lane, id, &text_of(&item, &q.pairs.md(&item))));
+        let _ = Survived::of(|| propose(&mut Real { q: &q, lane }, lane, id, &text_of(&item, &q.pairs.md(&item))));
     }
     0
 }

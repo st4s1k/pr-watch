@@ -9,7 +9,7 @@ use super::Queue;
 use crate::error::IoAt;
 use crate::Error;
 use crate::cmds::files;
-use crate::cmds::told::{self, Told};
+use crate::cmds::told::Told;
 use crate::control::{refused, tag_of};
 use crate::reader::doctors::{LANES, RUNNERS};
 use serde_json::{json, Value};
@@ -109,7 +109,7 @@ impl Vip<'_> {
     }
 
     fn usage(name: &str) -> Told {
-        told::failed(2, format!("usage: prw-dev run {name} <queue|bugs|testfix|tools|refactor> <item name or title start>"))
+        Told::failed(2, format!("usage: prw-dev run {name} <queue|bugs|testfix|tools|refactor> <item name or title start>"))
     }
 
     /// `vip <lane> <item name or title start>`, `at` the time of the mark ("2026-10-27T14:05:09"): 0 marked (or already); 2 a wrong
@@ -121,7 +121,7 @@ impl Vip<'_> {
         };
         let mut list = self.marks(id);
         if list.iter().any(|m| m["item"] == hit.name.as_str()) {
-            return told::said(format!("\"{}\" is already VIP\n", hit.title));
+            return Told::said(format!("\"{}\" is already VIP\n", hit.title));
         }
         let queued: Vec<String> = self.0.items_in("queued", id).into_iter().map(|i| i.name).collect();
         let older: Vec<&Value> = list.iter().filter(|m| queued.iter().any(|n| m["item"] == n.as_str())).collect(); // a mark of an item gone from the queue builds nothing
@@ -131,10 +131,10 @@ impl Vip<'_> {
         };
         list.push(json!({"item": hit.name, "title": hit.title, "who": "you", "at": at}));
         if let Err(why) = self.save(id, &list) {
-            return told::failed(1, why.to_string()); // nothing is said to be marked that is not
+            return Told::failed(1, why.to_string()); // nothing is said to be marked that is not
         }
         files::say(&self.0.tools, &format!("{}VIP: {} (by you)", tag_of(state), hit.title));
-        told::said(format!("{label} builds \"{}\" {place}, past the gate and Bugs; your Pause still holds it\n", hit.title))
+        Told::said(format!("{label} builds \"{}\" {place}, past the gate and Bugs; your Pause still holds it\n", hit.title))
     }
 
     /// `unvip <lane> <item name or title start>`: 0 taken off; 2 a wrong call, no such item or not marked
@@ -148,10 +148,10 @@ impl Vip<'_> {
             return refused(format!("\"{}\" is not VIP", hit.title));
         }
         if let Err(why) = self.done(id, &hit.name) {
-            return told::failed(1, why.to_string());
+            return Told::failed(1, why.to_string());
         }
         files::say(&self.0.tools, &format!("{}un-VIP: {} (by you)", tag_of(state), hit.title));
-        told::said(format!("\"{}\" is no longer VIP\n", hit.title))
+        Told::said(format!("\"{}\" is no longer VIP\n", hit.title))
     }
 
     /// `vip` or `unvip` (`args[0]`) with the words after it, on this Mac's queue and clock

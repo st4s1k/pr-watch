@@ -11,7 +11,7 @@
   },
   "board-window": {
     "fat_libs": 0,
-    "files_without_type": 4,
+    "files_without_type": 0,
     "impls_outside_type_file": 0,
     "inline_tests": 0
   },

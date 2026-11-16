@@ -20,3 +20,10 @@ pub struct End {
     pub model: String,
     pub stopped: bool,
 }
+
+impl End {
+    /// Whether the usage limit, the network, the login or the API credit cut the session off
+    pub fn cut_off(&self) -> bool {
+        self.limited || self.offline || self.login || self.credit
+    }
+}

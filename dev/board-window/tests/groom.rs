@@ -11,7 +11,8 @@ use std::fs;
 /// `groom <args>` on `w`'s queue: (exit code, stdout, stderr)
 fn run(w: &World, args: &[&str]) -> (i32, String, String) {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    groom::run_on(&w.q, &args)
+    let told = groom::run_on(&w.q, &args);
+    (told.code, told.out, told.err)
 }
 
 /// This Mac's time `hours` ago, as an item's queued field

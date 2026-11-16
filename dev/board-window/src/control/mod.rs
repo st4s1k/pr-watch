@@ -23,7 +23,7 @@ pub mod stopworld;
 mod tmux;
 
 use crate::cmds::files;
-use crate::cmds::told::{self, Told};
+use crate::cmds::told::Told;
 use crate::error::Error;
 use crate::reader::doctors::LANES;
 pub use stopworld::Ends;
@@ -107,10 +107,10 @@ impl World<'_> {
 
     /// The switch `args[0]` runs, with the words after it
     pub fn run(&self, args: &[String]) -> Told {
-        let Some((name, rest)) = args.split_first() else { return told::failed(2, "usage: prw-dev run <name> <args>".into()) };
+        let Some((name, rest)) = args.split_first() else { return Told::failed(2, "usage: prw-dev run <name> <args>".into()) };
         let (usage, fewest, most) = Self::words_of(name);
         if rest.len() < fewest || rest.len() > most {
-            return told::failed(2, format!("usage: prw-dev run {name} {usage}").trim_end().to_string());
+            return Told::failed(2, format!("usage: prw-dev run {name} {usage}").trim_end().to_string());
         }
         let first = rest.first().map(String::as_str).unwrap_or("");
         let loops = runners::LoopSessions { w: self };
@@ -171,7 +171,7 @@ impl World<'_> {
 
     /// The words of a press of the devboard: stdout when it ended well, else the words as the error
     pub fn press(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
-        told::press(Self::main(tools, args, board))
+        Self::main(tools, args, board).press()
     }
 }
 
@@ -196,10 +196,10 @@ pub(crate) fn id_of(name: &str) -> String {
 
 /// The lines said to the caller, each with its newline
 pub(crate) fn lines(said: &[String]) -> Told {
-    told::said(said.iter().map(|l| format!("{l}\n")).collect())
+    Told::said(said.iter().map(|l| format!("{l}\n")).collect())
 }
 
 /// A refusal: said on stdout as node's `print` said it, exit 2
 pub(crate) fn refused(line: String) -> Told {
-    (2, format!("{line}\n"), String::new())
+    Told { code: 2, out: format!("{line}\n"), err: String::new() }
 }

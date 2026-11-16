@@ -28,7 +28,7 @@
 use super::files::{object, update_record, with_lock};
 use super::groomcut;
 use super::groomrun::{groom_on, real, sweep_on};
-use super::told::{failed, print, said, Told};
+use super::told::Told;
 use crate::error::Error;
 use crate::queue::checks::Checks;
 use crate::queue::pairs::Pairs;
@@ -88,7 +88,7 @@ fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
             err.push_str(&format!("queue turns: {why}\n"));
         }
     }
-    (0, String::new(), err)
+    Told { code: 0, out: String::new(), err }
 }
 
 fn record_of(q: &Queue) -> std::path::PathBuf {
@@ -106,7 +106,7 @@ fn begin(q: &Queue, lists: &[&str]) -> Told {
         }
         r.remove("asks"); // a record from before 2026-11-08 held asks; the groom asks nothing now
     });
-    done.map_or_else(|why| failed(1, format!("groom begin: {why}")), |()| said(String::new()))
+    done.map_or_else(|why| Told::failed(1, format!("groom begin: {why}")), |()| Told::said(String::new()))
 }
 
 /// One note at the end of the record's `kind` list: where the item of `list` went and why
@@ -147,15 +147,15 @@ pub(super) fn seek(q: &Queue, list: &str, start: &str) -> Option<Hit> {
 /// board's Errors, and nothing is noted
 pub(super) fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOnce(&Hit) -> Result<T, Error>) -> Result<(Hit, T), Told> {
     if !q.branch.ensure() {
-        return Err(failed(1, format!("groom {verb}: the queue folder dev/queue is not there (see queue.log)")));
+        return Err(Told::failed(1, format!("groom {verb}: the queue folder dev/queue is not there (see queue.log)")));
     }
-    let Some(hit) = seek(q, list, start) else { return Err(failed(1, format!("groom {verb}: no item of {list} starts with {}", Checks::py_repr(start)))) };
+    let Some(hit) = seek(q, list, start) else { return Err(Told::failed(1, format!("groom {verb}: no item of {list} starts with {}", Checks::py_repr(start)))) };
     std::env::set_var("QUEUE_BY", "the groom"); // the move's queue.log line says who
     match with_lock(&q.tools.join("state/queue-folder.lock.d"), || change(&hit)).and_then(|went| went) {
         Ok(went) => Ok((hit, went)),
         Err(why) => {
             q.not_queued(&format!("queue move: {why}"));
-            Err(failed(1, format!("groom {verb}: {why}")))
+            Err(Told::failed(1, format!("groom {verb}: {why}")))
         }
     }
 }
@@ -163,7 +163,7 @@ pub(super) fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change
 /// Fold parts, splits and shipped items leave as today; a real cut is refused (use `groom cut`)
 fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
     if !Queue::is_replaced(why) {
-        return failed(1, "groom drop: a cut, use groom cut".into());
+        return Told::failed(1, "groom drop: a cut, use groom cut".into());
     }
     let done = changing(q, "drop", list, start, |hit| {
         let to = if hit.state == "queued" { q.drop(hit.lane, &hit.name, why)? } else { q.remove(hit.lane, &hit.name, why).map(|()| "deleted")? };
@@ -172,7 +172,7 @@ fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
     });
     done.map_or_else(|told| told, |(hit, to)| {
         note(q, "dropped", list, &hit.title, why, to);
-        said(format!("dropped from {list}: {}\n", hit.title))
+        Told::said(format!("dropped from {list}: {}\n", hit.title))
     })
 }
 
@@ -180,7 +180,7 @@ fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
 fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
     let to_lane = lanes().find(|(_, state)| *state == to).map(|(l, _)| l);
     if !matches!(to, "queued" | "later" | "parked" | "done" | "pinned") && to_lane.is_none() {
-        return failed(1, format!("groom move: to queued, later, parked, done, pinned or a list, not {}", Checks::py_repr(to)));
+        return Told::failed(1, format!("groom move: to queued, later, parked, done, pinned or a list, not {}", Checks::py_repr(to)));
     }
     let done = changing(q, "move", list, start, |hit| {
         if matches!(to, "queued" | "later") && hit.state == to {
@@ -211,7 +211,7 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
     });
     done.map_or_else(|told| told, |(hit, ())| {
         note(q, "changed", list, &hit.title, why, to);
-        said(format!("moved in {list}: {}: {} → {to}\n", hit.title, hit.state))
+        Told::said(format!("moved in {list}: {}: {} → {to}\n", hit.title, hit.state))
     })
 }
 
@@ -219,7 +219,7 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
 fn reworded(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
-        Err(e) => return failed(1, format!("groom words: {file}: {e}")),
+        Err(e) => return Told::failed(1, format!("groom words: {file}: {e}")),
     };
     let done = changing(q, "words", list, start, |hit| {
         q.replace(hit.lane, &hit.name, &text, hit.state)?; // a text that makes no item: nothing committed
@@ -228,7 +228,7 @@ fn reworded(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     });
     done.map_or_else(|told| told, |(hit, ())| {
         note(q, "changed", list, &hit.title, "words rewritten", "reworded");
-        said(format!("reworded in {list}: {}\n", hit.title))
+        Told::said(format!("reworded in {list}: {}\n", hit.title))
     })
 }
 
@@ -280,8 +280,8 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("settle", 3 | 4, _) if matches!(word(2), "delete" | "keep" | "later") => groomcut::settle(q, word(1), word(2), word(3)),
         ("move", 5, _) if list => moved(q, word(1), word(2), word(3), word(4)),
         ("words", 4, _) if list => reworded(q, word(1), word(2), word(3)),
-        ("summary", 2, Some(lists)) => said(format!("{}\n", summary(&object(&record_of(q)), lists))),
-        _ => failed(2, format!("usage: prw-dev run groom {ARGS}")),
+        ("summary", 2, Some(lists)) => Told::said(format!("{}\n", summary(&object(&record_of(q)), lists))),
+        _ => Told::failed(2, format!("usage: prw-dev run groom {ARGS}")),
     }
 }
 
@@ -298,7 +298,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         [scope @ ("queues" | "tools"), list @ ("Queue" | "Bugs" | "Refactor" | "tools"), _, ..] => {
             groom_on(&mut real(tools, scope), list, &args[2..]);
         }
-        _ => return print(run_on(&Queue::at(tools), args)),
+        _ => return run_on(&Queue::at(tools), args).print(),
     }
     0
 }

@@ -2,7 +2,7 @@
 // In flight row shows as "part N of M". The fold is the item the lane started last: its "start:" line may be in a kept day, so
 // the archive is read too.
 use super::files;
-use super::told::{self, Told};
+use super::told::Told;
 use crate::error::Error;
 use crate::queue::pairs::Pairs;
 use crate::queue::Queue;
@@ -56,20 +56,20 @@ impl PartBuilt {
         match Self::part_built(&lines, parts, n, &words.join(" ")) {
             Ok(line) => {
                 files::say(&q.tools, &format!("{}{line}", own.tag));
-                told::said(String::new())
+                Told::said(String::new())
             }
-            Err(why) => told::failed(1, why.to_string()),
+            Err(why) => Told::failed(1, why.to_string()),
         }
     }
 
     fn usage() -> Told {
-        told::failed(2, "usage: prw-dev run part-built <N> <words>".into())
+        Told::failed(2, "usage: prw-dev run part-built <N> <words>".into())
     }
 
     /// The command for the runner this build session belongs to (LANE and BUILDER in its environment)
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         let env = |name: &str| std::env::var(name).unwrap_or_default();
         let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
-        told::print(Self::run_on(&Queue::at(tools), &env("LANE"), &env("BUILDER"), args, &today))
+        Self::run_on(&Queue::at(tools), &env("LANE"), &env("BUILDER"), args, &today).print()
     }
 }

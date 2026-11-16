@@ -25,7 +25,7 @@ use std::time::{Duration, SystemTime};
 pub const ARGS: &str = "[--no-update] [tests] [types] [plugin] [readers] [window] [strings]";
 pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
 
-pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"]; // the landing reads a failed run's parts by them (toolsland/checkparts.rs)
+pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"]; // the landing reads a failed run's parts by them (`CheckParts`)
 const OWN_TEMP: [&str; 3] = ["tests", "readers", "window"]; // the test parts: each gets a temp folder of its own
 const NODE_CACHE: &str = "node-compile-cache"; // node's own cache, left by a real claude run
 const DAY: u64 = 86400; // seconds

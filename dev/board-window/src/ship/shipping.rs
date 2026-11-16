@@ -96,7 +96,7 @@ impl Shipping {
         let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev));
         w.fix_tree(sha);
         let end = w.fix_session(&prompt, retry, sha, title, seen);
-        let cut = end.limited || end.offline || end.login || end.credit;
+        let cut = end.cut_off();
         if retry || end.model.to_lowercase().contains("opus") {
             return (end, true);
         }

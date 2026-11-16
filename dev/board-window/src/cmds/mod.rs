@@ -58,6 +58,7 @@ pub mod sizereminder;
 pub mod sonar;
 pub mod sonarcheck;
 pub mod sonarscan;
+pub mod survived;
 pub mod switches;
 pub mod systemsday;
 pub mod systemsrun;
@@ -183,7 +184,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("loop", "", "the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in tmux.\nFIRST: a built commit shipped first while the next item builds on it. Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
     ("tools-loop", "", "the tools runner's loop (tmux pr-watch-tools-runner): the tools' own queue built one item at a time, each in a fresh worktree, then checked and landed or parked.\nIt ends on its stop (stop-tools). Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
     ("gate-ask", "", "a runner's ask at the usage gate before its next build (LANE names the runner): the build's cost and what the other runners' builds still spend, then `usage --gate`.\nOne ask at a time (state/.gate-ask); one let go leaves its claim (state/.gate-claims.json). Exit 0 there is room, 1 it waits (state/queue.log says why)."),
-    ("tools-land", crate::toolsland::cmd::ARGS, "the tools runner's second half by hand: land (its own check, one fix session, the push to main, the item out of its queue, the clone taking main),\npark (the item to parked/tools/ with the why, its branch kept) and settle (the clone takes main once nothing is in the way). Exit 0 done, parked too; 2 a wrong call."),
+    ("tools-land", crate::toolsland::ToolsLand::ARGS, "the tools runner's second half by hand: land (its own check, one fix session, the push to main, the item out of its queue, the clone taking main),\npark (the item to parked/tools/ with the why, its branch kept) and settle (the clone takes main once nothing is in the way). Exit 0 done, parked too; 2 a wrong call."),
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|retry|pin|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|pin|later <lane> <name> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
@@ -209,7 +210,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "antigravity" => Switches::antigravity(tools, rest),
         "overlap" => overlap::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
-        "vip" | "unvip" => told::press(crate::queue::vip::Vip::main(tools, args)),
+        "vip" | "unvip" => crate::queue::vip::Vip::main(tools, args).press(),
         n if control::NAMES.contains(&n) => control::World::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::Park::press(tools, rest),
@@ -262,7 +263,7 @@ pub fn main(args: &[String]) -> i32 {
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     crate::pictures::chrome::Chrome::export(); // every headless page a command shoots uses the headless shell
     match name.as_str() {
-        n if control::NAMES.contains(&n) => return told::print(control::World::main(&tools, args, board)), // the runners' switches: 2 a wrong call
+        n if control::NAMES.contains(&n) => return control::World::main(&tools, args, board).print(), // the runners' switches: 2 a wrong call
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
         "sonar-check" => return sonarcheck::main(&tools, &args[1..]), // 0 whatever it found (a check that cannot run says skipped), 2 a wrong call
         "linux-test" => return linuxtest::main(&tools, &args[1..]), // 0 green, 1 not
@@ -289,7 +290,7 @@ pub fn main(args: &[String]) -> i32 {
         "queuedir" => return queuedir::main(&tools, &args[1..]), // 1 refused or not pushed
         "queue-add" => return queueadd::main(&tools, &args[1..]), // 1 refused, 2 a lane that is none
         "unpark" => return Unpark::main(&tools, &args[1..]),
-        "vip" | "unvip" => return told::print(crate::queue::vip::Vip::main(&tools, args)), // 2 a wrong call, no such item, or no mark to take off
+        "vip" | "unvip" => return crate::queue::vip::Vip::main(&tools, args).print(), // 2 a wrong call, no such item, or no mark to take off
         "part-built" => return PartBuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
         "park" => return crate::ship::park::Park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
         "release" => return crate::ship::release::ReleaseCut::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
@@ -301,7 +302,7 @@ pub fn main(args: &[String]) -> i32 {
         "loop" => return crate::loops::cmd::LoopCmd::loop_main(&tools), // 0 stopped, 1 stopping
         "tools-loop" => return crate::loops::cmd::LoopCmd::main(&tools),
         "gate-ask" => return crate::loops::gate::GateAsk::main(&tools), // 0 there is room, 1 it waits
-        "tools-land" => return crate::toolsland::cmd::main(&tools, &args[1..]), // 0 landed or parked, 2 a wrong call
+        "tools-land" => return crate::toolsland::ToolsLand::main(&tools, &args[1..]), // 0 landed or parked, 2 a wrong call
         "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back
         "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call
         "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written

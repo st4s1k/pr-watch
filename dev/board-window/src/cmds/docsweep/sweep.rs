@@ -10,7 +10,6 @@
 use super::item::DEV_PAGES;
 use crate::program::{Program, PROGRAM};
 use crate::cmds::files::age_of;
-use crate::cmds::told::printed;
 use crate::control::Tmux;
 use crate::queue::Queue;
 use crate::reader::jobclock;
@@ -131,7 +130,7 @@ impl Real {
 
     /// One of the record's verbs (mod.rs): what it printed
     fn record(&self, words: &[&str]) -> String {
-        printed(super::run_on(self.q(), &words.iter().map(|w| w.to_string()).collect::<Vec<_>>()))
+        super::run_on(self.q(), &words.iter().map(|w| w.to_string()).collect::<Vec<_>>()).printed()
     }
 }
 

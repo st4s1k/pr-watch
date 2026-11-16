@@ -10,7 +10,7 @@ use crate::Error;
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
-use super::order;
+use super::order::Order;
 use super::parked::waits_on_you;
 use super::parts;
 use super::partsrow::{self, PartsRow, Where};
@@ -277,7 +277,8 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
         *known_of = Some(known(kept, &queue)); // a lane with no needs reads nothing more
     }
     let plain: Vec<Item> = found.iter().map(|(i, _)| i.clone()).collect();
-    for i in order::order(&plain, order::turn(kept, &state, ids.0, ids.1), now) {
+    let order = Order { items: &plain, turn: Order::saved_turn(kept, &state, ids.0, ids.1), now };
+    for i in order.picks() {
         let (item, md) = &found[i];
         if building.iter().chain(out).any(|t| same_title(&item.title, t)) {
             continue;

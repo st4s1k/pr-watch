@@ -15,7 +15,7 @@ pub mod world;
 use checks::Refusal;
 use crate::pictures::realwords::Shown;
 use crate::Error;
-use crate::reader::log::split_lines;
+use crate::reader::log::PastLog;
 use regex::Regex;
 use std::collections::HashMap;
 use std::path::Path;
@@ -76,7 +76,7 @@ impl ShipDocs {
     pub fn untagged(text: &str, everywhere: bool) -> Vec<String> {
         let mut found = Vec::new();
         let mut release = everywhere;
-        for line in split_lines(text) {
+        for line in PastLog::split_lines(text) {
             if line.starts_with("## ") {
                 release = everywhere || RELEASE.is_match(&line);
             } else if release && !line.trim().is_empty() && !line.starts_with(char::is_whitespace) && !line.starts_with("### ") && !TAGGED.is_match(&line) {

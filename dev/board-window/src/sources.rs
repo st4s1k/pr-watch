@@ -6,7 +6,7 @@ use crate::controls::{flip, pick, web_link};
 use crate::parts::{fill, grid};
 use crate::read::quota as quota_of;
 use crate::reader::settings::{Settings, Source, JOBS};
-use crate::reader::when;
+use crate::reader::when::When;
 use crate::run::{cmd, Cmd};
 use crate::settings::{owner, red_pick};
 use crate::theme::{RED, TEXT2, TEXT3};
@@ -29,7 +29,7 @@ impl Sources {
     /// worded for the foot ("back at 18:41") and the hover ("until 18:41"): a time of today's date follows `at`; a time of
     /// another date has its date instead ("back Fri 6 Nov 18:41"), as the wait is the week's and a bare 18:41 reads as today's
     pub fn back(s: &Settings, at: &str) -> Option<String> {
-        when::back(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
+        When::back(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
     }
 
     /// Antigravity can run: its master switch is on and no refusal wait is ahead

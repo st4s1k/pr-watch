@@ -6,11 +6,11 @@
 // notification named all 562 of their old commits (the maintainer, 2026-10-13: "wtf is that last notification"). A git
 // call that fails is a line in `bad`, red under the rows and counted in the header.
 use crate::Error;
-use super::boards;
+use super::boards::Boards;
 use super::donegit::git;
 use super::kept::save;
 use super::lanes::stamp_at;
-use super::when::said;
+use super::when::When;
 use super::Kept;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
@@ -127,7 +127,7 @@ fn app(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned, bad: &mut Vec
             vec![]
         });
         let titles = shipped.iter().filter(|s| !SKIP.iter().any(|p| s.starts_with(p))).map(|s| title(s)).collect();
-        let when = jiff::Timestamp::from_second(at).map_or(String::new(), |t| said(t, now));
+        let when = jiff::Timestamp::from_second(at).map_or(String::new(), |t| When::said(t, now));
         out.push(Release { made: Made::PrWatch, tag, at, when, titles, sha: String::new() });
     }
     subjects.save();
@@ -150,7 +150,7 @@ pub fn since(tools: &Path, log: &[String], from: jiff::Timestamp, inclusive: boo
     for (n, (at, tag)) in lines.into_iter().enumerate() {
         let shipped = if n < titled { vec![] } else { subjects.of(&tag).unwrap_or_else(|why| { bad.push(format!("{tag}: {why}")); vec![] }) };
         let titles = shipped.iter().filter(|s| !SKIP.iter().any(|p| s.starts_with(p))).map(|s| title(s)).collect();
-        let when = jiff::Timestamp::from_second(at).map_or(String::new(), |t| said(t, now));
+        let when = jiff::Timestamp::from_second(at).map_or(String::new(), |t| When::said(t, now));
         out.push(Release { made: Made::PrWatch, tag, at, when, titles, sha: String::new() });
     }
     subjects.save();
@@ -161,7 +161,7 @@ pub fn since(tools: &Path, log: &[String], from: jiff::Timestamp, inclusive: boo
 pub fn read(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned) -> Released {
     let mut bad = vec![];
     let mut all = app(kept, tools, log, now, &mut bad);
-    all.extend(boards::read(kept, tools, now, &mut bad));
+    all.extend(Boards { tools, now }.read(kept, &mut bad));
     all.sort_by(|a, b| b.at.cmp(&a.at)); // stable: a tie keeps PR Watch's first
     let today = all.iter().filter(|r| came_today(r.at, now)).count();
     all.truncate(SHOWN.max(today));

@@ -7,7 +7,7 @@
 use super::items::{self, same_title, Kind, Size};
 use super::queue::QueueRow;
 use super::sessions::Cost;
-use super::ship::median;
+use super::ship::ShipTimes;
 use super::transcripts::{logs_of, read_on, Place};
 use super::building::Building;
 use super::Kept;
@@ -252,7 +252,7 @@ fn like(b: &Built, size: &str, kind: &str, level: usize) -> bool {
 /// The middle of the last 10 of `xs`; none for no value
 fn middle(xs: Vec<f64>) -> Option<f64> {
     let last = &xs[xs.len().saturating_sub(LAST)..];
-    (!last.is_empty()).then(|| median(last))
+    (!last.is_empty()).then(|| ShipTimes::median(last))
 }
 
 /// What an item of that size and kind is expected to cost, M units: the middle own cost of the last 10 builds of its size and

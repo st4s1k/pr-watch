@@ -6,7 +6,7 @@ use crate::Error;
 use super::buildcosts;
 use super::buildspan;
 use super::donegit::git;
-use super::fold;
+use super::fold::Fold;
 use super::flight::{hm, item_file, units, Ctx, Flight, ItemFile};
 use super::hang;
 use super::items::{dots_off, Kind, Size};
@@ -14,10 +14,9 @@ use super::parts;
 use super::partsrow::{self, Where};
 use super::procs;
 use super::runners::{self, Rerun};
-use super::ship::pushed_sha;
+use super::ship::ShipTimes;
 use super::shipping::{Ship, StageState, CHECKED, RELEASE};
 use super::stages::{self, Stage, StageName};
-use super::stuckstage::{mark, stuck_ship};
 use super::Kept;
 use jiff::SignedDuration;
 use regex::Regex;
@@ -122,11 +121,11 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
         (None, Some(r)) => rerun_stage(r),
         (None, None) => stages::check(&own, &hm(hang::since(c.now, own.secs.unwrap_or(0))), fixing)?,
     };
-    let pushed_line = own.pushed.as_deref().and_then(|p| c.lines.iter().rev().find(|l| pushed_sha(l) == Some(p))).or_else(|| c.lines.iter().rev().find(|l| pushed_sha(l).is_some()));
+    let pushed_line = own.pushed.as_deref().and_then(|p| c.lines.iter().rev().find(|l| ShipTimes::pushed_sha(l) == Some(p))).or_else(|| c.lines.iter().rev().find(|l| ShipTimes::pushed_sha(l).is_some()));
     let at_push = pushed_line.filter(|_| own.push == StageState::Done).map_or("", |l| l.get(11..16).unwrap_or(""));
     let next = if own.release == StageState::Waits && !own.later && !own.nothing { next_version(&repo, &commit)? } else { None };
     let mut all = vec![build, check, stages::push(&own, at_push, u.push)?, stages::release(&own, next.as_deref(), u.release)?];
-    mark(c, &mut all, ship.and_then(|s| stuck_ship(c, u, s)));
+    c.mark(&mut all, ship.and_then(|s| c.stuck_ship(u, s)));
     let release_eta = release_eta(&own, &all[1], t, u, c.now);
     let ItemFile { id, size, kind, md: parts, vip } = item_file(kept, c, &item);
     let first = parts.first().map_or("", String::as_str);
@@ -138,7 +137,7 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     }
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     Ok(Flight {
-        item: fold::checked(&dots_off(&item), &parts, &own, &c.lines[at..]).unwrap_or_else(|| parts::in_flight(&dots_off(&item), first, Some(&title))),
+        item: Fold { title: &dots_off(&item), parts: &parts }.checked(&own, &c.lines[at..]).unwrap_or_else(|| parts::in_flight(&dots_off(&item), first, Some(&title))),
         commit: commit.clone(),
         pushed: own.pushed.clone(),
         size,

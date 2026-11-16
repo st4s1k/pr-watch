@@ -35,7 +35,8 @@ use crate::queue::moves::is_replaced;
 use crate::queue::pair::pairs_in;
 use crate::queue::{iso_now, Queue};
 use crate::reader::items::{is_sha, lanes};
-use crate::reader::{order, Kept};
+use crate::reader::order::Order;
+use crate::reader::Kept;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
@@ -76,8 +77,9 @@ fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
         let fresh = update_record(&file, |r| *r = lanes().map(|(id, _)| (id.to_string(), json!(0))).collect());
         err = fresh.err().map_or("queue turns: no state/queue-turns.json, starting at the first S\n".to_string(), |why| format!("queue turns: {why}\n"));
     }
-    let from = order::turn(&mut Kept::default(), &state, id, key);
-    if let Some(next) = order::turn_past(&items, from, title, jiff::Timestamp::now()) {
+    let from = Order::saved_turn(&mut Kept::default(), &state, id, key);
+    let order = Order { items: &items, turn: from, now: jiff::Timestamp::now() };
+    if let Some(next) = order.turn_past(title) {
         let to = if state.join(".lane-ids").exists() { id } else { key };
         let wrote = update_record(&file, |r| {
             r.remove(if to == id { key } else { id });

@@ -9,7 +9,7 @@ use super::flight::hm;
 use super::items::same_title;
 use super::lanes::{stamp_at, start_item, text};
 use super::parts::{self, head_of, parts_of, PartLine, PartMark};
-use super::ship::pushed_sha;
+use super::ship::ShipTimes;
 use super::Kept;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -146,7 +146,7 @@ pub fn read(kept: &mut Kept, at: &Where, id: &str, md: &str, title: &str, lines:
     for l in lines {
         if text(l).starts_with("start: ") {
             mine = same_title(&start_item(l), title); // another item's pushes are not this one's
-        } else if let (true, Some(commit), Some(at)) = (mine, pushed_sha(l), stamp_at(l)) {
+        } else if let (true, Some(commit), Some(at)) = (mine, ShipTimes::pushed_sha(l), stamp_at(l)) {
             if day(at) == day(now) {
                 pushes += 1;
                 last_push = Some((hm(at), commit.to_string()));
@@ -192,7 +192,7 @@ pub fn queued(kept: &mut Kept, at: &Where, id: &str, md: &str, title: &str, now:
 /// done here, with the push's commit and time (`pushed`: the "pushed <commit> to main" line of queue.log)
 pub fn last_pushed(row: &mut PartsRow, pushed: &str) {
     let Some(last) = row.list.last_mut().filter(|l| l.mark == PartMark::Hand) else { return };
-    let (Some(commit), Some(at)) = (pushed_sha(pushed), stamp_at(pushed)) else { return };
+    let (Some(commit), Some(at)) = (ShipTimes::pushed_sha(pushed), stamp_at(pushed)) else { return };
     last.mark = PartMark::Done;
     last.commit = commit.chars().take(7).collect();
     last.when = at.to_zoned(TimeZone::system()).strftime("%m-%d %H:%M").to_string();

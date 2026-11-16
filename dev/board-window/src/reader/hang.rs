@@ -6,7 +6,7 @@
 // stuckstage.ts and sleep.ts.
 use super::buildcosts::round;
 use super::lanes::{stamp_at, text};
-use super::ship::{build_minutes, median, medians, pushed_sha};
+use super::ship::ShipTimes;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use regex::Regex;
@@ -147,7 +147,7 @@ pub fn stuck(now: Timestamp, since: Timestamp, last: Option<Timestamp>, usual: f
 
 /// The middle of the last 10, to a tenth; `none` for no value
 fn middle(xs: &[f64], none: f64) -> f64 {
-    if xs.is_empty() { none } else { round(median(&xs[xs.len().saturating_sub(10)..]), 1) }
+    if xs.is_empty() { none } else { round(ShipTimes::median(&xs[xs.len().saturating_sub(10)..]), 1) }
 }
 
 /// The usual minutes of one kind of session (build, fix, triage) in a lane's lines: its start ("since ...Z" in its line) to
@@ -228,9 +228,9 @@ pub struct Usual {
 }
 
 pub fn usuals(lines: &[String], all: &[String]) -> Usual {
-    let (push, release) = medians(lines, all);
+    let (push, release) = ShipTimes(lines).medians(all);
     Usual {
-        build: build_minutes(lines).filter(|m| *m != 0.0).unwrap_or(30.0),
+        build: ShipTimes(lines).build_minutes().filter(|m| *m != 0.0).unwrap_or(30.0),
         check: check_minutes(lines),
         cargo: cargo_minutes(lines),
         tests: tests_minutes(lines),
@@ -294,7 +294,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = r.map(|x| Running { job: true, ..x });
         } else if CHECKED_ON.is_match(l) {
             r = now(Step::Push, u.push, None);
-        } else if pushed_sha(l).is_some() {
+        } else if ShipTimes::pushed_sha(l).is_some() {
             r = now(Step::Release, u.release, None);
         } else if PUSH_WAIT.is_match(l) {
             r = None;

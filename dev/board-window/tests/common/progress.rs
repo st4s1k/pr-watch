@@ -12,7 +12,7 @@ use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use prw_dev::reader::moment::fill;
-use prw_dev::reader::{overlay_at, Kept, Moment};
+use prw_dev::reader::{Kept, Moment};
 use serde_json::{json, Value};
 
 /// Tests run side by side: each case gets a folder of its own
@@ -183,7 +183,7 @@ impl Case {
     pub fn read(&self) -> Value {
         let at = Moment::made_up(self.path(), &source(&self.name));
         let mut read = json!({});
-        overlay_at(&mut Kept::default(), self.path(), &at, &mut read);
+        at.overlay(&mut Kept::default(), &mut read);
         read
     }
 }

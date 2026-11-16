@@ -80,6 +80,14 @@ pub struct Item {
     pub vip: Option<bool>,
 }
 
+impl Item {
+    /// When the item was queued (this Mac's time); none with none, or a date that is not one
+    pub(crate) fn queued_at(&self) -> Option<i64> {
+        let at: jiff::civil::DateTime = self.queued.as_deref()?.replace(' ', "T").parse().ok()?;
+        Some(at.to_zoned(jiff::tz::TimeZone::system()).ok()?.timestamp().as_second())
+    }
+}
+
 /// What a folder gave: its rows, and a line for each file that could not be read (shown in red, counted in the header)
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Listed<T> {

@@ -7,8 +7,8 @@ use crate::control::builder::{self, kept};
 use crate::Error;
 use super::building::{Building, Session};
 use super::buildcosts::{self, Built};
-use super::fold;
-use super::hang::{self, Note};
+use super::fold::Fold;
+use super::hang::{self, Note, Step};
 use super::holds::Holds;
 use super::items::{self, dots_off, Kind, Size};
 use super::lanes::stamp_at;
@@ -19,14 +19,15 @@ use super::procs::Proc;
 use super::runner::{self, Runner};
 use super::sessions::{Cost, Sessions};
 use super::shipped::{own_suites, shipped};
-use super::shipping::StageState;
-use super::stages::{self, Stage};
-use super::stuckstage::{mark, stuck_build};
+use super::shipping::{Ship, StageState};
+use super::stages::{self, Stage, StageName};
 use super::vipneeds;
-use super::{when, Kept};
+use super::when::When;
+use super::Kept;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
 
 /// Who builds the item in flight: its runner, or you by hand (the Tools lane's)
@@ -150,6 +151,62 @@ pub(super) struct Ctx<'a> {
     pub(super) vip: &'a [String],
 }
 
+// The stage of an item in flight that is stuck, and what the card says of it (the read in Rust, part 7): the rule is hang.rs's;
+// here are the signs of life of the lane (its sessions' newest steps), the stage the ship or the build is in, and the words
+// the watchdog's state gives. It was devboard/hooks/reader/stuckstage.ts.
+impl Ctx<'_> {
+    /// This lane's runner sessions' newest step, by label (build, fix, rebase, triage): a build that reviews its diff, a new step
+    /// every minute, is no hang, though its lane writes no line
+    fn steps(&self) -> HashMap<String, Option<Timestamp>> {
+        let mut by: HashMap<String, Option<Timestamp>> = HashMap::new();
+        for s in self.with.sessions.runner.iter().filter(|s| s.lane == self.row.own) {
+            let at = by.get(&s.label).copied().flatten();
+            by.insert(s.label.clone(), hang::newest(at, hang::last_step(&s.step, self.now)));
+        }
+        by
+    }
+
+    /// What the watchdog does about a stuck stage
+    fn watchdog_words(&self) -> &'static str {
+        match self.with.watchdog {
+            Err(_) => "the watchdog is not known",
+            Ok(false) => "the watchdog is not running",
+            Ok(true) if hang::gave_up(self.with.log, self.row.dog) => "the watchdog gave up",
+            Ok(true) => "the watchdog is on it",
+        }
+    }
+
+    /// The stage that is stuck now, if one is: its name, how long it ran awake and its usual minutes
+    pub(super) fn stuck_ship(&self, u: &hang::Usual, ship: &Ship) -> Option<(StageName, f64, f64)> {
+        let r = hang::ship_stage(self.lines, hang::since(self.now, ship.secs?), u)?;
+        let life = hang::newest(hang::last_at(self.lines), r.session.and_then(|s| self.steps().get(s).copied().flatten()));
+        if hang::waits(&r, self.held, self.theirs, self.cargo) || !hang::stuck(self.now, r.since, life, r.usual, &self.asleep) {
+            return None;
+        }
+        let name = match r.step {
+            Step::Check | Step::Tests => StageName::Check, // the changed files' tests are part of the Check
+            Step::Push => StageName::Push,
+            Step::Release => StageName::Release,
+        };
+        Some((name, hang::awake(r.since, self.now, &self.asleep), r.usual))
+    }
+
+    /// The Build is stuck: it began at the last "start:" line, past its usual time with no sign of life
+    pub(super) fn stuck_build(&self, expected: f64) -> Option<(StageName, f64, f64)> {
+        let since = stamp_at(self.lines.iter().rfind(|l| l.contains(" start: "))?).filter(|_| !self.held)?;
+        let life = hang::newest(hang::last_at(self.lines), self.steps().get("build").copied().flatten());
+        hang::stuck(self.now, since, life, expected, &self.asleep).then(|| (StageName::Build, hang::awake(since, self.now, &self.asleep), expected))
+    }
+
+    /// Marks the stuck stage (the first of its name that is not done)
+    pub(super) fn mark(&self, stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>) {
+        let Some((name, ran, usual)) = stuck else { return };
+        if let Some(s) = stages.iter_mut().find(|s| s.name == name && s.state != StageState::Done) {
+            *s = s.clone().stuck(ran, usual, self.watchdog_words());
+        }
+    }
+}
+
 /// "HH:MM" of a moment, this Mac's time
 pub(super) fn hm(at: Timestamp) -> String {
     at.to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
@@ -206,7 +263,7 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
 /// When the release was cut, as the log said it; none when the log has no line for it
 fn released_at(log: &[String], version: &str, now: Timestamp) -> Option<String> {
     let line = log.iter().rev().find(|l| l.split("  released ").nth(1).and_then(|r| r.split_whitespace().next()) == Some(version))?;
-    Some(when::said(stamp_at(line)?, &now.to_zoned(TimeZone::system())))
+    Some(When::said(stamp_at(line)?, &now.to_zoned(TimeZone::system())))
 }
 
 /// What the item's file says: its id, size, kind, the text of each part file (in the order its JSON lists them) and whether its
@@ -269,9 +326,9 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
     let row = if id.is_empty() { None } else { partsrow::read(kept, &at, &id, first, &item, c.lines, &hm(began), c.now) }; // no item file: no row
     let mut all = vec![build];
     all.extend(stages::to_come(u.push, u.release));
-    mark(c, &mut all, stuck_build(c, expected));
+    c.mark(&mut all, c.stuck_build(expected));
     Ok(Flight {
-        item: fold::building(&item, &parts, c.lines).unwrap_or_else(|| parts::in_flight(&item, first, None)),
+        item: Fold { title: &item, parts: &parts }.building(c.lines).unwrap_or_else(|| parts::in_flight(&item, first, None)),
         commit: String::new(),
         pushed: None,
         size,

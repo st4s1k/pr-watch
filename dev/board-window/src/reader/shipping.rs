@@ -6,7 +6,7 @@ use crate::Error;
 use super::donegit::git;
 use super::lanes::stamp_at;
 use super::runners::Releasing;
-use super::ship::pushed_sha;
+use super::ship::ShipTimes;
 use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -177,7 +177,7 @@ pub fn read(repo: &Path, lines: &[String], release_now: Option<&Releasing>, run:
     if check == StageState::Running {
         ship.step = step_of(rest, &sha);
     }
-    let pushed = rest.iter().find_map(|l| pushed_sha(l)).map(String::from);
+    let pushed = rest.iter().find_map(|l| ShipTimes::pushed_sha(l)).map(String::from);
     if pushed.is_some() {
         (ship.push, ship.check) = (StageState::Done, StageState::Done);
     } else if has(&PUSH_AGAIN) {

@@ -5,7 +5,7 @@
 // workflows off). It was devboard/hooks/reader/sessionsettings.ts and apicredit.ts (the read in Rust, part 3).
 use crate::Error;
 use super::agy::{self, AgyCatalog};
-use super::jobclock::{self, TIMED};
+use super::jobclock::{JobClock, TIMED};
 use super::models::{self, ModelRow};
 use super::{record, Kept};
 use serde::{Deserialize, Serialize};
@@ -295,9 +295,9 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
 /// A timed job's cron line: its own `when`, else its default; a line that croner refuses is an error with its words
 fn when(all: &Map<String, Value>, key: &str) -> Result<String, Error> {
     let got = record(all.get(key));
-    let Some(v) = field(&got, "when") else { return Ok(jobclock::default_line(key).to_string()) };
+    let Some(v) = field(&got, "when") else { return Ok(JobClock::default_line(key).to_string()) };
     let Some(line) = v.as_str() else { return Err(Error::Unread(format!("{FILE}: {key} when \"{}\" is not a line", shown(v)))) };
-    jobclock::parse(line).map(|_| line.trim().to_string()).map_err(|why| Error::Unread(format!("{FILE}: {key} when \"{line}\" {why}")))
+    JobClock::parse(line).map(|_| line.trim().to_string()).map_err(|why| Error::Unread(format!("{FILE}: {key} when \"{line}\" {why}")))
 }
 
 /// sessions.json's lanes, jobs, When lines and sizes; a file that is no JSON, or no object, is an error in every model, effort and source

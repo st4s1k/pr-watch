@@ -5,7 +5,7 @@ use super::text::from_text;
 use super::Queue;
 use crate::Error;
 use crate::reader::items::lanes;
-use crate::reader::order::{order, turn};
+use crate::reader::order::Order;
 use crate::reader::Kept;
 
 impl Queue {
@@ -33,7 +33,8 @@ impl Queue {
         }
         let ids = lanes().find(|(folder, _)| *folder == lane).unwrap_or((lane, lane));
         let now = jiff::Timestamp::now();
-        let ordered = order(&items, turn(&mut Kept::default(), &self.tools.join("state"), ids.0, ids.1), now);
+        let turn = Order::saved_turn(&mut Kept::default(), &self.tools.join("state"), ids.0, ids.1);
+        let ordered = Order { items: &items, turn, now }.picks();
         let titles = ordered.iter().filter(|i| **i < count).map(|i| items[*i].title.clone()).collect::<Vec<_>>();
         let spot = if last { count + 1 } else { ordered.iter().position(|i| *i == count).map_or(count + 1, |p| p + 1) };
         (spot, titles)

@@ -299,7 +299,7 @@ pub(crate) fn facts(w: &World) -> Facts {
         holds: super::holds::read(&w.dir()),
         stopped: w.there("STOPPED"),
         restarts,
-        lines: crate::reader::log::past_lines(&mut Kept::default(), &w.state("queue.log"), &today),
+        lines: crate::reader::log::PastLog { path: &w.state("queue.log") }.lines(&mut Kept::default(), &today),
         last_look: iso(&w.read(".progress-seen")),
         health: serde_json::from_str(&w.read("health.json")).unwrap_or(json!({})),
         logs_day: w.read(".logs-day").trim().to_string(),

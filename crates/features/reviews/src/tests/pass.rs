@@ -8,12 +8,13 @@ fn the_table_is_whole() {
 
 #[test]
 fn the_pass_limits() {
-    let limit = |state| def(state).limit;
+    let settings = prw_core::config::Settings::from(serde_json::json!({}));
+    let minutes = |state| def(state).minutes(&settings);
     assert_eq!(
-        limit(Pass::Queued),
+        minutes(Pass::Queued),
         None,
         "a queued pass may wait for a hold"
     );
-    assert_eq!(limit(Pass::Running), Some(10));
-    assert_eq!(limit(Pass::Paused), Some(15));
+    assert_eq!(minutes(Pass::Running), Some(30), "the setting's minutes");
+    assert_eq!(minutes(Pass::Paused), Some(15));
 }

@@ -2,7 +2,7 @@
 
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
-use prw_core::table::TableDef;
+use prw_core::table::{Limit, StateDef, TableDef};
 use prw_core::wire::{self, usage, Args, Reply};
 use prw_core::{clock, open, paths, store};
 use serde_json::{json, Value};
@@ -60,17 +60,20 @@ impl Words<'_> {
     pub fn tables(&self) -> String {
         let moves = self.app.state_dir().log(log::STATE_MACHINE);
         let registry = self.app.registry();
+        let settings = Settings::of(self.app.state_dir());
         if self.args.json() {
-            let tables: Vec<Value> = registry.tables().iter().map(Self::table_json).collect();
+            let tables: Vec<Value> = registry
+                .tables()
+                .iter()
+                .map(|table| Self::table_json(table, &settings))
+                .collect();
             return wire::json(json!({"log": moves, "tables": tables}));
         }
         let mut out = String::new();
         for table in registry.tables() {
             out.push_str(&format!("{}\n", table.name));
             for state in &table.states {
-                let limit = state
-                    .limit
-                    .map_or("no limit".into(), |m| format!("{m} min"));
+                let limit = Self::limit_words(state, &settings);
                 let end = if state.end { " · end" } else { "" };
                 out.push_str(&format!(
                     "  {}: {} · {} · {limit}{end}\n",
@@ -93,11 +96,21 @@ impl Words<'_> {
         out
     }
 
-    fn table_json(table: &TableDef) -> Value {
+    /// A state's limit as one phrase: its minutes, "reminds", "waits: <reason>", or none for an end.
+    fn limit_words(state: &StateDef, settings: &Settings) -> String {
+        match (state.limit, state.minutes(settings)) {
+            (_, Some(minutes)) => format!("{minutes} min"),
+            (Some(Limit::Wait(why)), None) => format!("waits: {why}"),
+            (Some(Limit::Remind), None) => "reminds".into(),
+            (Some(Limit::After { .. }) | None, None) => "no limit".into(),
+        }
+    }
+
+    fn table_json(table: &TableDef, settings: &Settings) -> Value {
         let states: Vec<Value> = table
             .states
             .iter()
-            .map(|s| json!({"id": s.id, "word": s.word, "owner": s.owner.word(), "limit": s.limit, "end": s.end}))
+            .map(|s| json!({"id": s.id, "word": s.word, "owner": s.owner.word(), "limit": s.minutes(settings), "end": s.end}))
             .collect();
         let rows: Vec<Value> = table
             .rows

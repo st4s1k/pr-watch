@@ -9,7 +9,7 @@ use crate::{question, told};
 use prw_core::check::Place;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
-use prw_core::table::{Owner, Registry, Rule, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, Registry, Rule, StateDef, TableDef, Who};
 
 states!(Step {
     Read,
@@ -26,30 +26,55 @@ states!(Step {
     Stopped,
 });
 
-const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Option<u32>) -> StateDef {
+const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Limit) -> StateDef {
     StateDef {
         id,
         word,
         owner,
-        limit,
+        limit: Some(limit),
         end: false,
     }
 }
 
 fn def(state: Step) -> StateDef {
     match state {
-        Step::Read => waits("read", "Reading", Owner::Session(Kind::Plan), Some(60)),
-        Step::Plan => waits("plan", "Planning", Owner::Session(Kind::Plan), Some(60)),
-        Step::Waits => waits("waits", "Waits for a subtask", Owner::App, None),
-        Step::PlanReady => waits("plan_ready", "Plan ready", Owner::You, None),
-        Step::Build => waits("build", "Building", Owner::Session(Kind::Build), Some(75)),
-        Step::Test => waits("test", "Testing", Owner::Session(Kind::Build), Some(60)),
-        Step::Pr => waits("pr", "PR open", Owner::App, None),
+        Step::Read => waits(
+            "read",
+            "Reading",
+            Owner::Session(Kind::Plan),
+            Limit::late(60),
+        ),
+        Step::Plan => waits(
+            "plan",
+            "Planning",
+            Owner::Session(Kind::Plan),
+            Limit::late(60),
+        ),
+        Step::Waits => waits(
+            "waits",
+            "Waits for a subtask",
+            Owner::App,
+            Limit::Wait("its subtask ends first"),
+        ),
+        Step::PlanReady => waits("plan_ready", "Plan ready", Owner::You, Limit::Remind),
+        Step::Build => waits(
+            "build",
+            "Building",
+            Owner::Session(Kind::Build),
+            Limit::late(75),
+        ),
+        Step::Test => waits(
+            "test",
+            "Testing",
+            Owner::Session(Kind::Build),
+            Limit::late(60),
+        ),
+        Step::Pr => waits("pr", "PR open", Owner::App, Limit::Wait("its PRs decide")),
         Step::Finishing => waits(
             "finishing",
             "Finishing",
             Owner::Session(Kind::Build),
-            Some(120),
+            Limit::send(120, "late"),
         ),
         Step::Done => StateDef {
             id: "done",
@@ -58,9 +83,9 @@ fn def(state: Step) -> StateDef {
             limit: None,
             end: true,
         },
-        Step::Over => waits("over", "Over", Owner::App, None),
-        Step::NotYours => waits("not_yours", "Not yours", Owner::You, None),
-        Step::Stopped => waits("stopped", "Stopped", Owner::You, None),
+        Step::Over => waits("over", "Over", Owner::You, Limit::Remind),
+        Step::NotYours => waits("not_yours", "Not yours", Owner::You, Limit::Remind),
+        Step::Stopped => waits("stopped", "Stopped", Owner::You, Limit::Remind),
     }
 }
 

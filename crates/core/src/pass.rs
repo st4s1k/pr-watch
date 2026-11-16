@@ -7,7 +7,7 @@ use crate::session::Kind;
 use crate::state::{link, Link, State};
 use crate::states;
 use crate::store::Connection;
-use crate::table::{Owner, StateDef, Who};
+use crate::table::{Limit, Minutes, Owner, StateDef, Then, Who};
 use crate::wire::Failure;
 
 states!(Pass {
@@ -52,13 +52,27 @@ pub fn def(state: Pass) -> StateDef {
         id,
         word,
         owner,
-        limit,
+        limit: Some(limit),
         end: false,
     };
     match state {
-        Pass::Queued => waits("queued", "Queued", Owner::App, None),
-        Pass::Running => waits("running", "Running", Owner::Session(Kind::Review), Some(10)),
-        Pass::Paused => waits("paused", "Paused", Owner::App, Some(15)),
+        Pass::Queued => waits(
+            "queued",
+            "Queued",
+            Owner::App,
+            Limit::Wait("a worker is free"),
+        ),
+        // one number: Late and ended at `auto_review.session_minutes`
+        Pass::Running => waits(
+            "running",
+            "Running",
+            Owner::Session(Kind::Review),
+            Limit::After {
+                minutes: Minutes::Setting(|settings| settings.session_minutes()),
+                then: Then::Send("hung"),
+            },
+        ),
+        Pass::Paused => waits("paused", "Paused", Owner::App, Limit::late(15)),
         Pass::Ended => StateDef {
             id: "ended",
             word: "Ended",

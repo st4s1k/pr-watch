@@ -1,9 +1,10 @@
-//! A state table as data: its states (word, owner, time limit, end) and its rows (from, event, to, who may send
+//! A state table as data: its states (word, owner, limit, end) and its rows (from, event, to, who may send
 //! it). Each feature crate keeps its tables as enums with exhaustive matches (no `_` arm) and builds the data from
 //! them with `build`; the door, `prw tables` and the checks read only the data.
 use rusqlite::Connection;
 
 use crate::check::{Place, Step};
+use crate::config::Settings;
 use crate::session::Kind;
 use crate::TableError;
 
@@ -151,22 +152,113 @@ impl Owner {
     }
 }
 
+/// How many minutes a limit lasts: a number the table holds, or one a setting holds.
+#[derive(Clone, Copy, Debug)]
+pub enum Minutes {
+    Fixed(u32),
+    /// Read from the settings when asked (a pass's time limit is the user's).
+    Setting(fn(&Settings) -> i64),
+}
+
+/// What happens when a state has lasted past its minutes.
+#[derive(Clone, Copy, Debug)]
+pub enum Then {
+    /// The app sends this move out of the state (a row out of it that the app or the check may send).
+    Send(&'static str),
+    /// The key is parked: a flag and a line, nothing moves.
+    Park,
+    /// Health and the flow watch tell of a key that sits; nothing moves.
+    Late,
+}
+
+/// A state's limit. Every state but an end says one.
+#[derive(Clone, Copy, Debug)]
+pub enum Limit {
+    /// Past `minutes` the `then` happens.
+    After { minutes: Minutes, then: Then },
+    /// A person must act: a reminder after the hours of `tickets.remind_hours`.
+    Remind,
+    /// It waits as long as it takes, for this reason.
+    Wait(&'static str),
+}
+
+impl Limit {
+    pub const fn park(minutes: u32) -> Limit {
+        Limit::after(minutes, Then::Park)
+    }
+
+    pub const fn late(minutes: u32) -> Limit {
+        Limit::after(minutes, Then::Late)
+    }
+
+    pub const fn send(minutes: u32, event: &'static str) -> Limit {
+        Limit::after(minutes, Then::Send(event))
+    }
+
+    /// The limit with `extra` more minutes, where it counts minutes the table holds; a reminder, a wait and a minutes
+    /// limit read from a setting stay as they are.
+    pub fn later(self, extra: u32) -> Limit {
+        match self {
+            Limit::After {
+                minutes: Minutes::Fixed(minutes),
+                then,
+            } => Limit::After {
+                minutes: Minutes::Fixed(minutes + extra),
+                then,
+            },
+            Limit::After {
+                minutes: Minutes::Setting(_),
+                ..
+            }
+            | Limit::Remind
+            | Limit::Wait(_) => self,
+        }
+    }
+
+    const fn after(minutes: u32, then: Then) -> Limit {
+        Limit::After {
+            minutes: Minutes::Fixed(minutes),
+            then,
+        }
+    }
+}
+
 /// One state: `id` is the word kept in the db, `word` the one the page shows.
 #[derive(Clone, Copy, Debug)]
 pub struct StateDef {
     pub id: &'static str,
     pub word: &'static str,
     pub owner: Owner,
-    /// Minutes the state may last before it counts as stalled; None: it waits as long as it takes.
-    pub limit: Option<u32>,
+    /// What the state does about time; none only on an end (`TableDef::check`).
+    pub limit: Option<Limit>,
     pub end: bool,
 }
 
 impl StateDef {
-    /// True when the state, kept since `since`, has lasted past its limit at `now`.
-    pub fn overdue(&self, since: i64, now: i64) -> bool {
-        self.limit
+    /// The minutes the state may last before its `then` happens; none for a reminder, a wait and an end.
+    pub fn minutes(&self, settings: &Settings) -> Option<u32> {
+        match self.limit? {
+            Limit::After {
+                minutes: Minutes::Fixed(minutes),
+                ..
+            } => Some(minutes),
+            Limit::After {
+                minutes: Minutes::Setting(read),
+                ..
+            } => Some(u32::try_from(read(settings)).unwrap_or(u32::MAX)),
+            Limit::Remind | Limit::Wait(_) => None,
+        }
+    }
+
+    /// True when the state, kept since `since`, has lasted past its minutes at `now`.
+    pub fn overdue(&self, since: i64, now: i64, settings: &Settings) -> bool {
+        self.minutes(settings)
             .is_some_and(|minutes| now - since > i64::from(minutes) * 60)
+    }
+
+    /// True when a person must act and PR Watch reminds them after a while.
+    pub fn reminds(&self) -> bool {
+        matches!(self.limit, Some(Limit::Remind))
     }
 }
 
@@ -339,7 +431,8 @@ impl TableDef {
         self.rows.iter().filter(move |row| row.from == Some(from))
     }
 
-    /// Ok when every row names states that exist, every state is reached, and every state but an end has a way out.
+    /// Ok when every row names states that exist, every state is reached, and every state but an end has a way out, a
+    /// limit, an owner who can act, and a limit that names a move some row out of it lets the app or the check send.
     pub fn check(&self) -> Result<(), TableError> {
         let name = self.name;
         for row in &self.rows {
@@ -364,6 +457,47 @@ impl TableDef {
                 return Err(TableError::NoWayOut {
                     table: name.to_string(),
                     state: state.id.to_string(),
+                });
+            }
+            if !state.end {
+                self.check_time(state)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl TableDef {
+    /// The three rules of a state that is not an end: it says its limit, someone can act in it, and a move its limit
+    /// sends has a row out and a sender.
+    fn check_time(&self, state: &StateDef) -> Result<(), TableError> {
+        let table = self.name.to_string();
+        let state_id = state.id.to_string();
+        let Some(limit) = state.limit else {
+            return Err(TableError::NoLimit {
+                table,
+                state: state_id,
+            });
+        };
+        if matches!(state.owner, Owner::Nobody) {
+            return Err(TableError::NobodyActs {
+                table,
+                state: state_id,
+            });
+        }
+        if let Limit::After {
+            then: Then::Send(event),
+            ..
+        } = limit
+        {
+            let sent = self.next_from(state.id).any(|row| {
+                row.event == event && (Who::App.is_among(row.by) || Who::Check.is_among(row.by))
+            });
+            if !sent {
+                return Err(TableError::LimitSendsNothing {
+                    table,
+                    state: state_id,
+                    event: event.to_string(),
                 });
             }
         }

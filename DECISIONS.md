@@ -5227,8 +5227,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   7 Hold rows that no press can send go. Why: the only way into Held is Move to Quiet on a teammate's PR, and such a PR
   is In review or Waits for GitHub. So the rows from the 7 states of your own PR were dead. No real PR could show Held's
   reminder, and the test for it could not pass. The maintainer, 11:39: "workflow-duplications - your picks", on
-  [workflow-duplications-4], where the pick was the word Quiet. Not built yet: part of the queued app item
-  `state-limits` (topic workflow-duplications).
+  [workflow-duplications-4], where the pick was the word Quiet. Built by part 1 of `state-limits-watch` (topic
+  workflow-duplications).
 
 - **Code watches long sessions; a model looks only on a sign of trouble (2026-11-08).** Each minute, code reads every
   long session's beats, the tool calls the PostToolUse hook stamps. Every 10 minutes it writes a progress line to the
@@ -5255,7 +5255,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   2026-11-11 seven bugs kept orders #195 and #196 from moving. None was a missing state; each time the kept state
   and the world disagreed, and nothing acted on it. The maintainer: "state machine always moves towards something,
   if it doesn't, something is wrong and has to be fixed", then "Yes, widen the watch (Recommended)" on [doctor-1]
-  and [doctor-2]. Not built yet: a dig lists the states with no limit or no way out first (topic doctor).
+  and [doctor-2]. Layer 1 is built by part 1 of `state-limits-watch`: `TableDef::check` fails a state with no limit, no
+  owner or a limit that sends no move. Layer 2 waits for the items `reread-at-limit` and `watch-key` (topic doctor).
   Then (2026-11-12): a session leaves the state it owns in two ways only. It reports a result, and the table picks
   the next state with no model. Or it goes idle with no result. That is a result too, and the watch's Sonnet session
   picks the next move. So idle with no result is a sixth sign. "Your task still has open items" goes after 2 idle

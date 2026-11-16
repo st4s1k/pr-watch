@@ -3,7 +3,7 @@ use crate::door::{self, Machine, Moved};
 use crate::session::Kind;
 use crate::states;
 use crate::store::{self, Connection};
-use crate::table::{Owner, Registry};
+use crate::table::{Limit, Owner, Registry};
 
 states!(Light { Off, On, Broken });
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ impl State for Light {
             } else {
                 Owner::Session(Kind::Fix)
             },
-            limit: None,
+            limit: (!end).then_some(Limit::Wait("it is a light")),
             end,
         };
         match self {

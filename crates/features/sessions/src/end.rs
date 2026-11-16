@@ -2,6 +2,7 @@
 use crate::Error;
 use std::time::Duration;
 
+use prw_core::config::Settings;
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -51,6 +52,7 @@ impl<'a> End<'a> {
     /// that never became Working, Idle for too long).
     pub fn reap(&self, conn: &mut Connection) -> Result<(), Error> {
         let now = clock::now();
+        let settings = Settings::of(self.state_dir);
         for session in Record::live(conn)? {
             let starting = session.state == "starting" && session.began + START_GRACE > now;
             let info = Client::new(self.state_dir).info(&session.host);
@@ -62,9 +64,9 @@ impl<'a> End<'a> {
             }
             let attached = info.is_ok_and(|info| info["attached"] == true);
             let overdue = if session.state == "starting" {
-                Session::overdue(&session.state, session.began, now)
+                Session::overdue(&session.state, session.began, now, &settings)
             } else {
-                session.lasted(conn, attached, self.state_dir, now)
+                session.lasted(conn, attached, &settings, now)
             };
             if overdue {
                 log::action(&format!("{}: closed: idle too long", session.id));

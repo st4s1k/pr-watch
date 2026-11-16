@@ -8,7 +8,7 @@ use crate::picture::Picture;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Expect, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Expect, Limit, Owner, Registry, StateDef, TableDef, Who};
 
 states!(Pr {
     Draft,
@@ -29,12 +29,12 @@ states!(Pr {
     Closed,
 });
 
-const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Option<u32>) -> StateDef {
+const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Limit) -> StateDef {
     StateDef {
         id,
         word,
         owner,
-        limit,
+        limit: Some(limit),
         end: false,
     }
 }
@@ -51,54 +51,63 @@ const fn over(id: &'static str, word: &'static str) -> StateDef {
 
 pub const fn def(state: Pr) -> StateDef {
     match state {
-        Pr::Draft => waits("draft", "Draft", Owner::You, None),
+        Pr::Draft => waits(
+            "draft",
+            "Draft",
+            Owner::You,
+            Limit::Wait("you mark it ready"),
+        ),
         Pr::InReview => waits(
             "in_review",
             "In review",
             Owner::Session(Kind::Review),
-            Some(10),
+            Limit::park(10),
         ),
-        Pr::Fixing => waits("fixing", "Fixing", Owner::Session(Kind::Fix), Some(70)),
-        Pr::WaitsForGitHub => waits("waits_for_github", "Waits for GitHub", Owner::Github, None),
-        Pr::Pushing => waits("pushing", "Pushing", Owner::App, Some(55)),
-        Pr::Staged => waits("staged", "Staged", Owner::App, None),
-        Pr::YourCall => waits("your_call", "Your call", Owner::You, None),
-        Pr::Held => waits("held", "Held", Owner::You, None),
-        Pr::BehindMain => waits("behind_main", "Behind main", Owner::App, Some(25)),
+        Pr::Fixing => waits(
+            "fixing",
+            "Fixing",
+            Owner::Session(Kind::Fix),
+            Limit::park(70),
+        ),
+        Pr::WaitsForGitHub => waits(
+            "waits_for_github",
+            "Waits for GitHub",
+            Owner::Github,
+            Limit::Remind,
+        ),
+        Pr::Pushing => waits("pushing", "Pushing", Owner::App, Limit::park(55)),
+        Pr::Staged => waits("staged", "Staged", Owner::You, Limit::Remind),
+        Pr::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
+        // the id stays `held`: kept rows, the `moves` history and `prw tables --json` keep their key
+        Pr::Held => waits("held", "Quiet", Owner::You, Limit::Wait("you set it aside")),
+        Pr::BehindMain => waits("behind_main", "Behind main", Owner::App, Limit::park(25)),
         Pr::ConflictsWithMain => waits(
             "conflicts_with_main",
             "Conflicts with main",
             Owner::Session(Kind::Conflict),
-            Some(200),
+            Limit::park(200),
         ),
         Pr::CheckFailing => waits(
             "check_failing",
             "Check failing",
             Owner::Session(Kind::Check),
-            Some(60),
+            Limit::park(60),
         ),
         Pr::Reworking => waits(
             "reworking",
             "Reworking",
             Owner::Session(Kind::Build),
-            Some(60),
+            Limit::park(60),
         ),
-        Pr::Merging => waits("merging", "Merging", Owner::App, Some(10)),
-        Pr::MergeRefused => waits("merge_refused", "Merge refused", Owner::You, None),
+        Pr::Merging => waits("merging", "Merging", Owner::App, Limit::park(10)),
+        Pr::MergeRefused => waits("merge_refused", "Merge refused", Owner::You, Limit::Remind),
         Pr::Merged => over("merged", "Merged"),
         Pr::Closed => over("closed", "Closed"),
     }
 }
 
-/// The states a PR is in while it goes on: it can be held from any, and merged or closed.
-const OPEN: [Pr; 6] = [
-    Pr::InReview,
-    Pr::Fixing,
-    Pr::WaitsForGitHub,
-    Pr::Pushing,
-    Pr::Staged,
-    Pr::YourCall,
-];
+/// The states a teammate's PR is in that you can move to Quiet (your own PR's Hold is refused).
+const QUIET_FROM: [Pr; 2] = [Pr::InReview, Pr::WaitsForGitHub];
 
 /// The states the app leaves by what the picture says: those that run a job, and the one that waits for GitHub.
 const WAITS_OR_RUNS: [Pr; 11] = [
@@ -208,7 +217,6 @@ impl State for Pr {
                         link(PrEvent::Rebased, Pr::InReview, APP),
                         link(PrEvent::Conflicts, Pr::ConflictsWithMain, APP),
                         link(PrEvent::YourCall, Pr::YourCall, APP),
-                        link(PrEvent::Hold, Pr::Held, YOU),
                     ]
                 }
             }
@@ -217,7 +225,6 @@ impl State for Pr {
                     &[
                         link(PrEvent::Solved, Pr::InReview, SESSION),
                         link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
-                        link(PrEvent::Hold, Pr::Held, YOU),
                     ]
                 }
             }
@@ -226,7 +233,6 @@ impl State for Pr {
                     &[
                         link(PrEvent::Fixed, Pr::InReview, APP_OR_SESSION),
                         link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
-                        link(PrEvent::Hold, Pr::Held, YOU),
                     ]
                 }
             }
@@ -271,9 +277,9 @@ impl State for Pr {
         }
     }
 
-    /// The holds from every open state, the app's picks from the picture, and the check's merged and closed.
+    /// The holds from the states a teammate's PR is in, the app's picks from the picture, and the check's merged and closed.
     fn shared() -> Vec<(Pr, Link<Pr>)> {
-        let holds = OPEN.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
+        let holds = QUIET_FROM.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
         // from a state that runs a job (its done) or waits for GitHub, any state the priority can pick
         let picks = WAITS_OR_RUNS.into_iter().flat_map(|from| {
             Self::PICKS

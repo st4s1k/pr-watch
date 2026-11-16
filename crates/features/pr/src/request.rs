@@ -160,7 +160,7 @@ impl PullRequest {
         Ok(answer_of(key, to, moved))
     }
 
-    /// A teammate's PR moved to Quiet by hand: Held by you, until you bring it back, or it is merged or closed.
+    /// A teammate's PR moved to Quiet by hand: Quiet by you, until you bring it back, or it is merged or closed.
     pub fn move_to_quiet(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
         self.refuse_own(ctx)?;
         if self.is_held() {

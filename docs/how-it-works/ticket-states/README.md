@@ -23,35 +23,37 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Part | State | Owner | Limit |
 |---|---|---|---|
 | Ticket's session | Starting | app | 10 min |
-| Ticket's session | Running | the story's session | 12 h |
-| Ticket's session | Stopped | you · Resume | 12 h |
+| Ticket's session | Running | the story's session | waits: it works as long as its task takes |
+| Ticket's session | Waits for approval | you · reminds after 4 h | none |
+| Ticket's session | Stopped | you · Resume · reminds after 4 h | none |
 | Ticket's session | Ended | you · Resume | none |
 | Ticket's step | Reading | plan session | 1 h |
 | Ticket's step | Planning | plan session | 1 h |
-| Ticket's step | Plan ready | you | 12 h |
+| Ticket's step | Plan ready | you · reminds after 4 h | none |
 | Ticket's step | Building | build session | 75 min |
 | Ticket's step | Testing | build session | 1 h |
-| Ticket's step | PR open | its PR's sessions | 12 h |
+| Ticket's step | PR open | its PR's sessions | waits: its PRs decide |
 | Ticket's step | Finishing | build session · delivery | 2 h |
 | Ticket's step | Done | session ends after 30 min | none |
-| Ticket's step | Waits for a subtask | the subtask it waits for | 12 h |
-| Ticket's step | Not yours | you | none |
-| Ticket's step | Over | app · next subtask | none |
+| Ticket's step | Waits for a subtask | the subtask it waits for | waits: its subtask ends first |
+| Ticket's step | Not yours | you · reminds after 4 h | none |
+| Ticket's step | Over | you · reminds after 4 h | none |
 | PR | In review | review session · reads it | 10 min; none while its review pass is queued, running or paused |
 | PR | Fixing | your session first, else fix session | 70 min |
-| PR | Waits for GitHub | CI, teammates · approve | 12 h |
+| PR | Waits for GitHub | CI, teammates · approve · reminds after 4 h | none |
 | PR | Pushing | app · one commit | 55 min |
-| PR | Staged | app · waits | 12 h |
-| PR | Your call | you · 3 rounds, no deal | 12 h |
+| PR | Staged | you · reminds after 4 h | none |
+| PR | Your call | you · 3 rounds, no deal · reminds after 4 h | none |
+| Finding | Your call | you · reminds after 4 h | none |
 | PR | Behind main | app | 25 min |
 | PR | Conflicts with main | conflict session | 200 min |
 | PR | Check failing | check session | 1 h |
-| PR | Draft | you | 12 h |
-| PR | Held | you | 12 h |
+| PR | Draft | you | waits: you mark it ready |
+| PR | Quiet | you · never reminds | none |
 | PR | Reworking | build session | 1 h |
 | PR | Chat | you and build session | 12 h |
 | PR | Closed | nobody | none |
-| PR | Merge refused | you | 12 h |
+| PR | Merge refused | you · reminds after 4 h | none |
 | PR | Merging | app · Auto-merge | 10 min |
 | PR | Merged | ticket goes to Finishing | none |
 
@@ -82,5 +84,5 @@ A name is `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest. 
 - When two parts disagree about who owns the next step of a PR, you get one error in Errors, with the source `state machine`. It clears when the parts agree.
 - A line reads `<time> [refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
 - The tables are `pr`, `item`, `step`, `question`, `pass` and `session`; each logs its moves the same way.
-- The waiting states (Draft, Waits for GitHub, Staged, Your call, Held) have no time limit. The session states, Working and Idle, have one: Idle 30 min (`limits`, in minutes). `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
+- Every state that is not an end says its limit, and a table that leaves one out fails its own check. A limit is minutes, with what happens then (a move the app sends, a park or a Late line); a reminder, after the hours of Settings › Tickets › Remind after; or a wait, with its reason (Draft: you mark it ready; Quiet: you set it aside). The session states Starting and Idle have minutes: Idle 30 min (`limits`, in minutes). `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
 - `prw tables --json` prints every table with its limits and next steps, and the log's path.

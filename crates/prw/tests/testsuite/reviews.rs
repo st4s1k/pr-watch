@@ -1371,6 +1371,32 @@ mod reviews_hung_pass {
         assert_eq!(pass_state(&w), "ended", "no automatic third try");
     }
 
+    /// A running pass has one number: Health's Late line and the end both come at `auto_review.session_minutes`.
+    #[test]
+    fn a_running_pass_is_late_and_ended_at_the_settings_minutes() {
+        let twenty = config().replace(
+            "\"auto_review\": {",
+            "\"auto_review\": {\"session_minutes\": 20,",
+        );
+        let w = World::new(&twenty);
+        github(&w);
+        check(&w, T1);
+        let late = |now: &str| {
+            let found = prw(&w, now, &["health", "--json"]).json();
+            found["checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|one| one["id"] == "late:pass:orders#201")
+        };
+        check(&w, "2026-11-02T10:19:00Z");
+        assert_eq!(pass_state(&w), "running", "19 of 20 minutes");
+        assert!(!late("2026-11-02T10:19:00Z"), "not late at 19 minutes");
+        assert!(late("2026-11-02T10:21:00Z"), "late at 21 minutes");
+        check(&w, "2026-11-02T10:21:00Z");
+        assert_ne!(pass_state(&w), "running", "ended at 21 minutes");
+    }
+
     #[test]
     fn a_stop_you_press_is_no_try() {
         let w = World::new(&config());
@@ -6345,7 +6371,7 @@ mod review_bands {
         assert_eq!(state_of(&w), "held");
         let one = card(&status(&server), 171);
         assert_eq!(one["turn"], "done", "{one}");
-        assert_eq!(one["reason"], "Held by you", "{one}");
+        assert_eq!(one["reason"], "Quiet by you", "{one}");
         assert_eq!(press(&server, "quiet-move").code, 200);
         assert_eq!(state_of(&w), "held");
     }

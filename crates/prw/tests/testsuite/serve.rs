@@ -791,6 +791,36 @@ mod ground_and_door {
         );
         let pr = &tables["tables"][0];
         assert_eq!(pr["states"].as_array().unwrap().len(), 16);
+        let limit = |table: &serde_json::Value, id: &str| {
+            let state = table["states"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["id"] == id);
+            state.expect(id)["limit"].clone()
+        };
+        assert_eq!(limit(pr, "fixing"), 70);
+        assert!(
+            limit(pr, "your_call").is_null(),
+            "a reminder has no minutes"
+        );
+        assert_eq!(
+            limit(&tables["tables"][5], "running"),
+            30,
+            "the setting's minutes"
+        );
+        let holds: Vec<&str> = pr["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["event"] == "hold")
+            .map(|row| row["from"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            holds,
+            ["in_review", "waits_for_github"],
+            "no PR of yours is held"
+        );
         assert!(pr["rows"][0]["event"].is_string() && pr["rows"][0]["by"].is_array());
         assert!(tables["log"]
             .as_str()

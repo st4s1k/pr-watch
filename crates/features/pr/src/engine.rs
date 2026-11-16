@@ -33,6 +33,13 @@ pub const PRIVATE: &str = "privreviewed";
 pub const STAGED_UNREAD: &str = "staged-unread";
 /// The note (key: `<pr>/<head>`) that a head is the earlier head `value` with its patches unchanged, after a rebase.
 pub const REBASED_SAME: &str = "rebased-same";
+/// The notes of a review pass that the reviews crate writes and the session watch reads, to say what a review's session
+/// still owes: the steps entered (key: the PR), the end-pass posting (key: the PR), the session that runs the pass (key:
+/// the PR) and the short pass queued or running (key: the PR, value `<kind key>\t<what made it due>`).
+pub const REVIEW_MOVES: &str = "review-moves";
+pub const REVIEW_END: &str = "review-end";
+pub const PASS_SESSION: &str = "pass-session";
+pub const PASS_SHORT: &str = "pass-short";
 /// The table of the review passes (the reviews crate owns it).
 pub const PASS: &str = <Pass as State>::TABLE;
 

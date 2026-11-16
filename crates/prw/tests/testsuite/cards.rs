@@ -3224,7 +3224,7 @@ mod maps_look {
     //! hand-placed places, and a teammate's PR shows its ten states, lit by the page's own classes.
     use crate::common;
 
-    use common::reviewsworld::{check, github, CONFIG, T1, T1_5};
+    use common::reviewsworld::{check, github, watch_looked, CONFIG, T1, T1_5};
     use common::World;
     use serde_json::{json, Value};
 
@@ -3238,16 +3238,13 @@ mod maps_look {
 
     /// A world where the pass of a teammate's PR (orders#201) began and ended.
     fn ended_pass() -> World {
-        // on Sonnet: an idle Opus review is told to go on first (reviews_goon.rs)
-        let sonnet = CONFIG.replace(
-            "\"auto_review\": {",
-            "\"auto_review\": {\"models\": {\"full\": {\"model\": \"sonnet\"}},",
-        );
-        let w = World::new(&sonnet);
+        let w = World::new(CONFIG);
         github(&w);
         check(&w, T1);
         let idle = w.s.prw(&["event", ID, "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
+        // the watch told it and looked: its pass ends
+        watch_looked(&w, ID);
         check(&w, T1_5);
         w
     }

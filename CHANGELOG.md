@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### An idle session with work open is told by the watch, then looked at
+
+- **Changed** A PR Watch session that stops with work open is told its open items after 2 idle minutes, on any model. Ten minutes later, with nothing moved, the watch looks at it.
+- **Changed** An idle session with work open is no longer closed at 30 minutes before the watch looked. Its review pass is not ended either. A session that reported its result is closed at 30 minutes as before.
+- **Added** The watch has a sixth sign, `idle-open`. It means the turn ended with work open and no result. A session that waits for PR Watch in `prw now --waits` counts as idle with no result.
+- **Changed** The watch is the only sender of "Your task still has open items". A review's message names the steps left. A private review's ends with `self-end`.
+- **Changed** The fix, conflict, check, review and ticket session skills now say to never end a turn to wait for PR Watch.
+
 ### The watch looks at a card that sits past its limit
 - **Changed** A card past its time limit that the read of the world did not move gets one look by the watch.
   The watch can close the PR Watch session in its folder, give up a stopped rebase, or ask for one more review.

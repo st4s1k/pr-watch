@@ -410,6 +410,26 @@ pub struct Line {
     pub at: i64,
 }
 
+impl Line {
+    /// Whether the line says the session waits for a person (or a run of its own). A wait on PR Watch is no wait: PR
+    /// Watch moves on the session's result, so the session reports it and ends its turn.
+    pub fn for_a_person(&self) -> bool {
+        // whole words only: "the approver" is a person, "the app" is PR Watch
+        let words: Vec<String> = self
+            .on
+            .to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(String::from)
+            .collect();
+        let on = format!(" {} ", words.join(" "));
+        let pr_watch = [" pr watch ", " prw ", " the app "]
+            .iter()
+            .any(|name| on.contains(name));
+        !self.waits.is_empty() && !pr_watch
+    }
+}
+
 /// What a claim got.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Claim {

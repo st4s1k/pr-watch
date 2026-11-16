@@ -28,6 +28,11 @@ the move.
      sends its PR or ticket to Your call.
 3. Stop. Your session ends after the move.
 
+The sign `idle-open`: its turn ended with work open and no result. PR Watch already told it its open items once. Read
+the log for why it stopped: `tell` it the next step when it only stopped early, `resume` when it is stuck in its window,
+`close` when it waits for something only your user gives. A session that waits for PR Watch is no wait: tell it to
+say its result and end.
+
 ## The job for a key
 
 1. Run `prw watch log <key>`. It prints the key's state, its last moves, what the read of the world found and the moves

@@ -41,3 +41,4 @@ A `git commit`, `git push`, `git rebase`, `git merge`, `git reset` or `git check
 (PR Watch ran it already); a PR comment; a Jira write. Your list is fixed at your start: reads, git's reads, `git add`
 and `git rm`, `gh pr view`, `gh pr checks` and `gh run view`, the repo's build and test commands, `prw` with
 `check-staged` and `check-call` only. What is not on it is refused, and nobody is there to answer.
+Never end a turn to wait for PR Watch: say your result with your `prw` word and end the turn.

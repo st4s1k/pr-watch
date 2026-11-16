@@ -2,21 +2,20 @@
 //! stop) one run is saved, never rewritten: its kind, head, times, outcome, steps and every row its session did.
 //! `GET /api/runs` lists a PR's runs, newest first, and gives one; a running card shows its steps (`progress`) and a
 //! finished one What it did (`reviewed`). Past `KEEP` runs the oldest without findings go first.
+use prw_core::pass::PRIVATE;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use prw_core::{clock, keep};
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, REVIEW_MOVES};
 use prw_sessions::did::Done;
 use serde_json::{json, Value};
 
 use crate::lock::Lock;
 use crate::lock::STEPS;
 use crate::pass::ReviewPass;
-use crate::passsteps::{self, Ending, Pass};
+use crate::passsteps::{Ending, Pass};
 
-/// The steps a pass entered, with the time (key: the PR).
-const MOVES: &str = "review-moves";
 /// How many comments the pass posted (key: the PR).
 const COMMENTS: &str = "review-comments";
 /// A run (key: `<PR>@<end>`) and the PR's runs listed, newest first (key: the PR).
@@ -48,13 +47,13 @@ pub struct Runs;
 
 impl Runs {
     pub(crate) fn moves(conn: &Connection, key: &str) -> Result<Vec<(usize, i64)>, Failure> {
-        Ok(keep::note_get(conn, MOVES, key)?
+        Ok(keep::note_get(conn, REVIEW_MOVES, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
     fn put_moves(conn: &mut Connection, key: &str, moves: &[(usize, i64)]) -> Result<(), Failure> {
-        keep::note_put(conn, MOVES, key, &json!(moves).to_string())
+        keep::note_put(conn, REVIEW_MOVES, key, &json!(moves).to_string())
     }
 
     /// A pass begins at step `first`: what the session did before is forgotten.
@@ -103,11 +102,7 @@ impl Runs {
             return Ok(None);
         };
         let rows = Done::of(ctx.conn, ended.session).map_err(usage)?;
-        let skips: &[(usize, &str)] = if ended.private {
-            &passsteps::PRIVATE
-        } else {
-            &[]
-        };
+        let skips: &[(usize, &str)] = if ended.private { &PRIVATE } else { &[] };
         let pass = Pass {
             moves: &moves,
             skips,
@@ -168,7 +163,7 @@ impl Runs {
         }
         keep::note_put(ctx.conn, RUNS, key, &json!(listed).to_string())?;
         Done::clear(ctx.conn, ended.session).map_err(usage)?;
-        keep::note_del(ctx.conn, MOVES, key)?;
+        keep::note_del(ctx.conn, REVIEW_MOVES, key)?;
         keep::note_del(ctx.conn, COMMENTS, key)
     }
 

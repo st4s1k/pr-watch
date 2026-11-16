@@ -7,7 +7,7 @@ use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef, Who};
 use prw_core::wire::{usage, Failure};
 use prw_core::{clock, keep};
-use prw_pr::engine::{Ctx, PASS_MARK};
+use prw_pr::engine::{Ctx, PASS_MARK, PASS_SESSION, PASS_SHORT, REVIEW_END};
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
@@ -22,8 +22,6 @@ use crate::runs::{Ended, How, Runs};
 use crate::wrongs::Wrongs;
 
 pub use prw_pr::engine::PASS;
-pub(crate) const END: &str = "review-end";
-const SESSION: &str = "pass-session";
 const BY_HAND: &str = "pass-asked";
 const READ: &str = "pass-head";
 const RESUME: &str = "pass-resume";
@@ -93,12 +91,12 @@ impl<'a> ReviewPass<'a> {
     /// A short pass is queued: the PR stays where it is (no lock, no review), and `ended_on` marks no head read.
     pub fn queue_short(&self, ctx: &mut Ctx, short: &str) -> Result<(), Failure> {
         self.queue_pass(ctx)?;
-        keep::note_put(ctx.conn, crate::short::NOTE, self.key, short)
+        keep::note_put(ctx.conn, PASS_SHORT, self.key, short)
     }
 
     fn queue_pass(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         door::forget(ctx.conn, PASS, self.key)?;
-        for kind in [SESSION, BY_HAND, RESUME, NEWS, crate::short::NOTE] {
+        for kind in [PASS_SESSION, BY_HAND, RESUME, NEWS, PASS_SHORT] {
             keep::note_del(ctx.conn, kind, self.key)?;
         }
         self.advance(ctx, PassEvent::Queue, Who::App).map(|_| ())
@@ -119,13 +117,13 @@ impl<'a> ReviewPass<'a> {
 
     /// The session that runs the pass, read from the db alone.
     pub fn session_in(&self, conn: &Connection) -> Result<Option<String>, Failure> {
-        keep::note_get(conn, SESSION, self.key)
+        keep::note_get(conn, PASS_SESSION, self.key)
     }
 
     /// The pass runs in session `id`; `by_hand` when you asked for it.
     pub fn started(&self, ctx: &mut Ctx, id: &str, by_hand: bool) -> Result<(), Failure> {
         let key = self.key;
-        keep::note_put(ctx.conn, SESSION, key, id)?;
+        keep::note_put(ctx.conn, PASS_SESSION, key, id)?;
         let picture = ctx.picture(key)?;
         let head = picture.head;
         keep::note_put(ctx.conn, READ, key, &head)?;
@@ -177,8 +175,8 @@ impl<'a> ReviewPass<'a> {
     pub fn ended_on(&self, ctx: &mut Ctx, head: &str) -> Result<(), Failure> {
         let key = self.key;
         // a short pass read no review's worth of the PR: it ends without a head read
-        if keep::note_get(ctx.conn, crate::short::NOTE, key)?.is_some() {
-            return keep::note_del(ctx.conn, crate::short::NOTE, key);
+        if keep::note_get(ctx.conn, PASS_SHORT, key)?.is_some() {
+            return keep::note_del(ctx.conn, PASS_SHORT, key);
         }
         keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key)?;
         let began = keep::note_get(ctx.conn, prw_pr::engine::PASS_MARK, key)?
@@ -240,16 +238,18 @@ impl<'a> ReviewPass<'a> {
 impl ReviewPass<'_> {
     pub(crate) fn end(&self, ctx: &Ctx) -> Result<Option<End>, Failure> {
         let key = self.key();
-        keep::note_get(ctx.conn, END, key)?
+        keep::note_get(ctx.conn, REVIEW_END, key)?
             .map(|text| {
-                serde_json::from_str(&text).map_err(|why| usage(format!("{END} of {key}: {why}")))
+                serde_json::from_str(&text)
+                    .map_err(|why| usage(format!("{REVIEW_END} of {key}: {why}")))
             })
             .transpose()
     }
 
     pub(crate) fn put_end(&self, ctx: &mut Ctx, end: &End) -> Result<(), Failure> {
-        let text = serde_json::to_string(end).map_err(|why| usage(format!("{END}: {why}")))?;
-        keep::note_put(ctx.conn, END, self.key(), &text)
+        let text =
+            serde_json::to_string(end).map_err(|why| usage(format!("{REVIEW_END}: {why}")))?;
+        keep::note_put(ctx.conn, REVIEW_END, self.key(), &text)
     }
 
     /// The run the pass was: finished with the comments it posted, or stopped when it was ended early.

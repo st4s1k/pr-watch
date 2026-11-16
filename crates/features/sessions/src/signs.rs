@@ -1,6 +1,7 @@
 //! The signs of a session in trouble, one function each over what the watch saw of it (`Seen`). Code reads them every
 //! minute for free; only a sign that stays after one message wakes a model (`pulse`, `judge`). A quiet or slow session
 //! is no sign: a foreground command may take 10 minutes and a build waits for the Mac.
+use crate::keepgoing::IDLE;
 use crate::record::Record;
 use crate::tail::Call;
 
@@ -24,6 +25,10 @@ pub struct Seen<'a> {
     pub session: &'a Record,
     /// Awake seconds since its last beat.
     pub silent: i64,
+    /// Awake seconds since its last event: how long an idle session has been idle.
+    pub idle: i64,
+    /// Whether a prompt or a run holds it: an approval, Claude Code's question dialog, a run in the background.
+    pub held: bool,
     /// Whether work is still owed: the pass of a review, the step of a plan or build, the job of the rest.
     pub open: bool,
     /// Awake seconds since its work was over (a review's pass ended); none while it is not.
@@ -41,6 +46,7 @@ pub enum Sign {
     Question,
     Looping,
     DoneStillRunning,
+    IdleOpen,
 }
 
 impl Sign {
@@ -52,6 +58,7 @@ impl Sign {
             Sign::Question => "question",
             Sign::Looping => "looping",
             Sign::DoneStillRunning => "done-still-running",
+            Sign::IdleOpen => "idle-open",
         }
     }
 
@@ -71,6 +78,7 @@ impl Sign {
             Sign::Question => "it ended on a question nobody answers",
             Sign::Looping => "the same call or error again and again",
             Sign::DoneStillRunning => "its work is done and it still runs",
+            Sign::IdleOpen => "its turn ended with work open and no result",
         }
     }
 }
@@ -79,7 +87,7 @@ impl Sign {
 type Finds = (Sign, fn(&Seen) -> bool);
 
 /// The signs in the order they are looked for.
-const TABLE: [Finds; 6] = [
+const TABLE: [Finds; 7] = [
     (Sign::DoneStillRunning, |seen: &Seen| {
         seen.done_still_running()
     }),
@@ -89,6 +97,7 @@ const TABLE: [Finds; 6] = [
     }),
     (Sign::Looping, |seen: &Seen| seen.looping()),
     (Sign::Question, |seen: &Seen| seen.question()),
+    (Sign::IdleOpen, |seen: &Seen| seen.idle_open()),
     (Sign::Silent, |seen: &Seen| seen.silent()),
 ];
 
@@ -121,6 +130,12 @@ impl Seen<'_> {
             && self.session.state == "idle"
             && self.session.line.waits.is_empty()
             && self.session.now.trim_end().ends_with('?')
+    }
+
+    /// Idle for `IDLE` with work open and nothing holding it: its turn ended with no result and nobody looks. One that
+    /// waits for a person said so with `prw now --waits` and owes nothing (`Owed`).
+    pub fn idle_open(&self) -> bool {
+        self.open && !self.held && self.session.state == "idle" && self.idle >= IDLE
     }
 
     /// The last `count` calls are all the same call with the same result.

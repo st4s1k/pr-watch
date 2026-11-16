@@ -9,6 +9,7 @@ use prw_core::store::Connection;
 use prw_core::{clock, log};
 
 use crate::images::Images;
+use crate::pulse::Pulse;
 use crate::record::Record;
 use crate::worked::Worked;
 use crate::Session;
@@ -68,7 +69,8 @@ impl<'a> End<'a> {
             } else {
                 session.lasted(conn, attached, &settings, now)
             };
-            if overdue {
+            // an idle session with work open and no result is the watch's to look at first (`Pulse::holds`)
+            if overdue && !Pulse::holds(conn, &session, now) {
                 log::action(&format!("{}: closed: idle too long", session.id));
                 self.close(conn, &session)?;
             }

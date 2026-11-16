@@ -52,6 +52,8 @@ In private mode you answer to the story's session: the one self-start's `you ans
 to it, with `prw report` as above: PR Watch delivers the report to that session and to no other. A
 review of someone else's PR has no story's session above it: its reviewer is your user.
 
+Never end a turn to wait for PR Watch: say your result with your `prw` word (`end-pass`, `self-end`) and end the turn.
+
 ## Private mode: a review of your own PR, nothing on GitHub
 Your own PR gets a private review: nothing of it goes to GitHub, its report goes to the story's session.
 Read `references/private.md` before it.

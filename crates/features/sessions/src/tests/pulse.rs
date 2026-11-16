@@ -1,5 +1,5 @@
 use super::*;
-use crate::record::Change;
+use crate::record::{Change, Line};
 use crate::Session;
 use prw_core::store;
 use prw_core::table::Who;
@@ -248,22 +248,6 @@ fn the_session_that_works_a_pr_beats_for_its_clock() {
 }
 
 #[test]
-fn a_keep_going_message_of_the_last_10_minutes_counts_as_the_message() {
-    let mut w = world("count");
-    let session = on(
-        &mut w,
-        ("plan-1", Kind::Plan),
-        ("acme-orders#171", "SHOP-1"),
-    );
-    let sent = format!("{}:1:{}", session.began, T0 + 12 * MINUTE);
-    keep::note_put(&mut w.conn, "ticketgoon", "SHOP-1", &sent).unwrap();
-    let acts = look_at(&mut w, T0 + 16 * MINUTE);
-    assert_eq!(nudges(&acts), 0, "{acts:?}");
-    let counted = Act::Count(session, Sign::Silent, T0 + 12 * MINUTE);
-    assert!(acts.contains(&counted), "{acts:?}");
-}
-
-#[test]
 fn a_sign_gets_one_look_and_the_watch_sends_two_messages_a_start() {
     let mut w = world("once");
     let session = working(&mut w, "fix-1", Kind::Fix);
@@ -307,4 +291,357 @@ fn the_later_beat_of_two_sessions_on_one_pr_stays() {
     pulse.do_act(Act::Beat("acme-orders#171".into(), 50), 0);
     let kept = keep::note_get(&w.conn, OWNER_BEAT, "acme-orders#171").unwrap();
     assert_eq!(kept.as_deref(), Some("100"));
+}
+
+/// The session's turn ended at `at`: idle, event `stop`.
+fn stopped(w: &mut World, id: &str, at: i64) -> Record {
+    let stop = Change {
+        state: Some(Session::Idle),
+        event: "stop",
+        ..Change::default()
+    };
+    Record::change(&mut w.conn, id, &stop, at).unwrap();
+    Record::get(&w.conn, id).unwrap().unwrap()
+}
+
+fn sent_signs(acts: &[Act]) -> Vec<Sign> {
+    acts.iter()
+        .filter_map(|act| {
+            if let Act::Nudge(_, sign, _) = act {
+                Some(*sign)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn an_idle_fix_session_with_open_items_is_told_after_two_minutes_on_any_model() {
+    let mut w = world("idle");
+    working(&mut w, "fix-1", Kind::Fix);
+    stopped(&mut w, "fix-1", T0 + MINUTE);
+    let early = look_at(&mut w, T0 + 3 * MINUTE - 1);
+    assert_eq!(nudges(&early), 0, "{early:?}");
+    let acts = look_at(&mut w, T0 + 3 * MINUTE);
+    assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
+    assert!(
+        matches!(&acts[..], [.., Act::Nudge(_, _, items)] if items == "f1 (Open)"),
+        "{acts:?}"
+    );
+}
+
+#[test]
+fn the_watch_looks_10_awake_minutes_after_the_message_and_holds_the_session_till_then() {
+    let mut w = world("idlelook");
+    working(&mut w, "fix-1", Kind::Fix);
+    let session = stopped(&mut w, "fix-1", T0);
+    let told = Told {
+        sign: Sign::IdleOpen,
+        at: T0 + 2 * MINUTE,
+        step: Step::Told,
+    };
+    assert!(
+        Pulse::holds(&w.conn, &session, T0 + MINUTE),
+        "no message yet"
+    );
+    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    assert!(
+        Pulse::holds(&w.conn, &session, T0 + 29 * MINUTE),
+        "29 minutes idle, not looked at"
+    );
+    let mut at = |minutes| look_at(&mut w, T0 + minutes * MINUTE);
+    assert_eq!(looks(&at(11)), 0);
+    assert_eq!(looks(&at(12)), 1);
+    let looked = Told {
+        step: Step::Looked,
+        ..told
+    };
+    Pulse::new(&mut w.conn, &w.dir).put_told(&session, looked);
+    assert!(
+        !Pulse::holds(&w.conn, &session, T0 + 13 * MINUTE),
+        "the watch looked"
+    );
+}
+
+#[test]
+fn a_look_that_keeps_breaking_lets_the_idle_session_go_at_30_minutes() {
+    let mut w = world("brokenlook");
+    working(&mut w, "fix-1", Kind::Fix);
+    let session = stopped(&mut w, "fix-1", T0);
+    let told = Told {
+        sign: Sign::IdleOpen,
+        at: T0 + 2 * MINUTE,
+        step: Step::Told,
+    };
+    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    assert!(Pulse::holds(&w.conn, &session, T0 + 30 * MINUTE - 1));
+    assert!(
+        !Pulse::holds(&w.conn, &session, T0 + 30 * MINUTE),
+        "the sign still at told after 30 idle minutes: the close and the pass's end go on"
+    );
+}
+
+#[test]
+fn a_session_that_reported_its_result_gets_no_message_and_no_look() {
+    let mut w = world("reported");
+    let session = working(&mut w, "fix-1", Kind::Fix);
+    stopped(&mut w, "fix-1", T0 + MINUTE);
+    keep::put_done(
+        &mut w.conn,
+        "acme-orders#171",
+        "fix-1",
+        "pushed",
+        false,
+        T0 + MINUTE,
+    )
+    .unwrap();
+    let acts = look_at(&mut w, T0 + 30 * MINUTE);
+    assert_eq!((nudges(&acts), looks(&acts)), (0, 0), "{acts:?}");
+    assert!(
+        !Pulse::holds(&w.conn, &session, T0 + 3 * MINUTE),
+        "its 30 minute close stays"
+    );
+}
+
+#[test]
+fn a_wait_on_pr_watch_is_no_wait_and_a_wait_for_a_person_is() {
+    let mut w = world("waits");
+    working(&mut w, "fix-1", Kind::Fix);
+    stopped(&mut w, "fix-1", T0);
+    let line = |on: &str| Line {
+        doing: "x".into(),
+        waits: "the push".into(),
+        on: on.into(),
+        at: T0,
+    };
+    Record::set_line(&mut w.conn, "fix-1", &line("PR Watch")).unwrap();
+    let acts = look_at(&mut w, T0 + 2 * MINUTE);
+    assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
+    Record::set_line(&mut w.conn, "fix-1", &line("you")).unwrap();
+    let acts = look_at(&mut w, T0 + 2 * MINUTE);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+}
+
+/// A running review pass of `pr` that `id`'s session runs, on step `step` when given.
+fn pass(w: &mut World, id: &str, step: Option<usize>, mine: bool) {
+    let pr = "acme-orders#171";
+    w.conn
+        .execute(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('pass', ?1, 'running', 1, ?2, 'app', 'x')",
+            rusqlite::params![pr, T0],
+        )
+        .unwrap();
+    keep::note_put(&mut w.conn, prw_pr::engine::PASS_SESSION, pr, id).unwrap();
+    if let Some(step) = step {
+        let moves = serde_json::json!([[step, T0]]).to_string();
+        keep::note_put(&mut w.conn, prw_pr::engine::REVIEW_MOVES, pr, &moves).unwrap();
+    }
+    let picture = prw_pr::picture::Picture {
+        key: pr.into(),
+        mine,
+        ..Default::default()
+    };
+    let facts = serde_json::to_string(&picture).unwrap();
+    keep::put_picture(&mut w.conn, "pr", pr, T0, &facts).unwrap();
+}
+
+fn items_of(acts: &[Act]) -> String {
+    acts.iter()
+        .find_map(|act| {
+            if let Act::Nudge(_, _, items) = act {
+                Some(items.clone())
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn an_idle_review_hears_the_steps_left_and_a_private_one_skips_its_own() {
+    let mut w = world("review");
+    working(&mut w, "review-1", Kind::Review);
+    stopped(&mut w, "review-1", T0);
+    pass(&mut w, "review-1", Some(3), false);
+    let acts = look_at(&mut w, T0 + 2 * MINUTE);
+    let said =
+        "reading the code, looking for problems, posting comments, posting the verdict, end-pass";
+    assert_eq!(items_of(&acts), said, "{acts:?}");
+
+    let mut private = world("reviewprivate");
+    working(&mut private, "review-1", Kind::Review);
+    stopped(&mut private, "review-1", T0);
+    pass(&mut private, "review-1", Some(3), true);
+    let acts = look_at(&mut private, T0 + 2 * MINUTE);
+    assert_eq!(
+        items_of(&acts),
+        "reading the code, looking for problems, self-end",
+        "{acts:?}"
+    );
+
+    let mut first = world("reviewbefore");
+    working(&mut first, "review-1", Kind::Review);
+    stopped(&mut first, "review-1", T0);
+    pass(&mut first, "review-1", None, false);
+    let acts = look_at(&mut first, T0 + 2 * MINUTE);
+    assert_eq!(
+        items_of(&acts),
+        "start-pass, the review's steps and end-pass",
+        "{acts:?}"
+    );
+}
+
+#[test]
+fn an_idle_review_gets_one_message_however_many_checks_look() {
+    let mut w = world("reviewonce");
+    working(&mut w, "review-1", Kind::Review);
+    stopped(&mut w, "review-1", T0);
+    pass(&mut w, "review-1", Some(3), false);
+    let now = T0 + 3 * MINUTE;
+    let acts = look_at(&mut w, now);
+    assert_eq!(nudges(&acts), 1, "{acts:?}");
+    // what `do_act` keeps once the message went (no host answers here)
+    let session = Record::get(&w.conn, "review-1").unwrap().unwrap();
+    let sent = format!("{}:1:{now}", session.began);
+    keep::note_put(&mut w.conn, NUDGES, "review-1", &sent).unwrap();
+    let told = Told {
+        sign: Sign::IdleOpen,
+        at: now,
+        step: Step::Told,
+    };
+    Pulse::new(&mut w.conn, &w.dir).put_told(&session, told);
+    let after_check = look_at(&mut w, now + MINUTE);
+    assert_eq!((nudges(&after_check), looks(&after_check)), (0, 0));
+    let after_look = look_at(&mut w, now + 10 * MINUTE);
+    assert_eq!((nudges(&after_look), looks(&after_look)), (0, 1));
+}
+
+#[test]
+fn a_short_pass_an_end_pass_on_its_way_or_a_prompt_in_the_window_get_no_message() {
+    let mut w = world("nomessage");
+    working(&mut w, "review-1", Kind::Review);
+    stopped(&mut w, "review-1", T0);
+    pass(&mut w, "review-1", Some(3), false);
+    keep::note_put(
+        &mut w.conn,
+        prw_pr::engine::PASS_SHORT,
+        "acme-orders#171",
+        "conflict\tx",
+    )
+    .unwrap();
+    assert_eq!(nudges(&look_at(&mut w, T0 + 3 * MINUTE)), 0, "a short pass");
+    keep::note_del(&mut w.conn, prw_pr::engine::PASS_SHORT, "acme-orders#171").unwrap();
+    keep::note_put(
+        &mut w.conn,
+        prw_pr::engine::REVIEW_END,
+        "acme-orders#171",
+        "{\"state\":\"pending\"}",
+    )
+    .unwrap();
+    assert_eq!(
+        nudges(&look_at(&mut w, T0 + 3 * MINUTE)),
+        0,
+        "end-pass on its way"
+    );
+    keep::note_del(&mut w.conn, prw_pr::engine::REVIEW_END, "acme-orders#171").unwrap();
+    assert_eq!(
+        nudges(&look_at(&mut w, T0 + 3 * MINUTE)),
+        1,
+        "control: both gone"
+    );
+
+    let idle = stopped(&mut w, "review-1", T0);
+    let asking = [Call {
+        what: "AskUserQuestion {}".into(),
+        ..Call::default()
+    }];
+    assert!(Pulse::held(&idle, &asking, None), "a question dialog");
+    let approval = Record {
+        event: "approval".into(),
+        ..idle.clone()
+    };
+    assert!(Pulse::held(&approval, &[], None), "an approval");
+    let answered = [Call {
+        what: "AskUserQuestion {}".into(),
+        result: "yes".into(),
+        ..Call::default()
+    }];
+    assert!(!Pulse::held(&idle, &answered, None));
+}
+
+#[test]
+fn a_third_message_is_never_sent_and_the_count_is_in_one_note() {
+    let mut w = world("third");
+    working(&mut w, "fix-1", Kind::Fix);
+    let session = stopped(&mut w, "fix-1", T0);
+    let sent = format!("{}:{}:{T0}", session.began, crate::keepgoing::LIMIT);
+    keep::note_put(&mut w.conn, NUDGES, "fix-1", &sent).unwrap();
+    let at = T0 + 30 * MINUTE;
+    let acts = look_at(&mut w, at);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    let counted = Act::Count(session, Sign::IdleOpen, at);
+    assert!(acts.contains(&counted), "{acts:?}");
+}
+
+#[test]
+fn a_message_of_an_old_sender_is_no_message() {
+    let mut w = world("oldnote");
+    let session = working(&mut w, "fix-1", Kind::Fix);
+    stopped(&mut w, "fix-1", T0);
+    let sent = format!("{}:1:{}", session.began, T0 + MINUTE);
+    keep::note_put(&mut w.conn, "reviewgoon", "acme-orders#171", &sent).unwrap();
+    let acts = look_at(&mut w, T0 + 3 * MINUTE);
+    assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
+}
+
+#[test]
+fn a_session_that_never_began_is_not_held_so_its_start_limit_still_closes_it() {
+    let mut w = world("starting");
+    working(&mut w, "fix-1", Kind::Fix);
+    let back = Change {
+        state: Some(Session::Starting),
+        event: "start",
+        ..Change::default()
+    };
+    Record::change(&mut w.conn, "fix-1", &back, T0).unwrap();
+    let session = Record::get(&w.conn, "fix-1").unwrap().unwrap();
+    assert_eq!(session.state, "starting");
+    assert!(!Pulse::holds(&w.conn, &session, T0));
+}
+
+#[test]
+fn a_wait_names_pr_watch_only_as_a_whole_name() {
+    let line = |on: &str| Line {
+        waits: "x".into(),
+        on: on.into(),
+        ..Line::default()
+    };
+    for app in [
+        "PR Watch",
+        "pr-watch",
+        "prw",
+        "the app",
+        "The App (PR Watch)",
+    ] {
+        assert!(!line(app).for_a_person(), "{app}");
+    }
+    for person in ["the approver", "the application owner", "you", "Priya"] {
+        assert!(line(person).for_a_person(), "{person}");
+    }
+}
+
+#[test]
+fn a_review_with_no_picture_is_not_private_and_ends_with_end_pass() {
+    let mut w = world("nopicture");
+    working(&mut w, "review-1", Kind::Review);
+    stopped(&mut w, "review-1", T0);
+    pass(&mut w, "review-1", Some(3), false);
+    w.conn.execute("DELETE FROM pictures", []).unwrap();
+    let acts = look_at(&mut w, T0 + 2 * MINUTE);
+    assert_eq!(
+        items_of(&acts),
+        "reading the code, looking for problems, posting comments, posting the verdict, end-pass",
+        "{acts:?}"
+    );
 }

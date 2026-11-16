@@ -1,22 +1,17 @@
-//! PR Watch's Opus sessions that run alone keep going when a turn ends with work still owed. Opus 5.5 may end a turn
-//! with a report while work is owed; with nobody there the session sits idle. Anthropic's answer ("Prompting Claude
-//! Opus 5.5", unattended runs) has two parts, both here and shared by the reviews and the tickets:
+//! PR Watch's sessions that run alone keep going when a turn ends with work still owed. Opus 5.5 may end a turn with a
+//! report while work is owed; with nobody there the session sits idle. Anthropic's answer ("Prompting Claude Opus 5.5",
+//! unattended runs) has two parts:
 //! - `STANDING`, their paragraph word for word, ends the first prompt of a review, a plan or a build on Opus
 //!   (`stands`, set by `options::Options::end_standing`). Never added to a resumed window: a later change of the prompt
 //!   throws its thinking so far away.
-//! - `nudge`: one message naming what is open, typed into its window when it has been idle for `IDLE`, at most `LIMIT`
-//!   a start, a second only once it worked again.
-//!
-//! The caller says what is open and whether the session waits on someone (a ticket's question, a review's wait).
+//! - The message that names what is open (`message`, `ticket_items`), `IDLE` after the turn ended and at most `LIMIT`
+//!   a start. The session watch alone sends it, to a session of any kind on any model (`pulse`, sign `idle-open`).
 
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{claude, clock, keep, log};
+use prw_core::{claude, keep};
 
 use crate::options::Job;
-use crate::record::Record;
-use crate::{now::Transcript, tell::Tell};
 
 /// Messages to a session a start; after the second it is left as before.
 pub const LIMIT: u32 = 2;
@@ -56,48 +51,6 @@ impl Nudges<'_> {
                 (u32::try_from(count).unwrap_or(LIMIT), at)
             }
             _ => (0, 0),
-        }
-    }
-
-    /// Whether a message may still come, so a caller that ends idle sessions leaves this one: the last was sent a
-    /// moment ago (the session is waking), or fewer than `LIMIT` went and it worked again since the last.
-    pub fn holds(&self, conn: &Connection, session: &Record, now: i64) -> bool {
-        let (count, last) = self.sent(conn, session.began);
-        now - last < IDLE || (count < LIMIT && session.event_at > last)
-    }
-
-    /// Tells the session its open `items`, once it is due and fewer than `LIMIT` went this start; keeps the count in
-    /// the note and logs it. True when the message went. A failure is logged; the next check tries again.
-    pub fn nudge(
-        &self,
-        state_dir: &StateDir,
-        conn: &mut Connection,
-        session: &Record,
-        items: &str,
-        now: i64,
-    ) -> bool {
-        let (count, last) = self.sent(conn, session.began);
-        if count >= LIMIT || !Nudges::due(session, last, now) {
-            return false;
-        }
-        let key = self.key;
-        match Tell::send(state_dir, session, &Nudges::message(items)) {
-            Ok(()) => {
-                let kept = format!("{}:{}:{now}", session.began, count + 1);
-                let _ = keep::note_put(conn, self.note, key, &kept);
-                log::action(&format!(
-                    "{key}: told its session to go on with its open items ({} of {LIMIT}) at {}",
-                    count + 1,
-                    clock::stamp(now)
-                ));
-                true
-            }
-            Err(why) => {
-                log::action(&format!(
-                    "{key}: the message to its idle session broke: {why}"
-                ));
-                false
-            }
         }
     }
 
@@ -146,17 +99,6 @@ impl Nudges<'_> {
         !job.short
             && matches!(job.kind, Kind::Review | Kind::Plan | Kind::Build)
             && Nudges::opus(model)
-    }
-
-    /// Idle for `IDLE`: its turn ended (a Stop, or the idle notice after it) after the last message, and no run of its
-    /// latest turn goes on.
-    pub fn due(session: &Record, last: i64, now: i64) -> bool {
-        let ended = matches!(session.event.as_str(), "stop" | "idle")
-            && session.event_at > last
-            && now - session.event_at >= IDLE;
-        ended
-            && !prw_usage::units::log_of(&session.claude)
-                .is_some_and(|log| Transcript::at(&log.to_string_lossy()).runs_in_background())
     }
 }
 

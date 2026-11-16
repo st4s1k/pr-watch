@@ -4,17 +4,17 @@
 //! session last did: a hook event, a tool call, its own line, a change of its transcript. Time counts awake only.
 //! `look` decides, `run` does what it says.
 
-use prw_core::door;
 use prw_core::macwait::Macwait;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log, macwait, uncounted};
-use prw_pr::engine::{OWNER_BEAT, PASS};
+use prw_pr::engine::OWNER_BEAT;
 use prw_usage::units;
 
 use crate::judge::Judge;
 use crate::keepgoing::Nudges;
+use crate::now::Transcript;
 use crate::owed::Owed;
 use crate::record::Record;
 use crate::signs::{self, Seen, Sign};
@@ -28,6 +28,8 @@ const EVERY: i64 = 60;
 const LOG_EVERY: i64 = 10 * 60;
 /// A sign that stays this long, awake, after the message wakes the judge.
 const LOOK_AFTER: i64 = 10 * 60;
+/// How long an idle session with work open is held for the watch, in awake seconds, whatever the watch did.
+const HOLD_LIMIT: i64 = 30 * 60;
 /// The calls read for the signs.
 const CALLS: usize = 20;
 const LAST_RUN: &str = "pulse";
@@ -98,10 +100,8 @@ impl<'a> Pulse<'a> {
         Pulse { conn, state_dir }
     }
 
-    fn told_of(&self, session: &Record) -> Option<Told> {
-        let kept = keep::note_get(self.conn, SIGN, &session.id)
-            .ok()
-            .flatten()?;
+    fn told(conn: &Connection, session: &Record) -> Option<Told> {
+        let kept = keep::note_get(conn, SIGN, &session.id).ok().flatten()?;
         let mut parts = kept.split(':');
         let began: i64 = parts.next()?.parse().ok()?;
         let sign = Sign::parse(parts.next()?)?;
@@ -121,59 +121,41 @@ impl<'a> Pulse<'a> {
         let _ = keep::note_put(self.conn, SIGN, &session.id, &kept);
     }
 
-    /// What is owed, as the message says it; none when the session owes nothing: its work was reported done, it says it
-    /// waits (`prw now --waits`), its ticket's question is asked, its step waits for someone else, or its PR has no item
-    /// and no comment left for a fix session.
-    fn open_items(&self, session: &Record) -> Option<String> {
-        if !session.line.waits.is_empty() || session.done_since(self.conn).unwrap_or(false) {
-            return None;
+    /// The messages sent to this session's current start: (count, when the last went).
+    fn sent(&self, session: &Record) -> (u32, i64) {
+        Nudges {
+            note: NUDGES,
+            key: &session.id,
         }
-        match session.kind {
-            Kind::Review => {
-                let kept = door::read(self.conn, PASS, &session.pr).ok().flatten()?;
-                let mine = keep::note_get(self.conn, "pass-session", &session.pr)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|id| id == session.id);
-                (mine && kept.state == "running").then(|| "the review's steps and end-pass".into())
-            }
-            Kind::Plan | Kind::Build => {
-                let asked = door::read(self.conn, "question", &session.key)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|kept| kept.state == "asked");
-                let step = door::read(self.conn, "step", &session.key).ok().flatten()?;
-                Nudges::ticket_items(&step.state)
-                    .filter(|_| !asked)
-                    .map(String::from)
-            }
-            Kind::Fix => Owed::of(&session.pr).by_fix(self.conn),
-            Kind::Conflict | Kind::Check => Some("the job PR Watch gave you".into()),
-            Kind::Chat | Kind::Watch | Kind::Mine => None,
-        }
+        .sent(self.conn, session.began)
     }
 
-    /// Awake seconds since a review's pass ended, for a review session whose own pass it was.
-    fn over_for(&self, session: &Record, now: i64) -> Option<i64> {
-        if session.kind != Kind::Review {
-            return None;
-        }
-        let kept = door::read(self.conn, PASS, &session.pr).ok().flatten()?;
-        let mine = keep::note_get(self.conn, "pass-session", &session.pr)
-            .ok()
-            .flatten()
-            .is_some_and(|id| id == session.id);
-        (mine && kept.state == "ended").then(|| uncounted::awake(kept.since, now))
+    /// Whether a prompt or a run holds the session: an approval, Claude Code's question dialog open (an AskUserQuestion
+    /// call with no answer), or a run it started in its latest turn that goes on. The turn that ended waits for it.
+    fn held(session: &Record, calls: &[Call], transcript: Option<&std::path::PathBuf>) -> bool {
+        let asking = calls
+            .last()
+            .is_some_and(|call| call.what.starts_with("AskUserQuestion") && call.result.is_empty());
+        session.event == "approval"
+            || asking
+            || transcript
+                .is_some_and(|path| Transcript::at(&path.to_string_lossy()).runs_in_background())
     }
 
-    /// When a keep-going message last went to this session's current start.
-    fn last_message(&self, session: &Record) -> i64 {
-        [("ticketgoon", &session.key), ("reviewgoon", &session.pr)]
-            .into_iter()
-            .filter(|(_, key)| !key.is_empty())
-            .map(|(note, key)| Nudges { note, key }.sent(self.conn, session.began).1)
-            .max()
-            .unwrap_or(0)
+    /// Whether the watch has not yet had its say on an idle session: work is open, you did not stop telling it, nothing
+    /// holds it and its sign is not past the look (no message yet, or the look is still due). The callers that end an
+    /// idle session wait for it, so the watch decides what an idle session with no result becomes. Not for ever: a watch
+    /// that could not send or look (the launcher fails) lets go after `HOLD_LIMIT` idle awake minutes, the old close.
+    pub fn holds(conn: &Connection, session: &Record, now: i64) -> bool {
+        let logs = units::all_logs();
+        let transcript = units::log_in(&logs, &session.claude);
+        let calls = transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS));
+        session.state == "idle"
+            && uncounted::awake(session.event_at, now) < HOLD_LIMIT
+            && Owed::of(session).items(conn).is_some()
+            && !Tell::of(&session.id, &session.pr).stopped(conn)
+            && !Pulse::held(session, &calls, transcript)
+            && Pulse::told(conn, session).is_none_or(|told| told.step == Step::Told)
     }
 
     /// What the watch does now, for the live sessions at `now`.
@@ -209,12 +191,14 @@ impl<'a> Pulse<'a> {
             let latest = Pulse::beat(session, Pulse::changed(transcript));
             let silent = uncounted::awake(latest, now);
             let calls = transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS));
-            let items = self.open_items(session);
+            let items = Owed::of(session).items(self.conn);
             let seen = Seen {
                 session,
                 silent,
+                idle: uncounted::awake(session.event_at, now),
+                held: Pulse::held(session, &calls, transcript),
                 open: items.is_some(),
-                over_for: self.over_for(session, now),
+                over_for: Owed::over_for(self.conn, session, now),
                 calls: &calls,
             };
             if !session.pr.is_empty() && session.kind != Kind::Review {
@@ -251,7 +235,7 @@ impl<'a> Pulse<'a> {
         items: Option<String>,
         now: i64,
     ) -> Option<Act> {
-        let told = self.told_of(session);
+        let told = Pulse::told(self.conn, session);
         let Some(sign) = sign else {
             return told.map(|_| Act::Clear(session.clone()));
         };
@@ -261,12 +245,7 @@ impl<'a> Pulse<'a> {
                 due.then(|| Act::Look(session.clone(), sign))
             }
             _ => {
-                let sent = self.last_message(session);
-                let (count, _) = Nudges {
-                    note: NUDGES,
-                    key: &session.id,
-                }
-                .sent(self.conn, session.began);
+                let (count, sent) = self.sent(session);
                 // a message of the last minutes was the message; the watch's own third is not sent, the look comes
                 // 10 minutes on as after one
                 if sent > 0 && now - sent < LOOK_AFTER {
@@ -316,11 +295,7 @@ impl<'a> Pulse<'a> {
                         log::action(&format!("{}: {why}", session.id));
                         Entry::of_session(self.conn, &session, 0, now, &why)
                             .keep(self.conn, &session.id);
-                        let (count, _) = Nudges {
-                            note: NUDGES,
-                            key: &session.id,
-                        }
-                        .sent(self.conn, session.began);
+                        let (count, _) = self.sent(&session);
                         let sent = format!("{}:{}:{now}", session.began, count + 1);
                         let _ = keep::note_put(self.conn, NUDGES, &session.id, &sent);
                         let told = Told {
@@ -419,6 +394,7 @@ impl<'a> Pulse<'a> {
                 "Your pass is over. Stop here unless you are asked something.".into()
             }
             Sign::Silent
+            | Sign::IdleOpen
             | Sign::RefusedThenStopped
             | Sign::RefusalRun
             | Sign::Question

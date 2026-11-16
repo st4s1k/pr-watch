@@ -4751,7 +4751,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **A session PR Watch starts on an Enterprise repo has `GH_HOST` set to that repo's host; one on github.com has none.**
   Every bare `gh api repos/…` of a skill then reaches the PR's own host (core/sessionenv.py `pairs()`).
   Why: 2026-10-15, a pass's reply on an Enterprise PR failed with 404 because gh went to github.com, its default.
-- **PR Watch's Opus sessions that run alone keep going when a turn ends with work still owed.** The sessions are a full
+- **PR Watch's Opus sessions that run alone end their first prompt with Anthropic's paragraph; the watch tells any idle session its open items (2026-11-12).** The sessions are a full
   review, a recheck, your private review and its recheck, and PR Watch's own session on a ticket. They run on Opus
   (named, or Claude Code's own when that is Opus). Each ends its first prompt with Anthropic's standing paragraph, word
   for word, never added later (a resumed window gets nothing more). One idle two minutes while its steps say work is
@@ -4764,6 +4764,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   on its draft PR's step. Sonnet and the short passes are unchanged.
   Why: the maintainer, 2026-10-15, "queue the rest", after Anthropic's Opus 5.5 page. Opus 5.5 may end a turn with a
   report while work is owed, and with nobody there the session sits idle.
+  Then (2026-11-16): the message "Your task still has open items" is no longer sent by the reviews' and the tickets'
+  own checks, and no longer only on Opus. The two senders and their Opus test are gone; the watch sends it to any idle
+  session with work open, on any model. See "Code watches long sessions; a model looks only on a sign of trouble".
 - **Solve on a conflict starts a conflict session that rebases, solves and stages; PR Watch pushes**: "PR <n> conflicts
   with main after <what merged>: rebase on main, fix the conflicts, run the tests, push with a lease". It carries the
   files and the conflict pass's notes, once per (main, PR head) (bin/solveconflict.py). With no session of yours on the
@@ -5270,14 +5273,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   of some sort and the next appropriate step/state stars working", and "if the state machine session sent a
   notification about it's result, then the next appropriate step/stage starts automatically, without analyzing the
   result of the previous one". At 11:21, "your picks on earlier questions" on [doctor-6] and [doctor-7], the times.
-  Not built yet: it is part 7 of the queued app item `state-limits-watch` (topic doctor).
+  Built 2026-11-16, part 7 of the app item `state-limits-watch`: the sixth sign is `idle-open`, and an idle session
+  with work open is held (not closed, its pass not ended) until the watch told it and looked.
   Then (2026-11-12 11:39): the watch is the one sender of "Your task still has open items". Both `goon.rs` files
   go, and the notes `reviewgoon` and `ticketgoon` go with them. The watch's list of what is open takes the review's
   step names. It keeps every case where no message is owed today. The check that ends an idle pass asks the watch
   whether a message may still come. One note counts the 2 messages a start. Why: three senders each had their own
   list and their own count. With the Opus test gone they would hold one rule at the same 2 idle minutes. The
-  maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-3]. Not built yet: part 7 of the
-  queued app item `state-limits-watch` (topic workflow-duplications).
+  maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-3]. Built 2026-11-16, part 7 of
+  the app item `state-limits-watch` (topic workflow-duplications): the one list is `owed.rs` in the sessions crate.
 
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays

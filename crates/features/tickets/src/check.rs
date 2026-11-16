@@ -17,7 +17,6 @@ use crate::back::Back;
 use crate::branches::Branches;
 use crate::columns::Columns;
 use crate::ended::Ended;
-use crate::goon::GoOn;
 use crate::remind::Remind;
 use crate::reread::Reread;
 use crate::strays::Strays;
@@ -56,7 +55,6 @@ impl Check<'_> {
     pub fn run(&self, reg: &Registry, conn: &mut Connection) -> JiraStep {
         let Self { state_dir, now } = *self;
         let began = Instant::now();
-        GoOn { state_dir, now }.run(conn);
         let jira = match Jira::open(state_dir) {
             Ok(jira) => jira,
             Err(Fail::NoLogin(why)) => {

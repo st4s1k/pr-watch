@@ -5,7 +5,6 @@ use super::bugs::BugWorld;
 use super::state::{self, Step};
 use super::{Item, JobWorld};
 use crate::cmds::queueadd;
-use crate::queue::pair::{md_of, pairs_in};
 use crate::queue::text::text_of;
 use crate::reader::log::PastLog;
 use crate::reader::Kept;
@@ -37,7 +36,7 @@ impl JobWorld for Bugs<'_> {
 impl BugWorld for Bugs<'_> {
     fn queue(&mut self) -> String {
         let q = &self.0.q;
-        let queued = QUEUES.iter().flat_map(|lane| pairs_in(&q.root, lane)).map(|item| text_of(&item, &md_of(&q.root, &item)));
+        let queued = QUEUES.iter().flat_map(|lane| q.pairs.in_dir(lane)).map(|item| text_of(&item, &q.pairs.md(&item)));
         queued.collect::<Vec<_>>().join("\n")
     }
 

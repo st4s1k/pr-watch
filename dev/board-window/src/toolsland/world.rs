@@ -13,8 +13,8 @@ use crate::program::Program;
 use crate::cmds::sonarscan::copy_tree;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
-use crate::queue::git::Ran;
-use crate::queue::pair::rel_of;
+use crate::queue::ran::Ran;
+use crate::queue::pairs::Pairs;
 use crate::queue::text::slug_of;
 use crate::session::{cmd::start, world::tell_dev, End, Opts};
 use crate::ship::covered::page_tests;
@@ -64,7 +64,7 @@ impl Real {
     /// The tools' folder in the repo: dev
     fn own(&self) -> String {
         let q = &self.ship.q;
-        let sub = q.tools.strip_prefix(&q.repo).map(|sub| sub.display().to_string()).unwrap_or_default();
+        let sub = q.tools.strip_prefix(&q.branch.repo).map(|sub| sub.display().to_string()).unwrap_or_default();
         if sub.is_empty() { ".".to_string() } else { sub }
     }
 
@@ -74,7 +74,7 @@ impl Real {
     }
 
     pub(crate) fn git(&self, dir: &Path, args: &[&str]) -> Ran {
-        self.ship.q.run(dir, args, "")
+        self.ship.q.branch.run(dir, args, "")
     }
 
     pub(crate) fn ok(&self, dir: &Path, args: &[&str]) -> bool {
@@ -101,13 +101,13 @@ impl Real {
     }
 
     pub fn branch_exists(&self, branch: &str) -> bool {
-        self.ok(&self.ship.q.repo, &["rev-parse", "-q", "--verify", &format!("refs/heads/{branch}")])
+        self.ok(&self.ship.q.branch.repo, &["rev-parse", "-q", "--verify", &format!("refs/heads/{branch}")])
     }
 
     /// A new worktree of the repo on the new `branch`, at main as GitHub has it now; false when git cannot make it (why: in
     /// queue.log). The board's types are copied in from the live folder: git ignores them, tsc needs them
     pub fn fresh_tree(&mut self, branch: &str) -> bool {
-        let (repo, tree) = (self.ship.q.repo.clone(), self.tree());
+        let (repo, tree) = (self.ship.q.branch.repo.clone(), self.tree());
         self.ship.fetch();
         self.drop_tree("");
         let _ = tree.parent().map(fs::create_dir_all);
@@ -155,7 +155,7 @@ impl Real {
         if parts.is_empty() {
             return;
         }
-        let (at, sha) = (crate::queue::now(), self.out(&self.tree(), &["rev-parse", "--short=7", "HEAD"]));
+        let (at, sha) = (crate::queue::Queue::now(), self.out(&self.tree(), &["rev-parse", "--short=7", "HEAD"]));
         if let Ok(mut log) = fs::OpenOptions::new().create(true).append(true).open(self.ship.state("flaky.log")) {
             parts.iter().for_each(|part| drop(writeln!(log, "{at} {sha} check-part:{part}")));
         }
@@ -215,7 +215,7 @@ impl LandWorld for Real {
     }
 
     fn ahead(&mut self, branch: &str) -> u64 {
-        self.out(&self.ship.q.repo, &["rev-list", "--count", &format!("{MAIN}..{branch}")]).parse().unwrap_or(0)
+        self.out(&self.ship.q.branch.repo, &["rev-list", "--count", &format!("{MAIN}..{branch}")]).parse().unwrap_or(0)
     }
 
     fn page_tests(&mut self) -> Vec<String> {
@@ -275,7 +275,7 @@ impl LandWorld for Real {
 
     fn item_path(&mut self, item: &str) -> String {
         let q = &self.ship.q;
-        q.exact("tools", item).first().map_or(String::new(), |name| q.root.join(rel_of("queued", "tools", name)).display().to_string())
+        q.exact("tools", item).first().map_or(String::new(), |name| q.pairs.root.join(Pairs::rel_of("queued", "tools", name)).display().to_string())
     }
 
     fn part_path(&mut self, item: &str) -> String {
@@ -311,7 +311,7 @@ impl LandWorld for Real {
     }
 
     fn drop_tree(&mut self, branch: &str) {
-        let (repo, tree) = (self.ship.q.repo.clone(), self.tree());
+        let (repo, tree) = (self.ship.q.branch.repo.clone(), self.tree());
         if tree.is_dir() && !self.ok(&repo, &["worktree", "remove", "--force", &tree.display().to_string()]) {
             let _ = fs::remove_dir_all(&tree);
         }
@@ -342,13 +342,13 @@ impl LandWorld for Real {
     }
 
     fn delete_branch(&mut self, branch: &str) {
-        self.git(&self.ship.q.repo, &["branch", "-q", "-D", branch]);
+        self.git(&self.ship.q.branch.repo, &["branch", "-q", "-D", branch]);
     }
 
     /// A fast-forward, never over its own commits or edits. Its own memory and notes it commits and pushes first (notes.rs),
     /// unless a runner holds the ship lock (the next pass does it)
     fn take_main(&mut self) -> Live {
-        let repo = self.ship.q.repo.clone();
+        let repo = self.ship.q.branch.repo.clone();
         let behind = self.out(&repo, &["rev-list", "--count", &format!("HEAD..{MAIN}")]).parse().unwrap_or(0);
         let waits = |why: String| Live { waits: why, moved: vec![], behind };
         if self.out(&repo, &["symbolic-ref", "-q", "--short", "HEAD"]) != "main" {
@@ -434,7 +434,7 @@ impl LandWorld for Real {
     fn settle(&mut self, path: &str, text: &str) -> Option<Vec<String>> {
         let tools = self.in_tree();
         let _ = fs::write(tools.join(path), text);
-        let on = self.ok(&tools, &["add", "--", path]) && self.ship.q.run_env(&self.tree(), &["rebase", "--continue"], "", &[("GIT_EDITOR", "true")]).ok(); // the commit's own message
+        let on = self.ok(&tools, &["add", "--", path]) && self.ship.q.branch.run_env(&self.tree(), &["rebase", "--continue"], "", &[("GIT_EDITOR", "true")]).ok(); // the commit's own message
         (!on).then(|| self.conflicts())
     }
 
@@ -447,7 +447,7 @@ impl LandWorld for Real {
     /// The branch moves to the result; else the worktree is back on the branch, and the session's end is the why
     fn settle_clash(&mut self, branch: &str) -> Result<(), End> {
         let tree = self.tree();
-        let (start, tools, repo) = (self.start, self.ship.q.tools.clone(), self.ship.q.repo.clone());
+        let (start, tools, repo) = (self.start, self.ship.q.tools.clone(), self.ship.q.branch.repo.clone());
         let sha = self.head(&tree.display().to_string());
         let fork = self.out(&tree, &["merge-base", MAIN, "HEAD"]);
         let own = std::mem::replace(&mut self.ship.lane.fix, TREE.to_string());

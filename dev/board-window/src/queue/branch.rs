@@ -1,44 +1,43 @@
 // Git on the queue folder: the worktree of branch `queue` made or found, every change committed, pulled and pushed (3 tries).
 // Git runs with a time limit: one hung call must not hold the lock for ever. Never in a folder that is no worktree of its own:
 // git would go on in the clone around it and commit its files on main.
-use super::{Queue, BRANCH};
+use super::ran::Ran;
+use super::BRANCH;
+use crate::cmds::files;
 use std::fs;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-const TRIES: u32 = 3; // a push that lost: pulled and pushed again this many times
-
-/// What a git call gave
-pub struct Ran {
-    pub status: i32,
-    pub stdout: String,
-    pub stderr: String,
+/// The branch `queue` of the clone and the worktree it is checked out in
+pub struct Branch {
+    pub tools: PathBuf,
+    pub repo: PathBuf,
+    pub root: PathBuf,
+    pub bin: PathBuf,
+    pub timeout: Duration,
 }
 
-impl Ran {
-    pub fn ok(&self) -> bool {
-        self.status == 0
+impl Branch {
+    const TRIES: u32 = 3; // a push that lost: pulled and pushed again this many times
+
+    /// One line in queue.log, as the runners write theirs
+    pub fn say(&self, line: &str) {
+        files::say(&self.tools, &format!("queue folder: {line}"));
     }
 
-    fn failed(why: String) -> Ran {
-        Ran { status: 1, stdout: String::new(), stderr: why }
+    fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<String> {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = from.read_to_string(&mut text);
+            let _ = tx.send(text);
+        });
+        rx
     }
-}
 
-fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<String> {
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = from.read_to_string(&mut text);
-        let _ = tx.send(text);
-    });
-    rx
-}
-
-impl Queue {
     /// `git -C <folder> <args>` with `input` on its stdin; killed (one queue.log line) after the timeout
     pub(crate) fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {
         self.run_env(folder, args, input, &[])
@@ -46,16 +45,16 @@ impl Queue {
 
     /// The same with `env` set for that call (a commit's dates)
     pub(crate) fn run_env(&self, folder: &Path, args: &[&str], input: &str, env: &[(&str, &str)]) -> Ran {
-        let child = Command::new(&self.git_bin).arg("-C").arg(folder).args(args).envs(env.iter().copied())
+        let child = Command::new(&self.bin).arg("-C").arg(folder).args(args).envs(env.iter().copied())
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
         let mut child = match child {
             Ok(c) => c,
-            Err(e) => return Ran::failed(format!("{}: {e}", self.git_bin.display())),
+            Err(e) => return Ran::failed(format!("{}: {e}", self.bin.display())),
         };
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(input.as_bytes());
         }
-        let (out, err) = (drain(child.stdout.take().expect("piped")), drain(child.stderr.take().expect("piped")));
+        let (out, err) = (Branch::drain(child.stdout.take().expect("piped")), Branch::drain(child.stderr.take().expect("piped")));
         let began = Instant::now();
         let status = loop {
             match child.try_wait() {
@@ -66,11 +65,11 @@ impl Queue {
                     self.say(&format!("queue git timed out: {}", args.join(" ")));
                     break 1;
                 }
-                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                Ok(None) => std::thread::sleep(Duration::from_millis(10)),
                 Err(_) => break 1,
             }
         };
-        let wait = std::time::Duration::from_secs(1); // a child of a killed git can hold the pipes: not waited for
+        let wait = Duration::from_secs(1); // a child of a killed git can hold the pipes: not waited for
         Ran { status, stdout: out.recv_timeout(wait).unwrap_or_default(), stderr: err.recv_timeout(wait).unwrap_or_default() }
     }
 
@@ -126,7 +125,7 @@ impl Queue {
         let added = self.git_repo(&["worktree", "add", "-q", &self.root.display().to_string(), BRANCH]);
         if aside.is_dir() {
             if added.ok() {
-                copy_dir(&aside, &self.root);
+                Branch::copy_dir(&aside, &self.root);
                 let _ = fs::remove_dir_all(&aside);
             } else {
                 let _ = fs::remove_dir_all(&self.root);
@@ -148,7 +147,7 @@ impl Queue {
 
     /// The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
     pub fn pull_push(&self) -> bool {
-        for _ in 0..TRIES {
+        for _ in 0..Branch::TRIES {
             let pulled = self.git(&["pull", "-q", "--rebase", "origin", BRANCH]);
             if !pulled.ok() && !pulled.stderr.contains("couldn't find remote ref") {
                 self.git(&["rebase", "--abort"]);
@@ -183,13 +182,19 @@ impl Queue {
         }
         self.pull_push()
     }
-}
 
-/// `from` copied into `to`, folders and all (what was written by hand where the worktree goes)
-fn copy_dir(from: &Path, to: &Path) {
-    let _ = fs::create_dir_all(to);
-    for entry in fs::read_dir(from).into_iter().flatten().flatten() {
-        let (src, dst) = (entry.path(), to.join(entry.file_name()));
-        if src.is_dir() { copy_dir(&src, &dst) } else { let _ = fs::copy(&src, &dst); }
+    /// The paths of the item files (.json, .md, and an old .item) changed or new in the folder, not yet committed, under the folder
+    pub fn by_hand(&self) -> Vec<String> {
+        let out = self.git(&["status", "--porcelain", "-uall"]).stdout;
+        out.split('\n').filter(|l| [".item", ".json", ".md"].iter().any(|e| l.ends_with(e))).filter_map(|l| l.get(3..)).map(String::from).collect()
+    }
+
+    /// `from` copied into `to`, folders and all (what was written by hand where the worktree goes)
+    fn copy_dir(from: &Path, to: &Path) {
+        let _ = fs::create_dir_all(to);
+        for entry in fs::read_dir(from).into_iter().flatten().flatten() {
+            let (src, dst) = (entry.path(), to.join(entry.file_name()));
+            if src.is_dir() { Branch::copy_dir(&src, &dst) } else { let _ = fs::copy(&src, &dst); }
+        }
     }
 }

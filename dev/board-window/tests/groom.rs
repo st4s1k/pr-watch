@@ -29,7 +29,7 @@ fn state(w: &World, name: &str) -> Value {
 }
 
 fn turn(w: &World, lane: &str, word: &str, title: &str) -> (i32, String, String) {
-    run(w, &["turn", w.q.root.join(lane).to_str().unwrap(), word, title])
+    run(w, &["turn", w.q.pairs.root.join(lane).to_str().unwrap(), word, title])
 }
 
 /// The tools' queue with one item in each state, all on origin
@@ -202,7 +202,7 @@ fn cut_parks_the_item_and_writes_the_topic() {
     states(&w);
     let file = write_four(&w, "four.txt", FOUR);
     for (start, id, was) in [("Now", "now", "Was: queued"), ("Later", "lat", "Was: later"), ("Parked", "par", "Was: parked, \"a question\"")] {
-        let sha = git(&w.q.root, &["rev-parse", "--short", "HEAD"]);
+        let sha = git(&w.q.pairs.root, &["rev-parse", "--short", "HEAD"]);
         assert_eq!(run(&w, &["cut", "tools", start, &file]).0, 0, "{start}");
         let parked = json_of(&w.q, &format!("parked/tools/{id}.json"));
         assert_eq!(parked["parked"]["why"], json!(format!("waits for the maintainer, delete or keep? Topic delete-{id}")));
@@ -244,7 +244,7 @@ fn settle_does_each_pick() {
         assert_eq!(run(&w, &["cut", "tools", start, &file]).0, 0);
     }
     assert_eq!(run(&w, &["settle", "now", "delete"]).0, 0);
-    assert!(!w.q.root.join("parked/tools/now.json").exists() && !w.q.root.join("tools/now.json").exists());
+    assert!(!w.q.pairs.root.join("parked/tools/now.json").exists() && !w.q.pairs.root.join("tools/now.json").exists());
     assert!(log(&w.q).lines().any(|l| l.contains("deleted on the maintainer's pick, topic delete-now") && l.ends_with("by hand")), "{}", log(&w.q));
     let now_topic = fs::read_to_string(w.q.tools.join("topics/delete-now.md")).unwrap();
     assert!(now_topic.contains("State: settled (") && now_topic.contains("; delete). Opened: "), "{now_topic}");
@@ -288,7 +288,7 @@ fn words_rewrites_the_text_and_keeps_the_title() {
     assert_eq!(run(&w, &["words", "tools", "Later", file.to_str().unwrap()]), (0, "reworded in tools: Later one.\n".to_string(), String::new()));
     let json = json_of(&w.q, "later/tools/lat.json");
     assert_eq!((&json["title"], &json["valuable"]), (&json!("Later one."), &json!("an idea")));
-    assert_eq!(fs::read_to_string(w.q.root.join("items/lat.md")).unwrap().trim(), "The path is dev/board-window now.");
+    assert_eq!(fs::read_to_string(w.q.pairs.root.join("items/lat.md")).unwrap().trim(), "The path is dev/board-window now.");
     assert_eq!(last(&w), "groom: words of Later one");
     assert_eq!(state(&w, "groom.json")["changed"], json!([{"list": "tools", "title": "Later one", "why": "words rewritten", "to": "reworded"}]));
     let missing = run(&w, &["words", "tools", "Later", w.tmp.join("missing.txt").to_str().unwrap()]);

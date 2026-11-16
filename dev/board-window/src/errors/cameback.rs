@@ -8,7 +8,7 @@
 use super::store::{decide, newest, said};
 use super::watch::WatchWorld;
 use crate::cmds::livestream::{truthy, words};
-use crate::queue::checks::{cut, readable, TAG};
+use crate::queue::checks::{Checks, TAG};
 use regex::Regex;
 use serde_json::{json, Map};
 use std::sync::LazyLock;
@@ -40,7 +40,7 @@ pub fn holds(version: &str, fix: &str) -> bool {
 
 /// The queued item's first line: the fix that did not hold, its version and its commit
 pub fn opening(fix_title: &str, fix: &str, commit: &str) -> String {
-    format!("{OPENS}{} ({fix}), commit {}: start from why that fix did not hold.", fix_title.trim().trim_end_matches('.'), cut(commit, 7))
+    format!("{OPENS}{} ({fix}), commit {}: start from why that fix did not hold.", fix_title.trim().trim_end_matches('.'), Checks::cut(commit, 7))
 }
 
 /// The item's text with `line` opening its body, right after its head (the bold title, then its *(size · kind)*, else the title
@@ -74,7 +74,7 @@ pub fn back(w: &mut dyn WatchWorld, i: &str, item: &str, fix: &str, commit: &str
     if code != 0 {
         return w.fail(&format!("errorwatch --back: not queued: {told}"));
     }
-    let named = cut(&words(&readable(&text)), 300); // as --outcome keeps it
+    let named = Checks::cut(&words(&Checks::readable(&text)), 300); // as --outcome keeps it
     let more = Map::from_iter([("fix".to_string(), json!(words(fix_title))), ("fixedIn".to_string(), json!(fix)), ("commit".to_string(), json!(commit))]);
     decide(&mut kept, i, "back", &named, &w.now(), more);
     w.save_store(&kept);

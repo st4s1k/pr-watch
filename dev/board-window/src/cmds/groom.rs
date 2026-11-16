@@ -30,10 +30,9 @@ use super::groomcut;
 use super::groomrun::{groom_on, real, sweep_on};
 use super::told::{failed, print, said, Told};
 use crate::error::Error;
-use crate::queue::checks::py_repr;
-use crate::queue::moves::is_replaced;
-use crate::queue::pair::pairs_in;
-use crate::queue::{iso_now, Queue};
+use crate::queue::checks::Checks;
+use crate::queue::pairs::Pairs;
+use crate::queue::Queue;
 use crate::reader::items::{is_sha, lanes};
 use crate::reader::order::Order;
 use crate::reader::Kept;
@@ -67,7 +66,7 @@ pub(super) fn chop(title: &str) -> &str {
 fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
     let folder = Path::new(folder);
     let name = folder.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let items = pairs_in(folder.parent().unwrap_or(folder), name);
+    let items = Pairs::at(folder.parent().unwrap_or(folder)).in_dir(name);
     let key = lanes().find(|(f, _)| *f == name).map_or(word, |(_, state)| state);
     let id = lanes().find(|(_, state)| *state == key).map_or(key, |(id, _)| id);
     let state = q.tools.join("state");
@@ -99,7 +98,7 @@ fn record_of(q: &Queue) -> std::path::PathBuf {
 /// The record afresh for the scope's lists: the other scope's notes stay (its session may be running)
 fn begin(q: &Queue, lists: &[&str]) -> Told {
     let done = update_record(&record_of(q), |r| {
-        r.insert("at".to_string(), json!(iso_now()));
+        r.insert("at".to_string(), json!(Queue::iso_now()));
         for kind in ["dropped", "changed"] {
             let notes = r.get(kind).and_then(Value::as_array).cloned().unwrap_or_default();
             let kept = notes.into_iter().filter(|n| !n["list"].as_str().is_some_and(|l| lists.contains(&l))).collect();
@@ -147,10 +146,10 @@ pub(super) fn seek(q: &Queue, list: &str, start: &str) -> Option<Hit> {
 /// `change` run on the item `start` of `list` under the queue's lock, as the groom. A refused change is said, kept in queue.log for the
 /// board's Errors, and nothing is noted
 pub(super) fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOnce(&Hit) -> Result<T, Error>) -> Result<(Hit, T), Told> {
-    if !q.ensure() {
+    if !q.branch.ensure() {
         return Err(failed(1, format!("groom {verb}: the queue folder dev/queue is not there (see queue.log)")));
     }
-    let Some(hit) = seek(q, list, start) else { return Err(failed(1, format!("groom {verb}: no item of {list} starts with {}", py_repr(start)))) };
+    let Some(hit) = seek(q, list, start) else { return Err(failed(1, format!("groom {verb}: no item of {list} starts with {}", Checks::py_repr(start)))) };
     std::env::set_var("QUEUE_BY", "the groom"); // the move's queue.log line says who
     match with_lock(&q.tools.join("state/queue-folder.lock.d"), || change(&hit)).and_then(|went| went) {
         Ok(went) => Ok((hit, went)),
@@ -163,12 +162,12 @@ pub(super) fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change
 
 /// Fold parts, splits and shipped items leave as today; a real cut is refused (use `groom cut`)
 fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
-    if !is_replaced(why) {
+    if !Queue::is_replaced(why) {
         return failed(1, "groom drop: a cut, use groom cut".into());
     }
     let done = changing(q, "drop", list, start, |hit| {
         let to = if hit.state == "queued" { q.drop(hit.lane, &hit.name, why)? } else { q.remove(hit.lane, &hit.name, why).map(|()| "deleted")? };
-        q.save(&format!("dropped: {}", hit.title));
+        q.branch.save(&format!("dropped: {}", hit.title));
         Ok(to)
     });
     done.map_or_else(|told| told, |(hit, to)| {
@@ -181,7 +180,7 @@ fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
 fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
     let to_lane = lanes().find(|(_, state)| *state == to).map(|(l, _)| l);
     if !matches!(to, "queued" | "later" | "parked" | "done" | "pinned") && to_lane.is_none() {
-        return failed(1, format!("groom move: to queued, later, parked, done, pinned or a list, not {}", py_repr(to)));
+        return failed(1, format!("groom move: to queued, later, parked, done, pinned or a list, not {}", Checks::py_repr(to)));
     }
     let done = changing(q, "move", list, start, |hit| {
         if matches!(to, "queued" | "later") && hit.state == to {
@@ -195,7 +194,7 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
             ("done", _) => {
                 let mark = why.split_whitespace().next().unwrap_or("");
                 if !is_sha(mark) {
-                    return Err(Error::Refused(format!("done needs a commit sha first, not {}", py_repr(why))));
+                    return Err(Error::Refused(format!("done needs a commit sha first, not {}", Checks::py_repr(why))));
                 }
                 q.done(hit.lane, &hit.name, mark)
             }
@@ -207,7 +206,7 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
             }
             _ => q.move_lane(hit.lane, &hit.name, to_lane.unwrap_or(to), hit.state, why),
         }?;
-        q.save(&format!("groom: {}: {} → {to}", chop(&hit.title), hit.state));
+        q.branch.save(&format!("groom: {}: {} → {to}", chop(&hit.title), hit.state));
         Ok(())
     });
     done.map_or_else(|told| told, |(hit, ())| {
@@ -224,7 +223,7 @@ fn reworded(q: &Queue, list: &str, start: &str, file: &str) -> Told {
     };
     let done = changing(q, "words", list, start, |hit| {
         q.replace(hit.lane, &hit.name, &text, hit.state)?; // a text that makes no item: nothing committed
-        q.save(&format!("groom: words of {}", chop(&hit.title)));
+        q.branch.save(&format!("groom: words of {}", chop(&hit.title)));
         Ok(())
     });
     done.map_or_else(|told| told, |(hit, ())| {

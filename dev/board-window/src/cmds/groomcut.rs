@@ -5,8 +5,8 @@ use super::files::with_lock;
 use super::groom::{changing, chop, note};
 use super::told::{failed, said, Told};
 use crate::error::Error;
-use crate::queue::pair::{read_item, rel_of, write_whole};
-use crate::queue::{now, Queue};
+use crate::queue::pairs::Pairs;
+use crate::queue::Queue;
 use crate::reader::items::lanes;
 use std::fs;
 
@@ -78,7 +78,7 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
         if fs::read_to_string(&path).is_ok_and(|t| !t.lines().any(|l| l.starts_with("State: settled"))) {
             return Err(Error::Refused(format!("topics/delete-{}.md exists already", hit.name)));
         }
-        let item = read_item(&q.root, &rel_of(hit.state, hit.lane, &hit.name))?;
+        let item = q.pairs.read(&Pairs::rel_of(hit.state, hit.lane, &hit.name))?;
         let want_why = lines.why.trim().to_lowercase();
         let kept = item.confirmed.iter().any(|c| {
             c.to_lowercase()
@@ -93,12 +93,12 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
             ("parked", Some(p)) => format!("parked, \"{}\"", p.why),
             (s, _) => s.to_string(),
         };
-        let restore = q.git(&["rev-parse", "--short", "HEAD"]).stdout.trim().to_string();
+        let restore = q.branch.git(&["rev-parse", "--short", "HEAD"]).stdout.trim().to_string();
         let park_why = format!("waits for the maintainer, delete or keep? Topic delete-{}", hit.name);
         q.park(hit.lane, &hit.name, &park_why)?;
-        q.save(&format!("groom: {}: {} → topic delete-{}", chop(&hit.title), hit.state, hit.name));
-        let body = lines.topic(&hit.title, list, &hit.name, item.size.word(), item.kind.word(), &was, &now(), &restore);
-        write_whole(&path, &body)?;
+        q.branch.save(&format!("groom: {}: {} → topic delete-{}", chop(&hit.title), hit.state, hit.name));
+        let body = lines.topic(&hit.title, list, &hit.name, item.size.word(), item.kind.word(), &was, &Queue::now(), &restore);
+        Pairs::write_whole(&path, &body)?;
         Ok(())
     });
     done.map_or_else(|told| told, |(hit, ())| {
@@ -140,15 +140,15 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
     };
     let (was_state, was_why) = parse_was(field("Was: ").unwrap_or("queued"));
     let cut_why = field("Why: ").unwrap_or("");
-    if !q.ensure() {
+    if !q.branch.ensure() {
         return failed(1, "groom settle: the queue folder dev/queue is not there (see queue.log)".into());
     }
     std::env::remove_var("QUEUE_BY"); // the maintainer's pick, run by hand
     let res = with_lock(&q.tools.join("state/queue-folder.lock.d"), || -> Result<(), Error> {
-        if !q.root.join(rel_of("parked", lane, id)).exists() {
+        if !q.pairs.root.join(Pairs::rel_of("parked", lane, id)).exists() {
             return Err(Error::Refused(format!("{id} is not parked")));
         }
-        let at = now();
+        let at = Queue::now();
         match pick {
             "delete" => q.remove(lane, id, &format!("deleted on the maintainer's pick, topic delete-{id}"))?,
             "keep" => {
@@ -160,13 +160,13 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
             }
             _ => return Err(Error::Refused(format!("unknown pick '{pick}'"))),
         }
-        q.save(&format!("groom settle {id}: {pick}"));
+        q.branch.save(&format!("groom settle {id}: {pick}"));
         let settled = format!("State: settled ({at}; {pick}). Opened: {opened}.");
         let updated: String = text
             .lines()
             .map(|l| if l.starts_with("State: ") { format!("{settled}\n") } else { format!("{l}\n") })
             .collect();
-        write_whole(&path, &updated)?;
+        Pairs::write_whole(&path, &updated)?;
         Ok(())
     });
     match res.and_then(|r| r) {

@@ -34,4 +34,9 @@ impl SessionEnd {
             limit_again: text(&json["limitWait"]["again"]),
         }
     }
+
+    /// Whether the usage limit, the network, the login or the API credit cut the session off
+    pub fn cut_off(&self) -> bool {
+        self.limited || self.offline || self.login || self.credit
+    }
 }

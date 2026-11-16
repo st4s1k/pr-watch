@@ -150,7 +150,7 @@ impl LoopSessions<'_> {
     /// (it starts the lane's other builders too)
     pub(crate) fn start_one(&self, command: &str) -> Told {
         let w = self.w;
-        let Some((_, name, said)) = STARTS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
+        let Some((_, name, said)) = STARTS.iter().find(|s| s.0 == command) else { return Told::failed(2, format!("usage: prw-dev run {command}")) };
         self.start_lane(name, "");
         // a Start press says "started:", never "start:": the readers take every " start: " line for an item's build start
         w.say(&format!("{}started: {said}, {}", Self::tag_of_tmux(name), w.who()));
@@ -167,7 +167,7 @@ impl LoopSessions<'_> {
     /// stop-<runner>: that runner stops after the item it runs now; one a restart waits for loses its mark, so it stays stopped too
     pub(crate) fn stop_after(&self, command: &str) -> Told {
         let w = self.w;
-        let Some((_, name, said)) = STOPS.iter().find(|s| s.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
+        let Some((_, name, said)) = STOPS.iter().find(|s| s.0 == command) else { return Told::failed(2, format!("usage: prw-dev run {command}")) };
         Holds::set(&w.dir(), Kind::Stopped, Self::key_of(name), &json!({"at": w.stamp(), "why": ""}));
         w.remove(&format!("{MARK}{name}"));
         for mark in w.named(&format!("{MARK}{name}-")) {
@@ -195,7 +195,7 @@ impl LoopSessions<'_> {
     /// stop-tests, stop-errors, unwatch: that loop ends now (start starts it), marked off so the watchdog leaves it
     pub(crate) fn turn_off(&self, command: &str) -> Told {
         let w = self.w;
-        let Some((_, name, what)) = OFFS.iter().find(|o| o.0 == command) else { return crate::cmds::told::failed(2, format!("usage: prw-dev run {command}")) };
+        let Some((_, name, what)) = OFFS.iter().find(|o| o.0 == command) else { return Told::failed(2, format!("usage: prw-dev run {command}")) };
         Holds::set_wait(&w.dir(), Self::key_of(name), OFF_WHY);
         w.tmux.kill(name);
         if *name == WATCHDOG {

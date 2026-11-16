@@ -151,7 +151,7 @@ impl BuildWorld for Real {
 
     fn turn(&mut self, item: &str) {
         let words = ["turn".to_string(), self.ship.q.pairs.root.join(self.folder()).display().to_string(), self.list().to_lowercase(), item.to_string()];
-        let (_, _, errors) = QueueBy::as_runner(|| groom::run_on(&self.ship.q, &words));
+        let errors = QueueBy::as_runner(|| groom::run_on(&self.ship.q, &words)).err;
         if !errors.trim().is_empty() {
             files::say(&self.ship.q.tools, errors.trim_end());
         }

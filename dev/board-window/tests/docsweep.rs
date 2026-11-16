@@ -4,6 +4,7 @@
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::docsweep::sweep::{docs_day, start, sweep_prompt, Releases, SweepWorld, DOCS_SWEEP};
+use prw_dev::cmds::told::Told;
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
 use prw_dev::control::Tmux;
 use prw_dev::reader::jobclock;
@@ -60,7 +61,7 @@ fn sweeping(name: &str) -> World {
 /// `docsweep <args>`, which must end well: what it printed
 fn sweep(w: &World, args: &[&str]) -> String {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    let (code, out, err) = docsweep::run_on(&w.q, &args);
+    let Told { code, out, err } = docsweep::run_on(&w.q, &args);
     assert_eq!(code, 0, "{args:?}: {out}{err}");
     out.trim().to_string()
 }
@@ -242,7 +243,7 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
     drift(&w, "README.md", "Check", "Check now");
     assert_eq!(sweep(&w, &["queue"]), format!("2 queued: {CARDS_PAGE}, README.md"));
     assert_eq!(only(&w, "app").matches("The picture docs/using/dashboard.png").count(), 1);
-    let (code, _, err) = docsweep::run_on(&w.q, &["drift".to_string(), "README.md".to_string()]);
+    let Told { code, err, .. } = docsweep::run_on(&w.q, &["drift".to_string(), "README.md".to_string()]);
     assert!(code == 1 && err.starts_with("usage: prw-dev run docsweep begin | drift "), "{code} {err}");
 }
 

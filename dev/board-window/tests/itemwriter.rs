@@ -1,5 +1,6 @@
 // `prw-dev item` (cmds/itemwriter.rs): the call refused with no yes, M with no size, the settings asked for the lane and size, the session
 // started in its own tmux session, and no file under queue/ written by it. A fake tmux and a temp folder: nothing real runs.
+use prw_dev::cmds::told::Told;
 use prw_dev::cmds::itemwriter::{id_of, item_on, parse, settings_call, PREFIX};
 use prw_dev::control::Tmux;
 use std::cell::RefCell;
@@ -64,7 +65,7 @@ fn the_settings_are_asked_for_the_lane_and_size_at_the_plan_stage() {
 fn the_session_starts_in_its_own_tmux_session_and_its_answer_is_printed_and_queue_is_untouched() {
     let tools = folder("run");
     let fake = Fake { started: RefCell::new(vec![]), tools: tools.clone() };
-    let (code, out, _) = item_on(&tools, &fake, &args(&["app", "--confirmed", "yes", "Fix", "it"]), Duration::from_millis(1));
+    let Told { code, out, .. } = item_on(&tools, &fake, &args(&["app", "--confirmed", "yes", "Fix", "it"]), Duration::from_millis(1));
     assert_eq!((code, out.as_str()), (0, "READY fix-it app 3rd\n"));
     let started = fake.started.borrow();
     assert_eq!(started[0].0, format!("{PREFIX}{}", id_of("Fix it")));

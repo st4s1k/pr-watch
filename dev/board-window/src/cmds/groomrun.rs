@@ -9,7 +9,7 @@
 // old code and one on the new keep out of each other), state/.groomed (when the last groom began), the record (groom.rs) and a Claude
 // session in the clone.
 use super::files::{age_of, alive};
-use super::told::{printed, survived};
+use super::survived::Survived;
 use super::{groom, groomcheck};
 use crate::program::PROGRAM;
 use crate::devchat::NAME as DEV;
@@ -346,7 +346,7 @@ impl Real {
 
     /// One of the record's verbs for this scope (groom.rs): what it printed, "" when it broke
     fn record(&self, verb: &str) -> String {
-        survived(|| printed(groom::run_on(&self.session.ship.q, &[verb.to_string(), self.scope.clone()]))).unwrap_or_default()
+        Survived::of(|| groom::run_on(&self.session.ship.q, &[verb.to_string(), self.scope.clone()]).printed()).unwrap_or_default()
     }
 }
 
@@ -418,12 +418,12 @@ impl GroomWorld for Real {
     /// The check not answering "clean" (a refusal, a queue it cannot read, a check that broke): the model runs, as before
     fn clean(&mut self, titles: &[String]) -> bool {
         let asked: Vec<String> = ["add".to_string()].into_iter().chain(titles.iter().cloned()).collect();
-        survived(|| groomcheck::run(&self.tools_dir(), &asked)).is_some_and(|said| said.is_ok_and(|said| said.trim() == "clean"))
+        Survived::of(|| groomcheck::run(&self.tools_dir(), &asked)).is_some_and(|said| said.is_ok_and(|said| said.trim() == "clean"))
     }
 
     /// Nothing due prints nothing
     fn sweep_task(&mut self) -> Option<String> {
-        let said = survived(|| groomcheck::run(&self.tools_dir(), &["sweep".to_string()]))?.ok()?;
+        let said = Survived::of(|| groomcheck::run(&self.tools_dir(), &["sweep".to_string()]))?.ok()?;
         let task: Value = serde_json::from_str(&said).ok()?;
         task["prompt"].as_str().map(String::from)
     }

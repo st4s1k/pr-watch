@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### An install or update takes out links to session-only skills
+
+- **Fixed** Sessions PR Watch starts load their skill again. An install or an update takes out a link in
+  `~/.claude/skills` to `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix`, `prw-pr-implement` or `prw-session-watch`.
+  It also takes out a plugin link that is not one of them. Such a link made Claude Code skip the plugin's skill.
+
 ### With Auto-fix on, the fix session starts at once
 - **Changed** With Auto-fix on and no session of yours on the ticket, the fix session now starts at the check
   that finds the work. It no longer waits 10 minutes. The card no longer says "fix session starts at <time>".

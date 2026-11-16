@@ -1,7 +1,7 @@
 // What the gate does this week, as the chart's numbers need it: it was devboard/hooks/gate.ts (keepLine, ownLine and what
 // they use, the resume line and the calendar), on the typed Usage (reader/usage.rs). The gate is "on" wherever the builds have
 // a line of their own, so there is no gateOf here.
-use crate::clock::{self, iso};
+use crate::clock::Clock;
 use crate::curve::{builds_y, free_x, shape_of, Shape, DAY_END, WEEK_MS};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
@@ -36,7 +36,7 @@ pub struct Pace {
 /// The pace line; none when not read
 pub fn pace_ms(u: &Usage, tz: &TimeZone) -> Option<Pace> {
     let line = u.pace_line.as_ref()?;
-    let (from, to, now) = (iso(&line.from, tz)?, iso(&line.to, tz)?, iso(&line.now, tz)?);
+    let (from, to, now) = (Clock::iso(&line.from, tz)?, Clock::iso(&line.to, tz)?, Clock::iso(&line.now, tz)?);
     (to > from).then_some(Pace { from, to, now })
 }
 
@@ -54,7 +54,7 @@ fn week_x(pace: &Option<Pace>, ms: i64) -> Option<f64> {
 
 /// A piece's start (an ISO time of the pieces file), x in % of the week's time
 pub fn piece_x(u: &Usage, at: &str, tz: &TimeZone) -> Option<f64> {
-    week_x(&pace_ms(u, tz), iso(at, tz)?)
+    week_x(&pace_ms(u, tz), Clock::iso(at, tz)?)
 }
 
 /// The builds' own curve (auto's): its numbers, where it starts and where the builds are free (none: never)
@@ -90,7 +90,7 @@ impl OwnLine {
 
 /// The 36 h after a day's start fall in the next day, 23 to 25 h on: the next day's start
 fn next_day(start: i64, reset: i64, tz: &TimeZone) -> Option<i64> {
-    clock::day_start(start + 36 * 3600 * 1000, reset, tz)
+    Clock::day_start(start + 36 * 3600 * 1000, reset, tz)
 }
 
 /// The builds' line: the budget's, from [the week's start, 0] up to the budget at the reset; auto's curve; the
@@ -124,11 +124,11 @@ pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
     let reset = pace.as_ref()?.to;
     if mode == Mode::AutoDaily {
         if let Some(piece) = u.pieces.last() {
-            if let Some(x0) = iso(&piece.at, tz).and_then(|at| week_x(&pace, at).map(|x| (x, at))) {
+            if let Some(x0) = Clock::iso(&piece.at, tz).and_then(|at| week_x(&pace, at).map(|x| (x, at))) {
                 let (x0, at) = x0;
                 let end = week_x(
                     &pace,
-                    next_day(clock::day_start(at, reset, tz)?, reset, tz)?,
+                    next_day(Clock::day_start(at, reset, tz)?, reset, tz)?,
                 )?;
                 let slope = piece.per_day * 7.0 / 100.0;
                 return Some(line(x0, piece.y0, slope, Some(end)));
@@ -139,7 +139,7 @@ pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
     if !mode.day_line() {
         return None;
     }
-    let start = clock::day_start(pace.as_ref()?.now, reset, tz)?;
+    let start = Clock::day_start(pace.as_ref()?.now, reset, tz)?;
     let (y0, per_day) = (u.rate_from()?, per_day?);
     // (their use at that start is the read's, up to a minute old: a minute's slip once a day)
     Some(line(

@@ -5,7 +5,7 @@
 use super::logs::Row;
 use super::series::is_runner;
 use super::HOUR;
-use crate::clock;
+use crate::clock::Clock;
 use crate::curve::DAY_END;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -26,7 +26,7 @@ pub struct Workday {
 
 /// The date of a moment on this Mac as a day number (days since 1970-01-01)
 fn local_day(ms: i64, tz: &TimeZone) -> i64 {
-    let date: Date = clock::date_of(ms, tz).unwrap_or(Date::constant(1970, 1, 1));
+    let date: Date = Clock::date_of(ms, tz).unwrap_or(Date::constant(1970, 1, 1));
     date.at(0, 0, 0, 0).to_zoned(TimeZone::UTC).map_or(0, |z| z.timestamp().as_second().div_euclid(86400))
 }
 
@@ -78,7 +78,7 @@ pub fn end_hour(rows: &[Row], root: &str, ids: &HashSet<String>, now: i64, tz: &
         for r in mine {
             spent += r.units;
             if spent >= DONE * total {
-                let midnight = clock::date_of(r.at, tz).and_then(|d| clock::at(d, 0, 0, tz)).unwrap_or(r.at);
+                let midnight = Clock::date_of(r.at, tz).and_then(|d| Clock::at(d, 0, 0, tz)).unwrap_or(r.at);
                 ends.push((r.at - midnight) as f64 / HOUR as f64);
                 break;
             }

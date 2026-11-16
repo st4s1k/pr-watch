@@ -11,7 +11,7 @@
 // Builds is the build lock the old board said in its top line, one of its losses back (the maintainer, 2026-10-31,
 // "Build as drawn"): only one Mac's runners build at a time. Another Mac building is normal, so that row is plain and
 // not counted. The lock is read in Rust (reader/originlock.rs).
-use crate::clock;
+use crate::clock::Clock;
 use crate::Error;
 use crate::icons::Icon;
 use crate::read::{build_lock, holds, runner as runner_of, stuck, watchdog as watchdog_of};
@@ -122,7 +122,7 @@ fn read_check(b: &Board) -> Check {
 /// When a Mac took the lock, as pr-watch says a time (14:41, yesterday 14:41, Sat 14:41, 26 Sept 14:41); none when the file's
 /// time is no time
 fn since(iso: &str, now: &Zoned) -> Option<String> {
-    let at = Timestamp::from_millisecond(clock::iso(iso, now.time_zone())?).ok()?;
+    let at = Timestamp::from_millisecond(Clock::iso(iso, now.time_zone())?).ok()?;
     Some(when::said(at, now))
 }
 

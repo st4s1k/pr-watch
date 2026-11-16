@@ -79,7 +79,7 @@ impl World {
 
     /// A moment from ISO words (this Mac's time when they name no zone), in ms
     pub fn moment(&self, text: &str) -> Option<i64> {
-        crate::clock::iso(text, &self.tz)
+        crate::clock::Clock::iso(text, &self.tz)
     }
 
     /// A file written whole: its own temp file, then a rename (the node run and this one may write at once)

@@ -7,7 +7,7 @@ use crate::cards::{part, section, Head};
 use crate::confirm::{self, Ask};
 use crate::controls::{action, dot, pick_way, quiet, quiet_why, Kind};
 use crate::icons::Icon;
-use crate::gatewords;
+use crate::gatewords::GateWords;
 use crate::nosession;
 use crate::rowstate;
 use crate::parts::callout;
@@ -135,7 +135,7 @@ type NowRow<'a> = (&'a str, &'a str, (String, Tone, Option<String>), Share, bool
 /// Why a runner that waits has nothing to build (its lane's words), then the usage gate's line
 fn idle_hover(r: &Value, lane: &str) -> String {
     let u = usage_of(r);
-    let gate = gatewords::now_line(u.gate.mode, &u, &TimeZone::system()).into_iter().map(|(w, _)| w).collect::<Vec<_>>().join(" ");
+    let gate = GateWords::now_line(u.gate.mode, &u, &TimeZone::system()).into_iter().map(|(w, _)| w).collect::<Vec<_>>().join(" ");
     let why = crate::read::lanes(r).iter().find(|l| l.key == lane).and_then(crate::lanehead::idle_words);
     why.into_iter().chain([gate]).collect::<Vec<_>>().join("\n")
 }

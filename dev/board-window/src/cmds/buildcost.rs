@@ -6,7 +6,7 @@
 //
 //     prw-dev run buildcost 20261007-0148    the build sessions whose answer file starts at or after that stamp
 use super::usage::logs::{logs_under, replies};
-use crate::clock::iso;
+use crate::clock::Clock;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 use std::fs;
@@ -71,7 +71,7 @@ pub fn lines(tools: &Path, project: &Path, since: &str) -> Vec<String> {
         let mut times: Vec<&String> = main_rows.iter().chain(&sub_rows).map(|r| &r.0).collect();
         times.sort();
         let tz = TimeZone::system();
-        let at = |t: Option<&&String>| t.and_then(|t| iso(t, &tz)).unwrap_or(0);
+        let at = |t: Option<&&String>| t.and_then(|t| Clock::iso(t, &tz)).unwrap_or(0);
         let minutes = ((at(times.last()) - at(times.first())) as f64 / 60000.0).round_ties_even();
         let answer = fs::read_to_string(&base).map_or("(running)".to_string(), |t| t.trim().lines().last().unwrap_or("(no answer)").to_string());
         let title = if answer.starts_with("READY") { cut(&answer.split(' ').skip(2).collect::<Vec<_>>().join(" "), 60) } else { cut(&answer, 60) };

@@ -190,13 +190,13 @@ mod tests {
 
     /// The day piece of Tue 2026-11-10 07:00, from `y0` at 5 % a day
     fn tuesday_piece(tz: &TimeZone, y0: f64) -> Piece {
-        piece(crate::clock::iso("2026-11-10T07:00:00", tz).unwrap(), None, y0, 5.0 / 86400.0, 10.0)
+        piece(crate::clock::Clock::iso("2026-11-10T07:00:00", tz).unwrap(), None, y0, 5.0 / 86400.0, 10.0)
     }
 
     #[test]
     fn a_piece_made_at_midnight_does_not_hide_the_next_morning() {
         let tz = berlin();
-        let at = |t: &str| crate::clock::iso(t, &tz).unwrap();
+        let at = |t: &str| crate::clock::Clock::iso(t, &tz).unwrap();
         let (reset, g) = (at("2026-07-20T07:00:00"), Gate::default());
         let morning = piece(at("2026-07-14T07:00:00"), None, 5.0, 0.0001, 1.0);
         let night = piece(at("2026-07-15T00:05:00"), Some(0), 6.0, 0.0001, 2.0);
@@ -212,7 +212,7 @@ mod tests {
     #[test]
     fn a_first_piece_mid_day_starts_at_the_look_from_the_builds_use_then() {
         let tz = berlin();
-        let at = |t: &str| crate::clock::iso(t, &tz).unwrap();
+        let at = |t: &str| crate::clock::Clock::iso(t, &tz).unwrap();
         let (reset, now, g) = (at("2026-11-16T07:00:00"), at("2026-11-09T10:14:00"), Gate::default());
         let walk: Walk = vec![(at("2026-11-09T07:30:00"), 0.6), (at("2026-11-09T09:00:00"), 1.3)];
         let work = Workday { day: 12.0, weekend: 6.0, end: 18.0 };
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn an_overrun_starts_the_line_at_the_builds_use() {
         let tz = berlin();
-        let at = |t: &str| crate::clock::iso(t, &tz).unwrap();
+        let at = |t: &str| crate::clock::Clock::iso(t, &tz).unwrap();
         let (reset, now, g) = (at("2026-11-16T07:00:00"), at("2026-11-10T13:01:00"), Gate::default());
         let saved = vec![tuesday_piece(&tz, 1.3 - 5.0 * 361.0 / 1440.0)]; // the line is 1.3 % at 13:01
         let (walk, week): (Walk, Walk) = (vec![(now, 3.2)], vec![(now, 27.6)]);
@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn ten_looks_while_a_build_spends_leave_one_overrun_piece() {
         let tz = berlin();
-        let at = |t: &str| crate::clock::iso(t, &tz).unwrap();
+        let at = |t: &str| crate::clock::Clock::iso(t, &tz).unwrap();
         let (reset, start, g) = (at("2026-11-16T07:00:00"), at("2026-11-10T13:01:00"), Gate::default());
         let mut made = vec![tuesday_piece(&tz, 1.3 - 5.0 * 361.0 / 1440.0)];
         for i in 0..10 {
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn a_pace_piece_comes_once_an_hour_and_eases_to_the_target() {
         let tz = berlin();
-        let at = |t: &str| crate::clock::iso(t, &tz).unwrap();
+        let at = |t: &str| crate::clock::Clock::iso(t, &tz).unwrap();
         let (reset, g) = (at("2026-11-16T07:00:00"), Gate::default());
         let saved = vec![tuesday_piece(&tz, 0.0)];
         let (half, hour) = (at("2026-11-10T07:30:00"), at("2026-11-10T08:00:00"));

@@ -3,7 +3,7 @@
 // Moments are ms, a span of seconds is a float (usage.ts counts µs). The pause line itself is crate::curve's.
 use super::workday::Workday;
 use super::HOUR;
-use crate::clock;
+use crate::clock::Clock;
 use crate::curve::{free_ms, softmax, DAY_END};
 use crate::reader::gaterule::{Gate, Mode};
 use jiff::tz::TimeZone;
@@ -68,16 +68,16 @@ pub fn kept(g: &Gate, mode: Mode, now: i64, reset: i64, work: Option<Workday>, t
         Mode::Auto => 0.0,
         Mode::AutoDaily => {
             let (day, weekend) = work.map_or((g.keep_day, g.keep_day), |k| (k.day, k.weekend));
-            clock::kept_left(now, reset, end, day, Some(weekend), tz).unwrap_or(0.0)
+            Clock::kept_left(now, reset, end, day, Some(weekend), tz).unwrap_or(0.0)
         }
-        Mode::Workdays => clock::kept_left(now, reset, end, g.keep_day, None, tz).unwrap_or(0.0),
+        Mode::Workdays => Clock::kept_left(now, reset, end, g.keep_day, None, tz).unwrap_or(0.0),
         _ => g.keep,
     }
 }
 
 /// Where a day starts: the latest moment up to `at` at the reset's hour and minute
 pub fn day_start(at: i64, reset: i64, tz: &TimeZone) -> i64 {
-    clock::day_start(at, reset, tz).unwrap_or(at)
+    Clock::day_start(at, reset, tz).unwrap_or(at)
 }
 
 /// The next day's start after the day that starts at `day`: 23 to 25 h on

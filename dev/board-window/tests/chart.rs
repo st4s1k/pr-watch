@@ -2,7 +2,7 @@
 // budget.ts, dayview.ts): nine saved reads, within a billionth. A golden test on fixtures/agree.json, which stays as the
 // terminal board's model made it (the TypeScript and fixtures/agree.mjs that made it are gone, the read in Rust, part 12): each
 // case is the typed usage of fixtures/usage.json with the case's gate settings set.
-use prw_dev::chart::fill_in;
+use prw_dev::chart::Chart;
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::usage::Usage;
 use jiff::tz::TimeZone;
@@ -59,7 +59,7 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
             }
         }
         read["usage"] = json!(usage);
-        fill_in(&mut read, &tz);
+        Chart::fill_in(&mut read, &tz);
         let mut chart = read["usage"]["chart"].clone();
         // Made after the terminal board's model, so not in its saved reads; tests/usagecalendar.rs and chartlimits.rs check them
         for day in chart["days"].as_array_mut().into_iter().flatten() {

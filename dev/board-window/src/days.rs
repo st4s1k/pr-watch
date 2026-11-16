@@ -5,12 +5,12 @@
 // maintainer, 2026-10-21, frames 9-11: "all looks good") up to the day's use, or the highest point of today's zig-zag,
 // room and ring. Only what the window reads is made. x in % of the week's time, y in % of the week used.
 use crate::budget::{budget_plan, Plan};
-use crate::clock::iso;
+use crate::clock::Clock;
 use crate::curve::{cal_at, HOUR, WEEK_MS};
 use crate::daywho::{allowed_day, day_who};
 use crate::gate::At;
 use crate::keepsteps::{keep_steps, steps_in};
-use crate::limits::{limits, ring};
+use crate::limits::Limits;
 use crate::paths::{cut_at, height_at, in_day, up_to};
 use crate::read::points;
 use crate::reader::series::WeekSeries;
@@ -171,7 +171,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let spend = here.map_or(0.0, |r| {
         r["running"].as_f64().unwrap_or(0.0) + r["cost"].as_f64().unwrap_or(0.0)
     });
-    let ring = here.and_then(|r| ring(r, w.start, now[1])).filter(|g| g[0] <= to);
+    let ring = here.and_then(|r| Limits::ring(r, w.start, now[1])).filter(|g| g[0] <= to);
     let base = height_at(&w.pts, from);
     let down = lower(base);
     let used_down: Vec<At> = used.iter().map(&down).collect();
@@ -181,7 +181,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         ring.as_ref().map(&down),
     );
     let low = used_down.iter().map(|p| p[1]).fold(0.0, f64::min); // the lowest height of the day, from its start
-    let floor = crate::dayscale::floor(base, low);
+    let floor = crate::dayscale::DayScale::floor(base, low);
     let top = used_down.last().map_or(0.0, |p| p[1]) + spend;
     let high = [1.0, top]
         .into_iter()
@@ -211,7 +211,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
 pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
     let Some(s) = u.series() else { return json!([]) };
     let pts = s.points.clone();
-    let (Some(start), Some(last), Some(first)) = (iso(&s.start, tz), pts.last(), pts.first()) else {
+    let (Some(start), Some(last), Some(first)) = (Clock::iso(&s.start, tz), pts.last(), pts.first()) else {
         return json!([]);
     };
     let (last, first) = (last[0], first[0]);
@@ -227,7 +227,7 @@ pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
         plan: budget_plan(u, room, tz),
         room,
         keep: keep_steps(u, tz),
-        limits: limits(u, room, tz),
+        limits: Limits::limits(u, room, tz),
         tz,
     };
     Value::Array(

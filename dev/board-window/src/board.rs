@@ -213,7 +213,7 @@ impl Board {
     pub fn reading(&mut self, reading: live::Reading) {
         match reading {
             Ok(mut read) => {
-                chart::fill(&mut read);
+                chart::Chart::fill(&mut read);
                 self.holds.over(&mut read);
                 self.read = Arc::new(read);
                 self.topics = None;

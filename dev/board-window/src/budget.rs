@@ -3,13 +3,13 @@
 // you and PR Watch at this week's pace, the builds along their line (flat while they wait, then on it; under it, at their
 // usual pace up to it; in the week's last 12 h at their usual pace); where it reaches 100 % the week runs out. Same
 // float order as the TypeScript had it, so the numbers agree (tests/chart.rs).
-use crate::clock::iso;
+use crate::clock::Clock;
 use crate::curve::{first_x, HOUR, WEEK_MS};
 use crate::gate::{builds_of, own_line, pace_ms, piece_x, At, OwnLine, FREE_MS};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 const ON: f64 = 1e-6; // this near their line, in % of the week, is on it
 const STEP: f64 = 0.5; // x, in % of the week's time, between the points of a curve drawn
@@ -27,6 +27,14 @@ pub struct Plan {
     pub share: Option<f64>, // their line there; none when only the week's last 12 h let them
     pub free: bool,       // they go on only as the week's last 12 h start
     pub others: f64,      // you and PR Watch together, % of the week a day, at this week's pace
+}
+
+impl Plan {
+    /// The plan as the read's usage.chart.plan
+    pub fn json(&self) -> Value {
+        json!({ "line": self.line, "dot": self.dot, "path": self.path, "out": self.out, "waits": self.waits, "back": self.back,
+            "at": self.at, "share": self.share, "free": self.free, "others": self.others })
+    }
 }
 
 /// The middle one, or the mean of the middle two; none with none
@@ -221,7 +229,7 @@ pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
             path.push([x, y1]);
         }
     }
-    let start = iso(&s.start, tz);
+    let start = Clock::iso(&s.start, tz);
     let next = if waits && start.is_some() {
         next_on(u, room, tz)
     } else {

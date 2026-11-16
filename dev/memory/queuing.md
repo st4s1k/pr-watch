@@ -28,6 +28,7 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 
 - Grep the queue folders (`dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`) by the item's words. After `queue-add`, run `dev/board-window/target/release/prw-dev run overlap <id>`. An offer to queue names the item it folds into or says none covers it (2026-10-19, 10-22). Propose the general class of fix first.
 - If overlap says "names no file", the item gives no repo paths and the check sees nothing. Remove it and re-add it with the paths named. Do not edit the file by hand (2026-11-17 devboard fold item, edited by hand).
+- Grep the queue on the queue branch (`git fetch origin queue`, then `git grep <words> origin/queue`), by the item's words, not its file name. On 2026-11-17 I grepped file names under main's `dev/queue` and missed the item queued at 00:55, so I queued two duplicates.
 - Fold when an item is discussed, with every queued item it fits, no size cap (2026-11-08 "fold as soon as we discuss"). The groom is not the one to fold. Folds save check-lock time, not usage.
 - Read the lane's last lines in queue.log. An item READY or in test gets a follow-up item, never a re-add. Before moving an item aside, check no runner is building it (a paused build resumes) (2026-11-03).
 - Check the item against DECISIONS if it changes a flow (sessions, passes, retries, limits) (2026-11-03 hung re-reviews).

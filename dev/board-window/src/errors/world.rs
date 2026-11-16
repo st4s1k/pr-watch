@@ -16,7 +16,8 @@ use crate::loops::cmd as loops;
 use crate::reader::holds::pause_id;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, Opts};
-use crate::ship::world::{line_out, output_within, Real as Ship};
+use crate::ship::process::Process;
+use crate::ship::world::Real as Ship;
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -73,7 +74,7 @@ impl Real {
     }
 
     fn log(&self, line: &str) {
-        line_out(&self.ship.q.tools, TAG, line, self.ship.loud);
+        Ship::line_out(&self.ship.q.tools, TAG, line, self.ship.loud);
     }
 }
 
@@ -86,7 +87,7 @@ impl WatchWorld for Real {
     fn ctl(&mut self, args: &[String]) -> (i32, String) {
         let own = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
         let prw = if own.exists() { own } else { PathBuf::from("prw") };
-        match output_within(Command::new(prw).args(args), PRW_LIMIT) {
+        match Process::output_within(Command::new(prw).args(args), PRW_LIMIT) {
             Ok(Some(ran)) => ran.status.code().map_or((2, String::new()), |code| (code, String::from_utf8_lossy(&ran.stdout).to_string())),
             _ => (2, String::new()), // not installed, too slow
         }

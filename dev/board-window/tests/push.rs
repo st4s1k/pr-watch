@@ -9,9 +9,9 @@ mod queueworld;
 mod shipkit;
 use prw_dev::session::ends::no_reset;
 use prw_dev::session::End;
-use prw_dev::ship::push::{push_and_mark, push_and_note, push_only, push_wait};
+use prw_dev::ship::push::Push;
 use prw_dev::ship::world::Real;
-use prw_dev::ship::Lane;
+use prw_dev::ship::lane::Lane;
 use serde_json::{json, Value};
 use shipkit::{kit, Kit};
 use std::fs;
@@ -20,7 +20,7 @@ use std::fs;
 fn pushed(lane: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();
     change(&mut w);
-    assert_eq!(push_and_note(&mut w, lane, "item", None).as_deref(), Some("item"));
+    assert_eq!(Push::and_note(&mut w, lane, "item", None).as_deref(), Some("item"));
     w
 }
 
@@ -54,7 +54,7 @@ fn the_lane_decides_the_bump_and_no_push_cuts() {
 fn main_moved_replayed_and_that_sha_pushed() {
     let mut w = kit();
     w.ancestors = vec![false];
-    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
     assert_eq!(w.steps, ["fetch", "replay item", "push item'", "shipped item'"]);
     assert_eq!(w.said, ["  item replayed over main: item'", "  pushed item' to main"]);
 }
@@ -64,7 +64,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
     let mut w = kit();
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
-    assert_eq!(push_and_note(&mut w, "", "abcdef0123", None), None);
+    assert_eq!(Push::and_note(&mut w, "", "abcdef0123", None), None);
     assert_eq!(w.said.last().unwrap(), "  main moved under abcdef0: stopping (rebase by hand)");
     assert!(w.steps_of("push").is_empty() && w.steps_of("cut").is_empty() && w.steps_of("shipped").is_empty(), "{:?}", w.steps);
     assert_eq!(w.steps.last().unwrap(), "let go");
@@ -74,7 +74,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
 fn main_moves_again_and_again_stops_at_the_third_replay() {
     let mut w = kit();
     w.ancestors = vec![false; 4];
-    assert_eq!(push_only(&mut w, "item"), None);
+    assert_eq!(Push::only(&mut w, "item"), None);
     assert_eq!(w.steps, ["fetch", "replay item", "fetch", "replay item'", "fetch", "replay item''"]); // fetched again from the second
     assert_eq!(w.said.last().unwrap(), "  main moved under item''' again and again: stopping (rebase by hand)");
 }
@@ -83,11 +83,11 @@ fn main_moves_again_and_again_stops_at_the_third_replay() {
 fn a_failed_push_waits_1_2_4_8_then_10_min_said_first_and_every_6th() {
     let mut w = kit();
     w.pushes = vec![false; 7];
-    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item"));
+    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item"));
     assert_eq!(w.slept, [60, 120, 240, 480, 600, 600, 600]);
     let failed = |min: u32| format!("  push failed (GitHub not reachable?): trying again every {min} min");
     assert_eq!(w.said, [failed(1), failed(10), "  pushed item to main".to_string()]);
-    assert_eq!([1, 2, 3, 4, 5, 9].map(push_wait), [60, 120, 240, 480, 600, 600]);
+    assert_eq!([1, 2, 3, 4, 5, 9].map(Push::wait), [60, 120, 240, 480, 600, 600]);
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn main_moves_while_the_push_waits_replayed_again_then_pushed() {
     let mut w = kit();
     w.pushes = vec![false];
     w.ancestors = vec![true, false]; // main moved during the wait
-    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
     assert_eq!(w.steps, ["fetch", "push item", "fetch", "replay item", "push item'", "shipped item'"]);
     assert_eq!(w.said[1..], ["  item replayed over main: item'", "  pushed item' to main"]);
 }
@@ -112,7 +112,7 @@ fn moved(files: &[&str]) -> Kit {
 fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
     let mut w = moved(&["crates/prw/src/help.rs"]);
     w.cargos = vec![vec!["clippy".into()]];
-    assert_eq!(push_and_note(&mut w, "", "item", None), None);
+    assert_eq!(Push::and_note(&mut w, "", "item", None), None);
     assert_eq!(w.steps, ["hold", "fetch", "replay item", "cargo free item'", "let go"]);
     assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
 }
@@ -120,14 +120,14 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
 #[test]
 fn main_moved_with_rust_and_clippy_passes_pushed() {
     let mut w = moved(&["Cargo.lock"]);
-    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
     assert_eq!(w.steps, ["fetch", "replay item", "cargo free item'", "push item'", "shipped item'"]);
 }
 
 #[test]
 fn main_moved_with_only_docs_pushed_and_cargo_never_called() {
     let mut w = moved(&["docs/a.md", "dev/board-window/src/x.rs"]);
-    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
 }
 
@@ -135,7 +135,7 @@ fn main_moved_with_only_docs_pushed_and_cargo_never_called() {
 fn main_did_not_move_pushed_and_cargo_never_called() {
     let mut w = kit();
     w.changed = vec!["crates/prw/src/help.rs".into()];
-    assert_eq!(push_only(&mut w, "item").as_deref(), Some("item"));
+    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item"));
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
 }
 
@@ -143,8 +143,8 @@ fn main_did_not_move_pushed_and_cargo_never_called() {
 fn a_wrong_call_is_2() {
     let tools = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("push-wrong-{}", std::process::id()));
     let words = |n: usize| vec!["abc1234".to_string(); n];
-    assert_eq!(prw_dev::ship::push::main(&tools, &words(0)), 2); // one sha, no more
-    assert_eq!(prw_dev::ship::push::main(&tools, &words(2)), 2);
+    assert_eq!(prw_dev::ship::push::Push::main(&tools, &words(0)), 2); // one sha, no more
+    assert_eq!(prw_dev::ship::push::Push::main(&tools, &words(2)), 2);
     assert!(!tools.exists());
 }
 
@@ -168,7 +168,7 @@ fn a_real_push_over_a_moved_main() {
     w.work = tmp.join("work"); // never this Mac's work folders
     fs::create_dir_all(&w.work).unwrap();
 
-    assert!(push_and_mark(&mut w, "testfix", "tests", &sha));
+    assert!(Push::and_mark(&mut w, "testfix", "tests", &sha));
 
     let landed = queueworld::git(&origin, &["rev-parse", "main"]);
     assert_eq!(queueworld::git(&origin, &["log", "-1", "--format=%P %s", "main"]), format!("{moved} Fix the test")); // on top of the moved main

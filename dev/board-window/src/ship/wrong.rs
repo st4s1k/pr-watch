@@ -1,0 +1,88 @@
+// What a check found wrong, and the fix session's task for it.
+
+const NAMED: usize = 3; // the files a park names, at most
+
+/// What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and the log
+pub struct Wrong {
+    pub check: &'static str,
+    pub said: String,
+    pub todo: String,
+    pub still: String,
+    pub log: String,
+}
+
+impl Wrong {
+    /// The parse check's
+    pub fn not_parsing(sha: &str, bad: &[String], log: &str) -> Wrong {
+        Wrong {
+            check: "parse",
+            said: format!("Scripts of commit {sha} do not parse (log: {log})."),
+            todo: "fix the syntax there and amend the commit there; run no tests (the tests job tests each release)".to_string(),
+            still: format!("it still does not parse after a fix session ({}; log {log})", Self::first(bad)),
+            log: log.to_string(),
+        }
+    }
+
+    /// The cargo check's: a commit under crates/ that cargo fmt, clippy, nextest or the doctests refuses
+    pub fn cargo_failing(sha: &str, bad: &[String], log: &str) -> Wrong {
+        let bad = bad.join(" ");
+        Wrong {
+            check: "cargo",
+            said: format!("Cargo fails on commit {sha} ({bad}; log: {log})."),
+            todo: "fix the code or the test there and amend the commit there; at the root run `$HOME/.cargo/bin/cargo fmt --check`, \
+                   and `$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` there; of the tests only the failing ones by name \
+                   (`$HOME/.cargo/bin/cargo nextest run <name>`, a doctest `$HOME/.cargo/bin/cargo test --doc <name>`), never the whole suite: the check runs it again after you"
+                .to_string(),
+            still: format!("its cargo check still fails after a fix session ({bad}; log {log})"),
+            log: log.to_string(),
+        }
+    }
+
+    /// The coverage check's: a bug commit that adds or changes a page test
+    pub fn page_tested(sha: &str, missing: &[String]) -> Wrong {
+        Wrong {
+            check: "pagetest",
+            said: format!("Commit {sha} adds or changes a page test ({}).", Self::first(missing)),
+            todo: format!(
+                "a bug or tools commit has no page test (WORK.md's Tests): take the browser:: tests out of these files, and move \
+                 any plain test that must stay into a file without browser::; amend the commit there: {}",
+                missing.join(" ")
+            ),
+            still: format!("it still adds or changes a page test after a fix session ({})", Self::first(missing)),
+            log: String::new(),
+        }
+    }
+
+    /// The coverage check's: a feature commit whose own tests leave code untested
+    pub fn uncovered(sha: &str, missing: &[String]) -> Wrong {
+        Wrong {
+            check: "covered",
+            said: format!("Commit {sha} is not fully covered by its own tests ({}{}).", Self::first(missing), if missing.len() > NAMED { " ..." } else { "" }),
+            todo: format!(
+                "a feature ships fully covered by its own tests: add Rust tests (crates/*/tests/ or dev/board-window/tests/) that \
+                 fail without the change, for these: {} (a dashboard/ui component is covered when a changed test \
+                 names it by its file name); amend the commit there; run only the tests you added or changed there (the tests job \
+                 tests each release)",
+                missing.join(" ")
+            ),
+            still: format!("its tests still leave code untested after a fix session ({})", Self::first(missing)),
+            log: String::new(),
+        }
+    }
+
+    /// The fix session's task; `fix` and `dev`: the folders as the session names them (../pr-watch-work/<name>; the session's
+    /// start puts the real work folder there)
+    pub fn fix_prompt(&self, fix: &str, dev: &str) -> String {
+        format!(
+            "{} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. \
+             The commit is checked out in {fix}: {}. Do not touch {dev}: the next item is being built in it, nor ../pr-watch-work/dev or \
+             ../pr-watch-work/bugs (the two runners build there). Never end your reply while something of yours runs. End with \
+             exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.",
+            self.said, self.todo
+        )
+    }
+
+    fn first(names: &[String]) -> String {
+        names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(" ")
+    }
+}

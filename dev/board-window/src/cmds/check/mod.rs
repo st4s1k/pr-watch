@@ -15,7 +15,7 @@ use window::WindowTests;
 use super::devsetup::Setup;
 use super::files::{age_of, names};
 use super::limited;
-use crate::ship::leftovers;
+use crate::ship::leftovers::Leftovers;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -206,8 +206,8 @@ impl Check {
 
     /// What a test part left in its temp folder, said and stopped: whether there was any
     fn left_behind(part: &str, tmp: &Path) -> bool {
-        let procs = leftovers::processes();
-        let left = leftovers::inside(&procs, &tmp.display().to_string(), std::process::id() as i32);
+        let procs = Leftovers::now();
+        let left = procs.inside(&tmp.display().to_string(), std::process::id() as i32);
         let commands: Vec<String> = left.iter().map(|p| p.command.clone()).collect();
         let with_inside = |name: String| {
             let inside = names(&tmp.join(&name));
@@ -288,8 +288,8 @@ impl RunFolder {
 
 impl Drop for RunFolder {
     fn drop(&mut self) {
-        let procs = leftovers::processes();
-        leftovers::inside(&procs, &self.0.display().to_string(), std::process::id() as i32).iter().for_each(|p| Self::kill(p.pid));
+        let procs = Leftovers::now();
+        procs.inside(&self.0.display().to_string(), std::process::id() as i32).iter().for_each(|p| Self::kill(p.pid));
         let _ = fs::remove_dir_all(&self.0);
     }
 }

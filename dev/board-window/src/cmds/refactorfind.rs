@@ -116,7 +116,7 @@ struct Real {
 impl Real {
     /// The worst lints: clippy's pedantic pass over the clone's workspace
     fn lints(&self) -> Vec<Measure> {
-        let mut clippy = Command::new(crate::ship::cargo::home().join("bin/cargo"));
+        let mut clippy = Command::new(crate::program::Program::cargo());
         clippy.args(["clippy", "--workspace", "--message-format=json", "--", "-W", "clippy::pedantic"]).current_dir(&self.w.q.branch.repo).stdin(Stdio::null());
         lints_of(&limited::run(&mut clippy, CLIPPY_LIMIT, &|| false, &mut |child| drop(child.kill())).log)
     }

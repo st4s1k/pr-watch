@@ -60,7 +60,7 @@ impl TargetSweep {
 
     /// cargo-sweep; none: said on stderr, which the runner's queue.log keeps
     fn sweeper() -> Option<PathBuf> {
-        let program = crate::ship::cargo::home().join("bin/cargo-sweep");
+        let program = crate::ship::cargo::Cargo::home().join("bin/cargo-sweep");
         let installed = program.is_file();
         if !installed {
             eprintln!("target-sweep: {NO_SWEEP}");

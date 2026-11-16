@@ -6,7 +6,7 @@
 use super::bugs::{failed_of, queue_flakes};
 use super::TestsWorld;
 use crate::loops::batch::ran_of;
-use crate::ship::cargo::nextest_failures;
+use crate::ship::cargo::Cargo;
 use crate::ship::macwait::MacWait;
 use crate::ship::short;
 
@@ -92,7 +92,7 @@ pub fn suite(w: &mut dyn TestsWorld, sha: &str) -> SuiteEnd {
     if z1 - z0 > MOST_SLEEP {
         return slept_through(w, &label, "run", &log);
     }
-    let failed = nextest_failures(&text);
+    let failed = Cargo::nextest_failures(&text);
     if failed.is_empty() {
         let line = build_error(&lines); // a build or doctest error, no test
         w.say(&format!("  {label}: {} (see {log})", &line["FAIL cargo: ".len()..]));
@@ -115,7 +115,7 @@ pub fn suite(w: &mut dyn TestsWorld, sha: &str) -> SuiteEnd {
     if w.slept() - z1 > MOST_SLEEP {
         return slept_through(w, &label, "rerun", &log);
     }
-    let still = nextest_failures(&lines.join("\n"));
+    let still = Cargo::nextest_failures(&lines.join("\n"));
     if still.is_empty() {
         // it could not run the tests: name and queue what the full run found, never "nothing named"
         let why: String = lines.iter().find(|l| l.contains("could not") || l.contains("error")).map_or("", String::as_str).chars().take(80).collect();

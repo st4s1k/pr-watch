@@ -9,7 +9,7 @@
 // stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop), the lock on origin (origin-lock take) and `health` (control/health.rs).
 // `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice), as do `park` and `release`
 // (ship/, the second slice) and `push`, the doctor's push (ship/push.rs, the third). `ship-docs` (shipdocs/, the fourth) runs here whole too, with its checks.
-// `ship` (ship/ship.rs, the fifth) too. One runner session (`session`) and the settings tool (`settings`) run here (session/, the sixth): node's loops start `session` and read its end.
+// `ship` (ship/shipping.rs, the fifth) too. One runner session (`session`) and the settings tool (`settings`) run here (session/, the sixth): node's loops start `session` and read its end.
 // `tools-land` (toolsland/, the eighth) runs here whole: the tools runner's check, landing, park and the clone's take of main.
 // `tools-loop` (loops/, the ninth) is the tools runner's loop itself, which calls that landing in its own process.
 // `gate-ask` (loops/gate.rs, the tenth) is a runner's ask at the usage gate: every loop calls it in its own process.
@@ -212,7 +212,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "vip" | "unvip" => told::press(crate::queue::vip::Vip::main(tools, args)),
         n if control::NAMES.contains(&n) => control::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
-        "park" => crate::ship::park::press(tools, rest),
+        "park" => crate::ship::park::Park::press(tools, rest),
         "errorwatch" => crate::errors::cmd::press(tools, rest), // the devboard's Clear: no node
         _ => return None,
     };
@@ -291,10 +291,10 @@ pub fn main(args: &[String]) -> i32 {
         "unpark" => return Unpark::main(&tools, &args[1..]),
         "vip" | "unvip" => return told::print(crate::queue::vip::Vip::main(&tools, args)), // 2 a wrong call, no such item, or no mark to take off
         "part-built" => return PartBuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
-        "park" => return crate::ship::park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
-        "release" => return crate::ship::release::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
-        "push" => return crate::ship::push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call
-        "ship" => return crate::ship::ship::main(&tools, &args[1..]), // 2 parked or a wrong call, 1 held back, not pushed or stopping
+        "park" => return crate::ship::park::Park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
+        "release" => return crate::ship::release::ReleaseCut::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
+        "push" => return crate::ship::push::Push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call
+        "ship" => return crate::ship::shipping::Shipping::main(&tools, &args[1..]), // 2 parked or a wrong call, 1 held back, not pushed or stopping
         "ship-docs" => return ShipDocs::main(&tools, &args[1..]), // 1 refused
         "session" => return crate::session::cmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
         "settings" => return crate::session::cmd::settings_main(&tools, &args[1..]),

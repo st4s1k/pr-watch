@@ -180,7 +180,7 @@ pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
 pub fn main(tools: &Path) -> i32 {
     let lane = std::env::var("LANE").unwrap_or_default();
     let mut ship = Ship::at(tools, "");
-    if ask_at(tools, crate::ship::state_of(&lane), &mut |line| ship.say(line)) { 0 } else { 1 }
+    if ask_at(tools, crate::ship::lane::Lane::state_of(&lane), &mut |line| ship.say(line)) { 0 } else { 1 }
 }
 
 #[cfg(test)]

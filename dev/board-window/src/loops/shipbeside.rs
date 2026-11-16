@@ -4,7 +4,7 @@
 // answer: said once, started again in 2 min; a wrong call is not started again; no program any more: "", the runner stops
 // and the watchdog's doctor settles the item.
 use crate::cmds::files;
-use crate::ship::shipworld::temp_dir;
+use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
 use std::fs;
 use std::path::PathBuf;
@@ -41,7 +41,7 @@ fn first_error(text: &str) -> String {
 /// `sha` shipped, `title` its item's title as its build started (a park finds the item by it); `past`: a VIP item, not held for
 /// Bugs (VIP=1). `say`: a queue.log line. The ship's answer, "" when it gave none and is not started again
 pub fn ship_beside(say: &dyn Fn(&str), sha: &str, title: &str, how: &How, past: bool) -> String {
-    let dir = temp_dir("ship");
+    let dir = Process::temp_dir("ship");
     let (end, errs) = (dir.join("answer"), dir.join("err"));
     let mut said = String::new();
     let answer = loop {

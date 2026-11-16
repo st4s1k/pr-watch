@@ -16,11 +16,12 @@ use crate::reader::items::{self, Item};
 use crate::reader::lanes::{room_at, GATE_NOTE};
 use crate::reader::queue::{known, text_in, At};
 use crate::reader::order::Order;
+use crate::reader::parts::Parts;
 use crate::reader::{parts, vipneeds, Kept};
 use crate::session::world::{Flags, Real as Waits};
 use crate::session::World as _;
-use crate::ship::state_of;
-use crate::ship::world::{more_parts, Real as Ship};
+use crate::ship::lane::Lane;
+use crate::ship::world::Real as Ship;
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
 use std::fs;
@@ -50,7 +51,7 @@ pub fn pick_of(ship: &Ship, item: &Item) -> Pick {
 
 /// `free` in the order the runner picks them, at the lane's saved turn
 pub fn ordered(ship: &Ship, kept: &mut Kept, free: &[Item]) -> Vec<Pick> {
-    let turn = Order::saved_turn(kept, &ship.q.tools.join("state"), &ship.lane.folder, state_of(&ship.lane.env));
+    let turn = Order::saved_turn(kept, &ship.q.tools.join("state"), &ship.lane.folder, Lane::state_of(&ship.lane.env));
     Order { items: free, turn, now: Timestamp::now() }.picks().into_iter().map(|at| pick_of(ship, &free[at])).collect()
 }
 
@@ -85,7 +86,7 @@ pub fn vip_item(ship: &Ship, skip: &dyn Fn(&str) -> bool) -> Option<Pick> {
 /// That item's build ended: its mark is gone, unless its text says more parts are to build
 pub fn vip_done(ship: &Ship, name: &str) {
     let (id, lane) = (name.strip_suffix(".json").unwrap_or(name), ship.lane.folder.as_str());
-    if !ship.words(lane, id).is_some_and(|text| more_parts(&text)) {
+    if !ship.words(lane, id).is_some_and(|text| Parts::more(&text)) {
         let _ = Vip(&ship.q).done(lane, id); // not written: the mark of an item gone is dropped at the next look
     }
 }
@@ -120,7 +121,7 @@ pub fn room_after(log: &[u8], asked: u64) -> String {
 /// The lane's "pause here" title from its own marks file only (state/lane-<lane>.json, kind pause-here); "" when none
 pub fn pause_mark(ship: &Ship) -> String {
     let state = ship.q.tools.join("state");
-    let file = state.join(LaneMark::file_name(&state, state_of(&ship.lane.env)));
+    let file = state.join(LaneMark::file_name(&state, Lane::state_of(&ship.lane.env)));
     let marks: Option<Value> = fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok());
     marks.as_ref().and_then(|marks| marks["pause-here"].as_str()).unwrap_or("").to_string()
 }
@@ -148,7 +149,7 @@ impl Pass {
 
     /// The lane's state name: the usage gate's, and its idle mark's (.queue-idle, .bugs-idle, .tools-idle)
     fn name(&self) -> &str {
-        state_of(&self.waits.ship.lane.env)
+        Lane::state_of(&self.waits.ship.lane.env)
     }
 
     pub fn say(&mut self, line: &str) {

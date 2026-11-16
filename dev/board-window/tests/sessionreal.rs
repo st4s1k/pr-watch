@@ -262,15 +262,15 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
 
 #[test]
 fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
-    use prw_dev::ship::leftovers::{end, ended_line, leftover, Proc};
+    use prw_dev::ship::leftovers::{Leftovers, Proc};
     // every process in the folder or run from it, a live parent or not; never this process
     let proc_of = |pid: i32, ppid: i32, command: &str, cwd: &str| Proc { pid, ppid, command: command.into(), cwd: cwd.into() };
     let procs = [proc_of(5, 1, "cargo test", "/w/rust/rust"), proc_of(6, 1, "/w/rust/target/debug/x", "/"), proc_of(7, 99, "cargo test", "/w/rust"), proc_of(8, 1, "prw", "/w/rust-other"), proc_of(9, 1, "x", "/w/rust")];
-    assert_eq!(leftover(&procs, "/w/rust", 9), [5, 6, 7]);
+    assert_eq!(Leftovers(Vec::from(procs)).leftover("/w/rust", 9), [5, 6, 7]);
     // the watchdog's net: no parent, under the work folder, not tmux
     let procs = [proc_of(5, 1, "/bin/zsh -c loop", "/w/work/testfix"), proc_of(6, 99, "zsh", "/w/work/testfix"), proc_of(7, 1, "tmux: server", "/w/work/x"), proc_of(8, 1, "zsh", "/w/dev")];
-    assert_eq!(prw_dev::ship::leftovers::orphans(&procs, "/w/work", 1), [5]);
-    assert_eq!([ended_line(3, "rust build session"), ended_line(0, "x")], ["  ended 3 leftover processes of the rust build session", ""]);
+    assert_eq!(Leftovers(Vec::from(procs)).orphans("/w/work", 1), [5]);
+    assert_eq!([Leftovers::ended_line(3, "rust build session"), Leftovers::ended_line(0, "x")], ["  ended 3 leftover processes of the rust build session", ""]);
 
     // for real: a child that leaves its own child behind, then exits; one in another folder with its parent alive stays
     let h = home("leftovers");
@@ -281,11 +281,11 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
     assert_eq!(String::from_utf8_lossy(&left.stdout), "ok\n");
     let mut stays = Command::new("sleep").arg("60").current_dir(&other).spawn().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(300));
-    assert_eq!(end(&h.repo, "rust build session", &h.tools), "  ended 2 leftover processes of the rust build session");
-    assert_eq!(end(&h.repo, "rust build session", &h.tools), "");
+    assert_eq!(Leftovers::end(&h.repo, "rust build session", &h.tools), "  ended 2 leftover processes of the rust build session");
+    assert_eq!(Leftovers::end(&h.repo, "rust build session", &h.tools), "");
     assert!(loops.wait().is_ok());
     assert!(stays.try_wait().unwrap().is_none());
-    assert_eq!(end(&h.tools, "tools session", &h.tools), ""); // never the live tools folder, where the runners themselves run
+    assert_eq!(Leftovers::end(&h.tools, "tools session", &h.tools), ""); // never the live tools folder, where the runners themselves run
     stays.kill().unwrap();
     let _ = stays.wait();
 }

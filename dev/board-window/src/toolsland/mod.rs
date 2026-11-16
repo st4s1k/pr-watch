@@ -19,9 +19,9 @@ pub mod versionclash;
 pub mod world;
 
 use crate::session::End;
-use crate::ship::push::push_wait;
+use crate::ship::push::Push;
 use crate::ship::short;
-use crate::ship::world::not_last_part;
+use crate::reader::parts::Parts;
 use regex::Regex;
 use std::sync::LazyLock;
 use versionclash::rebase_settled;
@@ -143,7 +143,7 @@ pub trait LandWorld {
     fn settle(&mut self, path: &str, text: &str) -> Option<Vec<String>>;
     /// The stopped rebase given up
     fn give_up(&mut self);
-    /// The worktree's clash with main settled by the short session the other lanes use (ship/rebase.rs's rebase_fix), its branch moved to the result; else the worktree stays on the branch and the last session's end says why
+    /// The worktree's clash with main settled by the short session the other lanes use (ship/rebase.rs's Rebase::fix), its branch moved to the result; else the worktree stays on the branch and the last session's end says why
     fn settle_clash(&mut self, branch: &str) -> Result<(), End>;
 }
 
@@ -225,7 +225,7 @@ pub fn verify(w: &mut dyn LandWorld, branch: &str, log: &str, passed: &str) -> R
                     let reason = if end.result.is_empty() {
                         "no result line"
                     } else if end.result.starts_with("READY") {
-                        "its result is not on main" // it said ready, rebase_fix found the commit not on main
+                        "its result is not on main" // it said ready, Rebase::fix found the commit not on main
                     } else {
                         said(&end.result)
                     };
@@ -272,7 +272,7 @@ pub fn push_tools(w: &mut dyn LandWorld) -> bool {
         if w.push() {
             break true;
         }
-        let wait = push_wait(tries);
+        let wait = Push::wait(tries);
         if tries == 1 || tries % 6 == 0 {
             w.say(&format!("  push failed (GitHub not reachable?): trying again every {} min", wait / 60));
         }
@@ -296,7 +296,7 @@ pub fn land_main(w: &mut dyn LandWorld) -> String {
 pub fn queue_after(w: &mut dyn LandWorld, item: &str, sha: &str) {
     let part = w.part_path(item);
     let replaced = !w.read(&part).is_empty();
-    if !replaced && not_last_part(&w.item_text(item)) {
+    if !replaced && Parts::not_last(&w.item_text(item)) {
         w.say(&format!("  \"{item}\" has parts left and its build wrote no part text: it stays queued")); // not the last part
         return w.drop_part(item);
     }

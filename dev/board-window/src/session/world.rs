@@ -22,9 +22,12 @@ use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
 use crate::reader::settings::JOBS;
 use crate::reader::when::When;
-use crate::ship::macwait::{self, Hold};
-use crate::ship::world::{output_within, Real as Ship};
-use crate::ship::{leftovers, Lane, World as Shipping};
+use crate::ship::macwait::{Hold, MacWait};
+use crate::ship::process::Process;
+use crate::ship::world::Real as Ship;
+use crate::ship::lane::Lane;
+use crate::ship::leftovers::Leftovers;
+use crate::ship::World as Shipping;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
@@ -255,13 +258,13 @@ impl World for Real {
     fn probe(&mut self) -> bool {
         let mut claude = Command::new(bin("claude"));
         claude.args(["-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", ""]);
-        let Ok(Some(ran)) = output_within(&mut claude, PROBE_LIMIT) else { return false };
+        let Ok(Some(ran)) = Process::output_within(&mut claude, PROBE_LIMIT) else { return false };
         let (out, err) = (String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
         ran.status.success() && !out.trim().is_empty() && !login_end(&out, &err)
     }
 
     fn mac_holds(&mut self, h: &mut Hold) -> bool {
-        macwait::holds(&mut self.ship, h, "  ")
+        MacWait::holds(&mut self.ship, h, "  ")
     }
 
     fn say(&mut self, line: &str) {
@@ -372,7 +375,7 @@ impl World for Real {
         let _ = live.wait();
         let _ = fs::remove_file(&pid);
         let lane = if self.ship.lane.env.is_empty() { "queue" } else { self.ship.lane.env.as_str() };
-        let left = leftovers::end(&self.dir, &format!("{lane} {label} session"), self.tools()); // what it started and left running
+        let left = Leftovers::end(&self.dir, &format!("{lane} {label} session"), self.tools()); // what it started and left running
         if !left.is_empty() {
             self.say(&left);
         }

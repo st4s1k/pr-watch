@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Every state says its limit, part 2: one function says a key is late
+
+- **Changed** Health's Late line and the check now agree about every card, and both count awake time. After the Mac sleeps, Health shows no Late line for the time asleep. A PR In review whose session still beats has no Late line.
+- **Changed** A session idle when the Mac went to sleep closes 30 awake minutes later, not at the wake. A starting session gets 10. The Sessions page shows that later close time.
+- **Changed** Nothing else changes for you. Finishing's 2 hours and a running pass's limit are read from their tables, and `Late::state` decides every late key.
+
 ### A pass that recorded nothing it checked cannot end
 - **Fixed** A review's lock now always shows the "What the review checked" fold. `prw review end-pass` refuses a pass that
   recorded no question and no limit, and posts nothing. It prints "record what this pass checked first: prw review

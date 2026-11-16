@@ -5220,8 +5220,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Finishing's 2 hours. A session's Starting and Idle count awake time too, since they call the table's `overdue`. The
   awake clock stays in the memory of `prw serve`, so a `prw health` typed in a terminal knows no sleep. Why: Health and
   the check could disagree about one key. After the Mac slept, Health counted the sleep and the check did not. The
-  maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-2]. Not built yet: part of the
-  queued app item `reread-at-limit` (topic workflow-duplications).
+  maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-2]. Built by part 2 of
+  `state-limits-watch` (topic workflow-duplications).
   Then (2026-11-12 11:39): Held is a wait with the reason "you set it aside", and it never reminds. The page says one
   word for it, Quiet. The button says "Move to Quiet" and the card says "Quiet by you". The state's id stays `held`. The
   7 Hold rows that no press can send go. Why: the only way into Held is Move to Quiet on a teammate's PR, and such a PR

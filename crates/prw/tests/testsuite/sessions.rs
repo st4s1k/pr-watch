@@ -372,6 +372,38 @@ mod sessions_end_and_flow {
     }
 
     #[test]
+    fn in_review_with_a_beating_session_is_not_late() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+        for (at, head) in [(T0, "h1"), ("2026-11-02T09:01:00Z", "h2")] {
+            let one = json!({"key": "orders#182", "mine": true, "head": head, "base": "main", "reviews": []});
+            let body = json!({"pictures": [one]}).to_string();
+            let sent = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
+            assert_eq!(sent.code, 0, "{}", sent.err);
+        }
+        let late = |now: &str| {
+            health(&s, now)["problems"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|one| one["rule"] == "late")
+        };
+        assert!(late("2026-11-02T09:30:00Z"), "no session beats");
+        // the session watch wrote a beat at 09:25
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let at = prw_core::clock::parse("2026-11-02T09:25:00Z").unwrap();
+        db.execute(
+            "INSERT INTO serve (name, value) VALUES ('note:ownerbeat:orders#182', ?1)",
+            [at.to_string()],
+        )
+        .unwrap();
+        assert!(
+            !late("2026-11-02T09:30:00Z"),
+            "the owner beat 5 minutes ago"
+        );
+    }
+
+    #[test]
     fn an_old_state_folder_is_named_in_errors_until_it_is_gone() {
         let s = Sandbox::new(PRW);
         let old = s.home().join("Library/Application Support/PR Watch/state");

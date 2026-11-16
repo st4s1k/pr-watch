@@ -1,0 +1,168 @@
+use prw_core::door::Call;
+use prw_core::store;
+use prw_core::table::{Limit, Owner, Registry};
+use prw_core::uncounted;
+
+use crate::engine::PASS;
+
+use super::*;
+
+const KEY: &str = "acme-orders#171";
+const BEGAN: i64 = 1_000_000;
+const MINUTE: i64 = 60;
+
+fn settings() -> Settings {
+    Settings::from(serde_json::json!({}))
+}
+
+/// A sandbox db, the PR table and the `PR` def of `state`; `scene` gets the connection to set the scene up.
+fn late_for(
+    name: &str,
+    state: Pr,
+    auto_fix: bool,
+    scene: impl FnOnce(&mut Connection),
+    minutes_in: i64,
+) -> Option<StateDef> {
+    let path = std::env::temp_dir().join(format!("prw-late-{}-{name}", std::process::id()));
+    let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let def = *reg.table(PR).unwrap().state(state.id()).unwrap();
+    scene(&mut conn);
+    let late = Late::of(&conn, auto_fix);
+    let found = late
+        .state(
+            PR,
+            KEY,
+            BEGAN,
+            def,
+            &settings(),
+            BEGAN + minutes_in * MINUTE,
+        )
+        .unwrap();
+    drop(std::fs::remove_dir_all(path));
+    found
+}
+
+fn beat(conn: &mut Connection, minutes: i64) {
+    keep::note_put(
+        conn,
+        OWNER_BEAT,
+        KEY,
+        &(BEGAN + minutes * MINUTE).to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_state_past_its_limit_is_late_and_one_inside_it_is_not() {
+    let none = |_: &mut Connection| {};
+    assert!(late_for("inside", Pr::BehindMain, false, none, 25).is_none());
+    let found = late_for("past", Pr::BehindMain, false, none, 26).unwrap();
+    assert_eq!(found.id, "behind_main");
+}
+
+#[test]
+fn in_review_with_a_beating_owner_is_not_late() {
+    let found = late_for("beats", Pr::InReview, false, |conn| beat(conn, 23), 25);
+    assert!(found.is_none(), "a beat 2 minutes ago");
+    let silent = late_for("silent", Pr::InReview, false, |conn| beat(conn, 14), 25);
+    assert!(silent.is_some(), "the last beat 11 minutes ago");
+}
+
+#[test]
+fn in_review_with_a_pass_coming_is_not_late() {
+    let coming = |conn: &mut Connection| {
+        let mut reg = Registry::default();
+        reg.add(prw_core::state::table_of::<prw_core::pass::Pass>());
+        let call = Call {
+            tbl: PASS,
+            key: KEY,
+            event: "queue",
+            by: "app",
+            version: None,
+            why: Some("queue"),
+            job_kind: None,
+        };
+        call.send(conn, &reg, BEGAN).unwrap();
+    };
+    assert!(late_for("coming", Pr::InReview, false, coming, 60).is_none());
+}
+
+#[test]
+fn fixing_that_waits_on_you_with_auto_fix_off_is_not_late() {
+    let found = late_for("fix-off", Pr::Fixing, false, |_| {}, 300);
+    assert!(
+        found.is_none(),
+        "it waits on you, and a reminder is its limit"
+    );
+}
+
+#[test]
+fn asleep_past_the_limit_is_not_late_then_late_once_awake_minutes_pass() {
+    uncounted::paused(true, BEGAN + MINUTE);
+    uncounted::paused(false, BEGAN + 21 * MINUTE);
+    let none = |_: &mut Connection| {};
+    assert!(
+        late_for("asleep", Pr::BehindMain, false, none, 30).is_none(),
+        "30 minutes with 20 asleep are 10 awake"
+    );
+    assert!(
+        late_for("awake", Pr::BehindMain, false, none, 46).is_some(),
+        "26 awake minutes pass the 25"
+    );
+}
+
+#[test]
+fn a_sleep_before_the_take_does_not_stretch_fixings_limit_twice() {
+    // Fixing from the start, asleep from minute 5 to 840, taken by the fix session at minute 841: 6 awake minutes
+    // waited. The limit is Fixing's own plus those 6, not plus 841.
+    uncounted::paused(true, BEGAN + 5 * MINUTE);
+    uncounted::paused(false, BEGAN + 840 * MINUTE);
+    let taken = |conn: &mut Connection| {
+        keep::put_switch(conn, KEY, crate::autofix::SWITCH, true).unwrap();
+        let at = (BEGAN + 841 * MINUTE).to_string();
+        keep::note_put(
+            conn,
+            crate::autofix::HELD_SINCE,
+            KEY,
+            &(BEGAN + 1).to_string(),
+        )
+        .unwrap();
+        keep::note_put(conn, crate::autofix::TAKEN, KEY, &at).unwrap();
+    };
+    let limit = 70;
+    assert!(late_for("take-in", Pr::Fixing, true, taken, 841 + limit).is_none());
+    assert!(
+        late_for("take-out", Pr::Fixing, true, taken, 841 + limit + 7).is_some(),
+        "6 awake minutes waited plus the limit have passed"
+    );
+}
+
+#[test]
+fn a_step_is_late_by_its_tables_overdue() {
+    let path = std::env::temp_dir().join(format!("prw-late-{}-step", std::process::id()));
+    let conn = store::open(&path.join("pr-watch.db")).unwrap();
+    let building = StateDef {
+        id: "build",
+        word: "Building",
+        owner: Owner::Session(prw_core::session::Kind::Build),
+        limit: Some(Limit::late(75)),
+        end: false,
+    };
+    let late = Late::of(&conn, false);
+    let at = |minutes: i64| {
+        late.state(
+            "step",
+            "API-1",
+            BEGAN,
+            building,
+            &settings(),
+            BEGAN + minutes * MINUTE,
+        )
+        .unwrap()
+    };
+    assert!(at(75).is_none());
+    assert_eq!(at(76).map(|state| state.id), Some("build"));
+    drop(std::fs::remove_dir_all(path));
+}

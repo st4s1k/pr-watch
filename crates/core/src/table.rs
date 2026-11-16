@@ -6,6 +6,7 @@ use rusqlite::Connection;
 use crate::check::{Place, Step};
 use crate::config::Settings;
 use crate::session::Kind;
+use crate::uncounted;
 use crate::TableError;
 
 /// An enum of states with `ALL`, its list, made from the same names: the list cannot miss a state.
@@ -250,10 +251,11 @@ impl StateDef {
         }
     }
 
-    /// True when the state, kept since `since`, has lasted past its minutes at `now`.
+    /// True when the state, kept since `since`, has lasted past its minutes at `now`. It counts awake time: the Mac
+    /// asleep or PR Watch paused is not waiting (`uncounted`), so no caller takes the sleep off first.
     pub fn overdue(&self, since: i64, now: i64, settings: &Settings) -> bool {
         self.minutes(settings)
-            .is_some_and(|minutes| now - since > i64::from(minutes) * 60)
+            .is_some_and(|minutes| uncounted::awake(since, now) > i64::from(minutes) * 60)
     }
 
     /// True when a person must act and PR Watch reminds them after a while.

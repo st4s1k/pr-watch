@@ -17,7 +17,7 @@ Dialogue, not yes. Debate first, then a quiz.
 **How:**
 - Debate one point at a time, my claim, the argument, the cost, then ask. Lead with disagreement and my pick. Offer the simpler version first. Challenge my own earlier picks.
 - Once the options are settled, every decision goes in one AskUserQuestion (2026-10-24, Pocock rounds 2026-11-03). My pick first, marked Recommended, with its reason in its own text. Each other option says what it costs. One quiz holds every decision that is unblocked now. A fact is mine to find, never a question.
-- Options say what the maintainer sees happen, never code words or a dig's letters (2026-11-05 "dont understand", 2026-11-09 "what A B C D means"). Before the quiz, say in steps what happens today, with one real case.
+- Options say what the maintainer sees happen, never code words or a dig's letters (2026-11-05 "dont understand", 2026-11-09 "what A B C D means", 2026-11-16 board-latency "give me a summary first", "I don't know what the change was"). Before the quiz, say in steps what happens today, with one real case.
 - Print a list (outcomes, items, steps) plain in the chat first, as a table or numbered lines. Then quiz on it. The quiz box shows only short text (2026-11-10 00:22, "could you first print the list normally, so it would be readable, and then quiz?").
 - A pick between tools or terms they may not know gets a text above the quiz. Plain words, a Java peer, plus and minus, why my pick (2026-10-30 minijinja or askama).
 - A rare case gets the cheapest path. Count how often it comes before recommending a lasting change (2026-11-05, SSH push for one workflow-file PR).
@@ -37,7 +37,7 @@ Each question gets its own first line, answered before any build news (2026-10-1
 ## Names and pictures
 
 - Name an item by a short title, never a file number (2026-10-19). Name a decision by its bold title in quotes, never a DECISIONS line number (2026-11-03).
-- Never a plain path in a reply. Every file I name is a link that can be clicked (`[name](file:///Users/...)`), or I `open` it myself, a picture always (2026-11-10 16:38, "never give me plain string paths, always clickable please, or open them, cause I ain't gonna go searching the folders for the file"). A picture the maintainer asks for also goes out with SendUserFile, set to render. `open` shows it only on the Mac's own screen, and they may follow from another device (2026-11-12 17:56, "not open", after I opened a mockup with `open` alone).
+- Never a plain path in a reply. Every file I name is a link that can be clicked (`[name](file:///Users/...)`), or I `open` it myself, a picture always (2026-11-16 board-latency, a relative link again; 2026-11-10 16:38, "never give me plain string paths, always clickable please, or open them, cause I ain't gonna go searching the folders for the file"). A picture the maintainer asks for also goes out with SendUserFile, set to render. `open` shows it only on the Mac's own screen, and they may follow from another device (2026-11-12 17:56, "not open", after I opened a mockup with `open` alone).
 - A picture comes with its absolute path (starting /Users/), one per line. Read the PNG, `open` it, compare, then pick and quiz. Never relay an agent's pick unread (2026-10-26, 10-31, 11-07, 11-08).
 - Before an agent's brief names a screen, read its top bar and the code that draws its parts. Never use an older note (2026-11-03 Errors dig, 2026-11-07 Session part gone since 10-13).
 - A ux-check runs on a build's final picture, and I look at it before showing it (2026-11-06).

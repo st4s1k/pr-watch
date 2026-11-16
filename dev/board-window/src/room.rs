@@ -11,7 +11,8 @@ use crate::read::{holds, lanes, queue, settings};
 use crate::reader::gaterule::Mode;
 use crate::reader::queue::QueueRow;
 use crate::reader::usage::Usage;
-use crate::{rowstate, sources};
+use crate::rowstate::RowState;
+use crate::sources;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::{json, Value};
@@ -67,7 +68,7 @@ impl Room {
     /// else the first waiting item of any, in the runners' order. A runner stopped, off, paused by you or on Antigravity
     /// takes no turn, and none of its items from its "pause here" on
     fn next_build(read: &Value) -> Option<QueueRow> {
-        let (held, own) = (rowstate::top_paused(read), holds(read));
+        let (held, own) = (RowState::top_paused(read), holds(read));
         let turns: Vec<(Option<QueueRow>, bool)> = lanes(read)
             .into_iter()
             .filter(|l| l.runner.as_ref().is_ok_and(|r| r.running) && !held && !own.lanes.contains_key(l.key) && !Self::on_agy(read, l.key))

@@ -84,7 +84,7 @@ impl PartsList<'_> {
             let t = Table { key: &list, columns: &COLUMNS, first: PAGE, actions: &[], menu: &[], act: &tables::nothing };
             table(ui, b, t, self.rows());
             if let Some(why) = &p.unread {
-                crate::lane::unread_lines(ui, std::slice::from_ref(why));
+                crate::lane::Lanes::unread_lines(ui, std::slice::from_ref(why));
             }
         });
     }

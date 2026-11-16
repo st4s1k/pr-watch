@@ -3,13 +3,13 @@
 use crate::cards::{chevron, section, Head};
 use crate::cells::ROW_HIGH;
 use crate::controls::{action, menu_action, Kind};
-use crate::nosession::action_why;
+use crate::nosession::NoSession;
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::sessionview::{Target, View};
 use crate::icons::Icon;
 use crate::parts::{cut, fact};
-use crate::lane::unread_lines;
+use crate::lane::Lanes;
 use crate::read::{log as log_of, released as released_of, sessions as sessions_of};
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
@@ -57,7 +57,7 @@ impl Side {
                     ends.extend([x.pid.as_str(), x.sid.as_str()]);
                 }
                 if s.cleanup.is_empty() {
-                    action_why(ui, b, Icon::CleanUp, "Clean up", "", Kind::Plain, Some("No idle session to clean up."), vec![]);
+                    NoSession::action_why(ui, b, Icon::CleanUp, "Clean up", "", Kind::Plain, Some("No idle session to clean up."), vec![]);
                 } else {
                     // it names them first: the card is folded at first, and you have not seen the list (the old board asked)
                     let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();
@@ -240,7 +240,7 @@ impl Side {
                     first: 3,
                 };
                 table(ui, b, t, rows);
-                unread_lines(ui, &all.bad);
+                Lanes::unread_lines(ui, &all.bad);
             },
         );
     }

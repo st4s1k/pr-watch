@@ -1,7 +1,7 @@
 // ---------- My PRs: a PR of yours as one card (spec: dev/specs/card-redesign.md) ----------
 // Opened: the title row, the step bar (prw draws it: templates/mine_steps.html; ui/minestrip/ draws the tour's), the Not
 // ready fold (prw draws it: templates/mine_fold.html; ui/readyfold/ draws the tour's), the push of the fixes, the ticket's
-// question, the Review row, the bar, whose first button is Chat (it opens the ticket's chat beside the card:
+// question (ui/groupcard/ question(): its answer box, drawn by mount(); on a closed card too), the Review row, the bar, whose first button is Chat (it opens the ticket's chat beside the card:
 // ui/sidechat/). Closed: the title row and the fold's line. prw draws the title row, the step bar, the fold and whether
 // the card is open (ui/mineband/); onRow() puts the rest around them: the review's bar after the title row, what the
 // fold's rows open to, the parts at the end. html() draws the whole card for the tour's sample.
@@ -43,7 +43,7 @@ const mineCard = (() => {
     const bar = cardBar.html(key, {left: fix, main: chat + v.button(pr, s) + session.main + stateMap.prLink(pr),
       more: [...copyAll, ...session.more, ...tellingUi.items(pr, v.local), waitMark.item(pr, v.local), ...ticket]});
     const asked = c && c.dialog ? mineParts.part("In its window", groupCard.asked(c)) : "";
-    return mineMove.under(pr, v) + asked + mineParts.reviewRow(pr, s, v) + bar;
+    return mineMove.under(pr, v) + asked + (c ? groupCard.question(c, t.key) : "") + mineParts.reviewRow(pr, s, v) + bar;
   }
 
   // a row prw drew (el: ui/mineband/) as the whole card: a one-PR ticket's name on it, the page's parts around its step bar
@@ -54,6 +54,8 @@ const mineCard = (() => {
     if (card.classList.contains("open")) {
       card.insertAdjacentHTML("beforeend", parts(pr, s, t, story, v));
       readyFold.fill(card, pr); readyFold.you(card, pr);   // before the page puts it in place: a body is never drawn after
+    } else if (t && t.card) {
+      card.insertAdjacentHTML("beforeend", groupCard.question(t.card, t.key));   // the question waits for you: shown closed too
     }
     return card.outerHTML;
   }

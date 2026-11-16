@@ -5644,6 +5644,11 @@ mod reviews_words {
         s.config(CONFIG);
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         // the first poster's verdict POST waits until the test lets it go
         world(
             &s,
@@ -5700,6 +5705,11 @@ mod reviews_words {
         );
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         // the approval goes up, the triage note is refused
         world(
             &s,
@@ -5746,6 +5756,11 @@ mod reviews_words {
         );
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         world(
             &s,
             vec![
@@ -5796,6 +5811,11 @@ mod reviews_words {
         s.config(CONFIG);
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         world(
             &s,
             vec![
@@ -5844,6 +5864,11 @@ mod reviews_words {
         s.config(CONFIG);
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
+        prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         let file = note(&s, "First.");
         let words = [
             "review",

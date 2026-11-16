@@ -246,6 +246,7 @@ impl<'a> Sheet<'a> {
                 "ui/foldpiece/foldpiece.js",
                 "ui/answerbox/answerbox.js",
                 "ui/answerround/answerround.js",
+                "ui/answerbox/answerbook.js",
                 "ui/draftfold/draftfold.js",
                 "ui/commentbody/commentbody.js",
                 "ui/jiracomment/jiracomment.js",

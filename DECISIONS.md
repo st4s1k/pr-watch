@@ -8687,12 +8687,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: on orders#209 (API-5108) the first fix session got "Unknown skill" for `prw:prw-pr-fix` and waited 42
   minutes (15:02 to 15:44), while the card said "on it". The maintainer, 16:19: "Both B and C", then "just fix the
   problems". Topic: `dev/topics/fix-stuck-5108.md`.
-- **My PRs shows your merged and closed PRs by sprint, behind a checkbox, from GitHub's search and a small link table
-  (2026-11-17).** A checkbox "Show merged and closed" sits on the My PRs title line, off by default, and the tab keeps
-  your choice. Ticked, a History band shows under the open cards, laid out like My tickets: the active sprint open at
-  the top, a closed fold per past sprint, newest first, and "No sprint" closed at the bottom. Under a sprint come
-  tickets, a subtask under its story. A PR is one line: "merged" in violet or "closed" in grey, the day, a link to
-  GitHub. While the box is ticked, each check runs one search per host for your merged and closed PRs (`is:pr
+- **My PRs shows your merged and closed PRs by sprint, in a History fold, from GitHub's search and a small link table
+  (2026-11-17).** "History · <count>" is a fold at the bottom of the My PRs card, closed by default, and the tab keeps
+  it open or closed. It also shows when you have no open PR. Open, it holds the active sprint open at the top, a closed
+  fold per past sprint, newest first, and "No sprint" closed at the bottom, as My tickets. A sprint and a story are
+  folds; a ticket with no parent and a subtask are plain rows. Every fold is the shared fold piece with its line under
+  the chevron, and the column follows its rule: half for a fold holding only folds, else full. A PR is one line:
+  "merged" in violet or "closed" in grey, the day, a link to GitHub. While History is open, each check runs one search per host for your merged and closed PRs (`is:pr
   author:@me is:closed`, after the first full search only those closed since the last one). The search gives title,
   state and day. A new table keeps one small line per PR of yours: PR key, its ticket (subtask or ticket), the parent
   story if any, and the sprint. A PR the table lacks gets its branch read once, then its line. A ticket's sprint
@@ -8705,4 +8706,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   At 00:43: "you can get most of the info about a PR from github, by author, but you'll need to store the
   relationship to the subtask or ticket, and the parent ticket if any". Then: "delete as usual, but create another
   table with stripped down info, I just need to know what PR belonged to what subtask+parent (if there's a parent) and
-  in what sprint". The search runs only while ticked: dev chat pick. Topic: `dev/topics/my-prs-history.md`.
+  in what sprint". At about 01:05: "I like C" (a fold, over a checkbox or a button), with "chevrons with lines the
+  usual 2x2 grid we discussed, for sprint and story". At 01:12: "the rule about half width should apply only to the
+  spoilers inside spoilers", as scenario-rs's expandable does. Picture: dev/mockups/my-prs-history/c-folds-4.png, "Yes,
+  both" at 01:14. The search runs only while History is open: dev chat pick. Topic: `dev/topics/my-prs-history.md`.

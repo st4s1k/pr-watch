@@ -160,6 +160,37 @@ fn work_days_wait_over_100_less_the_keep_for_each_work_day_left() {
 }
 
 #[test]
+fn a_wait_writes_the_file_with_its_times() {
+    let c = Case::new("gate-file-times");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", json!({"points": 0}));
+    c.reading(50.1, reset, Value::Null); // the line reaches it in about 10 minutes
+    assert_eq!(c.gate(&[]).0, 2);
+    let kept: Value = c.read("state", "gate-held.json");
+    let goes_on = kept["goes_on"].as_str().unwrap().parse::<Timestamp>().unwrap().as_second();
+    assert!((goes_on - now() / 1000 - 600).abs() < 120, "{kept}");
+    assert_eq!(kept["next_look"], json!(iso((goes_on / 60 * 60 + 60) * 1000)), "a minute after the room's minute: {kept}");
+    assert_eq!((kept["week_reset"].clone(), kept["since"].clone()), (json!(iso(reset)), json!(iso(now()))));
+    c.reading(49.0, reset, Value::Null); // room: the file goes
+    assert_eq!(c.gate(&[]).0, 0);
+    assert!(!held(&c).exists());
+}
+
+#[test]
+fn workdays_wait_writes_the_file_too() {
+    let c = Case::new("gate-file-workdays");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", json!({"mode": "workdays", "keep_day": 8}));
+    c.reading(100.0 - 24.0 + 1.0, reset, Value::Null);
+    assert_eq!(c.gate(&[]).0, 2);
+    let kept: Value = c.read("state", "gate-held.json");
+    assert_eq!((kept["goes_on"].clone(), kept["next_look"].clone()), (json!(""), json!(iso(now() + 30 * 60 * 1000))), "{kept}");
+    c.reading(10.0, reset, Value::Null); // room removes it
+    assert_eq!(c.gate(&[]).0, 0);
+    assert!(!held(&c).exists());
+}
+
+#[test]
 fn whole_never_waits_and_drops_the_held_file() {
     let c = Case::new("gate-whole");
     let reset = now() + 7 * DAY / 2;
@@ -190,7 +221,7 @@ fn budget_waits_over_its_line() {
         "Build waits for room: the builds used 24 % of the week, their budget line is at 25 % (50 % at the reset). The builds running still need about 0.6 % and this one about 0.5 %.",
     );
     has(&words, &format!("Room about {}, no pause from {}.", room(start + (7.0 * DAY as f64 * 25.1 / 50.0) as i64), said(reset - 12 * HOUR, "%a %H:%M")));
-    assert!(!held(&c).exists(), "the builds' own use is under their line");
+    assert!(!held(&c).exists(), "one ask's cost refused it; the week is under its line: no hold for the cards");
 }
 
 #[test]

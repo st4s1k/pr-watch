@@ -4,6 +4,7 @@
 // "paused by the usage gate" and then "start: <the VIP item>", so the read must not drop the pause at that start.
 mod common;
 use common::saved;
+use prw_dev::reader::gateheld::GatePause;
 use prw_dev::reader::runner::State;
 use prw_dev::Board;
 use common::*;
@@ -15,7 +16,8 @@ const LOOP: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev 
 
 #[test]
 fn while_a_vip_builds_past_the_shut_gate_the_next_item_shows_the_pause() {
-    let world = Lanes::new("vipgate", LOOP);
+    let mut world = Lanes::new("vipgate", LOOP);
+    world.gate = Some(GatePause { until: "11:40".into(), next_look: "10:20".into() });
     let all = world.runners(&[
         "Build paused: 80 % of the window used. Room about 11:40",
         "09:50 paused by the usage gate; looking again about 10:20", // the made-up log adds the day
@@ -55,12 +57,11 @@ fn after_past(world: &Lanes, more: &[&str]) -> prw_dev::reader::runner::Runner {
 }
 
 #[test]
-fn a_change_of_the_gate_with_a_vip_past_it_keeps_the_pause_through_the_groom_and_the_build() {
-    let world = Lanes::new("vippast", LOOP);
-    let groom = after_past(&world, &["10:04 groom: 1 added to the Queue"]);
-    assert_eq!(groom.paused.map(|p| p.until), Some("11:40".into()), "the groom runs while the gate is still shut");
+fn a_change_of_the_gate_with_a_vip_past_it_keeps_the_pause_through_the_build() {
+    let mut world = Lanes::new("vippast", LOOP);
+    world.gate = Some(GatePause { until: "11:40".into(), next_look: "10:20".into() });
     let build = after_past(&world, &["10:04 groom: 1 added to the Queue", "10:07 start: Vip item"]);
-    assert_eq!(build.paused.map(|p| p.until), Some("11:40".into()), "and so does the VIP build");
+    assert_eq!(build.paused.map(|p| p.until), Some("11:40".into()), "the VIP build keeps the shut gate in view");
 }
 
 #[test]

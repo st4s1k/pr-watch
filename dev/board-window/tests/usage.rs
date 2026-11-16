@@ -6,6 +6,7 @@ mod common;
 use common::saved;
 use common::{board, card, drawn_from, picture, settle, texts_and_dots, WIDE};
 
+use prw_dev::reader::gateheld::GatePause;
 use prw_dev::Board;
 use eframe::egui::{self, accesskit::Role, PointerButton};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -237,7 +238,7 @@ fn builds_held_shows_beside_the_week_pill_only_while_the_gate_holds() {
     // the maintainer, 2026-10-30: the hold shows as its own words, not as the pill's colour
     for held in [false, true] {
         let mut r = saved();
-        common::usage(&mut r, |u| u.held = held);
+        common::usage(&mut r, |u| u.held = held.then(GatePause::default));
         let h = drawn_from(Board::new(r), WIDE);
         assert_eq!(shows(&h, "builds held"), held, "held {held}");
     }
@@ -249,7 +250,7 @@ fn builds_held_shows_beside_the_week_pill_only_while_the_gate_holds() {
 fn the_week_row_keeps_its_reset_whole() {
     let reset = "Resets Mon 07:00";
     let mut r = saved();
-    common::usage(&mut r, |u| u.held = true);
+    common::usage(&mut r, |u| u.held = Some(GatePause::default()));
     let mut h = drawn_from(Board::new(r), WIDE);
     for window in [760.0, 1100.0, 1700.0] {
         h.set_size(egui::vec2(window, 900.0));
@@ -364,7 +365,7 @@ fn the_day_chart_follows_the_pointer_only_while_it_is_inside() {
 fn three_figures_sit_in_one_row() {
     let mut r = saved();
     common::line(&mut r, |l| l.window = None);
-    common::usage(&mut r, |u| u.held = true);
+    common::usage(&mut r, |u| u.held = Some(GatePause::default()));
     let mut h = drawn_from(Board::new(r), WIDE);
     for window in [1100.0, 1700.0] {
         h.set_size(egui::vec2(window, 900.0));

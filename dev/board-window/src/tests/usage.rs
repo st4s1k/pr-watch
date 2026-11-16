@@ -1,5 +1,6 @@
 use super::*;
 use crate::cmds::usage::figures::Figures as Line;
+use crate::reader::gateheld::GatePause;
 use crate::reader::series::WeekSeries;
 
 #[test]
@@ -27,7 +28,7 @@ fn the_week_takes_its_tone_from_the_number_only() {
             (40.0, Tone::Plain), // behind
         ] {
             let line = Line { week_used: Some(used), calendar: Some(50.0), ..Line::default() };
-            let mut u = Usage { line: Ok(line), held, ..Usage::default() };
+            let mut u = Usage { line: Ok(line), held: held.then(GatePause::default), ..Usage::default() };
             u.gate.points = 5.0;
             assert_eq!(tone(&u), want, "{used} %, held {held}");
         }

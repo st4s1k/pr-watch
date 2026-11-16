@@ -1,5 +1,5 @@
 use super::*;
-use crate::reader::lanes::GatePause;
+use crate::reader::gateheld::GatePause;
 use crate::reader::runner::{Runner, State};
 use crate::reader::settings::{Settings, Source};
 

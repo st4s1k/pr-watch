@@ -142,7 +142,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   here line". A queue row draws no buttons; a right-click opens Park, VIP and Pause here (`rowmenu.rs`). The paused item
   is tinted amber with a pause mark and the "Builds pause here" line is gone. A lane the usage gate pauses has the amber pill "Paused for usage · goes on 18:12" ("looks again 18:07" when
   the gate names no time); its next item's mark says "Builds go on about 18:12", the Usage card says "Next build about
-  18:12." (no line otherwise) and the "builds held" hover names the same time (`goeson.rs`). A runner's End is its row's right-click
+  18:12." (no line otherwise) and the "builds held" hover names the same time (`goeson.rs`). Every card reads the gate's hold from `state/gate-held.json` (`since`, `week_reset`, `goes_on`, `next_look`), which only the answer of `usage --gate` writes (2026-11-14); a runner's log line says nothing to the board, and a file whose `next_look` is over two minutes past holds nothing. A runner's End is its row's right-click
   menu. Its row says where it runs and on which model, and what it cost so far, after the state: "busy 10 min · Antigravity ·
   Sonnet 5.5 high · 28.6k tokens so far", or "Claude · Sonnet 5.5 high (Antigravity out till 04:41)" for a Claude session that
   took over from a refused Antigravity one (the date and time when that is not today: "out till Fri 6 Nov 18:41") (the

@@ -169,11 +169,22 @@ fn a_points_string_is_red() {
 #[test]
 fn a_gate_held_reset_ahead_holds() {
     let t = Tools::new("held");
-    assert!(!read(&t).held, "no file");
-    t.file("state/gate-held.json", r#"{"week_reset": "2026-11-02T07:00:00"}"#);
-    assert!(read(&t).held, "a wait of this week");
-    t.file("state/gate-held.json", r#"{"week_reset": "2026-10-26T07:00:00"}"#);
-    assert!(!read(&t).held, "a reset gone");
+    assert!(read(&t).held.is_none(), "no file");
+    t.file("state/gate-held.json", r#"{"week_reset": "2026-11-02T07:00:00", "goes_on": "", "next_look": "2026-10-29T06:00:00"}"#);
+    assert!(read(&t).held.is_some(), "a wait of this week");
+    t.file("state/gate-held.json", r#"{"week_reset": "2026-10-26T07:00:00", "goes_on": "", "next_look": "2026-10-29T06:00:00"}"#);
+    assert!(read(&t).held.is_none(), "a reset gone");
+}
+
+#[test]
+fn a_gate_held_past_its_next_look_holds_nothing() {
+    let t = Tools::new("held-stale");
+    let at = |look: &str| format!(r#"{{"week_reset": "2026-11-02T07:00:00", "goes_on": "2026-10-29T17:30:00", "next_look": "{look}"}}"#);
+    t.file("state/gate-held.json", &at("2026-10-29T05:55:00")); // three minutes ago
+    assert!(read(&t).held.is_none(), "nobody looked again: not known to hold");
+    t.file("state/gate-held.json", &at("2026-10-29T05:57:30")); // a minute ago: within two minutes
+    let pause = read(&t).held.expect("still held");
+    assert_eq!(pause.until, "17:30");
 }
 
 #[test]

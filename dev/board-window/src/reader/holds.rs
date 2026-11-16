@@ -96,6 +96,9 @@ pub struct Holds {
     /// (`prw-dev run stop-tests`, `stop-errors`, `unwatch`): the watchdog leaves them be
     #[serde(default)]
     pub off: Vec<String>,
+    /// The lanes (by id) whose runner now sleeps in the usage gate's wait: its "waiting" mark says "paused by the usage gate"
+    #[serde(default)]
+    pub gate_wait: Vec<String>,
 }
 
 impl Holds {
@@ -327,6 +330,12 @@ fn off(kept: &mut Kept, state: &Path) -> Vec<String> {
     out
 }
 
+/// The lanes whose runner sleeps in the gate's wait (the words loops/pass.rs `gate_wait` marks it with)
+fn gate_wait(kept: &mut Kept, state: &Path) -> Vec<String> {
+    let json = kept.json(&state.join("holds.json"));
+    record(json.as_ref().and_then(|j| j.get("waiting"))).into_iter().filter(|(_, why)| why.as_str().is_some_and(|t| t.starts_with("paused by the usage gate"))).map(|(id, _)| id).collect()
+}
+
 /// Every hold, from the files in `state`
 pub fn read(kept: &mut Kept, state: &Path) -> Holds {
     read_at(kept, state, &jiff::Zoned::now())
@@ -342,5 +351,5 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
         .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?, now).map_err(|why| why.to_string()))))
         .collect();
     let jobs = JOB_PAUSES.iter().filter_map(|(id, key)| Some(((*key).to_string(), since(held.get(*id)?, now).map_err(|why| why.to_string())))).collect();
-    Holds { pause: pause(kept, state, &held, now), lanes, jobs, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), freeze: freeze(kept, state), bad, off: off(kept, state) }
+    Holds { pause: pause(kept, state, &held, now), lanes, jobs, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), freeze: freeze(kept, state), bad, off: off(kept, state), gate_wait: gate_wait(kept, state) }
 }

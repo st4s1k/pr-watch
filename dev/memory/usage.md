@@ -40,7 +40,7 @@ A reset was pressed 2026-11-12 near 10:02 with Fable at 92 % ("I've reset fable 
 
 One Fable reset is left, by the maintainer's word of 2026-11-12 17:20 ("last fable reset left"). Their picture then showed the week at 51 % and Fable at 92 %. It said "At this pace you'll run out Sunday night, before Monday's reset". Once that last reset is used, not everything runs on Fable 5.2 any more ("after that reset we go back to normal, not everything fable 5.2"). I read "normal" as Fable for the hard work only (digs, reviews, max-effort topics). The runners then run on their models of before 2026-11-10. The worker tabs fable-worker-1 to 5 go away with that reset (the maintainer, 2026-11-12 17:27: "and also fable workers will be gone after reset"). What takes their work is not said. I read it as the Agent tool again, with the agent files in `.claude/agents/` ([[machine-and-tools]], [[dev-chat-role]]).
 
-The last reset was pressed 2026-11-12 near 17:59, with Fable at 99 % ("fable is at 99% resetting"). No Fable reset is left. From here Fable is for the hard work only, and the worker tabs are gone; delegation is by the Agent tool ([[machine-and-tools]]). What the page showed after the press is not read.
+The last reset was pressed 2026-11-12 near 17:59, with Fable at 99 % ("fable is at 99% resetting"). No Fable reset is left. From here Fable only plans, orchestrates and decides (2026-11-16, [[fable-role]]), and the worker tabs are gone; delegation is by the Agent tool ([[machine-and-tools]]). What the page showed after the press is not read.
 
 **How:** count on no reset after that one. Once it is pressed, offer the switch back in one line, and send no brief to a worker tab before a look at ListAgents. The devboard's Settings table is the maintainer's to set.
 

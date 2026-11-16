@@ -284,6 +284,15 @@ fn a_session_you_stopped_telling_gets_no_message() {
 }
 
 #[test]
+fn a_session_beat_is_kept_under_its_own_id() {
+    let mut w = world("session-beat");
+    let mut pulse = Pulse::new(&mut w.conn, &w.dir);
+    pulse.do_act(Act::SessionBeat("fix-1".into(), 100), 0);
+    let kept = keep::note_get(&w.conn, SESSION_BEAT, "fix-1").unwrap();
+    assert_eq!(kept.as_deref(), Some("100"));
+}
+
+#[test]
 fn the_later_beat_of_two_sessions_on_one_pr_stays() {
     let mut w = world("beats");
     let mut pulse = Pulse::new(&mut w.conn, &w.dir);

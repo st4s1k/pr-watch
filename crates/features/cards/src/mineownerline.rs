@@ -68,6 +68,14 @@ impl<'a> OwnerLine<'a> {
                 ],
                 "",
             ),
+            "idle" => (
+                vec![
+                    session_of(who),
+                    text_of(" is idle · ".into()),
+                    json!({"kind": "tick", "text": span(text(&owner["since"]), self.now)}),
+                ],
+                "amber",
+            ),
             "on it" => (
                 vec![
                     session_of(who),

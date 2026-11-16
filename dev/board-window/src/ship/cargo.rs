@@ -59,6 +59,12 @@ impl Cargo<'_> {
         path.starts_with("dev/board-window/src/")
     }
 
+    /// The count in nextest's Summary line ("925 tests run: 925 passed"); none when it has none
+    pub fn ran_of(log: &str) -> Option<u64> {
+        static RAN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d{1,9}) tests? run:").expect("a fixed pattern"));
+        RAN.captures(log).and_then(|found| found[1].parse().ok())
+    }
+
     /// The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
     pub fn failed_tests(log: &str) -> Vec<String> {
         let mut found: Vec<String> = vec![];

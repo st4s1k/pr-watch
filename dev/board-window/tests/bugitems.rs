@@ -5,7 +5,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::loops::batch::names_of;
+use prw_dev::loops::batch::BatchItem;
 use prw_dev::testsjob::bugs::{bug_item, failed_of, file_item, flaky_days, flaky_item, names_a_test, queue_bugs, queue_flakes, BugWorld, Failed, MOST_BUGS};
 use prw_dev::testsjob::state::{next, Step};
 use prw_dev::testsjob::{Item, JobWorld};
@@ -147,20 +147,20 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
     assert_eq!(bug.name, "bug-prw-testsuite-status-the-x");
     assert_eq!(bug.title, "prw::testsuite::status::the_x fails on v1.2.3.");
     assert_eq!(bug.text, format!("**prw::testsuite::status::the_x fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and it fails in the rerun too. First error: assertion failed: a == b. Alone: {ALONE_X}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.\n"));
-    assert_eq!(names_of(&bug.text), ["prw::testsuite::status::the_x"]);
+    assert_eq!(BatchItem::names_of(&bug.text), ["prw::testsuite::status::the_x"]);
 
     let two = [Failed { test: "prw::testsuite::status::the_x".into(), error: "e1".into() }, Failed { test: "prw::testsuite::status::the_y".into(), error: "e2".into() }];
     let file = file_item("prw::testsuite::status", &two, "v1.2.3", AT);
     assert_eq!(file.name, "bug-prw-testsuite-status");
     assert_eq!(file.text, format!("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {ALONE_X} (e1); {ALONE_Y} (e2).\n"));
-    assert_eq!(names_of(&file.text), ["prw::testsuite::status::the_x", "prw::testsuite::status::the_y"]);
+    assert_eq!(BatchItem::names_of(&file.text), ["prw::testsuite::status::the_x", "prw::testsuite::status::the_y"]);
     let four: Vec<Failed> = (0..4).map(|n| Failed { test: format!("prw::m::t{n}"), error: "e".into() }).collect();
     assert!(file_item("prw::m", &four, "v1.2.3", AT).text.contains("*(M · bug)*")); // M past 3 tests
 
     let flaky = flaky_item(&two[0], "abc1234def", AT, &["2026-10-01".to_string()]);
     assert_eq!(flaky.name, "flaky-prw-testsuite-status-the-x");
     assert_eq!(flaky.text, format!("**prw::testsuite::status::the_x passes every time.** *(S · bug)* Flaky: it failed in the run of abc1234 on 2026-10-07 14:41 and passed in the rerun. First error: e1. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: {ALONE_X}. Flaky before (2026-10-01): rewrite it or delete it, never retry around it.\n"));
-    assert_eq!(names_of(&flaky.text), ["prw::testsuite::status::the_x"]);
+    assert_eq!(BatchItem::names_of(&flaky.text), ["prw::testsuite::status::the_x"]);
     let old = flaky_item(&Failed { test: "a.B.test_x".into(), error: "e1".into() }, "abc1234def", AT, &[]);
     assert_eq!((old.name.as_str(), old.title.as_str()), ("flaky-test-x", "test_x passes every time."));
     assert!(old.text.ends_with("its assertions stay. Alone: the tests job log.\n"));

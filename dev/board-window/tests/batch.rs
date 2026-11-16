@@ -1,8 +1,8 @@
 // The tests runner's recheck and batch (src/loops/batch.rs) on a made-up world: an item whose tests pass on main is done with
 // no session; S items of one file go to one session, an M item never; a flaky item is never rechecked and a run that ran no
 // test counts as failing; what the build prompt says for a batch. Ported from runner/ts/tests/testbatch.test.mjs.
-use prw_dev::loops::batch::{batch_note, failing_of, flaky, names_of, pick_batch, plan_batch_note, recheck, retried, BatchItem, RecheckWorld};
-use prw_dev::loops::tools::Pick;
+use prw_dev::loops::batch::{BatchItem, RecheckWorld};
+use prw_dev::loops::pick::Pick;
 use prw_dev::ship::cargo::Cargo;
 
 const SHA: &str = "abcdef0123";
@@ -57,33 +57,33 @@ impl RecheckWorld for World {
 
 #[test]
 fn small_items_of_one_file_go_to_one_session_and_an_m_item_never() {
-    assert_eq!(names_of("Alone: `package(=a-b) & (test(=c))`; `package(=p) & (test(=t::m::d) | test(=m::d))`; `package(=a-b) & (test(=c))`."), ["a-b::c", "p::t::m::d"]);
-    assert_eq!(titles(&pick_batch(&[small(1), small(2), small(3), item(4, "M", &[x(4)], "")])), ["Item 1.", "Item 2.", "Item 3."]);
-    assert_eq!(pick_batch(&[item(1, "M", &[x(1)], ""), small(2)]).len(), 1);
-    assert_eq!(titles(&pick_batch(&[small(1), item(2, "M", &[x(2)], ""), small(3)])), ["Item 1."]);
+    assert_eq!(BatchItem::names_of("Alone: `package(=a-b) & (test(=c))`; `package(=p) & (test(=t::m::d) | test(=m::d))`; `package(=a-b) & (test(=c))`."), ["a-b::c", "p::t::m::d"]);
+    assert_eq!(titles(&BatchItem::pick(&[small(1), small(2), small(3), item(4, "M", &[x(4)], "")])), ["Item 1.", "Item 2.", "Item 3."]);
+    assert_eq!(BatchItem::pick(&[item(1, "M", &[x(1)], ""), small(2)]).len(), 1);
+    assert_eq!(titles(&BatchItem::pick(&[small(1), item(2, "M", &[x(2)], ""), small(3)])), ["Item 1."]);
 }
 
 #[test]
 fn five_items_at_most_unless_the_next_ones_have_the_first_ones_test_file() {
     let other: Vec<Pick> = (1..=6).map(|n| item(n, "S", &[format!("t{n}::a::test_a")], "")).collect();
-    assert_eq!(pick_batch(&other).len(), 5);
+    assert_eq!(BatchItem::pick(&other).len(), 5);
     let same: Vec<Pick> = (1..=7).map(small).collect();
-    assert_eq!(pick_batch(&same).len(), 7);
-    assert!(pick_batch(&[]).is_empty());
+    assert_eq!(BatchItem::pick(&same).len(), 7);
+    assert!(BatchItem::pick(&[]).is_empty());
 }
 
 #[test]
 fn a_retry_alone_item_goes_alone() {
     let marked = |n: u32| item(n, "S", &[x(n)], "\nRetry alone: its batch build made no commit for it");
-    assert_eq!(titles(&pick_batch(&[marked(1), small(2)])), ["Item 1."]);
-    assert_eq!(titles(&pick_batch(&[small(1), marked(2), small(3)])), ["Item 1."]); // no batch takes one after the first
-    assert!(retried(&marked(1).text) && !retried(&small(1).text));
+    assert_eq!(titles(&BatchItem::pick(&[marked(1), small(2)])), ["Item 1."]);
+    assert_eq!(titles(&BatchItem::pick(&[small(1), marked(2), small(3)])), ["Item 1."]); // no batch takes one after the first
+    assert!(BatchItem::retried(&marked(1).text) && !BatchItem::retried(&small(1).text));
 }
 
 #[test]
 fn an_item_whose_tests_pass_on_main_is_done_with_no_session() {
     let mut w = World::default();
-    assert!(recheck(&mut w, pick_batch(&[small(1)]), SHA).is_empty());
+    assert!(BatchItem::recheck(&mut w, BatchItem::pick(&[small(1)]), SHA).is_empty());
     assert_eq!(w.calls, [(SHA.to_string(), vec![x(1)])]);
     assert_eq!(w.dropped, [("Item 1.".to_string(), "passes on main abcdef0: done, no session".to_string())]);
     assert_eq!(w.said, ["  passes on main abcdef0: done, no session (Item 1.)"]);
@@ -92,7 +92,7 @@ fn an_item_whose_tests_pass_on_main_is_done_with_no_session() {
 #[test]
 fn an_item_that_still_fails_is_kept_with_only_the_tests_that_fail() {
     let mut w = World { answers: vec![Some(vec![x(2)])], ..World::default() };
-    let left = recheck(&mut w, pick_batch(&[item(1, "S", &[x(1), x(2)], "")]), SHA);
+    let left = BatchItem::recheck(&mut w, BatchItem::pick(&[item(1, "S", &[x(1), x(2)], "")]), SHA);
     assert_eq!(left[0].failing, Some(vec![x(2)]));
     assert!(w.dropped.is_empty());
 }
@@ -100,16 +100,16 @@ fn an_item_that_still_fails_is_kept_with_only_the_tests_that_fail() {
 #[test]
 fn a_flaky_item_is_never_rechecked() {
     let mut w = World::default();
-    let left = recheck(&mut w, pick_batch(&[item(1, "S", &[x(1)], "Flaky: passes in the rerun.")]), SHA);
+    let left = BatchItem::recheck(&mut w, BatchItem::pick(&[item(1, "S", &[x(1)], "Flaky: passes in the rerun.")]), SHA);
     assert_eq!(left.len(), 1);
     assert!(w.calls.is_empty());
-    assert!(flaky("Flaky: x") && !flaky("plain"));
+    assert!(BatchItem::flaky("Flaky: x") && !BatchItem::flaky("plain"));
 }
 
 #[test]
 fn a_run_with_no_test_counts_as_failing() {
     let mut w = World { answers: vec![None], ..World::default() };
-    let left = recheck(&mut w, pick_batch(&[small(1)]), SHA);
+    let left = BatchItem::recheck(&mut w, BatchItem::pick(&[small(1)]), SHA);
     assert_eq!(left[0].failing, Some(vec![x(1)])); // never dropped
     assert!(w.dropped.is_empty());
 }
@@ -119,30 +119,30 @@ fn the_failing_tests_are_the_ones_the_nextest_log_names() {
     let sum = "     Summary [   2.0s] 2 tests run: 1 passed, 1 failed, 0 skipped";
     let (a, b) = ("prw-core::a".to_string(), "prw-core::b".to_string());
     let log = format!("        FAIL [   1.0s] (1/2) prw-core b\n{sum}");
-    assert_eq!(failing_of(&[a.clone(), b.clone()], &log, false), Some(vec![b]));
+    assert_eq!(BatchItem::failing_of(&[a.clone(), b.clone()], &log, false), Some(vec![b]));
     let one = std::slice::from_ref(&a);
-    assert_eq!(failing_of(one, "     Summary [   2.0s] 1 test run: 1 passed", true), Some(vec![]));
-    assert_eq!(failing_of(one, "no such file", false), None); // no Summary line is no run
-    assert_eq!(failing_of(one, sum, false), Some(vec![a.clone()])); // failed, none named: all
+    assert_eq!(BatchItem::failing_of(one, "     Summary [   2.0s] 1 test run: 1 passed", true), Some(vec![]));
+    assert_eq!(BatchItem::failing_of(one, "no such file", false), None); // no Summary line is no run
+    assert_eq!(BatchItem::failing_of(one, sum, false), Some(vec![a.clone()])); // failed, none named: all
 }
 
 #[test]
 fn the_build_prompt_names_a_batch_and_the_tests_that_still_fail() {
-    let mut items = pick_batch(&[small(1), small(2)]);
+    let mut items = BatchItem::pick(&[small(1), small(2)]);
     items.iter_mut().for_each(|item| item.failing = Some(item.tests.clone()));
-    let note = batch_note(&items, SHA);
+    let note = BatchItem::note(&items, SHA);
     assert!(note.contains("Your items, in this order: 1. Item 1. (still failing on main abcdef0: prw-core::x::test_1) 2. Item 2."), "{note}");
     assert!(note.contains("Each commit's subject is its item's title exactly"));
-    assert!(batch_note(&items[..1], SHA).starts_with("\n\nOn main abcdef0 only these still fail: prw-core::x::test_1"));
-    assert_eq!(batch_note(&[BatchItem { failing: None, ..items[0].clone() }], SHA), "");
-    assert!(plan_batch_note(&items).contains("Plan these 2 items as one; name each item's cause with file:line"));
-    assert_eq!(plan_batch_note(&items[..1]), "");
+    assert!(BatchItem::note(&items[..1], SHA).starts_with("\n\nOn main abcdef0 only these still fail: prw-core::x::test_1"));
+    assert_eq!(BatchItem::note(&[BatchItem { failing: None, ..items[0].clone() }], SHA), "");
+    assert!(BatchItem::plan_note(&items).contains("Plan these 2 items as one; name each item's cause with file:line"));
+    assert_eq!(BatchItem::plan_note(&items[..1]), "");
 }
 
 #[test]
 fn its_stop_ends_a_recheck_after_the_test_running_now() {
     let mut w = World { stop: true, ..World::default() };
-    let left = recheck(&mut w, pick_batch(&(1..=4).map(small).collect::<Vec<_>>()), SHA);
+    let left = BatchItem::recheck(&mut w, BatchItem::pick(&(1..=4).map(small).collect::<Vec<_>>()), SHA);
     assert_eq!((w.calls.len(), left.len()), (1, 3));
     assert!(w.said[0].starts_with("rechecking 4 queued tests on main abcdef0; a STOP ends it"), "{:?}", w.said);
     assert!(w.said.contains(&"STOP file: the recheck ends".to_string()));

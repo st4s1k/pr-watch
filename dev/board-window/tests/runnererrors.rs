@@ -4,7 +4,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::errors::runner::runner_errors;
+use prw_dev::errors::runner::RunnerErrors;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
@@ -29,7 +29,7 @@ fn each_of_the_four_runner_errors_is_one_record_with_its_source_and_lane_tools()
             {"time": "2026-10-26 11:06", "lane": "bugs", "text": "not dropped: x.txt"}, {"time": "2026-10-26 11:07", "lane": "", "text": "not queued: y.item"}],
         "stuck": [stuck("bugs-off", "warning", "1 bug waits: the bug runner is not running", "08:00"), stuck("x", "error", "no time", "")],
     });
-    let found = runner_errors(&d, &now());
+    let found = RunnerErrors::of(&d, &now());
     let rows: Vec<Value> = found.iter().map(|r| json!([r["source"], r["severity"], r["message"], r["failingSince"]])).collect();
     assert_eq!(rows, [
         json!(["Runner", "error", "stopped: the build session did not finish", "2026-10-26T09:15:00"]),
@@ -46,7 +46,7 @@ fn each_of_the_four_runner_errors_is_one_record_with_its_source_and_lane_tools()
         assert_eq!(json!([r["lane"], r["count"], r["detail"], r["link"]]), json!(["tools", 1, null, null]));
     }
     assert_eq!(found.iter().map(|r| r["id"].as_str().unwrap()).collect::<BTreeSet<_>>().len(), found.len());
-    assert_eq!(runner_errors(&d, &now()), found); // the same read gives the same ids
+    assert_eq!(RunnerErrors::of(&d, &now()), found); // the same read gives the same ids
 }
 
 // The ids node gave for these three, taken from a run of runnererrors.ts before it went: a letter past ASCII counts as node counted it
@@ -57,7 +57,7 @@ fn an_id_is_the_one_node_gave_the_same_error() {
         "not_applied": [{"time": "2026-10-26 11:05", "lane": "testfix", "text": "inbox not applied: fatal: unable to read tree é"}],
         "stuck": [stuck("x", "error", "no time", "")],
     });
-    let found = runner_errors(&d, &now());
+    let found = RunnerErrors::of(&d, &now());
     assert_eq!(found[0], json!({"id": "runner-ff0dd33d332f", "severity": "error", "source": "Runner", "message": "stopped: the build session did not finish", "detail": null,
         "link": null, "failingSince": "2026-10-26T09:15:00", "firstSeen": "stopped:09:15:An item.", "count": 1, "lane": "tools"}));
     assert_eq!((&found[1]["id"], &found[1]["firstSeen"]), (&json!("runner-7bbb3735b2ef"), &json!("not-queued:2026-10-26 11:05:inbox not applied: fatal: unable to read tree é")));
@@ -66,22 +66,22 @@ fn an_id_is_the_one_node_gave_the_same_error() {
 
 #[test]
 fn a_stop_with_no_reason_and_a_time_later_than_now_is_yesterday() {
-    let found = runner_errors(&json!({"runner": stop("", "23:50", "An item.")}), &now());
+    let found = RunnerErrors::of(&json!({"runner": stop("", "23:50", "An item.")}), &now());
     assert_eq!((&found[0]["message"], &found[0]["failingSince"]), (&json!("stopped: no reason given"), &json!("2026-10-25T23:50:00")));
 }
 
 #[test]
 fn a_runner_stopped_by_you_or_finished_gives_none() {
     let d = json!({"runner": stop("stopped (STOP file)", "09:15", "An item."), "bugs": {"runner": stop("the queue is empty", "09:15", "An item.")}});
-    assert!(runner_errors(&d, &now()).is_empty());
-    assert!(runner_errors(&json!({"runner": {"running": true, "stopped": {"why": "x", "time": "09:00"}}}), &now()).is_empty());
-    assert!(runner_errors(&json!({"runner": null, "bugs": null}), &now()).is_empty()); // a runner that could not be read
+    assert!(RunnerErrors::of(&d, &now()).is_empty());
+    assert!(RunnerErrors::of(&json!({"runner": {"running": true, "stopped": {"why": "x", "time": "09:00"}}}), &now()).is_empty());
+    assert!(RunnerErrors::of(&json!({"runner": null, "bugs": null}), &now()).is_empty()); // a runner that could not be read
 }
 
 #[test]
 fn amber_doctors_and_stuck_stop_or_failed_rows_give_none() {
     let d = json!({"stuck": [stuck("stopped:09:15:x", "error", "a", ""), stuck("bugs-stopped:x", "error", "b", ""), stuck("failed:t", "error", "c", ""),
         stuck("doctors:tests:17:09", "warning", "d", ""), stuck("doctors:tests:17:10", "error", "doctors down", "")]});
-    let rows: Vec<Value> = runner_errors(&d, &now()).iter().map(|r| json!([r["source"], r["message"], r["severity"]])).collect();
+    let rows: Vec<Value> = RunnerErrors::of(&d, &now()).iter().map(|r| json!([r["source"], r["message"], r["severity"]])).collect();
     assert_eq!(rows, [json!(["Stuck", "doctors down", "error"])]);
 }

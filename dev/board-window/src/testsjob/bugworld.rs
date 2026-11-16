@@ -2,8 +2,9 @@
 // tests), queue-add in this process, queue.log, flaky.log with its kept days, and tests-job.json. The tests job's world is made
 // of it (world.rs), and a ship queues its flaky tests through it (ship/world.rs). Twin of `bugWorld` in runner/ts/world.mjs.
 use super::bugs::BugWorld;
-use super::state::{self, Step};
-use super::{Item, JobWorld};
+use super::item::Item;
+use super::state::{JobFile, Step};
+use super::JobWorld;
 use crate::cmds::queueadd;
 use crate::queue::text::text_of;
 use crate::reader::log::PastLog;
@@ -41,7 +42,7 @@ impl BugWorld for Bugs<'_> {
     }
 
     fn tests_job(&mut self, step: Step, tag: &str, test: &str) {
-        state::write_step(&self.0.state("tests-job.json"), step, tag, test, &Zoned::now());
+        JobFile { path: &self.0.state("tests-job.json") }.write_step(step, tag, test, &Zoned::now());
     }
 
     /// The kept days too: a test's flaky days are counted across them

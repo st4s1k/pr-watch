@@ -213,7 +213,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         n if control::NAMES.contains(&n) => control::World::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::Park::press(tools, rest),
-        "errorwatch" => crate::errors::cmd::press(tools, rest), // the devboard's Clear: no node
+        "errorwatch" => crate::errors::watch::ErrorWatch::press(tools, rest), // the devboard's Clear: no node
         _ => return None,
     };
     Some(done)
@@ -268,10 +268,10 @@ pub fn main(args: &[String]) -> i32 {
         "linux-test" => return linuxtest::main(&tools, &args[1..]), // 0 green, 1 not
         "systems-day" => return systemsday::main(&tools), // always 0: queue.log says what it found
         "refactor-find" => return refactorfind::main(&tools), // always 0 too
-        "tests" => return crate::testsjob::cmd::main(&tools), // 0 at Stop: it runs until then
+        "tests" => return crate::testsjob::TestsJob::main(&tools), // 0 at Stop: it runs until then
         "watch" => return crate::watchdog::cmd::main(&tools), // 0 at Stop too, or when its pane starts it again on new code
-        "errors" => return crate::errors::cmd::loop_main(&tools), // 0 at Stop too
-        "errorwatch" => return crate::errors::cmd::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
+        "errors" => return crate::errors::ErrorsLoop::main(&tools), // 0 at Stop too
+        "errorwatch" => return crate::errors::watch::ErrorWatch::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
         "setup" => return Setup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]), // setup's exit status, 1 a build that failed
         "release-mirror" => return Mirror::main(&tools),

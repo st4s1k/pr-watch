@@ -6,9 +6,10 @@ use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::loops::batch::BatchItem;
-use prw_dev::testsjob::bugs::{bug_item, failed_of, file_item, flaky_days, flaky_item, names_a_test, queue_bugs, queue_flakes, BugWorld, Failed, MOST_BUGS};
-use prw_dev::testsjob::state::{next, Step};
-use prw_dev::testsjob::{Item, JobWorld};
+use prw_dev::testsjob::bugs::{BugWorld, Failed, MOST_BUGS};
+use prw_dev::testsjob::state::{JobFile, Step};
+use prw_dev::testsjob::item::Item;
+use prw_dev::testsjob::JobWorld;
 use serde_json::{json, Value};
 
 const AT: &str = "2026-10-07 14:41";
@@ -72,7 +73,7 @@ fn fail(test: &str) -> String {
 fn one_item_per_test_file_and_eight_new_at_most() {
     let mut w = Made::default();
     let failed = [fail("prw::testsuite::status::the_x"), fail("prw::testsuite::pages::one"), fail("prw::testsuite::status::the_y")];
-    assert_eq!(queue_bugs(&mut w, "v1.2.3", "/t/suite.log", &failed), 3);
+    assert_eq!(Failed::queue_bugs(&mut w, "v1.2.3", "/t/suite.log", &failed), 3);
     let names: Vec<(&str, &str)> = w.added.iter().map(|(name, lane, _)| (name.as_str(), lane.as_str())).collect();
     assert_eq!(names, [("bug-prw-testsuite-status", "tests"), ("bug-prw-testsuite-pages-one", "tests")]); // the file's item, then the lone test's own
     assert!(w.added[0].2.starts_with("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)*"));
@@ -82,19 +83,19 @@ fn one_item_per_test_file_and_eight_new_at_most() {
 
     let mut many = Made::default();
     let ten: Vec<String> = (0..10).map(|n| fail(&format!("prw::file{n}::test"))).collect();
-    assert_eq!(queue_bugs(&mut many, "v1.2.3", "/t/suite.log", &ten), 10); // all ten are new: they hold the count
+    assert_eq!(Failed::queue_bugs(&mut many, "v1.2.3", "/t/suite.log", &ten), 10); // all ten are new: they hold the count
     assert_eq!(many.added.len(), MOST_BUGS);
     assert_eq!(many.said.last().unwrap(), "  tests v1.2.3: more than 8 new failures: the rest are in /t/suite.log");
 
     let twelve: Vec<String> = (0..12).map(|n| fail(&format!("prw::file{n}::test"))).collect();
     let queued: String = (0..4).map(|n| format!("**prw::file{n}::test fails on v1.2.0.** old\n")).collect();
     let mut some = Made { queue: queued, ..Made::default() };
-    assert_eq!(queue_bugs(&mut some, "v1.2.3", "/t/suite.log", &twelve), 8);
+    assert_eq!(Failed::queue_bugs(&mut some, "v1.2.3", "/t/suite.log", &twelve), 8);
     assert_eq!((some.added.len(), some.said.iter().filter(|line| line.ends_with("already queued")).count()), (8, 4)); // a queued one takes none of the 8
     assert!(!some.said.iter().any(|line| line.contains("more than")));
 
     let mut broken = Made { refuse: true, ..Made::default() };
-    queue_bugs(&mut broken, "v1.2.3", "/t/suite.log", &ten);
+    Failed::queue_bugs(&mut broken, "v1.2.3", "/t/suite.log", &ten);
     assert_eq!(broken.said.len(), MOST_BUGS + 1); // eight tries, then it stops
     assert_eq!(broken.said.last().unwrap(), "  tests v1.2.3: 8 refused by queue-add: the rest are in /t/suite.log");
     assert!(!broken.steps.iter().any(|step| step.starts_with("queued")));
@@ -107,7 +108,7 @@ fn a_test_queued_already_is_said_and_not_queued_again() {
     let listed = format!("**prw::other fails on v1.2.0: 2 tests.** The tests: {ALONE_Y} (e)");
     let mut w = Made { queue: format!("{own}\n{listed}"), ..Made::default() };
     let failed = [fail("prw::testsuite::status::the_x"), fail("prw::testsuite::status::the_y"), fail("test_pages.Page.test_a"), fail("prw::testsuite::status::the_z")];
-    assert_eq!(queue_bugs(&mut w, "v1.2.3", "/t/suite.log", &failed), 1); // only the_z is new
+    assert_eq!(Failed::queue_bugs(&mut w, "v1.2.3", "/t/suite.log", &failed), 1); // only the_z is new
     assert_eq!(w.added.len(), 1);
     assert_eq!(w.added[0].0, "bug-prw-testsuite-status-the-z");
     let said = [
@@ -125,77 +126,77 @@ fn a_test_queued_already_is_said_and_not_queued_again() {
 fn a_flake_is_logged_and_queued_once() {
     let mut w = Made { flaky_log: "2026-10-01 09:00 0000000 prw::testsuite::status::the_x\n".to_string(), ..Made::default() };
     let failed = [fail("prw::testsuite::status::the_x"), "FAIL cargo: error: could not compile".to_string()];
-    queue_flakes(&mut w, "abc1234def", &failed);
+    Failed::queue_flakes(&mut w, "abc1234def", &failed);
     assert!(w.flaky_log.ends_with("2026-10-07 14:41 abc1234 prw::testsuite::status::the_x\n"));
     assert_eq!(w.added.len(), 1); // "cargo" names no test: no line, no item
     assert_eq!((w.added[0].0.as_str(), w.added[0].1.as_str()), ("flaky-prw-testsuite-status-the-x", "tests"));
     assert!(w.added[0].2.contains("Flaky before (2026-10-01): rewrite it or delete it, never retry around it."));
     assert_eq!(w.said, ["  flaky prw::testsuite::status::the_x: tests place 1 of 1"]);
 
-    queue_flakes(&mut w, "abc1234def", &failed[..1]);
+    Failed::queue_flakes(&mut w, "abc1234def", &failed[..1]);
     assert_eq!(w.added.len(), 1);
     assert_eq!(w.said[1], "  flaky prw::testsuite::status::the_x: already queued");
     assert_eq!(w.flaky_log.lines().count(), 3); // logged each time
-    assert_eq!(flaky_days(&w.flaky_log, "prw::testsuite::status::the_x"), ["2026-10-01", "2026-10-07"]);
+    assert_eq!(Failed::flaky_days(&w.flaky_log, "prw::testsuite::status::the_x"), ["2026-10-01", "2026-10-07"]);
 }
 
 // bugitems.test.mjs and testbatch.test.mjs: the texts are node's, and the tests runner finds their tests
 #[test]
 fn names_of_reads_each_test_back_from_an_item_s_text() {
     let x = Failed { test: "prw::testsuite::status::the_x".into(), error: "assertion failed: a == b".into() };
-    let bug = bug_item(&x, "v1.2.3", AT);
+    let bug = x.bug_item("v1.2.3", AT);
     assert_eq!(bug.name, "bug-prw-testsuite-status-the-x");
     assert_eq!(bug.title, "prw::testsuite::status::the_x fails on v1.2.3.");
     assert_eq!(bug.text, format!("**prw::testsuite::status::the_x fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and it fails in the rerun too. First error: assertion failed: a == b. Alone: {ALONE_X}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.\n"));
     assert_eq!(BatchItem::names_of(&bug.text), ["prw::testsuite::status::the_x"]);
 
     let two = [Failed { test: "prw::testsuite::status::the_x".into(), error: "e1".into() }, Failed { test: "prw::testsuite::status::the_y".into(), error: "e2".into() }];
-    let file = file_item("prw::testsuite::status", &two, "v1.2.3", AT);
+    let file = Failed::file_item("prw::testsuite::status", &two, "v1.2.3", AT);
     assert_eq!(file.name, "bug-prw-testsuite-status");
     assert_eq!(file.text, format!("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {ALONE_X} (e1); {ALONE_Y} (e2).\n"));
     assert_eq!(BatchItem::names_of(&file.text), ["prw::testsuite::status::the_x", "prw::testsuite::status::the_y"]);
     let four: Vec<Failed> = (0..4).map(|n| Failed { test: format!("prw::m::t{n}"), error: "e".into() }).collect();
-    assert!(file_item("prw::m", &four, "v1.2.3", AT).text.contains("*(M · bug)*")); // M past 3 tests
+    assert!(Failed::file_item("prw::m", &four, "v1.2.3", AT).text.contains("*(M · bug)*")); // M past 3 tests
 
-    let flaky = flaky_item(&two[0], "abc1234def", AT, &["2026-10-01".to_string()]);
+    let flaky = two[0].flaky_item("abc1234def", AT, &["2026-10-01".to_string()]);
     assert_eq!(flaky.name, "flaky-prw-testsuite-status-the-x");
     assert_eq!(flaky.text, format!("**prw::testsuite::status::the_x passes every time.** *(S · bug)* Flaky: it failed in the run of abc1234 on 2026-10-07 14:41 and passed in the rerun. First error: e1. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: {ALONE_X}. Flaky before (2026-10-01): rewrite it or delete it, never retry around it.\n"));
     assert_eq!(BatchItem::names_of(&flaky.text), ["prw::testsuite::status::the_x"]);
-    let old = flaky_item(&Failed { test: "a.B.test_x".into(), error: "e1".into() }, "abc1234def", AT, &[]);
+    let old = Failed { test: "a.B.test_x".into(), error: "e1".into() }.flaky_item("abc1234def", AT, &[]);
     assert_eq!((old.name.as_str(), old.title.as_str()), ("flaky-test-x", "test_x passes every time."));
     assert!(old.text.ends_with("its assertions stay. Alone: the tests job log.\n"));
 
-    assert_eq!(failed_of("FAIL prw::m::t: left: 1: right"), Failed { test: "prw::m::t".into(), error: "left: 1: right".into() });
-    assert!(names_a_test("prw::testsuite::status::the_x") && names_a_test("prw-core::a/b") && !names_a_test("cargo") && !names_a_test("a.B.test_x"));
+    assert_eq!(Failed::of("FAIL prw::m::t: left: 1: right"), Failed { test: "prw::m::t".into(), error: "left: 1: right".into() });
+    assert!(Failed::names_a_test("prw::testsuite::status::the_x") && Failed::names_a_test("prw-core::a/b") && !Failed::names_a_test("cargo") && !Failed::names_a_test("a.B.test_x"));
 }
 
 // testsjob.test.mjs: running clears the lists, an end sets minutes and lastDone, idle shows the last tag
 #[test]
 fn the_state_file_after_each_step() {
-    let running = next(&json!({}), Step::Running, "v1.2.3", "changed", &at(14, 0, 0));
+    let running = JobFile::next(&json!({}), Step::Running, "v1.2.3", "changed", &at(14, 0, 0));
     assert_eq!(running, json!({"state": "running", "at": "2026-10-07T14:00:00", "tag": "v1.2.3", "since": "2026-10-07T14:00:00", "failed": [], "queued": [], "kind": "changed"}));
-    let failed = next(&running, Step::Failed, "v1.2.3", "", &at(14, 10, 30));
+    let failed = JobFile::next(&running, Step::Failed, "v1.2.3", "", &at(14, 10, 30));
     let done = json!({"tag": "v1.2.3", "state": "failed", "at": "2026-10-07T14:10:30", "kind": "changed"});
     assert_eq!((&failed["minutes"], &failed["lastDone"], &failed["state"]), (&json!(10), &done, &json!("failed"))); // 10.5 min: the even one
-    let named = next(&failed, Step::Failed, "v1.2.3", "a::b", &at(14, 10, 31));
-    let queued = next(&named, Step::Queued, "v1.2.3", "a::b", &at(14, 10, 32));
+    let named = JobFile::next(&failed, Step::Failed, "v1.2.3", "a::b", &at(14, 10, 31));
+    let queued = JobFile::next(&named, Step::Queued, "v1.2.3", "a::b", &at(14, 10, 32));
     assert_eq!((&queued["state"], &queued["failed"], &queued["queued"], &queued["minutes"]), (&json!("failed"), &json!(["a::b"]), &json!(["a::b"]), &json!(11)));
     assert_eq!(queued["lastDone"]["at"], "2026-10-07T14:10:31"); // queued is no end: the last one done stays
 
-    let again = next(&queued, Step::Running, "v1.2.4", "", &at(15, 0, 0));
+    let again = JobFile::next(&queued, Step::Running, "v1.2.4", "", &at(15, 0, 0));
     assert_eq!((&again["tag"], &again["failed"], &again["queued"], again.get("kind")), (&json!("v1.2.4"), &json!([]), &json!([]), None));
-    let idle = next(&again, Step::Idle, "", "", &at(15, 1, 0));
+    let idle = JobFile::next(&again, Step::Idle, "", "", &at(15, 1, 0));
     assert_eq!((&idle["state"], &idle["tag"]), (&json!("idle"), &json!("v1.2.3"))); // the last suite that ended, not one cut off mid-run
-    let paused = next(&idle, Step::Paused, "v1.2.5", "", &at(15, 2, 0));
+    let paused = JobFile::next(&idle, Step::Paused, "v1.2.5", "", &at(15, 2, 0));
     assert_eq!((&paused["state"], &paused["tag"], &paused["since"]), (&json!("paused"), &json!("v1.2.5"), &json!("2026-10-07T15:00:00")));
-    let noted = next(&paused, Step::Off, "", "by hand", &at(15, 3, 0));
+    let noted = JobFile::next(&paused, Step::Off, "", "by hand", &at(15, 3, 0));
     assert_eq!((&noted["state"], &noted["note"], &noted["tag"]), (&json!("off"), &json!("by hand"), &json!("v1.2.5")));
 
-    let unknown = next(&json!({"state": "idle"}), Step::Passed, "v1.2.3", "", &at(15, 0, 0)); // a suite whose start is unknown
+    let unknown = JobFile::next(&json!({"state": "idle"}), Step::Passed, "v1.2.3", "", &at(15, 0, 0)); // a suite whose start is unknown
     assert_eq!((unknown.get("minutes"), unknown.get("lastDone"), &unknown["state"]), (None, None, &json!("passed")));
 
     let odd = json!({"state": 7, "tag": "v1", "failed": ["a", 3], "minutes": "x", "lastDone": {"state": "passed", "tag": 5}, "more": true, "sonar": "2 new"});
-    let kept: Value = next(&odd, Step::Idle, "", "", &at(15, 0, 0));
+    let kept: Value = JobFile::next(&odd, Step::Idle, "", "", &at(15, 0, 0));
     let want = json!({"state": "idle", "at": "2026-10-07T15:00:00", "tag": "v1", "failed": ["a"], "sonar": "2 new", "lastDone": {"tag": null, "state": "passed", "at": ""}});
     assert_eq!(kept, want); // a field of another type reads as less, an unknown one goes
 }

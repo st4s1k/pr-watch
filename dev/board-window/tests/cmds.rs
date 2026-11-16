@@ -459,7 +459,7 @@ fn source_picks_a_runners_source_runner_is_the_feature_runners_lane_a_wrong_word
     assert_eq!(["app", "bugs", "tools"].map(source), [json!("api"), Value::Null, json!("api")], "nothing else written");
 }
 
-// The error watch (errors/cmd.rs): a wrong call says each option and exits 1, as node's tool did; nothing is written
+// The error watch (errors/watch.rs): a wrong call says each option and exits 1, as node's tool did; nothing is written
 #[test]
 fn a_wrong_errorwatch_call_exits_1_and_says_its_usage() {
     let t = tools("errorwatch-wrong");

@@ -1351,6 +1351,11 @@ mod status_reviews {
         let mid = serve(&w, T1);
         assert_eq!(pr(&status(&mid), 201)["liveLock"], true);
         mid.stop();
+        w.run(
+            &session,
+            "",
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
         let ended = w.run(
             &session,
             "",
@@ -1582,6 +1587,11 @@ mod status_runs {
             "2026-11-02T10:05:30Z",
             "Bash",
             json!({"command": "prw review end-pass orders 201"}),
+        );
+        say(
+            &w,
+            "2026-11-02T10:05:30Z",
+            &["review", "limit", "orders", "201", "checked nothing more"],
         );
         say(
             &w,
@@ -2288,6 +2298,10 @@ mod status_threads {
         review(&w, &["review", "start-pass", "orders", "301"]);
         review(
             &w,
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
+        review(
+            &w,
             &[
                 "review",
                 "end-pass",
@@ -2341,6 +2355,10 @@ mod status_threads {
         assert_eq!(approvals(&w), 0);
 
         // the pass asks for changes: that request stands, so the approval is not offered again
+        review(
+            &w,
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         review(
             &w,
             &[

@@ -3023,6 +3023,10 @@ mod cards_rounds {
             review(&w, &["review", "start-pass", "orders", "301"]);
             review(
                 &w,
+                &["review", "limit", "orders", "301", "checked nothing more"],
+            );
+            review(
+                &w,
                 &[
                     "review",
                     "end-pass",

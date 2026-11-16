@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A pass that recorded nothing it checked cannot end
+- **Fixed** A review's lock now always shows the "What the review checked" fold. `prw review end-pass` refuses a pass that
+  recorded no question and no limit, and posts nothing. It prints "record what this pass checked first: prw review
+  ask/answer, or prw review limit". Before, 11 of the last 86 passes ended with an empty fold.
+- **Changed** The `prw-pr-review` skill says a recheck asks one question per earlier comment, answered "fixed in
+  <sha>" or "withdrawn".
+
 ### Every state says its limit, part 1
 
 - **Changed** Four more waits remind you after 4 hours, as a PR in Your call does. They are a PR in Staged, a finding in Your call, a ticket in Over and a session that waits for approval. A reminder for a finding or a session opens its PR's card.

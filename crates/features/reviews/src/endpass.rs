@@ -19,6 +19,7 @@ use crate::claim::Claim;
 use crate::claim::Triage;
 use crate::level::Level;
 use crate::lock::Lock;
+use crate::lockqa::Plan;
 use crate::pass::{End, ReviewPass, END};
 use crate::view::View;
 use crate::Error;
@@ -74,6 +75,12 @@ impl EndPass {
         )));
         }
         if !ask.no_mark {
+            let plan = Plan::load(ctx.conn, &key)?;
+            if plan.questions.is_empty() && plan.limits.is_empty() {
+                return Err(refused(
+                    "record what this pass checked first: prw review ask/answer, or prw review limit",
+                ));
+            }
             if let Some(why) = Level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict)
             {
                 return Err(refused(why));

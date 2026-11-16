@@ -5,11 +5,11 @@
 @layer components {
   .rfold { margin: 0 0 4px; font-size: var(--size-title); line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
   .minecard .rfold > summary { width: fit-content; color: var(--amber); font-weight: 400; }   /* over .minecard details > summary's blue */
-  .rfold.ok { display: flex; align-items: center; color: color-mix(in srgb, var(--green) 85%, var(--text)); }   /* a touch darker: the green alone is 4.39 on the light page */
+  .rfold.ok { display: flex; align-items: center; color: var(--ok-text); }   /* a touch darker: the green alone is 4.39 on the light page */
   .rfno { color: var(--amber); font-weight: 700; }
   .minecard .rfold.review > summary { color: var(--blue); }
   .rfreview { color: var(--blue); font-weight: 700; }
-  .rfok { color: color-mix(in srgb, var(--green) 85%, var(--text)); font-weight: 700; }
+  .rfok { color: var(--ok-text); font-weight: 700; }
   .rfrest, .rfwho { color: var(--muted); font-weight: 400; }
   .rfold .rfwho .mmwho { display: inline-flex; max-width: 100%; min-width: 0; }   /* the cut is in the name, so the ⌄ after it stays */
   .rfold .rfwho .seslink { min-width: 0; overflow: hidden; }

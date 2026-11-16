@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The ci part draws in the catalogue
+
+- **Fixed** Nothing changes for you, only the catalogue. The `ci` part in `/gallery` failed with `secondsSince is not defined` in its 7 states. It now gets the same clock as the other parts.
+
 ### An update points old skill links at the current text
 
 - **Fixed** Your plain-name skills `check-reference`, `diagnose`, `jira-ticket`, `pr-review`, `tests` and `writing-std` show

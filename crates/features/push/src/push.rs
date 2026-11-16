@@ -20,6 +20,7 @@ use crate::lease::Sent;
 use crate::local::Local;
 use crate::note::PushNote;
 use crate::post::Post;
+use crate::yourcall::YourCall;
 use crate::Error;
 use prw_pr::items::ItemRow;
 use prw_pr::request::PullRequest;
@@ -150,10 +151,22 @@ impl Push {
             }
             None => Outcome::Pushed,
         };
-        if let Some(words) = outcome.reason() {
-            log::action(&format!("{key}: the push is refused: {words}"));
-        }
-        let answer = PullRequest::done_because(ctx, key, outcome.word(), job, outcome.reason())?;
+        let answer = match &outcome {
+            Outcome::Refused(words) => {
+                log::action(&format!("{key}: the push is refused: {words}"));
+                YourCall {
+                    key,
+                    job,
+                    word: outcome.word(),
+                    because: words,
+                    moves: false,
+                }
+                .send(ctx)?
+            }
+            Outcome::Pushed | Outcome::LeaseLost => {
+                PullRequest::done_because(ctx, key, outcome.word(), job, outcome.reason())?
+            }
+        };
         Ok((outcome, answer))
     }
 

@@ -9,7 +9,7 @@ use super::lanes::Lane;
 use super::WatchWorld;
 use crate::program::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
-use crate::session::ends::{no_reset, LIMIT_WAIT};
+use crate::session::limitwait::{LimitWait, LIMIT_WAIT};
 
 /// How a doctor ended: done (its words, the commit to ship first), again (the usage limit or the login stopped it), held
 /// (Doctors is paused by you: none started), left (for the maintainer), stopped (Stop)
@@ -108,7 +108,7 @@ pub fn doctor(w: &mut dyn WatchWorld, lane: &Lane, what: &str, said: &str) -> Cu
     }
     if end.limited {
         // the account's limit: not a try, again once it resets, at most 30 min later: the watchdog looks at no lane while it naps
-        let wait = if end.limit_wait.seconds <= LIMIT_WAIT { end.limit_wait } else { no_reset() };
+        let wait = if end.limit_wait.seconds <= LIMIT_WAIT { end.limit_wait } else { LimitWait::none() };
         w.say(&format!("{trouble}: the usage limit stopped the doctor: {}", wait.again));
         give_back(w, lane);
         w.nap(wait.seconds);

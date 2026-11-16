@@ -260,7 +260,7 @@ pub fn main(args: &[String]) -> i32 {
         return 1;
     };
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
-    crate::pictures::chrome::export(); // every headless page a command shoots uses the headless shell
+    crate::pictures::chrome::Chrome::export(); // every headless page a command shoots uses the headless shell
     match name.as_str() {
         n if control::NAMES.contains(&n) => return told::print(control::World::main(&tools, args, board)), // the runners' switches: 2 a wrong call
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
@@ -296,8 +296,8 @@ pub fn main(args: &[String]) -> i32 {
         "push" => return crate::ship::push::Push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call
         "ship" => return crate::ship::shipping::Shipping::main(&tools, &args[1..]), // 2 parked or a wrong call, 1 held back, not pushed or stopping
         "ship-docs" => return ShipDocs::main(&tools, &args[1..]), // 1 refused
-        "session" => return crate::session::cmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
-        "settings" => return crate::session::cmd::settings_main(&tools, &args[1..]),
+        "session" => return crate::session::cmd::SessionCmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
+        "settings" => return crate::session::settingsline::SettingsLine::main(&tools, &args[1..]),
         "loop" => return crate::loops::cmd::LoopCmd::loop_main(&tools), // 0 stopped, 1 stopping
         "tools-loop" => return crate::loops::cmd::LoopCmd::main(&tools),
         "gate-ask" => return crate::loops::gate::GateAsk::main(&tools), // 0 there is room, 1 it waits

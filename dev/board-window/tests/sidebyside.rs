@@ -5,7 +5,9 @@
 use fancy_regex::Regex;
 use prw_dev::error::Error;
 use prw_dev::cmds::sidebyside::{draw, parse, World};
-use prw_dev::pictures::{neutral, pngdpi, realwords};
+use prw_dev::pictures::neutral::Neutral;
+use prw_dev::pictures::pngdpi::PngDpi;
+use prw_dev::pictures::realwords::RealWords;
 use serde_json::json;
 use std::cell::RefCell;
 use std::fs;
@@ -23,7 +25,7 @@ fn png(width: u32, height: u32, dpi: bool) -> Vec<u8> {
     let mut data = Vec::new();
     let img = image::RgbImage::new(width, height);
     img.write_to(&mut std::io::Cursor::new(&mut data), image::ImageFormat::Png).unwrap();
-    if dpi { pngdpi::with_dpi(&data, 144) } else { data }
+    if dpi { PngDpi::with_dpi(&data, 144) } else { data }
 }
 
 /// The made-up world's words: the picture's text lines (text, x, y), the blur calls it saw
@@ -143,10 +145,10 @@ fn a_failed_shot_keeps_the_earlier_picture_and_leaves_no_files() {
 fn swap_and_pattern_catch_a_real_word_whole_or_as_a_camelcase_part() {
     let pairs = vec![("invoice".to_string(), "Ledger".to_string()), ("orders".to_string(), "Jobs".to_string())];
     assert_eq!(
-        neutral::swap("nxtInvoice InvoiceGradingConfig.java borders XYZ-12 API-3", &pairs),
+        Neutral::swap("nxtInvoice InvoiceGradingConfig.java borders XYZ-12 API-3", &pairs),
         "nxtLedger LedgerGradingConfig.java borders API-12 API-3"
     );
-    let found = Regex::new(&realwords::pattern(&pairs)).unwrap();
+    let found = Regex::new(&RealWords::pattern(&pairs)).unwrap();
     assert!(found.is_match("XYZ-4672").unwrap());
     assert!(found.is_match("Invoice").unwrap());
     assert!(!found.is_match("API-1 borders").unwrap());

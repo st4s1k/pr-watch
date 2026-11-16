@@ -4,8 +4,9 @@
 // lane from before the split and a file keyed by ids or old names. Made-up file contents only. Ported from
 // runner/ts/tests/settings.test.mjs and the state files' part of agy.test.mjs.
 use jiff::Timestamp;
-use prw_dev::session::agy::{agy_ready, missed, no_miss, rest, Pool};
-use prw_dev::session::settingsline::{at, line, Masters};
+use prw_dev::session::masters::Masters;
+use prw_dev::session::pool::Pool;
+use prw_dev::session::settingsline::SettingsLine;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
@@ -19,11 +20,11 @@ fn words(list: &[&str]) -> Vec<String> {
 }
 
 fn said(args: &[&str], json: &Value) -> String {
-    line(&words(args), Some(json), OFF)
+    SettingsLine::line(&words(args), Some(json), OFF)
 }
 
 fn source(lane: &str, json: &Value, masters: Masters) -> String {
-    line(&words(&[lane, "--source"]), Some(json), masters)
+    SettingsLine::line(&words(&[lane, "--source"]), Some(json), masters)
 }
 
 /// A tools folder of its own with an empty state/
@@ -40,7 +41,7 @@ fn seconds(stamp: &str) -> i64 {
 
 #[test]
 fn no_file_gives_the_defaults() {
-    let none = |args: &[&str]| line(&words(args), None, OFF);
+    let none = |args: &[&str]| SettingsLine::line(&words(args), None, OFF);
     assert_eq!(none(&["", "--says-default"]), "sonnet medium off"); // nothing written: build, size unknown
     assert_eq!(none(&["", "--stage", "plan"]), "opus high off");
     assert_eq!(none(&["bugs", "--stage", "build", "--size", "S"]), "sonnet medium off");
@@ -48,15 +49,15 @@ fn no_file_gives_the_defaults() {
     assert_eq!(none(&["", "--stage", "build", "--size", "XL"]), "sonnet xhigh off");
     assert_eq!(none(&["--job", "doctor"]), "opus high off"); // a job with no key runs as before
     assert_eq!(none(&["--job", "docsweep"]), "sonnet medium off");
-    assert_eq!(line(&words(&["--job", "doctor", "--source"]), None, ON), "api");
+    assert_eq!(SettingsLine::line(&words(&["--job", "doctor", "--source"]), None, ON), "api");
     // the file is read in its tools folder: none there, or no JSON, is the defaults; the API credit only while its switch is on
     let t = tools("defaults");
-    assert_eq!(at(&t, &words(&["tools", "--stage", "plan"]), Pool::Claude), "opus high off");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "plan"]), Pool::Claude), "opus high off");
     fs::write(t.join("state/sessions.json"), "not json").unwrap();
-    assert_eq!(at(&t, &words(&["tools"]), Pool::Claude), "sonnet medium off");
-    assert_eq!(at(&t, &words(&["tools", "--source"]), Pool::Claude), "subscription");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools"]), Pool::Claude), "sonnet medium off");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"]), Pool::Claude), "subscription");
     fs::write(t.join("state/api-key.on"), "x").unwrap();
-    assert_eq!(at(&t, &words(&["tools", "--source"]), Pool::Claude), "api");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"]), Pool::Claude), "api");
     // a value that cannot be read is its default
     let odd = json!({"tools": {"plan": {"model": "a b", "effort": 7}, "build": {"model": 3, "effort": "huge"}, "workflows": "yes", "source": "moon"}});
     assert_eq!([said(&["tools", "--stage", "plan"], &odd), said(&["tools"], &odd), source("tools", &odd, ON)], ["opus high off", "sonnet medium off", "api"]);
@@ -91,7 +92,7 @@ fn by_size_takes_the_stages_row_and_the_items_size() {
 #[test]
 fn a_job_has_its_own_line() {
     let own = json!({"groom": {"model": "sonnet", "effort": "low", "source": "subscription"}, "docsweep": {"model": "opus", "effort": "by-size", "source": "antigravity"}});
-    let job = |args: &[&str], json: &Value, masters: Masters| line(&words(args), Some(json), masters);
+    let job = |args: &[&str], json: &Value, masters: Masters| SettingsLine::line(&words(args), Some(json), masters);
     assert_eq!(job(&["--job", "groom"], &own, ON), "sonnet low off");
     assert_eq!(job(&["--job", "groom", "--source"], &own, ON), "subscription");
     assert_eq!(job(&["--job", "docsweep"], &own, ON), "opus medium off"); // by-size is not a job effort: M's cell of Build
@@ -110,8 +111,8 @@ fn a_job_has_its_own_line() {
 #[test]
 fn a_stored_gemini_value_reads_back_whole() {
     let own = json!({"docsweep": {"model": "gemini-3.8-flash", "effort": "low", "source": "antigravity"}});
-    assert_eq!(line(&words(&["--job", "docsweep"]), Some(&own), ON), "gemini-3.8-flash low off");
-    assert_eq!(line(&words(&["--job", "docsweep", "--source"]), Some(&own), ON), "antigravity");
+    assert_eq!(SettingsLine::line(&words(&["--job", "docsweep"]), Some(&own), ON), "gemini-3.8-flash low off");
+    assert_eq!(SettingsLine::line(&words(&["--job", "docsweep", "--source"]), Some(&own), ON), "antigravity");
 }
 
 #[test]
@@ -131,22 +132,22 @@ fn a_source_counts_only_while_its_switch_is_on() {
     let state = t.join("state");
     fs::write(state.join("sessions.json"), picks.to_string()).unwrap();
     let asked = words(&["tools", "--source"]);
-    assert_eq!(at(&t, &asked, Pool::Claude), "subscription");
+    assert_eq!(SettingsLine::at(&t, &asked, Pool::Claude), "subscription");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    assert_eq!(at(&t, &asked, Pool::Claude), "antigravity");
+    assert_eq!(SettingsLine::at(&t, &asked, Pool::Claude), "antigravity");
     let now = Timestamp::now();
-    assert!(rest(&state, now.as_second() + 3600, now, Pool::Gemini)); // the first to say it
-    assert!(!rest(&state, now.as_second() + 60, now, Pool::Gemini)); // a wait was ahead: the later one stays
+    assert!(Pool::Gemini.rest(&state, now.as_second() + 3600, now)); // the first to say it
+    assert!(!Pool::Gemini.rest(&state, now.as_second() + 60, now)); // a wait was ahead: the later one stays
     assert_eq!(fs::read_to_string(state.join("antigravity-gemini-until")).unwrap(), format!("{}\n", now.as_second() + 3600));
-    assert_eq!([Pool::Gemini, Pool::Flash, Pool::Claude].map(|pool| agy_ready(&state, now, pool)), [false, true, true]);
-    assert_eq!([at(&t, &asked, Pool::Gemini), at(&t, &asked, Pool::Claude)], ["subscription", "antigravity"]);
-    rest(&state, now.as_second() + 3600, now, Pool::Flash);
-    assert!(!agy_ready(&state, now, Pool::Flash) && state.join("antigravity-flash-until").exists());
+    assert_eq!([Pool::Gemini, Pool::Flash, Pool::Claude].map(|pool| pool.ready(&state, now)), [false, true, true]);
+    assert_eq!([SettingsLine::at(&t, &asked, Pool::Gemini), SettingsLine::at(&t, &asked, Pool::Claude)], ["subscription", "antigravity"]);
+    Pool::Flash.rest(&state, now.as_second() + 3600, now);
+    assert!(!Pool::Flash.ready(&state, now) && state.join("antigravity-flash-until").exists());
     // the misses in a row are counted for each pool, and an answer or a rest ends the run
-    assert_eq!([missed(&state, Pool::Claude), missed(&state, Pool::Claude), missed(&state, Pool::Gemini)], [1, 2, 1]);
-    no_miss(&state, Pool::Claude);
-    assert_eq!(missed(&state, Pool::Claude), 1);
-    rest(&state, now.as_second() + 60, now, Pool::Claude);
+    assert_eq!([Pool::Claude.missed(&state), Pool::Claude.missed(&state), Pool::Gemini.missed(&state)], [1, 2, 1]);
+    Pool::Claude.no_miss(&state);
+    assert_eq!(Pool::Claude.missed(&state), 1);
+    Pool::Claude.rest(&state, now.as_second() + 60, now);
     assert!(!state.join("antigravity-misses").exists());
 
     // a wait until Wed 11 Nov 02:17 ends at Sat 7 Nov 02:49 when the quota read shows Argon at 100 % left; a spent pool keeps its wait
@@ -162,13 +163,13 @@ fn a_source_counts_only_while_its_switch_is_on() {
     let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n";
     fs::write(stale.join(".progress-quota.json"), json!({"at": seconds("2026-11-07T02:48:00Z"), "ok": true, "out": out}).to_string()).unwrap();
     let at_0249: Timestamp = "2026-11-07T02:49:00Z".parse().unwrap();
-    assert_eq!([agy_ready(&stale, at_0249, Pool::Gemini), agy_ready(&stale, at_0249, Pool::Claude)], [true, false]);
+    assert_eq!([Pool::Gemini.ready(&stale, at_0249), Pool::Claude.ready(&stale, at_0249)], [true, false]);
     assert_eq!([stale.join("antigravity-gemini-until").exists(), stale.join("antigravity-until").exists()], [false, true]);
     // a wait written after the quota read stays, and so does one under an old read
     wait("antigravity-gemini-until", "2026-11-07T02:48:30Z");
-    assert!(!agy_ready(&stale, at_0249, Pool::Gemini));
+    assert!(!Pool::Gemini.ready(&stale, at_0249));
     wait("antigravity-gemini-until", "2026-11-06T13:36:00Z");
-    assert!(!agy_ready(&stale, "2026-11-07T03:08:00Z".parse().unwrap(), Pool::Gemini)); // the read is 20 minutes old by now
+    assert!(!Pool::Gemini.ready(&stale, "2026-11-07T03:08:00Z".parse().unwrap())); // the read is 20 minutes old by now
 }
 
 #[test]

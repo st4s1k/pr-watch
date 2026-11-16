@@ -12,7 +12,7 @@ use prw_dev::loops::passworld::{LoopEnd, PassWorld, Tries, GATE_WAIT, IDLE_WAIT,
 use prw_dev::loops::plan::{Ask, PlanBuild};
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::tools::{Built, ToolsLoop, ToolsWorld, Tree, AGAIN_WAIT};
-use prw_dev::session::ends::LimitWait;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 
 const T: &str = "/c/pr-watch/dev";

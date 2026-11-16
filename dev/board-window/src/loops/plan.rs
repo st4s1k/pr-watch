@@ -6,8 +6,7 @@
 // text names its files and tests. After a READY build of an M, L or XL item the runner starts a review session itself
 // (runner/prompt-review.md, the Review row of By size); its finds go to one fix session, two rounds at most. Pure: the lane's own parts of one item come in as a `Build`.
 use super::endwords::EndWords;
-use crate::session::agy::is_fable;
-use crate::session::{reviewed, End};
+use crate::session::{End, Session, Settings};
 
 /// What a caller says of the session it starts: a retry (Opus, high), the plan sessions this build follows and the failed
 /// builds it takes over from (their answer files' names: their cost is the item's)
@@ -44,7 +43,7 @@ pub trait Build {
     fn review_on(&mut self) -> String;
     /// Whether this item gets a review after its build (the lane may say no: a batch is built as M but is a commit for each item)
     fn reviewed(&self) -> bool {
-        reviewed(&self.size())
+        Session::reviewed(&self.size())
     }
     /// What the item is doing now, planning or building
     fn stage(&mut self, note: &str);
@@ -147,7 +146,7 @@ impl PlanBuild {
     fn review_words(on: &str, ran: &str) -> String {
         let mut words = on.split_whitespace();
         let (model, effort) = (words.next().unwrap_or("default"), words.next().unwrap_or("default"));
-        if is_fable(model) && !ran.is_empty() && !is_fable(ran) { "opus high".to_string() } else { format!("{model} {effort}") }
+        if Settings::is_fable(model) && !ran.is_empty() && !Settings::is_fable(ran) { "opus high".to_string() } else { format!("{model} {effort}") }
     }
 
     /// The review after a build that is READY: at most two rounds, each a review session and, for its finds, a fix session in the

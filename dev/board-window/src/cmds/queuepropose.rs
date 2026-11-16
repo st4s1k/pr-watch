@@ -10,8 +10,8 @@ use super::told::survived;
 use crate::queue::checks::Checks;
 use crate::queue::text::text_of;
 use crate::queue::Queue;
-use crate::session::cmd::start;
-use crate::session::{second_look, Opts, Settings};
+use crate::session::cmd::SessionCmd;
+use crate::session::{Opts, Settings};
 use regex::Regex;
 use std::fs;
 use std::path::Path;
@@ -103,9 +103,9 @@ impl ProposeWorld for Real<'_> {
 
     /// A question of a few minutes, not a build: Sonnet, low. A Pause: not started, never waited for (its wait ends at the second look)
     fn session(&mut self, prompt: &str) -> String {
-        let mut over = second_look();
+        let mut over = Opts::second_look();
         let settings = Settings { model: "sonnet".into(), effort: "low".into(), flows: String::new() };
-        let end = start(&self.q.tools, &self.q.branch.repo, prompt, "queue-add", Opts { settings: Some(settings), over: Some(&mut over), ..Opts::default() });
+        let end = SessionCmd::start(&self.q.tools, &self.q.branch.repo, prompt, "queue-add", Opts { settings: Some(settings), over: Some(&mut over), ..Opts::default() });
         if end.answer.is_empty() { String::new() } else { fs::read_to_string(&end.answer).unwrap_or_default() }
     }
 

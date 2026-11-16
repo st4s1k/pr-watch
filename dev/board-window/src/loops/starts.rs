@@ -1,8 +1,10 @@
 // What both loops' real worlds start alike (toolsworld.rs and buildworld.rs): whether the lane runs on Antigravity, the plan
 // session's prompt and a new plan file, and one session. The lane is the ship world's (`ship.lane`).
 use super::plan::Ask;
-use crate::session::agy::Pool;
-use crate::session::{cmd::start, settingsline, End, Opts};
+use crate::session::pool::Pool;
+use crate::session::settingsline::SettingsLine;
+use crate::session::cmd::SessionCmd;
+use crate::session::{End, Opts};
 use crate::ship::world::Real as Ship;
 use std::fs;
 use std::path::Path;
@@ -14,7 +16,7 @@ impl LaneStart<'_> {
     /// The lane runs on Antigravity (its pick, the switch on, no refusal wait ahead): no usage gate
     pub fn agy_on(&self) -> bool {
         let ship = self.0;
-        settingsline::at(&ship.q.tools, &[ship.lane.env.clone(), "--source".to_string()], Pool::Claude) == "antigravity"
+        SettingsLine::at(&ship.q.tools, &[ship.lane.env.clone(), "--source".to_string()], Pool::Claude) == "antigravity"
     }
 
     /// runner/prompt-plan.md
@@ -31,7 +33,7 @@ impl LaneStart<'_> {
     pub fn review_on(&self, size: &str) -> String {
         let ship = self.0;
         let args = [ship.lane.env.clone(), "--stage".to_string(), "review".to_string(), "--size".to_string(), size.to_string()];
-        settingsline::at(&ship.q.tools, &args, Pool::Claude)
+        SettingsLine::at(&ship.q.tools, &args, Pool::Claude)
     }
 
     /// A new plan file, state/plans/<lane>-<slug>.md (its folder made): an earlier plan of the item is not read as this one
@@ -48,6 +50,6 @@ impl LaneStart<'_> {
     pub fn session(&self, dir: &Path, task: &str, label: &str, size: &str, ask: &Ask) -> End {
         let ship = self.0;
         let opts = Opts { size: size.to_string(), retry: ask.retry, plans: ask.plans.clone(), before: ask.before.clone(), ends: ship.lane.folder.clone(), ..Opts::default() };
-        start(&ship.q.tools, dir, task, label, opts)
+        SessionCmd::start(&ship.q.tools, dir, task, label, opts)
     }
 }

@@ -9,7 +9,7 @@
 #[path = "common/watchkit.rs"]
 mod watchkit;
 use prw_dev::control::holds::Stop;
-use prw_dev::session::ends::LimitWait;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::watchdog::doctor::doctor_prompt;
 use prw_dev::watchdog::{look_once, watch};
 use std::fs;

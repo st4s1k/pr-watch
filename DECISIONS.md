@@ -7884,6 +7884,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Stop all and quit last. Cmd+Q in the devboard window closes only the window. Why: Cmd+Q left nine loops running with
   nothing on screen to show them. The maintainer, 01:54: "what if I want to stop the app, and it turns out there's
   still stuff working in background?", then "Yes, queue it" to the mockup (topic devboard-tray).
+  Then (2026-11-16 15:07): no build runner runs old code past one item. A build runner checks its program at the top of
+  every pass, not only when its queue is empty. A new program ends the runner after the item it ships, by the stop path
+  it has, and the runner starts on the new program. Why: three runners ran the program of 2026-11-14 until 15:07 today.
+  So the VIP fix of 2026-11-15 never ran, and the refactor lane lost four hours to 30-minute waits at the usage gate.
+  The maintainer, 2026-11-16: "Queue it (Recommended)" on [vip-parts-gate-1].
 - **One away mode for the dev chat, and no quiz while away (2026-11-14).** The modes are Normal and Away. Away covers any
   absence, day or night. While away the dev chat fixes what can be undone. A blocker becomes a topic, raised when the
   maintainer is back, with no quiz and no phone push. Night and remote fold into away, and backpack goes. The
@@ -8054,6 +8059,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and every description in every request costs tokens and wrong skill picks.
   Then (2026-11-11): the four are named `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix` and `prw-pr-implement`, so a
   session invokes `prw:prw-pr-fix` and so on. An earlier link at the plain name moves with the copy.
+  Then (2026-11-16 15:23): the installer removes a link in `~/.claude/skills` to a session-only skill, at install and at
+  each update's skills step. It also removes the four old `pr-*` links in the plugin folder. A link or a folder of the
+  user's own stays. A session whose skill does not load says so. Why: since 2026-11-11 02:51 nine fix, conflict, check,
+  plan and build sessions ran without their skill. Claude Code skips a plugin skill when a user skill links the same
+  folder, and the step that removed the link was deleted on 2026-11-11. The dev chat removed the five links by hand at
+  15:23. The maintainer, 2026-11-16: "Queue as VIP (Recommended)" on [fix-skill-denied-2].
 - **writing-std and unslop are one standard, every unslop rule kept whole (2026-11-01, 2026-11-03).** pstack's unslop
   (MIT) is merged into writing-std without repeating rules writing-std already has; its copyright notice is kept, as "writing-std keeps the standards behind its
   rules in `references/`, copied only where the licence allows" asks. Its mechanical rules become checks in
@@ -8406,6 +8417,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   name, and never read, replaced or removed after. A real folder or a link of the user's at the plain name stays. The four session-only
   skills get no small skill. Skills name themselves and the session-only four by their `prw-` name, and any other
   shipped skill by its plain name. The guard allows both names of a shipped skill.
+  Then (2026-11-16): an update points the six plain links and the old copies at the current skill text. The six are
+  `check-reference`, `diagnose`, `jira-ticket`, `pr-review`, `tests` and `writing-std`. Why: the same skip left them on the
+  text of 2026-11-10. The maintainer, 2026-11-16: "Queue it (Recommended)" on [fix-skill-denied-3].
 - **PR Watch's build-and-test rules are `prw-verify-changes`; your `verify-changes` keeps what is only yours (2026-11-06).**
   The maintainer's ask, 2026-11-06 14:18: "let pr-fix sessions load verify-changes too and integrate it into prw-watch
   then as prw-verify-changes and customization remain in verify-changes". It is split like `prw-ticket-workflow`.

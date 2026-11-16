@@ -145,7 +145,7 @@ impl ChecksPass {
         (repo, pr): (&Repo, &PrKey),
         (session, none): (&str, bool),
     ) -> Result<String, Failure> {
-        let said = Self::post(ctx, state_dir, (repo, pr), (session, none))?;
+        let said = Self::post(ctx, state_dir, repo, pr, session, none)?;
         Kind::finish(ctx, state_dir, &pr.to_string(), session)?;
         Ok(said)
     }
@@ -153,8 +153,10 @@ impl ChecksPass {
     fn post(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
-        (session, none): (&str, bool),
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        none: bool,
     ) -> Result<String, Failure> {
         let key = pr.to_string();
         Self::kind().running(ctx, &key)?;

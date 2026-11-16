@@ -223,7 +223,7 @@
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 28
+    "tuple_args": 27
   },
   "serve": {
     "collection_aliases": 0,

@@ -2385,7 +2385,11 @@ mod status_threads {
     const T0: &str = "2026-11-02T10:00:00Z";
     const T1: &str = "2026-11-02T10:01:00Z";
     const T3: &str = "2026-11-02T10:03:00Z";
+    const T4: &str = "2026-11-02T10:04:00Z";
     const T6: &str = "2026-11-02T10:06:00Z";
+    const T13: &str = "2026-11-02T10:13:00Z";
+    const T14: &str = "2026-11-02T10:14:00Z";
+    const T15: &str = "2026-11-02T10:15:00Z";
     const T30: &str = "2026-11-02T10:30:00Z";
     const FIX: &str = "ORD-5-orders-167-fix";
 
@@ -2554,8 +2558,8 @@ mod status_threads {
             (Some("stuck"), &json!(["c1"]))
         );
         assert_eq!(
-            stuck["thread"]["owners"]["f1"]["kind"], "on it",
-            "it answered f1"
+            stuck["thread"]["owners"]["f1"]["kind"], "idle",
+            "acked at T3, no beat since: the bug of orders#209, \"on it\" for 42 idle minutes"
         );
 
         // the page names a comment by its label: sending c1 finds the comment, and an id of no work finds none
@@ -2607,6 +2611,96 @@ mod status_threads {
         assert_eq!(plan["thread"]["tell"]["state"], "started", "{plan}");
         assert_eq!(plan["thread"]["tell"]["session"], FIX);
         server.stop();
+    }
+
+    #[test]
+    fn an_acked_fix_session_with_no_beat_for_ten_minutes_reads_idle_unless_it_waits() {
+        let w = World::new(FIXING);
+        mine_github(&w);
+        at(&w, T0, &["check", "--once"]);
+        at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        let job = kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let found = ["state", "item", "orders#167", "f1", "found", "--by", "app"];
+        at(
+            &w,
+            T0,
+            &[&found[..], &["--job", &job, "--kind", "finding"]].concat(),
+        );
+        let folder = w.folder("fix");
+        let folder = folder.to_str().unwrap();
+        let start = [
+            "--repo", "orders", "--pr", "167", "--ticket", "ORD-5", "--folder", folder,
+        ];
+        w.start("fix", "fix", &start);
+        at(&w, T1, &["check", "--once"]);
+        at(&w, T3, &["ack", "orders", "167", "f1"]);
+
+        let owner = |now: &str| {
+            let server = serve(&w, now);
+            let owner = card(&server)["thread"]["owners"]["f1"].clone();
+            server.stop();
+            owner
+        };
+        let idle = owner(T14);
+        assert_eq!(
+            (idle["kind"].as_str(), idle["since"].as_str()),
+            (Some("idle"), Some(T3)),
+            "{idle}"
+        );
+        *w.now.borrow_mut() = T4.into();
+        let now = [
+            "now",
+            "orders",
+            "167",
+            "running the tests",
+            "--waits",
+            "Maven",
+            "--on",
+            "GitHub",
+        ];
+        let said = w.run(&[("PR_WATCH_BACKGROUND", FIX)], "", &now);
+        assert_eq!(said.code, 0, "{}{}", said.out, said.err);
+        assert_eq!(owner(T15)["kind"], "on it", "it waits for a run");
+    }
+
+    #[test]
+    fn an_acked_fix_session_that_beat_since_its_ack_reads_on_it_past_ten_minutes() {
+        let w = World::new(FIXING);
+        mine_github(&w);
+        at(&w, T0, &["check", "--once"]);
+        at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        let job = kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let found = ["state", "item", "orders#167", "f1", "found", "--by", "app"];
+        at(
+            &w,
+            T0,
+            &[&found[..], &["--job", &job, "--kind", "finding"]].concat(),
+        );
+        let folder = w.folder("fix");
+        let folder = folder.to_str().unwrap();
+        let start = [
+            "--repo", "orders", "--pr", "167", "--ticket", "ORD-5", "--folder", folder,
+        ];
+        w.start("fix", "fix", &start);
+        at(&w, T1, &["check", "--once"]);
+        at(&w, T3, &["ack", "orders", "167", "f1"]);
+        // the session works at T4: the watch (a tick of the server) has kept its beat
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO serve (name, value) VALUES (?1, '1793613840')",
+            [format!("note:sessionbeat:{FIX}")],
+        )
+        .unwrap();
+        let server = serve(&w, T13);
+        let owner = card(&server)["thread"]["owners"]["f1"].clone();
+        server.stop();
+        assert_eq!(owner["kind"], "on it", "it beat at T4: {owner}");
     }
 
     /// GitHub's world: PR 167 of yours with no finding and no comment of a teammate.

@@ -11,12 +11,13 @@ use crate::mineentry::{list, said, short, span, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
 
 /// An owner's kind: its tone, then its group's words and a row's own clock.
-const URGENT: [&str; 8] = [
+const URGENT: [&str; 9] = [
     "stuck",
     "review stuck",
     "approval",
     "not mine",
     "waits",
+    "idle",
     "on it",
     "sent",
     "holds",
@@ -26,7 +27,9 @@ const WORK: [&str; 3] = ["finding", "comment", "change"];
 /// The session told takes the open items in these states.
 const TAKES: [&str; 3] = ["telling", "started", "no messaging"];
 /// A session's answers: in its group, by its name.
-const SESSION: [&str; 6] = ["stuck", "approval", "not mine", "on it", "sent", "holds"];
+const SESSION: [&str; 7] = [
+    "stuck", "approval", "not mine", "idle", "on it", "sent", "holds",
+];
 
 /// One group of items with one owner.
 pub(crate) struct Group {
@@ -282,6 +285,7 @@ impl<'a> Groups<'a> {
         let (mut since_out, mut tone) = (Value::Null, "blue");
         let stuck = || format!("stuck {} min", self.minutes(since));
         let on_it = || format!("on it {}", span(text(since), self.now));
+        let idle = || format!("idle {}", span(text(since), self.now));
         let told = || format!("told {}", self.when(&owner["at"]));
         let (head, clock) = match text(&owner["kind"]) {
             "stuck" => {
@@ -309,6 +313,11 @@ impl<'a> Groups<'a> {
             "waits" => {
                 tone = "amber";
                 ("waits for a session".to_string(), String::new())
+            }
+            "idle" => {
+                tone = "amber";
+                since_out = since.clone();
+                (idle(), idle())
             }
             "on it" => {
                 since_out = since.clone();

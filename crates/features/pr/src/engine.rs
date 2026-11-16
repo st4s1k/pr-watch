@@ -50,9 +50,40 @@ pub fn pass_active(conn: &Connection, key: &str) -> Result<bool, Failure> {
         .is_some_and(Pass::is_coming))
 }
 
+/// The signs of life the session watch wrote (the notes `ownerbeat` and `sessionbeat`); 0 when none did.
+pub struct Beats<'a> {
+    conn: &'a Connection,
+}
+
+impl<'a> Beats<'a> {
+    pub fn new(conn: &'a Connection) -> Self {
+        Self { conn }
+    }
+
+    /// When a session last showed a sign of life (key: its id).
+    pub fn of_session(&self, id: &str) -> i64 {
+        self.of(SESSION_BEAT, id)
+    }
+
+    /// When the session that works the PR last showed a sign of life.
+    pub fn of_owner(&self, key: &str) -> i64 {
+        self.of(OWNER_BEAT, key)
+    }
+
+    fn of(&self, note: &str, key: &str) -> i64 {
+        keep::note_get(self.conn, note, key)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
+            .unwrap_or(0)
+    }
+}
+
 /// The note of the latest beat of the session that works a PR (key: the PR): the session watch writes it each minute.
 /// The clock of a PR In review with no pass counts from it.
 pub const OWNER_BEAT: &str = "ownerbeat";
+/// The note of the latest beat of one session (key: its id).
+pub const SESSION_BEAT: &str = "sessionbeat";
 
 /// The head each review pass ended on (kept by the reviews).
 pub const PASS_ENDED: &str = "pass-ended";

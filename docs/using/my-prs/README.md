@@ -174,7 +174,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   `prw now`, each check read, never guessed). **You** says in its hover what you do, *"you stopped telling
   API-12."* What Auto-push did sits in the **Push** step (*"pushed 4a1b2c3 · fixed 3 ⌄"*; on a phone *"pushed ⌄"*): the ⌄ opens a small panel hanging from the step, a row for each fix with the session's own words for it; a click on a row shows the teammate's comment, then the fix, code as the chat shows it. No hover box.
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
-  (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
+  (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"0 of 2 · idle 12 min"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue only while something runs on it, amber while it waits (on you, on a teammate, on checks); a hollow ring is ahead. While
   a session works on a step, its dot breathes and the connector to the next step drifts; under the fact a muted line says
   what it does now (*"running tests · 2 min"*, *"waits for a build slot"*, *"pushing"*, *"rebasing"*, *"editing
@@ -554,7 +554,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   Giving the PR to a session of yours on the card ends it too: it is told the PR is no longer its, and its claims
   and answers are refused. A new finding or comment later starts one again.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
-  *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,
+  *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"API-12 is idle · 12 min"*, *"Waits for a session"*. A failing check of your PR,
   once its short pass read it, is a red required check: PR Watch runs it again once per head (`gh run rerun <run>
   --failed`): *"PR Watch ran it again at 14:50 · running"*. Still red after that, it gets its own session, named
   `API-12-api-199-check` (Check pass on), which fixes it, stages the fix and says so; PR Watch pushes it. That line then

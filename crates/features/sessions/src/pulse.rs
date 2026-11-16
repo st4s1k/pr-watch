@@ -9,7 +9,7 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log, macwait, uncounted};
-use prw_pr::engine::OWNER_BEAT;
+use prw_pr::engine::{OWNER_BEAT, SESSION_BEAT};
 use prw_usage::units;
 
 use crate::judge::Judge;
@@ -77,6 +77,8 @@ pub enum Act {
     Log(String, Entry),
     /// The beat of a session that works the PR (its key), for the PR's clock.
     Beat(String, i64),
+    /// The beat of one session (its id), for the card's idle clock of its own items.
+    SessionBeat(String, i64),
     /// The session shows `Sign`: send it its open items.
     Nudge(Record, Sign, String),
     /// The session shows the sign and a keep-going message of the last minutes was that message: note it, send none.
@@ -201,6 +203,13 @@ impl<'a> Pulse<'a> {
                 over_for: Owed::over_for(self.conn, session, now),
                 calls: &calls,
             };
+            let own = keep::note_get(self.conn, SESSION_BEAT, &session.id)
+                .ok()
+                .flatten()
+                .and_then(|text| text.parse::<i64>().ok());
+            if own.is_none_or(|own| latest > own) {
+                acts.push(Act::SessionBeat(session.id.clone(), latest));
+            }
             if !session.pr.is_empty() && session.kind != Kind::Review {
                 let kept = keep::note_get(self.conn, OWNER_BEAT, &session.pr)
                     .ok()
@@ -276,6 +285,9 @@ impl<'a> Pulse<'a> {
                     .and_then(|text| text.parse::<i64>().ok())
                     .unwrap_or(0);
                 let _ = keep::note_put(self.conn, OWNER_BEAT, &pr, &at.max(kept).to_string());
+            }
+            Act::SessionBeat(id, at) => {
+                let _ = keep::note_put(self.conn, SESSION_BEAT, &id, &at.to_string());
             }
             Act::Clear(session) => {
                 let _ = keep::note_del(self.conn, SIGN, &session.id);

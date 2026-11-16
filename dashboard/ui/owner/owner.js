@@ -17,7 +17,7 @@
 const ownerUi = (() => {
   const PAGE = () => ({when, seconds: secondsSince, span, local: LOCAL_PAGE});   // read when drawn: the gallery has none
   const minutes = (v, at) => Math.max(0, Math.round(v.seconds(at) / 60));
-  const ONIT = /\bon it( ·)? (\d+ (?:s|min|h|d|w))\b/;   // the words of an owner's clock, in a line
+  const ONIT = /\b(?:on it|idle)( ·)? (\d+ (?:s|min|h|d|w))\b/;   // the words of an owner's clock, in a line
   const clock = (since, text) => `<span data-tick="${esc(since)}">${text}</span>`;
   const ticking = (escaped, since) => since ? escaped.replace(ONIT, (all, dot, time) => all.replace(time, clock(since, time))) : escaped;
   function tick(root = document, v = PAGE()) {          // each clock's time, from its start; the text only (textTo: only when it differs)
@@ -26,6 +26,7 @@ const ownerUi = (() => {
   const nudged = (v, o) => o.nudged ? ` · nudged at ${v.when(o.nudged)}` : "";
   const WORDS = {                                       // each owner kind: its pieces (a string, or {session} drawn as its link) and its tone
     "sent": (o, v) => [["Sent to ", {session: o.who}, ` at ${v.when(o.at)}`], ""],
+    "idle": (o, v) => [[{session: o.who}, ` is idle · ${v.span(v.seconds(o.since))}`], "amber"],
     "on it": (o, v) => [[{session: o.who}, ` is on it · ${v.span(v.seconds(o.since))}`], ""],
     "not mine": (o, v) => [[{session: o.who}, ` says not mine, ${v.when(o.at)}${(o.acts || o.comment) && o.why ? `: "${o.why}"` : ""}`], "amber"],
     "approval": () => [["Waits for your approval in its window"], "amber"],

@@ -1332,6 +1332,37 @@ mod cards_mine_steps {
     }
 
     #[test]
+    fn fix_says_idle_with_its_clock() {
+        let owner = json!({"kind": "idle", "who": "API-12", "since": "2026-11-02T09:49:00Z"});
+        let pr = reviewed(two_open(), json!({"thread": {"owners": {"f1": owner}}}));
+        let steps = steps(pr);
+        assert_eq!(said(&steps, "Fix"), pair("waits", "0 of 2 · idle 11 min"));
+        assert_eq!(step(&steps, "Fix")["since"], "2026-11-02T09:49:00Z");
+    }
+
+    #[test]
+    fn fix_counts_settled_teammate_comments() {
+        let fix = |findings: Value, resolved: [bool; 2]| {
+            let threads = json!([
+                {"id": "c1", "label": "a", "resolved": resolved[0]},
+                {"id": "c2", "label": "b", "resolved": resolved[1]}
+            ]);
+            let pr = reviewed(findings, json!({"fromReviewers": {"threads": threads}}));
+            said(&steps(pr), "Fix")
+        };
+        let marked = json!([{"id": "f1", "mark": "fixed"}]);
+        assert_eq!(fix(json!([]), [false, true]), pair("you", "1 of 2 · yours"));
+        assert_eq!(fix(json!([]), [true, true]), pair("done", "2 settled"));
+        assert_eq!(
+            fix(marked.clone(), [false, true]),
+            pair("you", "2 of 3 · yours")
+        );
+        assert_eq!(fix(marked, [true, true]), pair("done", "3 settled"));
+        let none = reviewed(json!([]), json!({}));
+        assert_eq!(said(&steps(none), "Fix"), pair("done", "nothing to fix"));
+    }
+
+    #[test]
     fn while_the_check_session_fixes_push_and_merge_wait_for_their_default() {
         let pr = reviewed(
             json!([]),

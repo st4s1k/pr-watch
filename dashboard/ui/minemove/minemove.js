@@ -40,6 +40,8 @@ const mineMove = (() => {
   const what = list => count(list.length, list.every(([id]) => /^f\d/.test(id)) ? "finding" : "item");
   const longest = (c, list) => Math.max(...list.map(([, o]) => ownerUi.minutes(c.view, o.since)));
   const since = c => (on => on.length ? ` for ${c.view.span(c.view.seconds(on[0][1].since))}` : "")(c.of(["on it"]));
+  const idle = c => !c.of(["on it"]).length && c.of(["idle"]).length;   // every item the session holds sits idle
+  const idleWords = c => ({tone: "amber", words: [who(c), ` is idle on ${count(c.open, c.word)} for ${c.view.span(c.view.seconds(c.of(["idle"])[0][1].since))}.`]});
   const onOthers = (c, n) => !!c.t && n > 0 && (tellingUi.onIt(c.t) || c.t.state === "started");   // the session told is on the rest
   const busy = (c, n) => onOthers(c, n) ? [who(c), ` is on the other ${n === 1 ? "one" : n}`] : "";   // "API-12 is on the other 2": its link
   const busyRow = (c, n) => onOthers(c, n) ? `${c.name} on ${count(n, c.word)}` : "";   // the row's: "API-12 on 2 items"
@@ -56,6 +58,7 @@ const mineMove = (() => {
     row: yourOpen(c, `${c.name} did not get the findings`)});
   const SESSION = {                                     // the session told (bin/devtell.py's state), with open items
     telling: c => tellingUi.untold(c.t) ? untold(c)
+      : tellingUi.onIt(c.t) && idle(c) ? idleWords(c)
       : tellingUi.onIt(c.t) ? {tone: "blue", words: [who(c), ` is on ${count(c.open, c.word)}${since(c)}.`]}
       : c.t.told ? {tone: "blue", words: [who(c), ` was told ${count(c.open, c.word)} at ${c.view.when(c.t.told.at)}.`], timed: true}
       : {tone: "blue", words: [who(c), ` gets ${count(c.open, c.word)} next.`]},
@@ -70,7 +73,7 @@ const mineMove = (() => {
       : {tone: "amber", yours: true, words: ["Auto-fix is off, so nothing goes to ", c.t.name ? who(c) : {pick: "a session"}, " by itself."],
         row: yourOpen(c, "Auto-fix is off")},
     starting: c => ({tone: "blue", words: ["Auto-fix is starting ", ...own(c), "."]}),
-    started: c => tellingUi.untold(c.t) ? untold(c) : c.t.because
+    started: c => tellingUi.untold(c.t) ? untold(c) : idle(c) ? idleWords(c) : c.t.because
       ? {tone: "blue", words: [{pick: "PR Watch's own session"}, ` fixes this: ${c.t.because}.`], act: TERM}
       : {tone: "blue", words: [...fixer(c), ...(c.t.ids || []).length ? [" is fixing ", {items: c.t.ids}] : [" is on it."]], act: TERM},
     "start failed": c => ({tone: "amber", yours: true, words: ["Auto-fix could not start ", ...own(c), `: ${c.t.why}.`],

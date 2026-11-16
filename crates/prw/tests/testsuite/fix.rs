@@ -1,7 +1,7 @@
 pub(crate) mod pr_fix {
     //! What prw does to a PR, part 2 end to end: Auto-fix and the fix session's words. `prw` runs as a program with real
     //! git on a temp bare remote, the fake gh and the fake claude. One scenario: findings and teammates' comments on a PR
-    //! with Auto-fix on start one fix session after 10 minutes (a claim holds it back), the session's words move its
+    //! with Auto-fix on start one fix session at once (a claim holds it back), the session's words move its
     //! items and end its job, the replies it drafts are posted after the push (or by the card's Post, once), the card's
     //! presses reach your session, and a comment after the merge reaches it marked as merged.
     use crate::common;
@@ -14,6 +14,7 @@ pub(crate) mod pr_fix {
     use testkit::Run;
 
     pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
+    pub(crate) const T1: &str = "2026-11-02T10:01:00Z";
     pub(crate) const T9: &str = "2026-11-02T10:09:00Z";
     pub(crate) const T10: &str = "2026-11-02T10:10:00Z";
     pub(crate) const T20: &str = "2026-11-02T10:20:00Z";
@@ -129,6 +130,39 @@ pub(crate) mod pr_fix {
             .to_string()
     }
 
+    /// A world with Auto-fix on for PR 167, which has a teammate's comment open and no session of yours.
+    fn auto_world() -> (World, Remote) {
+        let w = World::new(CONFIG);
+        common::auto_on(&w.s, "orders#167");
+        let remote = remote(&w.s);
+        github(&w, &remote, json!({}));
+        (w, remote)
+    }
+
+    #[test]
+    fn the_check_that_reads_a_comment_starts_the_fix_session_with_no_session_of_yours() {
+        let (w, _) = auto_world();
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+    }
+
+    #[test]
+    fn a_claim_on_the_ticket_made_before_the_check_stops_the_start() {
+        let (w, _) = auto_world();
+        let run = w.s.prw(&["claim-ticket", "ORD-5"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+    }
+
+    #[test]
+    fn two_checks_in_a_row_start_one_session() {
+        let (w, _) = auto_world();
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        assert_eq!(prw(&w, T1, &["check", "--once"]).code, 0);
+        assert_eq!(w.sessions().len(), 1, "{:?}", w.sessions());
+    }
+
     #[test]
     fn what_prw_does_to_a_pr_part_two() {
         let w = World::new(NO_REVIEW);
@@ -139,12 +173,11 @@ pub(crate) mod pr_fix {
             assert_eq!(run.code, 0, "{}", run.err);
         };
 
-        // findings and comments make Fixing; the fix session waits 10 minutes, and a claim holds it back
+        // findings and comments make Fixing; Auto-fix starts the fix session at once, and a claim holds it back
         check(T0);
         let at = kept(&w.s, "orders#167");
         assert_eq!(at["state"], "fixing");
         let job = at["job"].as_str().unwrap().to_string();
-        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
         for id in ["f1", "f2", "f3"] {
             let run = prw(
                 &w,
@@ -165,17 +198,16 @@ pub(crate) mod pr_fix {
             );
             assert_eq!(run.code, 0, "{}", run.err);
         }
-        check(T9);
-        assert!(w.sessions().is_empty(), "9 minutes is not 10");
-        one_line(&prw(&w, T9, &["switch", "orders#167", "auto_fix", "off"]));
-        check(T10);
-        assert!(w.sessions().is_empty(), "Auto-fix is off for this PR");
-        one_line(&prw(&w, T9, &["switch", "orders#167", "auto_fix", "on"]));
-        one_line(&prw(&w, T9, &["claim", "orders", "167"]));
-        check(T10);
+        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
+        one_line(&prw(&w, T0, &["claim", "orders", "167"]));
+        check(T0);
         assert!(w.sessions().is_empty(), "a session claimed the PR");
-        one_line(&prw(&w, T10, &["unclaim", "orders", "167"]));
-        check(T10);
+        one_line(&prw(&w, T0, &["unclaim", "orders", "167"]));
+        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "off"]));
+        check(T0);
+        assert!(w.sessions().is_empty(), "Auto-fix is off for this PR");
+        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
+        check(T0);
         let session = w.session(FIX).expect("one fix session");
         assert_eq!(session["pr"], "orders#167");
         let prompt = w.launched("fix");
@@ -975,12 +1007,8 @@ mod pr_fix_description {
         ]);
         reviewed(&w, &remote.head, &found);
 
-        // 9 minutes in Fixing: nothing starts; the review session is told nothing, ever
-        ok(&prw(&w, "rev", T11, &["check", "--once"]));
-        assert!(w.session(FIX).is_none(), "9 minutes is not 10");
-
-        // 10 minutes: the fix session starts although the review session lives
-        ok(&prw(&w, "fix", T12, &["check", "--once"]));
+        // the fix session starts at the check that reads them, although the review session lives; it is told nothing
+        ok(&prw(&w, "fix", T11, &["check", "--once"]));
         assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
         assert!(
             w.session(REVIEW).is_some(),
@@ -1157,7 +1185,7 @@ mod fix_beside_ticket {
     use common::{wait, World};
     use serde_json::{json, Value};
 
-    /// A day after the presses: the 10 minutes of the new row are over.
+    /// A day after the presses.
     const LATER: &str = "2026-12-01T10:00:00Z";
     const HELD: &str = "ORD-5 void flag";
 
@@ -1538,7 +1566,6 @@ mod fix_start_stopped_rebase {
     use std::path::{Path, PathBuf};
 
     const UNSAVED: &str = "Unsaved changes";
-    /// Later than the 10 minutes a PR waits in Fixing before its fix session starts.
     const T40: &str = "2026-11-02T10:40:00Z";
 
     /// A rebase of the folder's head stopped there on b.txt, on a commit made beside it: two commits that clash.
@@ -1598,7 +1625,8 @@ mod fix_start_stopped_rebase {
     #[test]
     fn the_checkout_every_start_asks_for_gives_a_stopped_rebase_up() {
         let (w, _, folder, pushed) = stopped_from_an_older_head();
-        // the check reads the pushed head; the PR's 10 minutes in Fixing are not over, so no session starts
+        // the check reads the pushed head; Auto-fix is off for the PR, so no session starts
+        assert_eq!(prw(&w, T0, &["switch", FIXING, "auto_fix", "off"]).code, 0);
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         assert!(w.session(FIX).is_none());
         let run = w.s.prw(&["checkout", "orders", "167"]);
@@ -1659,7 +1687,7 @@ mod fix_start_stopped_rebase {
         assert!(!rebasing(&w.s), "the stopped rebase is given up");
         assert_eq!(git(&w.s, &folder, &["status", "--porcelain"]), "");
 
-        // a second check moves nothing, and the fix session starts once, after the PR's wait in Fixing
+        // a second check moves nothing, and the fix session starts once
         check(&w);
         assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
         for _ in 0..2 {

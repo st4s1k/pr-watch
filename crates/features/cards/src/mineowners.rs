@@ -128,10 +128,7 @@ impl<'a> Groups<'a> {
         let name = text(&tell["name"]);
         let takes =
             !name.is_empty() && (TAKES.contains(&text(&tell["state"])) || Self::untold(tell));
-        let nobody = match truthy(&tell["startsAt"]) {
-            true => format!("Fix session starts at {}", self.when(&tell["startsAt"])),
-            false => "No session".to_string(),
-        };
+        let nobody = "No session".to_string();
         let fix = self.fix_line().map(|line| text(&line["who"])).unwrap_or("");
         let solver = text(&self.pr["solve"]["who"]);
         Context {

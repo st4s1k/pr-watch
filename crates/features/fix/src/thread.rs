@@ -288,12 +288,8 @@ impl Lines {
         if told.is_none() && work.is_empty() {
             return Ok(json!({"owners": owners, "tell": null, "threads": threads}));
         }
-        // Auto-fix on, nobody told and no session of yours holds the ticket: a fix session is coming
-        let starts = Some(())
-            .filter(|()| state == "none" && beside.is_none())
-            .and_then(|()| Wait::coming(conn, &key)?.starts_at(now));
         let tell = json!({
-            "state": state, "startsAt": starts.map(stamp), "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
+            "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
             "ours": session.as_ref().is_some_and(|one| one.kind == Kind::Fix), "ticket": card["ticket"], "number": card["number"],
             "branch": card["branch"], "ids": heard,
             "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,

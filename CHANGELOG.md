@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### With Auto-fix on, the fix session starts at once
+- **Changed** With Auto-fix on and no session of yours on the ticket, the fix session now starts at the check
+  that finds the work. It no longer waits 10 minutes. The card no longer says "fix session starts at <time>".
+
 ## v1.379.9 · 2026-11-16
 
 ### The catalogue renders clean in every theme, part 15: the New ticket chat and the draft's title fit their boxes

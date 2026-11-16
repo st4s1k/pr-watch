@@ -1,5 +1,5 @@
 //! What Auto-fix does after each check: sends on a PR whose fix start only a stopped rebase blocked, tells the sessions about the work of a PR in Fixing, starts the fix session
-//! once the PR has waited its 10 minutes with nobody on it, tells a session about a comment that came after the merge,
+//! at once when nobody is on the PR, tells a session about a comment that came after the merge,
 //! and tells it that GitHub answers again after a step failed on the network.
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -132,11 +132,10 @@ impl Act {
             }
             // Any live session on the PR, a conflict or failing-check session too: no fix session starts beside it.
             let taken = matches!(Record::worker_of_pr(ctx.conn, &key), Ok(Some(_)));
-            let wait = Wait::of(ctx.conn, &kept, &key)?;
-            if !taken && wait.over(ctx.now) && Claim::held(ctx.conn, &key)?.is_none() {
+            if !taken && Claim::held(ctx.conn, &key)?.is_none() {
                 let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
                 if takes {
-                    Held::take(ctx, &key, wait.since)?;
+                    Held::take(ctx, &key, Wait::of(ctx.conn, &kept, &key)?.since)?;
                 }
                 if let Some(claim) = held.filter(|_| !takes) {
                     log::action(&format!("{key}: left alone: {claim}"));

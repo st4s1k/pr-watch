@@ -1413,17 +1413,17 @@ mod cards_mine_steps {
         );
         assert_eq!(step(&s, "Fix")["lead"], "0 of 2 · with ");
 
-        let starts = reviewed(
-            two_open(),
-            json!({"thread": {"tell": {"state": "off", "startsAt": "2026-11-02T10:10:00Z"}}}),
-        );
-        assert_eq!(
-            said(&steps(starts), "Fix"),
-            pair("waits", "0 of 2 · fix session starts at 10:10")
-        );
-
         let nobody = reviewed(two_open(), json!({}));
         assert_eq!(said(&steps(nobody), "Fix"), pair("you", "0 of 2 · yours"));
+        let stray = reviewed(
+            two_open(),
+            json!({"thread": {"tell": {"state": "none", "startsAt": "2026-11-02T10:07:00Z"}}}),
+        );
+        assert_eq!(
+            said(&steps(stray), "Fix"),
+            pair("you", "0 of 2 · yours"),
+            "a stray startsAt puts no \"starts at\" in the Fix step"
+        );
         let check = owners(json!({"check:lint": {"kind": "stuck", "since": REVIEWED}}));
         assert_eq!(
             said(&steps(check), "Fix"),
@@ -1784,6 +1784,17 @@ mod cards_mine_fold {
     }
 
     #[test]
+    fn the_group_over_open_items_with_nobody_never_says_starts_at() {
+        let findings = json!([finding("f1", "major", json!({}))]);
+        let items = json!([point(1, "findings", "1 finding · you", "you")]);
+        let tell = json!({"state": "none", "startsAt": "2026-11-02T10:07:00Z"});
+        let drawn = fold(card(findings, items, json!({"thread": {"tell": tell}})));
+        let owner = drawn["rows"][0]["owner"].to_string();
+        assert!(owner.contains("No session"), "{owner}");
+        assert!(!owner.to_lowercase().contains("starts at"), "{owner}");
+    }
+
+    #[test]
     fn a_rows_clock_shows_only_when_it_differs_from_its_groups() {
         let findings = json!([
             finding("f1", "major", json!({})),
@@ -1868,6 +1879,24 @@ mod cards_mine_fold {
         assert_eq!(drawn["told"], false);
         let unchecked = json!({"repo": "orders", "number": 12});
         assert_eq!(fold(unchecked), json!(null), "no ready check, no fold");
+    }
+
+    #[test]
+    fn telling_js_no_longer_promises_a_start_after_10_minutes() {
+        let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
+        let telling = fs::read_to_string(dashboard.join("ui/telling/telling.js")).unwrap();
+        assert!(
+            telling.contains("claim ${"),
+            "telling.js lost the claim note"
+        );
+        assert!(
+            !telling.contains("no claim in 10 min"),
+            "telling.js still names the 10 minute wait"
+        );
+        assert!(
+            !telling.contains("starts one"),
+            "telling.js still says PR Watch starts a session"
+        );
     }
 
     #[test]

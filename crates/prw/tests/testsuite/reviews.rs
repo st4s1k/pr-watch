@@ -265,6 +265,11 @@ mod news {
     fn run_pass(w: &World, now: &str) {
         let start = as_session(w, now, &["review", "start-pass", "orders", "201"]);
         assert_eq!(start.code, 0, "start-pass: {}", start.err);
+        as_session(
+            w,
+            now,
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
         let end = as_session(
             w,
             now,
@@ -857,6 +862,10 @@ mod reviews_ended_head_reviewed {
         assert_eq!(pr_row(&w)["state"], "in_review");
         let start = as_session(&w, &["review", "start-pass", "orders", "201"]);
         assert_eq!(start.code, 0, "{}", start.err);
+        as_session(
+            &w,
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
         let end = as_session(
             &w,
             &[
@@ -902,6 +911,10 @@ mod reviews_ended_head_reviewed {
         check(&w, T1);
         let start = as_session(&w, &["review", "start-pass", "orders", "201"]);
         assert_eq!(start.code, 0, "{}", start.err);
+        as_session(
+            &w,
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
         let end = as_session(
             &w,
             &[
@@ -918,6 +931,10 @@ mod reviews_ended_head_reviewed {
         assert_ne!(end.code, 0, "{}", end.out);
         assert!(end.err.contains("read h201, not hpushed"), "{}", end.err);
         // the head it read still ends the pass
+        as_session(
+            &w,
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
         let end = as_session(
             &w,
             &[
@@ -1275,6 +1292,7 @@ mod reviews_goon {
             as_session(&["review", "start-pass", "orders", "201"]).code,
             0
         );
+        as_session(&["review", "limit", "orders", "201", "checked nothing more"]);
         let end = as_session(&[
             "review",
             "end-pass",
@@ -1882,50 +1900,6 @@ mod reviews_lock_note {
     }
 
     #[test]
-    fn a_finished_note_with_comments_and_no_plan_has_the_count_and_no_fold() {
-        let s = sandbox();
-        ok(&prw(&s, &["start-pass", "orders", "301"]));
-        let file = s.home().join("findings.json");
-        std::fs::write(
-            &file,
-            json!({"body": "", "comments": [{"path": "a.rs", "line": 4, "body": "Rename."}]})
-                .to_string(),
-        )
-        .unwrap();
-        ok(&prw(
-            &s,
-            &[
-                "heartbeat",
-                "orders",
-                "301",
-                "--step",
-                "4",
-                "--skip",
-                "2=no ticket",
-            ],
-        ));
-        ok(&prw(&s, &["post", "orders", "301", file.to_str().unwrap()]));
-        ok(&prw(
-            &s,
-            &[
-                "end-pass",
-                "orders",
-                "301",
-                "--head",
-                HEAD,
-                "--verdict",
-                "comment",
-            ],
-        ));
-        let body = last_body(&s);
-        assert!(body.starts_with("**Reviewed** 206fde1 · 1 comment · 1 step skipped · finished 15:09 UTC (17:09 GMT+2)\n\n$`"), "{body}");
-        assert!(
-            !body.contains("<details>"),
-            "no question, no search, no limit: no fold:\n{body}"
-        );
-    }
-
-    #[test]
     fn a_finding_posted_in_the_review_body_is_not_nothing_to_fix() {
         let s = sandbox();
         ok(&prw(&s, &["start-pass", "orders", "301"]));
@@ -1936,6 +1910,10 @@ mod reviews_lock_note {
         )
         .unwrap();
         ok(&prw(&s, &["post", "orders", "301", file.to_str().unwrap()]));
+        ok(&prw(
+            &s,
+            &["limit", "orders", "301", "checked nothing more"],
+        ));
         ok(&prw(
             &s,
             &[
@@ -2827,6 +2805,10 @@ mod reviews_pass_moves_pr {
             &["review", "post", "orders", "201", file.to_str().unwrap()],
         );
         assert_eq!(post.code, 0, "{}", post.err);
+        as_session(
+            &w,
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
         let end = as_session(
             &w,
             &[
@@ -5400,6 +5382,11 @@ mod reviews_words {
         // the end: final body, dismissal, then the note, in this order; marked and released
         let before = writes(&s).len();
         let file = note(&s, "Nothing outstanding.");
+        prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         let end = prw(
             &s,
             "s1",
@@ -5505,6 +5492,11 @@ mod reviews_words {
         prw(
             s,
             session,
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
+        prw(
+            s,
+            session,
             &[
                 "review",
                 "end-pass",
@@ -5534,6 +5526,11 @@ mod reviews_words {
         ));
         // a pass with no verdict posts the triage note as before
         let first = note(&s, "Nothing outstanding.");
+        one_line(&prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        ));
         one_line(&prw(
             &s,
             "s1",
@@ -5591,6 +5588,11 @@ mod reviews_words {
         refusing.push(json!({"args": ["api", "repos/acme/orders/pulls/301"], "stdout": "open\th301\tann\tmain\n"}));
         s.world(&json!({"answers": refusing}).to_string());
         let file = note(&s, "Nothing outstanding.");
+        prw(
+            &s,
+            "s1",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         let end = prw(
             &s,
             "s1",
@@ -5659,6 +5661,11 @@ mod reviews_words {
             ],
         );
         let file = note(&s, "Nothing outstanding.");
+        s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_GH_LIMIT_MS", "300")],
+            "",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         let end = s.prw_with(
             &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_GH_LIMIT_MS", "300")],
             "",
@@ -5705,6 +5712,11 @@ mod reviews_words {
             })],
         );
         let file = note(&s, "Nothing outstanding.");
+        s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_ANSWER_MS", "1500")],
+            "",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         let end = s.prw_with(
             &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_ANSWER_MS", "1500")],
             "",
@@ -5921,6 +5933,10 @@ mod reviews_workers {
         as_session(T1, &["review", "start-pass", "orders", "201"]);
         as_session(
             T1,
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
+        as_session(
+            T1,
             &[
                 "review",
                 "end-pass",
@@ -6004,6 +6020,7 @@ mod reviews_workers {
             assert_eq!(run.code, 0, "{}", run.err);
         };
         as_session(&["review", "start-pass", "orders", "201"]);
+        as_session(&["review", "limit", "orders", "201", "checked nothing more"]);
         as_session(&[
             "review",
             "end-pass",
@@ -6111,6 +6128,16 @@ mod review_bands {
     /// The pass on 171 as its session runs it: start, then end at `head` with a comment verdict.
     fn run_pass(w: &World, head: &str) {
         as_session(w, &["review", "start-pass", "acme-orders", "171"]);
+        as_session(
+            w,
+            &[
+                "review",
+                "limit",
+                "acme-orders",
+                "171",
+                "checked nothing more",
+            ],
+        );
         as_session(
             w,
             &[
@@ -7801,6 +7828,11 @@ mod lock_by_hand {
         world(&s, first, pr_state);
         let note = s.home().join("note.md");
         std::fs::write(&note, "Nothing outstanding.").unwrap();
+        s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "s1")],
+            "",
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         let end = s.prw_with(
             &[("PR_WATCH_BACKGROUND", "s1")],
             "",
@@ -7927,6 +7959,10 @@ mod leftovers_locks {
         world(&s, refusing());
         let note = s.home().join("note.md");
         std::fs::write(&note, "Nothing outstanding.").unwrap();
+        prw(
+            &s,
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
         let end = prw(
             &s,
             &[
@@ -8083,7 +8119,16 @@ mod act_review_post {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
+    /// The pass records a limit, then ends: an empty plan cannot end.
     fn end(s: &Sandbox, verdict: &str) -> Run {
+        prw(
+            s,
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
+        end_as_is(s, verdict)
+    }
+
+    fn end_as_is(s: &Sandbox, verdict: &str) -> Run {
         let note = s.home().join("note.md");
         std::fs::write(&note, "Nothing outstanding.").unwrap();
         prw(
@@ -8101,6 +8146,70 @@ mod act_review_post {
                 note.to_str().unwrap(),
             ],
         )
+    }
+
+    #[test]
+    fn a_pass_that_recorded_nothing_it_checked_cannot_end_and_posts_nothing() {
+        let s = Sandbox::new(PRW);
+        s.config(COMMENTS_ONLY);
+        world(&s);
+        started(&s);
+        let run = end_as_is(&s, "comment");
+        refused(&run);
+        assert!(
+            run.err.contains("record what this pass checked first"),
+            "{}",
+            run.err
+        );
+        // only the lock is up: no verdict, no note, no dismissal
+        let calls = posts(&s);
+        assert!(
+            !calls
+                .iter()
+                .any(|c| c.contains("event=COMMENT") || c.contains("dismissals")),
+            "{calls:?}"
+        );
+        // the claim is still held: recording and ending again works
+        assert_eq!(end(&s, "comment").code, 0);
+    }
+
+    #[test]
+    fn a_pass_with_one_answered_question_ends() {
+        let s = Sandbox::new(PRW);
+        s.config(COMMENTS_ONLY);
+        world(&s);
+        started(&s);
+        for words in [
+            vec![
+                "review",
+                "ask",
+                "orders",
+                "301",
+                "the change",
+                "Is it safe?",
+            ],
+            vec![
+                "review",
+                "answer",
+                "orders",
+                "301",
+                "1",
+                "yes",
+                "tests cover it",
+            ],
+        ] {
+            assert_eq!(prw(&s, &words).code, 0);
+        }
+        assert_eq!(end_as_is(&s, "comment").code, 0);
+    }
+
+    #[test]
+    fn a_pass_with_only_a_limit_ends() {
+        let s = Sandbox::new(PRW);
+        s.config(COMMENTS_ONLY);
+        world(&s);
+        started(&s);
+        assert_eq!(end(&s, "comment").code, 0);
     }
 
     fn findings(s: &Sandbox) -> Run {

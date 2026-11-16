@@ -171,8 +171,9 @@ prw review limit <repo> <pr> '<what was not checked>'
 ```
 
 Never a finding's text beyond the one line that says what decided a question: it is the answer, not the comment. The
-lock shows them at its next refresh (within a minute); a pass with none shows no fold. Ask at Ticket and Code, answer at
-Find, note the search and each limit before the verdict.
+lock shows them at its next refresh (within a minute). A pass that recorded no question and no limit cannot end:
+`end-pass` refuses until it has one. A recheck asks one question per earlier comment ("fixed in 4c37aba", "withdrawn"
+as the answer). Ask at Ticket and Code, answer at Find, note the search and each limit before the verdict.
 
 **Say what the pass is waiting for.** Why: "put somewhere in the reviewing status
 what is it waiting for currently, cause Find step 4 is insufficient". The pass waits only for what it runs

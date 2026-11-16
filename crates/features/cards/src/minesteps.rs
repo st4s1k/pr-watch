@@ -259,10 +259,11 @@ impl<'a> MineSteps<'a> {
         }
         let all = list(&pr["review"]["findings"]);
         let left = all.iter().filter(|found| !truthy(&found["mark"])).count();
+        let comments = list(&pr["fromReviewers"]["threads"]).len();
         let team = pr.open_comments().len();
-        let settled = all.len() - left;
+        let settled = (all.len() - left) + (comments - team);
         if left == 0 && team == 0 {
-            let fact = match all.is_empty() {
+            let fact = match all.is_empty() && comments == 0 {
                 true => "nothing to fix".to_string(),
                 false => format!("{settled} settled"),
             };
@@ -270,9 +271,9 @@ impl<'a> MineSteps<'a> {
         }
         let owners = self.owners();
         let step = self.holder(&owners);
-        let on_it = kind(&owners, "on it");
+        let on_it = kind(&owners, "idle").or_else(|| kind(&owners, "on it"));
         Step {
-            fact: format!("{settled} of {} · {}", all.len() + team, step.fact),
+            fact: format!("{settled} of {} · {}", all.len() + comments, step.fact),
             since: on_it.map_or("", |owner| text(&owner["since"])).to_string(),
             ..step
         }
@@ -304,6 +305,13 @@ impl<'a> MineSteps<'a> {
         }
         if text(&pr["state"]) == "your_call" || !list(&pr["calls"]).is_empty() {
             return fix(State::You, "your call".to_string());
+        }
+        if let Some(owner) = kind(owners, "idle") {
+            let clock = span(text(&owner["since"]), self.now);
+            return Step {
+                clock: clock.clone(),
+                ..fix(State::Waits, format!("idle {clock}"))
+            };
         }
         if let Some(owner) = kind(owners, "on it") {
             let clock = span(text(&owner["since"]), self.now);

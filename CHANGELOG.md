@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Fix step tells the truth about idle sessions and teammate comments
+- **Fixed** A fix session that acked its items and then did nothing for 10 minutes read "on it". The Fix step now reads
+  "idle N min", unless the session said it waits for a run (`prw now --waits`).
+- **Fixed** With two teammate comments and one settled, the Fix step read "0 of 1". It now reads "1 of 2", and "2
+  settled" when both are, with the review's findings counted the same way.
+
 ### A pass end posts its verdict and note once, and a lock whose post timed out is found
 
 - **Fixed** A pass end posts its verdict and its note once. It does so also when the check takes the end up again,

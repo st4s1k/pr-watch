@@ -11,7 +11,9 @@ use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::uncounted;
 use prw_core::{checkouts, keep};
+use prw_pr::engine::Beats;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use serde_json::{json, Value};
@@ -26,6 +28,8 @@ use crate::Error;
 
 /// Seconds a session has to answer what it was told before the card calls it stuck.
 const ANSWER: i64 = 20 * 60;
+/// Seconds an acked session may show no beat before the card says idle.
+const IDLE: i64 = 10 * 60;
 
 /// What the card says of a PR's fix session, from the cards and the kept notes.
 pub struct Lines;
@@ -147,7 +151,14 @@ impl Lines {
             (Some(since), _) if waiting => {
                 json!({"kind": "approval", "who": who, "since": stamp(since)})
             }
-            (Some(since), _) => json!({"kind": "on it", "who": who, "since": stamp(since)}),
+            (Some(since), _) => {
+                let last = Beats::new(conn).of_session(who).max(since);
+                let idle =
+                    told.session.line.waits.is_empty() && uncounted::awake(last, now) >= IDLE;
+                let kind = if idle { "idle" } else { "on it" };
+                let at = if idle { last } else { since };
+                json!({"kind": kind, "who": who, "since": stamp(at)})
+            }
             (None, Some(at)) if waiting => {
                 json!({"kind": "approval", "who": who, "since": stamp(at)})
             }

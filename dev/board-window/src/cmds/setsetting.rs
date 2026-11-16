@@ -6,7 +6,7 @@
 // key stays as it is.
 use crate::error::Error;
 use super::files::{object, pretty, put_beside, say, who, with_lock};
-use crate::reader::jobclock::{self, TIMED};
+use crate::reader::jobclock::{JobClock, TIMED};
 use crate::reader::settings::{by_size, job, lane, model_ok, review_model, BySize, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -241,9 +241,9 @@ impl SetSetting {
         if !TIMED.iter().any(|(k, _)| *k == key) {
             return Err(Self::wrong());
         }
-        jobclock::parse(value).map_err(|why| Error::Refused(format!("{key} when \"{value}\": {why}")))?;
+        JobClock::parse(value).map_err(|why| Error::Refused(format!("{key} when \"{value}\": {why}")))?;
         Self::edit(tools, |all| {
-            let was = jobclock::line_in(&serde_json::to_string(all).unwrap_or_default(), key);
+            let was = JobClock::line_in(&serde_json::to_string(all).unwrap_or_default(), key);
             let mut now = all.get(key).and_then(Value::as_object).cloned().unwrap_or_default();
             now.insert("when".into(), json!(value.trim()));
             all.insert(key.into(), Value::Object(now));

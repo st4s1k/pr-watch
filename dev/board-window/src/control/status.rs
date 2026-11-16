@@ -7,11 +7,11 @@ use crate::cmds::told::Told;
 use crate::reader::doctors::LANES;
 use crate::reader::holds::iso;
 use crate::reader::originlock::{file, LockFile};
-use crate::reader::when;
+use crate::reader::when::When;
 
 /// " since 14:41" (pr-watch's way to say a time), "" when it has no time
 fn since(lock: &LockFile, now: &jiff::Zoned) -> String {
-    iso(&lock.since).map_or(String::new(), |at| format!(" since {}", when::said(at, now)))
+    iso(&lock.since).map_or(String::new(), |at| format!(" since {}", When::said(at, now)))
 }
 
 /// Why no build starts, "" while this Mac may build (or holds nothing)

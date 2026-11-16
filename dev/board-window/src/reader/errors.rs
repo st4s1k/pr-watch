@@ -7,7 +7,7 @@ use super::holds::iso;
 use super::items::dots_off;
 use super::lanes::{stamp_at, text as after_stamp};
 use super::landed::{self, Open};
-use super::when::said;
+use super::when::When;
 use super::Kept;
 use jiff::Zoned;
 use regex::Regex;
@@ -312,7 +312,7 @@ fn outcome_row(o: &Entry) -> Outcome {
 
 /// A record's time (UTC, ...Z, or this Mac's) in pr-watch's words; "" when it is none
 fn local(at: &str, now: &Zoned) -> String {
-    iso(&at.replace('Z', "+00:00")).map_or(String::new(), |t| said(t, now))
+    iso(&at.replace('Z', "+00:00")).map_or(String::new(), |t| When::said(t, now))
 }
 
 /// The error records of state/errors.json, newest first, with where each stands and the counts. `log` is queue.log's lines

@@ -9,7 +9,7 @@ use super::flight::hm;
 use super::holds::iso;
 use super::jobs::{newer, suite_minutes, tests_run, walk, Ran, Run};
 use super::procs::{runs, Proc};
-use super::when;
+use super::when::When;
 use super::{text, Kept};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -210,7 +210,7 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
     let flaky = run.map_or(0, |r| r.flaky);
     let next = if tag.starts_with('v') && newer(around.latest, &tag) { around.latest.to_string() } else { String::new() }; // `main <sha7>` has no newer tag
     let now = around.now;
-    let at_of = |t: Timestamp| when::said(t, &now.to_zoned(TimeZone::system()));
+    let at_of = |t: Timestamp| When::said(t, &now.to_zoned(TimeZone::system()));
     let base = TestsJob {
         state: JobState::Idle,
         tag: tag.clone(),

@@ -74,7 +74,7 @@ impl Lanes {
         let lines = self.log(said);
         let apart = lanes::split(&lines);
         let runners = self.runners(said);
-        let usual = prw_dev::reader::usual_builds(&apart);
+        let usual = prw_dev::reader::ship::ShipTimes::usual(&apart);
         let with = flight::Inputs {
             tools: self.t.path(),
             test_dir: &self.test,

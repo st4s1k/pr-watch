@@ -8,7 +8,7 @@ use crate::queue::pair::{read_item, rel_of};
 use crate::queue::Queue;
 use crate::ship::Lane;
 use crate::reader::lanes::{split, start_item, tagged};
-use crate::reader::log::past_lines;
+use crate::reader::log::PastLog;
 use crate::reader::Kept;
 use std::path::Path;
 
@@ -46,7 +46,7 @@ impl PartBuilt {
         }
         let own = Lane::of(lane, builder, "", ""); // builder n's tag and log key, by the one rule
         let key = if lane.is_empty() { "queue" } else { lane };
-        let log = past_lines(&mut Kept::default(), &q.tools.join("state/queue.log"), today);
+        let log = PastLog { path: &q.tools.join("state/queue.log") }.lines(&mut Kept::default(), today);
         let lines = if own.builder >= 2 { tagged(&log, &own.tag) } else { split(&log).into_iter().find(|(k, _)| *k == key).map(|(_, lines)| lines).unwrap_or_default() };
         let folder = crate::read::folder(if lane.is_empty() { "queue" } else { lane });
         let parts = |title: &str| {

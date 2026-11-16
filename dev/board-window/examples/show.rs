@@ -2,7 +2,7 @@
 // dev/board-window. The case is copied to a folder of its own with no repo above it, so the git parts of the read are red.
 // Its buttons only record their press.
 use prw_dev::reader::moment::fill;
-use prw_dev::reader::{overlay_at, Kept, Moment};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use serde_json::json;
 use std::fs;
@@ -31,7 +31,7 @@ fn main() -> eframe::Result {
         fs::write(record.path(), fill(&fs::read_to_string(record.path()).unwrap(), &clone, now)).unwrap();
     }
     let mut read = json!({});
-    overlay_at(&mut Kept::default(), &tools, &moment, &mut read);
+    moment.overlay(&mut Kept::default(), &mut read);
     prw_dev::chart::Chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
     let _ = fs::remove_dir_all(tools.parent().unwrap());
     let options = eframe::NativeOptions {

@@ -7,7 +7,7 @@ use prw_dev::Error;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::suitelog;
 use prw_dev::reader::testsjob::{self, FailedTest, JobState, Outcome, Queued, TestsJob};
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::{Board, Recorder};
 use common::{commit_files, drawn_from, settle, tag_head, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
@@ -98,7 +98,7 @@ fn a_file_that_is_no_json_or_a_state_with_no_word_is_red_and_counted() {
     // the overlay counts it for the header and draws the reason in the card
     t.file("state/tests-job.json", "{ not json");
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let unread = made["unread"].as_array().unwrap();
     assert!(unread.iter().any(|l| l.as_str().unwrap().starts_with("Tests job: state/tests-job.json is not JSON")), "{unread:?}");
     let mut r = saved();

@@ -6,7 +6,6 @@ use super::world::{Entry, Fate, Place, World};
 use crate::program::PROGRAM;
 use crate::reader::items::{dots_off, lanes};
 use crate::reader::jobclock::{DAY, WEEK};
-use crate::reader::order;
 use std::collections::HashSet;
 use std::fmt::Write;
 use std::path::Path;
@@ -106,7 +105,7 @@ pub fn short<'a>(w: &'a World, since: i64, flagged: &HashSet<String>, new_titles
 
 /// One later or parked item as a line: where it stands, size and kind, age in days, its needs with their fates, why it waits
 fn digest(e: &Entry, w: &World, now: i64) -> String {
-    let age = order::queued(&e.item).map_or("?".to_string(), |at| format!("{}d", (now - at).max(0) / DAY));
+    let age = e.item.queued_at().map_or("?".to_string(), |at| format!("{}d", (now - at).max(0) / DAY));
     let fate = |n: &String| match w.fates.get(n) {
         Some((_, Fate::Done)) => "done",
         Some((_, Fate::Cut)) => "cut",

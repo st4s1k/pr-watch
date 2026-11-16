@@ -4,12 +4,12 @@
 // red and counted in the header, never a 0 or nothing. It was devboard/hooks/reader/sessions.ts.
 use crate::control::builder;
 use crate::Error;
-use super::claudes;
+use super::claudes::Claudes;
 use super::laststep;
 use super::models::{self, ModelRow};
 use super::procs::{self, Proc};
 use super::transcripts;
-use super::when;
+use super::when::When;
 use super::Kept;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -74,7 +74,7 @@ impl RunsOn {
         let source = if self.on == On::Antigravity { "Antigravity" } else { "Claude" };
         let effort = if self.effort.is_empty() { String::new() } else { format!(" {}", self.effort) };
         let review = self.review.as_ref().map_or(String::new(), |(model, effort)| format!(" · review {model} {effort}"));
-        let out = self.out_till.filter(|_| self.on == On::Claude).and_then(|t| when::back(t, now, zone, ""));
+        let out = self.out_till.filter(|_| self.on == On::Claude).and_then(|t| When::back(t, now, zone, ""));
         let out = out.map_or(String::new(), |till| format!(" (Antigravity out till {till})"));
         format!("{source} · {}{effort}{review}{out}", self.model)
     }
@@ -189,7 +189,7 @@ pub fn read_in(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, Error>, p
     kept.places.at(&dirs.tools.join("state").join(".progress-board-costs.json"));
     let runner = runner_sessions(kept, dirs, table, panes, models);
     let runner_pids: HashSet<&str> = table.iter().filter(|p| is_session(&p.command)).map(|p| p.pid.as_str()).collect(); // an ended one too: never yours
-    let mut made = claudes::read(kept, dirs, table, now, &runner_pids);
+    let mut made = Claudes { dirs, table, now }.read(kept, &runner_pids);
     made.runner = runner;
     kept.places.save();
     made

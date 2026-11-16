@@ -4,14 +4,13 @@
 // label), its last run, its next run (the time of its When line, then its rule as text: jobclock.rs; the doctors' and the
 // triage's rule alone), its hover, and why its clock could not be read.
 use super::doctors::{LANES, MOST};
-use super::groomclock::{self, JobClock};
 use super::holds::{iso, At, Holds};
-use super::jobclock::{self, event, seen};
+use super::jobclock::JobClock;
 use super::sessions::RunnerSession;
 use super::settings::{JOBS, TIMERS};
 use super::watchdog::Watchdog;
-use super::when::said;
-use super::{docsclock, Kept};
+use super::when::When;
+use super::Kept;
 use crate::watchdog::daily::SYSTEMS;
 use crate::watchdog::trouble::CUT;
 use jiff::civil::DateTime;
@@ -75,7 +74,7 @@ fn last_session(tools: &Path, label: &str, now: &Zoned) -> String {
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .filter(|n| n.ends_with(&suffix))
         .max();
-    newest.as_deref().and_then(stamp).map(|t| said(t, now)).unwrap_or_else(|| "not yet".into())
+    newest.as_deref().and_then(stamp).map(|t| When::said(t, now)).unwrap_or_else(|| "not yet".into())
 }
 
 fn from_clock(key: &str, name: &str, c: JobClock, session_runs: bool) -> Job {
@@ -104,8 +103,8 @@ pub const ITEM_WRITER: (&str, &str) = ("itemwriter", "Item writer");
 /// The eight jobs before a read has run
 pub fn defaults() -> Vec<Job> {
     let claude = JOBS.iter().map(|&(key, name, _)| match key {
-        "doctor" => idle(key, name, event(key), doctors_tip(&[])),
-        "triage" => idle(key, name, event(key), String::new()),
+        "doctor" => idle(key, name, JobClock::event(key), doctors_tip(&[])),
+        "triage" => idle(key, name, JobClock::event(key), String::new()),
         _ => idle(key, name, "at the next look", String::new()),
     });
     let (key, name) = ITEM_WRITER;
@@ -128,14 +127,14 @@ fn held_job(job: Job, at: &At) -> Job {
 /// The seconds a state file says (when a job last started), none for no file, no number or 0
 fn started(kept: &mut Kept, tools: &Path, file: &str) -> Option<Timestamp> {
     let seconds = kept.read(&tools.join("state").join(file))?.trim().parse::<i64>().ok()?;
-    jobclock::stamp(seconds)
+    JobClock::stamp(seconds)
 }
 
 /// A timer's row (the release cut, the Windows and Linux check): its last start from the file the
 /// watchdog or the tests job keeps, its next run from its When line, running while its session runs
 fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)], key: &str, name: &str) -> Job {
     let text = kept.read(&tools.join("state/sessions.json")).unwrap_or_default();
-    let line = jobclock::line_in(&text, key);
+    let line = JobClock::line_in(&text, key);
     let (last, running) = match key {
         "release" => (started(kept, tools, ".watchdog-cut"), panes.iter().any(|(s, _)| s == CUT)),
         "systems" => (started(kept, tools, ".watchdog-systems"), panes.iter().any(|(s, _)| s == SYSTEMS)),
@@ -145,12 +144,12 @@ fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)],
             (last, job.is_some_and(|j| j["state"] == "running")) // its tmux session never ends: the suite running is the state
         }
     };
-    let next = match jobclock::next_words(&line, last, now).as_str() {
-        _ if key == "tests" => event(key).to_string(), // no time of its own: the release cut runs it
+    let next = match JobClock::next_words(&line, last, now).as_str() {
+        _ if key == "tests" => JobClock::event(key).to_string(), // no time of its own: the release cut runs it
         "Off" => "Off".to_string(),
-        when => format!("{when} · {}", event(key)),
+        when => format!("{when} · {}", JobClock::event(key)),
     };
-    let last = last.map_or("not yet".to_string(), |t| seen(t.as_second(), now));
+    let last = last.map_or("not yet".to_string(), |t| JobClock::seen(t.as_second(), now));
     Job { state: if running { "Running".into() } else { "Idle".into() }, running, last, next, ..idle(key, name, "", String::new()) }
 }
 
@@ -174,13 +173,13 @@ pub fn read(
     let claude = JOBS.iter().map(|&(key, name, _)| {
         let session_runs = sessions.iter().any(|s| s.label == key);
         match key {
-            "groom" => from_clock(key, name, groomclock::read(kept, tools, now, panes), session_runs),
-            "docsweep" => from_clock(key, name, docsclock::read(kept, tools, now, panes), session_runs),
+            "groom" => from_clock(key, name, JobClock::groom(kept, tools, now, panes), session_runs),
+            "docsweep" => from_clock(key, name, JobClock::docs_sweep(kept, tools, now, panes), session_runs),
             _ => Job {
                 state: if session_runs { "Running".into() } else { "Idle".into() },
                 running: session_runs,
                 last: last_session(tools, key, now),
-                ..idle(key, name, event(key), if key == "doctor" { doctors_tip(&dog.each) } else { String::new() })
+                ..idle(key, name, JobClock::event(key), if key == "doctor" { doctors_tip(&dog.each) } else { String::new() })
             },
         }
     });

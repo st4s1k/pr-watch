@@ -10,7 +10,8 @@ use crate::cmds::files::say;
 use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, dots_off, Item, Kind};
-use crate::reader::{order, runner, runners, Kept};
+use crate::reader::order::Order;
+use crate::reader::{runner, runners, Kept};
 use jiff::Timestamp;
 use std::collections::HashSet;
 use std::path::Path;
@@ -52,7 +53,7 @@ fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -
         let mut count = w.live.iter().filter(|e| e.folder == folder && e.place == Place::Queued).count();
         let free: Vec<&Entry> = w.live.iter().filter(|e| e.folder == folder && freed(w, e)).collect();
         let items: Vec<Item> = free.iter().map(|e| e.item.clone()).collect();
-        let mut order = order::order(&items, 0, now);
+        let mut order = Order { items: &items, turn: 0, now }.picks();
         order.sort_by_key(|&i| items[i].kind != Kind::Bug);
         for i in order {
             if count >= CAP {

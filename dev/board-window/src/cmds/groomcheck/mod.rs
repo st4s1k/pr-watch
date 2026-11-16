@@ -25,7 +25,7 @@ pub mod world;
 
 use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
-use crate::reader::jobclock;
+use crate::reader::jobclock::{self, JobClock};
 pub use self::tend::tend_at;
 use self::world::{load, Place, World};
 use super::files::{object, say, update_record};
@@ -33,7 +33,7 @@ use super::overlap::files;
 use crate::program::Program;
 use crate::Error;
 use crate::reader::items::{dots_off, Kind, Size};
-use crate::reader::{order, procs};
+use crate::reader::procs;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
@@ -143,18 +143,18 @@ pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
 /// The groom's When line (state/sessions.json): whether it is on (not an empty line), and whether its time came since the last
 /// sweep (jobclock.rs)
 fn when(tools: &Path, seen: &Seen, now: i64) -> (bool, bool) {
-    let line = jobclock::line_in(&fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default(), "groom");
+    let line = JobClock::line_in(&fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default(), "groom");
     let at = jiff::Timestamp::from_second(now).unwrap_or_default().to_zoned(jiff::tz::TimeZone::system());
-    (matches!(jobclock::parse(&line), Ok(Some(_))), jobclock::due(&line, jobclock::stamp(seen.daily), &at))
+    (matches!(JobClock::parse(&line), Ok(Some(_))), JobClock::due(&line, JobClock::stamp(seen.daily), &at))
 }
 
 /// The model sweeps off or on: the groom's When line written as `set-setting groom when` does. Off is an empty line; On writes
 /// the default time only where the line is empty, a time you set stays
 fn set_sweep(tools: &Path, off: bool) -> Result<String, Error> {
     let stored = fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default();
-    let line = match (off, jobclock::line_in(&stored, "groom")) {
+    let line = match (off, JobClock::line_in(&stored, "groom")) {
         (true, _) => String::new(),
-        (false, set) if set.is_empty() => jobclock::default_line("groom").to_string(),
+        (false, set) if set.is_empty() => JobClock::default_line("groom").to_string(),
         (false, set) => set,
     };
     super::setsetting::SetSetting::run(tools, &["groom".into(), "when".into(), line], false)
@@ -174,7 +174,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
     };
     let mut list = match kind {
         Sweep::Weekly => sweep::all_live(&w),
-        Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, |e| order::queued(&e.item).unwrap_or(0)),
+        Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, |e| e.item.queued_at().unwrap_or(0)),
         Sweep::Refill => vec![],
     };
     if kind != Sweep::Weekly {

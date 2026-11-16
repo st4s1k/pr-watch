@@ -5,7 +5,7 @@
 mod common;
 use common::saved;
 use prw_dev::Error;
-use prw_dev::reader::loglines;
+use prw_dev::reader::log::PastLog;
 use prw_dev::reader::models::ModelRow;
 use prw_dev::reader::procs::ps_lines;
 use prw_dev::reader::sessions::{self, Cost, Dirs, On, Sessions};
@@ -330,7 +330,7 @@ fn the_log_shows_30_lines_newest_first_cut_at_240() {
     let mut lines: Vec<String> = (0..40).map(|i| format!("2026-10-31 08:{:02} line {i}", i)).collect();
     lines.insert(5, "no stamp on this one".into());
     lines.push(format!("2026-10-30 23:50 {}", "x".repeat(300)));
-    let got = loglines::read(&lines, true, &now).unwrap();
+    let got = PastLog::card(&lines, true, &now).unwrap();
     assert_eq!(got.len(), 30);
     assert_eq!(got[0].chars().count(), "yesterday 23:50 ".len() + 223, "the text after the stamp is cut at character 240 of the line");
     assert!(got[0].starts_with("yesterday 23:50 xxx"), "{}", got[0]);
@@ -341,9 +341,9 @@ fn the_log_shows_30_lines_newest_first_cut_at_240() {
 #[test]
 fn a_gone_queue_log_is_red() {
     let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Chisinau]".parse().unwrap();
-    let got = loglines::read(&[], false, &now);
+    let got = PastLog::card(&[], false, &now);
     assert!(got.unwrap_err().to_string().contains("queue.log"));
-    assert_eq!(loglines::read(&[], true, &now).unwrap(), Vec::<String>::new(), "a log with no lines is empty, not red");
+    assert_eq!(PastLog::card(&[], true, &now).unwrap(), Vec::<String>::new(), "a log with no lines is empty, not red");
 }
 
 // ---- where a runner's session runs, and its model

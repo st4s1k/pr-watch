@@ -221,15 +221,15 @@ fn the_credit_used_up_takes_the_flag_off_once_and_says_when() {
     let t = tools("usedup");
     let state = t.join("state");
     let now: jiff::Timestamp = "2026-10-24T17:00:00Z".parse().unwrap();
-    assert!(!cmds::switches::used_up(&state, now)); // the switch was off: another runner took it off, nothing is written
+    assert!(!cmds::switches::Switches::used_up(&state, now)); // the switch was off: another runner took it off, nothing is written
     assert!(!state.join("api-credit.json").exists());
     fs::write(state.join("api-credit.json"), r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[{"at":"a","usd":1.5}]}"#).unwrap();
     fs::write(state.join("api-key.on"), "x").unwrap();
-    assert!(cmds::switches::used_up(&state, now));
+    assert!(cmds::switches::Switches::used_up(&state, now));
     assert!(!state.join("api-key.on").exists());
     let kept = json!({"since": "2026-10-01T00:00:00.000Z", "spent": 2.5, "sessions": [{"at": "a", "usd": 1.5}], "used_up_at": "2026-10-24T17:00:00.000Z"});
     assert_eq!(json_of(&state.join("api-credit.json")), kept);
-    assert!(!cmds::switches::used_up(&state, now)); // said once
+    assert!(!cmds::switches::Switches::used_up(&state, now)); // said once
 }
 
 #[test]
@@ -258,7 +258,7 @@ fn endsession_says_gone_for_a_pid_that_is_no_claude() {
 fn a_failed_restart_build_starts_nothing_and_says_its_error() {
     let t = tools("restart-bad");
     let started = std::cell::Cell::new(false);
-    let why = cmds::restart::restart_with(
+    let why = cmds::restart::Relaunch::restart_with(
         &t,
         None,
         || Err(prw_dev::Error::Failed("warning: x\nerror: could not compile `prw-dev`\n\nnote: more\n".into())),
@@ -281,8 +281,8 @@ fn a_good_restart_starts_the_program_at_the_place() {
         got.borrow_mut().push((program.to_path_buf(), argv.to_vec()));
         Ok(())
     };
-    assert_eq!(cmds::restart::restart_with(&t, Some("10,20,1100,900"), || Ok(()), start).unwrap(), "restarted");
-    assert_eq!(cmds::restart::restart_with(&t, None, || Ok(()), start).unwrap(), "restarted");
+    assert_eq!(cmds::restart::Relaunch::restart_with(&t, Some("10,20,1100,900"), || Ok(()), start).unwrap(), "restarted");
+    assert_eq!(cmds::restart::Relaunch::restart_with(&t, None, || Ok(()), start).unwrap(), "restarted");
     let got = got.borrow();
     assert!(got[0].0.ends_with("board-window/target/release/prw-dev"), "{:?}", got[0].0);
     assert_eq!(got[0].1, [t.display().to_string(), "10,20,1100,900".to_string()]);
@@ -297,9 +297,9 @@ fn the_program_is_the_apps_when_its_link_points_at_the_own_build() {
     let apps = t.join("Applications");
     let app = apps.join("PR Watch (Devboard).app/Contents/MacOS/prw-dev");
     fs::create_dir_all(app.parent().unwrap()).unwrap();
-    assert_eq!(cmds::restart::program(&krate, &apps), own, "no link: the crate's");
+    assert_eq!(cmds::restart::Relaunch::program(&krate, &apps), own, "no link: the crate's");
     std::os::unix::fs::symlink(&own, &app).unwrap();
-    assert_eq!(cmds::restart::program(&krate, &apps), app);
+    assert_eq!(cmds::restart::Relaunch::program(&krate, &apps), app);
 }
 
 #[test]
@@ -345,14 +345,14 @@ fn the_door_runs_a_moved_command_and_prints_help() {
 
 #[test]
 fn a_pid_is_ended_only_while_it_is_still_that_session() {
-    use cmds::endsession::rule;
+    use cmds::endsession::EndSession;
     let record = json!({"sessionId": "s1", "startedAt": 1_000_000.0}); // ms: 1000 s
-    assert!(rule(&record, "s1", Some(100), 1100.0), "started at 1000 s, the record says 1000 s");
-    assert!(!rule(&record, "s2", Some(100), 1100.0), "the record names another session");
-    assert!(!rule(&record, "", Some(100), 1100.0), "no session id");
-    assert!(!rule(&record, "s1", None, 1100.0), "no claude runs by the pid");
-    assert!(!rule(&record, "s1", Some(100), 1300.0), "the process started at 1200 s, after the record: the pid was reused");
-    assert!(!rule(&json!({"sessionId": "s1"}), "s1", Some(100), 1100.0), "a record with no start time");
+    assert!(EndSession::rule(&record, "s1", Some(100), 1100.0), "started at 1000 s, the record says 1000 s");
+    assert!(!EndSession::rule(&record, "s2", Some(100), 1100.0), "the record names another session");
+    assert!(!EndSession::rule(&record, "", Some(100), 1100.0), "no session id");
+    assert!(!EndSession::rule(&record, "s1", None, 1100.0), "no claude runs by the pid");
+    assert!(!EndSession::rule(&record, "s1", Some(100), 1300.0), "the process started at 1200 s, after the record: the pid was reused");
+    assert!(!EndSession::rule(&json!({"sessionId": "s1"}), "s1", Some(100), 1100.0), "a record with no start time");
 }
 
 #[test]

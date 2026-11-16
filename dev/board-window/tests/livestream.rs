@@ -1,9 +1,9 @@
 // A runner session's stream as `live` (cmds/livestream.rs) turns it into steps: one line per step on the screen, in live.log
 // and beside the answer (<answer>.live), its session id (.sid), the model and effort of Claude Code's init event (.model,
-// .effort), its final answer; the cost of a keyed session; and switches::spend, which keeps that cost in api-credit.json.
+// .effort), its final answer; the cost of a keyed session; and Switches::spend, which keeps that cost in api-credit.json.
 // A temp folder and a made-up stream: nothing real is read.
 use prw_dev::cmds::livestream::{self, follow, To};
-use prw_dev::cmds::switches;
+use prw_dev::cmds::switches::Switches;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -117,17 +117,17 @@ fn only_a_session_on_the_key_counts_its_cost() {
 fn spend_adds_while_the_switch_is_on_and_keeps_8_days() {
     let state = folder("spend");
     let now: jiff::Timestamp = "2026-10-24T14:00:00Z".parse().unwrap();
-    switches::spend(&state, 0.1, now);
+    Switches::spend(&state, 0.1, now);
     assert!(!state.join("api-credit.json").exists(), "nothing is written with the switch off");
     fs::write(state.join("api-key.on"), "x").unwrap();
     for _ in 0..3 {
-        switches::spend(&state, 0.1, now);
+        Switches::spend(&state, 0.1, now);
     }
     let r: Value = serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();
     assert_eq!(r["spent"], 0.3);
     let nine_days: jiff::Timestamp = "2026-10-15T10:00:00Z".parse().unwrap();
-    switches::spend(&state, 0.7, nine_days); // an old session: counted, then dropped by the next one
-    switches::spend(&state, 0.5, now);
+    Switches::spend(&state, 0.7, nine_days); // an old session: counted, then dropped by the next one
+    Switches::spend(&state, 0.5, now);
     let r: Value = serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();
     let times: Vec<&str> = r["sessions"].as_array().unwrap().iter().map(|s| s["at"].as_str().unwrap()).collect();
     assert_eq!(times, ["2026-10-24T14:00:00.000Z"; 4]);

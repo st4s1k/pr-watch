@@ -4,7 +4,8 @@
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::queuepropose::{propose, ProposeWorld};
-use prw_dev::cmds::{queueadd, unpark};
+use prw_dev::cmds::unpark::Unpark;
+use prw_dev::cmds::queueadd;
 use prw_dev::queue::checks::{place_line, with_record};
 use prw_dev::queue::scrub::{said, scrub, strings_pattern};
 use queueworld::*;
@@ -191,7 +192,7 @@ fn unpark_of_an_item_file_queues_it_in_its_lane() {
             fs::write(&file, text).unwrap();
             args.push(file.display().to_string());
         }
-        unpark::main(&w.q.tools, &args)
+        Unpark::main(&w.q.tools, &args)
     };
     assert_eq!(unpark("app", "Parked feature.", Some("**Parked feature.** *(S · behaviour)* Words of it.\n")), 0);
     assert_eq!(files(&w.q, "app"), ["parked-feature.json"]);
@@ -200,8 +201,8 @@ fn unpark_of_an_item_file_queues_it_in_its_lane() {
     assert_eq!(unpark("bugs", "A parked bug.", Some(&bug("A parked bug."))), 0);
     assert_eq!(files(&w.q, "bugs"), ["a-parked-bug.json"]);
     assert_eq!(unpark("app", "Gone.", None), 1);
-    assert_eq!(unpark::main(&w.q.tools, &["app".to_string(), "Gone.".to_string(), w.tmp.join("nowhere.item").display().to_string()]), 1);
-    assert_eq!(unpark::main(&w.q.tools, &["nowhere".to_string(), "Gone.".to_string()]), 1);
+    assert_eq!(Unpark::main(&w.q.tools, &["app".to_string(), "Gone.".to_string(), w.tmp.join("nowhere.item").display().to_string()]), 1);
+    assert_eq!(Unpark::main(&w.q.tools, &["nowhere".to_string(), "Gone.".to_string()]), 1);
 }
 
 #[test]
@@ -210,7 +211,7 @@ fn a_parked_pair_goes_back_through_queuedir() {
     put(&w.q, "parked", "app", "parked-feature", "Parked feature.", json!({"kind": "behaviour", "cut": {"at": "2026-10-24 09:12", "why": "not now"}}), true);
     let rel = w.q.root.join("parked/app/parked-feature.json");
     let args = ["app", "Parked feature.", rel.to_str().unwrap()].map(String::from);
-    assert_eq!(unpark::main(&w.q.tools, &args), 0);
+    assert_eq!(Unpark::main(&w.q.tools, &args), 0);
     assert!(!rel.exists());
     assert!(json_of(&w.q, "app/parked-feature.json").get("cut").is_none());
     assert_eq!(last(&w), "unparked: Parked feature.");

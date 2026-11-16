@@ -11,7 +11,8 @@ use super::prompts::{name_of, tests_section};
 use super::shipbeside::{self, How};
 use super::starts;
 use super::tools::Pick;
-use crate::cmds::{files, groom, lanemark, queuedir, targetsweep};
+use crate::cmds::lanemark::LaneMark;
+use crate::cmds::{files, groom, queuedir, targetsweep};
 use crate::control::builder::{builders_of, BUILD_LANES};
 use crate::control::stopworld::keep_work;
 use crate::queue::git::Ran;
@@ -213,7 +214,7 @@ impl BuildWorld for Real {
 
     fn last_shipped(&mut self) -> String {
         let state = self.ship.q.tools.join("state");
-        let marks = files::object(&state.join(lanemark::file_name(&state, &self.ship.lane.marks)));
+        let marks = files::object(&state.join(LaneMark::file_name(&state, &self.ship.lane.marks)));
         marks.get("shipped").and_then(|sha| sha.as_str()).unwrap_or("").trim().to_string()
     }
 

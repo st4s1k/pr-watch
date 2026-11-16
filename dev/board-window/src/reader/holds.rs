@@ -290,7 +290,7 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
 fn freeze(kept: &mut Kept, state: &Path) -> BTreeMap<String, Vec<String>> {
     let mut lists = BTreeMap::new();
     for lane in crate::ship::freeze::LISTS {
-        let Some(json) = kept.json(&state.join(crate::cmds::lanemark::file_name(state, lane))) else { continue };
+        let Some(json) = kept.json(&state.join(crate::cmds::lanemark::LaneMark::file_name(state, lane))) else { continue };
         if let Some(ids) = json.get("freeze").and_then(|v| v.as_array()) {
             lists.insert(lane.to_string(), ids.iter().filter_map(|id| id.as_str().map(String::from)).collect());
         }

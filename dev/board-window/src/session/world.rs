@@ -21,7 +21,7 @@ use crate::progress::lines::hm;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
 use crate::reader::settings::JOBS;
-use crate::reader::when;
+use crate::reader::when::When;
 use crate::ship::macwait::{self, Hold};
 use crate::ship::world::{output_within, Real as Ship};
 use crate::ship::{leftovers, Lane, World as Shipping};
@@ -149,7 +149,7 @@ impl Real {
     /// When a wait ends, as the log says it: "at 18:41" today, "Fri 6 Nov 18:41" on another day
     fn back_at(until: i64) -> String {
         let now = Timestamp::now();
-        when::ends(Timestamp::from_second(until).unwrap_or(now), now, &TimeZone::system(), "at ")
+        When::ends(Timestamp::from_second(until).unwrap_or(now), now, &TimeZone::system(), "at ")
     }
 
     /// A message to the dev chat; one not reached is left at that

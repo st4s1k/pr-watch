@@ -15,7 +15,7 @@ use crate::control::runners::{retried, start_named, start_runner, watchdog_comma
 use crate::loops::cmd as loops;
 use crate::control::{real_on, RealTmux, Tmux};
 use crate::loops::lane::stamp_of;
-use crate::reader::log::past_lines;
+use crate::reader::log::PastLog;
 use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
 use crate::reader::Kept;
@@ -114,7 +114,7 @@ impl WatchWorld for Real {
 
     fn lines(&mut self) -> Vec<String> {
         let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
-        past_lines(&mut self.kept, &self.ship.state("queue.log"), &today)
+        PastLog { path: &self.ship.state("queue.log") }.lines(&mut self.kept, &today)
     }
 
     fn seconds(&mut self) -> i64 {

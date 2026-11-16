@@ -11,8 +11,7 @@
 // `effort_face` decide what a picker shows, and `job_pick` draws it.
 use crate::controls::{dropdown, pick, sized, widest_face};
 use crate::read::settings as settings_of;
-use crate::reader::jobclock;
-use crate::reader::jobclock::TIMED;
+use crate::reader::jobclock::{JobClock, TIMED};
 use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS, TIMERS};
 use crate::run::cmd;
 use crate::settings::{effort, head_name, model, model_key, models, red_pick, row_name, text_width};
@@ -52,13 +51,13 @@ fn when_cell(ui: &mut Ui, b: &mut Board, set: &Settings, key: &str) {
     let (stored, bad_stored) = match set.when.get(key) {
         Some(Err(why)) => (String::new(), Some(why.clone())),
         Some(Ok(line)) => (line.clone(), None),
-        None => (jobclock::default_line(key).to_string(), None),
+        None => (JobClock::default_line(key).to_string(), None),
     };
     let stored = b.picks.get(&id).cloned().unwrap_or(stored); // what was just written, till the read has it
     let draft = egui::Id::unique(("board-window-when", key));
     let editing = ui.memory(|m| m.has_focus(draft));
     let mut text = if editing { ui.data(|d| d.get_temp::<String>(draft)).unwrap_or_else(|| stored.clone()) } else { stored.clone() };
-    let parsed = jobclock::parse(&text);
+    let parsed = JobClock::parse(&text);
     let refused = parsed.as_ref().err().map(|why| why.to_string()).or(bad_stored.filter(|_| !editing && b.picks.get(&id).is_none()));
     let mut stroke = ui.visuals().widgets.inactive.bg_stroke;
     if refused.is_some() {

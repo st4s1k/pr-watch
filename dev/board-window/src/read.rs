@@ -288,7 +288,7 @@ pub fn sessions(r: &Value) -> Sessions {
     }
 }
 
-/// The Log card's lines (reader/loglines.rs): an error when they were not made
+/// The Log card's lines (reader/log.rs): an error when they were not made
 pub fn log(r: &Value) -> Result<Vec<String>, Error> {
     made(&r["log"], "log")
 }

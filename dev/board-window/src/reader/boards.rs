@@ -10,7 +10,7 @@ use crate::Error;
 use super::holds::iso;
 use super::kept::save;
 use super::releases::{Made, Release};
-use super::when::said;
+use super::when::When;
 use super::Kept;
 use crate::whatsnew;
 use jiff::Zoned;
@@ -30,89 +30,98 @@ static SKIP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(work\.md:|WORK\.m
 /// "Ticketboard 0.37.4: …": the line names the board already
 static NAMED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^ticket ?board( mod)? \d+\.\d+\.\d+: ").expect("a fixed pattern"));
 
-/// The version in a plugin.json's text; none when it has none
-fn version_of(json: &str) -> Option<String> {
-    let v: Value = serde_json::from_str(json).ok()?;
-    v["version"].as_str().filter(|v| !v.is_empty()).map(String::from)
+/// The tools folder and the moment the board rows are read at
+pub(super) struct Boards<'a> {
+    pub(super) tools: &'a Path,
+    pub(super) now: &'a Zoned,
 }
 
-/// The Ticket board's pushes to main and the Devboard's starts on new code, newest first among each; the reasons for the rows
-/// it could not make go to `bad`
-pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned, bad: &mut Vec<String>) -> Vec<Release> {
-    let mut out = ticketboard(kept, tools, now, bad);
-    out.extend(devboard(tools, now));
-    out
-}
+impl Boards<'_> {
+    /// The version in a plugin.json's text; none when it has none
+    fn version_of(json: &str) -> Option<String> {
+        let v: Value = serde_json::from_str(json).ok()?;
+        v["version"].as_str().filter(|v| !v.is_empty()).map(String::from)
+    }
 
-/// One Devboard row for each start on new code the record holds that told something, newest first
-fn devboard(tools: &Path, now: &Zoned) -> Vec<Release> {
-    let mut rows: Vec<Release> = whatsnew::starts(tools)
-        .into_iter()
-        .filter_map(|s| {
-            let at = s.at.filter(|_| !s.titles.is_empty())?;
-            let when = said(jiff::Timestamp::from_second(at).ok()?, now);
-            Some(Release { made: Made::Devboard, tag: "Devboard".into(), at, when, titles: s.titles, sha: s.sha })
-        })
-        .collect();
-    rows.reverse();
-    rows
-}
+    /// The Ticket board's pushes to main and the Devboard's starts on new code, newest first among each; the reasons for the rows
+    /// it could not make go to `bad`
+    pub(super) fn read(&self, kept: &mut Kept, bad: &mut Vec<String>) -> Vec<Release> {
+        let mut out = self.ticketboard(kept, bad);
+        out.extend(self.devboard());
+        out
+    }
 
-/// The Ticket board's own releases of main's newest commits
-fn ticketboard(kept: &mut Kept, tools: &Path, now: &Zoned, bad: &mut Vec<String>) -> Vec<Release> {
-    let repo = tools.parent().unwrap_or(tools);
-    let args = ["log", "--first-parent", "--format=%x00%H%x09%cI%x09%s", "-n", READ, "origin/main", "--", PLUGIN];
-    let log = match kept_git(kept, repo, MAIN, &args, "git log of main") {
-        Ok(log) => log,
-        Err(why) => {
-            bad.push(format!("Released: {why}"));
-            return vec![];
-        }
-    };
-    let file = tools.join("state/.progress-boards.json");
-    let mut versions: Map<String, Value> = kept.json(&file).and_then(|v| v.as_object().cloned()).unwrap_or_default();
-    let mut changed = false;
-    let mut out = vec![];
-    for block in log.split('\0').skip(1) {
-        let mut head = block.lines().next().unwrap_or("").splitn(3, '\t');
-        let (sha, time, subject) = (head.next().unwrap_or(""), head.next().unwrap_or(""), head.next().unwrap_or(""));
-        if sha.is_empty() || SKIP.is_match(subject) {
-            continue;
-        }
-        let Some(at) = iso(time) else {
-            bad.push(format!("Released: the time of commit {} does not read: \"{time}\"", &sha[..sha.len().min(7)]));
-            continue;
-        };
-        let key = format!("{sha}:ticketboard");
-        // node kept "" for a version it could not read: that is read again
-        let version = match versions.get(&key).and_then(Value::as_str).filter(|v| !v.is_empty()) {
-            Some(v) => v.to_string(),
-            None => {
-                let text = git(repo, &["show", &format!("{sha}:{PLUGIN}")], "git show of a plugin.json");
-                match text.and_then(|t| version_of(&t).ok_or_else(|| Error::Unread(format!("{PLUGIN} at {} has no version", &sha[..7.min(sha.len())])))) {
-                    Ok(v) => {
-                        versions.insert(key, Value::from(v.clone()));
-                        changed = true;
-                        v
-                    }
-                    Err(why) => {
-                        bad.push(format!("Released: {why}"));
-                        continue;
-                    }
-                }
+    /// One Devboard row for each start on new code the record holds that told something, newest first
+    fn devboard(&self) -> Vec<Release> {
+        let mut rows: Vec<Release> = whatsnew::starts(self.tools)
+            .into_iter()
+            .filter_map(|s| {
+                let at = s.at.filter(|_| !s.titles.is_empty())?;
+                let when = When::said(jiff::Timestamp::from_second(at).ok()?, self.now);
+                Some(Release { made: Made::Devboard, tag: "Devboard".into(), at, when, titles: s.titles, sha: s.sha })
+            })
+            .collect();
+        rows.reverse();
+        rows
+    }
+
+    /// The Ticket board's own releases of main's newest commits
+    fn ticketboard(&self, kept: &mut Kept, bad: &mut Vec<String>) -> Vec<Release> {
+        let (tools, now) = (self.tools, self.now);
+        let repo = tools.parent().unwrap_or(tools);
+        let args = ["log", "--first-parent", "--format=%x00%H%x09%cI%x09%s", "-n", READ, "origin/main", "--", PLUGIN];
+        let log = match kept_git(kept, repo, MAIN, &args, "git log of main") {
+            Ok(log) => log,
+            Err(why) => {
+                bad.push(format!("Released: {why}"));
+                return vec![];
             }
         };
-        out.push(Release {
-            made: Made::Ticketboard,
-            tag: format!("{NAME} {version}"),
-            at: at.as_second(),
-            when: said(at, now),
-            titles: vec![NAMED.replace(subject, "").into_owned()],
-            sha: sha.to_string(),
-        });
+        let file = tools.join("state/.progress-boards.json");
+        let mut versions: Map<String, Value> = kept.json(&file).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        let mut changed = false;
+        let mut out = vec![];
+        for block in log.split('\0').skip(1) {
+            let mut head = block.lines().next().unwrap_or("").splitn(3, '\t');
+            let (sha, time, subject) = (head.next().unwrap_or(""), head.next().unwrap_or(""), head.next().unwrap_or(""));
+            if sha.is_empty() || SKIP.is_match(subject) {
+                continue;
+            }
+            let Some(at) = iso(time) else {
+                bad.push(format!("Released: the time of commit {} does not read: \"{time}\"", &sha[..sha.len().min(7)]));
+                continue;
+            };
+            let key = format!("{sha}:ticketboard");
+            // node kept "" for a version it could not read: that is read again
+            let version = match versions.get(&key).and_then(Value::as_str).filter(|v| !v.is_empty()) {
+                Some(v) => v.to_string(),
+                None => {
+                    let text = git(repo, &["show", &format!("{sha}:{PLUGIN}")], "git show of a plugin.json");
+                    match text.and_then(|t| Self::version_of(&t).ok_or_else(|| Error::Unread(format!("{PLUGIN} at {} has no version", &sha[..7.min(sha.len())])))) {
+                        Ok(v) => {
+                            versions.insert(key, Value::from(v.clone()));
+                            changed = true;
+                            v
+                        }
+                        Err(why) => {
+                            bad.push(format!("Released: {why}"));
+                            continue;
+                        }
+                    }
+                }
+            };
+            out.push(Release {
+                made: Made::Ticketboard,
+                tag: format!("{NAME} {version}"),
+                at: at.as_second(),
+                when: When::said(at, now),
+                titles: vec![NAMED.replace(subject, "").into_owned()],
+                sha: sha.to_string(),
+            });
+        }
+        if changed {
+            save(&file, &Value::Object(versions).to_string());
+        }
+        out
     }
-    if changed {
-        save(&file, &Value::Object(versions).to_string());
-    }
-    out
 }

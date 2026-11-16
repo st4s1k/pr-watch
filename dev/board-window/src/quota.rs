@@ -6,7 +6,7 @@
 // A line agy gave that cannot be read, or an agy that failed, is a red row with its words; before the first run it says so.
 use crate::reader::quota::{Limit, Quota, Span};
 use crate::Error;
-use crate::reader::when;
+use crate::reader::when::When;
 use crate::theme::{regular, semibold, Tone, BODY, RED, TEXT, TEXT2, TEXT3};
 use eframe::egui::{self, Popup, RichText, Ui};
 use jiff::tz::TimeZone;
@@ -53,7 +53,7 @@ fn cell(limit: &Limit, now: i64, zone: &TimeZone) -> String {
     let Some(left) = limit.left else { return "off".into() };
     let left = format!("{left} % left");
     let (Some(refill), Ok(now)) = (limit.refill, Timestamp::from_second(now)) else { return left };
-    match when::back(refill, now, zone, "") {
+    match When::back(refill, now, zone, "") {
         Some(at) => format!("{left} · {at}"),
         None => left,
     }

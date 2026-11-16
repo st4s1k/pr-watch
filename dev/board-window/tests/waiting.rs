@@ -5,8 +5,8 @@ mod common;
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::parked;
 use prw_dev::reader::waiting::{self, Need, Waiting};
-use prw_dev::reader::when::said;
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::when::When;
+use prw_dev::reader::{Kept, Moment};
 use common::Tools;
 use serde_json::json;
 
@@ -18,7 +18,7 @@ fn waiting_in(t: &Tools) -> Waiting {
 
 fn docs_job(t: &Tools) -> Job {
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let jobs: Vec<Job> = serde_json::from_value(made["jobs"].clone()).unwrap();
     jobs.into_iter().find(|j| j.key == "docsweep").unwrap()
 }
@@ -45,10 +45,10 @@ fn a_docs_sweep_says_its_count_and_when() {
 fn when_says_a_time_as_pr_watch_does() {
     let now = jiff::civil::date(2026, 10, 31).at(18, 0, 0, 0).in_tz("UTC").unwrap(); // a Saturday
     let at = |m, d| jiff::civil::date(2026, m, d).at(14, 41, 0, 0).in_tz("UTC").unwrap().timestamp();
-    assert_eq!(said(at(10, 31), &now), "14:41");
-    assert_eq!(said(at(10, 30), &now), "yesterday 14:41");
-    assert_eq!(said(at(10, 28), &now), "Wed 14:41");
-    assert_eq!(said(at(9, 26), &now), "26 Sept 14:41");
+    assert_eq!(When::said(at(10, 31), &now), "14:41");
+    assert_eq!(When::said(at(10, 30), &now), "yesterday 14:41");
+    assert_eq!(When::said(at(10, 28), &now), "Wed 14:41");
+    assert_eq!(When::said(at(9, 26), &now), "26 Sept 14:41");
 }
 
 /// A parked item of `lane` (its queue folder) whose why is `why`, with `extra` fields over it

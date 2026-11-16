@@ -13,7 +13,7 @@ pub use crate::cmds::groomcheck::SWEEP;
 use crate::program::Program;
 use crate::devchat::NAME as DEV;
 use crate::reader::holds::pause_id;
-use crate::reader::jobclock::{self, line_in, stamp, DAY};
+use crate::reader::jobclock::{JobClock, DAY};
 use crate::ship::release::next_version;
 use crate::ship::World as Ship;
 use jiff::{tz::TimeZone, Timestamp};
@@ -47,9 +47,9 @@ fn tried(w: &mut dyn WatchWorld, name: &str) -> i64 {
 /// Whether the When line of that job (state/sessions.json) says it is due: a time of it passed since `last` (seconds since
 /// 1970; none or 0: never started, so due). An Off line is never due
 fn at_time(w: &mut dyn WatchWorld, key: &str, last: Option<i64>) -> bool {
-    let line = line_in(&w.read("sessions.json"), key);
+    let line = JobClock::line_in(&w.read("sessions.json"), key);
     let now = Timestamp::from_second(w.seconds()).unwrap_or_default().to_zoned(TimeZone::system());
-    jobclock::due(&line, last.and_then(stamp), &now)
+    JobClock::due(&line, last.and_then(JobClock::stamp), &now)
 }
 
 /// The cut of what pushes left unreleased, when it is due: `prw-dev run release` in its own session. Its When line says

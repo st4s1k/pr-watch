@@ -11,7 +11,7 @@ use prw_dev::reader::queue::{self, Prices, QueueRow};
 use prw_dev::reader::runner::{Runner, State};
 use prw_dev::reader::vipneeds::Lifter;
 use prw_dev::reader::sessions::Cost;
-use prw_dev::reader::{overlay, tools, Kept};
+use prw_dev::reader::{tools, Kept, Moment};
 use prw_dev::{Board, Recorder};
 use common::{at, built, first, right_click, running, settle, tall, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
@@ -291,7 +291,7 @@ fn an_xxl_file_is_a_red_row_counted_in_the_header() {
     let file = t.path().join("queue/app/x.json");
     fs::write(&file, fs::read_to_string(&file).unwrap().replace("\"S\"", "\"XXL\"")).unwrap();
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let rows: Listed<QueueRow> = serde_json::from_value(made["queues"]["queue"].clone()).unwrap();
     assert_eq!((ids(&rows), rows.rows[0].size), (vec!["ok"], Some(Size::XL)), "an XL is a row now");
     assert!(rows.bad[0].starts_with("app/x.json") && rows.bad[0].contains("XXL"), "{:?}", rows.bad);

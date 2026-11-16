@@ -13,7 +13,7 @@ use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::reader::stuck::{self, Seen, StuckRow, Tone};
 use prw_dev::reader::watchdog::Watchdog;
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use common::{Lanes, Tools, LOOPS};
 use jiff::Timestamp;
 use serde_json::json;
@@ -217,7 +217,7 @@ fn the_overlay_makes_the_time_the_stuck_rows_and_the_build_lock_and_counts_a_loc
     t.file("state/queue.log", "");
     t.file("state/origin-lock.json", "{not json");
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let now = made["now"].as_str().expect("the time");
     assert!(now.len() == 5 && now.as_bytes()[2] == b':', "{now}");
     assert!(made["stuck"].is_array(), "{}", made["stuck"]);

@@ -410,7 +410,7 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
     case.tools.file("state/queue.log", &format!("{log}2026-10-31 14:15 [refactor] start: {title}\n"));
     let mut read = json!({});
     let at = prw_dev::reader::Moment::made_up(case.path(), &common::source("lanes"));
-    prw_dev::reader::overlay_at(&mut prw_dev::reader::Kept::default(), case.path(), &at, &mut read);
+    at.overlay(&mut prw_dev::reader::Kept::default(), &mut read);
     let mut h = board(read, 2200.0);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
     let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();

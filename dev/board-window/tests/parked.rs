@@ -6,7 +6,7 @@ use common::saved;
 use prw_dev::reader::later::{self, LaterRow};
 use prw_dev::reader::parked::{self, ParkedRow};
 use prw_dev::reader::items::Listed;
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::{Board, Recorder};
 use common::{click, click_in, drawn_from, fold, hover, running, tall, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
@@ -109,7 +109,7 @@ fn a_size_xxl_file_is_a_red_row_counted_in_the_header() {
     assert!(l.bad[0].starts_with("parked/tools/x.json") && l.bad[0].contains("XXL"), "{:?}", l.bad);
 
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let mut r = saved();
     r["parked"] = made["parked"].clone();
     r["unread"] = json!(made["unread"].as_array().unwrap().iter().filter(|x| x.as_str().unwrap().contains("Parked")).collect::<Vec<_>>());
@@ -126,7 +126,7 @@ fn unpark_and_queue_it_take_the_row_off_at_once() {
     t.item("parked/tools", "a", parked_at("2026-10-27 12:00", "x"));
     t.item("later/tools", "l", json!({"valuable": "kept"}));
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let mut r = saved();
     r["parked"] = made["parked"].clone();
     r["later"] = made["later"].clone();

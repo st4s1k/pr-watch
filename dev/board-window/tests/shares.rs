@@ -5,7 +5,7 @@ mod common;
 use prw_dev::live::its_own;
 use prw_dev::reader::procs::Proc;
 use prw_dev::reader::shares::{self, ByRunner, Shares};
-use prw_dev::reader::{overlay_in, Kept};
+use prw_dev::reader::{Kept, Moment};
 use common::{ago, at, commit_at, commit_files, git, tag_head, Tools};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -141,7 +141,7 @@ fn the_files_the_reader_saves_are_its_own_and_wake_no_read() {
         found
     };
     let before = names(t);
-    overlay_in(&mut Kept::default(), t.path(), &w.claude, &w.claude, &mut json!({}));
+    Moment::now(t.path()).in_claude(&w.claude, &w.claude).overlay(&mut Kept::default(), &mut json!({}));
     let made: Vec<String> = names(t).into_iter().filter(|n| !before.contains(n)).collect();
     for kept in [".board-shares.json", ".progress-releases-2.json", ".progress-boards.json"] {
         assert!(made.iter().any(|n| n == kept), "the overlay did not save {kept}: {made:?}");

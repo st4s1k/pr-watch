@@ -15,7 +15,8 @@ use crate::reader::doctors::LANES;
 use crate::reader::items::{self, Item};
 use crate::reader::lanes::{room_at, GATE_NOTE};
 use crate::reader::queue::{known, text_in, At};
-use crate::reader::{order, parts, vipneeds, Kept};
+use crate::reader::order::Order;
+use crate::reader::{parts, vipneeds, Kept};
 use crate::session::world::{Flags, Real as Waits};
 use crate::session::World as _;
 use crate::ship::state_of;
@@ -49,8 +50,8 @@ pub fn pick_of(ship: &Ship, item: &Item) -> Pick {
 
 /// `free` in the order the runner picks them, at the lane's saved turn
 pub fn ordered(ship: &Ship, kept: &mut Kept, free: &[Item]) -> Vec<Pick> {
-    let turn = order::turn(kept, &ship.q.tools.join("state"), &ship.lane.folder, state_of(&ship.lane.env));
-    order::order(free, turn, Timestamp::now()).into_iter().map(|at| pick_of(ship, &free[at])).collect()
+    let turn = Order::saved_turn(kept, &ship.q.tools.join("state"), &ship.lane.folder, state_of(&ship.lane.env));
+    Order { items: free, turn, now: Timestamp::now() }.picks().into_iter().map(|at| pick_of(ship, &free[at])).collect()
 }
 
 /// The first item of the queue folder by the queue rule; none when no item can be built now

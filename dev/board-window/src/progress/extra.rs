@@ -5,7 +5,7 @@
 use crate::reader::lanes::{self, stamp_at, NotApplied};
 use crate::reader::releases::{self, Release};
 use crate::reader::tools::{self, Record};
-use crate::reader::{holds::iso, ship, stuck, Kept, Moment};
+use crate::reader::{holds::iso, ship::ShipTimes, stuck, Kept, Moment};
 use crate::{read, Error};
 use jiff::{SignedDuration, Timestamp, Zoned};
 use serde_json::Value;
@@ -35,7 +35,7 @@ pub fn look(seen: Option<&str>, all: bool, since: Option<&str>, json: bool, now:
 
 /// What /progress says of where Released is told from: "today", "since 08:00", "since yesterday 22:00"
 pub fn from_words(look: &Look, now: &Zoned) -> String {
-    if look.today { "today".into() } else { format!("since {}", crate::reader::when::said(look.from, now)) }
+    if look.today { "today".into() } else { format!("since {}", crate::reader::when::When::said(look.from, now)) }
 }
 
 pub struct Extra {
@@ -80,7 +80,7 @@ pub fn read(kept: &mut Kept, tools: &Path, at: &Moment, log: &[String], look: &L
         })
         .collect();
     let building = |key: &str| read::runner(r, key).ok().is_some_and(|x| x.building.is_some());
-    let waiting = ["queue", "bugs", "testfix", "refactor"].into_iter().map(|key| (key, ship::built_waiting(lines(key), building(key), ""))).collect();
+    let waiting = ["queue", "bugs", "testfix", "refactor"].into_iter().map(|key| (key, ShipTimes(lines(key)).built_waiting(building(key), ""))).collect();
     Extra {
         released,
         settled,

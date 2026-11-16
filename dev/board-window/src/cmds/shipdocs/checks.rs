@@ -14,7 +14,7 @@ use crate::Error;
 use super::Ran;
 use crate::program::PROGRAM;
 use crate::pictures::realwords::{said, Shown};
-use crate::reader::log::split_lines;
+use crate::reader::log::PastLog;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -83,6 +83,6 @@ impl Refusal {
             1 => ("Split these sentences:".to_string(), ran.out.clone()),
             status => (format!("{CHECK} failed (exit {status}):"), format!("{}{}", ran.out, ran.err)),
         };
-        Some(format!("{WRITING_RULES}{told}\n  {}", split_lines(said.trim()).join("\n  ")))
+        Some(format!("{WRITING_RULES}{told}\n  {}", PastLog::split_lines(said.trim()).join("\n  ")))
     }
 }

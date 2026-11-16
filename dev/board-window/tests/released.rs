@@ -6,7 +6,7 @@ mod common;
 use common::saved;
 use prw_dev::reader::releases::{self, Made, Released};
 use prw_dev::reader::systems;
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use common::{ago, at, commit_at, commit_files, drawn_from, git, tag_head, texts_and_dots, Tools, WIDE};
 use jiff::tz::TimeZone;
@@ -153,7 +153,7 @@ fn a_git_that_fails_is_red() {
     // the header counts it and the card says it in red, with a count of what it could not read
     t.file("state/queue.log", &format!("{}   released v1.0.1\n", jiff::Zoned::now().strftime("%Y-%m-%d %H:%M")));
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let unread = made["unread"].as_array().unwrap();
     assert!(unread.iter().any(|l| l.as_str().unwrap().starts_with("Released: git log of main failed")), "{unread:?}");
     let mut r = saved();

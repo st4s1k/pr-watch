@@ -9,7 +9,7 @@ use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::moment::local;
-use prw_dev::reader::{overlay_at, Kept, Moment};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
 
@@ -20,7 +20,7 @@ fn jobs_of(t: &Tools, now: &str, panes: Vec<(String, String)>) -> Vec<Job> {
         panes,
         ..Moment::made_up(t.path(), t.path())
     };
-    overlay_at(&mut Kept::default(), t.path(), &at, &mut r);
+    at.overlay(&mut Kept::default(), &mut r);
     serde_json::from_value(r["jobs"].clone()).unwrap()
 }
 

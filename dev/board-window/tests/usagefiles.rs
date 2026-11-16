@@ -5,7 +5,7 @@ mod common;
 use prw_dev::cmds::usage::figures::Figures;
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::usage::{self, PaceLine, Usage};
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use common::{at, Tools};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -109,7 +109,7 @@ fn usage_figures_that_are_not_there_or_say_nothing_are_red_not_0() {
     assert!(u.unread().iter().any(|l| l.starts_with("Usage: state/.progress-usage")), "{:?}", u.unread());
     // the overlay counts it for the header
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     assert!(made["unread"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().starts_with("Usage: state/.progress-usage")), "{:?}", made["unread"]);
     t.file("state/.progress-usage", r#"{"Err":"no calibration: prw-dev run usage --calibrate <week %> ..."}"#);
     let u = read(&t);

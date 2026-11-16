@@ -19,7 +19,7 @@ use crate::reader::doctors::MOST;
 use crate::reader::originlock::BuildLock;
 use crate::reader::stuck::Tone as Weight;
 use crate::reader::watchdog::Watchdog;
-use crate::reader::when;
+use crate::reader::when::When;
 use crate::theme::{regular, semibold, Tone, BODY, LINE, RAISED, TEXT, TEXT2};
 use crate::widths::Widths;
 use crate::Board;
@@ -123,7 +123,7 @@ fn read_check(b: &Board) -> Check {
 /// time is no time
 fn since(iso: &str, now: &Zoned) -> Option<String> {
     let at = Timestamp::from_millisecond(Clock::iso(iso, now.time_zone())?).ok()?;
-    Some(when::said(at, now))
+    Some(When::said(at, now))
 }
 
 /// Where the builds run, by what the lock says: this Mac ("Here"), another Mac and since when, no lock held (this Mac took none,

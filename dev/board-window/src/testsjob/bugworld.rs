@@ -7,7 +7,7 @@ use super::{Item, JobWorld};
 use crate::cmds::queueadd;
 use crate::queue::pair::{md_of, pairs_in};
 use crate::queue::text::text_of;
-use crate::reader::log::past_lines;
+use crate::reader::log::PastLog;
 use crate::reader::Kept;
 use crate::ship::world::{line_out, Real as Ship};
 use jiff::Zoned;
@@ -47,7 +47,7 @@ impl BugWorld for Bugs<'_> {
 
     /// The kept days too: a test's flaky days are counted across them
     fn flaky_log(&mut self) -> String {
-        past_lines(&mut Kept::default(), &self.0.state("flaky.log"), &Zoned::now().date().to_string()).join("\n")
+        PastLog { path: &self.0.state("flaky.log") }.lines(&mut Kept::default(), &Zoned::now().date().to_string()).join("\n")
     }
 
     fn flaky(&mut self, line: &str) {

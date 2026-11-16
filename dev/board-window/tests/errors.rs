@@ -4,7 +4,7 @@
 mod common;
 use common::saved;
 use prw_dev::reader::errors::{self, Errors, Status};
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use common::{ago, at, commit_files, drawn_from, fold, git, tag_head, texts_and_dots, Tools, WIDE};
 use jiff::tz::TimeZone;
@@ -199,7 +199,7 @@ fn a_kind_banana_is_red_and_counted() {
     // the header counts it; the card says it in red and does not call the error done
     t.file("state/errors.json", &json!(store).to_string());
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     assert!(made["unread"].as_array().unwrap().iter().any(|l| *l == why), "{:?}", made["unread"]);
     let mut r = saved();
     r["errors"] = made["errors"].clone();
@@ -225,7 +225,7 @@ fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
     // the overlay counts it for the header, the card shows the reason and no 0 counts
     t.file("state/errors.json", "{ not json");
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let unread = made["unread"].as_array().unwrap();
     assert!(unread.iter().any(|l| l.as_str().unwrap().starts_with("Errors: state/errors.json is not JSON")), "{unread:?}");
     let mut r = saved();
@@ -246,7 +246,7 @@ fn no_errors_json_is_no_errors_yet() {
     let got = errors::read(&mut Kept::default(), t.path(), &[], true, &now()).unwrap();
     assert!(got.none_yet && got.rows.is_empty() && got.bad.is_empty());
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     assert!(!made["unread"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().starts_with("Errors")), "{:?}", made["unread"]);
     let mut r = saved();
     r["errors"] = made["errors"].clone();

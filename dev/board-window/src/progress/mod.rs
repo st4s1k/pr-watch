@@ -14,7 +14,7 @@ pub(crate) mod lines;
 mod running;
 
 use crate::cmds::usage::World;
-use crate::reader::{overlay_at, Kept, Moment};
+use crate::reader::{Kept, Moment};
 use crate::slow::{self, Calls};
 use serde_json::{json, Value};
 use std::io::Write;
@@ -111,10 +111,10 @@ fn see(tools: &Path, opts: &Options, mut at: Moment) -> Seen {
     at.latest = Some(crate::reader::testsjob::newest_release(&tools.join("..")));
     let mut kept = Kept::default();
     let mut read = json!({});
-    overlay_at(&mut kept, tools, &at, &mut read);
+    at.overlay(&mut kept, &mut read);
     let seen = std::fs::read_to_string(tools.join("state").join(".progress-seen")).ok();
     let look = extra::look(seen.as_deref(), opts.all, opts.since.as_deref(), opts.json, &at.zoned);
-    let log = crate::reader::log::past_lines(&mut kept, &at.log, &at.zoned.strftime("%Y-%m-%d").to_string());
+    let log = crate::reader::log::PastLog { path: &at.log }.lines(&mut kept, &at.zoned.strftime("%Y-%m-%d").to_string());
     let more = extra::read(&mut kept, tools, &at, &log, &look, &read);
     Seen { at, read, more, look }
 }

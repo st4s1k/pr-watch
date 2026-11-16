@@ -229,18 +229,5 @@ pub const KEYS: [&str; 14] =
     ["mode", "keep_day", "keep", "points", "gap", "pause_start", "corner", "budget", "rate_start", "rate", "start", "under", "free_day", "free_hour"];
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_key_gate_set_writes_has_a_field_and_comes_back() {
-        let mut gate = Gate::default();
-        for key in KEYS {
-            let value = gate.get(key).unwrap_or_else(|| panic!("no field for {key}"));
-            assert_eq!(gate.set(key, &value), Some(()), "{key}");
-        }
-        assert_eq!(gate, Gate::default());
-        assert_eq!(gate.set("nope", &json!(1)), None);
-        assert_eq!(gate.set("points", &json!("x")), None);
-    }
-}
+#[path = "tests/gaterule.rs"]
+mod tests;

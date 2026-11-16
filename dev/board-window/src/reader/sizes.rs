@@ -21,6 +21,15 @@ impl Size {
             Size::XL => "XL",
         }
     }
+
+    /// The turn slot an item of this size takes: S, M or L
+    pub(crate) fn slot(self) -> usize {
+        match self {
+            Size::S => 0,
+            Size::M => 1,
+            Size::L | Size::XL => 2,
+        }
+    }
 }
 
 /// An item's kind, in the order a size takes them: bug, parity, behaviour, feature, docs, polish, then any other one word

@@ -4,7 +4,7 @@
 mod common;
 use common::saved;
 use prw_dev::reader::settings::{self, Settings, Source};
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use common::{drawn_from, fold, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -41,7 +41,7 @@ fn an_unknown_source_is_red_not_api_credit() {
     assert!(why.starts_with("state/sessions.json"), "{why}");
     assert!(why.contains("\"banana\""), "{why}");
     let mut made = json!({});
-    overlay(&mut Kept::default(), t.path(), &mut made);
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let unread = made["unread"].as_array().unwrap();
     assert!(unread.iter().any(|x| x.as_str().unwrap().starts_with("Settings: ") && x.as_str().unwrap().contains("banana")), "{unread:?}");
     // the face shows the value it does not know, in red, with the why on hover

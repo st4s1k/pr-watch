@@ -4,7 +4,7 @@
 mod common;
 use common::saved;
 use prw_dev::reader::done::{read, DoneRow, LaneDone};
-use prw_dev::reader::{overlay, Kept};
+use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use common::{ago, drawn_from, git, WIDE};
 use egui_kittest::kittest::Queryable;
@@ -230,7 +230,7 @@ fn a_failed_git_read_shows_red_and_counts() {
     assert_eq!(all.len(), 5);
     assert!(all.iter().all(|(_, d)| d.is_err()));
     let mut made = json!({});
-    overlay(&mut Kept::default(), &tools, &mut made);
+    Moment::now(&tools).overlay(&mut Kept::default(), &mut made);
     // the lines about Done: the machine's own runner sessions and a missing queue.log are others' (they are not this test's)
     let unread: Vec<&Value> = made["unread"].as_array().unwrap().iter().filter(|x| x.as_str().unwrap().contains("Done")).collect();
     assert_eq!(unread.len(), 5);

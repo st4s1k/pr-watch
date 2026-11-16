@@ -5,7 +5,7 @@
 // Every 30 s it reads anyway, for the clock's words. A read that breaks is told as a failure; the board keeps the last good one.
 use eframe::egui::Context;
 use crate::error::Error;
-use crate::reader::{overlay, Kept};
+use crate::reader::{Kept, Moment};
 use notify::{RecursiveMode, Watcher};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -56,7 +56,7 @@ pub fn its_own(path: &Path) -> bool {
 pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     guarded(|| {
         let mut read = json!({});
-        overlay(kept, tools, &mut read);
+        Moment::now(tools).overlay(kept, &mut read);
         read
     })
 }

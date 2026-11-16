@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The Copy as prompt mark keeps its size
+
+- **Fixed** Nothing changes for you; only the catalogue's test saw it. The robot mark of a "Copy as prompt" button
+  had its size rule in `dashboard/index.html`. `/gallery` does not load that file, so it drew the mark at full size.
+  The rule now lives in `ui/button/button.css`, next to the link button.
+
 ## v1.379.8 · 2026-11-16
 
 ### A PR row's check mark fits its title line

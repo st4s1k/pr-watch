@@ -8,9 +8,9 @@ mod queueworld;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{ToSpan, Zoned};
-use prw_dev::errors::cameback::{holds, opened, opening};
+use prw_dev::errors::cameback::CameBack;
 use prw_dev::errors::store::Entry;
-use prw_dev::errors::watch::{ack, errorwatch, look, take, untake, Told, WatchWorld, USAGE};
+use prw_dev::errors::watch::{ErrorWatch, Told, WatchWorld, USAGE};
 use prw_dev::errors::world::Real;
 use prw_dev::Error;
 use serde_json::{json, Value};
@@ -78,7 +78,7 @@ impl Made {
     /// The ids a take gives, that many minutes after 21:00
     fn take(&mut self, minutes: i64) -> Vec<String> {
         self.minutes = minutes;
-        let taken = take(self);
+        let taken = ErrorWatch::take(self);
         self.minutes = 0;
         taken.iter().map(|r| r["id"].as_str().unwrap().to_string()).collect()
     }
@@ -86,7 +86,7 @@ impl Made {
     /// `errorwatch <argv>` at 21:00: what it printed
     fn cli(&mut self, argv: &[&str]) -> String {
         self.out.clear();
-        errorwatch(self, &words(argv));
+        ErrorWatch::run(self, &words(argv));
         self.out.join("\n")
     }
 
@@ -209,15 +209,15 @@ fn nothing_is_told_while_the_health_check_is_red_and_what_recovered_meanwhile_ne
 fn a_batch_given_back_is_new_again_and_records_are_acknowledged_through_pr_watchs_command() {
     let mut k = Made::new();
     k.taken(&["b"]);
-    untake(&mut k, &words(&["b"]));
+    ErrorWatch::untake(&mut k, &words(&["b"]));
     assert_eq!(k.take(1), ["b"]);
     k.calls.clear();
-    assert_eq!(ack(&mut k, &words(&["z", "y"])), 2);
+    assert_eq!(ErrorWatch::ack(&mut k, &words(&["z", "y"])), 2);
     assert_eq!(k.calls, [words(&["errors-ack", "z", "y"])]);
-    assert_eq!(ack(&mut k, &words(&["p", "q", "r"])), 3); // many ids, one call
+    assert_eq!(ErrorWatch::ack(&mut k, &words(&["p", "q", "r"])), 3); // many ids, one call
     assert_eq!(k.calls.last().unwrap(), &words(&["errors-ack", "p", "q", "r"]));
     k.read = Some((2, String::new())); // no prw
-    assert_eq!(look(&mut k).map_err(|e| e.to_string()), Err("prw did not run".to_string()));
+    assert_eq!(ErrorWatch::look(&mut k).map_err(|e| e.to_string()), Err("prw did not run".to_string()));
 }
 
 #[test]
@@ -269,7 +269,7 @@ fn untake_with_no_ids_gives_back_what_a_stopped_loop_was_triaging() {
 fn one_given_back_and_closed_in_pr_watch_meanwhile_is_settled_as_gone() {
     let mut k = Made::new();
     k.taken(&["a"]);
-    untake(&mut k, &words(&["a"]));
+    ErrorWatch::untake(&mut k, &words(&["a"]));
     k.records = vec![record("a", json!({"acknowledged": true}))];
     assert!(k.take(1).is_empty());
     assert_eq!(k.outcome(0), &json!({"kind": "gone", "text": "closed in PR Watch before the triage", "title": null, "at": "2026-10-06T21:01:00"}));
@@ -307,7 +307,7 @@ fn each_record_taken_keeps_the_version_pr_watch_wrote_on_it_else_none() {
     let mut bare = record("b", json!({}));
     bare.as_object_mut().unwrap().remove("version");
     k.records = vec![record("a", json!({})), bare, record("d", json!({"version": "v1.150.0"}))];
-    let taken = take(&mut k);
+    let taken = ErrorWatch::take(&mut k);
     let versions = [json!("v1.156.3"), Value::Null, json!("v1.150.0")];
     assert_eq!(taken.iter().map(|r| r["version"].clone()).collect::<Vec<_>>(), versions);
     assert_eq!(k.store.iter().map(|e| e["version"].clone()).collect::<Vec<_>>(), versions);
@@ -333,12 +333,12 @@ fn a_failed_read_starts_no_triage_and_says_why_a_good_read_clears_it() {
 
 #[test]
 fn versions_compare_by_their_numbers() {
-    assert!(holds("v1.156.10", "v1.156.9"));
-    assert!(holds("v1.156.3", "v1.156.3"));
-    assert!(holds("v1.156", "v1.156.0"));
-    assert!(!holds("v1.99.0", "v1.100.0"));
-    assert!(!holds("", "v1.100.0"));
-    assert!(!holds("v1.x.0", "v1.0.0"));
+    assert!(CameBack::holds("v1.156.10", "v1.156.9"));
+    assert!(CameBack::holds("v1.156.3", "v1.156.3"));
+    assert!(CameBack::holds("v1.156", "v1.156.0"));
+    assert!(!CameBack::holds("v1.99.0", "v1.100.0"));
+    assert!(!CameBack::holds("", "v1.100.0"));
+    assert!(!CameBack::holds("v1.x.0", "v1.0.0"));
 }
 
 #[test]
@@ -375,8 +375,8 @@ fn a_queue_add_that_fails_records_nothing_and_the_item_opens_once_when_tried_aga
     assert!(k.cli(&["--back", "a", ITEM_PATH, "v1.156.0", "abcdef1", FIX]).starts_with("FAILED errorwatch --back: not queued: not queued: its first"));
     assert!(k.outcome(0).is_null());
     let once = k.files[ITEM_PATH].clone();
-    assert_eq!(opened(&once, &opening(FIX, "v1.156.0", "abcdef1")), once);
-    assert_eq!(opened("**A title.** Its words.", "L."), "**A title.** L. Its words."); // no tag: after the title alone
+    assert_eq!(CameBack::opened(&once, &CameBack::opening(FIX, "v1.156.0", "abcdef1")), once);
+    assert_eq!(CameBack::opened("**A title.** Its words.", "L."), "**A title.** L. Its words."); // no tag: after the title alone
 }
 
 #[test]
@@ -398,7 +398,7 @@ fn a_runner_error_given_back_and_gone_from_the_board_is_settled_as_gone_not_left
     k.take(-30);
     k.runner = Some(vec![runner(json!({}))]);
     k.take(0);
-    untake(&mut k, &words(&[RUNNER]));
+    ErrorWatch::untake(&mut k, &words(&[RUNNER]));
     k.runner = Some(vec![]);
     k.take(11);
     assert_eq!(k.outcome(0)["kind"], "gone");
@@ -440,7 +440,7 @@ fn a_board_that_cannot_be_read_closes_nothing_and_a_stop_into_the_next_day_is_no
     k.take(-30);
     k.runner = Some(vec![runner(json!({}))]);
     k.take(0);
-    untake(&mut k, &words(&[RUNNER]));
+    ErrorWatch::untake(&mut k, &words(&[RUNNER]));
     k.runner = None; // the board's read failed
     k.take(11);
     assert!(k.outcome(0).is_null());
@@ -521,7 +521,7 @@ fn the_real_world_queues_one_that_came_back_in_this_process() {
     let path = made.q.tools.join("sessions/error-a.item");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, item()).unwrap();
-    errorwatch(&mut w, &words(&["--back", "a", path.to_str().unwrap(), "v1.156.0", "abcdef1234567", FIX]));
+    ErrorWatch::run(&mut w, &words(&["--back", "a", path.to_str().unwrap(), "v1.156.0", "abcdef1234567", FIX]));
     assert_eq!((w.errs.clone(), w.out.len()), (vec![], 1));
     assert!(w.out[0].starts_with("bugs place 1 of 1") && w.out[0].ends_with("wrote dev/queue/bugs/error-a.json"), "{}", w.out[0]);
     let words_kept = fs::read_to_string(made.q.pairs.root.join("items/error-a.md")).unwrap();

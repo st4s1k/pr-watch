@@ -4,8 +4,8 @@
 // "existing bugs finish, tests run, failed tests are fixed, tests green, release is a go".
 use super::{short, World};
 use crate::loops::batch::BatchItem;
-use crate::testsjob::bugs::failed_of;
-use crate::testsjob::name_of;
+use crate::testsjob::bugs::Failed;
+use crate::testsjob::item::Item;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
@@ -57,7 +57,7 @@ impl Suite {
                 None
             }
             Self::Red { log, failed } => {
-                let failed: Vec<String> = failed.into_iter().filter(|line| !BatchItem::is_page_test(&failed_of(line).test)).collect(); // a page test is no bug
+                let failed: Vec<String> = failed.into_iter().filter(|line| !BatchItem::is_page_test(&Failed::of(line).test)).collect(); // a page test is no bug
                 if failed.is_empty() {
                     w.say(&format!("  suite on {sha}: only page tests failed, which are not queued: release goes"));
                     return None;
@@ -74,7 +74,7 @@ impl Suite {
     /// The topic of a test that stays red: written once, its name returned (a file there is the maintainer's: never overwritten)
     fn topic(w: &mut dyn World, title: &str, text: &str) -> String {
         let test = title.split_whitespace().next().unwrap_or(title);
-        let name = name_of("red", test);
+        let name = Item::name_of("red", test);
         let when = Timestamp::from_second(w.seconds()).unwrap_or_default().to_zoned(TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string();
         let notes: Vec<String> = Self::notes_of(text).map(|l| format!("- {l}")).collect();
         let logs: Vec<&str> = Self::notes_of(text).flat_map(str::split_whitespace).map(|word| word.trim_end_matches([',', ';', ')', '.'])).filter(|word| word.ends_with(".log") || word.ends_with(".txt")).collect();

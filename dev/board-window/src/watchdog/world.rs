@@ -27,7 +27,7 @@ use crate::Error;
 use crate::ship::cargo::Cargo;
 use crate::ship::leftovers::Leftovers;
 use crate::ship::World as _;
-use crate::testsjob::yielding::clocks_slept;
+use crate::testsjob::slept::Slept;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -226,7 +226,7 @@ impl WatchWorld for Real {
 
     /// The clock that counts sleep less the one that does not: always read
     fn asleep(&mut self) -> Option<i64> {
-        Some(clocks_slept() as i64)
+        Some(Slept::clocks() as i64)
     }
 
     /// The newest write of any Claude session's transcript (~/.claude/projects/*/*.jsonl)

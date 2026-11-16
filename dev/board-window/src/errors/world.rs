@@ -3,9 +3,9 @@
 // last batch went), state/errors.json (store.rs), state/health.json, queue-add in this process for an item that came back,
 // queue.log, a Claude session in the clone, one line to the dev chat per decided record. One call at a time: under a lock
 // beside .errors-told.json, the one node's tool took. Twin of runner/ts/tools/errorwatch.mjs and errorsworld.mjs, which are gone.
-use super::runner::runner_errors;
-use super::store::{entries_of, kept, Entry};
-use super::watch::{self, Told, WatchWorld};
+use super::runner::RunnerErrors;
+use super::store::{Entry, Store};
+use super::watch::{ErrorWatch, Told, WatchWorld};
 use super::ErrorsWorld;
 use crate::error::IoAt;
 use crate::Error;
@@ -38,24 +38,23 @@ pub struct Real {
     pub out: Vec<String>,
     pub errs: Vec<String>,
 }
-
-/// The triage session's flags: its lines tagged as the loop's, and no runner's own Pause holds it (the loop is no runner).
-/// `pauses` stays empty though the triage has its own Pause (`errors`): with it named here, that Pause would end a triage
-/// that runs, and a job's running session finishes
-pub fn flags() -> Flags {
-    Flags { tag: Some(TAG.to_string()), pauses: Some(String::new()), ..Flags::default() }
-}
-
-/// Whether you hold the triage's next start: the top Pause, or its own (`errors`)
-pub fn held_by_you(paused: &BTreeMap<String, String>) -> bool {
-    paused.contains_key(ALL) || paused.contains_key(pause_id("triage"))
-}
-
-fn json_in(path: &Path) -> Option<Value> {
-    fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok())
-}
-
 impl Real {
+    /// The triage session's flags: its lines tagged as the loop's, and no runner's own Pause holds it (the loop is no runner).
+    /// `pauses` stays empty though the triage has its own Pause (`errors`): with it named here, that Pause would end a triage
+    /// that runs, and a job's running session finishes
+    pub fn flags() -> Flags {
+        Flags { tag: Some(TAG.to_string()), pauses: Some(String::new()), ..Flags::default() }
+    }
+
+    /// Whether you hold the triage's next start: the top Pause, or its own (`errors`)
+    pub fn held_by_you(paused: &BTreeMap<String, String>) -> bool {
+        paused.contains_key(ALL) || paused.contains_key(pause_id("triage"))
+    }
+
+    fn json_in(path: &Path) -> Option<Value> {
+        fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok())
+    }
+
     /// No runner: no LANE names it, so no runner's own Pause holds it
     pub fn at(tools: &Path) -> Real {
         Real { ship: Ship::at(tools, ""), unread: None, out: vec![], errs: vec![] }
@@ -76,6 +75,13 @@ impl Real {
     fn log(&self, line: &str) {
         Ship::line_out(&self.ship.q.tools, TAG, line, self.ship.loud);
     }
+
+    /// What a call of the loop failed with goes to queue.log, as the tool's errors did
+    fn said_failed(&mut self) {
+        for line in std::mem::take(&mut self.errs) {
+            self.log(&line);
+        }
+    }
 }
 
 impl WatchWorld for Real {
@@ -94,7 +100,7 @@ impl WatchWorld for Real {
     }
 
     fn told(&mut self) -> Option<Told> {
-        let found = json_in(&self.ship.state(".errors-told.json"))?;
+        let found = Self::json_in(&self.ship.state(".errors-told.json"))?;
         let record = found.as_object().filter(|record| !record.is_empty())?;
         Some(Told { told: record.get("told").and_then(Value::as_object).cloned().unwrap_or_default(), sent: record.get("sent").cloned().unwrap_or(Value::Null) })
     }
@@ -107,7 +113,7 @@ impl WatchWorld for Real {
     }
 
     fn store(&mut self) -> Vec<Entry> {
-        entries_of(&json_in(&self.ship.state("errors.json")).unwrap_or(Value::Null))
+        Store::entries_of(&Self::json_in(&self.ship.state("errors.json")).unwrap_or(Value::Null))
     }
 
     /// The newest 200, put in place whole
@@ -116,12 +122,12 @@ impl WatchWorld for Real {
         let _ = path.parent().map(fs::create_dir_all);
         let ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis();
         let tmp = path.with_file_name(format!(".errors.json.{}.{ms}.tmp", std::process::id()));
-        let list = Value::Array(kept(entries).iter().cloned().map(Value::Object).collect());
+        let list = Value::Array(Store::kept(entries).iter().cloned().map(Value::Object).collect());
         let _ = files::put(&path, &tmp, &files::pretty(&list));
     }
 
     fn health(&mut self) -> Option<Value> {
-        json_in(&self.ship.state("health.json"))
+        Self::json_in(&self.ship.state("health.json"))
     }
 
     /// Said in queue.log once while the reason is the same
@@ -150,7 +156,7 @@ impl WatchWorld for Real {
     fn runner_errors(&mut self) -> Option<Vec<Value>> {
         let tools = self.ship.q.tools.clone();
         let data = catch_unwind(AssertUnwindSafe(|| crate::progress::data(&tools))).ok()?;
-        Some(runner_errors(&data, &Zoned::now()))
+        Some(RunnerErrors::of(&data, &Zoned::now()))
     }
 
     fn print(&mut self, line: &str) {
@@ -177,7 +183,7 @@ impl ErrorsWorld for Real {
 
     /// The top Pause or the triage's own: the loop is no runner, so no runner's own Pause holds it
     fn paused(&mut self) -> bool {
-        held_by_you(&Holds::read(&self.ship.q.tools.join("state")).paused)
+        Self::held_by_you(&Holds::read(&self.ship.q.tools.join("state")).paused)
     }
 
     fn nap(&mut self, seconds: u64) {
@@ -191,24 +197,24 @@ impl ErrorsWorld for Real {
     }
 
     fn take(&mut self) -> Vec<Value> {
-        let taken = self.locked(|w| watch::take(w));
+        let taken = self.locked(|w| ErrorWatch::take(w));
         self.said_failed();
         taken
     }
 
     fn untake(&mut self, ids: &[String]) {
-        self.locked(|w| watch::untake(w, ids));
+        self.locked(|w| ErrorWatch::untake(w, ids));
         self.said_failed();
     }
 
     fn settle(&mut self, ids: &[String]) -> String {
-        let told = self.locked(|w| watch::settle(w, ids));
+        let told = self.locked(|w| ErrorWatch::settle(w, ids));
         self.said_failed();
         told
     }
 
     fn lines(&mut self, ids: &[String]) -> Vec<String> {
-        let lines = self.locked(|w| watch::lines(w, ids));
+        let lines = self.locked(|w| ErrorWatch::lines(w, ids));
         self.said_failed();
         lines
     }
@@ -221,7 +227,7 @@ impl ErrorsWorld for Real {
 
     fn session(&mut self, task: &str, label: &str) -> String {
         let (tools, repo) = (self.ship.q.tools.clone(), self.ship.q.branch.repo.clone());
-        session::start_as(&tools, &repo, task, label, Opts::default(), flags()).result
+        session::start_as(&tools, &repo, task, label, Opts::default(), Self::flags()).result
     }
 
     fn say(&mut self, line: &str) {
@@ -229,26 +235,6 @@ impl ErrorsWorld for Real {
     }
 }
 
-impl Real {
-    /// What a call of the loop failed with goes to queue.log, as the tool's errors did
-    fn said_failed(&mut self) {
-        for line in std::mem::take(&mut self.errs) {
-            self.log(&line);
-        }
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::held_by_you;
-    use std::collections::BTreeMap;
-
-    #[test]
-    fn the_triage_is_held_by_the_top_pause_or_its_own() {
-        let paused = |ids: &[&str]| ids.iter().map(|id| (id.to_string(), "2026-11-12T10:00:00".to_string())).collect::<BTreeMap<_, _>>();
-        assert!(held_by_you(&paused(&["all"])));
-        assert!(held_by_you(&paused(&["errors"])));
-        assert!(!held_by_you(&paused(&["bugs", "groom", "suite"])), "another runner's or job's Pause does not hold the triage");
-        assert!(!held_by_you(&paused(&[])));
-    }
-}
+#[path = "tests/world.rs"]
+mod tests;

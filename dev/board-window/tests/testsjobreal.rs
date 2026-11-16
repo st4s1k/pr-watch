@@ -10,12 +10,13 @@ use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::lane::Lane;
-use prw_dev::testsjob::bugs::{bug_item, BugWorld, Failed};
+use prw_dev::testsjob::bugs::{BugWorld, Failed};
 use prw_dev::testsjob::sonarlook::SonarWorld;
 use prw_dev::testsjob::state::Step;
 use prw_dev::testsjob::suite::Ran;
-use prw_dev::testsjob::world::{run_yielding, Real};
-use prw_dev::testsjob::{checkout, JobWorld, TestsWorld};
+use prw_dev::testsjob::world::Real;
+use prw_dev::testsjob::yielding::Yielding;
+use prw_dev::testsjob::{JobWorld, TestsJob, TestsWorld};
 use queueworld::*;
 use serde_json::Value;
 use std::fs;
@@ -55,12 +56,12 @@ fn a_stale_index_lock_that_no_git_holds_is_removed() {
     fs::write(&lock, "").unwrap();
     let young = real.index_lock().unwrap();
     assert_eq!((young.minutes, young.held), (0, false));
-    assert!(checkout(&mut real, &second, "v1.0.1").contains("index.lock")); // too young: it stays, the next look tries again
+    assert!(TestsJob::checkout(&mut real, &second, "v1.0.1").contains("index.lock")); // too young: it stays, the next look tries again
     assert!(lock.exists());
 
     fs::File::options().write(true).open(&lock).unwrap().set_modified(SystemTime::now() - Duration::from_secs(11 * 60)).unwrap();
     assert_eq!(real.index_lock().unwrap().minutes, 11);
-    assert_eq!(checkout(&mut real, &second, "v1.0.1"), "");
+    assert_eq!(TestsJob::checkout(&mut real, &second, "v1.0.1"), "");
     assert_eq!(git(&test, &["rev-parse", "HEAD"]), second);
     assert!(!lock.exists());
     assert!(log(&w.q).contains("tests v1.0.1: removed an index.lock of 11 min in ../pr-watch-work/test that no git held"));
@@ -87,7 +88,7 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     let w = ready("tests-item");
     let mut real = real_of(&w);
     let state = w.q.tools.join("state");
-    let item = bug_item(&Failed { test: "prw::testsuite::status::the_x".into(), error: "boom".into() }, "v1.2.3", "2026-10-07 14:41");
+    let item = Failed { test: "prw::testsuite::status::the_x".into(), error: "boom".into() }.bug_item("v1.2.3", "2026-10-07 14:41");
     let (ok, said) = real.add(&item, "tests");
     assert!(ok && said.starts_with("tests place 1 of 1"), "{said}");
     assert_eq!(files(&w.q, "tests"), ["bug-prw-testsuite-status-the-x.json"]);
@@ -191,11 +192,11 @@ fn a_waiting_ticket_ends_the_whole_group_of_the_run() {
     let log = tmp.join("sessions/run.log");
     let every = Duration::from_millis(100);
 
-    let ended = run_yielding(&log, &tmp, &words(&["/bin/sh", "-c", "echo one; echo two >&2; exit 3"]), &mut Vec::new, every, false);
+    let ended = Yielding::run(&log, &tmp, &words(&["/bin/sh", "-c", "echo one; echo two >&2; exit 3"]), &mut Vec::new, every, false);
     assert!(matches!(&ended, Ran::Done { status: 3, lines } if lines == &["one", "two"]), "its status and its log's lines");
-    let more = run_yielding(&log, &tmp, &words(&["/bin/sh", "-c", "echo three"]), &mut Vec::new, every, true);
+    let more = Yielding::run(&log, &tmp, &words(&["/bin/sh", "-c", "echo three"]), &mut Vec::new, every, true);
     assert!(matches!(&more, Ran::Done { status: 0, lines } if lines == &["one", "two", "three"]), "added to the log");
-    let none = run_yielding(&log, &tmp, &words(&["/no/such/program"]), &mut Vec::new, every, false);
+    let none = Yielding::run(&log, &tmp, &words(&["/no/such/program"]), &mut Vec::new, every, false);
     assert!(matches!(&none, Ran::Done { status: 127, lines } if lines == &["/no/such/program: did not start"]));
 
     let mut asked = 0;
@@ -205,7 +206,7 @@ fn a_waiting_ticket_ends_the_whole_group_of_the_run() {
     };
     let began = Instant::now();
     let script = "sleep 60 & echo $! > child.pid; wait";
-    let ran = run_yielding(&log, &tmp, &words(&["/bin/sh", "-c", script]), &mut waits, every, false);
+    let ran = Yielding::run(&log, &tmp, &words(&["/bin/sh", "-c", script]), &mut waits, every, false);
     assert!(matches!(&ran, Ran::Yielded(list) if list.len() == 1 && list[0].key.as_deref() == Some("API-1")));
     assert!(began.elapsed() < Duration::from_secs(9), "ended by the wait, before the kill");
     let child: i32 = fs::read_to_string(tmp.join("child.pid")).unwrap().trim().parse().unwrap();
@@ -224,7 +225,7 @@ const AS_JOB: &str = "PRW_TEST_RUN_AS_JOB"; // set: this test is the made-up tes
 fn the_run_ends_with_the_job() {
     let script = "sleep 60 & echo $! > child.pid; wait";
     if let Some(dir) = std::env::var_os(AS_JOB).map(PathBuf::from) {
-        run_yielding(&dir.join("s.log"), &dir, &words(&["/bin/sh", "-c", script]), &mut Vec::new, Duration::from_secs(10), false);
+        Yielding::run(&dir.join("s.log"), &dir, &words(&["/bin/sh", "-c", script]), &mut Vec::new, Duration::from_secs(10), false);
         return; // one run that nobody waits for: it ends only when the job does
     }
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tests-job-ends-{}", std::process::id()));

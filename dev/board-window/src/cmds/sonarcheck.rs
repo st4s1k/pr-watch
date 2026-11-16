@@ -4,7 +4,7 @@
 // "Sonar: clean", "Sonar: N new", "Sonar: skipped, <why>" or "Sonar: clean (no code)". It never fails: Docker, the server
 // or the scan down is "skipped", exit 0. The check itself asks a CheckWorld (a made-up one in tests/sonarcheck.rs); `Real`
 // is git, Docker, the server through the sonar CLI, and the scan (`sonar-rescan`, sonarscan.rs) under a time limit. The tests
-// job's look after a run reads the server with `all_issues`, `issues_of` and `scan_error` too (testsjob/lookworld.rs).
+// job's look after a run reads the server with `all_issues`, `issues_of` and `scan_error` too (testsjob/world.rs).
 use super::limited;
 use super::sonar::{self, Up};
 use super::sonarscan::{json_from, sonar_cli, sonar_text};

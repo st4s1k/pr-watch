@@ -40,8 +40,8 @@ use crate::reader::testsjob::newest_release;
 use crate::session::cmd::start_as;
 use crate::session::world::{filled, Flags};
 use crate::session::{End, Opts};
-use crate::testsjob::bugs::{queue_bugs, queue_flakes};
-use crate::testsjob::world::Bugs;
+use crate::testsjob::bugs::Failed;
+use crate::testsjob::bugworld::Bugs;
 use crate::testsjob;
 use crate::Error;
 use jiff::{Timestamp, Zoned};
@@ -214,7 +214,7 @@ impl Real {
     /// The tests that failed in the full run and passed alone ("binary name" pairs): flaky.log and an item for each
     fn flaky(&mut self, sha: &str, tests: &[String]) {
         let lines: Vec<String> = tests.iter().map(|test| format!("FAIL {}: failed in the full run, passed alone", test.replacen(' ', "::", 1))).collect();
-        queue_flakes(&mut Bugs(self), sha, &lines);
+        Failed::queue_flakes(&mut Bugs(self), sha, &lines);
     }
 
     /// The lane and needs of the item `id` that is not done, from the queue branch's file list `paths`; none for a done or unknown one
@@ -411,7 +411,7 @@ impl World for Real {
 
     fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) {
         let tag = format!("main {}", short(sha));
-        queue_bugs(&mut testsjob::world::Real::at(&self.q.tools), &tag, log, failed);
+        Failed::queue_bugs(&mut testsjob::world::Real::at(&self.q.tools), &tag, log, failed);
     }
 
     fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {

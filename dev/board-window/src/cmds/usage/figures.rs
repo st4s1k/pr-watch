@@ -3,13 +3,13 @@
 // They are what the second line of `prw-dev run usage` said in words; here they are made from the week's reading (week.rs)
 // and the gate's look (look.rs), never read back from words. Printed by `prw-dev run usage --figures` as JSON of a Result,
 // kept whole in state/.progress-usage by slow.rs. A number it cannot make is never 0: no calibration is an Err with its reason.
-use super::look::{looked, r1, said};
-use super::logs::{load_all, sum, Row};
 use super::falls::Falls;
-use super::week::{iso, reading, Reading, Source};
+use super::logs::{Logs, Row};
+use super::look::Pace;
+use super::week::{Reading, Source};
 use super::{World, DAY, HOUR, WEEK};
+use crate::reader::gaterule::{Gate, Mode};
 use crate::Error;
-use crate::reader::gaterule::Gate;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -69,105 +69,149 @@ impl Figures {
             _ => self.week_resets.clone(),
         }
     }
-}
 
-/// A whole number as Python's f"{x:.0f}" says it
-fn whole(x: f64) -> f64 {
-    format!("{x:.0}").parse().unwrap_or(x)
-}
-
-/// A plan's type as it is shown: its first letter upper ("ultra" is "Ultra")
-fn shown(kind: &str) -> String {
-    let mut chars = kind.chars();
-    chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
-}
-
-/// Keep the estimate honest for when the live numbers fail: the week's units per % (its units over its % plus the points
-/// its falls gave back), and the window's when the plan has a
-/// window of 1 % or more; the old file's window keys stay while the plan may have one, and go when it has none
-fn keep_calibration(w: &World, r: &Reading, rows: &[Row], now: i64) {
-    let file = w.usage("usage-calibration.json");
-    let mut cal = w.json(&file).and_then(|c| c.as_object().cloned()).unwrap_or_default();
-    let week_units = sum(rows, |row| row.at >= r.week_reset - WEEK);
-    cal.insert("at".into(), json!(iso(now)));
-    cal.insert("week_reset".into(), json!(iso(r.week_reset)));
-    cal.insert("week_per_pct".into(), json!(week_units / (r.week + Falls::read(w, r.week_reset).back())));
-    if let (Some(window), Some(window_reset)) = (r.window.filter(|v| *v >= 1.0), r.window_reset) {
-        cal.insert("window_reset".into(), json!(iso(window_reset)));
-        cal.insert("window_per_pct".into(), json!(sum(rows, |row| row.at >= window_reset - 5 * HOUR) / window));
-    } else if r.no_window {
-        cal.remove("window_reset");
-        cal.remove("window_per_pct");
+    /// A whole number as Python's f"{x:.0f}" says it
+    fn whole(x: f64) -> f64 {
+        format!("{x:.0}").parse().unwrap_or(x)
     }
-    w.put(&file, &serde_json::Value::Object(cal));
-}
 
-/// The figures at `now`; why not when there is no live reading and no calibration to estimate from
-pub fn figures(w: &World, now: i64) -> Result<Figures, Error> {
-    let rows = load_all(w, now - WEEK); // as the plain run each minute, so the cache keeps the same files
-    figures_of(w, now, &rows).map(|(f, _, _)| f)
-}
+    /// A plan's type as it is shown: its first letter upper ("ultra" is "Ultra")
+    fn shown(kind: &str) -> String {
+        let mut chars = kind.chars();
+        chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
+    }
 
-/// The figures from the week's replies `rows`, with the week's use (tenths) and its reset, which the plain run needs too
-pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, f64, i64), Error> {
-    let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
-    let Some(r) = reading(w, now, rows) else {
-        return Err(Error::Refused("no calibration: prw-dev run usage --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage".into()));
-    };
-    if !r.used.is_finite() || !r.week.is_finite() {
-        return Err(Error::Refused("the calibration has 0 units in 1 % of the week: prw-dev run usage --calibrate again".into()));
+    /// Keep the estimate honest for when the live numbers fail: the week's units per % (its units over its % plus the points
+    /// its falls gave back), and the window's when the plan has a
+    /// window of 1 % or more; the old file's window keys stay while the plan may have one, and go when it has none
+    fn keep_calibration(w: &World, r: &Reading, rows: &[Row], now: i64) {
+        let file = w.usage("usage-calibration.json");
+        let mut cal = w.json(&file).and_then(|c| c.as_object().cloned()).unwrap_or_default();
+        let week_units = Row::sum(rows, |row| row.at >= r.week_reset - WEEK);
+        cal.insert("at".into(), json!(World::iso(now)));
+        cal.insert("week_reset".into(), json!(World::iso(r.week_reset)));
+        cal.insert("week_per_pct".into(), json!(week_units / (r.week + Falls::read(w, r.week_reset).back())));
+        if let (Some(window), Some(window_reset)) = (r.window.filter(|v| *v >= 1.0), r.window_reset) {
+            cal.insert("window_reset".into(), json!(World::iso(window_reset)));
+            cal.insert("window_per_pct".into(), json!(Row::sum(rows, |row| row.at >= window_reset - 5 * HOUR) / window));
+        } else if r.no_window {
+            cal.remove("window_reset");
+            cal.remove("window_per_pct");
+        }
+        w.put(&file, &serde_json::Value::Object(cal));
     }
-    let pace = looked(w, &g, rows, r.used, r.week_reset, now);
-    if r.source == Source::Live && r.week >= 1.0 {
-        keep_calibration(w, &r, rows, now);
+
+    /// The figures at `now`; why not when there is no live reading and no calibration to estimate from
+    pub fn read(w: &World, now: i64) -> Result<Figures, Error> {
+        let rows = Logs::new(w).since(now - WEEK); // as the plain run each minute, so the cache keeps the same files
+        Figures::of(w, now, &rows).map(|(f, _, _)| f)
     }
-    let time = |at: Option<i64>| at.map_or(String::new(), |at| said(w, at, "%a %H:%M"));
-    let figures = Figures {
-        window: r.window.map(whole),
-        window_resets: match (r.window, r.window_reset) {
-            (_, Some(at)) => said(w, at, "%H:%M"),
-            (Some(_), None) => "none open".to_string(),
+
+    /// The figures from the week's replies `rows`, with the week's use (tenths) and its reset, which the plain run needs too
+    pub(super) fn of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, f64, i64), Error> {
+        let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
+        let Some(r) = Reading::read(w, now, rows) else {
+            return Err(Error::Refused("no calibration: prw-dev run usage --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage".into()));
+        };
+        if !r.used.is_finite() || !r.week.is_finite() {
+            return Err(Error::Refused("the calibration has 0 units in 1 % of the week: prw-dev run usage --calibrate again".into()));
+        }
+        let pace = Pace::look(w, &g, rows, r.used, r.week_reset, now);
+        if r.source == Source::Live && r.week >= 1.0 {
+            Figures::keep_calibration(w, &r, rows, now);
+        }
+        let time = |at: Option<i64>| at.map_or(String::new(), |at| w.said(at, "%a %H:%M"));
+        let figures = Figures {
+            window: r.window.map(Figures::whole),
+            window_resets: match (r.window, r.window_reset) {
+                (_, Some(at)) => w.said(at, "%H:%M"),
+                (Some(_), None) => "none open".to_string(),
+                _ => String::new(),
+            },
+            week: Figures::whole(r.week),
+            week_resets: w.said(r.week_reset, "%a %d %H:%M"),
+            week_used: (r.source == Source::Live && r.used != r.week).then(|| Pace::r1(r.used)),
+            calendar: Some(pace.calendar),
+            pace: pace.pace,
+            back: time(pace.back),
+            opens: time(pace.opens),
+            free: pace.free,
+            estimated: r.source != Source::Live,
+            builds: pace.builds,
+            from: pace.from,
+            allowed: pace.allowed,
+            day: pace.day,
+            day_rate: pace.day_rate,
+            read_at: r.read_at.map_or(String::new(), |at| w.said(at, "%a %H:%M")),
+            no_limit: pace.no_limit,
+            plan: r.plan.as_deref().map_or(String::new(), Figures::shown),
+            no_window: r.no_window,
+            left_a_day: Some(Figures::whole((100.0 - r.week) / ((r.week_reset - now) as f64 / DAY as f64).max(0.01))),
+        };
+        Ok((figures, r.used, r.week_reset))
+    }
+
+    /// The 5 h window's part of the second line, with its " · " after it; nothing on a plan with no 5 h window
+    fn window_part(&self) -> String {
+        if self.no_window {
+            return String::new();
+        }
+        let resets = &self.window_resets;
+        match (self.window, self.estimated) {
+            (Some(_), false) if resets == "none open" => "0 % of this 5 h window (none open) · ".into(),
+            (Some(win), false) => format!("{win:.0} % of this 5 h window (resets {resets}) · "),
+            (Some(win), true) => format!("≈ {win:.0} % of this 5 h window (resets {resets}) · "),
+            (None, true) if !self.read_at.is_empty() => "the 5 h window of the last reading has ended · ".into(),
+            (None, true) => "no 5 h window open · ".into(),
+            (None, false) => String::new(),
+        }
+    }
+
+    /// The builds' own use against their line, by the gate's mode, with its comma first; nothing when they have no line
+    fn builds_part(&self, g: &Gate) -> String {
+        let Some(builds) = self.builds else { return String::new() };
+        let (allowed, from) = (self.allowed.unwrap_or_default(), self.from.unwrap_or_default());
+        match g.mode {
+            Mode::Rate => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % at the start, {} % a day)", g.rate_start, g.rate),
+            Mode::AutoDaily => format!(
+                ", builds {builds:.1} % of their {allowed:.1} % today (from {from:.1} %, {:.1} % a day), you about {:.1} % a work day",
+                self.day_rate.unwrap_or_default(),
+                self.day.unwrap_or_default()
+            ),
+            Mode::Auto if self.no_limit => format!(", builds {builds:.1} % of their {allowed:.1} % (they have no limit until {})", self.reset()),
+            Mode::Auto => format!(", builds {builds:.1} % of their {allowed:.1} % ({:.1} % under the calendar)", self.calendar.unwrap_or_default() - allowed),
+            Mode::Budget => format!(", builds {builds:.1} % of their {} %", g.budget),
             _ => String::new(),
-        },
-        week: whole(r.week),
-        week_resets: said(w, r.week_reset, "%a %d %H:%M"),
-        week_used: (r.source == Source::Live && r.used != r.week).then(|| r1(r.used)),
-        calendar: Some(pace.calendar),
-        pace: pace.pace,
-        back: time(pace.back),
-        opens: time(pace.opens),
-        free: pace.free,
-        estimated: r.source != Source::Live,
-        builds: pace.builds,
-        from: pace.from,
-        allowed: pace.allowed,
-        day: pace.day,
-        day_rate: pace.day_rate,
-        read_at: r.read_at.map_or(String::new(), |at| said(w, at, "%a %H:%M")),
-        no_limit: pace.no_limit,
-        plan: r.plan.as_deref().map_or(String::new(), shown),
-        no_window: r.no_window,
-        left_a_day: Some(whole((100.0 - r.week) / ((r.week_reset - now) as f64 / DAY as f64).max(0.01))),
-    };
-    Ok((figures, r.used, r.week_reset))
+        }
+    }
+
+    /// The second line when the week is known: the 5 h window, the week and its pace, the builds, the gate's times, the tenths
+    /// and where the numbers come from. Pure
+    pub fn second(&self, g: &Gate) -> String {
+        let plan = if self.plan.is_empty() { String::new() } else { format!("{} · ", self.plan) };
+        let mut s = format!("  {plan}{}{}{:.0} % of the week (resets {}), ", self.window_part(), if self.estimated { "≈ " } else { "" }, self.week, self.week_resets);
+        s += &format!("{:.0} % a day left to spend; calendar {:.1} %, {}", self.left_a_day.unwrap_or_default(), self.calendar.unwrap_or_default(), self.pace);
+        s += &self.builds_part(g);
+        if !self.back.is_empty() {
+            s += &format!(", on pace again about {}", self.back);
+        }
+        if self.free {
+            s += ", no pause now (the week's last 12 h)";
+        } else if !self.opens.is_empty() {
+            s += &format!(", no pause from {}", self.opens);
+        }
+        if let Some(used) = self.week_used {
+            s += &format!(", {used} % with this Mac's use since it reached {:.0} %", self.week);
+        }
+        if !self.estimated {
+            s += " (live, from Anthropic)";
+        } else if !self.read_at.is_empty() {
+            s += &format!(" (from the reading of {} on)", self.read_at);
+        }
+        s
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_week_reset_drops_its_day_number_whatever_it_is() {
-        let reset = |text: &str| Figures { week_resets: text.into(), ..Figures::default() }.reset();
-        assert_eq!(reset("Mon 02 07:00"), "Mon 07:00");
-        assert_eq!(reset("Mon 12 08:00"), "Mon 08:00");
-        assert_eq!(reset("Tue 31 07:00"), "Tue 07:00");
-        assert_eq!(reset("Mon 07:00"), "Mon 07:00");
-        assert_eq!(reset(""), "");
-    }
-
-    #[test]
-    fn the_plan_shows_by_its_name() {
-        assert_eq!(shown("ultra"), "Ultra");
-    }
-}
+#[path = "tests/figures.rs"]
+mod tests;

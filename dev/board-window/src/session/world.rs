@@ -441,7 +441,7 @@ impl World for Real {
             return "0.00 M units (0 replies)".to_string();
         }
         let asked: Vec<String> = ["--session".to_string()].into_iter().chain(sids.iter().cloned()).collect();
-        usage::run(self.tools(), &asked).map(|said| said.trim_end_matches('\n').to_string()).unwrap_or_default()
+        usage::World::run(self.tools(), &asked).map(|said| said.trim_end_matches('\n').to_string()).unwrap_or_default()
     }
 }
 

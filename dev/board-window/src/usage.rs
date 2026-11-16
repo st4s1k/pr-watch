@@ -4,7 +4,7 @@
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
-use crate::cmds::usage::gate::whole;
+use crate::cmds::usage::gate::GateRun;
 use crate::gate::resume_of;
 use crate::gatewords::GateWords;
 use crate::run::cmd;
@@ -351,7 +351,7 @@ fn who(u: &Usage) -> Option<(f64, f64)> {
 /// The card's words on who used the week: a share that rounds to 0 says "0", never "-0"
 fn who_line(u: &Usage) -> Option<String> {
     let (s, p) = who(u)?;
-    let (s, p) = (whole(s), whole(p));
+    let (s, p) = (GateRun::whole(s), GateRun::whole(p));
     Some(format!("Your sessions {s}\u{a0}%, PR Watch {p}\u{a0}%: the gate never stops these."))
 }
 

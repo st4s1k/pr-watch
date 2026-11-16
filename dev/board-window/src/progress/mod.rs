@@ -13,7 +13,7 @@ mod json;
 pub(crate) mod lines;
 mod running;
 
-use crate::cmds::usage::{figures_text, World};
+use crate::cmds::usage::World;
 use crate::reader::{overlay_at, Kept, Moment};
 use crate::slow::{self, Calls};
 use serde_json::{json, Value};
@@ -79,7 +79,7 @@ pub fn main(args: &[String]) -> i32 {
         if let Err(why) = slow::ran(&Calls::of(&tools).fetch, &tools, slow::FETCH_LIMIT) {
             eprintln!("git fetch failed: {why}");
         }
-        let figures = figures_text(&World::real(&tools), at.zoned.timestamp().as_millisecond());
+        let figures = World::real(&tools).figures_text(at.zoned.timestamp().as_millisecond());
         slow::keep(&tools, ".progress-usage", &figures); // the Err of a failed figure comes through the file
     }
     let Seen { at, read, more, look } = see(&tools, &opts, at);

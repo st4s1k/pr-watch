@@ -5,7 +5,7 @@
 // its subagents' and workflow agents' (<sid>/**/*.jsonl), in the usage units; its time from its first reply to its last.
 //
 //     prw-dev run buildcost 20261007-0148    the build sessions whose answer file starts at or after that stamp
-use super::usage::logs::{logs_under, replies};
+use super::usage::logs::Logs;
 use crate::clock::Clock;
 use jiff::tz::TimeZone;
 use serde_json::Value;
@@ -28,13 +28,13 @@ impl BuildCost {
 
     /// The replies of one log, none when it cannot be read
     fn replies_of(path: &Path) -> Vec<(String, f64, Value)> {
-        fs::read_to_string(path).map_or_else(|_| Vec::new(), |text| replies(&text))
+        fs::read_to_string(path).map_or_else(|_| Vec::new(), |text| Logs::replies(&text))
     }
 
     /// The log of a session id, and the logs of its agents
     fn logs_of(project: &Path, sid: &str) -> (PathBuf, Vec<PathBuf>) {
         let mut agents = Vec::new();
-        logs_under(&project.join(sid), &mut agents);
+        Logs::under(&project.join(sid), &mut agents);
         (project.join(format!("{sid}.jsonl")), agents)
     }
 

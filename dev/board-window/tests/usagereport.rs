@@ -1,5 +1,5 @@
 // `prw-dev run usage` with no arguments (src/cmds/usage/report.rs and sessions.rs): the lines of the plain run. The second
-// line's words are unit-tested in report.rs; here the whole run on made-up logs, readings and runner sessions.
+// line's words are unit-tested in src/cmds/usage/tests/figures.rs; here the whole run on made-up logs, readings and runner sessions.
 mod usagecase;
 
 use prw_dev::Error;

@@ -1,5 +1,5 @@
 // `prw-dev run limit-alert`: one macOS notification when the week's Claude limit really blocks (the maintainer,
-// 2026-10-07: "notify me when usage runs out"). Every 5 min it reads the live usage (Claude Code's own login, usage::plan)
+// 2026-10-07: "notify me when usage runs out"). Every 5 min it reads the live usage (Claude Code's own login, usage::plan::Login)
 // and the runners' log; it notifies once and ends when the week is locked (seven_day.locked_reason set) or a runner
 // session logs a usage limit. The week showing 100 % alone does not count: it kept working at 100 %.
 // It loops and puts a notification on the screen, so it has no test.

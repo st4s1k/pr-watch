@@ -46,6 +46,11 @@ impl Mode {
         MODES.into_iter().find(|m| m.key() == key)
     }
 
+    /// The modes that keep to the reset: no override, no free 12 h
+    pub fn is_auto(self) -> bool {
+        matches!(self, Mode::Auto | Mode::AutoDaily)
+    }
+
     /// Whether the builds' line is a day's line from their use at the day's start: auto (daily)'s
     pub fn day_line(self) -> bool {
         matches!(self, Mode::AutoDaily)

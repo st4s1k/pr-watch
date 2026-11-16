@@ -13,7 +13,6 @@ use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{checkouts, log};
 use prw_pr::engine::{Ctx, PR};
-use prw_pr::late::Late;
 use prw_pr::pictures::Pictures;
 use prw_pr::request::PullRequest;
 use prw_pr::reread::{Reread as Said, World};
@@ -48,32 +47,21 @@ impl Reread {
     }
 
     fn each(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-        let Some(kept) = door::read(ctx.conn, PR, key)? else {
-            return Ok(());
-        };
-        if kept.parked && !kept.why.ends_with(OLD_PARK) {
-            return Ok(());
-        }
-        if Said::said(ctx.conn, key, kept.since).is_some() {
-            return Ok(());
-        }
-        let Some(def) = ctx.table()?.state(&kept.state).copied() else {
-            return Ok(());
-        };
-        if kept.parked {
-            door::ParkedLine {
-                tbl: PR,
-                key,
-                line: &kept.why,
+        if let Some(kept) = door::read(ctx.conn, PR, key)? {
+            if kept.parked && kept.why.ends_with(OLD_PARK) {
+                door::ParkedLine {
+                    tbl: PR,
+                    key,
+                    line: &kept.why,
+                }
+                .unpark(ctx.conn)?;
             }
-            .unpark(ctx.conn)?;
         }
         let settings = Settings::of(state_dir);
-        let late =
-            Late::of(ctx.conn, ctx.auto_fix).state(PR, key, kept.since, def, &settings, ctx.now)?;
-        if !late.is_some_and(|lived| lived.limit.is_some_and(|limit| limit.rereads())) {
+        let due = Said::due(ctx.conn, ctx.reg, PR, key, ctx.auto_fix, &settings, ctx.now)?;
+        let Some((kept, def)) = due else {
             return Ok(());
-        }
+        };
         let pr = PullRequest::load(ctx, key)?;
         let pr_key: PrKey = key.parse()?;
         let place = Worktree {
@@ -92,7 +80,7 @@ impl Reread {
             PullRequest::take_waiting(ctx, key, &mut moved)?;
             line.push_str(&format!(", moved to {}", ctx.word(to.id())));
         }
-        Said::keep(ctx.conn, key, kept.since, &found.words)?;
+        Said::keep(ctx.conn, PR, key, kept.since, &found.words)?;
         log::action(&line);
         Ok(())
     }

@@ -1679,7 +1679,8 @@ mod tickets_done_from_any_step {
             assert_eq!(step_of(&w, key), "done", "{key}");
         }
         assert_eq!(kept(&w, "API-4")["parked"], false, "a move clears the mark");
-        assert_eq!(step_of(&w, "API-6"), "plan", "Jira is not Done: it stays");
+        // Jira is not Done: it does not end. Its plan step has no session, so the read at its limit stops it.
+        assert_eq!(step_of(&w, "API-6"), "stopped", "Jira is not Done");
         assert_eq!(jira.writes().len(), before, "nothing is written to Jira");
     }
 }
@@ -5697,6 +5698,35 @@ mod tickets_on_it {
         );
         assert_eq!(kept(&w, "API-5121")["state"], "stopped");
         assert_eq!(starts(&w, "res"), 1, "only the first start");
+        server.stop();
+    }
+
+    /// The check's read at a limit stops a step no session was ever on; Resume then has no session to go on and starts
+    /// a plan session of its own.
+    #[test]
+    fn resume_on_a_stopped_ticket_no_session_was_ever_on_starts_a_plan_session() {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let server = serve(&w, "res");
+        assert_eq!(
+            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            true
+        );
+        w.launches("res", 1);
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+        assert_eq!(stopped["ok"], true, "{stopped}");
+        let conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        conn.execute("DELETE FROM sessions", []).unwrap();
+        drop(conn);
+        github(&w, &[]);
+        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "API-5121"}));
+        assert_eq!(resumed["ok"], true, "{resumed}");
+        let second = w.launches("res", 2)[1].to_string();
+        assert!(!second.contains("--resume"), "a fresh session: {second}");
+        assert!(
+            second.contains("API-5121-orders-plan"),
+            "a plan session: {second}"
+        );
+        assert_ne!(kept(&w, "API-5121")["state"], "stopped");
         server.stop();
     }
 

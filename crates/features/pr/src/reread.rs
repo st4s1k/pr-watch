@@ -1,17 +1,22 @@
-//! A PR past its state's limit is read again from the world: its sessions, its folder and GitHub. `World` holds what
-//! the first two say (the rebase crate gathers it, since this crate cannot read sessions); `PullRequest::reread`
-//! decides, and writes what it found in words. Nothing parks.
+//! A key past its state's limit is read again from the world, once a stay. For a PR: its sessions, its folder and GitHub.
+//! `World` holds what the first two say (the rebase crate gathers it, since this crate cannot read sessions);
+//! `PullRequest::reread` decides, and writes what it found in words. Nothing parks. `Reread` is the note of the read and
+//! the one owner of "is this key's read due", for a PR, a ticket's step, an item and a pass alike.
+use prw_core::config::Settings;
+use prw_core::door::{self, Kept};
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::table::Who;
+use prw_core::table::{Registry, StateDef, Who};
 use prw_core::wire::Failure;
 
 use crate::engine::Ctx;
 use crate::event::PrEvent;
+use crate::late::Late;
 use crate::pr::Pr;
 use crate::request::PullRequest;
 
-/// The note of what the read of a PR found (key: the PR): `<since of the stay>\t<words>`. One read for each stay.
+/// The note of what the read of a key found (key: `<table> <key>`): `<since of the stay>\t<words>`. One read for each
+/// stay.
 pub const REREAD: &str = "reread";
 
 /// What a PR's sessions and its folder say.
@@ -31,27 +36,72 @@ pub struct World {
     pub unsaved: usize,
 }
 
-/// What the read found: it in words, and the state it says the PR is in when that is not the kept one.
+/// What the read found: it in words, and the state it says the key is in when that is not the kept one.
 #[derive(Clone, Debug)]
-pub struct Found {
+pub struct Found<T> {
     pub words: String,
-    pub to: Option<Pr>,
+    pub to: Option<T>,
 }
 
 /// The note `Reread` keeps for one stay.
 pub struct Reread;
 
 impl Reread {
+    fn note_key(tbl: &str, key: &str) -> String {
+        format!("{tbl} {key}")
+    }
+
     /// What the read of the stay that began at `since` found, none while the stay was not read.
-    pub fn said(conn: &Connection, key: &str, since: i64) -> Option<String> {
-        let kept = keep::note_get(conn, REREAD, key).ok()??;
+    pub fn said(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<String> {
+        let kept = keep::note_get(conn, REREAD, &Self::note_key(tbl, key)).ok()??;
         let (at, words) = kept.split_once('\t')?;
         (at == since.to_string()).then(|| words.to_string())
     }
 
     /// Keep what the read of the stay that began at `since` found.
-    pub fn keep(conn: &mut Connection, key: &str, since: i64, words: &str) -> Result<(), Failure> {
-        keep::note_put(conn, REREAD, key, &format!("{since}\t{words}"))
+    pub fn keep(
+        conn: &mut Connection,
+        tbl: &str,
+        key: &str,
+        since: i64,
+        words: &str,
+    ) -> Result<(), Failure> {
+        keep::note_put(
+            conn,
+            REREAD,
+            &Self::note_key(tbl, key),
+            &format!("{since}\t{words}"),
+        )
+    }
+
+    /// The key's row and state when its read is due: it is kept and not parked, its stay was not read yet, its limit
+    /// reads again, and it has lasted past that limit (`Late::state`, the one rule of a late key).
+    pub fn due(
+        conn: &Connection,
+        reg: &Registry,
+        tbl: &str,
+        key: &str,
+        auto_fix: bool,
+        settings: &Settings,
+        now: i64,
+    ) -> Result<Option<(Kept, StateDef)>, Failure> {
+        let Some(kept) = door::read(conn, tbl, key)?.filter(|kept| !kept.parked) else {
+            return Ok(None);
+        };
+        let Some(def) = reg
+            .table(tbl)
+            .and_then(|table| table.state(&kept.state))
+            .copied()
+        else {
+            return Ok(None);
+        };
+        if Self::said(conn, tbl, key, kept.since).is_some() {
+            return Ok(None);
+        }
+        let late = Late::of(conn, auto_fix).state(tbl, key, kept.since, def, settings, now)?;
+        Ok(late
+            .filter(|lived| lived.limit.is_some_and(|limit| limit.rereads()))
+            .map(|_| (kept, def)))
     }
 }
 
@@ -64,7 +114,7 @@ impl World {
     /// Read the PR again from this world. In order: a living owner decides by its own report, so there is no move; else
     /// the fresh pick from GitHub, when it is another state the app may send; else a state of a session that never
     /// began goes to Your call, when the table lets the app send that. The words name each thing found.
-    pub fn reread(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found, Failure> {
+    pub fn reread(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found<Pr>, Failure> {
         let table = ctx.table()?;
         let picture = ctx.picture(pr.key())?;
         let def = table.state(pr.id()).copied();

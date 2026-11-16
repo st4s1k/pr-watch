@@ -52,6 +52,7 @@ mod questioncopy;
 mod read;
 mod remind;
 mod repomove;
+mod reread;
 mod round;
 mod say;
 mod stage;

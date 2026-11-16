@@ -19,6 +19,7 @@ use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::goon::GoOn;
 use crate::remind::Remind;
+use crate::reread::Reread;
 use crate::strays::Strays;
 use crate::testing::Testing;
 use crate::{flow, moves, parts, read, ticket, triage};
@@ -92,6 +93,7 @@ impl Check<'_> {
         );
         lines.extend(triage::follow(state_dir, conn, &jira, &data, now));
         lines.extend(ticket::finish_late(state_dir, reg, conn, now));
+        lines.extend(Reread { state_dir, now }.run(reg, conn));
         lines.extend(
             Strays {
                 state_dir,

@@ -33,6 +33,7 @@ mod press;
 mod queue;
 mod refschange;
 mod reported;
+mod reread;
 mod rules;
 mod runs;
 mod screen;

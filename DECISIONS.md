@@ -4956,6 +4956,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   session could not run the query for two new columns, since the guard refuses `python3`, and wrote no step for them.
   The maintainer, 14:38: "Yes, wait for main" to [story-after-merge-2] and "Post with the mark" to [story-after-merge-4]
   (topic story-after-merge). Built by the items `story-move-waits-main` and `qa-query-not-run-in-dev`.
+  Then (2026-11-16 14:53) the Jira move is a step of the ticket, and Jira and the card follow that step. The step table
+  gets a Jira column, the Settings row each step wants. A new app-owned step, "Moving in Jira", sits between Finishing
+  and Done. It holds while the move waits for a sibling, for main's run, for your answer or after a failed call, and the
+  card says which. Each check reads Jira and moves it only when it is behind the column's status (or asks, for Ask me),
+  never back past a hand move. It goes to Done once Jira is at or past the target, the row says no move, or you press
+  Not now. The card's words, PR count and buttons come from the step alone (`next_from`), never from live sessions.
+  The per-point records and their sweeps go. The rules kept: Ask me, Fully automatic, the story, subtask, lone and hand
+  rows by `story_in`, Closed when QA cannot test, the waits for siblings and main's run, "Jira has no way", no move out
+  of done or back. Why: API-5717 stood at Done for 22 minutes while its Jira move waited in a note the card and the chat
+  did not read. The card said "No PR yet" and offered a Stop that Done refuses. This entry had seven Thens, one per
+  ticket. The design is the reconcile loop of Kubernetes controllers. The maintainer, 14:31: "I wonder if we are trying
+  to hardcode each possible case or there is a way to have a simple and robust algorithm", then "Both parts" to
+  [jira-state-1] at 14:53 (topic jira-state). Built by the item `jira-move-step`.
 - **PR Watch logs the time worked on each subtask in Jira by itself (2026-11-04).** Every session on a subtask (plan,
   build, fix, check, conflict) logs its time on the subtask's key when it ends, never on the story's. The time is the
   session's span minus each stretch of over 15 minutes with no turn. So a night waiting for Build it or days waiting for

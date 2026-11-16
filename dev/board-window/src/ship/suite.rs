@@ -3,7 +3,7 @@
 // red after two fixes is parked: the maintainer decides, in a topic file the release names. The maintainer, 2026-11-13 03:18:
 // "existing bugs finish, tests run, failed tests are fixed, tests green, release is a go".
 use super::{short, World};
-use crate::loops::batch::is_page_test;
+use crate::loops::batch::BatchItem;
 use crate::testsjob::bugs::failed_of;
 use crate::testsjob::name_of;
 use jiff::tz::TimeZone;
@@ -57,7 +57,7 @@ impl Suite {
                 None
             }
             Self::Red { log, failed } => {
-                let failed: Vec<String> = failed.into_iter().filter(|line| !is_page_test(&failed_of(line).test)).collect(); // a page test is no bug
+                let failed: Vec<String> = failed.into_iter().filter(|line| !BatchItem::is_page_test(&failed_of(line).test)).collect(); // a page test is no bug
                 if failed.is_empty() {
                     w.say(&format!("  suite on {sha}: only page tests failed, which are not queued: release goes"));
                     return None;

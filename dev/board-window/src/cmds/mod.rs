@@ -298,9 +298,9 @@ pub fn main(args: &[String]) -> i32 {
         "ship-docs" => return ShipDocs::main(&tools, &args[1..]), // 1 refused
         "session" => return crate::session::cmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
         "settings" => return crate::session::cmd::settings_main(&tools, &args[1..]),
-        "loop" => return crate::loops::cmd::loop_main(&tools), // 0 stopped, 1 stopping
-        "tools-loop" => return crate::loops::cmd::main(&tools),
-        "gate-ask" => return crate::loops::gate::main(&tools), // 0 there is room, 1 it waits
+        "loop" => return crate::loops::cmd::LoopCmd::loop_main(&tools), // 0 stopped, 1 stopping
+        "tools-loop" => return crate::loops::cmd::LoopCmd::main(&tools),
+        "gate-ask" => return crate::loops::gate::GateAsk::main(&tools), // 0 there is room, 1 it waits
         "tools-land" => return crate::toolsland::cmd::main(&tools, &args[1..]), // 0 landed or parked, 2 a wrong call
         "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back
         "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call

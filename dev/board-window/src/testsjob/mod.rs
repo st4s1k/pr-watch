@@ -18,7 +18,7 @@ pub mod world;
 pub mod yielding;
 
 use crate::ship::macwait::{Hold, MacWait, POLL};
-use crate::loops::batch::is_page_test;
+use crate::loops::batch::BatchItem;
 use bugs::{failed_of, BugWorld};
 use jiff::Zoned;
 use crate::ship::short;
@@ -195,7 +195,7 @@ pub fn release_suite(w: &mut dyn TestsWorld, sha: &str) -> Suite {
         }
         End::Failed => {
             let tests: Vec<String> = ran.failed.iter().map(|line| failed_of(line).test).collect();
-            if !tests.is_empty() && tests.iter().all(|t| is_page_test(t)) {
+            if !tests.is_empty() && tests.iter().all(|t| BatchItem::is_page_test(t)) {
                 tests.iter().for_each(|t| w.tests_job(Step::Pages, &tag, t)); // only page tests: parked, the release goes
             } else {
                 w.tests_job(Step::Failed, &tag, "");

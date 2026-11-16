@@ -7,10 +7,10 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::loops::build::{build_loop, BuildWorld};
-use prw_dev::loops::pass::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
+use prw_dev::loops::build::{BuildLoop, BuildWorld};
+use prw_dev::loops::passworld::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
 use prw_dev::loops::plan::Ask;
-use prw_dev::loops::tools::Pick;
+use prw_dev::loops::pick::Pick;
 use prw_dev::session::ends::LimitWait;
 use prw_dev::session::End;
 
@@ -361,7 +361,7 @@ impl BuildWorld for Kit {
 }
 
 fn run(w: &mut Kit) -> LoopEnd {
-    build_loop(w, "")
+    BuildLoop::run(w, "")
 }
 
 // buildloop.test.mjs:146
@@ -479,7 +479,7 @@ fn the_ship_and_the_park_get_the_title_the_build_started_with() {
     let mut w = kit("", &["A.", "B.", ""], vec![ready("a", "A, renamed."), ready("b", "B, renamed.")]);
     w.mark_after = Some(|_| "fixed".into());
     w.replays = vec![String::new()];
-    assert_eq!(build_loop(&mut w, "first0"), LoopEnd::Stopped);
+    assert_eq!(BuildLoop::run(&mut w, "first0"), LoopEnd::Stopped);
     assert_eq!(w.titles, ["", "A.", "B."]); // the commit shipped first has none: its subject names it
 }
 
@@ -558,7 +558,7 @@ fn the_usage_gate_holds_the_next_build() {
 #[test]
 fn a_commit_to_ship_first_is_said_and_the_first_item_builds_on_it() {
     let mut w = kit("", &["A.", ""], vec![ready("a", "x")]);
-    assert_eq!(build_loop(&mut w, "first00aaa"), LoopEnd::Stopped);
+    assert_eq!(BuildLoop::run(&mut w, "first00aaa"), LoopEnd::Stopped);
     assert_eq!(w.steps[..4], ["dev tree", "ship first00aaa", "groom", "base first00aaa"]);
     assert_eq!(w.said[..2], ["shipping first00 first (the next item builds on it meanwhile)", "start: A. (while the item before is tested)"]);
 }
@@ -607,7 +607,7 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
     assert_eq!(w.titles[0], "First.");
     let built = || ended("FAILED First. · already fixed at base abc1234, nothing left", "sonnet");
     let mut there = kit("", &["First.", ""], vec![built()]);
-    assert_eq!(build_loop(&mut there, "first0"), LoopEnd::Stopped); // its ship runs: no failure, nothing parked
+    assert_eq!(BuildLoop::run(&mut there, "first0"), LoopEnd::Stopped); // its ship runs: no failure, nothing parked
     assert!(there.says("  \"First.\" is already in the base: not a failure") && there.count("park") == 0);
     let mut alone = kit("", &["First.", "Second.", ""], vec![built(), ready("sha2", "Second.")]);
     assert_eq!(run(&mut alone), LoopEnd::Stopped); // no ship of it: parked with the build's words, the next item starts

@@ -7,7 +7,7 @@
 // runner/ts/bugitems.ts, which is gone; tests/bugitems.rs.
 use super::state::Step;
 use super::{name_of, Item, JobWorld};
-use crate::loops::batch::{file_of, is_page_test};
+use crate::loops::batch::BatchItem;
 use crate::progress::jobwords::short_test;
 use crate::ship::cargo::Cargo;
 use crate::ship::short;
@@ -134,7 +134,7 @@ fn now(w: &mut dyn BugWorld) -> String {
 /// at MOST_BUGS refused too (a broken queue-add); tests-job.json names each failed, and queued once queue-add took its item. No
 /// bug for a page test (the maintainer, 2026-10-23: "park page tests"). Returns how many failures were new
 pub fn queue_bugs(w: &mut dyn BugWorld, tag: &str, log: &str, failed_all: &[String]) -> usize {
-    let (pages, fs): (Vec<Failed>, Vec<Failed>) = failed_all.iter().map(|line| failed_of(line)).partition(|f| is_page_test(&f.test));
+    let (pages, fs): (Vec<Failed>, Vec<Failed>) = failed_all.iter().map(|line| failed_of(line)).partition(|f| BatchItem::is_page_test(&f.test));
     if !pages.is_empty() {
         let names: Vec<&str> = pages.iter().map(|f| f.test.as_str()).collect();
         w.say(&format!("  tests {tag}: page tests not queued: {}", names.join(", ")));
@@ -142,7 +142,7 @@ pub fn queue_bugs(w: &mut dyn BugWorld, tag: &str, log: &str, failed_all: &[Stri
     let mut fresh: Vec<(&str, Vec<usize>)> = vec![]; // the new failures by test file, in the order they came
     for (n, f) in fs.iter().enumerate() {
         if !is_queued(w, &f.test) {
-            let file = file_of(&f.test);
+            let file = BatchItem::file_of(&f.test);
             match fresh.iter_mut().find(|group| group.0 == file) {
                 Some(group) => group.1.push(n),
                 None => fresh.push((file, vec![n])),
@@ -152,7 +152,7 @@ pub fn queue_bugs(w: &mut dyn BugWorld, tag: &str, log: &str, failed_all: &[Stri
     let (mut added, mut refused) = (0, 0); // new items queue-add took, and those it refused: each counts to 8 on its own
     let mut done: Vec<(&str, bool)> = vec![]; // a file's item tried: true when queue-add took it
     for (n, f) in fs.iter().enumerate() {
-        let file = file_of(&f.test);
+        let file = BatchItem::file_of(&f.test);
         let group = fresh.iter().find(|group| group.0 == file).map_or(vec![n], |group| group.1.clone());
         if let Some(took) = done.iter().find(|tried| tried.0 == file).map(|tried| tried.1).filter(|_| group.contains(&n)) {
             w.tests_job(Step::Failed, tag, &f.test);

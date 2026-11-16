@@ -1,12 +1,14 @@
 // The tools loop's world (tools.rs), read and written for real (it was runner/ts/toolsworld.mjs): the landing's world
 // (toolsland/world.rs: git in the pr-watch repo, the item's worktree, the queue folder, tools-flight, the check, the push) and a
-// pass's (lane.rs: the usage gate, the lock on origin, the waits, and the lane's queue by the queue rule with its VIP marks). On
+// pass's (pass.rs: the usage gate, the lock on origin, the waits; the lane's queue with its VIP marks is lanequeue.rs). On
 // top of them: the groom, the plan files. The landing, the groom and the flight run in this
 // process.
-use super::lane::{self, HasPass, Pass};
+use super::pass::{HasPass, Pass};
+use super::lanequeue::LaneQueue;
+use super::pick::Pick;
 use super::plan::Ask;
-use super::starts;
-use super::tools::{Pick, ToolsWorld};
+use super::starts::LaneStart;
+use super::tools::ToolsWorld;
 use crate::cmds::groom;
 use crate::session::End;
 use crate::ship::macwait::{Hold, MacWait};
@@ -61,7 +63,7 @@ impl ToolsWorld for Real {
 
     /// In the worktree's tools: its paths as here
     fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
-        starts::session(self.ship(), &self.land.in_tree(), task, label, size, ask)
+        LaneStart(self.ship()).session(&self.land.in_tree(), task, label, size, ask)
     }
 
     fn read(&mut self, path: &str) -> String {
@@ -97,7 +99,7 @@ impl ToolsWorld for Real {
     }
 
     fn agy_on(&mut self) -> bool {
-        starts::agy_on(self.ship())
+        LaneStart(self.ship()).agy_on()
     }
 
     fn groom(&mut self, added: &[String]) {
@@ -113,23 +115,23 @@ impl ToolsWorld for Real {
     }
 
     fn first_item(&mut self) -> Option<Pick> {
-        lane::first_item(self.ship())
+        LaneQueue(self.ship()).first_item()
     }
 
     fn vip_item(&mut self) -> Option<Pick> {
-        lane::vip_item(self.ship(), &|_| false) // one builder, no ship beside: no item is passed over
+        LaneQueue(self.ship()).vip_item(&|_| false) // one builder, no ship beside: no item is passed over
     }
 
     fn vip_done(&mut self, name: &str) {
-        lane::vip_done(self.ship(), name);
+        LaneQueue(self.ship()).vip_done(name);
     }
 
     fn unread_line(&mut self) -> String {
-        lane::unread_line(self.ship())
+        LaneQueue(self.ship()).unread_line()
     }
 
     fn new_items(&mut self) -> Vec<String> {
-        QueueBy::as_runner(|| lane::new_items(self.ship()))
+        QueueBy::as_runner(|| LaneQueue(self.ship()).new_items())
     }
 
     fn branch_exists(&mut self, branch: &str) -> bool {
@@ -145,23 +147,23 @@ impl ToolsWorld for Real {
     }
 
     fn plan_prompt(&mut self) -> String {
-        starts::plan_prompt(self.ship())
+        LaneStart(self.ship()).plan_prompt()
     }
 
     fn review_prompt(&mut self) -> String {
-        starts::review_prompt(self.ship())
+        LaneStart(self.ship()).review_prompt()
     }
 
     fn review_on(&mut self, size: &str) -> String {
-        starts::review_on(self.ship(), size)
+        LaneStart(self.ship()).review_on(size)
     }
 
     fn plan_file(&mut self, slug: &str) -> String {
-        starts::plan_file(self.ship(), slug)
+        LaneStart(self.ship()).plan_file(slug)
     }
 
     fn ready(&mut self) -> bool {
-        starts::ready(&mut self.pass)
+        self.pass.ready()
     }
 
     fn hold_while(&mut self) {

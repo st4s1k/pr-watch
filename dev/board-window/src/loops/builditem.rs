@@ -1,10 +1,10 @@
 // What the build loop (build.rs) hands on of its world: one item's sessions as plan.rs builds them, and the tests runner's
 // recheck (batch.rs).
-use super::batch::{batch_note, plan_batch_note, BatchItem, RecheckWorld};
+use super::batch::{BatchItem, RecheckWorld};
 use super::build::BuildWorld;
-use super::plan::{plan_note, Ask, Build};
-use super::prompts::{build_prompt, fold_note, plan_prompt, review_prompt, shown, On};
-use super::tools::Pick;
+use super::pick::Pick;
+use super::plan::{Ask, Build, PlanBuild};
+use super::prompts::On;
 use crate::queue::text::slug_of;
 use crate::session::{reviewed, End};
 
@@ -49,16 +49,16 @@ impl Build for OneItem<'_> {
 
     fn plan_task(&mut self, file: &str, wrong: &str) -> String {
         let (dev, lane) = (self.w.dev(), self.w.lane());
-        plan_prompt(&self.w.plan_prompt(), &On { base: self.base, dev: &dev, lane: &lane }, file, wrong, &self.spec()) + &plan_batch_note(self.batch)
+        On { base: self.base, dev: &dev, lane: &lane }.plan_prompt(&self.w.plan_prompt(), file, wrong, &self.spec()) + &BatchItem::plan_note(self.batch)
     }
 
     fn build_task(&mut self, plan: &str) -> String {
         let (dev, lane, item) = (self.w.dev(), self.w.lane(), self.pick.title.as_str());
         let part = if lane == "testfix" { String::new() } else { self.w.part_path(item) }; // a test fix is never built in parts
         let (prompt, tests) = (self.w.prompt(), self.w.test_rules(self.base));
-        let task = build_prompt(&prompt, &On { base: self.base, dev: &dev, lane: &lane }, &tests, &self.spec(), &part);
-        let notes = fold_note(self.w.parts(item)) + &batch_note(self.batch, &self.w.main_head());
-        task + &notes + &if plan.is_empty() { String::new() } else { plan_note(plan, "FAILED <your item's title> · ") }
+        let task = On { base: self.base, dev: &dev, lane: &lane }.build_prompt(&prompt, &tests, &self.spec(), &part);
+        let notes = On::fold_note(self.w.parts(item)) + &BatchItem::note(self.batch, &self.w.main_head());
+        task + &notes + &if plan.is_empty() { String::new() } else { PlanBuild::note(plan, "FAILED <your item's title> · ") }
     }
 
     /// What an earlier session left uncommitted goes on a branch; the folder can always be made clean
@@ -83,8 +83,8 @@ impl Build for OneItem<'_> {
     }
 
     fn review_task(&mut self, file: &str, sha: &str) -> String {
-        let (folder, lane) = (shown(&self.w.dev()), self.w.lane());
-        review_prompt(&self.w.review_prompt(), &folder, sha, file, &self.spec(), lane == "refactor")
+        let (folder, lane) = (On::shown(&self.w.dev()), self.w.lane());
+        On::review_prompt(&self.w.review_prompt(), &folder, sha, file, &self.spec(), lane == "refactor")
     }
 
     fn review_on(&mut self) -> String {

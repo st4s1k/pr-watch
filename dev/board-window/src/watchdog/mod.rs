@@ -24,7 +24,7 @@ pub mod world;
 use crate::control::holds::{Holds, Stop, ALL};
 use crate::control::id_of;
 use crate::Error;
-use crate::loops::cmd::panic_line;
+use crate::loops::cmd::LoopCmd;
 use crate::reader::procs::Proc;
 use crate::session::End;
 use jiff::Timestamp;
@@ -252,7 +252,7 @@ pub fn first_marks(w: &mut dyn WatchWorld) {
 /// One look of the loop that must never end the watchdog: its failing is one line
 fn guarded(w: &mut dyn WatchWorld, what: &str, look: impl FnOnce(&mut dyn WatchWorld)) {
     if let Err(panic) = catch_unwind(AssertUnwindSafe(|| look(&mut *w))) {
-        w.say(&format!("watchdog: {what} failed ({})", panic_line(panic.as_ref())));
+        w.say(&format!("watchdog: {what} failed ({})", LoopCmd::panic_line(panic.as_ref())));
     }
 }
 

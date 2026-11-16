@@ -83,7 +83,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   The runner's TypeScript is gone since 2026-11-12, and node's tests with it.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
   Every runner's loop runs in Rust, as `prw-dev run loop`, in `board-window/src/loops/` (since 2026-11-12). LANE names the runner.
-  The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildpass.rs`, its real world in `buildworld.rs`).
+  The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildrun.rs`, its real world in `buildworld.rs`).
   It builds an item in the lane's build folder and ships it beside the next build (`shipbeside.rs` starts `prw-dev run ship` in a process of its own).
   The tools runner has its own loop (`tools.rs`). It builds each item in a fresh worktree, with its plan and build sessions.
   `plan.rs` is the one place both loops pass through: it runs the plan, the build and, after a READY M, L or XL build, the review (`runner/prompt-review.md`, the Review row of By size), two rounds at most.
@@ -364,7 +364,7 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 
 The maintainer, 2026-10-26: "bugs are more important than new features btw", then "no release and new feature untill
 bug queue is empty". Before each item the feature runner counts the bug items on origin/queue; any: no item starts and
-a ship just before its push is held (the loop: `BugsLook` in `board-window/src/loops/buildpass.rs`; the count, for the
+a ship just before its push is held (the loop: `BugsLook` in `board-window/src/loops/bugslook.rs`; the count, for the
 loop and the ship: `bugs_queued` in `board-window/src/ship/world.rs`). The bug, tests and tools runners never look.
 A held commit stays in `state/shipping-<folder>.json` and is shipped again once Bugs are empty, after a restart too. It is not built again and not checked again (the push replays it over main and checks that). An item kept on top of it joins the record, replayed onto it when it was built on the commit before a fix; an edit of either item is seen.
 
@@ -382,7 +382,7 @@ and Refactor queues draw a teal tag before the first row not in the next release
 The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
 than one this way". It replaces Build now, which held one item per lane. A VIP item builds first and skips the automatic
 waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red health check still hold it. The commands
-`vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lane.rs`.
+`vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lanequeue.rs`.
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
 by hand and the doctor's push (`park`, `release` and `push`). A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.

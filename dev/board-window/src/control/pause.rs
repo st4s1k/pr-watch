@@ -14,7 +14,7 @@ use std::path::PathBuf;
 /// The runners that pause on their own, by state name, and the tests job
 const RUNNER_PAUSES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 const PAUSE_LANES: [&str; 6] = ["queue", "bugs", "testfix", "tools", "refactor", "tests"];
-/// A runner waiting at its "pause here" line says so with these words (loops/pass.rs)
+/// A runner waiting at its "pause here" line says so with these words (`Nap::pause_here` in loops/nap.rs)
 pub(crate) const REACHED: &str = "reached your Pause here";
 /// The top Pause and the tools runner's own: what holds the tools build
 const TOOLS_HOLDS: [&str; 2] = [ALL, "tools"];

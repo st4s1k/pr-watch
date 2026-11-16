@@ -5,7 +5,6 @@
 // reader reads them (src/reader/jobs.rs): "  suite <sha7>". Twin of runner/ts/suite.ts, which is gone.
 use super::bugs::{failed_of, queue_flakes};
 use super::TestsWorld;
-use crate::loops::batch::ran_of;
 use crate::ship::cargo::Cargo;
 use crate::ship::macwait::MacWait;
 use crate::ship::short;
@@ -85,7 +84,7 @@ pub fn suite(w: &mut dyn TestsWorld, sha: &str) -> SuiteEnd {
     let minutes = ((w.seconds() - t0) / 60.0).floor() as i64;
     let text = lines.join("\n");
     if status == 0 {
-        w.say(&format!("  {label}: ALL CHECKS PASSED (Ran {} tests) · {minutes} min", ran_of(&text).unwrap_or(0)));
+        w.say(&format!("  {label}: ALL CHECKS PASSED (Ran {} tests) · {minutes} min", Cargo::ran_of(&text).unwrap_or(0)));
         return ended(End::Passed, &log, vec![]);
     }
     let z1 = w.slept(); // the rerun's start too
@@ -99,7 +98,7 @@ pub fn suite(w: &mut dyn TestsWorld, sha: &str) -> SuiteEnd {
         return ended(End::Failed, &log, vec![line]);
     }
     let names: Vec<String> = failed.iter().map(|line| failed_of(line).test).collect();
-    let ran = ran_of(&text).filter(|n| *n > 0).map_or(String::new(), |n| format!(" · Ran {n} tests"));
+    let ran = Cargo::ran_of(&text).filter(|n| *n > 0).map_or(String::new(), |n| format!(" · Ran {n} tests"));
     w.say(&format!("  {label} ({minutes} min): failed {} - rerunning {}, {JOBS} at a time{ran}", crates_of_failed(&names).join(" "), names.len()));
     named(w, &failed);
     let rerun = format!("{log}.rerun");

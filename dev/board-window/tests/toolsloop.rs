@@ -7,9 +7,11 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::loops::pass::{gate_sleep, LoopEnd, PassWorld, Tries, GATE_WAIT, IDLE_WAIT, LOCK_WAIT, NEW_CODE};
-use prw_dev::loops::plan::{plan_note, Ask};
-use prw_dev::loops::tools::{build_item, build_prompt, item_note, plan_prompt, tools_loop, Built, Pick, ToolsWorld, Tree, AGAIN_WAIT};
+use prw_dev::loops::gatewait::GateWait;
+use prw_dev::loops::passworld::{LoopEnd, PassWorld, Tries, GATE_WAIT, IDLE_WAIT, LOCK_WAIT, NEW_CODE};
+use prw_dev::loops::plan::{Ask, PlanBuild};
+use prw_dev::loops::pick::Pick;
+use prw_dev::loops::tools::{Built, ToolsLoop, ToolsWorld, Tree, AGAIN_WAIT};
 use prw_dev::session::ends::LimitWait;
 use prw_dev::session::End;
 
@@ -286,7 +288,7 @@ fn stop(w: &mut Kit) {
 fn stop_ends_the_loop_at_its_top() {
     let mut w = kit();
     w.stopping = true;
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.said, [STARTED, "stopped (STOP-tools file)"]);
     assert_eq!(w.steps, ["settle live", "unstop"]); // the clone takes main first
     assert!(w.tasks.is_empty());
@@ -297,12 +299,12 @@ fn an_item_is_built_then_landed() {
     let mut w = kit();
     w.items = vec![Some(small())];
     w.sessions = vec![ready_end()];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.steps[..5], ["settle live", "groom", "fresh tree tools/first-item", "session build", "hold while"]);
     assert_eq!(w.flights[0], format!("build --item {ITEM} --branch {BRANCH} --by runner"));
     assert!(w.says(&format!("start: {ITEM}")));
     assert_eq!(w.turned, [ITEM]);
-    assert_eq!(w.tasks, [build_prompt("PROMPT\n", &TREE, ITEM, &item_note(T, "x.json", PART))]);
+    assert_eq!(w.tasks, [TREE.build_prompt("PROMPT\n", ITEM, &Tree::item_note(T, "x.json", PART))]);
     assert_eq!(w.asks, [("S".to_string(), Ask::default())]);
     assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
 }
@@ -312,7 +314,7 @@ fn a_session_that_asks_parks_its_item() {
     for (result, why) in [("PARKED the look is not settled", "the build session says: the look is not settled"), ("", "the build session did not finish (no result line)")] {
         let mut w = kit();
         w.sessions = vec![ended(result, "opus")];
-        assert_eq!(build_item(&mut w, &small()), Built::Built);
+        assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
         assert_eq!(w.count(&format!("park {ITEM} {BRANCH} · {why}")), 1, "{why}");
         assert!(!w.steps.iter().any(|step| step.starts_with("land ")));
     }
@@ -324,7 +326,7 @@ fn a_cut_off_build_keeps_nothing() {
     w.items = vec![Some(small()), Some(small()), Some(small())];
     let limit = LimitWait { seconds: 1500, again: "again at 20:51 (the limit resets 20:50)".into() };
     w.sessions = vec![End { limited: true, limit_wait: limit, ..ended("", "opus") }, End { offline: true, ..ended("", "opus") }, ready_end()];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped); // three builds of one text: a cut-off one is no try
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped); // three builds of one text: a cut-off one is no try
     let again: Vec<&String> = w.said.iter().filter(|line| line.contains(": the same item again")).collect();
     assert_eq!(again, ["  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)", "  the network or the API is down: the same item again in 30 min"]);
     assert_eq!(w.count("drop tree tools/first-item"), 2); // twice cut; the landing drops its own
@@ -334,7 +336,7 @@ fn a_cut_off_build_keeps_nothing() {
     let mut login = kit(); // the login wait holds its start: no nap
     login.items = vec![Some(small()), Some(small())];
     login.sessions = vec![End { login: true, ..ended("", "opus") }, ready_end()];
-    assert_eq!(tools_loop(&mut login), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut login), LoopEnd::Stopped);
     assert!(login.says("  the login failed: the same item again once it works"));
     assert_eq!(login.count("drop tree tools/first-item"), 1);
     assert_eq!(login.slept, 2 * 30); // only the pauses between two items
@@ -345,7 +347,7 @@ fn a_branch_a_parked_item_keeps_is_never_taken_again() {
     let mut w = kit();
     w.branches = vec![BRANCH.into(), "tools/first-item-2".into()];
     w.sessions = vec![ready_end()];
-    assert_eq!(build_item(&mut w, &small()), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
     assert_eq!(w.count("fresh tree tools/first-item-3"), 1);
     assert_eq!(w.flights[0], format!("build --item {ITEM} --branch tools/first-item-3 --by runner"));
     assert!(w.tasks[0].contains(", on branch tools/first-item-3, made from main"));
@@ -359,7 +361,7 @@ fn another_mac_holds_the_lock() {
         w.items = vec![Some(small())];
         w.locks = locks.iter().map(|why| why.to_string()).collect();
         w.sessions = vec![ready_end()];
-        assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+        assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
         w
     };
     let other = "another Mac runs the builds: mac-b since 09:40";
@@ -377,7 +379,7 @@ fn a_vip_builds_past_a_shut_gate() {
     w.req = Some(asked());
     w.items = vec![Some(small())];
     w.sessions = vec![ended("READY abc Asked.", "opus")];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     let line = |words: &str| w.said.iter().position(|said| said == words).unwrap_or_else(|| panic!("not said: {words}"));
     let start = line("start: Asked.");
     assert!(start < line("start: First item."));
@@ -391,14 +393,14 @@ fn a_vip_builds_past_a_shut_gate() {
     let mut open = kit(); // an open gate says nothing of a VIP past it
     open.req = Some(asked());
     open.sessions = vec![ended("READY abc Asked.", "opus")];
-    assert_eq!(tools_loop(&mut open), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut open), LoopEnd::Stopped);
     assert!(!open.said.iter().any(|said| said.contains("past the shut usage gate")));
 
     let mut cut = kit(); // a build cut off by the usage limit keeps its mark
     cut.req = Some(asked());
     cut.sessions = vec![End { limited: true, ..ended("", "opus") }];
     cut.stop_after = 1;
-    tools_loop(&mut cut);
+    ToolsLoop::run(&mut cut);
     assert!(!cut.steps.iter().any(|step| step.starts_with("vip done")));
     assert_eq!(cut.req, Some(asked()));
 
@@ -406,7 +408,7 @@ fn a_vip_builds_past_a_shut_gate() {
     held.req = Some(asked());
     held.pause_at = "Asked.\n".into();
     held.on_sleep = Some(stop);
-    assert_eq!(tools_loop(&mut held), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut held), LoopEnd::Stopped);
     assert!(held.says("waits: reached your Pause here before \"Asked.\""));
     assert_eq!(held.wait, "reached your Pause here before \"Asked.\"");
     assert!(!held.says("start: Asked."));
@@ -427,7 +429,7 @@ fn a_mark_made_during_the_wait_goes_first() {
                 true
             });
         }
-        tools_loop(&mut w);
+        ToolsLoop::run(&mut w);
         let first = w.said.iter().find(|said| said.starts_with("start: ")).unwrap();
         assert_eq!(first, if marked { "start: Asked." } else { "start: First item." });
     }
@@ -438,7 +440,7 @@ fn no_worktree_stops_the_loop() {
     let mut w = kit();
     w.items = vec![Some(small())];
     w.no_tree = true;
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopping);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopping);
     assert_eq!(w.said.last().unwrap(), &format!("stopping: no worktree at {WT} for {BRANCH} (see queue.log)"));
     assert!(w.tasks.is_empty());
 }
@@ -449,7 +451,7 @@ fn antigravity_asks_no_gate() {
     w.agy = true;
     w.items = vec![None, None];
     w.gates = vec![false, false];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert!(!w.said.iter().any(|said| said.starts_with("paused by the usage gate")));
     assert_eq!(w.gates.len(), 2); // never asked: its builds spend none of the Claude week
     assert_eq!(w.slept, 2 * IDLE_WAIT);
@@ -463,7 +465,7 @@ fn a_shut_gate_waits() {
         w.gates = vec![false];
         w.rooms = vec![room.to_string()];
         w.gate_files = files.iter().map(|text| text.to_string()).collect();
-        assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+        assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
         w
     };
     let w = shut("", &[]);
@@ -486,14 +488,14 @@ fn an_item_that_does_not_move_stops_the_loop() {
     let mut w = kit();
     w.items = vec![Some(small()), Some(small()), Some(small())];
     w.sessions = vec![ended("PARKED x", "opus"), ended("PARKED x", "opus")];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopping);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopping);
     assert_eq!(w.said.last().unwrap(), &format!("no progress on \"{ITEM}\" twice: stopping"));
     assert_eq!(w.sessions_ran().len(), 2);
 
     let mut parts = kit(); // built in parts: its title the same, its text changed at each build
     parts.items = (0..4).map(|n| Some(Pick { text: format!("{ITEM} Part {n} built."), ..small() })).collect();
     parts.sessions = (0..4).map(|_| ended("PARKED x", "opus")).collect();
-    assert_eq!(tools_loop(&mut parts), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut parts), LoopEnd::Stopped);
     assert_eq!(parts.sessions_ran().len(), 4);
     assert!(!parts.said.iter().any(|said| said.starts_with("no progress")));
 }
@@ -506,7 +508,7 @@ fn a_stop_while_paused_starts_no_session() {
         w.stopping = true; // pressed while it waits for Resume
         false
     });
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert!(w.tasks.is_empty());
     assert!(!w.steps.iter().any(|step| step.starts_with("fresh tree")));
 }
@@ -516,12 +518,12 @@ fn a_ticket_session_holds_the_landing() {
     let mut w = kit();
     w.items = vec![Some(small())];
     w.sessions = vec![ready_end()];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert!(w.at("session build") < w.at("hold while") && w.at("hold while") < w.at("land "));
 
     let mut parked = kit(); // nothing lands: nothing waits for the Mac
     parked.sessions = vec![ended("PARKED x", "opus")];
-    build_item(&mut parked, &small());
+    ToolsLoop::build_item(&mut parked, &small());
     assert_eq!(parked.count("hold while"), 0);
 }
 
@@ -530,19 +532,19 @@ fn a_ticket_session_holds_the_landing() {
 fn the_prompts_are_nodes_word_for_word() {
     let pair = " Your item's text: /c/pr-watch/dev/queue/tools/x.json (read only; a pair: its words are in the file its content names, under /c/pr-watch/dev/queue/items/)";
     assert_eq!(
-        build_prompt("PROMPT\n", &TREE, ITEM, &item_note(T, "x.json", PART)),
+        TREE.build_prompt("PROMPT\n", ITEM, &Tree::item_note(T, "x.json", PART)),
         format!("PROMPT\n\nRUNNER NOTE: your folder is /c/pr-watch-work/tools, on branch tools/first-item, made from main at wthead0. Your item: First item.{pair}; to change it (a part built, a new title) write its whole new text to /t/state/items/tools-x.item.")
     );
     let plan = "PLANPROMPT\n\nRUNNER NOTE: you plan for the tools runner: the tools are the pr-watch repo's dev/ folder; your folder is /c/pr-watch-work/tools, on branch tools/first-item, made from main at wthead0 (read in it; edit and commit nothing). In place of WORK.md and DECISIONS.md read README.md and specs/ for your item; the item's own text is in its file in the queue folder (named below; read it, never change it). Never touch the live folder, its state/ or sessions/ (the plan file below is the one thing you write there). Write the plan to /t/state/plans/tools-first-item.md.";
-    assert_eq!(plan_prompt("PLANPROMPT\n", &TREE, PLAN, "", ITEM, &item_note(T, "x.json", "")), format!("{plan} Your item: First item.{pair}."));
+    assert_eq!(TREE.plan_prompt("PLANPROMPT\n", PLAN, "", ITEM, &Tree::item_note(T, "x.json", "")), format!("{plan} Your item: First item.{pair}."));
     assert_eq!(
-        plan_prompt("PLANPROMPT\n", &TREE, PLAN, "no such file", ITEM, &item_note(T, "x.item", "")),
+        TREE.plan_prompt("PLANPROMPT\n", PLAN, "no such file", ITEM, &Tree::item_note(T, "x.item", "")),
         format!("{plan} The build found your last plan wrong: no such file. Correct the plan. Your item: First item. Your item's text: /c/pr-watch/dev/queue/tools/x.item (read only).")
     );
-    assert_eq!(item_note("/c/dev", "x.item", "/p"), " Your item's text: /c/dev/queue/tools/x.item (read only); to change it (a part built, a new title) write its whole new text to /p.");
-    assert_eq!(item_note("/c/dev", "", ""), "");
+    assert_eq!(Tree::item_note("/c/dev", "x.item", "/p"), " Your item's text: /c/dev/queue/tools/x.item (read only); to change it (a part built, a new title) write its whole new text to /p.");
+    assert_eq!(Tree::item_note("/c/dev", "", ""), "");
     assert_eq!(
-        plan_note("THE PLAN", "PARKED "),
+        PlanBuild::note("THE PLAN", "PARKED "),
         "\n\nPLAN NOTE (the maintainer, 2026-10-15: \"those lower models can be good with a good plan\"): a plan session wrote this plan for your item. Build exactly this plan, test first, and read only what it names. A step that cannot work as written (a file or function that is not there, a test that cannot fail first, a change that breaks another test): end PARKED plan wrong: <why, in one line>. The plan:\n\nTHE PLAN"
     );
 }
@@ -552,10 +554,10 @@ fn an_m_item_is_planned_first() {
     let mut w = kit();
     w.part = "a part left by a build cut short".into();
     w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ready_end(), ended("READY 0 finds", "opus")];
-    assert_eq!(build_item(&mut w, &sized(ITEM, "M")), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &sized(ITEM, "M")), Built::Built);
     assert_eq!(w.sessions_ran(), ["session plan", "session build", "session review"]);
-    assert_eq!(w.tasks[0], plan_prompt("PLANPROMPT\n", &TREE, PLAN, "", ITEM, &item_note(T, "x.json", "")));
-    assert_eq!(w.tasks[1], build_prompt("PROMPT\n", &TREE, ITEM, &item_note(T, "x.json", PART)) + &plan_note("THE PLAN", "PARKED "));
+    assert_eq!(w.tasks[0], TREE.plan_prompt("PLANPROMPT\n", PLAN, "", ITEM, &Tree::item_note(T, "x.json", "")));
+    assert_eq!(w.tasks[1], TREE.build_prompt("PROMPT\n", ITEM, &Tree::item_note(T, "x.json", PART)) + &PlanBuild::note("THE PLAN", "PARKED "));
     assert_eq!(w.flights[..3], [format!("build --item {ITEM} --branch {BRANCH} --by runner"), "build --note planning".to_string(), "build --note building".to_string()]);
     let build = Ask { plans: vec!["a.txt".into()], ..Ask::default() }; // the plan's cost is the item's
     assert_eq!(w.asks[..2], [("M".to_string(), Ask::default()), ("M".to_string(), build)]);
@@ -566,7 +568,7 @@ fn an_m_item_is_planned_first() {
 fn a_wrong_plan_gets_one_more_plan() {
     let mut w = kit();
     w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ended("PARKED plan wrong: no such file", "sonnet"), ended(&format!("READY {PLAN}"), "opus"), ready_end(), ended("READY 0 finds", "opus")];
-    assert_eq!(build_item(&mut w, &sized(ITEM, "M")), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &sized(ITEM, "M")), Built::Built);
     assert!(w.says("  the build found the plan wrong (no such file): one more plan"));
     let kept: Vec<&str> = w.steps.iter().filter(|s| ["drop tree", "fresh tree", "session"].iter().any(|start| s.starts_with(start))).map(String::as_str).collect();
     assert_eq!(kept, ["fresh tree tools/first-item", "session plan", "session build", "drop tree tools/first-item", "fresh tree tools/first-item", "session plan", "session build", "session review"]);
@@ -579,7 +581,7 @@ fn a_wrong_plan_gets_one_more_plan() {
 fn a_failed_build_gets_one_more_on_opus() {
     let mut w = kit();
     w.sessions = vec![ended("PARKED the look is open", "sonnet"), ready_end()];
-    assert_eq!(build_item(&mut w, &small()), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
     assert_eq!(w.asks.iter().map(|(_, ask)| ask.retry).collect::<Vec<_>>(), [false, true]);
     let kept: Vec<&str> = w.steps.iter().filter(|s| ["drop tree", "fresh tree", "session"].iter().any(|start| s.starts_with(start))).map(String::as_str).collect();
     assert_eq!(kept, ["fresh tree tools/first-item", "session build", "drop tree tools/first-item", "fresh tree tools/first-item", "session build"]);
@@ -587,7 +589,7 @@ fn a_failed_build_gets_one_more_on_opus() {
 
     let mut opus = kit(); // on Opus it parks at once
     opus.sessions = vec![ended("PARKED the look is open", "opus")];
-    build_item(&mut opus, &small());
+    ToolsLoop::build_item(&mut opus, &small());
     assert_eq!(opus.asks.len(), 1);
     assert_eq!(opus.count(&format!("park {ITEM} {BRANCH} · the build session says: the look is open")), 1);
 }
@@ -597,20 +599,20 @@ fn new_code_asks_the_restart() {
     let mut w = kit();
     w.items = vec![None, None, None];
     w.codes = vec!["a".into(), "b".into()];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.said[1..], [EMPTY, NEW_CODE]);
     assert_eq!(w.restarts, 1);
 
     let mut same = kit(); // the same code: it naps on
     same.items = vec![None, None];
-    assert_eq!(tools_loop(&mut same), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut same), LoopEnd::Stopped);
     assert_eq!(same.restarts, 0);
 
     let mut stopped = kit(); // its stop came during the nap: it stays stopped
     stopped.items = vec![None];
     stopped.codes = vec!["a".into(), "b".into()];
     stopped.on_sleep = Some(stop);
-    assert_eq!(tools_loop(&mut stopped), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut stopped), LoopEnd::Stopped);
     assert_eq!(stopped.restarts, 0);
 }
 
@@ -618,7 +620,7 @@ fn new_code_asks_the_restart() {
 fn an_empty_queue_is_said_once() {
     let mut w = kit();
     w.items = vec![None, None];
-    assert_eq!(tools_loop(&mut w), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.said, [STARTED, EMPTY, "STOP file: the wait ends", "stopped (STOP-tools file)"]);
     assert_eq!(w.slept, 2 * IDLE_WAIT);
 
@@ -626,7 +628,7 @@ fn an_empty_queue_is_said_once() {
     bad.items = vec![None, None, None];
     bad.unread = vec!["tools/no-size.json: no size".into(), "tools/no-size.json: no size".into(), String::new()];
     bad.idling = true; // "empty" said before the file came
-    assert_eq!(tools_loop(&mut bad), LoopEnd::Stopped);
+    assert_eq!(ToolsLoop::run(&mut bad), LoopEnd::Stopped);
     let cannot = "the tools' queue has a file it cannot read as an item (its first line begins \"**<title>**\"): tools/no-size.json: no size";
     assert_eq!(bad.said[1..4], [cannot, "the tools' queue holds no item it can read: waiting for one", EMPTY]);
     assert_eq!(bad.said.len(), 6);
@@ -635,21 +637,21 @@ fn an_empty_queue_is_said_once() {
     beside.unread = vec!["tools/no-size.json: no size".into()];
     beside.items = vec![Some(small())];
     beside.sessions = vec![ready_end()];
-    tools_loop(&mut beside);
+    ToolsLoop::run(&mut beside);
     assert_eq!(beside.said[1..3], [cannot.to_string(), format!("start: {ITEM}")]);
 }
 
 #[test]
 fn gate_sleep_and_tries() {
     let half = (GATE_WAIT, String::new());
-    assert_eq!(gate_sleep("", &now()), half);
-    assert_eq!(gate_sleep("11:31", &now()), (22 * 60, "11:32".to_string()));
-    assert_eq!(gate_sleep("Tue 11:31", &now()), (22 * 60, "11:32".to_string()));
-    assert_eq!(gate_sleep("11:59", &now()), half); // over 30 min away
-    assert_eq!(gate_sleep("Thu 11:31", &now()), half);
-    assert_eq!(gate_sleep("Xyz 11:31", &now()), half); // no day
-    assert_eq!(gate_sleep("11:05", &now()), (30, "11:10".to_string())); // past: never under one look
-    assert_eq!(gate_sleep("10:59", &date(2026, 10, 20).at(10, 58, 0, 0).to_zoned(TimeZone::system()).unwrap()), (120, "11:00".to_string()));
+    assert_eq!(GateWait::sleep("", &now()), half);
+    assert_eq!(GateWait::sleep("11:31", &now()), (22 * 60, "11:32".to_string()));
+    assert_eq!(GateWait::sleep("Tue 11:31", &now()), (22 * 60, "11:32".to_string()));
+    assert_eq!(GateWait::sleep("11:59", &now()), half); // over 30 min away
+    assert_eq!(GateWait::sleep("Thu 11:31", &now()), half);
+    assert_eq!(GateWait::sleep("Xyz 11:31", &now()), half); // no day
+    assert_eq!(GateWait::sleep("11:05", &now()), (30, "11:10".to_string())); // past: never under one look
+    assert_eq!(GateWait::sleep("10:59", &date(2026, 10, 20).at(10, 58, 0, 0).to_zoned(TimeZone::system()).unwrap()), (120, "11:00".to_string()));
 
     let mut built = Tries::default();
     assert_eq!([built.stuck("a"), built.stuck("a"), built.stuck("a")], [false, false, true]); // built twice, it comes a third time
@@ -662,7 +664,7 @@ fn gate_sleep_and_tries() {
 fn an_m_tools_item_is_reviewed_before_it_lands() {
     let mut w = kit();
     w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ready_end(), ended("READY 0 finds", "opus")];
-    assert_eq!(build_item(&mut w, &sized(ITEM, "M")), Built::Built);
+    assert_eq!(ToolsLoop::build_item(&mut w, &sized(ITEM, "M")), Built::Built);
     assert_eq!(w.sessions_ran(), ["session plan", "session build", "session review"]);
     let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap_or(usize::MAX);
     assert!(at("session review") < at(&format!("land {ITEM} {BRANCH}")), "{:?}", w.steps);
@@ -670,6 +672,6 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
     assert!(w.says("review: M, opus high, 0 finds, 0 fixed") && w.flights.contains(&"build --note reviewing".to_string()), "{:?}", w.flights);
     let mut small = kit(); // an S item has no review
     small.sessions = vec![ready_end()];
-    build_item(&mut small, &self::small());
+    ToolsLoop::build_item(&mut small, &self::small());
     assert_eq!(small.sessions_ran(), ["session build"]);
 }

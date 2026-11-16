@@ -5,7 +5,7 @@
 use super::rebase::RebaseWorld;
 use super::world::Real;
 use super::{ShipWorld, World};
-use crate::loops::prompts::shown;
+use crate::loops::prompts::On;
 use crate::program::Program;
 use crate::queue::Queue;
 use crate::session::End;
@@ -84,7 +84,7 @@ impl Clash<'_> {
 
 impl RebaseWorld for Clash<'_> {
     fn fix_name(&mut self) -> String {
-        shown(&self.w.lane.fix)
+        On::shown(&self.w.lane.fix)
     }
 
     fn fix_dir(&mut self) -> PathBuf {

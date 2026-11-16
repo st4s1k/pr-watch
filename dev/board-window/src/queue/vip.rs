@@ -2,7 +2,7 @@
 // than one this way"): any number of queue items marked to build first. `vip <lane> <item name or title start>` adds the item to
 // state/vip-<lane>.json (a list in mark order: the item's file, title, who, when) and writes one queue.log line; `unvip` takes it
 // off. The loops build the marked items first and drop the mark of one that left the queue, with `live` and `done` here
-// (loops/lane.rs). All write the file with no lock.
+// (loops/lanequeue.rs). All write the file with no lock.
 use super::found::Found;
 use super::text::no_dots;
 use super::Queue;

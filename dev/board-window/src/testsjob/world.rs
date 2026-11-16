@@ -11,8 +11,8 @@ use crate::cmds::targetsweep::TargetSweep;
 use crate::control::holds::{Holds, ALL};
 use crate::control::runners::{LoopSessions, TESTS};
 use crate::control::id_of;
-use crate::loops::cmd as loops;
-use crate::loops::lane::stamp_of;
+use crate::loops::cmd::LoopCmd;
+use crate::loops::pass::Pass;
 use crate::reader::testsjob::newest_release;
 use crate::ship::cargo::Cargo;
 use crate::ship::macwait::{Hold, MacWait, POLL};
@@ -138,7 +138,7 @@ impl BugWorld for Real {
 
 impl TestsWorld for Real {
     fn stopped(&mut self) -> bool {
-        loops::stopped(&self.ship.q.tools)
+        LoopCmd::stopped(&self.ship.q.tools)
     }
 
     /// The top Pause or the job's own, read as they are: a Stop on top never hides one
@@ -148,7 +148,7 @@ impl TestsWorld for Real {
     }
 
     fn nap(&mut self, seconds: u64) {
-        loops::nap(&self.ship.q.tools, seconds);
+        LoopCmd::nap(&self.ship.q.tools, seconds);
     }
 
     /// A read that fails is said once, whether a look or a run found it
@@ -178,7 +178,7 @@ impl TestsWorld for Real {
 
     /// This program's own file: a new build of `prw-dev` is new code
     fn code(&mut self) -> String {
-        std::env::current_exe().map_or(String::new(), |program| stamp_of(&program))
+        std::env::current_exe().map_or(String::new(), |program| Pass::stamp_of(&program))
     }
 
     /// Its pane's process ended and the job started in it afresh

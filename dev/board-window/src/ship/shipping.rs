@@ -25,7 +25,7 @@ use super::checked::Checked;
 use super::world::Real;
 use super::wrong::Wrong;
 use super::{short, ShipWorld};
-use crate::loops::prompts::shown;
+use crate::loops::prompts::On;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -93,7 +93,7 @@ impl Shipping {
     /// off. The end of the last, and whether no session is left to try (it ran on Opus, or it was the Opus retry)
     fn mended(w: &mut dyn ShipWorld, lane: &Lane, wrong: &Wrong, retry: bool, item: (&str, &str, Option<&str>)) -> (SessionEnd, bool) {
         let (sha, title, seen) = item;
-        let prompt = wrong.fix_prompt(&shown(&lane.fix), &shown(&lane.dev));
+        let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev));
         w.fix_tree(sha);
         let end = w.fix_session(&prompt, retry, sha, title, seen);
         let cut = end.limited || end.offline || end.login || end.credit;

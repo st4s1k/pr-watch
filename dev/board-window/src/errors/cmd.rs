@@ -1,11 +1,11 @@
 // `prw-dev run errors`: the errors loop until Stop (it was `node cli.mjs errors`, with untilstop.ts; control/runners.rs starts it in
 // tmux pr-watch-errors). The program failing in it is said once while it is the same, then the loop tries again in 2 min,
-// unless Stop came meanwhile (loops/cmd.rs's `until_stop`). And `prw-dev run errorwatch <verb> ...`: one call of the error watch (watch.rs), for the triage
+// unless Stop came meanwhile (loops/cmd.rs's `UntilStop`). And `prw-dev run errorwatch <verb> ...`: one call of the error watch (watch.rs), for the triage
 // session and the devboard's Errors card.
 use super::watch::errorwatch;
 use super::world::Real;
 use super::{errors_loop, ErrorsWorld, NAP};
-use crate::loops::cmd::{until_stop, Words};
+use crate::loops::cmd::UntilStop;
 use crate::Error;
 use std::path::Path;
 
@@ -15,7 +15,7 @@ pub fn loop_main(tools: &Path) -> i32 {
         w.nap(NAP);
         w.stopped()
     };
-    until_stop(|| Real::at(tools), |w| errors_loop(w), |w, line| w.say(line), rest, &Words { failed: "  the errors loop failed in prw-dev", bye: "stopped by you" })
+    UntilStop { failed: "  the errors loop failed in prw-dev", bye: "stopped by you" }.run(|| Real::at(tools), |w| errors_loop(w), |w, line| w.say(line), rest)
 }
 
 /// One call under the lock: what it printed, and what it failed with

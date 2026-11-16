@@ -6,7 +6,7 @@ use super::logs::Row;
 use super::series::Series;
 use super::{World, HOUR, WEEK};
 use crate::curve::{pause_cal, shape_of, Shape};
-use crate::loops::pass::look_again;
+use crate::loops::gatewait::GateWait;
 use crate::reader::gaterule::Gate;
 use crate::reader::gateheld::GateHeld;
 use serde_json::json;
@@ -72,7 +72,7 @@ impl Pause {
         let before = w.json(&file).and_then(|v| serde_json::from_value::<GateHeld>(v).ok());
         let since = before.filter(|b| b.week_reset == World::iso(reset)).map_or_else(|| World::iso(now), |b| b.since);
         let (secs, at) = (now / 1000, back.map(|b| b / 1000 / 60 * 60 + 60)); // a minute after the room's minute
-        let look = look_again(at, secs) * 1000;
+        let look = GateWait::look_again(at, secs) * 1000;
         w.put(&file, &json!({"since": since, "week_reset": World::iso(reset), "goes_on": back.map_or(String::new(), World::iso), "next_look": World::iso(look)}));
     }
 

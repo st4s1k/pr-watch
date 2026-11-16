@@ -6,7 +6,7 @@
 // a time (state/.gate-ask), and one the gate lets go leaves a claim (state/.gate-claims.json) that the others count until its
 // build shows: three runners woken at once never all start. A read that fails is said and the gate looks at the week alone;
 // when builds may use the whole week (gate.json's mode) there is no read. The tools loop asks in its own process (`ask_at`).
-use super::cmd::panic_line;
+use super::cmd::LoopCmd;
 use crate::Error;
 use crate::reader::gaterule::{Gate, Mode};
 use crate::ship::world::Real as Ship;
@@ -45,38 +45,6 @@ pub trait GateWorld {
     fn now(&mut self) -> Timestamp;
 }
 
-/// What a runner hands `usage --gate` before its next build, in % of the week: that build's cost (its item's figure in the
-/// board's typed read `read`; one part of an item built in parts) and what the builds running in the other runners still spend,
-/// their claims too (room::running; a runner on Antigravity adds none); and the claim it leaves when the gate lets it go. No
-/// figures when the week's unit is not known: the gate looks at the week alone
-pub fn gate_room(read: &Value, lane: &str, claims: &Value, now: Timestamp) -> (Vec<String>, Option<Claim>) {
-    let Some(unit) = crate::read::usage(read).week_unit.filter(|unit| *unit != 0.0) else { return (vec![], None) };
-    let running = crate::room::Room::running(read, Some(lane), claims, now);
-    let pct = |units: f64| format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0); // + 0.0: no builds at all sum to -0, said "0"
-    let rows = crate::read::queue(read, lane).rows;
-    let next = rows.iter().find(|i| !i.building);
-    let cost = next.and_then(|i| i.cost).unwrap_or(0.0);
-    let claim = next.map(|i| Claim { title: i.title.clone(), cost, at: now.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string() });
-    (["--cost".to_string(), pct(cost), "--running".to_string(), pct(running)].to_vec(), claim)
-}
-
-/// A JSON record in state/, empty when there is none or it cannot be read
-fn record(state: &Path, name: &str) -> Map<String, Value> {
-    let read: Option<Value> = fs::read_to_string(state.join(name)).ok().and_then(|text| serde_json::from_str(&text).ok());
-    read.and_then(|read| read.as_object().cloned()).unwrap_or_default()
-}
-
-/// The runner's claim kept when the gate let it go with an item, else taken away; `ok` back
-fn settle(state: &Path, lane: &str, ok: bool, claim: Option<Claim>) -> bool {
-    let mut claims = record(state, CLAIMS);
-    match claim.filter(|_| ok) {
-        Some(claim) => claims.insert(lane.to_string(), json!(claim)),
-        None => claims.remove(lane),
-    };
-    let _ = fs::write(state.join(CLAIMS), Value::Object(claims).to_string()); // not written: the others count no claim of it
-    ok
-}
-
 /// The ask's lock, gone when its holder ends, a panic too
 struct Turn(PathBuf);
 
@@ -86,47 +54,96 @@ impl Drop for Turn {
     }
 }
 
-/// This runner's turn to ask: the lock taken, another runner's waited for; a lock left by a runner that died is taken over.
-/// None with no state/ to lock in, or a dead lock that stays: it asks on its own
-fn turn(state: &Path, w: &mut dyn GateWorld) -> Option<Turn> {
-    let lock = state.join(LOCK);
-    loop {
-        match fs::create_dir(&lock) {
-            Ok(()) => return Some(Turn(lock)),
-            Err(why) if why.kind() != std::io::ErrorKind::AlreadyExists => return None,
-            Err(_) => {}
-        }
-        let age = fs::metadata(&lock).and_then(|at| at.modified()).ok().map(|at| at.elapsed().unwrap_or_default());
-        if !age.is_some_and(|age| age > STALE) {
-            w.sleep(LOOK);
-        } else if fs::remove_dir_all(&lock).or_else(|_| fs::remove_file(&lock)).is_err() {
-            return None; // a dead lock that cannot be taken away: on its own, never a wait for ever
+/// The usage gate's ask: its figures, its claims, its turn, its answer
+pub struct GateAsk;
+
+impl GateAsk {
+    /// What a runner hands `usage --gate` before its next build, in % of the week: that build's cost (its item's figure in the
+    /// board's typed read `read`; one part of an item built in parts) and what the builds running in the other runners still spend,
+    /// their claims too (room::running; a runner on Antigravity adds none); and the claim it leaves when the gate lets it go. No
+    /// figures when the week's unit is not known: the gate looks at the week alone
+    pub fn room(read: &Value, lane: &str, claims: &Value, now: Timestamp) -> (Vec<String>, Option<Claim>) {
+        let Some(unit) = crate::read::usage(read).week_unit.filter(|unit| *unit != 0.0) else { return (vec![], None) };
+        let running = crate::room::Room::running(read, Some(lane), claims, now);
+        let pct = |units: f64| format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0); // + 0.0: no builds at all sum to -0, said "0"
+        let rows = crate::read::queue(read, lane).rows;
+        let next = rows.iter().find(|i| !i.building);
+        let cost = next.and_then(|i| i.cost).unwrap_or(0.0);
+        let claim = next.map(|i| Claim { title: i.title.clone(), cost, at: now.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string() });
+        (["--cost".to_string(), pct(cost), "--running".to_string(), pct(running)].to_vec(), claim)
+    }
+
+    /// A JSON record in state/, empty when there is none or it cannot be read
+    fn record(state: &Path, name: &str) -> Map<String, Value> {
+        let read: Option<Value> = fs::read_to_string(state.join(name)).ok().and_then(|text| serde_json::from_str(&text).ok());
+        read.and_then(|read| read.as_object().cloned()).unwrap_or_default()
+    }
+
+    /// The runner's claim kept when the gate let it go with an item, else taken away; `ok` back
+    fn settle(state: &Path, lane: &str, ok: bool, claim: Option<Claim>) -> bool {
+        let mut claims = Self::record(state, CLAIMS);
+        match claim.filter(|_| ok) {
+            Some(claim) => claims.insert(lane.to_string(), json!(claim)),
+            None => claims.remove(lane),
+        };
+        let _ = fs::write(state.join(CLAIMS), Value::Object(claims).to_string()); // not written: the others count no claim of it
+        ok
+    }
+
+    /// This runner's turn to ask: the lock taken, another runner's waited for; a lock left by a runner that died is taken over.
+    /// None with no state/ to lock in, or a dead lock that stays: it asks on its own
+    fn turn(state: &Path, w: &mut dyn GateWorld) -> Option<Turn> {
+        let lock = state.join(LOCK);
+        loop {
+            match fs::create_dir(&lock) {
+                Ok(()) => return Some(Turn(lock)),
+                Err(why) if why.kind() != std::io::ErrorKind::AlreadyExists => return None,
+                Err(_) => {}
+            }
+            let age = fs::metadata(&lock).and_then(|at| at.modified()).ok().map(|at| at.elapsed().unwrap_or_default());
+            if !age.is_some_and(|age| age > STALE) {
+                w.sleep(LOOK);
+            } else if fs::remove_dir_all(&lock).or_else(|_| fs::remove_file(&lock)).is_err() {
+                return None; // a dead lock that cannot be taken away: on its own, never a wait for ever
+            }
         }
     }
-}
 
-/// The usage gate's answer for the runner of `lane` (its state name), in the state folder `state`: true, there is room
-pub fn ask(state: &Path, lane: &str, w: &mut dyn GateWorld) -> bool {
-    if Gate::read(Some(&Value::Object(record(state, "gate.json")))).mode == Mode::Whole {
-        let _ = fs::remove_file(state.join("gate-held.json")); // builds never wait: what the usage tool does for this mode
-        return settle(state, lane, true, None);
-    }
-    let _turn = turn(state, w);
-    let (figures, claim) = match w.board() {
-        Ok(board) => gate_room(&board, lane, &Value::Object(record(state, CLAIMS)), w.now()),
-        Err(why) => {
-            w.say(&format!("the usage gate could not read the dev board ({why}): it looks at the week alone this time"));
-            (vec![], None)
+    /// The usage gate's answer for the runner of `lane` (its state name), in the state folder `state`: true, there is room
+    pub fn ask(state: &Path, lane: &str, w: &mut dyn GateWorld) -> bool {
+        if Gate::read(Some(&Value::Object(Self::record(state, "gate.json")))).mode == Mode::Whole {
+            let _ = fs::remove_file(state.join("gate-held.json")); // builds never wait: what the usage tool does for this mode
+            return Self::settle(state, lane, true, None);
         }
-    };
-    let ok = w.usage(&figures);
-    settle(state, lane, ok, claim)
-}
+        let _turn = Self::turn(state, w);
+        let (figures, claim) = match w.board() {
+            Ok(board) => Self::room(&board, lane, &Value::Object(Self::record(state, CLAIMS)), w.now()),
+            Err(why) => {
+                w.say(&format!("the usage gate could not read the dev board ({why}): it looks at the week alone this time"));
+                (vec![], None)
+            }
+        };
+        let ok = w.usage(&figures);
+        Self::settle(state, lane, ok, claim)
+    }
 
-/// A wait's words in queue.log as they are, with no time and no tag: the board and the loop read the room time there
-fn log_wait(tools: &Path, why: &str) {
-    if let Ok(mut log) = fs::OpenOptions::new().append(true).create(true).open(tools.join("state/queue.log")) {
-        let _ = writeln!(log, "{why}");
+    /// A wait's words in queue.log as they are, with no time and no tag: the board and the loop read the room time there
+    fn log_wait(tools: &Path, why: &str) {
+        if let Ok(mut log) = fs::OpenOptions::new().append(true).create(true).open(tools.join("state/queue.log")) {
+            let _ = writeln!(log, "{why}");
+        }
+    }
+
+    /// The ask of the runner of `lane` in the tools folder `tools`, for real; `say`: the runner's line in queue.log
+    pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
+        Self::ask(&tools.join("state"), lane, &mut Real { tools, say })
+    }
+
+    /// `prw-dev run gate-ask`: the ask of LANE's runner. Exit 0 there is room, 1 it waits (state/queue.log says why)
+    pub fn main(tools: &Path) -> i32 {
+        let lane = std::env::var("LANE").unwrap_or_default();
+        let mut ship = Ship::at(tools, "");
+        if Self::ask_at(tools, crate::ship::lane::Lane::state_of(&lane), &mut |line| ship.say(line)) { 0 } else { 1 }
     }
 }
 
@@ -147,7 +164,7 @@ impl GateWorld for Real<'_> {
 
     /// Read in this process: a read that fails in the program is the why
     fn board(&mut self) -> Result<Value, Error> {
-        catch_unwind(AssertUnwindSafe(|| crate::progress::read(self.tools))).map_err(|panic| Error::Failed(panic_line(panic.as_ref())))
+        catch_unwind(AssertUnwindSafe(|| crate::progress::read(self.tools))).map_err(|panic| Error::Failed(LoopCmd::panic_line(panic.as_ref())))
     }
 
     /// `usage --gate <figures>`, in this process. A usage tool that fails in the program: no build starts, said
@@ -156,11 +173,11 @@ impl GateWorld for Real<'_> {
         match catch_unwind(AssertUnwindSafe(|| crate::cmds::usage::World::run(self.tools, &args))) {
             Ok(Ok(_)) => true,
             Ok(Err(why)) => {
-                log_wait(self.tools, &why.to_string());
+                GateAsk::log_wait(self.tools, &why.to_string());
                 false
             }
             Err(panic) => {
-                self.say(&format!("the usage gate could not be asked ({}): no build starts", panic_line(panic.as_ref())));
+                self.say(&format!("the usage gate could not be asked ({}): no build starts", LoopCmd::panic_line(panic.as_ref())));
                 false
             }
         }
@@ -171,35 +188,6 @@ impl GateWorld for Real<'_> {
     }
 }
 
-/// The ask of the runner of `lane` in the tools folder `tools`, for real; `say`: the runner's line in queue.log
-pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
-    ask(&tools.join("state"), lane, &mut Real { tools, say })
-}
-
-/// `prw-dev run gate-ask`: the ask of LANE's runner. Exit 0 there is room, 1 it waits (state/queue.log says why)
-pub fn main(tools: &Path) -> i32 {
-    let lane = std::env::var("LANE").unwrap_or_default();
-    let mut ship = Ship::at(tools, "");
-    if ask_at(tools, crate::ship::lane::Lane::state_of(&lane), &mut |line| ship.say(line)) { 0 } else { 1 }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::log_wait;
-    use crate::loops::lane::room_after;
-    use std::fs;
-
-    #[test]
-    fn a_waits_words_reach_queue_log_as_the_loop_reads_them() {
-        let tools = std::env::temp_dir().join(format!("prw-gate-wait-{}", std::process::id()));
-        fs::create_dir_all(tools.join("state")).unwrap();
-        let before = "2026-11-12 02:10 [bugs] started\n";
-        fs::write(tools.join("state/queue.log"), before).unwrap();
-        let why = "Build waits for room: the week is 91% used. Room about 11:31";
-        log_wait(&tools, why);
-        let log = fs::read(tools.join("state/queue.log")).unwrap();
-        assert_eq!(String::from_utf8_lossy(&log), format!("{before}{why}\n"));
-        assert_eq!(room_after(&log, before.len() as u64), "11:31");
-        fs::remove_dir_all(&tools).unwrap();
-    }
-}
+#[path = "tests/gate.rs"]
+mod tests;

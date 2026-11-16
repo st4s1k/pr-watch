@@ -1,7 +1,7 @@
 // The World of ship-docs, read and written for real: the build folder's files, what the build adds (diff.rs, git in that
 // folder), its side-by-side pictures' words (pictures/realwords.rs by the Swift tools) and the installed prw's writing
 // check, run in the caller's folder. It was runner/ts/shipdocsworld.mjs.
-use super::diff::{self, Added};
+use super::diff::{Added, Diff};
 use super::{Ran, World};
 use crate::error::IoAt;
 use crate::pictures::neutral::{self, Pair};
@@ -15,12 +15,7 @@ use std::process::Command;
 
 const PNG: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/// Whether the file starts as a PNG does; not one the build deleted
-fn is_png(path: &Path) -> bool {
-    let mut head = [0u8; 8];
-    std::fs::File::open(path).is_ok_and(|mut file| file.read_exact(&mut head).is_ok() && head == PNG)
-}
-
+/// The ship-docs World on a real build folder
 pub struct Real {
     tools: PathBuf,
     wt: PathBuf,
@@ -31,6 +26,12 @@ impl Real {
     /// The build folder `wt`, for the tools folder `tools`
     pub fn at(tools: &Path, wt: &str) -> Real {
         Real { tools: tools.to_path_buf(), wt: PathBuf::from(wt), pairs: None }
+    }
+
+    /// Whether the file starts as a PNG does; not one the build deleted
+    fn is_png(path: &Path) -> bool {
+        let mut head = [0u8; 8];
+        std::fs::File::open(path).is_ok_and(|mut file| file.read_exact(&mut head).is_ok() && head == PNG)
     }
 }
 
@@ -61,11 +62,11 @@ impl World for Real {
     }
 
     fn added(&mut self, paths: &[&str]) -> Vec<Added> {
-        diff::added(&self.wt, paths)
+        Diff::added(&self.wt, paths)
     }
 
     fn pictures(&mut self) -> Vec<String> {
-        diff::changed(&self.wt).into_iter().filter(|name| diff::is_look(name) && is_png(&self.wt.join(name))).collect() // sorted: a set
+        Diff::changed(&self.wt).into_iter().filter(|name| Diff::is_look(name) && Real::is_png(&self.wt.join(name))).collect() // sorted: a set
     }
 
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {

@@ -13,6 +13,15 @@ mod machine;
 mod macos;
 pub mod mirror;
 
+use agent::LaunchAgent;
+use board::BoardTools;
+use ci::CiRunners;
+use folders::Folders;
+use hooks::SessionHooks;
+use machine::Machine;
+use macos::FirstStart;
+use mirror::Mirror;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -52,90 +61,90 @@ impl Setup {
     pub fn need(&mut self, command: impl Into<String>) {
         self.missing.push(command.into());
     }
-}
 
-/// The program's success, its output thrown away
-pub fn quiet(cmd: &mut Command) -> bool {
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
-}
-
-/// What a program prints on success (trimmed), its errors thrown away
-pub fn output(cmd: &mut Command) -> Option<String> {
-    let out = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
-    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
-/// git in the clone
-pub fn git(repo: &Path, args: &[&str]) -> Option<String> {
-    output(Command::new("git").arg("-C").arg(repo).args(args))
-}
-
-/// gh against one host
-pub fn gh(host: &str, args: &[&str]) -> Option<String> {
-    output(Command::new("gh").env("GH_HOST", host).args(args))
-}
-
-/// A program file that runs
-pub fn executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-}
-
-/// This Mac's home folder
-pub fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
-}
-
-fn usage() {
-    println!("prw-dev run setup [part]...  this Mac ready to develop pr-watch from this clone: every part below, or only those named");
-    for (name, words) in PARTS {
-        println!("{name:<8} {words}");
+    /// The program's success, its output thrown away
+    pub fn quiet(cmd: &mut Command) -> bool {
+        cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
     }
-}
 
-/// `prw-dev run setup [part]...`: the parts in order, as they run; exit 0 ready, 1 something still needed, 2 a wrong call
-pub fn main(tools: &Path, parts: &[String]) -> i32 {
-    let Ok(t) = std::fs::canonicalize(tools) else {
-        eprintln!("setup: no tools folder {}", tools.display());
-        return 1;
-    };
-    let repo = t.parent().map(Path::to_path_buf).unwrap_or_default();
-    if !repo.join(".git").is_dir() {
-        println!("setup: {} is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree", repo.display());
-        return 2;
+    /// What a program prints on success (trimmed), its errors thrown away
+    pub fn output(cmd: &mut Command) -> Option<String> {
+        let out = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
-    if parts.iter().any(|p| !PARTS.iter().any(|(name, _)| name == p)) {
-        usage();
-        return 2;
+
+    /// git in the clone
+    pub fn git(repo: &Path, args: &[&str]) -> Option<String> {
+        Self::output(Command::new("git").arg("-C").arg(repo).args(args))
     }
-    let work = std::env::var_os("PR_WATCH_WORK").filter(|w| !w.is_empty()).map(PathBuf::from).unwrap_or_else(|| repo.parent().unwrap_or(&repo).join("pr-watch-work"));
-    let ran_before = t.join("state/queue.log").exists(); // before the work folders: ensuring dev/queue may write to it
-    let mut s = Setup { t, repo, work, ran_before, missing: Vec::new() };
-    let picked: Vec<&str> = if parts.is_empty() { PARTS.iter().map(|(name, _)| *name).collect() } else { parts.iter().map(String::as_str).collect() };
-    for part in picked {
-        match part {
-            "work" => folders::work(&mut s),
-            "state" => folders::state(&mut s),
-            "agent" => agent::agent(&mut s),
-            "board" => board::board(&mut s),
-            "hooks" => hooks::hooks(&mut s),
-            "memory" => folders::memory(&mut s),
-            "githooks" => board::githooks(&mut s),
-            "rust" => machine::rust(&mut s),
-            "mirror" => mirror::part(&mut s),
-            "sonar" => machine::sonar(&mut s),
-            "ci" => ci::ci(&mut s),
-            "macos" => macos::macos(&mut s),
-            _ => machine::check(&mut s),
+
+    /// gh against one host
+    pub fn gh(host: &str, args: &[&str]) -> Option<String> {
+        Self::output(Command::new("gh").env("GH_HOST", host).args(args))
+    }
+
+    /// A program file that runs
+    pub fn executable(path: &Path) -> bool {
+        use std::os::unix::fs::PermissionsExt;
+        path.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    }
+
+    /// This Mac's home folder
+    pub fn home() -> PathBuf {
+        std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+    }
+
+    fn usage() {
+        println!("prw-dev run setup [part]...  this Mac ready to develop pr-watch from this clone: every part below, or only those named");
+        for (name, words) in PARTS {
+            println!("{name:<8} {words}");
         }
     }
-    if s.missing.is_empty() {
-        println!("Ready: open Claude Code in {}.", s.repo.display());
-        return 0;
+
+    /// `prw-dev run setup [part]...`: the parts in order, as they run; exit 0 ready, 1 something still needed, 2 a wrong call
+    pub fn main(tools: &Path, parts: &[String]) -> i32 {
+        let Ok(t) = std::fs::canonicalize(tools) else {
+            eprintln!("setup: no tools folder {}", tools.display());
+            return 1;
+        };
+        let repo = t.parent().map(Path::to_path_buf).unwrap_or_default();
+        if !repo.join(".git").is_dir() {
+            println!("setup: {} is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree", repo.display());
+            return 2;
+        }
+        if parts.iter().any(|p| !PARTS.iter().any(|(name, _)| name == p)) {
+            Self::usage();
+            return 2;
+        }
+        let work = std::env::var_os("PR_WATCH_WORK").filter(|w| !w.is_empty()).map(PathBuf::from).unwrap_or_else(|| repo.parent().unwrap_or(&repo).join("pr-watch-work"));
+        let ran_before = t.join("state/queue.log").exists(); // before the work folders: ensuring dev/queue may write to it
+        let mut s = Setup { t, repo, work, ran_before, missing: Vec::new() };
+        let picked: Vec<&str> = if parts.is_empty() { PARTS.iter().map(|(name, _)| *name).collect() } else { parts.iter().map(String::as_str).collect() };
+        for part in picked {
+            match part {
+                "work" => Folders::work(&mut s),
+                "state" => Folders::state(&mut s),
+                "agent" => LaunchAgent::ensure(&mut s),
+                "board" => BoardTools::board(&mut s),
+                "hooks" => SessionHooks::ensure(&mut s),
+                "memory" => Folders::memory(&mut s),
+                "githooks" => BoardTools::githooks(&mut s),
+                "rust" => Machine::rust(&mut s),
+                "mirror" => Mirror::part(&mut s),
+                "sonar" => Machine::sonar(&mut s),
+                "ci" => CiRunners::ensure(&mut s),
+                "macos" => FirstStart::ensure(&mut s),
+                _ => Machine::check(&mut s),
+            }
+        }
+        if s.missing.is_empty() {
+            println!("Ready: open Claude Code in {}.", s.repo.display());
+            return 0;
+        }
+        println!("Still needed on this Mac, one command each:");
+        for command in &s.missing {
+            println!("  {command}");
+        }
+        1
     }
-    println!("Still needed on this Mac, one command each:");
-    for command in &s.missing {
-        println!("  {command}");
-    }
-    1
 }

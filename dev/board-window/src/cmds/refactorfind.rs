@@ -4,7 +4,7 @@
 // saved, lines cut); a measure with no number queues no item. An item changes no behaviour: the tests pass unchanged. The
 // watchdog starts it once a day in a session of its own. The twin of runner/ts/finder.ts and finderworld.mjs. The real clippy
 // pass is not tested (no test runs cargo): tests/refactorfind.rs tests the pass on a made-up world.
-use super::{devsetup, limited, queueadd};
+use super::{limited, queueadd};
 use crate::queue::pair::pairs_in;
 use crate::queue::text::slug_of;
 use crate::ship::world::Real as Ship;
@@ -117,7 +117,7 @@ struct Real {
 impl Real {
     /// The worst lints: clippy's pedantic pass over the clone's workspace
     fn lints(&self) -> Vec<Measure> {
-        let mut clippy = Command::new(devsetup::home().join(".cargo/bin/cargo"));
+        let mut clippy = Command::new(crate::ship::cargo::home().join("bin/cargo"));
         clippy.args(["clippy", "--workspace", "--message-format=json", "--", "-W", "clippy::pedantic"]).current_dir(&self.w.q.repo).stdin(Stdio::null());
         lints_of(&limited::run(&mut clippy, CLIPPY_LIMIT, &|| false, &mut |child| drop(child.kill())).log)
     }

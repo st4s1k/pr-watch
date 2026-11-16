@@ -12,7 +12,8 @@ use super::shipbeside::{self, How};
 use super::starts;
 use super::tools::Pick;
 use crate::cmds::lanemark::LaneMark;
-use crate::cmds::{files, groom, queuedir, targetsweep};
+use crate::cmds::targetsweep::TargetSweep;
+use crate::cmds::{files, groom, queuedir};
 use crate::control::builder::{builders_of, BUILD_LANES};
 use crate::control::stopworld::keep_work;
 use crate::queue::git::Ran;
@@ -277,7 +278,7 @@ impl BuildWorld for Real {
     }
 
     fn sweep(&mut self, verb: &str) {
-        let swept = targetsweep::run(&self.ship.q.tools, &[verb.to_string(), self.dev()]).map_err(|why| format!("target-sweep: {why}"));
+        let swept = TargetSweep::run(&self.ship.q.tools, &[verb.to_string(), self.dev()]).map_err(|why| format!("target-sweep: {why}"));
         self.refused(swept);
     }
 

@@ -38,46 +38,51 @@ per sentence, at most 25 words. Write commands, settings, files and versions exa
 
 ";
 
-/// What ship-docs says when the build adds the hand under dashboard/ (`added`: the lines it adds there), else none
-pub fn hand_refusal(mut added: Vec<Added>) -> Option<String> {
-    added.sort(); // by file, then number, then text
-    let lines: Vec<String> = added
-        .iter()
-        .filter(|(name, _, text)| !name.starts_with(VENDOR) && HAND.is_match(text))
-        .map(|(name, number, text)| format!("{name}:{number}: {}", text.trim()))
-        .collect();
-    (!lines.is_empty()).then(|| format!("{HAND_RULES}{}", lines.join("\n  ")))
-}
+/// What ship-docs refuses, as one type
+pub struct Refusal;
 
-/// What ship-docs says when a picture of the build shows a real word, or cannot be read; else none. `shows`: the real words a
-/// picture shows, an error when it cannot read them; `tools`: the tools root
-pub fn name_refusal(pictures: &[String], shows: &mut dyn FnMut(&str) -> Result<Vec<Shown>, Error>, tools: &str) -> Option<String> {
-    let mut told = Vec::new();
-    let mut shown_any = false;
-    for name in pictures {
-        match shows(name) {
-            Err(why) => told.push(format!("ship-docs: the words of {name} could not be read, so real names cannot be ruled out: {why}")),
-            Ok(shown) if shown.is_empty() => {}
-            Ok(shown) => {
-                told.push(format!("ship-docs: {}", said(&shown, name)));
-                shown_any = true;
+impl Refusal {
+    /// What ship-docs says when the build adds the hand under dashboard/ (`added`: the lines it adds there), else none
+    pub fn hand(mut added: Vec<Added>) -> Option<String> {
+        added.sort(); // by file, then number, then text
+        let lines: Vec<String> = added
+            .iter()
+            .filter(|(name, _, text)| !name.starts_with(VENDOR) && HAND.is_match(text))
+            .map(|(name, number, text)| format!("{name}:{number}: {}", text.trim()))
+            .collect();
+        (!lines.is_empty()).then(|| format!("{HAND_RULES}{}", lines.join("\n  ")))
+    }
+
+    /// What ship-docs says when a picture of the build shows a real word, or cannot be read; else none. `shows`: the real words a
+    /// picture shows, an error when it cannot read them; `tools`: the tools root
+    pub fn name(pictures: &[String], shows: &mut dyn FnMut(&str) -> Result<Vec<Shown>, Error>, tools: &str) -> Option<String> {
+        let mut told = Vec::new();
+        let mut shown_any = false;
+        for name in pictures {
+            match shows(name) {
+                Err(why) => told.push(format!("ship-docs: the words of {name} could not be read, so real names cannot be ruled out: {why}")),
+                Ok(shown) if shown.is_empty() => {}
+                Ok(shown) => {
+                    told.push(format!("ship-docs: {}", said(&shown, name)));
+                    shown_any = true;
+                }
             }
         }
+        if shown_any {
+            told.push(AGAIN.replace("{PROGRAM}", PROGRAM).replace("{TOOLS}", tools));
+        }
+        (!told.is_empty()).then(|| told.join("\n\n"))
     }
-    if shown_any {
-        told.push(AGAIN.replace("{PROGRAM}", PROGRAM).replace("{TOOLS}", tools));
-    }
-    (!told.is_empty()).then(|| told.join("\n\n"))
-}
 
-/// What ship-docs says when the section breaks the writing check, or none when it passes. `ran`: how the check ran on the
-/// section, none when prw is not found. Exit 1 is long sentences (prw may also write a line to stderr)
-pub fn writing_refusal(ran: Option<&Ran>) -> Option<String> {
-    let Some(ran) = ran else { return Some(format!("{WRITING_RULES}{CHECK} did not run: prw is not found, so the section cannot be checked.")) };
-    let (told, said) = match ran.status {
-        0 => return None,
-        1 => ("Split these sentences:".to_string(), ran.out.clone()),
-        status => (format!("{CHECK} failed (exit {status}):"), format!("{}{}", ran.out, ran.err)),
-    };
-    Some(format!("{WRITING_RULES}{told}\n  {}", split_lines(said.trim()).join("\n  ")))
+    /// What ship-docs says when the section breaks the writing check, or none when it passes. `ran`: how the check ran on the
+    /// section, none when prw is not found. Exit 1 is long sentences (prw may also write a line to stderr)
+    pub fn writing(ran: Option<&Ran>) -> Option<String> {
+        let Some(ran) = ran else { return Some(format!("{WRITING_RULES}{CHECK} did not run: prw is not found, so the section cannot be checked.")) };
+        let (told, said) = match ran.status {
+            0 => return None,
+            1 => ("Split these sentences:".to_string(), ran.out.clone()),
+            status => (format!("{CHECK} failed (exit {status}):"), format!("{}{}", ran.out, ran.err)),
+        };
+        Some(format!("{WRITING_RULES}{told}\n  {}", split_lines(said.trim()).join("\n  ")))
+    }
 }

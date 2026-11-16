@@ -5,10 +5,10 @@
 // stand-in for prw. Ported from runner/ts/tests/shipdocs.test.mjs and shipdocsworld.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
-use prw_dev::cmds::shipdocs::checks::hand_refusal;
-use prw_dev::cmds::shipdocs::diff::{added, Added};
+use prw_dev::cmds::shipdocs::checks::Refusal;
+use prw_dev::cmds::shipdocs::diff::{Added, Diff};
 use prw_dev::cmds::shipdocs::world::Real;
-use prw_dev::cmds::shipdocs::{ship_docs, Ran, World};
+use prw_dev::cmds::shipdocs::{Ran, ShipDocs, World};
 use prw_dev::pictures::realwords::Shown;
 use prw_dev::Error;
 use queueworld::git;
@@ -83,9 +83,9 @@ impl Made {
         match section {
             Some(text) => {
                 self.files.insert(FILE.into(), text.into());
-                ship_docs(self, &folder, &["--changelog".to_string(), FILE.to_string()]).map_err(|e| e.to_string())
+                ShipDocs::run(self, &folder, &["--changelog".to_string(), FILE.to_string()]).map_err(|e| e.to_string())
             }
-            None => ship_docs(self, &folder, &[]).map_err(|e| e.to_string()),
+            None => ShipDocs::run(self, &folder, &[]).map_err(|e| e.to_string()),
         }
     }
 }
@@ -292,7 +292,7 @@ fn real_git_the_lines_a_build_adds() {
     put(&wt, "dashboard/fonts/face.woff2", b"wOF2\0cursor: pointer\0"); // a font is no text
     put(&wt, "dashboard/vendor/xterm.css", ".xterm .link { cursor: pointer; }\n");
     put(&wt, "mockups/rows/extra.css", ".row { cursor: pointer; }\n");
-    let said = hand_refusal(added(&wt, &["dashboard/"])).unwrap();
+    let said = Refusal::hand(Diff::added(&wt, &["dashboard/"])).unwrap();
     let lines = [
         "dashboard/index.html:2: .tile { CURSOR : Pointer; }",
         "dashboard/ui/my rows [2]/rows.css:2: .b { cursor: pointer; }",
@@ -308,13 +308,13 @@ fn real_git_the_lines_a_build_adds() {
     put(&wt, "dashboard/ui/rows/rows.css", format!("{ROWS}button {{ cursor: pointer; }}\n"));
     put(&wt, "dashboard/ui/copy/rows.css", format!("{ROWS}a {{ cursor: pointer; }}\n"));
     git(&wt, &["add", "-A"]);
-    let mut found: Vec<String> = added(&wt, &["dashboard/"]).iter().map(|(name, n, _)| format!("{name}:{n}")).collect();
+    let mut found: Vec<String> = Diff::added(&wt, &["dashboard/"]).iter().map(|(name, n, _)| format!("{name}:{n}")).collect();
     found.sort();
     assert_eq!(found, ["dashboard/ui/copy/rows.css:1", "dashboard/ui/copy/rows.css:2", "dashboard/ui/copy/rows.css:3", "dashboard/ui/rows/rows.css:3"]);
 
     let clean = built("clean", "dev"); // a build that adds no hand has no refusal
     put(&clean, "dashboard/ui/rows/rows.css", format!("{ROWS}.row .grip {{ cursor: grab; }}\n"));
-    assert_eq!(hand_refusal(added(&clean, &["dashboard/"])), None);
+    assert_eq!(Refusal::hand(Diff::added(&clean, &["dashboard/"])), None);
 }
 
 #[test]

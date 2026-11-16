@@ -485,10 +485,10 @@ mod pushes {
         #[test]
         fn tell_again_sends_the_open_work_to_the_session_once_more() {
             let w = World::new(FIXING);
-            common::auto_on(&w.s, "orders#167");
             let remote = remote(&w.s);
             github(&w, &remote, true);
             at(&w, T0, &["check", "--once"]);
+            common::auto_on(&w.s, "orders#167");
             let folder = w.folder("fix");
             let flags = [
                 "--repo",
@@ -592,13 +592,7 @@ mod pushes {
                 !heard.contains("f1"),
                 "the ticket's plan session was told the finding: {heard:?}"
             );
-            assert!(
-                w.session(FIX).is_none(),
-                "nobody fixes it before 10 minutes"
-            );
-
-            // after its 10 minutes the PR's own fix session starts, and it is the one that hears the finding
-            at(&w, T10, &["check", "--once"]);
+            // the PR's own fix session starts at that check, and it is the one that hears the finding
             assert!(
                 wait(|| w.session(FIX).is_some()),
                 "the fix session started for the finding"
@@ -649,7 +643,7 @@ mod pushes {
             assert_eq!(w.start("conflict", "conflict", &flags)["result"], "started");
             assert!(w.session(CONFLICT).is_some(), "{:?}", w.sessions());
 
-            // past the 10 minutes too: the conflict session hears nothing, and no fix session starts beside it
+            // later: the conflict session hears nothing, and no fix session starts beside it
             at(&w, T10, &["check", "--once"]);
             std::thread::sleep(Duration::from_secs(2));
             let heard = log_of(&w, "conflict");

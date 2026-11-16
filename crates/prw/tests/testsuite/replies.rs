@@ -903,6 +903,9 @@ mod post_not_changed {
         assert_eq!(posts(&w), 1, "{:?}", w.s.gh_calls());
         // GitHub has the reply now: the thread is answered, nothing is open, the PR leaves Fixing
         github(&w, &remote, threads(Some("me")));
+        // The fix session that started at the first check has said its piece and waits
+        let idle = prw(&w, T9, &["event", "ORD-5-orders-167-fix", "idle"]);
+        assert_eq!(idle.code, 0, "{}", idle.err);
         check(&w, T9);
         assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
         check(&w, T9);
@@ -1353,7 +1356,7 @@ mod teammates_closed {
         server.stop();
     }
 
-    /// With Auto-fix on, the checks after the 10 minutes a PR in Fixing waits: nothing is open any more, so it leaves Fixing.
+    /// With Auto-fix on, the checks of a PR in Fixing: nothing is open any more, so it leaves Fixing.
     fn settle_in_fixing(w: &World) {
         common::auto_on(&w.s, "orders#167");
         for now in [T0, T9, T10] {

@@ -8907,6 +8907,7 @@ pub(crate) mod claimed_ticket {
         common::auto_on(&w.s, "orders#167");
         let remote = remote(&w.s);
         github(&w, &remote, json!({}));
+        let session = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
         let run = prw(&w, T0, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let job = kept(&w.s, "orders#167")["job"]
@@ -8927,12 +8928,11 @@ pub(crate) mod claimed_ticket {
             "finding",
         ];
         assert_eq!(prw(&w, T0, &item).code, 0);
-        let session = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
-        prw(&w, T10, &["check", "--once"]);
+        prw(&w, T0, &["check", "--once"]);
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         assert!(actions(&w.s).contains("left alone: ORD-5 is held by your session"));
         std::fs::remove_file(session).unwrap();
-        prw(&w, T10, &["check", "--once"]);
+        prw(&w, T0, &["check", "--once"]);
         assert!(w.session(FIX).is_some(), "it starts again");
     }
 

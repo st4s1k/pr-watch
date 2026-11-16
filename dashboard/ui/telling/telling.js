@@ -93,7 +93,7 @@ const tellingUi = (() => {
   const note = pr => {                                  // how a session claims the PR, while nobody has
     const t = (pr.thread || {}).tell;
     return t && t.state === "none" && t.waits ? `<span class="waitnote">A session claims a PR with one command: <code>pr-watch-ctl.sh claim ${
-      esc(pr.repo)} ${pr.number}</code>. With Auto-fix on and no claim in 10 min, PR Watch starts one.</span>` : "";
+      esc(pr.repo)} ${pr.number}</code>.</span>` : "";
   };
   const send = (pr, what, one, ids = []) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session,
     name: one.name, ids});

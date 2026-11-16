@@ -334,10 +334,6 @@ impl<'a> MineSteps<'a> {
                 }
             };
         }
-        if truthy(&tell["startsAt"]) {
-            let starts = self.when(&tell["startsAt"]);
-            return fix(State::Waits, format!("fix session starts at {starts}"));
-        }
         fix(State::You, "yours".to_string())
     }
 

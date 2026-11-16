@@ -20,7 +20,7 @@ use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
 use crate::control::{builder::LaneBuilder, holds::{Holds, ALL}, id_of, start::STOPPED};
-use crate::progress::lines::hm;
+use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
 use crate::reader::settings::JOBS;
@@ -231,7 +231,7 @@ impl World for Real {
     }
 
     fn clock(&mut self) -> String {
-        hm(Timestamp::now())
+        Lines::hm(Timestamp::now())
     }
 
     /// One `claude -p "Say ok"` on the cheapest model (haiku, low effort, no tools)

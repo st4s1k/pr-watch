@@ -55,7 +55,7 @@ fn given(v: &Value) -> bool {
 
 /// The step's time, this Mac's: "18:31"; "" when the entry has none
 fn clock(entry: &Value) -> String {
-    entry["timestamp"].as_str().and_then(|t| t.parse::<jiff::Timestamp>().ok()).map_or(String::new(), crate::progress::lines::hm)
+    entry["timestamp"].as_str().and_then(|t| t.parse::<jiff::Timestamp>().ok()).map_or(String::new(), crate::progress::lines::Lines::hm)
 }
 
 /// A tool's word: its own, else its name, small, its first 7 letters

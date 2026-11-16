@@ -21,8 +21,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **One reader** (`board-window/src/reader/`, Rust): it reads the runners' files and processes and gives every number the
   board shows, typed. The window reads with it in its own process, no node (`live.rs`); `/progress` is the same read as lines,
   `prw-dev progress <tools> [flags]` (`src/progress/`, run by `prw-dev run progress`);
-  with `--json` it prints the names the runner's health check and error watch read (`progress/json.rs`; both take
-  them in their own process, `progress::data`); the usage gate takes the typed read itself (`progress::read`). The window computes Sessions (yours, the others on this Mac, Clean up), the Log, each runner's
+  with `--json` it prints the names the runner's health check and error watch read (`Progress::json` in `progress/mod.rs`; both take
+  them in their own process, `Progress::data`); the usage gate takes the typed read itself (`Progress::read`). The window computes Sessions (yours, the others on this Mac, Clean up), the Log, each runner's
   state, every lane's Queue and In flight (the Tools lane's too), the tests job and a release's suite log, and all of
   `usage.chart` itself (the gate's room, where builds stop, the builds' line, each day, the week from now (`zig`) and the picked mode's limits: pause, go on, quiet hours, free time, ring (`limits.rs`); `board-window/src/chart.rs`).
 - **Every button runs a `prw-dev run` command and never edits a file.** The list is below ("The window").

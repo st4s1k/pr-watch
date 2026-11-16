@@ -3,7 +3,7 @@
 // starts. Said in queue.log once per wait: "holds: API-4817 waits for the Mac since 13:17", then "goes on: no ticket waits". A
 // read that fails counts as no wait, its reason said once.
 use super::World;
-use crate::progress::lines::hm;
+use crate::progress::lines::Lines;
 use crate::Error;
 use serde_json::Value;
 
@@ -55,7 +55,7 @@ impl MacWait {
     pub fn hold_line(waits: &[MacWait], prefix: &str) -> String {
         let oldest = waits.iter().filter_map(|m| m.since).min_by(f64::total_cmp);
         let since = oldest.and_then(|t| jiff::Timestamp::from_millisecond((t * 1000.0) as i64).ok());
-        format!("{prefix}holds: {}{}", Self::who_waits(waits), since.map(|at| format!(" since {}", hm(at))).unwrap_or_default())
+        format!("{prefix}holds: {}{}", Self::who_waits(waits), since.map(|at| format!(" since {}", Lines::hm(at))).unwrap_or_default())
     }
 
     /// The sessions that wait now: none when none does, or when the read failed (its reason said once)

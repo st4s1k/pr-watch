@@ -9,7 +9,7 @@ use super::item::Item;
 use super::state::Step;
 use super::JobWorld;
 use crate::loops::batch::BatchItem;
-use crate::progress::jobwords::short_test;
+use crate::progress::jobwords::JobWords;
 use crate::ship::cargo::Cargo;
 use crate::ship::short;
 use regex::Regex;
@@ -96,7 +96,7 @@ impl Failed {
 
     /// The flaky item of that test, which failed in the run of `sha` at `at` and passed in the rerun; `before`: its `flaky_days`
     pub fn flaky_item(&self, sha: &str, at: &str, before: &[String]) -> Item {
-        let name = short_test(&self.test); // the test's last part
+        let name = JobWords::short_test(&self.test); // the test's last part
         let title = format!("{name} passes every time.");
         let again = if before.is_empty() { String::new() } else { format!(" Flaky before ({}): rewrite it or delete it, never retry around it.", before.join(" ")) };
         let text = format!(
@@ -182,7 +182,7 @@ impl Failed {
             let before = Self::flaky_days(&w.flaky_log(), &f.test);
             w.flaky(&format!("{at} {} {}\n", short(sha), f.test));
             let item = f.flaky_item(sha, &at, &before);
-            let name = short_test(&f.test);
+            let name = JobWords::short_test(&f.test);
             if Self::in_queue(&w.queue(), &format!("**{}**", item.title)) {
                 w.say(&format!("  flaky {name}: already queued"));
             } else {

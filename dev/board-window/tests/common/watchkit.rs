@@ -294,7 +294,7 @@ impl WatchWorld for Made {
         self.holds.stopped.insert(id.into(), stop.clone());
     }
     fn running(&mut self, pattern: &str) -> bool {
-        assert_eq!(pattern, prw_dev::watchdog::lanes::HAND);
+        assert_eq!(pattern, prw_dev::watchdog::lane::HAND);
         (self.hand)(self)
     }
     fn end(&mut self, pid: &str) {

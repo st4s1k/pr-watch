@@ -113,3 +113,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Fable only plans, orchestrates and decides; digs and builds run on Sonnet or Opus. | dev/memory/fable-role.md | A Fable dig on this topic was stopped at 16:13 for usage. |
 | board-window is the old name of prw-dev; any word but `run` opens a window. Only call `prw-dev run <command>`. | dev/memory/checks.md | `board-window help` opened a second, stale devboard. |
 | To smooth usage, slow the builds with a rate; never pick a mode that stops them all. | dev/memory/checks.md | I set "up to the calendar" to smooth usage; it stopped every build at once. |
+| When the maintainer points at a reference, read its code before changing a rule or redrawing | dev/memory/queuing.md | The fold rule changed to by nesting before scenario-rs was read, then changed back |
+| An item with no repo paths gets no overlap check: remove and re-add it with paths, never edit it by hand | dev/memory/queuing.md | The devboard fold item named no repo paths, so overlap saw nothing, and it was edited by hand |

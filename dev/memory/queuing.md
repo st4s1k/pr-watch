@@ -22,10 +22,12 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 - Sample text uses made-up names (dev/pictures/neutral-words.txt). A real ticket prefix reached main in a PNG on 2026-11-01.
 - A mock draws every row the ask covers, even rows a queued item adds later (2026-11-07 Jobs card timers).
 - "Take it now" for a UI item, offer the picture in one line, never start a mockup agent (2026-11-03).
+- When the maintainer points at a reference (a repo, a widget), read its code before redrawing or changing a rule. On 2026-11-17 the fold rule changed to "by nesting" and changed back after scenario-rs was read.
 
 ## Before queuing
 
 - Grep the queue folders (`dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`) by the item's words. After `queue-add`, run `dev/board-window/target/release/prw-dev run overlap <id>`. An offer to queue names the item it folds into or says none covers it (2026-10-19, 10-22). Propose the general class of fix first.
+- If overlap says "names no file", the item gives no repo paths and the check sees nothing. Remove it and re-add it with the paths named. Do not edit the file by hand (2026-11-17 devboard fold item, edited by hand).
 - Fold when an item is discussed, with every queued item it fits, no size cap (2026-11-08 "fold as soon as we discuss"). The groom is not the one to fold. Folds save check-lock time, not usage.
 - Read the lane's last lines in queue.log. An item READY or in test gets a follow-up item, never a re-add. Before moving an item aside, check no runner is building it (a paused build resumes) (2026-11-03).
 - Check the item against DECISIONS if it changes a flow (sessions, passes, retries, limits) (2026-11-03 hung re-reviews).

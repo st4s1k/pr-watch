@@ -32,9 +32,9 @@ use super::told::{failed, print, said, Told};
 use crate::control::RealTmux;
 use crate::error::IoAt;
 use crate::pictures::pngdpi;
-use crate::queue::pair::{files_of, md_of, pairs_in, rel_of};
+use crate::queue::pairs::Pairs;
 use crate::queue::text::text_of;
-use crate::queue::{iso_now, Queue};
+use crate::queue::Queue;
 use crate::ship::world::Real as Ship;
 use crate::ship::World as _;
 use crate::Error;
@@ -53,13 +53,13 @@ fn record_of(q: &Queue) -> PathBuf {
 
 /// What git in PR Watch's clone printed, when it ended well
 fn git(q: &Queue, args: &[&str]) -> Option<Vec<u8>> {
-    let out = Command::new(&q.git_bin).arg("-C").arg(&q.repo).args(args).output().ok()?;
+    let out = Command::new(&q.branch.bin).arg("-C").arg(&q.branch.repo).args(args).output().ok()?;
     out.status.success().then_some(out.stdout)
 }
 
 /// The bytes of `path` on PR Watch's origin/main (the clone's own file when git has none there); none: no file
 fn on_main(q: &Queue, path: &str) -> Option<Vec<u8>> {
-    git(q, &["show", &format!("origin/main:{path}")]).or_else(|| fs::read(q.repo.join(path)).ok())
+    git(q, &["show", &format!("origin/main:{path}")]).or_else(|| fs::read(q.branch.repo.join(path)).ok())
 }
 
 /// The newest release tag on PR Watch's main ("" when the clone has none)
@@ -94,7 +94,7 @@ fn tidy(q: &Queue, path: &str) -> String {
     if !path.starts_with('/') {
         return normpath(path);
     }
-    let (repo, full) = (normpath(&q.repo.to_string_lossy()), normpath(path));
+    let (repo, full) = (normpath(&q.branch.repo.to_string_lossy()), normpath(path));
     let (from, to): (Vec<&str>, Vec<&str>) = (repo.split('/').collect(), full.split('/').collect());
     let same = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
     let parts: Vec<&str> = std::iter::repeat_n("..", from.len() - same).chain(to[same..].iter().copied()).collect();
@@ -131,11 +131,11 @@ struct Waits {
 /// The lane's items that wait: its queue folder, then the ones parked for the maintainer
 fn waiting_items(q: &Queue, lane: &str) -> Vec<Waits> {
     let mut found: Vec<Waits> = vec![];
-    for i in pairs_in(&q.root, lane) {
-        let files = files_of(&rel_of("queued", lane, &i.id), &i).iter().map(|file| q.root.join(file)).collect();
-        found.push(Waits { title: i.title.clone(), text: text_of(&i, &md_of(&q.root, &i)), files });
+    for i in q.pairs.in_dir(lane) {
+        let files = Pairs::files_of(&Pairs::rel_of("queued", lane, &i.id), &i).iter().map(|file| q.pairs.root.join(file)).collect();
+        found.push(Waits { title: i.title.clone(), text: text_of(&i, &q.pairs.md(&i)), files });
     }
-    found.extend(pairs_in(&q.root, &format!("parked/{lane}")).into_iter().map(|i| Waits { title: i.title.clone(), text: text_of(&i, &md_of(&q.root, &i)), files: vec![] }));
+    found.extend(q.pairs.in_dir(&format!("parked/{lane}")).into_iter().map(|i| Waits { title: i.title.clone(), text: text_of(&i, &q.pairs.md(&i)), files: vec![] }));
     found
 }
 
@@ -230,7 +230,7 @@ fn queue(q: &Queue, finished: bool) -> Told {
             pages.push(page);
         }
     }
-    let at = record.get("at").and_then(Value::as_str).filter(|at| !at.is_empty()).map_or_else(iso_now, String::from);
+    let at = record.get("at").and_then(Value::as_str).filter(|at| !at.is_empty()).map_or_else(Queue::iso_now, String::from);
     let day: String = at.chars().take(10).collect();
     let mut lanes: Vec<&str> = vec![];
     for lane in pages.iter().map(|p| lane_of(p)) {
@@ -262,7 +262,7 @@ fn begin(q: &Queue) -> Told {
     let wrote = update_record(&record_of(q), |r| {
         let last = if r.get("finished") == Some(&json!(true)) { "upto" } else { "from" };
         from = r.get(last).and_then(Value::as_str).unwrap_or("").to_string();
-        let fresh = json!({"at": iso_now(), "from": from, "upto": upto, "finished": false, "drifts": [], "pictures": [], "queued": [], "waiting": [], "failed": []});
+        let fresh = json!({"at": Queue::iso_now(), "from": from, "upto": upto, "finished": false, "drifts": [], "pictures": [], "queued": [], "waiting": [], "failed": []});
         *r = fresh.as_object().cloned().unwrap_or_default();
     });
     match wrote {

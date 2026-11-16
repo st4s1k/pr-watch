@@ -287,7 +287,7 @@ pub fn real(tools: &Path, scope: &str) -> Real {
     let state = tools.join("state");
     let locks = [(scope != "tools", ".groom.lock"), (scope != "queues", ".groom-tools.lock")];
     Real {
-        session: Session::at(tools, &Queue::at(tools).repo, Flags::default()),
+        session: Session::at(tools, &Queue::at(tools).branch.repo, Flags::default()),
         scope: scope.to_string(),
         wants: state.join(if scope == "tools" { ".groom-wanted-tools" } else { ".groom-wanted" }),
         locks: locks.into_iter().filter(|(mine, _)| *mine).map(|(_, name)| state.join(name)).collect(),
@@ -355,7 +355,7 @@ impl GroomWorld for Real {
     }
 
     fn repo(&self) -> String {
-        self.session.ship.q.repo.display().to_string()
+        self.session.ship.q.branch.repo.display().to_string()
     }
 
     fn scope(&self) -> String {
@@ -428,7 +428,7 @@ impl GroomWorld for Real {
     }
 
     fn session(&mut self, task: &str, label: &str) -> End {
-        start(&self.tools_dir(), &self.session.ship.q.repo, task, label, Opts::default())
+        start(&self.tools_dir(), &self.session.ship.q.branch.repo, task, label, Opts::default())
     }
 
     fn say(&mut self, line: &str) {

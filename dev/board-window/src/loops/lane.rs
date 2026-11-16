@@ -10,7 +10,7 @@ use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
 use crate::control::holds::{self, Kind};
 use crate::control::originlock::{self, Origin};
-use crate::queue::vip;
+use crate::queue::vip::Vip;
 use crate::reader::doctors::LANES;
 use crate::reader::items::{self, Item};
 use crate::reader::lanes::{room_at, GATE_NOTE};
@@ -35,7 +35,7 @@ pub struct Pass {
 
 /// The queued items of the lane that wait for no need, in file order (reader/queue.rs holds back the same rows)
 pub fn buildable(ship: &Ship, kept: &mut Kept) -> Vec<Item> {
-    let queue = &ship.q.root;
+    let queue = &ship.q.pairs.root;
     let found: Vec<Item> = items::folder(kept, queue, &ship.lane.folder).rows.into_iter().map(|(item, ..)| item).collect();
     let known = found.iter().any(|item| !item.needs.is_empty()).then(|| known(kept, queue)); // a lane with no needs reads nothing more
     let Some(known) = known else { return found };
@@ -63,7 +63,7 @@ pub fn first_item(ship: &Ship) -> Option<Pick> {
 
 /// The first file of the queue folder that cannot be read as an item, in the read's own words; "" when each reads
 pub fn unread_line(ship: &Ship) -> String {
-    items::folder(&mut Kept::default(), &ship.q.root, &ship.lane.folder).bad.into_iter().next().unwrap_or_default()
+    items::folder(&mut Kept::default(), &ship.q.pairs.root, &ship.lane.folder).bad.into_iter().next().unwrap_or_default()
 }
 
 /// The first VIP item this lane can build now: a mark of its own or an item a mark of any lane needs (reader/vipneeds.rs), with
@@ -72,7 +72,7 @@ pub fn unread_line(ship: &Ship) -> String {
 pub fn vip_item(ship: &Ship, skip: &dyn Fn(&str) -> bool) -> Option<Pick> {
     let (q, lane) = (&ship.q, ship.lane.folder.as_str());
     let queued: Vec<String> = q.items_in("queued", lane).into_iter().map(|item| item.name).collect();
-    vip::live(q, lane, &queued);
+    Vip(q).live(lane, &queued);
     let mut kept = Kept::default();
     let lifted = vipneeds::lifted(&mut kept, &q.tools);
     if lifted.is_empty() {
@@ -86,7 +86,7 @@ pub fn vip_item(ship: &Ship, skip: &dyn Fn(&str) -> bool) -> Option<Pick> {
 pub fn vip_done(ship: &Ship, name: &str) {
     let (id, lane) = (name.strip_suffix(".json").unwrap_or(name), ship.lane.folder.as_str());
     if !ship.words(lane, id).is_some_and(|text| more_parts(&text)) {
-        let _ = vip::done(&ship.q, lane, id); // not written: the mark of an item gone is dropped at the next look
+        let _ = Vip(&ship.q).done(lane, id); // not written: the mark of an item gone is dropped at the next look
     }
 }
 
@@ -185,7 +185,7 @@ impl Pass {
 
     /// The board's Gate box writes gate.json; a new VIP mark ends the wait too
     pub fn gate_file(&mut self) -> String {
-        fs::read_to_string(self.state().join("gate.json")).unwrap_or_default() + &vip::text(&self.waits.ship.q, &self.id())
+        fs::read_to_string(self.state().join("gate.json")).unwrap_or_default() + &Vip(&self.waits.ship.q).text(&self.id())
     }
 
     pub fn lock(&mut self) -> String {

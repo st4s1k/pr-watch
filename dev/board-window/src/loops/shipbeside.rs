@@ -84,7 +84,7 @@ pub fn start(ship: &Ship, how: &How, sha: &str, title: &str, past: bool) -> Join
         let say = |line: &str| {
             files::say(&tools, &format!("{tag}{line}"));
             if loud {
-                println!("{} {tag}{line}", crate::queue::now());
+                println!("{} {tag}{line}", crate::queue::Queue::now());
             }
         };
         ship_beside(&say, &sha, &title, &how, past)

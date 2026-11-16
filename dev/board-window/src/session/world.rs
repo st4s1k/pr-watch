@@ -106,12 +106,12 @@ pub fn app_state_dir(home: &Path) -> PathBuf {
 /// `text` with the folders of the ship's clone in it: a session's task, a ship's fix prompt
 pub fn filled(ship: &Ship, text: &str) -> String {
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    fill_prompt(text, &ship.q.tools, &app_state_dir(&home), &ship.work, &ship.q.repo)
+    fill_prompt(text, &ship.q.tools, &app_state_dir(&home), &ship.work, &ship.q.branch.repo)
 }
 
 /// A message to the dev chat (tell.rs), the run in the tools' state folder: why it was not sent, none when it was
 pub fn tell_dev(ship: &Ship, text: &str) -> Option<String> {
-    tell::tell(DEV_CHAT, text, &ship.q.tools.join("state"), &files::claude_dir().join("sessions"), &ship.q.repo)
+    tell::tell(DEV_CHAT, text, &ship.q.tools.join("state"), &files::claude_dir().join("sessions"), &ship.q.branch.repo)
 }
 
 impl Real {
@@ -182,7 +182,7 @@ impl Real {
     /// The full sha of commit `sha` in `dirs`: itself when it is one in the first; a folder's HEAD when only that starts with
     /// its first 9 characters; "" when it is no commit (a made-up sha: git cat-file fails)
     fn commit_in(&self, dirs: &[PathBuf], sha: &str) -> String {
-        let git = |dir: &Path, args: &[&str]| Some(self.ship.q.run(dir, args, "")).filter(|ran| ran.ok()).map(|ran| ran.stdout.trim().to_string()).unwrap_or_default();
+        let git = |dir: &Path, args: &[&str]| Some(self.ship.q.branch.run(dir, args, "")).filter(|ran| ran.ok()).map(|ran| ran.stdout.trim().to_string()).unwrap_or_default();
         if !(4..=40).contains(&sha.len()) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
             return String::new();
         }

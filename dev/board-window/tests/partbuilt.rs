@@ -31,7 +31,7 @@ fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
     let parts = ["items/p1.md", "items/p2.md", "items/p3.md"];
     put(&w.q, "queued", "tools", "fold", "Fold title.", json!({"size": "L", "content": parts}), false);
     for part in parts {
-        fs::write(w.q.root.join(part), "Words.\n").unwrap();
+        fs::write(w.q.pairs.root.join(part), "Words.\n").unwrap();
     }
     fs::create_dir_all(w.q.tools.join("state/archive")).unwrap();
     fs::write(w.q.tools.join("state/archive/queue-2026-11-05.log"), "2026-11-05 22:00 [tools] start: Fold title.\n").unwrap();

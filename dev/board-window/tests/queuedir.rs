@@ -5,8 +5,7 @@
 mod queueworld;
 use prw_dev::cmds::files::with_lock;
 use prw_dev::cmds::queuedir;
-use prw_dev::queue::moves::is_replaced;
-use prw_dev::queue::pair::to_json;
+use prw_dev::queue::pairs::Pairs;
 use prw_dev::queue::text::{from_text, text_of};
 use prw_dev::queue::Queue;
 use prw_dev::reader::items::check;
@@ -85,9 +84,9 @@ fn to_json_writes_what_node_wrote() {
 }
 "#;
     let item = check(text, "tools/x.json", "tools").unwrap();
-    assert_eq!(to_json(&item), text);
+    assert_eq!(Pairs::to_json(&item), text);
     let bare = check(r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"tools","content":["items/y.md"],"needs":[]}"#, "tools/y.json", "tools").unwrap();
-    assert!(!to_json(&bare).contains("needs"), "an empty list is left out");
+    assert!(!Pairs::to_json(&bare).contains("needs"), "an empty list is left out");
 }
 
 #[test]
@@ -95,7 +94,7 @@ fn ensure_makes_and_pushes_an_empty_branch() {
     let w = world("ensure-makes");
     let before = git(&w.clone, &["rev-parse", "main"]);
     assert_eq!(call(&w.q, &["ensure"]), Ok(String::new()));
-    assert_eq!(git(&w.q.root, &["rev-parse", "--abbrev-ref", "HEAD"]), "queue"); // the worktree of branch queue
+    assert_eq!(git(&w.q.pairs.root, &["rev-parse", "--abbrev-ref", "HEAD"]), "queue"); // the worktree of branch queue
     assert_eq!(git(&w.origin, &["rev-parse", "--verify", "queue"]), git(&w.clone, &["rev-parse", "queue"]));
     assert!(on_origin(&w).is_empty()); // nothing in it yet
     assert_eq!(git(&w.clone, &["rev-parse", "main"]), before);
@@ -151,7 +150,7 @@ fn done_with_no_sha_is_refused() {
     assert_eq!(why.lines().count(), 1, "{why}");
     assert!(why.contains("\"none\""), "{why}");
     assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
-    assert!(!w.q.root.join("done").exists());
+    assert!(!w.q.pairs.root.join("done").exists());
     assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
 }
 
@@ -164,7 +163,7 @@ fn waiting_world(name: &str) -> World {
     put(&w.q, "later", "tools", "d", "D.", json!({"needs": ["a"], "valuable": "later"}), false);
     put(&w.q, "queued", "tools", "e", "E.", json!({"needs": ["a", "x"]}), false);
     put(&w.q, "queued", "tools", "f", "F.", json!({"needs": ["typo"]}), false);
-    assert!(w.q.save("added by hand"));
+    assert!(w.q.branch.save("added by hand"));
     w
 }
 
@@ -179,14 +178,14 @@ fn shipped_frees_the_waiting_items() {
     assert!(needs(&w.q, "tools/b.json").is_empty());
     assert_eq!(needs(&w.q, "tools/e.json"), vec!["x"]);
     assert_eq!(needs(&w.q, "tools/f.json"), vec!["typo"]);
-    assert!(w.q.root.join("tools/c.json").exists(), "the parked item is queued");
-    assert!(!w.q.root.join("parked/tools/c.json").exists());
-    assert!(w.q.root.join("tools/d.json").exists(), "the later item is queued");
+    assert!(w.q.pairs.root.join("tools/c.json").exists(), "the parked item is queued");
+    assert!(!w.q.pairs.root.join("parked/tools/c.json").exists());
+    assert!(w.q.pairs.root.join("tools/d.json").exists(), "the later item is queued");
     assert!(needs(&w.q, "tools/c.json").is_empty());
     assert!(log(&w.q).contains("waits for A. done"));
-    assert!(!w.q.root.join("done/tools/a.json").exists());
-    assert!(!w.q.root.join("items/a.md").exists());
-    assert_eq!(git(&w.q.root, &["log", "-1", "--format=%s"]), "shipped: A. · 2 back in the queue");
+    assert!(!w.q.pairs.root.join("done/tools/a.json").exists());
+    assert!(!w.q.pairs.root.join("items/a.md").exists());
+    assert_eq!(git(&w.q.pairs.root, &["log", "-1", "--format=%s"]), "shipped: A. · 2 back in the queue");
     let kept: Value = serde_json::from_str(&at_done(&w, "done/tools/a.json")).unwrap();
     assert_eq!(kept["done"], json!({"sha": "abc1234"}));
     assert!(kept.get("vip").is_none());
@@ -207,10 +206,10 @@ fn a_vip_done_file_says_so_and_its_mark_goes() {
 fn a_listed_text_file_stays() {
     let w = waiting_world("listed-stays");
     put(&w.q, "queued", "tools", "g", "G.", json!({"content": ["items/a.md", "items/g.md"]}), false);
-    fs::write(w.q.root.join("items/g.md"), "More.\n").unwrap();
-    assert!(w.q.save("added by hand"));
+    fs::write(w.q.pairs.root.join("items/g.md"), "More.\n").unwrap();
+    assert!(w.q.branch.save("added by hand"));
     assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
-    assert!(w.q.root.join("items/a.md").exists());
+    assert!(w.q.pairs.root.join("items/a.md").exists());
 }
 
 #[test]
@@ -293,7 +292,7 @@ fn drop_deletes_or_goes_to_later_or_leaves() {
     assert!(on_origin(&w).is_empty());
     let said = log(&w.q);
     let sha = said.split("restore from ").nth(1).unwrap().split(')').next().unwrap();
-    assert!(git(&w.q.root, &["show", &format!("{sha}:tools/one.json")]).contains("\"id\": \"one\""));
+    assert!(git(&w.q.pairs.root, &["show", &format!("{sha}:tools/one.json")]).contains("\"id\": \"one\""));
     assert_eq!(last(&w), "cut: One thing.");
     put(&w.q, "queued", "tools", "good", "Good idea.", json!({"valuable": "worth a look"}), true);
     assert!(call(&w.q, &["drop", "tools", "Good idea.", "not now"]).is_ok());
@@ -314,7 +313,7 @@ fn drop_not_in_git_is_refused() {
     let why = call(&w.q, &["drop", "tools", "One thing.", "board polish"]).unwrap_err();
     assert!(why.contains("tools/one.json: not in git yet, kept"), "{why}");
     assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
-    assert!(w.q.root.join("items/one.md").exists());
+    assert!(w.q.pairs.root.join("items/one.md").exists());
     assert!(log(&w.q).contains("   not queued: queue move: tools/one.json: not in git yet, kept"));
 }
 
@@ -322,11 +321,11 @@ fn drop_not_in_git_is_refused() {
 fn drop_changed_since_commit_is_refused() {
     let w = ready("drop-changed");
     put(&w.q, "queued", "tools", "one", "One thing.", json!({"valuable": "worth a look"}), true);
-    fs::write(w.q.root.join("items/one.md"), "Edited by hand.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/one.md"), "Edited by hand.\n").unwrap();
     let why = call(&w.q, &["remove", "tools", "One thing.", "parked"]).unwrap_err();
     assert!(why.contains("tools/one.json: changed since the last commit, kept"), "{why}");
     assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
-    assert!(w.q.save("edited")); // the edit is committed
+    assert!(w.q.branch.save("edited")); // the edit is committed
     assert!(call(&w.q, &["later", "tools", "One thing.", "idea"]).is_ok());
     assert!(call(&w.q, &["queue-it", "tools", "One thing."]).is_ok());
     assert!(call(&w.q, &["drop", "tools", "One thing.", "not now"]).is_ok());
@@ -400,21 +399,21 @@ fn a_failed_move_rolls_back() {
     let w = ready("failed-move");
     add(&w.q, "one", "One thing.");
     assert!(call(&w.q, &["park", "tools", "One thing.", "a question"]).is_ok());
-    let parked = w.q.root.join("parked/tools");
+    let parked = w.q.pairs.root.join("parked/tools");
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o555)).unwrap(); // the old file cannot be removed
     let why = call(&w.q, &["later", "tools", "One thing.", "idea"]);
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(why.is_err());
     assert!(parked.join("one.json").exists());
-    assert!(!w.q.root.join("later/tools/one.json").exists());
+    assert!(!w.q.pairs.root.join("later/tools/one.json").exists());
     assert_eq!(log(&w.q).lines().filter(|l| l.contains("not queued: queue move:")).count(), 1, "{}", log(&w.q));
 }
 
 #[test]
 fn an_old_item_file_is_refused() {
     let w = ready("old-item");
-    fs::create_dir_all(w.q.root.join("tools")).unwrap();
-    fs::write(w.q.root.join("tools/old.item"), "**Old one.** *(S · bug)* Words.\n").unwrap();
+    fs::create_dir_all(w.q.pairs.root.join("tools")).unwrap();
+    fs::write(w.q.pairs.root.join("tools/old.item"), "**Old one.** *(S · bug)* Words.\n").unwrap();
     for how in [["done", "tools", "Old one.", "abc1234"], ["park", "tools", "Old one.", "why"], ["drop", "tools", "Old one.", "why"]] {
         assert_eq!(call(&w.q, &how), Err("tools/old: not a pair yet (waits for the conversion)".to_string()), "{}", how[0]);
     }
@@ -427,7 +426,7 @@ fn two_clones_both_land_by_a_rebase() {
     add(&w.q, "x", "X thing.");
     add(&w.q, "y", "Y thing.");
     let other = second(&w);
-    assert!(other.ensure());
+    assert!(other.branch.ensure());
     let before = git(&w.origin, &["rev-parse", "main"]);
     assert!(call(&w.q, &["park", "tools", "X thing.", "why"]).is_ok());
     assert!(call(&other, &["park", "tools", "Y thing.", "why"]).is_ok()); // its branch is behind: the push loses, the rebase goes
@@ -441,19 +440,19 @@ fn a_push_that_cannot_go_is_said_three_times() {
     let nowhere = w.tmp.join("nowhere.git");
     git(&w.clone, &["remote", "set-url", "origin", nowhere.to_str().unwrap()]);
     put(&w.q, "queued", "tools", "lonely", "Lonely.", json!({}), false);
-    assert!(!w.q.save("added: lonely"));
+    assert!(!w.q.branch.save("added: lonely"));
     assert_eq!(log(&w.q).matches("queue folder: pull failed").count(), 3);
-    assert_eq!(git(&w.q.root, &["log", "-1", "--format=%s"]), "added: lonely");
+    assert_eq!(git(&w.q.pairs.root, &["log", "-1", "--format=%s"]), "added: lonely");
 }
 
 #[test]
 fn no_worktree_no_git_in_the_clone() {
     let w = world("no-worktree");
-    fs::create_dir_all(w.q.root.join("tools")).unwrap(); // a plain folder where the worktree should be
+    fs::create_dir_all(w.q.pairs.root.join("tools")).unwrap(); // a plain folder where the worktree should be
     fs::write(w.clone.join("dirty.txt"), "not for the queue").unwrap();
     git(&w.clone, &["add", "dirty.txt"]);
     let before = git(&w.clone, &["rev-parse", "main"]);
-    assert!(!w.q.save("x"));
+    assert!(!w.q.branch.save("x"));
     assert_eq!(git(&w.clone, &["rev-parse", "main"]), before); // nothing committed on main
 }
 
@@ -464,10 +463,10 @@ fn a_hung_git_ends_and_the_lock_is_free() {
     fs::create_dir_all(&bin).unwrap();
     fs::write(bin.join("git"), "#!/bin/bash\ncase \" $* \" in *\" push \"*) exec sleep 30;; esac\nexec /usr/bin/git \"$@\"\n").unwrap();
     fs::set_permissions(bin.join("git"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    w.q.git_bin = bin.join("git");
-    w.q.timeout = Duration::from_millis(500);
+    w.q.branch.bin = bin.join("git");
+    w.q.branch.timeout = Duration::from_millis(500);
     let began = Instant::now();
-    let ran = w.q.git(&["push", "origin", "queue"]);
+    let ran = w.q.branch.git(&["push", "origin", "queue"]);
     assert!(!ran.ok());
     assert!(began.elapsed() < Duration::from_secs(10));
     assert!(with_lock(&w.q.tools.join("state/queue-folder.lock.d"), || ()).is_ok());
@@ -518,11 +517,11 @@ fn a_move_onto_a_record_or_with_a_broken_why_is_refused() {
 #[test]
 fn a_why_that_says_replaced_is_told_as_node_told_it() {
     for why in ["not fixed", "never shipped", "cut: not shipped, not fixed", "board polish, not delivery", "dropped", "moot: no release check", "duplicate of \"Other\""] {
-        assert!(!is_replaced(why), "{why}");
+        assert!(!Queue::is_replaced(why), "{why}");
     }
     for why in ["fixed in abc1234", "unparked by you", "passes on main abcdef0: done, no session", "shipped in abc1234", "fixed by 45a7ff42f",
         "built as fold-indent", "in abc1234", "folded into \"X\"", "merged into \"Y\""] {
-        assert!(is_replaced(why), "{why}");
+        assert!(Queue::is_replaced(why), "{why}");
     }
 }
 
@@ -545,8 +544,8 @@ fn whys(section: &str) -> Vec<String> {
 fn the_2026_10_24_list_sorts_as_counted() {
     let (cut, replaced) = (whys("Cut"), whys("Replaced"));
     assert_eq!((cut.len(), replaced.len()), (54, 74));
-    assert_eq!(cut.iter().filter(|w| is_replaced(w)).collect::<Vec<_>>(), Vec::<&String>::new()); // a cut one may go to later/
-    assert_eq!(replaced.iter().filter(|w| !is_replaced(w)).collect::<Vec<_>>(), Vec::<&String>::new());
+    assert_eq!(cut.iter().filter(|w| Queue::is_replaced(w)).collect::<Vec<_>>(), Vec::<&String>::new()); // a cut one may go to later/
+    assert_eq!(replaced.iter().filter(|w| !Queue::is_replaced(w)).collect::<Vec<_>>(), Vec::<&String>::new());
 }
 
 #[test]
@@ -575,28 +574,28 @@ fn say_in_log(q: &Queue, line: &str) {
 /// A fold-like item "Fold title." whose first text file is not named after its id, three parts
 fn fold_of_three(w: &World) {
     put(&w.q, "queued", "tools", "fold", "Fold title.", json!({"kind": "behaviour", "size": "M", "group": "g", "content": ["items/first-part.md", "items/second-part.md", "items/third-part.md"]}), false);
-    fs::write(w.q.root.join("items/first-part.md"), "First words.\n").unwrap();
-    fs::write(w.q.root.join("items/second-part.md"), "Second words.\n").unwrap();
-    fs::write(w.q.root.join("items/third-part.md"), "Third words.\n").unwrap();
-    fs::remove_file(w.q.root.join("items/fold.md")).unwrap();
+    fs::write(w.q.pairs.root.join("items/first-part.md"), "First words.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/second-part.md"), "Second words.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/third-part.md"), "Third words.\n").unwrap();
+    fs::remove_file(w.q.pairs.root.join("items/fold.md")).unwrap();
     assert!(call(&w.q, &["sync"]).is_ok());
 }
 
 fn md(q: &Queue, name: &str) -> String {
-    fs::read_to_string(q.root.join("items").join(name)).unwrap()
+    fs::read_to_string(q.pairs.root.join("items").join(name)).unwrap()
 }
 
 #[test]
 fn sync_commits_good_files_and_leaves_a_refused_one_out() {
     let w = ready("sync-hand");
     put(&w.q, "queued", "tools", "good", "Good one.", json!({}), false);
-    fs::write(w.q.root.join("tools/bad.json"), "{not json").unwrap();
+    fs::write(w.q.pairs.root.join("tools/bad.json"), "{not json").unwrap();
     assert!(call(&w.q, &["sync"]).is_ok());
     assert_eq!(on_origin(&w), vec!["items/good.md", "tools/good.json"]);
     assert!(last(&w).starts_with("queue: added by hand: "));
     assert!(log(&w.q).contains("not queued: queue check: tools/bad.json"), "{}", log(&w.q));
-    assert!(w.q.root.join("tools/bad.json").exists(), "the refused file is left as it is");
-    fs::write(w.q.root.join("tools/old.item"), "**Old.** *(S · bug)*\n").unwrap();
+    assert!(w.q.pairs.root.join("tools/bad.json").exists(), "the refused file is left as it is");
+    fs::write(w.q.pairs.root.join("tools/old.item"), "**Old.** *(S · bug)*\n").unwrap();
     assert!(call(&w.q, &["sync"]).is_ok());
     assert!(log(&w.q).contains("tools/old.item: an old .item file is no item; add it with queue-add"));
     assert!(!on_origin(&w).contains(&"tools/old.item".to_string()));
@@ -613,7 +612,7 @@ fn sync_takes_the_lane_from_the_folder_only_when_alone() {
         for (k, v) in extra.as_object().unwrap() {
             json[k] = v.clone();
         }
-        fs::write(w.q.root.join(format!("tools/{id}.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
+        fs::write(w.q.pairs.root.join(format!("tools/{id}.json")), serde_json::to_string_pretty(&json).unwrap()).unwrap();
     };
     wrong("alone", json!({}));
     wrong("two", json!({"kind": "two words"}));
@@ -626,8 +625,8 @@ fn sync_takes_the_lane_from_the_folder_only_when_alone() {
 #[test]
 fn sync_removes_a_stray_md_but_never_a_refused_items() {
     let w = ready("sync-strays");
-    fs::create_dir_all(w.q.root.join("items")).unwrap();
-    fs::write(w.q.root.join("items/stray.md"), "No item.\n").unwrap();
+    fs::create_dir_all(w.q.pairs.root.join("items")).unwrap();
+    fs::write(w.q.pairs.root.join("items/stray.md"), "No item.\n").unwrap();
     add(&w.q, "keep", "Keep.");
     assert!(on_origin(&w).contains(&"items/stray.md".to_string()));
     assert!(call(&w.q, &["sync"]).is_ok());
@@ -635,35 +634,35 @@ fn sync_removes_a_stray_md_but_never_a_refused_items() {
     assert_eq!(last(&w), "queue: 1 items/ file(s) no item names removed");
     let mut keep = json_of(&w.q, "tools/keep.json");
     keep["size"] = json!("Q"); // refused now, its .md still named by its content
-    fs::write(w.q.root.join("tools/keep.json"), keep.to_string()).unwrap();
-    assert!(w.q.save("a refused item"));
+    fs::write(w.q.pairs.root.join("tools/keep.json"), keep.to_string()).unwrap();
+    assert!(w.q.branch.save("a refused item"));
     assert!(call(&w.q, &["sync"]).is_ok());
-    assert!(w.q.root.join("items/keep.md").exists() && on_origin(&w).contains(&"items/keep.md".to_string()));
+    assert!(w.q.pairs.root.join("items/keep.md").exists() && on_origin(&w).contains(&"items/keep.md".to_string()));
     // 6 strays: a fault, not strays
     let many = ready("sync-many");
     for n in 0..6 {
-        fs::create_dir_all(many.q.root.join("items")).unwrap();
-        fs::write(many.q.root.join(format!("items/s{n}.md")), "x\n").unwrap();
+        fs::create_dir_all(many.q.pairs.root.join("items")).unwrap();
+        fs::write(many.q.pairs.root.join(format!("items/s{n}.md")), "x\n").unwrap();
     }
-    assert!(many.q.save("six"));
+    assert!(many.q.branch.save("six"));
     assert!(call(&many.q, &["sync"]).is_ok());
     assert_eq!(on_origin(&many).len(), 6);
     // a folder that is no lane: nothing goes
     let odd = ready("sync-odd");
-    fs::create_dir_all(odd.q.root.join("items")).unwrap();
-    fs::write(odd.q.root.join("items/stray.md"), "x\n").unwrap();
-    fs::create_dir_all(odd.q.root.join("parked/nolane")).unwrap();
-    assert!(odd.q.save("one"));
+    fs::create_dir_all(odd.q.pairs.root.join("items")).unwrap();
+    fs::write(odd.q.pairs.root.join("items/stray.md"), "x\n").unwrap();
+    fs::create_dir_all(odd.q.pairs.root.join("parked/nolane")).unwrap();
+    assert!(odd.q.branch.save("one"));
     assert!(call(&odd.q, &["sync"]).is_ok());
-    assert!(odd.q.root.join("items/stray.md").exists());
+    assert!(odd.q.pairs.root.join("items/stray.md").exists());
 }
 
 #[test]
 fn replace_rewrites_words_and_keeps_what_text_cannot_hold() {
     let w = ready("replace");
     put(&w.q, "queued", "tools", "x", "Old title.", json!({"group": "g", "steps": [{"id": "s1", "title": "One"}], "content": ["items/x.md", "items/x-2.md"], "queued": "2026-11-08 10:00"}), false);
-    fs::write(w.q.root.join("items/x-2.md"), "Later part.\n").unwrap();
-    assert!(w.q.save("added"));
+    fs::write(w.q.pairs.root.join("items/x-2.md"), "Later part.\n").unwrap();
+    assert!(w.q.branch.save("added"));
     let file = text_file(&w, "new.item", "**New title.** *(M · feature)* New words.\nMore.\n");
     assert!(call(&w.q, &["replace", "tools", "x", &file, "abc1234"]).is_ok());
     let got = json_of(&w.q, "tools/x.json");
@@ -709,7 +708,7 @@ fn replace_part_and_drop_part_touch_one_part() {
     let file = text_file(&w, "new.item", "**Fold title.** *(M · behaviour)* New first words.\n");
     assert!(call(&w.q, &["replace", "tools", "fold", &file]).is_ok());
     assert_eq!((md(&w.q, "first-part.md"), md(&w.q, "second-part.md")), ("New first words.\n".to_string(), "Second words.\n".to_string()));
-    assert!(!w.q.root.join("items/fold.md").exists(), "the first text goes to the item's own first file");
+    assert!(!w.q.pairs.root.join("items/fold.md").exists(), "the first text goes to the item's own first file");
     let part = text_file(&w, "part.md", "Third, corrected.\n");
     assert!(call(&w.q, &["replace-part", "tools", "fold", "third-part.md", &part]).is_ok());
     assert_eq!((md(&w.q, "third-part.md"), md(&w.q, "first-part.md")), ("Third, corrected.\n".to_string(), "New first words.\n".to_string()));
@@ -717,7 +716,7 @@ fn replace_part_and_drop_part_touch_one_part() {
     assert!(call(&w.q, &["replace-part", "tools", "fold", "nowhere.md", &part]).unwrap_err().contains("nowhere.md"));
     assert!(call(&w.q, &["drop-part", "tools", "fold", "second-part.md", "shipped as abc1234"]).is_ok());
     assert_eq!(json_of(&w.q, "tools/fold.json")["content"], json!(["items/first-part.md", "items/third-part.md"]));
-    assert!(!w.q.root.join("items/second-part.md").exists());
+    assert!(!w.q.pairs.root.join("items/second-part.md").exists());
     assert_eq!(last(&w), "part dropped: Fold title. (second-part.md: shipped as abc1234)");
     assert!(log(&w.q).contains("tools: Fold title.: part second-part.md dropped (shipped as abc1234) by hand"));
     assert!(call(&w.q, &["drop-part", "tools", "fold", "third-part.md", "built"]).is_ok());
@@ -757,7 +756,7 @@ fn fold_makes_one_item_and_moves_the_needs() {
     say_in_log(&w.q, "2026-11-08 13:00 [tools] start: Part two.");
     assert!(fold(&["p1", "p2"]).unwrap_err().contains("building now"));
     assert!(fold(&["p1", "nowhere"]).unwrap_err().contains("nowhere"));
-    assert!(w.q.root.join("tools/p1.json").exists(), "nothing changed");
+    assert!(w.q.pairs.root.join("tools/p1.json").exists(), "nothing changed");
     say_in_log(&w.q, "2026-11-08 13:10 [tools] start: Q.");
     assert!(fold(&["p1", "p2"]).is_ok());
     let got = json_of(&w.q, "tools/the-fold.json");
@@ -765,7 +764,7 @@ fn fold_makes_one_item_and_moves_the_needs() {
     assert_eq!(got["confirmed"], json!(["yes one", "yes two"]));
     assert_eq!((got["queued"].clone(), got["pinned"].clone(), got["size"].clone()), (json!("2026-11-08 09:00"), json!(true), json!("M")));
     assert_eq!(got["needs"], json!(["out"]), "the need on a part goes, the outside need stays");
-    assert!(!w.q.root.join("tools/p1.json").exists() && !w.q.root.join("tools/p2.json").exists());
+    assert!(!w.q.pairs.root.join("tools/p1.json").exists() && !w.q.pairs.root.join("tools/p2.json").exists());
     assert_eq!(md(&w.q, "p2.md"), "Words of Part two.\n");
     assert_eq!(json_of(&w.q, "tools/q.json")["needs"], json!(["the-fold"]), "a need on a part now names the fold");
     assert_eq!(json_of(&w.q, "tools/r.json")["needs"], json!(["out"]));
@@ -776,7 +775,7 @@ fn fold_makes_one_item_and_moves_the_needs() {
     assert!(fold(&["the-fold", "q"]).is_ok());
     assert_eq!(json_of(&w.q, "tools/the-fold-2.json")["content"], json!(["items/p1.md", "items/p2.md", "items/q.md"]));
     assert!(fold(&["r", "r"]).unwrap_err().contains("named twice"));
-    assert!(w.q.root.join("tools/r.json").exists());
+    assert!(w.q.pairs.root.join("tools/r.json").exists());
 }
 
 #[test]
@@ -858,7 +857,7 @@ fn from_text_maps_each_line() {
     // text_of and from_text give the same item back
     let full = check(r#"{"id":"a-b","title":"A title","size":"S","kind":"bug","lane":"tools","content":["items/a-b.md"],"queued":"2026-10-27 12:00","pinned":true,"retry":"no commit","confirmed":["yes"],"waits":["a release"],"needs":["other-one"],"valuable":"saves","parked":{"at":"2026-10-27 13:00","why":"a question"},"done":{"sha":"abc1234","version":"v1.2.3"}}"#, "tools/a-b.json", "tools").unwrap();
     let back = from_text("a-b", "tools", &text_of(&full, "Body.\n"), &titles()).unwrap();
-    assert_eq!(to_json(&back.item), to_json(&full));
+    assert_eq!(Pairs::to_json(&back.item), Pairs::to_json(&full));
     assert_eq!((back.md.as_str(), back.notes.len()), ("Body.\n", 0));
 }
 
@@ -867,7 +866,7 @@ fn a_part_need_above_the_total_is_refused() {
     let w = ready("part-need");
     fold_of_three(&w);
     put(&w.q, "queued", "tools", "eight", "Item eight.", json!({"kind": "feature"}), false);
-    fs::write(w.q.root.join("items/eight.md"), "Built in 8 parts\nPart 1 built 2026-11-07: one\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/eight.md"), "Built in 8 parts\nPart 1 built 2026-11-07: one\n").unwrap();
     put(&w.q, "queued", "tools", "plain", "Item plain.", json!({"kind": "feature"}), false);
     put(&w.q, "queued", "tools", "w", "Waits.", json!({"kind": "feature"}), false);
     assert!(call(&w.q, &["sync"]).is_ok());
@@ -914,16 +913,16 @@ fn the_runner_may_replace_the_item_it_builds() {
 fn replace_keeps_a_done_mark_and_reaches_a_part_in_a_folder() {
     let w = ready("replace-done");
     put(&w.q, "done", "tools", "d", "Done one.", json!({"done": {"sha": "abc1234"}, "content": ["items/d.md", "items/sub/d-2.md"]}), false);
-    fs::create_dir_all(w.q.root.join("items/sub")).unwrap();
-    fs::write(w.q.root.join("items/sub/d-2.md"), "Second.\n").unwrap();
-    assert!(w.q.save("done: Done one. (abc1234)"));
+    fs::create_dir_all(w.q.pairs.root.join("items/sub")).unwrap();
+    fs::write(w.q.pairs.root.join("items/sub/d-2.md"), "Second.\n").unwrap();
+    assert!(w.q.branch.save("done: Done one. (abc1234)"));
     let text = text_file(&w, "t.item", "**Done one.** *(S · bug)* Fixed words.\n");
     assert!(call(&w.q, &["replace", "tools", "d", &text]).is_ok());
     assert_eq!(json_of(&w.q, "done/tools/d.json")["done"]["sha"], "abc1234");
     assert_eq!(md(&w.q, "d.md"), "Fixed words.\n");
     let part = text_file(&w, "p.md", "Second, fixed.\n");
     assert!(call(&w.q, &["replace-part", "tools", "d", "d-2.md", &part]).is_ok());
-    fs::remove_dir_all(w.q.root.join("items/sub")).unwrap();
+    fs::remove_dir_all(w.q.pairs.root.join("items/sub")).unwrap();
     assert!(call(&w.q, &["replace-part", "tools", "d", "items/sub/d-2.md", &part]).is_ok(), "the part's folder is made");
 }
 

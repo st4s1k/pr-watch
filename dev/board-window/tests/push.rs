@@ -223,7 +223,7 @@ fn clashing(name: &str, files: &[(&str, &str, Option<&str>, &str)]) -> (Real, St
 #[test]
 fn a_clash_is_settled_in_the_fix_folder_and_checked_out() {
     let (mut w, sha, fork) = clashing("push-clash", &[("a.txt", "the fork's\n", Some("the item's\n"), "main's\n")]);
-    let (ship, fix, clone) = (w.work.join("ship"), w.work.join("fix"), w.q.repo.clone());
+    let (ship, fix, clone) = (w.work.join("ship"), w.work.join("fix"), w.q.branch.repo.clone());
     let mut tasks = vec![];
     let mut settles = |task: &str, label: &str| {
         tasks.push(format!("{label}: {task}"));
@@ -265,7 +265,7 @@ fn a_picture_clash_goes_with_no_session() {
     let moved = w.replay_with(&ship, &sha, "origin/main", "", &mut never);
     assert_eq!((moved.len(), &moved), (40, &queueworld::git(&ship, &["rev-parse", "HEAD"])));
     assert_eq!(sessions, 0);
-    queueworld::git(&w.q.repo, &["merge-base", "--is-ancestor", "origin/main", &moved]);
+    queueworld::git(&w.q.branch.repo, &["merge-base", "--is-ancestor", "origin/main", &moved]);
     assert_eq!(fs::read_to_string(ship.join("docs/p.png")).unwrap(), "main's p\n"); // both changed it: main's
     assert!(!ship.join("docs/q.png").exists(), "the item deleted it: deleted");
     assert_eq!(fs::read_to_string(ship.join("b.txt")).unwrap(), "the item's\n"); // the rest of the item came along

@@ -7,8 +7,7 @@
 use super::groomrun::FOLD_BY_FEATURE;
 use super::overlap;
 use super::told::survived;
-use crate::queue::checks::title;
-use crate::queue::pair::{md_of, pairs_in};
+use crate::queue::checks::Checks;
 use crate::queue::text::text_of;
 use crate::queue::Queue;
 use crate::session::cmd::start;
@@ -70,7 +69,7 @@ pub fn propose(w: &mut dyn ProposeWorld, lane: &str, id: &str, text: &str) {
     let last = answer.lines().map(|l| l.trim().trim_matches('`')).rfind(|l| l.starts_with("FOLD ") || *l == "ALONE").unwrap_or("");
     let Some(fold) = FOLD.captures(last) else { return w.print("queued alone") };
     let ids: Vec<&str> = fold[2].trim().split(' ').collect();
-    let title_of = |i: &&str| if *i == id { Some(title(text)) } else { same.iter().find(|s| s.id == **i).map(|s| s.title.clone()) };
+    let title_of = |i: &&str| if *i == id { Some(Checks::title(text)) } else { same.iter().find(|s| s.id == **i).map(|s| s.title.clone()) };
     let titles: Option<Vec<String>> = ids.iter().map(title_of).collect();
     match titles.filter(|_| ids.len() >= 2 && ids.contains(&id)) {
         Some(titles) => w.print(&format!(
@@ -106,7 +105,7 @@ impl ProposeWorld for Real<'_> {
     fn session(&mut self, prompt: &str) -> String {
         let mut over = second_look();
         let settings = Settings { model: "sonnet".into(), effort: "low".into(), flows: String::new() };
-        let end = start(&self.q.tools, &self.q.repo, prompt, "queue-add", Opts { settings: Some(settings), over: Some(&mut over), ..Opts::default() });
+        let end = start(&self.q.tools, &self.q.branch.repo, prompt, "queue-add", Opts { settings: Some(settings), over: Some(&mut over), ..Opts::default() });
         if end.answer.is_empty() { String::new() } else { fs::read_to_string(&end.answer).unwrap_or_default() }
     }
 
@@ -120,10 +119,10 @@ impl ProposeWorld for Real<'_> {
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let (Some(lane), Some(id)) = (args.first(), args.get(1)) else { return 0 };
     let q = Queue::at(tools);
-    let there = pairs_in(&q.root, lane).into_iter().chain(pairs_in(&q.root, &format!("later/{lane}")));
+    let there = q.pairs.in_dir(lane).into_iter().chain(q.pairs.in_dir(&format!("later/{lane}")));
     if let Some(item) = there.into_iter().find(|i| i.id == *id) {
         // a question that broke leaves the add as it is: saved, and queue-add's own exit status
-        let _ = survived(|| propose(&mut Real { q: &q, lane }, lane, id, &text_of(&item, &md_of(&q.root, &item))));
+        let _ = survived(|| propose(&mut Real { q: &q, lane }, lane, id, &text_of(&item, &q.pairs.md(&item))));
     }
     0
 }

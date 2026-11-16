@@ -16,10 +16,10 @@ use super::{short, Lane, World, MAIN};
 use crate::program::Program;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::{files, queuedir};
-use crate::queue::git::Ran;
-use crate::queue::pair::{md_of, pairs_in, read_item, rel_of};
+use crate::queue::ran::Ran;
+use crate::queue::pairs::Pairs;
 use crate::queue::text::{slug_of, text_of};
-use crate::queue::{now, Queue, BRANCH};
+use crate::queue::{Queue, BRANCH};
 use crate::reader::testsjob::newest_release;
 use crate::session::cmd::start_as;
 use crate::testsjob::{self, bugs::queue_bugs};
@@ -123,7 +123,7 @@ pub(super) fn give_up(why: &str) -> ! {
 pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
     files::say(tools, &format!("{tag}{line}"));
     if loud {
-        println!("{} {tag}{line}", now());
+        println!("{} {tag}{line}", Queue::now());
     }
 }
 
@@ -160,7 +160,7 @@ pub(crate) fn output_within(command: &mut Command, limit: Duration) -> std::io::
 
 /// That git in `dir`, what it says printed (when `loud`) without the SSH warnings (twin of `quietGit`): whether it went well
 pub(crate) fn quiet_git(q: &Queue, dir: &Path, args: &[&str], loud: bool) -> bool {
-    let ran = q.run(dir, args, "");
+    let ran = q.branch.run(dir, args, "");
     if loud {
         let said = format!("{}{}", ran.stdout, ran.stderr);
         said.lines().filter(|l| !l.is_empty() && !SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
@@ -196,7 +196,7 @@ impl Real {
     pub fn on(q: Queue, lane: Lane) -> Real {
         // the work folders: PR_WATCH_WORK, else pr-watch-work beside the clone; setup's link to pr-watch-work.noindex: the real folder
         let named = std::env::var_os("PR_WATCH_WORK").filter(|v| !v.is_empty()).map(PathBuf::from);
-        let work = named.unwrap_or_else(|| q.repo.parent().unwrap_or(&q.repo).join("pr-watch-work"));
+        let work = named.unwrap_or_else(|| q.branch.repo.parent().unwrap_or(&q.branch.repo).join("pr-watch-work"));
         let work = fs::canonicalize(&work).unwrap_or(work);
         Real { q, lane, work, loud: true, said: vec![], answer: String::new() }
     }
@@ -214,7 +214,7 @@ impl Real {
 
     /// git in the clone
     pub(crate) fn git(&self, args: &[&str]) -> Ran {
-        self.q.run(&self.q.repo, args, "")
+        self.q.branch.run(&self.q.branch.repo, args, "")
     }
 
     /// What that git printed, trimmed
@@ -224,7 +224,7 @@ impl Real {
 
     /// That git in the clone, said as `quiet_git` says it
     pub(super) fn quiet(&self, args: &[&str]) -> bool {
-        quiet_git(&self.q, &self.q.repo, args, self.loud)
+        quiet_git(&self.q, &self.q.branch.repo, args, self.loud)
     }
 
     /// Returns once the lock folder `lock` is held by this process (one that died lets go) for that step; a wait is said in
@@ -248,8 +248,8 @@ impl Real {
 
     /// A queued item's whole text, as node reads it; none when its pair cannot be read
     pub(crate) fn words(&self, folder: &str, name: &str) -> Option<String> {
-        let item = read_item(&self.q.root, &rel_of("queued", folder, name)).ok()?;
-        Some(text_of(&item, &md_of(&self.q.root, &item)))
+        let item = self.q.pairs.read(&Pairs::rel_of("queued", folder, name)).ok()?;
+        Some(text_of(&item, &self.q.pairs.md(&item)))
     }
 
     /// One part of this program (`prw-dev run <words>`), a process of its own in this tools folder. A session it starts is no
@@ -283,8 +283,8 @@ impl Real {
         if !ship.is_dir() {
             self.git(&["worktree", "add", "-q", "--detach", &ship.display().to_string(), MAIN]);
         }
-        self.q.run(&ship, &["rebase", "--abort"], "");
-        self.q.run(&ship, &["reset", "-q", "--hard"], "");
+        self.q.branch.run(&ship, &["rebase", "--abort"], "");
+        self.q.branch.run(&ship, &["reset", "-q", "--hard"], "");
         ship
     }
 
@@ -303,7 +303,7 @@ impl Real {
 
     /// The same with a real session in the clone, in this process. `held`: this process holds the ship lock. No time limit
     pub(crate) fn replay_in(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
-        let (tools, repo, flags) = (self.q.tools.clone(), self.q.repo.clone(), self.clash_flags(held));
+        let (tools, repo, flags) = (self.q.tools.clone(), self.q.branch.repo.clone(), self.clash_flags(held));
         let mut session = |task: &str, label: &str| as_no_runner(|| start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
         self.replay_with(dir, sha, onto, from, &mut session)
     }
@@ -395,7 +395,7 @@ impl World for Real {
     }
 
     fn newest_tag(&mut self) -> String {
-        newest_release(&self.q.repo)
+        newest_release(&self.q.branch.repo)
     }
 
     fn changelog_at(&mut self, sha: &str) -> String {
@@ -427,8 +427,8 @@ impl World for Real {
         if !rel.is_dir() {
             self.git(&["worktree", "add", "-q", "--detach", &folder, sha]); // made at its first use (a new Mac's)
         }
-        if self.q.run(&rel, &["checkout", "-q", "-B", "release-cut", sha], "").ok() {
-            self.q.run(&rel, &["branch", "-q", "--set-upstream-to=origin/main"], "");
+        if self.q.branch.run(&rel, &["checkout", "-q", "-B", "release-cut", sha], "").ok() {
+            self.q.branch.run(&rel, &["branch", "-q", "--set-upstream-to=origin/main"], "");
         }
         let log = self.release_log(version);
         let _ = fs::create_dir_all(self.q.tools.join("sessions"));
@@ -492,8 +492,8 @@ impl World for Real {
 
     /// The item files in that folder on origin/queue, fetched fresh, less those of a push that is on main and not yet marked
     fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
-        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || self.q.git(&["fetch", "-q", "origin", BRANCH]));
-        let listed = self.q.git(&["ls-tree", "--name-only", &format!("origin/{BRANCH}"), &format!("{folder}/")]);
+        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || self.q.branch.git(&["fetch", "-q", "origin", BRANCH]));
+        let listed = self.q.branch.git(&["ls-tree", "--name-only", &format!("origin/{BRANCH}"), &format!("{folder}/")]);
         if !listed.ok() {
             return None;
         }
@@ -526,8 +526,8 @@ impl World for Real {
     }
 
     fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {
-        let item = pairs_in(&self.q.root, &format!("parked/{folder}")).into_iter().find(|item| item.id == id)?;
-        Some((item.title.clone(), text_of(&item, &md_of(&self.q.root, &item))))
+        let item = self.q.pairs.in_dir(&format!("parked/{folder}")).into_iter().find(|item| item.id == id)?;
+        Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
     }
 
     fn write_topic(&mut self, name: &str, text: &str) -> bool {

@@ -40,7 +40,7 @@ fn queued(w: &World, id: &str, title: &str, extra: Value) {
 #[test]
 fn a_fresh_tree_is_at_origin_main_on_its_branch() {
     let (w, mut real) = made("fresh-tree");
-    let other = second(&w).repo; // another Mac moves main: the clone has not taken it
+    let other = second(&w).branch.repo; // another Mac moves main: the clone has not taken it
     fs::write(other.join("dev/new.txt"), "new\n").unwrap();
     git(&other, &["add", "-A"]);
     git(&other, &["commit", "-q", "-m", "main moved"]);
@@ -86,7 +86,7 @@ fn the_first_item_follows_the_queue_rule() {
     queued(&w, "a-waits", "A waits.", json!({"pinned": true})); // its need gone: pinned, it goes first
     assert_eq!(first_item(ship).unwrap().name, "a-waits.json");
 
-    fs::write(w.q.root.join("tools/broken.json"), "{").unwrap(); // a broken pair: named, passed over
+    fs::write(w.q.pairs.root.join("tools/broken.json"), "{").unwrap(); // a broken pair: named, passed over
     assert!(unread_line(ship).starts_with("tools/broken.json: "), "{}", unread_line(ship));
     assert_eq!(first_item(ship).unwrap().name, "a-waits.json");
 }
@@ -123,10 +123,10 @@ fn a_vip_mark_whose_item_left_is_dropped() {
     queued(&w, "here", "Here.", json!({"needs": ["needed"]})); // what a VIP needs is built first
     assert_eq!(vip_item(ship).unwrap().name, "needed.json");
 
-    fs::write(w.q.root.join("items/here.md"), "Built in 3 parts.\nPart 1 built 2026-11-10.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/here.md"), "Built in 3 parts.\nPart 1 built 2026-11-10.\n").unwrap();
     vip_done(ship, "here.json"); // more parts to build: its mark stays
     assert!(file.exists());
-    fs::write(w.q.root.join("items/here.md"), "Words of Here.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/here.md"), "Words of Here.\n").unwrap();
     vip_done(ship, "here.json");
     assert!(!file.exists());
 }

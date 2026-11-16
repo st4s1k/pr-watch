@@ -164,8 +164,8 @@ impl TestsWorld for Real {
     }
 
     fn newest_tag(&mut self) -> String {
-        quiet_git(&self.ship.q, &self.ship.q.repo, &["fetch", "-q", "--tags", "origin"], self.ship.loud);
-        newest_release(&self.ship.q.repo)
+        quiet_git(&self.ship.q, &self.ship.q.branch.repo, &["fetch", "-q", "--tags", "origin"], self.ship.loud);
+        newest_release(&self.ship.q.branch.repo)
     }
 
     fn scanned_tag(&mut self) -> String {
@@ -193,7 +193,7 @@ impl TestsWorld for Real {
         if !test.is_dir() {
             self.ship.git(&["worktree", "add", "-q", "--detach", &test.display().to_string(), sha]);
         }
-        let ran = self.ship.q.run(&test, &["checkout", "-q", "--detach", sha], "");
+        let ran = self.ship.q.branch.run(&test, &["checkout", "-q", "--detach", sha], "");
         if ran.ok() {
             return String::new();
         }

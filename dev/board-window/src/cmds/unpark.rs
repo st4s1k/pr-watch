@@ -3,7 +3,7 @@
 // whatever the lane. Another item file: its text goes back through queue-add (its place by the queue rule). Exit 1 with why when it
 // cannot.
 use super::{queueadd, queuedir};
-use crate::queue::edits::slug;
+use crate::queue::text::slug;
 use crate::reader::items::lanes;
 use std::path::Path;
 

@@ -136,7 +136,7 @@ impl WatchWorld for Real {
     /// The doctor's lines are the watchdog's, no lane's; no runner's Pause holds it; a lock its push holds says "a doctor"
     fn session(&mut self, task: &str, label: &str) -> End {
         let flags = Flags { tag: Some("watchdog: ".to_string()), pauses: Some(String::new()), who: Some("a doctor".to_string()), ..Flags::default() };
-        session::start_as(&self.ship.q.tools, &self.ship.q.repo, task, label, Opts::default(), flags)
+        session::start_as(&self.ship.q.tools, &self.ship.q.branch.repo, task, label, Opts::default(), flags)
     }
 
     fn has(&mut self, name: &str) -> bool {

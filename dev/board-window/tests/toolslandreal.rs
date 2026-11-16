@@ -84,7 +84,7 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     commit(&w.clone, files, "the tools");
     git(&w.clone, &["push", "-q", "origin", "main"]);
-    let other = second(&w).repo;
+    let other = second(&w).branch.repo;
     let mut ship = Ship::on(queue_of(&w.clone), Lane::of("tools", "", "", ""));
     ship.work = w.tmp.join("work");
     ship.loud = false;

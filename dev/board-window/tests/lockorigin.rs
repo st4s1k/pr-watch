@@ -34,7 +34,7 @@ impl Lab {
             let repo = base.join(host);
             let tools = repo.join("dev");
             fs::create_dir_all(tools.join("state")).unwrap();
-            let q = Queue { tools: tools.clone(), repo, root: tools.join("queue"), git_bin: PathBuf::from("/usr/bin/git"), timeout: std::time::Duration::from_secs(60) };
+            let q = Queue::new(&tools, repo, PathBuf::from("/usr/bin/git"), std::time::Duration::from_secs(60));
             Origin { q, host: host.into(), now: NOW }
         };
         let (a, b) = (mac("mac-a"), mac("mac-b"));

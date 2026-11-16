@@ -22,7 +22,7 @@ pub struct Clash<'a> {
 /// A rebase stopped in `dir`
 fn going(q: &Queue, dir: &Path) -> bool {
     ["rebase-merge", "rebase-apply"].iter().any(|name| {
-        let path = q.run(dir, &["rev-parse", "--git-path", name], "").stdout.trim().to_string();
+        let path = q.branch.run(dir, &["rev-parse", "--git-path", name], "").stdout.trim().to_string();
         !path.is_empty() && dir.join(path).is_dir()
     })
 }
@@ -33,7 +33,7 @@ fn going(q: &Queue, dir: &Path) -> bool {
 /// False: no rebase stopped here (the step before failed some other way), or any other conflict; the rebase is left as it is
 /// (the caller gives it up)
 fn pictures(q: &Queue, dir: &Path) -> bool {
-    let git = |args: &[&str]| q.run(dir, args, "").ok();
+    let git = |args: &[&str]| q.branch.run(dir, args, "").ok();
     let go_on = || git(&["-c", "core.editor=true", "rebase", "--continue"]);
     if !going(q, dir) {
         return false;
@@ -42,7 +42,7 @@ fn pictures(q: &Queue, dir: &Path) -> bool {
         if !going(q, dir) {
             return true;
         }
-        let status = q.run(dir, &["status", "--porcelain"], "").stdout;
+        let status = q.branch.run(dir, &["status", "--porcelain"], "").stdout;
         let clashes: Vec<(&str, &str)> = status.lines().filter_map(|line| line.split_once(' ')).filter(|(code, _)| CLASHES.contains(code)).collect();
         if clashes.is_empty() {
             if go_on() {
@@ -91,11 +91,11 @@ impl RebaseWorld for Clash<'_> {
     }
 
     fn head(&mut self, dir: &Path) -> String {
-        self.w.q.run(dir, &["rev-parse", "HEAD"], "").stdout.trim().to_string()
+        self.w.q.branch.run(dir, &["rev-parse", "HEAD"], "").stdout.trim().to_string()
     }
 
     fn checkout(&mut self, dir: &Path, sha: &str) -> bool {
-        self.w.q.run(dir, &["checkout", "-q", "--detach", sha], "").ok()
+        self.w.q.branch.run(dir, &["checkout", "-q", "--detach", sha], "").ok()
     }
 
     fn fix_tree(&mut self, sha: &str) -> bool {
@@ -107,16 +107,16 @@ impl RebaseWorld for Clash<'_> {
         let with = drivers(&q.tools);
         let moved: &[&str] = if from.is_empty() { &[onto] } else { &["--onto", onto, from] };
         let rebase: Vec<&str> = with.iter().map(String::as_str).chain(["rebase", "-q"]).chain(moved.iter().copied()).collect();
-        (q.run(dir, &["checkout", "-q", "--detach", sha], "").ok() && q.run(dir, &rebase, "").ok()) || pictures(q, dir)
+        (q.branch.run(dir, &["checkout", "-q", "--detach", sha], "").ok() && q.branch.run(dir, &rebase, "").ok()) || pictures(q, dir)
     }
 
     fn conflicts(&mut self, dir: &Path) -> Vec<String> {
-        let files = self.w.q.run(dir, &["diff", "--name-only", "--diff-filter=U"], "").stdout;
+        let files = self.w.q.branch.run(dir, &["diff", "--name-only", "--diff-filter=U"], "").stdout;
         files.lines().filter(|line| !line.is_empty()).map(String::from).collect()
     }
 
     fn abort(&mut self, dir: &Path) {
-        self.w.q.run(dir, &["rebase", "--abort"], "");
+        self.w.q.branch.run(dir, &["rebase", "--abort"], "");
     }
 
     fn session(&mut self, task: &str, label: &str) -> End {

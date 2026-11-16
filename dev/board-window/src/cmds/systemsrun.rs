@@ -177,11 +177,11 @@ impl RunWorld for Real {
 pub fn run_systems(q: &Queue, sha: &str, log: &Path, say: &mut dyn FnMut(&str, &str)) -> BTreeMap<String, String> {
     let _ = log.parent().map(fs::create_dir_all);
     let _ = fs::write(log, "");
-    let mut w = Real { repo: q.repo.clone(), log: log.to_path_buf() };
+    let mut w = Real { repo: q.branch.repo.clone(), log: log.to_path_buf() };
     let url = format!("https://github.com/{COPY}.git"); // by its URL, not origin
     let branch = format!("ci/{}", crate::ship::short(sha));
     let git = |w: &mut Real, args: &[&str], shown: &str| {
-        let ran = q.run(&q.repo, args, "");
+        let ran = q.branch.run(&q.branch.repo, args, "");
         w.log(&format!("$ git push {url} {shown}\n{}{}", ran.stdout, ran.stderr));
         ran.ok()
     };

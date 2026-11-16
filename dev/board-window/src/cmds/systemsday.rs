@@ -10,7 +10,7 @@
 // session of its own: the copy's run takes up to an hour when a machine is off, and no runner waits for it. The twin of
 // runner/ts/systems.ts, systemsday.ts and systemsdayworld.mjs; tests/systemsday.rs.
 use super::{queueadd, systemsrun};
-use crate::queue::git::Ran;
+use crate::queue::ran::Ran;
 use crate::ship::world::{line_out, Real as Ship};
 use crate::ship::{cargo, short, World};
 use regex::Regex;
@@ -165,7 +165,7 @@ impl DayWorld for Real {
     }
 
     fn now(&mut self) -> String {
-        crate::queue::now()
+        crate::queue::Queue::now()
     }
 
     fn say(&mut self, line: &str) {

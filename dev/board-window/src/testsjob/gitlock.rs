@@ -10,7 +10,7 @@ use std::time::SystemTime;
 
 /// The folder's index.lock (a worktree's is in its main repo's .git/worktrees)
 pub fn lock_of(q: &Queue, folder: &Path) -> PathBuf {
-    let named = q.run(folder, &["rev-parse", "--git-path", "index.lock"], "").stdout.trim().to_string();
+    let named = q.branch.run(folder, &["rev-parse", "--git-path", "index.lock"], "").stdout.trim().to_string();
     folder.join(if named.is_empty() { ".git/index.lock" } else { &named })
 }
 

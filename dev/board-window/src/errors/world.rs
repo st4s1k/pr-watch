@@ -167,7 +167,7 @@ impl ErrorsWorld for Real {
     }
 
     fn repo(&self) -> String {
-        self.ship.q.repo.display().to_string()
+        self.ship.q.branch.repo.display().to_string()
     }
 
     fn stopped(&mut self) -> bool {
@@ -219,7 +219,7 @@ impl ErrorsWorld for Real {
     }
 
     fn session(&mut self, task: &str, label: &str) -> String {
-        let (tools, repo) = (self.ship.q.tools.clone(), self.ship.q.repo.clone());
+        let (tools, repo) = (self.ship.q.tools.clone(), self.ship.q.branch.repo.clone());
         session::start_as(&tools, &repo, task, label, Opts::default(), flags()).result
     }
 

@@ -106,7 +106,7 @@ impl Real {
     /// `dir` a clean worktree of the clone at `sha`; what was left changed there dropped (the runner's own folder)
     fn tree_at(&self, dir: &Path, sha: &str) -> bool {
         if dir.is_dir() {
-            return self.q.run(dir, &["checkout", "-q", "-f", "--detach", sha], "").ok() && self.q.run(dir, &["reset", "-q", "--hard", sha], "").ok();
+            return self.q.branch.run(dir, &["checkout", "-q", "-f", "--detach", sha], "").ok() && self.q.branch.run(dir, &["reset", "-q", "--hard", sha], "").ok();
         }
         self.git(&["worktree", "add", "-q", "--detach", &dir.display().to_string(), sha]).ok()
     }
@@ -148,7 +148,7 @@ impl ShipWorld for Real {
         if let Some((branch, _)) = keep_work(&self.q, &fix, "fix", "Left in the fix folder") {
             self.say(&format!("kept what the fix folder had uncommitted: branch {branch}"));
         }
-        self.tree_at(&fix, sha) && self.q.run(&fix, &["clean", "-fdq"], "").ok() // no file a session left
+        self.tree_at(&fix, sha) && self.q.branch.run(&fix, &["clean", "-fdq"], "").ok() // no file a session left
     }
 
     /// fmt and clippy run before the lock; the tests wait for it. After them its test binaries and what they started are ended,
@@ -239,7 +239,7 @@ impl ShipWorld for Real {
         let dir = temp_dir("pr-watch-fix");
         let (end, over) = (dir.join("end.json"), dir.join("over"));
         let mut part = self.own_part(&["session", "fix"]);
-        part.arg(&self.q.repo).arg(&end).arg(filled(self, prompt));
+        part.arg(&self.q.branch.repo).arg(&end).arg(filled(self, prompt));
         part.args(retry.then_some("--retry")).arg("--over").arg(&over);
         if !self.answer.is_empty() {
             part.args(["--started", &self.answer]);

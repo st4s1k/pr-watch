@@ -61,7 +61,7 @@ fn states(how: &str) -> &'static [&'static str] {
 /// A move's result saved: a refused move is said for the board's Errors too, nothing is committed
 fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
     match moved {
-        Ok(()) if q.save(message) => Went::Pushed,
+        Ok(()) if q.branch.save(message) => Went::Pushed,
         Ok(()) => Went::NotPushed,
         Err(why) => {
             q.not_queued(&format!("queue move: {why}"));
@@ -73,7 +73,7 @@ fn saved(q: &Queue, moved: Result<(), Error>, message: &str) -> Went {
 /// An edit's result saved: a refusal is said on stderr only, nothing is committed
 fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
     match done {
-        Ok(()) if q.save(message) => Went::Pushed,
+        Ok(()) if q.branch.save(message) => Went::Pushed,
         Ok(()) => Went::NotPushed,
         Err(why) => Went::Refused(why.to_string()),
     }
@@ -93,7 +93,7 @@ fn wanted(how: &str, count: usize) -> bool {
 
 fn go(q: &Queue, args: &[String]) -> Went {
     let Some(how) = args.first().map(String::as_str).filter(|h| VERBS.contains(h)) else { return Went::Refused(USAGE.to_string()) };
-    if !q.ensure() {
+    if !q.branch.ensure() {
         return Went::NotPushed;
     }
     let lane_ok = matches!(how, "ensure" | "sync") || args.get(1).is_some_and(|l| crate::reader::items::lanes().any(|(k, _)| k == l));
@@ -148,7 +148,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
         "drop-part" => {
             let dropped = q.drop_part(lane, &name, last, state);
             if dropped.is_ok() {
-                q.say(&format!("{lane}: {title}: part {base} dropped ({more}) by {}", crate::queue::by()));
+                q.say(&format!("{lane}: {title}: part {base} dropped ({more}) by {}", crate::queue::Queue::by()));
             }
             edited(q, dropped, &format!("part dropped: {title} ({base}: {more})"))
         }
@@ -160,7 +160,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             }
             let back = q.shipped(lane, &name, &title); // then gone from the disk, the waiting freed
             let freed = if back.is_empty() { String::new() } else { format!(" · {} back in the queue", back.len()) };
-            if q.save(&format!("shipped: {title}{freed}")) { Went::Pushed } else { Went::NotPushed }
+            if q.branch.save(&format!("shipped: {title}{freed}")) { Went::Pushed } else { Went::NotPushed }
         }
         "park" => saved(q, ok(q.park(lane, &name, last)), &format!("parked: {title}")),
         "retry" => saved(q, ok(q.retry(lane, &name, last)), &format!("retry alone: {title}")),

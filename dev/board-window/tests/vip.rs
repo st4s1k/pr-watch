@@ -4,7 +4,7 @@
 // five tests of runner/ts/tests/vip.test.mjs; the loop's side stays there.
 #[path = "common/queueworld.rs"]
 mod queueworld;
-use prw_dev::queue::vip::{unvip_on, vip_on};
+use prw_dev::queue::vip::Vip;
 use prw_dev::queue::Queue;
 use queueworld::*;
 use serde_json::{json, Value};
@@ -26,11 +26,11 @@ fn words(args: &[&str]) -> Vec<String> {
 }
 
 fn vip(q: &Queue, args: &[&str]) -> (i32, String, String) {
-    vip_on(q, &words(args), AT)
+    Vip(q).on(&words(args), AT)
 }
 
 fn unvip(q: &Queue, args: &[&str]) -> (i32, String, String) {
-    unvip_on(q, &words(args))
+    Vip(q).off(&words(args))
 }
 
 /// The marks in state/<file>; none when the file is not there

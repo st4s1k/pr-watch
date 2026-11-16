@@ -9,7 +9,7 @@
 // lane (a runner's own error: tools) and when the dev chat was told (toldDev). A record that fails again is a new entry.
 // Pure: the entries come in and are changed in place. The values are compared as node compared them.
 use crate::cmds::livestream::{truthy, words};
-use crate::queue::checks::cut;
+use crate::queue::checks::Checks;
 use jiff::Zoned;
 use serde_json::{json, Map, Value};
 
@@ -88,16 +88,16 @@ pub fn dev_line(e: &Entry) -> String {
     let none = Map::new();
     let o = e.get("outcome").and_then(Value::as_object).unwrap_or(&none);
     let first = |keys: [&str; 2]| keys.iter().filter_map(|k| o.get(*k)).find(|v| !v.is_null()).map_or(String::new(), |v| said(Some(v)));
-    let title = cut(&words(&first(["title", "text"])), 60);
+    let title = Checks::cut(&words(&first(["title", "text"])), 60);
     let done = match o.get("kind").and_then(Value::as_str) {
         Some("bug") => format!("Queued: {} \"{title}\".", if e.get("lane").and_then(Value::as_str) == Some("tools") { "tools bug" } else { "bug" }),
         Some("already") => format!("Already queued: \"{title}\"."),
         Some("back") => format!("Came back: \"{title}\"."),
         Some("network") => "Network drop, nothing queued.".to_string(),
-        _ => format!("Not queued: {}.", cut(&words(&first(["text", "kind"])), 100)),
+        _ => format!("Not queued: {}.", Checks::cut(&words(&first(["text", "kind"])), 100)),
     };
     let message = e.get("message").filter(|m| !m.is_null()).map_or(String::new(), |m| said(Some(m)));
-    format!("Error: {}: {}. {done}", said(e.get("source")), cut(&words(&message), 100))
+    format!("Error: {}: {}. {done}", said(e.get("source")), Checks::cut(&words(&message), 100))
 }
 
 /// The place of record `i`'s newest entry

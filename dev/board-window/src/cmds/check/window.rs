@@ -35,7 +35,7 @@ impl WindowTests {
         let log = Self::flaky_log(tools);
         let _ = log.parent().map(fs::create_dir_all);
         if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(log) {
-            let _ = file.write_all(Self::flaky_lines(&crate::queue::now(), sha.as_deref().unwrap_or("unknown"), tests).as_bytes());
+            let _ = file.write_all(Self::flaky_lines(&crate::queue::Queue::now(), sha.as_deref().unwrap_or("unknown"), tests).as_bytes());
         }
     }
 

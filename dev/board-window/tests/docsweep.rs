@@ -7,7 +7,6 @@ use prw_dev::cmds::docsweep::sweep::{docs_day, start, sweep_prompt, Releases, Sw
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
 use prw_dev::control::Tmux;
 use prw_dev::reader::jobclock;
-use prw_dev::queue::pair::{md_of, pairs_in};
 use prw_dev::queue::text::text_of;
 use queueworld::*;
 use serde_json::{json, Value};
@@ -72,7 +71,7 @@ fn drift(w: &World, page: &str, old: &str, new: &str) -> String {
 
 /// (id, text) of the items in the lane's queue folder
 fn items(w: &World, lane: &str) -> Vec<(String, String)> {
-    pairs_in(&w.q.root, lane).into_iter().map(|i| (i.id.clone(), text_of(&i, &md_of(&w.q.root, &i)))).collect()
+    w.q.pairs.in_dir(lane).into_iter().map(|i| (i.id.clone(), text_of(&i, &w.q.pairs.md(&i)))).collect()
 }
 
 fn ids(w: &World, lane: &str) -> Vec<String> {
@@ -205,7 +204,7 @@ Change only what drifted; the page's other words stay.\nConfirmed: the maintaine
     drift(&w, "README.md", "other", "new"); // waits already: left
     assert_eq!(sweep(&w, &["queue"]), format!("1 queued: {CARDS_PAGE} · 1 already queued: README.md"));
     assert_eq!(ids(&w, "app"), vec!["docs-sweep"]); // the old pair went out, the new one holds both
-    assert!(!w.q.root.join("items/docs-sweep-old.md").exists());
+    assert!(!w.q.pairs.root.join("items/docs-sweep-old.md").exists());
     let text = only(&w, "app");
     assert!(text.starts_with(&format!("**Docs sweep: README.md, {CARDS_PAGE}.** *(S · docs)*\n")), "{text}");
     assert!(text.contains("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n"), "{text}");
@@ -252,10 +251,10 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
     let w = sweeping("refused");
     let content = json!({"kind": "docs", "content": ["items/docs-sweep-old.md", "items/docs-sweep-old-2.md"]});
     put(&w.q, "queued", "app", "docs-sweep-old", "Docs sweep: README.md.", content, false);
-    fs::write(w.q.root.join("items/docs-sweep-old.md"), "- README.md\n  - It still says Check; it is Check now since v1.3.1.\n").unwrap();
-    fs::write(w.q.root.join("items/docs-sweep-old-2.md"), "A second part.\n").unwrap();
-    assert!(w.q.save("added: docs-sweep-old"));
-    let before = fs::read(w.q.root.join("app/docs-sweep-old.json")).unwrap();
+    fs::write(w.q.pairs.root.join("items/docs-sweep-old.md"), "- README.md\n  - It still says Check; it is Check now since v1.3.1.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/docs-sweep-old-2.md"), "A second part.\n").unwrap();
+    assert!(w.q.branch.save("added: docs-sweep-old"));
+    let before = fs::read(w.q.pairs.root.join("app/docs-sweep-old.json")).unwrap();
     fs::write(w.q.tools.join("sessions"), "a file where the folder goes: the new item cannot be written").unwrap();
     sweep(&w, &["begin"]);
     drift(&w, CARDS_PAGE, "Press Check", "Check now");
@@ -263,9 +262,9 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
     assert!(said.starts_with(&format!("0 queued · 1 not queued: {CARDS_PAGE} (")), "{said}");
     assert_eq!(record(&w)["failed"][0]["page"], json!(CARDS_PAGE));
     assert_eq!(ids(&w, "app"), vec!["docs-sweep-old"]); // the old one stays, every file of it
-    assert_eq!(fs::read(w.q.root.join("app/docs-sweep-old.json")).unwrap(), before);
-    assert_eq!(fs::read_to_string(w.q.root.join("items/docs-sweep-old-2.md")).unwrap(), "A second part.\n");
-    assert!(fs::read_to_string(w.q.root.join("items/docs-sweep-old.md")).unwrap().starts_with("- README.md\n"));
+    assert_eq!(fs::read(w.q.pairs.root.join("app/docs-sweep-old.json")).unwrap(), before);
+    assert_eq!(fs::read_to_string(w.q.pairs.root.join("items/docs-sweep-old-2.md")).unwrap(), "A second part.\n");
+    assert!(fs::read_to_string(w.q.pairs.root.join("items/docs-sweep-old.md")).unwrap().starts_with("- README.md\n"));
 }
 
 // The sweep session itself (src/cmds/docsweep/sweep.rs) on a made-up world: once a day, every page once a week, marked as begun before

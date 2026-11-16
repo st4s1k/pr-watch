@@ -5,7 +5,6 @@
 // watchdog starts it once a day in a session of its own. The twin of runner/ts/finder.ts and finderworld.mjs. The real clippy
 // pass is not tested (no test runs cargo): tests/refactorfind.rs tests the pass on a made-up world.
 use super::{limited, queueadd};
-use crate::queue::pair::pairs_in;
 use crate::queue::text::slug_of;
 use crate::ship::world::Real as Ship;
 use crate::ship::World;
@@ -118,14 +117,14 @@ impl Real {
     /// The worst lints: clippy's pedantic pass over the clone's workspace
     fn lints(&self) -> Vec<Measure> {
         let mut clippy = Command::new(crate::ship::cargo::home().join("bin/cargo"));
-        clippy.args(["clippy", "--workspace", "--message-format=json", "--", "-W", "clippy::pedantic"]).current_dir(&self.w.q.repo).stdin(Stdio::null());
+        clippy.args(["clippy", "--workspace", "--message-format=json", "--", "-W", "clippy::pedantic"]).current_dir(&self.w.q.branch.repo).stdin(Stdio::null());
         lints_of(&limited::run(&mut clippy, CLIPPY_LIMIT, &|| false, &mut |child| drop(child.kill())).log)
     }
 
     /// The biggest .rs files under crates/, by lines
     fn files(&self) -> Vec<Measure> {
         let listed = self.w.git(&["ls-files", "crates/*.rs"]).stdout;
-        let lines_of = |what: &str| fs::read_to_string(self.w.q.repo.join(what)).map_or(0, |text| text.lines().count() as u64); // gone since ls-files: no number, no item
+        let lines_of = |what: &str| fs::read_to_string(self.w.q.branch.repo.join(what)).map_or(0, |text| text.lines().count() as u64); // gone since ls-files: no number, no item
         let mut sizes: Vec<Measure> = listed.lines().filter(|l| !l.is_empty()).map(|what| Measure { kind: Kind::File, what: what.to_string(), number: lines_of(what) }).collect();
         sizes.sort_by(|a, b| b.number.cmp(&a.number));
         sizes.truncate(TOP);
@@ -135,7 +134,7 @@ impl Real {
 
 impl FinderWorld for Real {
     fn queued(&mut self) -> usize {
-        pairs_in(&self.w.q.root, LANE).len()
+        self.w.q.pairs.in_dir(LANE).len()
     }
 
     fn measures(&mut self) -> Vec<Measure> {
@@ -147,7 +146,7 @@ impl FinderWorld for Real {
     }
 
     fn now(&mut self) -> String {
-        crate::queue::now()
+        crate::queue::Queue::now()
     }
 
     fn say(&mut self, line: &str) {

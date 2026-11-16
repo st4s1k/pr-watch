@@ -209,7 +209,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "antigravity" => Switches::antigravity(tools, rest),
         "overlap" => overlap::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
-        "vip" | "unvip" => told::press(crate::queue::vip::main(tools, args)),
+        "vip" | "unvip" => told::press(crate::queue::vip::Vip::main(tools, args)),
         n if control::NAMES.contains(&n) => control::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::press(tools, rest),
@@ -289,7 +289,7 @@ pub fn main(args: &[String]) -> i32 {
         "queuedir" => return queuedir::main(&tools, &args[1..]), // 1 refused or not pushed
         "queue-add" => return queueadd::main(&tools, &args[1..]), // 1 refused, 2 a lane that is none
         "unpark" => return Unpark::main(&tools, &args[1..]),
-        "vip" | "unvip" => return told::print(crate::queue::vip::main(&tools, args)), // 2 a wrong call, no such item, or no mark to take off
+        "vip" | "unvip" => return told::print(crate::queue::vip::Vip::main(&tools, args)), // 2 a wrong call, no such item, or no mark to take off
         "part-built" => return PartBuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
         "park" => return crate::ship::park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
         "release" => return crate::ship::release::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says

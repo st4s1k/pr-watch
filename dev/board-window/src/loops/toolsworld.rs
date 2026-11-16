@@ -105,7 +105,7 @@ impl ToolsWorld for Real {
     }
 
     fn turn(&mut self, item: &str) {
-        let folder = self.ship().q.root.join(LANE).display().to_string();
+        let folder = self.ship().q.pairs.root.join(LANE).display().to_string();
         let words = ["turn".to_string(), folder, "queue".to_string(), item.to_string()];
         let (_, _, errors) = as_runner(|| groom::run_on(&self.ship().q, &words));
         self.land.errors(&errors);

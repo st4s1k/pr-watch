@@ -21,21 +21,21 @@ struct Edit {
 /// The clone's edited or new files under `dirs` (git status --porcelain, from the repo's root)
 fn edited(q: &Queue, dirs: &[String]) -> Vec<Edit> {
     let args: Vec<&str> = ["status", "--porcelain", "-uall", "--"].into_iter().chain(dirs.iter().map(String::as_str)).collect();
-    let lines = q.run(&q.repo, &args, "").stdout;
+    let lines = q.branch.run(&q.branch.repo, &args, "").stdout;
     lines.lines().filter_map(|line| Some(Edit { path: line.get(3..).filter(|path| !path.is_empty())?.to_string(), fresh: line.starts_with("??") })).collect()
 }
 
 /// The clone's edits to `e` merged into main's copy in `tree`; false on a conflict or a deletion on either side
 fn merged_in(q: &Queue, tree: &Path, e: &Edit) -> bool {
-    let (mine, theirs, base) = (q.repo.join(&e.path), tree.join(&e.path), tree.join(BASE));
+    let (mine, theirs, base) = (q.branch.repo.join(&e.path), tree.join(&e.path), tree.join(BASE));
     if !mine.exists() || !theirs.exists() {
         return false;
     }
-    let was = if e.fresh { String::new() } else { q.run(&q.repo, &["show", &format!("HEAD:{}", e.path)], "").stdout };
+    let was = if e.fresh { String::new() } else { q.branch.run(&q.branch.repo, &["show", &format!("HEAD:{}", e.path)], "").stdout };
     let _ = fs::write(&base, was);
     let union: &[&str] = if e.path.ends_with("memory/checks.md") { &["--union"] } else { &[] };
     let files = [&theirs, &base, &mine].map(|file| file.display().to_string());
-    let merged = q.run(tree, &[&["merge-file"], union, &files.each_ref().map(String::as_str)[..]].concat(), "").ok();
+    let merged = q.branch.run(tree, &[&["merge-file"], union, &files.each_ref().map(String::as_str)[..]].concat(), "").ok();
     let _ = fs::remove_file(&base);
     merged
 }
@@ -43,8 +43,8 @@ fn merged_in(q: &Queue, tree: &Path, e: &Edit) -> bool {
 /// The clone's files copied, merged or removed in `tree`, committed there and pushed: "" or why not
 fn committed(q: &Queue, dirs: &[String], main: &str, tree: &Path, files: &[Edit]) -> String {
     for e in files {
-        let moved = if e.fresh { q.run(&q.repo, &["cat-file", "-e", &format!("{main}:{}", e.path)], "").ok() } else { !q.run(&q.repo, &["diff", "--quiet", "HEAD", main, "--", &e.path], "").ok() }; // main changed this file meanwhile
-        let (mine, theirs) = (q.repo.join(&e.path), tree.join(&e.path));
+        let moved = if e.fresh { q.branch.run(&q.branch.repo, &["cat-file", "-e", &format!("{main}:{}", e.path)], "").ok() } else { !q.branch.run(&q.branch.repo, &["diff", "--quiet", "HEAD", main, "--", &e.path], "").ok() }; // main changed this file meanwhile
+        let (mine, theirs) = (q.branch.repo.join(&e.path), tree.join(&e.path));
         if moved {
             if !merged_in(q, tree, e) {
                 return format!("your edits to {} in the clone clash with main", e.path);
@@ -57,7 +57,7 @@ fn committed(q: &Queue, dirs: &[String], main: &str, tree: &Path, files: &[Edit]
         }
     }
     let add: Vec<&str> = ["add", "-A", "--"].into_iter().chain(dirs.iter().map(String::as_str)).collect();
-    if !q.run(tree, &add, "").ok() || !q.run(tree, &["commit", "-q", "-m", NOTES_COMMIT], "").ok() {
+    if !q.branch.run(tree, &add, "").ok() || !q.branch.run(tree, &["commit", "-q", "-m", NOTES_COMMIT], "").ok() {
         return "the clone's notes could not be committed".to_string();
     }
     if !quiet_git(q, tree, &["push", "-q", "origin", "HEAD:main"], true) {
@@ -75,23 +75,23 @@ pub fn notes_to_main(q: &Queue, dirs: &[String], main: &str, tree: &Path) -> Str
     }
     let place = tree.display().to_string();
     if tree.is_dir() {
-        q.run(&q.repo, &["worktree", "remove", "--force", &place], "");
+        q.branch.run(&q.branch.repo, &["worktree", "remove", "--force", &place], "");
     }
     let _ = tree.parent().map(fs::create_dir_all);
-    if !q.run(&q.repo, &["worktree", "add", "-q", "--detach", &place, main], "").ok() {
+    if !q.branch.run(&q.branch.repo, &["worktree", "add", "-q", "--detach", &place, main], "").ok() {
         return "no worktree for the clone's notes".to_string();
     }
     let why = committed(q, dirs, main, tree, &files);
-    q.run(&q.repo, &["worktree", "remove", "--force", &place], "");
+    q.branch.run(&q.branch.repo, &["worktree", "remove", "--force", &place], "");
     if !why.is_empty() {
         return why;
     }
     for e in &files {
         // main has them now: the clone's copies make way for the fast-forward
         if e.fresh {
-            let _ = fs::remove_file(q.repo.join(&e.path));
+            let _ = fs::remove_file(q.branch.repo.join(&e.path));
         } else {
-            q.run(&q.repo, &["checkout", "-q", "HEAD", "--", &e.path], "");
+            q.branch.run(&q.branch.repo, &["checkout", "-q", "HEAD", "--", &e.path], "");
         }
     }
     String::new()

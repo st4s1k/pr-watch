@@ -1,4 +1,4 @@
-// queue-add and unpark in Rust (src/cmds/queueadd.rs, unpark.rs; src/queue/add.rs, checks.rs, scrub.rs):
+// queue-add and unpark in Rust (src/cmds/queueadd.rs, unpark.rs; src/queue/mod.rs, checks.rs, scrub.rs):
 // made-up clones with a bare origin in temp folders, nothing of this Mac's read or written. They were runner/ts/tests/queueadd (but its three
 // fold-proposal tests) and unpark. Dropped with their node: the flaky park, the comfort check, the archive sort.
 #[path = "common/queueworld.rs"]
@@ -6,8 +6,8 @@ mod queueworld;
 use prw_dev::cmds::queuepropose::{propose, ProposeWorld};
 use prw_dev::cmds::unpark::Unpark;
 use prw_dev::cmds::queueadd;
-use prw_dev::queue::checks::{place_line, with_record};
-use prw_dev::queue::scrub::{said, scrub, strings_pattern};
+use prw_dev::queue::checks::Checks;
+use prw_dev::queue::scrub::Scrub;
 use queueworld::*;
 use serde_json::json;
 use std::fs;
@@ -145,22 +145,22 @@ fn a_refactor_item_needs_its_kind_and_gain() {
 fn the_strings_are_put_out_and_an_error_item_names_its_record() {
     let home = format!("{}{}ea", HOME[0], HOME[1]);
     let repo = format!("{}{}", "acme", "-api");
-    let pattern = strings_pattern(STRINGS);
-    let (text, count) = scrub(&format!("Saw {home}/Workspace/x and {repo} fail on port 5{}01.", ""), pattern.as_deref()).unwrap();
+    let pattern = Scrub::pattern(STRINGS);
+    let (text, count) = Scrub::text(&format!("Saw {home}/Workspace/x and {repo} fail on port 5{}01.", ""), pattern.as_deref()).unwrap();
     assert_eq!((text.as_str(), count), ("Saw ~/Workspace/x and team-repo fail on port ….", 3));
-    assert_eq!(scrub("All plain.", pattern.as_deref()).unwrap(), ("All plain.".to_string(), 0));
-    assert_eq!(scrub(&format!("{home}/x"), strings_pattern("").as_deref()).unwrap(), (format!("{home}/x"), 0));
-    assert!(scrub("x", Some("(unclosed")).is_err());
-    assert_eq!(said(1), "scrubbed 1 personal or company string (tests/run.sh's check)");
-    assert_eq!(said(0), "");
+    assert_eq!(Scrub::text("All plain.", pattern.as_deref()).unwrap(), ("All plain.".to_string(), 0));
+    assert_eq!(Scrub::text(&format!("{home}/x"), Scrub::pattern("").as_deref()).unwrap(), (format!("{home}/x"), 0));
+    assert!(Scrub::text("x", Some("(unclosed")).is_err());
+    assert_eq!(Scrub::said(1), "scrubbed 1 personal or company string (tests/run.sh's check)");
+    assert_eq!(Scrub::said(0), "");
     let real = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/strings.sh")).unwrap();
-    assert!(scrub("x", strings_pattern(&real).as_deref()).is_ok(), "the pattern of tests/strings.sh must compile");
+    assert!(Scrub::text("x", Scrub::pattern(&real).as_deref()).is_ok(), "the pattern of tests/strings.sh must compile");
     let text = "**A pass is refused a read.** *(S · bug)*\nWhat the record says.";
-    assert_eq!(with_record("error-1247a2c96ec2", text), format!("{text}\nError record: 1247a2c96ec2."));
+    assert_eq!(Checks::with_record("error-1247a2c96ec2", text), format!("{text}\nError record: 1247a2c96ec2."));
     let named = format!("{text} Errors records 1247a2c96ec2 (2026-10-16).");
-    assert_eq!(with_record("error-1247a2c96ec2", &named), named);
-    assert!(with_record("error-1247a2c96ec2", &format!("{text} 1247a2c96ec2f.")).ends_with("Error record: 1247a2c96ec2."));
-    assert_eq!(with_record("tmux-long", text), text);
+    assert_eq!(Checks::with_record("error-1247a2c96ec2", &named), named);
+    assert!(Checks::with_record("error-1247a2c96ec2", &format!("{text} 1247a2c96ec2f.")).ends_with("Error record: 1247a2c96ec2."));
+    assert_eq!(Checks::with_record("tmux-long", text), text);
     let w = ready("add-strings");
     fs::create_dir_all(w.clone.join("tests")).unwrap();
     fs::write(w.clone.join("tests/strings.sh"), STRINGS).unwrap();
@@ -168,17 +168,17 @@ fn the_strings_are_put_out_and_an_error_item_names_its_record() {
     assert_eq!(code, 0, "{err}");
     assert!(out.starts_with("scrubbed 2 personal or company strings (tests/run.sh's check)\nbugs place 1 of 1"), "{out}");
     assert_eq!(json_of(&w.q, "bugs/error-1247a2c96ec2.json")["title"], "A path ~/Workspace/x is named.");
-    assert_eq!(fs::read_to_string(w.q.root.join("items/error-1247a2c96ec2.md")).unwrap(), "And team-repo fails.\nError record: 1247a2c96ec2.\n");
+    assert_eq!(fs::read_to_string(w.q.pairs.root.join("items/error-1247a2c96ec2.md")).unwrap(), "And team-repo fails.\nError record: 1247a2c96ec2.\n");
 }
 
 #[test]
 fn the_place_line_quotes_titles_as_pythons_repr() {
     let titles = ["A \"quoted\" one.".to_string(), "The maintainer's.".to_string()];
-    assert_eq!(place_line("tools ", 2, &titles), "tools place 2 of 3: after 'A \"quoted\" one.', before \"The maintainer's.\"");
-    assert_eq!(place_line("", 1, &[]), "place 1 of 1: after '(top)', before '(end)'");
+    assert_eq!(Checks::place_line("tools ", 2, &titles), "tools place 2 of 3: after 'A \"quoted\" one.', before \"The maintainer's.\"");
+    assert_eq!(Checks::place_line("", 1, &[]), "place 1 of 1: after '(top)', before '(end)'");
     let odd = ["a\\b\n".to_string(), "\u{e9}\u{7}".to_string()]; // a backslash and a line end are escaped, a bell is \x07, a letter stays
-    assert_eq!(place_line("", 3, &odd), "place 3 of 3: after 'é\\x07', before '(end)'");
-    assert_eq!(place_line("", 2, &odd), "place 2 of 3: after 'a\\\\b\\n', before 'é\\x07'");
+    assert_eq!(Checks::place_line("", 3, &odd), "place 3 of 3: after 'é\\x07', before '(end)'");
+    assert_eq!(Checks::place_line("", 2, &odd), "place 2 of 3: after 'a\\\\b\\n', before 'é\\x07'");
 }
 
 #[test]
@@ -209,7 +209,7 @@ fn unpark_of_an_item_file_queues_it_in_its_lane() {
 fn a_parked_pair_goes_back_through_queuedir() {
     let w = ready("unpark-pair");
     put(&w.q, "parked", "app", "parked-feature", "Parked feature.", json!({"kind": "behaviour", "cut": {"at": "2026-10-24 09:12", "why": "not now"}}), true);
-    let rel = w.q.root.join("parked/app/parked-feature.json");
+    let rel = w.q.pairs.root.join("parked/app/parked-feature.json");
     let args = ["app", "Parked feature.", rel.to_str().unwrap()].map(String::from);
     assert_eq!(Unpark::main(&w.q.tools, &args), 0);
     assert!(!rel.exists());
@@ -326,12 +326,12 @@ fn an_item_names_the_decisions_line_it_carries_out() {
 
 #[test]
 fn a_confirmed_time_later_than_the_clock_is_refused() {
-    use prw_dev::queue::checks::confirmed_ahead;
+    use prw_dev::queue::checks::Checks;
     let text = |t: &str| format!("**Told.** *(S · behaviour)* Words.\nConfirmed: \"yes\", the maintainer, {t}\n");
     let line = "Confirmed says 17:22, and it is 17:18. Run date first and write that time.";
-    assert_eq!(confirmed_ahead(&text("2026-11-12 17:22"), "2026-11-12 17:18").as_deref(), Some(line));
-    assert_eq!(confirmed_ahead(&text("2026-11-12 17:18"), "2026-11-12 17:18"), None);
-    assert_eq!(confirmed_ahead("**Told.** *(S · behaviour)* Confirmed: yes\n", "2026-11-12 17:18"), None);
+    assert_eq!(Checks::confirmed_ahead(&text("2026-11-12 17:22"), "2026-11-12 17:18").as_deref(), Some(line));
+    assert_eq!(Checks::confirmed_ahead(&text("2026-11-12 17:18"), "2026-11-12 17:18"), None);
+    assert_eq!(Checks::confirmed_ahead("**Told.** *(S · behaviour)* Confirmed: yes\n", "2026-11-12 17:18"), None);
     let w = ready("ahead");
     let (code, _, err) = add(&w, "told", &text("2999-01-01 00:00"), &["--force", "--dry-run"]);
     assert_eq!(code, 1, "{err}");

@@ -12,10 +12,10 @@
 use super::files::with_lock;
 use super::queuepropose;
 use crate::error::Error;
-use crate::queue::checks::{confirmed_ahead, cut, decisions_has_title, follows_of, is_sha, needs_follows, has_gain, has_queued, place_line, py_repr, tag_of, title, trimmed, unbulleted, unconfirmed, unreadable, with_record};
-use crate::queue::scrub::{said as scrubbed, scrub, strings_pattern};
+use crate::queue::checks::Checks;
+use crate::queue::scrub::Scrub;
 use crate::queue::text::no_dots;
-use crate::queue::{now, Queue};
+use crate::queue::Queue;
 use crate::reader::items::lanes;
 use std::io::Write;
 use std::path::Path;
@@ -50,7 +50,7 @@ fn lane_of(flag: &str, text: &str) -> String {
     if !flag.is_empty() {
         return flag.to_string();
     }
-    if tag_of(text).is_some_and(|(_, kind)| kind == "bug") { "bugs" } else { "app" }.to_string()
+    if Checks::tag_of(text).is_some_and(|(_, kind)| kind == "bug") { "bugs" } else { "app" }.to_string()
 }
 
 /// The add as the command line has it, on the queue `q`
@@ -62,7 +62,7 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
     if let Some(i) = rest.iter().position(|a| *a == "--lane") {
         flag = rest.get(i + 1).copied().unwrap_or("");
         if !names.contains(&flag) {
-            return told.fail(2, &format!("queue-add: --lane {} is none of {}", py_repr(flag), names.join(", ")));
+            return told.fail(2, &format!("queue-add: --lane {} is none of {}", Checks::py_repr(flag), names.join(", ")));
         }
         rest.drain(i..(i + 2).min(rest.len()));
     }
@@ -73,64 +73,64 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
         Ok(raw) => raw,
         Err(e) => return told.fail(1, &format!("queue-add: {file}: {e}")),
     };
-    let mut text = unbulleted(trimmed(&raw)); // a "- " before the bold title is dropped
-    if let Some(why) = unreadable(&text) {
+    let mut text = Checks::unbulleted(Checks::trimmed(&raw)); // a "- " before the bold title is dropped
+    if let Some(why) = Checks::unreadable(&text) {
         return told.fail(1, &format!("not queued: {why}")); // read as the runner's apply will read it (2026-10-07)
     }
-    let pattern = strings_pattern(&std::fs::read_to_string(q.repo.join("tests/strings.sh")).unwrap_or_default());
-    let (clean, count) = match scrub(&with_record(name, &text), pattern.as_deref()) {
+    let pattern = Scrub::pattern(&std::fs::read_to_string(q.branch.repo.join("tests/strings.sh")).unwrap_or_default());
+    let (clean, count) = match Scrub::text(&Checks::with_record(name, &text), pattern.as_deref()) {
         Ok(got) => got,
         Err(why) => return told.fail(1, &format!("queue-add: {why}")),
     };
     text = clean;
     if count > 0 {
-        told.line(&scrubbed(count));
+        told.line(&Scrub::said(count));
     }
-    if let Some(why) = confirmed_ahead(&text, &now()) {
+    if let Some(why) = Checks::confirmed_ahead(&text, &Queue::now()) {
         return told.fail(1, &format!("not queued: {why}")); // --force does not pass it
     }
-    if !force && unconfirmed(&text) {
+    if !force && Checks::unconfirmed(&text) {
         return told.fail(1, "not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines of what they will see, then add a line Confirmed: \"<their words>\" (memory: queuing; --force for a fix with no choice in it)");
     }
-    let follows = follows_of(&text);
-    if !force && needs_follows(&text) {
-        let decisions = std::fs::read_to_string(q.repo.join("DECISIONS.md")).unwrap_or_default();
-        if !follows.as_ref().is_some_and(|f| match f.split_whitespace().next() { Some(sha) if is_sha(sha) => q.touched_decisions(sha), _ => decisions_has_title(&decisions, f) }) {
+    let follows = Checks::follows_of(&text);
+    if !force && Checks::needs_follows(&text) {
+        let decisions = std::fs::read_to_string(q.branch.repo.join("DECISIONS.md")).unwrap_or_default();
+        if !follows.as_ref().is_some_and(|f| match f.split_whitespace().next() { Some(sha) if Checks::is_sha(sha) => q.branch.touched_decisions(sha), _ => Checks::decisions_has_title(&decisions, f) }) {
             return told.fail(1, "not queued: name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)");
         }
     }
     let lane = lane_of(flag, &text);
     if lane == "refactor" && !force {
         // DECISIONS: The Refactor lane, 2026-11-08
-        if tag_of(&text).is_none_or(|(_, kind)| kind != "refactor") {
+        if Checks::tag_of(&text).is_none_or(|(_, kind)| kind != "refactor") {
             return told.fail(1, "not queued: a refactor item is kind refactor, not behaviour (the tag says *(S · refactor)*)");
         }
-        if !has_gain(&text) {
+        if !Checks::has_gain(&text) {
             return told.fail(1, "not queued: a refactor item names its gain as a number (lines deleted, ms saved, lints cleared)");
         }
     }
-    if tag_of(&text).is_none() {
-        return told.fail(1, &format!("no *(size · kind)* tag in: {}", cut(&text, 80)));
+    if Checks::tag_of(&text).is_none() {
+        return told.fail(1, &format!("no *(size · kind)* tag in: {}", Checks::cut(&text, 80)));
     }
-    if !has_queued(&text) {
-        text.push_str(&format!("\nQueued: {}", now()));
+    if !Checks::has_queued(&text) {
+        text.push_str(&format!("\nQueued: {}", Queue::now()));
     }
-    if !q.ensure() {
+    if !q.branch.ensure() {
         return told.fail(1, "not queued: the queue folder dev/queue is not there (see queue.log)");
     }
-    if let Some(id) = q.titles_of(&lane).get(&no_dots(&title(&text))) {
+    if let Some(id) = q.titles_of(&lane).get(&no_dots(&Checks::title(&text))) {
         return told.fail(1, &format!("not queued: already queued as {id}"));
     }
     let (spot, titles) = q.place(&lane, &text);
     let noun = if lane == "app" { String::new() } else { format!("{lane} ") };
-    told.line(&place_line(&noun, spot, &titles));
+    told.line(&Checks::place_line(&noun, spot, &titles));
     if dry {
         return told;
     }
     let lock = q.tools.join("state/queue-folder.lock.d");
     let got = with_lock(&lock, || {
         let id = q.add(&lane, name, &text)?;
-        q.save(&format!("added: {}", title(&text))); // a push that failed is in queue.log: the item is written all the same
+        q.branch.save(&format!("added: {}", Checks::title(&text))); // a push that failed is in queue.log: the item is written all the same
         Ok::<_, Error>(id)
     })
     .and_then(|r| r);

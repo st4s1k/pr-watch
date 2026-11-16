@@ -82,7 +82,7 @@ impl Folders {
                 }
             }
         }
-        if crate::queue::Queue::at(&s.t).ensure() {
+        if crate::queue::Queue::at(&s.t).branch.ensure() {
             s.say("dev/queue: the worktree of branch queue");
         } else {
             s.say("dev/queue: not made (git could not; see state/queue.log); the runner makes it when it first needs it");

@@ -4,7 +4,7 @@
 use super::files;
 use super::told::{self, Told};
 use crate::error::Error;
-use crate::queue::pair::{read_item, rel_of};
+use crate::queue::pairs::Pairs;
 use crate::queue::Queue;
 use crate::ship::Lane;
 use crate::reader::lanes::{split, start_item, tagged};
@@ -50,7 +50,7 @@ impl PartBuilt {
         let lines = if own.builder >= 2 { tagged(&log, &own.tag) } else { split(&log).into_iter().find(|(k, _)| *k == key).map(|(_, lines)| lines).unwrap_or_default() };
         let folder = crate::read::folder(if lane.is_empty() { "queue" } else { lane });
         let parts = |title: &str| {
-            let item = q.find(folder, title, "queued", false).and_then(|name| read_item(&q.root, &rel_of("queued", folder, &name)).ok());
+            let item = q.find(folder, title, "queued", false).and_then(|name| q.pairs.read(&Pairs::rel_of("queued", folder, &name)).ok());
             item.map_or(0, |i| i.content.len())
         };
         match Self::part_built(&lines, parts, n, &words.join(" ")) {

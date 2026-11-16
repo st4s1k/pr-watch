@@ -810,7 +810,7 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
     let (repo, other) = (base.join("repo"), base.join("other"));
     let tools = repo.join("dev");
     fs::create_dir_all(tools.join("state")).unwrap();
-    let queue = Queue { tools: tools.clone(), repo: repo.clone(), root: tools.join("queue"), git_bin: PathBuf::from("/usr/bin/git"), timeout: std::time::Duration::from_secs(60) };
+    let queue = Queue::new(&tools, repo.clone(), PathBuf::from("/usr/bin/git"), std::time::Duration::from_secs(60));
     let lock = || git(&repo, &["ls-remote", "origin", "refs/runner/lock"]);
     let take = |host: &str| {
         let tree = git(&other, &["mktree"]); // the empty tree
@@ -861,7 +861,7 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
     fs::write(dev.join("a.txt"), "one\n").unwrap();
     git(&dev, &["add", "-A"]);
     git(&dev, &["commit", "-q", "-m", "first"]);
-    let queue = Queue { tools: base.clone(), repo: dev.clone(), root: base.join("queue"), git_bin: PathBuf::from("/usr/bin/git"), timeout: std::time::Duration::from_secs(60) };
+    let queue = Queue::new(&base, dev.clone(), PathBuf::from("/usr/bin/git"), std::time::Duration::from_secs(60));
     assert_eq!(keep_work(&queue, &dev, "dev", "Stopped by you"), None, "nothing to keep");
     assert_eq!(keep_work(&queue, &base.join("nothing"), "dev", "Stopped by you"), None, "no folder");
     fs::write(dev.join("a.txt"), "two\n").unwrap(); // changed

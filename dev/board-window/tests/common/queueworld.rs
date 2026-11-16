@@ -2,7 +2,6 @@
 // Mac's is read or written. Used by queuedir.rs and queueadd.rs.
 #![allow(dead_code)] // each test file uses some of these
 
-use prw_dev::queue::pair::write_item;
 use prw_dev::queue::Queue;
 use prw_dev::reader::items::Item;
 use serde_json::{json, Value};
@@ -21,7 +20,7 @@ pub fn queue_of(clone: &Path) -> Queue {
     let tools = clone.join("dev");
     fs::create_dir_all(tools.join("state")).unwrap();
     fs::write(tools.join("state/queue.log"), "").unwrap();
-    Queue { root: tools.join("queue"), tools, repo: clone.to_path_buf(), git_bin: PathBuf::from("/usr/bin/git"), timeout: Duration::from_secs(60) }
+    Queue::new(&tools, clone.to_path_buf(), PathBuf::from("/usr/bin/git"), Duration::from_secs(60))
 }
 
 pub fn identity(clone: &Path) {
@@ -61,7 +60,7 @@ pub fn world(name: &str) -> World {
 /// The same with its queue made
 pub fn ready(name: &str) -> World {
     let w = world(name);
-    assert!(w.q.ensure());
+    assert!(w.q.branch.ensure());
     w
 }
 
@@ -80,11 +79,11 @@ pub fn put(q: &Queue, state: &str, lane: &str, id: &str, title: &str, extra: Val
         json[key] = value.clone();
     }
     let item: Item = serde_json::from_value(json).unwrap();
-    write_item(&q.root, state, &item).unwrap();
-    fs::create_dir_all(q.root.join("items")).unwrap();
-    fs::write(q.root.join(format!("items/{id}.md")), format!("Words of {title}\n")).unwrap();
+    q.pairs.write(state, &item).unwrap();
+    fs::create_dir_all(q.pairs.root.join("items")).unwrap();
+    fs::write(q.pairs.root.join(format!("items/{id}.md")), format!("Words of {title}\n")).unwrap();
     if commit {
-        assert!(q.save(&format!("added: {id}")));
+        assert!(q.branch.save(&format!("added: {id}")));
     }
 }
 
@@ -97,13 +96,13 @@ pub fn on_origin(w: &World) -> Vec<String> {
 }
 
 pub fn files(q: &Queue, sub: &str) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(q.root.join(sub)).map(|d| d.filter_map(|e| Some(e.ok()?.file_name().into_string().ok()?)).collect()).unwrap_or_default();
+    let mut names: Vec<String> = fs::read_dir(q.pairs.root.join(sub)).map(|d| d.filter_map(|e| Some(e.ok()?.file_name().into_string().ok()?)).collect()).unwrap_or_default();
     names.sort();
     names
 }
 
 pub fn json_of(q: &Queue, rel: &str) -> Value {
-    serde_json::from_str(&fs::read_to_string(q.root.join(rel)).unwrap()).unwrap()
+    serde_json::from_str(&fs::read_to_string(q.pairs.root.join(rel)).unwrap()).unwrap()
 }
 
 pub fn log(q: &Queue) -> String {

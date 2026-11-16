@@ -14,6 +14,7 @@ use prw_sessions::owner::Owner;
 
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Rebase};
+use crate::reread::Reread;
 use crate::result::Last;
 use crate::retarget::Under;
 use crate::told::Told;
@@ -202,9 +203,10 @@ impl Did<'_> {
 const REBASE_SWITCH: &str = "auto_rebase";
 const SOLVE_SWITCH: &str = "solve_conflicts";
 
-/// Each check trial-merges the PRs it read before their cards are written, and Auto-rebase acts in its turn among the
-/// switches.
+/// Each check trial-merges the PRs it read before their cards are written, reads a PR past its limit again once its
+/// cards are written, and Auto-rebase acts in its turn among the switches.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Read, Trial::run);
+    registry.add_step(Place::Cards, Reread::run);
     registry.add_step(Place::Rebase, Act::run);
 }

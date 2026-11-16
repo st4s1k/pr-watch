@@ -28,7 +28,7 @@ pub struct Worktree<'a> {
 }
 
 impl Worktree<'_> {
-    fn folder(&self) -> PathBuf {
+    pub(crate) fn folder(&self) -> PathBuf {
         Checkouts::new(self.state_dir).pr_worktree(self.pr)
     }
 

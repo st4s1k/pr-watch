@@ -384,6 +384,38 @@ pub struct Refused<'a> {
     pub event: &'a str,
 }
 
+/// The repair of a park: it loses the park and takes back the why of its last move that was not refused.
+const UNPARK: &str = "UPDATE states SET parked = 0, parked_at = 0, why = COALESCE(
+     (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 0
+      ORDER BY id DESC LIMIT 1), '')";
+
+/// One key of `tbl` that is parked with exactly `line`.
+pub struct ParkedLine<'a> {
+    pub tbl: &'a str,
+    pub key: &'a str,
+    pub line: &'a str,
+}
+
+impl ParkedLine<'_> {
+    /// When the key is still parked with exactly this line, it loses the park and takes back the why of its last move
+    /// that was not refused. Ok(true): it did.
+    pub fn unpark(&self, conn: &mut Connection) -> Result<bool, Failure> {
+        let Self { tbl, key, line } = *self;
+        let tx = store::write(conn).map_err(broken)?;
+        let changed = tx
+            .execute(
+                &format!("{UNPARK} WHERE tbl = ?1 AND key = ?2 AND parked = 1 AND why = ?3"),
+                params![tbl, key, line],
+            )
+            .map_err(broken)?;
+        tx.commit().map_err(broken)?;
+        if changed > 0 {
+            tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: unparked: {line}");
+        }
+        Ok(changed > 0)
+    }
+}
+
 impl Refused<'_> {
     /// The repair of the rows these refusals parked, when no state after it can clear the park: each row still
     /// parked with that refusal's line loses the park and takes back the why of its last move that was not refused.
@@ -393,12 +425,11 @@ impl Refused<'_> {
         let tx = store::write(conn).map_err(broken)?;
         let changed = tx
             .execute(
-                "UPDATE states SET parked = 0, parked_at = 0, why = COALESCE(
-                     (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 0
-                      ORDER BY id DESC LIMIT 1), '')
-                 WHERE tbl = ?1 AND parked = 1 AND why =
+                &format!(
+                    "{UNPARK} WHERE tbl = ?1 AND parked = 1 AND why =
                      (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 1
-                      AND event = ?2 ORDER BY id DESC LIMIT 1)",
+                      AND event = ?2 ORDER BY id DESC LIMIT 1)"
+                ),
                 params![tbl, event],
             )
             .map_err(broken)?;

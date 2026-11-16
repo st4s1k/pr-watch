@@ -49,7 +49,7 @@ impl<'a> Pictures<'a> {
         Pictures(pictures)
     }
 
-    /// Keep the pictures and settle each key. Then every key past its state's time limit parks with one line.
+    /// Keep the pictures and settle each key; an answer says whether its key is parked.
     pub fn apply(&self, ctx: &mut Ctx) -> Result<Vec<Answer>, Failure> {
         let mut answers = Vec::new();
         for picture in self.0 {
@@ -68,10 +68,8 @@ impl<'a> Pictures<'a> {
             answers.push(Self::settle(ctx, picture)?);
         }
         for key in PullRequest::open_keys(ctx)? {
-            let parked = ctx.park_if_overdue(&key)?;
             if let Some(answer) = answers.iter_mut().find(|answer| answer.key == key) {
-                answer.parked =
-                    parked || door::read(ctx.conn, PR, &key)?.is_some_and(|kept| kept.parked);
+                answer.parked = door::read(ctx.conn, PR, &key)?.is_some_and(|kept| kept.parked);
             }
         }
         Ok(answers)

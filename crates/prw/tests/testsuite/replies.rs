@@ -630,6 +630,17 @@ mod held_session_told {
             == 1
     }
 
+    /// What the read of the PR's stay found, none while it was not read.
+    fn reread(w: &World) -> Option<String> {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT value FROM serve WHERE name = 'note:reread:orders#167'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+    }
+
     fn late(w: &World, now: &str) -> bool {
         let found = at(w, now, &["health", "--json"]).json();
         found["checks"]
@@ -655,15 +666,127 @@ mod held_session_told {
     }
 
     #[test]
-    fn without_the_holder_the_card_says_the_fix_session_and_the_park_comes() {
+    fn without_the_holder_the_card_says_the_fix_session_and_the_late_line_stays_with_no_park() {
         let (w, _, file) = held("waiting");
         check(&w, T0);
         std::fs::remove_file(file).unwrap();
         check(&w, T80);
         check(&w, T80);
-        assert!(parked(&w), "parked at 80 minutes");
+        assert!(!parked(&w), "nothing parks at 80 minutes");
+        assert!(
+            reread(&w).is_some_and(|found| found.ends_with("the world agrees")),
+            "read again at the limit"
+        );
         assert!(late(&w, T80), "the flow alarm");
-        assert_eq!(name_of(&card(&w, T80)), "Fixing · fix session");
+    }
+
+    /// How many moves the door kept for PR 167.
+    fn moves(w: &World) -> i64 {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT count(*) FROM moves WHERE tbl = 'pr' AND key = 'orders#167'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_pr_parked_at_its_limit_before_is_read_again_at_the_next_check() {
+        let (w, _, file) = held("waiting");
+        check(&w, T0);
+        std::fs::remove_file(file).unwrap();
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "UPDATE states SET parked = 1, parked_at = 1, why = 'Fixing for over 70 minutes: parked' WHERE tbl = 'pr' AND key = 'orders#167'",
+            [],
+        )
+        .unwrap();
+        drop(db);
+        assert!(parked(&w));
+        check(&w, T80);
+        check(&w, T80);
+        assert!(!parked(&w), "the old park is lifted");
+        assert!(reread(&w).is_some(), "and the PR is read again");
+    }
+
+    #[test]
+    fn two_checks_past_the_limit_read_once_and_move_once() {
+        let (w, _, file) = held("waiting");
+        check(&w, T0);
+        std::fs::remove_file(file).unwrap();
+        check(&w, T80);
+        check(&w, T80);
+        let (read, moved) = (reread(&w), moves(&w));
+        assert!(read.is_some());
+        check(&w, T80);
+        assert_eq!((reread(&w), moves(&w)), (read, moved));
+    }
+
+    /// The state PR 167 is kept in.
+    fn state_of(w: &World) -> String {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT state FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    /// The version PR 167 is kept at.
+    fn version_of(w: &World) -> i64 {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT version FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_pr_in_pushing_past_its_limit_is_moved_by_the_read_through_the_door_once() {
+        let (w, _, _) = held("waiting");
+        check(&w, T0);
+        let sent = prw(
+            &w,
+            T0,
+            &[
+                "state",
+                "move",
+                "pr",
+                "orders#167",
+                "fixes_staged_push",
+                "--by",
+                "session",
+            ],
+        );
+        assert_eq!(sent.code, 0, "{}", sent.err);
+        assert_eq!(state_of(&w), "pushing");
+        // A fix session's done waits for the fix job of the state the read will move the PR to.
+        let job = format!("fix-orders#167-{}", version_of(&w) + 1);
+        let waits = prw(
+            &w,
+            T0,
+            &[
+                "state",
+                "done",
+                "orders#167",
+                "fixes_staged",
+                "--job",
+                &job,
+                "--json",
+            ],
+        );
+        assert_eq!(waits.code, 0, "{}", waits.err);
+        check(&w, T80);
+        let (read, moved) = (reread(&w), moves(&w));
+        let read = read.expect("read at the limit");
+        assert!(read.contains("GitHub says Fixing"), "{read}");
+        assert_eq!(state_of(&w), "staged", "the waiting done is taken: {read}");
+        check(&w, T80);
+        assert_eq!((reread(&w), moves(&w)), (Some(read), moved), "moved once");
     }
 
     #[test]
@@ -676,7 +799,11 @@ mod held_session_told {
         check(&w, T79);
         assert!(!parked(&w), "70 minutes from the take at 10:10 is 11:20");
         check(&w, T81);
-        assert!(parked(&w));
+        assert!(!parked(&w), "nothing parks past it");
+        assert!(
+            reread(&w).is_some_and(|found| found.ends_with("the world agrees")),
+            "read again at the limit"
+        );
     }
 
     #[test]

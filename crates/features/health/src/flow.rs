@@ -16,28 +16,63 @@ pub(crate) const DAY: i64 = 24 * 3600;
 /// While checks are Manual, only Check now moves a key on, whatever its state.
 const MANUAL_FIX: &str = "Checks are Manual: press Check now in the header.";
 
+/// The line of a PR state: the check reads the PR again once at its limit, so no check moves it on after that.
+macro_rules! read_again {
+    ($rest:literal) => {
+        concat!("The check read it again at its limit, once. ", $rest)
+    };
+}
+
 /// What moves a key on from a state that has a limit: one line for each, read from the rows that leave it.
 fn state_fix(table: &str, state: &str) -> Option<&'static str> {
     Some(match (table, state) {
-        ("pr", "in_review") => "Press Check now. The check reads the review's answer and moves the PR on.",
-        ("pr", "fixing") => "Press Check now. If your own session holds the ticket, answer on the card, or wait for that session.",
-        ("pr", "pushing") => "Press Check now. The push ends, and the PR is back In review or in Your call.",
-        ("pr", "behind_main") => "Press Check now. The app rebases the PR onto main, or finds a conflict.",
-        ("pr", "conflicts_with_main") => "Press Check now. The PR is back In review once the conflict session has solved it.",
-        ("pr", "check_failing") => "Press Check now. The PR is back In review once its check passes or the fix is read.",
-        ("pr", "reworking") => "Press Check now. The rework session stages its fixes and the push follows.",
-        ("pr", "merging") => "Press Check now. The merge ends: squashed, or refused and waiting in Merge refused.",
-        ("item", "asked") => "Press Check now. The review gives its verdict on the finding at the next check.",
-        ("item", "debating") => "Press Check now. The review reads your session's answer at the next check.",
-        ("pass", "running") => "Press Check now. The review ends when it is done, or the app ends it as hung.",
+        ("pr", "in_review") => read_again!("The review has not answered. Open the card."),
+        ("pr", "fixing") => read_again!(
+            "If your own session holds the ticket, answer on the card, or wait for that session."
+        ),
+        ("pr", "pushing") => read_again!("The push has not ended. Open the card to see why."),
+        ("pr", "behind_main") => {
+            read_again!("The rebase has not run. Open the card to see what holds it.")
+        }
+        ("pr", "conflicts_with_main") => {
+            read_again!("The conflict session has not solved it. Open the card.")
+        }
+        ("pr", "check_failing") => {
+            read_again!("Its check still fails and no fix is read. Open the card.")
+        }
+        ("pr", "reworking") => {
+            read_again!("The rework session has not staged its fixes. Open the card.")
+        }
+        ("pr", "merging") => read_again!("The merge has not ended. Open the card."),
+        ("item", "asked") => {
+            "Press Check now. The review gives its verdict on the finding at the next check."
+        }
+        ("item", "debating") => {
+            "Press Check now. The review reads your session's answer at the next check."
+        }
+        ("pass", "running") => {
+            "Press Check now. The review ends when it is done, or the app ends it as hung."
+        }
         ("pass", "paused") => "Press Check now. The app resumes the paused review, or drops it.",
-        ("session", "starting") => "Press Check now. The session starts working, or the app ends it as stalled.",
-        ("session", "idle") => "Press Check now. A prompt wakes the idle session, or the app ends it.",
-        ("step", "read") => "Press Check now. The plan session reads the ticket and begins its plan.",
-        ("step", "plan") => "Press Check now. The plan session writes the plan, and it waits in Plan ready for you.",
-        ("step", "build") => "Press Check now. The build session moves the ticket to Testing when the work is built.",
+        ("session", "starting") => {
+            "Press Check now. The session starts working, or the app ends it as stalled."
+        }
+        ("session", "idle") => {
+            "Press Check now. A prompt wakes the idle session, or the app ends it."
+        }
+        ("step", "read") => {
+            "Press Check now. The plan session reads the ticket and begins its plan."
+        }
+        ("step", "plan") => {
+            "Press Check now. The plan session writes the plan, and it waits in Plan ready for you."
+        }
+        ("step", "build") => {
+            "Press Check now. The build session moves the ticket to Testing when the work is built."
+        }
         ("step", "test") => "Press Check now. The build session fixes what fails, or opens the PR.",
-        ("step", "finishing") => "Press Check now. The build session delivers the ticket, or the check ends it as Over.",
+        ("step", "finishing") => {
+            "Press Check now. The build session delivers the ticket, or the check ends it as Over."
+        }
         _ => return None,
     })
 }

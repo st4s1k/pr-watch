@@ -141,6 +141,14 @@ pub enum Owner {
 }
 
 impl Owner {
+    /// The kind of session the state waits for, none for any other owner.
+    pub fn session(self) -> Option<Kind> {
+        match self {
+            Owner::Session(kind) => Some(kind),
+            Owner::You | Owner::App | Owner::Github | Owner::Itself | Owner::Nobody => None,
+        }
+    }
+
     pub fn word(self) -> String {
         match self {
             Owner::You => "you".into(),
@@ -166,8 +174,9 @@ pub enum Minutes {
 pub enum Then {
     /// The app sends this move out of the state (a row out of it that the app or the check may send).
     Send(&'static str),
-    /// The key is parked: a flag and a line, nothing moves.
-    Park,
+    /// The check reads the key again from the world (its sessions, its folder and GitHub) and moves it when they say
+    /// another state; nothing parks.
+    Reread,
     /// Health and the flow watch tell of a key that sits; nothing moves.
     Late,
 }
@@ -184,8 +193,8 @@ pub enum Limit {
 }
 
 impl Limit {
-    pub const fn park(minutes: u32) -> Limit {
-        Limit::after(minutes, Then::Park)
+    pub const fn reread(minutes: u32) -> Limit {
+        Limit::after(minutes, Then::Reread)
     }
 
     pub const fn late(minutes: u32) -> Limit {
@@ -214,6 +223,17 @@ impl Limit {
             | Limit::Remind
             | Limit::Wait(_) => self,
         }
+    }
+
+    /// True when the limit's move is to read the key again from the world.
+    pub fn rereads(&self) -> bool {
+        matches!(
+            self,
+            Limit::After {
+                then: Then::Reread,
+                ..
+            }
+        )
     }
 
     const fn after(minutes: u32, then: Then) -> Limit {

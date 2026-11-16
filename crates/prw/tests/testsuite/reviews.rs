@@ -6483,7 +6483,7 @@ mod review_bands {
 
 mod review_wait_no_park {
     //! A PR In review while its review pass is queued, running or paused is not parked at 10 minutes: it waits on the pass,
-    //! which has its own limits. With the pass ended, no pass, or a private review off, the park comes. `prw` runs as a
+    //! which has its own limits. With the pass ended, no pass, or a private review off, it is not parked either: the check reads it again. `prw` runs as a
     //! program in the sandbox with the fake gh.
     use crate::common::PRW;
     use serde_json::{json, Value};
@@ -6578,18 +6578,18 @@ mod review_wait_no_park {
     }
 
     #[test]
-    fn yours_in_review_with_its_pass_ended_parks() {
+    fn yours_in_review_with_its_pass_ended_is_not_parked_at_its_limit() {
         assert_eq!(
             after_11_minutes(&["queue", "drop"], true),
-            json!({"state": "in_review", "parked": true})
+            json!({"state": "in_review", "parked": false})
         );
     }
 
     #[test]
-    fn yours_in_review_with_no_pass_parks() {
+    fn yours_in_review_with_no_pass_is_not_parked_at_its_limit() {
         assert_eq!(
             after_11_minutes(&[], true),
-            json!({"state": "in_review", "parked": true})
+            json!({"state": "in_review", "parked": false})
         );
     }
 }

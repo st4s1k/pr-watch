@@ -319,11 +319,7 @@ impl PullRequest {
 
     /// The key just entered a state with a job: a done that waited for that job is taken now (and the next one after
     /// it).
-    pub(crate) fn take_waiting(
-        ctx: &mut Ctx,
-        key: &str,
-        answer: &mut Answer,
-    ) -> Result<(), Failure> {
+    pub fn take_waiting(ctx: &mut Ctx, key: &str, answer: &mut Answer) -> Result<(), Failure> {
         while let Some(start) = answer.start.clone() {
             let Some(word) = keep::waiting_done(ctx.conn, key, &start.job)? else {
                 return Ok(());

@@ -4,7 +4,7 @@ const STATE: StateDef = StateDef {
     id: "fixing",
     word: "Fixing",
     owner: Owner::Session(Kind::Fix),
-    limit: Some(Limit::park(70)),
+    limit: Some(Limit::reread(70)),
     end: false,
 };
 
@@ -60,7 +60,7 @@ fn only_a_remind_limit_reminds() {
     };
     assert!(with(Limit::Remind).reminds());
     assert!(!with(Limit::Wait("x")).reminds());
-    assert!(!with(Limit::park(5)).reminds());
+    assert!(!with(Limit::reread(5)).reminds());
     assert!(!StateDef {
         limit: None,
         ..STATE
@@ -209,4 +209,13 @@ fn a_broken_table_is_caught() {
         drawn: true,
     });
     assert!(table.check().unwrap_err().to_string().contains("no state"));
+}
+
+#[test]
+fn only_a_reread_limit_rereads() {
+    assert!(Limit::reread(5).rereads());
+    assert!(!Limit::late(5).rereads());
+    assert!(!Limit::send(5, "hung").rereads());
+    assert!(!Limit::Remind.rereads());
+    assert!(!Limit::Wait("x").rereads());
 }

@@ -205,7 +205,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
   session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
   buttons: a click on its row opens it.
-- With the PR's **Auto-fix** off, its Fixing is yours: the card says *"Fixing · you"*, it is not parked at 70 minutes, and it reminds after 4 hours.
+- With the PR's **Auto-fix** off, its Fixing is yours: the card says *"Fixing · you"*, it is not read again at 70 minutes, and it reminds after 4 hours.
+- A PR past its state's time limit is read again from its sessions, its folder and GitHub, once a stay. When they say another state, it moves there. It is never parked for the time. A PR whose fix, conflict, check or rework session never started goes to Your call, with what the read found as the reason.
 - **The open items.** The review's findings, your teammates' comments, the failing
   checks and a conflict with main, one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a
   required check in red, a grey ✕ a check not required, a hollow red ◆ the conflict, a green ✓ a settled one), its

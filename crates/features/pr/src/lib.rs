@@ -25,6 +25,7 @@ pub mod pr;
 pub mod read;
 pub mod replaced;
 pub mod request;
+pub mod reread;
 pub mod rerun;
 pub mod waits;
 

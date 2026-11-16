@@ -7569,7 +7569,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `auto_merge.on` (off until set) and the card's switch (`prw switch <repo#pr> auto_merge on|off`). It merges when the
   PR is approved, every required check green, nothing open, no wait, no change asked, and not built on another open PR.
   Then it runs `gh pr merge --<method> --match-head-commit <the head it read>`. GitHub's refusal is kept. The PR is
-  Merge refused with GitHub's words on its card, and it is not tried again. The merged list: `POST
+  Merge refused with GitHub's words on its card. It is tried again once at the next check, and a new head starts again
+  (Then of 2026-11-16 below). The merged list: `POST
   /api/merged/remove|clear` take PRs off the page. `/branch|branches` delete the head branch on GitHub (never from the
   phone), unless an open PR is based on it or opened from it.
   Why: the item "What prw does to a PR" part 4 (the maintainer, 2026-10-30, "No releases, bigger items"). On 2026-10-29
@@ -7589,6 +7590,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-15 00:38): every step after one that is not done shows its default wait, such as "after the push". It
   keeps no fact from before, because that fact is stale. While the check session fixes, Fix is the live step and Push
   and Merge wait. The maintainer asked for this on the picture of the card.
+  Then (2026-11-16 13:09): this entry follows "Merge only into main" again. A refused merge is tried again once at the
+  next check, and a new head starts again. After the second refusal at one head the card is yours, with GitHub's words
+  and "Try the merge again". A head the app just pushed waits for its own checks and approval before a merge. Was: no
+  try again, so orders#207 stayed in Merge refused with no way out. The app had tried the merge in the second of its
+  own rebase push. The maintainer picked "Retry once per head" ([waits-for-your-call-3]) and wants one coherent app.
 - **When review passes start, and the queue, is prw's, in `prw-reviews` (prw, 2026-10-30).** A PR of someone else that
   is In review (its head not reviewed) gets a pass by itself. That needs the Automatic review switch and its repo's on
   (`auto_review.on`, the repo's `auto_review`). It must also be no draft and within `auto_review.max_lines`, and a

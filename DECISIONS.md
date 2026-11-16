@@ -8687,15 +8687,22 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: on orders#209 (API-5108) the first fix session got "Unknown skill" for `prw:prw-pr-fix` and waited 42
   minutes (15:02 to 15:44), while the card said "on it". The maintainer, 16:19: "Both B and C", then "just fix the
   problems". Topic: `dev/topics/fix-stuck-5108.md`.
-- **My PRs shows your merged and closed PRs by sprint, behind a checkbox, and your ended PRs are kept for good
+- **My PRs shows your merged and closed PRs by sprint, behind a checkbox, from GitHub's search and a small link table
   (2026-11-17).** A checkbox "Show merged and closed" sits on the My PRs title line, off by default, and the tab keeps
   your choice. Ticked, a History band shows under the open cards, laid out like My tickets: the active sprint open at
   the top, a closed fold per past sprint, newest first, and "No sprint" closed at the bottom. Under a sprint come
-  tickets, a subtask under its story. A PR is one line: "merged" in violet or "closed" in grey, the day, who merged
-  it, a link to GitHub. A ticket's sprint is its sprint now, else its last closed one, from My tickets' Jira read.
-  The daily step never forgets a row of your own ended PR. Others' rows still go after `keep_logs_days`. History
-  starts at the first check after the update: no GitHub search for older PRs. The Merged list stays, and Clear all
-  does not hide a PR from History. It builds after part 9 of "The page moves to htmx, card by card".
+  tickets, a subtask under its story. A PR is one line: "merged" in violet or "closed" in grey, the day, a link to
+  GitHub. While the box is ticked, each check runs one search per host for your merged and closed PRs (`is:pr
+  author:@me is:closed`, after the first full search only those closed since the last one). The search gives title,
+  state and day. A new table keeps one small line per PR of yours: PR key, its ticket (subtask or ticket), the parent
+  story if any, and the sprint. A PR the table lacks gets its branch read once, then its line. A ticket's sprint
+  is its sprint, else its last closed one, from My tickets' Jira read. Full PR rows go after `keep_logs_days` as
+  before; the link table is never pruned. All your PRs show from the first tick, older ones too. The Merged list
+  stays, and Clear all does not hide a PR from History. It builds after part 9 of "The page moves to htmx, card by
+  card".
   Why: the maintainer, 2026-11-16 23:49: "I want to see non-open PRs here as well that belong to me". On 2026-11-17
-  00:28: yes to no GitHub search, and "can we do all sprints? spoiler closed at the bottom and current sprint at the
-  top just like in tickets?". Topic: `dev/topics/my-prs-history.md`.
+  00:28: "can we do all sprints? spoiler closed at the bottom and current sprint at the top just like in tickets?".
+  At 00:43: "you can get most of the info about a PR from github, by author, but you'll need to store the
+  relationship to the subtask or ticket, and the parent ticket if any". Then: "delete as usual, but create another
+  table with stripped down info, I just need to know what PR belonged to what subtask+parent (if there's a parent) and
+  in what sprint". The search runs only while ticked: dev chat pick. Topic: `dev/topics/my-prs-history.md`.

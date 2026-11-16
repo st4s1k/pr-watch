@@ -5899,6 +5899,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the
   groom and the VIP build while the gate was still shut. A lane's pill says "Grooming" (green, busy) while its runner
   runs a groom session. Why: the 12:03 screen, Tools lane "Idle" during the groom and no pause mark.
+  Then (2026-11-16 23:43): a VIP no longer builds past a shut usage gate. It waits like every item and keeps its place
+  first. Why: on 16 Nov the week ran 12.9 points ahead of the calendar and was set to run out on Thursday. The gate held
+  the other lanes, but two VIP items kept building past it, and the refactor one alone took about 6 % of the week a day
+  (topic usage-smooth). The maintainer, 23:43: "your pick" on [usage-smooth-4], where the pick was that VIP items wait.
+  Was: a VIP built past the gate (2026-11-08), and its parts did not wait for usage (2026-11-16 14:58).
   Then (2026-11-11 11:50): an idle lane's header names the item that really blocks. The read follows the needs down
   the chain. A parked blocker that waits for the maintainer reads "Idle · waits for your answer on <item>", and the
   row note reads "after <item> (parked)". Why: the refactor lane stood since 03:45 on parked machine-shape, and its
@@ -8636,6 +8641,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   2027-03-08, and a reset gives back only the week's Fable share. So the maintainer picked "Hard work only", with digs
   and max work on Fable and the runners as set. A reset is pressed only in a week near 100 % that Fable used a lot of.
 
+  Then (2026-11-16), Fable only plans, orchestrates and decides. It never researches or builds. Digs and investigations run on Sonnet or Opus, however hard. The maintainer, 16:14: "fable is supposed to be a planner, an orchestrator, a decision maker, not an implementor or researcher". At 16:13 a Fable dig was stopped for usage.
+
 - **Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).** Settings ›
   Usage gives Rate mode two numbers, "Start at" (b) and the rate (a, % a day). The builds' line is b + a × days since
   the week started, up to 100. It no longer restarts each day at the builds' use, so room left unused carries to the
@@ -8660,3 +8667,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "The Day view's Y axis shows the week's real %". The dev chat picked it at 02:31 on a resume turn, the maintainer
   away. The maintainer, 02:24: "is this normal for day view?" Item: tools `day-axis-zeros`, queue 2b4a76e98. Topic:
   `dev/topics/day-view-fall.md`.
+- **A fix session that stalls shows it on the card, and a missing skill fails loud (2026-11-16).** A fix session can sit
+  idle for 10 minutes after its ack, with items open. Then the Fix step reads "idle N min" instead of "on it", and
+  the keep-going message goes out. While the session's waits mark is set (a Maven run), the step
+  stays "on it". The Fix step's "n of m" counts settled teammate comments too, not only review findings. A session
+  started with an unknown skill name fails loud at launch and is restarted. It does not wait for a person.
+  Why: on orders#209 (API-5108) the first fix session got "Unknown skill" for `prw:prw-pr-fix` and waited 42
+  minutes (15:02 to 15:44), while the card said "on it". The maintainer, 16:19: "Both B and C", then "just fix the
+  problems". Topic: `dev/topics/fix-stuck-5108.md`.

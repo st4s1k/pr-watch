@@ -11,7 +11,7 @@ decisions before clear". This settles the topic, then /handover saves it, the ch
 
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
 its pictures copied as /handover does. Say so in one line and go on with the open topic.
-Then start its dig at once with the Agent tool: subagent_type `dig`, model `fable` (the maintainer, 2026-11-13: the Agent tool runs Fable fine now). It writes the facts, cause, queued items, options, pick
+Then start its dig at once with the Agent tool: subagent_type `dig`, model `sonnet` (the maintainer, 2026-11-16 16:13: three Fable digs at once ate the week too fast). It writes the facts, cause, queued items, options, pick
 and questions in a "## Dig" section at the end of that file, and nowhere else (2026-11-03). Its questions wait for the
 topic's turn. Before running /handover, wait for the digs still running.
 

@@ -7858,6 +7858,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   resume only when it takes that grant, and waits up to 2 s for it. The mod passes no name, so a mod of any
   age works. Each grant and each ask is one line in dev/state/settle-resume.log. Why: the maintainer, quiz "Yes,
   build now", "Yes, wait up to 2 s" (tools item resume-by-grant).
+  Then (2026-11-17, topic-lane): a waiting topic's dig is queued, not started at once. /settle puts a dig item in
+  the queue's digs lane. The runner starts it on Sonnet only when the usage gate is open. The topic whose turn comes
+  goes to the front. A topic settled before its dig ran drops that dig. Why: the maintainer, 2026-11-16 17:01, "by
+  queueing the topics, to postpone the digs and stuff", with the week 11.9 % ahead of the calendar. Drop on settle:
+  dev chat pick, maintainer away (tools item dig-lane).
 - **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-06).** Not in dev/setup.sh
   and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
   Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard

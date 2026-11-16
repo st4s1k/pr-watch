@@ -8,8 +8,8 @@ use crate::confirm::{self, Ask};
 use crate::controls::{action, dot, pick_way, quiet, quiet_why, Kind};
 use crate::icons::Icon;
 use crate::gatewords::GateWords;
-use crate::nosession;
-use crate::rowstate;
+use crate::nosession::NoSession;
+use crate::rowstate::RowState;
 use crate::parts::callout;
 use crate::read::{holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of};
 use crate::reader::lanes::GatePause;
@@ -71,14 +71,14 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
             } else {
                 action(ui, b, Icon::Play, "Start all", "", Kind::Plain, cmd(&["start"]));
             }
-            if !rowstate::all_paused(&b.read) {
+            if !RowState::all_paused(&b.read) {
                 action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, cmd(&["pause"]));
             } else {
                 // under the top Pause one `resume` ends it; else each runner's own pause is ended
-                let calls = if rowstate::top_paused(&b.read) {
+                let calls = if RowState::top_paused(&b.read) {
                     cmd(&["resume"])
                 } else {
-                    rowstate::LANES.iter().map(|lane| vec!["resume".to_string(), lane.to_string()]).collect()
+                    crate::rowstate::LANES.iter().map(|lane| vec!["resume".to_string(), lane.to_string()]).collect()
                 };
                 action(ui, b, Icon::Play, "Resume all", "", Kind::Plain, calls);
             }
@@ -136,7 +136,7 @@ type NowRow<'a> = (&'a str, &'a str, (String, Tone, Option<String>), Share, bool
 fn idle_hover(r: &Value, lane: &str) -> String {
     let u = usage_of(r);
     let gate = GateWords::now_line(u.gate.mode, &u, &TimeZone::system()).into_iter().map(|(w, _)| w).collect::<Vec<_>>().join(" ");
-    let why = crate::read::lanes(r).iter().find(|l| l.key == lane).and_then(crate::lanehead::idle_words);
+    let why = crate::read::lanes(r).iter().find(|l| l.key == lane).and_then(crate::lanehead::LaneHead::idle_words);
     why.into_iter().chain([gate]).collect::<Vec<_>>().join("\n")
 }
 
@@ -149,10 +149,10 @@ fn now(ui: &mut Ui, b: &mut Board) {
             let lane = if key.is_empty() { "queue" } else { key };
             let share = share(&shares, unit, id);
             let runner = runner_of(&b.read, lane);
-            let (words, tone, building) = rowstate::state(&b.read, lane, &runner);
+            let (words, tone, building) = RowState::of(&b.read, lane, &runner);
             let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting) && words.starts_with("Waiting"); // not while paused
             let idle = waits.then(|| idle_hover(&b.read, lane));
-            let state = (words, tone, nosession::row_why(&b.read, lane, &runner, building));
+            let state = (words, tone, NoSession::row_why(&b.read, lane, &runner, building));
             let running = runner.as_ref().is_ok_and(|r| r.running);
             (*key, *name, state, share, running, idle)
         })
@@ -298,7 +298,7 @@ pub fn band(ui: &mut Ui, b: &mut Board) {
 
 /// A runner's icons at its row's start: Start while it does not run, else Pause (Resume once paused by you), and Session
 fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, why: Option<&str>, running: bool) {
-    let held = rowstate::paused_by_you(&b.read, lane).is_some();
+    let held = RowState::paused_by_you(&b.read, lane).is_some();
     if !running {
         quiet(ui, b, Icon::Play, "Start", owner, true, cmd(&[&format!("start-{lane}")]));
     } else if held {

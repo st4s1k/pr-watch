@@ -84,6 +84,33 @@ impl QueueRow {
             (None, None) => "No build to go by yet.".into(),
         }
     }
+
+    // A queue row that waits for another item (the maintainer, 2026-10-30: it sorts after that item; 2026-11-02: it says
+    // "after <item>" as a grey note after its title, and keeps its place number). The runner skips such a row until its needs are done (`buildable` in loops/lane.rs), so the
+    // list is shown in the order the rows can build.
+    /// The queue in the order its items can build: an item that waits for another one of this queue comes right after it;
+    /// the rest (no need, or a need in another lane) stay as they stood
+    pub fn by_needs(mut left: Vec<&QueueRow>) -> Vec<&QueueRow> {
+        let mut out: Vec<&QueueRow> = vec![];
+        while !left.is_empty() {
+            let ready = |x: &&QueueRow| !x.after.iter().any(|n| left.iter().any(|o| o.id == *n));
+            let at = left.iter().position(ready).unwrap_or(0); // a loop of needs: as it stood
+            out.push(left.remove(at));
+        }
+        out
+    }
+
+    /// What the row says after its title while it waits: "after <item>", the item furthest down `next` that it waits for
+    /// (the last of its needs when none is in `next`); nothing when it waits for none
+    pub fn after_note(&self, next: &[&QueueRow]) -> String {
+        let furthest = self.after.iter().max_by_key(|n| next.iter().position(|o| o.id == **n));
+        furthest.map_or(String::new(), |need| format!("after {need}{}", if self.after_parked.contains(need) { " (parked)" } else { "" }))
+    }
+
+    /// The item the note's "after" names: the same one `after_note` says
+    pub fn after_need(&self, next: &[&QueueRow]) -> String {
+        self.after.iter().max_by_key(|n| next.iter().position(|o| o.id == **n)).cloned().unwrap_or_default()
+    }
 }
 
 /// What the prices of the rows come from: the builds that finished, each runner's usual build (minutes, by lane key), the
@@ -319,3 +346,7 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
     }
     out
 }
+
+#[cfg(test)]
+#[path = "tests/queue.rs"]
+mod tests;

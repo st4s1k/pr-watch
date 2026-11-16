@@ -2,7 +2,7 @@
 // "Pushing", "Releasing v1.270.0", and on the Tools lane "Merging" and "Going live", both held. Typed flights; no window opens.
 mod common;
 use common::{click, running, saved, settle, wait_for, WIDE};
-use prw_dev::lanehead::step;
+use prw_dev::lanehead::LaneHead;
 use prw_dev::Recorder;
 use prw_dev::reader::flight::Flight;
 use prw_dev::reader::shipping::StageState::{self, Done, Held, Running, Waits};
@@ -40,41 +40,41 @@ fn runner(states: [StageState; 4], on: &str) -> Flight {
 #[test]
 fn building_shows_since() {
     let f = runner([Running, Waits, Waits, Waits], "");
-    assert_eq!(step(&f).as_deref(), Some("Building · since 05:51"));
-    assert_eq!(step(&Flight { since: String::new(), ..f }).as_deref(), Some("Building"));
+    assert_eq!(LaneHead::step(&f).as_deref(), Some("Building · since 05:51"));
+    assert_eq!(LaneHead::step(&Flight { since: String::new(), ..f }).as_deref(), Some("Building"));
 }
 
 #[test]
 fn a_check_on_cargo() {
-    assert_eq!(step(&runner([Done, Running, Waits, Waits], "cargo")).as_deref(), Some("Checking · cargo"));
-    assert_eq!(step(&runner([Done, Running, Waits, Waits], "")).as_deref(), Some("Checking"), "between steps");
+    assert_eq!(LaneHead::step(&runner([Done, Running, Waits, Waits], "cargo")).as_deref(), Some("Checking · cargo"));
+    assert_eq!(LaneHead::step(&runner([Done, Running, Waits, Waits], "")).as_deref(), Some("Checking"), "between steps");
 }
 
 #[test]
 fn a_push() {
-    assert_eq!(step(&runner([Done, Done, Running, Waits], "")).as_deref(), Some("Pushing"));
+    assert_eq!(LaneHead::step(&runner([Done, Done, Running, Waits], "")).as_deref(), Some("Pushing"));
 }
 
 #[test]
 fn a_release() {
-    assert_eq!(step(&runner([Done, Done, Done, Running], "v1.270.0")).as_deref(), Some("Releasing v1.270.0"));
+    assert_eq!(LaneHead::step(&runner([Done, Done, Done, Running], "v1.270.0")).as_deref(), Some("Releasing v1.270.0"));
 }
 
 #[test]
 fn the_tools_lane_names_its_held_stages() {
     let tools = |merge, live| flight(&[(Build, Done), (Check, Done), (Merge, merge), (Live, live)], "05:51");
-    assert_eq!(step(&tools(Held, Waits)).as_deref(), Some("Merging"));
-    assert_eq!(step(&tools(Done, Held)).as_deref(), Some("Going live"));
+    assert_eq!(LaneHead::step(&tools(Held, Waits)).as_deref(), Some("Merging"));
+    assert_eq!(LaneHead::step(&tools(Done, Held)).as_deref(), Some("Going live"));
 }
 
 #[test]
 fn nothing_running_names_no_step() {
-    assert_eq!(step(&runner([Done, Done, Done, Waits], "")), None);
+    assert_eq!(LaneHead::step(&runner([Done, Done, Done, Waits], "")), None);
 }
 
 mod saved_lanes {
     use super::*;
-    use prw_dev::lanehead::{idle_words, lane_head};
+    use prw_dev::lanehead::LaneHead;
     use prw_dev::reader::building::Building;
     use prw_dev::reader::lanes::GatePause;
     use prw_dev::reader::later::LaterRow;
@@ -106,7 +106,7 @@ mod saved_lanes {
     }
 
     fn words(l: &Lane) -> String {
-        lane_head(l, &json!({})).pill.unwrap().0
+        LaneHead::of(l, &json!({})).pill.unwrap().0
     }
 
     #[test]
@@ -131,7 +131,7 @@ mod saved_lanes {
         let mut l = lane(State::Waiting);
         l.later.rows = (0..13).map(|n| later(&format!("t{n}"))).collect();
         assert_eq!(words(&l), "Idle · 13 in Later");
-        assert_eq!(idle_words(&l).as_deref(), Some("Idle · 13 in Later"));
+        assert_eq!(LaneHead::idle_words(&l).as_deref(), Some("Idle · 13 in Later"));
     }
 
     #[test]
@@ -147,11 +147,11 @@ mod saved_lanes {
         let full = "waits for Guard tests hold the code's shape: loose functions, the crate graph · Tickets: the ticket-work functions";
         let short = "waits for Guard tests hold the code's shape (tools) +1 more";
         l.queue.rows = vec![QueueRow { id: "a".into(), waits: full.into(), waits_short: short.into(), ..QueueRow::default() }];
-        let head = lane_head(&l, &json!({}));
+        let head = LaneHead::of(&l, &json!({}));
         assert_eq!(head.pill.unwrap().0, format!("Idle · {short}"));
         assert_eq!(head.pill_tip, format!("Idle · {full}"));
-        assert_eq!(idle_words(&l).as_deref(), Some(format!("Idle · {full}").as_str()), "the Runners card still says it in full");
-        assert_eq!(lane_head(&lane(State::Waiting), &json!({})).pill_tip, "", "a pill with nothing cut has no hover of its own");
+        assert_eq!(LaneHead::idle_words(&l).as_deref(), Some(format!("Idle · {full}").as_str()), "the Runners card still says it in full");
+        assert_eq!(LaneHead::of(&lane(State::Waiting), &json!({})).pill_tip, "", "a pill with nothing cut has no hover of its own");
     }
 
     #[test]
@@ -167,7 +167,7 @@ mod saved_lanes {
         for with in [None, Some(building())] {
             let mut l = lane(State::Restarting);
             l.runner.as_mut().unwrap().building = with;
-            let row = prw_dev::rowstate::state(&json!({}), "tools", &l.runner).0;
+            let row = prw_dev::rowstate::RowState::of(&json!({}), "tools", &l.runner).0;
             assert_eq!(row, words(&l));
         }
     }
@@ -177,10 +177,10 @@ mod saved_lanes {
         let mut l = lane(State::Waiting);
         let row = || serde_json::from_value(json!({"day": "2026-11-08", "title": "t", "sha": "abc"})).unwrap();
         l.done = Ok(vec![row(), row()]);
-        let head = lane_head(&l, &json!({}));
+        let head = LaneHead::of(&l, &json!({}));
         assert!(head.facts[1].lit);
         l.done = Ok(vec![]);
-        assert!(!lane_head(&l, &json!({})).facts[1].lit);
+        assert!(!LaneHead::of(&l, &json!({})).facts[1].lit);
     }
 
     /// The read with these runner sessions running
@@ -191,7 +191,7 @@ mod saved_lanes {
     #[test]
     fn a_lane_whose_runner_runs_a_groom_session_says_grooming() {
         let l = lane(State::Waiting);
-        let head = lane_head(&l, &read_with(vec![common::session("tools", "groom", "7", 2, "")]));
+        let head = LaneHead::of(&l, &read_with(vec![common::session("tools", "groom", "7", 2, "")]));
         assert_eq!(head.pill.unwrap(), ("Grooming".to_string(), Tone::Good, true));
     }
 
@@ -199,7 +199,7 @@ mod saved_lanes {
     fn a_groom_session_of_another_lane_leaves_this_lane_idle() {
         let l = lane(State::Waiting);
         let r = read_with(vec![common::session("bugs", "groom", "7", 2, ""), common::session("tools", "build", "8", 2, "")]);
-        assert_eq!(lane_head(&l, &r).pill.unwrap().0, "Idle");
+        assert_eq!(LaneHead::of(&l, &r).pill.unwrap().0, "Idle");
     }
 }
 
@@ -287,7 +287,7 @@ fn one_builder_greys_remove_and_tools_has_no_buttons() {
 }
 
 mod grooming {
-    use prw_dev::lanehead::grooming;
+    use prw_dev::lanehead::LaneHead;
     use serde_json::json;
 
     fn read(lane: &str) -> serde_json::Value {
@@ -298,15 +298,15 @@ mod grooming {
     #[test]
     fn a_sweep_lights_every_lane() {
         for lane in ["queue", "bugs", "tools", "testfix", "refactor"] {
-            assert!(grooming(&read(""), lane), "{lane}");
+            assert!(LaneHead::grooming(&read(""), lane), "{lane}");
         }
     }
 
     #[test]
     fn a_lane_groom_lights_that_lane_only() {
-        assert!(grooming(&read("bugs"), "bugs"));
+        assert!(LaneHead::grooming(&read("bugs"), "bugs"));
         for lane in ["queue", "tools", "testfix", "refactor"] {
-            assert!(!grooming(&read("bugs"), lane), "{lane}");
+            assert!(!LaneHead::grooming(&read("bugs"), lane), "{lane}");
         }
     }
 }

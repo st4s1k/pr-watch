@@ -4,11 +4,12 @@
 // them too.
 use crate::cells::ROW_HIGH;
 use crate::fonts;
+use crate::lane::Lanes;
 use crate::reader::suitelog::{self, SuiteLog};
 use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
 use crate::sessionview::{self, Target};
 use crate::{
-    cards, chart, checklog, confirm, header, hold, jobs, lane, live, notes, now, parts, pin, read,
+    cards, chart, checklog, confirm, header, hold, jobs, live, notes, now, parts, pin, read,
     restart, runners, seen, side, theme, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
@@ -291,7 +292,7 @@ impl Board {
                 notes::errors(ui, self);
                 side::Side::sessions(ui, self);
                 side::Side::released(ui, self);
-                lane::all(ui, self);
+                Lanes::show(ui, self);
             });
     }
 

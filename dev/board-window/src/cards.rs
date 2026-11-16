@@ -247,7 +247,7 @@ pub fn section(
                 ui.spacing_mut().item_spacing.y = 3.0;
                 ui.set_width(ui.available_width());
                 if head.tree {
-                    crate::tree::tree(ui, b, title, body);
+                    crate::tree::Tree::show(ui, b, title, body);
                 } else {
                     body(ui, b);
                 }

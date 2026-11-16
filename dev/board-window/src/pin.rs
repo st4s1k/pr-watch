@@ -3,7 +3,7 @@
 // names. Each is its own row again, drawn last over the cards, and pushed up by the end of its own body, so the next
 // lane's header takes the place of the last. As the sticky scroll of VS Code and IntelliJ.
 use crate::cards::{header, Head, Level, TITLE_HIGH};
-use crate::lanehead::lane_head;
+use crate::lanehead::LaneHead;
 use crate::parts::{drawn, Drawn, Fact};
 use crate::read::lanes;
 use crate::tables::HEAD_HIGH;
@@ -87,7 +87,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
     };
     let y = view.top().min(l.max.y - TITLE_HIGH);
     bar(ui, view, y, TITLE_HIGH, SURFACE);
-    row(ui, b, Level::Section, lane_head(&lane, &b.read), l, y);
+    row(ui, b, Level::Section, LaneHead::of(&lane, &b.read), l, y);
     let mut under = y + TITLE_HIGH;
     let prefix = format!("{} ", lane.title);
     let part = seen.parts.iter().filter(|(k, ..)| k.starts_with(&prefix)).find_map(|(key, title, facts)| {

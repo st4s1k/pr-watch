@@ -4,8 +4,8 @@
 use crate::cards::{chevron, section, Head};
 use crate::controls::{action, dot, quiet, Kind};
 use crate::icons::Icon;
-use crate::lane::unread_lines;
-use crate::nosession::action_why;
+use crate::lane::Lanes;
+use crate::nosession::NoSession;
 use crate::run::cmd;
 use crate::parts::fact;
 use crate::read::{errors as errors_of, lanes, released, systems, tests_job};
@@ -236,13 +236,13 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                 clear.extend(done.iter().map(String::as_str));
                 let command = if done.is_empty() { vec![] } else { cmd(&clear) };
                 let why = done.is_empty().then_some("No finished error to clear.");
-                action_why(ui, b, Icon::CleanUp, "Clear done", "", Kind::Plain, why, command);
+                NoSession::action_why(ui, b, Icon::CleanUp, "Clear done", "", Kind::Plain, why, command);
             }
         },
         |ui, b| {
             let e = match &found {
                 Ok(e) => e,
-                Err(why) => return unread_lines(ui, &[why.to_string()]),
+                Err(why) => return Lanes::unread_lines(ui, &[why.to_string()]),
             };
             let rows: Vec<Row> = e
                 .rows
@@ -274,7 +274,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
             if !rows.is_empty() {
                 table(ui, b, t, rows);
             }
-            unread_lines(ui, &e.bad);
+            Lanes::unread_lines(ui, &e.bad);
         },
     );
 }

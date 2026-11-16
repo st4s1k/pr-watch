@@ -135,7 +135,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   not sort (`pin.rs`). A column name sorts up, down, then off (queue order); the "#" head takes the sort off too. A queue row shows its place, 1 to N in
   build order (VIP rows first, then the order the rows can build); one that waits for another item has "after <its id>"
   as a grey note after its title, sorts right after that item, and its open text says "Waits for …"; the read gives
-  each item `id` and `after` (its unmet needs) for it (`after.rs`). The item that builds is under In flight, not in
+  each item `id` and `after` (its unmet needs) for it (`QueueRow::by_needs` in `reader/queue.rs`). The item that builds is under In flight, not in
   Queue (its "Building" row with how long it has built), so the Queue's head counts only the rows that wait. A VIP row
   has a 2 px violet bar at its left edge and a faint violet tint, also when sorted. The head says "5 VIP" while one is. Kind shows for every kind, a bug too (it was blank for a bug on 2026-11-02, "yes, place 1 to 40"; changed 2026-11-04).
 - **Row menus (2026-10-30):** the maintainer: "what if we keep only right click menu?" and "without the builds pause

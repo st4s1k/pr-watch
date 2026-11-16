@@ -236,10 +236,14 @@ prompts-and-skills prw unwait
 prompts-and-skills prw wait
 prompts-and-skills prw waiting
 prompts-and-skills prw watch close
+prompts-and-skills prw watch give-up-rebase
 prompts-and-skills prw watch log
 prompts-and-skills prw watch note
 prompts-and-skills prw watch resume
+prompts-and-skills prw watch review
 prompts-and-skills prw watch tell
+prompts-and-skills prw watch unblock
+prompts-and-skills prw watch your-call
 prompts-and-skills prw writing check
 prompts-and-skills prw your-call
 review prw config
@@ -282,7 +286,11 @@ review prw review tidy
 review prw waiting
 review prw writing check
 watch prw watch close
+watch prw watch give-up-rebase
 watch prw watch log
 watch prw watch note
 watch prw watch resume
+watch prw watch review
 watch prw watch tell
+watch prw watch unblock
+watch prw watch your-call

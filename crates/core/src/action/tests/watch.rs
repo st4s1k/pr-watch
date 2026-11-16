@@ -38,3 +38,41 @@ fn a_wrong_shape_parses_into_the_usage_line_and_keeps_a_session_to_check() {
         );
     }
 }
+
+#[test]
+fn the_moves_of_a_key_parse_and_your_call_needs_a_why() {
+    for (word, asks) in [
+        ("unblock", WatchMove::Unblock),
+        ("give-up-rebase", WatchMove::GiveUpRebase),
+        ("review", WatchMove::Review),
+    ] {
+        assert_eq!(
+            parse(&[word, "orders#167"]),
+            Ok(Watch {
+                id: "orders#167",
+                asks: Ok(asks)
+            }),
+            "{word}"
+        );
+    }
+    assert_eq!(
+        parse(&["your-call", "orders#167", "no", "way"]),
+        Ok(Watch {
+            id: "orders#167",
+            asks: Ok(WatchMove::YourCall(&["no", "way"]))
+        })
+    );
+    for rest in [
+        &["your-call", "orders#167"][..],
+        &["unblock", "orders#167", "x"],
+    ] {
+        assert_eq!(
+            parse(rest),
+            Ok(Watch {
+                id: "orders#167",
+                asks: Err(usage(USAGE))
+            }),
+            "{rest:?}"
+        );
+    }
+}

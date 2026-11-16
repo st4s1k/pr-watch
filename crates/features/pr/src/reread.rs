@@ -16,8 +16,11 @@ use crate::pr::Pr;
 use crate::request::PullRequest;
 
 /// The note of what the read of a key found (key: `<table> <key>`): `<since of the stay>\t<words>`. One read for each
-/// stay.
+/// stay, except one that led to a look by the watch: it ends in `LOOKING` and is read again once that look is over.
 pub const REREAD: &str = "reread";
+
+/// The end of the note of a read that led to a look by the watch.
+const LOOKING: &str = "\tlooking";
 
 /// What a PR's sessions and its folder say.
 #[derive(Clone, Debug, Default)]
@@ -51,11 +54,19 @@ impl Reread {
         format!("{tbl} {key}")
     }
 
-    /// What the read of the stay that began at `since` found, none while the stay was not read.
-    pub fn said(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<String> {
+    /// What the read of the stay that began at `since` found, and whether it led to a look by the watch; none while the
+    /// stay was not read.
+    fn read(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<(String, bool)> {
         let kept = keep::note_get(conn, REREAD, &Self::note_key(tbl, key)).ok()??;
         let (at, words) = kept.split_once('\t')?;
-        (at == since.to_string()).then(|| words.to_string())
+        let looking = words.ends_with(LOOKING);
+        let words = words.strip_suffix(LOOKING).unwrap_or(words);
+        (at == since.to_string()).then(|| (words.to_string(), looking))
+    }
+
+    /// What the read of the stay that began at `since` found, none while the stay was not read.
+    pub fn said(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<String> {
+        Self::read(conn, tbl, key, since).map(|(words, _)| words)
     }
 
     /// Keep what the read of the stay that began at `since` found.
@@ -66,15 +77,27 @@ impl Reread {
         since: i64,
         words: &str,
     ) -> Result<(), Failure> {
-        keep::note_put(
-            conn,
-            REREAD,
-            &Self::note_key(tbl, key),
-            &format!("{since}\t{words}"),
-        )
+        Self::put(conn, tbl, key, &format!("{since}\t{words}"))
     }
 
-    /// The key's row and state when its read is due: it is kept and not parked, its stay was not read yet, its limit
+    /// Keep what the read found, and that the watch looks at the key: the stay is read again when that look is over, so
+    /// a look that moved nothing is followed by another, up to the judge's limit.
+    pub fn keep_looking(
+        conn: &mut Connection,
+        tbl: &str,
+        key: &str,
+        since: i64,
+        words: &str,
+    ) -> Result<(), Failure> {
+        Self::put(conn, tbl, key, &format!("{since}\t{words}{LOOKING}"))
+    }
+
+    fn put(conn: &mut Connection, tbl: &str, key: &str, value: &str) -> Result<(), Failure> {
+        keep::note_put(conn, REREAD, &Self::note_key(tbl, key), value)
+    }
+
+    /// The key's row and state when its read is due: it is kept and not parked, its stay was not read yet (or its read
+    /// led to a look that is over), its limit
     /// reads again, and it has lasted past that limit (`Late::state`, the one rule of a late key).
     pub fn due(
         conn: &Connection,
@@ -95,7 +118,7 @@ impl Reread {
         else {
             return Ok(None);
         };
-        if Self::said(conn, tbl, key, kept.since).is_some() {
+        if Self::read(conn, tbl, key, kept.since).is_some_and(|(_, looking)| !looking) {
             return Ok(None);
         }
         let late = Late::of(conn, auto_fix).state(tbl, key, kept.since, def, settings, now)?;

@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The watch looks at a card that sits past its limit
+- **Changed** A card past its time limit that the read of the world did not move gets one look by the watch.
+  The watch can close the PR Watch session in its folder, give up a stopped rebase, or ask for one more review.
+  Otherwise the card goes to Your call with what the read found, and you get the reminder.
+- **Added** `prw watch` takes a PR or a ticket's step key. `prw watch log <key>` prints its state, its last moves
+  and what the read found. The moves are `unblock`, `give-up-rebase`, `review` and `your-call`.
+- **Fixed** A session the watch closes no longer parks its PR. The PR goes to Your call and reminds you.
+- **Fixed** A PR in Your call over a stopped rebase goes back to Fixing as soon as the watch gives the rebase up.
+  Before, it waited for a check that no longer found the rebase.
+- **Fixed** `prw watch note <key>` now leaves the key as it is. The next check starts no new look at it.
+
 ### The app reads a PR again before it puts it in Your call
 
 - **Changed** Before PR Watch itself puts a PR in Your call, it reads the PR's sessions, its folder and GitHub once more. When another state is true, the PR goes there. Else Your call says what the read found.

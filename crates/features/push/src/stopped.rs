@@ -58,6 +58,17 @@ impl Stopped<'_> {
                 .all(|file| clash.contains(file) || replayed.contains(file))
     }
 
+    /// True when a session of PR Watch has no work of its own in the worktree to lose: a stopped rebase holds only its
+    /// own files (`holds_only_the_rebase`), and with none stopped no file is staged or unsaved. Unknown counts as no.
+    pub fn holds_no_work_of_its_own(&self) -> bool {
+        if self.is() {
+            return self.holds_only_the_rebase();
+        }
+        let Ok(git) = Git::find() else { return false };
+        let none = |args: &[&str]| self.files(&git, args).is_ok_and(|files| files.is_empty());
+        none(&["diff", "--name-only"]) && none(&["diff", "--cached", "--name-only"])
+    }
+
     /// The stopped rebase is given up, so its own files are gone and the worktree is as before it. The conflict
     /// session's and a session of yours' is left as it is. Under another session of PR Watch (its fix session) it is
     /// given up only while the worktree holds nothing but the rebase's own, so that session's staged or unsaved work

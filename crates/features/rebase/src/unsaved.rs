@@ -46,22 +46,76 @@ impl Worktree<'_> {
             && Git::find().is_ok_and(|git| git.rebasing_from(&folder).as_deref() == Some(head))
     }
 
-    /// PR Watch's own fix session that holds the PR is closed, so the conflict session takes it: the clash is the
-    /// conflict session's. Its Claude conversation is kept and Auto-fix takes it up again. True when it was closed.
-    /// Any other holder stays, and so does a fix session with a file of its own staged or unsaved in the folder.
+    /// The kind of session that owns the PR's kept state: its job, so it is no one's to close.
+    fn owner_kind(&self, ctx: &Ctx) -> Option<Kind> {
+        let pr = PullRequest::load(ctx, &self.pr.to_string()).ok()?;
+        ctx.table().ok()?.state(pr.id())?.owner.session()
+    }
+
+    /// PR Watch's own fix, conflict or check session that holds the PR is closed when the state's job is not its own,
+    /// so the session the state waits for takes the PR: in Conflicts with main a fix session goes and the conflict
+    /// session takes it. Its Claude conversation is kept and Auto-fix takes it up again. True when it was closed. Any
+    /// other holder stays, and so does a session with a file of its own staged or unsaved in the folder (with or
+    /// without a stopped rebase).
     pub fn made_way(&self, ctx: &mut Ctx, holder: &str) -> Result<bool, Error> {
-        let Some(fix) = Record::get(ctx.conn, holder)?.filter(|one| one.kind == Kind::Fix) else {
+        let owner = self.owner_kind(ctx);
+        let Some(held) = Record::get(ctx.conn, holder)?.filter(|one| {
+            matches!(one.kind, Kind::Fix | Kind::Conflict | Kind::Check) && Some(one.kind) != owner
+        }) else {
             return Ok(false);
         };
-        if !Stopped(&self.folder()).holds_only_the_rebase() {
+        if !Stopped(&self.folder()).holds_no_work_of_its_own() {
             return Ok(false);
         }
-        prw_sessions::end::End::of(self.state_dir).close(ctx.conn, &fix)?;
+        prw_sessions::end::End::of(self.state_dir).close(ctx.conn, &held)?;
         log::action(&format!(
-            "{}: {holder} closed: the conflict session takes the PR",
+            "{}: {holder} closed: the state's session takes the PR",
             self.pr
         ));
         Ok(true)
+    }
+
+    /// `prw watch unblock`: the session that holds the PR's folder is closed when its job is not the PR's state. Your
+    /// own session stays (an error). The line says what happened.
+    pub fn unblock(&self, ctx: &mut Ctx) -> Result<String, Error> {
+        let Some(holder) = Checkout::session_in(ctx, &self.folder()) else {
+            return Ok("nothing holds its folder".into());
+        };
+        if holder.kind == Kind::Mine {
+            return Err(Error::Held(
+                "your own session holds its folder: it stays".into(),
+            ));
+        }
+        if self.made_way(ctx, &holder.id)? {
+            return Ok(format!("closed {}", holder.id));
+        }
+        Ok(format!(
+            "the {} session {} holds work of its own there: it stays",
+            holder.kind.word(),
+            holder.id
+        ))
+    }
+
+    /// `prw watch give-up-rebase`: the rebase stopped in the PR's folder is given up, unless a session works there
+    /// (`Stopped::give_up`). The line says what happened.
+    pub fn give_up_rebase(&self, ctx: &Ctx) -> String {
+        let folder = self.folder();
+        let stopped = Stopped(&folder);
+        if !stopped.is() {
+            return "no rebase is stopped there".into();
+        }
+        stopped.give_up(ctx);
+        if !stopped.is() {
+            return "given up".into();
+        }
+        match Checkout::session_in(ctx, &folder) {
+            Some(who) => format!(
+                "kept: the {} session {} works there",
+                who.kind.word(),
+                who.id
+            ),
+            None => "kept: git did not end it".into(),
+        }
     }
 
     /// Who is on the PR in Conflicts with main, for a press that is refused there: its conflict session, another

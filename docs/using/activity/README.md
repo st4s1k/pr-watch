@@ -40,7 +40,9 @@ PR Watch watches every long session once a minute, for free. Under a live row, i
 the newest line under the session's row. On a sign of trouble (no beat for 15 minutes, a refusal loop, the same call
 again and again) the session gets one message; 10 minutes later with no progress a fresh Sonnet session looks, at most 3
 times in 12 hours, and asks the app to leave it, tell it, start it again or send it to Your call.
-`prw watch log <session>` prints the log.
+A card past its time limit that the read of the world did not move gets one look too. The watch may close the PR Watch
+session in its folder, give up a stopped rebase, or ask for one more review. Else the card goes to Your call with what
+the read found. `prw watch log <session or key>` prints the log, or the key's state, last moves and read.
 
 One row per session. Its job reads review, fix session, conflict pass, check session, plan session, build session or chat.
 Each row says its PR and its job, then what it is now: **running**,

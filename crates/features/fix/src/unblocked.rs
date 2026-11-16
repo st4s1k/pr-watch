@@ -22,23 +22,34 @@ pub struct Blocked<'a> {
 }
 
 impl Blocked<'_> {
-    /// Each one whose checkout is ready now goes back to Fixing; the others stay.
+    /// Each one whose stopped rebase the checkout gives up goes back to Fixing; the others stay.
     pub fn send_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         for key in PullRequest::open_keys(ctx)? {
-            let Some(pr) = PullRequest::read(ctx, &key)?.filter(blocked_at_its_start) else {
-                continue;
-            };
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
-            if Stopped(&Checkouts::new(self.state_dir).pr_worktree(&pr_key)).is()
-                && Checkout::run(ctx, self.state_dir, &pr_key).is_ok()
-            {
-                pr.fix_again(ctx, Who::App, WHY)?;
-                log::action(&format!("{key}: {WHY}: back in Fixing"));
+            if Stopped(&Checkouts::new(self.state_dir).pr_worktree(&pr_key)).is() {
+                self.send_one(ctx, &key)?;
             }
         }
         Ok(())
+    }
+
+    /// The PR goes back to Fixing when its fix start was blocked and its checkout is ready now, as when the watch
+    /// gave the stopped rebase up. True when it went.
+    pub fn send_one(&self, ctx: &mut Ctx, key: &str) -> Result<bool, Failure> {
+        let Some(pr) = PullRequest::read(ctx, key)?.filter(blocked_at_its_start) else {
+            return Ok(false);
+        };
+        let Ok(pr_key) = key.parse::<PrKey>() else {
+            return Ok(false);
+        };
+        if Checkout::run(ctx, self.state_dir, &pr_key).is_err() {
+            return Ok(false);
+        }
+        pr.fix_again(ctx, Who::App, WHY)?;
+        log::action(&format!("{key}: {WHY}: back in Fixing"));
+        Ok(true)
     }
 }
 

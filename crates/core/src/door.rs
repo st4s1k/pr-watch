@@ -484,6 +484,27 @@ impl MoveRow {
         .optional()
         .map_err(broken)
     }
+
+    /// The newest `count` moves of `key` on `tbl` that the door took, oldest first.
+    pub fn recent(
+        conn: &Connection,
+        tbl: &str,
+        key: &str,
+        count: usize,
+    ) -> Result<Vec<MoveRow>, Failure> {
+        let mut query = conn
+            .prepare(&format!(
+                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
+             ORDER BY id DESC LIMIT ?3"
+            ))
+            .map_err(broken)?;
+        let rows = query
+            .query_map(params![tbl, key, count as i64], move_row)
+            .map_err(broken)?;
+        let mut moves = rows.collect::<Result<Vec<_>, _>>().map_err(broken)?;
+        moves.reverse();
+        Ok(moves)
+    }
 }
 
 /// Delete everything kept for one key: its state, its moves and its picture. Ok(false): it had nothing.

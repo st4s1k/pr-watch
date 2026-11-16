@@ -1,6 +1,7 @@
 // A runner's row in the Runners card: whether you paused it, and the state word and colour it shows. The pause comes
 // first (the maintainer, 2026-10-30, quiz "Queue all three (Recommended)"): the Pause stops the session now, so a
 // paused runner is not finishing its item. One colour per meaning: green builds, amber is paused or stopping, grey waits.
+use crate::gatewords::GateWords;
 use crate::read::holds;
 use crate::reader::holds::{At, By, Holds};
 use crate::reader::runner::{Runner, State};
@@ -63,7 +64,10 @@ impl RowState {
             State::Building => ("Building".into(), Tone::Good, true),
             State::Shipping => ("Shipping".into(), Tone::Good, false),
             State::Running => ("Running".into(), Tone::Good, false),
-            State::Paused => ("Waits for room".into(), Tone::Plain, false),
+            State::Paused => {
+                let (words, tone) = GateWords::hold(&runner.paused.clone().unwrap_or_default());
+                (words, tone, false)
+            }
             State::Waiting if lane == "queue" => ("Waiting for an item".into(), Tone::Plain, false),
             State::Waiting => ("Waiting".into(), Tone::Plain, false),
             State::Stopped | State::Off => ("Not running".into(), Tone::Warn, false), // a runner that runs is neither

@@ -1,6 +1,7 @@
 // One runner's row for /progress's "Running now" (runningnow.rs): what it does and then a state worth saying, else its state and
 // what waits in its list, then the lines only it has.
 use super::runningnow::ROOM;
+use crate::gatewords::GateWords;
 use crate::progress::lines::Lines;
 use crate::reader::gateheld::GatePause;
 use crate::reader::lanes::Stopped;
@@ -71,8 +72,8 @@ impl LaneRow<'_> {
         if !s.item.is_empty() && Lines::width(&why) < ROOM - 30 { Lines::fit(&format!("{why} (on \""), &s.item, "\")", ROOM) } else { why }
     }
 
-    /// A runner's wait at the gate in words: "waits for room · about 02:10"
+    /// A runner's wait at the gate in words: "Waits for room · 02:10"
     fn room_wait(p: Option<&GatePause>) -> String {
-        format!("waits for room{}", p.filter(|p| !p.until.is_empty()).map_or(String::new(), |p| format!(" · about {}", p.until)))
+        p.map_or("Waits for room".into(), |p| GateWords::hold(p).0)
     }
 }

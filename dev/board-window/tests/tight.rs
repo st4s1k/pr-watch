@@ -28,7 +28,7 @@ fn notifications_is_not_drawn_with_nothing_new_and_errors_moves_up() {
     );
     assert!(h.query_by_label("fold Notifications").is_none());
     let (runners, errors) = (card(&h, "JOBS").frame, card(&h, "ERRORS").frame); // the top ends with the Jobs card
-    let callout = h.query_by_label("Builds wait for room").map_or(0.0, |c| c.rect().max.y);
+    let callout = common::band_rect(&h).max.y;
     // the air over and under the line between them, 13 pt and a spacing: less than a card in between would take
     assert!(
         errors.min.y - runners.max.y.max(callout) < 20.0,
@@ -222,10 +222,10 @@ fn a_line_separates_the_sections() {
 }
 
 #[test]
-fn the_builds_callout_is_a_flat_amber_line_with_no_box() {
+fn the_builds_callout_is_a_flat_line_with_no_box() {
     // the maintainer, 2026-10-30, on the redrawn sheets: the callout is a line in its tone, not a boxed wash
     let h = board(1400.0);
-    let t = h.get_by_label("Builds wait for room").rect();
+    let t = common::band_rect(&h);
     let (rects, _) = painted(&h);
     // a box round the line is a few points higher than it; the window's own surface is not it
     for &(r, filled, outline) in &rects {

@@ -123,5 +123,5 @@ pub use links::Links;
 pub use pin::heads;
 pub use tables::hovered_row;
 pub use run::{cmd, Cmd, Recorder, Runner, Shell};
-pub use runners::band_words;
+pub use gatewords::GateWords;
 pub use status::{summary, watchdog_words};

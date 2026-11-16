@@ -121,7 +121,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **A runner's state word:** the first that fits, one state for all five runners (`reader/runner.rs`): its reason in red
   when the runner could not be read (a ps or a log that failed); "Not running" (amber); "Paused by you · <time>" (amber;
   its own pause, else the top Pause); "Stopping" or "Restarting" (amber); "Building", "Shipping", "Running" (green);
-  "Waits for room" (grey); "Waiting" or, on the main runner, "Waiting for an item" (grey). The dot has the word's colour
+  "Waits for room · <time>" (grey); "Waiting" or, on the main runner, "Waiting for an item" (grey). The dot has the word's colour
   (`rowstate.rs`). A lane whose runner was not read says "Not read" in its pill.
 - **A lane's pill names its step** (the maintainer, 2026-10-31): "Building · since 04:04", "Checking · cargo", "Pushing",
   "Releasing v1.270.0" ("Merging", "Going live" on the Tools lane), from the first running stage of its flight
@@ -140,9 +140,9 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   has a 2 px violet bar at its left edge and a faint violet tint, also when sorted. The head says "5 VIP" while one is. Kind shows for every kind, a bug too (it was blank for a bug on 2026-11-02, "yes, place 1 to 40"; changed 2026-11-04).
 - **Row menus (2026-10-30):** the maintainer: "what if we keep only right click menu?" and "without the builds pause
   here line". A queue row draws no buttons; a right-click opens Park, VIP and Pause here (`rowmenu.rs`). The paused item
-  is tinted amber with a pause mark and the "Builds pause here" line is gone. A lane the usage gate pauses has the amber pill "Paused for usage · goes on 18:12" ("looks again 18:07" when
-  the gate names no time); its next item's mark says "Builds go on about 18:12", the Usage card says "Next build about
-  18:12." (no line otherwise) and the "builds held" hover names the same time (`goeson.rs`). Every card reads the gate's hold from `state/gate-held.json` (`since`, `week_reset`, `goes_on`, `next_look`), which only the answer of `usage --gate` writes (2026-11-14); a runner's log line says nothing to the board, and a file whose `next_look` is over two minutes past holds nothing. A runner's End is its row's right-click
+  is tinted amber with a pause mark and the "Builds pause here" line is gone. A lane the usage gate pauses has the grey pill "Waits for room · 18:12" ("Waits for room · gate looks again 18:07" when
+  the gate names no time); its next item's grey mark and note say the same words, and so do the band over the board and Usage's pill, all from `GateWords::hold`; the Usage card says "Next build about
+  18:12." (no line otherwise) (`goeson.rs`). Every card reads the gate's hold from `state/gate-held.json` (`since`, `week_reset`, `goes_on`, `next_look`), which only the answer of `usage --gate` writes (2026-11-14); a runner's log line says nothing to the board, and a file whose `next_look` is over two minutes past holds nothing. A runner's End is its row's right-click
   menu. Its row says where it runs and on which model, and what it cost so far, after the state: "busy 10 min · Antigravity ·
   Sonnet 5.5 high · 28.6k tokens so far", or "Claude · Sonnet 5.5 high (Antigravity out till 04:41)" for a Claude session that
   took over from a refused Antigravity one (the date and time when that is not today: "out till Fri 6 Nov 18:41") (the
@@ -181,7 +181,7 @@ The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes t
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
 heading and no log heading, cause it's on top, the first one"): Runners, Usage, Sessions, Released. Stuck is a Status popup row; Notifications and Errors are cards.
 Then five lanes under Lanes (its title adds up their waiting, done, parked and later counts), **Features**, **Bugs**, **Tests**, **Tools**, **Refactor** (`board-window/src/lane.rs`), each over its In flight card, its Done, its Queue and its Parked (the cards are
-titled In flight, Done, Queue and Parked: the maintainer, 2026-11-08: "done section should be above the queue section"). A heading is an icon, the name, a pill (Building since 04:04, Idle, Waits for Bugs, Paused by you, Paused for usage, Not read)
+titled In flight, Done, Queue and Parked: the maintainer, 2026-11-08: "done section should be above the queue section"). A heading is an icon, the name, a pill (Building since 04:04, Idle, Waits for Bugs, Paused by you, Waits for room, Not read)
 and "N waiting, done, parked, later" (0 too; done green, parked amber, else grey), and a dim rule under it. A click on the heading's words folds the lane to that line,
 as a card's title line does; a folded lane draws none of its cards. The Tools lane is folded at first.
 

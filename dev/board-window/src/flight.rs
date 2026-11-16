@@ -2,7 +2,7 @@
 // stages side by side, each with its mark (done, running, to come, failed, held), straight in the part, no box around it;
 // with nothing in flight, the last release (a grid row) or "Nothing builds or ships now."; a lane that could not be read says
 // why in red. Drawn from the typed flight (reader/flight.rs, tools.rs). As the terminal board's Flight.tsx.
-// The gate's hold is said once for all lanes (the callout over the board), and in each lane by its header's pill and
+// The gate's hold is said once for all lanes (the band), and in each lane by its header's pill and
 // its Queue's pause row, not again here. It holds the runner only; the tests job has its own part (testruns.rs).
 // A VIP item (its flight says so, by the item's id) has a VIP pill right of its title and a violet bar, not green.
 use crate::cards::{part, Head};

@@ -155,11 +155,11 @@ mod saved_lanes {
     }
 
     #[test]
-    fn a_held_lane_keeps_paused_for_usage() {
+    fn a_held_lane_says_waits_for_room() {
         let mut l = lane(State::Waiting);
         l.later.rows = vec![later("t")];
         l.runner.as_mut().unwrap().paused = Some(GatePause { until: "07:26".into(), next_look: String::new() });
-        assert_eq!(words(&l), "Paused for usage · goes on 07:26");
+        assert_eq!(words(&l), "Waits for room · 07:26");
     }
 
     #[test]

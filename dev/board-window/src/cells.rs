@@ -56,11 +56,11 @@ impl<'a> Cells<'a> {
     fn marks(&self, ui: &mut Ui) {
         let r = self.row;
         if r.pause != PauseMark::None {
-            let hover = match r.pause {
-                PauseMark::Builds => format!("Builds go on about {}", r.goes_on),
-                _ => STOPS.to_string(),
+            let (hover, colour) = match r.pause {
+                PauseMark::Builds => (r.hold.clone(), TEXT2),
+                _ => (STOPS.to_string(), AMBER),
             };
-            let mark = ui.add(Icon::Pause.image(14.0, AMBER)).on_hover_text(&hover);
+            let mark = ui.add(Icon::Pause.image(14.0, colour)).on_hover_text(&hover);
             mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
             RowMenu::own_tip(&mark);
         }

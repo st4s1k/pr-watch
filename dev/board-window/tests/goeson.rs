@@ -3,6 +3,8 @@
 mod common;
 use common::saved;
 use prw_dev::reader::gateheld::GatePause;
+use prw_dev::theme::Tone;
+use prw_dev::GateWords;
 use prw_dev::reader::runner::State;
 use prw_dev::Board;
 use common::*;
@@ -24,32 +26,71 @@ fn free(r: &mut Value) {
     }
 }
 
+/// Free, and the file no longer says the gate holds
+fn unheld(r: &mut Value) {
+    free(r);
+    r["usage"]["held"] = Value::Null;
+}
+
 fn drawn(r: Value) -> H {
     drawn_from(Board::new(r), WIDE)
 }
 
 #[test]
-fn the_pill_says_when_the_lane_goes_on() {
+fn the_lane_header_says_waits_for_room() {
     // until
     let h = drawn(read());
-    assert!(shows(&h, "Paused for usage · goes on 17:35"), "no until in the Bugs pill");
+    assert!(shows(&h, "Waits for room · 17:35"), "no until in the Bugs pill");
+    assert!(!shows(&h, "Paused for usage"), "the old words are still drawn");
     // no until: the next look
     let mut r = read();
     runner(&mut r, "bugs", |x| x.paused = Some(GatePause { until: String::new(), next_look: "07:07".into() }));
-    assert!(shows(&drawn(r), "Paused for usage · looks again 07:07"));
+    assert!(shows(&drawn(r), "Waits for room · gate looks again 07:07"));
     // not paused
     let mut r = read();
-    free(&mut r);
-    assert!(!shows(&drawn(r), "goes on 17:35"));
+    unheld(&mut r);
+    assert!(!shows(&drawn(r), "Waits for room"));
 }
 
 #[test]
 fn the_next_item_has_the_hover_and_no_pause_line_is_drawn() {
     let h = drawn(read());
     assert_eq!(h.query_all_by_label_contains("Builds pause here").count(), 0);
-    // the mark's own words are the hover: the bugs lane's time, and the features lane's
-    assert!(shows(&h, "Builds go on about 17:35"), "no time on the Bugs lane's next item");
-    assert!(shows(&h, "Builds go on about 17:35"), "no time on the Features lane's next item");
+    // the mark's own words are the hover: the gate's words, on the Bugs lane's next item and the Features lane's
+    assert!(shows(&h, "Waits for room · 17:35"), "no gate words on a next item");
+}
+
+#[test]
+fn the_band_and_usage_say_waits_for_room_from_the_file() {
+    let mut r = read();
+    free(&mut r);
+    let h = drawn(r);
+    assert_eq!(h.query_all_by_label("Waits for room · 17:35").count(), 2, "the band and the Usage pill");
+    assert!(!shows(&h, "Builds wait for room") && !shows(&h, "builds held"));
+}
+
+#[test]
+fn no_gate_file_shows_no_wait() {
+    let mut r = read();
+    unheld(&mut r);
+    assert!(!shows(&drawn(r), "Waits for room"));
+}
+
+#[test]
+fn a_runner_asleep_with_no_gate_file_shows_no_wait_on_the_lane_cards() {
+    let mut r = read();
+    unheld(&mut r);
+    runner(&mut r, "bugs", |x| (x.paused, x.state) = (Some(GatePause::default()), State::Paused)); // asleep in the wait, the file gone
+    let h = drawn(r);
+    assert!(!shows(&h, "Waits for room · "), "the lane header and the queue row read the file's words: none");
+}
+
+#[test]
+fn the_words_are_grey_in_all_three_forms() {
+    let gate = |until: &str, look: &str| GateWords::hold(&GatePause { until: until.into(), next_look: look.into() });
+    assert_eq!(gate("17:35", "07:07"), ("Waits for room · 17:35".to_string(), Tone::Plain));
+    assert_eq!(gate("", "07:07"), ("Waits for room · gate looks again 07:07".to_string(), Tone::Plain));
+    assert_eq!(gate("", ""), ("Waits for room".to_string(), Tone::Plain));
 }
 
 #[test]
@@ -67,7 +108,7 @@ fn the_usage_card_says_the_next_build_only_while_a_lane_waits() {
 }
 
 fn bugs_first_row(h: &H) -> bool {
-    shows(h, "waits for the usage gate, goes on 17:35")
+    shows(h, "Waits for room · 17:35")
 }
 
 #[test]
@@ -76,10 +117,10 @@ fn the_held_row_says_why_in_grey_after_its_title() {
     // no time: the gate's own words
     let mut r = read();
     runner(&mut r, "bugs", |x| x.paused = Some(GatePause { until: String::new(), next_look: "07:07".into() }));
-    assert!(shows(&drawn(r), "waits for the usage gate, looks again 07:07"));
+    assert!(shows(&drawn(r), "Waits for room · gate looks again 07:07"));
     // not held: no note
     let mut r = read();
-    free(&mut r);
+    unheld(&mut r);
     assert!(!bugs_first_row(&drawn(r)));
 }
 
@@ -89,7 +130,7 @@ fn the_maintainers_own_pause_here_shows_no_gate_note() {
     let first = queue_of(&r, "bugs").rows.iter().find(|x| !x.building).map(|x| x.title.clone()).unwrap_or_default();
     let mut r = r;
     set_here(&mut r, "bugs", &first);
-    let count = |r: Value| drawn(r).query_all_by_label_contains("waits for the usage gate, goes on 17:35").count();
+    let count = |r: Value| drawn(r).query_all_by_label_contains("Waits for room · 17:35").count();
     assert!(count(r) < count(read()), "the Bugs row loses its gate note");
 }
 
@@ -101,7 +142,7 @@ fn a_held_row_with_an_after_note_shows_both_joined() {
             first.after = vec!["other-lane-item".into()]; // a need in another lane: the row stays on top
         }
     });
-    assert!(shows(&drawn(r), "after other-lane-item · waits for the usage gate, goes on 17:35"));
+    assert!(shows(&drawn(r), "after other-lane-item · Waits for room · 17:35"));
 }
 
 #[test]

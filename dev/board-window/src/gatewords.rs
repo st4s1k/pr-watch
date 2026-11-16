@@ -8,6 +8,7 @@ use crate::curve::shape_of;
 use crate::gate::{builds_of, calendar_of, day_end_of, pace_ms, points_of, used_of};
 use crate::gatebox::{day_name, tenth};
 use crate::pause::PauseLine;
+use crate::reader::gateheld::GatePause;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::{Usage, KEEP_DAY};
 use crate::theme::Tone;
@@ -31,6 +32,17 @@ impl GateWords {
             Mode::Budget => "their own budget",
             Mode::Rate => "their own rate",
         }
+    }
+
+    /// What every card says while the gate holds the builds, in grey: "Waits for room · 17:35", else when the gate looks
+    /// again, else just "Waits for room" (the runner sleeps in the wait and the file is gone)
+    pub fn hold(p: &GatePause) -> (String, Tone) {
+        let words = match (p.until.as_str(), p.next_look.as_str()) {
+            ("", "") => "Waits for room".to_string(),
+            ("", look) => format!("Waits for room · gate looks again {look}"),
+            (until, _) => format!("Waits for room · {until}"),
+        };
+        (words, Tone::Plain)
     }
 
     /// A number and its %, kept together when a line wraps

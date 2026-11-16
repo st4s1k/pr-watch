@@ -127,12 +127,12 @@ fn each_state_has_one_colour() {
     // the usage gate holds
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.state = State::Paused);
-    says(&rows(r, WIDE), "Bugs", "Waits for room", TEXT2);
+    says(&rows(r, WIDE), "Bugs", "Waits for room · 17:35", TEXT2);
     // the main runner waits for an item, or the gate holds it
     let mut r = read();
     common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Waiting, None));
     says(&rows(r, WIDE), "Features", "Waiting for an item", TEXT2);
-    says(&rows(read(), WIDE), "Features", "Waits for room", TEXT2);
+    says(&rows(read(), WIDE), "Features", "Waits for room · 17:35", TEXT2);
     let mut r = read();
     common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Restarting, None));
     says(&rows(r, WIDE), "Features", "Restarting", AMBER);
@@ -166,7 +166,7 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
     let h = rows(r, WIDE);
     says(&h, "Refactor", "state/queue.log is not there", red);
-    says(&h, "Bugs", "Waits for room", TEXT2);
+    says(&h, "Bugs", "Waits for room · 17:35", TEXT2);
     h.get_by_label_contains("Not read"); // the lane's pill, where nothing is in flight
 }
 
@@ -256,7 +256,7 @@ fn waits_in_lane_headings_are_grey() {
     assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
     // the saved read has a lane that goes on when the gate has room
     let h = rows(read(), WIDE);
-    assert_eq!(colour_of(&h, "Waits for room"), TEXT2);
+    assert_eq!(colour_of(&h, "Waits for room · 17:35"), TEXT2);
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
     click(&mut h, "Resume", 1); // the bug runner's row
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["resume bugs"]);
-    says(&h, "Bugs", "Waits for room", TEXT2);
+    says(&h, "Bugs", "Waits for room · 17:35", TEXT2);
     says(&h, "Tests", "Paused by you · 09:00", AMBER);
     says(&h, "Tools", "Paused by you · 08:15", AMBER);
 }

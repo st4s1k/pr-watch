@@ -264,7 +264,7 @@ fn an_open_menu_shows_only_its_entrys_text() {
     right_click(&mut h, &first(&next(&r, "queue", 0)));
     hover_node(&mut h, "VIP", Role::Button, 0);
     assert_eq!(tips_shown(&h), 1, "more than one hover text over VIP");
-    assert_eq!(painted(&h, "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it."), 1);
+    assert_eq!(painted(&h, "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it."), 1);
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 

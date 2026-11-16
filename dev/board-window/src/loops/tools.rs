@@ -4,7 +4,7 @@
 // when it can, its stop, the usage gate, the lock on origin, the groom after an add; then its first item by the
 // queue rule: a fresh worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools), a plan session for an item
 // of size M or larger, then one build session there (runner/prompt-tools.md, the lane's settings; plan.rs), then the check and
-// the landing or the park (toolsland/). A VIP mark goes first, past the usage gate (your Pause still holds it). An empty queue
+// the landing or the park (toolsland/). A VIP mark goes first (the usage gate and your Pause still hold it). An empty queue
 // waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a `ToolsWorld`, the real one
 // is toolsworld.rs.
 use super::gatewait::GateWait;
@@ -235,11 +235,9 @@ impl ToolsLoop {
             if w.came() {
                 return LoopEnd::stopped(w, "stopped (STOP-tools file)");
             }
-            let vip = w.vip_item(); // a VIP mark: past the usage gate (your Pause still holds it)
-            let agy = w.agy_on(); // an Antigravity build spends none of the week
-            GateWait::vip_past(w, vip.as_ref().map(|vip| vip.title.as_str()), agy);
-            if !agy && vip.is_none() && !w.gate() {
-                GateWait::run(w, &mut |_| false);
+            let vip = w.vip_item(); // a VIP mark (your Pause and the usage gate still hold it)
+            if !w.agy_on() && !w.gate() { // an Antigravity build spends none of the week
+                GateWait::run(w);
                 continue;
             }
             if !lock.take(w) {

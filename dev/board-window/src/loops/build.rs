@@ -1,7 +1,7 @@
 // The feature, bug, tests and Refactor runners' loop (it was runner/ts/buildloop.ts; `prw-dev run loop`, LANE names the runner):
 // one queue item at a time, item N+1 built on item N while N ships beside it (one build and one ship at a time). It ends at
 // its stop, when an item does not move twice, or after two parked items in a row; an empty queue waits. A VIP mark goes first,
-// past the usage gate and the Bugs wait. Pure: the world comes in as a `BuildWorld`, the real one is buildworld.rs. One pass
+// past the Bugs wait (the usage gate holds it). Pure: the world comes in as a `BuildWorld`, the real one is buildworld.rs. One pass
 // is in buildrun.rs (with the item being shipped), the Bugs look bugslook.rs, one item's sessions builditem.rs.
 use super::bugslook::BugsLook;
 use super::buildrun::{Next, Run};

@@ -119,7 +119,7 @@ impl Lanes {
                 title: x.title.clone(),
                 vip: x.vip,
                 more: [
-                    if x.vip { vec!["Built first as VIP: past the usage gate.".to_string()] } else { vec![] },
+                    if x.vip { vec!["Built first as VIP: past the Bugs wait.".to_string()] } else { vec![] },
                     if x.md.is_empty() { vec![NO_TEXT.into()] } else { vec![] },
                 ]
                 .concat(),

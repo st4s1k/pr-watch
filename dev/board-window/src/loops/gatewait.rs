@@ -1,4 +1,4 @@
-// The usage gate is closed: the wait until its room time, said, and ended by its stop, by a change to the gate or by a VIP item
+// The usage gate is closed: the wait until its room time, said, and ended by its stop or by a change to the gate
 // (what the build loops do alike at each pass is passworld.rs; the other waits are nap.rs).
 use super::passworld::{PassWorld, GATE_WAIT, STOP_WAIT};
 use crate::session::waits::LOOK;
@@ -52,9 +52,9 @@ impl GateWait {
     }
 
     /// The usage gate is closed: said, then until the gate's room time (or 30 min), ended early by its stop or by a change to the
-    /// gate itself (the board's Gate box: switched off, more points) or by `stir` (a VIP item that can build), looked at every LOOK seconds. The maintainer, 2026-10-09:
+    /// gate itself (the board's Gate box: switched off, more points), looked at every LOOK seconds. The maintainer, 2026-10-09:
     /// "why didn't it unpause as soon as I disabled the gate? check all runners for that bug"
-    pub fn run<W: PassWorld + ?Sized>(w: &mut W, stir: &mut dyn FnMut(&mut W) -> bool) {
+    pub fn run<W: PassWorld + ?Sized>(w: &mut W) {
         let (room, now) = (w.room(), w.now());
         let (seconds, at) = Self::sleep(&room, &now);
         let again = if at.is_empty() { "in 30 min".to_string() } else { format!("about {at}") };
@@ -64,32 +64,18 @@ impl GateWait {
         let was = w.gate_file();
         let mut reads = was.clone();
         let mut looks = seconds.div_ceil(LOOK);
-        let mut stirred = false;
-        while looks > 0 && !w.came() && reads == was && !stirred {
+        while looks > 0 && !w.came() && reads == was {
             w.sleep(LOOK);
             reads = w.gate_file();
-            stirred = stir(w);
             looks -= 1;
         }
         w.waiting("");
         if w.came() {
             w.say(STOP_WAIT);
-        } else if stirred {
-            w.say("a VIP item can build: going on");
         } else if reads != was {
             w.say("gate changed: going on");
         } else {
             w.say("gate open: going on"); // the wait ran out: the board ends the pause here
-        }
-    }
-
-    /// A VIP item goes past the gate: when the gate is shut it says so, so the board keeps the pause on the first item that is not
-    /// VIP. `vip`: its title; `agy`: the lane runs on Antigravity, which has no gate
-    pub fn vip_past(w: &mut dyn PassWorld, vip: Option<&str>, agy: bool) {
-        if let Some(title) = vip.filter(|_| !agy) {
-            if !w.gate() {
-                w.say(&format!("VIP \"{title}\" builds past the shut usage gate"));
-            }
         }
     }
 }

@@ -2,7 +2,7 @@
 // post-merge in state/git-hooks/ by `prw-dev run git-hooks` (prw-dev run setup githooks); core.hooksPath names that folder, so
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
-use crate::bundle::part;
+use crate::program::Program;
 use crate::error::IoAt;
 use crate::Error;
 use crate::reader::procs;
@@ -127,7 +127,7 @@ impl GitHooks {
         let sha = git_out(&["rev-parse", "--short", "HEAD"]).unwrap_or_default();
         let started = std::fs::OpenOptions::new().create(true).append(true).open(&log).and_then(|out| {
             let err = out.try_clone()?;
-            part(&tools) // its own folder named, whatever the pull's caller names
+            Program::part(&tools) // its own folder named, whatever the pull's caller names
                 .args(["live-after", &sha])
                 .args(&parts)
                 .stdin(std::process::Stdio::null())
@@ -158,7 +158,7 @@ impl GitHooks {
         if parts.is_empty() {
             return 0;
         }
-        crate::bundle::part(tools).arg("setup").args(parts).status().ok().and_then(|status| status.code()).unwrap_or(1)
+        crate::program::Program::part(tools).arg("setup").args(parts).status().ok().and_then(|status| status.code()).unwrap_or(1)
     }
 
     /// The program, by the name it is called with (its link's name): the exit status

@@ -2,7 +2,7 @@
 // runner in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet; the Windows
 // PC's runner is set up by hand (README.md).
 use super::{executable, gh, home, output, quiet, Setup};
-use crate::node::on_path;
+use crate::which::Which;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -49,7 +49,7 @@ fn run_linux(token: &str) -> bool {
 pub fn ci(s: &mut Setup) {
     println!("Runners for the three systems");
     let dir = home().join("actions-runner-prw");
-    let logged_in = on_path("gh").is_some() && quiet(Command::new("gh").env("GH_HOST", HOST).args(["auth", "status"]));
+    let logged_in = Which::on_path("gh").is_some() && quiet(Command::new("gh").env("GH_HOST", HOST).args(["auth", "status"]));
     if !logged_in {
         s.say("gh: not logged in to github.com");
         s.need("gh auth login --hostname github.com");
@@ -77,7 +77,7 @@ pub fn ci(s: &mut Setup) {
         s.say("macOS runner: no registration token");
         s.need("gh auth refresh -h github.com -s repo");
     }
-    if on_path("docker").is_none() {
+    if Which::on_path("docker").is_none() {
         s.say("Linux runner: Docker not installed");
         s.need("install Docker Desktop, then prw-dev run setup ci");
     } else if quiet(Command::new("docker").args(["container", "inspect", "prw-linux-runner"])) {

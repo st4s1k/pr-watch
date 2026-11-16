@@ -14,7 +14,7 @@ pub mod store;
 pub mod watch;
 pub mod world;
 
-use crate::bundle::PROGRAM;
+use crate::program::PROGRAM;
 use crate::cmds::livestream::py_json;
 use serde_json::Value;
 

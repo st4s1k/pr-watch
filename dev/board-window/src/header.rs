@@ -9,7 +9,7 @@ use crate::read::text;
 use crate::restart;
 use crate::status;
 use crate::theme::{regular, semibold, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
-use crate::widths::width;
+use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Align, Label, Layout, RichText, Ui};
 
@@ -41,19 +41,19 @@ impl Header {
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let ctx = ui.ctx().clone();
         let now = text(&b.read, "now").to_string();
-        let fixed = width(&ctx, "pr-watch dev", semibold(TITLE))
-            + width(&ctx, "Read failed", regular(BODY)) // the widest of Live, Reading and Read failed
+        let fixed = Widths::text(&ctx, "pr-watch dev", semibold(TITLE))
+            + Widths::text(&ctx, "Read failed", regular(BODY)) // the widest of Live, Reading and Read failed
             + 8.0 // the dot
             + restart::width(&ctx, b)
             + loadmeter::width(&ctx)
-            + width(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
+            + Widths::text(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
             + status::width(ui, b)
             + SIDES;
         let parts = [
-            width(&ctx, &now, semibold(BODY)),
+            Widths::text(&ctx, &now, semibold(BODY)),
             loadmeter::cores_width(&ctx),
-            width(&ctx, SUBTITLE, regular(BODY)),
-            width(&ctx, FOLLOWS, regular(SMALL)),
+            Widths::text(&ctx, SUBTITLE, regular(BODY)),
+            Widths::text(&ctx, FOLLOWS, regular(SMALL)),
         ];
         let [time, cores, subtitle, follows] = Self::fit(ui.available_width(), fixed, parts);
         ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

@@ -24,7 +24,7 @@ fn made(name: &str) -> (World, Real) {
     let mut ship = Ship::on(queue_of(&w.clone), Lane::of("tools", "", "", ""));
     ship.work = w.tmp.join("work");
     ship.loud = false;
-    let real = Real { ship, cargo_lock: w.tmp.join("cargo.lock"), check: prw_dev::bundle::cargo_run, start: prw_dev::session::cmd::start };
+    let real = Real { ship, cargo_lock: w.tmp.join("cargo.lock"), check: prw_dev::program::Program::cargo_run, start: prw_dev::session::cmd::start };
     (w, real)
 }
 

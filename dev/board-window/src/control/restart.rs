@@ -6,7 +6,7 @@ use super::builder::{builders_of, of_tmux};
 use super::runners::{key_of, retried, running, start_named, start_runner, start_watchdog, ERRORS, HEALTH, MARK, RESTART, TESTS, WATCHDOG};
 use super::start::STOPPED;
 use super::{lines, World};
-use crate::bundle::{program_of, run_line};
+use crate::program::Program;
 use crate::cmds::told::Told;
 use serde_json::json;
 
@@ -22,7 +22,7 @@ fn turned_off(w: &World, key: &str) -> bool {
 
 /// The pattern of a doctor session's live in ps: the watchdog's doctor works now
 pub(crate) fn doctor_pattern(tools: &std::path::Path) -> String {
-    format!("{} run live [^ ]*-doctor.txt doctor", program_of(tools).display())
+    format!("{} run live [^ ]*-doctor.txt doctor", Program::of(tools).display())
 }
 
 /// The watchdog on the new files at once, unless its doctor works now (it starts again by itself once it sees its code changed)
@@ -69,7 +69,7 @@ pub(crate) fn ask_restart(w: &World, names: &[&str]) {
     if w.tmux.has(RESTART) {
         w.tmux.kill(RESTART);
     }
-    w.tmux.start(RESTART, &retried(&format!("LANE= {} restart-wait", run_line(&w.tools)))); // the new build may be half written
+    w.tmux.start(RESTART, &retried(&format!("LANE= {} restart-wait", Program::run_line(&w.tools)))); // the new build may be half written
 }
 
 /// The tmux sessions of these runners

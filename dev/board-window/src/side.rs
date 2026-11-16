@@ -13,7 +13,7 @@ use crate::lane::Lanes;
 use crate::read::{log as log_of, released as released_of, sessions as sessions_of};
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
-use crate::links::{commit, named, release};
+use crate::links::Links;
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT2, TEXT3};
 use crate::Board;
@@ -203,8 +203,8 @@ impl Side {
                 // open, the rest of what it released, and its page: the release's for PR Watch's own, else the commit's
                 let mut more: Vec<String> = x.titles.iter().skip(1).cloned().collect();
                 let link = match x.made {
-                    Made::PrWatch => named("Its release page", release(web, &x.tag)),
-                    _ => named("Its commit page", commit(web, &x.sha)),
+                    Made::PrWatch => Links::named("Its release page", Links::release(web, &x.tag)),
+                    _ => Links::named("Its commit page", Links::commit(web, &x.sha)),
                 };
                 if link.is_none() && !x.sha.is_empty() {
                     more.push(format!("Commit {}", x.sha.chars().take(9).collect::<String>()));

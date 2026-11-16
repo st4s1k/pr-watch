@@ -5,7 +5,7 @@
 // start opens nothing and brings this one to the front. The optional second argument is the place "x,y,w,h" (or the word "restart") an old window
 // hands over when it restarts (restart.rs); the pid file is removed at the end only while it holds this window's pid.
 use eframe::egui::ViewportCommand;
-use prw_dev::{dockpath, live, once, restart, slow, Board, Shell};
+use prw_dev::{dockpath::DockPath, live, once, restart, slow, Board, Shell};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ const USAGE: &str = "usage: prw-dev <tools folder>  (the commands: prw-dev run h
 fn main() -> eframe::Result {
     let path = std::env::var("PATH").unwrap_or_default();
     let home = std::env::var("HOME").unwrap_or_default();
-    std::env::set_var("PATH", dockpath::fixed(&path, &home));
+    std::env::set_var("PATH", DockPath::fixed(&path, &home));
     // `prw-dev progress <tools> [flags]`: /progress's lines (progress/), no window
     let args: Vec<String> = std::env::args().skip(1).collect();
     // `help`, `--help` and `-h` print the usage before any folder is made
@@ -49,11 +49,11 @@ fn main() -> eframe::Result {
     }
     // `prw-dev app|open`: installs or opens the PR Watch (Devboard) app (bundle.rs), no window here
     if args.first().is_some_and(|a| a == "app" || a == "open") {
-        std::process::exit(prw_dev::bundle::main(&args));
+        std::process::exit(prw_dev::bundle::Bundle::main(&args));
     }
     // started from the Dock the app has no tools argument (or a -psn one): its clone is where its link points
     let from_app = args.first().is_none_or(|a| a.starts_with("-psn"));
-    let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| prw_dev::bundle::tools_of(&e))).flatten();
+    let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| prw_dev::program::Program::tools_of(&e))).flatten();
     // a window opens only for a folder that holds the tools' files (runner/); any other word is a mistyped command
     let given = args.first().filter(|a| !from_app && PathBuf::from(a).join("runner").is_dir());
     let Some(tools) = own.or_else(|| given.map(PathBuf::from)) else {
@@ -99,7 +99,7 @@ fn main() -> eframe::Result {
             board.keep_seen(&tools);
             board.keep_built(&tools, restart::BUILT);
             board.restart.tried = second.is_some(); // a window a restart opened never restarts by itself: no loop when main stays "newer"
-            board.web = prw_dev::web(tools.parent().unwrap_or(&tools)); // the links' address, from the clone's origin
+            board.web = prw_dev::Links::web(tools.parent().unwrap_or(&tools)); // the links' address, from the clone's origin
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
             let newer = board.restart.newer.clone();
             live.slow = Some(slow::start(&tools, slow::Calls::of(&tools), live.wake.clone(), newer));

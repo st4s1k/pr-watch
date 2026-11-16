@@ -5,7 +5,7 @@
 // The file is the restart record, one JSON line per start on new code ({"sha","at","titles"}, oldest first, the last 50
 // kept): its last line is the commit shown last, and the Released card's Devboard rows are its lines (reader/boards.rs).
 // A line that is no JSON is the old bare sha. No file before is no note, as the app's first install has no What's new.
-use crate::stamp;
+use crate::stamp::Stamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -78,7 +78,7 @@ fn titles(tools: &Path, before: &str, built: &str) -> Vec<String> {
         .arg("-C")
         .arg(tools.join("board-window"))
         .args(["log", "--format=%x00%s%n%b", &format!("{before}..{built}"), "--"])
-        .args(stamp::window_from())
+        .args(Stamp::window_from())
         .output()
         .ok()
         .filter(|o| o.status.success());

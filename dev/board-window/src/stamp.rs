@@ -17,50 +17,55 @@ pub const COMMAND_ONLY: [&str; 17] = [
     "src/cmds/overlap.rs", "src/cmds/setsetting.rs", "src/cmds/switches.rs", "src/cmds/groomcheck", "src/cmds/devsetup",
 ];
 
-/// The pathspec of the window's code: the program files without the command-only ones
-pub fn window_from() -> Vec<String> {
-    let skipped = COMMAND_ONLY.iter().map(|p| format!(":(exclude){p}"));
-    BUILT_FROM.iter().map(|p| p.to_string()).chain(skipped).collect()
-}
+/// Which commit the program is built from, as git tells it
+pub struct Stamp;
 
-/// The newest commit of `rev` that changed a window file, run in `crate_dir`; none when git cannot say
-pub fn newest(crate_dir: &Path, rev: &str) -> Option<String> {
-    newest_of(crate_dir, rev, &window_from())
-}
+impl Stamp {
+    /// The pathspec of the window's code: the program files without the command-only ones
+    pub fn window_from() -> Vec<String> {
+        let skipped = COMMAND_ONLY.iter().map(|p| format!(":(exclude){p}"));
+        BUILT_FROM.iter().map(|p| p.to_string()).chain(skipped).collect()
+    }
 
-/// The newest commit of `rev` that changed any program file, command-only ones too
-pub fn newest_program(crate_dir: &Path, rev: &str) -> Option<String> {
-    newest_of(crate_dir, rev, &BUILT_FROM.map(String::from))
-}
+    /// The newest commit of `rev` that changed a window file, run in `crate_dir`; none when git cannot say
+    pub fn newest(crate_dir: &Path, rev: &str) -> Option<String> {
+        Self::newest_of(crate_dir, rev, &Self::window_from())
+    }
 
-fn newest_of(crate_dir: &Path, rev: &str, paths: &[String]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(crate_dir)
-        .args(["log", "-1", "--format=%H", rev, "--"])
-        .args(paths)
-        .output()
-        .ok()?;
-    let sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    (out.status.success() && !sha.is_empty()).then_some(sha)
-}
+    /// The newest commit of `rev` that changed any program file, command-only ones too
+    pub fn newest_program(crate_dir: &Path, rev: &str) -> Option<String> {
+        Self::newest_of(crate_dir, rev, &BUILT_FROM.map(String::from))
+    }
 
-/// Whether the built commit is older than main's newest window commit: git knows it, it is not that commit, and
-/// main's is not already inside it. Behind main and rebased away (diverged) are older; ahead of main (a side
-/// branch), no stamp, the same and a commit git cannot place are not
-pub fn older(crate_dir: &Path, built: Option<&str>) -> bool {
-    let (Some(built), Some(main)) = (built, newest(crate_dir, "main")) else {
-        return false;
-    };
-    let git_ok = |args: &[&str]| {
-        Command::new("git")
+    fn newest_of(crate_dir: &Path, rev: &str, paths: &[String]) -> Option<String> {
+        let out = Command::new("git")
             .arg("-C")
             .arg(crate_dir)
-            .args(args)
+            .args(["log", "-1", "--format=%H", rev, "--"])
+            .args(paths)
             .output()
-            .is_ok_and(|o| o.status.success())
-    };
-    built != main
-        && git_ok(&["cat-file", "-e", &format!("{built}^{{commit}}")])
-        && !git_ok(&["merge-base", "--is-ancestor", &main, built])
+            .ok()?;
+        let sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        (out.status.success() && !sha.is_empty()).then_some(sha)
+    }
+
+    /// Whether the built commit is older than main's newest window commit: git knows it, it is not that commit, and
+    /// main's is not already inside it. Behind main and rebased away (diverged) are older; ahead of main (a side
+    /// branch), no stamp, the same and a commit git cannot place are not
+    pub fn older(crate_dir: &Path, built: Option<&str>) -> bool {
+        let (Some(built), Some(main)) = (built, Self::newest(crate_dir, "main")) else {
+            return false;
+        };
+        let git_ok = |args: &[&str]| {
+            Command::new("git")
+                .arg("-C")
+                .arg(crate_dir)
+                .args(args)
+                .output()
+                .is_ok_and(|o| o.status.success())
+        };
+        built != main
+            && git_ok(&["cat-file", "-e", &format!("{built}^{{commit}}")])
+            && !git_ok(&["merge-base", "--is-ancestor", &main, built])
+    }
 }

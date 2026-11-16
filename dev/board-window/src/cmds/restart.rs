@@ -43,7 +43,7 @@ pub fn restart_with(
 /// cargo builds the crate; its words when it fails
 pub fn build(tools: &Path) -> Result<(), Error> {
     let manifest = tools.join("board-window/Cargo.toml");
-    let out = Command::new(crate::bundle::cargo()).args(["build", "--release", "--manifest-path"]).arg(manifest).current_dir(tools).output()?;
+    let out = Command::new(crate::program::Program::cargo()).args(["build", "--release", "--manifest-path"]).arg(manifest).current_dir(tools).output()?;
     if out.status.success() { Ok(()) } else { Err(Error::Failed(String::from_utf8_lossy(&out.stderr).to_string())) }
 }
 
@@ -57,7 +57,7 @@ fn start(tools: &Path, program: &Path, argv: &[String]) -> Result<(), Error> {
 
 pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
     if args.first().map(String::as_str) != Some("restart") {
-        return match crate::bundle::main(&["open".to_string()]) {
+        return match crate::bundle::Bundle::main(&["open".to_string()]) {
             0 => Ok(String::new()),
             _ => Err(Error::Failed("could not open the devboard".into())),
         };

@@ -111,7 +111,7 @@ const ticketGroups = (() => {
     "a session without a PR": {shown: [ex(31, "API-7", {word: "2 findings", colour: "amber", needs: true})],
       tickets: {"API-7": info("API-7", "Void a market"), "API-6": info("API-6", "Close the payment check", {running: true, card: ASKS})}},
     "a ticket card that asks you": {shown: [], tickets: {"API-9": running({say: "answer its question before the build.",
-      owner: "You:", tone: "you", word: "Waits for you"}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
+      owner: "You:", tone: "you", word: "Waits for you", questions: [{key: "API-9", text: "Keep 90 days for audit tables too?", answer: null, version: "3"}]}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
     "a ticket card with two PRs": {shown: [ex(11, "API-9"), ex(12, "API-9")], tickets: {"API-9": running({say: "its PRs are open, on My PRs.",
       owner: "Nothing for you now:", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "a ticket card and a story card": {shown: [ex(11, "API-9"), ex(21, "API-8"), ex(22, "API-7")], tickets: {"API-9": running({say: "its PR is open, on My PRs.",
@@ -124,6 +124,9 @@ const ticketGroups = (() => {
       merged: 2}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "no ticket": {shown: [ex(41, "API-7"), ex(42, "")], tickets: {"API-7": info("API-7", "Void a market")}},
   };
-  const draw = (el, {shown, tickets}) => { el.innerHTML = html(shown, tickets, fakeCard, true); };
+  const draw = (el, {shown, tickets}) => {
+    el.innerHTML = html(shown, tickets, fakeCard, true);
+    groupCard.mount(el, tickets, {onAct: async () => ({ok: true})});
+  };
   return Object.assign(part("ticketgroups", {kind: "card", note: "My PRs grouped by ticket.", draw, frame: "band mine ticketgroups-frame", states: STATES}), {html, bind: groupCard.bind});
 })();

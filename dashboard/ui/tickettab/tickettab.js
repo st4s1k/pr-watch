@@ -13,7 +13,7 @@
 // draw.
 // My PRs groups its PRs by ticket with the same part (ui/ticketgroups/): mineCards() draws the cards plain until the
 // groups are read (GET /api/tickets/groups?keys=…: the tickets the PRs name, and each story whose session runs), then
-// fetches the part when there is a group to show, and draws again; the read again at most every minute, and after a press. Each group
+// fetches the part when there is a group to show, and draws again; a ticket's question is answered there (ui/groupcard/ mount(); answerGroup()); the read again at most every minute, and after a press. Each group
 // has the placeholder of its chat (ui/ticketchat/): mineCards() has them filled once the page set the html.
 // #my-tickets/<KEY> (owns(), from the page's address; My PRs' "My tickets") opens that ticket's card, or its story's, scrolls
 // it to the middle and lights it a moment (ui/cardfocus/); #my-tickets/<KEY>/map opens it and then its "Stages" once, a subtask's too, through the side column.
@@ -118,6 +118,13 @@ const ticketTab = (() => {
     if (refused) for (const button of document.querySelectorAll("[data-tgstop]")) if (button.dataset.tgstop === key) button.disabled = false;   // the markup is the same, so the page keeps bind()'s disabled
   }
 
+  // Send or a round's press on a ticket's question on its My PRs card: its version from the question; the card is drawn again after
+  const questionVersion = key => {
+    for (const ticket of Object.values(tickets)) for (const q of (ticket.card || {}).questions || []) if (q.key === key) return q.version || null;
+    return null;
+  };
+  const answerGroup = (key, which, more) => send(key, which, more, questionVersion(key)).finally(() => renderPrs());
+
   const readNeeded = () => api.get("/api/newticket/needed").then(got => { if (got && Array.isArray(got.asks)) needed = got.asks; }).catch(() => {});
 
   async function postNeeded(what, body) {                    // a ticket's session's ask: Open a ticket…, Chat about it ("open"), Not needed ("dismiss")
@@ -179,6 +186,7 @@ const ticketTab = (() => {
     if (typeof ticketGroups === "undefined" || !tickets || !Object.keys(tickets).length) return shown.map(x => card(x)).join("");
     if (typeof ticketChat !== "undefined") queueMicrotask(() => ticketChat.mount(document));   // the page sets this html next
     queueMicrotask(() => ticketGroups.bind(document, stopGroup));
+    queueMicrotask(() => groupCard.mount(document, tickets, {onAct: answerGroup}));
     return ticketGroups.html(shown, tickets, card, LOCAL_PAGE);
   }
 

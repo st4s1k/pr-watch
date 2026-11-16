@@ -42,7 +42,8 @@ impl Card<'_> {
             key,
         };
         let (named, found) = drafts.named(&text);
-        let mut one = json!({"key": key, "text": named, "answer": null});
+        let mut one = json!({"key": key, "text": named, "answer": null,
+            "version": Ticket::of(conn, key).version().to_string()});
         if !found.is_empty() {
             one["drafts"] = json!(found);
         }
@@ -61,6 +62,19 @@ impl Card<'_> {
             one["unsent"] = json!(unsent);
         }
         Some(one)
+    }
+
+    /// The row's line while the card holds an open question: its owner line, "You: answer its question …" when `key`
+    /// itself asks; a story whose subtask asks has its own words, for its owner line speaks of the story's own session.
+    pub fn asking(card: &Value, key: &str) -> Option<Value> {
+        let asked = card["questions"]
+            .as_array()
+            .filter(|asked| !asked.is_empty())?;
+        Some(if asked.iter().any(|one| one["key"] == key) {
+            json!({"kind": "asks", "tone": card["tone"], "label": card["owner"], "text": card["say"]})
+        } else {
+            json!({"kind": "asks", "tone": "you", "label": "You:", "text": "answer a subtask's question."})
+        })
     }
 
     /// The card of `key`, or null: `state_dir` holds the drafts, `prs` are the ticket's PRs. A story's card lists the

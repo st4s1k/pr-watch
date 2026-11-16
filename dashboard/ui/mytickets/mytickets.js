@@ -49,11 +49,9 @@ const myTickets = (() => {
   const caret = open => html`<span class=${caretUi.cls(open)} aria-hidden="true"></span>`;   // every fold's (ui/caret/)
   const flipped = new Set();                            // the ids of the folds you pressed since the page loaded: open becomes closed and back
 
-  const refused = {};                                  // {key: {why, until}} of a press the server refused: a minute
-  const sent = {};                                      // {key: {text, asked, why}}: your answer to the question asked,
-                                                        // on its way (no why) or refused: kept while its card folds
-  let pressing = "";                                    // the key whose press waits for its answer
   let drawAgain = () => {};                             // draws the tab shown now: a press may outlive the one it began in
+  answerBook.watch(() => drawAgain());
+  const {press, sendAnswer, markRound, sentFor} = answerBook;
 
   const tone = n => n.tone ? "pstate m-" + n.tone : "pstate m-idle" + (n.href ? "" : " dim");
   // the owner line: a dot in the tone, its label ("You:", "Nothing for you now:") in the tone's colour, then the words
@@ -61,30 +59,6 @@ const myTickets = (() => {
     const words = html`${n.label && html`<b>${n.label}</b> `}${n.text}`;
     return html`<div class=${"tkown " + tone(n)}><div class="why"><i class="mk"></i>${
       n.href ? html`<a href=${n.href} title=${n.title || undefined}>${words}</a>` : html`<span title=${n.title || undefined}>${words}</span>`}</div></div>`;
-  };
-  // its answer {ok, message when not}; then(): after a press that went
-  const press = (key, act, onAct, more, then) => async () => {
-    if (pressing) return {ok: false, message: "Another press is on its way"};
-    pressing = key; delete refused[key]; drawAgain();
-    const got = await onAct(key, act, more).catch(failure => ({ok: false, message: failure.message || "no answer"}));
-    const why = got.ok ? "" : got.message || (act === "start" ? "Start was refused" : "refused");
-    if (why) refused[key] = {why, until: Date.now() + 60e3};
-    pressing = ""; drawAgain();
-    if (got.ok && then) then();
-    return {ok: !why, message: why};
-  };
-  const sendAnswer = onAct => async (q, text) => {      // Send on a card, to the question of q.key: the box goes at once
-    const key = q.key, asked = q.text;
-    sent[key] = {text, asked};
-    const got = await press(key, "answer", onAct, {text})();
-    if (got.ok) delete sent[key];
-    else sent[key] = {text, asked, why: got.message};
-    drawAgain();
-  };
-  const markRound = onAct => (q, marks) => press(q.key, "mark", onAct, {marks})();   // Accept, Write your own, Accept all: the answer {ok}
-  const sentFor = q => {                                // your answer to a card's question, if it still asks it
-    const yours = sent[q.key];
-    return yours && yours.asked === q.text ? yours : null;
   };
   const choose = (key, onAct) => (d, n) => press(key, "choose", onAct, {id: d.id, question: d.n, choice: n})();
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
@@ -104,7 +78,7 @@ const myTickets = (() => {
   // row's own button, Move and Not now take its place), "Stages" (it has a map), the ⋯ menu
   const prsLink = r => html`<a class="small tkbtn tabjump" href=${r.onPrs}>My PRs</a>`;
   const NO_SESSION = {text: "No session on it"};
-  const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", label: "You:", text: refused[r.key].why})
+  const said = r => answerBook.why(r.key) ? now({tone: "you", label: "You:", text: answerBook.why(r.key)})
     : r.jira && (r.jira.ask || r.jira.stuck)      // a move asked of you, or one Jira has no path for (its hover: what Jira offers)
       ? now({tone: "you", label: "You:", text: r.jira.text, title: r.jira.hover || undefined})
     : r.subtasks && !r.now ? null                 // a story has no session of its own: no subtask in work, no line
@@ -116,14 +90,14 @@ const myTickets = (() => {
     return chosen ? press(r.key, "start", t.onAct, {full: chosen.full})() : {ok: true};
   };
   const button = (r, t) => r.button && html`<button class=${"small tkbtn" + (r.button.primary ? " primary" : "")} title=${r.button.title || undefined}
-    disabled=${!!pressing} onClick=${pressed(r, t)}>${pressing === r.key ? "…" : r.button.label}</button>`;
+    disabled=${!!answerBook.busy()} onClick=${pressed(r, t)}>${answerBook.busy() === r.key ? "…" : r.button.label}</button>`;
   // a move asked of you (bin/tickets/move.py): Move (primary) and Not now at the row's right; its question is the owner line
   // an empty For QA note instead asks "Write the note" (a link to it in Jira) and "It needs none" (the move at once)
   const asked = (r, onAct) => r.jira && r.jira.ask && r.jira.ask.note ? html`<a class="small tkbtn primary" href=${r.jira.href} target="_blank" rel="noopener">Write the note</a>
-    <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>It needs none</button>`
-    : r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!pressing}
+    <button class="small" disabled=${!!answerBook.busy()} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>It needs none</button>`
+    : r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!answerBook.busy()}
     onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>Move</button>
-    <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`;
+    <button class="small" disabled=${!!answerBook.busy()} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`;
   // a Jira call that failed, or what a story move waits for (a link to main's run when it is red), muted under the row
   // (no path is the owner line)
   const failed = r => r.jira && (r.jira.failed || r.jira.waits) && html`<div class="tkjira">${r.jira.href
@@ -135,9 +109,9 @@ const myTickets = (() => {
     const opens = ticketCard.holds(r), open = opens && t.opened.has(r.key);
     const act = opens ? () => t.flip(r.key) : () => ticketSide.choose(r.key);
     return [rowLine(r, t, opens, open, event => { if (!foldPiece.inside(event)) act(); }, foldPiece.keyed(act)), open && html`<${ticketCard.TicketCard}
-      key=${r.key + ":card"} c=${r.card || null} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
+      key=${r.key + ":card"} c=${r.card || null} r=${r} busy=${!!answerBook.busy()} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       readComments=${t.readComments}
-      onAnswer=${sendAnswer(t.onAct)} onMark=${markRound(t.onAct)} why=${q => (refused[q.key] || {}).until > Date.now() ? refused[q.key].why : ""} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
+      onAnswer=${sendAnswer(t.onAct)} onMark=${markRound(t.onAct)} why=${q => answerBook.why(q.key)} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
       onSub=${s => pressed(s, t)()}
       onMove=${(s, yes) => press(s.key, "jiramove", t.onAct, {point: s.jira.ask.point, yes})()}
       onAct=${(act, more) => press(r.key, act, t.onAct, more)()}/>`,

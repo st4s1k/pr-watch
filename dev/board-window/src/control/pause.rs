@@ -4,7 +4,7 @@ use super::holds::{read, set_text, set_wait, Kind, ALL};
 use super::runners::{running, start_loop, tests_command, MARK, TESTS};
 use super::{id_of, lane_named, lines, refused, tag_of, World};
 use crate::cmds::files::{pretty, put_beside, update_record};
-use crate::cmds::lanemark;
+use crate::cmds::lanemark::LaneMark;
 use crate::cmds::told::Told;
 use crate::reader::holds::{iso, JOB_PAUSES};
 use crate::reader::settings::{JOBS, TIMERS};
@@ -202,7 +202,7 @@ fn clear_here(w: &World, lane: &str) {
 
 /// The lane's "pause here" mark in its own marks file (state/lane-<lane>.json), the title itself; "" clears it
 fn mark_here(w: &World, lane: &str, title: &str) {
-    let _ = update_record(&w.state(&lanemark::file_name(&w.dir(), lane)), |marks| {
+    let _ = update_record(&w.state(&LaneMark::file_name(&w.dir(), lane)), |marks| {
         marks.insert("pause-here".into(), Value::String(title.into()));
     });
 }

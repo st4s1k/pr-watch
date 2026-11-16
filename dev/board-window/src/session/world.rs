@@ -12,7 +12,9 @@
 use super::agy::{self, pool_name, quota_of, Pool, Quota};
 use super::ends::login_end;
 use super::{fill_prompt, guard_settings, mcp_without, settings_of, settingsline, tell, Settings, World};
-use crate::cmds::{files, healthcheck, switches, testsweep, usage};
+use crate::cmds::switches::Switches;
+use crate::cmds::testsweep::TestSweep;
+use crate::cmds::{files, healthcheck, usage};
 use crate::control::{builder, holds, id_of, start::STOPPED};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::progress::lines::hm;
@@ -374,7 +376,7 @@ impl World for Real {
         if !left.is_empty() {
             self.say(&left);
         }
-        let _ = testsweep::run(self.tools(), &[self.dir.display().to_string()]); // and what its killed tests left in the temp folder
+        let _ = TestSweep::run(self.tools(), &[self.dir.display().to_string()]); // and what its killed tests left in the temp folder
     }
 
     fn source(&mut self, pool: Pool, stage: &str) -> String {
@@ -421,7 +423,7 @@ impl World for Real {
 
     /// Said once: only the runner that took the flag off tells it; a runner not on the credit leaves it on
     fn credit_used_up(&mut self, label: &str) {
-        if settingsline::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" || !switches::used_up(&self.state(), Timestamp::now()) {
+        if settingsline::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" || !Switches::used_up(&self.state(), Timestamp::now()) {
             return;
         }
         let line = "API credit used up: back on the subscription";

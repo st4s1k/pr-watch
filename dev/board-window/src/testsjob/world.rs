@@ -6,7 +6,8 @@ use super::bugs::BugWorld;
 use super::state::Step;
 use super::suite::Ran;
 use super::{gitlock, release_suite, yielding, Item, JobWorld, Lock, TestsWorld};
-use crate::cmds::{targetsweep, testsweep};
+use crate::cmds::testsweep::TestSweep;
+use crate::cmds::targetsweep;
 use crate::control::holds::{self, ALL};
 use crate::control::runners::{retried, tests_command, TESTS};
 use crate::control::id_of;
@@ -230,7 +231,7 @@ impl TestsWorld for Real {
         if whole {
             self.swept(targetsweep::used(&tools, &test));
         }
-        let _ = testsweep::run(&tools, &[test.display().to_string()]);
+        let _ = TestSweep::run(&tools, &[test.display().to_string()]);
         ran
     }
 

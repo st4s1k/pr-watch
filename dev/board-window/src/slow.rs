@@ -155,7 +155,7 @@ fn quota_json(answer: &Result<String, Error>) -> String {
 /// in state/prw-dev.log
 fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
     let crate_dir = tools.join("board-window");
-    if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || crate::cmds::restart::build(tools)) {
+    if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || crate::cmds::restart::Relaunch::build(tools)) {
         let log = std::fs::OpenOptions::new().create(true).append(true).open(tools.join("state/prw-dev.log"));
         let _ = log.and_then(|mut f| std::io::Write::write_all(&mut f, format!("quiet build failed: {said}\n").as_bytes()));
     }

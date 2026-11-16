@@ -151,7 +151,7 @@ impl GitHooks {
         let (sha, parts) = args.split_first().map_or(("", &[][..]), |(sha, parts)| (sha.as_str(), parts));
         let then = if parts.is_empty() { String::new() } else { format!(", then prw-dev run setup {}", parts.join(" ")) };
         println!("== {} {sha}: build{then} ==", crate::run::now_iso());
-        if let Err(said) = crate::cmds::restart::build(tools) {
+        if let Err(said) = crate::cmds::restart::Relaunch::build(tools) {
             eprintln!("{said}");
             return 1;
         }

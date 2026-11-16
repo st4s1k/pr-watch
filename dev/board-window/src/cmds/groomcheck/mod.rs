@@ -157,7 +157,7 @@ fn set_sweep(tools: &Path, off: bool) -> Result<String, Error> {
         (false, set) if set.is_empty() => jobclock::default_line("groom").to_string(),
         (false, set) => set,
     };
-    super::setsetting::run(tools, &["groom".into(), "when".into(), line], false)
+    super::setsetting::SetSetting::run(tools, &["groom".into(), "when".into(), line], false)
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {

@@ -7,7 +7,8 @@ use super::cargo::{run_cargo, run_guard, rust_root, Run};
 use super::syntax::Parsed;
 use super::world::{give_up, Real};
 use super::{freeze, leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
-use crate::cmds::{targetsweep, testsweep};
+use crate::cmds::testsweep::TestSweep;
+use crate::cmds::targetsweep;
 use crate::control::stopworld::keep_work;
 use crate::queue::text::slug_of;
 use crate::queue::BRANCH;
@@ -170,7 +171,7 @@ impl ShipWorld for Real {
             if !ended.is_empty() {
                 self.say(&ended);
             }
-            let _ = testsweep::run(&tools, &[fix.display().to_string()]);
+            let _ = TestSweep::run(&tools, &[fix.display().to_string()]);
             let _ = fs::remove_dir_all(&lock);
             bad
         };

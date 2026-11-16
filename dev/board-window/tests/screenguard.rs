@@ -1,6 +1,6 @@
 // The runner sessions' screen guard (src/cmds/screenguard.rs, the twin of runner/ts/screenguard.ts): it refuses a command
 // that could put something on the maintainer's screen. Each command here, and each refusal, as the node tests had them.
-use prw_dev::cmds::screenguard::guard;
+use prw_dev::cmds::screenguard::ScreenGuard;
 use serde_json::json;
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -11,7 +11,7 @@ fn guarded(command: &str) -> String {
 }
 
 fn tool(command: &str, name: &str) -> String {
-    guard(&json!({ "session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": name, "tool_input": { "command": command } }))
+    ScreenGuard::guard(&json!({ "session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": name, "tool_input": { "command": command } }))
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn monitor_is_guarded_too_another_tool_or_input_it_cannot_read_goes_through_refu
     assert_ne!(tool("open a.html", "Monitor"), "");
     assert_eq!(tool("open a.html", "Read"), "");
     for odd in [json!(null), json!([]), json!({ "tool_input": null }), json!({ "tool_input": "open a" })] {
-        assert_eq!(guard(&odd), "", "{odd}");
+        assert_eq!(ScreenGuard::guard(&odd), "", "{odd}");
     }
     let (code, said) = hook(&json!({ "tool_name": "Bash", "tool_input": { "command": "open a.html" } }).to_string());
     assert_eq!(code, Some(2));

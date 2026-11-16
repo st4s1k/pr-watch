@@ -7,7 +7,8 @@
 use super::daily::app_unreleased;
 use super::sleep::dark_in;
 use super::WatchWorld;
-use crate::cmds::{files, groomcheck, healthcheck, lanemark, targetsweep, told};
+use crate::cmds::lanemark::LaneMark;
+use crate::cmds::{files, groomcheck, healthcheck, targetsweep, told};
 use crate::control::holds::{self, set_hold, Holds, Kind, Stop, ALL};
 use crate::control::runners::{retried, start_named, start_runner, watchdog_command, WATCHDOG};
 use crate::loops::cmd as loops;
@@ -97,12 +98,12 @@ impl WatchWorld for Real {
 
     fn lane_mark(&mut self, key: &str, kind: &str) -> String {
         let state = self.state();
-        files::object(&state.join(lanemark::file_name(&state, key))).get(kind).and_then(Value::as_str).unwrap_or("").to_string()
+        files::object(&state.join(LaneMark::file_name(&state, key))).get(kind).and_then(Value::as_str).unwrap_or("").to_string()
     }
 
     /// A mark that is not kept ends the look: with no tries kept, every look would send a doctor
     fn set_lane_mark(&mut self, key: &str, kind: &str, text: &str) {
-        let kept = lanemark::run(&self.ship.q.tools, &[key.to_string(), kind.to_string(), text.to_string()]);
+        let kept = LaneMark::run(&self.ship.q.tools, &[key.to_string(), kind.to_string(), text.to_string()]);
         kept.unwrap_or_else(|why| panic!("the {kind} mark of {key} was not kept: {why}"));
     }
 

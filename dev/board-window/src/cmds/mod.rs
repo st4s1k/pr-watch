@@ -68,9 +68,24 @@ pub mod toolsflight;
 pub mod unpark;
 pub mod usage;
 
+use buildcost::BuildCost;
 use crate::control;
 use crate::Error;
+use eguiversion::EguiVersion;
+use endsession::EndSession;
+use gateset::GateSet;
+use lanemark::LaneMark;
+use limitalert::LimitAlert;
+use mergedrivers::MergeDriver;
+use partbuilt::PartBuilt;
+use restart::Relaunch;
+use screenguard::ScreenGuard;
+use setsetting::SetSetting;
+use sizereminder::SizeReminder;
 use std::path::{Path, PathBuf};
+use switches::Switches;
+use testsweep::TestSweep;
+use unpark::Unpark;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
 const HELP: &[(&str, &str, &str)] = &[
@@ -173,22 +188,22 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
     let (name, rest) = args.split_first()?;
     let done = match name.as_str() {
         "usage" => usage::run(tools, rest),
-        "set-setting" => setsetting::run(tools, rest, board),
+        "set-setting" => SetSetting::run(tools, rest, board),
         "side-by-side" => sidebyside::run(tools, rest),
         "mock" => mock::run(tools, rest),
         "source" => source(tools, rest, board),
-        "prw-dev" | "board-window" => restart::run(tools, rest),
+        "prw-dev" | "board-window" => Relaunch::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),
         "target-sweep" => targetsweep::run(tools, rest),
-        "gate-set" => gateset::run(tools, rest, board),
-        "lane-mark" => lanemark::run(tools, rest),
+        "gate-set" => GateSet::run(tools, rest, board),
+        "lane-mark" => LaneMark::run(tools, rest),
         "mode" => mode::Mode::new(tools).run(rest),
-        "endsession" => endsession::run(rest),
-        "api-credit" => switches::api_credit(tools, rest),
-        "antigravity" => switches::antigravity(tools, rest),
+        "endsession" => EndSession::run(rest),
+        "api-credit" => Switches::api_credit(tools, rest),
+        "antigravity" => Switches::antigravity(tools, rest),
         "overlap" => overlap::run(tools, rest),
-        "test-sweep" => testsweep::run(tools, rest),
+        "test-sweep" => TestSweep::run(tools, rest),
         "vip" | "unvip" => told::press(crate::queue::vip::main(tools, args)),
         n if control::NAMES.contains(&n) => control::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
@@ -207,7 +222,7 @@ fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, Error> {
     if !setsetting::RUNNERS.contains(&runner.as_str()) || !setsetting::SOURCES.contains(&value.as_str()) {
         return Err(Error::Usage(SOURCE_USAGE.to_string()));
     }
-    setsetting::run(tools, &[runner.clone(), "source".to_string(), value.clone()], board)
+    SetSetting::run(tools, &[runner.clone(), "source".to_string(), value.clone()], board)
 }
 
 /// One command's block of the help: the call, then what it does
@@ -233,7 +248,7 @@ pub fn main(args: &[String]) -> i32 {
         return 0;
     }
     if name == "screenguard" {
-        return screenguard::main(); // a hook on every Bash call: it needs no tools folder
+        return ScreenGuard::main(); // a hook on every Bash call: it needs no tools folder
     }
     let Some(tools) = tools_folder() else {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
@@ -255,22 +270,22 @@ pub fn main(args: &[String]) -> i32 {
         "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]), // setup's exit status, 1 a build that failed
         "release-mirror" => return devsetup::mirror::main(&tools),
-        "session-size-reminder" => return sizereminder::main(&tools), // a hook: it never blocks, exit 0
-        "buildcost" => return buildcost::main(&tools, &args[1..]),
-        "limit-alert" => return limitalert::main(&tools),
+        "session-size-reminder" => return SizeReminder::main(&tools), // a hook: it never blocks, exit 0
+        "buildcost" => return BuildCost::main(&tools, &args[1..]),
+        "limit-alert" => return LimitAlert::main(&tools),
         "progress" => return crate::progress::main(&[&[tools.display().to_string()], &args[1..]].concat()), // the tools folder first, then its words
         "health-check" => return healthcheck::main(&tools, &args[1..]), // exit 1 is red
         "health-loop" => return control::healthloop::main(&tools), // it never ends
         "origin-lock" => return control::originlock::main(&tools, &args[1..]), // 2 a wrong call
         "tools-flight" => return toolsflight::main(&tools, &args[1..]),
         "live" => return livestream::main(&tools, &args[1..]), // the stream on stdin; exit 1 on a call with no answer file
-        "changelog-merge" | "ratchet-merge" => return mergedrivers::main(name, &args[1..]), // exit 1 is a conflict for git
-        "egui-version" => return eguiversion::main(&tools, &args[1..]), // always 0, so the skill always loads
+        "changelog-merge" | "ratchet-merge" => return MergeDriver::main(name, &args[1..]), // exit 1 is a conflict for git
+        "egui-version" => return EguiVersion::main(&tools, &args[1..]), // always 0, so the skill always loads
         "queuedir" => return queuedir::main(&tools, &args[1..]), // 1 refused or not pushed
         "queue-add" => return queueadd::main(&tools, &args[1..]), // 1 refused, 2 a lane that is none
-        "unpark" => return unpark::main(&tools, &args[1..]),
+        "unpark" => return Unpark::main(&tools, &args[1..]),
         "vip" | "unvip" => return told::print(crate::queue::vip::main(&tools, args)), // 2 a wrong call, no such item, or no mark to take off
-        "part-built" => return partbuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
+        "part-built" => return PartBuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
         "park" => return crate::ship::park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
         "release" => return crate::ship::release::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
         "push" => return crate::ship::push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call

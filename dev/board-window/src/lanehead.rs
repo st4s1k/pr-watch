@@ -154,7 +154,7 @@ impl LaneHead {
         }
         // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
         match runner.bugs_wait {
-            0 if gate_wait(l).is_some() => (format!("Paused for usage · {}", gate_wait(l).unwrap_or_default()), Tone::Warn, false),
+            0 if gate_wait(l).is_some() => (gate_wait(l).unwrap_or_default(), Tone::Plain, false),
             0 => (Self::idle_tag(l).unwrap_or_else(|| "Idle".into()), Tone::Plain, false),
             _ => ("Waits for Bugs".into(), Tone::Plain, false),
         }

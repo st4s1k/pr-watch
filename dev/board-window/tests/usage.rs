@@ -68,7 +68,7 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
 fn builds_go_on_time_is_said_in_the_callout_and_the_usage_card() {
     // the maintainer, 2026-10-30, "yes": the lanes and Usage say when builds go on (goeson.rs has the rest)
     let h = board(WIDE);
-    assert!(shows(&h, "Room about"), "the callout has no go-on time");
+    assert!(shows(&h, "Waits for room"), "the callout has no wait");
     assert!(shows(&h, "Next build about"), "Usage has no next build time");
     assert!(!shows(&h, "their share reaches"), "Usage still gives the share");
 }
@@ -234,13 +234,15 @@ fn the_week_chart_line_follows_the_pointer_to_the_edges_and_the_chart_does_not_g
 }
 
 #[test]
-fn builds_held_shows_beside_the_week_pill_only_while_the_gate_holds() {
-    // the maintainer, 2026-10-30: the hold shows as its own words, not as the pill's colour
+fn the_gates_words_show_beside_the_week_pill_only_while_the_gate_holds() {
+    // the maintainer, 2026-10-30: the hold shows as its own words, not as the pill's colour; now "Waits for room"
     for held in [false, true] {
         let mut r = saved();
         common::usage(&mut r, |u| u.held = held.then(GatePause::default));
         let h = drawn_from(Board::new(r), WIDE);
-        assert_eq!(shows(&h, "builds held"), held, "held {held}");
+        let usage = common::card(&h, "USAGE").frame;
+        let pill = h.query_all_by_label_contains("Waits for room").any(|n| usage.contains(n.rect().center()));
+        assert_eq!(pill, held, "held {held}");
     }
 }
 
@@ -255,7 +257,7 @@ fn the_week_row_keeps_its_reset_whole() {
     for window in [760.0, 1100.0, 1700.0] {
         h.set_size(egui::vec2(window, 900.0));
         settle(&mut h);
-        assert!(shows(&h, "builds held") && shows(&h, "ahead"), "both pills at {window}");
+        assert!(shows(&h, "Waits for room") && shows(&h, "ahead"), "both pills at {window}");
         let label = h.get_by_label(reset).rect();
         let font = prw_dev::theme::regular(prw_dev::theme::BODY);
         let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(reset.into(), font, egui::Color32::WHITE).size().x);

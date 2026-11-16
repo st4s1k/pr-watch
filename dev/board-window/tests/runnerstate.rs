@@ -113,8 +113,6 @@ fn the_gates_file_pauses_every_runner() {
         let pause = runner.paused.clone().unwrap();
         assert_eq!((runner.state, pause.until.as_str(), pause.next_look.as_str()), (State::Paused, "02:10", "11:32"), "{key}");
     }
-    assert_eq!(prw_dev::band_words(&GatePause { until: "02:10".into(), next_look: "11:32".into() }).as_deref(), Some("Room about 02:10, looks again 11:32"));
-    assert_eq!(prw_dev::band_words(&GatePause { until: String::new(), next_look: "01:30".into() }), None, "no room time, no band");
 }
 
 #[test]

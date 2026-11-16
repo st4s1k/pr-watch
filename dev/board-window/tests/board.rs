@@ -205,13 +205,13 @@ fn every_card_is_drawn_in_reading_order() {
         assert!((x - group - 20.0).abs() < 0.5, "{lane} is not one step in under Lanes: {x} vs {group}");
     }
     assert!(
-        h.query_by_label("Builds wait for room").is_some(),
+        h.query_all_by_label("Waits for room · 17:35").count() > 0,
         "no callout for the gate's hold"
     );
     assert!(h.query_by_label("Status").is_some(), "no Status button");
     assert!(h.query_by_label("Lanes").is_some(), "no Lanes title");
     assert!(
-        h.query_all_by_label_contains("Builds go on about").count() > 0,
+        h.query_all_by_label_contains("Waits for room").count() > 0,
         "no pause mark in a queue"
     );
     picture(&mut h, "board", None);

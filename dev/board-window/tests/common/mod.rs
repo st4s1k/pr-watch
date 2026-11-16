@@ -139,6 +139,14 @@ pub fn tall(h: &mut Harness<'static, Board>) {
     settle(h);
 }
 
+/// The band: the one node that says the gate holds ("Waits for room · 17:35") outside every card
+pub fn band_rect(h: &Harness<'static, Board>) -> Rect {
+    let cards: Vec<Rect> = drawn(&h.ctx).into_iter().map(|d| d.frame).collect();
+    let free: Vec<Rect> = h.query_all_by_label("Waits for room · 17:35").map(|n| n.rect()).filter(|r| !cards.iter().any(|c| c.contains(r.center()))).collect();
+    assert_eq!(free.len(), 1, "the band is not the one such line outside the cards: {free:?}");
+    free[0]
+}
+
 pub fn card(h: &Harness<'static, Board>, key: &str) -> Drawn {
     drawn(&h.ctx)
         .into_iter()

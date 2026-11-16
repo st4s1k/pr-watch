@@ -12,7 +12,6 @@ use crate::nosession::NoSession;
 use crate::rowstate::RowState;
 use crate::parts::callout;
 use crate::read::{holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of};
-use crate::reader::gateheld::GatePause;
 use crate::reader::runner::State;
 use jiff::tz::TimeZone;
 use serde_json::Value;
@@ -282,17 +281,11 @@ pub(crate) fn share(shares: &Shares, unit: Option<f64>, lane: &str) -> Share {
     }
 }
 
-/// What the band says while the gate holds the builds: when the room comes and when the gate looks again; none while the
-/// gate names no time of room
-pub fn band_words(p: &GatePause) -> Option<String> {
-    (!p.until.is_empty()).then(|| format!("Room about {}, looks again {}", p.until, p.next_look))
-}
-
-/// While the gate holds the builds: "Builds wait for room", when, and when it looks again
+/// While the file says the gate holds the builds: the one word, "Waits for room · 17:35"
 pub fn band(ui: &mut Ui, b: &mut Board) {
-    let pause = runner_of(&b.read, "queue").ok().and_then(|r| r.paused);
-    if let Some(detail) = pause.as_ref().and_then(band_words) {
-        callout(ui, Tone::Warn, Icon::Pause, "Builds wait for room", &detail);
+    if let Some(p) = usage_of(&b.read).held {
+        let (words, tone) = GateWords::hold(&p);
+        callout(ui, tone, Icon::Pause, &words, "");
     }
 }
 

@@ -49,7 +49,7 @@ fn drawn_with(width: f32, window: Option<f64>) -> egui_kittest::Harness<'static>
         .with_size(vec2(width, 400.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| figures(ui, &u, ""));
+        .build_ui(move |ui| figures(ui, &u));
     h.run_ok();
     assert!(h.query_by_label("This week").is_some());
     h

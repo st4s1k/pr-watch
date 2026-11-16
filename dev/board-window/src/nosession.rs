@@ -10,41 +10,46 @@ use crate::{Board, Error};
 use eframe::egui::Ui;
 use serde_json::Value;
 
-/// An action that is greyed with `why` on hover while it has one, else the plain action; true when pressed
-#[allow(clippy::too_many_arguments)]
-pub fn action_why(ui: &mut Ui, b: &mut Board, icon: Icon, words: &str, owner: &str, kind: Kind, why: Option<&str>, cmd: Cmd) -> bool {
-    match why {
-        None => action(ui, b, icon, words, owner, kind, cmd),
-        Some(why) => {
-            ui.add_enabled(false, button_face(icon, words, kind)).on_disabled_hover_text(why);
-            false
+/// The Session actions that cannot act yet
+pub struct NoSession;
+
+impl NoSession {
+    /// An action that is greyed with `why` on hover while it has one, else the plain action; true when pressed
+    #[allow(clippy::too_many_arguments)]
+    pub fn action_why(ui: &mut Ui, b: &mut Board, icon: Icon, words: &str, owner: &str, kind: Kind, why: Option<&str>, cmd: Cmd) -> bool {
+        match why {
+            None => action(ui, b, icon, words, owner, kind, cmd),
+            Some(why) => {
+                ui.add_enabled(false, button_face(icon, words, kind)).on_disabled_hover_text(why);
+                false
+            }
         }
     }
-}
 
-/// Why a lane's Session is greyed: none while a session of the lane runs; else the ps error, or the step that runs none
-pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, Error>) -> Option<String> {
-    if let Some(s) = read::runner_session(r, lane) {
-        return crate::sessionview::no_steps(&s); // an Antigravity one shows nothing
-    }
-    if let Some(ps) = read::sessions(r).ps {
-        return Some(ps);
-    }
-    if let Ok(InFlight::Item(f)) = flight {
-        if let Some(s) = f.stages.iter().find(|s| s.state != StageState::Done) {
-            return Some(format!("No session runs in {}.", s.name.word()));
+    /// Why a lane's Session is greyed: none while a session of the lane runs; else the ps error, or the step that runs none
+    pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, Error>) -> Option<String> {
+        if let Some(s) = read::runner_session(r, lane) {
+            return crate::sessionview::no_steps(&s); // an Antigravity one shows nothing
         }
+        if let Some(ps) = read::sessions(r).ps {
+            return Some(ps);
+        }
+        if let Ok(InFlight::Item(f)) = flight {
+            if let Some(s) = f.stages.iter().find(|s| s.state != StageState::Done) {
+                return Some(format!("No session runs in {}.", s.name.word()));
+            }
+        }
+        Some("No session runs now.".into())
     }
-    Some("No session runs now.".into())
-}
 
-/// Why a runner row's Session is greyed: the runner's own error, nothing building, or what its lane's flight says
-pub fn row_why(r: &Value, lane: &str, runner: &Result<Runner, Error>, building: bool) -> Option<String> {
-    if let Err(e) = runner {
-        return Some(e.to_string());
+    /// Why a runner row's Session is greyed: the runner's own error, nothing building, or what its lane's flight says
+    pub fn row_why(r: &Value, lane: &str, runner: &Result<Runner, Error>, building: bool) -> Option<String> {
+        if let Err(e) = runner {
+            return Some(e.to_string());
+        }
+        if !building {
+            return Some("Nothing builds, so no session runs to open.".into());
+        }
+        Self::flight_why(r, lane, &read::flight(r, lane))
     }
-    if !building {
-        return Some("Nothing builds, so no session runs to open.".into());
-    }
-    flight_why(r, lane, &read::flight(r, lane))
 }

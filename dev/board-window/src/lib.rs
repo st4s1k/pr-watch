@@ -3,7 +3,6 @@
 // beside it; the tests draw the day case, tests/progress/day, read in their own process), with the
 // chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a `prw-dev run` command
 // (run.rs) and never edits a file.
-mod after;
 mod board;
 mod area;
 mod budget;

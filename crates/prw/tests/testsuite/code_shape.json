@@ -11,9 +11,9 @@
   },
   "board-window": {
     "fat_libs": 0,
-    "files_without_type": 116,
+    "files_without_type": 105,
     "impls_outside_type_file": 10,
-    "inline_tests": 38
+    "inline_tests": 37
   },
   "cards": {
     "collection_aliases": 0,

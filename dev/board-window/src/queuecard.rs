@@ -3,11 +3,10 @@
 // waits for one), size and kind (every kind shows), and when opened what it waits for, what its build
 // is expected to cost and take, how long it has built, and its text. An item file the read could not use is a red line
 // under the rows and a "not read" fact in the head. As the terminal board's Lane.tsx.
-use crate::after::{after_need, after_note, by_needs};
 use crate::cards::{part, Head};
 use crate::icons::Icon;
-use crate::lane::{text_line, unread_lines};
-use crate::lanecmd::{pause_at, queue_command};
+use crate::lane::Lanes;
+use crate::lanecmd::LaneCmd;
 use crate::links::{file, named};
 use crate::parts::{fact, Fact};
 use crate::read::{gate_wait, goes_on, holds, Lane};
@@ -26,95 +25,100 @@ const QUEUE: [Col; 5] = [
     col("Kind", Cell::Quiet),
 ];
 
-/// What an open queue row says under its whole title: what it waits for, what its build is expected to take and cost, how
-/// long it has built, then where its text is
-fn queued(x: &QueueRow) -> Vec<String> {
-    let mut more = vec![];
-    if let Some(first) = x.waits.chars().next() {
-        more.push(first.to_uppercase().chain(x.waits.chars().skip(1)).collect()); // "waits for <title>.", from the reader
-    }
-    more.push(x.takes());
-    if let (true, Some(ran)) = (x.building, x.ran) {
-        more.push(format!("Building for {ran}\u{a0}min so far."));
-    }
-    more.extend(text_line(&x.md));
-    more
-}
+/// A lane's Queue part
+pub struct QueueCard;
 
-/// A kind's word, whatever the kind (the maintainer, 2026-11-04: Kind must show for every kind)
-fn kind(k: Option<Kind>) -> String {
-    k.map_or(String::new(), |k| k.word().into())
-}
+impl QueueCard {
+    /// What an open queue row says under its whole title: what it waits for, what its build is expected to take and cost, how
+    /// long it has built, then where its text is
+    fn queued(x: &QueueRow) -> Vec<String> {
+        let mut more = vec![];
+        if let Some(first) = x.waits.chars().next() {
+            more.push(first.to_uppercase().chain(x.waits.chars().skip(1)).collect()); // "waits for <title>.", from the reader
+        }
+        more.push(x.takes());
+        if let (true, Some(ran)) = (x.building, x.ran) {
+            more.push(format!("Building for {ran}\u{a0}min so far."));
+        }
+        more.extend(Lanes::text_line(&x.md));
+        more
+    }
 
-pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
-    let key = format!("{} QUEUE", l.title);
-    let next = by_needs(l.queue.rows.iter().filter(|x| !x.building).collect());
-    let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
-    let vips = next.iter().filter(|x| x.vip).count();
-    if vips > 0 {
-        facts.push(Fact { lit: true, ..fact(vips, "VIP", Tone::Vip) }); // the word in violet too, like done and parked (the maintainer, 2026-11-08)
+    /// A kind's word, whatever the kind (the maintainer, 2026-11-04: Kind must show for every kind)
+    fn kind(k: Option<Kind>) -> String {
+        k.map_or(String::new(), |k| k.word().into())
     }
-    if !l.queue.bad.is_empty() {
-        facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
+
+    pub fn show(ui: &mut Ui, b: &mut Board, l: &Lane) {
+        let key = format!("{} QUEUE", l.title);
+        let next = QueueRow::by_needs(l.queue.rows.iter().filter(|x| !x.building).collect());
+        let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
+        let vips = next.iter().filter(|x| x.vip).count();
+        if vips > 0 {
+            facts.push(Fact { lit: true, ..fact(vips, "VIP", Tone::Vip) }); // the word in violet too, like done and parked (the maintainer, 2026-11-08)
+        }
+        if !l.queue.bad.is_empty() {
+            facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
+        }
+        let (on, yours) = (goes_on(l), LaneCmd::pause_at(l, &b.read, &next));
+        let wait = gate_wait(l).unwrap_or_default();
+        // the next release leaves out the first row that was not queued at the last one (the `freeze` list of the Bugs and Refactor queues)
+        let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
+        let left_out = holds(&b.read).left_out(l.key, &ids);
+        let first = next.iter().position(|x| !x.vip); // the row that waits at the gate: VIP rows build past it
+        let rows = next
+            .iter()
+            .enumerate()
+            .map(|(i, x)| {
+                let builds = Some(i) == first && yours != Some(i) && !on.is_empty(); // the row that carries the Builds mark
+                let gate = if builds { format!("waits for the usage gate, {wait}") } else { String::new() };
+                let count = x.parts.as_ref().map_or(String::new(), |p| p.words().0); // "Part 3 of 6 next", "4 parts"
+                let note = [count, x.after_note(&next), gate].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
+                Row {
+                    cells: vec![(i + 1).to_string(), x.id.clone(), x.title.clone(), x.size.map_or("", Size::word).into(), Self::kind(x.kind.clone())],
+                    title: x.title.clone(),
+                    name: x.id.clone(),
+                    after: x.after_need(&next),
+                    note,
+                    building: x.building,
+                    vip: x.vip,
+                    lifter: x.lifted_by.clone(),
+                    under: String::new(),
+                    more: Self::queued(x),
+                    md: x.md.clone(),
+                    parts: x.parts.clone(),
+                    link: named("Its spec", file(&x.spec)),
+                    goes_on: on.clone(),
+                    pause: if yours == Some(i) {
+                        PauseMark::Yours
+                    } else if builds {
+                        PauseMark::Builds
+                    } else {
+                        PauseMark::None
+                    },
+                    release: left_out == Some(i),
+                    ..Row::default()
+                }
+            })
+            .collect();
+        part(
+            ui,
+            b,
+            false,
+            Head::new(&key, "Queue").facts(facts),
+            |_, _| {},
+            |ui, b| {
+                let t = Table {
+                    key: &key,
+                    columns: &QUEUE,
+                    actions: &[],
+                    menu: &[(Icon::Park, "Park"), (Icon::Vip, "VIP"), (Icon::Pause, "Pause here")],
+                    act: &|what, row| LaneCmd::queue_command(l.key, what, row),
+                    first: 4,
+                };
+                table(ui, b, t, rows);
+                Lanes::unread_lines(ui, &l.queue.bad);
+            },
+        );
     }
-    let (on, yours) = (goes_on(l), pause_at(l, &b.read, &next));
-    let wait = gate_wait(l).unwrap_or_default();
-    // the next release leaves out the first row that was not queued at the last one (the `freeze` list of the Bugs and Refactor queues)
-    let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
-    let left_out = holds(&b.read).left_out(l.key, &ids);
-    let first = next.iter().position(|x| !x.vip); // the row that waits at the gate: VIP rows build past it
-    let rows = next
-        .iter()
-        .enumerate()
-        .map(|(i, x)| {
-            let builds = Some(i) == first && yours != Some(i) && !on.is_empty(); // the row that carries the Builds mark
-            let gate = if builds { format!("waits for the usage gate, {wait}") } else { String::new() };
-            let count = x.parts.as_ref().map_or(String::new(), |p| p.words().0); // "Part 3 of 6 next", "4 parts"
-            let note = [count, after_note(x, &next), gate].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
-            Row {
-                cells: vec![(i + 1).to_string(), x.id.clone(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind.clone())],
-                title: x.title.clone(),
-                name: x.id.clone(),
-                after: after_need(x, &next),
-                note,
-                building: x.building,
-                vip: x.vip,
-                lifter: x.lifted_by.clone(),
-                under: String::new(),
-                more: queued(x),
-                md: x.md.clone(),
-                parts: x.parts.clone(),
-                link: named("Its spec", file(&x.spec)),
-                goes_on: on.clone(),
-                pause: if yours == Some(i) {
-                    PauseMark::Yours
-                } else if builds {
-                    PauseMark::Builds
-                } else {
-                    PauseMark::None
-                },
-                release: left_out == Some(i),
-                ..Row::default()
-            }
-        })
-        .collect();
-    part(
-        ui,
-        b,
-        false,
-        Head::new(&key, "Queue").facts(facts),
-        |_, _| {},
-        |ui, b| {
-            let t = Table {
-                key: &key,
-                columns: &QUEUE,
-                actions: &[],
-                menu: &[(Icon::Park, "Park"), (Icon::Vip, "VIP"), (Icon::Pause, "Pause here")],
-                act: &|what, row| queue_command(l.key, what, row),
-                first: 4,
-            };
-            table(ui, b, t, rows);
-            unread_lines(ui, &l.queue.bad);
-        },
-    );
 }

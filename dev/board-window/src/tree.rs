@@ -11,20 +11,25 @@ pub const STEP: f32 = 20.0;
 /// More air over a lane's line, so a lane is told from a part by its gap as well as its step in
 pub const LANE_GAP: f32 = 10.0;
 
-/// The body one step in, with a guide line from just under the header's fold arrow to the body's end, as the guides of
-/// IntelliJ's and VS Code's trees. `title` is the header's row
-pub fn tree(ui: &mut Ui, b: &mut Board, title: Rect, body: impl FnOnce(&mut Ui, &mut Board)) {
-    let x = ui.max_rect().left() + 8.0; // the fold arrow's middle: its 16 pt box, 8 pt in
-    let from = title.bottom() - 4.0; // just under the arrow
-    let inside = Frame::new()
-        .inner_margin(Margin {
-            left: STEP as i8,
-            ..Margin::ZERO
-        })
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            body(ui, b)
-        });
-    let to = inside.response.rect.bottom() - 2.0;
-    ui.painter().vline(x, from..=to, Stroke::new(1.0, LINE));
+/// A lane's body in the tree look
+pub struct Tree;
+
+impl Tree {
+    /// The body one step in, with a guide line from just under the header's fold arrow to the body's end, as the guides of
+    /// IntelliJ's and VS Code's trees. `title` is the header's row
+    pub fn show(ui: &mut Ui, b: &mut Board, title: Rect, body: impl FnOnce(&mut Ui, &mut Board)) {
+        let x = ui.max_rect().left() + 8.0; // the fold arrow's middle: its 16 pt box, 8 pt in
+        let from = title.bottom() - 4.0; // just under the arrow
+        let inside = Frame::new()
+            .inner_margin(Margin {
+                left: STEP as i8,
+                ..Margin::ZERO
+            })
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                body(ui, b)
+            });
+        let to = inside.response.rect.bottom() - 2.0;
+        ui.painter().vline(x, from..=to, Stroke::new(1.0, LINE));
+    }
 }

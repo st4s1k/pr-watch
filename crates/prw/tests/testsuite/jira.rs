@@ -2186,6 +2186,27 @@ mod act_jira_qa {
     }
 
     #[test]
+    fn a_subtask_of_someone_else_never_holds_the_qa_note() {
+        let (jira, s, path) = qa_world(true);
+        let row = |key: &str, mine: bool| {
+            json!({"key": key, "title": "t", "category": "In Progress", "mine": mine, "subtask": true,
+                "parent": {"key": "API-1", "title": "The story"}})
+        };
+        keep_read(
+            &s,
+            &[
+                json!({"key": "API-1", "title": "The story", "category": "In Progress", "mine": true}),
+                row("API-2", true),
+                row("API-3", true),
+                row("API-4", false), // a DevOps subtask: no PR, never merges
+            ],
+        );
+        let run = s.prw(&["jira", "qa", "API-3", &path]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(jira.writes().len(), 1, "one note, one PUT");
+    }
+
+    #[test]
     fn the_qa_note_of_the_last_merge_is_one_put_that_covers_the_story() {
         let (jira, s, path) = qa_world(true);
         let run = s.prw(&["jira", "qa", "API-3", &path]);

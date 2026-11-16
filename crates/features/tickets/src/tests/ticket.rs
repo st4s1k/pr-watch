@@ -114,7 +114,7 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
     use crate::prs::Pr;
     use serde_json::json;
     let rows = |third: &str| {
-        let row = |key: &str, title: &str, category: &str| json!({"key": key, "title": title, "category": category, "subtask": true, "parent": {"key": "API-1"}});
+        let row = |key: &str, title: &str, category: &str| json!({"key": key, "title": title, "category": category, "mine": true, "subtask": true, "parent": {"key": "API-1"}});
         vec![
             row("API-2", "Two columns", "In Progress"),
             row("API-3", "Tests only", third),

@@ -113,15 +113,16 @@ impl<'a> Story<'a> {
             .is_some_and(|ours| finished(ours))
     }
 
-    /// The first subtask that is neither merged nor done.
+    /// The first subtask of yours that is neither merged nor done: a subtask of someone else (a DevOps one made from
+    /// a ticket-needed ask) has no PR of yours and never holds the story.
     pub(crate) fn open(&self) -> Option<&'a str> {
         self.subtasks
             .iter()
-            .find(|row| !self.finished(row) && !read::done(row))
+            .find(|row| row["mine"] == true && !self.finished(row) && !read::done(row))
             .and_then(|row| row["key"].as_str())
     }
 
-    /// Every subtask is merged or done, one at least merged: the story point's rule.
+    /// Every subtask of yours is merged or done, one at least merged: the story point's rule.
     pub(crate) fn ended(&self) -> bool {
         self.open().is_none() && self.subtasks.iter().any(|row| self.finished(row))
     }

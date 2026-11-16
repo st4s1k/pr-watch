@@ -104,7 +104,12 @@ impl PushWords<'_> {
     pub fn pr_edit(&self, pr: Parsed<PrKey>) -> Reply {
         let args = self.args;
         let session = std::env::var("PR_WATCH_BACKGROUND").ok();
+        // the key as PR Watch stores it, `<short name>#<number>`, whichever way the repo was typed
         let pr = pr?;
+        let pr = match self.app.watched(pr.repo()) {
+            Ok(repo) => PrKey::new(repo.name, pr.number()),
+            Err(_) => pr,
+        };
         for flag in ["--title", "--body-file", "--base"] {
             if args.has(flag) && args.flag(flag).is_none() {
                 return Err(usage(format!("{flag} needs a value")));

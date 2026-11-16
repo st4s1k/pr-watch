@@ -409,6 +409,22 @@ mod pr_edit {
     }
 
     #[test]
+    fn the_full_owner_slash_repo_key_is_the_sessions_own_pr_too() {
+        let s = world("[]");
+        let run = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", BUILD)],
+            "",
+            &["pr-edit", "acme/orders#168", "--title", "ORD-5 New"],
+        );
+        edited_once(
+            &s,
+            &run,
+            "pr edit 168 -R acme/orders --title ORD-5 New",
+            "title",
+        );
+    }
+
+    #[test]
     fn a_pr_that_is_not_the_sessions_own_is_refused() {
         let s = world("[]");
         let said = refused(&ask(&s, OTHER, &["--title", "x"]));

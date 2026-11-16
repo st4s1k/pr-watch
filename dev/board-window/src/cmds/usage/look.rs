@@ -70,8 +70,8 @@ impl Pace {
         p
     }
 
-    /// The gate's look by its mode and the numbers of the pace words with it: the calendar's watch() sets the devboard's held
-    /// word; budget, rate, auto and auto (daily) look at the builds' own line; whole, workdays and share hold nothing here
+    /// The gate's look by its mode and the numbers of the pace words with it: the calendar's watch() works out the resume line;
+    /// budget, rate, auto and auto (daily) look at the builds' own line; whole, workdays and share hold nothing here
     pub fn look(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> Pace {
         let points = g.points;
         match g.mode {
@@ -84,7 +84,6 @@ impl Pace {
                 Pace::fields(w, &Gate::default(), used, week_reset, now, points, Some(&b), 0.0)
             }
             Mode::Whole | Mode::Workdays | Mode::Share => {
-                Pause::hold(w, None, None);
                 Pace::fields(w, &Gate::default(), used, week_reset, now, 0.0, None, 0.0)
             }
         }

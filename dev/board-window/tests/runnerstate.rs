@@ -4,6 +4,7 @@
 mod common;
 use prw_dev::Error;
 use prw_dev::reader::holds::{self, Holds};
+use prw_dev::reader::gateheld::GatePause;
 use prw_dev::reader::lanes::{self, calm};
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::runner::{self, Inputs, Runner, State};
@@ -27,7 +28,8 @@ struct Case {
     panes: Vec<(String, String)>,
     people: Sessions,
     held: Holds,
-    whole: bool,
+    gate: Option<GatePause>,
+    agy: Vec<String>,
     now: Timestamp,
 }
 
@@ -39,7 +41,8 @@ impl Case {
             panes: panes.iter().map(|(s, p)| (s.to_string(), p.to_string())).collect(),
             people: Sessions::default(),
             held: Holds::default(),
-            whole: false,
+            gate: None,
+            agy: vec![],
             now: at("2026-10-30 10:30"),
         }
     }
@@ -48,7 +51,7 @@ impl Case {
     fn read(&self, t: &Tools, lines: &[&str]) -> Vec<(&'static str, Result<Runner, Error>)> {
         t.file("state/queue.log", &format!("{}\n", lines.join("\n")));
         let log: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
-        let with = Inputs { table: &self.table, panes: &self.panes, sessions: &self.people, held: &self.held, whole: self.whole, now: self.now };
+        let with = Inputs { table: &self.table, panes: &self.panes, sessions: &self.people, held: &self.held, gate: self.gate.clone(), agy: &self.agy, now: self.now };
         runner::read(&mut Kept::default(), t.path(), &lanes::split(&log), &with)
     }
 }
@@ -99,52 +102,61 @@ fn the_tests_jobs_lines_are_not_a_runners() {
 }
 
 #[test]
-fn a_gate_note_says_room_and_next_look() {
+fn the_gates_file_pauses_every_runner() {
     let t = Tools::new("note");
-    let case = Case::new(BOTH);
-    let all = case.read(&t, &[
-        "Build paused: 80 % of the window used. Room about 02:10",
-        "2026-10-31 01:00 paused by the usage gate; looking again about 11:32",
-    ]);
-    let queue = of(&all, "queue");
-    let pause = queue.paused.clone().unwrap();
-    assert_eq!((queue.state, pause.until.as_str(), pause.next_look.as_str()), (State::Paused, "02:10", "11:32"));
-    assert_eq!(prw_dev::band_words(&pause).as_deref(), Some("Room about 02:10, looks again 11:32"));
-    // no "looking again": the stamp and 30 min
-    let all = case.read(&t, &["2026-10-31 01:00 paused by the usage gate"]);
-    assert_eq!(of(&all, "queue").paused.unwrap().next_look, "01:30");
-    assert_eq!(prw_dev::band_words(&lanes::GatePause { until: String::new(), next_look: "01:30".into() }), None, "no room time, no band");
-}
-
-#[test]
-fn a_note_from_an_earlier_pause_is_not_this_pauses_room() {
-    let t = Tools::new("oldnote");
-    let case = Case::new(BOTH);
-    let all = case.read(&t, &[
-        "Build paused: 80 % of the window used. Room about 13:25",
-        "2026-11-09 13:08 [bugs]   goes on: no ticket waits",
-        "2026-11-09 13:40 [bugs] paused by the usage gate; looking again in 30 min",
-    ]);
-    let pause = of(&all, "bugs").paused.clone().unwrap();
-    assert_eq!((pause.until.as_str(), pause.next_look.as_str()), ("", "14:10"));
-    // a note after the last "goes on" still counts
-    let all = case.read(&t, &[
-        "2026-11-09 13:08 [bugs]   goes on: no ticket waits",
-        "Build paused: 80 % of the window used. Room about 13:25",
-        "2026-11-09 13:40 [bugs] paused by the usage gate; looking again in 30 min",
-    ]);
-    assert_eq!(of(&all, "bugs").paused.clone().unwrap().until, "13:25");
-}
-
-#[test]
-fn the_whole_week_pauses_the_feature_runner_not_at_all() {
-    let t = Tools::new("whole");
     let mut case = Case::new(BOTH);
+    case.gate = Some(GatePause { until: "02:10".into(), next_look: "11:32".into() });
+    case.held.gate_wait = vec!["app".into(), "bugs".into()];
+    let all = case.read(&t, &["2026-10-31 01:00 paused by the usage gate"]);
+    for key in ["queue", "bugs"] {
+        let runner = of(&all, key);
+        let pause = runner.paused.clone().unwrap();
+        assert_eq!((runner.state, pause.until.as_str(), pause.next_look.as_str()), (State::Paused, "02:10", "11:32"), "{key}");
+    }
+    assert_eq!(prw_dev::band_words(&GatePause { until: "02:10".into(), next_look: "11:32".into() }).as_deref(), Some("Room about 02:10, looks again 11:32"));
+    assert_eq!(prw_dev::band_words(&GatePause { until: String::new(), next_look: "01:30".into() }), None, "no room time, no band");
+}
+
+#[test]
+fn only_a_runner_asleep_in_the_gates_wait_is_paused() {
+    let t = Tools::new("own-wait");
+    let mut case = Case::new(BOTH);
+    case.gate = Some(GatePause { until: "02:10".into(), next_look: "11:32".into() });
+    case.held.gate_wait = vec!["bugs".into()];
+    let all = case.read(&t, &["2026-10-31 01:00 [bugs] paused by the usage gate"]);
+    assert_eq!(of(&all, "queue").state, State::Waiting, "the file holds, this runner never asked the gate");
+    assert_eq!(of(&all, "bugs").state, State::Paused);
+}
+
+#[test]
+fn a_runner_asleep_in_the_wait_is_paused_with_no_file() {
+    let t = Tools::new("own-wait-nofile");
+    let mut case = Case::new(BOTH);
+    case.held.gate_wait = vec!["bugs".into()]; // its own ask's cost tipped it: the file is gone
+    let all = case.read(&t, &["2026-10-31 01:00 [bugs] paused by the usage gate"]);
+    assert_eq!(of(&all, "bugs").state, State::Paused);
+}
+
+#[test]
+fn no_file_no_pause_whatever_an_old_line_says() {
+    let t = Tools::new("nofile");
+    let case = Case::new(BOTH);
     let log = ["Build paused: x. Room about 02:10", "2026-10-31 01:00 paused by the usage gate; looking again about 11:32"];
-    assert_eq!(of(&case.read(&t, &log), "queue").state, State::Paused);
-    case.whole = true;
     let queue = of(&case.read(&t, &log), "queue");
-    assert_eq!((queue.state, queue.paused), (State::Waiting, None), "the gate holds nothing, whatever an old line says");
+    assert_eq!((queue.state, queue.paused), (State::Waiting, None), "the log says nothing of the gate any more");
+}
+
+#[test]
+fn a_runner_on_antigravity_is_not_paused_by_the_gate() {
+    let t = Tools::new("agy");
+    let mut case = Case::new(BOTH);
+    case.gate = Some(GatePause::default());
+    case.held.gate_wait = vec!["app".into(), "bugs".into()];
+    case.agy = vec!["queue".into()];
+    let all = case.read(&t, &["2026-10-31 01:00 paused by the usage gate"]);
+    let queue = of(&all, "queue");
+    assert_eq!((queue.state, queue.paused), (State::Waiting, None), "its lane spends none of the week");
+    assert_eq!(of(&all, "bugs").state, State::Paused, "another runner is held");
 }
 
 #[test]
@@ -248,7 +260,7 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
     // and no queue.log: every runner says so
     let gone = Case::new(BOTH);
     let bare = Tools::new("nolog");
-    let with = Inputs { table: &gone.table, panes: &gone.panes, sessions: &gone.people, held: &gone.held, whole: false, now: gone.now };
+    let with = Inputs { table: &gone.table, panes: &gone.panes, sessions: &gone.people, held: &gone.held, gate: None, agy: &[], now: gone.now };
     let all = runner::read(&mut Kept::default(), bare.path(), &lanes::split(&[]), &with);
     assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err().to_string().contains("queue.log")));
 }
@@ -351,4 +363,17 @@ fn every_builder_of_a_lane_is_read_by_its_key() {
     assert_eq!(of(&all, "bugs3").state, State::Building);
     assert_eq!(of(&all, "bugs3").building.unwrap().item, "X");
     assert_eq!(of(&all, "bugs").state, State::Off);
+}
+
+#[test]
+fn a_builder_of_a_lane_on_antigravity_is_not_paused_either() {
+    let t = Tools::new("builders-agy");
+    t.file("state/sessions.json", r#"{"bugs":{"builders":2}}"#);
+    let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /x/board-window/target/release/prw-dev run loop\n"));
+    case.panes.push(("pr-watch-bugs-2".into(), "600".into()));
+    case.gate = Some(GatePause::default());
+    case.agy = vec!["bugs".into()];
+    case.held.gate_wait = vec!["bugs".into()];
+    let all = case.read(&t, &["2026-10-31 01:00 paused by the usage gate"]);
+    assert_eq!((of(&all, "bugs").paused, of(&all, "bugs2").paused), (None, None), "the lane's builders spend none of the week either");
 }

@@ -322,16 +322,18 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
 }
 
 #[test]
-fn the_gate_wait_is_read_from_the_bug_runners_lines() {
+fn the_gate_wait_is_read_from_the_gates_file() {
     use jiff::civil::date;
     use jiff::tz::TimeZone;
     use prw_dev::ship::freeze::Freeze;
+    use serde_json::json;
     let now = date(2026, 11, 13).at(11, 0, 0, 0).to_zoned(TimeZone::system()).unwrap();
-    let lines = |note: &str, tag: &str| format!("{note}\n2026-11-13 09:50 {tag}paused by the usage gate; looking again about 10:20\n");
-    let room = "Build paused: 80 % of the window used. Room about 14:00";
-    assert_eq!(Freeze::gate_wait_in(&lines(room, "[bugs] "), &now), Some(3 * 3600 + 60));
-    assert_eq!(Freeze::gate_wait_in(&lines(room, ""), &now), None, "the feature runner's lines are not the bug runner's");
-    assert_eq!(Freeze::gate_wait_in(&lines("Build paused: 80 % of the window used", "[bugs] "), &now), Some(0));
+    let file = |goes_on: &str| json!({"since": "2026-11-13T09:50:00", "week_reset": "2026-11-16T07:00:00", "goes_on": goes_on, "next_look": "2026-11-13T11:01:00"});
+    assert_eq!(Freeze::gate_wait_in(Some(&file("2026-11-13T14:01:00")), &now), Some(3 * 3600 + 60));
+    assert_eq!(Freeze::gate_wait_in(Some(&file("")), &now), Some(0), "no time: 0");
+    assert_eq!(Freeze::gate_wait_in(None, &now), None, "no file, no hold");
+    let stale = json!({"week_reset": "2026-11-16T07:00:00", "goes_on": "", "next_look": "2026-11-13T10:50:00"});
+    assert_eq!(Freeze::gate_wait_in(Some(&stale), &now), None, "nobody looked again: not known to hold");
 }
 
 fn red(test: &str) -> Suite {

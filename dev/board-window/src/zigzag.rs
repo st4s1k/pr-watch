@@ -42,7 +42,7 @@ fn zigzag(u: &Usage) -> Option<Zig> {
     let [mut x, mut y] = first;
     let mut path: Vec<At> = vec![[x, y]];
     let mut held = holds(x)
-        && if u.held {
+        && if u.held.is_some() {
             y > resume_l(x) + ON
         } else {
             y >= pause_l(x) - ON

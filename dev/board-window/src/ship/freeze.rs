@@ -3,9 +3,9 @@
 // refactor items too. The usage gate may hold the builds; a hold over 3 hours, or 3 hours since the last release, lets a release
 // out with the items done so far (the maintainer, 2026-11-09 19:45 and 20:01).
 use super::World;
-use crate::loops::pass::room_end;
-use crate::reader::lanes;
+use crate::reader::gateheld::GateHeld;
 use jiff::Zoned;
+use serde_json::Value;
 
 const THREE_HOURS: i64 = 3 * 3600;
 
@@ -74,14 +74,10 @@ impl Freeze {
         w.keep_freeze("tests", &[]);
     }
 
-    /// The seconds the usage gate holds the bug runner's builds still, from queue.log's lines: none when it is not paused, 0 when its
-    /// note names no time
-    pub fn gate_wait_in(log: &str, now: &Zoned) -> Option<i64> {
-        let lines: Vec<String> = log.lines().map(String::from).collect();
-        let all = lanes::split(&lines);
-        let (_, bugs) = all.iter().find(|(key, _)| *key == "bugs")?;
-        let paused = lanes::paused(bugs)?;
-        Some(room_end(&paused.until, now).map_or(0, |end| (end.timestamp().as_second() - now.timestamp().as_second()).max(0)))
+    /// The seconds the usage gate holds the builds still, from its own file (state/gate-held.json): none when it holds nothing, 0
+    /// when it names no time
+    pub fn gate_wait_in(held: Option<&Value>, now: &Zoned) -> Option<i64> {
+        GateHeld::wait(held?, now)
     }
 
     /// Whether a bug's needs, all the way down, hold an item of the app lane (the feature runner's) that is not done: `look` gives a

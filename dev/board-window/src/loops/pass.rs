@@ -6,7 +6,7 @@ use crate::control::pause::REACHED;
 use crate::room::plain;
 use crate::session::waits::LOOK;
 use jiff::civil::DateTime;
-use jiff::{SignedDuration, Span, Zoned};
+use jiff::{Span, Timestamp, Zoned};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -90,15 +90,21 @@ pub fn room_end(room: &str, now: &Zoned) -> Option<Zoned> {
 /// 2026-10-20: "room about 11:31" shown at 11:51 while paused: the gate said 11:31, the runner slept to 12:01. The second: when
 /// the wait ends, said as "about 11:32"; "" for the 30 min
 pub fn gate_sleep(room: &str, now: &Zoned) -> (u64, String) {
-    let half = (GATE_WAIT, String::new());
-    let Some(end) = room_end(room, now) else { return half };
-    let seconds = end.timestamp().as_second() - now.timestamp().as_second();
-    if seconds > GATE_WAIT as i64 {
-        return half;
+    let at = now.timestamp().as_second();
+    let end = room_end(room, now).map(|end| end.timestamp().as_second());
+    let look = look_again(end, at);
+    let named = end.is_some_and(|end| end - at <= GATE_WAIT as i64);
+    let ends = Timestamp::from_second(look).map_or(String::new(), |t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string());
+    ((look - at) as u64, if named { ends } else { String::new() })
+}
+
+/// When the gate is asked again, seconds since 1970: at `end` (the room time, when there is one) if it is at most 30 min away,
+/// never under one look from `now`; else 30 min from `now`
+pub fn look_again(end: Option<i64>, now: i64) -> i64 {
+    match end {
+        Some(end) if end - now <= GATE_WAIT as i64 => end.max(now + LOOK as i64),
+        _ => now + GATE_WAIT as i64,
     }
-    let wait = seconds.max(LOOK as i64);
-    let ends = (now.timestamp() + SignedDuration::from_secs(wait)).to_zoned(now.time_zone().clone());
-    (wait as u64, ends.strftime("%H:%M").to_string())
 }
 
 /// The usage gate is closed: said, then until the gate's room time (or 30 min), ended early by its stop or by a change to the

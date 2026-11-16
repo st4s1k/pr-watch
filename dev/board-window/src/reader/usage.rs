@@ -6,6 +6,7 @@
 // (gate-pieces.json) and the week hour by hour (series.rs). What cannot be read is a reason in red where the figure would
 // be, and counted in the header; a number it cannot read is never 0. The chart's own numbers (usage.chart) are made by the window from these (chart.rs).
 use super::gaterule::{Gate, Mode};
+use super::gateheld::{GateHeld, GatePause};
 use super::holds::iso;
 use super::series::{self, WeekSeries};
 use crate::cmds::usage::figures::Figures as Line;
@@ -48,8 +49,8 @@ pub struct Piece {
 pub struct Usage {
     pub line: Result<Line, String>,
     pub gate: Gate,
-    /// A wait of this week holds the builds until the resume line
-    pub held: bool,
+    /// The gate holds the builds now (state/gate-held.json, written by the gate)
+    pub held: Option<GatePause>,
     /// M units in 1 % of the week and of the 5-hour window; none when not calibrated
     pub week_unit: Option<f64>,
     pub window_unit: Option<f64>,
@@ -74,7 +75,7 @@ impl Default for Usage {
         Usage {
             line: Err("not read".into()),
             gate: Gate::default(),
-            held: false,
+            held: None,
             week_unit: None,
             window_unit: None,
             pace_line: None,
@@ -222,7 +223,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
     };
     let gate = gate(kept, gate_file);
     let tz = now.time_zone();
-    let held = kept.json(&tools.join("state/gate-held.json")).and_then(|h| moment(&h["week_reset"])).is_some_and(|reset| reset > now.timestamp().as_second());
+    let held = kept.json(&tools.join("state/gate-held.json")).and_then(|h| GateHeld::pause(&h, now));
     let cal = kept.json(&tools.join("usage/usage-calibration.json")).unwrap_or(Value::Null);
     let pace = pace_line(&cal, now);
     let work = kept.json(&tools.join("usage/usage-workday.json")).unwrap_or(Value::Null);

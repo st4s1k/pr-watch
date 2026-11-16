@@ -76,7 +76,7 @@ mod saved_lanes {
     use super::*;
     use prw_dev::lanehead::LaneHead;
     use prw_dev::reader::building::Building;
-    use prw_dev::reader::lanes::GatePause;
+    use prw_dev::reader::gateheld::GatePause;
     use prw_dev::reader::later::LaterRow;
     use prw_dev::reader::queue::QueueRow;
     use prw_dev::reader::runner::State;

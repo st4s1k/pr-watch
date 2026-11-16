@@ -61,7 +61,7 @@ left today, middle block bars, right block bars and the chart. Build the right o
 - The resume line (the maintainer, 2026-10-14: "the unpause line which will be below the pause line and configurable as
   well", then "5"; `specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
   (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py writes
-  state/gate-held.json while builds wait; the board reads it): the week bounces between the two lines. Under the
+  state/gate-held.json, written by the gate's answer; the board reads it): the week bounces between the two lines. Under the
   gate's line, "┇ [on]    5 % ▲▼  resume gap         resume 60 %", its mark green, its own box: the gap under the
   pause points, up to them, and its own switch (the maintainer: "like 5% instead of 35% ... when I move the pause,
   resume moves with it", "I'd rather make it a toggle instead of setting it to 0"; gate.json `"resume": false`, the

@@ -427,7 +427,8 @@ impl World for Real {
     }
 
     fn gate_wait(&mut self) -> Option<i64> {
-        Freeze::gate_wait_in(&fs::read_to_string(self.state("queue.log")).unwrap_or_default(), &Zoned::now())
+        let held: Option<serde_json::Value> = fs::read_to_string(self.state("gate-held.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
+        Freeze::gate_wait_in(held.as_ref(), &Zoned::now())
     }
 
     fn tag_at(&mut self) -> i64 {

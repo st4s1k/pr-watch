@@ -50,7 +50,7 @@ fn gate_of(u: &Usage, l: &Line, tz: &TimeZone) -> Gate {
         Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily => {
             let allowed = allowed_of(u, tz);
             let stop = if mode == Mode::AutoDaily { crate::gate::keep_line(u) } else { None };
-            let over = u.held || allowed.is_some_and(|a| builds_of(u) > a) || stop.is_some_and(|s| used > s);
+            let over = u.held.is_some() || allowed.is_some_and(|a| builds_of(u) > a) || stop.is_some_and(|s| used > s);
             Gate { on: true, waits: (matches!(mode, Mode::Auto | Mode::AutoDaily) || !l.free) && over }
         }
         Mode::Workdays | Mode::Share => Gate { on: false, waits: crate::gate::keep_line(u).is_some_and(|line| used > line) },

@@ -1,12 +1,14 @@
 // The pause line's gate (calendar mode; twin of usage/watch.ts): whether builds wait now (worked out again from the week's own
-// course at every look; state/gate-held.json only tells the devboard) and what the gate says of the week against the line.
+// course at every look; state/gate-held.json is written by the gate's own answer, gate.rs, `hold` below) and what the gate says of the week against the line.
 use super::falls::Falls;
 use super::lines::Track;
 use super::logs::Row;
 use super::series::Series;
 use super::{World, HOUR, WEEK};
 use crate::curve::{pause_cal, shape_of, Shape};
+use crate::loops::pass::look_again;
 use crate::reader::gaterule::Gate;
+use crate::reader::gateheld::GateHeld;
 use serde_json::json;
 
 /// What the pause line's gate says: the calendar now, in %; the week's last 12 h and where they start; when the line reaches
@@ -58,21 +60,26 @@ impl Pause {
         since
     }
 
-    /// What the devboard reads (state/gate-held.json): while builds wait, when the wait began and its week; removed when they go on
-    pub fn hold(w: &World, week_reset: Option<i64>, since: Option<i64>) {
-        match (since, week_reset) {
-            (Some(since), Some(reset)) => w.put(&w.state("gate-held.json"), &json!({"since": World::iso(since), "week_reset": World::iso(reset)})),
-            _ => {
-                let _ = std::fs::remove_file(w.state("gate-held.json"));
-            }
-        }
+    /// What every card of the devboard reads (state/gate-held.json), written only by the gate's own answer (gate.rs): while builds
+    /// wait, since when (kept while the same week holds), the week's reset, when room comes ("" when the gate names no time) and
+    /// when the gate looks again; removed when they go on. `held`: the week's reset and the room time, in ms
+    pub fn hold(w: &World, held: Option<(i64, Option<i64>)>, now: i64) {
+        let file = w.state("gate-held.json");
+        let Some((reset, back)) = held else {
+            let _ = std::fs::remove_file(file);
+            return;
+        };
+        let before = w.json(&file).and_then(|v| serde_json::from_value::<GateHeld>(v).ok());
+        let since = before.filter(|b| b.week_reset == World::iso(reset)).map_or_else(|| World::iso(now), |b| b.since);
+        let (secs, at) = (now / 1000, back.map(|b| b / 1000 / 60 * 60 + 60)); // a minute after the room's minute
+        let look = look_again(at, secs) * 1000;
+        w.put(&file, &json!({"since": since, "week_reset": World::iso(reset), "goes_on": back.map_or(String::new(), World::iso), "next_look": World::iso(look)}));
     }
 
-    /// The gate's look at the week for the pause line (calendar mode): whether builds wait (told to the devboard), the line a
-    /// build must fit under now, in points above the pace line, and how far that line is dropped for the resume line
+    /// The gate's look at the week for the pause line (calendar mode): the line a build must fit under now, in points above the
+    /// pace line, and how far that line is dropped for the resume line
     pub fn watch(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64, points: f64) -> (f64, f64) {
         let since = Pause::waited(w, g, rows, used, week_reset, now, points);
-        Pause::hold(w, Some(week_reset), since);
         (points, if since.is_some() { points - Pause::resume_points(g, points) } else { 0.0 })
     }
 

@@ -95,7 +95,7 @@ impl GateRun {
 
     /// The wait's words in budget, rate, auto and auto (daily) mode: the builds' own use plus what they need over their line, or the
     /// week plus them over its top (100 %, auto (daily): less the share kept). `over`: the override file's place, for the modes it lifts
-    fn builds_words(w: &World, g: &Gate, rows: &[Row], (used, reset): (f64, i64), now: i64, need: (f64, f64), over: Option<&Path>) -> Option<String> {
+    fn builds_words(w: &World, g: &Gate, rows: &[Row], (used, reset): (f64, i64), now: i64, need: (f64, f64), over: Option<&Path>) -> Option<(String, Option<i64>)> {
         let (cost, running) = need;
         let mode = g.mode;
         let Builds { own, track, work, .. } = Builds::watch(w, g, rows, used, reset, now);
@@ -121,11 +121,11 @@ impl GateRun {
             _ => format!("the builds used {} % of the week, their budget line is at {:.0} % ({} % at the reset).", GateRun::num(Pace::r1(own)), bg.line, GateRun::num(g.budget)),
         };
         let tail = if mode.is_auto() { room } else { over.map_or(String::new(), |o| GateRun::ends(w, bg.back, bg.opens, now, o)) };
-        Some(format!("{WAITS}{why}{needs}{tail}"))
+        Some((format!("{WAITS}{why}{needs}{tail}"), bg.back))
     }
 
     /// The wait's words in calendar mode: the week over the pace line plus its points, or none when there is room
-    fn calendar_words(w: &World, g: &Gate, rows: &[Row], (used, reset): (f64, i64), now: i64, points: f64, need: (f64, f64), over: &Path) -> Option<String> {
+    fn calendar_words(w: &World, g: &Gate, rows: &[Row], (used, reset): (f64, i64), now: i64, points: f64, need: (f64, f64), over: &Path) -> Option<(String, Option<i64>)> {
         let (_, drop) = Pause::watch(w, g, rows, used, reset, now, points); // the resume line while builds wait
         let (cost, running) = if g.resume { (0.0, 0.0) } else { need }; // the resume line on: the two lines alone, no cost counted
         let gt = Pause::of(g, used, reset, now, points, drop, cost + running);
@@ -134,24 +134,36 @@ impl GateRun {
         }
         let slack = (if points != 0.0 { format!(", {points:.0} % allowed") } else { String::new() })
             + &(if drop != 0.0 { format!(", {:.0} % to go on after a pause", points - drop) } else { String::new() });
-        Some(format!(
+        let words = format!(
             "{WAITS}{used:.1} % of the week is used, the calendar is at {:.1} % ({}{slack}).{}{}",
             gt.calendar, Pace::side(used, gt.calendar), GateRun::needs(cost, running), GateRun::ends(w, gt.back, gt.opens, now, over)
-        ))
+        );
+        Some((words, gt.back))
     }
 
-    /// What `usage --gate` says before a build: the wait's words, or none when there is room. `rest`: the words after `--gate`
+    /// What `usage --gate` says before a build: the wait's words, or none when there is room. `rest`: the words after `--gate`. The
+    /// answer is also the one thing that writes state/gate-held.json (pause.rs): the file says what the gate just said
     pub fn words(w: &World, rest: &[String], now: i64) -> Option<String> {
+        let answer = GateRun::answer(w, rest, now, false);
+        let (_, cost, running) = GateRun::args(rest);
+        let held = if cost + running > 0.0 { GateRun::answer(w, rest, now, true) } else { answer.clone() }; // the file says the week against the line, never one ask's cost
+        Pause::hold(w, held.as_ref().map(|(_, back, reset)| (*reset, *back)), now);
+        answer.map(|(words, ..)| words)
+    }
+
+    /// The wait's words, when it ends (the gate's room time) and its week's reset; none when there is room. `bare`: with no
+    /// cost and nothing running counted (the week against the line alone)
+    fn answer(w: &World, rest: &[String], now: i64, bare: bool) -> Option<(String, Option<i64>, i64)> {
         let file = w.json(&w.state("gate.json"));
         let g = Gate::read(file.as_ref());
         let (given, cost, running) = GateRun::args(rest);
+        let (cost, running) = if bare { (0.0, 0.0) } else { (cost, running) };
         let none = file.as_ref().is_none_or(|v| v.as_object().is_none_or(|o| o.is_empty()));
         let points = if none { given.unwrap_or(g.points) } else { g.points }; // the devboard's Gate box sets them; POINTS only without gate.json
         let over = w.state("gate-override");
         let (mode, need) = (g.mode, (cost, running));
         if mode == Mode::Whole {
-            Pause::hold(w, None, None); // builds never wait
-            return None;
+            return None; // builds never wait
         }
         let free = mode == Mode::Workdays || mode == Mode::Share || mode.is_auto();
         if !free && std::fs::read_to_string(&over).is_ok_and(|t| t.trim() == w.said(now, "%Y-%m-%d")) {
@@ -160,18 +172,18 @@ impl GateRun {
         let rows = Logs::new(w).since(now - WEEK); // read once: the week's figure and its course
         let week = Reading::week_now(w, now, &rows);
         if mode == Mode::Workdays || mode == Mode::Share {
-            Pause::hold(w, None, None);
             let (used, reset) = week?; // no override and no last-12-h exemption
             let work = (mode == Mode::Workdays).then(|| Workday::now(w, now));
             let keep = Workday::kept(&g, mode, now, reset, work, &w.tz);
             return (used + cost + running > 100.0 - keep)
-                .then(|| format!("{WAITS}{} % of the week is used; {} % is kept for your own work.{}", GateRun::num(Pace::r1(used)), GateRun::num(keep), GateRun::needs(cost, running)));
+                .then(|| (format!("{WAITS}{} % of the week is used; {} % is kept for your own work.{}", GateRun::num(Pace::r1(used)), GateRun::num(keep), GateRun::needs(cost, running)), None, reset));
         }
         let week = week?; // no calibration: no gate (said elsewhere)
-        match mode {
+        let said = match mode {
             Mode::Auto | Mode::AutoDaily => GateRun::builds_words(w, &g, &rows, week, now, need, None),
             Mode::Budget | Mode::Rate => GateRun::builds_words(w, &g, &rows, week, now, need, Some(&over)),
             _ => GateRun::calendar_words(w, &g, &rows, week, now, points, need, &over),
-        }
+        };
+        said.map(|(words, back)| (words, back, week.1))
     }
 }

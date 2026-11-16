@@ -79,7 +79,7 @@ pub fn tone(u: &Usage) -> Tone {
 /// its hover text saying when they go on (the maintainer, 2026-10-30)
 fn week_pills(u: &Usage, goes_on: &str) -> Vec<(String, Tone, String)> {
     let mut all = vec![(u.line().map_or(String::new(), |l| l.pace.clone()), tone(u), String::new())];
-    if u.held {
+    if u.held.is_some() {
         let hover = if goes_on.is_empty() {
             format!("Builds go on when the week is {:.0} points ahead of the calendar or less", resume_of(u))
         } else {

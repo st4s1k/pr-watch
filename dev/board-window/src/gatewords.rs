@@ -151,7 +151,7 @@ impl GateWords {
                     Some(a) => format!("Builds' line {} now; no limit from {}.", Self::pct(a), Self::free_words(u)),
                     None => format!("No limit from {}.", Self::free_words(u)),
                 }));
-                let over = u.held || allowed.zip(builds_of(u)).is_some_and(|(a, own)| own > a);
+                let over = u.held.is_some() || allowed.zip(builds_of(u)).is_some_and(|(a, own)| own > a);
                 line.extend(wait(over));
             }
             Mode::AutoDaily => line.push(plain(Self::daily(u, tz))),

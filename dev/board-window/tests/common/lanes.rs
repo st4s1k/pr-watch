@@ -27,6 +27,8 @@ pub struct Lanes {
     pub panes: Vec<(String, String)>,
     pub sessions: Sessions,
     pub held: Holds,
+    /// The usage gate's hold now (the gate's own file), none by default
+    pub gate: Option<prw_dev::reader::gateheld::GatePause>,
     pub built: Vec<Built>,
     pub watchdog: Result<bool, String>,
     pub now: Timestamp,
@@ -49,6 +51,7 @@ impl Lanes {
             panes: panes.iter().map(|(s, p)| (s.to_string(), p.to_string())).collect(),
             sessions: Sessions::default(),
             held: Holds::default(),
+            gate: None,
             built: vec![],
             watchdog: Ok(true),
             now: at("2026-10-30 10:30"),
@@ -65,7 +68,7 @@ impl Lanes {
     /// The five runners as read from the log
     pub fn runners(&self, said: &[&str]) -> Vec<(&'static str, Result<Runner, Error>)> {
         let lines = self.log(said);
-        let with = runner::Inputs { table: &Ok(self.table.clone()), panes: &self.panes, sessions: &self.sessions, held: &self.held, whole: false, now: self.now };
+        let with = runner::Inputs { table: &Ok(self.table.clone()), panes: &self.panes, sessions: &self.sessions, held: &self.held, gate: self.gate.clone(), agy: &[], now: self.now };
         runner::read(&mut Kept::default(), self.t.path(), &lanes::split(&lines), &with)
     }
 

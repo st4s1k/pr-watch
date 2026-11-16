@@ -5,7 +5,7 @@ use crate::reader::done::LaneDone;
 use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
 use crate::reader::holds::Holds;
-use crate::reader::lanes::GatePause;
+use crate::reader::gateheld::GatePause;
 use crate::reader::originlock::BuildLock;
 use crate::reader::items::Listed;
 use crate::reader::jobrows::{self, Job};

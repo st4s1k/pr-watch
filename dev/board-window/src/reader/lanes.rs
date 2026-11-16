@@ -6,7 +6,7 @@ use super::jobs::job_lines;
 use crate::control::builder::{LaneBuilder, BUILD_LANES};
 use super::Kept;
 use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -22,13 +22,9 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a fixed pattern")
 }
 
-pub(crate) static GATE_NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"^Build (paused|waits for room):"));
 static STOP: LazyLock<Regex> = LazyLock::new(|| re(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on"));
 static STOP_WORDS: LazyLock<Regex> = LazyLock::new(|| re(r" stopping|no progress on|the queue is empty|stopped \(STOP"));
 static NO_RESULT: LazyLock<Regex> = LazyLock::new(|| re(r"session: no result line \(see (\S+)\)"));
-static PAUSE_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17} *(started|resume pressed|goes on|gate open|gate changed|waits: \d+ bugs)"));
-static ROOM: LazyLock<Regex> = LazyLock::new(|| re(r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)"));
-static LOOK: LazyLock<Regex> = LazyLock::new(|| re(r"looking again about (\d\d:\d\d)"));
 static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
 static WAITS: LazyLock<Regex> = LazyLock::new(|| re(r"^ {2}waits for (.+?), then (.+)$"));
 
@@ -56,15 +52,6 @@ pub(crate) fn stamp_at(line: &str) -> Option<Timestamp> {
     Some(at.to_zoned(TimeZone::system()).ok()?.timestamp())
 }
 
-/// The usage gate's note before a runner's pause line has no stamp: it belongs to the lane of the line after it, which
-/// this gives (none for any other line). Each runner writes its own at each look, one after the other
-fn note_of(log: &[String], i: usize) -> Option<&String> {
-    if !GATE_NOTE.is_match(&log[i]) {
-        return None;
-    }
-    log.get(i + 1).filter(|next| stamped(next))
-}
-
 /// What a "start: " line builds
 pub fn start_item(line: &str) -> String {
     let item = line.split_once("start: ").map_or("", |(_, rest)| rest);
@@ -84,14 +71,12 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let job = job_lines(log);
     let (mut items, mut bugs) = (vec![], vec![]);
     for (i, l) in log.iter().enumerate() {
-        let note = note_of(log, i);
-        let line = note.unwrap_or(l);
-        let words = text(line);
+        let words = text(l);
         if job.contains(&i) || numbered(words) || [ERRORS, TOOLS, TESTFIX, REFACTOR].iter().any(|tag| words.starts_with(tag)) {
             continue;
         }
-        if words.starts_with(BUGS) && stamped(line) {
-            bugs.push(if note.is_some() { l.clone() } else { format!("{}{}", &line[..17], &words[BUGS.len()..]) });
+        if words.starts_with(BUGS) && stamped(l) {
+            bugs.push(format!("{}{}", &l[..17], &words[BUGS.len()..]));
         } else {
             items.push(l.clone());
         }
@@ -130,55 +115,10 @@ fn builders_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     seen.into_iter().map(|(state, n)| (LaneBuilder::kept(LaneBuilder::marks("", &state, n)), tagged(log, &LaneBuilder::tag(&state, n)))).collect()
 }
 
-/// The lines of the runner whose queue.log lines start `tag`, the tag taken off; its gate notes kept as they are
+/// The lines of the runner whose queue.log lines start `tag`, the tag taken off
 pub(crate) fn tagged(log: &[String], tag: &str) -> Vec<String> {
-    let mine = |(i, l): (usize, &String)| {
-        if let Some(note) = note_of(log, i) {
-            return text(note).starts_with(tag).then(|| l.clone());
-        }
-        (text(l).starts_with(tag) && stamped(l)).then(|| format!("{}{}", &l[..17], &text(l)[tag.len()..]))
-    };
-    log.iter().enumerate().filter_map(mine).collect()
-}
-
-/// The usage gate's pause: when the room comes ("" when its note names no time) and when the runner looks next
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-pub struct GatePause {
-    pub until: String,
-    pub next_look: String,
-}
-
-/// The time a gate note names ("11:31", "Thu 14:20"), "" when it names none
-pub(crate) fn room_at(note: &str) -> String {
-    ROOM.captures(note).map_or(String::new(), |c| c[1].to_string())
-}
-
-/// When the runner looks next: its own "looking again about 11:32", else its stamp and 30 min
-fn look_at(line: &str) -> String {
-    if let Some(c) = LOOK.captures(line) {
-        return c[1].to_string();
-    }
-    let Some(at) = stamp_at(line) else { return String::new() };
-    (at + SignedDuration::from_mins(30)).to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
-}
-
-/// The usage gate's pause, from a runner's own lines: its newest gate line says "paused by the usage gate", or that a VIP
-/// builds "past the shut usage gate" (said after the wait ended on "gate changed: going on", which says nothing of the gate),
-/// and no "started:", resume, "goes on", "gate open" or Bugs wait came after it (other lines may: a release, a groom). A
-/// "start: " does not end it: only a VIP item builds past the shut gate, so the gate is shut until one of those lines says
-/// it is not
-pub fn paused(lines: &[String]) -> Option<GatePause> {
-    let shut_line = |l: &String| l.contains("paused by the usage gate") || l.contains("past the shut usage gate");
-    let edge = lines.iter().rposition(|l| shut_line(l) || PAUSE_EDGE.is_match(l))?;
-    let last = &lines[edge];
-    if !shut_line(last) {
-        return None;
-    }
-    // The pause is the one its own line began ("paused by the usage gate"; a VIP line, said after "gate changed", goes on with it)
-    let own = lines[..=edge].iter().rposition(|l| l.contains("paused by the usage gate")).unwrap_or(edge);
-    let began = lines[..own].iter().rposition(|l| PAUSE_EDGE.is_match(l)).map_or(0, |i| i + 1); // a note before it belongs to an earlier pause
-    let note = lines[began..own].iter().rev().find(|l| GATE_NOTE.is_match(l));
-    Some(GatePause { until: room_at(note.map_or("", String::as_str)), next_look: look_at(&lines[own]) }) // its own look time, else a VIP line's stamp
+    let mine = |l: &String| (text(l).starts_with(tag) && stamped(l)).then(|| format!("{}{}", &l[..17], &text(l)[tag.len()..]));
+    log.iter().filter_map(mine).collect()
 }
 
 /// Why a runner stopped, the item it was on, what its last session said and when

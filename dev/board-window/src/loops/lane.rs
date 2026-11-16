@@ -13,7 +13,6 @@ use crate::control::originlock::Origin;
 use crate::queue::vip::Vip;
 use crate::reader::doctors::LANES;
 use crate::reader::items::{self, Item};
-use crate::reader::lanes::{room_at, GATE_NOTE};
 use crate::reader::queue::{known, text_in, At};
 use crate::reader::order::Order;
 use crate::reader::parts::Parts;
@@ -24,7 +23,9 @@ use crate::ship::lane::Lane;
 use crate::ship::world::Real as Ship;
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
+use regex::Regex;
 use std::fs;
+use std::sync::LazyLock;
 use std::path::Path;
 
 /// A pass's real world: a session's world for the waits (its ship world has the lane), and queue.log's size before the gate's
@@ -112,10 +113,12 @@ pub fn new_items(ship: &Ship) -> Vec<String> {
 /// The room time in the gate's note that came after `asked` bytes of queue.log (`log`), as the board reads it; "" when it left
 /// none. A log moved at midnight starts over
 pub fn room_after(log: &[u8], asked: u64) -> String {
+    static GATE_NOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Build waits for room:").expect("a fixed pattern"));
+    static ROOM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)").expect("a fixed pattern"));
     let from = usize::try_from(asked).ok().filter(|from| *from <= log.len()).unwrap_or(0);
     let text = String::from_utf8_lossy(&log[from..]);
     let note = text.lines().rev().find(|line| GATE_NOTE.is_match(line));
-    room_at(note.unwrap_or(""))
+    note.and_then(|note| ROOM.captures(note)).map_or(String::new(), |c| c[1].to_string())
 }
 
 /// The lane's "pause here" title from its own marks file only (state/lane-<lane>.json, kind pause-here); "" when none
@@ -292,8 +295,8 @@ mod tests {
 
     #[test]
     fn the_room_time_is_the_last_gate_note_after_the_ask() {
-        let before = "Build paused: 80% of the week used. Room about 09:00\n";
-        let log = format!("{before}2026-11-11 11:10 [tools] started\nBuild waits for room: Room about Thu 14:20\nBuild paused: the week is 91% used. Room about 11:31\n");
+        let before = "Build waits for room: 80% of the week used. Room about 09:00\n";
+        let log = format!("{before}2026-11-11 11:10 [tools] started\nBuild waits for room: Room about Thu 14:20\nBuild waits for room: the week is 91% used. Room about 11:31\n");
         assert_eq!(room_after(log.as_bytes(), before.len() as u64), "11:31");
         assert_eq!(room_after(before.as_bytes(), before.len() as u64), ""); // the ask left no note
         assert_eq!(room_after(before.as_bytes(), 9000), "09:00"); // a log moved at midnight starts over

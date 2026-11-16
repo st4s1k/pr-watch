@@ -7,7 +7,8 @@ use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::building::{self, Building};
 use super::holds::Holds;
-use super::lanes::{self, GatePause, Stopped};
+use super::gateheld::GatePause;
+use super::lanes::{self, Stopped};
 use super::flight::By;
 use super::procs::{self, Proc};
 use super::runners::{planned, releasing};
@@ -145,13 +146,12 @@ fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
 }
 
 /// A runner's whole read, or why a part of it failed
-fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> Result<Runner, Error> {
+fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], gate: Option<&GatePause>, gated: bool) -> Result<Runner, Error> {
     let row = &w.rows[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
     let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(row.stop)); // a builder shares its lane's stop
     let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2); // a builder keeps its restart though builder 1 cleared the shared stop
     let last = lines.last().map_or("", String::as_str);
-    let paused = lanes::paused(lines).filter(|_| !(whole && i == 0));
     let stopped = match (alive || restarting, tools) {
         (true, _) => None,
         (false, true) => tools_stop(kept, lines),
@@ -160,6 +160,9 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> R
     let building = building::of(lane, &w.sessions.runner, lines, w.table, w.now).or_else(|| if alive && !tools { building::started(lines, w.now) } else { None });
     let ship = if tools { None } else { ship_of(w, i, lines)? };
     let building_now = if tools { tools_builds(kept, w.state) } else { building.is_some() };
+    let lane_id = match row.stop { "queue" => "app", "testfix" => "tests", other => other };
+    let asleep = gated && w.held.gate_wait.iter().any(|id| id == lane_id);
+    let paused = if asleep { Some(gate.cloned().unwrap_or_default()) } else { gate.cloned().filter(|_| gated && building_now) }; // asleep in the gate's wait, or building past the shut gate (a VIP item)
     let shipping_now = ship.as_ref().is_some_and(Ship::shipping);
     let idle = match row.idle {
         None => true,
@@ -204,8 +207,10 @@ pub struct Inputs<'a> {
     pub panes: &'a [(String, String)],
     pub sessions: &'a Sessions,
     pub held: &'a Holds,
-    /// The usage gate says the whole week, which holds nothing back from the feature runner
-    pub whole: bool,
+    /// The usage gate's hold now (usage.held): none when it holds nothing
+    pub gate: Option<GatePause>,
+    /// The runners whose lane is on Antigravity, by the keys of this read ("queue" the feature runner): the gate does not hold them
+    pub agy: &'a [String],
     pub now: Timestamp,
 }
 
@@ -236,7 +241,7 @@ pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<Stri
         .enumerate()
         .map(|(i, row)| {
             let own = lines.iter().find(|(key, _)| *key == row.key).map_or(&[][..], |(_, l)| l.as_slice());
-            (row.key, one(kept, &w, i, own, with.whole))
+            (row.key, one(kept, &w, i, own, with.gate.as_ref(), !with.agy.iter().any(|k| *k == row.stop)))
         })
         .collect()
 }

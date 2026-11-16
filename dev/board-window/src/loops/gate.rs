@@ -195,7 +195,7 @@ mod tests {
         fs::create_dir_all(tools.join("state")).unwrap();
         let before = "2026-11-12 02:10 [bugs] started\n";
         fs::write(tools.join("state/queue.log"), before).unwrap();
-        let why = "Build paused: the week is 91% used. Room about 11:31";
+        let why = "Build waits for room: the week is 91% used. Room about 11:31";
         log_wait(&tools, why);
         let log = fs::read(tools.join("state/queue.log")).unwrap();
         assert_eq!(String::from_utf8_lossy(&log), format!("{before}{why}\n"));

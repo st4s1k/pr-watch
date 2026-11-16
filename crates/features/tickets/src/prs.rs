@@ -109,7 +109,9 @@ impl Pr {
     }
 
     /// A claim took this PR's ticket: a card in Fixing moves to Your call, naming `why`, and its fix session ends. A
-    /// card whose fix session is gone would stay in Fixing with no owner.
+    /// card whose fix session is gone would stay in Fixing with no owner. This move reads nothing before Your call
+    /// (`prw_push::yourcall`): a claim is the owner's own press, and the fix session ends here, so a read would only
+    /// find it alive and keep the card in Fixing.
     pub(crate) fn leave_fixing(&self, ctx: &mut Ctx, why: &str) {
         let named = self.key();
         let Ok(Some(card)) = PullRequest::read(ctx, &named) else {

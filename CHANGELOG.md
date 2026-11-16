@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The app reads a PR again before it puts it in Your call
+
+- **Changed** Before PR Watch itself puts a PR in Your call, it reads the PR's sessions, its folder and GitHub once more. When another state is true, the PR goes there. Else Your call says what the read found.
+- **Changed** This holds when a fix session did not start 3 times, or two ended with work waiting. It holds for a checkout refused over unsaved files and for a refused push. Your own press and a session's own report read nothing.
+
 ### A ticket's step, a finding and a paused review past their time limit are read again
 
 - **Changed** A ticket's step past its time limit is read again once a stay, from its sessions and Jira. A step that no plan or build session was ever on goes to Stopped, and you get the reminder.

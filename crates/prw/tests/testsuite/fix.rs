@@ -1508,6 +1508,24 @@ pub(crate) mod fix_start_fails {
     }
 
     #[test]
+    fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
+        let (w, _, _) = dirty();
+        for _ in 0..3 {
+            check(&w);
+        }
+        let pr = kept(&w.s, FIXING);
+        assert_eq!(pr["state"], "your_call");
+        let why = pr["why"].as_str().unwrap();
+        assert!(
+            why.starts_with("The fix session did not start 3 times")
+                && why.contains("; the read found: ")
+                && why.contains("1 unsaved file")
+                && why.contains("its folder is at"),
+            "{why}"
+        );
+    }
+
+    #[test]
     fn a_start_that_works_in_between_clears_the_count() {
         let (w, _, folder) = dirty();
         check(&w);

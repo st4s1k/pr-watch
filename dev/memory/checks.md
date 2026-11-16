@@ -100,3 +100,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Before offering a new thing, grep DECISIONS.md and the queue branch for it. | dev/memory/queuing.md | I offered a Gallery link in the menu. prw gallery and the devboard's button were decided and queued on 2026-11-15, 2026-11-16 11:35. |
 | Before saying how to reach a page, read its guard in the code. | dev/memory/checks.md | I said the cookie opens /gallery; the maintainer got forbidden. |
 | Before offering a new thing, grep DECISIONS.md and the queue branch for it. | dev/memory/queuing.md | I offered a Gallery link already decided and queued on 2026-11-15. |
+| Wait for the topic's dig before queuing its item. | dev/memory/queuing.md | Queued the first item before the topic's dig came back. The dig found the missing retry part, so the item was removed and added again. |

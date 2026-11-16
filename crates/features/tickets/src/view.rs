@@ -142,6 +142,12 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let ended = Ended {
         state_dir: kept.state_dir,
     };
+    let card = Card {
+        state_dir: kept.state_dir,
+        family: &kept.family,
+        prs: kept.prs,
+    }
+    .of(kept.conn);
     let now = if theirs {
         let whose = row["assignee"]
             .as_str()
@@ -150,6 +156,8 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
             .unwrap_or(NOBODY);
         json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
     } else if let Some(line) = ended.line(kept.conn, key) {
+        line
+    } else if let Some(line) = Card::asking(&card, key) {
         line
     } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
         Stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
@@ -178,7 +186,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), (kept.prs, kept.head, kept.nested && row["subtask"] == true)), "card": Card { state_dir: kept.state_dir, family: &kept.family, prs: kept.prs }.of(kept.conn), "menu": MySession { state_dir: kept.state_dir }.menu(kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
+        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), (kept.prs, kept.head, kept.nested && row["subtask"] == true)), "card": card, "menu": MySession { state_dir: kept.state_dir }.menu(kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
     });
     if let Some(stage) = kept.family.stage(kept.conn, stage_line, kept.stand.clone()) {
         drawn["stage"] = stage;

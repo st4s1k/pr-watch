@@ -211,7 +211,7 @@ impl EndPass {
             pass.receipt(ctx, PassEvent::Done, ending.version, "no claim")?;
             return Ok(());
         };
-        match Self::post_all(ctx, state_dir, repo, pr, (&claim, &ask), &mut ending) {
+        match Self::post_all(ctx, state_dir, repo, pr, &claim, &ask, &mut ending) {
             Ok(()) => {
                 pass.keep_run(ctx, &claim, ask.no_mark);
                 if ask.no_mark {
@@ -255,7 +255,8 @@ impl EndPass {
         state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
-        (claim, ask): (&Claim, &EndAsk),
+        claim: &Claim,
+        ask: &EndAsk,
         ending: &mut Ending,
     ) -> Result<(), Error> {
         let key = pr.to_string();

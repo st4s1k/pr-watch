@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A running ticket's question is answered on its My PRs card
+
+- **Changed** A running ticket's question now shows on its My PRs card, in a **Question** part with an answer box and
+  **Send**. Before, only Claude Code's own window showed it.
+- **Changed** While its session asks you, the ticket's My tickets row says *"You: answer its question …"*, and
+  **My PRs** opens the card.
+
 ### The Fix step tells the truth about idle sessions and teammate comments
 - **Fixed** A fix session that acked its items and then did nothing for 10 minutes read "on it". The Fix step now reads
   "idle N min", unless the session said it waits for a run (`prw now --waits`).

@@ -142,6 +142,102 @@ mod confirm_dangerous {
         assert_eq!(got["afterYes"], json!(["stop"]), "{got}");
     }
 
+    /// Send on a running ticket's My PRs card (`ui/groupcard/groupcard.js`, the box of `ui/ticketcard/ticketcard.js`,
+    /// the part of `ui/minecard/minecard.js`, the answer `ui/tickettab/tickettab.js` posts): the box goes at once and
+    /// "Your answer: … · sending…" takes its place; a refusal brings the box back with your words and its reason.
+    #[test]
+    fn send_on_a_my_prs_ticket_card_sends_and_the_box_goes() {
+        let (_s, server) = started();
+        let later =
+            common::browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
+        let script = format!(
+            r#"const LATER = {later}, real = window.fetch.bind(window);
+  window.fetch = async (url, options = {{}}) => String(url).split('?')[0].endsWith('/api/later') ? Response.json(LATER) : real(url, options);
+  await later('mytickets');
+  const el = document.createElement('div'); document.body.append(el);
+  const tickets = {{'API-9': {{key: 'API-9', story: 'API-9', title: 'Retention', url: '#', running: true, listed: true,
+    card: {{say: 'answer its question.', owner: 'You:', tone: 'you', repo: {{name: 'payments'}}, prs: {{full: false}}, steps: [],
+      criteria: [], empty: '', dialog: null, term: true, stop: true,
+      questions: [{{key: 'API-9', text: 'Keep 90 days?', answer: null, version: '3'}}]}}}}}};
+  el.innerHTML = ticketGroups.html([], tickets, () => '', true);
+  const calls = []; let finish;
+  groupCard.mount(el, tickets, {{onAct: (key, act, more) => {{ calls.push([key, act, more.text]); return new Promise(done => finish = done); }}}});
+  await sleep(100);
+  const out = {{}};
+  el.querySelector('textarea').value = 'Both';
+  [...el.querySelectorAll('button')].find(b => b.textContent === 'Send').click(); await sleep(100);
+  out.calls = calls.slice(); out.boxes = el.querySelectorAll('textarea').length; out.said = el.querySelector('.tsaid').textContent;
+  finish({{ok: false, message: 'Its session did not get your answer'}}); await sleep(100);
+  out.back = el.querySelector('textarea').value; out.why = el.querySelector('.abwhy').textContent;
+  [...el.querySelectorAll('button')].find(b => b.textContent === 'Send').click(); await sleep(100);
+  finish({{ok: true}}); await sleep(100);
+  out.sentBoxes = el.querySelectorAll('textarea').length; out.sentSaid = el.querySelector('.tsaid').textContent;
+  return out;"#
+        );
+        let Some(got) = browser::run(&server, "/", &script) else {
+            return;
+        };
+        assert_eq!(got["calls"], json!([["API-9", "answer", "Both"]]), "{got}");
+        assert_eq!(got["boxes"], 0, "the box goes at once: {got}");
+        assert_eq!(got["said"], "Your answer: Both · sending…", "{got}");
+        assert_eq!(got["back"], "Both", "your words come back: {got}");
+        assert_eq!(got["why"], "Its session did not get your answer", "{got}");
+        assert_eq!(
+            got["sentBoxes"], 0,
+            "after an answer that went, no box: {got}"
+        );
+        assert_eq!(got["sentSaid"], "Your answer: Both", "{got}");
+    }
+
+    /// `ui/answerbox/answerbook.js`: one press waits at a time, a second is refused at once; a sent answer is shown
+    /// only while its card still asks the same question. `ui/ticketgroups/ticketgroups.js`: its gallery state "a ticket
+    /// card that asks you" draws the question's box with Send.
+    #[test]
+    fn the_answer_book_keeps_one_press_and_the_gallery_card_draws_its_box() {
+        let (_s, server) = started();
+        let later =
+            common::browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
+        let script = format!(
+            r#"const LATER = {later}, real = window.fetch.bind(window);
+  window.fetch = async (url, options = {{}}) => String(url).split('?')[0].endsWith('/api/later') ? Response.json(LATER) : real(url, options);
+  await later('mytickets');
+  const out = {{}};
+  let finish; const act = () => new Promise(done => finish = done);
+  const first = answerBook.press('API-9', 'answer', act, {{text: 'x'}})();
+  out.busy = answerBook.busy();
+  out.second = await answerBook.press('API-8', 'answer', act, {{}})();
+  finish({{ok: false, message: 'refused'}}); await first;
+  out.why = answerBook.why('API-9'); out.after = answerBook.busy();
+  const q = {{key: 'API-5', text: 'Keep 90 days?'}};
+  const go = answerBook.sendAnswer(() => Promise.resolve({{ok: true}}))(q, 'Both'); await go;
+  out.same = (answerBook.sentFor(q) || {{}}).text; out.changed = answerBook.sentFor({{key: 'API-5', text: 'Another?'}});
+  const el = document.createElement('div'); document.body.append(el);
+  const state = parts.ticketgroups.states['a ticket card that asks you'];
+  parts.ticketgroups.draw(el, state); await sleep(100);
+  out.box = el.querySelectorAll('textarea').length;
+  out.send = [...el.querySelectorAll('button')].some(b => b.textContent === 'Send');
+  return out;"#
+        );
+        let Some(got) = browser::run(&server, "/", &script) else {
+            return;
+        };
+        assert_eq!(got["busy"], "API-9", "{got}");
+        assert_eq!(got["second"]["ok"], false, "{got}");
+        assert_eq!(
+            got["second"]["message"], "Another press is on its way",
+            "{got}"
+        );
+        assert_eq!(got["why"], "refused", "{got}");
+        assert_eq!(got["after"], "", "{got}");
+        assert_eq!(got["same"], "Both", "{got}");
+        assert!(
+            got["changed"].is_null(),
+            "a new question has no sent answer: {got}"
+        );
+        assert_eq!(got["box"], 1, "{got}");
+        assert_eq!(got["send"], true, "{got}");
+    }
+
     #[test]
     fn auto_merge_and_auto_rebase_ask_when_turned_on_and_never_when_turned_off() {
         let (_s, server) = started();

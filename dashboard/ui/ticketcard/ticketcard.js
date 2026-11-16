@@ -19,6 +19,7 @@
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Steps, Repo and Acceptance draw only what the card gives (prw's card holds the Repo, the questions with the drafts they
 // name, the dialog and the switch).
+// Questions, the body of the Question part, is also drawn on a running ticket's My PRs card (ui/groupcard/).
 // Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const ticketCard = (() => {
   const {html, render} = htmPreact;
@@ -36,11 +37,17 @@ const ticketCard = (() => {
   const round = (q, busy, why, onMark) => html`<${answerRound.AnswerRound} q=${q} busy=${busy} why=${why(q)}
     onMark=${marks => onMark(q, marks)}/>`;
   const single = (q, sent, busy, onAnswer) => html`<p class="tq">${q.text}</p>${draftFold.folds(q.drafts)}${q.answer ? said(q.answer)
-    : sent && !sent.why ? said(`Your answer: ${sent.text} · sending…`)
+    : sent && !sent.why ? said(`Your answer: ${sent.text}${sent.done ? "" : " · sending…"}`)
     : html`<${answerBox.AnswerBox} key=${q.key + ":" + q.text} text=${sent ? sent.text : q.unsent || ""} why=${sent ? sent.why : ""}
       busy=${busy} onSend=${text => onAnswer(q, text)}/>`}`;
   const question = (q, keyed, sent, busy, onAnswer, onMark, why) => html`<div class="tqone" data-q=${q.key}>${keyed &&
     html`<div class="tdim">${q.key}</div>`}${q.reply && said(q.reply)}${q.round ? round(q, busy, why, onMark) : single(q, sent, busy, onAnswer)}</div>`;
+  // the Question part's body: every question of qs, under its key when it is not own's (the ticket the card is for) or
+  // one of several; the card on My PRs draws it too (ui/groupcard/)
+  function Questions({qs, own, sent, busy, onAnswer, onMark, why}) {
+    const keyed = qs.length > 1 || qs.some(q => q.key !== own);
+    return html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer, onMark, why))}</div>`;
+  }
   // In its window: the dialog's question ("1 of 2" of several), each choice a button; one of several choices is
   // answered in the window
   const dialog = (d, busy, onChoose) => html`<div><p class="tq">${d.text}${d.of > 1 && html` <span class="tdim">· ${
@@ -73,12 +80,12 @@ const ticketCard = (() => {
     const got = jiraComments.useComments(r.key, stamp, readComments);   // the story's and its subtasks': one read
     const shown = !r.onPrs, stop = shown && slot(c, r, busy, onAct, onPress);   // none of the end buttons when a session runs
     const primary = shown && r.button && r.button.primary, term = shown && local && c && c.term;
-    const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
+    const qs = c ? c.questions || [] : [], full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
       ${r.later && html`<p class="tkhead tdim tklater">${r.later}</p>`}
       ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} onSub=${onSub} comments=${got} why=${why}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
-      ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer, onMark, why))}</div>`)}
+      ${full && qs.length > 0 && named("Question", html`<${Questions} qs=${qs} own=${r.key} sent=${sent} busy=${busy} onAnswer=${onAnswer} onMark=${onMark} why=${why}/>`)}
       ${full && c.steps && named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
       ${full && c.repo && named("Repo", html`<div>${c.repo.name} ${c.repo.why && html`<span class="tdim">· ${c.repo.why}</span>`}${
         c.repo.needs && html`<div class="tdim">${c.repo.needs}</div>`}${(c.parts || []).map(p =>
@@ -167,5 +174,5 @@ const ticketCard = (() => {
     "a story whose subtask runs": {c: null, r: Object.assign({}, row, {stop: true, subtasks: [{key: "API-192", title: "Payouts: find the voided bets", url: "#", status: "In Progress", tone: "prog", now: null,
       turn: {place: "1st", text: ""}}]})},
     "a session that runs: the short card": {c: samples.building, r: Object.assign({}, row, {onPrs: "#my-prs/ticket/API-191"})},
-  })}), {TicketCard, samples, holds});
+  })}), {TicketCard, Questions, samples, holds});
 })();

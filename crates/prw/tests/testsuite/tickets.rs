@@ -70,6 +70,76 @@ mod chat {
         assert_eq!(sent["ok"], true, "{sent}");
     }
 
+    /// The groups' read of API-5121: what My PRs draws its card from.
+    fn groups(server: &Server) -> serde_json::Value {
+        server
+            .api("GET", "/api/tickets/groups?keys=API-5121", &json!({}))
+            .json()
+    }
+
+    #[test]
+    fn a_running_tickets_question_is_on_its_my_prs_card_with_its_version() {
+        let (w, server, _jira) = asking();
+        let card = groups(&server)["tickets"]["API-5121"]["card"].clone();
+        assert_eq!(card["questions"][0]["text"], "Which flag name?", "{card}");
+        assert_eq!(
+            card["questions"][0]["version"],
+            stage(&w, "API-5121")["version"],
+            "{card}"
+        );
+        server.stop();
+    }
+
+    /// May pass at once: the server already closes the question; this guards the card's address.
+    #[test]
+    fn an_answer_through_the_cards_address_closes_its_question() {
+        let (_w, server, _jira) = asking();
+        let version =
+            groups(&server)["tickets"]["API-5121"]["card"]["questions"][0]["version"].clone();
+        let sent = post(
+            &server,
+            "/api/tickets/answer",
+            &json!({"key": "API-5121", "text": "Both", "version": version}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+        let card = groups(&server)["tickets"]["API-5121"]["card"].clone();
+        assert_eq!(card["questions"], json!([]), "{card}");
+        server.stop();
+    }
+
+    #[test]
+    fn a_running_tickets_row_says_answer_its_question() {
+        let (w, server, _jira) = asking();
+        let line = row(&w, "API-5121");
+        assert_eq!(line["now"]["label"], "You:", "{line}");
+        assert_eq!(line["now"]["tone"], "you", "{line}");
+        assert!(
+            line["now"]["text"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("answer its question"),
+            "{line}"
+        );
+        assert_eq!(line["onPrs"], "#my-prs/ticket/API-5121", "{line}");
+        server.stop();
+    }
+
+    #[test]
+    fn a_question_taken_back_leaves_the_card_and_the_row() {
+        let (w, server, _jira) = asking();
+        assert_eq!(row(&w, "API-5121")["now"]["label"], "You:");
+        let run = say(
+            &w,
+            (SESSION, "t"),
+            &["unask", "API-5121", "answered in its window"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        let card = groups(&server)["tickets"]["API-5121"]["card"].clone();
+        assert_eq!(card["questions"], json!([]), "{card}");
+        assert_eq!(row(&w, "API-5121")["now"], serde_json::Value::Null);
+        server.stop();
+    }
+
     fn again(w: &World, reply: &str) -> testkit::Run {
         say(w, (SESSION, "t"), &["ask", "API-5121", "--again", reply])
     }
@@ -173,6 +243,19 @@ mod chat {
             row(&w, "API-1")["stage"]["asks"],
             "Which flag name?",
             "the story's card shows the question its session asked under the subtask's key"
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn a_story_whose_subtask_asks_has_a_row_that_says_so() {
+        let (w, server, _session) = story_asking();
+        let now = &row(&w, "API-1")["now"];
+        assert_eq!(now["label"], "You:", "{now}");
+        assert_eq!(now["tone"], "you", "{now}");
+        assert!(
+            now["text"].as_str().unwrap_or("").contains("question"),
+            "{now}"
         );
         server.stop();
     }
@@ -1836,7 +1919,8 @@ mod tickets_ended {
         assert_eq!(errors(&w).len(), 0, "{:?}", errors(&w));
         let drawn = row(&w, KEY);
         assert_eq!(drawn["stage"]["asks"], "Which flag?", "it still asks you");
-        assert_eq!(drawn["now"], Value::Null, "no \"Its session ended\"");
+        assert_eq!(drawn["now"]["kind"], "asks", "its line is the question's");
+        assert_ne!(drawn["now"]["text"], "Its session ended");
         assert_ne!(drawn["button"], resume());
         server.stop();
     }

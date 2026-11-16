@@ -99,6 +99,35 @@ impl<'a> Skills<'a> {
             lines.extend(Skill::new(self.state_dir, name).retire(into, dry)?);
         }
         lines.extend(self.unlink_session_only(dry));
+        lines.extend(self.follow_current(dry)?);
+        Ok(lines)
+    }
+
+    /// An old copy at a plain name that a link of PR Watch still points to (an install before `prw-`) follows the
+    /// current text: the copy is moved aside and linked to the `prw-` copy, so the plain link shows the release's text.
+    fn follow_current(&self, dry: bool) -> Result<Vec<String>, SkillsError> {
+        let Some(folder) = claude::skills_folder() else {
+            return Ok(Vec::new());
+        };
+        let mut lines = Vec::new();
+        for plain in PREFIXED {
+            let current = format!("prw-{plain}");
+            let was = Skill::new(self.state_dir, plain);
+            let (old, new) = (
+                was.copy_dir(),
+                Skill::new(self.state_dir, &current).copy_dir(),
+            );
+            let pointed = fs::read_link(folder.join(plain)).ok().as_deref() == Some(old.as_path());
+            let real = fs::symlink_metadata(&old).is_ok_and(|meta| meta.is_dir());
+            if !pointed || !real || !new.is_dir() {
+                continue;
+            }
+            if !dry {
+                was.move_aside(&old)?;
+                Skill::link(&new, &old).map_err(was.error("not linked to the current copy"))?;
+            }
+            lines.push(format!("skill {plain}: follows prw-{plain}"));
+        }
         Ok(lines)
     }
 

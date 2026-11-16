@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### An update points old skill links at the current text
+
+- **Fixed** Your plain-name skills `check-reference`, `diagnose`, `jira-ticket`, `pr-review`, `tests` and `writing-std` show
+  the current text again, not the text of 2026-11-10. An install or update links their old copies to the `prw-` copy.
+  Your old copy is kept in `~/.claude/skill-backups`.
+
 ### An install or update takes out links to session-only skills
 
 - **Fixed** Sessions PR Watch starts load their skill again. An install or an update takes out a link in

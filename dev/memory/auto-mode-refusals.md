@@ -1,6 +1,6 @@
 ---
 name: auto-mode-refusals
-description: "What this repo's auto mode refuses and allows (Jira writes for sessions, an agent's push to main, ref deletes on origin, prw serve, forced reset); the maintainer gives a ! line"
+description: "What this repo's auto mode refuses and allows (Jira writes for sessions, an agent's push to main, ref deletes on origin, prw serve, forced reset, forced worktree removal); the maintainer gives a ! line"
 metadata:
   node_type: memory
   type: reference
@@ -19,3 +19,4 @@ In this repo's auto mode a refusal ends the whole Bash call. Write files with th
 - `cargo install cargo-sweep --version 0.8.0 --locked` by a tools build session is refused, no reason given (2026-11-10, item target-sweep). A plan whose test needs a tool that is not installed parks: the install goes first, by `dev/setup.sh` on the maintainer's side or a `!` line.
 - Editing a posted comment on a job PR (`gh api -X PATCH`) was refused as [External System Writes] (2026-11-09 15:49). Since 15:58 ~/.claude/settings.json allows `Bash(gh *)` and `Bash(GH_HOST=* gh *)` with an autoMode.allow line. So gh writes go through and the dev chat runs them itself (the maintainer 15:54 "that's the reason I installed gh"). Changing my own settings is refused as [Self-Modification], give the `!` line.
 - A Jira REST call by curl with ~/.config/jira/credentials (a comment delete) is refused as [Unauthorized Access] (2026-11-16). `prw jira transition <KEY> <id>` and `prw jira comment <KEY> <file> --update <id>` go through on the maintainer's word. For a delete, open the comment and ask them.
+- `git worktree remove --force` of 30 landed worktrees with `git branch -D` of their branches is refused as [Destructive or Unwanted Actions] even on a yes (2026-11-17). Write the loop to a scratch zsh file and give the `!` line; it ran clean.

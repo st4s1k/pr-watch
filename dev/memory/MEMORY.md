@@ -6,7 +6,7 @@
 - [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there; no AI trailer; delete only on the word; GH_HOST for job repos; company repo settings out of reach
 - [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit used up 2026-11-14; the last Fable reset was pressed 2026-11-12 17:59, none left, not everything on Fable
 - [Fable role](fable-role.md) — Fable plans, orchestrates, decides; never implements or researches
-- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset
+- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset, forced worktree removal
 - [Session names](session-names.md) — this chat is always pr-watch-dev; ticket board names sessions <title number>-<repo>; the live-session rule
 - [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool, our own tool or crate before designing; build our own only when none fits
 - [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features; say what a proposal adds and deletes; a port lists old controls

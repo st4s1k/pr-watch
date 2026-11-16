@@ -9,7 +9,7 @@ use crate::run::Then;
 use crate::sessionview::View;
 use crate::lanecmd::LaneCmd;
 use crate::testruns::TestRuns;
-use crate::topicscard;
+use crate::topicscard::TopicsCard;
 use crate::queuecard::QueueCard;
 use crate::later::LaterPart;
 use crate::flight::FlightPart;
@@ -61,7 +61,7 @@ impl Lanes {
                 Self::lane(ui, b, l, i == 0, unit); // the first lane comes right under the title: no line between them
             }
         });
-        topicscard::topics(ui, b); // a sibling of Lanes, not inside it
+        TopicsCard::show(ui, b); // a sibling of Lanes, not inside it
     }
 
     fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {

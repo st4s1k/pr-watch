@@ -6,13 +6,13 @@
 // week. `running` is the one rule for what the builds in flight still spend: the runners' gate (loops/gate.rs) calls it too.
 use crate::budget::{allowed_at, reaches_at};
 use crate::gate::{builds_of, calendar_of, own_mode, resume_on, used_of};
-use crate::pause::{pause_at, pause_mark, room_at};
+use crate::pause::PauseLine;
 use crate::read::{holds, lanes, queue, settings};
 use crate::reader::gaterule::Mode;
 use crate::reader::queue::QueueRow;
 use crate::reader::usage::Usage;
 use crate::rowstate::RowState;
-use crate::sources;
+use crate::sources::Sources;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::{json, Value};
@@ -32,7 +32,7 @@ pub struct Room;
 impl Room {
     /// A lane on Antigravity spends none of the week (its settings key: "" for the features runner)
     fn on_agy(read: &Value, lane: &str) -> bool {
-        sources::on_agy(&settings(read), if lane == "queue" { "" } else { lane })
+        Sources::on_agy(&settings(read), if lane == "queue" { "" } else { lane })
     }
 
     /// What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
@@ -130,12 +130,12 @@ impl Room {
             return room(fits, at, true);
         }
         // the pause line: a calendar gate that pauses now, with the resume line off
-        let Some(pause) = pause_at(u, 0.0, tz) else {
+        let Some(pause) = PauseLine::at(u, 0.0, tz) else {
             return Value::Null;
         };
         let pauses = u.gate.mode == Mode::Calendar
             && !u.line().is_some_and(|l| l.free)
-            && calendar_of(u, tz).is_some_and(|c| pause_mark(u, c) <= 100.0);
+            && calendar_of(u, tz).is_some_and(|c| PauseLine::mark(u, c) <= 100.0);
         if resume_on(u) || !pauses {
             return Value::Null;
         }
@@ -143,7 +143,7 @@ impl Room {
         let at = if fits {
             None
         } else {
-            room_at(u, used + running + cost, tz)
+            PauseLine::room_at(u, used + running + cost, tz)
         };
         room(fits, at, false)
     }

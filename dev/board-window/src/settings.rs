@@ -15,7 +15,7 @@ use crate::read::settings as settings_of;
 use crate::reader::settings::{review_model, BySize, Known, LaneSet, Settings, SIZE_EFFORTS};
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
-use crate::sources::{self, source_pick};
+use crate::sources::Sources;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, RED, TEXT, TEXT2, TEXT3};
 use crate::Board;
@@ -53,7 +53,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 }
             })
         });
-    sources::foot(ui, b, &set);
+    Sources::foot(ui, b, &set);
 }
 
 /// The foot line that says why a runner takes two lines: what one line needs and what the card has; none when one fits
@@ -423,7 +423,7 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     ] {
                         row.col(|ui| sized(ui, wide, |ui| plan_pick(ui, b, s, key, part, what)));
                     }
-                    row.col(|ui| sized(ui, or_none(w, |w| w.source), |ui| source_pick(ui, b, s, key)));
+                    row.col(|ui| sized(ui, or_none(w, |w| w.source), |ui| Sources::pick(ui, b, s, key)));
                     row.col(|ui| {
                         // the switch starts where its column's name starts, as far in as the faces' words
                         ui.add_space(ui.spacing().button_padding.x);
@@ -476,7 +476,7 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     row.col(|ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 4.0;
-                            sized(ui, or_none(w, |w| w.source), |ui| source_pick(ui, b, s, key));
+                            sized(ui, or_none(w, |w| w.source), |ui| Sources::pick(ui, b, s, key));
                             ui.horizontal(|ui| {
                                 // the switch starts where the Source text starts; its word is in the text colour
                                 ui.add_space(ui.spacing().button_padding.x);

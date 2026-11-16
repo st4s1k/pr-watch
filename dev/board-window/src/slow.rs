@@ -188,7 +188,7 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
         keep(&quota_in, ".progress-quota.json", &quota_json(&answer));
         if let Ok(out) = &answer {   // a pool the read shows free loses its stale refusal wait (stalewait.rs)
             let at = jiff::Timestamp::now().as_second();
-            crate::stalewait::clear(&quota_in.join("state"), &crate::reader::quota::Quota { at, limits: crate::reader::quota::parse(out) });
+            crate::stalewait::StaleWait::clear(&quota_in.join("state"), &crate::reader::quota::Quota { at, limits: crate::reader::quota::parse(out) });
         }
         if quota_wake.send(()).is_err() {
             return;

@@ -128,22 +128,5 @@ fn middle(ctx: &Context, path: &str, font: &FontId, room: f32) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn middle_gives_the_whole_path_when_it_fits_then_first_and_last_then_nothing() {
-        let path = "~/.pr-watch/checkouts/.dev/web-API-5127";
-        let ctx = Context::default();
-        ctx.run_pass(Default::default(), |ctx| {
-            let font = FontId::proportional(14.0);
-            let w = |s: &str| width(ctx, s, &font);
-            assert_eq!(middle(ctx, path, &font, w(path)), path);
-            assert_eq!(middle(ctx, path, &font, w(path) - 1.0), "~/.pr-watch/…/web-API-5127");
-            assert_eq!(middle(ctx, path, &font, w("…/web-API-5127")), "…/web-API-5127");
-            assert_eq!(middle(ctx, path, &font, 1.0), "");
-            assert_eq!(middle(ctx, "", &font, 100.0), "");
-        })
-        .drop_without_applying_deltas();
-    }
-}
+#[path = "tests/sessionrow.rs"]
+mod tests;

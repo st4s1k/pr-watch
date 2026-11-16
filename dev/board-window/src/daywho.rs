@@ -3,7 +3,7 @@
 // week level (the part over the floor); and each hour of the day by who, counted by its climbs. Your sessions are the rest: all use less the builds' and PR Watch's, never
 // under 0. As the terminal board's daybands.ts (gone with it).
 use crate::gate::At;
-use crate::paths::height_at;
+use crate::paths::Paths;
 use crate::reader::series::WeekSeries;
 use serde_json::{json, Value};
 
@@ -62,7 +62,7 @@ impl Courses {
 fn level(path: &[At], x: f64, after: bool) -> f64 {
     match path.iter().rev().find(|p| p[0] <= x) {
         Some(p) if after && p[0] == x => p[1],
-        _ => height_at(path, x),
+        _ => Paths(path).height_at(x),
     }
 }
 
@@ -72,9 +72,9 @@ fn moves(path: &[At], a: f64, b: f64) -> (f64, f64) {
     if path.is_empty() {
         return (0.0, 0.0);
     }
-    let mut walk = vec![[a, height_at(path, a)]];
+    let mut walk = vec![[a, Paths(path).height_at(a)]];
     walk.extend(path.iter().filter(|p| p[0] >= a && p[0] < b));
-    walk.push([b, height_at(path, b)]);
+    walk.push([b, Paths(path).height_at(b)]);
     walk.windows(2).fold((0.0, 0.0), |(up, down), w| {
         let d = w[1][1] - w[0][1];
         (up + d.max(0.0), down + (-d).max(0.0))

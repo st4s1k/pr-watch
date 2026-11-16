@@ -26,7 +26,7 @@ use super::cameback::back;
 use crate::Error;
 use super::store::{clear_shown, decide, dev_line, give_back, gone, newest, or_null, pending, remember, said, same, Entry, KINDS};
 use crate::cmds::livestream::{py_json, py_str, truthy, words};
-use crate::queue::checks::{cut, py_repr};
+use crate::queue::checks::Checks;
 use crate::reader::holds::iso;
 use jiff::Zoned;
 use serde_json::{json, Map, Value};
@@ -107,7 +107,7 @@ pub fn green(health: Option<&Value>, now: &Zoned) -> bool {
 
 /// A record as the triage reads it: each field as text, its first 600 characters
 fn shown(r: &Value) -> Entry {
-    let mut out: Entry = SHOWN.iter().map(|k| (k.to_string(), r.get(*k).filter(|v| !v.is_null()).map_or(Value::Null, |v| json!(cut(&py_str(v), 600))))).collect();
+    let mut out: Entry = SHOWN.iter().map(|k| (k.to_string(), r.get(*k).filter(|v| !v.is_null()).map_or(Value::Null, |v| json!(Checks::cut(&py_str(v), 600))))).collect();
     if truthy(r.get("lane")) {
         out.insert("lane".into(), r["lane"].clone()); // a runner's own error says its lane
     }
@@ -189,10 +189,10 @@ pub fn untake(w: &mut dyn WatchWorld, given: &[String]) {
 pub fn outcome(w: &mut dyn WatchWorld, i: &str, kind: &str, text: &str) {
     if !KINDS.contains(&kind) || kind == "back" {
         let kinds = KINDS.iter().filter(|k| **k != "back").copied().collect::<Vec<_>>().join(", ");
-        return w.fail(&format!("errorwatch --outcome: the kind is one of {kinds}, not {} (one that came back: --back)", py_repr(kind)));
+        return w.fail(&format!("errorwatch --outcome: the kind is one of {kinds}, not {} (one that came back: --back)", Checks::py_repr(kind)));
     }
     let mut kept = w.store();
-    if !decide(&mut kept, i, kind, &cut(&words(text), 300), &w.now(), Map::new()) {
+    if !decide(&mut kept, i, kind, &Checks::cut(&words(text), 300), &w.now(), Map::new()) {
         return w.fail(&format!("errorwatch --outcome: no record {i} was taken"));
     }
     w.save_store(&kept);
@@ -237,7 +237,7 @@ pub fn settle(w: &mut dyn WatchWorld, ids: &[String]) -> String {
 /// The queued item a decided record belongs to: its title, none when it has no item
 fn item_title(e: &Entry) -> Option<String> {
     let title = e.get("outcome")?.get("title")?.as_str()?;
-    (!title.is_empty()).then(|| cut(&words(title), 60))
+    (!title.is_empty()).then(|| Checks::cut(&words(title), 60))
 }
 
 /// The dev chat's lines for those records the triage decided, each once (marked told, saved)

@@ -16,8 +16,8 @@ use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groom, queuedir};
 use crate::control::builder::{builders_of, BUILD_LANES};
 use crate::control::stopworld::keep_work;
-use crate::queue::git::Ran;
-use crate::queue::pair::{read_item, rel_of};
+use crate::queue::ran::Ran;
+use crate::queue::pairs::Pairs;
 use crate::queue::text::slug_of;
 use crate::reader::doctors::LANES;
 use crate::reader::items::same_title;
@@ -85,12 +85,12 @@ impl Real {
     }
 
     fn git(&self, dir: &Path, args: &[&str]) -> Ran {
-        self.ship.q.run(dir, args, "")
+        self.ship.q.branch.run(dir, args, "")
     }
 
     /// What that git printed in the clone, trimmed
     fn out(&self, args: &[&str]) -> String {
-        self.git(&self.ship.q.repo, args).stdout.trim().to_string()
+        self.git(&self.ship.q.branch.repo, args).stdout.trim().to_string()
     }
 
     /// What a command of the queue refused, as a queue.log line
@@ -115,12 +115,12 @@ impl BuildWorld for Real {
     }
 
     fn on_main(&mut self, sha: &str) -> bool {
-        self.git(&self.ship.q.repo, &["merge-base", "--is-ancestor", sha, MAIN]).ok()
+        self.git(&self.ship.q.branch.repo, &["merge-base", "--is-ancestor", sha, MAIN]).ok()
     }
 
     fn dev_tree(&mut self) {
         if !self.dev_dir().is_dir() {
-            self.git(&self.ship.q.repo, &["worktree", "add", "-q", "--detach", &self.dev(), MAIN]);
+            self.git(&self.ship.q.branch.repo, &["worktree", "add", "-q", "--detach", &self.dev(), MAIN]);
         }
     }
 
@@ -146,7 +146,7 @@ impl BuildWorld for Real {
     }
 
     fn turn(&mut self, item: &str) {
-        let words = ["turn".to_string(), self.ship.q.root.join(self.folder()).display().to_string(), self.list().to_lowercase(), item.to_string()];
+        let words = ["turn".to_string(), self.ship.q.pairs.root.join(self.folder()).display().to_string(), self.list().to_lowercase(), item.to_string()];
         let (_, _, errors) = as_runner(|| groom::run_on(&self.ship.q, &words));
         if !errors.trim().is_empty() {
             files::say(&self.ship.q.tools, errors.trim_end());
@@ -167,7 +167,7 @@ impl BuildWorld for Real {
     }
 
     fn pull(&mut self) {
-        self.git(&self.ship.q.repo, &["pull", "-q", "--ff-only"]);
+        self.git(&self.ship.q.branch.repo, &["pull", "-q", "--ff-only"]);
     }
 
     fn prompt(&mut self) -> String {
@@ -179,7 +179,7 @@ impl BuildWorld for Real {
     }
 
     fn test_rules(&mut self, base: &str) -> String {
-        tests_section(&self.git(&self.ship.q.repo, &["show", &format!("{base}:WORK.md")]).stdout)
+        tests_section(&self.git(&self.ship.q.branch.repo, &["show", &format!("{base}:WORK.md")]).stdout)
     }
 
     fn ship(&mut self, sha: &str, title: &str, past: bool) {
@@ -260,7 +260,7 @@ impl BuildWorld for Real {
 
     fn parts(&mut self, item: &str) -> usize {
         let (q, folder) = (&self.ship.q, self.folder());
-        let read = q.find(&folder, item, "queued", false).and_then(|name| read_item(&q.root, &rel_of("queued", &folder, &name)).ok());
+        let read = q.find(&folder, item, "queued", false).and_then(|name| q.pairs.read(&Pairs::rel_of("queued", &folder, &name)).ok());
         read.map_or(0, |item| item.content.len())
     }
 
@@ -326,7 +326,7 @@ impl BuildWorld for Real {
     }
 
     fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
-        starts::session(&self.ship, &self.ship.q.repo, task, label, size, ask)
+        starts::session(&self.ship, &self.ship.q.branch.repo, task, label, size, ask)
     }
 
     fn ready(&mut self) -> bool {

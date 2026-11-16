@@ -67,7 +67,7 @@ fn utc(seconds: i64) -> String {
 
 /// Origin's lock: its commit is fetched when it is not here (no local ref, no FETCH_HEAD: three runners ask at once)
 pub fn read(o: &Origin) -> Seen {
-    let git = |args: &[&str]| o.q.run(&o.q.repo, args, "");
+    let git = |args: &[&str]| o.q.branch.run(&o.q.branch.repo, args, "");
     let ls = git(&["ls-remote", "origin", REF]);
     if !ls.ok() {
         return Seen::Unreached;
@@ -89,11 +89,11 @@ pub fn read(o: &Origin) -> Seen {
 
 /// A new lock commit of time `at` (the empty tree: the lock holds no files) pushed, with a lease on `old` ("": none there)
 fn push(o: &Origin, old: &str, message: &str, at: i64) -> bool {
-    let tree = o.q.run(&o.q.repo, &["mktree"], "").stdout.trim().to_string();
+    let tree = o.q.branch.run(&o.q.branch.repo, &["mktree"], "").stdout.trim().to_string();
     let time = format!("{at} +0000");
     let args = [&WHO[..], &["commit-tree", &tree, "-m", message]].concat();
-    let commit = o.q.run_env(&o.q.repo, &args, "", &[("GIT_COMMITTER_DATE", &time), ("GIT_AUTHOR_DATE", &time)]).stdout.trim().to_string();
-    !tree.is_empty() && !commit.is_empty() && o.q.run(&o.q.repo, &["push", "--quiet", &format!("--force-with-lease={REF}:{old}"), "origin", &format!("{commit}:{REF}")], "").ok()
+    let commit = o.q.branch.run_env(&o.q.branch.repo, &args, "", &[("GIT_COMMITTER_DATE", &time), ("GIT_AUTHOR_DATE", &time)]).stdout.trim().to_string();
+    !tree.is_empty() && !commit.is_empty() && o.q.branch.run(&o.q.branch.repo, &["push", "--quiet", &format!("--force-with-lease={REF}:{old}"), "origin", &format!("{commit}:{REF}")], "").ok()
 }
 
 /// state/origin-lock.json as it is; none when it is not there or holds no lock
@@ -170,7 +170,7 @@ pub fn keep_lock(o: &Origin, running: bool) {
 pub fn let_go(o: &Origin) {
     if let Seen::Lock { sha, host, .. } = read(o) {
         if host == o.host {
-            o.q.run(&o.q.repo, &["push", "--quiet", &format!("--force-with-lease={REF}:{sha}"), "origin", &format!(":{REF}")], "");
+            o.q.branch.run(&o.q.branch.repo, &["push", "--quiet", &format!("--force-with-lease={REF}:{sha}"), "origin", &format!(":{REF}")], "");
         }
     }
     save(o, None);

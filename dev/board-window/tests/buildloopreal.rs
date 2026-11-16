@@ -179,7 +179,7 @@ fn the_loops_own_queue_moves_are_the_runners() {
     assert!(real.new_items().is_empty()); // the first look only notes the files there are
 
     real.drop_item("Old one.", "passes on main abc1234: done, no session");
-    assert!(!w.q.root.join("refactor/old-one.json").exists());
+    assert!(!w.q.pairs.root.join("refactor/old-one.json").exists());
     let said = log(&w.q);
     assert!(said.lines().any(|line| line.contains("Old one.") && line.contains("passes on main abc1234") && line.ends_with("by the runner")), "{said}");
     real.drop_item("No such one.", "why"); // refused: said, the loop goes on

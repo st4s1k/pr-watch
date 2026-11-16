@@ -1,7 +1,7 @@
 // An item's old text ("**title** *(S · kind)*", its lines, its words) and the pair it makes (the twin of item.ts's fromText, textOf and
 // titleOf): what `replace` and `fold` read. The pair is the item's fields and its .md; a line the fields cannot hold
 // stays in the .md with a note.
-use super::pair::rel_of;
+use super::pairs::Pairs;
 use crate::Error;
 use crate::reader::items::{check, is_sha, Item};
 use regex::Regex;
@@ -39,6 +39,11 @@ pub(crate) fn slug_of(title: &str) -> String {
     }
     let out: String = out.trim_start_matches('-').chars().take(40).collect();
     out.trim_end_matches('-').to_string()
+}
+
+/// An id for the lane's own name: the title's slug, or "item" when it has none
+pub(crate) fn slug(title: &str) -> String {
+    Some(slug_of(title)).filter(|s| !s.is_empty()).unwrap_or_else(|| "item".to_string())
 }
 
 /// An item and its .md as the old .item text: its head lines, its words, then Done or Shipped and Parked last (item.ts's textOf)
@@ -241,7 +246,7 @@ pub fn from_text(id: &str, lane: &str, text: &str, titles: &HashMap<String, Stri
             f.rec.insert(key.to_string(), json!(got));
         }
     }
-    let rel = rel_of("queued", lane, id);
+    let rel = Pairs::rel_of("queued", lane, id);
     let item = check(&Value::Object(f.rec).to_string(), &rel, lane)
         .map_err(|why| match why {
             Error::Item { why, .. } => Error::Item { rel: id.to_string(), why },

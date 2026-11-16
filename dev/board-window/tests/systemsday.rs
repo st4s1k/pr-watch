@@ -122,7 +122,7 @@ fn each_answer_is_said_and_the_board_reads_the_red_line() {
     let found = systems_check(&mut both, HEAD);
     assert_eq!((found.bad, found.quiet), (vec!["windows".to_string()], vec!["linux".to_string()]));
     assert_eq!(both.said[1..], [format!("systems a1b2c3d: fails on windows"), format!("systems a1b2c3d: no answer from linux (log {LOG})")]);
-    let stamped: Vec<String> = both.said.iter().map(|l| format!("{} [refactor] {l}", prw_dev::queue::now())).collect();
+    let stamped: Vec<String> = both.said.iter().map(|l| format!("{} [refactor] {l}", prw_dev::queue::Queue::now())).collect();
     let red = systems::read(&stamped, &jiff::Zoned::now());
     assert_eq!(red.iter().map(|r| (r.system.as_str(), r.sha.as_str())).collect::<Vec<_>>(), [("windows", "a1b2c3d")]);
 }
@@ -204,11 +204,11 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
     let mut day = real(queue_of(&w.clone));
     assert_eq!(day.head(), git(&w.clone, &["rev-parse", "HEAD"]));
     let other = second(&w); // another clone pushes: the head is main's, though this clone's own branch never moved
-    fs::write(other.repo.join("b.txt"), "2").unwrap();
-    git(&other.repo, &["add", "-A"]);
-    git(&other.repo, &["commit", "-q", "-m", "y"]);
-    git(&other.repo, &["push", "-q", "origin", "HEAD:main"]);
-    assert_eq!(day.head(), git(&other.repo, &["rev-parse", "HEAD"]));
+    fs::write(other.branch.repo.join("b.txt"), "2").unwrap();
+    git(&other.branch.repo, &["add", "-A"]);
+    git(&other.branch.repo, &["commit", "-q", "-m", "y"]);
+    git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
+    assert_eq!(day.head(), git(&other.branch.repo, &["rev-parse", "HEAD"]));
 
     let lonely = w.tmp.join("lonely"); // a clone whose origin has no main yet: the empty word
     git(&w.tmp, &["init", "-q", "--bare", "-b", "main", "none.git"]);

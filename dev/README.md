@@ -112,8 +112,8 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   answer and logs).
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add` and `unpark` run whole in `prw-dev`
-  (`board-window/src/queue/`: `moves.rs` the moves, `text.rs` and `edits.rs` the verbs that make an item from text, `add.rs` a new item and its place,
-  `checks.rs` and `scrub.rs` the checks of its text, `sync.rs` the files written by hand); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock. Parked, done and later items have
+  (`board-window/src/queue/`: `mod.rs` the verbs of `Queue` (a new item and its place, replace, fold, the moves, the sync of files written by hand), `branch.rs` git on the branch,
+  `pairs.rs` the item files, `text.rs` the old text of an item, `checks.rs` and `scrub.rs` the checks of its text); the groom's verbs (`board-window/src/cmds/groom.rs`) move items through the same code, under the same lock. Parked, done and later items have
   their own folders there. A parked or later item goes back by itself when its reason is gone.
   The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
   Every move is one `queue.log` line; a delete names the commit to restore from.

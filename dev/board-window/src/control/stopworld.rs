@@ -51,7 +51,7 @@ pub fn keep_work(q: &Queue, dir: &Path, name: &str, why: &str) -> Option<(String
     if !dir.is_dir() {
         return None;
     }
-    let git = |args: &[&str]| q.run(dir, args, "");
+    let git = |args: &[&str]| q.branch.run(dir, args, "");
     git(&["rebase", "--abort"]); // a rebase settled halfway: its commit stays as it was
     if git(&["status", "--porcelain"]).stdout.trim().is_empty() {
         return None;

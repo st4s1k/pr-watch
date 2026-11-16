@@ -116,7 +116,7 @@ pub struct Real {
 
 /// The sweep's real world for the queue `q`
 pub fn real(q: &Queue) -> Real {
-    Real { session: Session::at(&q.tools, &q.repo, Flags::default()) }
+    Real { session: Session::at(&q.tools, &q.branch.repo, Flags::default()) }
 }
 
 impl Real {
@@ -140,7 +140,7 @@ impl SweepWorld for Real {
     }
 
     fn repo(&self) -> String {
-        self.q().repo.display().to_string()
+        self.q().branch.repo.display().to_string()
     }
 
     fn swept_ago(&mut self) -> Option<u64> {
@@ -171,7 +171,7 @@ impl SweepWorld for Real {
     }
 
     fn session(&mut self, task: &str, label: &str) -> String {
-        session(&self.q().tools, &self.q().repo, task, label, Opts::default()).result
+        session(&self.q().tools, &self.q().branch.repo, task, label, Opts::default()).result
     }
 
     fn say(&mut self, line: &str) {

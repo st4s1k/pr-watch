@@ -1,7 +1,7 @@
 // `health [--json]` (twin of runner/ts/devhealth.ts, now gone): the dev side's "am I healthy?" answered from the facts and no AI
 // (the maintainer, 2026-10-28: "the dev board checks its own numbers"). Green, or one line per problem: what, since when, who must
 // answer. Six rules, each a method of `Facts`; `Facts::read` reads them for real and read only. The board's own read is made in this
-// process (progress::data), so it can fail no more.
+// process (`Progress::data`), so it can fail no more.
 use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, HEALTH, WATCHDOG};
@@ -297,7 +297,7 @@ impl Facts {
 
     /// The facts, for real and read only. The board first, tmux and the folders right after: they change least in between
     pub(crate) fn read(w: &World) -> Facts {
-        let board = crate::progress::data(w.tools);
+        let board = crate::progress::Progress::data(w.tools);
         let sessions = w.read("sessions.json");
         let table = Lane::table(&sessions);
         let up = [WATCHDOG, HEALTH].into_iter().chain(table.iter().map(|l| l.tmux)).filter(|name| w.tmux.has(name)).map(String::from).collect();

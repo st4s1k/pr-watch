@@ -10,8 +10,8 @@
 mod watchkit;
 use prw_dev::control::holds::Stop;
 use prw_dev::session::limitwait::LimitWait;
-use prw_dev::watchdog::doctor::doctor_prompt;
-use prw_dev::watchdog::{look_once, watch};
+use prw_dev::watchdog::doctor::Doctor;
+use prw_dev::watchdog::watch::Watch;
 use std::fs;
 use std::path::Path;
 use watchkit::*;
@@ -19,13 +19,13 @@ use watchkit::*;
 /// The watch, its world changed at its first look by `then`
 fn watching(w: &mut Made, then: impl Fn(&mut Made) + 'static) {
     w.at_first_look = Some(Box::new(then));
-    watch(w);
+    Watch::run(w);
 }
 
 /// One pass of the watch loop: its sleep, its looks
 fn pass(w: &mut Made) {
     w.stop_at = w.looks + 2;
-    watch(w);
+    Watch::run(w);
 }
 
 fn without(said: &[String], part: &str) -> Vec<String> {
@@ -66,15 +66,15 @@ fn the_bug_runners_stop_gets_its_own_doctor_and_the_maintainers_stop_is_no_troub
 fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_holds_every_runner() {
     let mut w = Made { results: [doc("READY - doctor · settled"), doc("READY - doctor · settled")].into(), log: vec![ago(2, "stopping: x"), ago(1, "[bugs] stopping: y")], ..world() };
     w.holds.paused.insert("app".into(), "2026-10-09T21:04:00".into());
-    assert!(look_once(&mut w));
-    assert!(!look_once(&mut w), "the bug runner's stop settled; the runner's waits for Resume");
+    assert!(Watch::look_once(&mut w));
+    assert!(!Watch::look_once(&mut w), "the bug runner's stop settled; the runner's waits for Resume");
     assert_eq!((w.tasks.len(), &w.started), (1, &vec!["pr-watch-bugs FIRST=".to_string()]));
     w.holds.paused.clear(); // Resume: its stop gets its doctor now
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     let mut all = Made { results: [doc("READY - doctor · settled")].into(), log: vec![ago(3, "stopping: x"), ago(2, "[bugs] stopping: y"), ago(1, "[tools] stopping: z")], ..world() };
     all.holds.paused.insert("all".into(), String::new());
-    assert!(!look_once(&mut all));
+    assert!(!Watch::look_once(&mut all));
     assert!(all.tasks.is_empty());
 }
 
@@ -84,20 +84,20 @@ fn the_tests_job_paused_by_you_is_left_alone_and_under_the_headers_pause_it_is_s
     own.alive(&[]);
     own.set(".watchdog-up", "pr-watch-tests\n");
     own.holds.paused.insert("suite".into(), "2026-10-15T03:18:00".into());
-    assert!(!look_once(&mut own));
+    assert!(!Watch::look_once(&mut own));
     assert!(own.started.is_empty());
     let mut all = world(); // its suite finishes: a hang there still gets a doctor
     all.alive(&[]);
     all.set(".watchdog-up", "pr-watch-tests\n");
     all.holds.paused.insert("all".into(), String::new());
-    look_once(&mut all);
+    Watch::look_once(&mut all);
     assert_eq!(all.started, ["pr-watch-tests loop"]);
 }
 
 #[test]
 fn a_stop_before_it_started_is_settled_by_whoever_started_it() {
     let mut w = Made { log: vec![ago(5, "stopping: x")], stop_at: 2, ..world() };
-    watch(&mut w);
+    Watch::run(&mut w);
     assert!(w.tasks.is_empty());
     assert_eq!(w.mark("runner", "seen"), format!("{}\n", ago(5, "stopping: x")));
 }
@@ -112,7 +112,7 @@ fn a_handled_trouble_is_remembered_by_its_line_so_the_same_log_split_another_way
     assert!(w.tasks.is_empty() && w.started.is_empty());
     let mut old = Made { log: vec![ago(6, "x"), failed.clone()], stop_at: 2, ..world() }; // an older count
     old.set_mark("runner", "seen", "2\n");
-    watch(&mut old);
+    Watch::run(&mut old);
     assert!(old.tasks.is_empty());
     assert_eq!(old.mark("runner", "seen"), format!("{failed}\n"));
 }
@@ -133,7 +133,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
     );
     let mut bugs = Made { results: [doc("READY - doctor · ok")].into(), log: vec![ago(1, "[bugs]   release v1.80.1 failed (see x)")], ..world() };
     bugs.alive(&["pr-watch-tests", "pr-watch-bugs"]);
-    look_once(&mut bugs);
+    Watch::look_once(&mut bugs);
     assert_eq!(bugs.started, ["pr-watch-release-again LANE=bugs /t/board-window/target/release/prw-dev run release again"]);
 }
 
@@ -142,7 +142,7 @@ fn a_third_builders_failed_release_is_cut_again_as_builder_3() {
     let mut w = Made { results: [doc("READY - doctor · ok")].into(), log: vec![ago(1, "[bugs 3]   release v1.80.1 failed (see x)")], ..world() };
     w.set("sessions.json", r#"{"bugs":{"builders":3}}"#);
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-bugs-3"]);
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(w.started, ["pr-watch-release-again LANE=bugs BUILDER=3 /t/board-window/target/release/prw-dev run release again"]);
 }
 
@@ -152,7 +152,7 @@ fn a_builder_over_the_count_is_watched_while_it_runs() {
     w.set("sessions.json", r#"{"bugs":{"builders":2}}"#);
     w.alive(&["pr-watch-tests", "pr-watch-bugs-3"]);
     w.pane("pr-watch-bugs-3", "100"); // the look finds it among the panes
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert!(w.file(".watchdog-up").contains("pr-watch-bugs-3"), "still on its item: still watched");
 }
 
@@ -160,7 +160,7 @@ fn a_builder_over_the_count_is_watched_while_it_runs() {
 fn a_release_doctors_commit_is_pushed_before_any_new_cut() {
     let mut w = Made { results: [doc("READY 69faa9160000000000000000000000000000abcd doctor · picture fixed")].into(), log: vec![ago(1, "  release v1.80.0 failed (see x)")], ..world() };
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(w.started, ["pr-watch-release-again LANE= /t/board-window/target/release/prw-dev run push 69faa9160000000000000000000000000000abcd && LANE= /t/board-window/target/release/prw-dev run release again"]);
     assert!(w.said.contains(&"watchdog: the runner release v1.80.0 failed: picture fixed; the doctor's 69faa91 pushed, cut again".to_string()));
 }
@@ -199,7 +199,7 @@ fn gone(w: &mut Made) {
 #[test]
 fn a_check_at_4_h_is_stuck_and_one_doctor_ends_its_hung_process() {
     let mut w = Made { results: [doc("READY - doctor · ended the hung parse check (pid 102); the bug runner ships it again").then(gone)].into(), ..hung() };
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor"]);
     assert!(w.prompts[0].contains("the bug runner's Check is stuck: it runs 4 h awake (usually under 1 min)"));
     assert!(w.prompts[0].contains("102 · 240 min · /t/board-window/target/release/prw-dev run ship 3cf1224abcdef"));
@@ -216,10 +216,10 @@ fn a_check_at_4_h_is_stuck_and_one_doctor_ends_its_hung_process() {
 #[test]
 fn a_check_past_its_time_while_a_ticket_session_waits_for_the_mac_gets_no_doctor_and_is_stuck_again_after() {
     let mut w = Made { yields: true, ..hung() };
-    assert!(!look_once(&mut w), "a hold is no hang");
+    assert!(!Watch::look_once(&mut w), "a hold is no hang");
     assert!(w.tasks.is_empty() && w.said.is_empty());
     let mut after = hung();
-    assert!(look_once(&mut after));
+    assert!(Watch::look_once(&mut after));
     assert_eq!(after.tasks, ["doctor"]);
 }
 
@@ -227,20 +227,20 @@ fn a_check_past_its_time_while_a_ticket_session_waits_for_the_mac_gets_no_doctor
 fn still_stuck_after_its_doctor_the_lane_restarts_its_build_shipped_first_and_its_stop_kept() {
     let mut w = Made { results: [doc("READY - doctor · found nothing to end").then(later)].into(), ..hung() };
     w.holds.stopped.insert("bugs".into(), Stop { at: "2026-10-09T21:04:00".into(), why: String::new() });
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(w.killed, ["pr-watch-bugs"]);
     assert_eq!(w.started, ["pr-watch-bugs FIRST=3cf1224abcdef"]);
     assert!(w.holds.stopped.contains_key("bugs"), "the maintainer asked it to stop after its item: it still does");
     assert_eq!(w.said.last().unwrap(), "watchdog: the bug runner Check unstuck (it ran 4 h): found nothing to end; the bug runner restarted");
     later(&mut w);
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(w.tasks, ["doctor"], "one doctor only, though ps's time moves");
 }
 
 #[test]
 fn a_doctor_saying_not_stuck_and_ending_nothing_leaves_the_lane_running_though_it_still_reads_stuck() {
     let mut w = Made { results: [doc("READY - doctor · the build is not stuck; it started a minute ago").then(later)].into(), ..hung() };
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert!(w.killed.is_empty() && w.started.is_empty());
 }
 
@@ -248,8 +248,8 @@ fn a_doctor_saying_not_stuck_and_ending_nothing_leaves_the_lane_running_though_i
 fn a_fourth_hang_in_12_h_is_left_for_the_maintainer_said_once() {
     let mut w = hung();
     w.set_mark("bugs", "tries", &format!("{}\n{}\n{}\n{}\n", NOW - 60, NOW - 30, NOW - 10, NOW - 50000));
-    look_once(&mut w);
-    look_once(&mut w);
+    Watch::look_once(&mut w);
+    Watch::look_once(&mut w);
     assert!(w.tasks.is_empty());
     assert_eq!(w.said, ["watchdog: the bug runner Check stuck 4 h (usually under 1 min): left for the maintainer (the 4th in 12 h)"]);
 }
@@ -259,7 +259,7 @@ fn a_release_within_its_usual_time_is_not_stuck() {
     let mut w = hung();
     w.procs[2] = proc("102", "101", 5, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef");
     w.log.extend([ago(4, "[bugs]   3cf1224 parses"), ago(2, "[bugs]   pushed 3cf1224 to main")]);
-    assert!(!look_once(&mut w));
+    assert!(!Watch::look_once(&mut w));
     assert!(w.tasks.is_empty() && w.said.is_empty());
 }
 
@@ -301,12 +301,12 @@ fn a_paused_doctor_holds_no_other_lane() {
     w.holds.paused.insert("doctor".into(), "2026-11-12T10:00:00".into());
     w.alive(&["pr-watch-tests"]);
     w.set(".watchdog-up", "pr-watch-queue\npr-watch-tools-runner\npr-watch-tests\n");
-    assert!(look_once(&mut w), "the look goes on past the runner that waits for its doctor");
+    assert!(Watch::look_once(&mut w), "the look goes on past the runner that waits for its doctor");
     assert!(w.tasks.is_empty(), "no doctor while paused");
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
     w.holds.paused.clear();
     w.results = [doc("READY - doctor · settled it")].into();
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(w.tasks, ["doctor"], "the runner's stop gets its doctor after Resume");
 }
 
@@ -358,12 +358,12 @@ fn a_ship_waiting_for_the_other_runners_turn_at_the_ship_lock_is_not_stuck_and_o
     let mut w = pushing();
     w.set(".ship.lock/pid", "777\n");
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-queue"]);
-    assert!(!look_once(&mut w), "the feature runner's turn: the bug runner waits");
+    assert!(!Watch::look_once(&mut w), "the feature runner's turn: the bug runner waits");
     let mut stray = Made { results: [doc("READY - doctor · ended the cut")].into(), ..pushing() };
     stray.set(".ship.lock/pid", "999\n");
     stray.set(".ship.lock/for", "a doctor: release again\n");
     stray.procs.push(proc("999", "1", 60, "/t/board-window/target/release/prw-dev run release"));
-    assert!(look_once(&mut stray));
+    assert!(Watch::look_once(&mut stray));
     assert!(stray.prompts[0].contains("The ship lock (state/.ship.lock) is held by 999 · /t/board-window/target/release/prw-dev run release (a doctor: release again)."));
 }
 
@@ -374,20 +374,20 @@ fn a_ship_waiting_in_line_for_the_other_runners_cargo_tests_is_not_stuck() {
     w.procs.extend([proc("700", "1", 600, "/t/board-window/target/release/prw-dev run loop"), proc("777", "700", 60, "cargo nextest run")]);
     w.log.extend([ago(239, "[bugs]   3cf1224 runs cargo"), ago(238, "[bugs]   waits for the feature runner's cargo tests, then its own")]);
     w.cargo = "777".into();
-    assert!(!look_once(&mut w), "the feature runner holds the cargo tests lock");
+    assert!(!Watch::look_once(&mut w), "the feature runner holds the cargo tests lock");
     w.cargo = String::new();
     w.results = [doc("READY - doctor · ended it")].into();
-    assert!(look_once(&mut w), "nobody holds it: the line is no reason to wait");
+    assert!(Watch::look_once(&mut w), "nobody holds it: the line is no reason to wait");
 }
 
 #[test]
 fn the_same_commit_hanging_again_in_a_new_ship_gets_a_doctor_again() {
     let mut w = Made { results: [doc("READY - doctor · ended it").then(gone), doc("READY - doctor · ended it again")].into(), ..hung() };
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     w.procs.push(proc("103", "101", 240, "/t/board-window/target/release/prw-dev run ship 3cf1224abcdef /x/answer Fix x"));
     let pids = w.file(".watchdog-pids") + "103 0\n"; // a process seen long ago: a new one in a Check is life now
     w.set(".watchdog-pids", &pids);
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(w.tasks, ["doctor", "doctor"]);
 }
 
@@ -405,19 +405,19 @@ fn a_lane_gone_with_no_word_starts_again_once_one_lane_a_look_and_one_turned_off
     w.alive(&[]);
     w.set(".watchdog-up", "pr-watch-tools-runner\npr-watch-tests\npr-watch-errors\n");
     w.holds.waiting.insert("errors".into(), OFF.into());
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
     assert_eq!(w.said, ["watchdog: the tools runner stopped with no word of its own (last: build session: READY x): started it again"]);
-    look_once(&mut w); // the tests job gone too: started again; the errors loop is off
-    look_once(&mut w);
+    Watch::look_once(&mut w); // the tests job gone too: started again; the errors loop is off
+    Watch::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-tools-runner", "pr-watch-tests"]);
     let mut left = Made { log: vec![ago(1, "[tools] stopped (STOP-tools file)")], ..world() };
     left.set(".watchdog-up", "pr-watch-tools-runner\n");
-    look_once(&mut left);
+    Watch::look_once(&mut left);
     assert!(left.started.is_empty() && left.tasks.is_empty());
     let mut stopped = Made { log: vec![ago(5, "start: x"), ago(4, "stopped (STOP file)"), ago(2, "  pushed abc1234 to main")], ..world() }; // a doctor's push after the maintainer's stop
     stopped.set(".watchdog-up", "pr-watch-queue\n");
-    look_once(&mut stopped);
+    Watch::look_once(&mut stopped);
     assert!(stopped.started.is_empty() && stopped.tasks.is_empty());
 }
 
@@ -425,14 +425,14 @@ fn a_lane_gone_with_no_word_starts_again_once_one_lane_a_look_and_one_turned_off
 fn the_tests_job_gone_starts_again_at_one_look_though_never_seen_up_and_one_turned_off_stays_off() {
     let mut w = world();
     w.alive(&[]);
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert_eq!(w.started, ["pr-watch-tests loop"]);
     assert_eq!(w.said, ["watchdog: the tests job stopped with no word of its own: started it again"]);
     assert!(w.tasks.is_empty(), "no doctor for a loop that only needs starting");
     let mut off = world();
     off.alive(&[]);
     off.holds.waiting.insert("suite".into(), OFF.into());
-    look_once(&mut off);
+    Watch::look_once(&mut off);
     assert!(off.started.is_empty());
 }
 
@@ -441,7 +441,7 @@ fn a_tools_runner_gone_while_it_waited_for_an_item_starts_again() {
     let mut w = Made { log: vec![ago(9, "[tools] stopping: x"), ago(5, "[tools] the tools' queue is empty: waiting for an item")], ..world() };
     w.set(".watchdog-up", "pr-watch-tools-runner\n");
     w.set_mark("tools", "seen", "1\n");
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
 }
 
@@ -449,10 +449,10 @@ fn a_tools_runner_gone_while_it_waited_for_an_item_starts_again() {
 fn a_runner_gone_while_a_step_runs_by_hand_is_looked_at_again_once_it_ended() {
     let mut w = Made { log: vec![ago(2, "start: x"), ago(1, "  build session: READY abc1234 x")], hand: |_| true, ..world() };
     w.set(".watchdog-up", "pr-watch-queue\n");
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert!(w.started.is_empty());
     w.hand = |_| false;
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(names(&w.started), ["pr-watch-queue"]);
 }
 
@@ -473,7 +473,7 @@ fn stop_ends_the_watch_and_starts_nothing() {
 
 #[test]
 fn the_doctors_task_is_nodes_but_for_where_the_commands_run() {
-    let task = doctor_prompt("/t", "/t/state/queue.log", "the runner stopped; its last word: \"stopping: x\"", &["a".to_string(), "b".to_string()]);
+    let task = Doctor::prompt("/t", "/t/state/queue.log", "the runner stopped; its last word: \"stopping: x\"", &["a".to_string(), "b".to_string()]);
     let node = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/watchdog/doctor-prompt.txt")).unwrap();
     assert_eq!(task, node);
     assert!(task.contains("Read /t/README.md, the commands' code (/t/board-window/src/)"));
@@ -505,11 +505,11 @@ fn live(began: i64, last: i64, words: &str) -> String {
 fn a_build_whose_sessions_steps_go_on_is_no_hang_though_its_lane_wrote_no_line_for_18_min_and_its_steps_stopped_it_is() {
     let mut w = building(18);
     w.steps.insert(ANSWER.into(), live(18, 1, "agent  Review"));
-    assert!(!look_once(&mut w));
+    assert!(!Watch::look_once(&mut w));
     assert!(w.tasks.is_empty() && w.said.is_empty());
     let mut hung = Made { results: [doc("READY - doctor · ended the hung test")].into(), ..building(18) };
     hung.steps.insert(ANSWER.into(), live(18, 18, "agent  Review"));
-    assert!(look_once(&mut hung));
+    assert!(Watch::look_once(&mut hung));
     assert!(hung.prompts[0].contains("the runner's Build is stuck: it runs 18 min awake (usually 6 min), no new line or step from it"));
 }
 
@@ -518,7 +518,7 @@ fn an_antigravity_session_whose_steps_stopped_is_ended_with_no_doctor() {
     let mut w = building(18);
     w.procs[3] = proc("103", "101", 18, "agy -p # Who does what");
     w.steps.insert(ANSWER.into(), live(18, 18, "run    tests"));
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert!(w.tasks.is_empty());
     assert_eq!(w.ended, ["103"]);
     assert_eq!(w.said, ["watchdog: the runner Build Antigravity session stuck: ended, it goes on as Claude"]);
@@ -529,11 +529,11 @@ fn a_build_whose_steps_went_on_after_its_doctor_gets_a_doctor_again_when_they_st
     let helps = || doc("READY - doctor · ended the hung test").then(|w| drop(w.steps.insert(ANSWER.into(), live(40, 0, "run    tests")))); // the build goes on
     let mut w = Made { results: [helps(), helps()].into(), ..building(40) };
     w.steps.insert(ANSWER.into(), live(40, 20, "run    tests"));
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert!(w.prompts[0].contains(&format!("no new line or step from it since {}.", hm_ago(20))));
-    assert!(!look_once(&mut w), "its steps go on");
+    assert!(!Watch::look_once(&mut w), "its steps go on");
     w.steps.insert(ANSWER.into(), live(40, 20, "run    tests")); // they stop again
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     assert!(w.killed.is_empty());
 }
@@ -556,17 +556,17 @@ fn the_macs_sleep_is_noted_at_each_look_and_a_suite_52_min_old_that_slept_48_of_
     let notes = format!("{} 600\n{} 600\n", NOW - 53 * 60, NOW - 49 * 60);
     let mut slept = Made { asleep: Some(600 + 48 * 60), ..suite(52) };
     slept.set(".mac-sleep", &notes);
-    assert!(!look_once(&mut slept));
+    assert!(!Watch::look_once(&mut slept));
     assert_eq!(slept.file(".mac-sleep"), format!("{notes}{NOW} {}\n", 600 + 48 * 60));
     let mut awake = Made { asleep: Some(600), results: [doc("READY - doctor · ended the hung test")].into(), ..suite(52) };
     awake.set(".mac-sleep", &notes);
-    assert!(look_once(&mut awake));
+    assert!(Watch::look_once(&mut awake));
     assert_eq!(awake.tasks, ["doctor"]);
     assert_eq!(awake.file(".mac-sleep"), format!("{} 600\n{NOW} 600\n", NOW - 53 * 60));
     let known = format!("{notes}{} {}\n", NOW - 60, 600 + 48 * 60); // noted a minute ago
     let mut unread = Made { asleep: None, ..suite(52) }; // the reading failed: the notes stay
     unread.set(".mac-sleep", &known);
-    assert!(!look_once(&mut unread));
+    assert!(!Watch::look_once(&mut unread));
     assert_eq!(unread.file(".mac-sleep"), known);
 }
 
@@ -578,7 +578,7 @@ fn a_suite_slowed_by_47_min_of_dark_wake_gets_no_doctor_and_the_same_47_min_awak
         w.set(".mac-sleep", &format!("{} 600\n", NOW - 53 * 60));
         for minutes in (0..=47).rev() {
             w.now = NOW - minutes * 60;
-            look_once(&mut w);
+            Watch::look_once(&mut w);
         }
         w
     };
@@ -595,7 +595,7 @@ fn a_suite_slowed_by_47_min_of_dark_wake_gets_no_doctor_and_the_same_47_min_awak
 fn a_suite_that_hangs_50_min_after_6_h_asleep_is_stuck_for_its_50_min_awake_in_its_line_and_its_prompt() {
     let mut w = Made { asleep: Some(600 + 360 * 60), results: [doc("READY - doctor · ended the hung test")].into(), ..suite(410) };
     w.set(".mac-sleep", &format!("{} 600\n{} 600\n{} {}\n", NOW - 411 * 60, NOW - 405 * 60, NOW - 45 * 60, 600 + 360 * 60));
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert!(w.prompts[0].contains("the tests job's suite is stuck: it runs 50 min awake (usually 15 min)"));
     assert!(w.said.contains(&"watchdog: the tests job suite stuck 50 min (usually 15 min): a doctor session is on it".to_string()));
 }
@@ -604,20 +604,20 @@ fn a_suite_that_hangs_50_min_after_6_h_asleep_is_stuck_for_its_50_min_awake_in_i
 fn a_release_not_checked_out_ends_its_run_so_no_suite_is_stuck_and_no_doctor_comes() {
     let mut w = suite(60);
     w.log.push(ago(48, "tests v1.80.0: no checkout, trying again: fatal: Unable to create 'x/index.lock': File exists."));
-    assert!(!look_once(&mut w));
+    assert!(!Watch::look_once(&mut w));
     assert!(w.tasks.is_empty());
 }
 
 #[test]
 fn every_claude_session_silent_as_long_as_the_stuck_one_is_said_once_with_no_doctor_until_one_moves_again() {
     let mut w = Made { claude: Some((NOW - 250 * 60) as f64), ..hung() };
-    assert!(!look_once(&mut w));
-    assert!(!look_once(&mut w));
+    assert!(!Watch::look_once(&mut w));
+    assert!(!Watch::look_once(&mut w));
     assert!(w.tasks.is_empty());
     assert_eq!(w.said.iter().filter(|line| line.starts_with("watchdog: Claude is not answering, waiting")).count(), 1);
     w.claude = Some((NOW - 60) as f64);
     w.results = [doc("READY - doctor · found nothing")].into();
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor"]);
 }
 
@@ -625,7 +625,7 @@ fn every_claude_session_silent_as_long_as_the_stuck_one_is_said_once_with_no_doc
 fn unreleased_commits_are_cut_when_the_tag_is_1_h_old_not_at_30_min_and_not_twice_in_an_hour() {
     let run = |tag_age: i64, unreleased: bool| {
         let mut w = Made { stop_at: 2, tag_at: NOW - tag_age, unreleased, ..world() };
-        watch(&mut w);
+        Watch::run(&mut w);
         w
     };
     assert!(run(1800, true).started.is_empty(), "30 min old");
@@ -676,7 +676,7 @@ fn with_no_file_yet_the_first_look_starts_the_daily_run_and_after_stop_none_star
     assert_eq!(fresh.started.len(), 1);
     let mut stopped = Made { stop_at: 1, ..world() }; // Stop is there at its first sleep
     stopped.files.clear();
-    watch(&mut stopped);
+    Watch::run(&mut stopped);
     assert!(stopped.started.is_empty());
 }
 
@@ -693,22 +693,22 @@ fn the_watchdog_starts_builders_up_to_the_count_and_leaves_the_rest() {
     let mut three = world();
     three.set("sessions.json", r#"{"bugs":{"builders":3}}"#);
     three.set(".watchdog-up", "pr-watch-bugs-3\n");
-    look_once(&mut three);
+    Watch::look_once(&mut three);
     assert_eq!(names(&three.started), ["pr-watch-bugs-3"], "a gone third builder starts again");
     let mut two = world();
     two.set("sessions.json", r#"{"bugs":{"builders":2}}"#);
     two.set(".watchdog-up", "pr-watch-bugs-3\n");
-    look_once(&mut two);
+    Watch::look_once(&mut two);
     assert!(two.started.is_empty(), "over the count: not watched");
     let mut two = world();
     two.set("sessions.json", r#"{"refactor":{"builders":2}}"#);
     two.set(".watchdog-up", "pr-watch-refactor-2\n");
-    look_once(&mut two);
+    Watch::look_once(&mut two);
     assert_eq!(names(&two.started), ["pr-watch-refactor-2"], "two builders: a gone one starts again");
     let mut one = world();
     one.set(".watchdog-up", "pr-watch-refactor-2\n");
     one.set("sessions.json", r#"{"refactor":{"builders":1}}"#);
-    look_once(&mut one);
+    Watch::look_once(&mut one);
     assert!(one.started.is_empty() && one.tasks.is_empty() && one.said.is_empty());
 }
 
@@ -727,20 +727,20 @@ fn the_refactor_finder_pass_starts_in_a_session_of_its_own_once_a_day() {
 fn the_lanes_it_saw_running_are_kept_and_a_planned_restart_is_left_to_start_itself() {
     let mut w = Made { log: vec![ago(2, "[bugs] start: x")], ..world() };
     w.alive(&["pr-watch-tests", "pr-watch-bugs"]);
-    look_once(&mut w);
+    Watch::look_once(&mut w);
     assert_eq!(w.file(".watchdog-up"), "pr-watch-bugs\npr-watch-tests\n");
     w.alive(&["pr-watch-tests"]);
     w.set(".restart-pr-watch-bugs", "");
-    assert!(!look_once(&mut w), "the restart starts it itself");
+    assert!(!Watch::look_once(&mut w), "the restart starts it itself");
     assert!(w.started.is_empty());
     w.files.remove(".restart-pr-watch-bugs");
-    assert!(look_once(&mut w));
+    assert!(Watch::look_once(&mut w));
     assert_eq!(names(&w.started), ["pr-watch-bugs"]);
 }
 
 #[test]
 fn a_step_by_hand_is_the_program_s_and_a_loop_s_own_ship_is_none() {
-    let hand = regex::Regex::new(prw_dev::watchdog::lanes::HAND).unwrap();
+    let hand = regex::Regex::new(prw_dev::watchdog::lane::HAND).unwrap();
     for line in ["/t/dev/board-window/target/release/prw-dev run push abc1234", "/t/dev/board-window/target/release/prw-dev run fix", "/t/dev/board-window/target/release/prw-dev run park"] {
         assert!(hand.is_match(line), "{line}"); // the watchdog's own cut is the first: a down runner waits for it
     }

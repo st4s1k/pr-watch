@@ -1,5 +1,5 @@
 // The error watch's and the errors loop's world, read and written for real: PR Watch's public command (prw), the runners' own red
-// errors from the board's read in this process (progress::data, runner.rs), state/.errors-told.json (what was told, when the
+// errors from the board's read in this process (`Progress::data`, runner.rs), state/.errors-told.json (what was told, when the
 // last batch went), state/errors.json (store.rs), state/health.json, queue-add in this process for an item that came back,
 // queue.log, a Claude session in the clone, one line to the dev chat per decided record. One call at a time: under a lock
 // beside .errors-told.json, the one node's tool took. Twin of runner/ts/tools/errorwatch.mjs and errorsworld.mjs, which are gone.
@@ -156,7 +156,7 @@ impl WatchWorld for Real {
     /// The board read in this process; a read that fails closes nothing
     fn runner_errors(&mut self) -> Option<Vec<Value>> {
         let tools = self.ship.q.tools.clone();
-        let data = catch_unwind(AssertUnwindSafe(|| crate::progress::data(&tools))).ok()?;
+        let data = catch_unwind(AssertUnwindSafe(|| crate::progress::Progress::data(&tools))).ok()?;
         Some(RunnerErrors::of(&data, &Zoned::now()))
     }
 

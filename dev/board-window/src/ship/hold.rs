@@ -6,7 +6,7 @@
 // world comes in as a `LockWorld`.
 use super::lane::Lane;
 use crate::control::stop::StopAll;
-use crate::progress::lines::hm;
+use crate::progress::lines::Lines;
 use std::fs;
 use std::path::Path;
 
@@ -60,7 +60,7 @@ impl LockWorld<'_> {
     /// When the lock was taken ("13:01", the folder's change time), "" when unknown
     fn since(lock: &Path) -> String {
         let at = fs::metadata(lock).and_then(|m| m.modified()).ok().and_then(|t| jiff::Timestamp::try_from(t).ok());
-        at.map(hm).unwrap_or_default()
+        at.map(Lines::hm).unwrap_or_default()
     }
 
     /// Returns once `lock` is held for `pid` (the process that holds it: one that died lets go) doing `step`. Its wait is said once

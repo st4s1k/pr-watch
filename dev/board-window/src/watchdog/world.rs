@@ -4,8 +4,8 @@
 // own stamp and the watchdog's start again in its tmux pane, PR Watch's tables, moves and health through prw, the dev health, a word to the dev chat,
 // the release clock (git in the clone), the groom's tick and the build files' net in this process. Twin of
 // runner/ts/watchworld.mjs, flowworld.mjs's reads, releasetime.mjs and codestamp.mjs, which are gone; tests/watchreal.rs.
-use super::daily::app_unreleased;
-use super::sleep::dark_in;
+use super::daily::Daily;
+use super::dark::Dark;
 use super::WatchWorld;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
@@ -47,21 +47,21 @@ pub struct Real {
     kept: Kept,
 }
 
-fn ms_of(path: &Path) -> Option<i64> {
-    let changed = fs::metadata(path).and_then(|file| file.modified()).ok()?;
-    changed.duration_since(UNIX_EPOCH).ok().map(|at| at.as_millis() as i64)
-}
-
-/// When a file was last written to, ms since 1970; a path with one star in its last part (suite-*.log): the newest file that fits
-pub fn mtime(path: &str) -> Option<i64> {
-    let path = Path::new(path);
-    let name = path.file_name()?.to_string_lossy().to_string();
-    let Some((head, tail)) = name.split_once('*') else { return ms_of(path) };
-    let fits = |file: &fs::DirEntry| file.file_name().to_string_lossy().strip_prefix(head).is_some_and(|rest| rest.ends_with(tail));
-    fs::read_dir(path.parent()?).ok()?.flatten().filter(fits).filter_map(|file| ms_of(&file.path())).max()
-}
-
 impl Real {
+    fn ms_of(path: &Path) -> Option<i64> {
+        let changed = fs::metadata(path).and_then(|file| file.modified()).ok()?;
+        changed.duration_since(UNIX_EPOCH).ok().map(|at| at.as_millis() as i64)
+    }
+
+    /// When a file was last written to, ms since 1970; a path with one star in its last part (suite-*.log): the newest file that fits
+    pub fn file_mtime(path: &str) -> Option<i64> {
+        let path = Path::new(path);
+        let name = path.file_name()?.to_string_lossy().to_string();
+        let Some((head, tail)) = name.split_once('*') else { return Real::ms_of(path) };
+        let fits = |file: &fs::DirEntry| file.file_name().to_string_lossy().strip_prefix(head).is_some_and(|rest| rest.ends_with(tail));
+        fs::read_dir(path.parent()?).ok()?.flatten().filter(fits).filter_map(|file| Real::ms_of(&file.path())).max()
+    }
+
     /// No runner: no LANE names it, so no runner's own Pause holds it
     pub fn at(tools: &Path) -> Real {
         Real::with(tools, Box::new(RealTmux))
@@ -192,7 +192,7 @@ impl WatchWorld for Real {
     }
 
     fn unreleased(&mut self) -> bool {
-        app_unreleased(&mut self.ship, "origin/main")
+        Daily::app_unreleased(&mut self.ship, "origin/main")
     }
 
     fn table(&mut self) -> Vec<Proc> {
@@ -222,7 +222,7 @@ impl WatchWorld for Real {
     }
 
     fn mtime(&mut self, path: &str) -> Option<i64> {
-        mtime(path)
+        Real::file_mtime(path)
     }
 
     /// The clock that counts sleep less the one that does not: always read
@@ -234,14 +234,14 @@ impl WatchWorld for Real {
     fn claude_at(&mut self) -> Option<f64> {
         let projects = fs::read_dir(files::claude_dir().join("projects")).ok()?;
         let logs = projects.flatten().filter_map(|project| fs::read_dir(project.path()).ok()).flat_map(|logs| logs.flatten());
-        let newest = logs.filter(|log| log.file_name().to_string_lossy().ends_with(".jsonl")).filter_map(|log| ms_of(&log.path())).max()?;
+        let newest = logs.filter(|log| log.file_name().to_string_lossy().ends_with(".jsonl")).filter_map(|log| Real::ms_of(&log.path())).max()?;
         Some(newest as f64 / 1000.0)
     }
 
     /// `pmset -g systemstate` with no Graphics: the lid closed, no screen, slow; false when pmset failed
     fn dark(&mut self) -> bool {
         let said = Command::new("/usr/bin/pmset").args(["-g", "systemstate"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-        said.is_ok_and(|out| dark_in(&String::from_utf8_lossy(&out.stdout)))
+        said.is_ok_and(|out| Dark::in_pmset(&String::from_utf8_lossy(&out.stdout)))
     }
 
     /// This program's own file: a new build of `prw-dev` is new code

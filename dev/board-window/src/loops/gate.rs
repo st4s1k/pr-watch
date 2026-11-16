@@ -1,6 +1,6 @@
 // A runner's ask at the usage gate before its next build, `prw-dev run gate-ask` (it was runner/ts/gateask.mjs and
 // devboard/hooks/gateroom.ts): `usage --gate` with that build's cost and what the other runners' builds still spend, from the
-// dev board's own typed read (progress::read) by the board's own rule (room::running), so the runners and the board never differ. The room (the maintainer, 2026-10-13: "how
+// dev board's own typed read (`Progress::read`) by the board's own rule (room::running), so the runners and the board never differ. The room (the maintainer, 2026-10-13: "how
 // about hysteresis, in devboard and pr watch?", then "yes" to room for the next build rather than a fixed band): a build starts
 // only when the week used, what the builds running still spend and its own cost fit under the pause line. The runners ask one at
 // a time (state/.gate-ask), and one the gate lets go leaves a claim (state/.gate-claims.json) that the others count until its
@@ -164,7 +164,7 @@ impl GateWorld for Real<'_> {
 
     /// Read in this process: a read that fails in the program is the why
     fn board(&mut self) -> Result<Value, Error> {
-        catch_unwind(AssertUnwindSafe(|| crate::progress::read(self.tools))).map_err(|panic| Error::Failed(LoopCmd::panic_line(panic.as_ref())))
+        catch_unwind(AssertUnwindSafe(|| crate::progress::Progress::read(self.tools))).map_err(|panic| Error::Failed(LoopCmd::panic_line(panic.as_ref())))
     }
 
     /// `usage --gate <figures>`, in this process. A usage tool that fails in the program: no build starts, said

@@ -34,7 +34,7 @@ session stuck is `look.rs`, by the rule the board reads too (`board-window/src/r
   failed reading keeps the notes as they were. Dark wake counts as sleep too: on 2026-10-14 the lid was closed at
   03:49 and from 04:21 to 07:00 the Mac stayed awake with no screen, about 5 times slower; both clocks counted it as
   awake, so the suite looked stuck and got a doctor. A look that finds no Graphics in `pmset -g systemstate` adds
-  its time awake, at most 5 min, to the dark wake noted in `state/.mac-dark` (`board-window/src/watchdog/sleep.rs`); the sleep
+  its time awake, at most 5 min, to the dark wake noted in `state/.mac-dark` (`board-window/src/watchdog/dark.rs`); the sleep
   noted is the clocks' plus it. The tests job reads the same: a full run or a rerun the Mac slept through over 1 min
   does not count, and the suite runs again. The stuck line, the doctor's prompt and the board give the time awake.
   The board reads the same notes, so it knows the sleep up to the watchdog's last look. The usual times come from the last ships and builds in
@@ -88,7 +88,7 @@ queue.log says each step as "watchdog: <lane> <what went wrong>: <what the docto
 
 The watchdog also watches PR Watch's flow, not its runners (the maintainer, 2026-10-21: "a monitoring of some sort, to
 catch bugs in flow in time"). `flowlook.rs` runs after each look, at most once per 10 min (`state/flow.json`
-keeps the time). The signals are pure (`flow.rs`); no AI runs except the one short send.
+keeps the time). The signals are pure (`signal.rs`); no AI runs except the one short send.
 
 The contract with PR Watch is two of its public words (`prw <word> --json`, version 1; the app item
 mac-wait-and-flow-watch-read-prw):

@@ -22,7 +22,7 @@ use crate::reader::usage::Usage;
 use crate::theme::{regular, semibold, AMBER, BUILDS, CONTROL_CORNER, GREEN, LINE, PRWATCH, RAISED, RED, SESSIONS, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::usage::{swatch, tone, Swatch};
 use crate::gatebox::tenth;
-use crate::paths::height_at;
+use crate::paths::Paths;
 use crate::week::WeekAxis;
 use crate::Board;
 use eframe::egui::{
@@ -424,10 +424,10 @@ impl WeekChart {
         let at = |key: &str| Some(points(&l[key])).filter(|p| p.first().zip(p.last()).is_some_and(|(a, b)| a[0] <= x && x <= b[0]));
         let mut rows = vec![];
         if let Some(path) = at("pause") {
-            rows.push(("Pause", format!("{} % · Ahead at most {} %", tenth(height_at(&path, x)), tenth(g.points)), AMBER));
+            rows.push(("Pause", format!("{} % · Ahead at most {} %", tenth(Paths(&path).height_at(x)), tenth(g.points)), AMBER));
         }
         if let Some(path) = at("go_on") {
-            rows.push(("Go on", format!("{} % · Lower to go on {} %", tenth(height_at(&path, x)), tenth(g.gap)), GREEN));
+            rows.push(("Go on", format!("{} % · Lower to go on {} %", tenth(Paths(&path).height_at(x)), tenth(g.gap)), GREEN));
         }
         if let Some(from) = l["quiet"].as_f64() {
             rows.push(("No pause", format!("from {}", WeekAxis::when(from)), TEXT2));

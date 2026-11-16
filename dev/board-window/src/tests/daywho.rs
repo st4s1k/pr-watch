@@ -57,7 +57,7 @@ fn the_bands_are_levels_that_end_at_the_line() {
     for i in 0..all.len() {
         let x = all[i].0;
         if i > 0 && x != all[i - 1].0 {
-            assert!((all[i].1 - (crate::paths::height_at(&s.points, x) - 30.0)).abs() < 1e-9);
+            assert!((all[i].1 - (crate::paths::Paths(&s.points).height_at(x) - 30.0)).abs() < 1e-9);
         }
         assert!(bu[i].1 <= pw[i].1 + 1e-9 && pw[i].1 <= all[i].1 + 1e-9);
         assert!(bu[i].1 + 30.0 >= 0.0 && pw[i].1 + 30.0 >= 0.0 && all[i].1 + 30.0 >= 0.0);

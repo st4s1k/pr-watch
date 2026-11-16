@@ -16,7 +16,7 @@ use crate::reader::jobclock::TIMED;
 use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS, TIMERS};
 use crate::run::cmd;
 use crate::settings::{effort, head_name, model, model_key, models, red_pick, row_name, text_width};
-use crate::sources::source_pick;
+use crate::sources::Sources;
 use crate::tables::{inset, HEAD_HIGH};
 use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, RED, TEXT3};
 use crate::Board;
@@ -121,7 +121,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                             });
                             row.col(|ui| sized(ui, faces[0], |ui| job_pick(ui, b, &set, key, "model")));
                             row.col(|ui| sized(ui, faces[1], |ui| job_pick(ui, b, &set, key, "effort")));
-                            row.col(|ui| sized(ui, faces[2], |ui| source_pick(ui, b, &set, key)));
+                            row.col(|ui| sized(ui, faces[2], |ui| Sources::pick(ui, b, &set, key)));
                             row.col(|ui| match key {
                                 "groom" | "docsweep" => when_cell(ui, b, &set, key),
                                 _ => drop(ui.label(RichText::new("on trouble").color(TEXT3))), // no time: they start on their cause

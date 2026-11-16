@@ -11,7 +11,7 @@ use crate::daywho::{allowed_day, day_who};
 use crate::gate::At;
 use crate::keepsteps::{keep_steps, steps_in};
 use crate::limits::Limits;
-use crate::paths::{cut_at, height_at, in_day, up_to};
+use crate::paths::Paths;
 use crate::read::points;
 use crate::reader::series::WeekSeries;
 use crate::reader::usage::Usage;
@@ -100,9 +100,9 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
     let base = if all.is_empty() {
         0.0
     } else {
-        height_at(&all, from)
+        Paths(&all).height_at(from)
     };
-    let used = up_to(&in_day(&all, from), to);
+    let used = Paths(&Paths(&all).in_day(from)).up_to(to);
     let dot = if today {
         plan.dot
     } else {
@@ -112,7 +112,7 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
     let line: Vec<Vec<At>> = plan
         .line
         .iter()
-        .map(|piece| cut_at(piece, a, to))
+        .map(|piece| Paths(piece).cut(a, to))
         .filter(|piece| !piece.is_empty())
         .map(|piece| piece.iter().map(&down).collect())
         .collect();
@@ -122,7 +122,7 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
 /// The week's limit line `key` ("pause", "go_on") within the day, from `a`, lowered by the day's `base`; null when the
 /// mode has none or it is not in the day
 fn line_in(w: &Week, key: &str, a: f64, to: f64, base: f64) -> Value {
-    let cut = cut_at(&points(&w.limits[key]), a, to);
+    let cut = Paths(&points(&w.limits[key])).cut(a, to);
     if cut.is_empty() { Value::Null } else { json!(cut.iter().map(lower(base)).collect::<Vec<_>>()) }
 }
 
@@ -155,7 +155,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     } = past.unwrap_or(current);
     let z = w.zig.as_ref().filter(|_| today);
     let over = today && w.over;
-    let used = up_to(&in_day(&w.pts, from), to);
+    let used = Paths(&Paths(&w.pts).in_day(from)).up_to(to);
     let met = z.filter(|_| !over).and_then(|z| z.meets.or(z.out)); // its first pause, else where it runs out
     let cross = z
         .zip(met)
@@ -163,7 +163,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         .and_then(|(z, m)| z.path.iter().find(|p| p[0] == m).copied());
     let a = from.max(0.0); // the day, from the week's start on
     let zig = if today {
-        up_to(&z.map_or_else(|| vec![now], |z| z.path.clone()), to)
+        Paths(&z.map_or_else(|| vec![now], |z| z.path.clone())).up_to(to)
     } else {
         vec![]
     };
@@ -172,7 +172,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         r["running"].as_f64().unwrap_or(0.0) + r["cost"].as_f64().unwrap_or(0.0)
     });
     let ring = here.and_then(|r| Limits::ring(r, w.start, now[1])).filter(|g| g[0] <= to);
-    let base = height_at(&w.pts, from);
+    let base = Paths(&w.pts).height_at(from);
     let down = lower(base);
     let used_down: Vec<At> = used.iter().map(&down).collect();
     let (zig, cross, ring) = (

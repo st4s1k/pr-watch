@@ -7,10 +7,12 @@ use crate::fonts;
 use crate::lane::Lanes;
 use crate::reader::suitelog::{self, SuiteLog};
 use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
+use crate::jobs::Jobs;
+use crate::now::Press;
 use crate::sessionview::{self, Target};
 use crate::tablesort::Sorts;
 use crate::{
-    cards, chart, checklog, confirm, header, hold, jobs, live, notes, now, parts, pin, read,
+    cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, read,
     restart, runners, seen, side, theme, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
@@ -199,7 +201,7 @@ impl Board {
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
         // the window shows the press at once; the next read confirms it, a failed command brings the old state back
         if let Some(args) = steps.first() {
-            if let Some(old) = now::apply(Arc::make_mut(&mut self.read), args) {
+            if let Some(old) = Press::apply(Arc::make_mut(&mut self.read), args) {
                 self.undo.insert(what.to_string(), old);
             }
             self.holds.note(what, args); // kept over each read while the command runs, and for a moment after
@@ -288,7 +290,7 @@ impl Board {
                 cards::line(ui);
                 runners::runners(ui, self);
                 runners::band(ui, self);
-                jobs::card(ui, self);
+                Jobs::card(ui, self);
                 notes::notifications(ui, self);
                 notes::errors(ui, self);
                 side::Side::sessions(ui, self);

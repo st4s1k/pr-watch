@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Every state says its limit, part 1
+
+- **Changed** Four more waits remind you after 4 hours, as a PR in Your call does. They are a PR in Staged, a finding in Your call, a ticket in Over and a session that waits for approval. A reminder for a finding or a session opens its PR's card.
+- **Changed** A teammate's PR you moved to Quiet now says "Quiet by you" on its card, where it said "Held by you". Its state is Quiet on the state map, and the arrows from your own PR's states to it are gone.
+
 ### Fixed faint green text in the light theme's My PRs fold
 - **Changed** The green "Ready to merge" line and the green "fixed" line of a finding or comment are a touch darker. They
   were hard to read on the light theme's page (contrast 4.39, under 4.5).

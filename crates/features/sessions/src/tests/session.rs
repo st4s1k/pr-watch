@@ -13,16 +13,17 @@ fn the_table_is_whole() {
 #[test]
 fn a_state_past_its_time_is_overdue_and_one_without_a_time_never_is() {
     let minutes = |count: i64| count * 60;
+    let settings = Settings::from(serde_json::json!({}));
     assert!(
-        !Session::overdue("idle", 0, minutes(30)),
+        !Session::overdue("idle", 0, minutes(30), &settings),
         "the limit itself is not past it"
     );
-    assert!(Session::overdue("idle", 0, minutes(30) + 1));
-    assert!(!Session::overdue("starting", 0, minutes(10)));
-    assert!(Session::overdue("starting", 0, minutes(10) + 1));
+    assert!(Session::overdue("idle", 0, minutes(30) + 1, &settings));
+    assert!(!Session::overdue("starting", 0, minutes(10), &settings));
+    assert!(Session::overdue("starting", 0, minutes(10) + 1, &settings));
     for waits_long in ["working", "waits_for_approval", "ended", "unheard-of"] {
         assert!(
-            !Session::overdue(waits_long, 0, minutes(60 * 24)),
+            !Session::overdue(waits_long, 0, minutes(60 * 24), &settings),
             "{waits_long}"
         );
     }

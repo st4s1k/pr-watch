@@ -50,7 +50,7 @@ row makes it a row again. There is no switch for this.
   look.
 - **Quiet**, folded at first: approved on GitHub with nothing owed by the author, drafts, and a Comments-only review that left nothing open
   (*Reviewed · comments only · nothing open*).
-  A teammate's PR you moved there by hand stays until you bring it back, or it is merged or closed. "Move to Quiet" is a link beside Review now; "Back to Your turn" is in the ⋯ menu of the Quiet row.
+  A teammate's PR you moved there by hand says "Quiet by you" and stays until you bring it back, or it is merged or closed. "Move to Quiet" is a link beside Review now; "Back to Your turn" is in the ⋯ menu of the Quiet row.
 - **Not reviewed**, folded at first: a rule in ⚙ Settings leaves them out of automatic review. Review now on one runs Comments only. Never hidden.
 - **Merged today**, last: the PRs merged within the last day, one line each (below).
 

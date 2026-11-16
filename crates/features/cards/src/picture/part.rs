@@ -84,7 +84,7 @@ static PR: Layout = Layout {
         place(Pr::CheckFailing.id(), 780.0, 998.0, 180.0, 70.0)
             .notes(&["only if a rerun stays red"]),
         place(Pr::Draft.id(), 20.0, 691.0, 180.0, 70.0).notes(&["mark it ready"]),
-        place(Pr::Held.id(), 20.0, 841.0, 180.0, 70.0).notes(&["a person, or unpushed work"]),
+        place(Pr::Held.id(), 20.0, 841.0, 180.0, 70.0).notes(&["a teammate's, set aside"]),
         place(Pr::Reworking.id(), 20.0, 991.0, 180.0, 70.0).notes(&["your change, from the chat"]),
         place(Pr::Closed.id(), 20.0, 1221.0, 180.0, 70.0)
             .notes(&["from any state, not merged", "its jobs end"])
@@ -214,22 +214,12 @@ static PR: Layout = Layout {
             words: "",
         },
         Say {
-            from: Pr::BehindMain.id(),
+            from: Pr::InReview.id(),
             to: Pr::Held.id(),
             words: "",
         },
         Say {
-            from: Pr::ConflictsWithMain.id(),
-            to: Pr::Held.id(),
-            words: "",
-        },
-        Say {
-            from: Pr::CheckFailing.id(),
-            to: Pr::Held.id(),
-            words: "",
-        },
-        Say {
-            from: "OPEN",
+            from: Pr::WaitsForGitHub.id(),
             to: Pr::Held.id(),
             words: "",
         },
@@ -360,6 +350,27 @@ const PR_ROUTES: &[Route] = &[
         ],
     },
     Route {
+        from: Pr::InReview.id(),
+        to: Pr::Held.id(),
+        points: &[
+            (260.0, 740.0),
+            (245.0, 740.0),
+            (245.0, 870.0),
+            (200.0, 870.0),
+        ],
+    },
+    Route {
+        from: Pr::WaitsForGitHub.id(),
+        to: Pr::Held.id(),
+        points: &[
+            (800.0, 698.0),
+            (800.0, 616.0),
+            (14.0, 616.0),
+            (14.0, 876.0),
+            (20.0, 876.0),
+        ],
+    },
+    Route {
         from: Pr::Pushing.id(),
         to: Pr::Fixing.id(),
         points: &[
@@ -367,39 +378,6 @@ const PR_ROUTES: &[Route] = &[
             (266.0, 794.0),
             (530.0, 794.0),
             (530.0, 761.0),
-        ],
-    },
-    Route {
-        from: Pr::BehindMain.id(),
-        to: Pr::Held.id(),
-        points: &[
-            (300.0, 1068.0),
-            (300.0, 1076.0),
-            (245.0, 1076.0),
-            (245.0, 896.0),
-            (200.0, 896.0),
-        ],
-    },
-    Route {
-        from: Pr::ConflictsWithMain.id(),
-        to: Pr::Held.id(),
-        points: &[
-            (600.0, 1068.0),
-            (600.0, 1092.0),
-            (251.0, 1092.0),
-            (251.0, 862.0),
-            (200.0, 862.0),
-        ],
-    },
-    Route {
-        from: Pr::CheckFailing.id(),
-        to: Pr::Held.id(),
-        points: &[
-            (900.0, 1068.0),
-            (900.0, 1104.0),
-            (257.0, 1104.0),
-            (257.0, 852.0),
-            (200.0, 852.0),
         ],
     },
     Route {

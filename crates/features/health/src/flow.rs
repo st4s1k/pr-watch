@@ -97,7 +97,7 @@ impl Flow<'_> {
                 let at = clock::parse(&one.at)?;
                 let state =
                     FixOwner::of(&conn, settings.auto_fix()).lived(&one.tbl, &one.key, at, state);
-                let limit = state.limit?;
+                let limit = state.minutes(&settings)?;
                 let minutes = (now - at) / 60;
                 (minutes > i64::from(limit)).then(|| {
                     let problem = Problem::new(

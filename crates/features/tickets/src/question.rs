@@ -5,7 +5,7 @@ use prw_core::events;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::store::Connection;
-use prw_core::table::{Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
 use prw_core::{clock, keep};
 use prw_pr::engine::QUESTIONS;
 use serde_json::{json, Value};
@@ -26,7 +26,7 @@ fn def(state: Question) -> StateDef {
             id: "asked",
             word: "Asked",
             owner: Owner::You,
-            limit: None,
+            limit: Some(Limit::Remind),
             end: false,
         },
         Question::Answered => StateDef {

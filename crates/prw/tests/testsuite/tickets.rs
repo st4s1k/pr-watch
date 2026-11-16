@@ -3110,9 +3110,10 @@ mod tickets_flow {
         assert_eq!(told().len(), 1, "once");
     }
 
-    /// A teammate's PR you moved to Quiet never reminds; a Held PR of yours still does.
+    /// A PR in Quiet never reminds, whoever wrote it. (A teammate's passed before the change, by the skip for it; the
+    /// skip is gone, and Quiet is a wait the table says has no reminder.)
     #[test]
-    fn a_teammates_pr_moved_to_quiet_never_reminds_and_your_held_pr_does() {
+    fn a_pr_moved_to_quiet_never_reminds() {
         let told_for = |author: Option<&str>| {
             let jira = jira_of(&one_task(("In Progress", "indeterminate")));
             let w = world(&jira);
@@ -3146,8 +3147,7 @@ mod tickets_flow {
         let theirs = told_for(Some("dana"));
         assert!(theirs.is_empty(), "{theirs:?}");
         let yours = told_for(None);
-        assert_eq!(yours.len(), 1, "{yours:?}");
-        assert!(yours[0].contains("orders#167 waits for you"), "{yours:?}");
+        assert!(yours.is_empty(), "{yours:?}");
     }
 
     /// A PR of yours in Fixing with Auto-fix on, held by your own session of its ticket, reminds after 4 hours; without the

@@ -4,7 +4,7 @@
 //! band is worked out at every read, so no `Registry` holds this table.
 use prw_core::session::Kind;
 use prw_core::states;
-use prw_core::table::{build, First, Move, Owner, StateDef, TableDef, Who};
+use prw_core::table::{build, First, Limit, Move, Owner, StateDef, TableDef, Who};
 
 states!(Reviewed {
     Draft,
@@ -117,7 +117,8 @@ impl Reviewed {
             id: self.id(),
             word: self.word(),
             owner,
-            limit: None,
+            // no key is kept for it: the band is worked out again at every read, so no time passes in a state
+            limit: (!end).then_some(Limit::Wait("its band is worked out at every read")),
             end,
         }
     }

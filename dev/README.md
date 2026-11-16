@@ -365,7 +365,7 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 The maintainer, 2026-10-26: "bugs are more important than new features btw", then "no release and new feature untill
 bug queue is empty". Before each item the feature runner counts the bug items on origin/queue; any: no item starts and
 a ship just before its push is held (the loop: `BugsLook` in `board-window/src/loops/buildpass.rs`; the count, for the
-loop and the ship: `bugs_queued` in `board-window/src/ship/shipworld.rs`). The bug, tests and tools runners never look.
+loop and the ship: `bugs_queued` in `board-window/src/ship/world.rs`). The bug, tests and tools runners never look.
 A held commit stays in `state/shipping-<folder>.json` and is shipped again once Bugs are empty, after a restart too. It is not built again and not checked again (the push replays it over main and checks that). An item kept on top of it joins the record, replayed onto it when it was built on the commit before a fix; an edit of either item is seen.
 
 It waits only for the bugs queued at the last release (the maintainer, 2026-11-09 19:41: yes to a list kept at each release):
@@ -385,7 +385,7 @@ waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red hea
 `vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lane.rs`.
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
 by hand and the doctor's push (`park`, `release` and `push`). A check that fails
-starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `rebaseworld.rs` as its real world.
+starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
 A word to the dev chat goes through `board-window/src/session/tell.rs`.
 

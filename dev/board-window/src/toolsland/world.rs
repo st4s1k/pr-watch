@@ -17,11 +17,12 @@ use crate::queue::ran::Ran;
 use crate::queue::pairs::Pairs;
 use crate::queue::text::slug_of;
 use crate::session::{cmd::start, world::tell_dev, End, Opts};
-use crate::ship::covered::page_tests;
-use crate::ship::rebase;
-use crate::ship::rebaseworld::Clash;
-use crate::ship::shipworld::temp_dir;
-use crate::ship::world::{as_runner, own_env, quiet_git, Real as Ship, LOCK as SHIP_LOCK};
+use crate::ship::covered::Covered;
+use crate::ship::rebase::Rebase;
+use crate::ship::clash::Clash;
+use crate::ship::process::Process;
+use crate::ship::queueby::QueueBy;
+use crate::ship::world::{Real as Ship, LOCK as SHIP_LOCK};
 use crate::ship::{World as _, MAIN};
 use std::fs;
 use std::io::Write;
@@ -140,7 +141,7 @@ impl Real {
             self.say(&format!("  no file for \"{item}\" in the queue folder"));
             return false;
         };
-        let went = as_runner(|| queuedir::run_on(&self.ship.q, &words(&name)));
+        let went = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words(&name)));
         match went {
             Ok(_) => true,
             Err(refused) => {
@@ -221,7 +222,7 @@ impl LandWorld for Real {
     fn page_tests(&mut self) -> Vec<String> {
         let tree = self.tree();
         let files = lines(&self.git(&tree, &["diff", "--name-only", "--no-renames", "--diff-filter=AM", &format!("{MAIN}...HEAD")]).stdout);
-        page_tests(&files, &mut |path| fs::read_to_string(tree.join(path)).ok().filter(|text| !text.is_empty()))
+        Covered::page_tests(&files, &mut |path| fs::read_to_string(tree.join(path)).ok().filter(|text| !text.is_empty()))
     }
 
     fn on_main(&mut self) -> bool {
@@ -237,7 +238,7 @@ impl LandWorld for Real {
             let Ok((out, err)) = out.and_then(|out| Ok((out.try_clone()?, out))) else { return -1 };
             let mut check = make(&dir); // the tree's own check, built first: a build that fails says so in the log
             check.args(["check", "--no-update"]).args(parts).current_dir(&dir).stdin(Stdio::null()).stdout(out).stderr(err);
-            own_env(&mut check);
+            Process::own_env(&mut check);
             check.env("PR_WATCH_TOOLS", &dir); // the tree's program checks the tree, wherever cargo puts its target folder
             check.status().ok().and_then(|status| status.code()).unwrap_or(-1)
         };
@@ -270,7 +271,7 @@ impl LandWorld for Real {
     }
 
     fn push(&mut self) -> bool {
-        quiet_git(&self.ship.q, &self.tree(), &["push", "-q", "origin", "HEAD:main"], self.ship.loud)
+        self.ship.q.branch.quiet(&self.tree(), &["push", "-q", "origin", "HEAD:main"], self.ship.loud)
     }
 
     fn item_path(&mut self, item: &str) -> String {
@@ -420,7 +421,7 @@ impl LandWorld for Real {
 
     /// Three temp files: git before 2.43 has no merge-file --object-id
     fn merge(&mut self, base: &str, main: &str, item: &str) -> Option<String> {
-        let dir = temp_dir("pr-watch-clash");
+        let dir = Process::temp_dir("pr-watch-clash");
         let files: Vec<String> = [main, base, item].iter().enumerate().map(|(n, text)| {
             let file = dir.join(n.to_string());
             let _ = fs::write(&file, text);
@@ -456,12 +457,12 @@ impl LandWorld for Real {
             last = start(&tools, &repo, task, label, Opts { ends: control::id_of("tools"), ..Opts::default() });
             last.clone()
         };
-        let moved = rebase::rebase_fix(&mut Clash { w: &mut self.ship, session: &mut session }, &sha, MAIN, &fork);
+        let moved = Rebase::fix(&mut Clash { w: &mut self.ship, session: &mut session }, &sha, MAIN, &fork);
         self.ship.lane.fix = own;
         if !moved.is_empty() && self.logged(&tree, &["checkout", "-q", "-B", branch, &moved]) {
             return Ok(());
         }
-        self.logged(&tree, &["checkout", "-q", branch]); // the item's commit, on its branch as before (rebase_fix leaves it detached)
+        self.logged(&tree, &["checkout", "-q", branch]); // the item's commit, on its branch as before (Rebase::fix leaves it detached)
         Err(last)
     }
 }

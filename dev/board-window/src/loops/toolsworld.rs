@@ -9,8 +9,9 @@ use super::starts;
 use super::tools::{Pick, ToolsWorld};
 use crate::cmds::groom;
 use crate::session::End;
-use crate::ship::macwait::{self, Hold};
-use crate::ship::world::{as_runner, Real as Ship};
+use crate::ship::macwait::{Hold, MacWait};
+use crate::ship::queueby::QueueBy;
+use crate::ship::world::Real as Ship;
 use crate::toolsland::world::Real as Land;
 use crate::toolsland::{self, LandWorld};
 use std::fs;
@@ -107,7 +108,7 @@ impl ToolsWorld for Real {
     fn turn(&mut self, item: &str) {
         let folder = self.ship().q.pairs.root.join(LANE).display().to_string();
         let words = ["turn".to_string(), folder, "queue".to_string(), item.to_string()];
-        let (_, _, errors) = as_runner(|| groom::run_on(&self.ship().q, &words));
+        let (_, _, errors) = QueueBy::as_runner(|| groom::run_on(&self.ship().q, &words));
         self.land.errors(&errors);
     }
 
@@ -128,7 +129,7 @@ impl ToolsWorld for Real {
     }
 
     fn new_items(&mut self) -> Vec<String> {
-        as_runner(|| lane::new_items(self.ship()))
+        QueueBy::as_runner(|| lane::new_items(self.ship()))
     }
 
     fn branch_exists(&mut self, branch: &str) -> bool {
@@ -164,6 +165,6 @@ impl ToolsWorld for Real {
     }
 
     fn hold_while(&mut self) {
-        macwait::hold_while(&mut self.land.ship, &mut Hold::default());
+        MacWait::hold_while(&mut self.land.ship, &mut Hold::default());
     }
 }

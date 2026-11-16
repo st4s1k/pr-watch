@@ -5,7 +5,7 @@
 // the base is the clone's HEAD; dev/memory/checks.md, a table of rows, keeps both sides' rows). A same line changed on both
 // sides, or a deletion against a change, is not overwritten: the edits stay as they were, and that is the wait's reason.
 use crate::queue::Queue;
-use crate::ship::world::quiet_git;
+
 use std::fs;
 use std::path::Path;
 
@@ -60,7 +60,7 @@ fn committed(q: &Queue, dirs: &[String], main: &str, tree: &Path, files: &[Edit]
     if !q.branch.run(tree, &add, "").ok() || !q.branch.run(tree, &["commit", "-q", "-m", NOTES_COMMIT], "").ok() {
         return "the clone's notes could not be committed".to_string();
     }
-    if !quiet_git(q, tree, &["push", "-q", "origin", "HEAD:main"], true) {
+    if !q.branch.quiet(tree, &["push", "-q", "origin", "HEAD:main"], true) {
         return "the clone's notes could not be pushed to main".to_string();
     }
     String::new()

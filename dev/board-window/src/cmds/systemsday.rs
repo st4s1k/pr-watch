@@ -11,8 +11,9 @@
 // runner/ts/systems.ts, systemsday.ts and systemsdayworld.mjs; tests/systemsday.rs.
 use super::{queueadd, systemsrun};
 use crate::queue::ran::Ran;
-use crate::ship::world::{line_out, Real as Ship};
-use crate::ship::{cargo, short, World};
+use crate::ship::world::Real as Ship;
+use crate::ship::cargo::Cargo;
+use crate::ship::{short, World};
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::fs;
@@ -58,7 +59,7 @@ pub struct Found {
 /// The systems that failed or did not answer for `sha` (a cancelled job did not answer); none when all three are green or no
 /// Rust file changed, which starts no run and says no line
 pub fn systems_check(w: &mut dyn DayWorld, sha: &str) -> Found {
-    if !w.changed(sha).iter().any(|path| cargo::is_rust(path)) {
+    if !w.changed(sha).iter().any(|path| Cargo::is_rust(path)) {
         return Found { bad: vec![], quiet: vec![], log: String::new() };
     }
     let log = w.systems_log(sha);
@@ -153,7 +154,7 @@ impl DayWorld for Real {
     fn systems(&mut self, sha: &str, log: &str) -> BTreeMap<String, String> {
         let (q, tag, loud) = (&self.w.q, &self.w.lane.tag, self.w.loud);
         let at = format!("systems {}:", short(sha));
-        systemsrun::run_systems(q, sha, Path::new(log), &mut |system, text| line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud))
+        systemsrun::run_systems(q, sha, Path::new(log), &mut |system, text| Ship::line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud))
     }
 
     fn systems_log(&mut self, sha: &str) -> String {

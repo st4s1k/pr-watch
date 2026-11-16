@@ -9,7 +9,7 @@ mod queueworld;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::ship::Lane;
+use prw_dev::ship::lane::Lane;
 use prw_dev::testsjob::bugs::{bug_item, BugWorld, Failed};
 use prw_dev::testsjob::sonarlook::SonarWorld;
 use prw_dev::testsjob::state::Step;

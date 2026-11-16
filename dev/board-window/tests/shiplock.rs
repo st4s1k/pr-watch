@@ -1,8 +1,8 @@
 // The ship lock (src/ship/hold.rs, the twin of runner/ts/hold.ts): a real lock folder in a temp folder, a made-up world around
 // it. A free lock is taken with its pid and note, a dead holder's too, a live holder is waited for and said once, and none is taken
 // while stopping now; who a lock names for each lane. They were the lock's tests of runner/ts/tests/waits.test.mjs.
-use prw_dev::ship::hold::{hold, LockWorld, Step, LOOK};
-use prw_dev::ship::Lane;
+use prw_dev::ship::hold::{LockWorld, Step, LOOK};
+use prw_dev::ship::lane::Lane;
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -48,7 +48,7 @@ fn take(lock: &Path, step: &Step, alive: &[&str], slept: &dyn Fn(usize), stopped
         },
         say: &|line| said.borrow_mut().push(line.to_string()),
     };
-    hold(lock, "77", step, &w);
+    w.hold(lock, "77", step);
     (said.into_inner(), sleeps.into_inner())
 }
 

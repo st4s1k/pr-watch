@@ -5,7 +5,7 @@
 // watchdog noted (state/.mac-dark, which watchdog/sleep.rs writes and reads). Twin of `runYielding` in runner/ts/macworld.mjs and of `macSlept` in world.mjs, which are gone.
 use super::suite::Ran;
 use crate::ship::macwait::MacWait;
-use crate::ship::world::own_env;
+use crate::ship::process::Process;
 use std::fs;
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -76,7 +76,7 @@ pub fn run_yielding(log: &Path, folder: &Path, command: &[String], waits: &mut d
     let Some((program, args)) = command.split_first() else { return Ran::Done { status: 127, lines: vec![] } };
     let mut run = Command::new(program);
     run.args(args).current_dir(folder).stdin(Stdio::null()).stderr(err).process_group(0);
-    own_env(&mut run);
+    Process::own_env(&mut run);
     let spawned = out.try_clone().and_then(|stdout| run.stdout(stdout).spawn());
     let Ok(mut child) = spawned else {
         let _ = writeln!(out, "{program}: did not start");

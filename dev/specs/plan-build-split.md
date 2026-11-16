@@ -95,7 +95,7 @@ parks, and items stopped. Report to the maintainer in %.
 - `board-window/src/loops/plan.rs` (it was `runner/ts/plan.ts`) holds `plan_and_build`. Both loops use it (`build.rs`, `tools.rs`).
   It runs the plan session (M and larger), the PLAN NOTE, "plan wrong" once and the retry on Opus. The prompt is
   `runner/prompt-plan.md` and the plan files are in `state/plans/`. Tests: `board-window/tests/toolsloop.rs`, `board-window/tests/buildloop.rs`.
-- The ship (`board-window/src/ship/ship.rs`) and the tools landing (`board-window/src/toolsland/`): a fix that does not finish, or leaves the check failing, gets one more on Opus. Tests:
+- The ship (`board-window/src/ship/shipping.rs`) and the tools landing (`board-window/src/toolsland/`): a fix that does not finish, or leaves the check failing, gets one more on Opus. Tests:
   `board-window/tests/ship.rs`, `board-window/tests/toolsland.rs`.
 - `prompt.md` and `prompt-tools.md` step 4: the review subagent's call carries `model: "opus"` and `effort: "high"`.
 - The board: `settings.ts`, `reader/sessionsettings.ts`, `components/SessionSettings.tsx` (a block a runner, two lines),

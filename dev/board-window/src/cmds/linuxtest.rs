@@ -8,7 +8,7 @@
 use super::limited::{self, Ended};
 use super::sonarcheck::dashes;
 use crate::error::{Error, IoAt};
-use crate::ship::cargo::rust_root;
+use crate::ship::cargo::Cargo;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -178,7 +178,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         // SAFETY: the handler only stores the signal's number in an atomic
         unsafe { libc::signal(signal, signalled as extern "C" fn(libc::c_int) as libc::sighandler_t) };
     }
-    let mut world = Real { docker, rust: rust_root(&folder), name: container_name(&lane), lock: lock.clone() };
+    let mut world = Real { docker, rust: Cargo::rust_root(&folder), name: container_name(&lane), lock: lock.clone() };
     let last = linux_test(&mut world, &lane);
     let _ = fs::remove_dir_all(&lock);
     match SIGNAL.load(Ordering::SeqCst) {

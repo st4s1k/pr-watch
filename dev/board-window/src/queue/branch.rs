@@ -22,6 +22,7 @@ pub struct Branch {
 
 impl Branch {
     const TRIES: u32 = 3; // a push that lost: pulled and pushed again this many times
+    const SSH_NOISE: [&'static str; 3] = ["post-quantum", "store now", "upgraded"]; // the SSH warnings git passes on
 
     /// One line in queue.log, as the runners write theirs
     pub fn say(&self, line: &str) {
@@ -36,6 +37,16 @@ impl Branch {
             let _ = tx.send(text);
         });
         rx
+    }
+
+    /// That git in `dir`, what it says printed (when `loud`) without the SSH warnings (twin of `quietGit`): whether it went well
+    pub(crate) fn quiet(&self, dir: &Path, args: &[&str], loud: bool) -> bool {
+        let ran = self.run(dir, args, "");
+        if loud {
+            let said = format!("{}{}", ran.stdout, ran.stderr);
+            said.lines().filter(|l| !l.is_empty() && !Self::SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
+        }
+        ran.ok()
     }
 
     /// `git -C <folder> <args>` with `input` on its stdin; killed (one queue.log line) after the timeout

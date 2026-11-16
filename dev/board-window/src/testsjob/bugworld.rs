@@ -1,6 +1,6 @@
 // The bug items' world, read and written for real: the queue's text (the queued items of app, bugs and
 // tests), queue-add in this process, queue.log, flaky.log with its kept days, and tests-job.json. The tests job's world is made
-// of it (world.rs), and a ship queues its flaky tests through it (ship/shipworld.rs). Twin of `bugWorld` in runner/ts/world.mjs.
+// of it (world.rs), and a ship queues its flaky tests through it (ship/world.rs). Twin of `bugWorld` in runner/ts/world.mjs.
 use super::bugs::BugWorld;
 use super::state::{self, Step};
 use super::{Item, JobWorld};
@@ -8,7 +8,7 @@ use crate::cmds::queueadd;
 use crate::queue::text::text_of;
 use crate::reader::log::PastLog;
 use crate::reader::Kept;
-use crate::ship::world::{line_out, Real as Ship};
+use crate::ship::world::Real as Ship;
 use jiff::Zoned;
 use std::fs;
 use std::io::Write;
@@ -24,7 +24,7 @@ impl JobWorld for Bugs<'_> {
     }
 
     fn say(&mut self, line: &str) {
-        line_out(&self.0.q.tools, &self.0.lane.tag, line, self.0.loud);
+        Ship::line_out(&self.0.q.tools, &self.0.lane.tag, line, self.0.loud);
     }
 
     /// In this process, with no fold question: the item's file in sessions/, then the add on it

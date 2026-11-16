@@ -1,51 +1,62 @@
 // The shipping's world, read and written for real (it was the park, release and push parts of runner/ts/shipworld.mjs, with
-// macworld.mjs's `macWaits` and prw.ts's `readOf`; the ship's own checks and its fix session are shipworld.rs): git in the
-// clone, the ship lock state/.ship.lock, the queue folder, bin/release.sh in the work folder `release`, a replay over main in
-// the work folder `ship` or onto a fixed item in a build folder (rebase.rs, its world rebaseworld.rs; a clash's short session
-// runs in this process), the item in flight (state/shipping-<folder>.json), PR Watch's own word for the sessions that wait
-// (`prw mac-waits --json`, never its files or code).
-use super::hold::{hold, note_of, LockWorld, Step};
-use super::macwait::{waits_of, MacWait};
-use super::mark::Flight;
-use super::rebase;
-use super::rebaseworld::Clash;
-use super::freeze;
-use super::release::{keep_failed, ships};
+// macworld.mjs's `macWaits` and prw.ts's `readOf`; and the ship's own checks and fix session, the ship's entries of it and of
+// parsefile.mjs): git in the clone, the ship lock state/.ship.lock, the queue folder, bin/release.sh in the work folder
+// `release`, a replay over main in the work folder `ship` or onto a fixed item in a build folder (rebase.rs, its world clash.rs;
+// a clash's short session runs in this process), the item in flight (state/shipping-<folder>.json), PR Watch's own word for the
+// sessions that wait (`prw mac-waits --json`, never its files or code). The ship's checks: a commit's files from git, bash -n on
+// a temp file, the fix folder, cargo there under the one cargo lock (~/.cargo/prw-test.lock, the tests job's too:
+// testsjob/world.rs), the item in the runner's own queue folder, the Bugs queue's size on origin/queue. The fix session is a
+// process of the built program (`prw-dev run session`, session/). A flaky test's item is the tests job's (testsjob/bugs.rs),
+// queued in this process.
+use super::cargo::{Cargo, Run};
+use super::clash::Clash;
+use super::flight::Flight;
+use super::freeze::Freeze;
+use super::hold::{LockWorld, Step};
+use super::lane::Lane;
+use super::leftovers::Leftovers;
+use super::macwait::MacWait;
+use super::process::Process;
+use super::prw::Prw;
+use super::queueby::QueueBy;
+use super::rebase::Rebase;
+use super::release::ReleaseCut;
+use super::sessionend::SessionEnd;
 use super::suite::Suite;
-use super::{short, Lane, World, MAIN};
-use crate::program::Program;
+use super::parsed::{Parsed, PARSE_SECONDS};
+use super::{short, Commit, ShipWorld, World, MAIN};
 use crate::cmds::lanemark::LaneMark;
+use crate::cmds::targetsweep::TargetSweep;
+use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, queuedir};
-use crate::queue::ran::Ran;
+use crate::control::stopworld::keep_work;
+use crate::program::Program;
 use crate::queue::pairs::Pairs;
+use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::{Queue, BRANCH};
+use crate::reader::items::same_title;
+use crate::reader::parts::Parts;
 use crate::reader::testsjob::newest_release;
 use crate::session::cmd::start_as;
-use crate::testsjob::{self, bugs::queue_bugs};
-use crate::reader::parts::parts_left;
-use crate::Error;
-use crate::session::world::Flags;
+use crate::session::world::{filled, Flags};
 use crate::session::{End, Opts};
+use crate::testsjob::bugs::{queue_bugs, queue_flakes};
+use crate::testsjob::world::Bugs;
+use crate::testsjob;
+use crate::Error;
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
 use std::time::Duration;
 
 pub(crate) const LOCK: &str = ".ship.lock";
 const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
 const ASK_LIMIT: Duration = Duration::from_secs(10); // what the mac-waits command has to answer
-const VERSION: i64 = 1; // the JSON version the dev tools read
-const SSH_NOISE: [&str; 3] = ["post-quantum", "store now", "upgraded"]; // the SSH warnings git passes on
-
-/// What the runner takes from its environment and a command it runs must not get (twin of `TAKEN` in runner/ts/world.mjs)
-const TAKEN: [&str; 18] = [
-    "LANE", "BUILDER", "HELD", "WHO", "FIRST", "T", "S", "LOG", "TAG", "DEV", "REPO", "TEST", "W", "FIX", "SHIPPED", "PR_WATCH_REPO", "PR_WATCH_WORK", "PR_WATCH_TOOLS",
-];
+const LOOK: Duration = Duration::from_secs(30); // between two looks at the item while a fix session runs
 
 /// The real world of one tools folder: its queue (and the git it runs in the clone), the runner that ships and the work folders
 /// (a release is cut in `release` there). `loud`: each queue.log line is printed too; `said`: the lines said so far;
@@ -57,138 +68,6 @@ pub struct Real {
     pub loud: bool,
     pub said: Vec<String>,
     pub answer: String,
-}
-
-/// A command's environment: the runner's own, without what the runner takes from it, and no incremental files, as CI builds do
-/// (twin of `ownEnv` in runner/ts/world.mjs)
-pub(crate) fn own_env(command: &mut Command) {
-    for name in TAKEN {
-        command.env_remove(name);
-    }
-    command.env("CARGO_INCREMENTAL", "0");
-}
-
-/// Who moves an item in the queue's own line, for a ship and a doctor's push
-pub(crate) const BY_RUNNER: &str = "the runner";
-
-/// This command's queue moves are said as the runner's (QUEUE_BY is `BY_RUNNER`)
-pub(super) fn runner_named() -> bool {
-    std::env::var("QUEUE_BY").is_ok_and(|by| by == BY_RUNNER)
-}
-
-/// The queue's line says the runner moved the item (as node's push did), so a part's new words go in while its item still reads
-/// as building. Set for this command's own queue moves, unless its caller named another
-pub(super) fn by_runner() {
-    if std::env::var_os("QUEUE_BY").is_none_or(|by| by.is_empty()) {
-        std::env::set_var("QUEUE_BY", BY_RUNNER);
-    }
-}
-
-/// `f` run as the runner: the queue's own line says the runner moved the item. QUEUE_BY is set for this call alone, unless its
-/// caller named another: a session started later must not get it
-pub(crate) fn as_runner<T>(f: impl FnOnce() -> T) -> T {
-    let ours = std::env::var_os("QUEUE_BY").is_none_or(|by| by.is_empty());
-    if ours {
-        std::env::set_var("QUEUE_BY", BY_RUNNER);
-    }
-    let went = f();
-    if ours {
-        std::env::remove_var("QUEUE_BY");
-    }
-    went
-}
-
-/// `f` run as no runner: a session started in this process is none, so the QUEUE_BY this command set for its own queue moves
-/// does not reach it
-fn as_no_runner<T>(f: impl FnOnce() -> T) -> T {
-    let ours = runner_named();
-    if ours {
-        std::env::remove_var("QUEUE_BY");
-    }
-    let went = f();
-    if ours {
-        std::env::set_var("QUEUE_BY", BY_RUNNER);
-    }
-    went
-}
-
-/// This command cannot go on (a file it must write, a part of node that failed): said on its pane, exit 1 with no answer, so the
-/// loop starts the ship again, as it did when node's own ship failed
-pub(super) fn give_up(why: &str) -> ! {
-    eprintln!("{why}");
-    std::process::exit(1)
-}
-
-/// A queue.log line with the lane's tag, printed too when `loud`
-pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
-    files::say(tools, &format!("{tag}{line}"));
-    if loud {
-        println!("{} {tag}{line}", Queue::now());
-    }
-}
-
-/// What `asked` ("prw mac-waits --json") gave: its JSON, or why it gave none. `status`: none when a signal ended it
-fn read_of(asked: &str, status: Option<i32>, ok: &[i32], stdout: &str, stderr: &str) -> Result<Value, Error> {
-    if !status.is_some_and(|s| ok.contains(&s)) {
-        let why = stderr.lines().map(str::trim).find(|l| !l.is_empty()).map(|l| format!(": {l}")).unwrap_or_default();
-        return Err(Error::Failed(format!("{asked} failed (exit {}){why}", status.map_or("null".to_string(), |s| s.to_string()))));
-    }
-    let json: Value = serde_json::from_str(stdout).map_err(|_| Error::Unread(format!("{asked} printed no JSON")))?;
-    if json["version"].as_i64() != Some(VERSION) {
-        let version = json.get("version").map_or("undefined".to_string(), Value::to_string);
-        return Err(Error::Failed(format!("{asked} is version {version}, the dev tools read {VERSION}")));
-    }
-    Ok(json)
-}
-
-/// What that command printed, with nothing to read, when it ended within `limit`: none when it did not (it is killed); an
-/// error when it did not start
-pub(crate) fn output_within(command: &mut Command, limit: Duration) -> std::io::Result<Option<std::process::Output>> {
-    let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
-    let pid = child.id();
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || drop(tx.send(child.wait_with_output())));
-    match rx.recv_timeout(limit) {
-        Ok(out) => out.map(Some),
-        Err(_) => {
-            // SAFETY: SIGKILL to the child this function started and still waits for
-            unsafe { libc::kill(pid as i32, libc::SIGKILL) };
-            Ok(None)
-        }
-    }
-}
-
-/// That git in `dir`, what it says printed (when `loud`) without the SSH warnings (twin of `quietGit`): whether it went well
-pub(crate) fn quiet_git(q: &Queue, dir: &Path, args: &[&str], loud: bool) -> bool {
-    let ran = q.branch.run(dir, args, "");
-    if loud {
-        let said = format!("{}{}", ran.stdout, ran.stderr);
-        said.lines().filter(|l| !l.is_empty() && !SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
-    }
-    ran.ok()
-}
-
-/// PR Watch's public command: ~/.local/bin/prw when it is there (the runner's tmux may lack that folder on its PATH)
-pub(crate) fn prw_path() -> PathBuf {
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
-    if home.exists() { home } else { PathBuf::from("prw") }
-}
-
-/// `prw <words>` read as JSON, with `limit` to answer: its JSON, or why it gave none (twin of `prwJson` and prw.ts's `readOf`)
-pub(crate) fn ask_prw(prw: &Path, words: &[&str], limit: Duration) -> Result<Value, Error> {
-    ask_prw_ok(prw, words, limit, &[0])
-}
-
-/// The same, with `ok`: the exit codes that are a read (`prw health --json` exits 1 when it is not green)
-pub(crate) fn ask_prw_ok(prw: &Path, words: &[&str], limit: Duration, ok: &[i32]) -> Result<Value, Error> {
-    let asked = format!("prw {}", words.join(" "));
-    let did_not = |why: &dyn std::fmt::Display| Error::Failed(format!("{asked} did not run ({why})"));
-    match output_within(Command::new(prw).args(words), limit) {
-        Ok(Some(out)) => read_of(&asked, out.status.code(), ok, &String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)),
-        Ok(None) => Err(did_not(&format!("no answer in {} s", limit.as_secs()))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(Error::Failed("prw is not found".to_string())),
-        Err(e) => Err(did_not(&e)),
-    }
 }
 
 impl Real {
@@ -222,9 +101,9 @@ impl Real {
         self.git(args).stdout.trim().to_string()
     }
 
-    /// That git in the clone, said as `quiet_git` says it
+    /// That git in the clone, said as `Branch::quiet` says it
     pub(super) fn quiet(&self, args: &[&str]) -> bool {
-        quiet_git(&self.q, &self.q.branch.repo, args, self.loud)
+        self.q.branch.quiet(&self.q.branch.repo, args, self.loud)
     }
 
     /// Returns once the lock folder `lock` is held by this process (one that died lets go) for that step; a wait is said in
@@ -238,12 +117,12 @@ impl Real {
             alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
             sleep: &|seconds| std::thread::sleep(Duration::from_secs(seconds)),
             say: &|line| {
-                line_out(tools, tag, line, loud);
+                Self::line_out(tools, tag, line, loud);
                 let file = log.and_then(|log| fs::OpenOptions::new().create(true).append(true).open(log).ok());
                 let _ = file.map(|mut file| writeln!(file, "{}", line.trim()));
             },
         };
-        hold(lock, &std::process::id().to_string(), &Step { who: &self.lane.who, what, next }, &w);
+        w.hold(lock, &std::process::id().to_string(), &Step { who: &self.lane.who, what, next });
     }
 
     /// A queued item's whole text, as node reads it; none when its pair cannot be read
@@ -257,7 +136,7 @@ impl Real {
     pub(crate) fn own_part(&self, words: &[&str]) -> Command {
         let mut part = Program::part(&self.q.tools);
         part.args(words);
-        if runner_named() {
+        if QueueBy::runner_named() {
             part.env_remove("QUEUE_BY");
         }
         part
@@ -292,7 +171,7 @@ impl Real {
     /// `replay`): git's rebase with the merge drivers, the docs pictures settled; any other clash gets one short session in the
     /// fix folder, which `session` runs (its task and label). The new sha, "" when it could not
     pub fn replay_with(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, session: &mut dyn FnMut(&str, &str) -> End) -> String {
-        rebase::replay(&mut Clash { w: self, session }, dir, sha, onto, from)
+        Rebase::replay(&mut Clash { w: self, session }, dir, sha, onto, from)
     }
 
     /// What a clash's session is told of its caller. `held`: this process holds the ship lock, so the session does not wait for
@@ -304,38 +183,49 @@ impl Real {
     /// The same with a real session in the clone, in this process. `held`: this process holds the ship lock. No time limit
     pub(crate) fn replay_in(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
         let (tools, repo, flags) = (self.q.tools.clone(), self.q.branch.repo.clone(), self.clash_flags(held));
-        let mut session = |task: &str, label: &str| as_no_runner(|| start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
+        let mut session = |task: &str, label: &str| QueueBy::as_no_runner(|| start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
         self.replay_with(dir, sha, onto, from, &mut session)
     }
-}
 
-/// The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep main's
-/// (runner/changelog.attributes; the drivers are the program's own parts, cmds/mergedrivers.rs)
-pub fn drivers(tools: &Path) -> Vec<String> {
-    let (t, run) = (tools.display(), Program::run_line(tools));
-    let pairs = [
-        format!("core.attributesFile={t}/runner/changelog.attributes"),
-        format!("merge.changelog.driver={run} changelog-merge %O %A %B"),
-        "merge.keepmain.driver=true".to_string(),
-        format!("merge.ratchet.driver={run} ratchet-merge %O %A %B"),
-    ];
-    pairs.into_iter().flat_map(|pair| ["-c".to_string(), pair]).collect()
-}
+    /// A queue.log line with the lane's tag, printed too when `loud`
+    pub(crate) fn line_out(tools: &Path, tag: &str, line: &str, loud: bool) {
+        files::say(tools, &format!("{tag}{line}"));
+        if loud {
+            println!("{} {tag}{line}", Queue::now());
+        }
+    }
 
-/// More parts to build, by the item's text
-pub fn more_parts(text: &str) -> bool {
-    parts_left(text) > 0
-}
+    /// One queuedir verb on that queue: why it was refused or not pushed
+    fn queuedir(&self, words: &[&str]) -> Result<String, Error> {
+        queuedir::run_on(&self.q, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>())
+    }
 
-/// A build that shipped with no part text was not the last part: two or more parts are left by the item's text. With one left
-/// it was the last part (the prompt tells the last part to write no file), and the item is done
-pub fn not_last_part(text: &str) -> bool {
-    parts_left(text) > 1
-}
+    pub(super) fn fix(&self) -> PathBuf {
+        self.work.join(&self.lane.fix)
+    }
 
-/// One queuedir verb on that queue: why it was refused or not pushed
-fn queuedir_on(q: &Queue, words: &[&str]) -> Result<String, Error> {
-    queuedir::run_on(q, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>())
+    /// `dir` a clean worktree of the clone at `sha`; what was left changed there dropped (the runner's own folder)
+    fn tree_at(&self, dir: &Path, sha: &str) -> bool {
+        if dir.is_dir() {
+            return self.q.branch.run(dir, &["checkout", "-q", "-f", "--detach", sha], "").ok() && self.q.branch.run(dir, &["reset", "-q", "--hard", sha], "").ok();
+        }
+        self.git(&["worktree", "add", "-q", "--detach", &dir.display().to_string(), sha]).ok()
+    }
+
+    /// The tests that failed in the full run and passed alone ("binary name" pairs): flaky.log and an item for each
+    fn flaky(&mut self, sha: &str, tests: &[String]) {
+        let lines: Vec<String> = tests.iter().map(|test| format!("FAIL {}: failed in the full run, passed alone", test.replacen(' ', "::", 1))).collect();
+        queue_flakes(&mut Bugs(self), sha, &lines);
+    }
+
+    /// The lane and needs of the item `id` that is not done, from the queue branch's file list `paths`; none for a done or unknown one
+    fn not_done_item(&self, paths: &str, id: &str) -> Option<(String, Vec<String>)> {
+        let file = format!("{id}.json");
+        let rel = paths.lines().find(|p| !p.starts_with("done/") && !p.starts_with("items/") && p.rsplit('/').next() == Some(file.as_str()))?;
+        let json: Value = serde_json::from_str(&self.out(&["show", &format!("origin/{BRANCH}:{rel}")])).ok()?;
+        let needs = json["needs"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+        Some((json["lane"].as_str()?.to_string(), needs))
+    }
 }
 
 impl World for Real {
@@ -356,7 +246,7 @@ impl World for Real {
     }
 
     fn say(&mut self, line: &str) {
-        line_out(&self.q.tools, &self.lane.tag, line, self.loud);
+        Self::line_out(&self.q.tools, &self.lane.tag, line, self.loud);
         self.said.push(line.to_string());
     }
 
@@ -405,7 +295,7 @@ impl World for Real {
     fn shipped_since(&mut self, sha: &str) -> Vec<String> {
         let tag = self.newest_tag();
         let files = if tag.is_empty() { self.out(&["ls-tree", "-r", "--name-only", sha]) } else { self.out(&["diff", "--name-only", &tag, sha]) };
-        files.lines().filter(|path| ships(path)).map(String::from).collect()
+        files.lines().filter(|path| ReleaseCut::ships(path)).map(String::from).collect()
     }
 
     fn kind_left(&mut self) -> String {
@@ -420,7 +310,7 @@ impl World for Real {
     fn cut(&mut self, version: &str, sha: &str) -> bool {
         let lock = self.state(LOCK);
         if fs::read_to_string(lock.join("pid")).is_ok_and(|pid| pid.trim() == std::process::id().to_string()) {
-            let _ = fs::write(lock.join("for"), format!("{}\n", note_of(&self.lane.who, &format!("release {version}")))); // its step now
+            let _ = fs::write(lock.join("for"), format!("{}\n", LockWorld::note_of(&self.lane.who, &format!("release {version}")))); // its step now
         }
         let rel = self.work.join("release");
         let folder = rel.display().to_string();
@@ -436,17 +326,17 @@ impl World for Real {
         let Ok(errors) = file.try_clone() else { return false };
         let mut script = Command::new(rel.join("bin/release.sh"));
         script.arg(version).current_dir(&rel).stdin(Stdio::null()).stdout(file).stderr(errors);
-        own_env(&mut script);
+        Process::own_env(&mut script);
         script.env("RELEASE_TESTS", format!("test \"$(git rev-parse HEAD)\" = {sha}"));
         script.status().is_ok_and(|s| s.success())
     }
 
     fn keep_failed(&mut self, version: &str) -> String {
-        keep_failed(&self.release_log(version), jiff::Timestamp::now()).display().to_string()
+        ReleaseCut::keep_failed(&self.release_log(version), jiff::Timestamp::now()).display().to_string()
     }
 
     fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
-        waits_of(&ask_prw(&prw_path(), &["mac-waits", "--json"], ASK_LIMIT)?)
+        MacWait::list_of(&Prw::ask(&Prw::path(), &["mac-waits", "--json"], ASK_LIMIT)?)
     }
 
     fn is_ancestor(&mut self, a: &str, b: &str) -> bool {
@@ -466,7 +356,7 @@ impl World for Real {
     /// In the work folder `ship`, never the test folder
     fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String) {
         let log = self.q.tools.join("sessions").join(format!("cargo-{}.log", short(sha)));
-        let bad = super::cargo::run_free(&super::cargo::rust_root(&self.work.join("ship")), &log, &super::cargo::home().join("bin/cargo"));
+        let bad = Cargo { root: &Cargo::rust_root(&self.work.join("ship")), log: &log, program: &Program::cargo() }.free();
         (bad, log.display().to_string())
     }
 
@@ -538,7 +428,7 @@ impl World for Real {
     }
 
     fn gate_wait(&mut self) -> Option<i64> {
-        freeze::gate_wait_in(&fs::read_to_string(self.state("queue.log")).unwrap_or_default(), &Zoned::now())
+        Freeze::gate_wait_in(&fs::read_to_string(self.state("queue.log")).unwrap_or_default(), &Zoned::now())
     }
 
     fn tag_at(&mut self) -> i64 {
@@ -561,17 +451,17 @@ impl World for Real {
         };
         let part = self.state("items").join(format!("{folder}-{}.item", slug_of(title))); // the whole new text its build wrote
         if part.exists() {
-            if let Err(refused) = queuedir_on(&self.q, &["replace", folder, name, &part.display().to_string()]) {
+            if let Err(refused) = self.queuedir(&["replace", folder, name, &part.display().to_string()]) {
                 self.say(&format!("  {refused}"));
             }
             let _ = fs::remove_file(&part);
             return String::new();
         }
-        if not_last_part(&self.words(folder, name).unwrap_or_default()) {
+        if Parts::not_last(&self.words(folder, name).unwrap_or_default()) {
             self.say(&format!("  '{title}' has parts left and its build wrote no part text: it stays queued")); // not the last part
             return String::new();
         }
-        match queuedir_on(&self.q, &["done", folder, name, &short(sha)]) {
+        match self.queuedir(&["done", folder, name, &short(sha)]) {
             Ok(_) => String::new(),
             Err(refused) => {
                 self.say(&format!("  {refused}"));
@@ -581,51 +471,157 @@ impl World for Real {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_session_in_this_process_is_no_runner_and_the_name_comes_back() {
-        std::env::set_var("QUEUE_BY", BY_RUNNER); // this test's process only (nextest: one each)
-        assert_eq!(as_no_runner(|| std::env::var("QUEUE_BY").ok()), None);
-        assert!(runner_named(), "the ship's own queue moves after the replay are the runner's again");
-        std::env::set_var("QUEUE_BY", "the groom"); // another's name is not ours to take off
-        assert_eq!(as_no_runner(|| std::env::var("QUEUE_BY").ok()).as_deref(), Some("the groom"));
+impl ShipWorld for Real {
+    fn changed(&mut self, sha: &str) -> Vec<String> {
+        self.out(&["diff", "--name-only", &format!("{MAIN}...{sha}")]).lines().filter(|l| !l.is_empty()).map(String::from).collect()
     }
 
-    #[test]
-    fn the_merge_drivers_are_the_programs_own_parts() {
-        let pairs = drivers(Path::new("/t"));
-        let lines: Vec<&String> = pairs.iter().filter(|pair| pair.contains(".driver=/")).collect();
-        assert_eq!(lines, ["merge.changelog.driver=/t/board-window/target/release/prw-dev run changelog-merge %O %A %B", "merge.ratchet.driver=/t/board-window/target/release/prw-dev run ratchet-merge %O %A %B"]);
+    fn file_at(&mut self, sha: &str, path: &str) -> Option<String> {
+        let shown = self.git(&["show", &format!("{sha}:{path}")]);
+        shown.ok().then_some(shown.stdout)
     }
 
-    /// A part's command line, as ps shows it
-    fn line_of(part: &Command) -> String {
-        let words: Vec<String> = part.get_args().map(|word| word.to_string_lossy().to_string()).collect();
-        format!("{} {}", part.get_program().to_string_lossy(), words.join(" "))
+    fn parse(&mut self, path: &str, text: &str) -> Parsed {
+        Parsed::of_file(path, text, Duration::from_secs(PARSE_SECONDS))
     }
 
-    #[test]
-    fn the_readers_find_the_parts_this_program_starts_of_its_own() {
-        use crate::reader::procs::{sessions_in, ship_run, Proc};
-        let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", "")); // a made-up folder: nothing is read there
-        let proc = |pid: &str, words: &[&str]| Proc { pid: pid.into(), ppid: "1".into(), secs: 60, command: line_of(&w.own_part(words)) };
-        let table = vec![proc("7", &["ship", "abc1234def", "/x/answer", "A title"]), proc("8", &["live", "/t/dev/sessions/1-doctor.txt", "doctor"])];
-        let pids = table.iter().map(|p| p.pid.clone()).collect();
-        assert_eq!(ship_run(&table, &pids), Some(("abc1234def".to_string(), 60, "7".to_string())), "the board's ship");
-        assert_eq!(sessions_in(&table, &pids), [("/t/dev/sessions/1-doctor.txt".to_string(), "doctor".to_string())], "the session's live");
-        let life = crate::watchdog::look::life_files(&table, &pids); // the watchdog's ship, in this tools folder
-        assert!(life.contains(&"/t/dev/sessions/tests-abc1234.log".to_string()), "{life:?}");
-        let doctor = regex::Regex::new(&crate::control::restart::doctor_pattern(Path::new("/t/dev"))).unwrap(); // the restart's look for a doctor
-        assert!(doctor.is_match(&table[1].command), "{}", table[1].command);
+    fn write(&mut self, path: &str, text: &str) {
+        let _ = Path::new(path).parent().map(fs::create_dir_all);
+        let _ = fs::write(path, text);
     }
 
-    #[test]
-    fn a_clash_under_the_ship_lock_names_that_lock_to_its_session() {
-        let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", "")); // a made-up folder: nothing is read there
-        assert_eq!(w.clash_flags(true).held.as_deref(), Some("/t/dev/state/.ship.lock"));
-        assert_eq!(w.clash_flags(false).held, None); // the build loop's replay: the lock its own caller holds, if any (HELD)
+    fn log_of(&mut self, kind: &str, sha: &str) -> String {
+        self.q.tools.join("sessions").join(format!("{kind}-{}.log", short(sha))).display().to_string()
+    }
+
+    /// A replay's clash is settled here too (clash.rs)
+    fn fix_tree(&mut self, sha: &str) -> bool {
+        let fix = self.fix();
+        // a doctor may be working here (2026-10-29): what is uncommitted goes on a stopped/ branch, not wiped
+        if let Some((branch, _)) = keep_work(&self.q, &fix, "fix", "Left in the fix folder") {
+            self.say(&format!("kept what the fix folder had uncommitted: branch {branch}"));
+        }
+        self.tree_at(&fix, sha) && self.q.branch.run(&fix, &["clean", "-fdq"], "").ok() // no file a session left
+    }
+
+    /// fmt and clippy run before the lock; the tests wait for it. After them its test binaries and what they started are ended,
+    /// what the killed ones left in the temp folder goes, and the build files this run did not use
+    fn cargo(&mut self, sha: &str, log: &str, guard_only: bool) -> Vec<String> {
+        let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
+        let home = Cargo::home();
+        let lock = home.join("prw-test.lock"); // one full cargo test run at a time on this Mac
+        if let Err(why) = TargetSweep::stamp(&fix) {
+            self.say(&format!("  target-sweep: {why}"));
+        }
+        let mut flakes: Vec<String> = vec![];
+        let mut around = |run: &mut Run| {
+            self.say(&format!("  {build} waits for the cargo lock"));
+            let what = format!("cargo tests of {build}");
+            self.take_lock(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
+            self.say(&format!("  {build} runs cargo tests"));
+            let bad = run();
+            let ended = Leftovers::end(&fix, "cargo check", &tools);
+            if !ended.is_empty() {
+                self.say(&ended);
+            }
+            let _ = TestSweep::run(&tools, &[fix.display().to_string()]);
+            let _ = fs::remove_dir_all(&lock);
+            bad
+        };
+        let (root, program) = (Cargo::rust_root(&fix), Program::cargo());
+        let cargo = Cargo { root: &root, log: Path::new(log), program: &program };
+        let mut on_flakes = |tests: &[String]| flakes.extend_from_slice(tests);
+        let bad = if guard_only { cargo.guard(&mut around, &mut on_flakes) } else { cargo.all(&mut around, &mut on_flakes) };
+        if !flakes.is_empty() {
+            self.flaky(sha, &flakes);
+        }
+        if let Err(why) = TargetSweep::used(&tools, &fix) {
+            self.say(&format!("  target-sweep: {why}"));
+        }
+        bad
+    }
+
+    fn base_commits(&mut self, sha: &str) -> Vec<Commit> {
+        let log = self.out(&["log", "--reverse", "--format=%H %s", &format!("{MAIN}..{sha}")]);
+        let commit = |line: &str| line.split_once(' ').map(|(sha, subject)| Commit { sha: sha.to_string(), subject: subject.to_string() });
+        log.lines().filter_map(commit).collect()
+    }
+
+    fn names_item(&mut self, subject: &str) -> bool {
+        self.q.items_in("queued", &self.lane.folder).iter().any(|item| same_title(&item.title, subject))
+    }
+
+    fn item_text(&mut self, title: &str) -> Option<String> {
+        let names = self.q.exact(&self.lane.folder, title);
+        let [name] = names.as_slice() else { return None };
+        self.words(&self.lane.folder, name)
+    }
+
+    fn item_done(&mut self, title: &str, sha: &str) -> bool {
+        let shas = self.q.shipped_shas(&self.lane.folder, title);
+        if shas.is_empty() {
+            return false;
+        }
+        let cherry = self.out(&["cherry", MAIN, sha]);
+        shas.iter().any(|done| sha.starts_with(done.as_str())) || (!cherry.is_empty() && !cherry.contains('+'))
+    }
+
+    fn parked_slug(&mut self, title: &str) -> Option<String> {
+        self.q.find(&self.lane.folder, title, "parked", true).map(|_| slug_of(title))
+    }
+
+    /// The bugs queued at the last release that are still queued (freeze.rs); 0 for a VIP item's ship (VIP=1) and when the look
+    /// failed (offline, no queue folder here). Only the feature runner's ship asks (shipping.rs)
+    fn bugs_queued(&mut self) -> usize {
+        if std::env::var("VIP").is_ok_and(|vip| vip == "1") {
+            return 0;
+        }
+        let Some(left) = Freeze::left(self, "bugs") else { return 0 };
+        let paths = self.out(&["ls-tree", "-r", "--name-only", &format!("origin/{BRANCH}")]);
+        let mut look = |id: &str| self.not_done_item(&paths, id);
+        let mut count = 0;
+        for id in left {
+            let needs = look(&id).map(|(_, needs)| needs).unwrap_or_default();
+            count += usize::from(!Freeze::needs_app_item(&needs, &mut look)); // a bug that waits for an app item does not hold the runner
+        }
+        count
+    }
+
+    /// The session runs in the built program (`prw-dev run session fix <clone> <end file> <prompt> ...`, session/cmd.rs), a process
+    /// of its own beside this ship; what it says shows on the pane as it comes. The item is looked at before it starts and every
+    /// 30 s after: once it ended, the over file ends the session's wait to start. A session's process that failed ends this ship
+    fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, title: &str, seen: Option<&str>) -> SessionEnd {
+        let dir = Process::temp_dir("pr-watch-fix");
+        let (end, over) = (dir.join("end.json"), dir.join("over"));
+        let mut part = self.own_part(&["session", "fix"]);
+        part.arg(&self.q.branch.repo).arg(&end).arg(filled(self, prompt));
+        part.args(retry.then_some("--retry")).arg("--over").arg(&over);
+        if !self.answer.is_empty() {
+            part.args(["--started", &self.answer]);
+        }
+        part.env("PRW_SESSION_LOOP", std::process::id().to_string()); // it ends itself once this ship is gone
+        let look = |w: &mut Real| {
+            if !over.exists() && Flight::item_ended(w, sha, title, seen).is_some() {
+                let _ = fs::write(&over, "");
+            }
+        };
+        look(self); // before the start
+        let status = part.spawn().ok().and_then(|mut child| loop {
+            match Process::ended_within(&mut child, LOOK) {
+                Some(ended) => break ended,
+                None => look(self),
+            }
+        });
+        let json = fs::read_to_string(&end).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+        let _ = fs::remove_dir_all(&dir);
+        match json.filter(|_| status.is_some_and(|status| status.success())) {
+            Some(json) => SessionEnd::of(&json),
+            None => Process::give_up(&format!("the fix session's part failed in prw-dev ({})", status.and_then(|s| s.code()).map_or("no exit status".to_string(), |code| code.to_string()))),
+        }
     }
 }
+
+
+#[cfg(test)]
+#[path = "tests/world.rs"]
+mod tests;

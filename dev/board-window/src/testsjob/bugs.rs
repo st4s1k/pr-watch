@@ -9,7 +9,7 @@ use super::state::Step;
 use super::{name_of, Item, JobWorld};
 use crate::loops::batch::{file_of, is_page_test};
 use crate::progress::jobwords::short_test;
-use crate::ship::cargo::alone_of;
+use crate::ship::cargo::Cargo;
 use crate::ship::short;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -54,7 +54,7 @@ pub fn names_a_test(test: &str) -> bool {
 
 /// How to run `test` alone: its nextest command; a name that is no test (a build error): the log
 fn alone_text(test: &str) -> String {
-    if test.contains("::") { format!("`{}`", alone_of(test)) } else { "the tests job log".to_string() }
+    if test.contains("::") { format!("`{}`", Cargo::alone_of(test)) } else { "the tests job log".to_string() }
 }
 
 /// `needle` in the queue's text, a title wrapped onto its next line too

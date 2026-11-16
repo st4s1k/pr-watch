@@ -81,3 +81,45 @@ fn an_edited_copy_of_a_retired_skill_is_moved_aside_not_lost() {
     );
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn a_user_link_to_a_session_only_skill_is_removed_once() {
+    let (home, state, _one) = home("session_only_link");
+    let user = home.join(".claude/skills/prw-pr-fix");
+    fs::create_dir_all(state.join("skills/prw-pr-fix")).unwrap();
+    Skill::link(&state.join("skills/prw-pr-fix"), &user).unwrap();
+    let own = home.join(".claude/skills/prw-pr-check");
+    fs::create_dir_all(&own).unwrap();
+    let lines = Skills::new(&state).retire(false).unwrap();
+    assert_eq!(
+        lines,
+        ["skill prw-pr-fix: link removed (a session-only skill)"]
+    );
+    assert!(fs::symlink_metadata(&user).is_err());
+    assert!(own.is_dir(), "a folder of yours stays");
+    assert!(Skills::new(&state).retire(false).unwrap().is_empty());
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn the_plugin_folder_keeps_only_session_only_links() {
+    let (home, state, _one) = home("plugin_links");
+    let plugin = state.session_skills().join("skills");
+    fs::create_dir_all(&plugin).unwrap();
+    for name in ["pr-fix", "prw-pr-fix"] {
+        fs::create_dir_all(state.join("skills").join(name)).unwrap();
+        Skill::link(&state.join("skills").join(name), &plugin.join(name)).unwrap();
+    }
+    let elsewhere = home.join("mine");
+    fs::create_dir_all(&elsewhere).unwrap();
+    Skill::link(&elsewhere, &plugin.join("pr-check")).unwrap();
+    Skills::new(&state).retire(false).unwrap();
+    assert!(fs::symlink_metadata(plugin.join("pr-fix")).is_err());
+    assert!(fs::symlink_metadata(plugin.join("prw-pr-fix")).is_ok());
+    assert!(
+        fs::symlink_metadata(plugin.join("pr-check")).is_ok(),
+        "a link of yours stays"
+    );
+    assert!(Skills::new(&state).retire(false).unwrap().is_empty());
+    let _ = fs::remove_dir_all(home);
+}

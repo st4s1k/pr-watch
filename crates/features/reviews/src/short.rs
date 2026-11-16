@@ -16,7 +16,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, PASS_SHORT};
 use prw_pr::picture::Picture;
 
 use crate::act::Act;
@@ -28,8 +28,6 @@ use crate::rules::Rules;
 use crate::view::View;
 use prw_pr::request::PullRequest;
 
-/// The note of a queued or running short pass (key: the PR): `<kind key>\t<what made it due>`.
-pub const NOTE: &str = "pass-short";
 /// The note of what a kind was last queued for (key: `<kind key>/<PR>`).
 const DONE: &str = "short-done";
 /// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
@@ -100,7 +98,7 @@ impl Kind {
 
     /// The kind and the cause of the short pass queued or running on `key`, if there is one.
     pub fn of(conn: &Connection, key: &str) -> Option<(&'static Self, String)> {
-        let note = keep::note_get(conn, NOTE, key).ok().flatten()?;
+        let note = keep::note_get(conn, PASS_SHORT, key).ok().flatten()?;
         let (kind, due) = note.split_once('\t')?;
         Some((Self::find(kind)?, due.to_string()))
     }

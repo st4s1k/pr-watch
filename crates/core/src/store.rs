@@ -15,7 +15,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
 }
 
 /// The steps of the schema: step N takes the db from version N-1 to N.
-const STEPS: [&str; 13] = ["
+const STEPS: [&str; 14] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -89,6 +89,8 @@ ALTER TABLE errors ADD COLUMN version TEXT;
 ALTER TABLE states ADD COLUMN parked_at INTEGER NOT NULL DEFAULT 0;
 ", "
 ALTER TABLE staged ADD COLUMN read TEXT NOT NULL DEFAULT '';
+", "
+DELETE FROM serve WHERE name LIKE 'note:reviewgoon:%' OR name LIKE 'note:ticketgoon:%';
 "];
 
 /// The schema version this build expects: the number of steps.

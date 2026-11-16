@@ -32,6 +32,15 @@ events!(
     }
 );
 
+/// The step of a review pass that posts the comments.
+pub const COMMENTS: usize = 5;
+/// A private review puts nothing on GitHub: it skips the lock, the comments and the verdict.
+pub const PRIVATE: [(usize, &str); 3] = [
+    (1, "a private review: no lock on GitHub"),
+    (COMMENTS, "a private review: its findings show on My PRs"),
+    (6, "a private review: no verdict on GitHub"),
+];
+
 impl Pass {
     /// The key's review pass as kept, if it has one.
     pub fn kept(conn: &Connection, key: &str) -> Result<Option<Pass>, Failure> {

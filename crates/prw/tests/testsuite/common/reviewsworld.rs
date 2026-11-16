@@ -104,6 +104,25 @@ pub fn check(w: &World, now: &str) {
     assert_eq!(run.code, 0, "{}", run.err);
 }
 
+/// The session watch (`prw serve` runs it) has told session `id` its open items and looked at it: what it leaves in
+/// `watchsign`. Until then an idle session with work open is held, its pass is not ended idle.
+pub fn watch_looked(w: &World, id: &str) {
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let began: i64 = db
+        .query_row("SELECT began FROM sessions WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    db.execute(
+        "INSERT INTO serve (name, value) VALUES (?1, ?2) ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+        [
+            format!("note:watchsign:{id}"),
+            format!("{began}:idle-open:{began}:looked"),
+        ],
+    )
+    .unwrap();
+}
+
 /// The ids of the review sessions that run.
 pub fn running(w: &World) -> Vec<String> {
     let mut ids: Vec<String> = w

@@ -9,11 +9,10 @@ use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
-use prw_sessions::{end::End, record::Record};
+use prw_sessions::{end::End, pulse::Pulse, record::Record};
 
 use crate::act::Act;
 use crate::claim::Claim;
-use crate::goon::Goon;
 use crate::holds::Hold;
 use crate::pass;
 use crate::pass::ReviewPass;
@@ -36,11 +35,13 @@ impl Hung {
             let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
                 continue;
             };
+            // an idle session the watch has not yet looked at keeps its pass: a message may still come
             let idle = ReviewPass::of(&key)
                 .session(ctx)?
                 .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
-                .is_some_and(|session| session.state == "idle")
-                && !Goon::new(ctx, state_dir).holds(&key);
+                .is_some_and(|session| {
+                    session.state == "idle" && !Pulse::holds(ctx.conn, &session, ctx.now)
+                });
             let late = running.overdue(kept.since, ctx.now, &settings);
             if idle || late {
                 Self::end_running(ctx, state_dir, &key, (PassEvent::Hung, Who::App))?;

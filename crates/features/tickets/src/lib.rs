@@ -30,7 +30,6 @@ pub use firstprerror::FirstPrError;
 mod flow;
 pub use flow::TABLE as STEP_TABLE;
 mod forreview;
-mod goon;
 mod instructions;
 mod instructionserror;
 pub use instructionserror::InstructionsError;

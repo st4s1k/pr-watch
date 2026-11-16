@@ -17,7 +17,6 @@ use prw_sessions::{end::End, record::Record};
 use crate::claim::Claim;
 use crate::closes::Close;
 use crate::firstlook::FirstLook;
-use crate::goon::Goon;
 use crate::holds::Hold;
 use crate::hung::Hung;
 use crate::level::Level;
@@ -88,7 +87,6 @@ impl Act {
     fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let _ = End::of(state_dir).reap(ctx.conn);
         PlanLimit::run(ctx, state_dir)?;
-        Goon::new(ctx, state_dir).run();
         Hung::run(ctx, state_dir)?;
         for state in ["running", "paused"] {
             for key in ReviewPass::keys_in(ctx, state)? {

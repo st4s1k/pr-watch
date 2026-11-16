@@ -2,6 +2,7 @@
 //! is where it entered its steps and when, which of them it skips from its start, and the tool calls its session made.
 use std::cmp::Ordering;
 
+use prw_core::pass::COMMENTS;
 use prw_sessions::did::Done;
 use serde_json::{json, Value};
 
@@ -15,17 +16,10 @@ const WHAT: [&str; 6] = [
     "posts one comment per problem, on its line, with a fix",
     "posts the verdict and takes the lock off",
 ];
-const COMMENTS: usize = 5;
 const STOPPED: &str = "stopped during this step";
 const NOT_ENTERED: &str = "not entered";
 /// A step a finished pass never entered says why in its own words.
 const NEVER: [(usize, &str); 2] = [(2, "no ticket read"), (COMMENTS, "nothing posted")];
-/// A private review puts nothing on GitHub: it skips the lock, the comments and the verdict.
-pub const PRIVATE: [(usize, &str); 3] = [
-    (1, "a private review: no lock on GitHub"),
-    (COMMENTS, "a private review: its findings show on My PRs"),
-    (6, "a private review: no verdict on GitHub"),
-];
 
 /// Where a pass is: the steps it entered, each with the time (the first is where it began), and the steps it skips
 /// from its start, each with why.

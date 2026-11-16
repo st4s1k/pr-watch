@@ -75,6 +75,9 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the
    maintainer, 2026-10-19, on a session whose window said it waited for another session's build and the page said
    nothing: "should be a generalized fix".
+   A wait on PR Watch is no wait: say your result with your `prw` word and end the turn; `--waits` is for a person or a
+   run of your own. Why: the maintainer, 2026-11-12: a session that ended its turn to wait for PR Watch sat idle, and PR Watch
+   waited for its result.
 
 ## Who you work with
 

@@ -197,20 +197,6 @@ impl Track {
         }
         BudgetGate { line, over, full, waits: (over || full) && !free, free, back: back.filter(|b| *b < opens), opens }
     }
-
-    /// When the builds' wait now began, walking their course: a wait runs while they are over their line there (`line_for`: a
-    /// moment's line), none in the week's last 12 h; none when they are under it now
-    pub fn waited(walk: &Walk, line_for: &dyn Fn(i64) -> Track, opens: i64) -> Option<i64> {
-        let mut since = None;
-        for (at, y) in walk {
-            if *at < opens && *y > line_for(*at).at(*at) {
-                since = since.or(Some(*at));
-            } else {
-                since = None;
-            }
-        }
-        since
-    }
 }
 
 /// What the gate does now with the builds' own line: the line now, the builds over it, the week would pass `top`, whether

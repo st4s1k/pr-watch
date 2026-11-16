@@ -45,7 +45,7 @@ fn held(c: &Case) -> std::path::PathBuf {
 }
 
 #[test]
-fn over_the_pause_line_builds_wait_and_gate_held_says_since() {
+fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
     let c = Case::new("figures-held");
     let build = [(30.0, 20.0), (33.0, 20.0), (36.0, 17.0)]; // a long build: 57 % by the calendar's 36 %
     c.write("state", "gate.json", json!({"points": 10, "gap": 5})); // pause 10 over the calendar, go on 5 over
@@ -55,11 +55,13 @@ fn over_the_pause_line_builds_wait_and_gate_held_says_since() {
     assert_eq!((got["week"].as_f64(), got["calendar"].as_f64(), got["pace"].as_str()), (Some(57.0), Some(50.0), Some("7.0 % ahead")));
     assert_eq!(got["back"], json!(said(back, "%a %H:%M")));
     assert_eq!((got["opens"].clone(), got["free"].clone()), (json!(said(reset - 12 * HOUR, "%a %H:%M")), json!(false)));
-    let kept: Value = c.read("state", "gate-held.json"); // told to the devboard, by the keys it reads
+    assert!(!held(&c).exists(), "the figures run leaves no file");
+    c.gate(&[]); // the gate's own answer writes it, by the keys the board reads
+    let kept: Value = c.read("state", "gate-held.json");
     assert_eq!(kept["week_reset"], json!(iso(reset)));
     assert!(kept["since"].as_str().is_some_and(|t| t.ends_with("+00:00")), "{kept}");
     week(&c, 53.0, &build); // later: the resume line at 58 %
-    ok(&c, now());
+    c.gate(&[]);
     assert!(!held(&c).exists(), "under the resume line the file goes");
 }
 
@@ -69,17 +71,17 @@ fn the_resume_line_is_5_under_by_default() {
     let build = [(30.0, 20.0), (33.0, 20.0), (36.0, 17.0)];
     c.write("state", "gate.json", json!({"points": 10})); // no gap given: 5
     week(&c, 51.5, &build);
-    ok(&c, now());
+    c.gate(&[]);
     assert!(held(&c).exists(), "over 56.5 %: it waits");
     week(&c, 52.5, &build);
-    ok(&c, now());
+    c.gate(&[]);
     assert!(!held(&c).exists(), "under 57.5 %");
     c.write("state", "gate.json", json!({"points": 10, "gap": 5, "resume": false})); // the switch off: the pause line now
     week(&c, 46.0, &build);
-    ok(&c, now());
+    c.gate(&[]);
     assert!(held(&c).exists(), "over 56 %");
     week(&c, 48.0, &build);
-    ok(&c, now());
+    c.gate(&[]);
     assert!(!held(&c).exists(), "under 58 %, though over 53 %");
 }
 
@@ -94,11 +96,13 @@ fn budget_and_rate_figures_are_the_builds_own() {
     near(&got["builds"], 24.0);
     assert_eq!((got["from"].clone(), got["allowed"].clone(), got["day"].clone()), (Value::Null, Value::Null, Value::Null));
     assert_eq!(got["back"], json!(said(start + (7.0 * DAY as f64 * 0.6) as i64, "%a %H:%M"))); // their line reaches 24 % at 60 %
+    c.gate(&[]);
     assert!(held(&c).exists(), "told to the devboard");
     c.write("state", "gate.json", json!({"mode": "budget", "budget": 50})); // their line at 25 %: under it
     let got = ok(&c, now());
     near(&got["builds"], 24.0);
     assert_eq!(got["back"], json!(""));
+    c.gate(&[]);
     assert!(!held(&c).exists());
     // the rate: one line for the week, 0 % at its start and 5 % a day, 3.5 days on: 17.5 %; the builds are at 37.5 % now
     let c = Case::new("figures-rate");
@@ -112,12 +116,14 @@ fn budget_and_rate_figures_are_the_builds_own() {
     near(&got["builds"], 37.5);
     assert_eq!(got["from"], Value::Null);
     near(&got["allowed"], 17.5);
+    c.gate(&[]);
     assert!(held(&c).exists());
     c.write("state", "gate.json", json!({"mode": "rate", "rate": 5, "rate_start": 25})); // 25 % at the start: 42.5 %, they are under it
     near(&ok(&c, now())["allowed"], 42.5);
+    c.gate(&[]);
     assert!(!held(&c).exists());
     c.write("state", "gate.json", json!({"mode": "rate", "rate": 60})); // 30 % a day: they are under it
-    ok(&c, now());
+    c.gate(&[]);
     assert!(!held(&c).exists());
     for mode in ["whole", "workdays", "share"] {
         c.write("state", "gate.json", json!({"mode": mode}));

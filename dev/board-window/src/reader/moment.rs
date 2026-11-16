@@ -8,10 +8,11 @@ use super::log::PastLog;
 use super::procs::{self, Proc};
 use super::ship::ShipTimes;
 use super::{
-    building, buildcosts, doctors, done, errors, flight, gaterule, holds, items, later, lanes, originlock, parked, queue, quota, releases, runner, sessions, settings, shares, stuck, systems,
+    building, buildcosts, doctors, done, errors, flight, holds, items, later, lanes, originlock, parked, queue, quota, releases, runner, sessions, settings, shares, stuck, systems,
     testsjob, tools, transcripts, usage, waiting, watchdog, jobrows, Kept,
 };
 use crate::error::IoAt;
+use crate::sources::Sources;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -147,8 +148,8 @@ impl Moment {
         let quota = quota::read(kept, &state);
         let apart = lanes::split(&log);
         let used = usage::read_at(kept, tools, zoned, &at.gate);
-        let whole = used.gate.mode == gaterule::Mode::Whole;
-        let seen = runner::Inputs { table, panes, sessions: &people, held: &held, whole, now };
+        let agy: Vec<String> = set.lanes.keys().filter(|k| Sources::on_agy(&set, k)).map(|k| if k.is_empty() { "queue".to_string() } else { k.clone() }).collect(); // the gate holds no lane on Antigravity
+        let seen = runner::Inputs { table, panes, sessions: &people, held: &held, gate: used.held.clone(), agy: &agy, now };
         let mut runners = runner::read_when(kept, tools, &apart, &seen, at.log.is_file());
         if held.stop.is_some() {
             runner::quiet(&mut runners);

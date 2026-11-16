@@ -12,7 +12,7 @@ pub struct PauseLine;
 impl PauseLine {
     /// How far the line a build must fit under is dropped from the pause line, in points: 0 until a wait holds
     fn drop_of(u: &Usage) -> f64 {
-        let line = if u.held {
+        let line = if u.held.is_some() {
             resume_of(u)
         } else {
             points_of(u)

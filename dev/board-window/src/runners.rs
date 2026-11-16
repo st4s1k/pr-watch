@@ -12,7 +12,7 @@ use crate::nosession::NoSession;
 use crate::rowstate::RowState;
 use crate::parts::callout;
 use crate::read::{holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of};
-use crate::reader::lanes::GatePause;
+use crate::reader::gateheld::GatePause;
 use crate::reader::runner::State;
 use jiff::tz::TimeZone;
 use serde_json::Value;

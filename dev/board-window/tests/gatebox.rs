@@ -6,6 +6,7 @@ use common::saved;
 use common::{card, choose, picture, running, settle, H, WIDE};
 
 use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::gateheld::GatePause;
 use prw_dev::Recorder;
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -205,7 +206,7 @@ fn the_line_under_the_dropdown_follows_each_pick() {
     for (mode, want) in lines {
         let mut r = read_in(mode);
         common::usage(&mut r, |u| {
-            (u.gate.budget, u.held) = (40.0, false); // the budget the gate holds while it is the choice
+            (u.gate.budget, u.held) = (40.0, None); // the budget the gate holds while it is the choice
             u.pieces = vec![prw_dev::reader::usage::Piece { at: "2026-10-29T07:00:00".into(), y0: 6.6, per_day: 5.04 }]; // 4 days to the reset
         });
         let h = running(r, &Recorder::new(), WIDE);
@@ -228,7 +229,7 @@ fn they_wait_now_only_past_the_line() {
         assert!(says(&h, "They wait now."), "{mode} does not wait at {over} %");
     }
     let mut r = read_in("auto");
-    common::usage(&mut r, |u| u.held = true);
+    common::usage(&mut r, |u| u.held = Some(GatePause::default()));
     assert!(says(&running(r, &Recorder::new(), WIDE), "They wait now."), "auto does not wait while held");
 }
 

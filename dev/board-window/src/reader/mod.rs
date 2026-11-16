@@ -48,6 +48,7 @@ pub mod errors;
 pub mod flight;
 pub mod fold;
 pub mod gaterule;
+pub mod gateheld;
 pub mod hang;
 pub mod holds;
 pub mod items;

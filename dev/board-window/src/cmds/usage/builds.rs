@@ -1,5 +1,4 @@
-// The builds' own look at the week (twin of usage/watch.ts): whether the builds wait, from their own course (told to the
-// devboard), the builds' own use now, their line now and, in auto (daily), the work day and end it keeps. In budget, rate,
+// The builds' own look at the week (twin of usage/watch.ts): the builds' own use now, their line now and, in auto (daily), the work day and end it keeps. In budget, rate,
 // auto and auto (daily) mode (lines.rs, pieces.rs, workday.rs).
 use super::falls::Falls;
 use super::lines::{Line, Track, Walk};
@@ -40,8 +39,7 @@ impl<'a> Builds<'a> {
         if mode == Mode::AutoDaily { 100.0 - Workday::kept(g, mode, now, reset, work, tz) } else { 100.0 }
     }
 
-    /// The gate's look in budget, rate, auto and auto (daily) mode: whether the builds wait, from their own course (told to the
-    /// devboard), the builds' own use now, their line now and, in auto (daily), the work day and end it keeps. Auto (daily)'s
+    /// The gate's look in budget, rate, auto and auto (daily) mode: whether the builds wait, from their own course, the builds' own use now, their line now and, in auto (daily), the work day and end it keeps. Auto (daily)'s
     /// pieces are kept in state/gate-pieces.json when one is new
     pub fn watch(w: &World, g: &'a Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> Builds<'a> {
         let mode = g.mode;
@@ -61,7 +59,6 @@ impl<'a> Builds<'a> {
             }
         }
         let line_for = if daily { Piece::line_for(&made, week_reset, &w.tz) } else { Track::maker(mode, g, &walk, start, week_reset, &week, None, &w.tz) };
-        Pause::hold(w, Some(week_reset), Track::waited(&walk, &*line_for, Builds::opens(mode, week_reset)));
         let today = Line::day_start(now, week_reset, &w.tz);
         let day_from = made.iter().find(|p| p.at >= today).map(|p| p.y0); // where the day's builds began
         Builds { mode, own, track: line_for(now), g, work, day_from }

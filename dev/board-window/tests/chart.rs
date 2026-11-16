@@ -4,6 +4,7 @@
 // case is the typed usage of fixtures/usage.json with the case's gate settings set.
 use prw_dev::chart::Chart;
 use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::gateheld::GatePause;
 use prw_dev::reader::usage::Usage;
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -53,7 +54,7 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
                 "gate_keep" => usage.keep = number,
                 "gate_budget" => usage.gate.budget = number.unwrap(),
                 "gate_resume" => usage.gate.resume = switch.unwrap(),
-                "gate_held" => usage.held = switch.unwrap(),
+                "gate_held" => usage.held = switch.unwrap().then(GatePause::default),
                 "gate_points" => usage.gate.points = number.unwrap(),
                 other => panic!("{name}: no field for {other}"),
             }

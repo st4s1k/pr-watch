@@ -10,9 +10,9 @@ mod queueworld;
 use prw_dev::cmds::queuedir;
 use prw_dev::loops::build::BuildWorld;
 use prw_dev::loops::buildworld::Real;
-use prw_dev::loops::cmd::exit_of;
-use prw_dev::loops::pass::LoopEnd;
-use prw_dev::loops::shipbeside::{ship_beside, How};
+use prw_dev::loops::cmd::LoopCmd;
+use prw_dev::loops::passworld::LoopEnd;
+use prw_dev::loops::shipbeside::How;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::lane::Lane;
 use queueworld::{git, json_of, log, put, queue_of, ready, World};
@@ -192,10 +192,10 @@ fn the_loops_own_queue_moves_are_the_runners() {
 fn a_loop_that_fails_waits_for_its_ship_then_says_it_stops() {
     let w = ready("loop-fails");
     let waited = std::cell::Cell::new(false);
-    assert_eq!(exit_of(&w.q.tools, || panic!("no worktree\n  at somewhere"), || waited.set(true)), 1);
+    assert_eq!(LoopCmd::exit_of(&w.q.tools, || panic!("no worktree\n  at somewhere"), || waited.set(true)), 1);
     assert!(waited.get() && log(&w.q).ends_with("stopping: the loop failed in prw-dev (no worktree)\n"), "{}", log(&w.q));
-    assert_eq!(exit_of(&w.q.tools, || LoopEnd::Stopped, || panic!("no panic, no wait")), 0);
-    assert_eq!(exit_of(&w.q.tools, || LoopEnd::Stopping, || {}), 1); // said why by the loop itself
+    assert_eq!(LoopCmd::exit_of(&w.q.tools, || LoopEnd::Stopped, || panic!("no panic, no wait")), 0);
+    assert_eq!(LoopCmd::exit_of(&w.q.tools, || LoopEnd::Stopping, || {}), 1); // said why by the loop itself
 }
 
 /// One ship beside on the stand-in: its answer and what it said
@@ -207,7 +207,7 @@ fn shipped_as(name: &str, plan: &str, program: Option<&str>) -> (String, Vec<Str
         how.program = program.into();
     }
     let said = RefCell::new(vec![]);
-    let answer = ship_beside(&|line| said.borrow_mut().push(line.to_string()), "sha1", "First item.", &how, false);
+    let answer = how.ship_beside(&|line| said.borrow_mut().push(line.to_string()), "sha1", "First item.", false);
     let _ = fs::remove_dir_all(&dir);
     (answer, said.into_inner())
 }

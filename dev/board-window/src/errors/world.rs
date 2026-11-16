@@ -12,7 +12,7 @@ use crate::Error;
 use crate::cmds::livestream::py_json;
 use crate::cmds::{files, healthcheck, queueadd};
 use crate::control::holds::{Holds, ALL};
-use crate::loops::cmd as loops;
+use crate::loops::cmd::LoopCmd;
 use crate::reader::holds::pause_id;
 use crate::session::world::{tell_dev, Flags};
 use crate::session::{cmd as session, Opts};
@@ -172,7 +172,7 @@ impl ErrorsWorld for Real {
     }
 
     fn stopped(&mut self) -> bool {
-        loops::stopped(&self.ship.q.tools)
+        LoopCmd::stopped(&self.ship.q.tools)
     }
 
     /// The top Pause or the triage's own: the loop is no runner, so no runner's own Pause holds it
@@ -181,7 +181,7 @@ impl ErrorsWorld for Real {
     }
 
     fn nap(&mut self, seconds: u64) {
-        loops::nap(&self.ship.q.tools, seconds);
+        LoopCmd::nap(&self.ship.q.tools, seconds);
     }
 
     /// Green when health.json is younger than 90 s, else it checks now

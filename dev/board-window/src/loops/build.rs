@@ -2,12 +2,13 @@
 // one queue item at a time, item N+1 built on item N while N ships beside it (one build and one ship at a time). It ends at
 // its stop, when an item does not move twice, or after two parked items in a row; an empty queue waits. A VIP mark goes first,
 // past the usage gate and the Bugs wait. Pure: the world comes in as a `BuildWorld`, the real one is buildworld.rs. One pass
-// is buildpass.rs, the item being shipped buildrun.rs, one item's sessions builditem.rs.
-use super::buildpass::{BugsLook, Next};
-use super::buildrun::Run;
-use super::pass::{nap, LockGate, LoopEnd, PassWorld, BETWEEN};
+// is in buildrun.rs (with the item being shipped), the Bugs look bugslook.rs, one item's sessions builditem.rs.
+use super::bugslook::BugsLook;
+use super::buildrun::{Next, Run};
+use super::nap::Nap;
+use super::passworld::{LockGate, LoopEnd, PassWorld, BETWEEN};
+use super::pick::Pick;
 use super::plan::Ask;
-use super::tools::Pick;
 use crate::session::End;
 use crate::ship::short;
 
@@ -113,21 +114,26 @@ pub trait BuildWorld: PassWorld {
     fn leave(&mut self) {}
 }
 
-/// The loop until it ends; `first`: a built commit to ship first while the next item builds on it ("": none)
-pub fn build_loop(w: &mut dyn BuildWorld, first: &str) -> LoopEnd {
-    let code = w.code(); // an idle runner starts again when this changes
-    let (mut lock, mut bugs) = (LockGate::default(), BugsLook::default());
-    let mut run = Run::new(w, first);
-    run.w.dev_tree();
-    if !first.is_empty() {
-        run.w.say(&format!("shipping {} first (the next item builds on it meanwhile)", short(first)));
-        run.w.ship(first, "", false);
-    }
-    loop {
-        match run.pass(&mut lock, &mut bugs, &code) {
-            Next::End(end) => return end,
-            Next::Nap => nap(run.w, BETWEEN),
-            Next::Again => {}
+/// The build loop
+pub struct BuildLoop;
+
+impl BuildLoop {
+    /// The loop until it ends; `first`: a built commit to ship first while the next item builds on it ("": none)
+    pub fn run(w: &mut dyn BuildWorld, first: &str) -> LoopEnd {
+        let code = w.code(); // an idle runner starts again when this changes
+        let (mut lock, mut bugs) = (LockGate::default(), BugsLook::default());
+        let mut run = Run::new(w, first);
+        run.w.dev_tree();
+        if !first.is_empty() {
+            run.w.say(&format!("shipping {} first (the next item builds on it meanwhile)", short(first)));
+            run.w.ship(first, "", false);
+        }
+        loop {
+            match run.pass(&mut lock, &mut bugs, &code) {
+                Next::End(end) => return end,
+                Next::Nap => Nap::of(run.w, BETWEEN),
+                Next::Again => {}
+            }
         }
     }
 }

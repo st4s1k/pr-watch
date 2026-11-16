@@ -12,9 +12,9 @@ use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groomcheck, healthcheck, told};
 use crate::control::holds::{Holds, Kind, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
-use crate::loops::cmd as loops;
+use crate::loops::cmd::LoopCmd;
 use crate::control::{RealTmux, Tmux, World};
-use crate::loops::lane::stamp_of;
+use crate::loops::pass::Pass;
 use crate::reader::log::PastLog;
 use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
@@ -129,11 +129,11 @@ impl WatchWorld for Real {
     }
 
     fn nap(&mut self, seconds: u64) {
-        loops::nap(&self.ship.q.tools, seconds);
+        LoopCmd::nap(&self.ship.q.tools, seconds);
     }
 
     fn stopped(&mut self) -> bool {
-        loops::stopped(&self.ship.q.tools)
+        LoopCmd::stopped(&self.ship.q.tools)
     }
 
     /// The doctor's lines are the watchdog's, no lane's; no runner's Pause holds it; a lock its push holds says "a doctor"
@@ -245,7 +245,7 @@ impl WatchWorld for Real {
 
     /// This program's own file: a new build of `prw-dev` is new code
     fn code(&mut self) -> String {
-        std::env::current_exe().map_or(String::new(), |program| stamp_of(&program))
+        std::env::current_exe().map_or(String::new(), |program| Pass::stamp_of(&program))
     }
 
     /// Its pane's process ended and the watchdog started in it afresh

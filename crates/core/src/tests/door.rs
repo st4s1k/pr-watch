@@ -137,3 +137,36 @@ fn a_row_parked_for_another_reason_stays_parked() {
         (true, "its session ended twice".into())
     );
 }
+
+#[test]
+fn a_row_parked_with_a_line_loses_that_park_alone_and_takes_back_its_last_why() {
+    let line = "Fixing for over 70 minutes: parked";
+    let mut conn = step_row(&[DELIVERED], true, line);
+    assert!(!ParkedLine {
+        tbl: "step",
+        key: "SHOP-12",
+        line: "another line"
+    }
+    .unpark(&mut conn)
+    .unwrap());
+    assert_eq!(park_and_why(&conn), (true, line.into()));
+    assert!(ParkedLine {
+        tbl: "step",
+        key: "SHOP-12",
+        line
+    }
+    .unpark(&mut conn)
+    .unwrap());
+    assert_eq!(
+        park_and_why(&conn),
+        (false, "its session reports done".into())
+    );
+    // run again, it changes nothing
+    assert!(!ParkedLine {
+        tbl: "step",
+        key: "SHOP-12",
+        line
+    }
+    .unpark(&mut conn)
+    .unwrap());
+}

@@ -1185,7 +1185,8 @@ mod fix_beside_ticket {
     use common::{wait, World};
     use serde_json::{json, Value};
 
-    /// A day after the presses.
+    /// The first check after the presses sees the hold; a day after them the limit has passed.
+    const SOON: &str = "2026-11-02T10:11:00Z";
     const LATER: &str = "2026-12-01T10:00:00Z";
     const HELD: &str = "ORD-5 void flag";
 
@@ -1213,7 +1214,7 @@ mod fix_beside_ticket {
         }
         assert_eq!(kept(&w.s, FIXING)["state"], "your_call");
         let held = yours(&w, HELD, &w.folder("elsewhere"));
-        let server = Server::start(&w.s, &[]);
+        let server = Server::start(&w.s, &[("PRW_NOW", T10)]);
         let said = press(&server, "throw");
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
@@ -1221,6 +1222,7 @@ mod fix_beside_ticket {
         assert_eq!(kept(&w.s, FIXING)["state"], "fixing", "moved on");
         assert_eq!(git(&w.s, &folder, &["status", "--porcelain"]), "");
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+        then_check(&w, SOON);
         then_check(&w, LATER);
         assert!(
             w.sessions().is_empty(),
@@ -1341,12 +1343,13 @@ mod fix_beside_ticket {
         story_read(&w);
         let clone = clone_on(&w, "feature/API-9");
         let held = yours(&w, "UPL-018-orders", &clone);
-        let server = Server::start(&w.s, &[]);
+        let server = Server::start(&w.s, &[("PRW_NOW", T10)]);
         let said = press(&server, "throw");
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         git(&w.s, &clone, &["checkout", "-q", "-b", "feature/API-10"]);
+        then_check(&w, SOON);
         then_check(&w, LATER);
         assert!(
             w.sessions().is_empty(),
@@ -1525,7 +1528,7 @@ pub(crate) mod fix_start_fails {
         }
         assert_eq!(kept(&w.s, FIXING)["state"], "your_call");
         let stale = git(&w.s, &folder, &["rev-parse", "HEAD"]);
-        let server = Server::start(&w.s, &[]);
+        let server = Server::start(&w.s, &[("PRW_NOW", T10)]);
         let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "throw"});
         let said = server.api("POST", "/api/action", &body).json();
         server.stop();
@@ -1786,7 +1789,7 @@ mod fix_threads {
 
 mod fixing_yours {
     //! A PR of yours in Fixing: with its Auto-fix off you own it, so it is never parked at 70 minutes; with Auto-fix on the
-    //! fix session owns it and the park comes. `prw` runs as a program in the sandbox with the fake gh.
+    //! fix session owns it and nothing parks at 70 minutes either: the check reads the PR again (the replies tests). `prw` runs as a program in the sandbox with the fake gh.
     use crate::common::PRW;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -1833,13 +1836,13 @@ mod fixing_yours {
     }
 
     #[test]
-    fn fixing_with_auto_fix_on_parks_after_70_minutes() {
+    fn fixing_with_auto_fix_on_is_not_parked_after_70_minutes() {
         let s = sandbox();
         picture(&s, T0);
         let on = s.prw(&["switch", "orders#182", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
         picture(&s, T71);
-        assert_eq!(parked(&s), json!({"state": "fixing", "parked": true}));
+        assert_eq!(parked(&s), json!({"state": "fixing", "parked": false}));
     }
 }
 
@@ -2199,7 +2202,7 @@ mod late_fix_lines {
     const MANUAL: &str = "Checks are Manual: press Check now in the header.";
     const DEBATING: &str =
         "Press Check now. The review reads your session's answer at the next check.";
-    const FIXING: &str = "Press Check now. If your own session holds the ticket, answer on the card, or wait for that session.";
+    const FIXING: &str = "The check read it again at its limit, once. If your own session holds the ticket, answer on the card, or wait for that session.";
 
     fn sandbox(interval: u32) -> Sandbox {
         let s = Sandbox::new(PRW);
@@ -2348,13 +2351,30 @@ mod late_fix_lines {
         }
     }
 
+    /// A move out of Fixing the table has no row for: the door refuses it and parks the key at `at`.
+    fn refused_park(s: &Sandbox, at: &str) {
+        let run = s.prw_at(
+            at,
+            &[
+                "state",
+                "move",
+                "pr",
+                "orders#182",
+                "rebased",
+                "--by",
+                "app",
+            ],
+        );
+        assert_ne!(run.code, 0, "the door refuses it");
+    }
+
     #[test]
     fn a_parked_pr_says_parked_and_when() {
         let s = sandbox(120);
         fixing_pr(&s, "2026-11-08T09:00:00Z");
         auto_fix_on(&s, "orders#182");
-        // 75 minutes in Fixing: the picture parks it at 10:15.
-        fixing_pr(&s, "2026-11-08T10:15:00Z");
+        // 75 minutes in Fixing, a move with no row parks it at 10:15.
+        refused_park(&s, "2026-11-08T10:15:00Z");
         let row = late(&s, "2026-11-08T10:30:00Z", "pr:orders#182");
         let text = row["text"].as_str().unwrap();
         assert!(
@@ -2374,7 +2394,7 @@ mod late_fix_lines {
         let s = sandbox(120);
         fixing_pr(&s, "2026-11-08T09:00:00Z");
         auto_fix_on(&s, "orders#182");
-        fixing_pr(&s, "2026-11-08T10:15:00Z");
+        refused_park(&s, "2026-11-08T10:15:00Z");
         let read = || {
             let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
             db.query_row(

@@ -2,9 +2,9 @@
 // pause and go-on lines in the calendar only, the quiet hours in calendar, budget and rate, the free moment in auto.
 // Each of the eight modes on fixtures/usage.json with today's gate.json numbers.
 use jiff::tz::TimeZone;
-use prw_dev::chart::fill_in;
+use prw_dev::chart::Chart;
 use prw_dev::curve::{pause_y, shape_of};
-use prw_dev::limits::{limits, top};
+use prw_dev::limits::Limits;
 use prw_dev::read::{list, point, points};
 use prw_dev::reader::gaterule::{Mode, MODES};
 use prw_dev::reader::usage::Usage;
@@ -24,7 +24,7 @@ fn read(mode: Mode) -> (Value, Usage) {
     (g.under, g.free_day, g.free_hour) = (10.0, 5.0, 17.0);
     u.keep = matches!(mode, Mode::Workdays | Mode::Share | Mode::AutoDaily).then_some(10.0); // the read keeps a share in these
     read["usage"] = json!(u);
-    fill_in(&mut read, &tz());
+    Chart::fill_in(&mut read, &tz());
     let u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
     (read, u)
 }
@@ -57,7 +57,7 @@ fn calendar_dotted_line_ends_at_100_at_runs_out() {
     if let Some(out) = chart["out"].as_f64() {
         assert_eq!(zig.last().copied(), Some([out, 100.0]), "it ends where the week runs out");
     }
-    assert_eq!(top(&u), 104.0);
+    assert_eq!(Limits::top(&u), 104.0);
     let (sh, from) = (shape_of(&u.gate), 0.0);
     for key in ["pause", "go_on"] {
         let drop = if key == "pause" { 0.0 } else { 2.0 };
@@ -66,7 +66,7 @@ fn calendar_dotted_line_ends_at_100_at_runs_out() {
         assert!((at[1] - pause_y(&sh, from, at[0], drop)).abs() < 1e-9, "{key} at {}", at[0]);
         assert!(path.iter().all(|p| p[1] <= 100.0));
     }
-    assert!(limits(&u, &json!(null), &tz())["ring"].is_null(), "no room, no ring");
+    assert!(Limits::limits(&u, &json!(null), &tz())["ring"].is_null(), "no room, no ring");
 }
 
 #[test]

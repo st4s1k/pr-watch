@@ -390,7 +390,7 @@ fn even_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode) {
         }
     });
     let tz = jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone");
-    prw_dev::chart::fill_in(r, &tz);
+    prw_dev::chart::Chart::fill_in(r, &tz);
 }
 
 /// The 2026-11-07 dig: in share mode the card said "Not this week" at 82.9 % used with 74.7 % of the week gone, when the
@@ -446,7 +446,7 @@ fn paused_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode,
         }
     });
     let tz = jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone");
-    prw_dev::chart::fill_in(r, &tz);
+    prw_dev::chart::Chart::fill_in(r, &tz);
 }
 
 #[test]

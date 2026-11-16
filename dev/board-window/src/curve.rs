@@ -1,6 +1,6 @@
 // The builds' curve on the week chart: it was devboard/hooks/curve.ts, only the part the chart's numbers use.
 // x in % of the week's time, y in % of the week used; `from` is where the pace line starts (0: the week's start).
-use crate::clock;
+use crate::clock::Clock;
 use crate::reader::gaterule::Gate;
 use jiff::tz::TimeZone;
 
@@ -72,13 +72,13 @@ pub fn builds_y(sh: &Shape, from: f64, x: f64, free: Option<f64>) -> f64 {
 
 /// The latest moment before `to` (ms) at the free hour of the free day, this Mac's time, in ms
 pub(crate) fn free_ms(sh: &Shape, to: i64, tz: &TimeZone) -> Option<i64> {
-    let dow = i64::from(clock::weekday(to, tz)?);
+    let dow = i64::from(Clock::weekday(to, tz)?);
     let back = ((if dow == 0 { 7 } else { dow }) - sh.free_day as i64 + 7) % 7;
-    let day = clock::date_of(to, tz)?;
+    let day = Clock::date_of(to, tz)?;
     let secs = sh.free_hour as i64 * 3600;
-    let at = clock::at(day, -back, secs, tz)?;
+    let at = Clock::at(day, -back, secs, tz)?;
     if at >= to {
-        clock::at(day, -back - 7, secs, tz)
+        Clock::at(day, -back - 7, secs, tz)
     } else {
         Some(at)
     }

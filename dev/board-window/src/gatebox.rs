@@ -1,22 +1,33 @@
 // "Builds may use"'s grid: for the picked choice each number it holds is one row, its label on the left, its control
-// on the right (gaterow.rs), a hover text on the row (the maintainer, 2026-10-30: "usage modes are not configurable I
+// on the right (Spec::control), a hover text on the row (the maintainer, 2026-10-30: "usage modes are not configurable I
 // think, there are no inputs which were previously in the claude mod version"). A change, whatever the control,
 // runs one `gate-set` with that one key. The old board's boxes were devboard/hooks/gatebox.tsx and BuildsMay.tsx boxesOf.
 use crate::curve::{pause_cal, shape_of};
 use crate::gate::{calendar_of, points_of, resume_of};
-use crate::gatewords::paused;
-use crate::limits::{light, line_of};
+use crate::controls::dropdown;
+use crate::gatewords::GateWords;
+use crate::icons::Icon;
+use crate::limits::Limits;
 use crate::parts::fill;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::run::cmd;
-use crate::theme::{Tone, RED, TEXT2, TEXT3};
+use crate::theme::{
+    regular, Tone, ACCENT, BODY, CONTROL_CORNER, CONTROL_HIGH, LINE, RAISED, RED, SURFACE, TEXT, TEXT2, TEXT3,
+};
 use crate::Board;
-use eframe::egui::{Label, RichText, Sense, Ui};
+use eframe::egui::{
+    self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout, Rect, Response, RichText,
+    Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
+};
 use jiff::tz::TimeZone;
 use serde_json::{json, Map, Value};
 
 pub const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const FIELD: f32 = 74.0; // a field is this wide
+const ARROWS: f32 = 14.0; // its two arrows, inside its right end
+const DAY: f32 = 33.0; // a day's toggle is this wide
+const HOT: Color32 = Color32::from_rgb(0x5d, 0x66, 0x7a); // a field's or toggle's edge under the pointer
 
 /// What kind of control a number gets
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -42,6 +53,175 @@ pub struct Spec {
     pub note: String,
     pub then: Option<String>,
     pub bad: Option<String>,
+}
+
+
+impl Spec {
+    /// The row's control, the right one for its number (the maintainer, 2026-10-30, variant B of the controls
+    /// sheet): a % or plain number is a field (drag, type, or its arrows inside); the corner a Sharp–Soft slider;
+    /// the day seven toggles; the hour a dropdown. Each keeps its change as one `gate-set` (`write`): a drag or a
+    /// slide writes when it is let go, not for each frame.
+    pub fn control(&self, ui: &mut Ui, b: &mut Board) {
+        match (self.key, self.unit) {
+            ("corner", _) => self.corner(ui, b),
+            (_, Unit::Day) => self.days(ui, b),
+            (_, Unit::Hour) => self.hour(ui, b),
+            _ => self.field(ui, b),
+        }
+    }
+
+    /// The number kept while a drag runs, so the gate hears of it once, when the drag is let go
+    fn held(ui: &Ui, id: Id) -> Option<f64> {
+        ui.data(|d| d.get_temp::<f64>(id))
+    }
+
+    /// A drag or a slide: shown while it runs, written once when it is let go
+    fn dragging(&self, ui: &Ui, b: &mut Board, res: &Response, id: Id, v: f64) {
+        if res.dragged() {
+            ui.data_mut(|d| d.insert_temp(id, snap(v, self.step))); // the number it will be, not a tenth between
+        } else if res.drag_stopped() {
+            ui.data_mut(|d| d.remove_temp::<f64>(id));
+            write(b, self, v);
+        }
+    }
+
+    fn corner(&self, ui: &mut Ui, b: &mut Board) {
+        let key = ui.scope_id().with(self.key);
+        let mut v = Self::held(ui, key).unwrap_or(self.value);
+        ui.label(RichText::new("Sharp").color(TEXT3));
+        ui.spacing_mut().slider_width = 92.0;
+        let res = ui.add(Slider::new(&mut v, self.lo..=self.hi).step_by(self.step).show_value(false).trailing_fill(true));
+        ui.label(RichText::new("Soft").color(TEXT3));
+        ui.label(RichText::new(tenth(v)).color(TEXT));
+        res.widget_info(|| WidgetInfo::slider(true, v, self.label));
+        self.dragging(ui, b, &res, key, v);
+        if res.changed() && !res.dragged() && !res.drag_stopped() {
+            write(b, self, v); // a click or a key
+        }
+    }
+
+    /// Seven joined toggles, the day now lit; a click writes that day
+    fn days(&self, ui: &mut Ui, b: &mut Board) {
+        let was = ui.spacing().item_spacing.x;
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for (i, name) in DAYS.iter().enumerate() {
+            let day = i as f64 + 1.0;
+            let (rect, res) = ui.allocate_exact_size(vec2(DAY, CONTROL_HIGH), Sense::click());
+            let lit = self.value == day;
+            res.widget_info(|| WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label)));
+            let (a, z) = (if i == 0 { CONTROL_CORNER } else { 0 }, if i == 6 { CONTROL_CORNER } else { 0 });
+            let round = CornerRadius { nw: a, sw: a, ne: z, se: z };
+            let (fill, edge, text) = match (lit, res.hovered()) {
+                (true, _) => (ACCENT.gamma_multiply(0.24), ACCENT, ACCENT),
+                (_, true) => (Color32::from_rgb(0x38, 0x3f, 0x4d), HOT, TEXT),
+                _ => (RAISED, LINE, TEXT2),
+            };
+            ui.painter().rect_filled(rect, round, fill);
+            ui.painter().rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, regular(BODY), text);
+            if res.clicked() {
+                write(b, self, day);
+            }
+        }
+        ui.spacing_mut().item_spacing.x = was;
+    }
+
+    fn hour(&self, ui: &mut Ui, b: &mut Board) {
+        let hours: Vec<String> = (0..24).map(|h| format!("{h:02}:00")).collect();
+        let shown = format!("{:02}:00", self.value as i64);
+        if let Some(pick) = dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[]) {
+            write(b, self, pick[..2].parse().unwrap_or(self.value)); // "09:00" is 9
+        }
+    }
+
+    /// A field: one frame with the number in it (egui's DragValue) and two small arrows inside its right end
+    fn field(&self, ui: &mut Ui, b: &mut Board) {
+        let key = ui.scope_id().with(self.key);
+        let mut v = Self::held(ui, key).unwrap_or(self.value);
+        let (rect, _) = ui.allocate_exact_size(vec2(FIELD, CONTROL_HIGH), Sense::hover());
+        let frame = ui.painter().add(Shape::Noop);
+        let text = Rect::from_min_max(rect.min, rect.max - vec2(ARROWS, 0.0));
+        let mut inner = ui.new_child(UiBuilder::new().max_rect(text).layout(Layout::left_to_right(Align::Center)));
+        Self::plain(&mut inner);
+        let shown = DragValue::new(&mut v)
+            .range(self.lo..=self.hi)
+            .speed(self.step * 0.2)
+            .clamp_existing_to_range(false) // drawing a number outside its range must not write one
+            .update_while_editing(false)
+            .custom_formatter(|n, _| tenth(n));
+        let res = inner.add_sized(text.size(), if self.unit == Unit::Pct { shown.suffix("\u{a0}%") } else { shown });
+        res.widget_info(|| {
+            let mut info = WidgetInfo::drag_value(true, v);
+            info.label = Some(self.label.into());
+            info
+        });
+        let kept = Self::typed(ui, &res);
+        let focus = ui.memory(|m| m.has_focus(res.id));
+        let (fill, edge) = match (focus, res.hovered()) {
+            (true, _) => (SURFACE, ACCENT),
+            (_, true) => (RAISED, HOT),
+            _ => (RAISED, LINE),
+        };
+        let round = CornerRadius::same(CONTROL_CORNER);
+        ui.painter().set(
+            frame,
+            Shape::Rect(egui::epaint::RectShape::new(rect, round, fill, Stroke::new(1.0, edge), StrokeKind::Inside)),
+        );
+        let divide = Stroke::new(1.0, edge.gamma_multiply(0.6));
+        ui.painter().vline(rect.right() - ARROWS, rect.y_range().shrink(3.0), divide);
+        let by = self.arrows(ui, rect);
+        if by != 0.0 {
+            write(b, self, self.value + by * self.step);
+        }
+        self.dragging(ui, b, &res, key, v);
+        if kept && !res.dragged() && !res.drag_stopped() {
+            write(b, self, v);
+        }
+    }
+
+    /// The field draws its own frame: egui's boxes in it have none
+    fn plain(ui: &mut Ui) {
+        let vis = ui.visuals_mut();
+        for w in [&mut vis.widgets.inactive, &mut vis.widgets.hovered, &mut vis.widgets.active] {
+            w.bg_fill = Color32::TRANSPARENT;
+            w.weak_bg_fill = Color32::TRANSPARENT;
+            w.bg_stroke = Stroke::NONE;
+        }
+        ui.spacing_mut().interact_size = vec2(0.0, CONTROL_HIGH);
+    }
+
+    /// The two arrows at the right end of the field: 1.0 when up was pressed, -1.0 for down, else 0.0
+    fn arrows(&self, ui: &mut Ui, field: Rect) -> f64 {
+        let up = Rect::from_min_max(field.right_top() - vec2(ARROWS, 0.0), field.right_center());
+        let down = Rect::from_min_max(field.right_center() - vec2(ARROWS, 0.0), field.right_bottom());
+        let mut by = 0.0;
+        for (r, icon, way, name) in [(up, Icon::Up, 1.0, "up"), (down, Icon::Down, -1.0, "down")] {
+            let res = ui.interact(r, ui.scope_id().with((self.key, name)), Sense::click());
+            res.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{} {name}", self.label)));
+            if res.hovered() {
+                ui.painter().rect_filled(r.shrink(1.0), CornerRadius::same(2), Color32::from_white_alpha(18));
+            }
+            icon.image(10.0, TEXT2).paint_at(ui, Rect::from_center_size(r.center(), vec2(10.0, 10.0)));
+            if res.clicked() {
+                by = way;
+            }
+        }
+        by
+    }
+
+    /// True when a typed number was kept: egui keeps the typed text when Escape leaves the box, so that one is not counted
+    fn typed(ui: &mut Ui, res: &Response) -> bool {
+        // egui applies the typed text a frame after Escape left the box: the frame after the Escape does not count
+        let (editing, dropped) = (res.id.with("editing"), res.id.with("dropped"));
+        let was = ui.data(|d| d.get_temp::<bool>(editing)) == Some(true);
+        let skip = ui.data_mut(|d| d.remove_temp::<bool>(dropped)) == Some(true);
+        if was && ui.input(|i| i.key_pressed(Key::Escape)) {
+            ui.data_mut(|d| d.insert_temp(dropped, true));
+        }
+        let now = ui.memory(|m| m.has_focus(res.id));
+        ui.data_mut(|d| d.insert_temp(editing, now));
+        res.changed() && !skip
+    }
 }
 
 /// A number in the board's words: whole without ".0", else one decimal
@@ -167,7 +347,7 @@ fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
     let cal = calendar_of(u, tz);
     let on = cal.map(|cal| tenth(pause_cal(&shape_of(&u.gate), cal, points_of(u) - resume_of(u))));
     let points = Spec {
-        note: paused(u, tz).trim_start_matches(": ").into(),
+        note: GateWords::paused(u, tz).trim_start_matches(": ").into(),
         ..spec(
             "points",
             points_of(u),
@@ -212,7 +392,7 @@ pub(crate) fn snap(n: f64, step: f64) -> f64 {
 pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
     let specs = specs(u.gate.mode, u, tz);
     if specs.is_empty() {
-        light(ui.ctx(), None);
+        Limits::light(ui.ctx(), None);
         return;
     }
     let mut pointed = None; // the line the row under the pointer sets: it is drawn thicker on the charts
@@ -221,7 +401,7 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
             let label = ui.add(Label::new(RichText::new(s.label).color(TEXT2)).sense(Sense::hover())).on_hover_text(s.hover);
             let row = ui.horizontal(|ui| {
                 fill(ui);
-                crate::gaterow::control(ui, b, &s);
+                s.control(ui, b);
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0; // a space between words, not a gap
                     ui.label(RichText::new(&s.note).color(TEXT3));
@@ -236,12 +416,12 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
             .response
             .on_hover_text(s.hover);
             if label.hovered() || row.hovered() {
-                pointed = line_of(u.gate.mode, s.key);
+                pointed = Limits::line_of(u.gate.mode, s.key);
             }
             ui.end_row();
         }
     });
-    light(ui.ctx(), pointed);
+    Limits::light(ui.ctx(), pointed);
 }
 
 pub fn day_name(n: f64) -> String {

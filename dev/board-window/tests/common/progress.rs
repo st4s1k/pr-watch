@@ -195,7 +195,7 @@ pub fn saved() -> Value {
     SAVED
         .get_or_init(|| {
             let mut read = Case::new("day").read();
-            prw_dev::chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
+            prw_dev::chart::Chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
             read
         })
         .clone()

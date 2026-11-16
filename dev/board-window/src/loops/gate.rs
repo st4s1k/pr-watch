@@ -51,7 +51,7 @@ pub trait GateWorld {
 /// figures when the week's unit is not known: the gate looks at the week alone
 pub fn gate_room(read: &Value, lane: &str, claims: &Value, now: Timestamp) -> (Vec<String>, Option<Claim>) {
     let Some(unit) = crate::read::usage(read).week_unit.filter(|unit| *unit != 0.0) else { return (vec![], None) };
-    let running = crate::room::running(read, Some(lane), claims, now);
+    let running = crate::room::Room::running(read, Some(lane), claims, now);
     let pct = |units: f64| format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0); // + 0.0: no builds at all sum to -0, said "0"
     let rows = crate::read::queue(read, lane).rows;
     let next = rows.iter().find(|i| !i.building);

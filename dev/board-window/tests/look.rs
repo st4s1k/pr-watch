@@ -142,7 +142,7 @@ fn mode_read(mode: Mode, past: bool) -> serde_json::Value {
         let x = series["points"][n - 1][0].as_f64().unwrap();
         series["extra"] = serde_json::json!([[x - 5.0, 100.0], [x - 2.0, 104.0], [x, 112.0]]);
     }
-    prw_dev::chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
+    prw_dev::chart::Chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
     read
 }
 

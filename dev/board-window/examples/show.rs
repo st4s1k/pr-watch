@@ -32,7 +32,7 @@ fn main() -> eframe::Result {
     }
     let mut read = json!({});
     overlay_at(&mut Kept::default(), &tools, &moment, &mut read);
-    prw_dev::chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
+    prw_dev::chart::Chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
     let _ = fs::remove_dir_all(tools.parent().unwrap());
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()

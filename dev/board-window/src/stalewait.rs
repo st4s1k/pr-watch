@@ -5,7 +5,7 @@
 // wait is still ahead of the read, and the file is older than the read (a refusal written after the read is newer news).
 // A pool at 0 %, or one the read has no line for, keeps its wait.
 use crate::reader::quota::Quota;
-use crate::session::agy::{wait_file, Pool};
+use crate::session::pool::Pool;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
@@ -20,7 +20,7 @@ impl StaleWait {
             if !left.iter().any(Option::is_some) || left.contains(&Some(0)) {
                 continue; // not read, only "disabled", or spent
             }
-            let file = wait_file(state, pool);
+            let file = pool.wait_file(state);
             let until = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse::<i64>().ok());
             let written = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
             if until.is_some_and(|u| u > quota.at) && written.is_some_and(|w| (w.as_secs() as i64) < quota.at) {

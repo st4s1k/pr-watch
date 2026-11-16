@@ -10,7 +10,7 @@ use jiff::Timestamp;
 use prw_dev::control::health::Problem;
 use prw_dev::control::holds::{Holds, Stop};
 use prw_dev::reader::procs::Proc;
-use prw_dev::session::ends::{no_reset, LimitWait};
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::watchdog::WatchWorld;
 use serde_json::{json, Value};
@@ -61,7 +61,7 @@ pub struct Doc {
 
 /// A doctor that ends with that result line
 pub fn doc(result: &str) -> Doc {
-    Doc { result: result.into(), limited: false, login: false, wait: no_reset(), then: None }
+    Doc { result: result.into(), limited: false, login: false, wait: LimitWait::none(), then: None }
 }
 
 impl Doc {

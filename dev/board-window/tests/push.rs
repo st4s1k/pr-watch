@@ -7,7 +7,7 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::session::ends::no_reset;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::push::Push;
 use prw_dev::ship::world::Real;
@@ -186,7 +186,7 @@ fn a_real_push_over_a_moved_main() {
 }
 
 fn end(result: &str) -> End {
-    End { result: result.into(), answer: String::new(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: no_reset(), model: "opus".into(), stopped: false }
+    End { result: result.into(), answer: String::new(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: "opus".into(), stopped: false }
 }
 
 /// A real world whose item and main both changed the same files: each file's text at the fork, in the item (none: deleted

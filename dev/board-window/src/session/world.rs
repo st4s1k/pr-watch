@@ -9,14 +9,17 @@
 // ANTHROPIC_API_KEY from the macOS keychain (item pr-watch-api-key) and runs on the Console credit, not on the subscription.
 // A keychain read that fails or comes back empty: the session starts on the subscription and one line says so. The key is
 // never logged, never written. An Antigravity session gets no input and no key.
-use super::agy::{self, pool_name, quota_of, Pool, Quota};
-use super::ends::login_end;
-use super::{fill_prompt, guard_settings, mcp_without, settings_of, settingsline, tell, Settings, World};
+use super::ends::Ends;
+use super::flags::Flags;
+use super::pool::Pool;
+use super::quota::Quota;
+use super::settingsline::SettingsLine;
+use super::texts::Texts;
+use super::{Session, Settings, World};
 use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
 use crate::control::{builder::LaneBuilder, holds::{Holds, ALL}, id_of, start::STOPPED};
-use crate::devchat::NAME as DEV_CHAT;
 use crate::progress::lines::hm;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
@@ -40,18 +43,6 @@ use std::time::Duration;
 const PROBE_LIMIT: Duration = Duration::from_secs(90); // what the login probe has to answer
 const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]; // fixed folders, never the PATH
 
-/// What the caller's flags say of this world: another queue.log tag than the lane's (the watchdog's), another runner whose
-/// Pause holds it (none: ""), the file that gets each answer file's path, another name in a lock (the watchdog's doctor: a
-/// lock its push holds says "a doctor"), and the lock a caller in this process holds (a replay under the ship lock; none: HELD's)
-#[derive(Default, Clone)]
-pub struct Flags {
-    pub tag: Option<String>,
-    pub pauses: Option<String>,
-    pub started: String,
-    pub who: Option<String>,
-    pub held: Option<String>,
-}
-
 /// The real world of one session in `dir`. One that holds a lock (a rebase in a push holds the ship lock) finishes first: its
 /// runner's own Pause neither ends nor holds it, so the other runner's push never waits on it; the top Pause does
 pub struct Real {
@@ -63,66 +54,55 @@ pub struct Real {
     tmux: String,
 }
 
-/// A program's full path among the fixed folders, else its name
-fn bin(name: &str) -> PathBuf {
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin");
-    let dirs = BIN_DIRS.iter().map(PathBuf::from).chain([home]);
-    dirs.map(|dir| dir.join(name)).find(|path| path.exists()).unwrap_or_else(|| PathBuf::from(name))
-}
-
-/// The runner's tmux session, by its lane ("" for a lane that is no runner's)
-fn tmux_named(lane: &Lane) -> String {
-    let state = if lane.env.is_empty() { "queue" } else { lane.env.as_str() };
-    LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
-}
-
-/// The key of the API credit from the keychain, "" when it gave none
-fn from_keychain() -> String {
-    let user = std::env::var("USER").unwrap_or_default();
-    let ran = Command::new("security").args(["find-generic-password", "-s", "pr-watch-api-key", "-a", &user, "-w"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-    ran.ok().filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string()).unwrap_or_default()
-}
-
-/// The loop that started this session is gone, or this process has no parent left: it ends too, and starts no claude.
-/// PRW_SESSION_LOOP is the loop's pid: node's hand-over stands between the loop and this process, and stays when the loop ends.
-/// A session a command runs in its own process (a replay's clash in a ship) ends that command with it
-fn end_with_parent() {
-    let the_loop = std::env::var("PRW_SESSION_LOOP").ok().and_then(|pid| pid.parse::<i32>().ok()).filter(|pid| *pid > 1);
-    // SAFETY: getppid reads this process's parent id and cannot fail
-    if the_loop.is_some_and(|pid| !files::alive(pid)) || unsafe { libc::getppid() } == 1 {
-        std::process::exit(1);
-    }
-}
-
-/// PR Watch's own state folder, as the installed app's settings name it (state_dir, its ~ the home; none named: the app's own).
-/// Twin of `appStateDir` in runner/ts/world.mjs
-pub fn app_state_dir(home: &Path) -> PathBuf {
-    let app = home.join("Library/Application Support/PR Watch");
-    let config: Option<Value> = fs::read_to_string(app.join("config.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
-    match config.as_ref().and_then(|config| config["state_dir"].as_str()).filter(|named| !named.is_empty()) {
-        Some("~") => home.to_path_buf(),
-        Some(named) => named.strip_prefix("~/").map_or_else(|| PathBuf::from(named), |rest| home.join(rest)),
-        None => app.join("state"),
-    }
-}
-
-/// `text` with the folders of the ship's clone in it: a session's task, a ship's fix prompt
-pub fn filled(ship: &Ship, text: &str) -> String {
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    fill_prompt(text, &ship.q.tools, &app_state_dir(&home), &ship.work, &ship.q.branch.repo)
-}
-
-/// A message to the dev chat (tell.rs), the run in the tools' state folder: why it was not sent, none when it was
-pub fn tell_dev(ship: &Ship, text: &str) -> Option<String> {
-    tell::tell(DEV_CHAT, text, &ship.q.tools.join("state"), &files::claude_dir().join("sessions"), &ship.q.branch.repo)
-}
-
 impl Real {
+    /// A program's full path among the fixed folders, else its name
+    fn bin(name: &str) -> PathBuf {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin");
+        let dirs = BIN_DIRS.iter().map(PathBuf::from).chain([home]);
+        dirs.map(|dir| dir.join(name)).find(|path| path.exists()).unwrap_or_else(|| PathBuf::from(name))
+    }
+
+    /// The runner's tmux session, by its lane ("" for a lane that is no runner's)
+    fn tmux_named(lane: &Lane) -> String {
+        let state = if lane.env.is_empty() { "queue" } else { lane.env.as_str() };
+        LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
+    }
+
+    /// The key of the API credit from the keychain, "" when it gave none
+    fn from_keychain() -> String {
+        let user = std::env::var("USER").unwrap_or_default();
+        let ran = Command::new("security").args(["find-generic-password", "-s", "pr-watch-api-key", "-a", &user, "-w"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        ran.ok().filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string()).unwrap_or_default()
+    }
+
+    /// The loop that started this session is gone, or this process has no parent left: it ends too, and starts no claude.
+    /// PRW_SESSION_LOOP is the loop's pid: node's hand-over stands between the loop and this process, and stays when the loop ends.
+    /// A session a command runs in its own process (a replay's clash in a ship) ends that command with it
+    fn end_with_parent() {
+        let the_loop = std::env::var("PRW_SESSION_LOOP").ok().and_then(|pid| pid.parse::<i32>().ok()).filter(|pid| *pid > 1);
+        // SAFETY: getppid reads this process's parent id and cannot fail
+        if the_loop.is_some_and(|pid| !files::alive(pid)) || unsafe { libc::getppid() } == 1 {
+            std::process::exit(1);
+        }
+    }
+
+    /// PR Watch's own state folder, as the installed app's settings name it (state_dir, its ~ the home; none named: the app's own).
+    /// Twin of `appStateDir` in runner/ts/world.mjs
+    pub fn app_state_dir(home: &Path) -> PathBuf {
+        let app = home.join("Library/Application Support/PR Watch");
+        let config: Option<Value> = fs::read_to_string(app.join("config.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
+        match config.as_ref().and_then(|config| config["state_dir"].as_str()).filter(|named| !named.is_empty()) {
+            Some("~") => home.to_path_buf(),
+            Some(named) => named.strip_prefix("~/").map_or_else(|| PathBuf::from(named), |rest| home.join(rest)),
+            None => app.join("state"),
+        }
+    }
+
     /// The world of this tools folder for a session in `dir`: the lane from LANE, BUILDER and WHO, the lock its caller holds from
     /// the flags, else from HELD
     pub fn at(tools: &Path, dir: &Path, flags: Flags) -> Real {
         let mut ship = Ship::at(tools, "");
-        let tmux = tmux_named(&ship.lane);
+        let tmux = Self::tmux_named(&ship.lane);
         if let Some(tag) = flags.tag {
             ship.lane.tag = tag;
         }
@@ -157,12 +137,12 @@ impl Real {
 
     /// A message to the dev chat; one not reached is left at that
     fn tell(&self, text: &str) {
-        let _ = tell_dev(&self.ship, text);
+        let _ = self.ship.tell_dev(text);
     }
 
-    /// A task as its session reads it: this clone's tools, state and work folders in it (texts.rs's `fill_prompt`)
+    /// A task as its session reads it: this clone's tools, state and work folders in it (texts.rs's `Texts::fill`)
     pub fn fill(&self, text: &str) -> String {
-        filled(&self.ship, text)
+        self.ship.filled(text)
     }
 
     fn append(path: &str, text: &str) {
@@ -173,10 +153,10 @@ impl Real {
 
     /// The key for a session on the API credit, and the queue.log line that says where it runs (none on another source)
     fn api_key(&self, label: &str) -> Option<String> {
-        if settingsline::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" {
+        if SettingsLine::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" {
             return None;
         }
-        let key = from_keychain();
+        let key = Self::from_keychain();
         let line = if key.is_empty() { "api key on, but the keychain gave none: session starts on the subscription" } else { "session on the API credit" };
         files::say(self.tools(), &format!("{}{line} ({label})", self.ship.lane.tag));
         Some(key).filter(|key| !key.is_empty())
@@ -256,11 +236,11 @@ impl World for Real {
 
     /// One `claude -p "Say ok"` on the cheapest model (haiku, low effort, no tools)
     fn probe(&mut self) -> bool {
-        let mut claude = Command::new(bin("claude"));
+        let mut claude = Command::new(Self::bin("claude"));
         claude.args(["-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", ""]);
         let Ok(Some(ran)) = Process::output_within(&mut claude, PROBE_LIMIT) else { return false };
         let (out, err) = (String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
-        ran.status.success() && !out.trim().is_empty() && !login_end(&out, &err)
+        ran.status.success() && !out.trim().is_empty() && !Ends::login_end(&out, &err)
     }
 
     fn mac_holds(&mut self, h: &mut Hold) -> bool {
@@ -272,9 +252,9 @@ impl World for Real {
     }
 
     fn sleep(&mut self, seconds: u64) {
-        end_with_parent();
+        Self::end_with_parent();
         std::thread::sleep(Duration::from_secs(seconds));
-        end_with_parent();
+        Self::end_with_parent();
     }
 
     fn charter(&mut self) -> String {
@@ -294,14 +274,14 @@ impl World for Real {
     }
 
     fn guard(&mut self) -> String {
-        guard_settings(&self.tools().display().to_string())
+        Texts::guard_settings(&self.tools().display().to_string())
     }
 
     /// The MCP servers in the user's ~/.claude.json (none when none or unreadable), but the SonarQube one
     fn mcp(&mut self) -> String {
         let file = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude.json");
         let json: Option<Value> = fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok());
-        mcp_without(json.as_ref().map(|json| &json["mcpServers"]))
+        Session::mcp_without(json.as_ref().map(|json| &json["mcpServers"]))
     }
 
     fn now(&mut self) -> Timestamp {
@@ -317,11 +297,11 @@ impl World for Real {
             }
         }
         more.push("--says-default");
-        settings_of(&settingsline::at(self.tools(), &self.asked(stage, &more), Pool::Claude))
+        Settings::of(&SettingsLine::at(self.tools(), &self.asked(stage, &more), Pool::Claude))
     }
 
     fn answer_file(&mut self, label: &str) -> String {
-        end_with_parent(); // before a start leaves its first file
+        Self::end_with_parent(); // before a start leaves its first file
         let sessions = self.tools().join("sessions");
         let _ = fs::create_dir_all(&sessions);
         sessions.join(format!("{}-{label}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"))).display().to_string()
@@ -346,7 +326,7 @@ impl World for Real {
     /// runs (the dev board's Pause and Stop end it by that pid); WHO: who a lock its commands hold names (a doctor's push).
     /// Its environment is a loop's own: no tools folder, no lock and no loop's pid of this process's caller in it
     fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
-        end_with_parent();
+        Self::end_with_parent();
         let (err, pid) = (format!("{answer}.err"), format!("{answer}.pid"));
         let mut live = self.ship.own_part(&["live", answer, label]);
         live.stdin(Stdio::piped()).stderr(std::io::stdout()); // its errors on the tmux pane, as from bash
@@ -383,7 +363,7 @@ impl World for Real {
     }
 
     fn source(&mut self, pool: Pool, stage: &str) -> String {
-        settingsline::at(self.tools(), &self.asked(stage, &["--source"]), pool)
+        SettingsLine::at(self.tools(), &self.asked(stage, &["--source"]), pool)
     }
 
     fn agy_note(&mut self) -> String {
@@ -396,8 +376,8 @@ impl World for Real {
 
     /// Its pool rests until then, every runner; said once to the dev chat, by the one that began it
     fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, left: Option<u8>) {
-        let first = agy::rest(&self.state(), until, Timestamp::now(), pool);
-        let (name, back) = (pool_name(pool), Self::back_at(until));
+        let first = pool.rest(&self.state(), until, Timestamp::now());
+        let (name, back) = (pool.name(), Self::back_at(until));
         let at = left.map(|left| format!(" at {left} % left")).unwrap_or_default();
         self.say(&format!("  {name} refused{at}: {words} · back {back}"));
         if first {
@@ -406,27 +386,27 @@ impl World for Real {
     }
 
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
-        quota_of(&fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(), pool, Timestamp::now())
+        Quota::of(&fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(), pool, Timestamp::now())
     }
 
     /// It rests until the limit's refill, like a refusal; the line says the percent
     fn agy_skipped(&mut self, pool: Pool, q: &Quota) {
-        if agy::rest(&self.state(), q.until, Timestamp::now(), pool) {
-            self.say(&format!("  {} skipped: {} % of {} left · back {}", pool_name(pool), q.percent, q.of, Self::back_at(q.until)));
+        if pool.rest(&self.state(), q.until, Timestamp::now()) {
+            self.say(&format!("  {} skipped: {} % of {} left · back {}", pool.name(), q.percent, q.of, Self::back_at(q.until)));
         }
     }
 
     fn agy_missed(&mut self, pool: Pool) -> u32 {
-        agy::missed(&self.state(), pool)
+        pool.missed(&self.state())
     }
 
     fn agy_ok(&mut self, pool: Pool) {
-        agy::no_miss(&self.state(), pool);
+        pool.no_miss(&self.state());
     }
 
     /// Said once: only the runner that took the flag off tells it; a runner not on the credit leaves it on
     fn credit_used_up(&mut self, label: &str) {
-        if settingsline::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" || !Switches::used_up(&self.state(), Timestamp::now()) {
+        if SettingsLine::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" || !Switches::used_up(&self.state(), Timestamp::now()) {
             return;
         }
         let line = "API credit used up: back on the subscription";
@@ -449,14 +429,5 @@ impl World for Real {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_held_lock_given_by_the_caller_takes_no_runner_pause() {
-        let tools = Path::new("/t/dev"); // a made-up folder: nothing is read there
-        let lock = "/t/state/.ship.lock";
-        let w = Real::at(tools, tools, Flags { held: Some(lock.to_string()), ..Flags::default() });
-        assert_eq!((w.held.as_str(), w.pauses.as_str()), (lock, "")); // it finishes first: its runner's own Pause does not hold it
-    }
-}
+#[path = "tests/world.rs"]
+mod tests;

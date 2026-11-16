@@ -3,8 +3,9 @@
 #![allow(dead_code)] // each test file uses some of these
 
 use jiff::Timestamp;
-use prw_dev::session::agy::{Pool, Quota};
-use prw_dev::session::{settings_of, Settings, World};
+use prw_dev::session::pool::Pool;
+use prw_dev::session::quota::Quota;
+use prw_dev::session::{Settings, World};
 use prw_dev::ship::macwait::Hold;
 use std::collections::{HashMap, VecDeque};
 
@@ -183,7 +184,7 @@ impl World for Fake {
     }
     fn settings(&mut self, stage: &str, size: &str) -> Settings {
         self.asked.push((stage.to_string(), size.to_string()));
-        settings_of(self.settings)
+        Settings::of(self.settings)
     }
     fn answer_file(&mut self, label: &str) -> String {
         ANSWER.replace("build", label)

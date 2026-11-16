@@ -2,10 +2,11 @@
 // picture (DESCRIPTION below says it all; it is its --help). Reads the pictures, shoots the page in headless Chrome
 // (pictures/chrome.rs), reads the picture's words (pictures/realwords.rs) and writes it. Twin of pictures/sidebyside.ts and
 // side-by-side.mjs. The exit: 0 done, 1 stopped with its words, 2 a wrong call (the usage and the error).
-use crate::pictures::neutral::{self, swap, Pair};
-use crate::pictures::pngdpi;
-use crate::pictures::realwords::{check, said};
-use crate::pictures::{chrome, swifttool};
+use crate::pictures::chrome::Chrome;
+use crate::pictures::neutral::{Neutral, Pair};
+use crate::pictures::pngdpi::PngDpi;
+use crate::pictures::realwords::RealWords;
+use crate::pictures::swifttool::SwiftTool;
 use crate::error::{Error, IoAt};
 use base64::Engine;
 use std::path::{Component, Path, PathBuf};
@@ -93,7 +94,7 @@ pub struct Picture {
 
 fn picture(file: &str, scale: Option<u32>) -> Result<Picture, Error> {
     let data = std::fs::read(file).at(file)?;
-    Ok(Picture { file: file.to_string(), size: pngdpi::size(&data, file, scale)?, data: base64::engine::general_purpose::STANDARD.encode(data) })
+    Ok(Picture { file: file.to_string(), size: PngDpi::size(&data, file, scale)?, data: base64::engine::general_purpose::STANDARD.encode(data) })
 }
 
 fn last_name(path: &str) -> &str {
@@ -136,7 +137,7 @@ pub fn figure(title: &str, picture: &Picture, with: &Figure) -> Result<Side, Err
         return Err(Error::Refused(format!("--mockup-clip {x},{y},{w},{h} is not inside the mockup ({width} x {height} px)")));
     }
     let file = with.named.filter(|n| !n.is_empty()).unwrap_or(&picture.file);
-    let name = format!("{title} · {} · {w} px wide{}", swap(last_name(file), with.pairs), with.note);
+    let name = format!("{title} · {} · {w} px wide{}", Neutral::swap(last_name(file), with.pairs), with.note);
     let wide = side_width(&name, w);
     Ok((
         format!("<figure style=\"width:{wide}px\"><figcaption>{}</figcaption>{}</figure>", escape_html(&name), shown(&picture.data, width, height, with.clip)),
@@ -315,7 +316,7 @@ fn neutral_copy(a: &Options, page: &str, w: &World, shot: &Path) -> Result<(), E
     let (width, height) = picture(&a.mockup, a.mockup_scale)?.size;
     let html = std::fs::read_to_string(page).at(page)?;
     let folder = resolve(page).parent().map(|p| p.display().to_string()).unwrap_or_default();
-    let text = with_base(&neutral::page(&html, &w.pairs), &folder); // its own files
+    let text = with_base(&Neutral::page(&html, &w.pairs), &folder); // its own files
     let file = PathBuf::from(format!("{}.html", shot.display()));
     std::fs::write(&file, text).at(file.display().to_string())?;
     (w.shoot)(&file, shot, width, height)
@@ -325,10 +326,10 @@ fn neutral_copy(a: &Options, page: &str, w: &World, shot: &Path) -> Result<(), E
 /// across the gap, in the picture's device px
 fn checked(png: &Path, built_width: u32, width: u32, w: &World, blur: bool) -> Result<(), Error> {
     let device = picture(&png.to_string_lossy(), Some(1))?.size.0;
-    let shown = check(w.swift, png, &w.pairs, Some(edge_of(device, built_width, width)), blur).map_err(|e| {
+    let shown = RealWords::check(w.swift, png, &w.pairs, Some(edge_of(device, built_width, width)), blur).map_err(|e| {
         Error::Failed(format!("side-by-side: the picture's words could not be read, so real names cannot be ruled out: {e}. Nothing was written."))
     })?;
-    if shown.is_empty() { Ok(()) } else { Err(Error::Refused(REAL.replace("{said}", &said(&shown, "The picture")))) }
+    if shown.is_empty() { Ok(()) } else { Err(Error::Refused(REAL.replace("{said}", &RealWords::said(&shown, "The picture")))) }
 }
 
 /// The two halves, shot, checked and written to `out` (`temp`: the files beside it that are made on the way)
@@ -378,11 +379,11 @@ pub fn draw(a: &Options, w: &World) -> Result<String, Error> {
 
 /// `side-by-side <built.png> <mockup.png> --out <picture.png>`: the picture's path, or why it was not made
 pub fn run(tools: &Path, rest: &[String]) -> Result<String, Error> {
-    let options = parse(rest, &neutral::config(tools).to_string_lossy())?;
+    let options = parse(rest, &Neutral::config(tools).to_string_lossy())?;
     if options.help {
         return Ok(help());
     }
-    let swift = |name: &str, args: &[String], given: &str| swifttool::run(tools, name, args, given);
-    let pairs = neutral::pairs(tools, Path::new(&options.config))?;
-    draw(&options, &World { pairs, shoot: &chrome::shoot, swift: &swift })
+    let swift = |name: &str, args: &[String], given: &str| SwiftTool::run(tools, name, args, given);
+    let pairs = Neutral::pairs(tools, Path::new(&options.config))?;
+    draw(&options, &World { pairs, shoot: &Chrome::shoot, swift: &swift })
 }

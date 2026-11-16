@@ -4,7 +4,7 @@
 // a main that moved before the push, with no new check when it gained only words; a push that waits for GitHub; the queue
 // folder after the push; the version bump and the check's rerun. Ported from runner/ts/tests/toolsland.test.mjs,
 // versionclash.test.mjs and checkparts.test.mjs. The real git: toolslandreal.rs.
-use prw_dev::session::ends::LimitWait;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::toolsland::checkparts::{failed_parts, run_with_rerun};
 use prw_dev::toolsland::versionclash::{bump_of, bumped, rebase_settled, PLUGIN, SETTLES};

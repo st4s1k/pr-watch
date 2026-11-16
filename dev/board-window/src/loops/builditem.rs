@@ -6,7 +6,7 @@ use super::pick::Pick;
 use super::plan::{Ask, Build, PlanBuild};
 use super::prompts::On;
 use crate::queue::text::slug_of;
-use crate::session::{reviewed, End};
+use crate::session::{End, Session};
 
 /// One item of the build loop, as plan.rs builds it: its sessions in the clone, on the base `base`; `batch`: the tests runner's
 /// items for one session
@@ -75,7 +75,7 @@ impl Build for OneItem<'_> {
 
     /// A batch is one session over several items, a commit each: the review sees one commit, so it has none
     fn reviewed(&self) -> bool {
-        self.batch.len() < 2 && reviewed(&self.size())
+        self.batch.len() < 2 && Session::reviewed(&self.size())
     }
 
     fn review_file(&mut self) -> String {

@@ -13,7 +13,7 @@ use super::diff::Added;
 use crate::Error;
 use super::Ran;
 use crate::program::PROGRAM;
-use crate::pictures::realwords::{said, Shown};
+use crate::pictures::realwords::{RealWords, Shown};
 use crate::reader::log::PastLog;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -63,7 +63,7 @@ impl Refusal {
                 Err(why) => told.push(format!("ship-docs: the words of {name} could not be read, so real names cannot be ruled out: {why}")),
                 Ok(shown) if shown.is_empty() => {}
                 Ok(shown) => {
-                    told.push(format!("ship-docs: {}", said(&shown, name)));
+                    told.push(format!("ship-docs: {}", RealWords::said(&shown, name)));
                     shown_any = true;
                 }
             }

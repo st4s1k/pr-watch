@@ -1,7 +1,6 @@
 // The words a runner session is told, word for word as node said them (they were in runner/ts/session.ts, screen.ts and
-// keepworking.ts): the workflows note, what a cut-off session reads when it goes on, the screen rule and its guard, and the
-// paragraphs a build or fix on a model that stops early ends with, and a prompt's folders filled in.
-use super::Settings;
+// keepworking.ts): the workflows note, what a cut-off session reads when it goes on, the screen rule and its guard, and a
+// prompt's folders filled in.
 use crate::program::PROGRAM;
 use std::path::Path;
 
@@ -12,16 +11,6 @@ effort, and workflows toggle\"; he turned it on in the dev board): run step 4's 
 reviewers at once on the diff (correctness and edge cases; clean code and the house rules; docs and the tour; \
 tests), then one more that checks their findings against the code and keeps only the real ones. Fix what it \
 keeps (at most two rounds). No other workflow anywhere in your task.";
-
-/// What a session that was cut off is told when it goes on
-pub fn cut_off_prompt(paused: bool) -> String {
-    let why = if paused { "the maintainer paused the runners" } else { "the network or Claude's servers dropped" };
-    format!(
-        "You were cut off mid-work ({why}); it is back now. A step of yours may have been stopped \
-halfway (a command, an edit, a commit): look at the state of your folder first, then go on with your task from \
-where you were. End as your task says, with its one last line."
-    )
-}
 
 /// What a session that ended while its background task still ran is told when it goes on
 pub const BACKGROUND_PROMPT: &str = "Your session ended while something you started in the background still ran (a \
@@ -45,55 +34,38 @@ go in your session's scratchpad or in your folder (gone before you commit), neve
 command that names NSWindow or NSApplication, or runs open or osascript; to read or change code that names \
 them, use the Read, Grep and Edit tools.";
 
-/// claude's --settings for every runner session: the tools folder's screen guard (`prw-dev run screenguard`,
-/// cmds/screenguard.rs) sees each command a Bash or a Monitor call runs, before it runs
-pub fn guard_settings(tools: &str) -> String {
-    let program = format!("{tools}/{PROGRAM}").replace('\'', "'\\''"); // one word for the shell
-    let command = serde_json::to_string(&format!("'{program}' run screenguard")).unwrap_or_default();
-    format!(r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#)
-}
 
-const KEEP_WORKING: &str = "Keep working until everything the user asked for is done, and only stop to ask when you \
-can't go on without the user or before a risky step. When the work the user asked for is done and checked, stop \
-and report. Don't add new features, docs, or refactors that weren't asked for. If you think one would help, \
-mention it at the end instead of doing it.";
+/// The words a runner session is told
+pub struct Texts;
 
-const REAL_CHECK: &str = "When you change code that can be run, built, or type-checked, run a real check that \
-exercises the change before reporting it done: the project's tests, type-checker, or build, or the changed \
-command itself. A syntax-only check, or a check command that failed to start, does not count. Only if no real \
-check can run here, say which one you did not run and why instead of reporting the change as done.";
-
-const STOP_AND_REPORT: &str = "When the work the user asked for is done and its checks pass, stop and report. Don't \
-start extra rounds of review or hardening on your own, and don't launch reviewer sub-agents unless the user asked \
-for a review.";
-
-/// The words a build, fix or retry prompt ends with ("" for none), from the model and effort it runs on (the maintainer,
-/// 2026-10-15: "queue the rest"; specs/model-effort-tree.md): Haiku at any effort and Sonnet at medium or low get the
-/// keep-working and real-check paragraphs; Sonnet at xhigh or max the stop-and-report line; Opus, and Sonnet at high, nothing
-pub fn model_note(s: &Settings) -> String {
-    let model = s.model.to_lowercase();
-    let both = || format!("{KEEP_WORKING}\n\n{REAL_CHECK}");
-    if model.contains("haiku") {
-        return both();
+impl Texts {
+    /// What a session that was cut off is told when it goes on
+    pub fn cut_off(paused: bool) -> String {
+        let why = if paused { "the maintainer paused the runners" } else { "the network or Claude's servers dropped" };
+        format!(
+            "You were cut off mid-work ({why}); it is back now. A step of yours may have been stopped \
+    halfway (a command, an edit, a commit): look at the state of your folder first, then go on with your task from \
+    where you were. End as your task says, with its one last line."
+        )
     }
-    if !model.contains("sonnet") {
-        return String::new();
-    }
-    match s.effort.as_str() {
-        "medium" | "low" => both(),
-        "xhigh" | "max" => STOP_AND_REPORT.to_string(),
-        _ => String::new(),
-    }
-}
 
-/// A prompt as its session reads it:
-/// {TOOLS} the tools root, {STATE_DIR} PR Watch's state folder, and each ../pr-watch-work/ the work folders beside the clone, or
-/// their full path when they are somewhere else (PR_WATCH_WORK, setup's link)
-pub fn fill_prompt(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {
-    const BESIDE: &str = "../pr-watch-work/";
-    let filled = text.replace("{TOOLS}", &tools.display().to_string()).replace("{STATE_DIR}", &state_dir.display().to_string());
-    if repo.parent().is_some_and(|around| around.join("pr-watch-work") == work) {
-        return filled;
+    /// claude's --settings for every runner session: the tools folder's screen guard (`prw-dev run screenguard`,
+    /// cmds/screenguard.rs) sees each command a Bash or a Monitor call runs, before it runs
+    pub fn guard_settings(tools: &str) -> String {
+        let program = format!("{tools}/{PROGRAM}").replace('\'', "'\\''"); // one word for the shell
+        let command = serde_json::to_string(&format!("'{program}' run screenguard")).unwrap_or_default();
+        format!(r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#)
     }
-    filled.replace(BESIDE, &format!("{}/", work.display()))
+
+    /// A prompt as its session reads it:
+    /// {TOOLS} the tools root, {STATE_DIR} PR Watch's state folder, and each ../pr-watch-work/ the work folders beside the clone, or
+    /// their full path when they are somewhere else (PR_WATCH_WORK, setup's link)
+    pub fn fill(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {
+        const BESIDE: &str = "../pr-watch-work/";
+        let filled = text.replace("{TOOLS}", &tools.display().to_string()).replace("{STATE_DIR}", &state_dir.display().to_string());
+        if repo.parent().is_some_and(|around| around.join("pr-watch-work") == work) {
+            return filled;
+        }
+        filled.replace(BESIDE, &format!("{}/", work.display()))
+    }
 }

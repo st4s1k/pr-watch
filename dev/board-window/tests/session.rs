@@ -7,13 +7,14 @@
 mod sessionkit;
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
-use prw_dev::session::agy::{agy_args, agy_name, pools_of, quota_of, refusal_line, refusal_until, refused, tokens_line, Pool, Quota, AGY_GOES_ON};
-use prw_dev::session::ends::{background_stopped, credit_gone, fable_limited, limit_line, limit_wait, limited, login_end, no_reset, offline, reset_of, LimitWait};
-use prw_dev::session::world::app_state_dir;
-use prw_dev::session::{
-    claude_args, cut_off_prompt, fill_prompt, guard_settings, mcp_without, model_note, result_of, retry, session, session_name, settings_of, stage_of, End, Opts, Settings, BACKGROUND_PROMPT,
-    NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE,
-};
+use prw_dev::session::agy::{Agy, AGY_GOES_ON};
+use prw_dev::session::ends::Ends;
+use prw_dev::session::limitwait::LimitWait;
+use prw_dev::session::pool::Pool;
+use prw_dev::session::quota::Quota;
+use prw_dev::session::reset::Reset;
+use prw_dev::session::world::Real as SessionWorld;
+use prw_dev::session::{End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
 use serde_json::{json, Value};
 use sessionkit::{answered, argon, both, claude_pool, failed, flash, world, Call, Fake, Run, ANSWER, GUARD, MCP, NOW};
 
@@ -30,7 +31,7 @@ fn words(list: &[&str]) -> Vec<String> {
 }
 
 fn run(w: &mut Fake, task: &str, label: &str) -> End {
-    session(w, task, label, Opts::default())
+    Session::run(w, task, label, Opts::default())
 }
 
 fn bins(w: &Fake) -> Vec<&str> {
@@ -67,7 +68,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     assert_eq!(file(&w, &format!("{ANSWER}.source")), r#"{"source":"claude","model":"opus","effort":"max","out_till":0}"#);
     assert_eq!(w.begun, [ANSWER]);
     assert_eq!(w.said, ["  build session: READY abc1234 build · $0.42 of [] · opus · max · workflows off"]);
-    let ended = End { result: "READY abc1234 build".into(), answer: ANSWER.into(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: no_reset(), model: "opus".into(), stopped: false };
+    let ended = End { result: "READY abc1234 build".into(), answer: ANSWER.into(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: "opus".into(), stopped: false };
     assert_eq!(end, ended);
     let written: Value = serde_json::to_value(&end).unwrap(); // as its caller reads it, with node's names
     assert_eq!(written["limitWait"], json!({"seconds": 1800, "again": "again in 30 min"}));
@@ -81,14 +82,14 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     let fix = ANSWER.replace("build", "fix");
     assert_eq!(file(&plain, &format!("{fix}.how")), "build · default · default · workflows off\nrunner\nqueue\n");
     assert_eq!(file(&plain, &format!("{fix}.source")), r#"{"source":"claude","model":"","effort":"","out_till":0}"#); // the board reads it from live
-    assert_eq!(settings_of(""), Settings::default());
+    assert_eq!(Settings::of(""), Settings::default());
     let low = Settings { effort: "low".into(), ..Settings::default() };
-    assert_eq!(claude_args("x", "s1", &low, GUARD, "", "{}")[..4], words(&["-p", "x", "--resume", "s1"]));
+    assert_eq!(Session::claude_args("x", "s1", &low, GUARD, "", "{}")[..4], words(&["-p", "x", "--resume", "s1"]));
 
     // the charter opens the prompt; workflows on: a build gets the note, no other session does; the plans and the failed builds in its .how
     let mut build = Fake { settings: "default default on", charter: "# Who does what\n\nFixing is ours.\n", ..world(&[answered(READY)]) };
     let opts = Opts { plans: words(&["a-plan.txt", "c-plan.txt"]), before: words(&["b-build.txt"]), ..Opts::default() };
-    session(&mut build, "Build it.", "build", opts);
+    Session::run(&mut build, "Build it.", "build", opts);
     assert_eq!(build.calls[0].args[1], format!("# Who does what\n\nFixing is ours.\n\n{}\n\n{WORKFLOWS_NOTE}", ruled("Build it.")));
     assert!(build.said[0].ends_with(" · default · default · workflows on"), "{:?}", build.said);
     assert_eq!(file(&build, &format!("{ANSWER}.how")), "build · default · default · workflows on\nrunner\nqueue\na-plan.txt c-plan.txt\nb-build.txt\n");
@@ -99,21 +100,21 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     // a build or fix on a model that stops early ends with its paragraphs; the model it ran on: the lane's, else what live saw
     let mut sonnet = Fake { settings: "sonnet low off", ..world(&[Run { answer: READY, model: "claude-opus-5-5", ..Run::default() }]) };
     assert_eq!(run(&mut sonnet, "x", "build").model, "sonnet");
-    assert_eq!(sonnet.calls[0].args[1], format!("{}\n\n{}", ruled("x"), model_note(&settings_of("sonnet low off"))));
-    assert!(model_note(&settings_of("sonnet low off")).starts_with("Keep working until everything the user asked for is done"));
-    assert_eq!([model_note(&settings_of("opus low off")), model_note(&settings_of("sonnet high off"))], ["", ""]);
-    assert!(model_note(&settings_of("sonnet max off")).starts_with("When the work the user asked for is done and its checks pass, stop and report."));
+    assert_eq!(sonnet.calls[0].args[1], format!("{}\n\n{}", ruled("x"), Settings::of("sonnet low off").model_note()));
+    assert!(Settings::of("sonnet low off").model_note().starts_with("Keep working until everything the user asked for is done"));
+    assert_eq!([Settings::of("opus low off").model_note(), Settings::of("sonnet high off").model_note()], ["", ""]);
+    assert!(Settings::of("sonnet max off").model_note().starts_with("When the work the user asked for is done and its checks pass, stop and report."));
     let mut default = Fake { settings: "default high off", ..world(&[Run { answer: READY, model: "claude-opus-5-5", ..Run::default() }]) };
     assert_eq!(run(&mut default, "x", "build").model, "claude-opus-5-5"); // an Opus default: no retry on Opus
     let mut unknown = Fake { settings: "default high off", ..world(&[answered(READY)]) };
     assert_eq!(run(&mut unknown, "x", "build").model, "");
 
     // each session is named by its job; every session starts strict with the user's servers but the SonarQube one
-    let named: Vec<String> = [("", "build"), ("", "rebase"), ("bugs", "fix"), ("tools", "build"), ("testfix", "build"), ("refactor", "fix"), ("", "docsweep"), ("", "triage"), ("bugs", "doctor")].iter().map(|(lane, label)| session_name(lane, label)).collect();
+    let named: Vec<String> = [("", "build"), ("", "rebase"), ("bugs", "fix"), ("tools", "build"), ("testfix", "build"), ("refactor", "fix"), ("", "docsweep"), ("", "triage"), ("bugs", "doctor")].iter().map(|(lane, label)| Session::name(lane, label)).collect();
     assert_eq!(named, ["pr-watch-build", "pr-watch-build", "pr-watch-bugfix", "pr-watch-tools", "pr-watch-testfix", "pr-watch-refactor", "pr-watch-docs", "pr-watch-triage", "pr-watch-doctor"]);
-    assert_eq!(mcp_without(Some(&json!({"idea": {"a": 1}, "sonarqube": {"b": 2}}))), r#"{"mcpServers":{"idea":{"a":1}}}"#);
-    assert_eq!(mcp_without(None), r#"{"mcpServers":{}}"#);
-    assert_eq!(guard_settings("/t's"), r#"{"hooks":{"PreToolUse":[{"matcher":"Bash|Monitor","hooks":[{"type":"command","command":"'/t'\\''s/board-window/target/release/prw-dev' run screenguard"}]}]}}"#);
+    assert_eq!(Session::mcp_without(Some(&json!({"idea": {"a": 1}, "sonarqube": {"b": 2}}))), r#"{"mcpServers":{"idea":{"a":1}}}"#);
+    assert_eq!(Session::mcp_without(None), r#"{"mcpServers":{}}"#);
+    assert_eq!(Texts::guard_settings("/t's"), r#"{"hooks":{"PreToolUse":[{"matcher":"Bash|Monitor","hooks":[{"type":"command","command":"'/t'\\''s/board-window/target/release/prw-dev' run screenguard"}]}]}}"#);
 }
 
 #[test]
@@ -121,8 +122,8 @@ fn cut_off_by_the_network_it_goes_on_in_the_same_session_after_a_minute() {
     let mut w = Fake { lane: "bugs", charter: "# Who", ..world(&[failed("API Error: ECONNRESET\n", "s1\n"), answered("READY abc build\n")]) };
     let end = run(&mut w, "Do the task.", "build");
     assert_eq!(w.calls.len(), 2);
-    assert_eq!(w.calls[1].args[..4], words(&["-p", &cut_off_prompt(false), "--resume", "s1"])); // not told the charter again
-    assert!(cut_off_prompt(false).starts_with("You were cut off mid-work (the network or Claude's servers dropped); it is back now."));
+    assert_eq!(w.calls[1].args[..4], words(&["-p", &Texts::cut_off(false), "--resume", "s1"])); // not told the charter again
+    assert!(Texts::cut_off(false).starts_with("You were cut off mid-work (the network or Claude's servers dropped); it is back now."));
     assert_eq!(w.slept, [60]);
     assert_eq!(w.said[0], "  build session cut off (the network or the API): it goes on in the same session when it is green");
     assert_eq!(end.result, "READY abc build");
@@ -138,8 +139,8 @@ fn cut_off_by_a_pause_it_goes_on_at_resume() {
     // free at the start; paused at the cut and at the next look; then Resume
     let mut w = Fake { looks: [false, true, true].into(), ..world(&[failed("", "s9"), answered("WAITING for the maintainer\n")]) };
     let end = run(&mut w, "Do it.", "build");
-    assert_eq!(w.calls[1].args[..4], words(&["-p", &cut_off_prompt(true), "--resume", "s9"]));
-    assert!(cut_off_prompt(true).contains("(the maintainer paused the runners)"));
+    assert_eq!(w.calls[1].args[..4], words(&["-p", &Texts::cut_off(true), "--resume", "s9"]));
+    assert!(Texts::cut_off(true).contains("(the maintainer paused the runners)"));
     assert_eq!(w.said[..3], ["  build session cut off (paused by you): it goes on in the same session when it is green", "paused by you: no Claude session starts until Resume", "resumed: nothing paused, the health check is green"]);
     assert_eq!(w.slept, [30]); // ready's look, no minute after a Pause
     assert_eq!(end.result, "WAITING for the maintainer");
@@ -191,7 +192,7 @@ fn at_most_six_times_on_and_never_with_no_session_id() {
 fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
     // cut off by a Pause, then its stop comes while it waits for Resume: not started again, said so in its end
     let mut w = Fake { looks: [false, true, true].into(), paused: true, came: |stop, slept| stop == "app" && slept > 0, ..world(&[failed("", "s9")]) };
-    let end = session(&mut w, "Do it.", "build", Opts { ends: "app".into(), ..Opts::default() });
+    let end = Session::run(&mut w, "Do it.", "build", Opts { ends: "app".into(), ..Opts::default() });
     assert_eq!((end.stopped, end.result.as_str(), w.calls.len()), (true, "", 1));
     assert_eq!(w.slept, [30]);
     assert_eq!(w.said.last().unwrap(), "  build session: not started again, the runner's STOP came while it waited");
@@ -199,13 +200,13 @@ fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
 
     // a stop already there does not hold back a session that starts at once
     let mut there = Fake { came: |stop, _| !stop.is_empty(), ..world(&[answered(READY)]) };
-    let end = session(&mut there, "Do it.", "fix", Opts { ends: "app".into(), ..Opts::default() });
+    let end = Session::run(&mut there, "Do it.", "fix", Opts { ends: "app".into(), ..Opts::default() });
     assert_eq!((end.stopped, end.result.as_str(), there.calls.len()), (false, "READY abc1234 build", 1));
 
     // its item ended while it waited: not started, and no session id asked for
     let mut over = || true;
     let mut gone = world(&[answered(READY)]);
-    let end = session(&mut gone, "Do it.", "fix", Opts { over: Some(&mut over), ..Opts::default() });
+    let end = Session::run(&mut gone, "Do it.", "fix", Opts { over: Some(&mut over), ..Opts::default() });
     assert_eq!((end.stopped, gone.calls.len()), (true, 0));
     assert_eq!(gone.said, ["  fix session: not started, its item ended while it waited"]);
 }
@@ -262,7 +263,7 @@ fn a_ready_sha_that_is_no_commit_fails_and_heads_start_is_head() {
 fn agy_args_pass_the_model_whole_and_its_effort_apart() {
     let s = |model: &str, effort: &str| Settings { model: model.into(), effort: effort.into(), flows: String::new() };
     let listed = AgyCatalog::fallback("a test");
-    let ends = |model: &str, pool: Pool| agy_args("Do it.", "", &s(model, "low"), pool, &listed)[6..].join(" ");
+    let ends = |model: &str, pool: Pool| Agy::args("Do it.", "", &s(model, "low"), pool, &listed)[6..].join(" ");
     assert_eq!(ends("gemini-3.8-flash", Pool::Flash), "--model gemini-3.8-flash --effort low");
     assert_eq!(ends("gpt-oss-120b-medium", Pool::Flash), "--model gpt-oss-120b-medium", "the list gives it no efforts: no --effort");
     assert_eq!(ends("sonnet", Pool::Claude), "--model claude-sonnet-5-5 --effort low");
@@ -271,18 +272,18 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
 #[test]
 fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
     let mut w = Fake { settings: "sonnet medium on", ..world(&[answered(READY)]) };
-    let end = session(&mut w, "Build it again.", "build", Opts { retry: true, size: "M".into(), ..Opts::default() });
+    let end = Session::run(&mut w, "Build it again.", "build", Opts { retry: true, size: "M".into(), ..Opts::default() });
     assert_eq!(w.asked, [("review".to_string(), "M".to_string())]); // a retry does not ask for the lane's settings, only for its review's
     assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("opus"), Some("high")));
     assert_eq!(file(&w, &format!("{ANSWER}.how")), "retry · opus · high · workflows off\nrunner\nqueue\n");
     assert!(w.said[0].starts_with("  build session: READY abc1234 build · ") && w.said[0].ends_with(" · retry · opus · high · workflows off"), "{:?}", w.said);
     assert!(!w.calls[0].args[1].contains("WORKFLOWS ON")); // a retry reviews as the prompt says
-    assert_eq!((end.model.as_str(), agy_name(&retry(), Pool::Claude)), ("opus", "claude-opus-5-5".to_string()));
+    assert_eq!((end.model.as_str(), Agy::name(&Settings::retry(), Pool::Claude)), ("opus", "claude-opus-5-5".to_string()));
 
     // the stage of a label picks the settings: each job its own key, plan the plan line, the rest the build line; the size goes with it
-    assert_eq!(["plan", "doctor", "triage", "groom", "build", "fix", "rebase", "docsweep"].map(stage_of), ["plan", "doctor", "triage", "groom", "build", "build", "build", "docsweep"]);
+    assert_eq!(["plan", "doctor", "triage", "groom", "build", "fix", "rebase", "docsweep"].map(Session::stage_of), ["plan", "doctor", "triage", "groom", "build", "build", "build", "docsweep"]);
     let mut jobs = Fake { settings: "sonnet high off", ..world(&[answered(READY), answered(READY), answered("READY groom\n")]) };
-    session(&mut jobs, "Plan it.", "plan", Opts { size: "M".into(), ..Opts::default() });
+    Session::run(&mut jobs, "Plan it.", "plan", Opts { size: "M".into(), ..Opts::default() });
     run(&mut jobs, "Fix it.", "fix");
     run(&mut jobs, "Groom.", "groom");
     assert_eq!(jobs.asked, [("plan".to_string(), "M".to_string()), ("build".into(), String::new()), ("groom".into(), String::new())]);
@@ -292,7 +293,7 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
     // its own settings, not the lane's (queue-add's fold question)
     let mut own = world(&[answered("READY x\n")]);
     let settings = Some(Settings { model: "sonnet".into(), effort: "low".into(), flows: String::new() });
-    session(&mut own, "Fold?", "queue-add", Opts { settings, ..Opts::default() });
+    Session::run(&mut own, "Fold?", "queue-add", Opts { settings, ..Opts::default() });
     assert!(own.asked.is_empty());
     assert_eq!((after(&own.calls[0], "--model"), after(&own.calls[0], "--effort")), (Some("sonnet"), Some("low")));
 }
@@ -343,7 +344,7 @@ fn a_build_goes_agy_claude_then_argon_then_claude_code() {
     let mut cut = Fake { source: claude_pool, looks: [false, true, false].into(), ..world(&[failed("", "conv-1\n"), answered(READY)]) };
     run(&mut cut, "Do it.", "build");
     assert_eq!((bins(&cut), after(&cut.calls[1], "--conversation")), (vec!["agy", "agy"], Some("conv-1")));
-    assert_eq!(cut.calls[1].args[1], cut_off_prompt(true));
+    assert_eq!(cut.calls[1].args[1], Texts::cut_off(true));
     let mut net = Fake { source: claude_pool, ..world(&[failed("getaddrinfo ENOTFOUND x\n", "c2\n"), answered(READY)]) };
     run(&mut net, "Do it.", "build");
     assert_eq!((bins(&net), net.refusals.len(), net.slept.clone()), (vec!["agy", "agy"], 0, vec![60]));
@@ -417,7 +418,7 @@ fn a_pool_under_ten_percent_is_skipped_and_fable_never_goes_to_antigravity() {
 #[test]
 fn fables_own_limit_starts_the_session_again_at_once_on_opus_at_the_old_effort() {
     let mut w = Fake { settings: "fable high off", ..world(&[answered("You've reached your Fable limit\n"), answered(READY)]) };
-    let end = session(&mut w, "do it", "plan", Opts { size: "XL".into(), ..Opts::default() });
+    let end = Session::run(&mut w, "do it", "plan", Opts { size: "XL".into(), ..Opts::default() });
     assert_eq!((end.result.as_str(), w.calls.len()), ("READY abc1234 build", 2));
     assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("fable"), Some("high")));
     assert_eq!((after(&w.calls[1], "--model"), after(&w.calls[1], "--effort")), (Some("opus"), Some("max")));
@@ -425,7 +426,7 @@ fn fables_own_limit_starts_the_session_again_at_once_on_opus_at_the_old_effort()
     assert!(w.slept.is_empty());
     // a normal end does not
     let mut plain = Fake { settings: "fable high off", ..world(&[answered(READY)]) };
-    session(&mut plain, "do it", "plan", Opts { size: "L".into(), ..Opts::default() });
+    Session::run(&mut plain, "do it", "plan", Opts { size: "L".into(), ..Opts::default() });
     assert_eq!(plain.calls.len(), 1);
 }
 
@@ -452,24 +453,24 @@ fn the_ends_words_are_read() {
         ("You hit your usage limit", "error: billing_error", [true, false, false, false, true]),
     ];
     for (answer, err, expected) in table {
-        assert_eq!([limited(answer, err), fable_limited(answer, err), offline(answer, err), login_end(answer, err), credit_gone(answer, err)], expected, "{answer:?} {err:?}");
+        assert_eq!([Ends::limited(answer, err), Ends::fable_limited(answer, err), Ends::offline(answer, err), Ends::login_end(answer, err), Ends::credit_gone(answer, err)], expected, "{answer:?} {err:?}");
     }
     for said in ["Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead", "Please run /login", "OAuth token has expired", "ENOTFOUND", "ETIMEDOUT"] {
-        assert!(login_end(said, "") != offline(said, ""), "{said}");
+        assert!(Ends::login_end(said, "") != Ends::offline(said, ""), "{said}");
     }
     // the limit's line: the one that says when it resets, else the first; "" when none
-    assert_eq!(limit_line("API Error: Rate limit\n", &format!("{resets}\n")), resets);
-    assert_eq!(limit_line("API Error: Rate limit\nusage limit\n", ""), "API Error: Rate limit");
-    assert_eq!(limit_line(&format!("{resets}\n1\n2\n3\n4\n5\n"), ""), "");
+    assert_eq!(Ends::limit_line("API Error: Rate limit\n", &format!("{resets}\n")), resets);
+    assert_eq!(Ends::limit_line("API Error: Rate limit\nusage limit\n", ""), "API Error: Rate limit");
+    assert_eq!(Ends::limit_line(&format!("{resets}\n1\n2\n3\n4\n5\n"), ""), "");
     // a background task stopped: the last 3 lines of its stderr, in claude's words then and now
-    assert!(background_stopped(BG_STOPPED) && background_stopped(BG_TERMINATED));
-    assert!(!background_stopped(&format!("{BG_STOPPED}1\n2\n3\n")) && !background_stopped("Background tasks: 1 running\n"));
+    assert!(Ends::background_stopped(BG_STOPPED) && Ends::background_stopped(BG_TERMINATED));
+    assert!(!Ends::background_stopped(&format!("{BG_STOPPED}1\n2\n3\n")) && !Ends::background_stopped("Background tasks: 1 running\n"));
     // the result line: the last READY, WAITING, FAILED or PARKED line, in backticks or bold too
-    assert_eq!(result_of("READY a build\nnotes\nFAILED build · tests fail\nREADYish\n"), "FAILED build · tests fail");
-    assert_eq!(result_of("PARKED the look is not settled"), "PARKED the look is not settled");
-    assert_eq!(result_of("All done.\n"), "");
-    assert_eq!(result_of("notes\n`READY abc1234 build`\n"), "READY abc1234 build");
-    assert_eq!(result_of("**PARKED the look is not settled**"), "PARKED the look is not settled");
+    assert_eq!(Session::result_of("READY a build\nnotes\nFAILED build · tests fail\nREADYish\n"), "FAILED build · tests fail");
+    assert_eq!(Session::result_of("PARKED the look is not settled"), "PARKED the look is not settled");
+    assert_eq!(Session::result_of("All done.\n"), "");
+    assert_eq!(Session::result_of("notes\n`READY abc1234 build`\n"), "READY abc1234 build");
+    assert_eq!(Session::result_of("**PARKED the look is not settled**"), "PARKED the look is not settled");
 
     // a session the usage limit stopped ends with the wait until it resets (at 13:41 in Athens)
     let mut w = world(&[answered("You've hit your session limit · resets 3pm (Europe/Athens)\n")]);
@@ -503,16 +504,16 @@ fn the_limit_names_its_reset() {
         ("You've hit your limit · resets 4:30am (Europe/Athens)", at("2026-10-24T23:00:00Z"), wait(3 * 3600 + 31 * 60, "again at 04:31 (the limit resets 04:30)")),
         ("You've hit your limit · resets 4:30am (Europe/Athens)", at("2027-03-27T23:30:00Z"), wait(2 * 3600 + 60, "again at 04:31 (the limit resets 04:30)")),
         // no time in the message waits 30 min
-        ("", now, no_reset()),
-        ("API Error: Rate limit", now, no_reset()),
-        ("You've hit your weekly limit · resets Oct 9", now, no_reset()),
-        ("Claude usage limit reached", now, no_reset()),
+        ("", now, LimitWait::none()),
+        ("API Error: Rate limit", now, LimitWait::none()),
+        ("You've hit your weekly limit · resets Oct 9", now, LimitWait::none()),
+        ("Claude usage limit reached", now, LimitWait::none()),
         // a reset more than 5 h away, a zone nobody knows or a time that is no time: 30 min
-        ("You've hit your limit · resets 8:20pm (Europe/Athens)", now, no_reset()), // tomorrow
-        ("You've hit your limit · resets 2am (Europe/Athens)", now, no_reset()),    // 5 h 34 min
-        ("You've hit your limit · resets 8:50pm (Mars/Olympus)", now, no_reset()),
-        ("You've hit your limit · resets 13pm", now, no_reset()),
-        ("You've hit your limit · resets 8:75pm", now, no_reset()),
+        ("You've hit your limit · resets 8:20pm (Europe/Athens)", now, LimitWait::none()), // tomorrow
+        ("You've hit your limit · resets 2am (Europe/Athens)", now, LimitWait::none()),    // 5 h 34 min
+        ("You've hit your limit · resets 8:50pm (Mars/Olympus)", now, LimitWait::none()),
+        ("You've hit your limit · resets 13pm", now, LimitWait::none()),
+        ("You've hit your limit · resets 8:75pm", now, LimitWait::none()),
         // "will reset at 3pm" reads the same
         ("Claude usage limit reached. Your limit will reset at 9pm (Europe/Athens).", now, wait(35 * 60, "again at 21:01 (the limit resets 21:00)")),
         // no zone: the Mac's clock; a 24 h time; an hour alone
@@ -520,21 +521,21 @@ fn the_limit_names_its_reset() {
         ("You've hit your limit · resets 20:50", here(2026, 10, 8, 20, 26), wait(25 * 60, "again at 20:51 (the limit resets 20:50)")),
         ("You've hit your limit · resets 10pm", here(2026, 10, 8, 20, 26), wait(95 * 60, "again at 22:01 (the limit resets 22:00)")),
         // the older time stamp, once it is past
-        ("Claude AI usage limit reached|1759845600", at("2025-10-07T14:00:01Z"), no_reset()),
+        ("Claude AI usage limit reached|1759845600", at("2025-10-07T14:00:01Z"), LimitWait::none()),
     ];
     for (line, now, expected) in table {
-        assert_eq!(limit_wait(line, now), expected, "{line}");
+        assert_eq!(LimitWait::after(line, now), expected, "{line}");
     }
-    assert_eq!(limit_wait(limit, at("2026-10-08T17:26:40Z")).seconds, 24 * 60 + 20); // whole seconds
-    assert_eq!(limit_wait("You've hit your limit · resets 1:26am (Europe/Athens)", now).seconds, 5 * 3600 + 60); // 5 h
-    assert_eq!((no_reset().seconds, no_reset().again.as_str()), (1800, "again in 30 min"));
+    assert_eq!(LimitWait::after(limit, at("2026-10-08T17:26:40Z")).seconds, 24 * 60 + 20); // whole seconds
+    assert_eq!(LimitWait::after("You've hit your limit · resets 1:26am (Europe/Athens)", now).seconds, 5 * 3600 + 60); // 5 h
+    assert_eq!((LimitWait::none().seconds, LimitWait::none().again.as_str()), (1800, "again in 30 min"));
     // the older "usage limit reached|<time stamp>" waits until a minute after that time
-    assert_eq!(limit_wait("Claude AI usage limit reached|1759845600", at("2025-10-07T13:00:00Z")).seconds, 3660);
+    assert_eq!(LimitWait::after("Claude AI usage limit reached|1759845600", at("2025-10-07T13:00:00Z")).seconds, 3660);
     // the reset and its zone, as read from the line
-    let reset = reset_of(limit, now).unwrap();
+    let reset = Reset::of(limit, now).unwrap();
     assert_eq!((reset.at, reset.zone.as_str()), (at("2026-10-08T17:50:00Z"), "Europe/Athens"));
-    assert_eq!(reset_of("You've hit your limit · RESETS 12PM (Europe/Athens)", now).unwrap().at, at("2026-10-09T09:00:00Z"));
-    assert_eq!(reset_of("no reset here", now), None);
+    assert_eq!(Reset::of("You've hit your limit · RESETS 12PM (Europe/Athens)", now).unwrap().at, at("2026-10-09T09:00:00Z"));
+    assert_eq!(Reset::of("no reset here", now), None);
 }
 
 #[test]
@@ -550,24 +551,24 @@ fn a_refusal_names_its_wait() {
         ("retry in 500ms", after(5 * 3600)), // milliseconds are no minutes
     ];
     for (line, until) in table {
-        assert_eq!(refusal_until(line, now), until, "{line}");
+        assert_eq!(Agy::refusal_until(line, now), until, "{line}");
     }
-    assert_eq!(refusal_until(&refusal_line(real), now), after(2 * 3600 + 49 * 60 + 28));
-    let clock = Timestamp::from_second(refusal_until("quota reached, resets 21:40", now)).unwrap(); // the next 21:40 on this Mac's clock
+    assert_eq!(Agy::refusal_until(&Agy::refusal_line(real), now), after(2 * 3600 + 49 * 60 + 28));
+    let clock = Timestamp::from_second(Agy::refusal_until("quota reached, resets 21:40", now)).unwrap(); // the next 21:40 on this Mac's clock
     assert_eq!(clock.to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string(), "21:40");
     assert!(clock > now && clock.as_second() - now.as_second() <= 24 * 3600);
 
     // a refusal is an AGY_ERROR line or a sign-in line, among the last 5 lines of its stderr
-    assert!(refused(real) && refusal_line(real).starts_with("AGY_ERROR:"));
-    assert!(refused("some noise\nAGY_ERROR: {\"status\":\"UNAVAILABLE\"}\n") && refused("Please sign in to Antigravity first\n"));
+    assert!(Agy::refused(real) && Agy::refusal_line(real).starts_with("AGY_ERROR:"));
+    assert!(Agy::refused("some noise\nAGY_ERROR: {\"status\":\"UNAVAILABLE\"}\n") && Agy::refused("Please sign in to Antigravity first\n"));
     for none in ["getaddrinfo ENOTFOUND api.example.com\n", "You've hit your usage limit · resets 9pm\n", "READY abc1234 build\n", "redesigning the cache\nauthentication cached\nblog in progress\n", "AGY_ERROR: {\"x\":1}\na\nb\nc\nd\ne\n"] {
-        assert!(!refused(none), "{none}");
+        assert!(!Agy::refused(none), "{none}");
     }
 
     // the model id, the arguments, the pools, the tokens
     let s = |model: &str, effort: &str| Settings { model: model.into(), effort: effort.into(), flows: String::new() };
     let listed = AgyCatalog::fallback("a test");
-    let ends = |model: &str, effort: &str, pool: Pool| agy_args("Do it.", "", &s(model, effort), pool, &listed)[7..].join(" ");
+    let ends = |model: &str, effort: &str, pool: Pool| Agy::args("Do it.", "", &s(model, effort), pool, &listed)[7..].join(" ");
     for (model, family) in [("opus", "opus"), ("sonnet", "sonnet"), ("haiku", "sonnet"), ("", "sonnet")] {
         for (effort, level) in [("low", "low"), ("medium", "medium"), ("high", "high"), ("xhigh", "high"), ("max", "high"), ("", "high")] {
             assert_eq!(ends(model, effort, Pool::Claude), format!("claude-{family}-5-5 --effort {level}"));
@@ -576,27 +577,27 @@ fn a_refusal_names_its_wait() {
     assert_eq!(ends("fable", "high", Pool::Claude), "claude-fable-5-2 --effort high", "a model the list does not hold keeps its effort");
     assert_eq!([ends("gemini-3.8-flash", "max", Pool::Flash), ends("gemini-3.8-flash", "max", Pool::Gemini)], ["gemini-3.8-flash --effort high", "gemini-4-argon --effort high"]);
     let first = ["-p", "Do it.", "--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--model", "claude-sonnet-5-5", "--effort", "low"];
-    assert_eq!(agy_args("Do it.", "", &s("sonnet", "low"), Pool::Claude, &listed), words(&first));
-    assert_eq!(agy_args("Go on.", "c-1", &s("sonnet", "low"), Pool::Claude, &listed), [words(&["-p", "Go on.", "--conversation", "c-1"]), words(&first[2..])].concat());
-    assert_eq!([pools_of("build", None), pools_of("fix", None)], [vec![Pool::Claude, Pool::Gemini], vec![Pool::Claude, Pool::Gemini]]);
+    assert_eq!(Agy::args("Do it.", "", &s("sonnet", "low"), Pool::Claude, &listed), words(&first));
+    assert_eq!(Agy::args("Go on.", "c-1", &s("sonnet", "low"), Pool::Claude, &listed), [words(&["-p", "Go on.", "--conversation", "c-1"]), words(&first[2..])].concat());
+    assert_eq!([Pool::of_label("build", None), Pool::of_label("fix", None)], [vec![Pool::Claude, Pool::Gemini], vec![Pool::Claude, Pool::Gemini]]);
     for label in ["plan", "groom", "doctor", "triage", "docsweep"] {
-        assert_eq!(pools_of(label, Some(&s("sonnet", ""))), [Pool::Claude], "{label}");
+        assert_eq!(Pool::of_label(label, Some(&s("sonnet", ""))), [Pool::Claude], "{label}");
     }
-    assert_eq!([pools_of("docsweep", Some(&s("gemini-3.8-flash", ""))), pools_of("triage", Some(&s("gemini-3.8-flash", ""))), pools_of("groom", Some(&s("gemini-3.8-flash", "")))], [vec![Pool::Flash], vec![Pool::Flash], vec![Pool::Claude]]);
-    assert_eq!([tokens_line(8562), tokens_line(950), tokens_line(1250)], ["Antigravity 8.6k tokens", "Antigravity 950 tokens", "Antigravity 1.3k tokens"]);
+    assert_eq!([Pool::of_label("docsweep", Some(&s("gemini-3.8-flash", ""))), Pool::of_label("triage", Some(&s("gemini-3.8-flash", ""))), Pool::of_label("groom", Some(&s("gemini-3.8-flash", "")))], [vec![Pool::Flash], vec![Pool::Flash], vec![Pool::Claude]]);
+    assert_eq!([Agy::tokens_line(8562), Agy::tokens_line(950), Agy::tokens_line(1250)], ["Antigravity 8.6k tokens", "Antigravity 950 tokens", "Antigravity 1.3k tokens"]);
 
     // the last quota read: the pool's limit with the least left; disabled, old or none reads give none (2026-11-04)
     let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-06T16:41:42Z\nClaude and GPT models\tFive Hour Limit Remaining\tdisabled\t\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t5%\t2026-11-11T00:17:49Z\n";
     let read = |stamp: &str, out: &str| json!({"at": at(stamp).as_second(), "ok": true, "out": out}).to_string();
     let now = at("2026-11-04T03:45:00Z");
-    assert_eq!(quota_of(&read("2026-11-04T03:43:00Z", out), Pool::Gemini, now), Some(Quota { percent: 5, of: "the week".into(), until: at("2026-11-11T00:17:49Z").as_second() }));
-    assert_eq!(quota_of(&read("2026-11-04T03:43:00Z", out), Pool::Claude, now).map(|q| q.percent), Some(0));
-    assert_eq!(quota_of(&read("2026-11-04T03:25:00Z", out), Pool::Gemini, now), None); // 20 minutes old
-    assert_eq!(quota_of(&read("2026-11-04T03:43:00Z", "Gemini 4 Argon\tx Weekly Limit\tdisabled\t\n"), Pool::Gemini, now), None);
-    assert_eq!(quota_of("", Pool::Gemini, now), None);
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", out), Pool::Gemini, now), Some(Quota { percent: 5, of: "the week".into(), until: at("2026-11-11T00:17:49Z").as_second() }));
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", out), Pool::Claude, now).map(|q| q.percent), Some(0));
+    assert_eq!(Quota::of(&read("2026-11-04T03:25:00Z", out), Pool::Gemini, now), None); // 20 minutes old
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", "Gemini 4 Argon\tx Weekly Limit\tdisabled\t\n"), Pool::Gemini, now), None);
+    assert_eq!(Quota::of("", Pool::Gemini, now), None);
     let with_flash = format!("{out}Gemini Models\tWeekly Limit Remaining\t98%\t2026-11-11T00:00:00Z\nGemini Models\tFive Hour Limit Remaining\t99%\t2026-11-04T08:00:00Z\n");
-    assert_eq!(quota_of(&read("2026-11-04T03:43:00Z", &with_flash), Pool::Flash, now).map(|q| q.percent), Some(98)); // Flash has its own family (2026-11-08)
-    assert_eq!(quota_of(&read("2026-11-04T03:43:00Z", &with_flash), Pool::Gemini, now).map(|q| q.percent), Some(5));
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", &with_flash), Pool::Flash, now).map(|q| q.percent), Some(98)); // Flash has its own family (2026-11-08)
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", &with_flash), Pool::Gemini, now).map(|q| q.percent), Some(5));
 }
 
 #[test]
@@ -604,30 +605,30 @@ fn the_prompt_gets_its_tools_state_and_work_folders() {
     use std::path::Path;
     let text = "Run {TOOLS}/board-window/target/release/prw-dev run and {TOOLS}/x; read {STATE_DIR}/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.";
     let (tools, repo, state) = (Path::new("/c/pr-watch/dev"), Path::new("/c/pr-watch"), Path::new("/h/.pr-watch"));
-    let beside = fill_prompt(text, tools, state, Path::new("/c/pr-watch-work"), repo);
+    let beside = Texts::fill(text, tools, state, Path::new("/c/pr-watch-work"), repo);
     assert_eq!(beside, "Run /c/pr-watch/dev/board-window/target/release/prw-dev run and /c/pr-watch/dev/x; read /h/.pr-watch/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.");
     // the work folders somewhere else (setup's link to pr-watch-work.noindex, PR_WATCH_WORK): their full path
-    let linked = fill_prompt(text, tools, state, Path::new("/c/pr-watch-work.noindex"), repo);
+    let linked = Texts::fill(text, tools, state, Path::new("/c/pr-watch-work.noindex"), repo);
     assert!(linked.ends_with("build in /c/pr-watch-work.noindex/dev, fix in /c/pr-watch-work.noindex/fix."), "{linked}");
 
     // PR Watch's state folder: the one its settings name (~ is the home), else the app's own
     let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("session-home-{}", std::process::id()));
     let app = home.join("Library/Application Support/PR Watch");
     std::fs::create_dir_all(&app).unwrap();
-    assert_eq!(app_state_dir(&home), app.join("state"));
+    assert_eq!(SessionWorld::app_state_dir(&home), app.join("state"));
     std::fs::write(app.join("config.json"), r#"{"state_dir": "~/.pr-watch"}"#).unwrap();
-    assert_eq!(app_state_dir(&home), home.join(".pr-watch"));
+    assert_eq!(SessionWorld::app_state_dir(&home), home.join(".pr-watch"));
     std::fs::write(app.join("config.json"), r#"{"state_dir": "/elsewhere/~"}"#).unwrap();
-    assert_eq!(app_state_dir(&home), Path::new("/elsewhere/~"));
+    assert_eq!(SessionWorld::app_state_dir(&home), Path::new("/elsewhere/~"));
     std::fs::write(app.join("config.json"), r#"{"state_dir": ""}"#).unwrap();
-    assert_eq!(app_state_dir(&home), app.join("state"));
+    assert_eq!(SessionWorld::app_state_dir(&home), app.join("state"));
     let _ = std::fs::remove_dir_all(&home);
 }
 
 #[test]
 fn a_review_on_fables_limit_starts_again_on_opus_high() {
     let mut w = Fake { settings: "fable high off", ..world(&[answered("You've reached your Fable limit\n"), answered("READY 0 finds\n")]) };
-    let end = session(&mut w, "review it", "review", Opts { size: "XL".into(), ..Opts::default() });
+    let end = Session::run(&mut w, "review it", "review", Opts { size: "XL".into(), ..Opts::default() });
     assert_eq!((end.result.as_str(), w.calls.len()), ("READY 0 finds", 2));
     assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("fable"), Some("high")));
     assert_eq!((after(&w.calls[1], "--model"), after(&w.calls[1], "--effort")), (Some("opus"), Some("high"))); // not max: a review is high
@@ -637,7 +638,7 @@ fn a_review_on_fables_limit_starts_again_on_opus_high() {
 #[test]
 fn a_groom_on_fables_limit_starts_again_on_opus_high() {
     let mut w = Fake { settings: "fable high off", ..world(&[answered("You've reached your Fable limit\n"), answered("READY groom\n")]) };
-    let end = session(&mut w, "groom it", "groom", Opts::default());
+    let end = Session::run(&mut w, "groom it", "groom", Opts::default());
     assert_eq!((end.result.as_str(), w.calls.len()), ("READY groom", 2));
     assert_eq!((after(&w.calls[0], "--model"), after(&w.calls[0], "--effort")), (Some("fable"), Some("high")));
     assert_eq!((after(&w.calls[1], "--model"), after(&w.calls[1], "--effort")), (Some("opus"), Some("high")));
@@ -647,18 +648,18 @@ fn a_groom_on_fables_limit_starts_again_on_opus_high() {
 #[test]
 fn a_fable_review_on_an_antigravity_runner_starts_on_claude() {
     let mut w = Fake { source: claude_pool, settings: "fable high off", ..world(&[answered("READY 0 finds\n")]) };
-    session(&mut w, "review it", "review", Opts { size: "L".into(), ..Opts::default() });
+    Session::run(&mut w, "review it", "review", Opts { size: "L".into(), ..Opts::default() });
     assert_eq!(bins(&w), ["claude"]);
 }
 
 #[test]
 fn a_build_source_names_its_review_and_an_s_build_none() {
     let mut l = Fake { settings: "fable high off", ..world(&[answered(READY)]) };
-    session(&mut l, "build it", "build", Opts { size: "L".into(), ..Opts::default() });
+    Session::run(&mut l, "build it", "build", Opts { size: "L".into(), ..Opts::default() });
     assert_eq!(file(&l, &format!("{ANSWER}.source")), r#"{"source":"claude","model":"fable","effort":"high","out_till":0,"review":{"model":"fable","effort":"high"}}"#);
     assert!(l.asked.contains(&("review".to_string(), "L".to_string())));
     let mut s = Fake { settings: "fable high off", ..world(&[answered(READY)]) };
-    session(&mut s, "build it", "build", Opts { size: "S".into(), ..Opts::default() });
+    Session::run(&mut s, "build it", "build", Opts { size: "S".into(), ..Opts::default() });
     assert_eq!(file(&s, &format!("{ANSWER}.source")), r#"{"source":"claude","model":"fable","effort":"high","out_till":0}"#);
     assert!(s.asked.iter().all(|(stage, _)| stage != "review"));
 }

@@ -62,7 +62,7 @@ pub trait World {
     fn added(&mut self, paths: &[&str]) -> Vec<diff::Added>;
     /// Its side-by-side pictures: new or changed tests/looks/*.png, real PNGs
     fn pictures(&mut self) -> Vec<String>;
-    /// The real words a picture shows (realwords::check); an error when it cannot be read
+    /// The real words a picture shows (`RealWords::check`); an error when it cannot be read
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error>;
     /// `prw writing check` run on the section file; none: no prw
     fn writing(&mut self, section: &str) -> Option<Ran>;

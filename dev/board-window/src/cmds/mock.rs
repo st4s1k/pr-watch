@@ -1,7 +1,7 @@
 // prw-dev run mock <folder>: shoots a mockup sheet with the dashboard's real styles.
 // The style lists and the joining are the serve crate's own files, included here, not copied: a style file added to a list
 // reaches every mockup by itself.
-use crate::pictures::chrome;
+use crate::pictures::chrome::Chrome;
 use crate::Error;
 use std::path::Path;
 
@@ -115,7 +115,7 @@ pub fn run(tools: &Path, rest: &[String]) -> Result<String, Error> {
     let page = html(&name, &o.theme, &css, &body, &Sheet::new(&dir).read("index.html"));
     let (page_path, png) = (folder.join(format!("{name}.html")), folder.join(format!("{name}.png")));
     std::fs::write(&page_path, page).map_err(|e| Error::Failed(format!("mock: {}: {e}", page_path.display())))?;
-    chrome::shoot(&page_path, &png, o.width, o.height)?;
+    Chrome::shoot(&page_path, &png, o.width, o.height)?;
     if o.open {
         let _ = std::process::Command::new("open").arg(&png).status();
     }

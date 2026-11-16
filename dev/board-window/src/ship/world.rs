@@ -29,6 +29,7 @@ use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, queuedir};
+use crate::devchat::NAME as DEV_CHAT;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::ran::Ran;
@@ -37,9 +38,11 @@ use crate::queue::{Queue, BRANCH};
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
 use crate::reader::testsjob::newest_release;
-use crate::session::cmd::start_as;
-use crate::session::world::{filled, Flags};
-use crate::session::{End, Opts};
+use crate::session::tell::Tell;
+use crate::session::flags::Flags;
+use crate::session::world::Real as SessionWorld;
+use crate::session::cmd::SessionCmd;
+use crate::session::{End, Opts, Texts};
 use crate::testsjob::bugs::Failed;
 use crate::testsjob::bugworld::Bugs;
 use crate::testsjob;
@@ -84,6 +87,17 @@ impl Real {
     pub fn at(tools: &Path, folder: &str) -> Real {
         let env = |name: &str| std::env::var(name).unwrap_or_default();
         Real::on(Queue::at(tools), Lane::of(&env("LANE"), &env("BUILDER"), &env("WHO"), folder))
+    }
+
+    /// `text` with the folders of this clone in it: a session's task, a ship's fix prompt
+    pub fn filled(&self, text: &str) -> String {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+        Texts::fill(text, &self.q.tools, &SessionWorld::app_state_dir(&home), &self.work, &self.q.branch.repo)
+    }
+
+    /// A message to the dev chat (session/tell.rs), the run in the tools' state folder: why it was not sent, none when it was
+    pub fn tell_dev(&self, text: &str) -> Option<String> {
+        Tell::send(DEV_CHAT, text, &self.q.tools.join("state"), &files::claude_dir().join("sessions"), &self.q.branch.repo)
     }
 
     pub(crate) fn state(&self, name: &str) -> PathBuf {
@@ -182,7 +196,7 @@ impl Real {
     /// The same with a real session in the clone, in this process. `held`: this process holds the ship lock. No time limit
     pub(crate) fn replay_in(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
         let (tools, repo, flags) = (self.q.tools.clone(), self.q.branch.repo.clone(), self.clash_flags(held));
-        let mut session = |task: &str, label: &str| QueueBy::as_no_runner(|| start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
+        let mut session = |task: &str, label: &str| QueueBy::as_no_runner(|| SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
         self.replay_with(dir, sha, onto, from, &mut session)
     }
 
@@ -594,7 +608,7 @@ impl ShipWorld for Real {
         let dir = Process::temp_dir("pr-watch-fix");
         let (end, over) = (dir.join("end.json"), dir.join("over"));
         let mut part = self.own_part(&["session", "fix"]);
-        part.arg(&self.q.branch.repo).arg(&end).arg(filled(self, prompt));
+        part.arg(&self.q.branch.repo).arg(&end).arg(self.filled(prompt));
         part.args(retry.then_some("--retry")).arg("--over").arg(&over);
         if !self.answer.is_empty() {
             part.args(["--started", &self.answer]);

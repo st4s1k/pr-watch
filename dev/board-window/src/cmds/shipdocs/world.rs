@@ -4,9 +4,9 @@
 use super::diff::{Added, Diff};
 use super::{Ran, World};
 use crate::error::IoAt;
-use crate::pictures::neutral::{self, Pair};
-use crate::pictures::realwords::{self, Shown};
-use crate::pictures::swifttool;
+use crate::pictures::neutral::{Neutral, Pair};
+use crate::pictures::realwords::{RealWords, Shown};
+use crate::pictures::swifttool::SwiftTool;
 use crate::Error;
 use std::io::{ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
@@ -72,10 +72,10 @@ impl World for Real {
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {
         let tools = self.tools.clone();
         if self.pairs.is_none() {
-            self.pairs = Some(neutral::pairs(&tools, &neutral::config(&tools))?);
+            self.pairs = Some(Neutral::pairs(&tools, &Neutral::config(&tools))?);
         }
-        let swift = |name: &str, args: &[String], given: &str| swifttool::run(&tools, name, args, given);
-        realwords::check(&swift, &self.wt.join(picture), self.pairs.as_deref().unwrap_or_default(), None, false)
+        let swift = |name: &str, args: &[String], given: &str| SwiftTool::run(&tools, name, args, given);
+        RealWords::check(&swift, &self.wt.join(picture), self.pairs.as_deref().unwrap_or_default(), None, false)
     }
 
     fn writing(&mut self, section: &str) -> Option<Ran> {

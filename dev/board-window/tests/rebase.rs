@@ -2,7 +2,7 @@
 // session in the fix folder, its answer kept only when it sits on top of main, a dropped network the same rebase again later
 // (5 min, doubled up to an hour), a failed login again at once, the session's task word for word. Ported from
 // runner/ts/tests/rebase.test.mjs and its shipkit.mjs.
-use prw_dev::session::ends::no_reset;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::rebase::{Rebase, RebaseWorld};
 use std::collections::HashMap;
@@ -27,7 +27,7 @@ struct Made {
 
 /// A session's end with that result line
 fn end(result: &str) -> End {
-    End { result: result.into(), answer: "/t/sessions/a.txt".into(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: no_reset(), model: "opus".into(), stopped: false }
+    End { result: result.into(), answer: "/t/sessions/a.txt".into(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: "opus".into(), stopped: false }
 }
 
 fn offline() -> End {

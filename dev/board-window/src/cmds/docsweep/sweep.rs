@@ -14,8 +14,9 @@ use crate::cmds::told::printed;
 use crate::control::Tmux;
 use crate::queue::Queue;
 use crate::reader::jobclock;
-use crate::session::cmd::start as session;
-use crate::session::world::{Flags, Real as Session};
+use crate::session::flags::Flags;
+use crate::session::world::Real as SessionWorld;
+use crate::session::cmd::SessionCmd;
 use crate::session::{Opts, World as _};
 use serde_json::Value;
 use std::fs;
@@ -111,12 +112,12 @@ pub fn docs_day(w: &mut dyn SweepWorld) -> bool {
 
 /// The real world of the sweep in a tools folder
 pub struct Real {
-    session: Session,
+    session: SessionWorld,
 }
 
 /// The sweep's real world for the queue `q`
 pub fn real(q: &Queue) -> Real {
-    Real { session: Session::at(&q.tools, &q.branch.repo, Flags::default()) }
+    Real { session: SessionWorld::at(&q.tools, &q.branch.repo, Flags::default()) }
 }
 
 impl Real {
@@ -171,7 +172,7 @@ impl SweepWorld for Real {
     }
 
     fn session(&mut self, task: &str, label: &str) -> String {
-        session(&self.q().tools, &self.q().branch.repo, task, label, Opts::default()).result
+        SessionCmd::start(&self.q().tools, &self.q().branch.repo, task, label, Opts::default()).result
     }
 
     fn say(&mut self, line: &str) {

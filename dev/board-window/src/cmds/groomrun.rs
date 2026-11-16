@@ -14,8 +14,9 @@ use super::{groom, groomcheck};
 use crate::program::PROGRAM;
 use crate::devchat::NAME as DEV;
 use crate::queue::Queue;
-use crate::session::cmd::start;
-use crate::session::world::{tell_dev, Flags, Real as Session};
+use crate::session::flags::Flags;
+use crate::session::world::Real as SessionWorld;
+use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts, World as _};
 use serde_json::Value;
 use std::fs;
@@ -276,7 +277,7 @@ pub fn sweep_on(w: &mut dyn GroomWorld) -> bool {
 
 /// The real world of one scope's groom in a tools folder
 pub struct Real {
-    session: Session,
+    session: SessionWorld,
     scope: String,
     wants: PathBuf,
     locks: Vec<PathBuf>,
@@ -287,7 +288,7 @@ pub fn real(tools: &Path, scope: &str) -> Real {
     let state = tools.join("state");
     let locks = [(scope != "tools", ".groom.lock"), (scope != "queues", ".groom-tools.lock")];
     Real {
-        session: Session::at(tools, &Queue::at(tools).branch.repo, Flags::default()),
+        session: SessionWorld::at(tools, &Queue::at(tools).branch.repo, Flags::default()),
         scope: scope.to_string(),
         wants: state.join(if scope == "tools" { ".groom-wanted-tools" } else { ".groom-wanted" }),
         locks: locks.into_iter().filter(|(mine, _)| *mine).map(|(_, name)| state.join(name)).collect(),
@@ -411,7 +412,7 @@ impl GroomWorld for Real {
     }
 
     fn tell(&mut self, line: &str) -> Option<String> {
-        tell_dev(&self.session.ship, line)
+        self.session.ship.tell_dev(line)
     }
 
     /// The check not answering "clean" (a refusal, a queue it cannot read, a check that broke): the model runs, as before
@@ -428,7 +429,7 @@ impl GroomWorld for Real {
     }
 
     fn session(&mut self, task: &str, label: &str) -> End {
-        start(&self.tools_dir(), &self.session.ship.q.branch.repo, task, label, Opts::default())
+        SessionCmd::start(&self.tools_dir(), &self.session.ship.q.branch.repo, task, label, Opts::default())
     }
 
     fn say(&mut self, line: &str) {

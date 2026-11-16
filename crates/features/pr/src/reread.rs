@@ -1,5 +1,5 @@
 //! A key past its state's limit is read again from the world, once a stay. For a PR: its sessions, its folder and GitHub.
-//! `World` holds what the first two say (the rebase crate gathers it, since this crate cannot read sessions);
+//! `World` holds what the first two say (`prw_push::world::WorldOf` gathers it, since this crate cannot read sessions);
 //! `PullRequest::reread` decides, and writes what it found in words. Nothing parks. `Reread` is the note of the read and
 //! the one owner of "is this key's read due", for a PR, a ticket's step, an item and a pass alike.
 use prw_core::config::Settings;
@@ -176,6 +176,18 @@ impl World {
             None
         };
         Ok(Found { words, to })
+    }
+
+    /// The read before the app itself puts the PR in Your call: `reread`, but a PR with nothing else to say goes to Your
+    /// call, and a living owner keeps the PR, so its own report decides. The words are what the read found.
+    pub fn before_your_call(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found<Pr>, Failure> {
+        let found = self.reread(pr, ctx)?;
+        let to = match found.to {
+            None if self.owner_alive => None,
+            None => Some(Pr::YourCall),
+            other => other,
+        };
+        Ok(Found { to, ..found })
     }
 }
 

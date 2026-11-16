@@ -16,6 +16,7 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_push::yourcall::YourCall;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::Job;
@@ -170,10 +171,16 @@ impl Act {
             .and_then(|count| count.parse().ok())
             .unwrap_or(0);
         if started >= STARTS {
-            PullRequest::done(ctx, key, Pr::YourCall.id(), &kept.job)?;
-            log::action(&format!(
-                "{key}: {started} fix sessions ended with work waiting: your call"
-            ));
+            let because = format!("{started} fix sessions ended with work waiting");
+            log::action(&format!("{key}: {because}"));
+            YourCall {
+                key,
+                job: &kept.job,
+                word: Pr::YourCall.id(),
+                because: &because,
+                moves: true,
+            }
+            .send(ctx)?;
             return Ok(());
         }
         match Self::start(ctx, state_dir, key, picture, open) {
@@ -199,8 +206,15 @@ impl Act {
         }
         keep::note_del(ctx.conn, FAILED, job)?;
         let because = format!("{FIX_STOPPED} {FAILS} times: {why}");
-        PullRequest::done_because(ctx, key, Pr::YourCall.id(), job, Some(&because))?;
-        log::action(&format!("{key}: {because}: your call"));
+        log::action(&format!("{key}: {because}"));
+        YourCall {
+            key,
+            job,
+            word: Pr::YourCall.id(),
+            because: &because,
+            moves: true,
+        }
+        .send(ctx)?;
         Ok(())
     }
 

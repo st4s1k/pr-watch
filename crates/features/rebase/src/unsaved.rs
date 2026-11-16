@@ -17,6 +17,7 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
+use prw_push::yourcall::YourCall;
 use prw_sessions::{owner::Owner, record::Record};
 
 use crate::Error;
@@ -104,8 +105,14 @@ impl Worktree<'_> {
                 "{REBASE_STOPPED}: {}. Keep or Throw away",
                 found.as_ref().unwrap_err()
             );
-            let _ =
-                PullRequest::done_because(ctx, key, Pr::YourCall.id(), &kept.job, Some(&because));
+            let _ = YourCall {
+                key,
+                job: &kept.job,
+                word: Pr::YourCall.id(),
+                because: &because,
+                moves: true,
+            }
+            .send(ctx);
         }
         found
     }

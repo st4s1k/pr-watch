@@ -14,6 +14,27 @@ const BEGAN: i64 = 1_000_000;
 
 /// The PR `KEY` in `state`, its kept picture as `scene` makes it (a PR of yours at `HEAD`), read again against `world`.
 fn read_again(name: &str, state: Pr, scene: impl FnOnce(&mut Picture), world: &World) -> Found<Pr> {
+    read_with(name, state, scene, |pr, ctx| world.reread(pr, ctx))
+}
+
+/// The same read, before the app's own move to Your call.
+fn before_again(
+    name: &str,
+    state: Pr,
+    scene: impl FnOnce(&mut Picture),
+    world: &World,
+) -> Found<Pr> {
+    read_with(name, state, scene, |pr, ctx| {
+        world.before_your_call(pr, ctx)
+    })
+}
+
+fn read_with(
+    name: &str,
+    state: Pr,
+    scene: impl FnOnce(&mut Picture),
+    read: impl FnOnce(&PullRequest, &Ctx) -> Result<Found<Pr>, Failure>,
+) -> Found<Pr> {
     let path = std::env::temp_dir().join(format!("prw-reread-{}-{name}", std::process::id()));
     let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
@@ -54,7 +75,7 @@ fn read_again(name: &str, state: Pr, scene: impl FnOnce(&mut Picture), world: &W
         auto_merge: false,
     };
     let pr = PullRequest::load(&ctx, KEY).unwrap();
-    let found = world.reread(&pr, &ctx).unwrap();
+    let found = read(&pr, &ctx).unwrap();
     drop(std::fs::remove_dir_all(path));
     found
 }
@@ -170,6 +191,41 @@ fn case_6_a_clean_folder_at_the_pushed_head_with_a_finding_open_says_github_stil
         found.words,
         "no fix session lives, GitHub still says Fixing"
     );
+}
+
+#[test]
+fn case_1_and_7_a_stopped_rebase_on_the_way_to_your_call_is_its_reason() {
+    let world = World {
+        stopped_from: Some("abc0000111".into()),
+        owner_began: true,
+        ..World::default()
+    };
+    let found = before_again("before-stopped", Pr::Fixing, findings, &world);
+    assert_eq!(found.to, Some(Pr::YourCall));
+    assert!(
+        found
+            .words
+            .contains("a rebase is stopped there from abc0000"),
+        "{}",
+        found.words
+    );
+}
+
+#[test]
+fn before_your_call_a_living_owner_keeps_the_pr() {
+    let found = before_again("before-alive", Pr::Fixing, findings, &alive());
+    assert_eq!(found.to, None);
+}
+
+#[test]
+fn before_your_call_github_s_other_state_is_taken_instead() {
+    let found = before_again(
+        "before-other",
+        Pr::Fixing,
+        |p| p.behind_main = true,
+        &died(),
+    );
+    assert_eq!(found.to, Some(Pr::BehindMain));
 }
 
 #[test]

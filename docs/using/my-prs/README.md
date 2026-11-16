@@ -206,7 +206,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
   buttons: a click on its row opens it.
 - With the PR's **Auto-fix** off, its Fixing is yours: the card says *"Fixing · you"*, it is not read again at 70 minutes, and it reminds after 4 hours.
-- A PR past its state's time limit is read again from its sessions, its folder and GitHub, once a stay. When they say another state, it moves there. It is never parked for the time. A PR whose fix, conflict, check or rework session never started goes to Your call, with what the read found as the reason.
+- A PR past its state's time limit is read again from its sessions, its folder and GitHub, once a stay. When they say another state, it moves there. It is never parked for the time. A PR whose fix, conflict, check or rework session never started goes to Your call, with what the read found as the reason. Before PR Watch itself puts a PR in Your call, it reads the PR again the same way. When another state is true, the PR goes there. Else the reason says what the read found.
 - **The open items.** The review's findings, your teammates' comments, the failing
   checks and a conflict with main, one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a
   required check in red, a grey ✕ a check not required, a hollow red ◆ the conflict, a green ✓ a settled one), its
@@ -533,7 +533,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   checkout, in its own window. The card says *"Auto-fix: started ABC-123's session · fixing f1, f2"*, with **Open
   terminal** to watch it, and it becomes the ticket's session. A guard holds it to its limits, whatever a comment
   says ([Reviews with Claude Code](../../reviews/README.md#the-skills)). One that cannot start says why in amber and
-  needs your call. A failed start is retried at each check, and the 3rd in a row is your call.
+  needs your call. A failed start is retried at each check, and the 3rd in a row is your call, with what the read found.
   A session you open on the ticket first is used instead, and with Auto-fix off nothing starts.
 - **Your session is gone or silent.** With the PR's Auto-fix on, PR Watch's own session can take the PR from the
   ticket's session of yours. It does so when findings or comments wait and yours has not answered what it was told

@@ -3750,7 +3750,8 @@ mod my_prs_band {
     #[test]
     fn a_band_read_inside_ten_seconds_shows_the_status_kept_not_a_new_read() {
         let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        // A slowed clock: on a loaded Mac the real ten seconds never pass between the two reads.
+        let server = Server::start(&s, &[("PRW_NOW", T0), ("PRW_TIME_SCALE", "0.001")]);
         let first = server.page("/my-prs").body;
         assert_eq!(first.matches("card minecard").count(), 1, "{first}");
         open_prs(

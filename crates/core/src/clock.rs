@@ -55,7 +55,7 @@ pub fn local_time(secs: i64) -> String {
 }
 
 /// The real time that `secs` of the clock's time take: `PRW_TIME_SCALE=120` makes a minute half a second, so a test
-/// of intervals needs no long sleep.
+/// of intervals needs no long sleep; `PRW_TIME_SCALE=0.001` slows it, so a loaded Mac never outruns a short window.
 pub fn real(secs: f64) -> Duration {
     Duration::from_secs_f64(secs / scale())
 }
@@ -69,7 +69,7 @@ fn scale() -> f64 {
     std::env::var("PRW_TIME_SCALE")
         .ok()
         .and_then(|scale| scale.parse::<f64>().ok())
-        .filter(|scale| *scale >= 1.0)
+        .filter(|scale| *scale > 0.0)
         .unwrap_or(1.0)
 }
 

@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed faint green text in the light theme's My PRs fold
+- **Changed** The green "Ready to merge" line and the green "fixed" line of a finding or comment are a touch darker. They
+  were hard to read on the light theme's page (contrast 4.39, under 4.5).
+
 ### The ci part draws in the catalogue
 
 - **Fixed** Nothing changes for you, only the catalogue. The `ci` part in `/gallery` failed with `secondsSince is not defined` in its 7 states. It now gets the same clock as the other parts.

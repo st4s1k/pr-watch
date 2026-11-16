@@ -93,3 +93,10 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A secret read from Keychain is checked non-empty (its length, never its value) before a probe or a config uses it. | dev/memory/checks.md | The freepik-api item was empty, and a probe still answered 200, 2026-11-15 12:53. |
 | A secret read from Keychain is checked non-empty before a probe or a config uses it. | dev/memory/checks.md | The freepik-api item was empty and a probe still answered 200, 2026-11-15 12:53. |
 | An item names a topic file by its full path or carries the facts; a commit leaves dev/topics out. | queuing.md | An item brief pointed at dev/topics/cron-settings.md by a relative path, and I ran git add on dev/topics. Git ignores dev/topics, so a builder's worktree has none of it. |
+| Before a quiz, say in plain steps what the change does and what the maintainer will see. | dev/board-window/src/openquestion.rs | The quiz on the read fix used code words, and the maintainer asked twice for a summary. |
+| Every file named in a reply is a file:///Users/ link. | dev/board-window/src/openquestion.rs | A file link was relative, not file:///. |
+| Run date before writing a time. | dev/board-window/src/cmds/queueadd.rs | The Confirmed time was written ahead of the clock. |
+| Before saying how to reach a page, read its guard in the code. | dev/memory/checks.md | I said the dashboard's cookie opens /gallery. The guard wants ?t= there, and the maintainer got "forbidden", 2026-11-16 11:34. |
+| Before offering a new thing, grep DECISIONS.md and the queue branch for it. | dev/memory/queuing.md | I offered a Gallery link in the menu. prw gallery and the devboard's button were decided and queued on 2026-11-15, 2026-11-16 11:35. |
+| Before saying how to reach a page, read its guard in the code. | dev/memory/checks.md | I said the cookie opens /gallery; the maintainer got forbidden. |
+| Before offering a new thing, grep DECISIONS.md and the queue branch for it. | dev/memory/queuing.md | I offered a Gallery link already decided and queued on 2026-11-15. |

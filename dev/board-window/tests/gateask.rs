@@ -189,7 +189,7 @@ fn antigravity_adds_nothing_while_it_runs() {
     assert_eq!(args(&d, "tools", json!({})), figures("0.3", "0.15")); // a: 0.05, x: 0.1
     assert_eq!(args(&with(true, None, false), "tools", json!({})), figures("0.3", "0.05")); // x is Antigravity's: only a
     assert_eq!(args(&with(false, None, false), "tools", json!({})), figures("0.3", "0.15"), "the switch is off");
-    let rest = Timestamp::now().as_second(); // the wait is read on the real clock (sources::on_agy)
+    let rest = Timestamp::now().as_second(); // the wait is read on the real clock (Sources::on_agy)
     assert_eq!(args(&with(true, Some(rest + 600), false), "tools", json!({})), figures("0.3", "0.15"), "a wait ahead");
     assert_eq!(args(&with(true, Some(rest - 600), false), "tools", json!({})), figures("0.3", "0.05"), "it passed");
     assert_eq!(args(&with(true, Some(rest - 600), true), "tools", json!({})), figures("0.3", "0"), "no build spends the week: 0, never -0");

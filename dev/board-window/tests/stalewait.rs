@@ -4,7 +4,7 @@
 mod common;
 use common::Tools;
 use prw_dev::reader::quota::{parse, Quota};
-use prw_dev::stalewait::clear;
+use prw_dev::stalewait::StaleWait;
 use std::fs::File;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -35,7 +35,7 @@ fn has(t: &Tools, name: &str) -> bool {
 fn argon_at_100_percent_clears_its_wait_until_wed_11_nov() {
     let t = Tools::new("stale-argon");
     wait(&t, "antigravity-gemini-until", "2026-11-11T02:17:00Z", "2026-11-06T13:36:00Z");
-    clear(&t.path().join("state"), &read(ARGON, "2026-11-07T02:49:00Z"));
+    StaleWait::clear(&t.path().join("state"), &read(ARGON, "2026-11-07T02:49:00Z"));
     assert!(!has(&t, "antigravity-gemini-until"));
 }
 
@@ -44,7 +44,7 @@ fn a_pool_at_0_percent_keeps_its_wait_and_the_other_pool_is_not_touched() {
     let t = Tools::new("stale-spent");
     wait(&t, "antigravity-until", "2026-11-13T00:00:00Z", "2026-11-06T13:36:00Z");
     wait(&t, "antigravity-gemini-until", "2026-11-11T02:17:00Z", "2026-11-06T13:36:00Z");
-    clear(&t.path().join("state"), &read(&format!("{CLAUDE_SPENT}{ARGON}"), "2026-11-07T02:49:00Z"));
+    StaleWait::clear(&t.path().join("state"), &read(&format!("{CLAUDE_SPENT}{ARGON}"), "2026-11-07T02:49:00Z"));
     assert!(has(&t, "antigravity-until"), "Claude models at 0 % keep the wait");
     assert!(!has(&t, "antigravity-gemini-until"), "Argon at 100 % loses its own");
 }
@@ -53,7 +53,7 @@ fn a_pool_at_0_percent_keeps_its_wait_and_the_other_pool_is_not_touched() {
 fn a_wait_written_after_the_read_stays() {
     let t = Tools::new("stale-after");
     wait(&t, "antigravity-gemini-until", "2026-11-07T07:00:00Z", "2026-11-07T02:50:00Z");
-    clear(&t.path().join("state"), &read(ARGON, "2026-11-07T02:49:00Z"));
+    StaleWait::clear(&t.path().join("state"), &read(ARGON, "2026-11-07T02:49:00Z"));
     assert!(has(&t, "antigravity-gemini-until"), "the refusal is newer than the read");
 }
 
@@ -62,7 +62,7 @@ fn a_wait_already_over_and_a_pool_not_read_are_left_alone() {
     let t = Tools::new("stale-over");
     wait(&t, "antigravity-gemini-until", "2026-11-07T01:00:00Z", "2026-11-06T13:36:00Z");
     wait(&t, "antigravity-until", "2026-11-13T00:00:00Z", "2026-11-06T13:36:00Z");
-    clear(&t.path().join("state"), &read(ARGON, "2026-11-07T02:49:00Z"));
+    StaleWait::clear(&t.path().join("state"), &read(ARGON, "2026-11-07T02:49:00Z"));
     assert!(has(&t, "antigravity-gemini-until"), "a wait in the past is the runner's to ignore");
     assert!(has(&t, "antigravity-until"), "no Claude line in the read: its wait stays");
 }
@@ -73,7 +73,7 @@ fn flash_has_its_own_wait_read_against_the_gemini_models_line() {
     wait(&t, "antigravity-flash-until", "2026-11-11T02:17:00Z", "2026-11-06T13:36:00Z");
     wait(&t, "antigravity-gemini-until", "2026-11-11T02:17:00Z", "2026-11-06T13:36:00Z");
     let out = "Gemini Models\tWeekly Limit Remaining\t98%\t2026-11-14T01:33:11Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t0%\t2026-11-14T00:55:02Z\n";
-    clear(&t.path().join("state"), &read(out, "2026-11-07T02:49:00Z"));
+    StaleWait::clear(&t.path().join("state"), &read(out, "2026-11-07T02:49:00Z"));
     assert!(!has(&t, "antigravity-flash-until"), "Flash at 98 % loses its own");
     assert!(has(&t, "antigravity-gemini-until"), "Argon at 0 % keeps its wait");
 }

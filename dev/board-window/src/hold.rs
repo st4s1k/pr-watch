@@ -2,7 +2,7 @@
 // maintainer, 2026-11-13: "they revert after I do something"): a read that began before the press must not paint the old
 // state back, so each new read gets the pending presses put on again (now.rs); the 1.5 s count starts when the command
 // answers, as the commands run one after the other. A press that runs long greys its button (`busy`).
-use crate::now::apply;
+use crate::now::Press;
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
@@ -46,7 +46,7 @@ impl Holds {
     pub fn over(&mut self, read: &mut Value) {
         self.0.retain(|h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
         for h in &self.0 {
-            apply(read, &h.args);
+            Press::apply(read, &h.args);
         }
     }
 

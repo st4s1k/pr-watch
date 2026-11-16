@@ -4,7 +4,7 @@
 // for each limit line at now (Pause 8.5 %), kept apart. The line a gate row points at is drawn thicker.
 use crate::dayscale::DayScale;
 use crate::gatebox::tenth;
-use crate::paths::height_at;
+use crate::paths::Paths;
 use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
 use crate::theme::{AMBER, BUILDS, GREEN, RED, TEXT3, VIOLET};
@@ -76,7 +76,7 @@ pub fn tags(u: &Usage) -> Vec<Tag> {
     for (key, name, colour) in [("pause", "Pause", AMBER), ("go_on", "Go on", GREEN)] {
         let path = points(&l[key]);
         if path.first().zip(path.last()).is_some_and(|(a, b)| a[0] <= now && now <= b[0]) {
-            let y = height_at(&path, now);
+            let y = Paths(&path).height_at(now);
             all.push(Tag { words: format!("{name} {} %", tenth(y)), colour, y });
         }
     }
@@ -86,7 +86,7 @@ pub fn tags(u: &Usage) -> Vec<Tag> {
     }
     let piece = list(&u.chart["plan"]["line"]).iter().map(points).find(|q| q.first().zip(q.last()).is_some_and(|(a, b)| a[0] <= now && now <= b[0]));
     if let Some(q) = piece {
-        let y = height_at(&q, now);
+        let y = Paths(&q).height_at(now);
         all.push(Tag { words: format!("Builds' line {} %", tenth(y)), colour: BUILDS, y });
     }
     all

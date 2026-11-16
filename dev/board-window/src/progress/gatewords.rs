@@ -4,7 +4,7 @@
 // Sun 20:00", "builds never wait", "builds stop at 80 %", or the builds' own line ("builds 36 % of their 40 %").
 use super::lines::{cut, round, tenth, width, LINE};
 use crate::budget::allowed_of;
-use crate::pause::{pause_mark, pause_point};
+use crate::pause::PauseLine;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::cmds::usage::figures::Figures as Line;
@@ -29,7 +29,7 @@ fn behind_of(l: &Line) -> f64 {
 /// Whether the week is over the pause line now, by the points it is ahead (behind: under 0), to the hundredth
 fn over_pause(u: &Usage, l: &Line) -> bool {
     let cal = l.calendar.unwrap_or(0.0);
-    ahead_of(l) - behind_of(l) - (pause_point(u, cal) - cal) > 0.005
+    ahead_of(l) - behind_of(l) - (PauseLine::point(u, cal) - cal) > 0.005
 }
 
 /// What the gate does now: whether it is on (the pause line or the builds' own line holds) and whether builds wait now
@@ -55,7 +55,7 @@ fn gate_of(u: &Usage, l: &Line, tz: &TimeZone) -> Gate {
         }
         Mode::Workdays | Mode::Share => Gate { on: false, waits: crate::gate::keep_line(u).is_some_and(|line| used > line) },
         Mode::Calendar => {
-            let pause = l.calendar.map(|cal| pause_mark(u, cal));
+            let pause = l.calendar.map(|cal| PauseLine::mark(u, cal));
             let pauses = !l.free && pause.is_some_and(|p| p <= 100.0);
             Gate { on: true, waits: pauses && over_pause(u, l) }
         }

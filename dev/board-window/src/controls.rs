@@ -7,7 +7,7 @@
 // runs on a press (Board::press); a command of no words is a press that only changes what the board shows.
 use crate::icons::Icon;
 use crate::run::Cmd;
-use crate::tips::{switch_tip, tip};
+use crate::tips::Tips;
 use crate::theme::{regular, ACCENT, BODY, CONTROL_HIGH, RAISED, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
@@ -29,7 +29,7 @@ pub enum Kind {
 /// say all it does
 pub(crate) fn action_button(ui: &mut Ui, icon: Icon, words: &str, owner: &str, kind: Kind) -> Response {
     let res = plain_button(ui, icon, words, kind);
-    match tip(words, owner) {
+    match Tips::tip(words, owner) {
         "" => res,
         tip => res.on_hover_text(tip),
     }
@@ -120,7 +120,7 @@ pub fn row_action(
     let what = format!("{words} {owner}");
     let busy = b.busy(ui.ctx(), what.trim_end()); // greyed while its command runs (hold.rs)
     let mut res = ui.add_enabled(!busy, button);
-    match tip(words, "") {
+    match Tips::tip(words, "") {
         "" => {}
         tip => res = res.on_hover_text(tip),
     }
@@ -250,7 +250,7 @@ fn lerp_colour(a: Color32, b: Color32, t: f32) -> Color32 {
 /// and its command, from the new state, run
 pub fn flip(ui: &mut Ui, b: &mut Board, name: &str, read: bool, cmd: impl Fn(bool) -> Cmd) {
     let mut on = b.switches.get(name).copied().unwrap_or(read);
-    if switch(ui, &mut on, name, switch_tip(name)).changed() {
+    if switch(ui, &mut on, name, Tips::switch_tip(name)).changed() {
         b.press(format!("{name}: {}", if on { "on" } else { "off" }), cmd(on));
     }
     b.switches.insert(name.to_string(), on);

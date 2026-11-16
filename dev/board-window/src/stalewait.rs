@@ -9,18 +9,23 @@ use crate::session::agy::{wait_file, Pool};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-/// Removes each pool's wait that `quota` shows is over
-pub fn clear(state: &Path, quota: &Quota) {
-    for pool in Pool::ALL {
-        let left: Vec<Option<u8>> = quota.limits.iter().flatten().filter(|l| l.family == pool.family()).map(|l| l.left).collect();
-        if !left.iter().any(Option::is_some) || left.contains(&Some(0)) {
-            continue; // not read, only "disabled", or spent
-        }
-        let file = wait_file(state, pool);
-        let until = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse::<i64>().ok());
-        let written = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-        if until.is_some_and(|u| u > quota.at) && written.is_some_and(|w| (w.as_secs() as i64) < quota.at) {
-            let _ = std::fs::remove_file(&file);
+/// A refusal wait the quota read has made stale, as one type
+pub struct StaleWait;
+
+impl StaleWait {
+    /// Removes each pool's wait that `quota` shows is over
+    pub fn clear(state: &Path, quota: &Quota) {
+        for pool in Pool::ALL {
+            let left: Vec<Option<u8>> = quota.limits.iter().flatten().filter(|l| l.family == pool.family()).map(|l| l.left).collect();
+            if !left.iter().any(Option::is_some) || left.contains(&Some(0)) {
+                continue; // not read, only "disabled", or spent
+            }
+            let file = wait_file(state, pool);
+            let until = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse::<i64>().ok());
+            let written = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+            if until.is_some_and(|u| u > quota.at) && written.is_some_and(|w| (w.as_secs() as i64) < quota.at) {
+                let _ = std::fs::remove_file(&file);
+            }
         }
     }
 }

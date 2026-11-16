@@ -7,7 +7,7 @@ use crate::clock::Clock;
 use crate::curve::shape_of;
 use crate::gate::{builds_of, calendar_of, day_end_of, pace_ms, points_of, used_of};
 use crate::gatebox::{day_name, tenth};
-use crate::pause::{pause_at, pause_mark};
+use crate::pause::PauseLine;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::{Usage, KEEP_DAY};
 use crate::theme::Tone;
@@ -72,8 +72,8 @@ impl GateWords {
 
     /// ": pause at 47.2 %" where the pause line is now, nothing when nothing pauses (the week's last 12 h, no calendar)
     pub fn paused(u: &Usage, tz: &TimeZone) -> String {
-        match (pause_at(u, 0.0, tz), calendar_of(u, tz)) {
-            (Some(_), Some(cal)) => format!(": pause at\u{a0}{}", Self::pct(pause_mark(u, cal))),
+        match (PauseLine::at(u, 0.0, tz), calendar_of(u, tz)) {
+            (Some(_), Some(cal)) => format!(": pause at\u{a0}{}", Self::pct(PauseLine::mark(u, cal))),
             _ => String::new(),
         }
     }
@@ -140,7 +140,7 @@ impl GateWords {
             }
             Mode::Calendar => {
                 let on = !Self::paused(u, tz).is_empty();
-                let cal = calendar_of(u, tz).filter(|_| on).map(|c| Self::pct(pause_mark(u, c)));
+                let cal = calendar_of(u, tz).filter(|_| on).map(|c| Self::pct(PauseLine::mark(u, c)));
                 line.push(plain(cal.map_or("On pace.".to_string(), |at| format!("Pause at\u{a0}{at}."))));
             }
             Mode::Budget | Mode::Rate => line.extend(Self::own_line_words(mode, u, tz)),

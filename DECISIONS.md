@@ -6305,6 +6305,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-12 11:39): the card of a PR you moved to Quiet says "Quiet by you", where it said "Held by you".
   The rule is in "The state machines get typed edges first, then a PR type and a ticket type (2026-11-07)", its
   Then of the same time.
+  Then (2026-11-17 00:21): there is no moving to Quiet by hand. Move to Quiet, Back to Your turn, "Quiet by you", the
+  `quiet-move` and `quiet-back` presses and the `held` state are removed. A PR held now goes back to the band it would
+  have without the hold. Quiet keeps what lands there by itself. That is a Comments-only review with nothing open, and
+  your PR whose base PR moved ("Base moved"). Why: on 2026-11-17 the maintainer said new PRs in repos with no auto
+  review already go to Not reviewed. So the button is not needed, and Quiet is for other things. Then: "ok then,
+  remove manual quiet".
+  This also ends the Held rule of 2026-11-12 11:39 in "The state machines get typed edges first".
 - **Two optional extras: ticket-workflow (one source, a local TEAM.md updates never touch) and the ticket board (code in
   plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it) (2026-10-22).** Setup › Extras has two
   switches, off by default, between the review skills and "Show waiting PRs". The skill is `skills/ticket-workflow`, the

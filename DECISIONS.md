@@ -3803,11 +3803,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 
 ## How we build
 
-- **A fold is built whole: several queued items in one item, one build session, even past an L's size (2026-10-31).** Its
+- **A fold is several queued items in one item, built one part per session (2026-10-31; parts since 2026-11-14).** Its
   content lists each part's own text file, unchanged; its needs are the parts' needs; items that needed a part need
   the fold. Its size stays L (the queue knows S, M, L). Only a single item's XL is split into parts.
   Why: the maintainer, 2026-10-31: "not parallel, but in the same building session", "content is an array, you can
   add multiple sources to a queue item", "allow xl".
+  Then (2026-11-14 12:33, commit 8f46791a5). A fold's build does the next unbuilt part only, one commit per part. Why:
+  the maintainer, 2026-11-14 12:05, "fold them and have them shipped in parts".
 - **pr-watch is built from its own session** (opened in this folder), never from a session in a service repo.
 - **The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.**
   It runs in chapters, in this order. They are Main page, My PRs, Panels and menus, Settings, Menu-bar panel
@@ -4113,6 +4115,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   bugs, docs, and refactoring that wait for tests for the feature release", and 01:15, to batch bugs and refactorings
   into "one test sweep" and "one release". Batching by time since the first fix is bors-ng's and GitHub's merge queue
   pattern with nobody pressing. Topic cron-settings, "your picks" at 15:03.
+  Then (2026-11-16 13:17). A feature is on main when its last part is. A part before the last starts no release. It
+  waits like a fix and goes out with the next release, which may be another change's. Parts still reach main one by
+  one, each with its own check. Why: the maintainer, 12:59, asked to build all parts, test them and release them
+  together. One branch per item would hold every part on one late clash, so the last part starts the release. "ok" at
+  13:16 to both picks. Topic fold-one-release. Built by part 2 of tools item "Cron settings".
 - **One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.** The
   picture scripts live in `docs/development/`. Settings has a folder per section (`docs/configuration/<section>/`). The
   dashboard has one per part (`docs/using/<part>/`, with what it is for first, then each control). An item that adds or

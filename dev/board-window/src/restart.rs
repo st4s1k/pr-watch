@@ -129,5 +129,5 @@ pub fn let_go(pid_file: &Path, own: u32) {
 pub fn rebuild(crate_dir: &Path, window_newer: bool, last: &mut Option<String>, build: impl FnOnce() -> Result<(), crate::Error>) -> Option<String> {
     let main = Stamp::newest_program(crate_dir, "main").filter(|m| !window_newer && last.as_ref() != Some(m))?;
     *last = Some(main);
-    build().err().map(|said| crate::cmds::restart::last_error(&said.to_string()))
+    build().err().map(|said| crate::cmds::restart::Relaunch::last_error(&said.to_string()))
 }

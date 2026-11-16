@@ -6,7 +6,8 @@
 use super::gate;
 use super::pass::PassWorld;
 use super::tools::Pick;
-use crate::cmds::{lanemark, queuedir};
+use crate::cmds::lanemark::LaneMark;
+use crate::cmds::queuedir;
 use crate::control::holds::{self, Kind};
 use crate::control::originlock::{self, Origin};
 use crate::queue::vip;
@@ -118,7 +119,7 @@ pub fn room_after(log: &[u8], asked: u64) -> String {
 /// The lane's "pause here" title from its own marks file only (state/lane-<lane>.json, kind pause-here); "" when none
 pub fn pause_mark(ship: &Ship) -> String {
     let state = ship.q.tools.join("state");
-    let file = state.join(lanemark::file_name(&state, state_of(&ship.lane.env)));
+    let file = state.join(LaneMark::file_name(&state, state_of(&ship.lane.env)));
     let marks: Option<Value> = fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok());
     marks.as_ref().and_then(|marks| marks["pause-here"].as_str()).unwrap_or("").to_string()
 }

@@ -6,7 +6,7 @@
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::loops::tools::{free_branch, Pick};
-use prw_dev::cmds::lanemark;
+use prw_dev::cmds::lanemark::LaneMark;
 use prw_dev::loops::lane::{first_item, new_items, pause_mark, stamp_of, unread_line, vip_done};
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::Lane;
@@ -136,10 +136,10 @@ fn pause_here_is_the_lanes_own_mark() {
     let (w, real) = made("pause-mark");
     let pause_mark = || pause_mark(&real.ship);
     assert_eq!(pause_mark(), "");
-    lanemark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), "First item.".to_string()]).unwrap(); // the devboard's ‖
-    lanemark::run(&w.q.tools, &["bugs".to_string(), "pause-here".to_string(), "A bug.".to_string()]).unwrap();
+    LaneMark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), "First item.".to_string()]).unwrap(); // the devboard's ‖
+    LaneMark::run(&w.q.tools, &["bugs".to_string(), "pause-here".to_string(), "A bug.".to_string()]).unwrap();
     assert_eq!(pause_mark().trim(), "First item.");
-    lanemark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), String::new()]).unwrap(); // the line taken away
+    LaneMark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), String::new()]).unwrap(); // the line taken away
     assert_eq!(pause_mark().trim(), "");
 }
 

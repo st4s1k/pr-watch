@@ -128,14 +128,14 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
 
 #[test]
 fn a_source_set_to_antigravity_marks_the_list_stale() {
-    use prw_dev::cmds::setsetting;
+    use prw_dev::cmds::setsetting::SetSetting;
     use prw_dev::reader::agy::{self, AgyCatalog};
     let t = Tools::new("set-agy-stale");
     let state = t.path().join("state");
     let now = 1_800_000_000;
     t.file("state/sessions.json", "{}");
     agy::keep_read(t.path(), Ok(AgyCatalog::fallback("")), now);
-    let set = |part: &str, value: &str| setsetting::run(t.path(), &["docsweep", part, value].map(String::from), true).unwrap();
+    let set = |part: &str, value: &str| SetSetting::run(t.path(), &["docsweep", part, value].map(String::from), true).unwrap();
     set("source", "subscription");
     set("model", "sonnet");
     assert!(!agy::stale(&state, now + 60), "no other change reads agy again");

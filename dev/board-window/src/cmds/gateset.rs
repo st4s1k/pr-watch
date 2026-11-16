@@ -9,46 +9,51 @@ use std::path::Path;
 
 pub const USAGE: &str = "usage: gate-set <json object>";
 
-pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
-    let Some(Value::Object(change)) = args.first().and_then(|a| serde_json::from_str(a).ok()) else {
-        return Err(Error::Usage(USAGE.into()));
-    };
-    if let Some(mode) = change.get("mode") {
-        if !MODES.iter().any(|m| mode.as_str() == Some(m.key())) {
-            let keys: Vec<&str> = MODES.iter().map(|m| m.key()).collect();
-            return Err(Error::Refused(format!("mode is one of {}", keys.join(", "))));
+/// The gate setting, as one type
+pub struct GateSet;
+
+impl GateSet {
+    pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
+        let Some(Value::Object(change)) = args.first().and_then(|a| serde_json::from_str(a).ok()) else {
+            return Err(Error::Usage(USAGE.into()));
+        };
+        if let Some(mode) = change.get("mode") {
+            if !MODES.iter().any(|m| mode.as_str() == Some(m.key())) {
+                let keys: Vec<&str> = MODES.iter().map(|m| m.key()).collect();
+                return Err(Error::Refused(format!("mode is one of {}", keys.join(", "))));
+            }
+        }
+        let path = tools.join("state/gate.json");
+        let mut gate = object(&path);
+        let was = gate.clone();
+        gate.extend(change);
+        put_beside(&path, &Value::Object(gate.clone()).to_string())?;
+        if gate.get("mode") != was.get("mode") {
+            // A switch starts the day's line afresh: the next look makes the first piece (the maintainer, 2026-11-10: count from the switch)
+            let _ = std::fs::remove_file(tools.join("state/gate-pieces.json"));
+        }
+        Self::tell(tools, board, &was, &gate);
+        Ok(String::new())
+    }
+
+    /// A field as queue.log has it: its text or number, "unset" when the file had none
+    fn shown(gate: &Map<String, Value>, key: &str) -> String {
+        match gate.get(key) {
+            Some(Value::String(s)) => s.clone(),
+            Some(other) => other.to_string(),
+            None => "unset".into(),
         }
     }
-    let path = tools.join("state/gate.json");
-    let mut gate = object(&path);
-    let was = gate.clone();
-    gate.extend(change);
-    put_beside(&path, &Value::Object(gate.clone()).to_string())?;
-    if gate.get("mode") != was.get("mode") {
-        // A switch starts the day's line afresh: the next look makes the first piece (the maintainer, 2026-11-10: count from the switch)
-        let _ = std::fs::remove_file(tools.join("state/gate-pieces.json"));
-    }
-    tell(tools, board, &was, &gate);
-    Ok(String::new())
-}
 
-/// A field as queue.log has it: its text or number, "unset" when the file had none
-fn shown(gate: &Map<String, Value>, key: &str) -> String {
-    match gate.get(key) {
-        Some(Value::String(s)) => s.clone(),
-        Some(other) => other.to_string(),
-        None => "unset".into(),
+    /// queue.log: mode and keep always, then each other field that changed, and who changed the gate; nothing if none did
+    fn tell(tools: &Path, board: bool, was: &Map<String, Value>, now: &Map<String, Value>) {
+        if was == now {
+            return;
+        }
+        let mut keys: Vec<&str> = vec!["mode", "keep"];
+        let more: Vec<&str> = now.keys().map(String::as_str).filter(|k| !keys.contains(k) && Self::shown(was, k) != Self::shown(now, k)).collect();
+        keys.extend(more);
+        let parts: Vec<String> = keys.iter().map(|k| format!("{k} {} → {}", Self::shown(was, k), Self::shown(now, k))).collect();
+        say(tools, &format!("setting: usage gate: {}, {}", parts.join(", "), who(board)));
     }
-}
-
-/// queue.log: mode and keep always, then each other field that changed, and who changed the gate; nothing if none did
-fn tell(tools: &Path, board: bool, was: &Map<String, Value>, now: &Map<String, Value>) {
-    if was == now {
-        return;
-    }
-    let mut keys: Vec<&str> = vec!["mode", "keep"];
-    let more: Vec<&str> = now.keys().map(String::as_str).filter(|k| !keys.contains(k) && shown(was, k) != shown(now, k)).collect();
-    keys.extend(more);
-    let parts: Vec<String> = keys.iter().map(|k| format!("{k} {} → {}", shown(was, k), shown(now, k))).collect();
-    say(tools, &format!("setting: usage gate: {}, {}", parts.join(", "), who(board)));
 }

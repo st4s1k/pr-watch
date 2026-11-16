@@ -14,7 +14,8 @@ use super::release::{keep_failed, ships};
 use super::suite::Suite;
 use super::{short, Lane, World, MAIN};
 use crate::program::Program;
-use crate::cmds::{files, lanemark, queuedir};
+use crate::cmds::lanemark::LaneMark;
+use crate::cmds::{files, queuedir};
 use crate::queue::git::Ran;
 use crate::queue::pair::{md_of, pairs_in, read_item, rel_of};
 use crate::queue::text::{slug_of, text_of};
@@ -269,7 +270,7 @@ impl Real {
     /// That queue's lane file, where the list of items a release waits for is kept
     fn freeze_file(&self, folder: &str) -> PathBuf {
         let state = self.q.tools.join("state");
-        state.join(lanemark::file_name(&state, folder))
+        state.join(LaneMark::file_name(&state, folder))
     }
 
     fn flight_file(&self, folder: &str) -> PathBuf {
@@ -388,7 +389,7 @@ impl World for Real {
     }
 
     fn shipped(&mut self, sha: &str) {
-        if let Err(why) = lanemark::run(&self.q.tools, &[self.lane.marks.clone(), "shipped".to_string(), sha.to_string()]) {
+        if let Err(why) = LaneMark::run(&self.q.tools, &[self.lane.marks.clone(), "shipped".to_string(), sha.to_string()]) {
             self.say(&format!("  the last shipped sha was not kept: {why}")); // the next item would move onto an older main
         }
     }

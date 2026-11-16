@@ -12,7 +12,7 @@
 // An Antigravity stream (init, step_update and a last result event, told from Claude's by their shape) gives the same: a step
 // line per tool call, the answer, and its tokens (the sum of the steps' so far, the result's total at the end).
 // Every answer passes through here: a field the stream lacks counts as empty, nothing in it can stop the run.
-use super::switches;
+use super::switches::Switches;
 use serde_json::{Map, Value};
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, Write};
@@ -345,7 +345,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let mut print = |l: &str| {
         let _ = writeln!(std::io::stdout(), "{l}");
     };
-    let mut spend = |usd: f64| switches::spend(&state, usd, jiff::Timestamp::now());
+    let mut spend = |usd: f64| Switches::spend(&state, usd, jiff::Timestamp::now());
     let lines = std::io::stdin().lock().split(b'\n').map_while(Result::ok).map(|b| String::from_utf8_lossy(&b).into_owned());
     follow(lines, Path::new(answer), label, To { live: &state.join("live.log"), parent: &parent, at: &at, print: &mut print, spend: &mut spend });
     0

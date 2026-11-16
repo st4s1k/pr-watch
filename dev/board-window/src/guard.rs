@@ -24,6 +24,8 @@ pub const RULES: &[(&str, &str)] = &[
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
     ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (held.rs)"),
     ("quiz-png-open", "a quiz that names a picture is held once when no `open <png>` ran since the maintainer's last message, or a .png path in the turn's words is not absolute (held.rs)"),
+    ("quiz-words", "a quiz with code words (a backtick, ::, a code file name, snake_case, fn, a () call, an option named by a letter) is held once (quizwords.rs)"),
+    ("relative-link", "a reply that links a file by a relative path, not file:///, goes back once at the Stop hook (openquestion.rs)"),
     ("worker-quiz", "a quiz from a tab with a name other than pr-watch-dev: a worker tab reports to the dev chat, it never quizzes the maintainer (devchat.rs)"),
 ];
 

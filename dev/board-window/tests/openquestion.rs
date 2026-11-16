@@ -1,4 +1,5 @@
-// The dev chat's Stop hook (src/openquestion.rs): a choice with no quiz is sent back once; the rest passes.
+// The dev chat's Stop hook (src/openquestion.rs): a choice with no quiz is sent back once, and so is a reply that links
+// a file with a relative path; the rest passes.
 use prw_dev::openquestion::OpenQuestion;
 use serde_json::json;
 
@@ -64,5 +65,37 @@ fn a_choice_in_mode_away_passes_and_the_same_choice_in_normal_goes_back() {
 fn the_old_modes_night_remote_and_backpack_pass_a_choice_too() {
     for old in ["night", "remote", "backpack"] {
         assert_eq!(stop_in(old), Some(0), "{old}");
+    }
+}
+
+// 2026-11-16: the reply "Topic file: [dev/topics/board-latency.md](dev/topics/board-latency.md)" could not be clicked
+#[test]
+fn a_relative_file_link_is_sent_back_once() {
+    let t = turn(&[user(), said("Topic file: [dev/topics/board-latency.md](dev/topics/board-latency.md)")]);
+    let reason = OpenQuestion::block(&json!({}), &t, false).expect("sent back");
+    assert!(reason.contains("relative-link") && reason.contains("file:///Users/"), "{reason}");
+    assert!(OpenQuestion::block(&json!({"stop_hook_active": true}), &t, false).is_none()); // the second stop
+    assert!(OpenQuestion::block(&json!({}), &t, true).is_some(), "away: links are still wrong");
+}
+
+#[test]
+fn links_to_the_web_a_mail_an_anchor_and_file_three_slashes_pass() {
+    for link in [
+        "[docs](https://example.com/a)",
+        "[docs](http://example.com/a)",
+        "[me](mailto:a@example.com)",
+        "[top](#top)",
+        "[topic](file:///Users/x/Workspace/pr-watch/dev/topics/board-latency.md)",
+    ] {
+        let t = turn(&[user(), said(&format!("See {link}."))]);
+        assert!(OpenQuestion::block(&json!({}), &t, false).is_none(), "{link}");
+    }
+}
+
+#[test]
+fn an_absolute_path_without_file_and_a_second_bad_link_are_sent_back() {
+    for text in ["[a](/Users/x/a.md)", "[ok](https://x.io) and [b](../b.md)", "[c](file://c.md)"] {
+        let t = turn(&[user(), said(text)]);
+        assert!(OpenQuestion::block(&json!({}), &t, false).is_some_and(|r| r.contains("relative-link")), "{text}");
     }
 }

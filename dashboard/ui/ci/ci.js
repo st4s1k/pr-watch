@@ -26,11 +26,11 @@ const ciUi = (() => {
     return c.run && !rerunning(c) ? ` <button class="linkbtn" data-cirerun="${esc(keyOf(pr))}" data-check="${esc(c.name)}"
       title="Run this check's failed jobs again on GitHub">Re-run</button>` : "";
   }
-  function one(pr, c, when, icon = "") {                // a failing check: its line, its owner, your session's word, the pass's reading
+  function one(pr, c, when, icon = "", view) {          // a failing check: its line, its owner, your session's word, the pass's reading
     return `<div class="cifail ${c.required ? "red" : "amber"}">${name(c)} failed${c.required ? " · required" : ""}${
-      c.at ? ` · ${esc(when(c.at))}` : ""}${rerun(pr, c, when)}</div>${ownerUi.check(pr, c)}${word(pr, c, when)}${found(pr, c, when, icon)}`;
+      c.at ? ` · ${esc(when(c.at))}` : ""}${rerun(pr, c, when)}</div>${ownerUi.check(pr, c, view)}${word(pr, c, when)}${found(pr, c, when, icon)}`;
   }
-  const lines = (pr, when, icon = "") => failing(pr).map(c => one(pr, c, when, icon)).join("");   // required first (bin/cardread.py's order)
+  const lines = (pr, when, icon = "", view) => failing(pr).map(c => one(pr, c, when, icon, view)).join("");   // required first (bin/cardread.py's order)
   function word(pr, c, when) {                          // your session's word on it, as a finding's thread
     return threadUi.thread(pr.thread, ownerUi.checkId(c), when, keyOf(pr));
   }
@@ -63,12 +63,13 @@ const ciUi = (() => {
     },
   };
 
-  function draw(el, {pr, when}) {                       // a word's folds measured once the gallery shows it
-    el.innerHTML = `<div class="card">${lines(pr, when)}</div>`; queueMicrotask(() => foldUi.bind(el));
+  function draw(el, {pr, when, view}) {                 // a word's folds measured once the gallery shows it
+    el.innerHTML = `<div class="card">${lines(pr, when, "", view)}</div>`; queueMicrotask(() => foldUi.bind(el));
   }
   const check = (name, required, more = {}) => Object.assign({name, required, url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`,
     run: "1", at: "2026-10-06T19:42:00Z"}, more);
-  const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: () => "19:42"});
+  const view = {when: () => "19:42", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the gallery has no page clock
+  const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: view.when, view});
   const reading = {verdict: "infra, not this PR: the test database container crashed as it launched; a re-run should clear it.",
     details: "- What failed: the brand tests never ran: their test database's container did not start.\n"
       + "- Why it is not the PR: the PR changes only the chart; main hit the same crash in run 370194.\n"

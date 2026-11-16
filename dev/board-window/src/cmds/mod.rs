@@ -69,8 +69,11 @@ pub mod unpark;
 pub mod usage;
 
 use buildcost::BuildCost;
+use check::Check;
 use crate::control;
 use crate::Error;
+use devsetup::mirror::Mirror;
+use devsetup::Setup;
 use eguiversion::EguiVersion;
 use endsession::EndSession;
 use gateset::GateSet;
@@ -81,9 +84,11 @@ use partbuilt::PartBuilt;
 use restart::Relaunch;
 use screenguard::ScreenGuard;
 use setsetting::SetSetting;
+use shipdocs::ShipDocs;
 use sizereminder::SizeReminder;
 use std::path::{Path, PathBuf};
 use switches::Switches;
+use targetsweep::TargetSweep;
 use testsweep::TestSweep;
 use unpark::Unpark;
 
@@ -195,7 +200,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "prw-dev" | "board-window" => Relaunch::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),
-        "target-sweep" => targetsweep::run(tools, rest),
+        "target-sweep" => TargetSweep::run(tools, rest),
         "gate-set" => GateSet::run(tools, rest, board),
         "lane-mark" => LaneMark::run(tools, rest),
         "mode" => mode::Mode::new(tools).run(rest),
@@ -267,9 +272,9 @@ pub fn main(args: &[String]) -> i32 {
         "watch" => return crate::watchdog::cmd::main(&tools), // 0 at Stop too, or when its pane starts it again on new code
         "errors" => return crate::errors::cmd::loop_main(&tools), // 0 at Stop too
         "errorwatch" => return crate::errors::cmd::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
-        "setup" => return devsetup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
+        "setup" => return Setup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
         "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]), // setup's exit status, 1 a build that failed
-        "release-mirror" => return devsetup::mirror::main(&tools),
+        "release-mirror" => return Mirror::main(&tools),
         "session-size-reminder" => return SizeReminder::main(&tools), // a hook: it never blocks, exit 0
         "buildcost" => return BuildCost::main(&tools, &args[1..]),
         "limit-alert" => return LimitAlert::main(&tools),
@@ -290,7 +295,7 @@ pub fn main(args: &[String]) -> i32 {
         "release" => return crate::ship::release::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
         "push" => return crate::ship::push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call
         "ship" => return crate::ship::ship::main(&tools, &args[1..]), // 2 parked or a wrong call, 1 held back, not pushed or stopping
-        "ship-docs" => return shipdocs::main(&tools, &args[1..]), // 1 refused
+        "ship-docs" => return ShipDocs::main(&tools, &args[1..]), // 1 refused
         "session" => return crate::session::cmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
         "settings" => return crate::session::cmd::settings_main(&tools, &args[1..]),
         "loop" => return crate::loops::cmd::loop_main(&tools), // 0 stopped, 1 stopping
@@ -301,7 +306,7 @@ pub fn main(args: &[String]) -> i32 {
         "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call
         "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written
         "item" => return itemwriter::main(&tools, &args[1..]), // 1 refused or no answer
-        "check" => return check::main(&tools, &args[1..]), // 0 every part passed, 1 one failed or left something behind, 2 a wrong call, 130 stopped
+        "check" => return Check::main(&tools, &args[1..]), // 0 every part passed, 1 one failed or left something behind, 2 a wrong call, 130 stopped
         _ => {}
     }
     match run(&tools, args, board) {

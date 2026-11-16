@@ -7,7 +7,7 @@ use super::state::Step;
 use super::suite::Ran;
 use super::{gitlock, release_suite, yielding, Item, JobWorld, Lock, TestsWorld};
 use crate::cmds::testsweep::TestSweep;
-use crate::cmds::targetsweep;
+use crate::cmds::targetsweep::TargetSweep;
 use crate::control::holds::{self, ALL};
 use crate::control::runners::{retried, tests_command, TESTS};
 use crate::control::id_of;
@@ -225,11 +225,11 @@ impl TestsWorld for Real {
         }
         let whole = names.is_empty();
         if whole {
-            self.swept(targetsweep::stamp(&test));
+            self.swept(TargetSweep::stamp(&test));
         }
         let ran = self.steps(&cargo.display().to_string(), names, jobs, Path::new(log));
         if whole {
-            self.swept(targetsweep::used(&tools, &test));
+            self.swept(TargetSweep::used(&tools, &test));
         }
         let _ = TestSweep::run(&tools, &[test.display().to_string()]);
         ran

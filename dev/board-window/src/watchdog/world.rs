@@ -8,7 +8,8 @@ use super::daily::app_unreleased;
 use super::sleep::dark_in;
 use super::WatchWorld;
 use crate::cmds::lanemark::LaneMark;
-use crate::cmds::{files, groomcheck, healthcheck, targetsweep, told};
+use crate::cmds::targetsweep::TargetSweep;
+use crate::cmds::{files, groomcheck, healthcheck, told};
 use crate::control::holds::{self, set_hold, Holds, Kind, Stop, ALL};
 use crate::control::runners::{retried, start_named, start_runner, watchdog_command, WATCHDOG};
 use crate::loops::cmd as loops;
@@ -283,7 +284,7 @@ impl WatchWorld for Real {
 
     /// In this process; its lines are in queue.log
     fn target_net(&mut self) {
-        let _ = told::survived(|| targetsweep::run(&self.ship.q.tools, &["net".to_string()]));
+        let _ = told::survived(|| TargetSweep::run(&self.ship.q.tools, &["net".to_string()]));
     }
 
     fn orphan_net(&mut self) {

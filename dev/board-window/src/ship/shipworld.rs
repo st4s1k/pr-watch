@@ -8,7 +8,7 @@ use super::syntax::Parsed;
 use super::world::{give_up, Real};
 use super::{freeze, leftovers, mark, short, Commit, SessionEnd, ShipWorld, World, MAIN};
 use crate::cmds::testsweep::TestSweep;
-use crate::cmds::targetsweep;
+use crate::cmds::targetsweep::TargetSweep;
 use crate::control::stopworld::keep_work;
 use crate::queue::text::slug_of;
 use crate::queue::BRANCH;
@@ -157,7 +157,7 @@ impl ShipWorld for Real {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let home = super::cargo::home();
         let lock = home.join("prw-test.lock"); // one full cargo test run at a time on this Mac
-        if let Err(why) = targetsweep::stamp(&fix) {
+        if let Err(why) = TargetSweep::stamp(&fix) {
             self.say(&format!("  target-sweep: {why}"));
         }
         let mut flakes: Vec<String> = vec![];
@@ -180,7 +180,7 @@ impl ShipWorld for Real {
         if !flakes.is_empty() {
             self.flaky(sha, &flakes);
         }
-        if let Err(why) = targetsweep::used(&tools, &fix) {
+        if let Err(why) = TargetSweep::used(&tools, &fix) {
             self.say(&format!("  target-sweep: {why}"));
         }
         bad

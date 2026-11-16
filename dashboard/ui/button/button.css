@@ -19,6 +19,7 @@
   button.linkbtn { border: 0; background: none; padding: var(--btn-link-pad); color: var(--btn-link-ink); border-radius: var(--radius-s); }
   button.linkbtn:hover, button.linkbtn.hovered { background: none; text-decoration: underline; }
   button.linkbtn.danger { color: var(--btn-danger-ink); }
+  button.linkbtn .robot { width: 13px; height: 13px; vertical-align: -2px; margin-left: var(--space-xs); } /* the robot mark of Copy as prompt (common.js ICON.robot) */
   button.small { box-sizing: border-box; height: var(--btn-small-h); padding: var(--btn-small-pad); font-size: var(--btn-small-size);
     border-radius: var(--btn-small-radius); line-height: 1; }
   button.icon { width: var(--btn-icon); height: var(--btn-icon); min-height: 0; padding: 0; border: 0; border-radius: var(--btn-radius);

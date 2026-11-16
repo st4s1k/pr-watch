@@ -14,13 +14,13 @@ use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
-use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 
 use crate::autofix::{FixOwner, TAKEN};
 use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
+use crate::late::Late;
 use crate::picture::{Mark, Picture, Thread};
 use crate::pr::Pr;
 use crate::request::PullRequest;
@@ -296,44 +296,26 @@ impl Ctx<'_> {
         Ok(false)
     }
 
-    /// When the session that works the PR last showed a sign of life; 0 when none did.
-    fn owner_beat(&self, key: &str) -> i64 {
-        keep::note_get(self.conn, OWNER_BEAT, key)
-            .ok()
-            .flatten()
-            .and_then(|text| text.parse().ok())
-            .unwrap_or(0)
-    }
-
     /// A key past its state's time limit parks with one line. Ok(true): it parked now.
     pub fn park_if_overdue(&mut self, key: &str) -> Result<bool, Failure> {
         let Some(kept) = door::read(self.conn, PR, key)? else {
             return Ok(false);
         };
-        let in_review = Pr::parse(&kept.state) == Some(Pr::InReview);
-        // a review coming is the wait of the pass, which has its own limits
-        if in_review && pass_active(self.conn, key)? {
+        let Some(def) = self.table()?.state(&kept.state).copied() else {
+            return Ok(false);
+        };
+        if kept.parked {
             return Ok(false);
         }
         let settings = Settings::of(self.state_dir);
-        let state = self.table()?.state(&kept.state).copied();
-        let state =
-            state.map(|def| FixOwner::of(self.conn, self.auto_fix).lived(PR, key, kept.since, def));
-        // a PR In review with no pass is the owner's while its session beats (the session watch writes the beat)
-        let since = if in_review {
-            kept.since.max(self.owner_beat(key))
-        } else {
-            kept.since
-        };
-        // a limit counts awake time: the Mac asleep or PR Watch paused is not waiting
-        let from = self.now - uncounted::awake(since, self.now);
-        match state {
-            Some(def) if !kept.parked && def.overdue(from, self.now, &settings) => {
-                let minutes = def.minutes(&settings).unwrap_or(0);
-                let line = format!("{} for over {minutes} minutes: parked", def.word);
+        let late = Late::of(self.conn, self.auto_fix);
+        match late.state(PR, key, kept.since, def, &settings, self.now)? {
+            Some(state) => {
+                let minutes = state.minutes(&settings).unwrap_or(0);
+                let line = format!("{} for over {minutes} minutes: parked", state.word);
                 door::park(self.conn, PR, key, &line)
             }
-            Some(_) | None => Ok(false),
+            None => Ok(false),
         }
     }
 

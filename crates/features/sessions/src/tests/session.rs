@@ -11,6 +11,25 @@ fn the_table_is_whole() {
 }
 
 #[test]
+fn idle_counts_awake_minutes() {
+    let settings = Settings::from(serde_json::json!({}));
+    let minutes = |count: i64| count * 60;
+    let wake = minutes(40);
+    prw_core::uncounted::paused(true, minutes(5));
+    prw_core::uncounted::paused(false, minutes(25));
+    assert!(
+        !Session::overdue("idle", 0, wake, &settings),
+        "40 minutes with 20 asleep are 20 awake"
+    );
+    assert!(Session::overdue("idle", 0, minutes(50) + 1, &settings));
+    assert_eq!(
+        Session::closes_at("idle", 0, wake, &settings),
+        Some(minutes(30) + minutes(20)),
+        "the close is 20 minutes later than the table's 30"
+    );
+}
+
+#[test]
 fn a_state_past_its_time_is_overdue_and_one_without_a_time_never_is() {
     let minutes = |count: i64| count * 60;
     let settings = Settings::from(serde_json::json!({}));

@@ -1,18 +1,97 @@
 use super::*;
 
+const LIMIT: i64 = 2 * 3600;
+
 #[test]
-fn a_stay_is_late_after_two_hours_once_and_not_when_old() {
-    assert!(!due(0, LATE_LIMIT - 1, None), "not yet");
-    assert!(due(0, LATE_LIMIT, None));
-    assert!(!due(0, LATE_LIMIT + 60, Some(0)), "this stay was reported");
+fn a_stay_is_late_after_its_limit_once_and_not_when_old() {
+    assert!(!due(0, LIMIT - 1, LIMIT, None), "not yet");
+    assert!(due(0, LIMIT, LIMIT, None));
     assert!(
-        due(100, LATE_LIMIT + 100, Some(0)),
+        !due(0, LIMIT + 60, LIMIT, Some(0)),
+        "this stay was reported"
+    );
+    assert!(
+        due(100, LIMIT + 100, LIMIT, Some(0)),
         "a later stay is a new one"
     );
     assert!(
-        !due(0, LATE_LIMIT + LATE_STALE + 1, None),
+        !due(0, LIMIT + LATE_STALE + 1, LIMIT, None),
         "an old stay is left alone"
     );
+}
+
+#[test]
+fn a_stay_left_over_a_weekend_asleep_is_still_reported() {
+    let weekend = 3 * clock::DAY;
+    prw_core::uncounted::paused(true, 0);
+    prw_core::uncounted::paused(false, weekend);
+    assert!(
+        due(0, weekend + LIMIT + 60, LIMIT, None),
+        "the sleep is not waiting"
+    );
+    assert!(
+        !due(0, weekend + LIMIT + LATE_STALE + 1, LIMIT, None),
+        "an old stay is old in awake time too"
+    );
+}
+
+/// The step table with Finishing at 30 minutes, a ticket in it since `BEGAN` and a build session on the ticket.
+/// What the check's `finish_late` says of it `minutes` later: the step's state.
+fn finishing_after(minutes: i64, name: &str) -> String {
+    use prw_core::door::Call;
+    use prw_core::state::table_of;
+    use prw_core::table::Limit;
+
+    const BEGAN: i64 = 1_000_000;
+    let path = std::env::temp_dir().join(format!("prw-finish-{}-{name}", std::process::id()));
+    let dir = StateDir::new(&path);
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut table = table_of::<Step>();
+    for state in &mut table.states {
+        if state.id == "finishing" {
+            state.limit = Some(Limit::send(30, "late"));
+        }
+    }
+    let mut reg = Registry::default();
+    reg.add(table);
+    let session = Record {
+        id: "API-1-build".into(),
+        kind: Kind::Build,
+        key: "API-1".into(),
+        host: "API-1-build".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &session, false).unwrap();
+    let steps = [
+        ("plan", "session:API-1-build"),
+        ("written", "session:API-1-build"),
+        ("build_it", "you"),
+        ("test", "session:API-1-build"),
+        ("pr_opened", "session:API-1-build"),
+        ("merged", "check"),
+    ];
+    for (event, by) in steps {
+        let call = Call {
+            tbl: TABLE,
+            key: "API-1",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        };
+        call.send(&mut conn, &reg, BEGAN).unwrap();
+    }
+    finish_late(&dir, &reg, &mut conn, BEGAN + minutes * 60);
+    let kept = door::read(&conn, TABLE, "API-1").unwrap().unwrap();
+    drop(std::fs::remove_dir_all(path));
+    kept.state
+}
+
+#[test]
+fn finishing_goes_over_at_the_tables_number() {
+    assert_eq!(finishing_after(29, "early"), "finishing");
+    assert_eq!(finishing_after(31, "late"), "over");
 }
 
 #[test]

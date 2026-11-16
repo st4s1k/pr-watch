@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, door, store};
-use prw_pr::autofix::FixOwner;
+use prw_core::{clock, door, store, uncounted};
+use prw_pr::late::Late;
 
 use crate::problem::{since_words, Problem};
 
@@ -83,44 +83,38 @@ impl Flow<'_> {
             .collect();
         let settings = Settings::of(state_dir);
         let manual = settings.setting("check_interval").as_u64() == Some(0);
+        let late = Late::of(&conn, settings.auto_fix());
         let mut found: Vec<Problem> = last
             .values()
             .filter_map(|one| {
                 let state = *registry.table(&one.tbl)?.state(&one.to)?;
-                // a PR In review whose pass is coming waits on the pass, which has its own limits
-                if one.tbl == "pr"
-                    && one.to == prw_pr::pr::Pr::InReview.id()
-                    && prw_pr::engine::pass_active(&conn, &one.key).unwrap_or(false)
-                {
-                    return None;
-                }
                 let at = clock::parse(&one.at)?;
-                let state =
-                    FixOwner::of(&conn, settings.auto_fix()).lived(&one.tbl, &one.key, at, state);
+                let state = late
+                    .state(&one.tbl, &one.key, at, state, &settings, now)
+                    .ok()??;
                 let limit = state.minutes(&settings)?;
-                let minutes = (now - at) / 60;
-                (minutes > i64::from(limit)).then(|| {
-                    let problem = Problem::new(
-                        &format!("late:{}:{}", one.tbl, one.key),
-                        format!("{} {} in {}", one.tbl, one.key, state.word),
-                    )
-                    .since(
-                        at,
-                        &format!(
-                            "{}, limit {limit} min, owner {}{}",
-                            spent(minutes),
-                            state.owner.word(),
-                            Self::parked_words(&conn, &one.tbl, &one.key)
-                        ),
-                    );
+                let problem = Problem::new(
+                    &format!("late:{}:{}", one.tbl, one.key),
+                    format!("{} {} in {}", one.tbl, one.key, state.word),
+                )
+                .since(
+                    at,
+                    &format!(
+                        "{}, limit {limit} min, owner {}{}",
+                        spent(uncounted::awake(at, now) / 60),
+                        state.owner.word(),
+                        Self::parked_words(&conn, &one.tbl, &one.key)
+                    ),
+                );
+                Some(
                     match manual
                         .then_some(MANUAL_FIX)
                         .or_else(|| state_fix(&one.tbl, &one.to))
                     {
                         Some(fix) => problem.with_fix(fix),
                         None => problem,
-                    }
-                })
+                    },
+                )
             })
             .collect();
         found.sort_by(|a, b| a.id.cmp(&b.id));

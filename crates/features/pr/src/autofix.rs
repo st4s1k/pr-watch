@@ -3,6 +3,7 @@
 //! session leaves the PR to it until it stays silent for 10 minutes).
 use prw_core::state::State;
 use prw_core::table::{Limit, Owner, StateDef};
+use prw_core::uncounted;
 use prw_core::wire::Failure;
 use prw_core::{keep, store::Connection};
 
@@ -60,7 +61,7 @@ impl<'a> FixOwner<'a> {
     }
 
     /// The state as this one PR lives it: in `tbl`'s Fixing, whoever `waits_on` owns it, and a reminder is all its
-    /// limit is; after the take the fix session's limit counts from the take, so the wait on the holder is added to it.
+    /// limit is; after the take the fix session's limit counts from the take, so the awake minutes of the wait on the holder are added to it.
     pub fn lived(&self, tbl: &str, key: &str, since: i64, def: StateDef) -> StateDef {
         if tbl != PR {
             return def;
@@ -74,7 +75,7 @@ impl<'a> FixOwner<'a> {
         }
         let waited = self
             .noted(TAKEN, key, since)
-            .map_or(0, |at| (at - since) / 60);
+            .map_or(0, |at| uncounted::awake(since, at) / 60);
         StateDef {
             limit: def
                 .limit

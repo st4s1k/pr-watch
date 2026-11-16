@@ -22,7 +22,7 @@ fn the_top_is_one_column_usage_first() {
     // the maintainer, 2026-11-08: "I hate the vertical split in two columns, both barely fit, move the usage on top"
     for window in [1700.0, 800.0] {
         let h = board(window);
-        let callout = h.get_by_label("Builds wait for room").rect();
+        let callout = common::band_rect(&h);
         let column = ["USAGE", "RUNNERS", "NOTIFICATIONS", "ERRORS", "SESSIONS"].map(|k| at(&h, k));
         assert!(h.query_by_label_contains("Waiting on the side").is_none(), "the group is gone");
         assert!(

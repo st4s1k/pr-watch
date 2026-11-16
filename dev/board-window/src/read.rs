@@ -1,6 +1,7 @@
 // What the cards say, picked from the read (reader/, made by the window itself; /progress prints it too, progress/): a lane
 // gathered from its parts, and the small getters every card uses.
 use crate::control::builder::LaneBuilder;
+use crate::gatewords::GateWords;
 use crate::reader::done::LaneDone;
 use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
@@ -253,24 +254,14 @@ pub fn unread(r: &Value) -> Vec<String> {
     list(&r["unread"]).iter().filter_map(|x| x.as_str().map(String::from)).collect()
 }
 
-/// The usage gate's pause of a lane's runner, when it has one
+/// The usage gate's pause of a lane's runner, when it has one; an empty one (asleep in the wait, the gate's file gone) is none
 fn gate(lane: &Lane) -> Option<GatePause> {
-    lane.runner.as_ref().ok()?.paused.clone()
+    lane.runner.as_ref().ok()?.paused.clone().filter(|p| *p != GatePause::default())
 }
 
-/// When a paused lane's builds go on ("07:26"), else when the gate looks again; "" while it is not paused
-pub fn goes_on(lane: &Lane) -> String {
-    gate(lane).map_or(String::new(), |p| if p.until.is_empty() { p.next_look } else { p.until })
-}
-
-/// What a lane the usage gate pauses waits for: "goes on 07:26", else "looks again 06:20" when the gate names no time
+/// What a lane the usage gate pauses says: "Waits for room · 07:26"; none while the gate does not hold it
 pub fn gate_wait(lane: &Lane) -> Option<String> {
-    let p = gate(lane)?;
-    match (p.until.as_str(), p.next_look.as_str()) {
-        ("", "") => None,
-        ("", look) => Some(format!("looks again {look}")),
-        (until, _) => Some(format!("goes on {until}")),
-    }
+    gate(lane).map(|p| GateWords::hold(&p).0)
 }
 
 /// When the builds go on, while a lane waits for the gate: the first lane's time ("" when none waits)

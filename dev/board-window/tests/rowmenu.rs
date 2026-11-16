@@ -75,7 +75,7 @@ fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
     // the features runner is paused too: its own mark stands on the first waiting row, yours on the third
     let marks: Vec<_> = h
         .query_all_by_label(STOPS)
-        .chain(h.query_all_by_label_contains("Builds go on about"))
+        .chain(h.query_all(By::new().label_contains("Waits for room").role(eframe::egui::accesskit::Role::Image)))
         .filter(|n| queue.contains(n.rect().center()))
         .collect();
     assert_eq!(marks.len(), 2, "one mark for the paused runner, one for yours");
@@ -166,7 +166,7 @@ fn the_pause_mark_shows_only_its_own_text() {
     let frame = common::card(&h, "FEATURES QUEUE").frame;
     let mark = h
         .query_all_by_label(STOPS)
-        .chain(h.query_all_by_label_contains("Builds go on about"))
+        .chain(h.query_all(By::new().label_contains("Waits for room").role(eframe::egui::accesskit::Role::Image)))
         .find(|n| frame.contains(n.rect().center()))
         .expect("a pause mark on the features queue")
         .rect()
@@ -196,7 +196,7 @@ fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
         let frame = common::card(&h, "FEATURES QUEUE").frame;
         let mark = h
             .query_all_by_label(STOPS)
-            .chain(h.query_all_by_label_contains("Builds go on about"))
+            .chain(h.query_all(By::new().label_contains("Waits for room").role(eframe::egui::accesskit::Role::Image)))
             .find(|n| frame.contains(n.rect().center()))
             .expect("a pause mark on the features queue")
             .rect()

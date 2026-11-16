@@ -1,5 +1,5 @@
 // A build that began before the usage gate shut goes on, and the gate holds the next start: the board shows the pause on the first
-// item that is not building: the amber pause mark ("Builds go on about 11:40") and the grey "waits for the usage gate" note.
+// item that is not building: the pause mark and the grey "Waits for room · 11:40" note.
 // (A VIP item no longer starts past a shut gate: 2026-11-16, the dev chat added it.)
 mod common;
 use common::saved;
@@ -36,6 +36,5 @@ fn while_a_build_goes_on_past_the_shut_gate_the_next_item_shows_the_pause() {
     let h = drawn_from(Board::new(r), WIDE);
     let shows = |words: &str| h.query_all_by_label_contains(words).count() > 0;
     assert_eq!(runner.state, State::Building, "the runner builds");
-    assert!(shows("Builds go on about 11:40"), "the next item carries the pause mark while the build goes on");
-    assert!(shows("waits for the usage gate, goes on 11:40"), "and no gate note");
+    assert!(shows("Waits for room · 11:40"), "the next item carries the pause mark and the grey words while the build goes on");
 }

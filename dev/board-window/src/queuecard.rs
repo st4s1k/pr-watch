@@ -9,7 +9,7 @@ use crate::lane::Lanes;
 use crate::lanecmd::LaneCmd;
 use crate::links::Links;
 use crate::parts::{fact, Fact};
-use crate::read::{gate_wait, goes_on, holds, Lane};
+use crate::read::{gate_wait, holds, Lane};
 use crate::reader::items::{Kind, Size};
 use crate::reader::queue::QueueRow;
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
@@ -60,8 +60,7 @@ impl QueueCard {
         if !l.queue.bad.is_empty() {
             facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
         }
-        let (on, yours) = (goes_on(l), LaneCmd::pause_at(l, &b.read, &next));
-        let wait = gate_wait(l).unwrap_or_default();
+        let (wait, yours) = (gate_wait(l), LaneCmd::pause_at(l, &b.read, &next));
         // the next release leaves out the first row that was not queued at the last one (the `freeze` list of the Bugs and Refactor queues)
         let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
         let left_out = holds(&b.read).left_out(l.key, &ids);
@@ -70,8 +69,8 @@ impl QueueCard {
             .iter()
             .enumerate()
             .map(|(i, x)| {
-                let builds = Some(i) == first && yours != Some(i) && !on.is_empty(); // the row that carries the Builds mark
-                let gate = if builds { format!("waits for the usage gate, {wait}") } else { String::new() };
+                let builds = Some(i) == first && yours != Some(i) && wait.is_some(); // the row that carries the Builds mark
+                let gate = if builds { wait.clone().unwrap_or_default() } else { String::new() };
                 let count = x.parts.as_ref().map_or(String::new(), |p| p.words().0); // "Part 3 of 6 next", "4 parts"
                 let note = [count, x.after_note(&next), gate].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
                 Row {
@@ -88,7 +87,7 @@ impl QueueCard {
                     md: x.md.clone(),
                     parts: x.parts.clone(),
                     link: Links::named("Its spec", Links::file(&x.spec)),
-                    goes_on: on.clone(),
+                    hold: wait.clone().unwrap_or_default(),
                     pause: if yours == Some(i) {
                         PauseMark::Yours
                     } else if builds {

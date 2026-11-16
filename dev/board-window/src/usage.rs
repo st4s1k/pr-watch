@@ -5,7 +5,6 @@
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
 use crate::cmds::usage::gate::GateRun;
-use crate::gate::resume_of;
 use crate::gatewords::GateWords;
 use crate::run::cmd;
 use crate::cards::split;
@@ -31,7 +30,7 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
         |ui, b| {
             let u = usage_of(&b.read);
             // three blocks, split by hairlines: the figures, the chart, the gate
-            figures(ui, &u, &next_build(&b.read));
+            figures(ui, &u);
             split(ui);
             let day = b.picks.get("chart").is_some_and(|p| p == "Day");
             if let Err(why) = &u.series {
@@ -75,17 +74,13 @@ pub fn tone(u: &Usage) -> Tone {
     }
 }
 
-/// The pills beside the week: how far ahead or behind, then "builds held" in amber while the gate holds the builds,
-/// its hover text saying when they go on (the maintainer, 2026-10-30)
-fn week_pills(u: &Usage, goes_on: &str) -> Vec<(String, Tone, String)> {
+/// The pills beside the week: how far ahead or behind, then the gate's words in grey ("Waits for room · 17:35") while it
+/// holds the builds; the words say the time, so no hover
+fn week_pills(u: &Usage) -> Vec<(String, Tone, String)> {
     let mut all = vec![(u.line().map_or(String::new(), |l| l.pace.clone()), tone(u), String::new())];
-    if u.held.is_some() {
-        let hover = if goes_on.is_empty() {
-            format!("Builds go on when the week is {:.0} points ahead of the calendar or less", resume_of(u))
-        } else {
-            format!("Builds go on about {goes_on}")
-        };
-        all.push(("builds held".into(), Tone::Warn, hover));
+    if let Some(p) = &u.held {
+        let (words, tone) = GateWords::hold(p);
+        all.push((words, tone, String::new()));
     }
     all
 }
@@ -113,7 +108,7 @@ pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
 /// value: in one row of cells packed to the left when each figure fits its cell with the name above, else in one column (the
 /// maintainer, 2026-11-09: three figures at 550 pt stood in a column with room for a row). With no usage line the reason is said in red and no
 /// figure is drawn: a number it cannot read is never 0
-pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
+pub fn figures(ui: &mut Ui, u: &Usage) {
     let Some(line) = u.line() else {
         if let Err(why) = &u.line {
             ui.label(RichText::new(why).color(RED));
@@ -129,7 +124,7 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
             "This week",
             format!("{:.1} %", line.week_used.unwrap_or(line.week)),
             Tone::Plain,
-            week_pills(u, goes_on),
+            week_pills(u),
             format!("Resets {reset}"),
         ),
         (

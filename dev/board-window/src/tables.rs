@@ -82,7 +82,7 @@ pub struct Row {
     pub lifter: Option<Lifter>, // VIP only because this marked item needs it
     pub pause: PauseMark,
     pub release: bool,  // the first row the next release leaves out: the teal tag mark before its title
-    pub goes_on: String, // with PauseMark::Builds: when the builds go on ("07:26"); the mark's hover says it
+    pub hold: String, // with PauseMark::Builds: the gate's words ("Waits for room · 07:26"); the mark's hover says it
     pub mark: Option<PartMark>,
     pub url: String,
     pub parts: Option<PartsRow>, // the list an open row draws over its text (partslist.rs)

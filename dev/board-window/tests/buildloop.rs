@@ -11,7 +11,7 @@ use prw_dev::loops::build::{BuildLoop, BuildWorld};
 use prw_dev::loops::passworld::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
 use prw_dev::loops::plan::Ask;
 use prw_dev::loops::pick::Pick;
-use prw_dev::session::ends::LimitWait;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 
 const NET_WAIT: u64 = 300;

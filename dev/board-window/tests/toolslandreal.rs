@@ -6,7 +6,7 @@
 // restart would ask this Mac's tmux), starts a session, or tells the dev chat. The steps on a made-up world: toolsland.rs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
-use prw_dev::session::ends::LimitWait;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::{End, Opts};
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::lane::Lane;

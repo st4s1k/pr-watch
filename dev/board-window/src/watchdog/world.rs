@@ -19,8 +19,9 @@ use crate::reader::log::PastLog;
 use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
 use crate::reader::Kept;
-use crate::session::world::{tell_dev, Flags};
-use crate::session::{cmd as session, End, Opts};
+use crate::session::flags::Flags;
+use crate::session::cmd::SessionCmd;
+use crate::session::{End, Opts};
 use crate::ship::prw::Prw;
 use crate::ship::world::Real as Ship;
 use crate::Error;
@@ -139,7 +140,7 @@ impl WatchWorld for Real {
     /// The doctor's lines are the watchdog's, no lane's; no runner's Pause holds it; a lock its push holds says "a doctor"
     fn session(&mut self, task: &str, label: &str) -> End {
         let flags = Flags { tag: Some("watchdog: ".to_string()), pauses: Some(String::new()), who: Some("a doctor".to_string()), ..Flags::default() };
-        session::start_as(&self.ship.q.tools, &self.ship.q.branch.repo, task, label, Opts::default(), flags)
+        SessionCmd::start_as(&self.ship.q.tools, &self.ship.q.branch.repo, task, label, Opts::default(), flags)
     }
 
     fn has(&mut self, name: &str) -> bool {
@@ -277,7 +278,7 @@ impl WatchWorld for Real {
     }
 
     fn tell(&mut self, text: &str) -> Option<String> {
-        tell_dev(&self.ship, text)
+        self.ship.tell_dev(text)
     }
 
     /// In this process; a tick that failed or panicked printed nothing

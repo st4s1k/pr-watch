@@ -14,8 +14,9 @@ use crate::cmds::{files, healthcheck, queueadd};
 use crate::control::holds::{Holds, ALL};
 use crate::loops::cmd::LoopCmd;
 use crate::reader::holds::pause_id;
-use crate::session::world::{tell_dev, Flags};
-use crate::session::{cmd as session, Opts};
+use crate::session::flags::Flags;
+use crate::session::cmd::SessionCmd;
+use crate::session::Opts;
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
 use jiff::Zoned;
@@ -220,14 +221,14 @@ impl ErrorsWorld for Real {
     }
 
     fn tell(&mut self, line: &str) {
-        if let Some(why) = tell_dev(&self.ship, line) {
+        if let Some(why) = self.ship.tell_dev(line) {
             self.log(&format!("dev chat not told: {why}"));
         }
     }
 
     fn session(&mut self, task: &str, label: &str) -> String {
         let (tools, repo) = (self.ship.q.tools.clone(), self.ship.q.branch.repo.clone());
-        session::start_as(&tools, &repo, task, label, Opts::default(), Self::flags()).result
+        SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), Self::flags()).result
     }
 
     fn say(&mut self, line: &str) {

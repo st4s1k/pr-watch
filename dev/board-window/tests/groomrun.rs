@@ -6,7 +6,7 @@
 // whose process died is taken over). Last, a runner's call (`groom <scope> <list> <title>...`) through the command itself.
 use prw_dev::cmds::groom;
 use prw_dev::cmds::groomrun::{acted, groom_on, groom_prompt, real, started_by, sweep_on, GroomWorld};
-use prw_dev::session::ends::LimitWait;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use regex::Regex;
 use std::fs;

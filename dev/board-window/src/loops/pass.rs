@@ -9,8 +9,9 @@ use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
 use crate::queue::vip::Vip;
 use crate::reader::doctors::LANES;
-use crate::session::waits;
-use crate::session::world::{Flags, Real as Waits};
+use crate::session::waits::Waits;
+use crate::session::flags::Flags;
+use crate::session::world::Real as SessionWorld;
 use crate::session::World as _;
 use crate::ship::lane::Lane;
 use jiff::Zoned;
@@ -22,20 +23,20 @@ use std::sync::LazyLock;
 /// A pass's real world: a session's world for the waits (its ship world has the lane), and queue.log's size before the gate's
 /// last ask (its note came after)
 pub struct Pass {
-    pub waits: Waits,
+    pub waits: SessionWorld,
     asked: u64,
 }
 
 impl Pass {
     /// The pass's world of this tools folder; LANE says the runner
     pub fn at(tools: &Path) -> Pass {
-        Pass { waits: Waits::at(tools, tools, Flags::default()), asked: 0 }
+        Pass { waits: SessionWorld::at(tools, tools, Flags::default()), asked: 0 }
     }
 
     /// Returns once a Claude session may start: true; false when the lane's stop came first
     pub fn ready(&mut self) -> bool {
         let lane = self.id();
-        waits::ready(&mut self.waits, &lane, "", false, &mut || false)
+        Waits::ready(&mut self.waits, &lane, "", false, &mut || false)
     }
 
     /// The room time in the gate's note that came after `asked` bytes of queue.log (`log`), as the board reads it; "" when it left

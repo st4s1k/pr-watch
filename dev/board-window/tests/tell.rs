@@ -1,7 +1,7 @@
 // One message to a Claude session (src/session/tell.rs) on a temp folder: the sessions' records in a made-up sessions folder, a
 // made-up claude first on PATH (what it was given, what it printed). Never the live sessions or the app. Ported from
 // runner/ts/tests/flowworld.test.mjs.
-use prw_dev::session::tell::tell;
+use prw_dev::session::tell::Tell;
 use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -39,7 +39,7 @@ impl Home {
 
     /// `text` to the session of that name, the run in the top folder; the clone is the folder `clone` there
     fn tell(&self, name: &str, text: &str) -> Option<String> {
-        tell(name, text, &self.top, &self.sessions, &self.top.join("clone"))
+        Tell::send(name, text, &self.top, &self.sessions, &self.top.join("clone"))
     }
 
     fn args(&self) -> String {
@@ -77,7 +77,7 @@ fn the_newest_live_session_by_that_name_or_none() {
     fs::write(h.sessions.join("5.json"), "not json").unwrap();
     assert_eq!(h.tell("dev-chat", "x"), None);
     assert!(h.args().contains("uds:/tmp/new.sock"), "{}", h.args());
-    assert_eq!(tell("dev-chat", "x", &h.top, &h.top.join("none"), &h.top.join("clone")), none); // no sessions folder
+    assert_eq!(Tell::send("dev-chat", "x", &h.top, &h.top.join("none"), &h.top.join("clone")), none); // no sessions folder
 }
 
 #[test]

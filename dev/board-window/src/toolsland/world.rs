@@ -16,7 +16,8 @@ use crate::control;
 use crate::queue::ran::Ran;
 use crate::queue::pairs::Pairs;
 use crate::queue::text::slug_of;
-use crate::session::{cmd::start, world::tell_dev, End, Opts};
+use crate::session::cmd::SessionCmd;
+use crate::session::{End, Opts};
 use crate::ship::covered::Covered;
 use crate::ship::rebase::Rebase;
 use crate::ship::clash::Clash;
@@ -55,7 +56,7 @@ impl Real {
     /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: Program::cargo_run, start }
+        Real { ship: Ship::at(tools, ""), cargo_lock: home.join(".cargo/prw-test.lock"), check: Program::cargo_run, start: SessionCmd::start }
     }
 
     pub(crate) fn tree(&self) -> PathBuf {
@@ -397,7 +398,7 @@ impl LandWorld for Real {
     }
 
     fn tell_dev(&mut self, line: &str) -> bool {
-        tell_dev(&self.ship, line).is_none()
+        self.ship.tell_dev(line).is_none()
     }
 
     fn restart(&mut self) -> String {

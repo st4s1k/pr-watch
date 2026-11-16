@@ -10,9 +10,10 @@
 use super::told::{failed, print, said, Told};
 use crate::program::Program;
 use crate::control::{RealTmux, Tmux};
-use crate::session::cmd::start;
-use crate::session::{settings_of, settingsline, Opts};
-use crate::session::agy::Pool;
+use crate::session::pool::Pool;
+use crate::session::settingsline::SettingsLine;
+use crate::session::cmd::SessionCmd;
+use crate::session::{Opts, Settings};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -108,10 +109,10 @@ fn request_file(tools: &Path, id: &str) -> PathBuf {
 fn run(tools: &Path, id: &str) -> Told {
     let Ok(text) = fs::read_to_string(request_file(tools, id)) else { return failed(1, format!("item: no request {id}")) };
     let Ok(r) = serde_json::from_str::<Request>(&text) else { return failed(1, format!("item: request {id} is not readable")) };
-    let said_by = settingsline::at(tools, &settings_call(&r.lane, &r.size), Pool::Claude);
+    let said_by = SettingsLine::at(tools, &settings_call(&r.lane, &r.size), Pool::Claude);
     let repo = tools.parent().map(Path::to_path_buf).unwrap_or_default();
-    let opts = Opts { size: r.size.clone(), settings: Some(settings_of(&said_by)), ..Opts::default() };
-    let end = start(tools, &repo, &task(&r, tools), "item", opts);
+    let opts = Opts { size: r.size.clone(), settings: Some(Settings::of(&said_by)), ..Opts::default() };
+    let end = SessionCmd::start(tools, &repo, &task(&r, tools), "item", opts);
     let line = if end.result.is_empty() { "FAILED no result line".to_string() } else { end.result };
     let _ = fs::write(tools.join("sessions").join(format!("item-{id}.answer")), format!("{line}\n"));
     said(String::new())

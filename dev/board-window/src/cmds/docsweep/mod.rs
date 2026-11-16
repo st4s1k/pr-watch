@@ -31,7 +31,7 @@ use super::queueadd;
 use super::told::{failed, print, said, Told};
 use crate::control::RealTmux;
 use crate::error::IoAt;
-use crate::pictures::pngdpi;
+use crate::pictures::pngdpi::PngDpi;
 use crate::queue::pairs::Pairs;
 use crate::queue::text::text_of;
 use crate::queue::Queue;
@@ -118,7 +118,7 @@ fn pictures_on(q: &Queue, page: &str) -> Vec<String> {
 /// "<width> × <height> px" of a picture on main, or "" when it is no PNG
 fn size_of(q: &Queue, picture: &str) -> String {
     let bytes = on_main(q, picture).unwrap_or_default();
-    pngdpi::size(&bytes, "", Some(1)).map_or(String::new(), |(w, h)| format!("{w} × {h} px"))
+    PngDpi::size(&bytes, "", Some(1)).map_or(String::new(), |(w, h)| format!("{w} × {h} px"))
 }
 
 /// An item that waits: its title, its whole text, and the files that hold it (none for a parked one: it never folds)

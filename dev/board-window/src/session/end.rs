@@ -1,0 +1,22 @@
+// How a session ended, as its caller reads it.
+use super::limitwait::LimitWait;
+use serde::Serialize;
+
+/// How a session ended, as its caller reads it (JSON, with node's names): its result line ("" when none), its answer file,
+/// whether the account's usage limit (Fable's alone: `fable_limit`), the network, its login or the API credit stopped it, how
+/// long to wait for that limit, the model it ran on (the lane's; for "default" the one Claude Code said it started on, ""
+/// when none), and whether its stop came while it waited to start again
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct End {
+    pub result: String,
+    pub answer: String,
+    pub limited: bool,
+    pub fable_limit: bool,
+    pub offline: bool,
+    pub login: bool,
+    pub credit: bool,
+    pub limit_wait: LimitWait,
+    pub model: String,
+    pub stopped: bool,
+}

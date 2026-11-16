@@ -509,13 +509,23 @@ const CHAT: Spec = Spec {
     retired: &[],
 };
 
-/// The judge PR Watch wakes for one stuck session: it reads that session's watch log and calls one move. The app
-/// makes the move, so the judge gets no change of anything else.
+/// The judge PR Watch wakes for one stuck session or key: it reads the watch log and calls one move. The app makes
+/// the move, so the judge gets no change of anything else.
 const WATCH: Spec = Spec {
     words: &[word(
         Word::Watch,
-        &["log", "note", "tell", "close", "resume"],
-        "read the stuck session's watch log, then ask for one move: `log <session>`, or `note|tell|close|resume <session> [\"<text>\"]`",
+        &[
+            "log",
+            "note",
+            "tell",
+            "close",
+            "resume",
+            "unblock",
+            "give-up-rebase",
+            "review",
+            "your-call",
+        ],
+        "read the stuck session's or key's watch log, then ask for one move: `log <session or key>`, `note|tell|close|resume <session> [\"<text>\"]`, or for a key `note|your-call <key> \"<why>\"`, `unblock|give-up-rebase|review <key>`",
     )],
     skills: &["prw-session-watch"],
     git_writes: &[],

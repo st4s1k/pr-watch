@@ -58,3 +58,99 @@ fn the_judge_is_told_the_sign_and_the_one_word_to_read() {
     assert!(said.contains("prw watch log fix-1"), "{said}");
     assert!(said.contains(Sign::Looping.says()), "{said}");
 }
+
+const KEY: &str = "orders#167";
+
+fn look<'a>(tbl: &'a str, key: &'a str) -> KeyLook<'a> {
+    KeyLook {
+        tbl,
+        key,
+        state: "Fixing",
+        found: "no fix session lives",
+    }
+}
+
+#[test]
+fn a_key_gets_its_own_3_looks_in_12_hours() {
+    let hour = 3600;
+    let (mut conn, dir) = world("key", &[]);
+    keep::note_put(
+        &mut conn,
+        LOOKS,
+        KEY,
+        &serde_json::json!([NOW - 11 * hour, NOW - 5 * hour, NOW - hour]).to_string(),
+    )
+    .unwrap();
+    let mut judge = Judge {
+        state_dir: &dir,
+        conn: &mut conn,
+    };
+    assert!(matches!(judge.wake_key(&look(PR, KEY), NOW), Ok(false)));
+    assert!(Judge::spent(judge.conn, KEY, NOW));
+    assert!(!Judge::spent(judge.conn, "fix-1", NOW));
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+#[test]
+fn the_judge_of_a_key_is_told_its_state_the_read_and_its_moves() {
+    let pr = Judge::prompt_key(&look(PR, KEY));
+    for part in [
+        KEY,
+        "Fixing",
+        "no fix session lives",
+        "prw watch log orders#167",
+        "note",
+        "unblock",
+        "give-up-rebase",
+        "review",
+        "your-call",
+    ] {
+        assert!(pr.contains(part), "{part}: {pr}");
+    }
+    assert_eq!(look(PR, KEY).moves().len(), 5);
+    let step = Judge::prompt_key(&look(STEP, "API-1"));
+    assert_eq!(look(STEP, "API-1").moves().len(), 2);
+    assert!(
+        step.contains("your-call") && !step.contains("unblock"),
+        "{step}"
+    );
+}
+
+#[test]
+fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
+    let (mut conn, dir) = world("keylog", &[]);
+    conn.execute(
+        "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('pr', ?1, 'fixing', 2, 1000, 'app', 'x')",
+        [KEY],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused) VALUES ('pr', ?1, 'fix', 'your_turn', 'fixing', 'app', 1000, 'two findings', 2, 0)",
+        [KEY],
+    )
+    .unwrap();
+    Reread::keep(&mut conn, PR, KEY, 1000, "no fix session lives").unwrap();
+    let text = Judge {
+        state_dir: &dir,
+        conn: &mut conn,
+    }
+    .log_text(KEY)
+    .unwrap();
+    for part in [
+        "orders#167 · fixing",
+        "Last moves:",
+        "your_turn -> fixing",
+        "two findings",
+        "The read found: no fix session lives",
+        "prw watch give-up-rebase orders#167",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    assert!(Judge {
+        state_dir: &dir,
+        conn: &mut conn
+    }
+    .log_text("nobody#1")
+    .is_err());
+    drop(std::fs::remove_dir_all(&*dir));
+}

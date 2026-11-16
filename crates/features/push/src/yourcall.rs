@@ -4,15 +4,18 @@
 //! report reads nothing. One line in the actions log says what the read found; the caller logs its own cause.
 use prw_core::log;
 use prw_core::prkey::PrKey;
-use prw_core::table::Who;
-use prw_core::wire::Failure;
+use prw_core::table::{TableDef, Who};
+use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Answer, Ctx};
+use prw_pr::event::PrEvent;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 
 use crate::world::WorldOf;
 
-/// A PR the app is about to put in Your call: its job, the outcome word of that job and why. The reason's first words
+/// A PR the app is about to put in Your call: its job, the outcome word of that job and why. With no job (the watch's
+/// move, a key no job holds) the PR goes through the door as the app's own move, refused when the table has no row
+/// for it. The reason's first words
 /// stay first, since the cards match its start.
 pub struct YourCall<'a> {
     pub key: &'a str,
@@ -35,6 +38,23 @@ impl YourCall<'_> {
         format!("{}; read before Your call: {words}", self.because)
     }
 
+    /// Whether the table lets the app move a PR from `from` to Your call.
+    fn has_a_row(table: &TableDef, from: &str) -> bool {
+        PrEvent::between(table, from, Pr::YourCall.id(), Who::App).is_some()
+    }
+
+    /// A move with no job goes through the door as the app's own, and the door parks a move the table has no row for.
+    /// So a state with no row to Your call for the app refuses it here, and the PR stays where it is.
+    fn refused_unless_a_row(&self, ctx: &Ctx, pr: &PullRequest) -> Result<(), Failure> {
+        if Self::has_a_row(ctx.table()?, pr.id()) {
+            return Ok(());
+        }
+        Err(usage(format!(
+            "{} has no way to Your call",
+            ctx.word(pr.id())
+        )))
+    }
+
     pub fn send(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
         let pr = PullRequest::load(ctx, self.key)?;
         let pr_key: PrKey = self.key.parse()?;
@@ -48,8 +68,14 @@ impl YourCall<'_> {
         let (answer, then) = match self.target(found.to) {
             Some(Pr::YourCall) => {
                 let because = format!("{}; the read found: {words}", self.because);
-                let answer =
-                    PullRequest::done_because(ctx, self.key, self.word, self.job, Some(&because))?;
+                let answer = if self.job.is_empty() {
+                    self.refused_unless_a_row(ctx, &pr)?;
+                    let mut moved = pr.enter(ctx, Pr::YourCall, Who::App, &because)?;
+                    PullRequest::take_waiting(ctx, self.key, &mut moved)?;
+                    moved
+                } else {
+                    PullRequest::done_because(ctx, self.key, self.word, self.job, Some(&because))?
+                };
                 (answer, "your call".to_string())
             }
             Some(other) => {

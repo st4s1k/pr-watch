@@ -32,3 +32,4 @@ mod unsaved;
 
 pub use act::register;
 pub use error::Error;
+pub use unsaved::Worktree;

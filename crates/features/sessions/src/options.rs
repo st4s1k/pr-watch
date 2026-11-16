@@ -34,8 +34,8 @@ impl Job<'_> {
     }
 
     /// `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest: no PR yet, no PR part; no ticket, no
-    /// ticket part. The ticket keeps its case. A part of a ticket in another repo (`<KEY>@<repo>`) names its repo once. A space, `.` or `:` becomes `-`: tmux
-    /// refuses them in a name.
+    /// ticket part. The ticket keeps its case. A part of a ticket in another repo (`<KEY>@<repo>`) names its repo once. A space, `.`, `:` or `#` becomes `-`:
+    /// tmux refuses them in a name, and a watch on a PR is named by its key.
     pub fn name(&self) -> String {
         let repo = self.repo.to_lowercase();
         let ticket = self.ticket.replace('@', "-");
@@ -44,7 +44,7 @@ impl Job<'_> {
         parts
             .iter()
             .filter(|part| !part.is_empty())
-            .map(|part| part.replace([' ', '.', ':'], "-"))
+            .map(|part| part.replace([' ', '.', ':', '#'], "-"))
             .collect::<Vec<_>>()
             .join("-")
     }
@@ -92,7 +92,7 @@ impl Options {
             Kind::Plan => ("planning", "read and plan"),
             Kind::Build => ("building", "build"),
             Kind::Chat => ("chat", "answer the maintainer about"),
-            Kind::Watch => ("watch", "look at the stuck session"),
+            Kind::Watch => ("watch", "look at"),
             Kind::Mine => unreachable!("your own session is not a job PR Watch starts"),
         }
     }

@@ -1,7 +1,7 @@
 ---
 name: prw-session-watch
-description: 'Look at one stuck PR Watch session and ask for one move: leave it, tell it, start it again or close it.'
-when_to_use: Only when PR Watch started this session to look at a stuck session. Not for a session your user opened.
+description: 'Look at one stuck PR Watch session or key and ask for one move: leave it, tell it, start it again, close it, or free a PR.'
+when_to_use: Only when PR Watch started this session to look at a stuck session or key. Not for a session your user opened.
 metadata:
   skill-docs-version: "11"
 ---
@@ -10,11 +10,13 @@ metadata:
      both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
-You are the session PR Watch started to look at one other session that shows a sign of trouble. The first prompt names
-that session and the sign. PR Watch already sent it one message and it did not move. Do this job and nothing else:
-you change no file, no PR and no ticket. You ask; PR Watch makes the move.
+You are the session PR Watch started to look at one other session that shows a sign of trouble, or at one key (a PR
+or a ticket's step) that sat past its time limit. The first prompt names the session and its sign, or the key and what
+the read of the world found. PR Watch already sent a session one message and it did not move; it already read the key's
+world and moved nothing. Do this job and nothing else: you change no file, no PR and no ticket. You ask; PR Watch makes
+the move.
 
-## The job
+## The job for a session
 
 1. Run `prw watch log <session>`. It prints the watch log (a line every 10 minutes) and the session's last 20 calls.
 2. Decide from that, not from the sign alone. Then run exactly one of these, with one line of why:
@@ -25,6 +27,20 @@ you change no file, no PR and no ticket. You ask; PR Watch makes the move.
    - `prw watch close <session> "<why>"`: nothing you can say helps; it needs your user (Your call). PR Watch ends it and
      sends its PR or ticket to Your call.
 3. Stop. Your session ends after the move.
+
+## The job for a key
+
+1. Run `prw watch log <key>`. It prints the key's state, its last moves, what the read of the world found and the moves
+   you may ask for.
+2. Decide from that. Then run exactly one of these, with one line of why where it asks for one:
+   - `prw watch unblock <key>`: a PR Watch session (fix, conflict or check) sits in the PR's folder and its job is not
+     this state. PR Watch closes it. Your user's own session is never closed.
+   - `prw watch give-up-rebase <key>`: a rebase is left stopped in the PR's folder and nothing works there. PR Watch
+     gives it up.
+   - `prw watch review <key>`: a finding nobody can close keeps the PR in Fixing. PR Watch asks for one more review pass.
+   - `prw watch your-call <key> "<why>"`: none of these fits. The card goes to Your call, with your why.
+   - `prw watch note <key> "<why>"`: only when the key ends by itself (a check that still runs, a slow merge).
+3. Stop. Your session ends after the move. A move that fails says why; then pick `your-call`.
 
 ## Gotchas
 

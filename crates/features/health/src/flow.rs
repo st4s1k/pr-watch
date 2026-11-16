@@ -7,6 +7,7 @@ use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use prw_core::{clock, door, store, uncounted};
 use prw_pr::late::Late;
+use prw_sessions::judge::Judge;
 
 use crate::problem::{since_words, Problem};
 
@@ -109,6 +110,19 @@ impl Flow<'_> {
         }
     }
 
+    /// `. The watch looked 3 times in 12 hours: an app bug, for the triage` for a key the watch looked at as often as
+    /// it may.
+    fn watched_words(conn: &store::Connection, key: &str, now: i64) -> String {
+        if Judge::spent(conn, key, now) {
+            format!(
+                ". The watch looked {}: an app bug, for the triage",
+                Judge::limit_words()
+            )
+        } else {
+            String::new()
+        }
+    }
+
     pub(crate) fn late(&self) -> Vec<Problem> {
         let (state_dir, registry) = (self.state_dir, self.registry);
         let Ok(conn) = store::open(&state_dir.db()) else {
@@ -140,10 +154,11 @@ impl Flow<'_> {
                 .since(
                     at,
                     &format!(
-                        "{}, limit {limit} min, owner {}{}",
+                        "{}, limit {limit} min, owner {}{}{}",
                         spent(uncounted::awake(at, now) / 60),
                         state.owner.word(),
-                        Self::parked_words(&conn, &one.tbl, &one.key)
+                        Self::parked_words(&conn, &one.tbl, &one.key),
+                        Self::watched_words(&conn, &one.key, now)
                     ),
                 );
                 Some(

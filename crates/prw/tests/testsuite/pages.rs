@@ -750,7 +750,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("tints", "dashboard/ui/criteria/criteria.css", 1),
     ("tints", "dashboard/ui/didpanel/didpanel.css", 3),
     ("tints", "dashboard/ui/draftfold/draftfold.css", 1),
-    ("tints", "dashboard/ui/findings/findings.css", 2),
+    ("tints", "dashboard/ui/findings/findings.css", 1),
     ("tints", "dashboard/ui/minerow/minerow.css", 2),
     ("tints", "dashboard/ui/minestrip/minestrip.css", 9),
     ("tints", "dashboard/ui/mytickets/mytickets.css", 1),

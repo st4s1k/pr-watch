@@ -182,7 +182,7 @@ fn a_lane_with_a_start_and_no_end_builds_and_a_pause_of_another_day_says_its_day
 // "the runners' own errors from the board's read" in errorwatch.test.mjs
 #[test]
 fn the_error_watch_finds_the_runners_own_errors_in_the_parked_case() {
-    let found = prw_dev::errors::runner::runner_errors(&json("parked"), &jiff::Zoned::now());
+    let found = prw_dev::errors::runner::RunnerErrors::of(&json("parked"), &jiff::Zoned::now());
     let said: Vec<serde_json::Value> = found.iter().map(|r| serde_json::json!([r["severity"], r["source"], r["message"]])).collect();
     assert_eq!(said, [
         serde_json::json!(["error", "Runner", "not queued: a title with no size tag"]),

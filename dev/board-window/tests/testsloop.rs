@@ -10,12 +10,14 @@ use jiff::Zoned;
 use prw_dev::cmds::sonarcheck::Issue;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::testsjob::bugs::BugWorld;
+use prw_dev::testsjob::item::Item;
+use prw_dev::testsjob::lock::Lock;
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
 use prw_dev::testsjob::state::Step;
 use prw_dev::testsjob::suite::Ran;
 use prw_dev::testsjob::vendor::{Osv, VendorWorld, Vendored};
 use prw_dev::ship::suite::Suite;
-use prw_dev::testsjob::{release_suite, tests_job, tests_look, Item, JobWorld, Lock, Look, TestsWorld, NEW_CODE};
+use prw_dev::testsjob::{JobWorld, Look, TestsJob, TestsWorld, NEW_CODE};
 use std::collections::VecDeque;
 
 const SHA: &str = "abc1234def5678";
@@ -80,7 +82,7 @@ fn made() -> Made {
 
 impl Made {
     fn look(&mut self) -> Look {
-        tests_look(self, &mut Hold::default())
+        TestsJob::look(self, &mut Hold::default())
     }
     fn did(&self, start: &str) -> Vec<&str> {
         self.calls.iter().filter(|call| call.starts_with(start)).map(String::as_str).collect()
@@ -227,7 +229,7 @@ fn the_tests_job_runs_no_suite_of_its_own() {
 fn a_suite_with_only_page_tests_red_names_them_as_page_tests() {
     let mut w = made();
     w.runs = VecDeque::from([done(100, PAGE_FAILS), done(100, PAGE_FAILS)]);
-    assert!(matches!(release_suite(&mut w, SHA), Suite::Red { .. }));
+    assert!(matches!(TestsJob::release_suite(&mut w, SHA), Suite::Red { .. }));
     let page = "prw::testsuite::chrome::gallery::the_gallery_renders_clean_in_every_theme";
     assert_eq!(w.did("state"), ["state running main abc1234 nightly".to_string(), format!("state pages main abc1234 {page}")]);
 }
@@ -237,14 +239,14 @@ fn a_suite_with_only_page_tests_red_names_them_as_page_tests() {
 fn the_release_suite_writes_its_run_for_the_card() {
     let mut w = made();
     w.runs = VecDeque::from([done(100, FAILS), done(100, FAILS)]);
-    let ended = release_suite(&mut w, SHA);
+    let ended = TestsJob::release_suite(&mut w, SHA);
     assert!(matches!(ended, Suite::Red { .. }));
     assert_eq!(w.said[0], "tests main abc1234: the full suite, for the release");
     assert_eq!(w.said.last().unwrap(), "tests main abc1234: failed");
     assert_eq!(w.did("state"), ["state running main abc1234 nightly", "state failed main abc1234"]);
 
     let mut w = made();
-    assert_eq!(release_suite(&mut w, SHA), Suite::Green);
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Green);
     assert_eq!(w.said[0], "tests main abc1234: the full suite, for the release");
     assert_eq!(w.said.last().unwrap(), "tests main abc1234: passed");
     assert_eq!(w.did("state"), ["state running main abc1234 nightly", "state passed main abc1234"]);
@@ -256,20 +258,20 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
     let mut w = made();
     w.runs = VecDeque::from([done(100, FAILS)]);
     w.sleeps = VecDeque::from([10.0, 100.0]); // 90 s of sleep during the run
-    assert!(matches!(release_suite(&mut w, SHA), Suite::Stopped(_)));
+    assert!(matches!(TestsJob::release_suite(&mut w, SHA), Suite::Stopped(_)));
     assert_eq!(w.said.last().unwrap(), "  suite abc1234: the Mac slept during the run: it does not count, run again");
     assert_eq!((w.did("add").len(), w.calls.last().unwrap().as_str()), (0, "state idle"));
 
     let mut w = made();
     w.runs = VecDeque::from([Ran::Yielded(vec![wait()])]);
-    assert_eq!(release_suite(&mut w, SHA), Suite::Stopped("API-1 waits for the Mac".to_string()));
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Stopped("API-1 waits for the Mac".to_string()));
     assert_eq!(w.said.last().unwrap(), "tests main abc1234: yielded: API-1 waits for the Mac");
     assert_eq!(w.calls.last().unwrap(), "state idle");
 
     let mut w = made(); // the rerun slept through: no bugs from it either
     w.runs = VecDeque::from([done(100, FAILS), done(100, FAILS)]);
     w.sleeps = VecDeque::from([0.0, 0.0, 61.0]);
-    assert!(matches!(release_suite(&mut w, SHA), Suite::Stopped(_)));
+    assert!(matches!(TestsJob::release_suite(&mut w, SHA), Suite::Stopped(_)));
     assert_eq!(w.said.last().unwrap(), "  suite abc1234: the Mac slept during the rerun: it does not count, run again");
 }
 
@@ -278,7 +280,7 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
 fn no_checkout_says_so_and_stops_the_release_suite() {
     let mut w = made();
     w.checkouts = VecDeque::from(["fatal: bad object".to_string()]);
-    assert_eq!(release_suite(&mut w, SHA), Suite::Stopped("no checkout: fatal: bad object".to_string()));
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Stopped("no checkout: fatal: bad object".to_string()));
     assert_eq!(w.said, ["tests main abc1234: no checkout: fatal: bad object"]);
     assert_eq!((w.did("run").len(), w.calls.last().unwrap().as_str()), (0, "state idle"));
 
@@ -286,14 +288,14 @@ fn no_checkout_says_so_and_stops_the_release_suite() {
     let mut w = made();
     w.checkouts = VecDeque::from([locked.to_string()]);
     w.lock = Some(Lock { minutes: 12, held: false });
-    assert_eq!(release_suite(&mut w, SHA), Suite::Green);
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Green);
     assert_eq!(w.said[0], "tests main abc1234: removed an index.lock of 12 min in ../pr-watch-work/test that no git held");
     assert_eq!((w.did("unlock").len(), w.did("checkout").len()), (1, 2));
     for lock in [Lock { minutes: 12, held: true }, Lock { minutes: 9, held: false }] {
         let mut w = made(); // a git still at work, or a lock too young: it stays
         w.checkouts = VecDeque::from([locked.to_string()]);
         w.lock = Some(lock);
-        assert!(matches!(release_suite(&mut w, SHA), Suite::Stopped(_)));
+        assert!(matches!(TestsJob::release_suite(&mut w, SHA), Suite::Stopped(_)));
         assert_eq!(w.did("unlock").len(), 0);
     }
 }
@@ -332,7 +334,7 @@ fn stop_pause_and_a_waiting_ticket_start_no_look() {
 fn a_rerun_that_passes_queues_flakes() {
     let mut w = made();
     w.runs = VecDeque::from([done(100, FAILS), done(0, "     Summary [ 1.0s] 1 test run: 1 passed")]);
-    assert_eq!(release_suite(&mut w, SHA), Suite::Green);
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Green);
     assert_eq!(w.did("flaky"), ["flaky 2026-10-07 14:41 abc1234 prw::testsuite::status::the_x"]);
     assert_eq!(w.did("add"), ["add flaky-prw-testsuite-status-the-x tests"]);
     assert!(w.said.contains(&"  rerun passed: flakes under load".to_string()) && w.said.contains(&"tests main abc1234: passed".to_string()));
@@ -340,7 +342,7 @@ fn a_rerun_that_passes_queues_flakes() {
 
     let mut w = made(); // a build error names no test: its first error line is the failure
     w.runs = VecDeque::from([done(101, "   Compiling prw\nerror[E0425]: cannot find value `x`\nwarning: later")]);
-    assert_eq!(release_suite(&mut w, SHA), Suite::Red { log: LOG.to_string(), failed: vec!["FAIL cargo: error[E0425]: cannot find value `x`".to_string()] });
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Red { log: LOG.to_string(), failed: vec!["FAIL cargo: error[E0425]: cannot find value `x`".to_string()] });
     assert_eq!(w.said[1], "  suite abc1234: error[E0425]: cannot find value `x` (see /t/sessions/suite-abc1234.log)");
     assert_eq!(w.did("run").len(), 1);
 }
@@ -350,7 +352,7 @@ fn a_rerun_that_passes_queues_flakes() {
 fn new_code_starts_the_job_again_between_two_looks() {
     let mut w = made();
     w.codes = VecDeque::from(["one".to_string(), "two".to_string()]);
-    tests_job(&mut w);
+    TestsJob::run(&mut w);
     assert_eq!(w.said.last().unwrap(), NEW_CODE);
     assert_eq!(w.calls.last().unwrap(), "again");
     assert_eq!((w.did("nap").len(), w.scanned.as_str()), (0, "v1.2.3")); // the look under way finished first
@@ -358,13 +360,13 @@ fn new_code_starts_the_job_again_between_two_looks() {
     let mut w = made(); // the same code: a nap of 2 min between two looks, until Stop
     w.scanned = "v1.2.3".into();
     w.stop_at = 2;
-    tests_job(&mut w);
+    TestsJob::run(&mut w);
     assert_eq!(w.calls, ["nap 120", "nap 120", "state off"]);
     assert_eq!(w.said, ["tests: stopped by you"]);
 
     let mut w = made(); // while a ticket session waits: a look every 10 s
     w.waits = vec![wait()];
     w.stop_at = 1;
-    tests_job(&mut w);
+    TestsJob::run(&mut w);
     assert_eq!(w.calls, ["nap 10", "state off"]);
 }

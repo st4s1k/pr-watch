@@ -322,17 +322,17 @@ fn a_release_cuts_suite_reads_as_a_run_of_its_main_commit() {
 /// 2026-11-14: only a page test failed on main 16df480 (parked, the release went), yet the file said failed with no test: "0 tests"
 #[test]
 fn a_run_where_only_page_tests_failed_names_them_and_says_so() {
-    use prw_dev::testsjob::state::{next, Step};
+    use prw_dev::testsjob::state::{JobFile, Step};
     let now = jiff::civil::date(2026, 10, 7).at(10, 45, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap();
     let page = "prw::testsuite::chrome::gallery::the_gallery_renders_clean_in_every_theme";
-    let running = next(&json!(null), Step::Running, "main 16df480", "nightly", &now);
+    let running = JobFile::next(&json!(null), Step::Running, "main 16df480", "nightly", &now);
     assert_eq!(running["pages"], json!(null));
-    let file = next(&running, Step::Pages, "main 16df480", page, &now);
+    let file = JobFile::next(&running, Step::Pages, "main 16df480", page, &now);
     assert_eq!((&file["state"], &file["failed"], &file["pages"]), (&json!("failed"), &json!([page]), &json!(true)));
     let got = job_at(&Tools::new("pagesonly"), file.clone(), "");
     assert_eq!((got.result, got.pages, got.failed), (Some(Outcome::Failed), true, vec![test(page, "", Queued::No)]));
-    let again = next(&file, Step::Running, "main 2222222", "nightly", &now);
+    let again = JobFile::next(&file, Step::Running, "main 2222222", "nightly", &now);
     assert_eq!(again["pages"], json!(null), "a new run starts clean");
-    let real = next(&running, Step::Failed, "main 16df480", "prw::testsuite::status::the_x", &now);
+    let real = JobFile::next(&running, Step::Failed, "main 16df480", "prw::testsuite::status::the_x", &now);
     assert!(!job_at(&Tools::new("realfail"), real, "").pages);
 }

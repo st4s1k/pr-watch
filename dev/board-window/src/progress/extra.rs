@@ -5,38 +5,11 @@
 use crate::reader::lanes::{self, stamp_at, NotApplied};
 use crate::reader::releases::{self, Release};
 use crate::reader::tools::{self, Record};
-use crate::reader::{holds::iso, ship::ShipTimes, stuck, Kept, Moment};
+use super::look::Look;
+use crate::reader::{ship::ShipTimes, stuck, Kept, Moment};
 use crate::{read, Error};
-use jiff::{SignedDuration, Timestamp, Zoned};
 use serde_json::Value;
 use std::path::Path;
-
-/// When "since the last look" begins, and from when Released is told
-pub struct Look {
-    /// --all (12 h ago), --since, the look kept in state/.progress-seen, else 2 h ago
-    pub start: Timestamp,
-    /// Released is today's, from midnight: /progress with no --since and no --all (the window's read counts since the look)
-    pub today: bool,
-    pub from: Timestamp,
-}
-
-/// The look for these flags at `now`; `seen`: the text of state/.progress-seen
-pub fn look(seen: Option<&str>, all: bool, since: Option<&str>, json: bool, now: &Zoned) -> Look {
-    let ago = |hours: i64| now.timestamp() - SignedDuration::from_hours(hours);
-    let start = if all {
-        ago(12)
-    } else {
-        since.and_then(iso).or_else(|| seen.and_then(iso)).unwrap_or_else(|| ago(2))
-    };
-    let today = !(json || since.is_some() || all);
-    let from = if today { now.start_of_day().map_or(start, |d| d.timestamp()) } else { start };
-    Look { start, today, from }
-}
-
-/// What /progress says of where Released is told from: "today", "since 08:00", "since yesterday 22:00"
-pub fn from_words(look: &Look, now: &Zoned) -> String {
-    if look.today { "today".into() } else { format!("since {}", crate::reader::when::When::said(look.from, now)) }
-}
 
 pub struct Extra {
     pub released: Vec<Release>,
@@ -61,35 +34,35 @@ impl Extra {
     pub fn waiting_for(&self, key: &str) -> Option<&str> {
         self.waiting.iter().find(|(k, _)| *k == key)?.1.as_deref()
     }
-}
 
-/// The extra: `read` is the overlay's read (what each runner builds), `log` queue.log's lines
-pub fn read(kept: &mut Kept, tools: &Path, at: &Moment, log: &[String], look: &Look, r: &Value) -> Extra {
-    let apart = lanes::split(log);
-    let lines = |key: &str| apart.iter().find(|(k, _)| *k == key).map_or(&[][..], |(_, l)| l.as_slice());
-    let own = lines("queue");
-    let (released, bad) = releases::since(tools, log, look.from, look.today, &at.zoned);
-    let after = |l: &String| stamp_at(l).is_some_and(|t| t > look.start);
-    let settled = own.iter().filter(|l| after(l) && (l.contains("  parked \"") || l.contains("  flaky: "))).map(|l| l.get(16..).unwrap_or("").trim().to_string()).collect();
-    let watchdog_since = log
-        .iter()
-        .filter(|l| l.contains(" watchdog: ") && after(l))
-        .map(|l| {
-            let text = l.get(11..).unwrap_or("");
-            format!("{} ({})", text.split_once("watchdog: ").map_or("", |(_, rest)| rest), l.get(11..16).unwrap_or(""))
-        })
-        .collect();
-    let building = |key: &str| read::runner(r, key).ok().is_some_and(|x| x.building.is_some());
-    let waiting = ["queue", "bugs", "testfix", "refactor"].into_iter().map(|key| (key, ShipTimes(lines(key)).built_waiting(building(key), ""))).collect();
-    Extra {
-        released,
-        settled,
-        failing: stuck::failing(own),
-        not_applied: lanes::not_applied(log, at.zoned.timestamp()),
-        last: own.last().map_or(String::new(), |l| l.get(11..).unwrap_or("").to_string()),
-        waiting,
-        watchdog_since,
-        tools_record: tools::record(kept, &tools.join("state")),
-        bad,
+    /// The extra: `read` is the overlay's read (what each runner builds), `log` queue.log's lines
+    pub fn read(kept: &mut Kept, tools: &Path, at: &Moment, log: &[String], look: &Look, r: &Value) -> Extra {
+        let apart = lanes::split(log);
+        let lines = |key: &str| apart.iter().find(|(k, _)| *k == key).map_or(&[][..], |(_, l)| l.as_slice());
+        let own = lines("queue");
+        let (released, bad) = releases::since(tools, log, look.from, look.today, &at.zoned);
+        let after = |l: &String| stamp_at(l).is_some_and(|t| t > look.start);
+        let settled = own.iter().filter(|l| after(l) && (l.contains("  parked \"") || l.contains("  flaky: "))).map(|l| l.get(16..).unwrap_or("").trim().to_string()).collect();
+        let watchdog_since = log
+            .iter()
+            .filter(|l| l.contains(" watchdog: ") && after(l))
+            .map(|l| {
+                let text = l.get(11..).unwrap_or("");
+                format!("{} ({})", text.split_once("watchdog: ").map_or("", |(_, rest)| rest), l.get(11..16).unwrap_or(""))
+            })
+            .collect();
+        let building = |key: &str| read::runner(r, key).ok().is_some_and(|x| x.building.is_some());
+        let waiting = ["queue", "bugs", "testfix", "refactor"].into_iter().map(|key| (key, ShipTimes(lines(key)).built_waiting(building(key), ""))).collect();
+        Extra {
+            released,
+            settled,
+            failing: stuck::failing(own),
+            not_applied: lanes::not_applied(log, at.zoned.timestamp()),
+            last: own.last().map_or(String::new(), |l| l.get(11..).unwrap_or("").to_string()),
+            waiting,
+            watchdog_since,
+            tools_record: tools::record(kept, &tools.join("state")),
+            bad,
+        }
     }
 }

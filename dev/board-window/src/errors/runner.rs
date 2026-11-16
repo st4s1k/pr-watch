@@ -1,7 +1,7 @@
 // The runners' own red errors as error records, for the errors loop to triage like PR Watch's (the maintainer, 2026-10-26:
 // "Errors, sorted, and I'm told"): a stop of either runner, an item not queued, a Stuck row. Each is a record of the
 // tools lane, whose id holds the error's own key: the same error is one record, however often it is read. Pure: the board's
-// data comes in (progress/json.rs). Twin of runner/ts/runnererrors.ts, which is gone.
+// data comes in (`Progress::json`, progress/mod.rs). Twin of runner/ts/runnererrors.ts, which is gone.
 use super::store::Store;
 use jiff::{ToSpan, Zoned};
 use regex::Regex;

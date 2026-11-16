@@ -269,7 +269,7 @@ pub fn main(args: &[String]) -> i32 {
         "systems-day" => return systemsday::main(&tools), // always 0: queue.log says what it found
         "refactor-find" => return refactorfind::main(&tools), // always 0 too
         "tests" => return crate::testsjob::TestsJob::main(&tools), // 0 at Stop: it runs until then
-        "watch" => return crate::watchdog::cmd::main(&tools), // 0 at Stop too, or when its pane starts it again on new code
+        "watch" => return crate::watchdog::watch::Watch::main(&tools), // 0 at Stop too, or when its pane starts it again on new code
         "errors" => return crate::errors::ErrorsLoop::main(&tools), // 0 at Stop too
         "errorwatch" => return crate::errors::watch::ErrorWatch::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
         "setup" => return Setup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
@@ -278,7 +278,7 @@ pub fn main(args: &[String]) -> i32 {
         "session-size-reminder" => return SizeReminder::main(&tools), // a hook: it never blocks, exit 0
         "buildcost" => return BuildCost::main(&tools, &args[1..]),
         "limit-alert" => return LimitAlert::main(&tools),
-        "progress" => return crate::progress::main(&[&[tools.display().to_string()], &args[1..]].concat()), // the tools folder first, then its words
+        "progress" => return crate::progress::Progress::main(&[&[tools.display().to_string()], &args[1..]].concat()), // the tools folder first, then its words
         "health-check" => return healthcheck::main(&tools, &args[1..]), // exit 1 is red
         "health-loop" => return control::healthloop::main(&tools), // it never ends
         "origin-lock" => return control::originlock::main(&tools, &args[1..]), // 2 a wrong call

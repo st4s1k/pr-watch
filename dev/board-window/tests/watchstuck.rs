@@ -10,8 +10,10 @@ mod watchkit;
 use jiff::Timestamp;
 use prw_dev::reader::hang::Note;
 use prw_dev::reader::procs::Proc;
-use prw_dev::watchdog::lanes::{lane, lane_lines, lines_of};
-use prw_dev::watchdog::look::{ended, life_files, look_of, release_in, stop_in, stuck_in, Look, Seen, Stuck};
+use prw_dev::watchdog::lane::Lane;
+use prw_dev::watchdog::look::Look;
+use prw_dev::watchdog::seen::Seen;
+use prw_dev::watchdog::stuck::Stuck;
 use std::collections::{HashMap, HashSet};
 use watchkit::{ago, at, proc, NOW};
 
@@ -24,13 +26,13 @@ struct Case {
 }
 
 fn case(log: &[String], procs: Vec<Proc>) -> Case {
-    Case { own: lane_lines(log), log: log.to_vec(), procs, asleep: vec![] }
+    Case { own: Lane::lines_by_key(log), log: log.to_vec(), procs, asleep: vec![] }
 }
 
 /// What the watchdog sees of `key`'s lane in that case: not held, no lock, no step
 fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
     Look {
-        lines: lines_of(&c.own, key),
+        lines: Lane::lines_of(&c.own, key),
         log: &c.log,
         now: at(NOW),
         table: &c.procs,
@@ -57,7 +59,7 @@ fn steps(label: &str, minutes: i64) -> HashMap<String, Option<Timestamp>> {
 }
 
 fn stage(lane_key: &str, k: &Look) -> Option<&'static str> {
-    stuck_in(&lane(lane_key).unwrap(), k).map(|s| s.stage)
+    k.stuck_in(&Lane::of(lane_key).unwrap()).map(|s| s.stage)
 }
 
 fn ships() -> Vec<String> {
@@ -84,24 +86,24 @@ fn ship(minutes: u64) -> Vec<Proc> {
 #[test]
 fn the_newest_stop_is_trouble_unless_it_is_the_maintainers_or_the_end_and_sub_lines_are_no_stop() {
     let lines = vec![ago(5, "stopping: x"), ago(4, "  a sub-line, stopping"), ago(3, "start: y")];
-    assert_eq!(stop_in(&lines, 0), Some((0, lines[0].clone())));
-    assert_eq!(stop_in(&lines, 1), None, "handled already");
-    assert_eq!(stop_in(&with(lines.clone(), &[ago(1, "stopped (STOP file)")]), 0), None);
-    assert_eq!(stop_in(&with(lines, &[ago(1, "the queue is empty: nothing to build")]), 0), None);
+    assert_eq!(Look::stop_in(&lines, 0), Some((0, lines[0].clone())));
+    assert_eq!(Look::stop_in(&lines, 1), None, "handled already");
+    assert_eq!(Look::stop_in(&with(lines.clone(), &[ago(1, "stopped (STOP file)")]), 0), None);
+    assert_eq!(Look::stop_in(&with(lines, &[ago(1, "the queue is empty: nothing to build")]), 0), None);
 }
 
 #[test]
 fn the_first_release_that_failed_from_the_line_given_on() {
     let lines = vec![ago(5, "  release v1.2.3 failed (see a)"), ago(4, "  released v1.2.4"), ago(3, "  release v1.2.5 failed (see b)")];
-    assert_eq!(release_in(&lines, 0), Some((0, lines[0].clone(), "v1.2.3".to_string())));
-    assert_eq!(release_in(&lines, 1).map(|found| found.2), Some("v1.2.5".to_string()));
-    assert_eq!(release_in(&lines, 3), None);
+    assert_eq!(Look::release_in(&lines, 0), Some((0, lines[0].clone(), "v1.2.3".to_string())));
+    assert_eq!(Look::release_in(&lines, 1).map(|found| found.2), Some("v1.2.5".to_string()));
+    assert_eq!(Look::release_in(&lines, 3), None);
 }
 
 #[test]
 fn a_ship_whose_check_runs_4_h_with_no_line_is_stuck_and_one_at_5_min_or_with_a_line_a_minute_ago_is_not() {
     let hung = case(&ships(), ship(240));
-    let found = stuck_in(&lane("runner").unwrap(), &look(&hung, "runner"));
+    let found = look(&hung, "runner").stuck_in(&Lane::of("runner").unwrap());
     assert_eq!(found, Some(Stuck { stage: "Check", since: mins_ago(240), usual: 0.0, sha: "3cf1224abc".into(), id: "102 3cf1224abc".into(), step: None }));
     assert_eq!(stage("runner", &look(&case(&ships(), ship(5)), "runner")), None);
     assert_eq!(stage("runner", &look(&case(&with(ships(), &[ago(1, "start: Next.")]), ship(240)), "runner")), None);
@@ -121,7 +123,7 @@ fn a_release_within_its_usual_time_is_not_stuck_one_far_past_it_is_and_a_push_wa
 #[test]
 fn a_fix_session_after_a_failed_check_is_stuck_past_its_usual_time_not_while_the_sessions_are_held() {
     let fixing = case(&with(ships(), &[ago(120, "  3cf1224 does not parse: a.py")]), ship(121));
-    assert_eq!(stuck_in(&lane("runner").unwrap(), &look(&fixing, "runner")).map(|s| s.usual), Some(20.0));
+    assert_eq!(look(&fixing, "runner").stuck_in(&Lane::of("runner").unwrap()).map(|s| s.usual), Some(20.0));
     assert_eq!(stage("runner", &Look { held: true, ..look(&fixing, "runner") }), None);
 }
 
@@ -129,14 +131,14 @@ fn a_fix_session_after_a_failed_check_is_stuck_past_its_usual_time_not_while_the
 fn the_next_fix_session_after_one_that_did_not_finish_is_a_session_too_its_steps_its_signs_of_life() {
     let again = with(ships(), &[ago(120, "  3cf1224 does not parse: a.py"), ago(60, "  fix session: no result line (see /x/a)"), ago(60, "  the fix session did not finish: one more, on Opus, high")]);
     let fixing = case(&again, ship(121));
-    assert_eq!(stuck_in(&lane("runner").unwrap(), &look(&fixing, "runner")).map(|s| s.usual), Some(20.0), "a fix session's time, not a check's");
+    assert_eq!(look(&fixing, "runner").stuck_in(&Lane::of("runner").unwrap()).map(|s| s.usual), Some(20.0), "a fix session's time, not a check's");
     assert_eq!(stage("runner", &Look { steps: steps("fix", 1), ..look(&fixing, "runner") }), None);
     assert_eq!(stage("runner", &Look { held: true, ..look(&fixing, "runner") }), None);
 }
 
 #[test]
 fn a_ship_stuck_is_known_by_its_process_though_ps_says_a_second_more_at_each_look_and_the_next_ship_is_another() {
-    let id = |procs: Vec<Proc>| stuck_in(&lane("runner").unwrap(), &look(&case(&ships(), procs), "runner")).map(|s| s.id);
+    let id = |procs: Vec<Proc>| look(&case(&ships(), procs), "runner").stuck_in(&Lane::of("runner").unwrap()).map(|s| s.id);
     let mut second = ship(240);
     second[1].secs += 1;
     let mut next = ship(240);
@@ -147,7 +149,7 @@ fn a_ship_stuck_is_known_by_its_process_though_ps_says_a_second_more_at_each_loo
 #[test]
 fn a_later_stage_keeps_its_lines_time_in_its_name_though_the_ship_began_in_that_same_minute() {
     let cargo = with(ships(), &[ago(240, "  3cf1224 runs cargo")]); // said in the minute the ship began
-    let id = |procs: Vec<Proc>| stuck_in(&lane("runner").unwrap(), &look(&case(&cargo, procs), "runner")).map(|s| s.id).unwrap();
+    let id = |procs: Vec<Proc>| look(&case(&cargo, procs), "runner").stuck_in(&Lane::of("runner").unwrap()).map(|s| s.id).unwrap();
     let mut second = ship(240);
     second[1].secs += 1; // ps says a second more at the next look
     let named = format!("102 3cf1224abc {}", mins_ago(240).as_millisecond());
@@ -156,10 +158,10 @@ fn a_later_stage_keeps_its_lines_time_in_its_name_though_the_ship_began_in_that_
 
 #[test]
 fn a_runner_said_why_it_ended_when_its_newest_line_of_its_own_is_a_stop_and_the_steps_under_it_do_not_count() {
-    assert!(ended(&[ago(5, "start: x"), ago(4, "stopped (STOP file)"), ago(2, "  pushed abc1234 to main")]));
-    assert!(!ended(&[ago(5, "stopping: old"), ago(4, "start: x"), ago(2, "  build session: READY abc1234 x")]));
-    assert!(!ended(&[ago(5, "stopping: old"), ago(4, "no bugs queued; looking again in 5 min")]), "started since");
-    assert!(!ended(&[ago(4, "the tools' queue is empty: waiting for an item")]), "idle, not ended");
+    assert!(Look::ended(&[ago(5, "start: x"), ago(4, "stopped (STOP file)"), ago(2, "  pushed abc1234 to main")]));
+    assert!(!Look::ended(&[ago(5, "stopping: old"), ago(4, "start: x"), ago(2, "  build session: READY abc1234 x")]));
+    assert!(!Look::ended(&[ago(5, "stopping: old"), ago(4, "no bugs queued; looking again in 5 min")]), "started since");
+    assert!(!Look::ended(&[ago(4, "the tools' queue is empty: waiting for an item")]), "idle, not ended");
 }
 
 #[test]
@@ -167,7 +169,7 @@ fn the_bug_runners_ship_is_its_own_lanes_its_tag_taken_off() {
     let bugs: Vec<String> = ships().iter().map(|l| format!("{}[bugs] {}", &l[..17], &l[17..])).collect();
     let c = case(&bugs, ship(240));
     assert_eq!(stage("runner", &look(&c, "bugs")), Some("Check"));
-    assert_eq!(stuck_in(&lane("runner").unwrap(), &look(&c, "runner")).map(|s| s.usual), Some(1.0), "no checks of its own");
+    assert_eq!(look(&c, "runner").stuck_in(&Lane::of("runner").unwrap()).map(|s| s.usual), Some(1.0), "no checks of its own");
 }
 
 #[test]
@@ -217,7 +219,7 @@ fn the_tests_job_the_errors_triage_and_the_health_check_stuck() {
 #[test]
 fn a_suite_past_its_usual_time_whose_suite_log_grew_a_minute_ago_is_not_stuck_and_one_whose_log_stopped_is() {
     let procs = vec![proc("101", "100", 3600, "/t/dev/board-window/target/release/prw-dev run tests")];
-    assert_eq!(life_files(&procs, &HashSet::from(["101".to_string()])), ["/t/dev/sessions/suite-*.log"]);
+    assert_eq!(Look::life_files(&procs, &HashSet::from(["101".to_string()])), ["/t/dev/sessions/suite-*.log"]);
     let c = case(&suite(15, 60), procs);
     assert_eq!(stage("tests", &Look { report: Some(mins_ago(1)), ..look(&c, "tests") }), None);
     assert_eq!(stage("tests", &Look { report: Some(mins_ago(50)), ..look(&c, "tests") }), Some("suite"));
@@ -236,7 +238,7 @@ fn a_suite_52_min_old_with_48_min_of_sleep_is_not_stuck_and_the_same_suite_with_
 /// What is seen of every lane: that log and those processes, the lane's tmux pane the first of them
 fn seen(log: &[String], table: Vec<Proc>, tmux: &str) -> Seen {
     Seen {
-        own: lane_lines(log),
+        own: Lane::lines_by_key(log),
         log: log.to_vec(),
         panes: vec![(tmux.to_string(), table[0].pid.clone())],
         table,
@@ -254,8 +256,8 @@ fn seen(log: &[String], table: Vec<Proc>, tmux: &str) -> Seen {
 
 /// The look at that lane, the file `path` last written to `minutes` ago and no other file there
 fn written(s: &Seen, key: &str, path: &str, minutes: i64) -> Option<&'static str> {
-    let k = look_of(&lane(key).unwrap(), s, &mut |_| String::new(), &mut |p| (p == path).then_some((NOW - minutes * 60) * 1000));
-    stuck_in(&lane(key).unwrap(), &k).map(|found| found.stage)
+    let k = Look::of(&Lane::of(key).unwrap(), s, &mut |_| String::new(), &mut |p| (p == path).then_some((NOW - minutes * 60) * 1000));
+    k.stuck_in(&Lane::of(key).unwrap()).map(|found| found.stage)
 }
 
 #[test]
@@ -276,7 +278,7 @@ fn a_build_18_min_old_with_a_step_1_min_ago_is_not_stuck_and_its_last_step_18_mi
     ];
     let c = case(&[ago(400, "start: A."), ago(394, "  build session: READY abc1234 A."), ago(18, "start: B.")], build);
     assert_eq!(stage("runner", &Look { steps: steps("build", 1), ..look(&c, "runner") }), None);
-    assert_eq!(stuck_in(&lane("runner").unwrap(), &Look { steps: steps("build", 18), ..look(&c, "runner") }).and_then(|s| s.step), Some(mins_ago(18)));
+    assert_eq!(Look { steps: steps("build", 18), ..look(&c, "runner") }.stuck_in(&Lane::of("runner").unwrap()).and_then(|s| s.step), Some(mins_ago(18)));
     assert_eq!(stage("runner", &look(&c, "runner")), Some("Build"), "no steps seen");
 }
 
@@ -298,7 +300,7 @@ fn a_fix_a_rebase_or_a_triage_sessions_steps_keep_it_from_stuck_and_another_sess
 fn a_ships_tests_60_min_old_its_report_gone_is_not_stuck_while_its_tests_log_was_written_to_a_minute_ago() {
     let log = [ago(70, "start: A."), ago(61, "  build session: READY abc1234def A."), ago(59, "  abc1234 runs its changed files' tests")];
     let table = vec![proc("101", "100", 3600, "/t/dev/board-window/target/release/prw-dev run ship abc1234def")];
-    assert_eq!(life_files(&table, &HashSet::from(["101".to_string()])), ["/t/dev/sessions/tests-abc1234.log", "/t/dev/sessions/tests-abc1234-main.log", "/t/dev/sessions/cargo-abc1234.log"]);
+    assert_eq!(Look::life_files(&table, &HashSet::from(["101".to_string()])), ["/t/dev/sessions/tests-abc1234.log", "/t/dev/sessions/tests-abc1234-main.log", "/t/dev/sessions/cargo-abc1234.log"]);
     let s = seen(&log, table, "pr-watch-queue");
     assert_eq!(written(&s, "runner", "/t/dev/sessions/tests-abc1234-main.log", 1), None);
     assert_eq!(written(&s, "runner", "/t/dev/sessions/tests-abc1234.log", 1), None);

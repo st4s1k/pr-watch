@@ -1,7 +1,7 @@
 // The seconds this Mac slept, from its two clocks, plus the dark wake the watchdog noted (state/.mac-dark, which
-// watchdog/sleep.rs writes and reads): a run the Mac slept through does not count (suite.rs). Twin of `macSlept` in
+// watchdog/dark.rs holds and sleep.rs writes): a run the Mac slept through does not count (suite.rs). Twin of `macSlept` in
 // runner/ts/world.mjs, which is gone.
-use crate::watchdog::sleep::DARK_FILE;
+use crate::watchdog::dark::{Dark, DARK_FILE};
 use std::fs;
 use std::path::Path;
 
@@ -31,7 +31,7 @@ impl Slept {
     /// The watchdog's note in state/.mac-dark, "<seconds since 1970> <seconds the clocks slept> <seconds of dark wake>": the last
     /// two; none when the text is no note
     pub fn dark_of(text: &str) -> Option<(f64, f64)> {
-        crate::watchdog::sleep::dark_of(text).map(|note| (note.slept as f64, note.dark as f64))
+        Dark::of(text).map(|note| (note.slept as f64, note.dark as f64))
     }
 
     /// The dark wake noted, when the note is of this start of the Mac (its clocks slept no more than now); else none

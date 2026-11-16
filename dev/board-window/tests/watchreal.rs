@@ -5,8 +5,9 @@
 // of this Mac's is read, and no session and no tmux session starts. The prw reads and Manual checks were tests of
 // runner/ts/tests/flowworld.test.mjs.
 use prw_dev::control::Tmux;
-use prw_dev::watchdog::world::{mtime, Real};
-use prw_dev::watchdog::{first_marks, look_once, WatchWorld};
+use prw_dev::watchdog::world::Real;
+use prw_dev::watchdog::watch::Watch;
+use prw_dev::watchdog::WatchWorld;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::fs;
@@ -59,12 +60,12 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
     let calls = Rc::new(RefCell::new(vec![]));
     let mut w = Real::with(&tools, Box::new(AllUp(calls.clone())));
     (w.ps, w.panes) = (Vec::new, Vec::new);
-    first_marks(&mut w);
+    Watch::first_marks(&mut w);
     assert_eq!(json(&state.join("lane-app.json"))["seen"], "2026-11-12 10:00 start: A feature.\n");
     assert_eq!(json(&state.join("lane-suite.json"))["seen"], "2026-11-12 10:20 tests v1.2.3: passed\n");
     assert_eq!(json(&state.join("lane-refactor2.json"))["seen"], "2026-11-12 10:21 start: A cut.\n", "its tag taken off");
     assert_eq!(json(&state.join("lane-bugs.json"))["seen"], "0\n", "a lane with no line yet");
-    assert!(!look_once(&mut w), "nothing is wrong");
+    assert!(!Watch::look_once(&mut w), "nothing is wrong");
     assert_eq!(fs::read_to_string(state.join(".watchdog-up")).unwrap(), "pr-watch-tests\npr-watch-errors\npr-watch-health\n", "the runners wait for Resume");
     assert!(calls.borrow().is_empty(), "nothing started, nothing killed");
     assert_eq!(fs::read_to_string(state.join("queue.log")).unwrap().lines().count(), log.len(), "and nothing said");
@@ -76,11 +77,11 @@ fn a_files_time_by_a_path_with_a_star_is_the_newest_file_that_fits() {
     let dir = temp("star");
     fs::write(dir.join("suite-a.log"), "x").unwrap();
     fs::write(dir.join("other.log"), "x").unwrap();
-    let own = mtime(&dir.join("suite-a.log").display().to_string());
+    let own = Real::file_mtime(&dir.join("suite-a.log").display().to_string());
     assert!(own.is_some_and(|ms| ms > 1_700_000_000_000));
-    assert_eq!(mtime(&dir.join("suite-*.log").display().to_string()), own);
-    assert_eq!(mtime(&dir.join("none-*.log").display().to_string()), None);
-    assert_eq!(mtime(&dir.join("no-such.log").display().to_string()), None);
+    assert_eq!(Real::file_mtime(&dir.join("suite-*.log").display().to_string()), own);
+    assert_eq!(Real::file_mtime(&dir.join("none-*.log").display().to_string()), None);
+    assert_eq!(Real::file_mtime(&dir.join("no-such.log").display().to_string()), None);
     let _ = fs::remove_dir_all(&dir);
 }
 

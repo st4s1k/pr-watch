@@ -14,7 +14,7 @@ use super::macwait::{Hold, MacWait};
 use super::suite::Suite;
 use super::world::Real;
 use super::{short, World};
-use crate::progress::lines::hm;
+use crate::progress::lines::Lines;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -129,7 +129,7 @@ impl ReleaseCut {
             return log.to_path_buf();
         }
         let shown = log.display().to_string();
-        let base = format!("{}-failed-{}", shown.strip_suffix(".log").unwrap_or(&shown), hm(now).replace(':', ""));
+        let base = format!("{}-failed-{}", shown.strip_suffix(".log").unwrap_or(&shown), Lines::hm(now).replace(':', ""));
         let mut kept = PathBuf::from(format!("{base}.log"));
         let mut n = 2;
         while kept.exists() {

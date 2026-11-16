@@ -1,12 +1,14 @@
-// The flow watch (src/watchdog/flow.rs, flowlook.rs) on made-up samples of PR Watch's moves and tables as prw prints them (made-up
+// The flow watch (src/watchdog/signal.rs, flowlook.rs) on made-up samples of PR Watch's moves and tables as prw prints them (made-up
 // keys ABC-101.., repo shop): two signals (a refused move, a key past its state's time limit), one line each to the dev chat
 // once, a signal closed when its key moves on, a failed prw read said once with its reason, a look at most every 10 min, the
 // Mac's sleep no time in a state, Manual checks. They were runner/ts/tests/flow.test.mjs.
 #[path = "common/watchkit.rs"]
 mod watchkit;
-use prw_dev::watchdog::flow::{moves_of, signals_of, tables_of, Table};
-use prw_dev::watchdog::flowlook::flow_look;
-use prw_dev::watchdog::watch;
+use prw_dev::watchdog::moves::Move;
+use prw_dev::watchdog::signal::Signal;
+use prw_dev::watchdog::table::Table;
+use prw_dev::watchdog::flowlook::FlowLook;
+use prw_dev::watchdog::watch::Watch;
 use serde_json::{json, Value};
 use watchkit::*;
 
@@ -65,7 +67,7 @@ fn quiet() -> Vec<Value> {
 }
 
 fn lines_with(sample: &[Value], tables: &Value, manual: bool) -> Vec<String> {
-    signals_of(&moves_of(&moves(sample)).unwrap(), &tables_of(tables).unwrap(), at(NOW), &[], manual).into_iter().map(|s| s.line).collect()
+    Signal::all_of(&Move::all_of(&moves(sample)).unwrap(), &Table::all_of(tables).unwrap(), at(NOW), &[], manual).into_iter().map(|s| s.line).collect()
 }
 
 fn lines(sample: &[Value]) -> Vec<String> {
@@ -120,11 +122,11 @@ fn while_checks_are_manual_a_pr_state_is_never_late_and_other_tables_still_are()
 #[test]
 fn manual_raises_nothing_for_a_pr_state_and_when_it_ends_the_whole_time_in_the_state_counts() {
     let mut w = Made { manual: true, ..flow_world(&conflict()) };
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert!(w.told.is_empty() && signals(&w).is_empty());
     w.now += 600;
     w.manual = false;
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.told, ["Flow: shop#110 Conflicts with main 15 min (limit 3), owner you"]);
 }
 
@@ -132,19 +134,19 @@ fn manual_raises_nothing_for_a_pr_state_and_when_it_ends_the_whole_time_in_the_s
 fn a_quiet_flow_gives_none() {
     assert!(lines(&quiet()).is_empty());
     let mut w = flow_world(&quiet());
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert!(w.told.is_empty() && signals(&w).is_empty());
 }
 
 #[test]
 fn what_prw_printed_that_is_no_list_gives_none_and_a_field_of_the_wrong_kind_is_left_out() {
-    assert_eq!(tables_of(&json!({"version": 1})), None);
-    assert_eq!(moves_of(&json!({"version": 1, "moves": "x"})), None);
+    assert_eq!(Table::all_of(&json!({"version": 1})), None);
+    assert_eq!(Move::all_of(&json!({"version": 1, "moves": "x"})), None);
     let mixed = json!({"moves": [null, {"at": "x"}, refused()[0]]});
-    assert_eq!(moves_of(&mixed).unwrap().into_iter().map(|m| m.key).collect::<Vec<_>>(), ["shop#110@abc123"]);
+    assert_eq!(Move::all_of(&mixed).unwrap().into_iter().map(|m| m.key).collect::<Vec<_>>(), ["shop#110@abc123"]);
     let bad = json!({"tables": [null, {"name": "pr", "states": [null, {"id": "a", "word": 1, "owner": 2, "limit": "x"}, {"id": "b", "limit": 3}]}, {"name": "step"}]});
     let pr = Table { name: "pr".into(), limits: [("b".to_string(), 3.0)].into(), ..Table::default() };
-    assert_eq!(tables_of(&bad), Some(vec![pr, Table { name: "step".into(), ..Table::default() }]));
+    assert_eq!(Table::all_of(&bad), Some(vec![pr, Table { name: "step".into(), ..Table::default() }]));
     assert!(lines_with(&conflict(), &bad, false).is_empty());
 }
 
@@ -159,10 +161,10 @@ fn a_refused_move_is_no_state_its_key_is_in_and_an_old_one_is_no_signal() {
 #[test]
 fn a_signal_is_said_once() {
     let mut w = flow_world(&pass_waits());
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.told, [LATE_30]);
     w.now += 600;
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.told.len(), 1);
     let saved = signals(&w);
     assert_eq!((&saved[0]["key"], &saved[0]["kind"], &saved[0]["state"], &saved[0]["said"]), (&json!("shop#262:failing-check"), &json!("late"), &json!("waits"), &json!(true)));
@@ -173,23 +175,23 @@ fn a_signal_is_said_once() {
 #[test]
 fn moves_are_asked_from_yesterdays_utc_day() {
     let mut w = flow_world(&[]);
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.sinces, ["2027-01-14"]);
 }
 
 #[test]
 fn an_unreachable_chat_leaves_it_unsaid_and_a_failed_send_too() {
     let mut w = Made { tells: [Some("no live session named pr-watch-dev".to_string())].into(), ..flow_world(&refused()) };
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(signals(&w)[0]["said"], false);
     assert_eq!(w.said, ["watchdog: flow: pr-watch-dev not reached (no live session named pr-watch-dev)"]);
     w.now += 600;
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.told, [REFUSED, REFUSED]);
     assert_eq!(signals(&w)[0]["said"], true);
     assert_eq!(w.said.len(), 1);
     let mut failed = Made { tells: [Some("exit 1".to_string())].into(), ..flow_world(&refused()) };
-    flow_look(&mut failed);
+    FlowLook::run(&mut failed);
     assert_eq!(signals(&failed)[0]["said"], false);
     assert_eq!(failed.said, ["watchdog: flow: pr-watch-dev not reached (exit 1)"]);
 }
@@ -197,13 +199,13 @@ fn an_unreachable_chat_leaves_it_unsaid_and_a_failed_send_too() {
 #[test]
 fn a_key_that_moves_on_closes_its_signal() {
     let mut w = flow_world(&conflict());
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(signals(&w)[0]["kind"], "late");
     w.now += 600;
     let mut more = conflict();
     more.push(move_at(w.now, 9, "pr", "shop#110", "conflicts", "rebased", json!({"by": "pr-watch"})));
     w.moves = Ok(moves(&more));
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert!(signals(&w).is_empty());
     assert_eq!(w.told.len(), 1);
 }
@@ -211,15 +213,15 @@ fn a_key_that_moves_on_closes_its_signal() {
 #[test]
 fn at_most_once_per_10_min() {
     let mut w = flow_world(&[]);
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.sinces.len(), 1);
     w.now += 300;
     w.moves = Ok(moves(&refused()));
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.sinces.len(), 1);
     assert!(w.told.is_empty());
     w.now += 300;
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!((w.sinces.len(), w.told.len()), (2, 1));
 }
 
@@ -227,31 +229,31 @@ fn at_most_once_per_10_min() {
 fn the_macs_sleep_is_no_time_in_a_state() {
     let mut w = flow_world(&pass_waits());
     w.set(".mac-sleep", &format!("{} 0\n{NOW} {}\n", NOW - 1800, 28 * 60));
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert!(w.told.is_empty() && signals(&w).is_empty());
 }
 
 #[test]
 fn a_failed_prw_read_is_said_once_with_its_reason_the_open_signals_stay_said_and_the_next_good_read_clears_it() {
     let mut w = flow_world(&pass_waits());
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.told.len(), 1);
     w.now += 600;
     w.tables = Err("prw tables failed (exit 2): boom".into());
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     w.now += 600;
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.said, ["watchdog: flow: prw tables failed (exit 2): boom"]);
     assert_eq!((&signals(&w)[0]["kind"], &signals(&w)[0]["said"]), (&json!("late"), &json!(true)));
     assert_eq!(w.flow()["failed"], "prw tables failed (exit 2): boom");
     w.now += 600;
     w.tables = Ok(tables());
     w.moves = Err("prw state moves printed no JSON".into());
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.said.last().unwrap(), "watchdog: flow: prw state moves printed no JSON");
     w.now += 600;
     w.moves = Ok(moves(&pass_waits()));
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.flow()["failed"], "");
     assert_eq!(w.told.len(), 1);
 }
@@ -259,17 +261,17 @@ fn a_failed_prw_read_is_said_once_with_its_reason_the_open_signals_stay_said_and
 #[test]
 fn a_read_with_no_list_is_a_failed_read_too() {
     let mut w = Made { tables: Ok(json!({"version": 1})), ..world() };
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     assert_eq!(w.said, ["watchdog: flow: prw tables gave no tables list"]);
     let mut none = Made { moves: Ok(json!({"version": 1})), ..flow_world(&[]) };
-    flow_look(&mut none);
+    FlowLook::run(&mut none);
     assert_eq!(none.said, ["watchdog: flow: prw state moves gave no moves list"]);
 }
 
 #[test]
 fn the_file_keeps_its_names_and_ends_with_a_newline() {
     let mut w = flow_world(&refused());
-    flow_look(&mut w);
+    FlowLook::run(&mut w);
     let text = w.file("flow.json");
     assert!(text.starts_with("{\n \"at\": 1800000000,\n \"failed\": \"\",\n \"signals\": [\n  {\n   \"first\": ") && text.ends_with("}\n"), "{text}");
     let names: Vec<String> = signals(&w)[0].as_object().unwrap().keys().cloned().collect();
@@ -280,13 +282,13 @@ fn the_file_keeps_its_names_and_ends_with_a_newline() {
 #[test]
 fn the_watchdog_looks_at_the_flow_in_its_loop_and_tells_what_it_finds() {
     let mut w = Made { stop_at: 2, ..flow_world(&refused()) };
-    watch(&mut w);
+    Watch::run(&mut w);
     assert_eq!(w.told, [REFUSED]);
 }
 
 #[test]
 fn the_watchdog_survives_a_look_that_fails_and_says_so() {
     let mut w = Made { stop_at: 2, tables_fail: true, ..world() };
-    watch(&mut w);
+    Watch::run(&mut w);
     assert_eq!(w.said, ["watchdog: cut or flow look failed (boom)"]);
 }

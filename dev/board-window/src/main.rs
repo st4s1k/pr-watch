@@ -23,7 +23,7 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     if args.first().is_some_and(|a| a == "progress") {
-        std::process::exit(prw_dev::progress::main(&args[1..]));
+        std::process::exit(prw_dev::progress::Progress::main(&args[1..]));
     }
     // `prw-dev settle save|stop`: /settle's hand-over and the clear flag the settle mod reads (settle.rs), no window
     if args.first().is_some_and(|a| a == "settle") {

@@ -276,7 +276,7 @@ reads every lane, parked and later, with no model, and flags what it finds, as t
 (no ask is written anywhere): a missing file, a need that is missing, cut or all done on a parked or later item, a
 parked reason that names a done item, a named file git shows deleted, a `DECISIONS "..."` quote that is no title, a
 twin by title or files, a later item with no Valuable line, a lane whose queued items all wait on needs (it names the head of their chain), and a lane that finished nothing for 3 h while ready items wait and no hold, no gate pause and no build says why. The report adds one line, "idle: app 6 h 10 min, bugs 5 min ..." ("unknown" with no done line in `queue.log`). It drops nothing. The watchdog runs `groom-check tick` at
-each look (the checks at most hourly and when the queue changed, `groom_look` in `board-window/src/watchdog/daily.rs`). `groom-check tend` runs first
+each look (the checks at most hourly and when the queue changed, `Daily::groom_look` in `board-window/src/watchdog/daily.rs`). `groom-check tend` runs first
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
 down runner whose lane holds an item unless you stopped, paused or switched it off. It also pins the head of a stuck lane's chain first in its own lane (`queuedir pin`, once: not when it is pinned, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `prw-dev run
@@ -308,7 +308,7 @@ that checks the pages the new releases touch. The top Pause holds it, and so doe
 nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page, `specs/devboard.md`,
 `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is `DEV_PAGES`, in
 `board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`, `board-window/src/cmds/docsweep/sweep.rs`).
-The watchdog's look that starts it is `docs_look` in `board-window/src/watchdog/daily.rs`.
+The watchdog's look that starts it is `Daily::docs_look` in `board-window/src/watchdog/daily.rs`.
 
 ## The API credit (2026-10-21)
 

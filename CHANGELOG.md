@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR row's check mark fits its title line
+
+- **Fixed** Nothing changes for you. The check or cross mark after a PR's title had an empty text line under it.
+  That line was taller than the mark's box; only the catalogue's test saw it. The mark now fills its box.
+
 ## v1.379.7 · 2026-11-15
 
 ### A long chat answer fades at its fold

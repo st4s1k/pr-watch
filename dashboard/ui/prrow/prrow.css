@@ -23,13 +23,14 @@
   .grow > .mk { margin-top: 6px; }
   .grow > .fcaret + .mk { margin-left: -1px; }
   .gmain { flex: 1; min-width: 0; }
-  .gl1 { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+  .gl1 { display: flex; align-items: center; gap: var(--space-s); min-height: 20px; }
   .fcaret.none::before { content: none; }              /* a row with nothing to open keeps the caret's column, empty */
   .band.lines .onerow .grow { align-items: flex-start; }
   .grow .title { flex: 0 1 auto; min-width: 0; font-size: var(--size-title); font-weight: 600; color: var(--title);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chk { width: 15px; height: 15px; flex: none; } .chk.ok { color: var(--green); } .chk.bad { color: var(--red); }
-  .grow .byline { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: var(--size-small); color: var(--muted); }
+  .chk svg { display: block; width: 100%; height: 100%; }   /* no text line under the mark: it fills its 15 px box */
+  .grow .byline { display: flex; align-items: center; gap: var(--space-s); margin-top: 2px; font-size: var(--size-small); color: var(--muted); }
   .gmeta { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .byline .stages { margin-left: auto; }   /* Stages at the byline's right end, under ⋯ (mockups/stages-line-two) */
   .grow .byline .repo { margin: 0; color: inherit; font-weight: 400; }
@@ -41,7 +42,7 @@
   /* the card's body under the row (always open: Your turn, Ready): at the title's left edge, 8 px under the row */
   #prs > .band > :is(.card:not(.revcard), .row) > .grow ~ * { margin-left: 17px; }
   #prs > .band > .row.opened > .grow ~ * { margin-left: 42px; }   /* opened: after the caret too */
-  #prs > .band > :is(.card:not(.revcard), .row) > .grow + * { margin-top: 8px; }
+  #prs > .band > :is(.card:not(.revcard), .row) > .grow + * { margin-top: var(--space-s); }
   .pills { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; font-size: var(--size-small); color: var(--muted); }
   .prow { display: grid; grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px; align-items: start; }
   /* the title, its number after it (62 px, as a line's), the repo under them */

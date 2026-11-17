@@ -39,12 +39,29 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
     }
     assert_eq!(
         Launcher::of(&state).read_folders(Kind::Build, true),
-        ["~/.claude/skills", "/s/skills"]
+        ["~/.claude/skills", "/s/skills", "/s/session-skills"]
     );
     assert!(!Launcher::of(&state)
         .read_folders(Kind::Review, false)
         .iter()
         .any(|folder| folder == "~/.claude" || folder.ends_with("skills")));
+}
+
+#[test]
+fn a_session_reads_the_plugin_folder_of_the_session_only_skills_it_lists() {
+    let state = StateDir::new("/s");
+    let plugin = state.session_skills().display().to_string();
+    let review = Launcher::of(&state).read_folders(Kind::Review, false);
+    for skill in prw_guard::spec(Kind::Review).skills {
+        let own = format!("{plugin}/skills/{skill}");
+        assert_eq!(
+            review.contains(&own),
+            paths::SESSION_ONLY.contains(skill),
+            "{skill}"
+        );
+    }
+    assert!(!review.contains(&plugin));
+    assert!(!review.contains(&format!("{plugin}/skills/prw-pr-conflict")));
 }
 
 #[test]

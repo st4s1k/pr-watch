@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Fixed a build session that could not read its session-only skills
+
+- **Fixed** A build or plan session now reads the session-only skills it is given, such as `prw-tests`. Before, the
+  guard refused that read from the `session-skills` plugin folder as outside its folders.
+- **Fixed** Every other kind now also reads its own session-only skills there. Writes in that folder stay refused.
+
 ## 2026-11
 
 - [v1.381.2](changelog/v1.381.2.md) · 2026-11-17 · A session with no conversation starts fresh; Cleared 27 shape strays in the tickets crate

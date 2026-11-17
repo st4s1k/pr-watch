@@ -272,7 +272,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Nothing posted on GitHub names the app.](decisions/nothing-posted-on-github-names-the-app.md)** — 2026-10-09
 - **[Full test runs happen in a frozen copy (`../pr-watch-work/test`); building goes on in `../pr-watch-work/dev`.](decisions/full-test-runs-happen-in-a-frozen-copy-pr-watch.md)** — 2026-09-26
 - **[One feature per commit, pushed as soon as its tests pass; releases are tags.](decisions/one-feature-per-commit-pushed-as-soon-as-its-tests.md)** — 2026-10-23
-- **[Every release carries the app's DMG: `bin/release.sh` builds it on the maintainer's Mac and attaches it (with its `.sha256`) before it publishes the release; the GitHub Actions workflow builds it again on a macOS runner and replaces it, signed when the Developer ID secrets are set. An app install sees a release only once both files are there.](decisions/every-release-carries-the-apps-dmg-bin-release-sh.md)** — 2026-09-26
+- **[Every release carries the app's DMG: `bin/release.sh` builds it on the maintainer's Mac and attaches it (with its `.sha256`) before it publishes the release. An app install sees a release only once both files are there.](decisions/every-release-carries-the-apps-dmg-bin-release-sh.md)** — 2026-09-26
 - **[Changes wait under "## Unreleased" in CHANGELOG.md, one "### <title>" each; `bin/release.sh vX.Y.Z` cuts the release from them.](decisions/changes-wait-under-unreleased-in-changelog-md-one.md)** — 2026-09-26
 - **[Releases follow the lanes: a bug fix bumps the patch number, a feature the minor; test fixes and dev tools get no release of their own.](decisions/releases-follow-the-lanes-a-bug-fix-bumps-the.md)** — 2026-10-26
 - **[One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.](decisions/one-folder-per-doc-docs-doc-readme-md-with-its.md)** — 2026-10-01
@@ -519,6 +519,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[DECISIONS.md and CHANGELOG.md are entry points to decisions/ and changelog/, one file per entry, and WORK.md's rules live in BUILDING.md (2026-11-17).](decisions/decisions-md-and-changelog-md-are-entry-points-to.md)** — 2026-11-17
 - **[The code keeps six rules: three layers, one owner per fact, state machines as tables, outside writes through an adapter, one way to the server, no shipped script (2026-11-17).](decisions/the-code-keeps-six-rules-three-layers-one-owner-pe.md)** — 2026-11-17
 - **[A shipped item's spec files go when it ships, and audits and plans live in dev/topics/ (2026-11-17).](decisions/a-shipped-items-spec-files-go-when-it-ships-audits.md)** — 2026-11-17
+- **[PR Watch's own code, queue and releases live on the personal github.com copy, and the job host keeps only the job work (2026-11-17).](decisions/pr-watchs-own-code-queue-and-releases-live-on-the.md)** — 2026-11-17
 
 ## Retired
 

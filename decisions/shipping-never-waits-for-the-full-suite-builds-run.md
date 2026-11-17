@@ -69,3 +69,6 @@ Then (2026-11-15 15:03). No hourly cut. A cut is due when a feature waits on mai
 due when the oldest unreleased fix of a shipped file is 24 h old. The newest tag must still be 1 h old. The watchdog starts
 the chain only when nothing it waits for is left, so no "release waits" line each hour. Why: on 2026-11-14 the
 hourly line started 17 cuts and 4 released. Topic cron-settings, the maintainer, "your picks".
+
+Then (2026-11-17): the host changed, and pr-watch's own repo lives on the github.com copy. Its workflows are disabled,
+so the tests job still runs on this Mac.

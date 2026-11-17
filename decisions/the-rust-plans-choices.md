@@ -19,3 +19,6 @@ sessions are capped by a setting, 4 by default. The state folder is `%USERPROFIL
 Why: the maintainer, 2026-10-29, "all your picks", to the plan's thirteen questions.
 Then (2026-11-03): no limit on live sessions. The workers of each review queue are the only limit, as "Each review
 queue has its own number of workers" says. Was: live sessions capped by a setting, 4 by default.
+
+Then (2026-11-17): the rust workflow on the github.com copy is disabled, and its file stays. Windows and Linux give no
+verdict until it is turned on again. Its last 19 runs were all cancelled.

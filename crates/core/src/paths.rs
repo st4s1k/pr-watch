@@ -76,7 +76,7 @@ pub const ENTRIES: [Entry; 29] = [
     Entry {
         path: "jobs/<session>/",
         owner: "prw-sessions' launch",
-        lifetime: "the folder of a session that has none given",
+        lifetime: "the folder of a session that has none given; deleted by the daily step N days (\"Keep logs for N days\") after its newest file, unless its session still runs",
     },
     Entry {
         path: "chats/<id>/",
@@ -151,7 +151,7 @@ pub const ENTRIES: [Entry; 29] = [
     Entry {
         path: "backups/claude-settings-<stamp>.json",
         owner: "prw-settings: ~/.claude/settings.json as it was before Add them for me",
-        lifetime: "kept until you delete it",
+        lifetime: "a week, then the next start deletes it",
     },
 ];
 

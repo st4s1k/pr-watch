@@ -120,7 +120,7 @@ impl Question {
         key: &str,
         now: i64,
     ) -> Result<(), Error> {
-        Self::advance(reg, conn, key, (QuestionEvent::Answer, Who::You), now)?;
+        Self::advance(reg, conn, key, QuestionEvent::Answer, Who::You, now)?;
         keep::note_del(conn, Self::REPLY, key)?;
         crate::answer::Answer::clear_unsent(conn, key)
     }
@@ -130,7 +130,8 @@ impl Question {
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
-        (event, who): (QuestionEvent, Who),
+        event: QuestionEvent,
+        who: Who,
         now: i64,
     ) -> Result<(), Error> {
         Self::of(conn, key)
@@ -181,10 +182,16 @@ impl Question {
     pub(crate) fn add(
         conn: &mut Connection,
         key: &str,
-        (role, blocks, parts): (&str, &str, &Value),
-        (pr, decision): (Option<&str>, Option<&str>),
+        new: &NewQuestion,
         now: i64,
     ) -> Result<String, Error> {
+        let NewQuestion {
+            role,
+            blocks,
+            parts,
+            pr,
+            decision,
+        } = *new;
         let mut all = Self::all(conn, key);
         let id = format!("q{}", all.len() + 1);
         let mut one = json!({"id": id, "for": role, "blocks": Self::blocks_text(blocks), "parts": parts, "pr": pr,
@@ -196,6 +203,15 @@ impl Question {
         Self::keep_all(conn, key, &all)?;
         Ok(id)
     }
+}
+
+/// A question to keep: for `role`, what it blocks, its `parts`, and the PR and decision it is about.
+pub(crate) struct NewQuestion<'a> {
+    pub role: &'a str,
+    pub blocks: &'a str,
+    pub parts: &'a Value,
+    pub pr: Option<&'a str>,
+    pub decision: Option<&'a str>,
 }
 
 pub fn table() -> TableDef {

@@ -127,7 +127,7 @@ impl TicketWords<'_> {
                 prw_tickets::Words { session: &me, key }.decided(&mut conn, id, &read.join(" "))
             }
             Ticket::Repo { key, name } => {
-                prw_tickets::move_repo(state_dir, &mut conn, key, name, &Restart::Detached)
+                prw_tickets::RepoMove::run(state_dir, &mut conn, key, name, &Restart::Detached)
             }
             Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
                 &mut conn,

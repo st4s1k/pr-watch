@@ -4,6 +4,7 @@
 //! and permissions, no guard. You drive it; PR Watch only opens it and keeps off the ticket with a claim (made before
 //! it opens, and let go again when it does not open). While that session runs the row's menu has Open terminal.
 
+use crate::read::Read;
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::log;
@@ -82,7 +83,7 @@ impl MySession<'_> {
     ) -> Result<String, Error> {
         let state_dir = self.state_dir;
         let skill = Instructions { state_dir }.mine_usable()?;
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let rows = read::all(&data);
         let row = rows
             .iter()

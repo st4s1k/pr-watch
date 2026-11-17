@@ -16,8 +16,8 @@ use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
 use crate::mirror::Mirror;
 use crate::plan::Plan;
-use crate::prs;
-use crate::question::{Question, QuestionEvent};
+use crate::prs::Pr;
+use crate::question::{NewQuestion, Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
 
@@ -159,7 +159,7 @@ impl Words<'_> {
                 "{key} has a question open: take it back with `prw unask` first"
             )));
         }
-        Question::advance(reg, conn, key, (QuestionEvent::Ask, self.by()), now)?;
+        Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
         keep::note_put(conn, Question::ASKED, key, text.trim())?;
         keep::note_del(conn, Question::REPLY, key)?;
         crate::round::keep_round(conn, key, (text.trim(), questions))?;
@@ -203,7 +203,7 @@ impl Words<'_> {
                 "{key}: a step or a new ask came after the answer: ask with `prw ask`"
             )));
         }
-        Question::advance(reg, conn, key, (QuestionEvent::Ask, self.by()), now)?;
+        Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
         keep::note_put(conn, Question::REPLY, key, reply)?;
         Mirror { key, now }.show(conn, "say", reply, "session", json!({}));
         Ok(format!(
@@ -226,7 +226,7 @@ impl Words<'_> {
         if Question::asked(conn, key).is_none() {
             return Err(Error::Refused(format!("{key} has no open question")));
         }
-        Question::advance(reg, conn, key, (QuestionEvent::Answer, self.by()), now)?;
+        Question::advance(reg, conn, key, QuestionEvent::Answer, self.by(), now)?;
         keep::note_del(conn, Question::REPLY, key)?;
         Mirror { key, now }.show(
             conn,
@@ -263,7 +263,18 @@ impl Words<'_> {
                 serde_json::from_str(&text)
                     .map_err(|why| Error::Refused(format!("{file} is not JSON: {why}")))
             })?;
-        let id = Question::add(conn, key, (role, blocks, &parts), (flag("--pr"), None), now)?;
+        let id = Question::add(
+            conn,
+            key,
+            &NewQuestion {
+                role,
+                blocks,
+                parts: &parts,
+                pr: flag("--pr"),
+                decision: None,
+            },
+            now,
+        )?;
         let blocking = match Question::blocks_text(blocks) {
             "" => "it blocks nothing".to_string(),
             text => format!("it blocks {text}"),
@@ -389,9 +400,9 @@ impl Words<'_> {
         if now.repo == name {
             return Err(Error::Refused(format!("{key} is in {name} already")));
         }
-        if prs::by_ticket(conn)
+        if Pr::by_ticket(conn)
             .get(key)
-            .is_some_and(|prs| prs.iter().any(prs::Pr::open))
+            .is_some_and(|prs| prs.iter().any(Pr::open))
         {
             return Err(Error::Refused(format!(
                 "{key} has an open PR in {}: it stays there",

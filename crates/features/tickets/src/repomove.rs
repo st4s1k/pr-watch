@@ -18,61 +18,67 @@ pub enum Restart {
     Detached,
 }
 
-#[allow(clippy::disallowed_methods)] // stray: no owner item yet
-fn restart(state_dir: &StateDir, id: &str, text: &str, how: &Restart) -> Result<(), Error> {
-    match how {
-        Restart::Now => {
-            let mut conn = prw_core::store::open(&state_dir.db())?;
-            let session = Record::get(&conn, id)?
-                .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
-            End::of(state_dir).close(&mut conn, &session)?;
-            Launcher::of(state_dir)
-                .resume_with(id, text)
-                .map_err(Error::from)
-        }
-        Restart::Detached => {
-            let mut command = std::process::Command::new(std::env::current_exe()?);
-            command
-                .args(["sessions", "restart", id, text])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null());
-            #[cfg(unix)]
-            std::os::unix::process::CommandExt::process_group(&mut command, 0);
-            command
-                .spawn()
-                .map(|_| ())
-                .map_err(|why| Error::Refused(format!("the move cannot start: {why}")))
+impl Restart {
+    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    fn run(&self, state_dir: &StateDir, id: &str, text: &str) -> Result<(), Error> {
+        match self {
+            Restart::Now => {
+                let mut conn = prw_core::store::open(&state_dir.db())?;
+                let session = Record::get(&conn, id)?
+                    .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
+                End::of(state_dir).close(&mut conn, &session)?;
+                Launcher::of(state_dir)
+                    .resume_with(id, text)
+                    .map_err(Error::from)
+            }
+            Restart::Detached => {
+                let mut command = std::process::Command::new(std::env::current_exe()?);
+                command
+                    .args(["sessions", "restart", id, text])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null());
+                #[cfg(unix)]
+                std::os::unix::process::CommandExt::process_group(&mut command, 0);
+                command
+                    .spawn()
+                    .map(|_| ())
+                    .map_err(|why| Error::Refused(format!("the move cannot start: {why}")))
+            }
         }
     }
 }
 
-/// Moves `key`'s work to the watched repo `name`: a checkout there, the work kept, the session's conversation going on
-/// in the new folder. The old folder stays as it is.
-pub fn move_repo(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    key: &str,
-    name: &str,
-    how: &Restart,
-) -> Result<String, Error> {
-    Words { session: "", key }.move_check(state_dir, conn, name)?;
-    let session = Ticket::of(conn, key)
-        .last_session(conn)
-        .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
-    let folder = Work::checkout(state_dir, name, key)?.unwrap_or_default();
-    Work {
-        repo: name.into(),
-        folder: folder.clone(),
+/// A ticket's work moved to another watched repo.
+pub struct RepoMove;
+
+impl RepoMove {
+    /// Moves `key`'s work to the watched repo `name`: a checkout there, the work kept, the session's conversation going on
+    /// in the new folder. The old folder stays as it is.
+    pub fn run(
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        key: &str,
+        name: &str,
+        how: &Restart,
+    ) -> Result<String, Error> {
+        Words { session: "", key }.move_check(state_dir, conn, name)?;
+        let session = Ticket::of(conn, key)
+            .last_session(conn)
+            .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
+        let folder = Work::checkout(state_dir, name, key)?.unwrap_or_default();
+        Work {
+            repo: name.into(),
+            folder: folder.clone(),
+        }
+        .keep(conn, key)?;
+        Record::retarget(conn, &session.id, session.kind, &folder)?;
+        let line = Words::moved_line(name);
+        how.run(
+            state_dir,
+            &session.id,
+            &format!("{line} Your folder is now {folder}: go on there."),
+        )?;
+        Ok(line)
     }
-    .keep(conn, key)?;
-    Record::retarget(conn, &session.id, session.kind, &folder)?;
-    let line = Words::moved_line(name);
-    restart(
-        state_dir,
-        &session.id,
-        &format!("{line} Your folder is now {folder}: go on there."),
-        how,
-    )?;
-    Ok(line)
 }

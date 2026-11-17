@@ -23,8 +23,9 @@ use serde_json::{json, Value};
 use crate::button::Button;
 use crate::claims::Claims;
 use crate::instructions::Instructions;
+use crate::prs::Pr;
+use crate::read;
 use crate::ticket::Ticket;
-use crate::{prs, read};
 
 const KEY: &str = "tickets-triage";
 const SOURCE: &str = "tickets:triage";
@@ -89,7 +90,7 @@ fn untouched<'a>(conn: &Connection, rows: &[&'a Value]) -> Vec<Story<'a>> {
         let one = key(row);
         !steps.contains_key(one)
             && Claims::held(conn, one).is_none()
-            && Button { conn, key: one }.nobody(prs::has_any(conn, one))
+            && Button { conn, key: one }.nobody(Pr::has_any(conn, one))
     };
     rows.iter()
         .filter(|row| row["mine"] == true && row["subtask"] == false && !read::done(row))

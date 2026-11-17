@@ -12,7 +12,7 @@ use prw_pr::engine::PR;
 use prw_sessions::end::End;
 use serde_json::Value;
 
-use crate::prs::{self, Pr};
+use crate::prs::Pr;
 use crate::ticket::finishes;
 use crate::ticket::Ticket;
 
@@ -57,7 +57,7 @@ impl Stay<'_> {
             finishes(state_dir),
             Settings::of(state_dir).stay_open_minutes(),
         );
-        let all = prs::by_ticket(conn);
+        let all = Pr::by_ticket(conn);
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, rows) {
             let ended = all

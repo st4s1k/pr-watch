@@ -5,7 +5,7 @@ use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::branches::Branches;
-use crate::prs;
+use crate::prs::Pr;
 
 /// The ticket `key` in the store `conn`, asked who is on it.
 pub struct OnTicket<'a> {
@@ -17,7 +17,7 @@ impl OnTicket<'_> {
     /// The refusal of a Start: a teammate's PR names the ticket. The branches are looked at when Start is pressed.
     pub fn teammate_pr(&self) -> Option<String> {
         let key = self.key;
-        let (pr, author) = prs::teammate(self.conn, key)?;
+        let (pr, author) = Pr::teammate(self.conn, key)?;
         Some(format!(
             "{key}: someone is on it, PR #{} by {author} in {} names it",
             pr.number, pr.repo
@@ -27,7 +27,7 @@ impl OnTicket<'_> {
     /// What the row says in place of Start, none when nobody is on the ticket: "PR #40 by ana" (a link to the PR) or
     /// "Branch feature/api-2 on origin" (the hover names every repo and branch).
     pub fn line(&self) -> Option<Value> {
-        if let Some((pr, author)) = prs::teammate(self.conn, self.key) {
+        if let Some((pr, author)) = Pr::teammate(self.conn, self.key) {
             return Some(json!({"kind": "teammate", "tone": "",
             "text": format!("PR #{} by {author}", pr.number), "href": format!("#{}/{}", pr.repo, pr.number)}));
         }

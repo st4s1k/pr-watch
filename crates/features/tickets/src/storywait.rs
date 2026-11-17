@@ -9,9 +9,10 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
 
+use crate::points::Points;
+use crate::read;
 use crate::step::Step;
 use crate::ticket::Ticket;
-use crate::{points, read};
 
 pub(crate) enum Wait {
     /// A merged ticket of the story that is not over yet.
@@ -48,7 +49,7 @@ impl Wait {
         if tickets.is_empty() {
             tickets.push(key.to_string());
         }
-        let merged: Vec<_> = points::pictures(conn)
+        let merged: Vec<_> = Points::pictures(conn)
             .into_iter()
             .filter(|one| one.mine && one.merged && tickets.contains(&one.ticket))
             .collect();

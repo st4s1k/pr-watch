@@ -138,11 +138,57 @@ impl Pr {
             let _ = card.fix_again(ctx, Who::App, "you gave the ticket back");
         }
     }
-}
 
-/// {ticket: its PRs}, with PR Watch's own merge counted from the kept state.
-pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
-    Pr::by_ticket_as(conn, true)
+    /// {ticket: its PRs}, with PR Watch's own merge counted from the kept state.
+    pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
+        Self::by_ticket_as(conn, true)
+    }
+
+    /// An open PR of a teammate that names `key`: (the PR, its author). The first by repo and number.
+    pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
+        let mut found: Vec<(Pr, String)> = keep::picture_keys(conn, PR)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|id| {
+                let facts = keep::picture(conn, PR, &id).ok().flatten()?;
+                let picture = serde_json::from_str::<Picture>(&facts).ok()?;
+                if picture.mine || picture.ticket != key || picture.merged || picture.closed {
+                    return None;
+                }
+                let named: PrKey = id.parse().ok()?;
+                let pr = Self {
+                    repo: named.repo().into(),
+                    number: named.number().to_string(),
+                    merged: false,
+                    closed: false,
+                };
+                Some((pr, picture.author))
+            })
+            .collect();
+        found.sort_by_key(|(pr, _)| (pr.repo.clone(), pr.number.parse::<u64>().unwrap_or(0)));
+        found.into_iter().next()
+    }
+
+    /// True when a PR of yours that names `key` merged, kept or long forgotten (the check notes the ticket when it sees
+    /// one merged).
+    pub fn delivered(conn: &Connection, key: &str) -> bool {
+        Self::by_ticket(conn)
+            .get(key)
+            .is_some_and(|prs| prs.iter().any(|pr| pr.merged))
+            || keep::note_get(conn, MERGED_NOTE, key)
+                .ok()
+                .flatten()
+                .is_some()
+    }
+
+    /// True when a PR of yours that names `key` exists in any state (open, merged or closed), or one merged and is
+    /// forgotten: the old app's `who.first`.
+    pub fn has_any(conn: &Connection, key: &str) -> bool {
+        Self::by_ticket(conn)
+            .get(key)
+            .is_some_and(|prs| !prs.is_empty())
+            || Self::delivered(conn, key)
+    }
 }
 
 /// The first that is open.
@@ -153,47 +199,4 @@ pub fn open(prs: &[Pr]) -> Option<&Pr> {
 /// The one a row shows: the first that is open, else the first.
 pub fn shown(prs: &[Pr]) -> Option<&Pr> {
     open(prs).or(prs.first())
-}
-
-/// An open PR of a teammate that names `key`: (the PR, its author). The first by repo and number.
-pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
-    let mut found: Vec<(Pr, String)> = keep::picture_keys(conn, PR)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|id| {
-            let facts = keep::picture(conn, PR, &id).ok().flatten()?;
-            let picture = serde_json::from_str::<Picture>(&facts).ok()?;
-            if picture.mine || picture.ticket != key || picture.merged || picture.closed {
-                return None;
-            }
-            let named: PrKey = id.parse().ok()?;
-            let pr = Pr {
-                repo: named.repo().into(),
-                number: named.number().to_string(),
-                merged: false,
-                closed: false,
-            };
-            Some((pr, picture.author))
-        })
-        .collect();
-    found.sort_by_key(|(pr, _)| (pr.repo.clone(), pr.number.parse::<u64>().unwrap_or(0)));
-    found.into_iter().next()
-}
-
-/// True when a PR of yours that names `key` merged, kept or long forgotten (the check notes the ticket when it sees
-/// one merged).
-pub fn delivered(conn: &Connection, key: &str) -> bool {
-    by_ticket(conn)
-        .get(key)
-        .is_some_and(|prs| prs.iter().any(|pr| pr.merged))
-        || keep::note_get(conn, MERGED_NOTE, key)
-            .ok()
-            .flatten()
-            .is_some()
-}
-
-/// True when a PR of yours that names `key` exists in any state (open, merged or closed), or one merged and is
-/// forgotten: the old app's `who.first`.
-pub fn has_any(conn: &Connection, key: &str) -> bool {
-    by_ticket(conn).get(key).is_some_and(|prs| !prs.is_empty()) || delivered(conn, key)
 }

@@ -20,8 +20,9 @@ use serde_json::{json, Value};
 
 use crate::columns::Columns;
 use crate::path::{self, Transitions};
-use crate::points::{self, POINTS};
+use crate::points::{self, Points, POINTS};
 use crate::read;
+use crate::read::Read;
 use crate::storywait::Wait;
 
 pub const NONE: &str = "—";
@@ -479,7 +480,7 @@ impl Moves<'_> {
                 .and_then(|row| prw_core::claimed::story_in(row).map(String::from))
         };
         // nothing for a story that is not yours or its subtasks: a Jira write cannot be taken back
-        let reached: Vec<_> = points::found(state_dir, conn, read)
+        let reached: Vec<_> = Points::found(state_dir, conn, read)
             .into_iter()
             .filter(|(key, ..)| {
                 !theirs.contains(key) && !theirs.contains(&story_of(key).unwrap_or_default())
@@ -686,7 +687,7 @@ impl Moves<'_> {
             Ok(jira) => jira,
             Err(fail) => return (false, fail.to_string()),
         };
-        let read = read::kept(conn);
+        let read = Read::kept(conn);
         let columns = Columns::for_key(self.state_dir, conn, &jira, &read, key, now);
         match (Mover { jira: &jira }).to_status(slot, &status, &why, columns.as_ref()) {
             Ok(said) if said.starts_with(PAST) => {

@@ -96,7 +96,7 @@ pub use others::Others;
 pub use points::qa_waits;
 /// The check's Jira read under its first name: the test of the report in prw-loop builds it so.
 pub use prw_pr::check::JiraStep as Step;
-pub use repomove::{move_repo, Restart};
+pub use repomove::{RepoMove, Restart};
 pub use round::{lines as round_lines, press as press_round, One as Asked};
 pub use statuses::Statuses;
 pub use step::register;

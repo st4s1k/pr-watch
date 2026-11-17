@@ -21,7 +21,7 @@ use crate::event::StepEvent;
 use crate::order::Needs;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
-use crate::{prs, read};
+use crate::{prs::Pr, read};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -96,7 +96,7 @@ fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
 impl Auto<'_> {
     /// True when nothing has started on `key` yet: no step, no claim, no PR in any state.
     fn fresh(conn: &Connection, steps: &HashMap<String, Ticket>, key: &str) -> bool {
-        !steps.contains_key(key) && Claims::held(conn, key).is_none() && !prs::has_any(conn, key)
+        !steps.contains_key(key) && Claims::held(conn, key).is_none() && !Pr::has_any(conn, key)
     }
 
     pub(crate) fn switch(&self, name: &str) -> bool {
@@ -118,7 +118,7 @@ impl Auto<'_> {
     /// True when nothing is on the In Progress ticket: no PR of yours, no open PR of a teammate's that names it, no session
     /// of PR Watch's, no branch on origin that names its key. A branch that cannot be looked up is not nothing.
     fn idle(&self, conn: &Connection, key: &str) -> bool {
-        !prs::has_any(conn, key)
+        !Pr::has_any(conn, key)
             && OnTicket { conn, key }.teammate_pr().is_none()
             && Button { conn, key }.no_session()
             && Branches {

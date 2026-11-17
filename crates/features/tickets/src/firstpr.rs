@@ -15,7 +15,7 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
 
-use crate::prs;
+use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
@@ -69,11 +69,11 @@ impl FirstPr<'_> {
 
     /// The PR already open for `key` in `repo` (any repo when none is given), as `<repo>#<number>`.
     pub(crate) fn open_one(conn: &Connection, key: &str, repo: &str) -> Option<String> {
-        prs::by_ticket(conn)
+        Pr::by_ticket(conn)
             .get(key)?
             .iter()
             .find(|pr| (repo.is_empty() || pr.repo == repo) && pr.open())
-            .map(prs::Pr::key)
+            .map(Pr::key)
     }
 
     /// The branch is made from the base in the folder, the staged change committed on it: nothing is lost when the base

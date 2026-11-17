@@ -9,6 +9,7 @@ use prw_core::store::Connection;
 use serde_json::Value;
 
 use crate::read;
+use crate::read::Ids;
 use crate::testing::Testing;
 
 const SPRINT: &str = "ticket-sprint";
@@ -38,7 +39,7 @@ impl Left<'_> {
         let key = prw_core::paths::ticket_of(key);
         let jira = Jira::open(self.state_dir).ok()?;
         let me = jira.get("/rest/api/3/myself").ok()?;
-        let field = read::sprint_field(&jira);
+        let field = Ids::sprint_field(&jira);
         let wanted = ["assignee", "status"].map(String::from);
         let wanted = wanted
             .iter()

@@ -7,6 +7,7 @@ use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::read;
+use crate::read::Read;
 
 const CANT: &str = "Can't read Jira comments";
 
@@ -60,7 +61,7 @@ impl Comments<'_> {
             }
         };
         let mut rows: Vec<Value> = Vec::new();
-        for one in self.keys_of(&read::kept(conn)) {
+        for one in self.keys_of(&Read::kept(conn)) {
             match prw_jira::Issue::of(&jira, &one).comments() {
                 Ok(found) => {
                     for comment in found {

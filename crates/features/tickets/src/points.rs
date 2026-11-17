@@ -18,8 +18,9 @@ use serde_json::Value;
 use crate::claims::Claims;
 use crate::order::ENDED;
 use crate::plan::Plan;
-use crate::prs::{self, Pr};
+use crate::prs::Pr;
 use crate::read;
+use crate::read::Read;
 use crate::ticket::Ticket;
 
 pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
@@ -51,15 +52,6 @@ pub fn words(point: &str) -> &'static str {
         .map_or("", |(_, said)| said)
 }
 
-pub(crate) fn pictures(conn: &Connection) -> Vec<Picture> {
-    keep::picture_keys(conn, PR)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|key| keep::picture(conn, PR, key).ok().flatten())
-        .filter_map(|facts| serde_json::from_str(&facts).ok())
-        .collect()
-}
-
 /// The keys of the stories that are not yours: a story some ticket of yours is a subtask of, that is not itself yours
 /// (someone else's, nobody's, or not read). PR Watch writes nothing to them or to their subtasks.
 pub fn foreign(read: &Value) -> HashSet<String> {
@@ -75,14 +67,6 @@ pub fn foreign(read: &Value) -> HashSet<String> {
         .filter(|story| !yours.contains(story))
         .map(String::from)
         .collect()
-}
-
-/// The ticket's session reported its PR (`step <KEY> pr`, or a step after it). A PR nobody's session opened is no
-/// point: the old app wrote nothing to Jira for it.
-fn reported(conn: &Connection, key: &str) -> bool {
-    Ticket::of(conn, key)
-        .step_word()
-        .is_some_and(|step| ENDED.contains(&step.as_str()))
 }
 
 /// A ticket's PRs are finished: all merged or closed, one at least merged.
@@ -150,96 +134,118 @@ impl<'a> Story<'a> {
 /// last merge writes the one note. None for a ticket with no subtasks (its one merge is the last), a ticket outside
 /// the kept read, or when none is open.
 pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
-    let read = read::kept(conn);
+    let read = Read::kept(conn);
     let all = read::all(&read);
     let row = all.iter().find(|row| row["key"] == key)?;
     let story = story_in(row).unwrap_or(key);
-    let prs = prs::by_ticket(conn);
+    let prs = Pr::by_ticket(conn);
     let open = Story::of(&all, story, &prs).open()?;
     Some(format!(
         "{open} of {story} is not merged yet: the session of the story's last merge writes its QA note, after that merge"
     ))
 }
 
-pub fn found(
-    state_dir: &StateDir,
-    conn: &Connection,
-    read: &Value,
-) -> Vec<(String, &'static str, String)> {
-    let rows: HashMap<&str, &Value> = read::all(read)
-        .into_iter()
-        .filter_map(|row| Some((row["key"].as_str()?, row)))
-        .collect();
-    // the pictures only: a merge moves the points once the check has read it, as before
-    let prs = Pr::by_ticket_as(conn, false);
-    let mut keys: Vec<&String> = prs
-        .keys()
-        .filter(|key| rows.contains_key(key.as_str()))
-        .collect();
-    keys.sort();
-    // The tickets in To Do whose session started, and their stories while in To Do, each once.
-    let todo = |key: &str| {
-        rows.get(key)
-            .is_some_and(|row| row["category"] == read::TODO)
-    };
-    let mut started: Vec<String> = Vec::new();
-    for (key, row) in &rows {
-        let begun = Ticket::of(conn, key)
+/// Where the tickets' work stands: the points each has reached.
+pub(crate) struct Points;
+
+impl Points {
+    pub(crate) fn pictures(conn: &Connection) -> Vec<Picture> {
+        keep::picture_keys(conn, PR)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|key| keep::picture(conn, PR, key).ok().flatten())
+            .filter_map(|facts| serde_json::from_str(&facts).ok())
+            .collect()
+    }
+
+    /// The ticket's session reported its PR (`step <KEY> pr`, or a step after it). A PR nobody's session opened is no
+    /// point: the old app wrote nothing to Jira for it.
+    fn reported(conn: &Connection, key: &str) -> bool {
+        Ticket::of(conn, key)
             .step_word()
-            .is_some_and(|step| STARTED.iter().any(|word| *word == step));
-        if !todo(key) || !begun {
-            continue;
-        }
-        let story = story_in(row).filter(|story| todo(story));
-        for one in std::iter::once(*key).chain(story) {
-            if !started.iter().any(|seen| seen == one) {
-                started.push(one.to_string());
+            .is_some_and(|step| ENDED.contains(&step.as_str()))
+    }
+
+    pub(crate) fn found(
+        state_dir: &StateDir,
+        conn: &Connection,
+        read: &Value,
+    ) -> Vec<(String, &'static str, String)> {
+        let rows: HashMap<&str, &Value> = read::all(read)
+            .into_iter()
+            .filter_map(|row| Some((row["key"].as_str()?, row)))
+            .collect();
+        // the pictures only: a merge moves the points once the check has read it, as before
+        let prs = Pr::by_ticket_as(conn, false);
+        let mut keys: Vec<&String> = prs
+            .keys()
+            .filter(|key| rows.contains_key(key.as_str()))
+            .collect();
+        keys.sort();
+        // The tickets in To Do whose session started, and their stories while in To Do, each once.
+        let todo = |key: &str| {
+            rows.get(key)
+                .is_some_and(|row| row["category"] == read::TODO)
+        };
+        let mut started: Vec<String> = Vec::new();
+        for (key, row) in &rows {
+            let begun = Ticket::of(conn, key)
+                .step_word()
+                .is_some_and(|step| STARTED.iter().any(|word| *word == step));
+            if !todo(key) || !begun {
+                continue;
+            }
+            let story = story_in(row).filter(|story| todo(story));
+            for one in std::iter::once(*key).chain(story) {
+                if !started.iter().any(|seen| seen == one) {
+                    started.push(one.to_string());
+                }
             }
         }
-    }
-    started.sort();
-    let mut out: Vec<_> = started
-        .into_iter()
-        .map(|key| (key, "start", words("start").to_string()))
-        .collect();
-    let mut merged: HashSet<&str> = HashSet::new();
-    for key in &keys {
-        let ours = &prs[*key];
-        if reported(conn, key) && ours.iter().any(|one| !one.closed || one.merged) {
-            out.push(((*key).clone(), "pr", words("pr").to_string()));
-        }
-        if finished(ours) {
-            merged.insert(key.as_str());
-            out.push(if Plan::of(state_dir, key).hand.is_some() {
-                ((*key).clone(), "hand", words("hand").to_string())
-            } else if story_in(rows[key.as_str()]).is_some() {
-                ((*key).clone(), "merge", words("merge").to_string())
-            } else {
-                ((*key).clone(), "story", OWN.to_string())
-            });
-        }
-    }
-    // a ticket handed back as your own task with no PR: nothing to code, so the hand move is all that is left
-    let mut owned: Vec<&str> = rows
-        .keys()
-        .copied()
-        .filter(|key| !prs.contains_key(*key) && Claims::own_task(conn, key).is_some())
-        .collect();
-    owned.sort_unstable();
-    out.extend(
-        owned
+        started.sort();
+        let mut out: Vec<_> = started
             .into_iter()
-            .map(|key| (key.to_string(), "hand", words("hand").to_string())),
-    );
-    let all: Vec<&Value> = rows.values().copied().collect();
-    let mut named: Vec<&str> = all.iter().filter_map(|row| story_in(row)).collect();
-    named.sort_unstable();
-    named.dedup();
-    for story in named {
-        let yours = rows.get(story).is_some_and(|row| row["mine"] == true);
-        if yours && Story::of(&all, story, &prs).ended() {
-            out.push((story.to_string(), "story", words("story").to_string()));
+            .map(|key| (key, "start", words("start").to_string()))
+            .collect();
+        let mut merged: HashSet<&str> = HashSet::new();
+        for key in &keys {
+            let ours = &prs[*key];
+            if Self::reported(conn, key) && ours.iter().any(|one| !one.closed || one.merged) {
+                out.push(((*key).clone(), "pr", words("pr").to_string()));
+            }
+            if finished(ours) {
+                merged.insert(key.as_str());
+                out.push(if Plan::of(state_dir, key).hand.is_some() {
+                    ((*key).clone(), "hand", words("hand").to_string())
+                } else if story_in(rows[key.as_str()]).is_some() {
+                    ((*key).clone(), "merge", words("merge").to_string())
+                } else {
+                    ((*key).clone(), "story", OWN.to_string())
+                });
+            }
         }
+        // a ticket handed back as your own task with no PR: nothing to code, so the hand move is all that is left
+        let mut owned: Vec<&str> = rows
+            .keys()
+            .copied()
+            .filter(|key| !prs.contains_key(*key) && Claims::own_task(conn, key).is_some())
+            .collect();
+        owned.sort_unstable();
+        out.extend(
+            owned
+                .into_iter()
+                .map(|key| (key.to_string(), "hand", words("hand").to_string())),
+        );
+        let all: Vec<&Value> = rows.values().copied().collect();
+        let mut named: Vec<&str> = all.iter().filter_map(|row| story_in(row)).collect();
+        named.sort_unstable();
+        named.dedup();
+        for story in named {
+            let yours = rows.get(story).is_some_and(|row| row["mine"] == true);
+            if yours && Story::of(&all, story, &prs).ended() {
+                out.push((story.to_string(), "story", words("story").to_string()));
+            }
+        }
+        out
     }
-    out
 }

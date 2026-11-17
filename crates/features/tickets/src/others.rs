@@ -2,6 +2,7 @@
 //! it, and your answer (a text and the link to where it was decided) goes to the session, is kept with the question and
 //! becomes a decision of the story, as an agreement you add yourself with its link does. The newest decision wins.
 
+use crate::read::Read;
 use crate::Error;
 use prw_core::clock;
 use prw_core::statedir::StateDir;
@@ -10,6 +11,7 @@ use prw_core::story::{Decision, Story};
 use serde_json::{json, Value};
 
 use crate::answer::Answer;
+use crate::prs::Pr;
 use crate::question::Question;
 use crate::read;
 use crate::ticket::Ticket;
@@ -28,7 +30,7 @@ impl Others<'_> {
     /// The card of a story: its own key and its subtasks', and the PRs of those tickets as `<repo>#<number>`.
     pub fn card(&self, conn: &Connection) -> (Vec<String>, Vec<String>) {
         let story = self.key;
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let mut keys = vec![story.to_string()];
         keys.extend(
             read::all(&data)
@@ -36,16 +38,10 @@ impl Others<'_> {
                 .filter(|row| row["parent"]["key"] == story)
                 .filter_map(|row| row["key"].as_str().map(String::from)),
         );
-        let by_ticket = crate::prs::by_ticket(conn);
+        let by_ticket = Pr::by_ticket(conn);
         let prs = keys
             .iter()
-            .flat_map(|key| {
-                by_ticket
-                    .get(key)
-                    .into_iter()
-                    .flatten()
-                    .map(crate::prs::Pr::key)
-            })
+            .flat_map(|key| by_ticket.get(key).into_iter().flatten().map(Pr::key))
             .collect();
         (keys, prs)
     }

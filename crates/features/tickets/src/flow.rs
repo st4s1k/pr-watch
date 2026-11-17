@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::order::Needs;
-use crate::prs::{self, Pr};
+use crate::prs::Pr;
 use crate::read;
 use crate::step::Step;
 use crate::ticket::Ticket;
@@ -89,7 +89,7 @@ impl Flow<'_> {
         } = *self;
         let steps = Ticket::with_steps(conn, rows);
         let needs = Needs::of(conn, rows);
-        let prs = prs::by_ticket(conn);
+        let prs = Pr::by_ticket(conn);
         let mut lines = Vec::new();
         for row in rows {
             let key = row["key"].as_str().unwrap_or("");

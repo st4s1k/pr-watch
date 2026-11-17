@@ -1,5 +1,6 @@
 //! Where a ticket works: the repo picked for it and the checkout made, kept under its key. The plan session starts
 //! there (`ticket.rs` holds the clicks that start, stop and resume it), and Build it puts the folder on the plan's base.
+use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
 use std::path::Path;
@@ -15,8 +16,9 @@ use prw_sessions::options::Job;
 use serde_json::{json, Value};
 
 use crate::pick::RepoPick;
+use crate::prs::Pr;
 use crate::startfiles::StartFiles;
-use crate::{prs, read, ticket};
+use crate::{read, ticket};
 
 const NOTE: &str = "ticket-work";
 
@@ -68,7 +70,7 @@ impl Work {
     /// The repos of the parent's merged PRs that changed code (a docs-only PR says nothing of where the work is).
     fn parent_repos(state_dir: &StateDir, conn: &Connection, parent: &str) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
-        for pr in prs::by_ticket(conn).get(parent).into_iter().flatten() {
+        for pr in Pr::by_ticket(conn).get(parent).into_iter().flatten() {
             if pr.merged && !found.contains(&pr.repo) && pr.changes_code(state_dir) {
                 found.push(pr.repo.clone());
             }
@@ -84,7 +86,7 @@ impl Work {
         let text = adf::plain(&row["descriptionDoc"]);
         let title = row["title"].as_str().unwrap_or("");
         let own = RepoPick::own_text(title, &texts(&row["components"]), &text);
-        let story = story_text(&read::all(&read::kept(conn)), row);
+        let story = story_text(&read::all(&Read::kept(conn)), row);
         let parent = row["parent"]["key"].as_str().unwrap_or("");
         let from_parent = Work::parent_repos(state_dir, conn, parent);
         let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();

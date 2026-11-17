@@ -11,7 +11,7 @@ use prw_core::{checkouts, log};
 use prw_sessions::record::Record;
 use serde_json::Value;
 
-use crate::prs;
+use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
@@ -26,7 +26,7 @@ impl Cleanup<'_> {
     /// Removes the checkouts that are due: one line each.
     pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
         let steps = Ticket::with_steps(conn, rows);
-        let prs = prs::by_ticket(conn);
+        let prs = Pr::by_ticket(conn);
         let live = Record::live(conn).unwrap_or_default();
         let mut lines = Vec::new();
         for (key, ticket) in &steps {

@@ -4,6 +4,7 @@
 // Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
 // (queue.log says why).
 use super::files::with_lock;
+use crate::queue::specs::Specs;
 use crate::queue::Queue;
 use crate::error::IoAt;
 use crate::Error;
@@ -159,12 +160,12 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             if !matches!(first, Went::Pushed) {
                 return first; // a done commit that did not go: the files stay
             }
-            let specs = q.spec_names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name)); // its spec files, named in its text, read before the text leaves
+            let specs = Specs(q).names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name)); // its spec files, named in its text, read before the text leaves
             let back = q.shipped(lane, &name, &title); // then gone from the disk, the waiting freed
             let freed = if back.is_empty() { String::new() } else { format!(" · {} back in the queue", back.len()) };
             let went = q.branch.save(&format!("shipped: {title}{freed}"));
             if went {
-                q.drop_specs(&specs, &title); // then the spec files no other item and no file names, deleted from main
+                Specs(q).drop(&specs, &title); // then the spec files no other item and no file names, deleted from main
             }
             if went { Went::Pushed } else { Went::NotPushed }
         }

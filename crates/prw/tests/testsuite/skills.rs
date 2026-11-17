@@ -627,7 +627,8 @@ fn every_pr_review_rule_has_a_place() {
         rows += 1;
         if decision != "-" {
             assert!(
-                decisions.contains(&format!("- **{decision}")) || decisions.contains(&format!("- **[{decision}")),
+                decisions.contains(&format!("- **{decision}"))
+                    || decisions.contains(&format!("- **[{decision}")),
                 "{rule}: no DECISIONS entry starts with {decision}"
             );
         }

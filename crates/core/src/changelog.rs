@@ -8,8 +8,15 @@ pub struct Changelog<'a>(pub &'a str);
 impl Changelog<'_> {
     /// The `## Unreleased` section, heading included; empty when there is none.
     pub fn unreleased(&self) -> String {
-        let mut lines = self.0.lines().skip_while(|l| l.trim_end() != "## Unreleased");
-        let section: Vec<&str> = lines.next().into_iter().chain(lines.take_while(|l| !l.starts_with("## "))).collect();
+        let mut lines = self
+            .0
+            .lines()
+            .skip_while(|l| l.trim_end() != "## Unreleased");
+        let section: Vec<&str> = lines
+            .next()
+            .into_iter()
+            .chain(lines.take_while(|l| !l.starts_with("## ")))
+            .collect();
         match section.is_empty() {
             true => String::new(),
             false => format!("{}\n", section.join("\n").trim_end()),
@@ -21,21 +28,29 @@ impl Changelog<'_> {
         self.0
             .lines()
             .filter(|l| l.starts_with("- ["))
-            .filter_map(|l| l.split_once("](changelog/")?.1.split_once(".md)").map(|(name, _)| name))
+            .filter_map(|l| {
+                l.split_once("](changelog/")?
+                    .1
+                    .split_once(".md)")
+                    .map(|(name, _)| name)
+            })
             .collect()
     }
 
     /// The Unreleased section, then the text of each file `read` gives, newest first, up to the file named `stop` (not
     /// included; none: all). A file that cannot be read is left out. A changelog that links no file is from before the split:
     /// its own text.
-    pub fn text(&self, stop: Option<&str>, mut read: impl FnMut(&str) -> Option<String>) -> String {
+    pub fn text(&self, stop: Option<&str>, read: impl FnMut(&str) -> Option<String>) -> String {
         let files = self.files();
         if files.is_empty() {
             return self.0.to_string();
         }
         let wanted = files.into_iter().take_while(|name| Some(*name) != stop);
-        let texts = wanted.filter_map(|name| read(name));
-        std::iter::once(self.unreleased()).chain(texts).collect::<Vec<_>>().join("\n")
+        let texts = wanted.filter_map(read);
+        std::iter::once(self.unreleased())
+            .chain(texts)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 

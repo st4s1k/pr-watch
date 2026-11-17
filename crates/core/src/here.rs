@@ -128,7 +128,9 @@ impl Here {
     /// from before the split holds it all in CHANGELOG.md).
     pub fn changelog(&self) -> String {
         let index = fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default();
-        Changelog(&index).text(None, |name| fs::read_to_string(self.dir.join("changelog").join(format!("{name}.md"))).ok())
+        Changelog(&index).text(None, |name| {
+            fs::read_to_string(self.dir.join("changelog").join(format!("{name}.md"))).ok()
+        })
     }
 
     pub fn git(&self) -> Result<Git, HereError> {

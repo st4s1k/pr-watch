@@ -1,6 +1,6 @@
 # The catalogue's two page tests
 
-The parts catalogue (`/gallery`, DECISIONS "A component gallery") has two page tests. A tools commit may hold no page
+The parts catalogue (`/gallery`, DECISIONS "A UI kit") has two page tests. A tools commit may hold no page
 test (a file with `browser::`), so the tests lane built them: they are in `chrome.rs`, `mod gallery`. The first hand run
 found 154 faults in today's parts. The tests lane also added:
 

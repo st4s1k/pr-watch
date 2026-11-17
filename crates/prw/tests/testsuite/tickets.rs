@@ -6704,6 +6704,14 @@ mod tickets_page_answers {
         (text("owner"), text("say"), text("tone"))
     }
 
+    /// A slow start still says "its plan session is starting."; the card settles once the session is up.
+    fn wait_until_started(w: &World) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while said(w).1.ends_with("session is starting.") && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+
     fn is(w: &World, owner: &str, say: &str, tone: &str) {
         assert_eq!(said(w), (owner.into(), say.into(), tone.into()));
     }
@@ -6716,6 +6724,7 @@ mod tickets_page_answers {
             post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
             true
         );
+        wait_until_started(&w);
         let begun = kept(&w, KEY)["state"].as_str().unwrap().to_string();
         let reads = "it reads the ticket and writes the plan.";
         is(

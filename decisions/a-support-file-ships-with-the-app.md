@@ -7,4 +7,4 @@ state: in force
 
 # A support file ships with the app
 
-, read only from `support.json`.
+A support file ships with the app, read only from `support.json`.

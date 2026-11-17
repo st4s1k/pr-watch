@@ -7,7 +7,6 @@ state: in force
 
 # A session PR Watch starts in tmux gets its own Docker config, `<state_dir>/docker`, never Docker Desktop's helper
 
-.
 It is yours without `credsStore` and `currentContext`, `DOCKER_HOST` from your current context (unless you set it),
 your `cli-plugins` still found. With saved logins (an `auths` entry or a `credHelpers`) it uses `osxkeychain`, which
 reads the same keychain items without Docker Desktop's app data. No `~/.docker`: nothing changes. `~/.docker` is never

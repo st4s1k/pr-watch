@@ -7,7 +7,7 @@ state: in force
 
 # With auto-update on, Check for updates installs what it finds at once
 
-, on the Update button's safe path. When that
+With auto-update on, Check for updates installs what it finds at once, on the Update button's safe path. When that
 is not safe now, it says why in its own line and the Update button stays. Unsafe is when it changes what a running job
 uses, another update runs, local changes exist or the copy diverged.
 Why: the maintainer: "if I press check updates with autoupdate on, I want it to autoupdate, not show the update

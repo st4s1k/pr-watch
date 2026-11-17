@@ -7,7 +7,7 @@ state: in force
 
 # My tickets' flow: Plan and Build run by themselves, each while its switch is on; both off by default.
 
-config.json's block `tickets` (`bin/tickets/flow.py`). Each runs after each check, inside the working hours only. Plan
+They are set in config.json's block `tickets` (`bin/tickets/flow.py`). Each runs after each check, inside the working hours only. Plan
 (`auto_plan`) starts PR Watch's session, as Start does. It starts one on each To Do ticket of your active sprints that
 nobody is on and nothing open blocks. It goes in the rows' order, which is the sprint that ends first, then Jira's
 rank. Sessions at once (`at_once`, 1 to 4, default 1) counts a session from its start until its draft PR. It counts it

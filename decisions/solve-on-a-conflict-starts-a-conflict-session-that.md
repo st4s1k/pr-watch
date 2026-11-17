@@ -7,7 +7,7 @@ state: in force
 
 # Solve on a conflict starts a conflict session that rebases, solves and stages; PR Watch pushes
 
-: "PR <n> conflicts
+The message to it reads: "PR <n> conflicts
 with main after <what merged>: rebase on main, fix the conflicts, run the tests, push with a lease". It carries the
 files and the conflict pass's notes, once per (main, PR head) (bin/solveconflict.py). With no session of yours on the
 ticket, the PR's Auto-fix goes on and PR Watch's own session starts at once. A handed change not done counts as work

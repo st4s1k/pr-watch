@@ -7,7 +7,7 @@ state: in force
 
 # The header's buttons keep their words while its one row has room
 
-, measured, never at a fixed window width. Buy me
+The header's buttons keep their words while its one row has room, measured, never at a fixed window width. Buy me
 a coffee shows its cup alone first, then Update its arrow alone (`ui/headerfit/`). Why: the maintainer, at a window
 about 1000 px wide with half the header row empty: "why is buy me a coffee button small? doesn't it have enough
 space?".

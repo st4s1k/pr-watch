@@ -41,7 +41,7 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 
 ## Decisions go into DECISIONS.md
 
-A decision that changes a rule or passes the bar at DECISIONS.md's top goes in DECISIONS the same day. Never only in memory. Below the bar, the Confirmed line is the record. New work then follows the new way.
+A decision that changes a rule or passes the bar at DECISIONS.md's top goes in DECISIONS the same day: a new file `decisions/<name>.md` and its line in DECISIONS.md, in one commit (a Then goes into the decision's file; DECISIONS.md's top says how). Never only in memory. Below the bar, the Confirmed line is the record. New work then follows the new way.
 
 **Why:** 2026-10-06 the TypeScript plan lived in a memory note, groom checks only DECISIONS, so tools items kept extending Python for two weeks. 2026-11-02 the Linux and Windows release gate lived only in an item.
 
@@ -65,5 +65,5 @@ A job of a few lines is done at once by a `build` agent and pushed, not queued. 
 - The writing check joins a title with the next line. Leave a blank line after the title and after Needs (2026-11-12, fable-worker-3).
 - queue-add drops a line "Needs: <id>" without a word. The form is "Needs: item <id> done", one per line. Check the item's JSON for its needs after the add (2026-11-12, fable-worker-1).
 - `queuedir replace` with no bold title keeps the item's head. With a title, repeat every Needs and Confirmed line (2026-11-12).
-- queue-add wants `Follows: DECISIONS <commit or quoted entry title>` in a behaviour or feature item, a commit that touched DECISIONS.md or a bold title in it. It refuses with "name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first"; `--force` passes it (2026-11-09).
+- queue-add wants `Follows: DECISIONS <commit or quoted entry title>` in a behaviour or feature item, a commit that touched DECISIONS.md or decisions/, or a bold title in DECISIONS.md. It refuses with "name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first"; `--force` passes it (2026-11-09).
 - `dev/topics` is git-ignored: a builder's worktree has none of it. An item names a topic file by its full path or carries the facts, and a commit leaves the topic file out (2026-11-15 cron-settings).

@@ -329,7 +329,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
     assert!(has(&q, r"\(/t/queue/app/\), the Bugs \(/t/queue/bugs/\), the Refactor lane \(/t/queue/refactor/\), the parked ones .* one file per item\. Read the new items first"));
     for words in [
         "against DECISIONS.md (git -C /r show origin/main:DECISIONS.md",
-        "git -C /r log -5 -p origin/main -- DECISIONS.md",
+        "git -C /r log -5 -p origin/main -- DECISIONS.md decisions/",
         "later/refactor/",
         "/t/board-window/target/release/prw-dev run groom move <queue|bugs|refactor> \"<title start>\" done \"<sha>",
         "folded into",

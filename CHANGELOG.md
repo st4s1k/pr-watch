@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The guard passes a bare `prw jira comment`
+
+- **Fixed** A session may now run `prw jira comment` or `prw jira qa` with no key, to read its usage.
+  The guard used to refuse it as a Jira write with no key. A call with a key still has to match the ticket.
+
 ### A plan session may list a commit's CI runs
 - **Fixed** A plan session can now run `gh run list` to see whether a commit's CI runs passed. The guard refused it
   before, and the session went on without the answer. `gh run rerun` and every other call that changes a run stay refused.

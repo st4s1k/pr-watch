@@ -123,7 +123,7 @@ impl PrwCall<'_> {
         Err("prw sessions takes <chat> list | read <who> | tell <who> \"<text>\"".into())
     }
 
-    /// `prw jira`: a comment, the QA note, or a move with an id, only on the ticket, its story and the story's subtasks;
+    /// `prw jira`: a comment, the QA note (bare, each only prints its usage), or a move with an id, only on the ticket, its story and the story's subtasks;
     /// `description put` and `changes --mark` write the ticket or your folders, so no session makes them; the other
     /// words only read.
     fn jira(&self) -> Result<(), Error> {
@@ -136,7 +136,7 @@ impl PrwCall<'_> {
             .collect();
         let key = operands.get(1).copied().unwrap_or("");
         let writes = match form {
-            "comment" | "qa" => true,
+            "comment" | "qa" => operands.len() > 1,
             "transition" => operands.len() > 2,
             "description" if operands.contains(&"put") => {
                 return Err(

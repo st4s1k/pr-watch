@@ -1,7 +1,0 @@
-/* Merge's line on a My PRs card (ui/mergeline/mergeline.js): muted by default, amber when GitHub refused
-   or blocks the merge or its story waits for someone. Flat selectors: the app's
-   lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
-@layer components {
-  .mergeline { margin: var(--space-xs) 0; font-size: var(--size-small); color: var(--muted); }
-  .mergeline.ml-refused, .mergeline.ml-blocked, .mergeline.ml-held { color: var(--amber); font-weight: 600; }
-}

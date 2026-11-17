@@ -1,12 +1,14 @@
-{#- What a finding row, a comment row and the call row of an opened My PRs card open to, as `mineopens` works it out
-    (`row.opens` of the fold, mine_fold.html): the finding in full with its debate, owner, replies, place, mark and
-    fix; the comment in full with the reply to post. Written as the page's findings.js, teamcomments.js, thread.js and
-    owner.js wrote them: the look is theirs (findings.css and the rest). Send to my session and the owner's moves are
-    for a page on the Mac (`local`). A fix fold carries `data-mine-part`, the name prw keeps its state by. The
-    the UI kit draws it alone (`opened`, `key`, `local`: a fold's own names are not those). -#}
+{#- What each row of an opened My PRs card opens to, as `mineopens` works it out (`row.opens` of the fold,
+    mine_fold.html): the finding in full with its debate, owner, replies, place, mark and fix; the comment in full with
+    the reply to post; a failing check, a handed change, the conflict and behind lines, a wait and Merge's line
+    (`minecheck`, `minehanded`, `minebehind`, `minewait`). Written as the page's findings.js, teamcomments.js, thread.js,
+    owner.js, ci.js, rebase.js, waitmark.js and the rest wrote them: the look is theirs (findings.css and the rest).
+    Send to my session and the owner's moves are for a page on the Mac (`local`). A fold carries `data-mine-part`, the
+    name prw keeps its state by. The UI kit draws it alone (`opened`, `key`, `local`: a fold's own names are not those). -#}
 {%- macro robot() -%}<svg class="robot" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="AI"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5"/><circle cx="8" cy="2" r=".8"/><circle cx="6" cy="9" r=".9" fill="currentColor"/><circle cx="10" cy="9" r=".9" fill="currentColor"/><path d="M1.5 8.5v2M14.5 8.5v2"/></svg>{%- endmacro -%}
-{#- a session's name as the link that opens its screen (ui/sessionlink/): `live` its words, "" for none -#}
-{%- macro session(id, name, live) -%}<button type="button" class="seslink" data-session-view="{{ id }}" title="See its screen, view only"><svg class="slmk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M4.6 6.4 6.8 8.2 4.6 10M8.4 10.4h3"/></svg><span class="slname">{{ name }}</span>{% if live %}<span class="sllive"> · {{ live }}</span>{% endif %}</button>{%- endmacro -%}
+{%- macro spin() -%}<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>{%- endmacro -%}
+{#- a session's name as the link that opens its screen (ui/sessionlink/): `live` its words, "" for none, `ended` for a kept screen -#}
+{%- macro session(id, name, live, ended=false) -%}<button type="button" class="seslink{% if ended %} ended{% endif %}" data-session-view="{{ id }}" title="See its screen, view only"><svg class="slmk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M4.6 6.4 6.8 8.2 4.6 10M8.4 10.4h3"/></svg><span class="slname">{{ name }}</span>{% if live %}<span class="sllive"> · {{ live }}</span>{% endif %}</button>{%- endmacro -%}
 {%- macro inline(pieces) -%}
 {%- for p in pieces %}{% if p.kind == "code" %}<code>{{ p.text }}</code>{% elif p.kind == "b" %}<b>{% for q in p.pieces %}{% if q.kind == "code" %}<code>{{ q.text }}</code>{% else %}{{ q.text }}{% endif %}{% endfor %}</b>{% else %}{{ p.text }}{% endif %}{% endfor -%}
 {%- endmacro -%}
@@ -68,12 +70,64 @@
 <div class="tdtext">{{ o.draft.text }}</div></div>{% endif -%}
 </div>
 {%- endmacro -%}
-{#- a row's body by its kind; the call row opens to each open comment that is not a call -#}
+{#- a failing check: its line, PR Watch's re-run and its check session's call, the owner, your session's word, the pass's reading -#}
+{%- macro check(o, key, local) -%}
+<div class="cifail {% if o.required %}red{% else %}amber{% endif %}">
+{%- if o.url %}<a class="nm" href="{{ o.url }}" target="_blank" rel="noopener" title="{{ o.name }}: its Details on GitHub">{{ o.name }}</a>{% else %}<span class="nm">{{ o.name }}</span>{% endif %} failed
+{%- if o.required %} · required{% endif %}{% if o.at %} · {{ o.at }}{% endif -%}
+{%- if o.rerun.state == "running" %} · <span class="cirerun">re-running · started {{ o.rerun.started }}</span>
+{%- elif o.rerun.state == "button" %} <button class="linkbtn" data-cirerun="{{ key }}" data-check="{{ o.name }}" title="Run this check's failed jobs again on GitHub">Re-run</button>{% endif -%}
+</div>
+{%- if o.ran %}<div class="ownerline{% if o.ran.tone %} {{ o.ran.tone }}{% endif %}">{{ o.ran.text }}</div>{% endif -%}
+{%- if o.told %}<div class="ownerline">Check session {{ session(o.told.name, o.told.name, "", true) }} looked at {{ o.told.at }} and told you</div>{% endif -%}
+{{ owner(o.owner, key, local) }}{{ thread(o.thread) }}
+{%- if o.found %}<div class="cifound {% if o.required %}red{% else %}amber{% endif %}"><details data-mine-part="{{ o.found.part }}"{% if o.found.open %} open{% endif %}><summary>{{ o.found.verdict }}</summary><pre>{{ o.found.details }}</pre></details>
+<div class="fhead">Investigated{% if o.found.at %} · {{ o.found.at }}{% endif %} <button class="linkbtn" data-cicopy="{{ key }}" data-check="{{ o.name }}" title="The check's investigation as text, to paste into a session open in this repo">Copy as prompt{{ robot() }}</button></div></div>{% endif -%}
+{%- endmacro -%}
+{#- a handed change: what was said, its files in a fold and its command, then who handed it and why -#}
+{%- macro change(o) -%}
+<div>{{ o.said }}</div>
+{%- if o.files %}<details class="mofold mohfiles" data-mine-part="{{ o.part }}"{% if o.open %} open{% endif %}><summary>conflicts in {{ o.files | length }} file{% if o.files | length > 1 %}s{% endif %}</summary><ul>{% for f in o.files %}<li title="{{ f.path }}">{{ f.name }}</li>{% endfor %}</ul></details>{% endif -%}
+{%- if o.command %}<code class="mohrun" title="{{ o.command.title }}">{{ o.command.text }}</code>{% endif -%}
+<div class="meta">handed by {{ o.by }}, {{ o.at }}
+{%- if o.why %} · {% if o.why.link %}<a href="{{ o.why.text }}" target="_blank" rel="noopener">{{ o.why.text }}</a>{% else %}{{ o.why.text }}{% endif %}{% endif -%}
+</div>
+{%- endmacro -%}
+{#- the conflict and behind lines: the red line (grey: Base moved), Copy as prompt, Solve, Rebase now and what Auto-rebase does; nothing goes to GitHub -#}
+{%- macro behind(o) -%}
+<div class="behind{% if o.quiet %} moved{% endif %}"><span>{% if o.stale %}<a href="{{ o.stale.url }}" target="_blank" rel="noopener" title="{{ o.stale.title }}">{{ o.what }}</a>{% else %}{{ o.what }}{% endif %}{{ o.tail }}</span>
+<button class="linkbtn" data-rebase="{{ o.key }}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt{{ robot() }}</button>
+{%- if o.solve and o.solve.state == "on" %}<span class="rbsolve">{{ o.solve.who }} is on it · {{ o.solve.at }}</span>
+{%- elif o.solve %}<button class="linkbtn" data-rebasesolve="{{ o.key }}" title="A conflict session rebases on main, solves the conflicts and runs the tests; PR Watch pushes with a lease">Solve</button>{% endif -%}
+{%- if o.now and o.now.state == "running" %}<span class="rbnow">{{ spin() }}Rebasing…</span>
+{%- elif o.now %}<button class="linkbtn" data-rebasenow="{{ o.key }}"{% if o.now.disabled %} disabled{% endif %} title="{{ o.now.title }}">Rebase now</button>{% endif -%}
+{%- if o.note and o.note.kind == "skipped" %}<span class="rbskip">Not rebased: {{ o.note.text }} ({{ o.note.at }})</span>
+{%- if o.note.detail %}<details data-mine-part="{{ o.note.part }}"{% if o.note.open %} open{% endif %}><summary>details</summary><pre>{{ o.note.detail }}</pre></details>{% endif %}
+{%- elif o.note %}<span class="rbnote">{{ o.note.text }}</span>{% endif -%}
+</div>
+{%- if o.suggested %}<div class="csug"><div class="fhead">Suggested resolution · {{ o.suggested.at }} · the choice is yours</div><pre>{{ o.suggested.text }}</pre></div>{% endif -%}
+{%- if o.commits %}<div class="onecommit">{{ o.commits }}</div>{% endif -%}
+{%- endmacro -%}
+{#- a wait: a PR kept after one that closed unmerged, and the mark of someone it waits for, each with its Clear -#}
+{%- macro anchor(link) -%}<a href="{{ link.url }}" target="_blank" rel="noopener" title="{{ link.url }}">{{ link.name }} ↗</a>{%- endmacro -%}
+{%- macro wait(o) -%}
+{%- if o.after %}<div class="wmline">{{ o.after.pr }} closed unmerged · <button class="linkbtn" data-afterclear="{{ o.key }}" title="It waits for no other PR: Merge may merge it">Clear</button></div>{% endif -%}
+{%- if o.mark %}<div class="wmline">
+{%- if o.mark.yours %}{% if o.mark.link %}{{ anchor(o.mark.link) }} · {% endif %}
+{%- else %}<b>{{ o.mark.who }}</b>: {{ o.mark.what }}{% if o.mark.link %} · {{ anchor(o.mark.link) }}{% endif %} · {% endif -%}
+<span class="wmby">{{ o.mark.by }}</span> · <button class="linkbtn" data-waitclear="{{ o.key }}" title="Its PRs wait for nobody: Merge may merge them again">Clear</button></div>{% endif -%}
+{%- endmacro -%}
+{#- a row's body by its kind; the call row opens to each open comment that is not a call; a wait is its marks -#}
 {%- macro opens(o, key, local) -%}
 {%- if o.kind == "finding" %}{{ finding(o, key, local) }}
 {%- elif o.kind == "comment" %}{{ comment(o, key, local) }}
 {%- elif o.kind == "ended" %}{% for one in o.parts %}{{ comment(one, key, local) }}{% endfor %}
 {%- elif o.kind == "sessioncall" %}<span class="ttext">{{ o.text }}</span>
+{%- elif o.kind == "check" %}{{ check(o, key, local) }}
+{%- elif o.kind == "change" %}{{ change(o) }}
+{%- elif o.kind == "conflict" or o.kind == "behind" %}{{ behind(o) }}
+{%- elif o.kind == "wait" %}{{ wait(o) }}
+{%- elif o.kind == "merge" %}{% if o.line %}<div class="mergeline ml-{{ o.line.kind }}">{{ o.line.text }}</div>{% endif %}
 {%- endif -%}
 {%- endmacro -%}
 {%- if opened is defined %}{{ opens(opened, key, local) }}{% endif -%}

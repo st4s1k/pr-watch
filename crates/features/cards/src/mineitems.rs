@@ -210,7 +210,7 @@ impl<'a> MineItems<'a> {
     }
 
     /// The files a conflict names: the rebase's try at this head and this main, else the conflict check's trial merge.
-    fn conflict_files(&self) -> &'a [Value] {
+    pub(crate) fn conflict_files(&self) -> &'a [Value] {
         let (behind, rebase) = (&self.pr.0["behindMain"], &self.pr.0["rebase"]);
         let main = text(&behind["main"]);
         let ours = rebase["why"] == "conflicts" && text(&rebase["main"]).starts_with(main);

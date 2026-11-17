@@ -1,14 +1,20 @@
-//! What a finding row, a comment row and the call row of an opened My PRs card open to, worked out as data: the finding
-//! in full with its debate, owner, replies, place, mark and fix; the comment in full with its replies and the reply
-//! to post; the call row's open comments. The template (`mine_body.html`) writes them out, as the page's
-//! `findingsUi.finding` and `teamUi.one` did: nothing here is HTML. A fix fold is kept like a row, as `fix <head> <id>`, so one review's close is not the next review's.
+//! What each row of an opened My PRs card opens to, worked out as data: the finding in full with its debate, owner,
+//! replies, place, mark and fix; the comment in full with its replies and the reply to post; the call row's open
+//! comments; and, from their own modules, a failing check (`minecheck`), a handed change (`minehanded`), the conflict
+//! and behind lines (`minebehind`), a wait (`minewait`) and Merge's line. The template (`mine_body.html`) writes them
+//! out, as the page's `findingsUi.finding` and `teamUi.one` did: nothing here is HTML. A fold of a body is kept like a
+//! row, as `fix <head> <id>`, so one review's close is not the next review's.
 use serde_json::{json, Value};
 
+use crate::minebehind::BehindBody;
+use crate::minecheck::CheckBody;
 use crate::mineentry::{list, said, text, truthy, Entry};
 use crate::minefold::SESSION_CALL;
+use crate::minehanded::HandedBody;
 use crate::mineitems::{js_string, MineItems};
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
+use crate::minewait::WaitBody;
 
 /// The marks a finding's box always lists, after "Open" (a call also takes either side's fix).
 const FINDING_MARKS: [(&str, &str); 3] = [
@@ -43,10 +49,11 @@ struct Opens<'a> {
     kept: &'a dyn Fn(&str) -> Option<Value>,
 }
 
-/// The fold with each finding, comment and call row carrying what it opens to as `opens`.
+/// The fold with each row carrying what it opens to as `opens`.
 pub fn opened(
     mut fold: Value,
     pr: &Value,
+    answer: &Value,
     now: i64,
     kept: &dyn Fn(&str) -> Option<Value>,
 ) -> Value {
@@ -68,6 +75,13 @@ pub fn opened(
                 "comment" => opens.comment(&id),
                 "ended" => opens.ended(),
                 SESSION_CALL => opens.session_call(),
+                "check" => CheckBody::of(opens.pr.0, &opens.key, now, kept).json(&id),
+                "change" => HandedBody::json(opens.pr.0, &opens.key, &id, now, kept),
+                kind @ ("conflict" | "behind") => {
+                    BehindBody::of(opens.pr.0, answer, now, kept).json(kind)
+                }
+                "wait" | "go" | "afterClosed" => WaitBody::json(opens.pr.0, &opens.key, now),
+                "merge" => json!({"kind": "merge", "line": opens.merge()}),
                 _ => Value::Null,
             };
             row["opens"] = body;
@@ -215,6 +229,15 @@ impl Opens<'_> {
     fn comment(&self, id: &str) -> Value {
         self.thread_of(id)
             .map_or(Value::Null, |thread| self.one(thread))
+    }
+
+    /// Merge's line, only when Merge does not go: its kind and its words.
+    fn merge(&self) -> Value {
+        let merge = &self.pr["merge"];
+        match truthy(&merge["text"]) {
+            true => json!({"kind": text(&merge["kind"]), "text": text(&merge["text"])}),
+            false => Value::Null,
+        }
     }
 
     /// The row of a session's call: the reason it gave, from the ready point.

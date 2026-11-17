@@ -53,7 +53,7 @@ const mineCard = (() => {
     card.querySelector(".top").insertAdjacentHTML("afterend", rail(pr));   // before the step bar prw drew
     if (card.classList.contains("open")) {
       card.insertAdjacentHTML("beforeend", parts(pr, s, t, story, v));
-      readyFold.fill(card, pr); readyFold.you(card, pr);   // before the page puts it in place: a body is never drawn after
+      readyFold.you(card, pr);   // before the page puts it in place
     } else if (t && t.card) {
       card.insertAdjacentHTML("beforeend", groupCard.question(t.card, t.key));   // the question waits for you: shown closed too
     }

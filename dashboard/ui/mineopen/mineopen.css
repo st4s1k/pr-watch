@@ -39,6 +39,9 @@
 
   .mofold > summary { width: fit-content; color: var(--blue); font-weight: 600; font-size: var(--size-body); }
   .mosettled > summary .mocount { color: var(--muted); font-weight: 400; }   /* "Settled" blue, its counts muted */
+  .mergeline { margin: var(--space-xs) 0; font-size: var(--size-small); color: var(--muted); }   /* Merge's line (a row of the Not ready fold): muted, amber when GitHub refused or blocks the merge or its story waits for someone */
+  .mergeline.ml-refused, .mergeline.ml-blocked, .mergeline.ml-held { color: var(--amber); font-weight: 600; }
+  .onecommit { margin-block: var(--space-xs); font-size: var(--size-small); color: var(--amber); font-weight: 600; }   /* a PR of yours with more than one commit: one amber line under the behind line */
   .mineopen-frame { padding: var(--space-s) var(--space-m); }   /* the UI kit's frame */
 
   @media (max-width: 560px) {                           /* a phone: its state under the title, muted, nothing past the card */

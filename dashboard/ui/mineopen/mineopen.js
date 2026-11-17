@@ -8,8 +8,8 @@
 // it. The Not ready fold (ui/readyfold/) draws the open ones with row(), its own right column in place of the state;
 // settled() is the Review's last fold: "Settled · 12" (every row), closed, opening to a heading per kind and a row
 // each. A row opens under itself (a click, or Enter on its caret) to the item in full (prw draws an open finding's and an open
-// comment's: templates/mine_body.html; BODIES: a settled comment's, ui/teamcomments/, a handed change, ui/ci/,
-// ui/rebase/; a settled finding: SETTLED_BODIES),
+// comment's, a failing check's, a handed change's, the conflict's: templates/mine_body.html; BODIES: a settled comment's,
+// ui/teamcomments/, and a settled handed change's; a settled finding: SETTLED_BODIES),
 // kept as you left it; one that waits for your call starts open. Whether the card itself is open is prw's to say
 // (ui/mineband/), and so is whether a row of the Not ready fold is (its toggle sends the press: data-mine-part). bind() the rows and folds. The page's esc, ICON and mineState; a view gives
 // {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
@@ -20,8 +20,6 @@ const mineGroups = (() => {
   const BODIES = {                                      // what a row opens to, by its kind: the whole item
     comment: (pr, i, v) => teamUi.one(pr, i.item, v.when, ICON.robot, v),
     change: (pr, i, v) => handed(i.item, v),
-    check: (pr, i, v) => ciUi.one(pr, i.item, v.when, ICON.robot),
-    conflict: pr => rebaseUi.line(pr),
   };
 
   const why = text => /^https?:\/\//.test(text) ? `<a href="${esc(text)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);

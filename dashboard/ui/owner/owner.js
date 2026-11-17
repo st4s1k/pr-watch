@@ -5,8 +5,7 @@
 // something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
 // (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
 // ui/minemove/) while another session runs; nobody: begin(), under the card, only while something is open and no
-// session is on it: "<name> holds it" while your own session holds the ticket, else the one "Start a fix session". A check session's call has one act, "Try the fix again" (check-again): the same session is taken up again. A red required check also says PR Watch's re-run
-// (bin/checksession/checktell.py), then its check session is "on it", or the one that looked and told you (its kept screen). candidates() is also the session's name menu (ui/telling/), the one place to switch the
+// session is on it: "<name> holds it" while your own session holds the ticket, else the one "Start a fix session". A check session's call has one act, "Try the fix again" (check-again): the same session is taken up again. A red required check's owner is a line of the same kind (prw draws it with the check: templates/mine_body.html). candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (prw says both: pr.mineState).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
@@ -36,7 +35,7 @@ const ownerUi = (() => {
   };
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const CHECK = "check:";                               // a check's item id: "check:<name>" (bin/thread/)
-  const checkId = c => CHECK + c.name;                  // also the check's word under it (ui/ci/)
+  const checkId = c => CHECK + c.name;                  // also the check's word under it
   const tellOf = pr => (pr.thread || {}).tell || {};
   const candidates = t => (t.menu || []).filter(one => one.session && one.session !== t.session);   // the sessions an item may go to: yours in the repo's clones (bin/devsession/devsession.py switchable())
   const link = (what, pr, ids, text, title) => `<button class="olink" data-owner-do="${what}" data-owner="${esc(keyOf(pr))}" data-ids="${
@@ -73,14 +72,6 @@ const ownerUi = (() => {
     const o = ((pr.thread || {}).owners || {})[id];
     return o ? line(pr, o, view || PAGE()) : "";
   };
-  function rerun(c, v) {                                // PR Watch's one re-run of a red required check
-    const r = c.rerun;
-    if (!r.ok) return `<div class="ownerline amber">PR Watch could not run it again: ${esc(r.why || "GitHub refused")}</div>`;
-    const again = c.at && c.at > r.at;                   // it ended after the re-run: it failed again
-    return `<div class="ownerline${again ? " red" : ""}">PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
-  }
-  const told = (c, v) => c.session ? `<div class="ownerline">Check session ${sessionLink.text({id: c.session.name, name: c.session.name, ended: true})} looked at ${esc(v.when(c.session.at))} and told you</div>` : "";   // its call: the kept screen, view only
-  const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + told(c, view || PAGE()) + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
   const movable = pr => Object.entries((pr.thread || {}).owners || {}).filter(([, o]) => o.kind !== "review stuck" && !o.comment).map(([id]) => id);   // one session per PR: a switch sends the findings and checks it holds (a teammate's comment goes by its own words)
   const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (ui/minemove/)
 
@@ -114,5 +105,5 @@ const ownerUi = (() => {
     "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
       name: null}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, bind, begin, start, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, view: PAGE});
+  }}), {html, checkId, bind, begin, start, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, view: PAGE});
 })();

@@ -178,7 +178,7 @@ impl<'a> Row<'a> {
         let fold = match open {
             true => {
                 let fold = minefold::kept(&pr["mineFold"], &self.key(), kept);
-                mineopens::opened(fold, pr.0, now, kept)
+                mineopens::opened(fold, pr.0, answer, now, kept)
             }
             false => Value::Null,
         };

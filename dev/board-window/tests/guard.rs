@@ -82,7 +82,7 @@ fn an_agent_at_max_runs_only_on_fable() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_nineteen_rules() {
+fn the_binary_exits_2_with_the_reason_and_lists_twenty_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
@@ -90,7 +90,7 @@ fn the_binary_exits_2_with_the_reason_and_lists_nineteen_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 19);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 20);
     assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
 }
 
@@ -113,4 +113,18 @@ fn an_rm_with_a_glob_needs_nullglob() {
     assert!(Guard::refusal(&bash("rm -f images/a-*(N)")).is_none());
     assert!(Guard::refusal(&bash("rm -f a.md b.md")).is_none());
     assert!(Guard::refusal(&bash("grep -r 'x*' . | wc -l")).is_none());
+}
+
+// 2026-11-17: a check piped into tail gave tail's exit, so the append ran after a failed check; the gate's exit was read from tail
+#[test]
+fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
+    let past_and = "prw writing check /tmp/x.md 2>&1 | tail -3 && cat /tmp/x.md >> decisions/a.md";
+    let past_status = r#"dev/board-window/target/release/prw-dev run usage --gate 2>&1 | tail -3; echo "exit $?""#;
+    assert!(Guard::refusal(&bash(past_and)).unwrap().contains("pipe-exit"));
+    assert!(Guard::refusal(&bash(past_status)).unwrap().contains("pipe-exit"));
+    assert!(Guard::refusal(&bash("make test | head -5 || echo failed")).is_some());
+    assert!(Guard::refusal(&bash("git log --oneline | head -3; date")).is_none());
+    assert!(Guard::refusal(&bash("git fetch -q origin main 2>&1 | tail -2; git status")).is_none());
+    assert!(Guard::refusal(&bash(r#"cmd > /dev/null 2>&1; echo "exit $?""#)).is_none());
+    assert!(Guard::refusal(&bash("tail -5 file && echo ok")).is_none());
 }

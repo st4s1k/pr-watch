@@ -202,7 +202,8 @@ impl<'a> Node<'a> {
         u32::try_from(lines("additions") + lines("deletions")).unwrap_or(u32::MAX)
     }
 
-    /// The required checks of the last commit that failed and that have not finished.
+    /// The checks of the last commit: the required ones that failed or have not finished, the optional ones that failed,
+    /// and how many passed.
     fn checks(&self) -> Checks {
         let mut checks = Checks::default();
         for context in list(
@@ -217,9 +218,7 @@ impl<'a> Node<'a> {
             if !name.is_empty() {
                 checks.total += 1;
             }
-            if !context["isRequired"].as_bool().unwrap_or(false) {
-                continue;
-            }
+            let required = context["isRequired"].as_bool().unwrap_or(false);
             let (status, conclusion, state) = (
                 text(context, &["status"]),
                 text(context, &["conclusion"]),
@@ -236,7 +235,6 @@ impl<'a> Node<'a> {
             .contains(&conclusion)
                 || ["FAILURE", "ERROR"].contains(&state)
             {
-                checks.failing += 1;
                 // a check run and a status context name the same things differently
                 let either = |run: &str, status: &str| {
                     [run, status]
@@ -246,15 +244,23 @@ impl<'a> Node<'a> {
                         .unwrap_or_default()
                         .to_string()
                 };
-                checks.rows.push(FailedCheck {
+                let failed = FailedCheck {
                     name: either("name", "context"),
                     url: either("detailsUrl", "targetUrl"),
                     at: either("completedAt", "createdAt"),
-                });
+                };
+                if required {
+                    checks.failing += 1;
+                    checks.rows.push(failed);
+                } else {
+                    checks.optional.push(failed);
+                }
             } else if (!status.is_empty() && status != "COMPLETED")
                 || ["PENDING", "EXPECTED"].contains(&state)
             {
-                checks.pending += 1;
+                checks.pending += u32::from(required);
+            } else if !name.is_empty() {
+                checks.passed += 1;
             }
         }
         checks

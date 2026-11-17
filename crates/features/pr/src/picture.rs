@@ -23,11 +23,15 @@ pub struct Checks {
     pub rows: Vec<FailedCheck>,
     /// Required checks that have not finished.
     pub pending: u32,
+    /// Optional checks (GitHub does not require them) that failed: shown on the card, never a hold, a fix or a re-run.
+    pub optional: Vec<FailedCheck>,
+    /// Checks of the head, required or not, that finished well.
+    pub passed: u32,
     /// Every check of the head, required or not, but the repo's Stale main (it is never failing, pending or a row either): none means no dot.
     pub total: u32,
 }
 
-/// A required check that failed: its name, GitHub's page for it and when it ended.
+/// A check that failed: its name, GitHub's page for it and when it ended.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct FailedCheck {

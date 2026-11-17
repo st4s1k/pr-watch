@@ -518,6 +518,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[My PRs shows your merged and closed PRs by sprint, in a History fold, from GitHub's search and a small link table (2026-11-17).](decisions/my-prs-shows-your-merged-and-closed-prs-by-sprint.md)** — 2026-11-17
 - **[DECISIONS.md and CHANGELOG.md are entry points to decisions/ and changelog/, one file per entry, and WORK.md's rules live in BUILDING.md (2026-11-17).](decisions/decisions-md-and-changelog-md-are-entry-points-to.md)** — 2026-11-17
 - **[The code keeps six rules: three layers, one owner per fact, state machines as tables, outside writes through an adapter, one way to the server, no shipped script (2026-11-17).](decisions/the-code-keeps-six-rules-three-layers-one-owner-pe.md)** — 2026-11-17
+- **[A shipped item's spec files go when it ships, and audits and plans live in dev/topics/ (2026-11-17).](decisions/a-shipped-items-spec-files-go-when-it-ships-audits.md)** — 2026-11-17
 
 ## Retired
 

@@ -139,7 +139,9 @@ impl Sources {
                     }
                     (Ok(_), None) => {}
                 }
-                quota::link(ui, &quota_of(&b.read));
+                if quota::link(ui, &quota_of(&b.read)) {
+                    b.read_quota(); // the popup opened: the quota is read now
+                }
             });
             ui.end_row();
         });

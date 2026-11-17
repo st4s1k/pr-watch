@@ -48,7 +48,6 @@ fn ten_second_stand_ins_hold_nothing() {
         fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("touch serieds"), // runs after the usage call
-        quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
@@ -81,7 +80,6 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
         fetch: sh("sleep 8; touch fetched"), // slow, so only the usage call can wake the read in 6 s
         usage: sh("printf '{\"Ok\":1}\\n'"),
         series: sh("echo '{\"s\":1}'"),
-        quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
@@ -109,7 +107,6 @@ fn a_gate_change_runs_usage_again() {
         fetch: sh("true"),
         usage: sh("echo x >> ran; printf 'a\\nb\\n'"),
         series: sh("true"),
-        quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
@@ -123,27 +120,6 @@ fn a_gate_change_runs_usage_again() {
 }
 
 #[test]
-fn the_quota_is_kept_with_its_output_or_why_it_failed() {
-    let w = World::new("slow-quota");
-    let calls = |quota: &str| Calls {
-        fetch: sh("true"),
-        usage: sh("true"),
-        series: sh("true"),
-        quota: sh(quota),
-        quota_dir: w.path().to_path_buf(),
-        catalog: |_| Err(Error::Failed("no agy in a test".into())),
-        newer: |_| false,
-    };
-    let kept = || fs::read_to_string(w.path().join("state/.progress-quota.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
-    let (wake, _woken) = std::sync::mpsc::channel();
-    let _slow = slow::start(w.path(), calls("printf 'a\\tb\\n'"), wake, Default::default());
-    assert!(until(3, || kept().is_some_and(|k| k["ok"] == true && k["out"] == "a\tb\n" && k["at"].as_i64().unwrap() > 0)));
-    let (wake, _woken) = std::sync::mpsc::channel();
-    let _failing = slow::start(w.path(), calls("echo 'not signed in' >&2; exit 1"), wake, Default::default());
-    assert!(until(3, || kept().is_some_and(|k| k["ok"] == false && k["err"].as_str().unwrap().ends_with("exit 1: not signed in"))), "{:?}", kept());
-}
-
-#[test]
 fn a_stale_list_is_read_and_kept() {
     use prw_dev::reader::agy::{self, AgyCatalog};
     let w = World::new("slow-list");
@@ -152,7 +128,6 @@ fn a_stale_list_is_read_and_kept() {
         fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("true"),
-        quota: sh(&format!("{WAIT}; touch quoted")),
         quota_dir: w.path().to_path_buf(),
         catalog: |_| Ok(AgyCatalog::fallback("")), // what a read of agy gave
         newer: |_| false,
@@ -168,9 +143,9 @@ fn a_stale_list_is_read_and_kept() {
     assert_eq!((list.names().len(), list.why_fallback), (5, None), "a read that worked is agy's list");
     assert!(!agy::stale(&state, now()));
     assert!(woken.recv_timeout(Duration::from_secs(5)).is_ok(), "the read was not woken");
-    fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind: all three end before the folder goes
+    fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind: both end before the folder goes
     assert!(woken.recv_timeout(Duration::from_secs(10)).is_ok(), "the other calls did not end");
-    assert!(until(10, || ["fetched", "used", "quoted"].iter().all(|m| w.path().join(m).exists())), "a call was left waiting");
+    assert!(until(10, || ["fetched", "used"].iter().all(|m| w.path().join(m).exists())), "a call was left waiting");
 }
 
 #[test]

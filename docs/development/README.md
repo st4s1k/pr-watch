@@ -3,7 +3,7 @@
 The tests, how the code is laid out, building the app, and releases.
 Back to the [README](../../README.md).
 > Working on pr-watch itself? Start with [`BUILDING.md`](../../BUILDING.md), the rules for building, and `dev/topics/`, so any session can
-> pick up.
+> pick up. The tools under `dev/` (the queue runner, the dev board): [Dev tools](dev-tools.md); how the code is laid out: [Architecture](architecture.md).
 
 ## Tests
 
@@ -30,7 +30,7 @@ cargo test --doc                       # doctests (nextest runs none)
 
 ## How the code is laid out
 
-The rules are in [`DECISIONS.md`](../../DECISIONS.md); [`ARCHITECTURE.md`](../../ARCHITECTURE.md) is the map.
+The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architecture.md) is the map.
 
 - **`crates/core`** touches the outside world (the clock, files, git, `gh`, Claude, the state folder); each feature is a
   crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into

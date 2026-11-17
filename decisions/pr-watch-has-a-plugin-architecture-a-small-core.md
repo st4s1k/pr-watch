@@ -7,7 +7,7 @@ state: in force
 
 # PR Watch has a plugin architecture: a small core, its hook points, features as plugins; tests by feature
 
-(ARCHITECTURE.md). Three layers, calls go down only. Core (`bin/core/`) is the only part that touches the outside
+(docs/development/architecture.md). Three layers, calls go down only. Core (`bin/core/`) is the only part that touches the outside
 world, one adapter each with a stand-in for tests (ports and adapters). It imports only core. A feature
 (`bin/<name>/`: `api.py`, `README.md`, `tests/`) imports core, its own modules and other features' `api` only. It
 plugs into the host's hook points with `register(host)` (check.start, check, pr.changed, card.parts, routes,

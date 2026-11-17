@@ -28,7 +28,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
    Code: where a note names a Claude-only tool (agents, SendMessage, skills, /commands), follow its intent with
    what you have. A note can be out of date: when it and `DECISIONS.md` disagree, `DECISIONS.md` wins. Read them,
    do not edit them.
-6. `dev/README.md` for anything under `dev/`; `docs/` for what users see.
+6. `docs/development/dev-tools.md` for anything under `dev/`; `docs/` for what users see.
 
 ## When you may take an item
 

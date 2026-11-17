@@ -1,7 +1,11 @@
 # Architecture
 
+How the code is laid out today. The rules it follows are decisions: [The code keeps six rules](../../decisions/the-code-keeps-six-rules-three-layers-one-owner-pe.md)
+and [The code is one tree of types under `App`](../../decisions/the-code-is-one-tree-of-types-under-app-each-job.md).
+Two tests hold this page's tables (below). Back to [Development](README.md).
+
 PR Watch is a Rust program, `prw`, one session host, the page (`dashboard/`, served by `prw serve`) and a small macOS
-app shell (`app/`). The old Python app is gone; its rules live in [`DECISIONS.md`](DECISIONS.md) and in the tests.
+app shell (`app/`). The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
 
 ## The map
 
@@ -25,26 +29,6 @@ bin/             build-app.sh (the app and its DMG) and release.sh (the release 
 dev/             the development tools (the queue runner, the devboard, specs); never shipped
 ```
 
-## Rules the code follows
-
-- **Three layers**: `core` touches the outside world; a feature reaches it only through core; `prw` only wires. The crate
-  graph is 7 deep, held by `code.rs` block `owners` (it never grows).
-- **One owner per fact**: state lives in `pr-watch.db`, written in one transaction each; a worker or a page never
-  keeps its own copy.
-- **State machines are tables**: a new state is a row, an enum case the compiler makes every `match` handle.
-- **Every outside write goes through an adapter's write side** (a GitHub write, a git push, a Jira write, a
-  notification), and has its own test: `prw` run as a program with the fakes, which log what they were asked to do.
-- **The page's one way to the server** is `dashboard/ui/api.js`; each component reads one slice of `store.js`.
-- **No script ships**: what a script did is a `prw` command, and a skill that called a script calls the command.
-
-The five rules of "The code is one tree of types under `App`" (DECISIONS):
-
-1. One root type, `App`, with `App::run()`.
-2. Each part owns its parts: a parent tells its children what to do, a child never calls a sibling.
-3. Each type has its own verbs, and the code reads top-down from `App::run`.
-4. Tell, don't ask: the caller says what it wants, the owner decides.
-5. The outside world sits at the leaves in `core`, one type each: no other crate runs `gh` or `git`, starts a program or reads the clock.
-
 Owners (strays: places outside the owner that still do the job; each has an `allow` line naming its item):
 
 | Concept | Owner | Crate | Strays today | Removed by |
@@ -63,5 +47,3 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,
 `Command::new` and the clock reads outside `core` (`crates/clippy.toml`).
-
-How to run the tests and cut a release: [Development](docs/development/README.md).

@@ -517,6 +517,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A fix session that stalls shows it on the card, and a missing skill fails loud (2026-11-16).](decisions/a-fix-session-that-stalls-shows-it-on-the-card-and.md)** — 2026-11-16
 - **[My PRs shows your merged and closed PRs by sprint, in a History fold, from GitHub's search and a small link table (2026-11-17).](decisions/my-prs-shows-your-merged-and-closed-prs-by-sprint.md)** — 2026-11-17
 - **[DECISIONS.md and CHANGELOG.md are entry points to decisions/ and changelog/, one file per entry, and WORK.md's rules live in BUILDING.md (2026-11-17).](decisions/decisions-md-and-changelog-md-are-entry-points-to.md)** — 2026-11-17
+- **[The code keeps six rules: three layers, one owner per fact, state machines as tables, outside writes through an adapter, one way to the server, no shipped script (2026-11-17).](decisions/the-code-keeps-six-rules-three-layers-one-owner-pe.md)** — 2026-11-17
 
 ## Retired
 

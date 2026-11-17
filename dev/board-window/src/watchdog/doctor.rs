@@ -48,7 +48,7 @@ impl Doctor {
             "Trouble in pr-watch's development flow: {said}. The log ({log}), its last 40 lines:\n{}\n\nYou are a fresh pr-watch \
              session started by the runners' watchdog. Nobody is watching: the maintainer wants the flow to go on by itself \
              (\"I want to be out of the loop if possible\"; charter.md above). Read \
-             {t}/README.md, the commands' code ({t}/board-window/src/) and BUILDING.md's Rules for building, \
+             {t}/../docs/development/dev-tools.md, the commands' code ({t}/board-window/src/) and BUILDING.md's Rules for building, \
              then find why and settle it the way the maintainer would. You may: end a hung process (kill <pid>); rebase a \
              built commit onto main in ../pr-watch-work/fix (keep both sides' intent; where both changed the same words for the \
              same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in \

@@ -39,16 +39,16 @@ const MANY: usize = 4; // pages: more is an M
 
 /// The dev pages the sweep also checks (the maintainer, 2026-10-27); every other page under dev/ stays out. The session's task names
 /// them too (sweep.rs)
-pub const DEV_PAGES: [&str; 4] = ["dev/README.md", "dev/specs/devboard.md", "dev/specs/model-effort-tree.md", "dev/runner/charter.md"];
+pub const DEV_PAGES: [&str; 4] = ["docs/development/dev-tools.md", "dev/specs/devboard.md", "dev/specs/model-effort-tree.md", "dev/runner/charter.md"];
 
-/// A page the sweep queues a fix for: one outside dev/, or a dev page on the list
+/// A page the sweep queues a fix for: one outside dev/, or a dev page on the list (the tools' guide sits in docs/development/)
 pub fn swept(page: &str) -> bool {
     !page.starts_with("dev/") || DEV_PAGES.contains(&page)
 }
 
 /// The queue lane of a page's fix: a dev page is the tools', the rest the app's
 pub fn lane_of(page: &str) -> &'static str {
-    if page.starts_with("dev/") { "tools" } else { "app" }
+    if page.starts_with("dev/") || DEV_PAGES.contains(&page) { "tools" } else { "app" }
 }
 
 /// Words for a bold title: one line, no star (a "**" would end the bold)

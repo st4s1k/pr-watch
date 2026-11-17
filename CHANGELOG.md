@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A failing check GitHub does not require shows on its card again, amber
+
+- **Fixed** A failed check that GitHub does not require shows on its card again, amber. An open My PRs card ends with
+  "1 optional check failed · 9 passed" and a "not required" row. Others' cards show the amber pill.
+- **Fixed** The read dropped optional checks, so the card said green. It now keeps them in `checks.optional` with a
+  `checks.passed` count. `failing` and `rows` stay required only, so no session starts and no merge is held.
+
 ### My tickets no longer freezes when Jira does not answer
 
 - **Fixed** The My tickets tab no longer stays on "checking now" for hours. A request the server does not answer in

@@ -77,7 +77,7 @@ impl Card {
         Some((job, call))
     }
 
-    /// The failing required checks as the card lists them: the name, GitHub's page, when it ended, the Actions run, what
+    /// The failing checks as the card lists them, the required ones first: the name, GitHub's page, when it ended, the Actions run, what
     /// was done about it at this head (its rerun) and the check session that looked at it and told you.
     pub fn failing_checks(&self) -> Vec<Value> {
         let pic = &self.pic;
@@ -92,12 +92,13 @@ impl Card {
             .session_call()
             .filter(|(job, call)| *job == Job::Check && !call.session.is_empty())
             .map(|(_, call)| json!({"name": call.session, "at": call.at}));
-        pic.checks
-            .rows
-            .iter()
-            .map(|row| {
+        let required = pic.checks.rows.iter().map(|row| (row, true));
+        let optional = pic.checks.optional.iter().map(|row| (row, false));
+        required
+            .chain(optional)
+            .map(|(row, required)| {
                 json!({
-                    "name": row.name, "required": true, "url": row.url, "at": row.at, "run": row.run(),
+                    "name": row.name, "required": required, "url": row.url, "at": row.at, "run": row.run(),
                     "rerun": rerun(&row.name), "session": session,
                 })
             })

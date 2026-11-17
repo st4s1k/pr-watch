@@ -252,6 +252,36 @@ mod cards_ci_dot {
         );
     }
 
+    #[test]
+    fn a_failed_optional_check_shows_amber_on_the_card_and_holds_nothing() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let scan = run("polaris / scanning", "COMPLETED", "FAILURE", false);
+        let test = run("test", "COMPLETED", "SUCCESS", true);
+        open_prs(
+            &s,
+            &[pr(409, json!([test.clone(), scan])), pr(410, json!([test]))],
+        );
+        let checked = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(checked.code, 0, "{}", checked.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        let by = |number: u64| {
+            let all = status["myPrs"].as_array().unwrap();
+            all.iter().find(|c| c["number"] == number).unwrap().clone()
+        };
+        let (card, plain) = (by(409), by(410));
+        assert_eq!(card["ci"]["state"], "amber");
+        assert_eq!(card["ci"]["passed"], 1);
+        let failing = card["ci"]["failing"].as_array().unwrap();
+        assert_eq!(failing.len(), 1, "{failing:?}");
+        assert_eq!(failing[0]["name"], "polaris / scanning");
+        assert_eq!(failing[0]["required"], false);
+        // it holds nothing: the card reads as a PR whose checks all passed
+        assert_eq!(card["state"], plain["state"]);
+        assert_eq!(card["owner"], plain["owner"]);
+    }
+
     /// GitHub's status of that name, red, as a repo's workflow posts it (and required by the branch rule).
     fn red_stale_main(name: &str) -> Value {
         json!({"__typename": "StatusContext", "context": name, "state": "FAILURE",

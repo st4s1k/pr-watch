@@ -356,23 +356,32 @@ impl<'a> Launcher<'a> {
         env
     }
 
-    /// The folders a session may only read: a plan or build session, the skills (`~/.claude/skills`, and the copies the
-    /// session-only ones are links to); any other session, the folder of each skill its kind lists (the link and the
-    /// copy), so a skill's step files in `references/` open with it; a fix session besides, the rules file of
+    /// The folders a session may only read: a plan or build session, the skills (`~/.claude/skills`, the copies the
+    /// session-only ones are links to, and the plugin folder they are given with `--plugin-dir`); any other session, the folder of each skill its kind lists (the link, the
+    /// copy and, for a session-only skill, its folder in the plugin folder), so a skill's step files in `references/` open with it; a fix session besides, the rules file of
     /// prw-pr-implement that its own skill sends it to and the team's `verify-changes` skill.
     fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
         let copies = self.state_dir.join("skills");
+        let plugin = self.state_dir.session_skills();
         if on_ticket {
-            return vec!["~/.claude/skills".into(), copies.display().to_string()];
+            return vec![
+                "~/.claude/skills".into(),
+                copies.display().to_string(),
+                plugin.display().to_string(),
+            ];
         }
         let mut folders: Vec<String> = prw_guard::spec(kind)
             .skills
             .iter()
             .flat_map(|skill| {
-                [
+                let mut own = vec![
                     format!("~/.claude/skills/{skill}"),
                     copies.join(skill).display().to_string(),
-                ]
+                ];
+                if paths::SESSION_ONLY.contains(skill) {
+                    own.push(plugin.join("skills").join(skill).display().to_string());
+                }
+                own
             })
             .collect();
         if matches!(kind, Kind::Fix) {

@@ -39,6 +39,7 @@ pub enum Icon {
     Flask,
     Wrench,
     Cog,
+    SwatchBook,
 }
 
 impl Icon {
@@ -76,6 +77,7 @@ impl Icon {
             Icon::Flask => include_image!("../assets/icons/flask-conical.svg"),
             Icon::Wrench => include_image!("../assets/icons/wrench.svg"),
             Icon::Cog => include_image!("../assets/icons/cog.svg"),
+            Icon::SwatchBook => include_image!("../assets/icons/swatch-book.svg"),
         }
     }
 

@@ -182,7 +182,7 @@ fn right_to_left_the_header_reads_live_the_load_then_status() {
 fn the_header_drops_its_parts_in_order() {
     // keep order: time, cores, subtitle, follows changes; the last goes first
     let mut before = [true; 4];
-    for w in [1100.0, 700.0, 520.0, 420.0] {
+    for w in [1100.0, 700.0, 520.0, 460.0] {
         let mut r = saved();
         three(&mut r);
         let h = drawn(r, w);
@@ -211,7 +211,7 @@ fn the_header_drops_its_parts_in_order() {
             assert!(!now[i] || before[i], "part {i} is back at {w}");
         }
         if w == 1100.0 {
-            assert_eq!(now, [true; 4], "a wide window drops something");
+            assert!(now[..3].iter().all(|k| *k), "1100 pt drops more than follows changes"); // the UI kit button leaves no room for it (the maintainer, 2026-11-15, 12:39)
         }
         before = now;
     }
@@ -225,4 +225,12 @@ fn fit_drops_follows_first_then_subtitle_cores_time() {
     assert_eq!(Header::fit(all - 1.0, 300.0, parts), [true, true, true, false]);
     assert_eq!(Header::fit(all - 100.0 - 8.0 - 1.0, 300.0, parts), [true, true, false, false]);
     assert_eq!(Header::fit(100.0, 300.0, parts), [false; 4]);
+}
+
+#[test]
+fn the_ui_kit_button_takes_room_from_follows_changes_first() {
+    let parts = [60.0, 40.0, 180.0, 90.0];
+    let room = 300.0 + 370.0 + 4.0 * 8.0; // just holds the four parts without the button
+    assert_eq!(Header::fit(room, 300.0, parts), [true; 4]);
+    assert_eq!(Header::fit(room, 300.0 + prw_dev::uikit_button_width(), parts), [true, true, true, false]);
 }

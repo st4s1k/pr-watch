@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A shipped item's spec files go when it ships, and audits and plans live in dev/topics/ (2026-11-17)
+# A shipped item's spec files go when it ships, and audits and plans live in dev/topics/ (2026-11-17).
 
 dev/specs/ holds the specs of items not built yet. When `prw-dev run queuedir done` marks an item done, it deletes the
 spec files that item's text names, in a commit of its own. A file stays while another queued, later or parked item or

@@ -7,7 +7,7 @@ state: in force
 
 # Your own PRs get a private review on My PRs: nothing of it goes to GitHub
 
-. A rebase's push and its comment (by
+A rebase's push and its comment (by
 Auto-rebase or Rebase now, below) are exceptions. So is your session's push of the settled fixes with Auto-push
 (below). The review itself still posts nothing. No claim, lock, comment, approval or
 status. Its session may only read GitHub. That means gh pr view/diff/checks/list, gh run view/list and git's reading

@@ -7,4 +7,4 @@ state: in force
 
 # The maintainer's payment details show in every install
 
-, read only from `support.json`.
+The maintainer's payment details show in every install, read only from `support.json`.

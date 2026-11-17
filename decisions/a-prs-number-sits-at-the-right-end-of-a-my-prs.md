@@ -7,7 +7,7 @@ state: in force
 
 # A PR's number sits at the right end of a My PRs card's title line, and in the grey line under the title on others' PRs
 
-. A one-line row is the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers
+A one-line row is the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers
 line up). Then come the repo's name (84 px, cut only past it), the state and the time. A two-line row and an opened
 card put "#97 ↗" on the title's line, in the same 62 px. The line under the title has no number ("ledger · 332
 lines"). A narrow band keeps the title, then the number, and leaves the repo out. A ticket's key link takes the PR

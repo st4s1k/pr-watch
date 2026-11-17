@@ -1,8 +1,9 @@
 # Building pr-watch
 
 The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the open topics are
-`dev/topics/<name>.md`. Why things are the way they are: `DECISIONS.md` (add a decision the day the maintainer
-settles it, with its reason, when it passes the bar at the top of that file). What shipped: `CHANGELOG.md` and
+`dev/topics/<name>.md`. Why things are the way they are: `DECISIONS.md` lists them and `decisions/<name>.md` holds each (add a
+decision the day the maintainer settles it, with its reason, when it passes the bar at the top of that file: a new file
+and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 `git log`.
 
 ## Resume here
@@ -94,7 +95,8 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 - One commit per item, one feature per commit: an item with several features becomes several commits. Title: the
   item's title, shortened if long. Look at the last runner commit of the same queue (`git log`) and copy its shape,
   with a version bump where the dev board has one.
-- A Then that changes a rule in DECISIONS.md rewrites that rule's heading in the same commit (DECISIONS.md, top).
+- A Then goes into the decision's file in `decisions/`. A Then that changes a rule rewrites that rule's title in the
+  file and in its line of DECISIONS.md, in the same commit (DECISIONS.md, top).
 - Nobody writes an item into WORK.md. A runner build hands its CHANGELOG lines to `prw-dev run ship-docs --changelog`;
   a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
   does; test fix or dev tools (`dev/`): none.

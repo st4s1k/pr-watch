@@ -1271,12 +1271,13 @@ mod lookpage {
             .collect()
     }
 
-    /// How many DECISIONS entries have this title: a line that starts `- **`, then the title (quotes dropped), then no
+    /// How many DECISIONS entries have this title: a line that starts `- **` or `- **[`, then the title (quotes dropped), then no
     /// letter or digit. A `(Retired …)` heading starts with other words, so it counts as none.
     pub fn headings(decisions: &str, title: &str) -> usize {
         decisions
             .lines()
             .filter_map(|line| line.strip_prefix("- **"))
+            .map(|rest| rest.strip_prefix('[').unwrap_or(rest)) // the index links each title: `- **[title](decisions/name.md)**`
             .filter(|rest| {
                 let plain = rest.replace('"', "");
                 plain

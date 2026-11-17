@@ -1,5 +1,5 @@
 // The dev guard's hold (src/held.rs): a quiz or a session message is held once, with the DECISIONS lines and the
-// session guard's refusals. Made-up world: a temp DECISIONS.md, held folder and sessions list.
+// session guard's refusals. Made-up world: a temp decisions/ folder, held folder and sessions list.
 use prw_dev::held::World;
 use serde_json::{json, Value};
 
@@ -21,16 +21,20 @@ fn world(name: &str) -> Temp {
     let dir = std::env::temp_dir().join(format!("dev-guard-held-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("DECISIONS.md"),
-        "# Decisions\n- **A ticket's PR opens ready.** Not a draft.\n  Then (2026-10-01): a plain line about colours.\n- **prw repo asks for a yes first.**\n- **Colours.** Grey.\n",
-    )
-    .unwrap();
+    std::fs::create_dir_all(dir.join("decisions")).unwrap();
+    for (name, title, body) in [
+        ("draft-pr", "A ticket's PR opens as a draft.", "Not ready.\nThen (2026-10-01): a plain line about colours."),
+        ("prw-repo", "prw repo asks for a yes first.", "A yes."),
+        ("colours", "Colours.", "Grey."),
+    ] {
+        let file = format!("---\nname: {name}\ndate: 2026-10-01\nsection: product\nstate: in force\n---\n\n# {title}\n\n{body}\n");
+        std::fs::write(dir.join("decisions").join(format!("{name}.md")), file).unwrap();
+    }
     // a fake guard: refuses any path with $TMPDIR in it, or a Bash command starting with `prw repo`
     let guard = "grep -q 'TMPDIR\\|prw repo' && { echo 'outside its folders' >&2; exit 2; }; exit 0 # guard ";
     let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
     let sessions = json!({"sessions": [{"id": "plan-API-4843", "command": ["claude", "--settings", settings]}]}).to_string();
-    Temp(World { decisions: dir.join("DECISIONS.md"), held_dir: dir.join("held"), sessions }, dir)
+    Temp(World { decisions: dir.join("decisions"), held_dir: dir.join("held"), sessions }, dir)
 }
 
 fn quiz(q: &str) -> Value {
@@ -45,8 +49,8 @@ fn message(m: &str) -> Value {
 fn a_quiz_with_a_draft_pr_is_held_once_with_the_decisions_line() {
     let w = world("quiz");
     let held = w.hold(&quiz("Open it as a draft PR?")).expect("held");
-    assert!(held.contains("DECISIONS.md:2"), "{held}");
-    assert!(!held.contains("DECISIONS.md:5"), "{held}");
+    assert!(held.contains("decisions/draft-pr.md:8"), "{held}");
+    assert!(!held.contains("decisions/colours.md:8"), "{held}");
     assert!(w.hold(&quiz("Open it as a draft PR?")).is_none(), "the second send passes");
 }
 
@@ -59,7 +63,7 @@ fn a_quiz_with_no_matching_words_passes() {
 fn a_message_to_run_prw_repo_is_held_with_the_decisions_line() {
     let w = world("repo");
     let held = w.hold(&message("run `prw repo API-4843 team-repo` now")).expect("held");
-    assert!(held.contains("DECISIONS.md:4"), "{held}");
+    assert!(held.contains("decisions/prw-repo.md:8"), "{held}");
     assert!(held.contains("session guard: outside its folders"), "{held}");
     assert!(w.hold(&message("run `prw repo API-4843 team-repo` now")).is_none());
 }
@@ -99,7 +103,7 @@ fn a_quiz_with_a_digs_option_letters_is_held_once() {
 #[test]
 fn a_quiz_that_only_names_a_repo_passes() {
     let w = world("repo-word");
-    std::fs::write(&w.decisions, "- **Each repo has its own check.**\n").unwrap();
+    std::fs::write(w.decisions.join("repo-check.md"), "# Each repo has its own check.\n").unwrap();
     assert!(w.hold(&quiz("Can a session leave out <repo> <pr>?")).is_none());
 }
 
@@ -122,8 +126,8 @@ fn a_second_quiz_with_a_new_line_is_held_with_only_the_new_line() {
     let w = world("new-line");
     assert!(w.hold(&quiz_in("Open it as a draft PR?", "s1")).is_some());
     let held = w.hold(&quiz_in("A draft, and prw repo too?", "s1")).expect("held");
-    assert!(held.contains("DECISIONS.md:4"), "{held}");
-    assert!(!held.contains("DECISIONS.md:2"), "{held}");
+    assert!(held.contains("decisions/prw-repo.md:8"), "{held}");
+    assert!(!held.contains("decisions/draft-pr.md:8"), "{held}");
 }
 
 #[test]

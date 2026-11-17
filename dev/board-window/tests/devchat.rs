@@ -121,15 +121,16 @@ fn a_tab_of_another_name_never_quizzes_the_maintainer() {
     assert_eq!(quiz(json!({})), None); // a chat with no name is the maintainer's own: it may ask
 }
 
-/// The real case of 2026-11-13: rust-file-shape decided at 02:56 (DECISIONS), its topic still open, no /settle run
+/// The real case of 2026-11-13: rust-file-shape decided at 02:56 (decisions/), its topic still open, no /settle run
 fn settle_world(name: &str, state: &str, moved: bool) -> World {
     let w = World::new(name);
     let topic = format!("**Fewer Rust files**\nState: {state}. Opened: 2026-11-13 02:26.\n");
     let folder = if moved { w.0.join("dev/topics/done") } else { w.0.join("dev/topics") };
     fs::create_dir_all(&folder).unwrap();
     fs::write(folder.join("rust-file-shape.md"), topic).unwrap();
-    let decisions = "- **The code is types with methods.**\n  Then (2026-11-13 02:56, rust-file-shape): a type's file holds its struct and its impls.\n";
-    fs::write(w.0.join("DECISIONS.md"), decisions).unwrap();
+    let decisions = "# The code is types with methods.\n\nThen (2026-11-13 02:56, rust-file-shape): a type's file holds its struct and its impls.\n";
+    fs::create_dir_all(w.0.join("decisions")).unwrap();
+    fs::write(w.0.join("decisions/the-code-is-types-with-methods.md"), decisions).unwrap();
     w
 }
 
@@ -164,9 +165,9 @@ fn a_settled_and_moved_topic_does_not_block() {
 #[test]
 fn an_open_topic_nobody_decided_does_not_block() {
     let w = settle_world("due-undecided", "open", false);
-    fs::write(w.0.join("DECISIONS.md"), "- **Other.**\n  Then (2026-11-13 02:56, other-topic): x.\n").unwrap();
+    fs::write(w.0.join("decisions/the-code-is-types-with-methods.md"), "# Other.\n\nThen (2026-11-13 02:56, other-topic): x.\n").unwrap();
     assert_eq!(settle_stop(&w, "pr-watch-dev", false).status.code(), Some(0));
-    fs::write(w.0.join("DECISIONS.md"), "  Then (2026-11-12 01:00, rust-file-shape): from before it opened.\n").unwrap();
+    fs::write(w.0.join("decisions/the-code-is-types-with-methods.md"), "Then (2026-11-12 01:00, rust-file-shape): from before it opened.\n").unwrap();
     assert_eq!(settle_stop(&w, "pr-watch-dev", false).status.code(), Some(0));
 }
 

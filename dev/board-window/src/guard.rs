@@ -18,6 +18,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
     ("agent-max", "an agent at effort max on Sonnet or Opus. A plan or a decision runs on Fable at high. Research (a dig, a search, a review) runs on Opus at xhigh, and so does any work while Fable is at its limit"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
+    ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
     ("quiz-decisions", "a quiz whose words match the titles and Then lines of decisions/ files is held once, with the lines (held.rs)"),
     ("quiz-away", "a quiz in mode away, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (guard.rs)"),
@@ -71,6 +72,9 @@ fn bash(cmd: &str) -> Option<String> {
     if rm_glob(cmd) {
         return Some("rm-glob: in zsh a glob with no match stops the whole command, so nothing after it is removed. Start with `setopt nullglob;`, or add `(N)` to the glob.".into());
     }
+    if pipe_exit(cmd) {
+        return Some("pipe-exit: a check piped into tail or head gives tail's exit, so the next step runs even when the check failed (2026-11-17: a failed writing check, the line was appended anyway). Run the check on its own and read its exit, or read $pipestatus[1].".into());
+    }
     if stdin_script(cmd) {
         return Some("stdin-script: a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the line. Feed it a heredoc, or edit with Edit.".into());
     }
@@ -88,6 +92,15 @@ fn bash(cmd: &str) -> Option<String> {
 fn rm_glob(cmd: &str) -> bool {
     let rm = Regex::new(r"(^|[;&|(\s])rm\s[^;&|\n]*\*").expect("regex");
     rm.is_match(cmd) && !cmd.contains("nullglob") && !cmd.contains("(N)")
+}
+
+// A pipeline that ends in tail or head, then `&&` or `||` right after it, or a `$?` read later in the command
+fn pipe_exit(cmd: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:&&|\|\||[\s\S]*\$\?)").expect("regex")
+    });
+    re.is_match(cmd)
 }
 
 fn wide_glob_message() -> String {

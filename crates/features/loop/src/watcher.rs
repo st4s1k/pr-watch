@@ -25,6 +25,8 @@ use crate::schedule::{self, Timing};
 const SLICE: f64 = 5.0;
 /// A check that runs past this is stopped and said.
 const LIMIT_SECS: u64 = 600;
+/// Check now answers after this long, even when its check still runs.
+const ANSWER_SECS: u64 = 25;
 const DAILY: &str = "daily";
 /// How long, in real seconds, the stopped check has to unwind before the commands of others run again.
 const UNWIND: Duration = Duration::from_secs(10);
@@ -58,6 +60,13 @@ fn limit() -> Duration {
         .ok()
         .and_then(|secs| secs.parse().ok());
     Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
+}
+
+fn answer_within() -> Duration {
+    let secs = std::env::var("PRW_CHECK_NOW_ANSWER_SECS")
+        .ok()
+        .and_then(|secs| secs.parse().ok());
+    Duration::from_secs(secs.unwrap_or(ANSWER_SECS))
 }
 
 impl Watcher {
@@ -205,7 +214,8 @@ impl Watcher {
         .await;
     }
 
-    /// Check now: waits for a check that starts after the press, and says what it did.
+    /// Check now: waits for a check that starts after the press, and says what it did. A check that runs past
+    /// `answer_within` is answered "still running": the wait only reads the `ended` channel, so the check goes on.
     pub async fn check_now(&self) -> Value {
         if self.off.load(Ordering::SeqCst) {
             return self.answer(false, "shut down: Power on first");
@@ -214,8 +224,11 @@ impl Watcher {
         let target = self.mark().begun + 1;
         self.asked.store(true, Ordering::SeqCst);
         self.wake.notify_one();
-        if ended.wait_for(|count| *count >= target).await.is_err() {
-            return self.answer(false, "PR Watch is stopping");
+        match tokio::time::timeout(answer_within(), ended.wait_for(|count| *count >= target)).await
+        {
+            Err(_) => return self.answer(true, "Check still running: its result shows in Recent"),
+            Ok(Err(_)) => return self.answer(false, "PR Watch is stopping"),
+            Ok(Ok(_)) => {}
         }
         let (said, ok) = self
             .mark()

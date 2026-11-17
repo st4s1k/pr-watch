@@ -53,8 +53,8 @@ login):
   signal too. Each docker call runs under a time limit (`limited.rs`). The screen guard refuses a session's own `docker run`.
 
 The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
-no Refactor item queued, it queues up to 3 items from the worst measures (clippy pedantic lints, biggest files), each with its gain
-as a number; no number, no item (specs/watchdog.md).
+under 3 Refactor items queued, it fills the lane to 3. It reads seven measures (long and complex functions, the shape guard's strays,
+unused dependencies, the slowest tests, clippy pedantic lints, biggest files). Each item has its gain as a number; no number, no item (specs/watchdog.md).
 
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. At its When time (18:40 till set)

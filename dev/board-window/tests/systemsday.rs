@@ -245,9 +245,13 @@ fn a_job_s_item_is_queued_with_force_in_its_lane_and_the_add_s_first_line_comes_
 
     let lint = Measure { kind: Kind::Lint, what: "clippy::too_many_lines".to_string(), number: 14 };
     let (name, _, text) = find_item(&lint, "2026-11-08 04:12").unwrap();
-    let (ok, said) = add_job(&w.q, &name, &text, "refactor", true); // kind behaviour, not refactor: the Refactor lane takes it only with --force
+    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false); // a refactor item with a gain and a Follows line needs no --force
     assert!(ok && said.starts_with("refactor place 1 of 1"), "{said}");
     assert_eq!(files(&w.q, "refactor"), ["refactor-find-lint-clippy-too-many-lines.json"]);
-    let (ok, said) = add_job(&w.q, &name, &text, "refactor", true); // the same title again is refused, with the reason
+    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false); // the same title again is refused, with the reason
     assert!(!ok && said.starts_with("not queued:"), "{said}");
+    let moved = Measure { number: 15, ..lint }; // the number moved: the same measure is still queued, not queued twice
+    let (name, _, text) = find_item(&moved, "2026-11-09 04:12").unwrap();
+    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false);
+    assert!(!ok && said.contains("already queued"), "{said}");
 }

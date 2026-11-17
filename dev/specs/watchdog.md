@@ -168,6 +168,13 @@ in queue.log, and the watchdog tries again in 2 min.
 
 The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
 (the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `board-window/src/cmds/refactorfind.rs` does nothing while the
-Refactor queue has an item. With none, it reads the measures (clippy pedantic lints counted by
-name, the biggest `.rs` files under `crates/`) and queues up to three S items, worst first, each naming its gain as a number
-(lints cleared, lines cut). A measure with no number queues no item. An item changes no behaviour: the tests pass unchanged.
+Refactor lane holds 3 items. Under 3, it fills the lane to 3 S items (a lane with 2 gets 1). Each item names its gain as a number.
+It reads seven measures and they take turns, the worst of each first.
+- Long functions and complex functions, from clippy.
+- The shape guard's strays per crate, from `code_shape.json`.
+- Unused dependencies per crate, from cargo machete.
+- The slowest tests, from the newest cargo log in `sessions/`.
+- Clippy pedantic lints counted by name, and the biggest `.rs` files under `crates/`.
+
+An add that queue-add refuses ("already queued") leaves its room to the next. A measure with no number queues no item. An item
+changes no behaviour: the tests pass unchanged.

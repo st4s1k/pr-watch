@@ -1,7 +1,7 @@
 ---
 name: dig
 description: Digs into one waiting topic of pr-watch, read only, and writes its facts, cause, queued items, options, pick and questions in the "## Dig" section of the topic's file.
-model: fable
+model: sonnet
 effort: high
 ---
 

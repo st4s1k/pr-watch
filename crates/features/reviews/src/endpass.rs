@@ -391,17 +391,39 @@ impl EndPass {
         } else {
             format!("**Triage: head `{short}`.** Nothing outstanding.")
         };
-        let text = text.trim();
-        // The session may have written its own first line; the app's is the only one.
-        let text = match text.starts_with("**Triage: head") {
-            true => text
-                .split_once('\n')
-                .map_or("", |(_, rest)| rest.trim_start()),
-            false => text,
+        // The session may have written its own head line; the app's is the only one.
+        let text = Self::without_head_line(text.trim());
+        // With no thread of ours open the app's line already says it.
+        let text = match open {
+            true => text,
+            false => text
+                .strip_prefix("Nothing outstanding.")
+                .map_or(text, str::trim_start),
         };
         match text {
             "" => first,
             under => format!("{first}\n\n{under}"),
+        }
+    }
+
+    /// The text without its first line when that line names the head: "Triage: head" or "Head", bold or not, the
+    /// sha a link, in backticks or bare.
+    fn without_head_line(text: &str) -> &str {
+        let first = text.lines().next().unwrap_or_default();
+        let plain = first.trim_start_matches(['*', '_', ' ']).to_lowercase();
+        let rest = plain
+            .strip_prefix("triage: head")
+            .or_else(|| plain.strip_prefix("head"));
+        let names_head = rest.is_some_and(|rest| {
+            rest.trim_start_matches([':', ' ', '*', '_'])
+                .starts_with(|c: char| c.is_ascii_hexdigit() || c == '`' || c == '[')
+                && !rest.starts_with(|c: char| c.is_alphabetic())
+        });
+        match names_head {
+            true => text
+                .split_once('\n')
+                .map_or("", |(_, rest)| rest.trim_start()),
+            false => text,
         }
     }
 

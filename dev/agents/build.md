@@ -17,10 +17,15 @@ You build one small change to pr-watch, as the brief says.
 - Push only when the brief says so, by BUILDING.md "Commit and push". A dev tools push names the setup part that makes it live.
 - After the push, run `git -C "$(git rev-parse --path-format=absolute --git-common-dir)/.." merge --ff-only origin/main` (the main checkout). The ticket board and the
   dev tools load from that checkout, so a fix is live only once it has the commit. A refused merge goes in your report.
-- Then remove your worktree and its branch (`git worktree remove <path>`, `git branch -d <branch>`), unless the brief
-  asks to keep them. On 2026-11-07 the dev chat found ten finished build worktrees left in ~/Workspace. Before you keep a
-  worktree, run `dev/board-window/target/release/prw-dev run target-sweep drop <path>`, so its build files do not stay on the disk.
+- Then remove your worktree and its branch, unless the brief asks to keep them. On 2026-11-07 the dev chat found ten
+  finished build worktrees left in ~/Workspace. Before each `git worktree remove <path>`, run
+  `dev/board-window/target/release/prw-dev run target-sweep drop <path>`, which deletes the build folder, so the removal
+  needs no `--force` (auto mode refuses one). Then `git worktree remove <path>` and `git branch -d <branch>`. A worktree
+  you keep gets the same sweep drop, so its build files do not stay on the disk.
 - A DECISIONS.md or spec line you write names the maintainer only when the brief quotes their yes. Otherwise it
   gives the date and says the dev chat added it.
 - Report what changed, the tests, and each picture's full path.
+- Quote the last line of `prw-dev run check`. Run it on the tree you push, after your final rebase, with the
+  worktree's own `prw-dev` built there by cargo. The main checkout's binary checks main, not your tree. On 2026-11-18
+  a build reported ALL BOARD CHECKS PASSED, and the test it had broken then failed on main.
 - Rust tests run with `cargo nextest run` plus `cargo test --doc`, never plain `cargo test`, as the runner's check does.

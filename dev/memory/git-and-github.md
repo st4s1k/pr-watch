@@ -1,6 +1,6 @@
 ---
 name: git-and-github
-description: "Commits and repos: origin is the private personal copy since 2026-11-17 (Claude may push), the company copy waits for its delete, no AI trailer, delete only on the word, job repos need GH_HOST, company repo settings out of reach"
+description: "Commits and repos: origin is the private personal copy since 2026-11-17 (Claude may push), the company copy was deleted on 2026-11-18, no AI trailer, delete only on the word, job repos need GH_HOST, company repo settings out of reach"
 metadata:
   type: feedback
 ---
@@ -9,11 +9,11 @@ metadata:
 
 github.com/st4s1k/pr-watch is origin since 2026-11-17 22:30, for fetch and push, with no second push address. It is private, with full history since 2026-10-15. The runners, the queue branch, the lock ref, the tags and the releases live there, and the installed app's `UPSTREAM` points there. Its two workflows are disabled and their files stay (the maintainer, 2026-11-17). release-mirror copies nothing now. DECISIONS "PR Watch's own code, queue and releases live on the personal github.com copy".
 
-The company copy froze at v1.382.0. On 2026-11-18 00:33 I told the maintainer it is ready to delete, and the delete is theirs. Of the five tags with no release on personal, only v1.358.6 had one there, an unfinished draft with no DMG. It is a draft on personal now, with the same four files. The other four tags have no release on either copy.
+The company copy froze at v1.382.0, and the maintainer deleted it on 2026-11-18 00:48. At 00:41 I checked every ref, release, issue and PR on both copies, and nothing lived only there. The one release that personal lacked, the unfinished draft of v1.358.6, is a draft on personal now.
 
 **Why:** it becomes public later from a filtered export (the tools queue's Later, "Public copy"), never this history. Before that, rewrite with filter-repo, mailmap to the personal name, drop Co-Authored-By and "Generated with Claude Code" lines, name check over every commit. 2026-10-15 "no co-authored by claude".
 
-**How:** Claude pushes to origin main there, through gh's HTTPS login. It went through on 2026-11-17 22:33, after the company push was refused at 16:05. For the company copy, use its address `git@<company host>:<owner>/pr-watch.git` and `GH_HOST` (the old config is in the 2026-11-17 scratchpad backup). Before it goes public, suggest what to clean.
+**How:** Claude pushes to origin main there, through gh's HTTPS login. It went through on 2026-11-17 22:33, after the company push was refused at 16:05. Before it goes public, suggest what to clean.
 
 ## Commits, deletes, gh
 

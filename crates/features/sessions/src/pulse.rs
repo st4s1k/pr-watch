@@ -4,20 +4,23 @@
 //! session last did: a hook event, a tool call, its own line, a change of its transcript. Time counts awake only.
 //! `look` decides, `run` does what it says.
 
+use prw_core::door;
 use prw_core::macwait::Macwait;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log, macwait, uncounted};
-use prw_pr::engine::{OWNER_BEAT, SESSION_BEAT};
+use prw_pr::engine::{OWNER_BEAT, PR, SESSION_BEAT};
 use prw_usage::units;
 
 use crate::judge::Judge;
 use crate::keepgoing::Nudges;
+use crate::launch::Launcher;
 use crate::now::Transcript;
 use crate::owed::Owed;
 use crate::record::Record;
 use crate::signs::{self, Seen, Sign};
+use crate::skillcheck;
 use crate::tail::Call;
 use crate::watchlog::{Entry, WatchLog};
 use crate::{end::End, tell::Tell};
@@ -36,6 +39,8 @@ const LAST_RUN: &str = "pulse";
 /// The note of a sign told to a session (key: its id): `<began>:<sign>:<when told>:<state>`.
 const SIGN: &str = "watchsign";
 /// The note of the messages the watch sent a session (key: its id): `<began>:<count>:<when the last went>`.
+/// The note of a session started again for an unknown skill (key: its id): `<Claude's id>:<unknown answers then>`.
+const SKILL_TRY: &str = "skilltry";
 const NUDGES: &str = "watchnudge";
 
 /// Where a sign is: the message was sent, the judge looked, no more looks come.
@@ -87,6 +92,8 @@ pub enum Act {
     Look(Record, Sign),
     /// The sign is gone: forget it.
     Clear(Record),
+    /// Claude Code answered "Unknown skill" to the session's first skill: end it and start it again, once.
+    UnknownSkill(Record, usize),
     /// The judge made its move and is idle: close it.
     CloseJudge(Record),
 }
@@ -223,6 +230,14 @@ impl<'a> Pulse<'a> {
                 let entry = Entry::of_session(self.conn, session, silent, now, "");
                 acts.push(Act::Log(session.id.clone(), entry));
             }
+            let refused = skillcheck::refused_in(&calls);
+            if refused > 0 && skillcheck::first_of(session.kind).is_some() {
+                let tried = Pulse::skill_tried(self.conn, session);
+                if tried.is_none_or(|tried| refused > tried) {
+                    acts.push(Act::UnknownSkill(session.clone(), refused));
+                }
+                continue;
+            }
             let skip: &[Sign] = if all_silent || Pulse::waits_for_the_mac(&marks, session) {
                 &[Sign::Silent]
             } else {
@@ -344,9 +359,58 @@ impl<'a> Pulse<'a> {
                 };
                 self.put_told(&session, told);
             }
+            Act::UnknownSkill(session, refused) => self.unknown_skill(&session, refused),
             Act::CloseJudge(session) => {
                 let _ = End::of(self.state_dir).close(self.conn, &session);
             }
+        }
+    }
+
+    /// How many unknown-skill answers the session's transcript held when it was started again for them; none when it
+    /// was not, in this conversation.
+    fn skill_tried(conn: &Connection, session: &Record) -> Option<usize> {
+        let note = keep::note_get(conn, SKILL_TRY, &session.id)
+            .ok()
+            .flatten()?;
+        let (claude, count) = note.split_once(':')?;
+        (claude == session.claude).then(|| count.parse().unwrap_or(0))
+    }
+
+    /// The first skill did not load: the session ends and starts again once (a new process reads the plugin folder
+    /// afresh); the second time the PR is parked with the reason, and the session stays ended.
+    fn unknown_skill(&mut self, session: &Record, refused: usize) {
+        let Some(skill) = skillcheck::first_of(session.kind) else {
+            return;
+        };
+        let name = prw_guard::KindWords::skill_name(skill);
+        let again = Pulse::skill_tried(self.conn, session).is_some();
+        let _ = End::of(self.state_dir).close(self.conn, session);
+        if again {
+            let line = format!("unknown skill {name}, started again and still unknown");
+            log::action(&format!("{}: {line}", session.id));
+            skillcheck::Plugin::of(self.state_dir).report(
+                session,
+                &name,
+                "started again and still unknown",
+            );
+            if !session.pr.is_empty() {
+                let _ = door::park(self.conn, PR, &session.pr, &line);
+            }
+            return;
+        }
+        let _ = keep::note_put(
+            self.conn,
+            SKILL_TRY,
+            &session.id,
+            &format!("{}:{refused}", session.claude),
+        );
+        log::action(&format!(
+            "{}: unknown skill {name}, started again",
+            session.id
+        ));
+        let hear = format!("Use the {name} skill.");
+        if let Err(why) = Launcher::of(self.state_dir).resume_with(&session.id, &hear) {
+            log::action(&format!("{}: starting again broke: {why}", session.id));
         }
     }
 

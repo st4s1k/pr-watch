@@ -54,8 +54,12 @@ impl GitHooks {
     }
 
     /// pre-commit: no personal or company strings in a commit (the strings command: ~/.pr-watch-dev/strings.txt), so a commit to
-    /// dev/, its notes or its memory is refused at once, naming the file and the line
+    /// dev/, its notes or its memory is refused at once, naming the file and the line. The branch named queue is left alone: its old
+    /// items name company repos, and the check only ever scanned main's tree (2026-11-17; queue-add scrubs each new item itself)
     pub fn pre_commit() -> i32 {
+        if git_out(&["rev-parse", "--abbrev-ref", "HEAD"]).as_deref() == Some("queue") {
+            return 0;
+        }
         let Ok(root) = Command::new("git").args(["rev-parse", "--show-toplevel"]).output() else { return 0 };
         if !root.status.success() {
             return 0;

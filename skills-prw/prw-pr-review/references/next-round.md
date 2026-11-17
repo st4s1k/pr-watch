@@ -53,6 +53,11 @@ skill posted them or the reviewer typed them; the same `gh` account posts both. 
 | Declines a real problem, reason does not hold | Keep it open; this round's review gives the fact that decides it, once |
 | Contradicts an earlier decision of the reviewer's | Do not resolve; tell the reviewer in the report — their call |
 
+A pass that only answers replies still ends with `end-pass <repo> <pr> --head <the head start-pass printed>`, and it
+refuses to end before the pass recorded one `prw review ask` and `answer` per answered thread ("fixed in 4c37aba",
+"withdrawn"), or one `prw review limit`. Record them here, as you decide each thread (`references/post.md`, "Say what
+the review checked").
+
 Before judging an answer, search for the decision behind the line: a thread asking "why do we log
 the ticket number?" was answered "got out" — but `ticket=` in that log came from the reviewer's own
 comment on an earlier PR. Taking it out reverses that request, so it went to the reviewer, not to a resolve.

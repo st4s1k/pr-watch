@@ -193,8 +193,8 @@ read and frees the claim.
 prw review end-pass <repo> <pr> --head <head> --verdict approve --note <note-file>
 ```
 
-`<head>` is the one `start-pass` printed; when a push came during the pass and you read it, the new head you read
-(the verdict and the mark go to it; a head you did not read gets no verdict). `--verdict approve` when nothing is
+`<head>` is always the one `start-pass` printed: `end-pass` refuses another head, and a push during the pass gets its
+own pass (§2 of `references/pass.md`). `--verdict approve` when nothing is
 outstanding (an empty approval; refused when the head moved or the PR is not open: it says so, and the rest still
 happens); `request` when your findings stand (never for asks on the title alone: §4, refused); `comment` where the
 PR's settings keep the approval from the pass (below); `none` or `--no-mark` only on an early stop (a gate, an error).

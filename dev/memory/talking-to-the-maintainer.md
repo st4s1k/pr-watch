@@ -69,6 +69,7 @@ The rule is one, say only what I read or started this turn. Each line is a past 
 - Before recommending a shape, check in code what each option gives (2026-11-07 runner Start).
 - "Nothing needs you", read each topic's open questions. Name a job as running only after I started it (2026-11-08).
 - Before asking at all, look at what the thing is, who made it, who uses it, and dry-run (2026-11-02 inbox draft).
+- Never answer "probably". Check the fact first, then say yes or no with the fact behind it (2026-11-17 22:23, "probably? I don't like probably", after I wrote "Probably yes" to "can we move all the development to the personal github account?").
 
 ## Never assume a balance
 

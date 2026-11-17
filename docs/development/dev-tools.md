@@ -22,7 +22,7 @@ A build in progress lives in the worktree `../pr-watch-work/dev` on a branch nam
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
    checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
-   Setup also links each file of `dev/agents/` into `.claude/agents/`, so the dev chat has its build, dig, item and mockup agents.
+   Setup also links each file of `dev/agents/` into `.claude/agents/`, so the dev chat has its build, dig, item and mockup agents. The folder goes into `.git/info/exclude`, as the skills' does, so the links never show as untracked.
 4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev app` and open `dev/state/Devboard.dmg`. It puts the PR Watch (Devboard) app in `/Applications`.
    `prw-dev run setup` never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`prw-dev run start`).
 

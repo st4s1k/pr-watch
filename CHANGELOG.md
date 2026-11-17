@@ -9,28 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A press on the page no longer reads as failed while it works
-
-- **Fixed** A slow press holds up no other answer, so the page no longer shows "Action failed: the dashboard did not
-  answer" while the press still works. A press that takes over 2 s writes one line in `actions.log`.
-- **Fixed** Check now answers after 25 s with "Check still running: its result shows in Recent", and the check goes on.
-- **Changed** `actions.log` holds PR Watch's own lines only. The HTTP client's debug lines are gone.
-
-### A prw word typed with a form it does not take is info in Errors
-
-- **Fixed** A wrong prw form now leaves an info line in Errors that says nothing is to add. Before, it was a
-  warning that asked you to send it on. The refusal already names the forms the word takes.
-
-### Fixed a build session that could not read its session-only skills
-
-- **Fixed** A build or plan session now reads the session-only skills it is given, such as `prw-tests`. Before, the
-  guard refused that read from the `session-skills` plugin folder as outside its folders.
-- **Fixed** Every other kind now also reads its own session-only skills there. Writes in that folder stay refused.
-
 ## 2026-11
 
+- [v1.381.3](changelog/v1.381.3.md) · 2026-11-17 · A press on the page no longer reads as failed while it works; A prw word typed with a form it does not take is info in Errors; Fixed a build session that could not read its session-only skills
 - [v1.381.2](changelog/v1.381.2.md) · 2026-11-17 · A session with no conversation starts fresh; Cleared 27 shape strays in the tickets crate
 - [v1.381.1](changelog/v1.381.1.md) · 2026-11-17 · A finished failing-check or conflict pass stops getting "open items"; The review skill tells a reply-only pass what ends it; Pinned a reply that arrives after the last read of `prw review threads`; A session that may read only the reference repos gets the refs forms for `prw read`; The triage note shows the head and "Nothing outstanding." once; A ticket session no longer stops at "Adding a new directory"; A session may read /dev/null; Old job folders are deleted by the daily step
 - [v1.381.0](changelog/v1.381.0.md) · 2026-11-17 · The waiting-PRs hook is kept right and a test run cannot rewrite it; start-pass no longer says a PR conflicts when GitHub says it merges; A failing check GitHub does not require shows on its card again, amber; My tickets no longer freezes when Jira does not answer; A session told to use a skill its Claude Code lacks fails loud and starts again; My tickets row drops a merged PR's "on My PRs" line; The first status comment writes "No: not yet" under For QA; A merged ticket's card leaves My PRs and keeps no dead Stop; Fixed the status comment and QA note landing on an epic; A session changes only its PR's row of the status comment; The merged message goes to a build session; The guard passes a bare `prw jira comment`; A plan session may list a commit's CI runs; Cleared 28 shape strays in the tickets code; The UI kit opens in a PR Watch window; The changelog is one file per release

@@ -92,11 +92,13 @@ pub fn parse(text: &str) -> Plan {
     plan
 }
 
-/// The plan of `key` as its session wrote it, empty before.
-pub fn of(state_dir: &StateDir, key: &str) -> Plan {
-    std::fs::read_to_string(state_dir.ticket_work(key).join("plan.md"))
-        .map(|text| parse(&text))
-        .unwrap_or_default()
+impl Plan {
+    /// The plan of `key` as its session wrote it, empty before.
+    pub fn of(state_dir: &StateDir, key: &str) -> Self {
+        std::fs::read_to_string(state_dir.ticket_work(key).join("plan.md"))
+            .map(|text| parse(&text))
+            .unwrap_or_default()
+    }
 }
 
 #[cfg(test)]

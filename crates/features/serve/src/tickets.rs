@@ -126,8 +126,10 @@ impl TicketRoutes {
             .work(move |shared| {
                 let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
                 let (ok, message) = shared.with_db(|conn| {
-                    prw_tickets::move_answer(
-                        &shared.state_dir,
+                    prw_tickets::Moves {
+                        state_dir: &shared.state_dir,
+                    }
+                    .answer(
                         conn,
                         &text("key"),
                         &text("point"),
@@ -340,7 +342,8 @@ impl TicketRoutes {
                 &shared.state_dir,
                 conn,
                 &text("id"),
-                (&text("text"), &text("link")),
+                &text("text"),
+                &text("link"),
                 clock::now(),
             )
         })
@@ -354,7 +357,7 @@ impl TicketRoutes {
             prw_tickets::Others {
                 key: &Self::key_of(request),
             }
-            .decision(conn, (&text("text"), &text("link")), clock::now())
+            .decision(conn, &text("text"), &text("link"), clock::now())
         })
         .await
     }

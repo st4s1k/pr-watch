@@ -21,10 +21,11 @@ use prw_sessions::record::Record;
 use prw_sessions::{end::End, launch};
 use serde_json::{json, Value};
 
+use crate::plan::Plan;
 use crate::prs::{self, Pr};
+use crate::read;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{plan, read};
 
 const NOTE: &str = "ticket-part";
 /// The steps whose plan starts parts.
@@ -220,7 +221,7 @@ fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec
             continue;
         }
         let found = all.get(key).map_or(&[][..], Vec::as_slice);
-        for (repo, change) in plan::of(state_dir, key).also {
+        for (repo, change) in Plan::of(state_dir, key).also {
             if repo == first.repo
                 || settings.repo(&repo).is_none()
                 || newest(found, &repo).is_some()
@@ -262,7 +263,7 @@ fn tell_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
 /// With the plan's `Merges first: <repo>`: each other repo's open PR of the ticket waits for that repo's newest PR to
 /// merge ("<repo>" while it has none yet); none when that PR merged or closed before another opened.
 fn order(state_dir: &StateDir, conn: &mut Connection, ticket: &str) -> Vec<String> {
-    let Some(first) = plan::of(state_dir, ticket).first else {
+    let Some(first) = Plan::of(state_dir, ticket).first else {
         return Vec::new();
     };
     let all = prs::by_ticket(conn);

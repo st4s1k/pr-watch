@@ -105,7 +105,8 @@ impl Others<'_> {
     pub fn decision(
         &self,
         conn: &mut Connection,
-        (text, link): (&str, &str),
+        text: &str,
+        link: &str,
         now: i64,
     ) -> Result<String, Error> {
         let key = self.key;
@@ -126,7 +127,8 @@ impl Others<'_> {
         state_dir: &StateDir,
         conn: &mut Connection,
         id: &str,
-        (text, link): (&str, &str),
+        text: &str,
+        link: &str,
         now: i64,
     ) -> Result<String, Error> {
         let key = self.key;

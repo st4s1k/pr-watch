@@ -1,17 +1,19 @@
 ---
 name: git-and-github
-description: "Commits and repos: the private personal copy (Claude may push), no AI trailer, delete only on the word, job repos need GH_HOST, company repo settings out of reach"
+description: "Commits and repos: origin is the private personal copy since 2026-11-17 (Claude may push), the company copy waits for its delete, no AI trailer, delete only on the word, job repos need GH_HOST, company repo settings out of reach"
 metadata:
   type: feedback
 ---
 
-## The personal GitHub copy
+## The personal GitHub copy is home
 
-github.com/st4s1k/pr-watch is a private copy with full history since 2026-10-15. origin has two push addresses, so every push lands in both. Actions run there for the rust workflow only (self-hosted runners from `prw-dev run setup ci`). Releases mirror there.
+github.com/st4s1k/pr-watch is origin since 2026-11-17 22:30, for fetch and push, with no second push address. It is private, with full history since 2026-10-15. The runners, the queue branch, the lock ref, the tags and the releases live there, and the installed app's `UPSTREAM` points there. Its two workflows are disabled and their files stay (the maintainer, 2026-11-17). release-mirror copies nothing now. DECISIONS "PR Watch's own code, queue and releases live on the personal github.com copy".
+
+The company copy froze at v1.382.0. The maintainer deletes it once I say it is ready (2026-11-17 22:38, "tell me when you're ready"). First, check the five tags with no release on personal there (v1.209.3, v1.263.4, v1.301.2, v1.301.3, v1.358.6) and copy any release found. The company host did not answer from this Mac from 2026-11-17 21:52.
 
 **Why:** it becomes public later from a filtered export (the tools queue's Later, "Public copy"), never this history. Before that, rewrite with filter-repo, mailmap to the personal name, drop Co-Authored-By and "Generated with Claude Code" lines, name check over every commit. 2026-10-15 "no co-authored by claude".
 
-**How:** a push that fails only on github.com is that copy, not the company's. Claude may push there (`git push personal *`, `prw-dev run release-mirror`, allowed since 2026-10-29, gh's HTTPS login). Compare `git ls-remote --tags origin` with `personal` and `gh release list` on both to find gaps. Before it goes public, suggest what to clean.
+**How:** Claude pushes to origin main there, through gh's HTTPS login. It went through on 2026-11-17 22:33, after the company push was refused at 16:05. For the company copy, use its address `git@<company host>:<owner>/pr-watch.git` and `GH_HOST` (the old config is in the 2026-11-17 scratchpad backup). Before it goes public, suggest what to clean.
 
 ## Commits, deletes, gh
 

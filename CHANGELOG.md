@@ -9,20 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A session held at a dialog before its first prompt says Starting and restarts with that prompt
-
-- **Fixed** A session waiting at a dialog before its first prompt says "Starting" on its card and row, not "it builds
-  the change". It stays Starting until its first hook word, and is closed after 10 awake minutes there.
-- **Fixed** A session closed in Starting is started again once with its own first prompt, not "Go on where you
-  stopped.". A second end goes to Your call.
-- **Fixed** `prw watch log` lists each call with its time, only the calls since the session's start. The watch's signs,
-  the held one too, count only what came after the start. A build that resumed its plan's conversation no longer shows
-  the plan's calls.
-
 ## 2026-11
 
+- [v1.382.1](changelog/v1.382.1.md) · 2026-11-18 · A session held at a dialog before its first prompt says Starting and restarts with that prompt
 - [v1.382.0](changelog/v1.382.0.md) · 2026-11-17 · The My PRs card moves to htmx, part 6
 - [v1.381.3](changelog/v1.381.3.md) · 2026-11-17 · A press on the page no longer reads as failed while it works; A prw word typed with a form it does not take is info in Errors; Fixed a build session that could not read its session-only skills
 - [v1.381.2](changelog/v1.381.2.md) · 2026-11-17 · A session with no conversation starts fresh; Cleared 27 shape strays in the tickets crate

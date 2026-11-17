@@ -144,6 +144,17 @@ pub struct Waits {
     pub text: String,
 }
 
+impl Waits {
+    /// What the row waits for: the PR when there is one, else the version.
+    fn on(&self) -> &str {
+        if self.pr.is_empty() {
+            &self.version
+        } else {
+            &self.pr
+        }
+    }
+}
+
 /// `only after ((?:[\w.-]+ )?#\d+) merges`: "platform #358" is a PR in another repo.
 fn merge_wait(text: &str) -> Option<String> {
     const LEAD: &str = "only after ";
@@ -299,6 +310,12 @@ const MERGED: usize = 5;
 fn drafted_in(text: &str) -> bool {
     text.lines()
         .any(|line| line.trim_start_matches('*').starts_with("Drafted"))
+}
+
+/// `^see (the )?blocker` with no case.
+fn sees_blocker(next: &str) -> bool {
+    let t = next.to_lowercase();
+    t.starts_with("see blocker") || t.starts_with("see the blocker")
 }
 
 /// `\bPlan:\s*(.+)`: what a blocker's plan says.
@@ -616,13 +633,7 @@ impl<'a> Row<'a> {
         match self.prs.own {
             Some(p) if self.prs.merged() => {
                 let day: String = p.merged_at.chars().take(10).collect();
-                let nums = self.prs.nums();
-                let more = match self.prs.follows.len() {
-                    0 => String::new(),
-                    1 => format!(", follow-up {nums} open"),
-                    _ => format!(", follow-ups {nums} open"),
-                };
-                format!("#{} merged {day}{more}", p.number)
+                format!("#{} merged {day}{}", p.number, self.prs.follow_note())
             }
             _ if self.closed => "closed in Jira".into(),
             _ if !base.is_empty() && base != "main" => match stack_pr(self.work, base) {
@@ -633,21 +644,36 @@ impl<'a> Row<'a> {
         }
     }
 
-    /// The row's group, tone, state words and brief.
-    fn words(&self, steps: &[Step]) -> (String, Tone, String, String) {
-        let prs = self.prs;
-        let waits_on = if self.waits.pr.is_empty() {
-            &self.waits.version
-        } else {
-            &self.waits.pr
-        };
-        let label = self.live.map_or(String::new(), |l| {
-            if !prs.follows.is_empty() && !prs.main_open() {
-                format!("PR {}", prs.nums())
+    /// "PR #n", or "PR #a, #b" when follow-ups are open and its own PR is not; "" with no live PR.
+    fn label(&self) -> String {
+        self.live.map_or(String::new(), |l| {
+            if !self.prs.follows.is_empty() && !self.prs.main_open() {
+                format!("PR {}", self.prs.nums())
             } else {
                 format!("PR #{}", l.number)
             }
-        });
+        })
+    }
+
+    /// What is true now, not a step's name made a verb: "branching" and "handing over" read as something
+    /// running (the maintainer, 2026-10-09: "those states are unclear, either name them better, or add a legend").
+    fn doing(&self, steps: &[Step]) -> &'static str {
+        match steps.iter().position(|s| s.state == StepState::Now) {
+            Some(BRANCH) if self.drafted => "drafted",
+            Some(BRANCH) => "no branch",
+            Some(CODE) => "coding",
+            Some(TESTS) => "testing",
+            Some(VERIFY) => "verifying",
+            Some(HAND_OVER) => "ready for PR",
+            _ => "working",
+        }
+    }
+
+    /// The row's group, tone, state words and brief.
+    fn words(&self, steps: &[Step]) -> (String, Tone, String, String) {
+        let prs = self.prs;
+        let waits_on = self.waits.on();
+        let label = self.label();
         let s = |group: &str, tone: Tone, words: &str, brief: &str| {
             (
                 group.to_string(),
@@ -695,17 +721,7 @@ impl<'a> Row<'a> {
                 &format!("waits for {waits_on}"),
             )
         } else if self.active {
-            // What is true now, not a step's name made a verb: "branching" and "handing over" read as something
-            // running (the maintainer, 2026-10-09: "those states are unclear, either name them better, or add a legend")
-            let words = match steps.iter().position(|s| s.state == StepState::Now) {
-                Some(BRANCH) if self.drafted => "drafted",
-                Some(BRANCH) => "no branch",
-                Some(CODE) => "coding",
-                Some(TESTS) => "testing",
-                Some(VERIFY) => "verifying",
-                Some(HAND_OVER) => "ready for PR",
-                _ => "working",
-            };
+            let words = self.doing(steps);
             s("running", Tone::Blue, words, words)
         } else {
             s("to do", Tone::Dim, "to do", "")
@@ -753,12 +769,6 @@ impl<'a> Row<'a> {
             })
             .collect()
     }
-}
-
-/// `^see (the )?blocker` with no case.
-fn sees_blocker(next: &str) -> bool {
-    let t = next.to_lowercase();
-    t.starts_with("see blocker") || t.starts_with("see the blocker")
 }
 
 #[cfg(test)]

@@ -166,6 +166,15 @@ impl<'a> Prs<'a> {
             .join(", ")
     }
 
+    /// ", follow-up #5 open" for one follow-up, ", follow-ups #5, #6 open" for more, "" for none.
+    pub(super) fn follow_note(&self) -> String {
+        match self.follows.len() {
+            0 => String::new(),
+            1 => format!(", follow-up {} open", self.nums()),
+            _ => format!(", follow-ups {} open", self.nums()),
+        }
+    }
+
     pub(super) fn hand_over(&self) -> StepState {
         match (self.own, self.main_ci.as_ref().map(|c| c.state)) {
             (None, _) => StepState::Todo,

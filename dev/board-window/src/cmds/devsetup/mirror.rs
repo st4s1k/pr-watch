@@ -157,7 +157,7 @@ impl Mirror {
             s.say(format!("{step} (set); catching up:"));
             Self::run(&s.t, "    ");
         } else {
-            s.say("the config could not be set: run git config prwatch.afterRelease, see README.md");
+            s.say("the config could not be set: run git config prwatch.afterRelease, see docs/development/dev-tools.md");
         }
     }
 }

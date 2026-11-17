@@ -22,11 +22,11 @@ pub const RECUTS: usize = 3; // a cut that main moved under is cut again at most
 
 // The files a release gives users: a path of the app's or the jobs' lists that is not in NOT_SHIPPED. A folder ends in "/".
 const JOB_PATHS: [&str; 2] = ["bin/", "skills-prw/"];
-const APP_PATHS: [&str; 21] = [
+const APP_PATHS: [&str; 20] = [
     "dashboard/", "presets/", "app/", "crates/", "Cargo.toml", "Cargo.lock", ".config/", "docs/", ".github/", ".claude-plugin/", ".gitignore",
-    "ARCHITECTURE.md", "AGENTS.md", "CHANGELOG.md", "changelog/", "CLAUDE.md", "DECISIONS.md", "README.md", "BUILDING.md", "config.example.json", "support.json",
+    "AGENTS.md", "CHANGELOG.md", "changelog/", "CLAUDE.md", "DECISIONS.md", "README.md", "BUILDING.md", "config.example.json", "support.json",
 ];
-const NOT_SHIPPED: [&str; 9] = ["tests/", "dev/", "plugins/", ".github/", "AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "DECISIONS.md", "BUILDING.md"];
+const NOT_SHIPPED: [&str; 9] = ["tests/", "dev/", "plugins/", ".github/", "AGENTS.md", "CLAUDE.md", "DECISIONS.md", "BUILDING.md", "docs/development/"];
 
 /// The release cut of main's head
 pub struct ReleaseCut;

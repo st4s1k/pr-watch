@@ -170,7 +170,7 @@ pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> Strin
             "An item was added to the pr-watch dev tools' own queue, and the runner grooms it; you are that short \
 session, started by the runner; nobody is watching. {news} The list: the item files in {t}/queue/tools/ \
 (one file per item; the runner reads them in the queue rule's order). Read the new items first. {overlap}\
-Check every item against {t}/README.md and {t}/specs/, \
+Check every item against {t}/../docs/development/dev-tools.md and {t}/specs/, \
 and each new item against every other item. Shipped (what it asks is on main already: its code and tests, \
 git -C {t} log and the files in {t}) and proven: \
 {t}/{PROGRAM} run groom move tools \"<title start>\" done \"<sha> <the proof in a few words>\". \

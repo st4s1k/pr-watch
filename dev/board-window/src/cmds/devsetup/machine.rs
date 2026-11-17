@@ -1,5 +1,5 @@
 // The parts `rust`, `sonar` and `check`: what this Mac has installed and logged in. The sudo and the login are the
-// maintainer's: a sudo asks for a password and the login opens a browser (README.md, "SonarQube").
+// maintainer's: a sudo asks for a password and the login opens a browser (docs/development/dev-tools.md, "SonarQube").
 use super::Setup;
 use crate::cmds::sonar::{Real, Up};
 use crate::cmds::strings::Strings;
@@ -22,7 +22,7 @@ impl Machine {
         let cargo = from_env.or_else(|| Which::on_path("cargo")).unwrap_or_else(|| Setup::home().join(".cargo/bin/cargo"));
         if !Setup::executable(&cargo) {
             s.say("cargo: none"); // rustup comes first by hand: no program is built without cargo
-            s.need("install rustup (README.md, \"Continue on another Mac\"), then prw-dev run setup rust");
+            s.need("install rustup (docs/development/dev-tools.md, \"Continue on another Mac\"), then prw-dev run setup rust");
             return;
         }
         s.say("cargo: there");
@@ -61,7 +61,7 @@ impl Machine {
         let link = Setup::home().join(".local/bin/sonar");
         if !Setup::executable(&cli) {
             s.say("sonar CLI: not installed");
-            s.need("install the sonar CLI (README.md, SonarQube), then prw-dev run setup sonar");
+            s.need("install the sonar CLI (docs/development/dev-tools.md, SonarQube), then prw-dev run setup sonar");
             return;
         }
         if !fs::read_link(&link).is_ok_and(|l| l == cli) {

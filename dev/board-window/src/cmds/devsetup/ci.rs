@@ -1,6 +1,6 @@
 // The part `ci`: the three systems' runners for the github.com copy (.github/workflows/rust.yml): Actions on there, a macOS
 // runner in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet; the Windows
-// PC's runner is set up by hand (README.md).
+// PC's runner is set up by hand (docs/development/dev-tools.md).
 use super::Setup;
 use crate::which::Which;
 use std::fs;

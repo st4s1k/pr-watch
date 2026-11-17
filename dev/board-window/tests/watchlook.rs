@@ -476,7 +476,7 @@ fn the_doctors_task_is_nodes_but_for_where_the_commands_run() {
     let task = Doctor::prompt("/t", "/t/state/queue.log", "the runner stopped; its last word: \"stopping: x\"", &["a".to_string(), "b".to_string()]);
     let node = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/watchdog/doctor-prompt.txt")).unwrap();
     assert_eq!(task, node);
-    assert!(task.contains("Read /t/README.md, the commands' code (/t/board-window/src/)"));
+    assert!(task.contains("Read /t/../docs/development/dev-tools.md, the commands' code (/t/board-window/src/)"));
     assert!(task.ends_with("or FAILED doctor · <why, for the maintainer>."));
 }
 

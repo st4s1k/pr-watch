@@ -11,7 +11,7 @@ A move-out changes no
 visible thing. So its builder runs every test module that covers the moved code after the move, big ones too. It runs
 each test that fails alone on its base commit. One that fails there too was broken before (runner/prompt.md
 step 3). runner/groom.py ranks a move-out after every other item. First came the map. It named each loose file in bin/
-and dashboard/ core or its plugin (ARCHITECTURE.md). That map also says which parked move-outs (dev/parked/move-outs/)
+and dashboard/ core or its plugin (docs/development/architecture.md). That map also says which parked move-outs (dev/parked/move-outs/)
 go back in. New features ship as plugins.
 Why: the maintainer (2026-10-13): "how about we finish with the plugin architecture, the moveouts, and then features
 will continue to be shipped as plugins", "we have A LOT of .py in bin without packages", then "yes" to the map, the

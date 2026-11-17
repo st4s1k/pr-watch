@@ -1,0 +1,35 @@
+---
+name: the-code-keeps-six-rules-three-layers-one-owner-pe
+date: 2026-11-17
+section: how-we-build
+state: in force
+---
+
+# The code keeps six rules: three layers, one owner per fact, state machines as tables, outside writes through an adapter, one way to the server, no shipped script (2026-11-17).
+
+The rules ARCHITECTURE.md listed under "Rules the code follows". They are choices, so they live here; the map and the
+owners table describe today's code and are in `docs/development/architecture.md`.
+
+1. Three layers. `core` touches the outside world; a feature crate reaches it only through core; `prw` only wires. The
+   crate graph is 7 deep, held by `code.rs` block `owners`, and it never grows. See "PR Watch has a plugin
+   architecture" (the first form of the layers) and "The code is one tree of types under `App`; each job has one owner" (rule 5).
+2. One owner per fact. State lives in `pr-watch.db`, written in one transaction each. A worker or a page never keeps its
+   own copy. See "The code is one tree of types under `App`; each job has one owner".
+3. State machines are tables. A new state is a row, and an enum case makes the compiler show every `match` that must
+   handle it. See "The state machines get typed edges first, then a PR type and a ticket type" and "prw's tables are
+   enums with rows as data".
+4. Every outside write goes through an adapter's write side: a GitHub write, a git push, a Jira write, a notification.
+   Each has its own test: `prw` run as a program with the fakes, which log what they were asked to do. See "The code is
+   one tree of types under `App`" (only PR Watch writes on GitHub).
+5. The page's one way to the server is `dashboard/ui/api.js`; each component reads one slice of `store.js`. See "The
+   dashboard is built from components".
+6. No script ships. What a script did is a `prw` command, and a skill that called a script calls the command. See "Every
+   script that ships with the app becomes a `prw` command".
+
+The five rules of the type tree (one root type `App`; each part owns its parts; each type has its own verbs; tell, don't
+ask; the outside world at the leaves in `core`) are in "The code is one tree of types under `App`; each job has one owner".
+Two tests hold the counts and only let them fall: `code.rs` block `code_shape` and block `owners`.
+
+Why: the rules stood in ARCHITECTURE.md beside the map, and a rule that changes with the code's shape was kept with the
+shape. The dev chat moved them here on 2026-11-17, so one place holds what we decided and another holds what the code is
+today. No rule changed.

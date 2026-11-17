@@ -1,7 +1,7 @@
 # Rust builds and runs its tests on Windows, Linux and macOS, on the private github.com copy: once a day the dev runner
 # pushes main's head, when it changed crates/ since the last daily run, to the branch ci/<sha7> there and waits for this run
 # (dev/board-window/src/cmds/systemsday.rs); a run per system, each job named by its system. The machines are self-hosted: the
-# maintainer's Windows PC, Linux in Docker and macOS on the maintainer's Mac (prw-dev run setup ci, dev/README.md). Decided 7
+# maintainer's Windows PC, Linux in Docker and macOS on the maintainer's Mac (prw-dev run setup ci, docs/development/dev-tools.md). Decided 7
 # of dev/specs/rust-migration.md is the maintainer's ask for a workflow.
 name: rust
 
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Rust
-        if: runner.os != 'Windows'                  # the Windows PC has rustup already (dev/README.md)
+        if: runner.os != 'Windows'                  # the Windows PC has rustup already (docs/development/dev-tools.md)
         run: |
           [ -x "$HOME/.cargo/bin/cargo" ] \
             || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path

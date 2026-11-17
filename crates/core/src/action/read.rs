@@ -103,7 +103,8 @@ pub enum Refs<'a> {
     },
 }
 
-const REFS_USAGE: &str = "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]";
+/// The refs forms in full, for the usage a session of another kind gets for `prw read`.
+pub const REFS_USAGE: &str = "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]";
 
 /// The words after `read refs`.
 pub(super) fn refs<'a>(rest: &'a [&'a str]) -> Parsed<Refs<'a>> {

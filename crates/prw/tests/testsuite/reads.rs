@@ -270,4 +270,20 @@ mod read_usage {
             assert!(line.contains(read), "{read} is missing: {line}");
         }
     }
+
+    #[test]
+    fn a_session_that_reads_only_refs_gets_the_refs_forms_and_is_told_pr_and_code_are_not_its_reads(
+    ) {
+        let s = Sandbox::new(PRW);
+        let line = usage(&s, "orders-190-fix", "fix");
+        assert!(
+            line.contains("usage: prw read refs sync | status | ls <repo> [<dir>]"),
+            "{line}"
+        );
+        assert!(
+            line.contains("; pr and code are not this session's reads"),
+            "{line}"
+        );
+        assert!(!line.contains("refs ..."), "{line}");
+    }
 }

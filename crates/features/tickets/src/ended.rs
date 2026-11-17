@@ -30,8 +30,6 @@ use crate::{prs::Pr, read};
 const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
 /// The note of the tickets whose record in Errors is open.
 const NOTE: &str = "session-ended";
-/// What the resumed session is told: its conversation has its first prompt already.
-const GO_ON: &str = "Go on where you stopped.";
 
 /// The sessions of tickets that ended with no Stop of yours, in `state_dir`.
 pub struct Ended<'a> {
@@ -90,7 +88,7 @@ impl Ended<'_> {
             return Err(Error::Refused(line));
         }
         Record::set_restarted(conn, &session.id, false)?;
-        Ticket::of(conn, key).go_on(self.state_dir, conn, &session, GO_ON)?;
+        Ticket::of(conn, key).go_on(self.state_dir, conn, &session, session.go_on_words())?;
         Ok(format!("{key}: resumed, session {} goes on", session.id))
     }
 
@@ -132,8 +130,9 @@ impl Ended<'_> {
         } else {
             Ok(())
         };
-        let went =
-            before.and_then(|()| Ticket::of(conn, key).go_on(self.state_dir, conn, session, GO_ON));
+        let went = before.and_then(|()| {
+            Ticket::of(conn, key).go_on(self.state_dir, conn, session, session.go_on_words())
+        });
         let kept = if has {
             Ok(())
         } else {

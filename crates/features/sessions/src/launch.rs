@@ -108,10 +108,16 @@ impl<'a> Launcher<'a> {
         self.resume_with(id, "")
     }
 
-    /// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already).
+    /// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already). With no
+    /// `input`, a session that never heard its first prompt hears that one.
     pub fn resume_with(&self, id: &str, input: &str) -> Result<(), Error> {
         let mut conn = store::open(&self.state_dir.db())?;
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
+        let input = if input.is_empty() {
+            session.first_or("")
+        } else {
+            input
+        };
         let kind = session.kind;
         if kind == Kind::Mine {
             return Err(Error::MineIsNoKind);
@@ -137,7 +143,8 @@ impl<'a> Launcher<'a> {
         self.go(&mut conn, &job, &session, &claude, true)
     }
 
-    /// Runs the claimed session's program in its host; the record is Working once the host answers, ended if it cannot.
+    /// Runs the claimed session's program in its host; the record stays Starting until its first hook word when it has a
+    /// first prompt to hear, else it is Working once the host answers; ended if the host cannot start.
     fn go(
         &self,
         conn: &mut store::Connection,
@@ -173,10 +180,14 @@ impl<'a> Launcher<'a> {
         }
         // a start that wrote no conversation has nothing to resume: it starts anew under its id
         let resume = resume && session.has_conversation(&options.folder);
+        let first = Self::first_words(resume, job, &options);
+        Record::set_first(conn, &session.id, first)?;
         // before its program runs: its guard reads the file at its first call
         Keys { state_dir, conn }.at_launch(session);
-        match self.run(job, session, &options, claude, resume) {
-            Ok(()) => Record::set_state(conn, &session.id, Session::Working),
+        match self.run(job, session, &options, claude, resume, first) {
+            // a chat you type into has no first prompt: nothing holds it in Starting
+            Ok(()) if first.is_empty() => Record::set_state(conn, &session.id, Session::Working),
+            Ok(()) => Ok(()),
             Err(why) => {
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 Err(why)
@@ -191,6 +202,7 @@ impl<'a> Launcher<'a> {
         options: &Options,
         claude: &Path,
         resume: bool,
+        prompt: &str,
     ) -> Result<(), Error> {
         let state_dir = self.state_dir;
         let (id, prw) = (&session.id, std::env::current_exe()?);
@@ -248,7 +260,6 @@ impl<'a> Launcher<'a> {
             "--settings".into(),
             self.settings_json(&prw, options, job, id).to_string(),
         ]);
-        let prompt = Self::first_words(resume, job, options);
         if !prompt.is_empty() {
             command.push(prompt.to_string());
         }

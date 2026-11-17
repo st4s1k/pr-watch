@@ -510,7 +510,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Every queued item names the DECISIONS line it carries out (2026-11-09).](decisions/every-queued-item-names-the-decisions-line-it.md)** — 2026-11-09
 - **[The code is one tree of types under `App`; each job has one owner (2026-11-09).](decisions/the-code-is-one-tree-of-types-under-app-each-job.md)** — 2026-11-09
 - **[No outbox: the door is the outbox, and a write that waits is a state of its owner's machine (2026-11-09).](decisions/no-outbox-the-door-is-the-outbox-and-a-write-that.md)** — 2026-11-09
-- **[The dev chat's agents run on Sonnet; max work runs on Fable at high (2026-11-10).](decisions/the-dev-chats-agents-run-on-sonnet-max-work-runs.md)** — 2026-11-10
+- **[The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh (2026-11-10).](decisions/the-dev-chats-agents-run-on-sonnet-max-work-runs.md)** — 2026-11-10
 - **[Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).](decisions/their-own-rate-is-one-line-for-the-week-b-at-the.md)** — 2026-11-10
 - **[A queue item is written by `prw-dev item` in its own session, never by hand in the dev chat (2026-11-10).](decisions/a-queue-item-is-written-by-prw-dev-item-in-its-own.md)** — 2026-11-10
 - **[The Day chart's floor is the day's lowest value, rounded down to a whole 10 % (2026-11-13).](decisions/the-day-charts-floor-is-the-days-lowest-value.md)** — 2026-11-13

@@ -108,7 +108,7 @@ fn agent(input: &Value) -> Option<String> {
     let model = input.get("model").and_then(Value::as_str).unwrap_or_default();
     let max = input.get("effort").and_then(Value::as_str) == Some("max");
     if max && kind != Some("fork") && model != "fable" {
-        return Some("agent-max: no agent runs at max on Sonnet or Opus. A plan or a decision that would need max runs on Fable at high. Research that would need max (a dig, a search, a review) runs on Opus at xhigh. So does any work while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; max work runs on Fable at high\").".into());
+        return Some("agent-max: no agent runs at max on Sonnet or Opus. A plan or a decision that would need max runs on Fable at high. Research that would need max (a dig, a search, a review) runs on Opus at xhigh. So does any work while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh\").".into());
     }
     let no_model = input.get("model").and_then(Value::as_str).is_none_or(str::is_empty);
     (no_model && matches!(kind, None | Some("general-purpose") | Some("Plan"))).then(|| {

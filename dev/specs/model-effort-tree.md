@@ -121,7 +121,7 @@ The maintainer's own settings, not defaults for every install: a new install run
 | Building a ticket | Sonnet, high | Settings Model per kind, since v1.174.0 |
 | Dev chat's agents: queue edits, items, checks, mockups | Sonnet, high (small edits medium) | as the tree, since 2026-10-24 |
 | Dev chat's agents: design debates, hard bugs | Opus, high | as the tree, since 2026-10-24 |
-| Dev chat's agents: work that would run at max | Fable, high (Opus xhigh on Fable's limit) | guard agent-max, since 2026-11-10 |
+| Dev chat's agents: work that would run at max | a plan or a decision on Fable at high, research on Opus at xhigh, and Opus at xhigh on Fable's limit | guard agent-max, since 2026-11-10 and 2026-11-16 |
 
 The dev chat's agents ran on Opus by inheritance until 2026-10-24: 94 of them took 8.4 % of a week, mostly queue
 edits. A fork always runs on the chat's own model, so Sonnet work goes to a general-purpose agent with its model

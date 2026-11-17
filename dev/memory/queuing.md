@@ -50,7 +50,7 @@ A decision that changes a rule or passes the bar at DECISIONS.md's top goes in D
 
 ## Forms
 
-- The dev chat writes no item text: it runs `prw-dev item <lane> --confirmed "<their yes>" [--size S] [--mockup path] <words>`, a session of its own on the plan model, watchable with `tmux attach -t pr-watch-item-<id>` (2026-11-10). The mockup or three lines and the yes stay here, before it.
+- The dev chat writes no item text. It starts the `item` agent (`dev/agents/item.md`, Agent tool). It hands over the lane, the size (none means M), the maintainer's yes word for word, the mockup path and the words. Model and effort are the first two words of `prw-dev run settings <lane> --stage plan --size <size>`, read before each start. The maintainer can open the agent, and the tmux item writer went on 2026-11-18 (the dev chat added this). The mockup or three lines and the yes stay here, before it.
 - queue-add takes Markdown, never hand-made JSON or hand-written items/ files. It refused twice on 2026-11-03, and a hand-made kind "port" blocked the sync 35 min on 2026-11-04. First line `**<title>** *(S · bug)*`, then Why, What you'll see, Expected, Confirmed. The kind is bug, parity, behaviour, feature, docs, polish, never the lane. A port is parity.
 - Confirmed stays on one line, queue-add keeps only the first (2026-11-06 double queue). A Confirmed line holds that item's words only ([[notes-in-my-words]]).
 - A fix with no choice in it goes in with `queue-add --force` (2026-11-07 three refused). A refactor-lane item needs a `Gain:` number, behaviour items go to the app lane.

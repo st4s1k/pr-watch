@@ -1,4 +1,4 @@
-// ---------- the gallery's PR row (ui/prrow/prrow.js): the tour's PR, drawn as a band shows it, only the gallery loads it ----------
+// ---------- the UI kit's PR row (ui/prrow/prrow.js): the tour's PR, drawn as a band shows it, only the UI kit loads it ----------
 // A band's PR is the card's row (prRow.row) closed to one line (prRow.line) or opened (prRow.opened), as index.html's
 // cardOf builds it, with its pills and bar (lockHtml's lockbox while a review runs). The PR is the tour's (tourPr()), which the page's scripts define before this file, so it sits apart
 // from prrow.js. crates/features/serve/src/files.rs's LATER lists this file apart, so the page itself never carries it.
@@ -15,7 +15,7 @@
   const lockOf = (p, s) => `<div class="lockbox ${s.level}">`
     + prRow.row(p, {kind: "run", words: `<span class="what">${s.what}</span>`, time: '<span class="age lock">4 min</span>'})
     + cardBar.meta(['<span class="meta">3 actions</span>']) + bar() + "</div>";
-  // the byline's age and a grey repo's "as of", as cardOf gives them (the gallery has no secondsSince or when)
+  // the byline's age and a grey repo's "as of", as cardOf gives them (the UI kit has no secondsSince or when)
   const ageOf = p => `<span class="age" data-age="${esc(p.activeAt)}">${span(Math.max(0, Math.round((Date.now() - Date.parse(p.activeAt)) / 1000)))}</span>`;
   const asOf = s => s.stale ? ' <span class="age">· as of 14:41</span>' : "";
   const cardOf = (p, s) => `<div class="card ${p.turn}${s.stale ? " stale" : ""}" id="pr-payments-123">`

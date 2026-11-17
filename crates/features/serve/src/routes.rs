@@ -53,7 +53,7 @@ impl Routes {
             look_dir: app.shared.pages.clone(),
             setup: crate::firstrun::FirstRun::setup(&app),
         };
-        let for_gallery = pages.clone();
+        let for_ui_kit = pages.clone();
         Router::new()
             .route("/", get(Self::index))
             .route("/index.html", get(Self::index))
@@ -62,8 +62,8 @@ impl Routes {
                 get(|State(app): State<App>| async move { Self::html(&app, "index.html") }),
             )
             .route(
-                "/gallery",
-                get(move |State(app): State<App>| async move { Self::gallery(&app, &for_gallery) }),
+                "/ui-kit",
+                get(move |State(app): State<App>| async move { Self::ui_kit(&app, &for_ui_kit) }),
             )
             .route("/logs", get(Self::logs))
             .route("/vendor/{file}", get(Self::vendor))
@@ -140,11 +140,11 @@ impl Routes {
             .into_response()
     }
 
-    /// The parts catalogue: the page, with the template parts drawn by their templates (`</` written `<\/`, so a part's
+    /// The UI kit: the page, with the template parts drawn by their templates (`</` written `<\/`, so a part's
     /// markup cannot end the script).
-    fn gallery(app: &App, pages: &prw_pages::Pages) -> Response {
-        let parts = prw_pages::gallery::drawn(pages).to_string();
-        let page = Self::body(app, "gallery.html")
+    fn ui_kit(app: &App, pages: &prw_pages::Pages) -> Response {
+        let parts = prw_pages::ui_kit::drawn(pages).to_string();
+        let page = Self::body(app, "ui-kit.html")
             .replace("/*{{TEMPLATE_PARTS}}*/[]", &parts.replace("</", "<\\/"));
         ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response()
     }

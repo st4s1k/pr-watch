@@ -3,5 +3,5 @@
 @layer components {
   .tkstage { grid-column: 3 / -1; color: var(--muted); font-size: var(--size-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tkstage .tkreminded { color: var(--amber); }
-  .ticketstage-frame { padding: var(--space-s); max-width: 760px; display: grid; grid-template-columns: 0 0 1fr; }   /* the gallery's frame: the row's grid */
+  .ticketstage-frame { padding: var(--space-s); max-width: 760px; display: grid; grid-template-columns: 0 0 1fr; }   /* the UI kit's frame: the row's grid */
 }

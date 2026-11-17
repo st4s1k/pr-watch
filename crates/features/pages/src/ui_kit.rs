@@ -1,7 +1,7 @@
-//! The template parts of the parts catalogue (`/gallery`, dashboard/gallery.html): a part drawn by a Rust template is
-//! shown from the real template, never a copy, drawn as the page draws it (with its own names: token, theme, docs). Each part has a file in `gallery/` with its kind, its note and its
-//! states, each state a fixture (the names the template reads). The gallery page gets every part drawn (`drawn`), and a
-//! box's change asks `POST /gallery/part` for the part's HTML with the typed fixture.
+//! The template parts of the parts catalogue (`/ui-kit`, dashboard/ui-kit.html): a part drawn by a Rust template is
+//! shown from the real template, never a copy, drawn as the page draws it (with its own names: token, theme, docs). Each part has a file in `ui-kit/` with its kind, its note and its
+//! states, each state a fixture (the names the template reads). The UI kit page gets every part drawn (`drawn`), and a
+//! box's change asks `POST /ui-kit/part` for the part's HTML with the typed fixture.
 use axum::extract::State;
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -12,12 +12,12 @@ use serde_json::{json, Value};
 
 use crate::look::Pages;
 
-/// The template parts: the template's name without `.html`, and its file in `gallery/`.
+/// The template parts: the template's name without `.html`, and its file in `ui-kit/`.
 pub const PARTS: &[(&str, &str)] = &[
-    ("my_prs", include_str!("../gallery/my_prs.json")),
-    ("mine_steps", include_str!("../gallery/mine_steps.json")),
-    ("mine_fold", include_str!("../gallery/mine_fold.json")),
-    ("mine_body", include_str!("../gallery/mine_body.json")),
+    ("my_prs", include_str!("../ui-kit/my_prs.json")),
+    ("mine_steps", include_str!("../ui-kit/mine_steps.json")),
+    ("mine_fold", include_str!("../ui-kit/mine_fold.json")),
+    ("mine_body", include_str!("../ui-kit/mine_body.json")),
 ];
 
 /// Each part with its kind, its note and each state's fixture and drawn HTML (or the template's error).
@@ -46,7 +46,7 @@ pub fn drawn(pages: &Pages) -> Value {
 
 pub fn routes<S: Clone + Send + Sync + 'static>(pages: Pages) -> Router<S> {
     Router::new()
-        .route("/gallery/part", post(part))
+        .route("/ui-kit/part", post(part))
         .with_state(pages)
 }
 
@@ -57,7 +57,7 @@ struct Asked {
     fixture: String,
 }
 
-/// `POST /gallery/part`: the part drawn with the fixture. A name that is not a template part is 404, a fixture that is
+/// `POST /ui-kit/part`: the part drawn with the fixture. A name that is not a template part is 404, a fixture that is
 /// not JSON is 400.
 async fn part(State(pages): State<Pages>, Form(asked): Form<Asked>) -> Response {
     if !PARTS.iter().any(|(name, _)| *name == asked.name) {

@@ -442,7 +442,7 @@ fn a_red_suite_of_page_tests_only_releases() {
     assert_eq!(pages.steps_of("cut "), ["cut v1.3.0 at main0"]);
 
     let mut gallery = kit();
-    gallery.suites = vec![red("prw::testsuite::chrome::gallery::the_gallery_renders_clean_in_every_theme")];
+    gallery.suites = vec![red("prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme")];
     ReleaseCut::cut(&mut gallery);
     assert!(gallery.steps_of("queue ").is_empty());
     assert_eq!(gallery.steps_of("cut "), ["cut v1.3.0 at main0"]);

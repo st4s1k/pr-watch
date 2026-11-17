@@ -20,7 +20,7 @@ function mineState(pr) {                                // {kind, word, colour, 
 }
 const mineCard = (() => {
   // A view gives {when, seconds, span, local, age, button, said, next}, the page's own unless given (view()).
-  // read when drawn: the gallery has none
+  // read when drawn: the UI kit has none
   const view = () => Object.assign(ownerUi.view(), {age: ageHtml, button: (pr, s) => mineButton(pr, s, true), said: reviewMineSaid, next: pushNext});
 
   // after the title row: the review's bar, only while one runs

@@ -108,7 +108,7 @@ const ticketCard = (() => {
       c=${c} r=${r} busy=${busy} local=${local} onAct=${onAct} onPress=${onPress} onMove=${onMove} onSub=${onSub} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onMark=${onMark} why=${why} onChoose=${onChoose}
       stamp=${stamp} readComments=${readComments}/>`, el);
 
-  // the samples, for the gallery here and on My tickets: asks you, plan ready, answered, held, building, ended
+  // the samples, for the UI kit here and on My tickets: asks you, plan ready, answered, held, building, ended
   const steps = (at, tone) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name,
     state: n < at ? "done" : n === at ? tone : ""}));
   const card = more => Object.assign({questions: [], dialog: null, untested: "", prs: {full: false}, repo: {name: "payments", why: "from the parent's PRs",
@@ -151,7 +151,7 @@ const ticketCard = (() => {
     ended: card({tone: "you", steps: steps(0, "you"), empty: "No plan yet.", term: false, stop: false}),
   };
   const row = {key: "API-191", url: "#", button: null};
-  const quiet = () => Promise.resolve({ok: true, rows: []});   // the gallery reads no Jira: none posted
+  const quiet = () => Promise.resolve({ok: true, rows: []});   // the UI kit reads no Jira: none posted
   const shown = states => Object.fromEntries(Object.entries(states).map(([name, props]) => [name, {readComments: quiet, ...props}]));
   return Object.assign(part("ticketcard", {kind: "card", note: "A ticket's card under its row.", draw, frame: "ticketcard-frame", states: shown({
     "asks you": {c: samples.asks, r: row},

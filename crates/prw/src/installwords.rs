@@ -1,4 +1,4 @@
-//! The words of the install: `install`, `uninstall` and `setup`. What each does is in prw-install; this file turns
+//! The words of the install: `install`, `uninstall`, `setup` and `ui-kit`. What each does is in prw-install; this file turns
 //! words into calls and answers into text or JSON.
 use std::path::Path;
 
@@ -131,5 +131,16 @@ impl InstallWords<'_> {
         let url = prw_serve::Serve::of(self.app.state_dir()).url("/setup")?;
         open::path(Path::new(&url)).map_err(usage)?;
         Ok("the setup page is open in your browser\n".into())
+    }
+
+    /// `prw ui-kit [--json]`: the UI kit in a window of the PR Watch app. `--json`: its address, and nothing opens.
+    pub fn ui_kit(&self) -> Reply {
+        let serve = prw_serve::Serve::of(self.app.state_dir());
+        let url = serve.url("/ui-kit")?;
+        if self.args.json() {
+            return Ok(wire::json(json!({"url": url})));
+        }
+        serve.ui_kit()?;
+        Ok("the UI kit is open in PR Watch\n".into())
     }
 }

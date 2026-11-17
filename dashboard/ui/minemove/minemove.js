@@ -157,7 +157,7 @@ const mineMove = (() => {
   }
   const mount = (root, prs) => autofixUi.drawPush(root, prs);   // each opened card's Push step list, after the cards are drawn
 
-  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
+  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the UI kit's times
   const view = {when: () => "23:10", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
   const finding = (id, more = {}) => Object.assign({id, severity: "major"}, more);
   const FINDINGS = {kind: "findings"};

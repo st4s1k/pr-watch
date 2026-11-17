@@ -63,12 +63,12 @@ const ciUi = (() => {
     },
   };
 
-  function draw(el, {pr, when, view}) {                 // a word's folds measured once the gallery shows it
+  function draw(el, {pr, when, view}) {                 // a word's folds measured once the UI kit shows it
     el.innerHTML = `<div class="card">${lines(pr, when, "", view)}</div>`; queueMicrotask(() => foldUi.bind(el));
   }
   const check = (name, required, more = {}) => Object.assign({name, required, url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`,
     run: "1", at: "2026-10-06T19:42:00Z"}, more);
-  const view = {when: () => "19:42", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the gallery has no page clock
+  const view = {when: () => "19:42", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the UI kit has no page clock
   const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: view.when, view});
   const reading = {verdict: "infra, not this PR: the test database container crashed as it launched; a re-run should clear it.",
     details: "- What failed: the brand tests never ran: their test database's container did not start.\n"

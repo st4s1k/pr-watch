@@ -61,6 +61,11 @@ impl AppWatch {
         })
     }
 
+    /// True when an app stream is held: an app is there to hear a request.
+    pub fn open(&self) -> bool {
+        self.held.load(Ordering::SeqCst) > 0
+    }
+
     pub fn hold(self: &Arc<Self>) -> AppHold {
         self.held.fetch_add(1, Ordering::SeqCst);
         AppHold(self.clone())
@@ -115,7 +120,19 @@ impl AppWatch {
 }
 
 pub fn routes() -> Router<App> {
-    Router::new().route("/api/app/leaving", post(leaving))
+    Router::new()
+        .route("/api/app/leaving", post(leaving))
+        .route("/api/app/ui-kit", post(ui_kit))
+}
+
+/// POST /api/app/ui-kit: asks the app to show the UI kit in its own window (a `ui-kit` message on its stream).
+async fn ui_kit(State(app): State<App>) -> Response {
+    if !app.shared.app.open() {
+        let said = json!({"ok": false, "message": "the PR Watch app is not open: open it, then run prw ui-kit again"});
+        return (StatusCode::CONFLICT, Json(said)).into_response();
+    }
+    let _ = app.shared.hub.send(r#"{"kind":"ui-kit"}"#.into());
+    Json(json!({"ok": true})).into_response()
 }
 
 /// POST /api/app/leaving {"pid": N, "window": "shown"}: the app is about to quit for an update.

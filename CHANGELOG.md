@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The UI kit opens in a PR Watch window
+
+- **Added** `prw ui-kit` opens the UI kit in a window of the PR Watch app, beside the dashboard's. A second run
+  brings that window to the front. `prw ui-kit --json` prints its address and opens nothing.
+- **Changed** The parts page is now at `/ui-kit` (it was `/gallery`) and is called the UI kit.
+
 ### The changelog is one file per release
 
 - **Changed** The notes of each release are a file of their own in `changelog/`, and `CHANGELOG.md` lists them. What's new and the notes before an update read the same text as before.

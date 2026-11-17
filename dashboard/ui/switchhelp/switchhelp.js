@@ -71,7 +71,7 @@ const switchHelp = (() => {
   });
   window.addEventListener("scroll", () => { if (at) hide(); }, true);
 
-  // the gallery: a switch with its circle, and the tooltip's words as they show (drawn in place there)
+  // the UI kit: a switch with its circle, and the tooltip's words as they show (drawn in place there)
   const draw = (el, {id, open, hover}) => {
     render(html`<label class="switch small"><input type="checkbox"
       aria-label=${of(id).name}/><span class="track"></span><span>${of(id).name}<${Circle} id=${id}/></span></label>${open

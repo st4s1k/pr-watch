@@ -8,5 +8,5 @@
      row says it all) */
   .minecard .pstate.m-chk > .mwhen { margin-right: -42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 620px) { .minecard .pstate.m-chk > .mwhen { margin-right: 0; } }   /* a phone: the row's width */
-  .cirun-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
+  .cirun-frame { padding: var(--space-s) var(--space-m); }   /* the UI kit's frame */
 }

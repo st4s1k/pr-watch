@@ -83,5 +83,5 @@
     .band.tickets .tkey { letter-spacing: -.2px; }       /* "ABC-4766 ↗" whole in its 70 px */
     .band.tickets .tkrow .tkown.pstate .why { white-space: normal; }
   }
-  .tickets-frame { padding: var(--space-s) 0; }        /* the gallery's frame */
+  .tickets-frame { padding: var(--space-s) 0; }        /* the UI kit's frame */
 }

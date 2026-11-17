@@ -1,7 +1,7 @@
 // The clone's own notes go to main by themselves (it was runner/ts/notesworld.mjs; world.rs's `take_main` calls it): edits
-// under dev/memory and dev/notes (Claude's memory files and the notes, written in the clone by hand) are committed as one plain
+// under dev/memory (Claude's memory files, written in the clone by hand) are committed as one plain
 // commit in a worktree at main and pushed, so they never keep the clone from taking main (the maintainer, 2026-10-22: "yes").
-// Only those two folders, never another path. A file main changed meanwhile is merged with the clone's edits (git merge-file,
+// Only that folder, never another path. A file main changed meanwhile is merged with the clone's edits (git merge-file,
 // the base is the clone's HEAD; dev/memory/checks.md, a table of rows, keeps both sides' rows). A same line changed on both
 // sides, or a deletion against a change, is not overwritten: the edits stay as they were, and that is the wait's reason.
 use super::noteedit::NoteEdit;
@@ -12,7 +12,7 @@ use std::path::Path;
 
 const BASE: &str = ".notes-base"; // the merge's base, in the worktree while one file is merged
 
-/// `q`: the clone's queue (its git), `dirs`: its memory and notes folders from the repo's root, `main`: main as last fetched,
+/// `q`: the clone's queue (its git), `dirs`: its memory folder from the repo's root, `main`: main as last fetched,
 /// `tree`: a worktree's place for the commit
 pub struct Notes<'a> {
     pub q: &'a Queue,

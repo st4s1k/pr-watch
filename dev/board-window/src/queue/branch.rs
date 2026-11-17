@@ -214,6 +214,37 @@ impl Branch {
         self.pull_push()
     }
 
+    /// `paths` deleted from main and committed as one commit (only those paths: whatever else is changed in the clone stays as it is),
+    /// then rebased on origin's main and pushed: 3 tries. A clone that is not on main is left alone (said). True when it is on origin
+    pub fn drop_from_main(&self, paths: &[String], message: &str) -> bool {
+        let on = self.git_repo(&["rev-parse", "--abbrev-ref", "HEAD"]).stdout;
+        if on.trim() != "main" {
+            self.say(&format!("specs not deleted: the clone is on {}, not main", on.trim()));
+            return false;
+        }
+        let mut rm = vec!["rm", "-q", "--"];
+        rm.extend(paths.iter().map(String::as_str));
+        let mut commit = vec!["commit", "-q", "--no-verify", "-m", message, "--"];
+        commit.extend(paths.iter().map(String::as_str));
+        if !self.git_repo(&rm).ok() || !self.git_repo(&commit).ok() {
+            self.say("specs not deleted: git rm or commit failed");
+            return false;
+        }
+        for _ in 0..Branch::TRIES {
+            let pulled = self.git_repo(&["pull", "-q", "--rebase", "--autostash", "origin", "main"]);
+            if !pulled.ok() {
+                self.git_repo(&["rebase", "--abort"]);
+                self.say(&format!("pull of main failed: {}", pulled.stderr.trim()));
+                continue;
+            }
+            if self.git_repo(&["push", "-q", "origin", "HEAD:main"]).ok() {
+                return true;
+            }
+        }
+        self.say("specs deleted here, not pushed to main");
+        false
+    }
+
     /// The paths of the item files (.json, .md, and an old .item) changed or new in the folder, not yet committed, under the folder
     pub fn by_hand(&self) -> Vec<String> {
         let out = self.git(&["status", "--porcelain", "-uall"]).stdout;

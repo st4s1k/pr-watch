@@ -48,7 +48,7 @@ impl Header {
             + loadmeter::width(&ctx)
             + Widths::text(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
             + status::width(ui, b)
-            + crate::uikitbutton::WIDTH
+            + crate::UiKitButton::WIDTH
             + SIDES;
         let parts = [
             Widths::text(&ctx, &now, semibold(BODY)),
@@ -81,7 +81,7 @@ impl Header {
             Self::week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
             ui.add_space(12.0);
             status::show(ui, b); // and left of that: Status
-            crate::uikitbutton::show(ui, b); // and left of that: the UI kit
+            crate::UiKitButton::show(ui, b); // and left of that: the UI kit
             // the title takes what is left
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.add_space(4.0);

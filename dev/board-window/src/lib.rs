@@ -77,8 +77,6 @@ pub mod queue;
 pub mod reader;
 pub mod restart;
 mod uikitbutton;
-/// The UI kit button's width, for the header's fit
-pub fn uikit_button_width() -> f32 { uikitbutton::WIDTH }
 mod room;
 pub mod rowstate;
 mod run;
@@ -123,6 +121,7 @@ mod zigzag;
 pub use board::Board;
 pub use parts::{drawn, Drawn};
 pub use links::Links;
+pub use uikitbutton::UiKitButton;
 pub use pin::heads;
 pub use tables::hovered_row;
 pub use run::{cmd, Cmd, Recorder, Runner, Shell};

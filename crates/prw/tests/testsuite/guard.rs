@@ -40,6 +40,21 @@ fn a_session_may_list_its_own_words_and_run_no_other_guard_call() {
     assert!(refused(&bash(&s, &review, &folder, "prw guard words fix")));
 }
 
+/// A plan session lists a commit's CI runs to see whether they passed; nothing that changes a run.
+#[test]
+fn a_plan_session_may_list_a_commits_ci_runs_and_not_rerun_one() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    let list = bash(
+        &s,
+        &plan,
+        &folder,
+        "gh run list --commit 597d9eb8 --json conclusion",
+    );
+    assert_eq!(list.code, 0, "{}", list.err);
+    assert!(refused(&bash(&s, &plan, &folder, "gh run rerun 12")));
+}
+
 #[test]
 fn the_guard_keeps_a_session_inside_its_kind() {
     let (s, folder) = world();

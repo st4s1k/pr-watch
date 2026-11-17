@@ -5207,6 +5207,44 @@ mod reviews_words {
         file.to_str().unwrap().to_string()
     }
 
+    /// The threads are read from GitHub on every call, never kept: a reply posted after one read shows in the next.
+    /// This passed before the item (the read already was live); it pins that, and the three-reply thread.
+    #[test]
+    fn a_reply_posted_after_the_last_threads_read_shows_in_the_next_read() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        world(&s, vec![]);
+        let before = prw(&s, "s1", &["review", "threads", "orders", "301"]);
+        assert!(!before.out.contains("roman"), "{}", before.out);
+
+        let thread = |replies: Vec<Value>| {
+            let mut comments = vec![json!({"author": {"login": "me"}, "body": "Rename it."})];
+            comments.extend(replies);
+            answer(
+                &["api", "graphql"],
+                &["reviewThreads"],
+                json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
+                    {"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
+                     "comments": {"nodes": comments}}]}}}}})
+                .to_string(),
+            )
+        };
+        let reply = |who: &str, body: &str| json!({"author": {"login": who}, "body": body});
+        world(
+            &s,
+            vec![thread(vec![
+                reply("vic", "Done."),
+                reply("roman", "Not yet."),
+            ])],
+        );
+        let after = prw(&s, "s1", &["review", "threads", "orders", "301"]);
+        assert!(
+            after.out.contains("\n  vic: Done.\n  roman: Not yet.\n"),
+            "a reply is missing: {}",
+            after.out
+        );
+    }
+
     #[test]
     fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
         let s = Sandbox::new(PRW);

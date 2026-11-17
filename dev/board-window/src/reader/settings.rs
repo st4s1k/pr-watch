@@ -41,7 +41,7 @@ pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 pub const BY_SIZE_PLAN: [(&str, &str); 4] = [("S", "medium"), ("M", "high"), ("L", "high"), ("XL", "high")];
 pub const BY_SIZE_BUILD: [(&str, &str); 4] = [("S", "medium"), ("M", "medium"), ("L", "high"), ("XL", "xhigh")];
 /// What an M, L or XL review takes till set: its model and effort (the review after a build is the runner's own step; an S item has none)
-pub const BY_SIZE_REVIEW: [(&str, &str, &str); 3] = [("M", "opus", "high"), ("L", "fable", "high"), ("XL", "fable", "high")];
+pub const BY_SIZE_REVIEW: [(&str, &str, &str); 3] = [("M", "opus", "high"), ("L", "opus", "high"), ("XL", "opus", "high")];
 const FILE: &str = "state/sessions.json";
 
 /// A model a review may run on: never Sonnet or Haiku (the maintainer, 2026-10-15: a build on a cheaper model must not review on it)

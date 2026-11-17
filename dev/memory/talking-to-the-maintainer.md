@@ -81,6 +81,6 @@ A look complaint names one spot, not every case. Before cutting a line or a part
 
 **Why:** 2026-11-10, "don't show separating horizontal lines below the expanded spoiler" meant only the T under an open group. The dig and I offered to cut every line.
 
-Never label a line "Weaker:". Say "The downside of my pick:" and then the cost in one plain sentence with its case.
+Never label a line "Weaker:". Say "The downside of my pick is that" and then the cost in one plain sentence with its case. With a colon after "my pick", the writing check flags the line (2026-11-17 pr-watch-data).
 
 **Why:** the maintainer, 2026-11-12 12:40, "I don't understand Weaker". The word is the ux-check skill's own label, and it means nothing outside that table.

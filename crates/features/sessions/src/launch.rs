@@ -220,9 +220,11 @@ impl<'a> Launcher<'a> {
                 file.display().to_string(),
             ]);
         }
+        let mut added: Vec<PathBuf> = Vec::new();
         let tickets = Settings::of(state_dir).setting("tickets_dir");
         if let Some(dir) = Self::tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
             command.extend(["--add-dir".into(), dir.display().to_string()]);
+            added.push(dir);
         }
         if let Some(plugin) = self.session_skills(options.words) {
             command.extend(["--plugin-dir".into(), plugin.display().to_string()]);
@@ -234,6 +236,11 @@ impl<'a> Launcher<'a> {
                 why,
             })?;
             command.extend(["--add-dir".into(), work.display().to_string()]);
+            added.push(work);
+        }
+        // Claude Code asks about each added folder too, and nobody answers in a hidden terminal
+        for dir in &added {
+            env::trust(dir)?;
         }
         command.extend([
             "--settings".into(),

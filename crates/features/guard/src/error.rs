@@ -10,6 +10,9 @@ pub enum Error {
     /// A step kept off on purpose (`keptoff`), with its line.
     #[error("{0}")]
     KeptOff(&'static str),
+    /// A prw word typed with a form it does not take: the line names the forms it takes.
+    #[error("{0}")]
+    WrongForm(String),
     /// A `$` or a backtick inside double quotes.
     #[error("a $ or backtick inside double quotes is expanded by the shell: use single quotes")]
     Expands,

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A prw word typed with a form it does not take is info in Errors
+
+- **Fixed** A wrong prw form now leaves an info line in Errors that says nothing is to add. Before, it was a
+  warning that asked you to send it on. The refusal already names the forms the word takes.
+
 ### Fixed a build session that could not read its session-only skills
 
 - **Fixed** A build or plan session now reads the session-only skills it is given, such as `prw-tests`. Before, the

@@ -1046,6 +1046,21 @@ fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_wa
     assert!(hint.contains("lacks it"), "{hint}");
 }
 
+/// A prw word typed with a form it does not take is the session's wrong word: info, nothing to add. The refusal names
+/// the forms it takes.
+#[test]
+fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let wrong = bash(&s, &review, &folder, "prw read grep x repo");
+    assert!(refused(&wrong), "{}", wrong.err);
+    assert!(wrong.err.contains("prw read takes"), "{}", wrong.err);
+    let hint = nothing_to_add(&s, "prw read grep");
+    assert!(hint.contains("prw read takes"), "{hint}");
+    assert_eq!(refusal_records(&s), 1);
+}
+
 /// PR Watch edits a PR, so `gh pr edit` is kept off for every kind: its record asks for nothing.
 #[test]
 fn a_refused_gh_pr_edit_is_info_with_nothing_to_add() {

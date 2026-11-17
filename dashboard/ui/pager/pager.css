@@ -11,5 +11,5 @@
   .pager button[aria-current="page"] { background: var(--well); color: var(--title); font-weight: 650; }
   .pager .pv { font-size: var(--size-heading); } .pager .pv:disabled { color: var(--faint); }
   .pager .gap { padding: 0 2px; }
-  .pager-frame { padding: var(--space-s) var(--space-m); width: max-content; }   /* the gallery's frame */
+  .pager-frame { padding: var(--space-s) var(--space-m); width: max-content; }   /* the UI kit's frame */
 }

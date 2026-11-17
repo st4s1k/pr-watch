@@ -1,5 +1,5 @@
 /* Shared by the pages: the server inlines it into the <head> of each page that has the COMMON_JS slot
-   (index.html, setup.html, gallery.html), after theme.js (the theme). The page's own script comes after it, so the
+   (index.html, setup.html, ui-kit.html), after theme.js (the theme). The page's own script comes after it, so the
    names here are the page's too. */
 
 function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'
@@ -91,7 +91,7 @@ function shortName(full, taken) {
 const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
   + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
   + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>';
-// the icons of the pages and the parts; the gallery's too
+// the icons of the pages and the parts; the UI kit's too
 const ICON = {
   robot: '<svg class="robot" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="AI"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5"/><circle cx="8" cy="2" r=".8"/><circle cx="6" cy="9" r=".9" fill="currentColor"/><circle cx="10" cy="9" r=".9" fill="currentColor"/><path d="M1.5 8.5v2M14.5 8.5v2"/></svg>',
   push: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="3"/><path d="M1 8h4M11 8h4"/></svg>',
@@ -112,7 +112,7 @@ const ICON = {
     + '<path d="M6.88 3.13L7.08 1.46L8.92 1.46L9.12 3.13L10.65 3.76L11.97 2.73L13.27 4.03L12.24 5.35L12.87 6.88L14.54 7.08L14.54 8.92L12.87 9.12L12.24 10.65L13.27 11.97L11.97 13.27L10.65 12.24L9.12 12.87L8.92 14.54L7.08 14.54L6.88 12.87L5.35 12.24L4.03 13.27L2.73 11.97L3.76 10.65L3.13 9.12L1.46 8.92L1.46 7.08L3.13 6.88L3.76 5.35L2.73 4.03L4.03 2.73L5.35 3.76z"/></svg>',
   hand: HAND_ICON,                                    // Manual (common.js: the time fields show it too)
 };
-// a pill: a link out with a url, else plain; the page's rows and the gallery's
+// a pill: a link out with a url, else plain; the page's rows and the UI kit's
 function pill(kind, label, icon, url, title) {
   const inner = `${ICON[icon] || ""}${esc(label)}${url ? ICON.ext : ""}`;
   return url ? `<a class="pill ${kind}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(title || "Open on GitHub")}">${inner}</a>`

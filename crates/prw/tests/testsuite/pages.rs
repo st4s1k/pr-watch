@@ -670,7 +670,7 @@ mod page_rules {
         let s = Sandbox::new(PRW);
         s.config(r#"{"title": "PR Watch"}"#);
         let server = Server::start(&s, &[]);
-        for path in ["/", "/gallery"] {
+        for path in ["/", "/ui-kit"] {
             let served = server.page(path).body;
             let button = served.find("button.primary {");
             let own = served.find("/* common.css */");
@@ -2643,8 +2643,8 @@ mod controls_own {
     }
 }
 
-pub mod gallery {
-    //! The parts catalogue (`/gallery`, dashboard/gallery.html): every part of `dashboard/ui/` and every template part is
+pub mod ui_kit {
+    //! The parts catalogue (`/ui-kit`, dashboard/ui-kit.html): every part of `dashboard/ui/` and every template part is
     //! in it with its kind, and a control has its five states or a reason. The tests read the files and the served page (the
     //! render test and the box test, which need a browser, are a page test for the tests lane: not in a tools commit).
     use crate::common;
@@ -2767,7 +2767,7 @@ pub mod gallery {
     }
 
     fn no_states() -> BTreeMap<String, String> {
-        let file = root().join("crates/prw/tests/testsuite/gallery_no_states.json");
+        let file = root().join("crates/prw/tests/testsuite/ui_kit_no_states.json");
         serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
     }
 
@@ -2776,7 +2776,7 @@ pub mod gallery {
         let listed = no_states();
         assert!(
             listed.len() <= NO_STATES_MAX,
-            "gallery_no_states.json has {} folders; it only shrinks ({NO_STATES_MAX})",
+            "ui_kit_no_states.json has {} folders; it only shrinks ({NO_STATES_MAX})",
             listed.len()
         );
         let mut wrong = Vec::new();
@@ -3038,7 +3038,7 @@ pub mod gallery {
 
     #[test]
     fn every_page_template_is_in_the_catalogue() {
-        let drawn: Vec<&str> = prw_pages::gallery::PARTS
+        let drawn: Vec<&str> = prw_pages::ui_kit::PARTS
             .iter()
             .map(|(name, _)| *name)
             .collect();
@@ -3053,7 +3053,7 @@ pub mod gallery {
             };
             if !drawn.contains(&name) && !needs_no_part(&file) {
                 wrong.push(format!(
-                    "{file}: not in the catalogue (crates/features/pages/gallery/)"
+                    "{file}: not in the catalogue (crates/features/pages/ui-kit/)"
                 ));
             }
         }
@@ -3070,11 +3070,11 @@ pub mod gallery {
     }
 
     #[test]
-    fn the_served_gallery_names_each_part_and_its_kind() {
+    fn the_served_ui_kit_names_each_part_and_its_kind() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"title": "Test"}"#);
         let server = Server::start(&s, &[]);
-        let page = server.page("/gallery");
+        let page = server.page("/ui-kit");
         assert_eq!(page.code, 200);
         assert!(!page.body.contains("/*{{"), "a mark is left in the page");
         let served: BTreeMap<String, String> = part_calls(&page.body).into_iter().collect();
@@ -3088,7 +3088,7 @@ pub mod gallery {
         for name in &named {
             let call = served
                 .get(name)
-                .unwrap_or_else(|| panic!("{name} is not in the served gallery"));
+                .unwrap_or_else(|| panic!("{name} is not in the served UI kit"));
             assert!(kind_of(call).is_some(), "{name} names no kind");
         }
         assert!(
@@ -3107,7 +3107,7 @@ pub mod gallery {
         let none =
             json!({"band": {"count": 0, "counts": [], "cards": [], "writes": false, "stale": []}})
                 .to_string();
-        let drawn = server.form("/gallery/part", &[("name", "my_prs"), ("fixture", &none)]);
+        let drawn = server.form("/ui-kit/part", &[("name", "my_prs"), ("fixture", &none)]);
         assert_eq!(drawn.code, 200, "{}", drawn.body);
         assert!(
             drawn.body.contains(r#"class="band mine""#),
@@ -3116,13 +3116,13 @@ pub mod gallery {
         );
         assert_eq!(
             server
-                .form("/gallery/part", &[("name", "nothing"), ("fixture", &none)])
+                .form("/ui-kit/part", &[("name", "nothing"), ("fixture", &none)])
                 .code,
             404
         );
         assert_eq!(
             server
-                .form("/gallery/part", &[("name", "my_prs"), ("fixture", "{")])
+                .form("/ui-kit/part", &[("name", "my_prs"), ("fixture", "{")])
                 .code,
             400
         );
@@ -3132,14 +3132,66 @@ pub mod gallery {
     /// template that reads one of them draws in every cell, not as an error.
     #[test]
     fn a_template_part_is_drawn_with_the_pages_own_names() {
-        let code = fs::read_to_string(root().join("crates/features/pages/src/gallery.rs")).unwrap();
+        let code = fs::read_to_string(root().join("crates/features/pages/src/ui_kit.rs")).unwrap();
         assert!(
             !code.contains("templates.render("),
-            "gallery.rs draws with Templates::render: use Pages::render"
+            "ui_kit.rs draws with Templates::render: use Pages::render"
         );
         assert!(
             code.contains("pages.render("),
-            "gallery.rs draws no part through Pages::render"
+            "ui_kit.rs draws no part through Pages::render"
+        );
+    }
+}
+
+mod ui_kit_word {
+    use std::fs;
+    use std::path::Path;
+
+    /// The gallery was renamed the UI kit: the comments of these parts say "the UI kit", never "gallery"
+    /// (`ui/button/buttonstates.js`, `ui/chat/chat.js`, `ui/checkpills/checkpills.js`, `ui/cidot/cidot.js`,
+    /// `ui/criteria/criteria.js`, `ui/findings/findingsstates.js`, `ui/itemwords/itemwords.js`,
+    /// `ui/jiracomment/jiracomment.js`, `ui/merged/merged.js`, `ui/minecard/minecardstates.js`, `ui/parts.js`,
+    /// `ui/prrow/prrowstates.js`, `ui/questions/questions.js`, `ui/rowstate/rowstates.js`, `ui/shell/shell.js`,
+    /// `ui/startdialog/startdialog.js`, `ui/ticketneeded/ticketneeded.js`, `ui/ticketsubs/ticketsubs.js`).
+    #[test]
+    fn the_parts_comments_say_ui_kit_not_gallery() {
+        let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui");
+        let files = [
+            "button/buttonstates.js",
+            "chat/chat.js",
+            "checkpills/checkpills.js",
+            "cidot/cidot.js",
+            "criteria/criteria.js",
+            "findings/findingsstates.js",
+            "itemwords/itemwords.js",
+            "jiracomment/jiracomment.js",
+            "merged/merged.js",
+            "minecard/minecardstates.js",
+            "parts.js",
+            "prrow/prrowstates.js",
+            "questions/questions.js",
+            "rowstate/rowstates.js",
+            "shell/shell.js",
+            "startdialog/startdialog.js",
+            "ticketneeded/ticketneeded.js",
+            "ticketsubs/ticketsubs.js",
+        ];
+        let mut old = Vec::new();
+        for file in files {
+            let text = fs::read_to_string(ui.join(file)).unwrap();
+            for (n, line) in text.lines().enumerate() {
+                if let Some((_, comment)) = line.split_once("//") {
+                    if comment.to_lowercase().contains("gallery") {
+                        old.push(format!("ui/{file}:{}: {}", n + 1, line.trim()));
+                    }
+                }
+            }
+        }
+        assert!(
+            old.is_empty(),
+            "comments still say gallery:\n{}",
+            old.join("\n")
         );
     }
 }

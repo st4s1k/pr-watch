@@ -44,5 +44,5 @@
     .qwho, .qage { display: none; }
     .qcard { padding: 6px 12px var(--space-m); }
   }
-  .questions-frame { max-width: 1180px; padding: var(--space-s); background: var(--panel); }   /* the gallery's frame, on the band's panel */
+  .questions-frame { max-width: 1180px; padding: var(--space-s); background: var(--panel); }   /* the UI kit's frame, on the band's panel */
 }

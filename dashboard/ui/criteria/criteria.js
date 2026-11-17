@@ -1,7 +1,7 @@
 // ---------- My PRs: the ticket's criteria, in the Review part's fold (the record's "acs") ----------
 // Named as the ticket names them, its numbers only if it has them, where they came from; or that it has none
 // (specs/acs-kinds-accepted.png). A review from before ("acs_from" unknown): "AC" and its numbers. My PRs' Review row
-// says count() on its button and shows html() in the review it opens; the gallery shows them (part "criteria"). The page's esc.
+// says count() on its button and shows html() in the review it opens; the UI kit shows them (part "criteria"). The page's esc.
 const criteriaUi = (() => {
   const AC = /^\W*(?:acceptance\s*criteri|a\.?c\.?s?(?![a-z]))/i;   // "Acceptance criteria", "ACs": the fold says "AC"
 

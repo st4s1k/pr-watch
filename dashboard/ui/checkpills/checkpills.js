@@ -13,7 +13,7 @@ const checkPills = (() => {
     + ` title="${esc(open ? "Show the first 3 only" : rest.map(c => `${c.name} (${c.required ? "required" : "not required"})`).join(", "))}">`
     + `${open ? "Show less" : `+${rest.length} more`}</button>`;
 
-  function html(pr, pill, open = opened.has(keyOf(pr))) {   // open: the gallery's
+  function html(pr, pill, open = opened.has(keyOf(pr))) {   // open: the UI kit's
     const failing = (pr.ci || {}).failing || [], rest = failing.slice(SHOWN);
     return (open ? failing : failing.slice(0, SHOWN)).map(c => pill(tone([c]), c.name, "cross", c.url, tip(c)))
       .concat(rest.length ? [fold(keyOf(pr), open, rest)] : []);

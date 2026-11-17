@@ -33,7 +33,7 @@ const sessionView = (() => {
     catch (failure) { return '<div class="screen none">The dashboard did not answer.</div>'; }
   }
 
-  function shell() {                                    // the viewer's parts, touching no grid: the page's one, and the gallery's figures
+  function shell() {                                    // the viewer's parts, touching no grid: the page's one, and the UI kit's figures
     const el = viewDialog.card(`<b class="svname"></b><span class="svlab"><i class="svdot"></i><span class="svlabt"></span></span>`);
     el.insertAdjacentHTML("beforeend", '<div class="svfoot"></div>');
     new MutationObserver(() => mark(el)).observe(el.querySelector(".svscreen"), {childList: true});   // htmx swaps the card: its state is read again
@@ -81,7 +81,7 @@ const sessionView = (() => {
     if (id === shown && !link.closest(".modal")) close(); else void open(id, name, link);   // in a sheet: it only opens
   });
 
-  // the gallery: the viewer with a card in it, as the server answers (crates/features/pages/templates/session_screen.html), no fetch
+  // the UI kit: the viewer with a card in it, as the server answers (crates/features/pages/templates/session_screen.html), no fetch
   const SCREEN = '<pre class="screen-text"><span class="fg2 bold">● running tests</span>\n  <span class="fg1">1 failed</span>, <span class="dim">42 passed</span>\n</pre>';
   const draw = (el, {name, card}) => {
     const view = shell();

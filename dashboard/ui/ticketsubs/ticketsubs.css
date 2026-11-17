@@ -34,5 +34,5 @@
     .s2nx { grid-column: 2; grid-row: 3; }
     .s2act { grid-column: 2; grid-row: 4; }
   }
-  .ticketsubs-frame { padding: var(--space-s); max-width: 760px; container-type: inline-size; }   /* the gallery's frame, a container as the band is */
+  .ticketsubs-frame { padding: var(--space-s); max-width: 760px; container-type: inline-size; }   /* the UI kit's frame, a container as the band is */
 }

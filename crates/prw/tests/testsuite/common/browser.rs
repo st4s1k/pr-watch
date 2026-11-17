@@ -36,7 +36,7 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
     Some(run_with(&chrome, server, path, width, script))
 }
 
-/// `run_at` with the browser the caller names (the gallery's render test runs in the headless shell).
+/// `run_at` with the browser the caller names (the UI kit's render test runs in the headless shell).
 pub fn run_with(chrome: &Path, server: &Server, path: &str, width: u32, script: &str) -> Value {
     // the style inline: a sheet from another origin cannot be read by the test's script
     let look = body_of(server.page("/look.css"));

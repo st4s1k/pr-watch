@@ -38,5 +38,5 @@
     .tbtns .rowact { display: inline-block; }
     .tkcard, .tgbody .tkcard { padding-left: 8px; }
   }
-  .ticketcard-frame { padding: var(--space-s) 0; }     /* the gallery's frame */
+  .ticketcard-frame { padding: var(--space-s) 0; }     /* the UI kit's frame */
 }

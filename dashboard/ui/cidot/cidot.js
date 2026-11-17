@@ -36,7 +36,7 @@ const ciDot = (() => {
     return {tone, head, line: words + (url ? " · " + hint(what) : "") + stale, url};
   }
 
-  function Dot({said, open = false}) {                 // said: of()'s words; open: its words shown (the gallery)
+  function Dot({said, open = false}) {                 // said: of()'s words; open: its words shown (the UI kit)
     const [shown, show] = useState(false);
     const dot = useRef(null);
     useEffect(() => {                                  // a phone's words: a tap elsewhere hides them
@@ -56,13 +56,13 @@ const ciDot = (() => {
       && html`<div class=${"citip " + said.tone} aria-hidden="true"><b>${said.head}</b><span>${said.line}</span></div>`}`;
   }
 
-  // the gallery: one row per dot, its words beside it, or open under it
+  // the UI kit: one row per dot, its words beside it, or open under it
   const draw = (el, {rows}) => render(rows.map(row => html`<div class="repo-line" key=${row.name}><${Dot} said=${row.said}
     open=${row.open}/><span class="count">${row.name}</span></div>`), el);
-  const at = iso => iso.slice(11, 16);                 // the gallery's clock: the stamp's own time
+  const at = iso => iso.slice(11, 16);                 // the UI kit's clock: the stamp's own time
   const sampleOf = (state, more) => of(Object.assign({state, commit: "c".repeat(40)}, more), at,
     {host: "github.com", repo: "acme/api"});
-  // the gallery's dots, the Repos list's gallery rows too
+  // the UI kit's dots, the Repos list's UI kit rows too
   const sample = {green: sampleOf("green"), running: sampleOf("running"), none: sampleOf("none"), unknown: sampleOf(null),
     red: sampleOf("red", {redSince: "2026-10-12T14:02:00Z",
       failing: [{name: "build (ubuntu-latest)", url: "https://github.com/acme/api/actions/runs/1"}]})};

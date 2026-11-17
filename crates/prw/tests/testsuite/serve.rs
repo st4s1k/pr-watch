@@ -2,10 +2,8 @@
 //! listener. `prw` runs as a program in the testkit's sandbox; the test speaks plain HTTP to it.
 use crate::common;
 
-use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use common::server::{request, stops_listening, Server};
 use common::shape::reads;
@@ -22,37 +20,6 @@ fn inlined(html: &str) -> Vec<String> {
         .filter_map(|rest| rest.split_once(" */"))
         .map(|(name, _)| format!("ui/{name}"))
         .collect()
-}
-
-/// The first event line of the stream after `after` ran, read within 5 s.
-fn event_after(server: &Server, after: impl FnOnce()) -> String {
-    let mut after = Some(after);
-    let mut stream = TcpStream::connect(format!("127.0.0.1:{}", server.port)).unwrap();
-    let origin = format!(
-        "GET /api/stream?t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
-        server.token, server.port
-    );
-    stream.write_all(origin.as_bytes()).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_millis(200)))
-        .unwrap();
-    let mut seen = String::new();
-    let mut chunk = [0u8; 1024];
-    let ends = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < ends {
-        if let Ok(n) = stream.read(&mut chunk) {
-            seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
-        }
-        if seen.contains(": open") {
-            if let Some(after) = after.take() {
-                after();
-            }
-        }
-        if let Some(line) = seen.lines().find(|line| line.starts_with("data:")) {
-            return line.to_string();
-        }
-    }
-    panic!("no event arrived: {seen:?}");
 }
 
 #[test]
@@ -112,7 +79,7 @@ fn prw_serve_serves_the_page() {
         "the title"
     );
     assert!(!home.body.contains("/*{{"), "a mark is left in the page");
-    for path in ["/panel", "/setup", "/gallery"] {
+    for path in ["/panel", "/setup", "/ui-kit"] {
         assert_eq!(first.api("GET", path, &json!({})).code, 200, "{path}");
     }
     assert_eq!(first.api("GET", "/vendor/xterm.css", &json!({})).code, 200);
@@ -166,7 +133,7 @@ fn prw_serve_serves_the_page() {
     assert_eq!(third.line, line);
 
     // The stream: one small event per change another process makes.
-    let event = event_after(&third, || {
+    let event = third.heard_after(false, "", || {
         let body =
             json!({"pictures": [{"key": "orders#1", "mine": true, "head": "h", "base": "main"}]});
         let run = s.prw_with(&[], &body.to_string(), &["state", "pictures", "--json"]);

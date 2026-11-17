@@ -1,4 +1,4 @@
-// ---------- viewdialog: the one big read-only dialog every viewer shares (a helper, no gallery part, as ui/floatmenu/) ----------
+// ---------- viewdialog: the one big read-only dialog every viewer shares (a helper, no UI kit part, as ui/floatmenu/) ----------
 // The session's screen (ui/sessionview/) and the whole ticket (ui/ticketside/) open in it: the page's `.dialog` scrim dims the page, the
 // card (`.sview`, ui/sessionview/sessionview.css) about 80% of the window wide and high; under 820 px a bottom sheet over the lower half
 // (`body.viewsheet`), no dimming. ×, Escape and a press on the dim area close it, and focus goes back to the control that opened it.
@@ -9,7 +9,7 @@ const viewDialog = (() => {
 
   const sheet = () => window.matchMedia(SHEET).matches;
 
-  // head: the card's header words, before its spacer and ×. The card touches no grid: the page's dialog and the gallery's figures take it
+  // head: the card's header words, before its spacer and ×. The card touches no grid: the page's dialog and the UI kit's figures take it
   function card(head) {
     const el = document.createElement("aside");
     el.className = "sview";

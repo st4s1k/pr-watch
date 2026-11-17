@@ -11,7 +11,7 @@ const newTicket = (() => {
   const Button = ({on, onClick}) => html`<button class="small primary tknew" aria-pressed=${on ? "true" : "false"} onClick=${onClick}>New ticket</button>`;
 
   // The panel in My tickets' side column: the chat, the draft's row in its slot, and the draft's view beside it once "Open ›" is pressed.
-  // onClose: the chat's ×; id: a chat open already; about: the key of the ticket whose session asked for it (the title says so); chatProps (the chat's) and preview (the draft's) for a test or the gallery
+  // onClose: the chat's ×; id: a chat open already; about: the key of the ticket whose session asked for it (the title says so); chatProps (the chat's) and preview (the draft's) for a test or the UI kit
   function Panel({id: given, about = "", onClose = () => {}, chatProps = {}, preview = {}}) {
     const [id, setId] = useState(given || (chatProps.data && chatProps.data.chat.id)), [open, setOpen] = useState(false);
     const d = draftView.useDraft({chat: id, ...preview}), created = !!(d.said && d.said.ok);
@@ -31,7 +31,7 @@ const newTicket = (() => {
 
   const draw = (el, props) => render(props.panel ? html`<${Panel} ...${props.panel}/>` : html`<${Button} ...${props}/>`, el);
 
-  // the gallery: the button, the chat with a draft card, the row under it
+  // the UI kit: the button, the chat with a draft card, the row under it
   const at = n => `2026-10-20T01:5${n}:00Z`;
   const msg = (n, who, kind, text, fields = {}) => ({n, at: at(n), who, kind, text, fields});
   const chat = {id: "ab12cd34", spec: SPEC, state: "started", hold: "", view: "ticket-draft", buttons: {draft: ["Create in Jira…"]}};

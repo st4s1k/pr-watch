@@ -301,4 +301,40 @@ impl Server {
         stream.write_all(text.as_bytes()).unwrap();
         stream
     }
+
+    /// The first event line of the stream (the app's own with `app`) that holds `wanted`, after `after` ran once the
+    /// stream was open, read within 8 s.
+    pub fn heard_after(&self, app: bool, wanted: &str, after: impl FnOnce()) -> String {
+        let mut after = Some(after);
+        let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
+        let mark = if app { "app=1&" } else { "" };
+        let origin = format!(
+            "GET /api/stream?{mark}t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
+            self.token, self.port
+        );
+        stream.write_all(origin.as_bytes()).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .unwrap();
+        let mut seen = String::new();
+        let mut chunk = [0u8; 1024];
+        let ends = std::time::Instant::now() + Duration::from_secs(8);
+        while std::time::Instant::now() < ends {
+            if let Ok(n) = stream.read(&mut chunk) {
+                seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
+            }
+            if seen.contains(": open") {
+                if let Some(after) = after.take() {
+                    after();
+                }
+            }
+            let line = seen
+                .lines()
+                .find(|line| line.starts_with("data:") && line.contains(wanted));
+            if let Some(line) = line {
+                return line.to_string();
+            }
+        }
+        panic!("no event arrived: {seen:?}");
+    }
 }

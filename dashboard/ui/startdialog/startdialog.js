@@ -29,7 +29,7 @@ const startDialog = (() => {
     return (await asked) === "start" ? {full: picked} : null;
   }
 
-  // the gallery draws the dialog as the page does: its head, body and foot in the dialog's box
+  // the UI kit draws the dialog as the page does: its head, body and foot in the dialog's box
   const draw = (el, {key, title, full}) => render(html`<div class="dialog open"><div class="box"><div class="head"><h2>${heading(key, title)}</h2></div>
     <div class="body"><${Choices} full=${full} onPick=${() => {}} group=${"startmode" + full}/></div>
     <div class="foot"><button>Cancel</button><button class="primary">Start</button></div></div></div>`, el);

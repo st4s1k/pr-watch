@@ -11,5 +11,5 @@
   .dfwait, .dfgone { margin: 0; padding: 10px 12px; font-size: var(--size-small); }
   .dfwait { color: var(--muted); }
   .dfgone { color: var(--red); font-weight: 600; }
-  .draftfold-frame { max-width: 640px; padding: var(--space-s); }   /* the gallery's frame */
+  .draftfold-frame { max-width: 640px; padding: var(--space-s); }   /* the UI kit's frame */
 }

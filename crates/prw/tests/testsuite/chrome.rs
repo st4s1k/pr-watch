@@ -676,15 +676,15 @@ mod confirm_dangerous {
     }
 }
 
-mod gallery {
-    //! The render test and the box test of the parts catalogue (`/gallery`): run by the tests job (`--run-ignored only`).
+mod ui_kit {
+    //! The render test and the box test of the parts catalogue (`/ui-kit`): run by the tests job (`--run-ignored only`).
     use crate::common;
 
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use crate::pages::gallery::{report, Seen, WIDTHS};
+    use crate::pages::ui_kit::{report, Seen, WIDTHS};
     use common::server::Server;
     use common::PRW;
     use regex::Regex;
@@ -776,7 +776,7 @@ for (const draw of document.querySelectorAll(scope)) {
             Ok(path)
         } else {
             Err(format!(
-                "no headless shell at {}: the gallery's render test is skipped",
+                "no headless shell at {}: the UI kit's render test is skipped",
                 path.display()
             ))
         }
@@ -784,7 +784,7 @@ for (const draw of document.querySelectorAll(scope)) {
 
     #[test]
     #[ignore = "needs the headless shell: run it by hand or in the tests job"]
-    fn the_gallery_renders_clean_in_every_theme() {
+    fn the_ui_kit_renders_clean_in_every_theme() {
         let chrome = match headless_shell() {
             Ok(chrome) => chrome,
             Err(line) => {
@@ -808,7 +808,7 @@ for (const draw of document.querySelectorAll(scope)) {
                 let answer = common::browser::run_with(
                     &chrome,
                     &server,
-                    "/gallery",
+                    "/ui-kit",
                     width,
                     &format!("{STILL}applyTheme('{theme}');{PROBLEMS}"),
                 );
@@ -841,7 +841,7 @@ for (const draw of document.querySelectorAll(scope)) {
     /// What is typed in a cell's box is what is drawn: a key taken out of the box is gone from the cell too.
     #[test]
     #[ignore = "needs the headless shell: run it by hand or in the tests job"]
-    fn the_gallery_box_draws_what_is_typed_and_nothing_else() {
+    fn the_ui_kit_box_draws_what_is_typed_and_nothing_else() {
         let chrome = match headless_shell() {
             Ok(chrome) => chrome,
             Err(line) => {
@@ -864,7 +864,7 @@ for (const draw of document.querySelectorAll(scope)) {
       return {before, after, invalid: box.getAttribute('aria-invalid'), kept: off()};
     "#;
         let answer =
-            common::browser::run_with(&chrome, &server, "/gallery?only=button-main", 1240, script);
+            common::browser::run_with(&chrome, &server, "/ui-kit?only=button-main", 1240, script);
         assert_eq!(
             answer["before"], true,
             "the disabled fixture draws disabled: {answer}"

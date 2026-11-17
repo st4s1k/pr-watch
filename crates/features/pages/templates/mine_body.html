@@ -3,7 +3,7 @@
     fix; the comment in full with the reply to post. Written as the page's findings.js, teamcomments.js, thread.js and
     owner.js wrote them: the look is theirs (findings.css and the rest). Send to my session and the owner's moves are
     for a page on the Mac (`local`). A fix fold carries `data-mine-part`, the name prw keeps its state by. The
-    gallery draws it alone (`opened`, `key`, `local`: a fold's own names are not those). -#}
+    the UI kit draws it alone (`opened`, `key`, `local`: a fold's own names are not those). -#}
 {%- macro robot() -%}<svg class="robot" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="AI"><rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 5V2.5"/><circle cx="8" cy="2" r=".8"/><circle cx="6" cy="9" r=".9" fill="currentColor"/><circle cx="10" cy="9" r=".9" fill="currentColor"/><path d="M1.5 8.5v2M14.5 8.5v2"/></svg>{%- endmacro -%}
 {#- a session's name as the link that opens its screen (ui/sessionlink/): `live` its words, "" for none -#}
 {%- macro session(id, name, live) -%}<button type="button" class="seslink" data-session-view="{{ id }}" title="See its screen, view only"><svg class="slmk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6"/><path d="M4.6 6.4 6.8 8.2 4.6 10M8.4 10.4h3"/></svg><span class="slname">{{ name }}</span>{% if live %}<span class="sllive"> · {{ live }}</span>{% endif %}</button>{%- endmacro -%}

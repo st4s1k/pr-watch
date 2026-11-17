@@ -12,7 +12,7 @@ const ticketSide = (() => {
   const {html, render} = htmPreact;
   let chosen = "", asking = false, login = false, again = () => {}, decide = async () => ({ok: true});   // asking: false, true (a new chat) or {id, about}
   let mapFor = "";                                      // the key whose Stages opens once the column shows it (pick)
-  let stamp = "", read;                                 // the tab's read words (the comments read again when they change), and the gallery's comments read (the server's when undefined)
+  let stamp = "", read;                                 // the tab's read words (the comments read again when they change), and the UI kit's comments read (the server's when undefined)
   const rows = new Map();                               // key => row, the subtasks included
   let wide = "";                                        // the key the dialog shows ("" when it is closed)
 
@@ -50,7 +50,7 @@ const ticketSide = (() => {
   };
 
   function Ticket({r, adding = false, readComments = read, wide = false}) {   // wide: in the dialog, whose head has the key
-    const s = r.side || {}, parent = s.parent, got = jiraComments.useComments(r.key, stamp, readComments);   // the gallery's rows have none
+    const s = r.side || {}, parent = s.parent, got = jiraComments.useComments(r.key, stamp, readComments);   // the UI kit's rows have none
     const attrs = [["Status", r.status && html`<i class=${"sdot " + r.tone}></i>${r.status}`],
       ["Priority", r.priority && html`<span class=${"tkprio " + r.ptone}>${r.priority}</span>`],
       ["Assignee", s.assignee], ["Type", s.type], ["Sprint", s.sprint], ["Points", s.points],
@@ -127,7 +127,7 @@ const ticketSide = (() => {
 
   sideChat.follow(pane);
 
-  // the gallery: a ticket (with two decisions), a subtask, nothing chosen
+  // the UI kit: a ticket (with two decisions), a subtask, nothing chosen
   const para = text => ({type: "paragraph", content: [{type: "text", text}]});
   const item = text => ({type: "listItem", content: [para(text)]});
   const side = more => Object.assign({type: "Story", sprint: "Sprint 42", points: "5", assignee: "Sam Ortiz", parent: {key: "API-100",
@@ -139,7 +139,7 @@ const ticketSide = (() => {
     decisions: []}, more);
   const decided = [{id: "d2", at: "2026-10-21T10:00:00Z", says: "A refund never exceeds the amount captured.", link: "https://example.org/thread/1"},
     {id: "d1", at: "2026-10-19T10:00:00Z", says: "The ledger entry carries the request id.", link: "https://example.org/browse/API-212"}];
-  const thread = () => Promise.resolve({ok: true, rows: jiraComment.samples.map(c => ({...c, key: "API-212"}))});   // the gallery's comments
+  const thread = () => Promise.resolve({ok: true, rows: jiraComment.samples.map(c => ({...c, key: "API-212"}))});   // the UI kit's comments
   const row = (key, title, more) => Object.assign({key, title, url: "#", status: "In Progress", tone: "prog", priority: "= Medium",
     ptone: "medium", side: side()}, more);
   return Object.assign(part("ticketside", {kind: "card", note: "The opened ticket, like Jira.", draw: (el, {r, adding, readComments}) => render(r ? html`<${Ticket} r=${r} adding=${adding} readComments=${readComments}/>` : html`<${Hint}/>`, el),

@@ -101,7 +101,7 @@ const itemWords = (() => {
     onClick=${() => flip(k)}>${word || `fixed ${total(pr, line)}`}<span class=${caretUi.cls(opened.has(k))} aria-hidden="true"></span></button>`;
   const Panel = ({pr, line, k, flip}) => opened.has(k) && html`<div class="ppanel"><i class="notch"></i><div class="pphead"><b>Last push ${
     String(line.sha).slice(0, 7)}</b> · fixed ${total(pr, line)}</div><${List} pr=${pr} ids=${line.ids} others=${line.others} k=${k} flip=${flip} done=${true}/></div>`;
-  function Together(props) {                            // the gallery's: the line and its rows, or a push's button and panel
+  function Together(props) {                            // the UI kit's: the line and its rows, or a push's button and panel
     const flip = useFold();
     return props.line ? html`<${Push} ...${props} flip=${flip}/><${Panel} ...${props} flip=${flip}/>`
       : html`<${Line} ...${props} flip=${flip}/><${Rows} ...${props} flip=${flip}/>`;

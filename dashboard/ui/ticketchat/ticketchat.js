@@ -13,7 +13,7 @@ const ticketChat = (() => {
 
   const off = chat => chat && chat.hold === "moving" ? MOVING : "";
 
-  // name: the ticket's key; info: GET /api/ticketchat's entry of it ({id, on, line, waits, unread}, {} for none); chatProps: the chat's, for a test or the gallery; onClose: the pane's ×
+  // name: the ticket's key; info: GET /api/ticketchat's entry of it ({id, on, line, waits, unread}, {} for none); chatProps: the chat's, for a test or the UI kit; onClose: the pane's ×
   function Pane({name, info = {}, chatProps = {}, onClose = null, quote = null, onUnquote = () => {}, call = (path, body) => api.post(path, body)}) {
     const [note, setNote] = useState("");
     const press = async (message, label) => {          // a button of a card of the chat
@@ -73,7 +73,7 @@ const ticketChat = (() => {
   }
   const refresh = () => { readAt = 0; if (page) mount(page); };   // the buttons are read again now
 
-  // the gallery: an open chat with a plan card, a chat whose session ended
+  // the UI kit: an open chat with a plan card, a chat whose session ended
   const at = hm => `2026-10-21T${hm}:00Z`;
   const msg = (n, hm, who, kind, text, fields = {}) => ({n, at: at(hm), who, kind, text, fields});
   const record = (state, extra = {}) => ({id: "ab12cd34", spec: SPEC, state, hold: "", view: "", settles: ["status", "pr-ready"],

@@ -1,6 +1,6 @@
 // ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
 // (bin/teamcomments/: every check reads every PR of yours.) Each is a row of the card's Not ready fold (ui/readyfold/,
-// threads()), opened to one() as a finding is (specs/mycard-owners.md, part 3); the gallery shows them as the group
+// threads()), opened to one() as a finding is (specs/mycard-owners.md, part 3); the UI kit shows them as the group
 // "From reviewers" (html()). Per thread: its first comment in full ("lena ·
 // 14:05 · …"), "outdated" when GitHub says so, its owner, the newest 3 replies (older folded), then one row: where
 // (path:line, the thread on GitHub; a comment in the PR's conversation or a review's own text: "in the
@@ -61,7 +61,7 @@ const teamUi = (() => {
         esc(t.id)}" aria-label="Mark this comment, here only: nothing changes on GitHub"`, "mark"), `<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${
         esc(t.id)}" title="The comment as text, with its place and link, to paste into a session open in this repo">Copy as prompt${icon}</button>`)}${draft(pr, t, when)}</div>`;
   }
-  function html(pr, when, icon = "", view) {            // the group "From reviewers": every comment, for the gallery
+  function html(pr, when, icon = "", view) {            // the group "From reviewers": every comment, for the UI kit
     return threads(pr).length ? `<div class="findings fromreviewers"><div class="ffile">From reviewers</div>${
       threads(pr).map(t => one(pr, t, when, icon, view)).join("")}</div>` : "";
   }

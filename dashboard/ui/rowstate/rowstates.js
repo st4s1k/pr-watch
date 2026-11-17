@@ -1,4 +1,4 @@
-// ---------- the gallery's row looks (ui/rowstate/rowstate.css, ticketrows.css): static rows only the gallery loads ----------
+// ---------- the UI kit's row looks (ui/rowstate/rowstate.css, ticketrows.css): static rows only the UI kit loads ----------
 // Every kind of list row in one state, with the class names the lists use, so the one look that sets them shows side by
 // side: My PRs' card, a band's closed row, My tickets' row and its subtask, the Review queue's line. No component is
 // called: the look is the CSS's. dashboard/pages.py's LATER lists this file apart, so the page itself never carries it.

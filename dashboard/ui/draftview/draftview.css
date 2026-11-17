@@ -2,7 +2,7 @@
    area beside the chat. Values from mockups/ticket-popup (index.html .crow, .sh, .cols, .fields, .read, .doc, .sf), colours
    as the theme's tokens. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .draftview-frame { max-width: 1000px; padding: var(--space-s); }   /* the gallery's frame */
+  .draftview-frame { max-width: 1000px; padding: var(--space-s); }   /* the UI kit's frame */
   .dvrow { display: grid; gap: var(--space-s); margin: 0 var(--space-l) var(--space-s); padding: var(--space-s); border: 1px solid var(--line); border-radius: var(--radius-m);
     font-size: var(--size-body); color: var(--text); }
   .dvt { display: flex; gap: var(--space-xs); align-items: baseline; min-width: 0; }

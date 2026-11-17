@@ -1,4 +1,4 @@
-// ---------- the gallery's buttons (ui/button/button.css): one part per job, only the gallery loads them ----------
+// ---------- the UI kit's buttons (ui/button/button.css): one part per job, only the UI kit loads them ----------
 // A job is a look (a class, in a size) that stands for one thing: Main box, Blue word, Red, Small box, Icon, Close mark.
 // Each draws normal, hover (the .hovered class the stylesheet pairs with :hover), disabled and busy as the app builds
 // them; a state it cannot have says why. No component is called: the look is the CSS's. dashboard/pages.py's LATER lists

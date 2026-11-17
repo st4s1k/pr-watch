@@ -18,5 +18,5 @@
   .srow .sacts { display: flex; flex-wrap: wrap; gap: var(--space-xs) 10px; justify-content: flex-end; flex: none; max-width: 45%; }
   .srow .sacts button.danger { padding: 3px 11px; font-size: var(--size-small); }
   .srow ~ .pager { justify-content: flex-end; padding: 10px var(--space-xs) 0; }
-  .sessions-frame { padding: var(--space-s) var(--space-m); max-width: 720px; }   /* the gallery's frame */
+  .sessions-frame { padding: var(--space-s) var(--space-m); max-width: 720px; }   /* the UI kit's frame */
 }

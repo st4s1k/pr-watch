@@ -11,7 +11,7 @@ const draftView = (() => {
   const get = (path, params) => api.get(path, params);
   const rendered = text => ({__html: chatText.html(text)});
 
-  // the read of the draft, its version, the press of each button; first / told: a read and an answer to start with (the gallery)
+  // the read of the draft, its version, the press of each button; first / told: a read and an answer to start with (the UI kit)
   function useDraft({chat, first = null, told = null, poll = POLL, read = get, send = (path, body) => api.post(path, body)}) {
     const [shown, setShown] = useState(first), [said, setSaid] = useState(told), [busy, setBusy] = useState(false);
     const load = async () => {

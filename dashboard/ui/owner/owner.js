@@ -15,7 +15,7 @@
 // The clock ("on it 3 min") is wrapped by ticking() in a span that holds its start; tick() writes each span's time again,
 // called by the page's 1 s loop, so no card is drawn again for it (the maintainer, 2026-10-21: "is it doing anything?").
 const ownerUi = (() => {
-  const PAGE = () => ({when, seconds: secondsSince, span, local: LOCAL_PAGE});   // read when drawn: the gallery has none
+  const PAGE = () => ({when, seconds: secondsSince, span, local: LOCAL_PAGE});   // read when drawn: the UI kit has none
   const minutes = (v, at) => Math.max(0, Math.round(v.seconds(at) / 60));
   const ONIT = /\b(?:on it|idle)( ·)? (\d+ (?:s|min|h|d|w))\b/;   // the words of an owner's clock, in a line
   const clock = (since, text) => `<span data-tick="${esc(since)}">${text}</span>`;
@@ -95,7 +95,7 @@ const ownerUi = (() => {
     });
   }
 
-  const ago = min => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");   // the gallery's times
+  const ago = min => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");   // the UI kit's times
   const card = (owners, tell = {}) => ({repo: "web", number: 199, thread: {owners, tell: Object.assign({state: "telling",
     session: "s12", name: "API-12-web-199-fix", also: []}, tell)}});
   const view = {when: () => "15:12", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};

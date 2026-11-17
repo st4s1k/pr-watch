@@ -4,7 +4,7 @@
 // (foldUi). Newest last; past 3 the older ones fold behind words: "2 earlier replies". A finding whose last word is
 // your session's question says "waiting for the review's answer since 22:27", and why once late
 // (dashboard/threadcard.py). Send all in the card's bar tells the Claude session on the PR's branch
-// (dashboard/minethread.py) the open findings not told yet; a finding's own Send is drawn by prw (templates/mine_body.html). The page's esc, when and act; the gallery gives its own time.
+// (dashboard/minethread.py) the open findings not told yet; a finding's own Send is drawn by prw (templates/mine_body.html). The page's esc, when and act; the UI kit gives its own time.
 const threadUi = (() => {
   const SHOWN = 3;                                      // the newest lines shown; the older ones fold
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -45,7 +45,7 @@ const threadUi = (() => {
     });
   }
 
-  const draw = (el, {shown, id}) => {                    // folds measured once the gallery shows it
+  const draw = (el, {shown, id}) => {                    // folds measured once the UI kit shows it
     el.innerHTML = thread(shown, id, iso => iso.slice(11, 16), "gallery"); queueMicrotask(() => foldUi.bind(el));
   };
   const said = (who, at, text, ...more) => ({who, at, parts: [{kind: "text", text}, ...more]});

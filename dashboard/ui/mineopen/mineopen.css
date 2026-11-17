@@ -39,7 +39,7 @@
 
   .mofold > summary { width: fit-content; color: var(--blue); font-weight: 600; font-size: var(--size-body); }
   .mosettled > summary .mocount { color: var(--muted); font-weight: 400; }   /* "Settled" blue, its counts muted */
-  .mineopen-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
+  .mineopen-frame { padding: var(--space-s) var(--space-m); }   /* the UI kit's frame */
 
   @media (max-width: 560px) {                           /* a phone: its state under the title, muted, nothing past the card */
     .morow { grid-template-columns: 12px minmax(0, 1fr) 18px; gap: 0 8px; }

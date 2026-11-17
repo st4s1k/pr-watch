@@ -119,7 +119,7 @@ const questionsUi = (() => {
   }
 
   const draw = (el, props) => render(html`<${List} ...${props}/>`, el);
-  const ago = min => new Date(Date.now() - min * 6e4).toISOString().replace(/\.\d+Z$/, "Z");   // the gallery's times
+  const ago = min => new Date(Date.now() - min * 6e4).toISOString().replace(/\.\d+Z$/, "Z");   // the UI kit's times
   const parts = {title: "A booking cancelled after check-in: refund the price, or keep the fee?",
     why: "The two rules say opposite things after check-in.",
     case: "Booking 4471, price 10.00, fee 5.00, checked in. The guest cancels an hour later.",

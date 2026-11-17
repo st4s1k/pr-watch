@@ -166,7 +166,7 @@ const nextRound = (() => {
     else if (back) { back.scrollIntoView({block: "center"}); back.focus({preventScroll: true}); }
   }
 
-  const approve = () => approveButton.html({repo: "web", number: 80, head: "5c1d0e2", turn: "ready"}, new Set());   // the tour's and the gallery's
+  const approve = () => approveButton.html({repo: "web", number: 80, head: "5c1d0e2", turn: "ready"}, new Set());   // the tour's and the UI kit's
   function sample(card) {                               // the tour's example: a Ready card as the round's second of five
     const bar = card.querySelector(".cardbar"), box = document.createElement("div");
     box.innerHTML = cardBar.html("", roundParts("", "#", {n: 2, total: 5, after: BANDS.me}, {main: approve()}));
@@ -174,7 +174,7 @@ const nextRound = (() => {
     card.classList.add("onround");
     return card;
   }
-  function draw(el, {place: at, main, end: facts, tag: key}) {   // the gallery
+  function draw(el, {place: at, main, end: facts, tag: key}) {   // the UI kit
     el.innerHTML = key ? tagHtml(key) : facts ? endHtml(facts) : cardBar.html("", roundParts("web#80", "#", at, {main: main()}));
   }
 

@@ -37,7 +37,7 @@ impl Dashboard {
         }))
     }
 
-    /// The page `name` (index.html, gallery.html) as served. `ui`: the saved look as JSON.
+    /// The page `name` (index.html, ui-kit.html) as served. `ui`: the saved look as JSON.
     pub fn page(dir: &Path, name: &str, ui: &str, title: &str) -> String {
         let sheet = Sheet::new(dir);
         let with = |names: &[&str], more: &[&str]| sheet.joined(&[more, names].concat());

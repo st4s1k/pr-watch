@@ -82,7 +82,7 @@ const mineGroups = (() => {
     });
     root.querySelectorAll("details[data-mofold]").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.mofold) : folds.delete(d.dataset.mofold));
   }
-  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
+  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the UI kit's times
   const view = {when: () => "23:10", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
   const f = (id, severity, problem, file, line, more = {}) => Object.assign({id, severity, problem, file, line}, more);
   const tell = more => Object.assign({state: "telling", number: 195, ticket: "ABC-123", name: "API-12-api", session: "s1",
@@ -120,7 +120,7 @@ const mineGroups = (() => {
     handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
       finding: "f2", at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
       done: {did: "renamed it", pushed: true}}]};
-  function open(pr) {                                   // the gallery's open findings, each opened to its handed change (prw draws the finding itself: templates/mine_body.html)
+  function open(pr) {                                   // the UI kit's open findings, each opened to its handed change (prw draws the finding itself: templates/mine_body.html)
     return mineItems.open(pr).filter(i => i.kind === "finding").map(i => {
       opened.set(`${keyOf(pr)} ${i.id}`, true);
       return row(pr, i, {finding: () => asked(pr, i.item.id)}, view);

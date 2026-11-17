@@ -42,7 +42,7 @@ const ticketNeeded = (() => {
   }
 
   const draw = (el, props) => render(html`<${Needed} ...${props}/>`, el);
-  const ago = min => new Date(Date.now() - min * 6e4).toISOString();   // the gallery's times
+  const ago = min => new Date(Date.now() - min * 6e4).toISOString();   // the UI kit's times
   const sample = (more = {}) => ({ask: Object.assign({id: "ab12cd34", key: "API-204", story: "API-204", what: "Close the payment check when an order is voided",
     why: "agreed with the payments team today; it is outside this story's criteria, so this PR leaves it.", at: ago(4), count: 1, state: "open",
     say: "A ticket is needed", from: "From: API-204's session and its notes."}, more)});

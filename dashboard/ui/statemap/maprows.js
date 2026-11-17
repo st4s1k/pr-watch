@@ -8,7 +8,7 @@
 // opened. withCard(map, pr) adds, while the kept history starts after the PR opened, the steps the card shows done
 // (pr.mineSteps: Review, Fix, Push; a Fix or Push with "nothing to" is no state reached) that the kept moves do not hold, as Done rows before them (card: true, the card's fact as their words, "from the card, before the
 // kept states"): the one function both the list and the diagram read, so the map tells what the card tells. The
-// gallery's states are in ui/statemap/mapstates.js. A view gives {when} (the page's own, ownerUi.view()).
+// the UI kit's states are in ui/statemap/mapstates.js. A view gives {when} (the page's own, ownerUi.view()).
 const mapRows = (() => {
   const ROUNDS = ["In review", "Reviewing now"];        // the states that come round: "3 rounds"
   const times = row => row.count > 1 ? `${row.count} ${ROUNDS.includes(row.state) ? "rounds" : "times"}` : "";

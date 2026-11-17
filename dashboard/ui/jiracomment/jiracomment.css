@@ -37,5 +37,5 @@
     .cm { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
     .av { width: 22px; height: 22px; font-size: var(--size-tiny); }
   }
-  .jiracomment-frame { max-width: 640px; padding: var(--space-s); container-type: inline-size; }   /* the gallery's frame, a container as the band is */
+  .jiracomment-frame { max-width: 640px; padding: var(--space-s); container-type: inline-size; }   /* the UI kit's frame, a container as the band is */
 }

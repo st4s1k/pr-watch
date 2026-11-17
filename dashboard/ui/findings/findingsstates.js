@@ -1,8 +1,8 @@
-// ---------- the gallery's findings (ui/findings/findings.js): the tour's findings, drawn as a card's open row shows them, only the gallery loads it ----------
+// ---------- the UI kit's findings (ui/findings/findings.js): the tour's findings, drawn as a card's open row shows them, only the UI kit loads it ----------
 // A settled finding and the review's fold are drawn by findingsUi (an open one by prw) from a PR with a review and a thread; here the PR is the tour's (tourPr(), which the page's scripts define before
 // this file), so it sits apart from findings.js. crates/features/serve/src/files.rs's LATER lists this file apart, so the page itself never carries it.
 (() => {
-  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
+  const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the UI kit's times
   const view = {when: iso => iso.slice(11, 16), seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
   const f1 = {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"};
   const f2 = {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."};

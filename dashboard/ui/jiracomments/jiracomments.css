@@ -9,6 +9,6 @@
   .jcwait, .jcnone, .jcfail { margin: 0; padding: 4px 0; font-size: var(--size-small); }
   .jcwait, .jcnone { color: var(--muted); }
   .jcfail { color: var(--red); font-weight: 600; }
-  .jiracomments-frame { max-width: 640px; padding: var(--space-s); }   /* the gallery's frame */
+  .jiracomments-frame { max-width: 640px; padding: var(--space-s); }   /* the UI kit's frame */
   .jiracomments-frame.narrow { max-width: 360px; }
 }

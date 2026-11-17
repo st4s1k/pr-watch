@@ -1,4 +1,4 @@
-// ---------- the gallery's minecard (ui/minecard/minecard.js): the tour's PR as a card, only the gallery loads it ----------
+// ---------- the UI kit's minecard (ui/minecard/minecard.js): the tour's PR as a card, only the UI kit loads it ----------
 // mineCard.html() draws the card from a PR as prw says it (mineState, mineSteps, mineFold) and a view; here the PR is the tour's (tourPr(),
 // which the page's scripts define before this file), so it sits apart from minecard.js. crates/features/serve/src/files.rs's LATER lists
 // this file apart, so the page itself never carries it.

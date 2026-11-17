@@ -16,7 +16,7 @@ use crate::screen::Screen;
 use crate::setup::Setup;
 use crate::templates::Templates;
 use crate::Error;
-use crate::{gallery, mine, settings, setup};
+use crate::{mine, settings, setup, ui_kit};
 
 const HTMX: &[u8] = include_bytes!("../static/htmx.min.js");
 /// Places a "?" tooltip and opens it on a tap (`Templates::tip`).
@@ -70,7 +70,7 @@ impl Pages {
             .merge(settings::routes().with_state(self.clone()))
             .merge(Screen::routes().with_state(self.clone()))
             .merge(mine::routes().with_state(self.clone()))
-            .merge(gallery::routes(self.clone()))
+            .merge(ui_kit::routes(self.clone()))
             .merge(setup::routes(self, first_run));
         match live {
             Some(layer) => router

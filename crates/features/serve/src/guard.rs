@@ -10,11 +10,12 @@ use axum::response::{IntoResponse, Response};
 use crate::app::App;
 
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
-/// Never from the phone: the setup, the update, Undo, the terminal, the gallery and a merged branch's deletion, and
+/// Never from the phone: the setup, the update, Undo, the terminal, the UI kit, the app's window request and a merged
+/// branch's deletion, and
 /// what Settings changes on this computer outside config.json (Uninstall, Jira's login and test, Claude Code's switches,
 /// rules and instructions, a skill's file shown). A Settings save of a risky key is in rust-settings (it checks `RISKY`
 /// there).
-const LOCAL_ONLY: [&str; 18] = [
+const LOCAL_ONLY: [&str; 19] = [
     "/setup",
     "/setup/",
     "/api/setup/",
@@ -22,8 +23,9 @@ const LOCAL_ONLY: [&str; 18] = [
     "/api/terminal/",
     "/api/config/rollback",
     "/api/config/undo",
-    "/gallery",
-    "/gallery/",
+    "/ui-kit",
+    "/ui-kit/",
+    "/api/app/ui-kit",
     "/api/quit",
     "/api/merged/branch",
     "/settings/uninstall",

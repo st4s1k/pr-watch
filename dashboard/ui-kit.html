@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{TITLE}} · components</title>
+<title>{{TITLE}} · UI kit</title>
 <style>
 /*{{TOKENS_CSS}}*/
 @layer base {
 /*{{COMMON_CSS}}*/
-.gallery { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: var(--space-l); align-items: start; padding: var(--space-l); }
-.gallery.solo { grid-template-columns: minmax(0, 1fr); }
+.ui-kit { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: var(--space-l); align-items: start; padding: var(--space-l); }
+.ui-kit-title { font-size: var(--size-heading); margin: 0; padding: var(--space-l) var(--space-l) 0; }
+.ui-kit.solo { grid-template-columns: minmax(0, 1fr); }
 .cat-index { position: sticky; top: var(--space-l); display: flex; flex-direction: column; gap: var(--space-xs); max-height: calc(100vh - 2 * var(--space-l)); overflow: auto; }
 .cat-index a { padding: var(--space-xs) var(--space-s); border-radius: var(--radius-s); color: var(--muted); text-decoration: none; }
 .cat-index a:hover { background: var(--wash); }
@@ -40,7 +41,8 @@
 /*{{LATER_JS}}*/</script>
 </head>
 <body>
-<div class="gallery" id="gallery" aria-label="Parts catalogue"></div>
+<h1 class="ui-kit-title">UI kit</h1>
+<div class="ui-kit" id="ui-kit" aria-label="UI kit"></div>
 <script>
 // The parts catalogue: every part (parts.js, and the Rust templates' parts the server draws) in a row of its kind, with
 // an index at the left. A control has its five states in a row, each drawn or with a reason; a part's other fixtures
@@ -58,13 +60,13 @@
   const STATES = ["normal", "hover", "disabled", "busy", "error"];
   const CONTROLS = ["button", "row", "menu", "fold"];
   const GROUPS = [["button", "Buttons"], ["row", "Rows"], ["card", "Cards"], ["bar", "Bars"], ["dialog", "Dialogs"], ["menu", "Menus"], ["fold", "Folds"], ["other", "The rest"]];
-  const TEMPLATE_PARTS = /*{{TEMPLATE_PARTS}}*/[];   // the Rust templates' parts, drawn by the server (crates/features/pages/gallery/)
+  const TEMPLATE_PARTS = /*{{TEMPLATE_PARTS}}*/[];   // the Rust templates' parts, drawn by the server (crates/features/pages/ui-kit/)
   const only = new URLSearchParams(location.search).get("only");
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), {className: cls || "", textContent: text || ""});
 
   // a template part redraws through the server: the fixture goes in, the template's HTML comes back
   const templateDraw = name => async (frame, fixture) => {
-    const html = await api.form("/gallery/part", {name, fixture: JSON.stringify(fixture)});
+    const html = await api.form("/ui-kit/part", {name, fixture: JSON.stringify(fixture)});
     if (html) frame.innerHTML = html; else frame.replaceChildren(el("pre", "gerror", "The server did not draw this fixture."));
   };
   const specs = [
@@ -126,7 +128,7 @@
     const link = (href, cls, label) => Object.assign(el("a", cls, label), {href});
     index.append(link(`#group-${kind}`, "group", title), ...here.map(spec => link(`#part-${spec.name}`, "sub", spec.name)));
   }
-  const root = document.getElementById("gallery");
+  const root = document.getElementById("ui-kit");
   if (only) root.classList.add("solo"); else root.append(index);
   root.append(page);
 })();

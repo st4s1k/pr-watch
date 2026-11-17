@@ -21,7 +21,7 @@ const jiraComment = (() => {
 
   const draw = (el, {c}) => render(html`<${Comment} c=${c}/>`, el);
 
-  // the samples, for the gallery: a list, a table, a code block, a link, a mention, a plain text, a long one
+  // the samples, for the UI kit: a list, a table, a code block, a link, a mention, a plain text, a long one
   const words = text => ({type: "text", text});
   const para = (...content) => ({type: "paragraph", content});
   const item = text => ({type: "listItem", content: [para(words(text))]});

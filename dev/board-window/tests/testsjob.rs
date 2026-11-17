@@ -324,7 +324,7 @@ fn a_release_cuts_suite_reads_as_a_run_of_its_main_commit() {
 fn a_run_where_only_page_tests_failed_names_them_and_says_so() {
     use prw_dev::testsjob::state::{JobFile, Step};
     let now = jiff::civil::date(2026, 10, 7).at(10, 45, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap();
-    let page = "prw::testsuite::chrome::gallery::the_gallery_renders_clean_in_every_theme";
+    let page = "prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme";
     let running = JobFile::next(&json!(null), Step::Running, "main 16df480", "nightly", &now);
     assert_eq!(running["pages"], json!(null));
     let file = JobFile::next(&running, Step::Pages, "main 16df480", page, &now);

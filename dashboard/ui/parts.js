@@ -1,11 +1,11 @@
-// ---------- parts: every component by name, with its kind and states for the catalogue (GET /gallery) ----------
+// ---------- parts: every component by name, with its kind and states for the catalogue (GET /ui-kit) ----------
 // part(name, {kind, note, control, draw, frame, states, lacks}): draw renders the component into el; frame is the class of
 // the box it sits in on the page; kind is one of button, row, card, bar, dialog, menu, fold, other (written as a literal
 // `kind: "row"`, first in the settings); note is the grey line under its name. A control (a button, row, menu or fold, or
 // `control: true` for a switch or a field) has the five states normal, hover, disabled, busy, error: each a fixture in
 // `states` (`normal: {…}`) or a reason in `lacks` (`busy: "None. It closes at once."`; `"None. Not checked."` when not
 // looked at yet), never a guess. Its other states ("a long name", "no PR") follow the five. Hover is the fixture with the
-// .hovered class that the CSS pairs with :hover. `mod gallery` in crates/prw/tests/testsuite/chrome.rs holds every part to this (a part whose own CSS has a :hover has a hover to draw).
+// .hovered class that the CSS pairs with :hover. `mod ui_kit` in crates/prw/tests/testsuite/chrome.rs holds every part to this (a part whose own CSS has a :hover has a hover to draw).
 const parts = {};
 function part(name, spec) { parts[name] = spec; return spec; }
 // later(name): a plugin's parts (pages.py's LATER), fetched the first time they show: GET /api/later once; a failed read is tried again. The page's api.

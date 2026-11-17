@@ -32,7 +32,7 @@ const mineStrip = (() => {
     all.map(st => stage(st, view, key)).join("")}</div>${all.some(st => st.push) ? slot("panel", key, "div") : ""}`)(   // the push's fix list hangs under the strip
     [...(built ? [BUILT] : []), ...(pr.mineSteps || [])], esc(`${pr.repo}#${pr.number}`));   // built: Built first
 
-  const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the gallery's
+  const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the UI kit's
   const step = (name, state, fact) => ({name, state, fact, lead: fact, clock: "", since: "", link: null, url: "", hint: "", push: 0, person: false, life: "",
     doing: "", doingClock: "", doingSince: ""});
   const waits = [step("Push", "wait", "after the fixes"), step("Merge", "wait", "after the push")];

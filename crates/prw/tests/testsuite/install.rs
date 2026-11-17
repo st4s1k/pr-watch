@@ -1,4 +1,4 @@
-//! `prw install`, `prw uninstall` and `prw setup`, run as programs in a temp HOME with the fake gh, a fake installer
+//! `prw install`, `prw uninstall`, `prw setup` and `prw ui-kit`, run as programs in a temp HOME with the fake gh, a fake installer
 //! (brew or winget) and a release folder of three small skills. `prw install` writes config.json and the skill links,
 //! and a second install changes nothing; `--check` names what is missing and changes nothing; `--session-list` adds
 //! the waiting-PRs hook after a backup; `prw uninstall --keep` keeps config.json and takes the hook out; `--dry-run`
@@ -503,6 +503,69 @@ fn the_page_uninstalls_and_setup_opens_the_page() {
     );
     assert!(w.settings()["hooks"].is_null());
     server.stop();
+}
+
+/// An installed world with a serve running.
+fn serving() -> (World, Server) {
+    let w = World::new(&signed_in());
+    let installed = w.prw(&["install", "--session-list", "--repo", "acme/api"]);
+    assert_eq!(installed.code, 0, "{}{}", installed.out, installed.err);
+    let server = Server::start(&w.s, &[("PRW_RELEASE_DIR", &w.env[0].1)]);
+    (w, server)
+}
+
+const NO_SERVE: &str = "prw serve is not running: open the PR Watch app, or run prw serve";
+
+#[test]
+fn ui_kit_asks_the_app_for_its_window() {
+    let (w, server) = serving();
+    let log = w.s.root().join("opened.log");
+    let mut said = None;
+    let heard = server.heard_after(true, "ui-kit", || {
+        said = Some(w.s.prw_with(&[("PRW_OPEN_LOG", log.to_str().unwrap())], "", &["ui-kit"]));
+    });
+    assert_eq!(heard, r#"data: {"kind":"ui-kit"}"#);
+    let said = said.unwrap();
+    assert_eq!(said.code, 0, "{}{}", said.out, said.err);
+    assert_eq!(said.out, "the UI kit is open in PR Watch\n");
+    assert!(!log.exists(), "no browser: the app shows it");
+    server.stop();
+}
+
+#[test]
+fn ui_kit_json_prints_the_address_and_asks_nothing() {
+    let (w, server) = serving();
+    let said = w.prw(&["ui-kit", "--json"]);
+    assert_eq!(said.code, 0, "{}{}", said.out, said.err);
+    let url = serde_json::from_str::<Value>(&said.out).unwrap()["url"].clone();
+    assert_eq!(
+        url,
+        format!("http://127.0.0.1:{}/ui-kit?t={}", server.port, server.token)
+    );
+    server.stop();
+}
+
+#[test]
+fn ui_kit_without_the_app_says_so() {
+    let (w, server) = serving();
+    let said = w.prw(&["ui-kit"]);
+    assert_ne!(said.code, 0, "{}{}", said.out, said.err);
+    assert!(
+        said.err.contains("the PR Watch app is not open"),
+        "{}",
+        said.err
+    );
+    server.stop();
+}
+
+#[test]
+fn ui_kit_without_serve_says_how_to_start_it() {
+    let w = World::new(&signed_in());
+    for args in [&["ui-kit"][..], &["ui-kit", "--json"][..]] {
+        let said = w.prw(args);
+        assert_ne!(said.code, 0, "{}{}", said.out, said.err);
+        assert!(said.err.contains(NO_SERVE), "{args:?}: {}", said.err);
+    }
 }
 
 #[cfg(any(target_os = "macos", windows))]

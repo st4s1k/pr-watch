@@ -11,5 +11,5 @@
   .card .cifound.amber { border-left-color: var(--amber); }
   .card .cifound pre { margin: 4px 0 0; font-size: var(--size-small); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
   .card .cifound .fhead { color: var(--muted); margin-top: var(--space-xs); }
-  .ci-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
+  .ci-frame { padding: var(--space-s) var(--space-m); }   /* the UI kit's frame */
 }

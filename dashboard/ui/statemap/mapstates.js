@@ -1,4 +1,4 @@
-// ---------- the gallery's states of "Where it is" (ui/statemap/statemap.js, maprows.js): fixtures only the gallery loads ----------
+// ---------- the UI kit's states of "Where it is" (ui/statemap/statemap.js, maprows.js): fixtures only the UI kit loads ----------
 // A waiting PR, a fix session at work, three rounds, two PRs, a subtask, no ticket, a history kept from a day, one kept from a
 // day with the card done before, nothing kept. dashboard/pages.py's LATER lists them apart, so the page itself never carries them.
 (() => {

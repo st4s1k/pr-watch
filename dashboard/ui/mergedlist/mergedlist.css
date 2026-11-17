@@ -34,5 +34,5 @@
   .mergedlist details.molder .mrow.merged { padding-left: 0; }
   .mergedlist details.molder .mrow.merged + .mrow.merged::before { left: 0; }
   .mergedlist details.molder > summary { color: var(--muted); font-size: var(--size-body); padding: 7px var(--pad) 7px 0; }   /* the caret before: ui/caret/ */
-  .merged-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
+  .merged-frame { padding: var(--space-s) var(--space-m); }   /* the UI kit's frame */
 }

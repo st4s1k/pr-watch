@@ -1,7 +1,7 @@
 /* The check's steps panel (ui/checksteps/checksteps.js): look of mockups/check-round (extra.css: .pop, .row, .sub,
    .fold, .foot), flat on one surface, tokens only; Read GitHub's rows (readrows.js) the look of mockups/checksteps-full
    (extra.css: .tbs, .gw, .gt, .gb, .gl, .rw, .blk), the same sizes. The popover (#checkSteps) is fixed under the header's status;
-   the panel inside it (.cs) is what the gallery shows. Flat selectors: no CSS nesting before Safari 16.5 */
+   the panel inside it (.cs) is what the UI kit shows. Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {
   #checkSteps { position: fixed; z-index: 30; overflow: auto; box-sizing: border-box; border-radius: var(--radius-l);
     background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }

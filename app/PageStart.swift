@@ -20,6 +20,7 @@ final class PageWatch {
 extension AppDelegate {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if webView === panelWeb { panelStarting(); return }   // the server is not up (yet): "Starting…", and again
+        if webView === uiKit?.contentView { return }      // the UI kit's window: its page is not the dashboard's to restart
         guard !pageWatch.retried else { return }          // once: after that the 30 s poll starts it again
         pageWatch.retried = true
         dashboard = nil                                   // the server stopped: start it and come back

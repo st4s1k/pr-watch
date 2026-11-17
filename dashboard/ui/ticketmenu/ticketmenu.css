@@ -1,5 +1,5 @@
 /* A My tickets row's ⋯ (ui/ticketmenu/ticketmenu.js): the look of a card's ⋯ and its menu (ui/cardbar/cardbar.css
-   takes .tkmenu too, with margin-left: auto: the row's right end, after its button in .tkact); here only the gallery's
+   takes .tkmenu too, with margin-left: auto: the row's right end, after its button in .tkact); here only the UI kit's
    frame. */
 @layer components {
   .ticketmenu-frame { display: flex; justify-content: flex-end; min-height: 110px; padding: var(--space-s); }

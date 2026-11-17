@@ -1988,6 +1988,7 @@ const HEARD = {
     Object.assign(state, {errors: e.errors, notices: e.notices}); PANEL ? renderPanel() : renderErrorsBtn(); toastNotices();
     if (errorsOpen() || panelErrOpen) loadErrors();
   },
+  "ui-kit": () => {},                                   // the app's own word: its UI kit window opens, nothing to read
 };
 let rereading = 0, opens = 0, patchedAt = 0;            // patchedAt: when the stream last moved a reviewing card
 function readSoon() {                                   // events in a row: one read

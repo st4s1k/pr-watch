@@ -160,7 +160,7 @@ fn a_run_holds_the_cargo_lock_and_the_doctests_count() {
         assert!(!home.join("prw-test.lock").exists(), "let go after the run");
         (ended, fs::read_to_string(&suite).unwrap().lines().map(String::from).collect::<Vec<_>>())
     };
-    let whole = ["cargo nextest run --no-fail-fast --test-threads 4 --workspace", &held, "cargo nextest run --no-fail-fast --workspace --run-ignored only --success-output final -E test(the_gallery_)", &held, "cargo test --doc --workspace", &held].map(String::from);
+    let whole = ["cargo nextest run --no-fail-fast --test-threads 4 --workspace", &held, "cargo nextest run --no-fail-fast --workspace --run-ignored only --success-output final -E test(the_ui_kit_)", &held, "cargo test --doc --workspace", &held].map(String::from);
     assert_eq!(release("0", "0", "0"), (Suite::Green, whole.to_vec())); // the lock is this process's through the checkout and both steps
     assert!(matches!(release("0", "0", "5").0, Suite::Red { .. }), "a doctest that fails fails the run");
     assert!(matches!(release("0", "4", "0").0, Suite::Red { .. }), "a red gallery test fails the run");

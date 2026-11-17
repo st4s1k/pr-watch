@@ -1609,7 +1609,7 @@ mod cards_mine_steps {
         let states = read("statemap/mapstates.js");
         assert!(
             states.contains("mineSteps") && !states.contains("reviewDecision"),
-            "mapstates.js: the gallery's card gives its steps, not the fields the page worked them from"
+            "mapstates.js: the UI kit's card gives its steps, not the fields the page worked them from"
         );
         let map = read("statemap/statemap.js");
         assert!(
@@ -4056,8 +4056,8 @@ mod my_prs_band {
     }
 
     #[test]
-    fn the_gallerys_fold_states_are_the_template_with_a_fold_as_prw_says_it() {
-        let part: Value = serde_json::from_str(&page_file("gallery/mine_fold.json")).unwrap();
+    fn the_ui_kits_fold_states_are_the_template_with_a_fold_as_prw_says_it() {
+        let part: Value = serde_json::from_str(&page_file("ui-kit/mine_fold.json")).unwrap();
         let env = fold_env(&page_file);
         let states = part["states"].as_object().unwrap();
         assert!(states.len() >= 4, "{part}");
@@ -4071,8 +4071,8 @@ mod my_prs_band {
     }
 
     #[test]
-    fn the_gallerys_body_states_draw() {
-        let part: Value = serde_json::from_str(&page_file("gallery/mine_body.json")).unwrap();
+    fn the_ui_kits_body_states_draw() {
+        let part: Value = serde_json::from_str(&page_file("ui-kit/mine_body.json")).unwrap();
         let env = fold_env(&page_file);
         let states = part["states"].as_object().unwrap();
         assert!(states.len() >= 4, "{part}");

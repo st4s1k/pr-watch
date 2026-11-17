@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     let menu = NSMenu()
     var panel: MenuPanel?                                 // the icon's panel: /panel, closed by a click outside it
     var panelWeb: WKWebView?
+    var uiKit: NSWindow?                                  // the UI kit's own window (`prw ui-kit`), built when first asked
     var panelSpot = NSRect.zero                           // the icon, on the screen: the panel hangs under it
     var panelScreen: NSScreen?                            // the icon's screen, as it opened
     var panelOpened = Date.distantPast
@@ -334,6 +335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// /api/summary once for the events of the next moment. A review's steps and a read of GitHub that brought
     /// nothing new do not change it.
     func heard(_ kind: String) {
+        if kind == "ui-kit" { showUiKit(); return }
         if kind == "session" || kind == "read" { return }
         reading?.cancel()
         let read = DispatchWorkItem { [weak self] in self?.poll() }

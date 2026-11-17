@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A finished failing-check or conflict pass stops getting "open items"
+
+- **Fixed** A session that ended its failing-check or conflict pass with `prw review checks-end` or `conflict-end`
+  no longer hears "Your task still has open items: the job PR Watch gave you". It owes its job only while that pass runs.
+  A session that fixes your own PR's failing check still owes it until `prw done`.
+
 ### The review skill tells a reply-only pass what ends it
 
 - **Fixed** A review pass that only answers replies now knows how to end. The review skill says `end-pass` needs

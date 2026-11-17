@@ -49,7 +49,7 @@ impl<'a> Owed<'a> {
             Kind::Review => self.by_review(conn),
             Kind::Plan | Kind::Build => self.by_ticket(conn),
             Kind::Fix => self.by_fix(conn),
-            Kind::Conflict | Kind::Check => Some("the job PR Watch gave you".into()),
+            Kind::Conflict | Kind::Check => self.by_job(conn),
             Kind::Chat | Kind::Watch | Kind::Mine => None,
         }
     }
@@ -77,6 +77,13 @@ impl<'a> Owed<'a> {
     fn picture(conn: &Connection, pr: &str) -> Option<Picture> {
         let facts = keep::picture(conn, PR, pr).ok().flatten()?;
         serde_json::from_str(&facts).ok()
+    }
+
+    /// The job PR Watch gave a conflict or check session: owed until its own short pass ends, or, with no pass of its own
+    /// (a fix of your own PR's failing check), until `prw done`.
+    fn by_job(&self, conn: &Connection) -> Option<String> {
+        let ended = Self::pass(conn, self.session).is_some_and(|kept| kept.state != "running");
+        (!ended).then(|| "the job PR Watch gave you".into())
     }
 
     /// A ticket's step leaves open the plan or the build; none while its question waits for an answer or the step waits

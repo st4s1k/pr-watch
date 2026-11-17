@@ -677,3 +677,28 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
         "no third start"
     );
 }
+
+/// The pass of `pr` as its end word leaves it.
+fn pass_ended(w: &mut World) {
+    w.conn
+        .execute("UPDATE states SET state = 'ended' WHERE tbl = 'pass'", [])
+        .unwrap();
+}
+
+#[test]
+fn a_conflict_or_check_session_owes_its_job_only_while_its_own_pass_runs() {
+    let job = "the job PR Watch gave you";
+    for (name, kind) in [("conflict", Kind::Conflict), ("checks", Kind::Check)] {
+        let mut w = world(name);
+        working(&mut w, "job-1", kind);
+        stopped(&mut w, "job-1", T0);
+        let own = look_at(&mut w, T0 + 3 * MINUTE);
+        assert_eq!(items_of(&own), job, "no pass of its own: {own:?}");
+        pass(&mut w, "job-1", None, false);
+        let running = look_at(&mut w, T0 + 6 * MINUTE);
+        assert_eq!(items_of(&running), job, "{name} pass running: {running:?}");
+        pass_ended(&mut w);
+        let ended = look_at(&mut w, T0 + 9 * MINUTE);
+        assert_eq!(nudges(&ended), 0, "{name} pass ended: {ended:?}");
+    }
+}

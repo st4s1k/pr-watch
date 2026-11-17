@@ -9,58 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A finished failing-check or conflict pass stops getting "open items"
-
-- **Fixed** A session that ended its failing-check or conflict pass with `prw review checks-end` or `conflict-end`
-  no longer hears "Your task still has open items: the job PR Watch gave you". It owes its job only while that pass runs.
-  A session that fixes your own PR's failing check still owes it until `prw done`.
-
-### The review skill tells a reply-only pass what ends it
-
-- **Fixed** A review pass that only answers replies now knows how to end. The review skill says `end-pass` needs
-  `--head <the head start-pass printed>` and one `prw review ask`, `answer` or `limit`. Before, it hit both refusals.
-- **Fixed** The skill no longer says a new head read during the pass may go to `end-pass`. The code refuses it.
-
-### Pinned a reply that arrives after the last read of `prw review threads`
-
-- **Changed** Nothing changes for you, only a test. A reply posted after one `prw review threads` read showed in the
-  next read already: the read is live and prints every reply, so v1.331.27's fix held. A new test pins it.
-
-### A session that may read only the reference repos gets the refs forms for `prw read`
-
-- **Fixed** A fix, conflict, check, plan or build session that ran `prw read pr` or `prw read code` got only
-  `usage: prw read refs ...` and fell back to `gh api`. It now gets the refs forms in full and the line
-  "pr and code are not this session's reads".
-
-### The triage note shows the head and "Nothing outstanding." once
-
-- **Fixed** The triage note has one head line and one "Nothing outstanding.", both in PR Watch's first line. A
-  session line "Head `abc1234`", bold or not, with a link or backticks, is dropped. So is a first "Nothing
-  outstanding." sentence when no thread of ours is open.
-- **Changed** `triage.md` tells the session to start at the problem, or at the first earlier thread when nothing
-  is open.
-
-### A ticket session no longer stops at "Adding a new directory"
-
-- **Fixed** A plan or build session on a ticket no longer waits at Claude Code's question about its ticket folder.
-  The folder given with `--add-dir` (`$WORK`) is now marked trusted at every start and restart, as the session's own
-  folder already was since v1.247.1.
-
-### A session may read /dev/null
-
-- **Fixed** A review or build session no longer gets a step refused for naming `/dev/null` as a file to read, such as
-  `grep -n x /dev/null`. Other `/dev` paths stay refused, and a write to `/dev/null` is unchanged.
-
-### Old job folders are deleted by the daily step
-- **Fixed** Old `jobs/<session>/` folders no longer pile up in `~/.pr-watch`. The daily step deletes a folder
-  "Keep logs for N days" after its newest file, unless its session still runs.
-- **Changed** The `daily:` line in `actions.log` ends with ", N job folders deleted". The paths table now says a
-  `backups/claude-settings-<stamp>.json` file is kept a week, as the code does.
-
 ## 2026-11
 
+- [v1.381.1](changelog/v1.381.1.md) · 2026-11-17 · A finished failing-check or conflict pass stops getting "open items"; The review skill tells a reply-only pass what ends it; Pinned a reply that arrives after the last read of `prw review threads`; A session that may read only the reference repos gets the refs forms for `prw read`; The triage note shows the head and "Nothing outstanding." once; A ticket session no longer stops at "Adding a new directory"; A session may read /dev/null; Old job folders are deleted by the daily step
 - [v1.381.0](changelog/v1.381.0.md) · 2026-11-17 · The waiting-PRs hook is kept right and a test run cannot rewrite it; start-pass no longer says a PR conflicts when GitHub says it merges; A failing check GitHub does not require shows on its card again, amber; My tickets no longer freezes when Jira does not answer; A session told to use a skill its Claude Code lacks fails loud and starts again; My tickets row drops a merged PR's "on My PRs" line; The first status comment writes "No: not yet" under For QA; A merged ticket's card leaves My PRs and keeps no dead Stop; Fixed the status comment and QA note landing on an epic; A session changes only its PR's row of the status comment; The merged message goes to a build session; The guard passes a bare `prw jira comment`; A plan session may list a commit's CI runs; Cleared 28 shape strays in the tickets code; The UI kit opens in a PR Watch window; The changelog is one file per release
 - [v1.380.0](changelog/v1.380.0.md) · 2026-11-17 · A running ticket's question is answered on its My PRs card; The Fix step tells the truth about idle sessions and teammate comments; A pass end posts its verdict and note once, and a lock whose post timed out is found; An idle session with work open is told by the watch, then looked at; The watch looks at a card that sits past its limit; The app reads a PR again before it puts it in Your call; A ticket's step, a finding and a paused review past their time limit are read again; A PR past its time limit is read again, not parked; Every state says its limit, part 2: one function says a key is late; A pass that recorded nothing it checked cannot end; Every state says its limit, part 1; Fixed faint green text in the light theme's My PRs fold; The ci part draws in the catalogue; An update points old skill links at the current text; An install or update takes out links to session-only skills; With Auto-fix on, the fix session starts at once
 - [v1.379.9](changelog/v1.379.9.md) · 2026-11-16 · The catalogue renders clean in every theme, part 15: the New ticket chat and the draft's title fit their boxes; The Copy as prompt mark keeps its size

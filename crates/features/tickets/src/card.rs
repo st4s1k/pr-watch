@@ -10,11 +10,13 @@ use crate::answer::Answer;
 use crate::autofix::AutoFix;
 use crate::dialog::Dialog;
 use crate::drafts::Drafts;
+use crate::event::StepEvent;
 use crate::family::Family;
 use crate::prs::Pr;
 use crate::question::Question;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
+use crate::step;
 use crate::ticket::Ticket;
 use crate::work::Work;
 use crate::{plan, round};
@@ -25,6 +27,23 @@ pub struct Card<'a> {
     pub state_dir: &'a StateDir,
     pub family: &'a Family<'a>,
     pub prs: &'a [Pr],
+}
+
+/// True when the step table has a Stop row from `step`: only there a press of Stop moves the ticket.
+fn stoppable(step: &str) -> bool {
+    step::table()
+        .next_from(step)
+        .any(|row| row.event == StepEvent::Stop.as_str())
+}
+
+/// The count of merged PRs, and whether the ticket is over: it has no subtask and every PR merged (nothing of it
+/// stays on My PRs).
+fn merged_of(prs: &[Pr], subtasks: &[String]) -> (usize, bool) {
+    let merged = prs.iter().filter(|pr| pr.merged).count();
+    (
+        merged,
+        subtasks.is_empty() && merged > 0 && merged == prs.len(),
+    )
 }
 
 impl Card<'_> {
@@ -126,9 +145,16 @@ impl Card<'_> {
             .untested
             .map(|why| format!("Tests not run here: {why}"))
             .unwrap_or_default();
+        let ticket = Ticket::of(conn, key);
+        let (merged, over) = merged_of(prs, family.subtasks());
+        let stop = !ticket.sessions(conn).is_empty() && stoppable(ticket.id());
         json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
-            "questions": questions, "dialog": Dialog::of(conn, key), "stop": !Ticket::of(conn, key).sessions(conn).is_empty(),
-            "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
+            "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop,
+            "merged": merged, "over": over, "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
             "criteria": criteria, "empty": empty})
     }
 }
+
+#[cfg(test)]
+#[path = "tests/card.rs"]
+mod tests;

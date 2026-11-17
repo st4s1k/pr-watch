@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A merged ticket's card leaves My PRs and keeps no dead Stop
+
+- **Changed** A ticket whose PRs all merged no longer keeps a card on My PRs. Its card shows Stop only while the step has a Stop move.
+- **Fixed** API-5717 was Done with its PR merged, yet its card said "No PR yet" and offered Stop. The card now sets `over` and `merged`, and `stop` asks the step table.
+
 ### Fixed the status comment and QA note landing on an epic
 
 - **Fixed** A Task under an epic now gets its QA steps in its own status comment. `prw jira qa` took the epic as its story.

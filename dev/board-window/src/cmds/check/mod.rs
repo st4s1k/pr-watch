@@ -1,7 +1,7 @@
 // The dev side's check (it was two shell scripts): the settle mod's tests (tests: claude plugin test; the
 // plugin folder devboard/ has none, and claude fails a folder with none), the type check (types: tsc -p devboard --noEmit, TypeScript 7), the plugin check of both (plugin: claude
 // plugin validate), the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, then their unittest
-// tests), the board's window (window.rs) and the strings check (strings: tests/strings.sh). All six unless some are named,
+// tests), the board's window (window.rs) and the strings check (strings: the strings command, strings.rs). All six unless some are named,
 // in the order named. Before them, once a day and only when online, tsc is updated to TypeScript's latest release
 // (state/.tsc-updated says when it last looked); --no-update never looks. A failed part says so with the end of its
 // output. Each test part (tests, readers, window) runs with a temp folder of its own (TMPDIR): a process or a folder it left
@@ -15,6 +15,7 @@ use window::WindowTests;
 use super::devsetup::Setup;
 use super::files::{age_of, names};
 use super::limited;
+use super::strings::Strings;
 use crate::ship::leftovers::Leftovers;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -200,7 +201,7 @@ impl Check {
             }
             "readers" => Self::readers(tools, tmp),
             "window" => WindowTests::run(tools, tmp),
-            _ => Self::command(&mut Command::new(tools.join("../tests/strings.sh")), tmp), // strings: the check PR Watch's tests run too
+            _ => Strings::here().check(&tools.join(".."), false), // strings: the words are in ~/.pr-watch-dev/strings.txt
         }
     }
 

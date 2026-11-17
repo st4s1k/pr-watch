@@ -1,17 +1,18 @@
-// The personal and company strings check (tests/strings.sh), as the tools meet it: the pre-commit hook refuses a commit whose
+// The personal and company strings check (prw-dev run strings), as the tools meet it: the pre-commit hook refuses a commit whose
 // staged file has one and names the file and the line; a clean commit passes; the user id is one only as a number of its
 // own. Found 2026-10-15: nine dev/ files gained such strings and nothing in the tools said so. All in a temp repo with a
-// copy of the script; the words are put together here, so this file has none.
+// made-up words file (PRW_STRINGS_FILE); the words are put together here, so this file has none.
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const USER_ID: &str = concat!("5", "01"); // the user id, as a number of its own
-const NAME: &str = concat!("Stan", "islav"); // a name from a note
+const USER_ID: &str = "777"; // a made-up user id, as a number of its own
+const NAME: &str = "Zorblax"; // a made-up name from a note
+const WORDS: &str = "# made-up words\nzorblax\n(^|[^0-9])777([^0-9]|$)\n";
 
 fn git(dir: &Path, args: &[&str]) -> Output {
     let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(dir).args(args).env("HOME", dir);
+    cmd.arg("-C").arg(dir).args(args).env("HOME", dir).env("PRW_STRINGS_FILE", dir.with_extension("words"));
     for (name, _) in std::env::vars() {
         if name.starts_with("GIT_") {
             cmd.env_remove(name);
@@ -30,8 +31,8 @@ fn write(path: PathBuf, text: &str) {
 fn the_pre_commit_hook_refuses_a_staged_name_or_the_user_id_naming_file_and_line_a_clean_commit_passes() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("strings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("tests")).unwrap();
-    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/strings.sh"), dir.join("tests/strings.sh")).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.with_extension("words"), WORDS).unwrap(); // beside the repo, not in it
     let hooks = dir.join("hooks");
     std::fs::create_dir_all(&hooks).unwrap();
     symlink(env!("CARGO_BIN_EXE_dev-git-hook"), hooks.join("pre-commit")).unwrap();
@@ -49,12 +50,16 @@ fn the_pre_commit_hook_refuses_a_staged_name_or_the_user_id_naming_file_and_line
     let said = format!("{}{}", String::from_utf8_lossy(&refused.stdout), String::from_utf8_lossy(&refused.stderr));
     assert!(!refused.status.success());
     assert!(said.contains("dev/notes/b.md:2:"), "{said}");
-    assert!(said.contains("Commit refused: personal or company strings above (tests/strings.sh)."), "{said}");
+    assert!(said.contains("Commit refused: personal or company strings above (prw-dev run strings)."), "{said}");
     git(&dir, &["reset", "-q", "--hard"]);
     assert!(!commit("dev/a.txt", &format!("PID = {USER_ID}\n")).status.success());
     git(&dir, &["reset", "-q", "--hard"]);
     assert!(commit("dev/b.txt", &format!("N = 1{USER_ID}2\n")).status.success()); // inside a longer number it passes
     let log = git(&dir, &["log", "--oneline"]);
     assert_eq!(String::from_utf8_lossy(&log.stdout).lines().count(), 3);
+    std::fs::remove_file(dir.with_extension("words")).unwrap();
+    let refused = commit("dev/c.txt", "clean\n"); // no words file: the check cannot run, so it fails
+    let said = format!("{}{}", String::from_utf8_lossy(&refused.stdout), String::from_utf8_lossy(&refused.stderr));
+    assert!(!refused.status.success() && said.contains("no words file"), "{said}");
     std::fs::remove_dir_all(&dir).unwrap();
 }

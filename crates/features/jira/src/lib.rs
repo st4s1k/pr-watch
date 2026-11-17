@@ -27,5 +27,6 @@ pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use filing::Filing;
 pub use issue::{parent_of, status_text, Issue};
 pub use people::Match;
+pub use qa::NOT_YET;
 pub use word::{failure, Word};
 pub use xml::IssueXml;

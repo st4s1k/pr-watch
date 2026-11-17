@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The first status comment writes "No: not yet" under For QA
+
+- **Fixed** A ticket whose QA note is still to come now shows "No: not yet" under For QA until After the merge writes the steps.
+  `prw jira comment` fills For QA with exactly that line at the first post, whatever the session wrote there.
+- **Fixed** An edit with `--update` keeps the session's words. Before, a first "No: nothing can be tested until deploy" was read as "QA cannot test it" and moved the ticket to Closed.
+
 ### A merged ticket's card leaves My PRs and keeps no dead Stop
 
 - **Changed** A ticket whose PRs all merged no longer keeps a card on My PRs. Its card shows Stop only while the step has a Stop move.

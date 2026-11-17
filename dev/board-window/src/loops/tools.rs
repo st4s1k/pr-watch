@@ -133,7 +133,7 @@ impl Tree<'_> {
         let Tree { wt, branch, head } = self;
         let corrected = if wrong.is_empty() { String::new() } else { format!(" The build found your last plan wrong: {wrong}. Correct the plan.") };
         format!(
-            "{}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the pr-watch repo's dev/ folder; your folder is {wt}, on branch {branch}, made from main at {} (read in it; edit and commit nothing). In place of BUILDING.md and DECISIONS.md read README.md and specs/ for your item; the item's own text is in its file in the queue folder (named below; read it, never change it). Never touch the live folder, its state/ or sessions/ (the plan file below is the one thing you write there). Write the plan to {file}.{corrected} Your item: {item}{text}",
+            "{}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the pr-watch repo's dev/ folder; your folder is {wt}, on branch {branch}, made from main at {} (read in it; edit and commit nothing). In place of BUILDING.md and DECISIONS.md read docs/development/dev-tools.md and dev/specs/ for your item; the item's own text is in its file in the queue folder (named below; read it, never change it). Never touch the live folder, its state/ or sessions/ (the plan file below is the one thing you write there). Write the plan to {file}.{corrected} Your item: {item}{text}",
             prompt.trim_end(),
             short(head)
         )

@@ -183,14 +183,14 @@ fn a_dev_page_goes_to_tools_only_when_named() {
     assert_eq!(sweep(&w, &["queue"]), "nothing drifted"); // off the named list: neither its drift nor its pictures
     assert!(ids(&w, "app").is_empty() && ids(&w, "tools").is_empty());
     sweep(&w, &["begin"]);
-    drift(&w, "dev/README.md", "per-runner dropdowns", "one SETTINGS table");
+    drift(&w, "docs/development/dev-tools.md", "per-runner dropdowns", "one SETTINGS table");
     drift(&w, "dev/specs/cardtop-proposal.html", "a", "b");
     drift(&w, "README.md", "Check", "Check now");
-    assert_eq!(sweep(&w, &["queue"]), "2 queued: dev/README.md, README.md");
+    assert_eq!(sweep(&w, &["queue"]), "2 queued: docs/development/dev-tools.md, README.md");
     assert!(only(&w, "app").starts_with("**Docs sweep: README.md.** *(S · docs)*\n"));
     assert_eq!(ids(&w, "tools"), vec!["docs-sweep-tools"]);
     let tools = only(&w, "tools");
-    assert!(tools.starts_with("**Docs sweep: dev/README.md.** *(S · docs)*\n"), "{tools}");
+    assert!(tools.starts_with("**Docs sweep: docs/development/dev-tools.md.** *(S · docs)*\n"), "{tools}");
     assert!(!tools.contains("cardtop") && !tools.contains("- README.md\n"), "{tools}");
 }
 

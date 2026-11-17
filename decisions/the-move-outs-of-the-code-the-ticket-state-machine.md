@@ -11,7 +11,7 @@ Replaced by "PR Watch moves to Rust one piece at a time, in a lane of its own".
 The dev session, tickets' rest, and Auto-push, waits and the terminal (which import the dev session's code) are not in
 the queue. Steps 4 to 6 of the ticket state machine (dev/specs/state-machine.md) rewrite that code. Moving it first is
 work thrown away. After step 6 ships they are planned again from the new code, as one complete pass with
-ARCHITECTURE.md's map. Their old texts (kept in dev/parked/move-outs/after-state-machine/) are never used as they are.
+docs/development/architecture.md's map. Their old texts (kept in dev/parked/move-outs/after-state-machine/) are never used as they are.
 A groom never puts them back.
 Why: the maintainer, 2026-10-20, "yes" to dropping them, then "note it somewhere, don't wanna half-ass
 the plugin/move-out work"; a groom had re-added them at 16:49 the same day for their imports.

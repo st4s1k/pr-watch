@@ -14,7 +14,7 @@ piece is one of the 33 `pr-watch-ctl.sh` commands, one of about 60 dashboard rou
 machine. The piece becomes a subcommand of the one binary `prw` (`crates/`). Its Python caller switches to it, and the
 Python code goes in the same item, so the app works after every item. Each item first writes a test that drives the
 piece from outside and passes on the Python. The Rust must then pass it. Its spec is its DECISIONS entries and docs,
-with the Python as reference. The Rust keeps ARCHITECTURE.md's layers (core adapters with stand-ins for tests,
+with the Python as reference. The Rust keeps docs/development/architecture.md's layers (core adapters with stand-ins for tests,
 features, the top that wires). It keeps the test rules too (no cap, coverage aims at 100 %). States and events are
 enums the compiler checks case by case. New big parts are written in Rust from the start. First comes the state
 machine and its SQLite store (the spec's step 4, moved out of Bugs into the lane). Fixes users need now stay in Python

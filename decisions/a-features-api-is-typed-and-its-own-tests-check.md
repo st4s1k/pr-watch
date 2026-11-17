@@ -9,7 +9,7 @@ state: in force
 
 Each move-out types its feature's api as it
 moves: types on each function's arguments and answer, for the Mac's Python 3.9. Its tests fail a function without
-types and run pyright, a fast Python type checker, on its modules (`tests/typecheck.py`; ARCHITECTURE.md, "Typed
+types and run pyright, a fast Python type checker, on its modules (`tests/typecheck.py`; docs/development/architecture.md, "Typed
 contracts"). pyright runs on this Mac only and is never shipped. The app still needs nothing installed.
 Why: the maintainer (2026-10-06) said "yes to all" to the plugin architecture's spec. Its typed contracts set up
 pyright with the first move-out, on this Mac only, never shipped. Health was the first (`bin/health/`).

@@ -10,4 +10,4 @@ WORK.md and DECISIONS.md that every session reread on every reply). Read before 
   without the maintainer.
 
 The development tools (the queue runner, the dev board, specs, Claude's memory notes) live in `dev/`, never
-shipped: `dev/README.md`. On another Mac: clone, then `prw-dev run setup` (its first build: `dev/README.md`, "Continue on another Mac").
+shipped: `docs/development/dev-tools.md`. On another Mac: clone, then `prw-dev run setup` (its first build: `docs/development/dev-tools.md`, "Continue on another Mac").

@@ -371,6 +371,17 @@ impl Board {
         ));
     }
 
+    /// The Quota popup opened: reads Antigravity's quota on a thread of its own (a read under a minute old is used again), then
+    /// asks for a read of the state
+    pub fn read_quota(&self) {
+        let (Some(tools), Some(live)) = (self.tools.clone(), &self.live) else { return };
+        let wake = live.wake.clone();
+        std::thread::spawn(move || {
+            crate::quota_read::read_live(&tools);
+            let _ = wake.send(());
+        });
+    }
+
     /// Opens the Check log of `logs` under the card `at`; `live` while the check runs
     pub fn open_check(&mut self, at: &str, logs: &[(String, String)], live: bool) {
         self.folded

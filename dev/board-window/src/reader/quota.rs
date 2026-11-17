@@ -1,5 +1,5 @@
 // Antigravity's quota (the read in Rust, part 3; DECISIONS "Antigravity's quota shows behind a Quota link"): the lines of
-// `agy -p "/usage"`, which slow.rs runs every 5 minutes and keeps in state/.progress-quota.json as {at, ok, out, err}. One
+// `agy -p "/usage"`, which quota_read.rs runs on need (the popup opens, a session picks Antigravity, a refusal) and keeps in state/.progress-quota.json as {at, ok, out, err}. One
 // line a limit, four fields split by tabs: the family, the limit, the % left and when it refills (UTC):
 //   Claude and GPT models<TAB>Five Hour Limit Remaining<TAB>49%<TAB>2026-10-31T02:41:42Z
 //   Claude and GPT models<TAB>Five Hour Limit Remaining<TAB>disabled   (a limit that is off: three fields)

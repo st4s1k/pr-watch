@@ -1,6 +1,6 @@
 // A pool's refusal wait (state/antigravity-until for the Claude models, antigravity-gemini-until for Gemini 4 Argon) goes
-// when a live quota read shows that pool above 0 % left and the wait is still ahead (2026-11-07: a wait until Wed 11 Nov
-// 02:17, written Fri 6 Nov 13:36, kept builds off Argon at 100 % left). A pool at 0 % keeps its wait.
+// when a live quota read shows that pool at 10 % or more left and the wait is still ahead (2026-11-07: a wait until Wed 11 Nov
+// 02:17, written Fri 6 Nov 13:36, kept builds off Argon at 100 % left). A pool under 10 % keeps its wait.
 mod common;
 use common::Tools;
 use prw_dev::reader::quota::{parse, Quota};

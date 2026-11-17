@@ -76,7 +76,7 @@ impl Pool {
     }
 
     /// A wait of this pool still ahead that the devboard's last quota read (under 15 minutes old, newer than the wait) shows over:
-    /// the pool has more than 0 % left. The wait file is removed. The devboard does the same after each read (stalewait.rs), but
+    /// the pool has 10 % or more left. The wait file is removed. The devboard does the same after each read (stalewait.rs), but
     /// only while it is open (2026-11-07: Argon at 100 % stayed off for a day)
     fn stale_wait(self, state: &Path, now: Timestamp) -> bool {
         let Ok(text) = fs::read_to_string(state.join(".progress-quota.json")) else { return false };
@@ -84,7 +84,7 @@ impl Pool {
         let wait = self.wait_file(state);
         let written = fs::metadata(&wait).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
         let read_at = serde_json::from_str::<Value>(&text).ok().and_then(|v| v["at"].as_f64()).unwrap_or(0.0);
-        if q.percent == 0 || written.is_none_or(|w| w.as_secs_f64() >= read_at) {
+        if q.percent < super::agy::TOO_LOW || written.is_none_or(|w| w.as_secs_f64() >= read_at) {
             return false;
         }
         fs::remove_file(wait).is_ok()

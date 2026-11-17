@@ -618,24 +618,30 @@ impl Ticket {
             Launcher::of(state_dir).resume_with(&session.id, input)?;
             return Ok(format!("{key}: building, session {} goes on", session.id));
         }
-        // the plan's conversation goes on in a session of its own, named for what it is; the plan's record stays ended
+        let id = Self::build_from(state_dir, &session, input)?;
+        Ok(format!(
+            "{key}: building, session {id} goes on from {}",
+            session.id
+        ))
+    }
+
+    /// The plan's conversation goes on in a build session of its own, named for what it is, hearing `input`; the plan's
+    /// record stays ended. The new session's id.
+    fn build_from(state_dir: &StateDir, plan: &Record, input: &str) -> Result<String, Error> {
         let job = Job {
             kind: Kind::Build,
-            repo: session.repo(),
+            repo: plan.repo(),
             pr: "",
-            ticket: &session.key,
-            folder: Some(session.folder.clone())
+            ticket: &plan.key,
+            folder: Some(plan.folder.clone())
                 .filter(|folder| !folder.is_empty())
                 .map(PathBuf::from),
             input,
             short: false,
         };
         let (Started::Started(id) | Started::Has(id)) =
-            Launcher::of(state_dir).start_from(&job, &session.claude)?;
-        Ok(format!(
-            "{key}: building, session {id} goes on from {}",
-            session.id
-        ))
+            Launcher::of(state_dir).start_from(&job, &plan.claude)?;
+        Ok(id)
     }
 
     /// Tell the ticket's session (live: the text goes in; ended: its conversation is taken up again with it). A
@@ -651,7 +657,58 @@ impl Ticket {
             .last_session(conn)
             .or_else(|| Ticket::of(conn, &Story::of(conn, key).key).last_session(conn))
             .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;
-        let text = &prw_sessions::story::StoryLine::of(state_dir).added(&session, text);
+        Self::tell_session(state_dir, conn, &session, text)
+    }
+
+    /// Tell the merged word: to the build session of the ticket (or its story), never to a plan session, whose words
+    /// do not include the delivery's. With none, the plan's conversation goes on as a build session that hears it.
+    pub fn tell_merged(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        text: &str,
+    ) -> Result<String, Error> {
+        match self
+            .merged_hearer(conn)
+            .ok_or_else(|| Error::Refused(format!("{} has no session", self.key())))?
+        {
+            Hearer::Build(build) => Self::tell_session(state_dir, conn, &build, text),
+            Hearer::Plan(plan) => {
+                let text = prw_sessions::story::StoryLine::of(state_dir).added(&plan, text);
+                Self::build_from(state_dir, &plan, &text)
+            }
+        }
+    }
+
+    /// Who hears the merged word: the build session of the ticket (or its story); with none, the plan whose
+    /// conversation goes on as one.
+    pub(crate) fn merged_hearer(&self, conn: &Connection) -> Option<Hearer> {
+        let story = Ticket::of(conn, &Story::of(conn, self.key()).key);
+        match self.build_record(conn).or_else(|| story.build_record(conn)) {
+            Some(build) => Some(Hearer::Build(build)),
+            None => self
+                .last_session(conn)
+                .or_else(|| story.last_session(conn))
+                .map(Hearer::Plan),
+        }
+    }
+
+    /// The newest build session record of this ticket, live or ended.
+    fn build_record(&self, conn: &Connection) -> Option<Record> {
+        Record::all(conn)
+            .ok()?
+            .into_iter()
+            .filter(|one| one.key == self.key() && one.kind == Kind::Build)
+            .max_by_key(|one| one.began)
+    }
+
+    fn tell_session(
+        state_dir: &StateDir,
+        conn: &Connection,
+        session: &Record,
+        text: &str,
+    ) -> Result<String, Error> {
+        let text = &prw_sessions::story::StoryLine::of(state_dir).added(session, text);
         if Ticket::of(conn, &session.key)
             .sessions(conn)
             .iter()
@@ -661,8 +718,14 @@ impl Ticket {
         } else {
             session.go_on(state_dir, text)?;
         }
-        Ok(session.id)
+        Ok(session.id.clone())
     }
+}
+
+/// Who hears the merged word (`Ticket::merged_hearer`).
+pub(crate) enum Hearer {
+    Build(Record),
+    Plan(Record),
 }
 
 // The end of a ticket's work: after the last PR merged, the build session finishes the delivery (the pr-implement
@@ -740,10 +803,12 @@ pub(crate) fn tell_to_finish(
         .and_then(|row| prw_core::claimed::story_in(row))
         .map(|story| StoryRows::of(&rows, story, &prs));
     let word = merged_word(key, &merged_number(conn, key), story.as_ref());
-    Some(match Ticket::of(conn, key).tell(state_dir, conn, &word) {
-        Ok(id) => format!("{key}: finishing: session {id} told"),
-        Err(why) => format!("{key}: the session was not told: {why}"),
-    })
+    Some(
+        match Ticket::of(conn, key).tell_merged(state_dir, conn, &word) {
+            Ok(id) => format!("{key}: finishing: session {id} told"),
+            Err(why) => format!("{key}: the session was not told: {why}"),
+        },
+    )
 }
 
 // A ticket at finishing that nobody finishes goes to Over (the step table's `late`, by the check). Its session is

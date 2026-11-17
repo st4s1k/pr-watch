@@ -48,6 +48,31 @@ impl BoardTools {
         }
     }
 
+    /// $REPO/.claude/agents/<name>.md a link to each dev/agents/<name>.md, the dev chat's agent types (Claude Code reads
+    /// them from .claude/agents/). A link already right stays, a missing or wrong one is made; a file that is no link is
+    /// left as it is and named
+    fn link_agents(s: &Setup) {
+        let Ok(found) = fs::read_dir(s.t.join("agents")) else { return };
+        let mut names: Vec<String> = found.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".md")).collect();
+        names.sort();
+        let dir = s.repo.join(".claude/agents");
+        let _ = fs::create_dir_all(&dir);
+        for name in names {
+            let (link, target) = (dir.join(&name), s.t.join("agents").join(&name));
+            let (l, t) = (link.display(), target.display());
+            if link.is_symlink() && fs::read_link(&link).is_ok_and(|to| to == target) {
+                s.say(format!("agent: {l} -> {t}"));
+            } else if link.symlink_metadata().is_ok() && !link.is_symlink() {
+                s.say(format!("agent: {l} is a file, no link: left as it is"));
+            } else {
+                let _ = fs::remove_file(&link); // a link that points elsewhere
+                if symlink(&target, &link).is_ok() {
+                    s.say(format!("agent: {l} -> {t} (a new Claude Code session in the clone loads it)"));
+                }
+            }
+        }
+    }
+
     /// The clone's own skills: ux-check and progress first, then the other folders of dev/skills/, sorted
     fn skill_names(tools: &Path) -> Vec<String> {
         let mut found: Vec<String> = fs::read_dir(tools.join("skills")).map(|d| d.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
@@ -88,6 +113,7 @@ impl BoardTools {
                 Self::link_skill(s, &name, &s.t.join("skills").join(&name));
             }
         }
+        Self::link_agents(s);
         let _ = fs::create_dir_all(s.repo.join(".git/info"));
         let exclude = s.repo.join(".git/info/exclude");
         if !fs::read_to_string(&exclude).is_ok_and(|text| text.lines().any(|l| l == "/.claude/skills/")) {
@@ -118,3 +144,7 @@ impl BoardTools {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/board.rs"]
+mod tests;

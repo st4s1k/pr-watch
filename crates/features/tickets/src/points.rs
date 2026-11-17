@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::claims::Claims;
 use crate::order::ENDED;
-use crate::plan;
+use crate::plan::Plan;
 use crate::prs::{self, Pr};
 use crate::read;
 use crate::ticket::Ticket;
@@ -210,7 +210,7 @@ pub fn found(
         }
         if finished(ours) {
             merged.insert(key.as_str());
-            out.push(if plan::of(state_dir, key).hand.is_some() {
+            out.push(if Plan::of(state_dir, key).hand.is_some() {
                 ((*key).clone(), "hand", words("hand").to_string())
             } else if story_in(rows[key.as_str()]).is_some() {
                 ((*key).clone(), "merge", words("merge").to_string())

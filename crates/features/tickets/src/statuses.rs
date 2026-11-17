@@ -9,7 +9,8 @@ use prw_core::{clock, keep};
 use serde_json::{json, Value};
 
 use crate::columns::Columns;
-use crate::{moves, read};
+use crate::moves::{self, Moves};
+use crate::read;
 
 const KEY: &str = "tickets-statuses";
 
@@ -131,7 +132,10 @@ impl Statuses<'_> {
     /// why this read of Jira failed, or ""; the names are then the last read's, or none for a new site or project.
     pub fn shown(&self, conn: &mut Connection, fresh: bool) -> Value {
         let found = self.statuses(conn, fresh, clock::now());
-        let rows: serde_json::Map<String, Value> = moves::rows(self.state_dir)
+        let rows: serde_json::Map<String, Value> = Moves {
+            state_dir: self.state_dir,
+        }
+        .rows()
         .into_iter()
         .map(|(point, (status, how))| {
             (

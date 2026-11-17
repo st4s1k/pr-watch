@@ -14,7 +14,7 @@ use crate::auto::ordinal;
 use crate::autofix::AutoFix;
 use crate::button::Button;
 use crate::firstpr::FirstPr;
-use crate::order::{Needs, Steps, ENDED};
+use crate::order::{Needs, ENDED};
 use crate::ticket::Ticket;
 use crate::work::Work;
 use crate::{event, prs, read};
@@ -36,14 +36,14 @@ fn live<'a>(rows: &[&'a Value], needs: &Needs, story: &str) -> Vec<&'a str> {
 }
 
 /// `live`, less the ones whose turn ended (their PR is open, or they are finished).
-fn open<'a>(steps: &Steps, live: &[&'a str]) -> Vec<&'a str> {
+fn open<'a>(steps: &HashMap<String, Ticket>, live: &[&'a str]) -> Vec<&'a str> {
     live.iter()
         .copied()
         .filter(|key| !steps.get(*key).is_some_and(|one| ENDED.contains(&one.id())))
         .collect()
 }
 
-fn step_of<'a>(steps: &'a Steps, key: &str) -> Option<&'a str> {
+fn step_of<'a>(steps: &'a HashMap<String, Ticket>, key: &str) -> Option<&'a str> {
     steps.get(key).map(Ticket::id)
 }
 
@@ -151,7 +151,7 @@ impl StoryStart<'_> {
     pub(crate) fn shown(
         conn: &Connection,
         rows: &[&Value],
-        steps: &Steps,
+        steps: &HashMap<String, Ticket>,
         needs: &Needs,
         story: &str,
         lines: &mut HashMap<String, Value>,

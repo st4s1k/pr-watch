@@ -9,8 +9,6 @@ use serde_json::Value;
 use crate::ticket::Ticket;
 use crate::{read, triage};
 
-/// {ticket: the ticket}, for the ones that have a step.
-pub(crate) type Steps = HashMap<String, Ticket>;
 /// The steps that end a subtask's turn: its PR is open (or merged), or it is done or over.
 pub const ENDED: [&str; 4] = ["pr", "finishing", "done", "over"];
 
@@ -71,7 +69,12 @@ impl Needs {
     /// The key of the sibling `key` waits for: the first in the order of its story's subtasks (yours, not Done in Jira,
     /// not ended in their step) when that is not `key` itself. Only a subtask waits: a Task or a Story under an Epic
     /// never does.
-    pub fn blocker<'a>(&self, rows: &[&'a Value], steps: &Steps, key: &str) -> Option<&'a str> {
+    pub fn blocker<'a>(
+        &self,
+        rows: &[&'a Value],
+        steps: &HashMap<String, Ticket>,
+        key: &str,
+    ) -> Option<&'a str> {
         let own = rows.iter().find(|row| row["key"] == key)?;
         if own["subtask"] != true {
             return None;

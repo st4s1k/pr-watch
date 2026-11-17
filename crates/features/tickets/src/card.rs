@@ -12,14 +12,15 @@ use crate::dialog::Dialog;
 use crate::drafts::Drafts;
 use crate::event::StepEvent;
 use crate::family::Family;
+use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::question::Question;
+use crate::round;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
 use crate::step;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{plan, round};
 
 /// The card of a ticket on the tab: `state_dir` holds the drafts, `prs` are the ticket's PRs, `family` is the ticket
 /// with its story's subtasks.
@@ -114,7 +115,7 @@ impl Card<'_> {
             .iter()
             .filter_map(|one| self.question_of(conn, one))
             .collect();
-        let plan = plan::of(state_dir, key);
+        let plan = Plan::of(state_dir, key);
         let said = OwnerLine {
             state_dir,
             key,

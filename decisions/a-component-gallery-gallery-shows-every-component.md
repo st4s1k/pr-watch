@@ -5,7 +5,9 @@ section: how-we-build
 state: in force
 ---
 
-# A component gallery: `/gallery` shows every component in each of its states
+# A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window
+
+Was: A component gallery: `/gallery` shows every component in each of its states.
 
 , side by side, in the theme of
 `?theme=`; `?only=<part>` shows one. Only on the Mac. Each component gives its named states (fixture props). A test
@@ -42,3 +44,8 @@ icon-only button, Lucide `swatch-book`, left of Status, with a hover text. It ru
 installed release, not main. At 1100 pt "follows changes" drops out of the bar. Why: nothing opened the page; its
 address needs a token only PR Watch knows. The maintainer, 01:03, "gallery should open with a button in
 devboard, maybe a small icon in status bar"; 12:34, icon only and the installed gallery; 13:02, "B1 swatch-book".
+
+Then (2026-11-17). The gallery is renamed the UI kit: the page is `/ui-kit` and the word is `prw ui-kit`. The word and
+the devboard's button open it in a window of the PR Watch app, as the app shows its own page, not in the browser.
+Why: the maintainer, 02:42, "I'd rename it to ui-kit, instead of gallery"; 02:43, "can UI kit open in a separate
+webkit window? or something like that, instead of browser?", and "Change, then VIP both" to the two items.

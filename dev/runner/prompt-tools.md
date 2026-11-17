@@ -20,7 +20,7 @@ list is shared by every worktree): set work aside with a WIP commit.
    queue folder (dev/queue/tools/, one pair per item: its <id>.json holds its fields and names its words, a file under
    dev/queue/items/); its title and the path of its file are at the end of this task.
    Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
-Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/prw-writing-std/SKILL.md`), and check new text with `prw writing check`.
+Write ../docs/development/dev-tools.md, specs and follow-up items by the `writing-std` skill (`skills-prw/prw-writing-std/SKILL.md`), and check new text with `prw writing check`.
 
 2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item; a fold is one item built in parts too), with the house rules:
    - Plain short words in comments and docs (the maintainer reads them aloud): what it does, not how clever it is; the

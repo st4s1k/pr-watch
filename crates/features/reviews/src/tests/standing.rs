@@ -30,6 +30,26 @@ fn a_conflicting_pr_says_so_before_the_merge_state() {
 }
 
 #[test]
+fn a_conflict_left_from_an_older_read_does_not_hide_githubs_clean_answer() {
+    let pic = Picture {
+        conflicts: true,
+        merge_state: "CLEAN".into(),
+        ..pic()
+    };
+    assert!(Standing(&pic).lines().starts_with("mergeable: clean\n"));
+}
+
+#[test]
+fn a_merge_state_github_still_computes_says_unknown() {
+    let pic = Picture {
+        conflicts: true,
+        merge_state: "UNKNOWN".into(),
+        ..pic()
+    };
+    assert!(Standing(&pic).lines().starts_with("mergeable: unknown\n"));
+}
+
+#[test]
 fn a_stacked_pr_whose_base_branch_has_no_open_pr_says_it_merged() {
     let pic = Picture {
         base: "feature/a".into(),

@@ -149,7 +149,7 @@ straight down there. Calendar, the pill and the calibration still count from the
 level worked out from the logs, and the chart's tip says it with "≈".
 
 Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow
-beautifully", then "yes" to `mockups/usage-onemode`; `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on
+beautifully", then "yes" to its mockup; `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on
 the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's never. The choices: auto (a curve that
 climbs through the week, `board-window/src/curve.rs`), auto (daily), the whole week, all but my work days, all but a fixed share,
 up to the calendar, their own budget, their own rate. Each keeps its own numbers, so a switch back finds them.

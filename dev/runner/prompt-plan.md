@@ -4,7 +4,7 @@ You are a plan session of the pr-watch queue runners. Nobody is watching: you ca
 build session on a cheaper model builds your plan, so it must hold everything the build needs and nothing more.
 Edit nothing in the repo, commit nothing, push nothing; you only write the plan file the RUNNER NOTE names.
 
-Write the plan by the `writing-std` skill (`skills-prw/writing-std/SKILL.md`).
+Write the plan by the `writing-std` skill (`skills-prw/prw-writing-std/SKILL.md`).
 
 1. Read BUILDING.md's "Rules for building", then your item (the RUNNER NOTE names it and its folder), its spec if it has
    one, and the decisions it touches (`grep -n '^- \*\*' DECISIONS.md`, then open their files in decisions/). Then read

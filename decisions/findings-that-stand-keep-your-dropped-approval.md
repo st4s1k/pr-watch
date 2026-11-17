@@ -1,0 +1,23 @@
+---
+name: findings-that-stand-keep-your-dropped-approval
+date: 2026-10-13
+section: product
+state: in force
+---
+
+# Findings that stand keep your dropped approval gone; the card says so and offers Approve again.
+
+end-pass
+`--verdict request` writes the head of the approval its lock dropped in the PR's mark (`dropped`). The one more try of
+a lock it left on does the same (bin/locksleft.py). On a Full review the card says "Your approval of <commit> was
+dropped by this review: its findings stand" and has Approve again, but not while a review runs. Approve's press, at
+that head, only when you press it (dashboard/approvepress.py). Both go with a new push, after the press, or once
+GitHub counts an approval of yours there again (cardread's `myApproval`). A later pass at that head with no verdict,
+or with findings again, keeps the mark. The page grows 1.6 KB (the line, the button, the tour stop): `dashboard_bytes`
+raised by that alone.
+Why: the maintainer (2026-10-13), "I think your picks are reasonable". Putting the approval back over findings that
+stand would be a false "approved".
+Then (2026-11-08 20:40): a finding on code the PR did not change carries the tag "Already there". It shows on the card
+(and in a comment on others' PRs). It holds neither the dropped approval nor Ready to merge, because the bug is
+already on main. Why: the post "How the Claude Code team does code review" tags findings that were there before; the
+maintainer's "yes" to [review-lessons-1].

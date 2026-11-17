@@ -1,0 +1,21 @@
+---
+name: the-rust-plans-choices
+date: 2026-10-29
+section: how-we-build
+state: in force
+---
+
+# The Rust plan's choices (2026-10-29).
+
+dev/specs/rust-migration.md holds the order of every piece and its
+"Decided" list. Only prw opens pr-watch.db. prw is required. Logs go through tracing (not tracing-appender). The bugs
+lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane.
+Windows and Linux build and test on the private github.com copy. The maintainer's Windows PC is a self-hosted
+runner. Linux runs in Docker on this Mac. The maintainer's ask that "no workflows unless the maintainer asks" needs
+this. macOS installers come at every release, Windows and Linux once a day and on the maintainer's word. The dev
+tools stay on this Mac. There is an early Windows and Linux preview. The weight budget is raised for htmx. Live
+sessions are capped by a setting, 4 by default. The state folder is `%USERPROFILE%\.pr-watch` on Windows.
+
+Why: the maintainer, 2026-10-29, "all your picks", to the plan's thirteen questions.
+Then (2026-11-03): no limit on live sessions. The workers of each review queue are the only limit, as "Each review
+queue has its own number of workers" says. Was: live sessions capped by a setting, 4 by default.

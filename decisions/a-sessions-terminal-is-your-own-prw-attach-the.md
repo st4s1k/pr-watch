@@ -1,0 +1,30 @@
+---
+name: a-sessions-terminal-is-your-own-prw-attach-the
+date: 2026-10-27
+section: product
+state: in force
+---
+
+# A session's terminal is your own (`prw attach`); the page only watches it, as HTML, also from the phone.
+
+Never
+through the phone's address; every terminal request needs the token and the page's own Origin; the page names the PR,
+never the session. Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.
+Was: A review session's terminal opens only in the page on the Mac itself.
+Why: typing into the session can run anything its allowed list lets it run; the queue item asked for "localhost
+only, token required, Origin checked on every terminal request". Claude Code uses Esc to interrupt.
+Then (2026-10-27) viewing is not typing. Any session PR Watch runs in its tmux can be watched view-only, also
+from the phone. No keys are sent. A snapshot comes every 2 s while open. Every session mention in the page is one
+link part (`ui/sessionlink/`, given the session id). It opens one viewer in the side column, where the chat opens
+(look A of `dev/mockups/session-view/`). On the phone it is a bottom sheet. An ended session shows its last screen,
+greyed. On a card row a click on the name opens the screen. The row's menu moves to a small ⌄ beside it.
+Typing stays in Open terminal, on the Mac only. Why: the maintainer, "I want to be able to click on any session
+mention and open a tmux view in UI view-only", "a generalized component … single point of truth"; picked A
+after the argument (rows and screen side by side), "Yes, view-only on the phone".
+Then (2026-10-29): typing moves to your own terminal (`prw attach`), and the viewer shows the screen as HTML
+("Sessions run in `prw host` and open in your own terminal").
+Then (2026-11-08): the viewer opens in a big dialog, not the side column (the maintainer, 2026-11-08 13:12: "a pop-up
+window for readonly session view would be better than showing it in the sidebar, kinda crammed in there"). It is
+about 80% of the window's width and height, with the page dimmed behind it. ×, Esc and a press on the dim area close
+it. Focus goes back to the link. Under 820 px it stays the bottom sheet. The side column and the ticket chat stay;
+they no longer close each other. Was: the viewer took the side column's place, look A.

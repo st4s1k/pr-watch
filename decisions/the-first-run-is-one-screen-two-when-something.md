@@ -1,0 +1,34 @@
+---
+name: the-first-run-is-one-screen-two-when-something
+date: 2026-10-30
+section: how-we-build
+state: in force
+---
+
+# The first run is one screen, two when something blocks, and Settings holds the rest; the Rust setup item builds both (2026-10-30).
+
+Today's 5-step setup (Check, You & repos, Options, Extras, Install, with 7 clicks, 18 settings and
+about 1,020 words before the first check) is never ported. Screen 1 appears only when something blocks. It shows what
+is missing, with its fix. The rows are git, the GitHub CLI and GitHub's sign-in (by a device code PR Watch shows).
+Claude Code and Docker are optional rows. Screen 2 is for everyone. It has your repos, ticked where you opened or
+reviewed a PR in the last 90 days. When there are none, nothing is ticked, with the search. It also has a search over
+all your repos, Add owner/name, the Automatic review switch and Start watching. The end says the first check passed
+and has "Later, when you want them" links that open Settings at Jira, Usage, Claude Code and Updates. Every other
+setting keeps its default. Settings keeps its 14 sections, and 38 settings show first (49 once Jira is connected).
+The rest sit under each section's Advanced, one click (Reviews have 3 shown and 28 under Advanced). Today, 99 settings
+show, a section at a time. Search, a link to a setting, a field that fails its check and the tour open the fold. The
+Jira work email and token move into Settings › Jira, with Test. The review skills, the ticket-workflow skill, the
+waiting-PRs hook and the ticket board move into Settings › Claude Code. It is built in the Rust setup item
+(rust-install) as HTML and CSS with htmx. It follows the pictures in dev/mockups/setup-lighter (branch
+mockup/setup-lighter, ce87e96c4). There are no new mockups. The two bugs of the old setup wait for it, with no fix in
+Python. Its Extras said "change later in Settings" about the skills, the ticket board and the Jira token. Settings
+did not have these. And My tickets' "Connect Jira" landed on a Settings › Jira with no token field. For these pages
+it changes "htmx cards and the Tauri window come after the switch" and "its Preact part goes in the same item". These
+words are in the Rust entry and "The page moves to htmx". The old setup page and the old Settings dialog go at the
+switch, because the old app still reads them. Why: the maintainer, 2026-10-29: "also need to reduce friction in setup
+process and settings, for new users, some of it may be overwhelming"; 2026-10-30, on where to build it, quiz: "Rust
+setup item" (not a Python change first). Was: the 5-step setup page and Settings with all 99 settings shown, a section
+at a time.
+Then (2026-11-02): the Rust Settings item builds Your instructions in Claude Code and the grey lines behind a "?"
+(the Thens of 2026-10-27 and 2026-10-29), not as the pictures draw them. Why: the maintainer, quiz 2026-11-02: "Fold
+both".

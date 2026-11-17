@@ -1,0 +1,47 @@
+---
+name: after-its-pr-merges-pr-watchs-session-on-the
+date: 2026-10-13
+section: how-we-build
+state: in force
+---
+
+# After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true and the QA note in the story's one status comment; PR Watch moves the ticket in Jira.
+
+PR Watch tells the session "merged" as
+it tells a finding (`bin/tickets/finish.py`); a session that ended is started again once for it. The pr-implement
+skill's "After the merge" does the rest, then `step <KEY> done`; the row says "Closed in Jira · nothing for QA" or
+"Ready to Test in Jira". The session keeps one status comment per story (Summary, Pull requests, Differs from the
+ticket, Not changed, Waiting on, For QA). It is posted at the first PR and edited in place, never a second. Each
+session edits only its PR's row, and the one whose merge is the story's last writes For QA and moves the story. The
+guard already lets it comment and move on its ticket's family, nothing else. The next subtask still starts when the PR
+opens; it waits for `done` only when it would start at the merge. The session stays open until `done`, for two hours
+at most: after that, one record in Errors, and it ends as before. A merge older than a day is left alone. Switch
+Finish in Jira (Settings › Automation, `tickets.finish_in_jira`, on by default): off, the session writes nothing to
+Jira after the merge and no status comment. Then (2026-10-19): the session moves nothing. The moves are PR Watch's, by
+Settings › Tickets › Jira moves (see "Jira moves map each point of a ticket's work to a status"), and the merge is
+looked for whatever the switch says.
+Was: After its PR merges, PR Watch's session on the ticket finishes the delivery. It makes the PR's description true,
+writes the QA note in the story's one status comment, and moves the ticket in Jira.
+Then (2026-10-31, `prw`): the QA note is posted by PR Watch, not the session. The session writes the note to a file
+and runs `prw jira qa <KEY> <file>`. That is one edit of the story's status comment, under its For QA heading, every
+other part kept. There is no edit when the story has no status comment. The two hours are PR Watch's too (`late.rs`).
+It logs one error per stay at finishing, then the session ends.
+Then (2026-11-12 14:45, story-after-merge): a story has one QA note, and only the session whose merge is the story's
+last writes it. PR Watch's message to that session carries every merged subtask of the story, with its key, title and
+PR, so the note covers them all. `prw jira qa` refuses a note while another subtask of the story is not merged or
+done, and says who writes it and when. A note from before stays until then. A session of an earlier merge edits only
+its row. A story whose sessions all said done, with main's run green and For QA still empty, never moves by itself.
+Its row asks, in Fully automatic too, with two answers, write the note or "it needs none", which moves it. One block
+per subtask under For QA was dropped.
+Then (2026-11-16, qa-last-merge): only the maintainer's own subtasks hold the note. A subtask of someone else, like a
+DevOps subtask made from a ticket-needed ask, never does. Why: API-5739 on API-5673 has no PR and never merges, so
+the note could never be written.
+Why: on API-5082 the last subtask's note, for a change with tests only, replaced the whole For QA part. The line about
+an earlier subtask's two new columns was gone. The same story had moved to Ready to Test with no note at all. The
+maintainer, 2026-11-12 14:38, to one block per subtask: "No, one note"; and on a story with no note: "why does the
+story have no QA note?"; 14:45, to the two picks (ask on the row, and only the last session writes): "yes to your
+picks".
+Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket sat In Progress: "is there anything
+for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
+sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is
+key, take from ticket workflow the inspiration and make it automated".

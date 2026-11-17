@@ -138,8 +138,9 @@ Read `references/record.md` before this step.
 - [ ] One PR, the smallest open one unless a stack says otherwise
 - [ ] Author is not the reviewer (`prw config me`); PR is OPEN — re-checked right before posting
 - [ ] `prw review start-pass <repo> <pr>` before reading the diff (claim and lock; exit 1: stop and say why);
-      `end-pass` at the end of the pass (also when it found nothing new: no `--no-mark`), and on every early stop
-      after it (`--no-mark`)
+      `end-pass --head <the head start-pass printed>` at the end of the pass (also when it found nothing new: no
+      `--no-mark`), after at least one `prw review ask`/`answer` or `prw review limit` (a reply-only pass: one per
+      answered thread); on every early stop after it (`--no-mark`)
 - [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
       `approve` while Approve by itself is off; never `request` for asks on the title alone
 - [ ] A finding on a line the diff did not change gets `"existing": true`, in the findings file and in a comment of the

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The review skill tells a reply-only pass what ends it
+
+- **Fixed** A review pass that only answers replies now knows how to end. The review skill says `end-pass` needs
+  `--head <the head start-pass printed>` and one `prw review ask`, `answer` or `limit`. Before, it hit both refusals.
+- **Fixed** The skill no longer says a new head read during the pass may go to `end-pass`. The code refuses it.
+
 ### Pinned a reply that arrives after the last read of `prw review threads`
 
 - **Changed** Nothing changes for you, only a test. A reply posted after one `prw review threads` read showed in the

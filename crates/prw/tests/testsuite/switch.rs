@@ -537,6 +537,7 @@ mod switch_app {
         ] {
             assert!(files.contains(&needed), "the app would lack {needed}");
         }
+        assert!(files.iter().any(|file| file.starts_with("changelog/v1.")), "the app would carry no release file of changelog/");
         // not the old app's program, nor its skills, nor its tests
         for gone in [
             "bin/prwatch.py",
@@ -556,11 +557,11 @@ mod switch_app {
 
     #[test]
     fn the_release_notes_say_the_history_starts_empty() {
-        let changelog = read("CHANGELOG.md");
-        let release = changelog
-            .split("\n## ")
-            .find(|section| section.contains("### PR Watch runs on prw"))
-            .expect("the switch release's section");
+        let release = fs::read_dir(repo().join("changelog"))
+            .unwrap()
+            .filter_map(|file| fs::read_to_string(file.ok()?.path()).ok())
+            .find(|text| text.contains("### PR Watch runs on prw"))
+            .expect("the switch release's file in changelog/");
         assert!(
         release.contains(
             "- **Changed** Your history starts empty. Older history stays in the old app's logs until the next update deletes them."

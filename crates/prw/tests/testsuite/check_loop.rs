@@ -1165,14 +1165,20 @@ mod refs {
             ],
         );
         skill(&seed, "release two\n");
+        // the second release is cut after the split: an index, and a file for each release
+        std::fs::create_dir_all(seed.join("changelog")).unwrap();
         std::fs::write(
-            seed.join("CHANGELOG.md"),
-            format!(
-                "# Changelog\n\n## v1.1.0 · 2026-10-30\n\n### More\n\n- **Added** More.\n\n{}",
-                &log[13..]
-            ),
+            seed.join("changelog/v1.1.0.md"),
+            "## v1.1.0 · 2026-10-30\n\n### More\n\n- **Added** More.\n",
         )
         .unwrap();
+        std::fs::write(seed.join("changelog/v1.0.0.md"), &log[13..]).unwrap();
+        std::fs::write(
+            seed.join("CHANGELOG.md"),
+            "# Changelog\n\n## 2026-10\n\n- [v1.1.0](changelog/v1.1.0.md) · 2026-10-30 · More\n- [v1.0.0](changelog/v1.0.0.md) · 2026-10-20 · The first\n",
+        )
+        .unwrap();
+        git_in(&seed, &["add", "."]);
         git_in(&seed, &["commit", "--quiet", "-am", "second"]);
         git_in(&seed, &["tag", "v1.1.0"]);
         git_in(&seed, &["push", "--quiet", "origin", "main", "--tags"]);
@@ -1180,7 +1186,9 @@ mod refs {
 
         let place = copy.to_string_lossy().into_owned();
         let env = [("PRW_RELEASE_DIR", place.as_str())];
-        s.prw_with(&env, "", &["update", "check", "--json"]);
+        let seen = s.prw_with(&env, "", &["update", "check", "--json"]).json();
+        let titles: Vec<&str> = seen["update"]["changes"].as_array().unwrap().iter().filter_map(|one| one["title"].as_str()).collect();
+        assert_eq!(titles, ["v1.1.0"], "the notes of the new release, read from its file at its tag: {seen}");
         let done = s.prw_with(&env, "", &["update", "apply", "--json"]).json();
         assert_eq!(done["ok"], true, "{done}");
         assert_eq!(

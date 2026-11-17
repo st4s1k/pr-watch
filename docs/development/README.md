@@ -62,8 +62,9 @@ Each release gets its DMG twice over:
 ## The changelog
 
 Every change adds a `### <title>` under `## Unreleased` at the top of `CHANGELOG.md`, then one to four bullets
-starting with **Added**, **Changed** or **Fixed**. That is what people read before they update. The sections from
-before releases (`## <date> · <title>`) stay as they are.
+starting with **Added**, **Changed** or **Fixed**. That is what people read before they update. The release cut moves that
+section to `changelog/vX.Y.Z.md` and leaves one line for it in `CHANGELOG.md`, under its month. The sections from before
+releases are in `changelog/<date>.md`.
 
 ## Releases
 

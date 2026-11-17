@@ -16,13 +16,15 @@ impl Standing<'_> {
     }
 
     fn mergeable(&self) -> String {
-        let pic = self.0;
-        if pic.conflicts {
-            "conflicts with its base".into()
-        } else if pic.merge_state.is_empty() {
+        // GitHub's own answer at the last check, never `conflicts`: that fact also comes from prw's trial merge and a
+        // stopped rebase, and can outlive the clash while GitHub already says the head merges
+        let state = &self.0.merge_state;
+        if state.is_empty() || state == "UNKNOWN" {
             "unknown".into()
+        } else if state == "DIRTY" {
+            "conflicts with its base".into()
         } else {
-            pic.merge_state.to_lowercase()
+            state.to_lowercase()
         }
     }
 

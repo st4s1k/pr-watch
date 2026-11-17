@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### start-pass no longer says a PR conflicts when GitHub says it merges
+
+- **Fixed** A PR that GitHub calls mergeable is no longer reported as "conflicts with its base" by `start-pass` and
+  `self-start`. The line now shows GitHub's merge state at the last check, or "unknown" while GitHub still computes it.
+
 ### A failing check GitHub does not require shows on its card again, amber
 
 - **Fixed** A failed check that GitHub does not require shows on its card again, amber. An open My PRs card ends with

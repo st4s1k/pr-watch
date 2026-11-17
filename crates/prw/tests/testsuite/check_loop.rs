@@ -1187,8 +1187,17 @@ mod refs {
         let place = copy.to_string_lossy().into_owned();
         let env = [("PRW_RELEASE_DIR", place.as_str())];
         let seen = s.prw_with(&env, "", &["update", "check", "--json"]).json();
-        let titles: Vec<&str> = seen["update"]["changes"].as_array().unwrap().iter().filter_map(|one| one["title"].as_str()).collect();
-        assert_eq!(titles, ["v1.1.0"], "the notes of the new release, read from its file at its tag: {seen}");
+        let titles: Vec<&str> = seen["update"]["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|one| one["title"].as_str())
+            .collect();
+        assert_eq!(
+            titles,
+            ["v1.1.0"],
+            "the notes of the new release, read from its file at its tag: {seen}"
+        );
         let done = s.prw_with(&env, "", &["update", "apply", "--json"]).json();
         assert_eq!(done["ok"], true, "{done}");
         assert_eq!(

@@ -911,7 +911,7 @@ const KEPT: &[(&str, &str, usize)] = &[
         "PR Watch feels like a Mac app",
         "The dashboard is built from components",
         "CSS: plain modern CSS, no Sass",
-        "A component gallery",
+        "A UI kit",
         "Every close mark is one SVG X",
         "A tooltip sits at the end of the page",
         "Cards are calm",

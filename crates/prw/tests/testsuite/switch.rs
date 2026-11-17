@@ -537,7 +537,10 @@ mod switch_app {
         ] {
             assert!(files.contains(&needed), "the app would lack {needed}");
         }
-        assert!(files.iter().any(|file| file.starts_with("changelog/v1.")), "the app would carry no release file of changelog/");
+        assert!(
+            files.iter().any(|file| file.starts_with("changelog/v1.")),
+            "the app would carry no release file of changelog/"
+        );
         // not the old app's program, nor its skills, nor its tests
         for gone in [
             "bin/prwatch.py",

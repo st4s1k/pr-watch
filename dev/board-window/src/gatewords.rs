@@ -99,6 +99,7 @@ impl GateWords {
             Mode::Share => format!("{} kept{}", Self::pct(u.gate.keep), stop(Self::kept(mode, u, tz))),
             Mode::Calendar => format!("{} ahead at most{}", Self::pct(points_of(u)), Self::paused(u, tz)),
             Mode::Budget => format!("{} of the week, spread evenly", Self::pct(u.gate.budget)),
+            Mode::Rate if u.gate.from_now() => Self::from_now_note(u, tz),
             Mode::Rate => format!("starts at {}, then {} a day", Self::pct(u.gate.rate_start), Self::pct(u.gate.rate)),
             Mode::Auto => {
                 let sh = shape_of(&u.gate);
@@ -185,6 +186,15 @@ impl GateWords {
                 let line = if mode == Mode::Rate { "their line now is" } else { "their share by now is" };
                 vec![plain(format!("{used}; {line} {},", Self::whole(allowed))), Self::side(own, allowed)]
             }
+        }
+    }
+
+    /// The rate "from now": "8 % a day from now, 31 % by Mon 07:00" (the line's height at the reset, once the gate made its piece)
+    pub fn from_now_note(u: &Usage, tz: &TimeZone) -> String {
+        let rate = format!("{} a day from now", Self::pct(u.gate.rate));
+        match crate::gate::own_line(u, tz) {
+            Some(line) => format!("{rate}, {} by {}", Self::pct(line.at(100.0).min(100.0)), Self::reset_of(u)),
+            None => rate,
         }
     }
 

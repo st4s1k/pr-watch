@@ -28,8 +28,8 @@ impl GateSet {
         let was = gate.clone();
         gate.extend(change);
         put_beside(&path, &Value::Object(gate.clone()).to_string())?;
-        if gate.get("mode") != was.get("mode") {
-            // A switch starts the day's line afresh: the next look makes the first piece (the maintainer, 2026-11-10: count from the switch)
+        if gate.get("mode") != was.get("mode") || gate.get("rate_now") != was.get("rate_now") {
+            // A switch (or the rate's "from now") starts the line afresh: the next look makes the first piece (the maintainer, 2026-11-10: count from the switch)
             let _ = std::fs::remove_file(tools.join("state/gate-pieces.json"));
         }
         Self::tell(tools, board, &was, &gate);

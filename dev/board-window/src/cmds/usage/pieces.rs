@@ -6,7 +6,7 @@
 // a pace piece from the line's value now, its slope eased over 3 h to that target. The line before a piece never moves. The
 // pieces of the week are kept in state/gate-pieces.json for the gate's next look and the devboard's charts:
 //   {"week_reset": ISO, "pieces": [{"at": ISO, "y0": % of the week, "per_sec": % a second, "day": the work day, %}]}
-use super::lines::{Line, LineFor, Track, Walk};
+use super::lines::{Line, DAY_SECS, LineFor, Track, Walk};
 use super::workday::Workday;
 use super::{World, HOUR};
 use crate::reader::gaterule::{Gate, Mode};
@@ -162,6 +162,24 @@ impl Piece {
         let mut p = Piece::new(now, None, own, per_sec, work.day);
         p.raw.insert("overrun".into(), Value::Bool(true));
         p
+    }
+
+    /// The rate's pieces "from now" (the maintainer, 2026-11-12: "a line from current to the end of the week"): the last
+    /// one rises by `rate` a day from the builds' use (`own`) when it was made; a look that finds another rate, or no
+    /// piece, adds one at `now` from the builds' use
+    pub fn from_now(saved: &[Piece], rate: f64, own: f64, now: i64) -> Vec<Piece> {
+        let per_sec = rate / DAY_SECS;
+        let mut pieces = saved.to_vec();
+        if pieces.last().is_none_or(|p| (p.per_sec - per_sec).abs() > 1e-12) {
+            pieces.push(Piece::new(now, None, own, per_sec, 0.0));
+        }
+        pieces
+    }
+
+    /// The line of the last piece of the rate "from now": from its start to the reset
+    pub fn rate_line<'a>(pieces: &'a [Piece]) -> LineFor<'a> {
+        let line = pieces.last().map(|p| Line { at0: p.at, y0: p.y0, per_sec: p.per_sec, end: None });
+        Box::new(move |_| Track::Line(line.unwrap_or(Line { at0: 0, y0: 0.0, per_sec: 0.0, end: None }))) // no piece yet: flat at 0 until the look makes one
     }
 
     /// A function from a moment to the line there: the last piece that began by then, a line to the next piece or the next day's

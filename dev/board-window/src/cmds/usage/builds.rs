@@ -49,18 +49,24 @@ impl<'a> Builds<'a> {
         let all: Vec<&Row> = rows.iter().collect();
         let week = if daily { Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now)) } else { vec![] };
         let work = daily.then(|| Workday::now(w, now));
+        let now_rate = g.from_now();
         let mut made: Vec<Piece> = vec![];
-        if let Some(k) = work {
+        if work.is_some() || now_rate {
             let file = w.state("gate-pieces.json");
             let saved = Piece::load(w, w.json(&file).as_ref(), week_reset);
-            made = Piece::update(g, &saved, &walk, &week, now, week_reset, k, &w.tz);
+            made = match work {
+                Some(k) => Piece::update(g, &saved, &walk, &week, now, week_reset, k, &w.tz),
+                None => Piece::from_now(&saved, g.rate, own, now),
+            };
             if !Piece::same(&made, &saved) {
                 w.put(&file, &Piece::text(week_reset, &made, &w.tz));
             }
         }
-        let line_for = if daily { Piece::line_for(&made, week_reset, &w.tz) } else { Track::maker(mode, g, &walk, start, week_reset, &week, None, &w.tz) };
+        let line_for = if now_rate {
+            Piece::rate_line(&made)
+        } else if daily { Piece::line_for(&made, week_reset, &w.tz) } else { Track::maker(mode, g, &walk, start, week_reset, &week, None, &w.tz) };
         let today = Line::day_start(now, week_reset, &w.tz);
-        let day_from = made.iter().find(|p| p.at >= today).map(|p| p.y0); // where the day's builds began
+        let day_from = made.iter().filter(|_| !now_rate).find(|p| p.at >= today).map(|p| p.y0); // where the day's builds began
         Builds { mode, own, track: line_for(now), g, work, day_from }
     }
 }

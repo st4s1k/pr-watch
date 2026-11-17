@@ -94,7 +94,7 @@ fn next_day(start: i64, reset: i64, tz: &TimeZone) -> Option<i64> {
 }
 
 /// The builds' line: the budget's, from [the week's start, 0] up to the budget at the reset; auto's curve; the
-/// rate's, from [the week's start, its start %] up by the rate over a day; auto (daily)'s: the last piece the gate
+/// rate's, from [the week's start, its start %] up by the rate over a day, or from now: the last piece the gate kept; auto (daily)'s: the last piece the gate
 /// kept, else the rate the read says; none in the other choices, and a day's line with no pace line read
 pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
     let pace = pace_ms(u, tz);
@@ -108,6 +108,12 @@ pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
     };
     if let Some(budget) = u.budget() {
         return Some(line(0.0, 0.0, budget / 100.0, None));
+    }
+    if u.gate.from_now() {
+        // the last piece the gate kept: from the builds' use when the rate was set, rising by the rate to the reset
+        let piece = u.pieces.last()?;
+        let x0 = week_x(&pace, Clock::iso(&piece.at, tz)?)?;
+        return Some(line(x0, piece.y0, piece.per_day * 7.0 / 100.0, None));
     }
     if mode == Mode::Rate {
         return Some(line(0.0, u.gate.rate_start, u.gate.rate * 7.0 / 100.0, None));

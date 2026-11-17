@@ -31,7 +31,7 @@ fn board_with_jobs(jobs: Vec<Job>) -> Value {
 }
 
 #[test]
-fn there_is_a_row_for_each_of_the_nine_jobs() {
+fn there_is_a_row_for_each_of_the_eight_jobs() {
     let t = Tools::new("jobs-four");
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let names: Vec<(&str, &str)> = rows.iter().map(|j| (j.key.as_str(), j.name.as_str())).collect();
@@ -46,7 +46,6 @@ fn there_is_a_row_for_each_of_the_nine_jobs() {
             ("release", "Release cut"),
             ("tests", "Full suite"),
             ("systems", "Windows and Linux check"),
-            ("itemwriter", "Item writer"),
         ]
     );
     let h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
@@ -100,12 +99,12 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
     let rec = Recorder::new();
     let mut h = running(board_with_jobs(rows), &rec, WIDE);
     let buttons: Vec<_> = h.query_all(By::new().label("Run now").role(Role::Button)).collect();
-    assert_eq!(buttons.len(), 9, "Run now is on every job's row");
+    assert_eq!(buttons.len(), 8, "Run now is on every job's row");
     for b in &buttons {
         assert!((b.rect().width() - 22.0).abs() < 0.5, "Run now is an icon, 22 pt wide: {:?}", b.rect());
     }
     let off: Vec<bool> = buttons.iter().map(|b| b.accesskit_node().is_disabled()).collect();
-    assert_eq!(off, [false, false, true, true, true, true, true, true, true], "Groom and Docs sweep start by hand, the others do not");
+    assert_eq!(off, [false, false, true, true, true, true, true, true], "Groom and Docs sweep start by hand, the others do not");
     let doctors = buttons[2].rect();
     h.hover_at(doctors.center());
     common::settle(&mut h);
@@ -141,7 +140,7 @@ fn a_paused_job_says_so_and_waits_for_resume() {
         h.query_all(By::new().label(name).role(Role::Button)).map(|n| n.rect()).filter(|r| jobs.contains(r.center())).collect()
     };
     let (pauses, resumes) = (in_jobs(&h, "Pause job"), in_jobs(&h, "Resume job"));
-    assert_eq!((pauses.len(), resumes.len()), (7, 2), "each row starts with Pause or Resume (the Item writer's greyed)");
+    assert_eq!((pauses.len(), resumes.len()), (6, 2), "each row starts with Pause or Resume");
     let session = h.query_all(By::new().label("Session").role(Role::Button)).find(|n| jobs.contains(n.rect().center())).unwrap().rect();
     assert!(pauses[0].max.x <= session.min.x, "the Pause is before Session: {:?} vs {session:?}", pauses[0]);
     for (name, at, n) in [("Pause job", pauses[0], 1), ("Resume job", resumes[1], 2)] {
@@ -212,17 +211,15 @@ fn row<'a>(rows: &'a [Job], key: &str) -> &'a Job {
 }
 
 #[test]
-fn nine_rows_with_their_words() {
+fn eight_rows_with_their_words() {
     let t = Tools::new("jobs-seven");
     let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
     t.file("state/sessions.json", &json!({"docsweep": {"when": ""}, "groom": {"when": "15 12 * * *"}}).to_string());
     t.file("state/.watchdog-cut", &format!("{}\n", now - 7200));
     t.file("state/tests-job.json", &json!({"state": "idle", "since": "2026-11-06T02:10:00"}).to_string());
     t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
-    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![("pr-watch-release-again".into(), "1".into()), ("pr-watch-item-x".into(), "2".into())]);
-    assert_eq!(rows.len(), 9);
-    let writer = row(&rows, "itemwriter");
-    assert_eq!((writer.state.as_str(), writer.next.as_str()), ("Running", "on request"), "a pr-watch-item-* session runs");
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![("pr-watch-release-again".into(), "1".into())]);
+    assert_eq!(rows.len(), 8);
     assert_eq!(row(&rows, "docsweep").next, "Off", "an empty line is Off");
     assert!(row(&rows, "groom").next.ends_with(" · if DECISIONS changed, or a week since the full sweep"), "{}", row(&rows, "groom").next);
     assert_eq!(row(&rows, "doctor").next, "on trouble · at most 3 per lane in 12 h");

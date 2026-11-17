@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A queue item is written by `prw-dev item` in its own session, never by hand in the dev chat (2026-11-10).
+# A queue item is written by the dev chat's `item` agent, never by hand in the dev chat (2026-11-10).
 
 Writing an item is planning, because the item decides what gets built. The dev chat hands `prw-dev item` the
 maintainer's words, their yes and the mockup's path. Its session checks the queue for overlap, writes the item in
@@ -17,3 +17,9 @@ Why: on 2026-11-10 the dev chat wrote two items by hand. One had the wrong kind 
 maintainer, 16:18: "creating items, is planning - agreed? how about we delegate that to the prw-dev, with
 appropriate planning model". Then "Yes, prw-dev item" (item-writer-1), and at 16:19 "should use planning model in dev settings".
 Topic: `dev/topics/item-writer.md`.
+
+Then (2026-11-18, the dev chat added it). The dev chat's `item` agent writes the item (`dev/agents/item.md`) on the
+plan model and effort of the Settings. The dev chat reads them from `prw-dev run settings <lane> --stage plan --size
+<size>` before each start. The maintainer can open an agent, and he cannot open a tmux session. The command
+`prw-dev item` and its tmux session `pr-watch-item-<id>` are gone. Was: `prw-dev item` writes the item in its own
+tmux session.

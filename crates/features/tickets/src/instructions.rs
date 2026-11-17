@@ -196,7 +196,8 @@ impl Instructions<'_> {
     /// watched.
     fn checked(
         &self,
-        (asked, kind): (&Value, &str),
+        asked: &Value,
+        kind: &str,
         was: &str,
     ) -> Result<(String, String), InstructionsError> {
         let place = asked["where"].as_str().unwrap_or("").to_string();
@@ -309,7 +310,7 @@ impl Instructions<'_> {
             )));
         }
         self.change(|kept| {
-            let (place, mut value) = self.checked((asked, &kind), "")?;
+            let (place, mut value) = self.checked(asked, &kind, "")?;
             if kind == "text" {
                 let taken: Vec<String> = kept
                     .iter()
@@ -340,7 +341,7 @@ impl Instructions<'_> {
             let item = &mut kept[at];
             let kind = item["kind"].as_str().unwrap_or("").to_string();
             let was = item["where"].as_str().unwrap_or("").to_string();
-            let (place, mut value) = self.checked((asked, &kind), &was)?;
+            let (place, mut value) = self.checked(asked, &kind, &was)?;
             if kind == "text" {
                 let name = item["value"].as_str().unwrap_or("").to_string();
                 self.write_text(&name, &value)?;

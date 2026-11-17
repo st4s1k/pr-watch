@@ -77,7 +77,14 @@ impl Check<'_> {
         prw_errors::Record::recovered(state_dir, SOURCE);
         let mut lines = Branches { state_dir }.look(conn, &data);
         lines.extend(moves::follow(state_dir, conn, &jira, &data, now));
-        lines.extend(flow::follow(state_dir, reg, conn, &data, now));
+        lines.extend(
+            flow::Flow {
+                state_dir,
+                reg,
+                now,
+            }
+            .follow(conn, &data),
+        );
         lines.extend(Auto { state_dir }.follow(reg, conn, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &data, now));
         lines.extend(parts::follow(state_dir, conn, &data));

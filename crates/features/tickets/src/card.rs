@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use crate::answer::Answer;
 use crate::autofix::AutoFix;
+use crate::dialog::Dialog;
 use crate::drafts::Drafts;
 use crate::family::Family;
 use crate::prs::Pr;
@@ -16,7 +17,7 @@ use crate::say::OwnerLine;
 use crate::stage::Stage;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{dialog, plan, round};
+use crate::{plan, round};
 
 /// The card of a ticket on the tab: `state_dir` holds the drafts, `prs` are the ticket's PRs, `family` is the ticket
 /// with its story's subtasks.
@@ -126,7 +127,7 @@ impl Card<'_> {
             .map(|why| format!("Tests not run here: {why}"))
             .unwrap_or_default();
         json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
-            "questions": questions, "dialog": dialog::of(conn, key), "stop": !Ticket::of(conn, key).sessions(conn).is_empty(),
+            "questions": questions, "dialog": Dialog::of(conn, key), "stop": !Ticket::of(conn, key).sessions(conn).is_empty(),
             "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
             "criteria": criteria, "empty": empty})
     }

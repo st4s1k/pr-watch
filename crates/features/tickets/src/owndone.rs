@@ -9,7 +9,7 @@ use prw_core::table::{Registry, Who};
 use prw_core::{keep, log};
 use serde_json::Value;
 
-use crate::claims::{self, GiveBack};
+use crate::claims::{Claims, GiveBack};
 use crate::prs;
 use crate::ticket::Ticket;
 
@@ -35,7 +35,7 @@ impl OwnDone<'_> {
             .filter_map(|row| row["key"].as_str())
             .filter(|key| steps.get(*key).is_some_and(|one| one.id() == "not_yours"))
             .filter(|key| prs.get(*key).is_some_and(|of| prs::open(of).is_some()))
-            .filter(|key| claims::own_task(conn, key).is_some())
+            .filter(|key| Claims::own_task(conn, key).is_some())
             .map(String::from)
             .collect()
     }

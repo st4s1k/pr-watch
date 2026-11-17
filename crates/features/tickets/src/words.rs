@@ -11,12 +11,14 @@ use prw_core::table::{Registry, Who};
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
+use crate::claims::Claims;
 use crate::event::StepEvent;
+use crate::firstpr::FirstPr;
 use crate::mirror::Mirror;
 use crate::question::{Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{claims, firstpr, plan, prs};
+use crate::{plan, prs};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, StepEvent, &str); 7] = [
@@ -62,7 +64,7 @@ impl Words<'_> {
             let repo = Work::of(conn, key)
                 .map(|here| here.repo)
                 .unwrap_or_default();
-            if firstpr::open_one(conn, key, &repo).is_none() {
+            if FirstPr::open_one(conn, key, &repo).is_none() {
                 return Err(Error::Refused(format!(
                     "{key}: no PR is open; `prw pr-staged` opens it and moves the step"
                 )));
@@ -77,7 +79,7 @@ impl Words<'_> {
             return Ok(line);
         };
         let by = if session.is_empty() { "cli" } else { session };
-        let own = claims::own(state_dir, reg, conn, (key, by, &what), now)
+        let own = Claims::own(state_dir, reg, conn, key, by, &what, now)
             .unwrap_or_else(|refused| refused.to_string());
         Ok(format!("{line}\n{own}"))
     }
@@ -301,7 +303,7 @@ impl Words<'_> {
             return Err(Error::Usage(USAGE));
         }
         let story = Story::of(conn, key).key;
-        let (found, again) = Asks::ask(conn, (key, &story), (what, why), self.session, now)
+        let (found, again) = Asks::ask(conn, key, &story, what, why, self.session, now)
             .map_err(|wrong| Error::Refused(format!("{wrong}\n{USAGE}")))?;
         let id = found["id"].as_str().unwrap_or("");
         if !again {
@@ -336,7 +338,7 @@ impl Words<'_> {
             return Err(Error::Usage(USAGE));
         }
         let story = Story::of(conn, key).key;
-        Asks::withdraw(conn, (id, &story), (why, session), now)
+        Asks::withdraw(conn, id, &story, why, session, now)
             .map_err(|wrong| Error::Refused(format!("{wrong}\n{}", Asks::waiting(conn, &story))))?;
         Mirror { key, now }.show(
             conn,

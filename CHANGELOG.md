@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The waiting-PRs hook is kept right and a test run cannot rewrite it
+
+- **Fixed** The waiting PRs show again when you start Claude. A run with a temp state folder had replaced your hook in
+  `~/.claude/settings.json` with one for a folder that was gone.
+- **Changed** Only your own `~/.pr-watch` can change the hook in your real `~/.claude/settings.json`. Any other state
+  folder is refused with "refused: ~/.claude/settings.json is yours, and <folder> is not your PR Watch folder
+  (~/.pr-watch)".
+- **Changed** At each start, `prw serve` checks the hook against `session_list`. It adds a missing or stale hook, or
+  takes it out when the setting is off. The log says "waiting-PRs hook added" or "waiting-PRs hook removed".
+
 ### start-pass no longer says a PR conflicts when GitHub says it merges
 
 - **Fixed** A PR that GitHub calls mergeable is no longer reported as "conflicts with its base" by `start-pass` and

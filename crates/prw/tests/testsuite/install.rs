@@ -1727,3 +1727,92 @@ mod install_error_words {
         assert_eq!(said(Error::from(SkillsError::WhichFile)), "Which file?");
     }
 }
+
+mod the_waiting_prs_hook_of_the_real_home {
+    use super::*;
+
+    const STALE: &str = r#"{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "\"/x/prw\" session-start --watched-only --state-dir \"/private/tmp/gone/mine\""}]}]}}"#;
+
+    /// A home outside every temp folder: the user's real one, as far as the guard can tell.
+    fn real_home(name: &str) -> std::path::PathBuf {
+        let home =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        fs::create_dir_all(home.join(".claude")).unwrap();
+        home
+    }
+
+    #[test]
+    fn a_temp_state_folder_cannot_rewrite_the_real_settings() {
+        let w = World::new(&signed_in());
+        let home = real_home("guard");
+        let file = home.join(".claude").join("settings.json");
+        fs::write(&file, STALE).unwrap();
+        let home_text = home.to_string_lossy().into_owned();
+        let mut env: Vec<(&str, &str)> = w
+            .env
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        env.push(("HOME", &home_text));
+        env.push(("USERPROFILE", &home_text));
+        let run = w.s.prw_with(
+            &env,
+            "",
+            &["install", "--session-list", "--repo", "acme/api"],
+        );
+        let said = format!("{}{}", run.out, run.err);
+        assert!(
+            said.contains("is not your PR Watch folder (~/.pr-watch)"),
+            "{said}"
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), STALE, "left as it was");
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    fn start_serve(w: &World, own: &Path) {
+        let mut command = w.s.command(Path::new(PRW));
+        command.arg("serve").env("PRW_STATE_DIR", own);
+        drop(Server::spawn(command));
+    }
+
+    fn own_folder(w: &World, session_list: bool) -> std::path::PathBuf {
+        let own = w.s.home().join(".pr-watch");
+        fs::create_dir_all(&own).unwrap();
+        fs::write(
+            own.join("config.json"),
+            json!({"repos": [], "session_list": session_list}).to_string(),
+        )
+        .unwrap();
+        let file = w.s.home().join(".claude").join("settings.json");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, STALE).unwrap();
+        own
+    }
+
+    #[test]
+    fn a_stale_entry_is_replaced_at_start_when_the_list_is_on() {
+        let w = World::new(&signed_in());
+        let own = own_folder(&w, true);
+        start_serve(&w, &own);
+        let text = fs::read_to_string(w.s.home().join(".claude").join("settings.json")).unwrap();
+        assert!(!text.contains("gone"), "{text}");
+        assert!(
+            text.contains("UserPromptSubmit") && text.contains("session-start"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("--state-dir"),
+            "the own folder needs none: {text}"
+        );
+    }
+
+    #[test]
+    fn an_entry_is_taken_out_at_start_when_the_list_is_off() {
+        let w = World::new(&signed_in());
+        let own = own_folder(&w, false);
+        start_serve(&w, &own);
+        let text = fs::read_to_string(w.s.home().join(".claude").join("settings.json")).unwrap();
+        assert!(!text.contains("session-start"), "{text}");
+    }
+}

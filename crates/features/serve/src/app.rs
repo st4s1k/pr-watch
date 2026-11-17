@@ -237,6 +237,10 @@ pub fn run(
         Ok(lock) => lock,
         Err(said) => return Ok(said.into()),
     };
+    let wanted = prw_core::config::Settings::of(state_dir).setting("session_list") == json!(true);
+    if let Some(done) = prw_install::hook::Hook::new(state_dir).sync(wanted) {
+        log::action(done);
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

@@ -147,7 +147,8 @@ impl Words<'_> {
         &self,
         reg: &Registry,
         conn: &mut Connection,
-        (text, questions): (&str, &[Value]),
+        text: &str,
+        questions: &[Value],
         now: i64,
     ) -> Result<String, Error> {
         let key = self.key;
@@ -162,7 +163,7 @@ impl Words<'_> {
         Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
         keep::note_put(conn, Question::ASKED, key, text.trim())?;
         keep::note_del(conn, Question::REPLY, key)?;
-        crate::round::keep_round(conn, key, (text.trim(), questions))?;
+        crate::round::Round::keep(conn, key, text.trim(), questions)?;
         Mirror { key, now }.show(conn, "ask", text.trim(), "session", json!({}));
         Ok(format!(
             "{key}: asked; wait for the answer, PR Watch brings it"
@@ -305,7 +306,8 @@ impl Words<'_> {
     pub fn ticket_needed(
         &self,
         conn: &mut Connection,
-        (what, why): (&str, &str),
+        what: &str,
+        why: &str,
         now: i64,
     ) -> Result<String, Error> {
         const USAGE: &str =

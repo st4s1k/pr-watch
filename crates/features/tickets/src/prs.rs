@@ -181,6 +181,20 @@ impl Pr {
                 .is_some()
     }
 
+    /// The number of the ticket's last merged PR, "" when none.
+    pub fn merged_number(conn: &Connection, key: &str) -> String {
+        Self::by_ticket(conn)
+            .get(key)
+            .and_then(|found| {
+                found
+                    .iter()
+                    .rev()
+                    .find(|pr| pr.merged)
+                    .map(|pr| pr.number.clone())
+            })
+            .unwrap_or_default()
+    }
+
     /// True when a PR of yours that names `key` exists in any state (open, merged or closed), or one merged and is
     /// forgotten: the old app's `who.first`.
     pub fn has_any(conn: &Connection, key: &str) -> bool {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets row drops a merged PR's "on My PRs" line
+- **Changed** A My tickets row whose PR merged no longer says "PR #N · on My PRs" with a link to a card that is gone.
+  Only an open PR gets that line. A merged PR at step Finishing keeps its stage line.
+
 ### The first status comment writes "No: not yet" under For QA
 
 - **Fixed** A ticket whose QA note is still to come now shows "No: not yet" under For QA until After the merge writes the steps.

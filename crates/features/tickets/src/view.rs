@@ -110,6 +110,15 @@ struct Kept<'a> {
     stand: Option<String>,
 }
 
+/// The row's link to its card on My PRs: only an open PR has a card there.
+fn on_my_prs(prs: &[Pr]) -> Option<Value> {
+    let open = prs::open(prs)?;
+    Some(
+        json!({"kind": "pr", "text": format!("PR #{} · on My PRs", open.number),
+        "href": format!("#my-prs/{}/{}", open.repo, open.number)}),
+    )
+}
+
 /// One row as the tab draws it.
 fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let hover = [
@@ -159,11 +168,10 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         line
     } else if let Some(line) = Card::asking(&card, key) {
         line
-    } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
-        Stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
-            json!({"kind": "pr", "text": format!("PR #{} · on My PRs", shown.number),
-                "href": format!("#my-prs/{}/{}", shown.repo, shown.number)})
-        })
+    } else if !read::done(row) && prs::shown(kept.prs).is_some() {
+        Stage::pr_line(kept.conn, kept.prs, stage_state.as_deref())
+            .or_else(|| on_my_prs(kept.prs))
+            .unwrap_or(Value::Null)
     } else if !read::done(row)
         && stage_state.is_none()
         && kept.prs.is_empty()

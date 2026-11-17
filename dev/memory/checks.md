@@ -119,3 +119,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Loop over a zsh array, never a string | dev/queue/tools/item-dev-guard-warns-on-two.json | A zsh loop over a string ran once: the worktree list stayed one word |
 | A word starting with = is a command lookup in zsh: quote it | dev/queue/tools/item-dev-guard-warns-on-two.json | echo ==HEAD stopped the call |
 | A forced worktree removal goes by a ! line | dev/memory/auto-mode-refusals.md | Auto mode refused git worktree remove --force on a yes |
+| A port of a check keeps the old check's scope. List what the old one scanned before moving it | dev/board-window/src/githooks.rs | The strings check in Rust scanned the queue branch, which tests/strings.sh never did. It blocked every queue commit for about 30 minutes (fixed in 872dd5bde) |
+| Run date in a call of its own before writing a time in a note | dev/board-window/src/guard.rs | Two note times written by guess, a few minutes ahead of the clock, both caught by the note-time guard |
+| Edit text with backticks or slashes with the Edit tool, not a perl or sed one-liner | dev/memory/machine-and-tools.md | A perl one-liner on a decision title with backticks and slashes broke the title line; mended with Edit |

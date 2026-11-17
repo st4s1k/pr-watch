@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that may read only the reference repos gets the refs forms for `prw read`
+
+- **Fixed** A fix, conflict, check, plan or build session that ran `prw read pr` or `prw read code` got only
+  `usage: prw read refs ...` and fell back to `gh api`. It now gets the refs forms in full and the line
+  "pr and code are not this session's reads".
+
 ### The triage note shows the head and "Nothing outstanding." once
 
 - **Fixed** The triage note has one head line and one "Nothing outstanding.", both in PR Watch's first line. A

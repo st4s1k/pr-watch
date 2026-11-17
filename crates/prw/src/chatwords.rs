@@ -5,7 +5,7 @@
 
 use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
-use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word};
+use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
 use prw_core::clock;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_reads::addresses::Address;
@@ -15,6 +15,9 @@ use prw_reads::jira::JiraRead;
 use crate::app::App;
 
 /// Each read: its form in a kind's `read` word (the guard's table) and how it is called, in the usage's order.
+/// `refs` with its forms in full: a session that may read only the reference repos has no other line to learn them from.
+const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
+
 const READS: [(&str, &str); 9] = [
     ("list", "list"),
     ("/api/", "<address>"),
@@ -27,7 +30,7 @@ const READS: [(&str, &str); 9] = [
     ("board", "board [open|<words>]"),
     ("log", "log <repo> [<path>]"),
     ("code", "code <repo> <pattern> | code <repo> show <path>"),
-    ("refs", "refs ..."),
+    ("refs", REFS_FORMS),
 ];
 
 pub struct ChatWords<'a> {
@@ -89,7 +92,13 @@ impl ChatWords<'_> {
             .filter(|(form, _)| forms.is_none_or(|forms| forms.contains(form)))
             .map(|(_, call)| *call)
             .collect();
-        format!("usage: prw read {}", calls.join(" | "))
+        let line = format!("usage: prw read {}", calls.join(" | "));
+        match forms {
+            Some(forms) if !forms.contains(&"pr") || !forms.contains(&"code") => {
+                format!("{line}; pr and code are not this session's reads")
+            }
+            _ => line,
+        }
     }
 
     /// One address of the page, read from the server that runs.

@@ -2,6 +2,7 @@
 //! and the Errors panel when it fails), and what the page reads (`status`). An update is offered only for a release
 //! newer than the one this copy runs, and installs exactly that release, never a branch head.
 
+use prw_core::changelog::Changelog;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -219,12 +220,14 @@ impl<'a> Look<'a> {
                 .filter_map(|line| line.split_once('\t'))
                 .map(|(sha, title)| json!({"sha": sha, "title": title}))
                 .collect();
-            let text = run(&["show", &format!("{tag}:CHANGELOG.md")]).unwrap_or_default();
-            changes = Self::between(
-                Notes(&text).sections(),
-                Version::is_release(&running).then_some(running.as_str()),
-                tag,
-            );
+            let index = run(&["show", &format!("{tag}:CHANGELOG.md")]).unwrap_or_default();
+            let release = Version::is_release(&running).then_some(running.as_str());
+            // A tag from before the split holds every section in its CHANGELOG.md; later ones, a file per release in
+            // changelog/, read at that tag back to the running release.
+            let text = Changelog(&index).text(release, |name| {
+                run(&["show", &format!("{tag}:changelog/{name}.md")]).ok()
+            });
+            changes = Self::between(Notes(&text).sections(), release, tag);
         }
         Ok(
             json!({"app": false, "local": local, "localShort": local.chars().take(7).collect::<String>(),

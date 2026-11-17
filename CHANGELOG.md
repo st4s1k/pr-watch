@@ -9,6 +9,12 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The changelog is one file per release
+
+- **Changed** The notes of each release are a file of their own in `changelog/`, and `CHANGELOG.md` lists them. What's new and the notes before an update read the same text as before.
+
 ## 2026-11
 
 - [v1.380.0](changelog/v1.380.0.md) · 2026-11-17 · A running ticket's question is answered on its My PRs card; The Fix step tells the truth about idle sessions and teammate comments; A pass end posts its verdict and note once, and a lock whose post timed out is found; An idle session with work open is told by the watch, then looked at; The watch looks at a card that sits past its limit; The app reads a PR again before it puts it in Your call; A ticket's step, a finding and a paused review past their time limit are read again; A PR past its time limit is read again, not parked; Every state says its limit, part 2: one function says a key is late; A pass that recorded nothing it checked cannot end; Every state says its limit, part 1; Fixed faint green text in the light theme's My PRs fold; The ci part draws in the catalogue; An update points old skill links at the current text; An install or update takes out links to session-only skills; With Auto-fix on, the fix session starts at once

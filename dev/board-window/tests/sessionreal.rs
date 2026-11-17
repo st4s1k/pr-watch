@@ -44,8 +44,9 @@ echo "$KEYCHAIN"
 "#;
 
 /// A stand-in for agy: its model, its last word (the effort) and whether it got a key kept in $OUT, then a real refusal's
-/// words (2026-10-30), exit 3
+/// words (2026-10-30), exit 3. The quota read the session makes first (`agy -p /usage`, df2f25311) is no model call: not kept
 const AGY: &str = r#"#!/bin/sh
+[ "$2" = "/usage" ] && exit 3
 for word; do [ "$last" = "--model" ] && model=$word; last=$word; done
 echo "$model $last key=${ANTHROPIC_API_KEY-none}" >> "$OUT/agy"
 printf '%s\n' "$2" > "$OUT/agy-prompt"

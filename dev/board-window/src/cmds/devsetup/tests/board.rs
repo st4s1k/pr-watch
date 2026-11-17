@@ -45,3 +45,13 @@ fn a_plain_file_in_claude_agents_is_left_alone() {
     assert!(s.repo.join(".claude/agents/b.md").is_symlink(), "the other agent is still linked");
     let _ = fs::remove_dir_all(&s.repo);
 }
+
+#[test]
+fn the_agent_links_go_into_the_clones_git_exclude_once() {
+    let s = clone_with_agents("exclude", &["a.md"]);
+    BoardTools::link_agents(&s);
+    BoardTools::link_agents(&s);
+    let text = fs::read_to_string(s.repo.join(".git/info/exclude")).unwrap();
+    assert_eq!(text.lines().filter(|l| *l == "/.claude/agents/").count(), 1, "{text}");
+    let _ = fs::remove_dir_all(&s.repo);
+}

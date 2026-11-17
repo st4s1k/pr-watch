@@ -57,6 +57,7 @@ impl BoardTools {
         names.sort();
         let dir = s.repo.join(".claude/agents");
         let _ = fs::create_dir_all(&dir);
+        Self::exclude(s, "/.claude/agents/");
         for name in names {
             let (link, target) = (dir.join(&name), s.t.join("agents").join(&name));
             let (l, t) = (link.display(), target.display());
@@ -70,6 +71,15 @@ impl BoardTools {
                     s.say(format!("agent: {l} -> {t} (a new Claude Code session in the clone loads it)"));
                 }
             }
+        }
+    }
+
+    /// A line in the clone's .git/info/exclude, so the links setup makes never show as untracked (added once)
+    fn exclude(s: &Setup, line: &str) {
+        let _ = fs::create_dir_all(s.repo.join(".git/info"));
+        let exclude = s.repo.join(".git/info/exclude");
+        if !fs::read_to_string(&exclude).is_ok_and(|text| text.lines().any(|l| l == line)) {
+            let _ = fs::OpenOptions::new().create(true).append(true).open(&exclude).and_then(|mut f| writeln!(f, "{line}"));
         }
     }
 
@@ -114,11 +124,7 @@ impl BoardTools {
             }
         }
         Self::link_agents(s);
-        let _ = fs::create_dir_all(s.repo.join(".git/info"));
-        let exclude = s.repo.join(".git/info/exclude");
-        if !fs::read_to_string(&exclude).is_ok_and(|text| text.lines().any(|l| l == "/.claude/skills/")) {
-            let _ = fs::OpenOptions::new().create(true).append(true).open(&exclude).and_then(|mut f| writeln!(f, "/.claude/skills/")); // not for git
-        }
+        Self::exclude(s, "/.claude/skills/");
         // the board's window, the Rust program the Devboard app opens (board-window/, never shipped): built here, so it starts at once
         let cargo: PathBuf = Setup::home().join(".cargo/bin/cargo");
         let manifest = s.t.join("board-window/Cargo.toml");

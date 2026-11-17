@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 pub const RULES: &[(&str, &str)] = &[
     ("stash", "git stash without a message, and stash pop: the stash is shared by every worktree and session"),
     ("stdin-script", "a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the shell line: use a heredoc or a file"),
+    ("worktree-force", "git worktree remove with --force or -f can delete work nobody pushed: run prw-dev run target-sweep drop <path> first, then remove plainly, and report the files left if it still refuses"),
     ("pkill-self", "pkill/pgrep -f with a pattern that matches its own command line: it kills the calling shell"),
     ("pkill-wide", "pkill -f with a pattern that names no absolute folder: it ends what other sessions and the runners run"),
     ("airport", "networksetup -getairportnetwork says Wi-Fi is off on working Wi-Fi: use the curl check"),
@@ -81,7 +82,7 @@ fn bash(cmd: &str) -> Option<String> {
     segments(cmd).iter().find_map(|words| {
         let first = words.iter().find(|w| !w.contains('='))?.as_str();
         match first {
-            "git" => stash(words),
+            "git" => stash(words).or_else(|| worktree_force(words)),
             "pkill" => pkill_self(words, cmd).or_else(|| pkill_wide(words)),
             "pgrep" => pkill_self(words, cmd),
             _ => None,
@@ -149,6 +150,20 @@ fn stash(words: &[String]) -> Option<String> {
     };
     bad.then(|| {
         "stash: the stash is shared by every worktree and session. Set work aside with a WIP commit; if you must, `git stash push -m <tag>`, then `git stash apply <sha>`, never pop.".into()
+    })
+}
+
+// `git [-C x] worktree remove ... --force` (or -f): refused, a forced removal can delete work nobody pushed
+fn worktree_force(words: &[String]) -> Option<String> {
+    let mut i = 1;
+    while i < words.len() && words[i].starts_with('-') {
+        i += if matches!(words[i].as_str(), "-C" | "-c") { 2 } else { 1 };
+    }
+    if words.get(i)? != "worktree" || words.get(i + 1)? != "remove" {
+        return None;
+    }
+    words[i + 2..].iter().any(|w| w == "--force" || w == "-f").then(|| {
+        "worktree-force: a forced removal can delete work nobody pushed (2026-11-17: both builds of the night used it). Run `dev/board-window/target/release/prw-dev run target-sweep drop <path>` first, which deletes the build folder, then the plain `git worktree remove <path>`. If that still refuses, do not force it: report the files left.".into()
     })
 }
 

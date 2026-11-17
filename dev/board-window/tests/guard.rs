@@ -83,7 +83,7 @@ fn an_agent_at_max_runs_only_on_fable() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_twenty_rules() {
+fn the_binary_exits_2_with_the_reason_and_lists_twenty_one_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
@@ -91,7 +91,7 @@ fn the_binary_exits_2_with_the_reason_and_lists_twenty_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 20);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 21);
     assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
 }
 
@@ -128,4 +128,18 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
     assert!(Guard::refusal(&bash("git fetch -q origin main 2>&1 | tail -2; git status")).is_none());
     assert!(Guard::refusal(&bash(r#"cmd > /dev/null 2>&1; echo "exit $?""#)).is_none());
     assert!(Guard::refusal(&bash("tail -5 file && echo ok")).is_none());
+}
+
+// 2026-11-17: both builds of the night removed their worktree with --force, because it held a build folder; a forced
+// removal can delete work nobody pushed
+#[test]
+fn a_forced_worktree_removal_is_refused_and_a_plain_one_allowed() {
+    let past = "git worktree remove --force ../pr-watch-work.noindex/pipe-exit";
+    let said = Guard::refusal(&bash(past)).unwrap();
+    assert!(said.contains("worktree-force") && said.contains("prw-dev run target-sweep drop <path>") && said.contains("files left"), "{said}");
+    assert!(Guard::refusal(&bash("git worktree remove -f ../x")).is_some());
+    assert!(Guard::refusal(&bash("git -C /r worktree remove ../x --force")).is_some());
+    assert!(Guard::refusal(&bash("git worktree remove ../pr-watch-work.noindex/pipe-exit")).is_none());
+    assert!(Guard::refusal(&bash("git worktree add -f ../x b")).is_none());
+    assert!(Guard::refusal(&bash("git branch -d x && git commit -m 'no git worktree remove --force'")).is_none());
 }

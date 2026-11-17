@@ -74,7 +74,7 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
     // a doctor of the watchdog is its own job, whatever its record says
     w.session("20261029-070000-doctor.txt", "sid-doctor", "runner", "FAILED x", &[reply("m3", week, opus, 200_000)]);
     let got = w.read(&[running("4242")]).unwrap().expect("every session read once");
-    let jobs = [("groom", 0.0), ("docsweep", 0.0), ("doctor", 1.0), ("triage", 0.0)]
+    let jobs = [("groom", 0.0), ("docsweep", 0.0), ("doctor", 1.0), ("triage", 0.0), ("finder", 0.0)]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))
         .collect();

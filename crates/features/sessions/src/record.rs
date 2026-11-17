@@ -46,9 +46,29 @@ pub struct Record {
     pub restarted: bool,
     /// The line it keeps about itself (`prw now`): what it does, what it waits for and on whom, and when it said so.
     pub line: Line,
+    /// The first prompt of its current start, until a hook word says it was heard; empty after.
+    pub first: String,
 }
 
+/// What a session that stopped is told when it has no first prompt of its own to hear again.
+pub const GO_ON: &str = "Go on where you stopped.";
+
 impl Record {
+    /// What a restarted session hears when nothing else is said: its first prompt while it never heard one, else
+    /// `otherwise`. The one place that choice is made.
+    pub fn first_or<'a>(&'a self, otherwise: &'a str) -> &'a str {
+        if self.first.is_empty() {
+            otherwise
+        } else {
+            &self.first
+        }
+    }
+
+    /// What an ended session hears when it goes on: its first prompt while it never heard one, else `GO_ON`.
+    pub fn go_on_words(&self) -> &str {
+        self.first_or(GO_ON)
+    }
+
     /// The session's repo: its PR's, else the one a part's key names (`<KEY>@<repo>`), else the one its ticket folder
     /// is made for (`.../tickets/<repo>-<KEY>`). Empty when none says.
     pub fn repo(&self) -> &str {
@@ -146,6 +166,7 @@ impl Record {
                 on: row.get(19)?,
                 at: row.get(20)?,
             },
+            first: row.get(21)?,
         })
     }
 
@@ -310,7 +331,7 @@ impl Record {
         tx.execute(
             "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
                  tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
-                 restarted = COALESCE(?7, restarted) WHERE id = ?1",
+                 restarted = COALESCE(?7, restarted), first_prompt = IIF(?8, '', first_prompt) WHERE id = ?1",
             params![
                 id,
                 change.state.map(Session::id),
@@ -318,7 +339,8 @@ impl Record {
                 at,
                 change.now,
                 change.tool,
-                change.restarted
+                change.restarted,
+                change.heard
             ],
         )
     ?;
@@ -369,6 +391,16 @@ impl Record {
         tx.execute(
             "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
             params![id, spent],
+        )?;
+        tx.commit().map_err(Error::Db)
+    }
+
+    /// The first prompt of the session's current start, kept until a hook word says it was heard.
+    pub fn set_first(conn: &mut Connection, id: &str, text: &str) -> Result<(), Error> {
+        let tx = store::write(conn)?;
+        tx.execute(
+            "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1",
+            params![id, text],
         )?;
         tx.commit().map_err(Error::Db)
     }
@@ -449,7 +481,7 @@ pub enum Claim {
     Has(String),
 }
 
-const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at";
+const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt";
 
 /// The sessions that hold what `?1` (the PR) and `?2` (the ticket) name: the PR's, else a ticket's with no PR.
 const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
@@ -462,6 +494,8 @@ pub struct Change<'a> {
     pub now: Option<&'a str>,
     pub tool: Option<&'a str>,
     pub restarted: Option<bool>,
+    /// A hook word that says the session heard its first prompt.
+    pub heard: bool,
 }
 
 #[cfg(test)]

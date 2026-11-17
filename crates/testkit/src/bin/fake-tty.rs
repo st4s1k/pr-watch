@@ -5,6 +5,9 @@
 //! `claude -p <prompt> ...` (a one-off turn) it answers with the text of the file in `FAKE_CLAUDE_ANSWER` and ends.
 //! With `FAKE_TTY_END_WORD` set to prw's path, a hangup (its host closes it) makes it say its end word first, as
 //! claude's SessionEnd hook does: `prw event <its session> end`, then one line `said end` in `FAKE_TTY_LOG`.
+//! Started with a prompt after its `--settings <json>` pair, it first runs that settings' UserPromptSubmit hook for it,
+//! as Claude Code does for a first prompt, unless `FAKE_TTY_HELD` equals its `PR_WATCH_BACKGROUND` (a session): a dialog
+//! (the folder's trust) holds that start before any prompt is heard.
 use std::io::{BufRead, Write};
 
 const ENV: [&str; 5] = [
@@ -108,6 +111,7 @@ fn main() {
         print!("{}", answer.unwrap_or_default());
         return;
     }
+    hear_first_prompt(&arguments);
     let hangup = end_word_on_hangup();
     println!("ready");
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
@@ -127,6 +131,41 @@ fn main() {
     // its terminal is gone: the end word is said before it ends
     if let Some(saying) = hangup {
         let _ = saying.join();
+    }
+}
+
+/// The first prompt, when the arguments end with one after the `--settings <json>` pair: runs the hook of that settings'
+/// `UserPromptSubmit` (`"<prw>" event <id> prompt`) with `{"prompt": <word>}` on its stdin.
+#[allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
+fn hear_first_prompt(arguments: &[String]) {
+    let held = std::env::var("FAKE_TTY_HELD").ok();
+    if held.is_some() && held == std::env::var("PR_WATCH_BACKGROUND").ok() {
+        return;
+    }
+    let Some(at) = arguments.iter().position(|word| word == "--settings") else {
+        return;
+    };
+    let (Some(settings), Some(prompt)) = (arguments.get(at + 1), arguments.get(at + 2)) else {
+        return;
+    };
+    let settings: serde_json::Value = serde_json::from_str(settings).unwrap_or_default();
+    let hook = settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap_or_default();
+    let Some((program, words)) = hook.strip_prefix('"').and_then(|rest| rest.split_once('"'))
+    else {
+        return;
+    };
+    let spawned = std::process::Command::new(program)
+        .args(words.split_whitespace())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .spawn();
+    if let Ok(mut child) = spawned {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = writeln!(stdin, "{}", serde_json::json!({"prompt": prompt}));
+        }
+        let _ = child.wait();
     }
 }
 

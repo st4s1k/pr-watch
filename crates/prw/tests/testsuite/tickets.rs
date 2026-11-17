@@ -1878,6 +1878,52 @@ mod tickets_ended {
     }
 
     #[test]
+    fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
+        // its server on the tests' clock too, and a dialog holds every start before its first prompt
+        let (w, server, _jira) = planning_with(&[
+            ("FAKE_TTY_HELD", ID.0),
+            ("PRW_NOW", common::ticketworld::T0),
+        ]);
+        assert_eq!(w.state_of(ID.0), "starting", "held before its first prompt");
+        let claude = w.session(ID.0).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        w.plant_log(&claude, &[]);
+        // a check at `now`, whose own start is held by a dialog too
+        let held_check = |now: &str| {
+            *w.now.borrow_mut() = now.into();
+            let (args, log) = (w.log(&format!("{}-args", ID.1)), w.log(ID.1));
+            let env = [
+                &common::tag_env(&args, &log)[..],
+                &[("FAKE_TTY_HELD", ID.0)],
+            ]
+            .concat();
+            let run = w.run(&env, "", &["check", "--once", "--json"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+
+        // 11 awake minutes in Starting: closed, then started again with its own first prompt, not `GO_ON`
+        held_check("2026-11-02T09:11:00Z");
+        assert_eq!(w.state_of(ID.0), "starting", "held again");
+        let again = w.launches(ID.1, 2).remove(1);
+        let args = again["args"].as_array().unwrap();
+        assert_eq!(common::flag(args, "--resume"), claude, "{args:?}");
+        let heard = args.last().unwrap().as_str().unwrap();
+        assert!(heard.contains("The ticket's folder ("), "{heard}");
+        assert!(!heard.contains("Go on where you stopped."), "{heard}");
+
+        // 11 minutes after that start: closed again, and the second end is yours
+        held_check("2026-11-02T09:22:00Z");
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(w.state_of(ID.0), "ended", "not started a third time");
+        let starts = std::fs::read_to_string(w.log(&format!("{}-args", ID.1))).unwrap();
+        assert_eq!(starts.lines().count(), 2, "{starts}");
+        assert_eq!(row(&w, KEY)["now"]["text"], "Its session ended");
+        server.stop();
+    }
+
+    #[test]
     fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts_only_once() {
         let (w, server, _jira) = planning();
         let claude = w.session(ID.0).unwrap()["claude"]

@@ -604,6 +604,34 @@ fn a_message_of_an_old_sender_is_no_message() {
     assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
 }
 
+/// A transcript whose one turn began at `at` and started a run in the background.
+fn background_turn(w: &World, at: i64) -> std::path::PathBuf {
+    let path = w.dir.join("transcript.jsonl");
+    let user = serde_json::json!({"type": "user", "timestamp": prw_core::clock::stamp(at),
+        "message": {"content": "go on"}});
+    let run = serde_json::json!({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "input": {"command": "cargo test", "run_in_background": true}}]}});
+    std::fs::write(&path, format!("{user}\n{run}\n")).unwrap();
+    path
+}
+
+#[test]
+fn a_background_run_of_an_earlier_start_does_not_hold_the_session() {
+    let mut w = world("heldsince");
+    working(&mut w, "fix-1", Kind::Fix);
+    let idle = stopped(&mut w, "fix-1", T0);
+    let plan_turn = background_turn(&w, idle.began - 60);
+    assert!(
+        !Pulse::held(&idle, &[], Some(&plan_turn)),
+        "the plan's run, before this start"
+    );
+    let own_turn = background_turn(&w, idle.began + 60);
+    assert!(
+        Pulse::held(&idle, &[], Some(&own_turn)),
+        "control: its own run"
+    );
+}
+
 #[test]
 fn a_session_that_never_began_is_not_held_so_its_start_limit_still_closes_it() {
     let mut w = world("starting");

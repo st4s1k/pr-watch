@@ -26,8 +26,6 @@ const LOOKS: &str = "watchlooks";
 /// Looks a session or key gets in `WINDOW`.
 const LIMIT: usize = 3;
 const WINDOW: i64 = 12 * 3600;
-/// What a session started again hears: its conversation has its first prompt already.
-const GO_ON: &str = "Go on where you stopped.";
 /// The calls `prw watch log` shows.
 const CALLS: usize = 20;
 /// The moves of a key `prw watch log` shows.
@@ -224,7 +222,7 @@ impl Judge<'_> {
         Record::change(self.conn, id, &again, now)?;
         self.moved(&session, "closed and started again", now);
         End::of(self.state_dir).close(self.conn, &session)?;
-        Launcher::of(self.state_dir).resume_with(id, GO_ON)?;
+        Launcher::of(self.state_dir).resume_with(id, session.go_on_words())?;
         Ok(Resumed::Again)
     }
 
@@ -252,8 +250,14 @@ impl Judge<'_> {
         }
         text.push_str("\nLast calls:\n");
         let calls = prw_usage::units::log_of(&session.claude)
-            .map(|path| Call::calls(&path, CALLS))
+            .map(|path| Call::calls(&path, CALLS, session.began))
             .unwrap_or_default();
+        if calls.is_empty() {
+            text.push_str(&format!(
+                "no call since its start at {}\n",
+                clock::local_time(session.began)
+            ));
+        }
         for call in &calls {
             text.push_str(&format!("{}\n", call.line()));
         }

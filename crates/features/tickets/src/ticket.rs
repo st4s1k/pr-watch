@@ -159,6 +159,13 @@ impl Ticket {
             .collect()
     }
 
+    /// The plan or build session of this ticket that still waits for its first hook word.
+    pub fn starting(&self, conn: &Connection) -> Option<Record> {
+        self.sessions(conn)
+            .into_iter()
+            .find(|one| one.state == "starting")
+    }
+
     /// The version a click pinned: none when it sent none (a script or a test), the kept one when it matches. A click
     /// that read another version is refused as stale.
     pub fn pinned(&self, sent: &Value) -> Result<Option<i64>, Error> {
@@ -659,7 +666,7 @@ impl Ticket {
         self.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
         let resumed = match &session {
             Some(session) => self
-                .go_on(state_dir, conn, session, "Go on where you stopped.")
+                .go_on(state_dir, conn, session, session.go_on_words())
                 .map(|()| format!("{key}: resumed, session {} goes on", session.id)),
             None => self.fresh_plan(state_dir, conn),
         };

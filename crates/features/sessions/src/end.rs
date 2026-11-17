@@ -14,7 +14,7 @@ use crate::record::Record;
 use crate::worked::Worked;
 use crate::Session;
 
-/// A session is Starting from its claim until its host answers; this long before a silent host counts as gone.
+/// A session is Starting from its claim until its first hook word; this long before a silent host counts as gone.
 const START_GRACE: i64 = 30;
 /// How long a closed host may take to go.
 const CLOSING: Duration = Duration::from_secs(3);
@@ -71,7 +71,11 @@ impl<'a> End<'a> {
             };
             // an idle session with work open and no result is the watch's to look at first (`Pulse::holds`)
             if overdue && !Pulse::holds(conn, &session, now) {
-                log::action(&format!("{}: closed: idle too long", session.id));
+                log::action(&format!(
+                    "{}: closed: {} too long",
+                    session.id,
+                    Session::state_word(&session.state).to_lowercase()
+                ));
                 self.close(conn, &session)?;
             }
         }

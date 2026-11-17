@@ -33,3 +33,11 @@ ticket's level looked at an ended session, so API-4849 sat at plan with no words
 Then (2026-11-06, the dev chat added it): a status with "deployed" or "verified" in its name (Verified on Dev) counts
 as delivered for this row. A testing one does too. This is because a PR that merged before the store began has no
 picture, and the status is all there is. API-4934 showed "Its session ended" with Resume though its PR was merged.
+Then (2026-11-18): a launched session stays Starting until its first hook word, a prompt, tool, stop, approval or idle
+word. A session closed there (10 awake minutes) is started again once with its own first prompt, kept with its record,
+never with "Go on where you stopped.". A chat you type into has no first prompt and is not held in Starting. The
+watch and its signs count only the calls and file changes since the record's `began`, so a build that resumes its
+plan's conversation does not read the plan's calls. `prw watch log` prints each call's time. Why: the maintainer
+(2026-11-17 16:38): "this one doesn't seem to progress as well didn't check session terminal though". API-5810's
+build sat at a folder dialog before its first prompt for over 45 minutes, and its card said "it builds the change".
+The watch looked once and read the plan's last call, `prw step <key> planned`, as the build's own.

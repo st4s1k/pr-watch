@@ -147,8 +147,9 @@ impl<'a> Pulse<'a> {
             .is_some_and(|call| call.what.starts_with("AskUserQuestion") && call.result.is_empty());
         session.event == "approval"
             || asking
-            || transcript
-                .is_some_and(|path| Transcript::at(&path.to_string_lossy()).runs_in_background())
+            || transcript.is_some_and(|path| {
+                Transcript::at(&path.to_string_lossy()).runs_in_background(session.began)
+            })
     }
 
     /// Whether the watch has not yet had its say on an idle session: work is open, you did not stop telling it, nothing
@@ -158,7 +159,8 @@ impl<'a> Pulse<'a> {
     pub fn holds(conn: &Connection, session: &Record, now: i64) -> bool {
         let logs = units::all_logs();
         let transcript = units::log_in(&logs, &session.claude);
-        let calls = transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS));
+        let calls =
+            transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS, session.began));
         session.state == "idle"
             && uncounted::awake(session.event_at, now) < HOLD_LIMIT
             && Owed::of(session).items(conn).is_some()
@@ -199,7 +201,8 @@ impl<'a> Pulse<'a> {
             let transcript = units::log_in(&logs, &session.claude);
             let latest = Pulse::beat(session, Pulse::changed(transcript));
             let silent = uncounted::awake(latest, now);
-            let calls = transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS));
+            let calls =
+                transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS, session.began));
             let items = Owed::of(session).items(self.conn);
             let seen = Seen {
                 session,

@@ -44,7 +44,8 @@ A session that sits idle with work open is told its open items after 2 minutes, 
 minutes before the watch looked.
 A card past its time limit that the read of the world did not move gets one look too. The watch may close the PR Watch
 session in its folder, give up a stopped rebase, or ask for one more review. Else the card goes to Your call with what
-the read found. `prw watch log <session or key>` prints the log, or the key's state, last moves and read.
+the read found. `prw watch log <session or key>` prints the log, or the key's state, last moves and read. For a session
+it lists each call with its time, only the calls since the session's start; with none it says "no call since its start".
 
 One row per session. Its job reads review, fix session, conflict pass, check session, plan session, build session or chat.
 Each row says its PR and its job, then what it is now: **running**,

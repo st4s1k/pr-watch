@@ -15,6 +15,7 @@ fn call(what: &str, result: &str, error: bool, refused: bool) -> Call {
         result: result.into(),
         error,
         refused,
+        ..Call::default()
     }
 }
 
@@ -209,6 +210,7 @@ fn an_unknown_skill_answer_is_counted() {
         result: result.into(),
         error,
         refused: false,
+        ..crate::tail::Call::default()
     };
     let calls = [
         unknown(true, "Unknown skill: prw:prw-pr-fix"),

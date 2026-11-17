@@ -72,22 +72,22 @@ impl<'a> Event<'a> {
         let hook: Value = serde_json::from_str(input).unwrap_or_default();
         let mut conn = store::open(&state_dir.db())?;
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
-        // the status line and the prompt hook only print the ticket's PRs' state: the session's record stays as it is
-        match word {
-            "status" => {
-                let shown = StoryLine::of(state_dir).lines(&session.key);
-                return Ok(if shown.is_empty() {
-                    shown
-                } else {
-                    shown + "\n"
-                });
-            }
-            "prompt" => return Ok(StoryLine::of(state_dir).block(&session)),
-            _ => {}
+        // the status line only prints the ticket's PRs' state: the session's record stays as it is
+        if word == "status" {
+            let shown = StoryLine::of(state_dir).lines(&session.key);
+            return Ok(if shown.is_empty() {
+                shown
+            } else {
+                shown + "\n"
+            });
         }
-        // a late word of a session that is closed changes nothing
+        // a late word of a session that is closed changes nothing (its prompt still shows the PRs' state)
         if session.state == "ended" {
-            return Ok(format!("{id} has ended\n"));
+            return Ok(if word == "prompt" {
+                StoryLine::of(state_dir).block(&session)
+            } else {
+                format!("{id} has ended\n")
+            });
         }
         // a turn that ends with a run going and no line is sent back (exit 2, the words on stderr)
         if word == "stop" && !Transcript::owed(&session, &hook).is_empty() {
@@ -100,6 +100,7 @@ impl<'a> Event<'a> {
         let at = clock::now();
         let base = || Change {
             event: word,
+            heard: true,
             ..Change::default()
         };
         let (said, line) = (
@@ -107,6 +108,10 @@ impl<'a> Event<'a> {
             Self::tool_line(&hook),
         );
         let change = match word {
+            "prompt" => Change {
+                state: Some(Session::Working),
+                ..base()
+            },
             "approval" => Change {
                 state: Some(Session::WaitsForApproval),
                 ..base()
@@ -132,6 +137,9 @@ impl<'a> Event<'a> {
             }
         };
         Record::change(&mut conn, id, &change, at)?;
+        if word == "prompt" {
+            return Ok(StoryLine::of(state_dir).block(&session));
+        }
         if word == "tool" {
             Done::keep(&mut conn, id, session.kind, &hook, at)?;
         }

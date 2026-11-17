@@ -133,6 +133,7 @@ impl<'a> Shown<'a> {
         // the page reads green, red, running and none (ui/minesay), not GitHub's words; none is no dot
         let ci = match (pic.checks.total, pic.checks.failing, pic.checks.pending) {
             (0, 0, 0) => "none",
+            (_, 0, 0) if !pic.checks.optional.is_empty() => "amber",
             (_, 0, 0) => "green",
             (_, 0, _) => "running",
             _ => "red",
@@ -141,7 +142,7 @@ impl<'a> Shown<'a> {
             "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
             "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": card.author_name,
             "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
-            "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending},
+            "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending, "passed": pic.checks.passed},
             "behindMain": behind_main(pic), "rebase": card.push.rebase_part(&pic.head),
             "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
             "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },

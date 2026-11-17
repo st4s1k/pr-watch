@@ -69,7 +69,7 @@ impl TicketRoutes {
         }
         match shared.reader() {
             Ok(conn) => {
-                let mut answer = prw_tickets::answer(&shared.state_dir, &conn);
+                let mut answer = prw_tickets::Tab::answer(&shared.state_dir, &conn);
                 answer["checking"] = json!(Power::of(&shared.state_dir).checking(clock::now()));
                 answer
             }
@@ -98,7 +98,7 @@ impl TicketRoutes {
                         .collect();
                     (
                         200,
-                        prw_tickets::groups_of(&shared.state_dir, &conn, &asked),
+                        prw_tickets::Tab::groups_of(&shared.state_dir, &conn, &asked),
                     )
                 }
                 Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
@@ -306,11 +306,12 @@ impl TicketRoutes {
     async fn mark(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "mark", request, |shared, registry, conn, request| {
             let marks = request["marks"].as_array().map_or(&[][..], Vec::as_slice);
-            prw_tickets::press_round(
+            prw_tickets::Round::press(
                 &shared.state_dir,
                 registry,
                 conn,
-                (&Self::key_of(request), marks),
+                &Self::key_of(request),
+                marks,
                 clock::now(),
             )
         })

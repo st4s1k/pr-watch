@@ -6,8 +6,9 @@ use std::collections::HashMap;
 use prw_core::store::Connection;
 use serde_json::Value;
 
+use crate::read;
 use crate::ticket::Ticket;
-use crate::{read, triage};
+use crate::triage::Triage;
 
 /// The steps that end a subtask's turn: its PR is open (or merged), or it is done or over.
 pub const ENDED: [&str; 4] = ["pr", "finishing", "done", "over"];
@@ -27,7 +28,7 @@ impl Needs {
     /// What each ticket of `rows` needs done first: its open links ("is blocked by", "depends on") and the sorting's
     /// "after".
     pub fn of(conn: &Connection, rows: &[&Value]) -> Self {
-        let mut after = triage::after(conn);
+        let mut after = Triage::after(conn);
         Self(
             rows.iter()
                 .filter_map(|row| {

@@ -189,7 +189,8 @@ impl Ticket {
     /// `advance` through the door; a Build it also shows in the mirror.
     fn send(
         &self,
-        (conn, reg): (&mut Connection, &Registry),
+        conn: &mut Connection,
+        reg: &Registry,
         advance: Advance<Step>,
         now: i64,
     ) -> Result<Moved, Error> {
@@ -232,7 +233,7 @@ impl Ticket {
             }
         });
         let advance = self.machine.advance(event, who).why(why).job(job_kind);
-        self.send((conn, reg), advance, now)
+        self.send(conn, reg, advance, now)
     }
 
     /// A click of My tickets: `event` as you, pinned to the version the page showed. A click with no version moves on
@@ -256,22 +257,23 @@ impl Ticket {
         version: Option<i64>,
         now: i64,
     ) -> Result<(), Error> {
+        let (conn, reg) = at;
         let why = if who == Who::You {
             "pressed on My tickets"
         } else {
             "Plan by itself"
         };
         let advance = self.machine.advance(event, who).pinned(version).why(why);
-        self.send(at, advance, now).map(|_| ())
+        self.send(conn, reg, advance, now).map(|_| ())
     }
 
     /// A subtask whose sibling is not done waits for it: the check starts its plan when the sibling ends.
-    pub fn wait(&self, at: (&mut Connection, &Registry), now: i64) -> Option<String> {
+    pub fn wait(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Option<String> {
         let advance = self
             .machine
             .advance(StepEvent::Wait, Who::App)
             .why("its sibling is not done");
-        self.send(at, advance, now)
+        self.send(conn, reg, advance, now)
             .ok()
             .map(|_| format!("{}: waits for its sibling", self.key()))
     }
@@ -279,7 +281,50 @@ impl Ticket {
     /// Whether a session is told to finish this ticket: Finish in Jira is on and the ticket has a plan or build
     /// session. `tell_to_finish` and the late rule (`finish_late`) both ask here, so nobody is late who was never told.
     pub fn told(&self, conn: &Connection, state_dir: &StateDir) -> bool {
-        finishes(state_dir) && self.last_session(conn).is_some()
+        Self::finishes(state_dir) && self.last_session(conn).is_some()
+    }
+
+    /// Whether Settings › Tickets › Finish in Jira is on.
+    pub(crate) fn finishes(state_dir: &StateDir) -> bool {
+        Settings::of(state_dir).setting("tickets")["finish_in_jira"]
+            .as_bool()
+            .unwrap_or(true)
+    }
+
+    /// The ticket's session told to finish, once: the move to finishing is once. A session that still runs hears it; one
+    /// that ended is taken up again with its memory. A ticket with no session of PR Watch's starts none here (Start
+    /// does), and with Finish in Jira off none is told.
+    pub(crate) fn tell_to_finish(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        key: &str,
+    ) -> Option<String> {
+        if !Ticket::of(conn, key).told(conn, state_dir) {
+            return None;
+        }
+        let read = Read::kept(conn);
+        let rows = read::all(&read);
+        let prs = Pr::by_ticket(conn);
+        let story = rows
+            .iter()
+            .find(|row| row["key"] == key)
+            .and_then(|row| prw_core::claimed::story_in(row))
+            .map(|story| StoryRows::of(&rows, story, &prs));
+        let word = merged_word(key, &Pr::merged_number(conn, key), story.as_ref());
+        Some(
+            match Ticket::of(conn, key).tell_merged(state_dir, conn, &word) {
+                Ok(id) => format!("{key}: finishing: session {id} told"),
+                Err(why) => format!("{key}: the session was not told: {why}"),
+            },
+        )
+    }
+
+    fn reported(conn: &Connection, key: &str) -> Option<i64> {
+        keep::note_get(conn, LATE_KIND, key)
+            .ok()
+            .flatten()?
+            .parse()
+            .ok()
     }
 
     /// The one record in Errors of the stay at finishing since `since`; the line for the log.
@@ -291,7 +336,7 @@ impl Ticket {
         limit: i64,
     ) -> String {
         let key = self.key();
-        let number = merged_number(conn, key);
+        let number = Pr::merged_number(conn, key);
         let what =
             format!("{key}: its session did not finish the delivery after PR #{number} merged");
         let mut error = Report::new(&format!("finish-late:{key}"), "error", &what);
@@ -736,26 +781,6 @@ pub(crate) enum Hearer {
 // skill's "After the merge": the PR's description made true, the QA note in the story's status comment) and says
 // `step <KEY> done`. Settings › Tickets › Finish in Jira (`tickets.finish_in_jira`, on by default) lets it; off, no
 // session is told and Jira's own Done ends the step. Jira's move after the merge is moves.rs's, not the session's.
-pub(crate) fn finishes(state_dir: &StateDir) -> bool {
-    Settings::of(state_dir).setting("tickets")["finish_in_jira"]
-        .as_bool()
-        .unwrap_or(true)
-}
-
-/// The number of the ticket's last merged PR, "" when none.
-pub(crate) fn merged_number(conn: &Connection, key: &str) -> String {
-    Pr::by_ticket(conn)
-        .get(key)
-        .and_then(|found| {
-            found
-                .iter()
-                .rev()
-                .find(|pr| pr.merged)
-                .map(|pr| pr.number.clone())
-        })
-        .unwrap_or_default()
-}
-
 /// What the session is told when its last PR merged. A subtask whose story has another subtask open is told the
 /// story's QA note is not its own. The story's last merge (or a ticket with no story) writes the one note, about every
 /// merged subtask, listed one per line.
@@ -787,34 +812,6 @@ pub(crate) fn merged_word(key: &str, number: &str, story: Option<&StoryRows>) ->
     )
 }
 
-/// The ticket's session told to finish, once: the move to finishing is once. A session that still runs hears it; one
-/// that ended is taken up again with its memory. A ticket with no session of PR Watch's starts none here (Start
-/// does), and with Finish in Jira off none is told.
-pub(crate) fn tell_to_finish(
-    conn: &mut Connection,
-    state_dir: &StateDir,
-    key: &str,
-) -> Option<String> {
-    if !Ticket::of(conn, key).told(conn, state_dir) {
-        return None;
-    }
-    let read = Read::kept(conn);
-    let rows = read::all(&read);
-    let prs = Pr::by_ticket(conn);
-    let story = rows
-        .iter()
-        .find(|row| row["key"] == key)
-        .and_then(|row| prw_core::claimed::story_in(row))
-        .map(|story| StoryRows::of(&rows, story, &prs));
-    let word = merged_word(key, &merged_number(conn, key), story.as_ref());
-    Some(
-        match Ticket::of(conn, key).tell_merged(state_dir, conn, &word) {
-            Ok(id) => format!("{key}: finishing: session {id} told"),
-            Err(why) => format!("{key}: the session was not told: {why}"),
-        },
-    )
-}
-
 // A ticket at finishing that nobody finishes goes to Over (the step table's `late`, by the check). Its session is
 // told once to finish (`tell_to_finish`) and has the step table's Finishing limit to say `step <KEY> done`. After that, one
 // record in Errors (once per stay at finishing; none for a stay older than that limit plus a day, which was before PR
@@ -834,14 +831,6 @@ fn due(since: i64, now: i64, limit: i64, reported: Option<i64>) -> bool {
     (limit..=limit + LATE_STALE).contains(&waited) && reported != Some(since)
 }
 
-fn reported(conn: &Connection, key: &str) -> Option<i64> {
-    keep::note_get(conn, LATE_KIND, key)
-        .ok()
-        .flatten()?
-        .parse()
-        .ok()
-}
-
 /// The check's turn: each ticket at finishing that nobody finishes is over. One whose session is late gets its one
 /// record in Errors first, and its session ends.
 pub(crate) fn finish_late(
@@ -854,7 +843,7 @@ pub(crate) fn finish_late(
     let Some(finishing) = reg.table(TABLE).and_then(|step| step.state("finishing")) else {
         return lines;
     };
-    if !finishes(state_dir) {
+    if !Ticket::finishes(state_dir) {
         return lines;
     }
     let settings = Settings::of(state_dir);
@@ -869,7 +858,7 @@ pub(crate) fn finish_late(
         let why = if !ticket.told(conn, state_dir) {
             "no session of PR Watch's is on it"
         } else if finishing.overdue(since, now, &settings) {
-            if due(since, now, limit, reported(conn, &one.key)) {
+            if due(since, now, limit, Ticket::reported(conn, &one.key)) {
                 lines.push(ticket.report_late(state_dir, conn, since, limit));
             }
             for session in ticket.sessions(conn) {

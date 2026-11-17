@@ -24,7 +24,8 @@ use crate::remind::Remind;
 use crate::reread::Reread;
 use crate::strays::Strays;
 use crate::testing::Testing;
-use crate::{flow, ticket, triage};
+use crate::triage::Triage;
+use crate::{flow, ticket};
 
 const SOURCE: &str = "tickets";
 
@@ -99,7 +100,7 @@ impl Check<'_> {
             }
             .follow(conn),
         );
-        lines.extend(triage::follow(state_dir, conn, &jira, &data, now));
+        lines.extend(Triage::follow(state_dir, conn, &jira, &data, now));
         lines.extend(ticket::finish_late(state_dir, reg, conn, now));
         lines.extend(Reread { state_dir, now }.run(reg, conn));
         lines.extend(

@@ -170,7 +170,7 @@ impl Auto<'_> {
             let started_by_hand = row["category"] == read::PROGRESS;
             if needs.blocker(&rows, &steps, key).is_some() {
                 if !started_by_hand {
-                    lines.extend(Ticket::of(conn, key).wait((conn, reg), now));
+                    lines.extend(Ticket::of(conn, key).wait(conn, reg, now));
                 }
             } else if room > 0 && (!started_by_hand || self.idle(conn, key)) {
                 match Ticket::of(conn, key).start_by(

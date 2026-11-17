@@ -129,9 +129,7 @@ impl Flow<'_> {
                     log::action(&line);
                     lines.push(line);
                     match to.as_str() {
-                        "finishing" => {
-                            lines.extend(crate::ticket::tell_to_finish(conn, state_dir, key))
-                        }
+                        "finishing" => lines.extend(Ticket::tell_to_finish(conn, state_dir, key)),
                         "plan" => {
                             lines.push(ticket.begin_plan(state_dir, conn, row).unwrap_or_else(
                                 |why| format!("{key}: its plan did not start: {why}"),

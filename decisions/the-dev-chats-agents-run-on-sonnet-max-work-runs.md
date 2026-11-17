@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# The dev chat's agents run on Sonnet; max work runs on Fable at high (2026-11-10).
+# The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh (2026-11-10).
 
 Edits, queue edits, digs,
 mockups and hand builds run on Sonnet at high, small edits at medium. A design debate or a hard bug runs on Opus at

@@ -74,6 +74,7 @@ fn an_agent_at_max_runs_only_on_fable() {
     let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
     let said = Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "max"}))).unwrap();
     assert!(said.contains("Fable at high") && said.contains("Research that would need max") && said.contains("Opus at xhigh"), "{said}");
+    assert!(said.contains("DECISIONS \"The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh\""), "{said}");
     assert!(Guard::refusal(&agent(json!({"subagent_type": "mockup", "effort": "max"}))).is_some());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "fable", "effort": "max"}))).is_none());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "high"}))).is_none());

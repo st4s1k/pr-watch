@@ -1,8 +1,7 @@
 {#- An opened My PRs card's Not ready fold as `minefold` works it out: one row per thing that is not green, the green
     line, the heads-up lines and the fold of optional checks. Each row is written as readyFold.html (dashboard/ui/readyfold/)
     writes it for the tour's sample: keep both alike. A finding row, a comment row and the call row open to what
-    `mineopens` works out (`row.opens`, mine_body.html); the other rows open to nothing here (`data-mobody-kind`,
-    `data-mobody-id`): the page fills them (readyfold.fill). A part of the fold carries `data-mine-part`, the name prw
+    `mineopens` works out (`row.opens`, mine_body.html); no row is filled by the page. A part of the fold carries `data-mine-part`, the name prw
     keeps its state by. The Ask › button is askRow.html's. "You" gets its move for a tooltip from the page
     (`data-fold-you`). -#}
 {%- import "mine_body.html" as body -%}
@@ -35,7 +34,7 @@
 {%- macro row(row, key, local) -%}
 <div class="moitem" data-moitem="{{ key }} {{ row.id }}" data-mine-part="{{ row.part }}"><div class="morow">
 {%- if row.kind == "finding" %}<span class="momk {{ row.mark }}" tabindex="0" role="img" aria-label="{{ row.tip }}" title="{{ row.tip }}" data-tip="{{ row.tip }}"></span>
-{%- else %}<span class="momk {{ row.mark }}" aria-hidden="true">{% if row.glyph == "spin" %}<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>{% endif %}</span>
+{%- else %}<span class="momk {{ row.mark }}" aria-hidden="true">{% if row.glyph == "spin" %}{{ body.spin() }}{% endif %}</span>
 {%- endif -%}
 <span class="motext">{% if row.who %}<span class="mowho">{{ row.who }}:</span> <span class="motitle">{{ row.words }}</span>{% else %}<span class="motitle">{{ row.title }}</span>{% endif %}
 {%- if row.link %} <a class="molink" href="{{ row.link.url }}" target="_blank" rel="noopener">{{ row.link.text }}</a>{% endif -%}

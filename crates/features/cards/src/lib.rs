@@ -2,7 +2,8 @@
 //! `status` is /api/status, `summary` is /api/summary, `map` is the Stages map and `Part` draws its pictures, `public` is
 //! `prw cards --json`. `minestate` is a My PRs card's state, `minesteps` its steps and `minefold` its Not ready fold
 //! (with `mineitems` and `mineowners` under it), which the page only reads; `mineopens` is what a finding and a
-//! comment row open to (with `minereplies` and `mineownerline`); `MineBand` is the My PRs band with each card's row,
+//! comment row open to (with `minereplies` and `mineownerline`), and so does every other row (`minecheck`, `minehanded`,
+//! `minebehind` and `minewait`); `MineBand` is the My PRs band with each card's row,
 //! which the htmx page writes out.
 mod card;
 mod github;
@@ -12,8 +13,11 @@ mod merge_notes;
 mod merged;
 mod mergeline;
 pub mod mineband;
+mod minebehind;
+mod minecheck;
 mod mineentry;
 pub mod minefold;
+mod minehanded;
 mod mineitems;
 pub mod mineopens;
 mod mineownerline;
@@ -23,6 +27,7 @@ mod minereplies;
 mod minerow;
 pub mod minestate;
 pub mod minesteps;
+mod minewait;
 mod picture;
 mod push_notes;
 mod ready;

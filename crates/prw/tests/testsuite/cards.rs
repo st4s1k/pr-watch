@@ -1974,13 +1974,7 @@ mod cards_mine_fold {
         ] {
             assert!(!fold.contains(gone), "readyfold.js still holds {gone}");
         }
-        // a row prw drew that the page's older status does not hold yet stays empty: its body would throw
-        let fill = fold.split("function fill").nth(1).unwrap();
-        let fill = fill.split("function you").next().unwrap();
-        assert!(
-            fill.contains("kind in ITEMS"),
-            "a body is written only for an item the page holds"
-        );
+        assert!(!fold.contains("function fill"), "prw draws each row's body");
         assert!(!dashboard.join("ui/mineowners/mineowners.js").exists());
         assert!(!read("minemove/minemove.js").contains("mineOwners"));
         assert!(
@@ -1995,8 +1989,8 @@ mod cards_mine_fold {
             "prw draws an opened card's fold"
         );
         assert!(
-            on_row.contains("readyFold.fill"),
-            "the page fills what a row opens to"
+            !on_row.contains("readyFold.fill"),
+            "the page fills no row's body"
         );
     }
 }
@@ -2018,9 +2012,14 @@ mod cards_mine_opens {
 
     /// The fold of one entry at `NOW` in a zone with no offset, each row with what it opens to; `kept` is what is kept.
     fn open_fold(pr: &Value, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
+        open_answered(pr, &json!({}), kept)
+    }
+
+    /// The same, with the status's own answer (the running rebases, the watcher, the working hours).
+    fn open_answered(pr: &Value, answer: &Value, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         let now = clock::parse(NOW).unwrap();
-        opened(MineFold::json(pr, now), pr, now, kept)
+        opened(MineFold::json(pr, now), pr, answer, now, kept)
     }
 
     /// #12 of orders with `findings`, the ready check's `items` and `more` over it.
@@ -2060,6 +2059,11 @@ mod cards_mine_opens {
 
     fn nothing(_: &str) -> Option<Value> {
         None
+    }
+
+    /// What the row `id` of the entry's fold opens to, nothing kept.
+    fn opens_of(pr: &Value, id: &str) -> Value {
+        row(&open_fold(pr, &nothing), id)["opens"].clone()
     }
 
     fn findings_point() -> Value {
@@ -2410,6 +2414,575 @@ mod cards_mine_opens {
             json!([]),
             "a window it did not start cannot be opened here"
         );
+    }
+
+    /// A card with one failing check `test`, its point and `more` over it.
+    fn failing_card(check: Value, more: Value) -> Value {
+        let items = json!([point(6, "failing", "1 failing check · you", "you")]);
+        let mut shown = json!({"ci": {"state": "red", "failing": [check]}});
+        for (key, value) in more.as_object().unwrap() {
+            shown[key] = value.clone();
+        }
+        card(json!([]), items, shown)
+    }
+
+    fn red_test(more: Value) -> Value {
+        let mut check = json!({"name": "test", "required": true, "url": "https://github.example/job/1",
+            "at": "2026-11-02T09:42:00Z", "run": "1"});
+        for (key, value) in more.as_object().unwrap() {
+            check[key] = value.clone();
+        }
+        check
+    }
+
+    #[test]
+    fn a_failing_check_opens_to_its_line_rerun_owner_word_and_reading() {
+        let reading = json!({"verdict": "infra: the database container crashed", "details": "- What failed: the tests never ran",
+            "at": "2026-11-02T09:50:00Z"});
+        let more = json!({"head": "abc1234", "review": {"head": "old0000", "findings": []},
+            "thread": {"threads": {"check:test": [said("API-12", 55, "noted, no change")]}, "waiting": {},
+                "owners": {"check:test": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}}}});
+        let shown = failing_card(red_test(json!({"found": reading})), more);
+        let fold = open_fold(&shown, &nothing);
+        let opens = &row(&fold, "check:test")["opens"];
+        assert_eq!(opens["kind"], "check");
+        assert_eq!(opens["name"], "test");
+        assert_eq!(opens["url"], "https://github.example/job/1");
+        assert_eq!(opens["required"], true);
+        assert_eq!(opens["at"], "09:42");
+        assert_eq!(
+            opens["rerun"]["state"], "button",
+            "Re-run is there to press"
+        );
+        assert_eq!(opens["owner"]["pieces"][0]["text"], "API-12-orders");
+        assert_eq!(opens["thread"]["newest"][0]["who"], "API-12");
+        assert_eq!(
+            opens["thread"]["newest"][0]["key"],
+            "orders#12 check:test 0"
+        );
+        let found = &opens["found"];
+        assert_eq!(found["verdict"], "infra: the database container crashed");
+        assert_eq!(found["at"], "09:50");
+        assert_eq!(
+            found["part"], "found abc1234 test",
+            "kept by the PR's head, a check runs on it, not by the review's older one"
+        );
+        assert_eq!(found["open"], false, "closed until you open it");
+
+        let kept = |key: &str| (key == "orders#12 found abc1234 test").then_some(json!(true));
+        let fold = open_fold(&shown, &kept);
+        assert_eq!(row(&fold, "check:test")["opens"]["found"]["open"], true);
+
+        let optional = failing_card(red_test(json!({"required": false, "run": null})), json!({}));
+        let soft = &open_fold(&optional, &nothing)["soft"]["rows"][0]["opens"];
+        assert_eq!(soft["required"], false);
+        assert_eq!(soft["rerun"]["state"], "", "no run to run again, no button");
+        assert!(soft["found"].is_null());
+    }
+
+    #[test]
+    fn a_rerun_says_who_ran_it_and_how_it_ended() {
+        let at = "2026-11-02T09:50:00Z";
+        let run = |rerun: Value, check: Value| -> Value {
+            let mut check = red_test(check);
+            check["rerun"] = rerun;
+            let fold = open_fold(&failing_card(check, json!({})), &nothing);
+            row(&fold, "check:test")["opens"].clone()
+        };
+        let yours = run(json!({"at": at, "ok": true, "by": "you"}), json!({}));
+        assert_eq!(yours["rerun"]["state"], "running", "your re-run runs");
+        assert_eq!(yours["rerun"]["started"], "09:50");
+        assert!(yours["ran"].is_null(), "yours is on the check's line only");
+
+        let app = run(json!({"at": at, "ok": true, "by": "app"}), json!({}));
+        assert_eq!(
+            app["ran"]["text"],
+            "PR Watch ran it again at 09:50 · running"
+        );
+        assert_eq!(app["ran"]["tone"], "");
+        assert_eq!(
+            app["rerun"]["state"], "",
+            "it runs: no Re-run to press, and it is not yours to say"
+        );
+
+        let again = run(
+            json!({"at": "2026-11-02T09:30:00Z", "ok": true, "by": "app"}),
+            json!({"at": "2026-11-02T09:42:00Z"}),
+        );
+        assert_eq!(
+            again["ran"]["text"],
+            "PR Watch ran it again at 09:30 · failed again"
+        );
+        assert_eq!(again["ran"]["tone"], "red");
+        assert_eq!(
+            again["rerun"]["state"], "button",
+            "it reported, so Re-run is back"
+        );
+
+        let refused = run(
+            json!({"at": at, "ok": false, "why": "", "by": "app"}),
+            json!({}),
+        );
+        assert_eq!(
+            refused["ran"]["text"],
+            "PR Watch could not run it again: GitHub refused"
+        );
+        assert_eq!(refused["ran"]["tone"], "amber");
+        let said_why = run(
+            json!({"at": at, "ok": false, "why": "too old", "by": "app"}),
+            json!({}),
+        );
+        assert_eq!(
+            said_why["ran"]["text"],
+            "PR Watch could not run it again: too old"
+        );
+    }
+
+    #[test]
+    fn the_check_session_that_looked_and_told_you_is_named() {
+        let session = json!({"name": "ORD-5-orders-167-check", "at": "2026-11-02T09:10:00Z"});
+        let fold = open_fold(
+            &failing_card(red_test(json!({"session": session})), json!({})),
+            &nothing,
+        );
+        let told = &row(&fold, "check:test")["opens"]["told"];
+        assert_eq!(told["name"], "ORD-5-orders-167-check");
+        assert_eq!(told["at"], "09:10");
+        let fold = open_fold(&failing_card(red_test(json!({})), json!({})), &nothing);
+        assert!(row(&fold, "check:test")["opens"]["told"].is_null());
+    }
+
+    /// An entry with a Solve change handed to its session.
+    fn handed_card(change: Value) -> Value {
+        let items = json!([point(9, "change", "1 change handed · you", "you")]);
+        card(json!([]), items, json!({"handed": [change]}))
+    }
+
+    const SOLVE: &str = "Rebase on main and solve the conflicts. It conflicts in src/a/one.rs, src/b/two.rs. Keep both tests. Run exactly: git rebase 0123456789abcdef0123456789abcdef01234567";
+
+    #[test]
+    fn a_handed_change_opens_to_its_words_files_and_command() {
+        let change = json!({"id": "h1", "what": SOLVE, "by": "API-10-orders", "at": "2026-11-02T09:20:00Z", "why": "https://chat.example/p1"});
+        let fold = open_fold(&handed_card(change), &|key| {
+            (key == "orders#12 hand h1").then_some(json!(true))
+        });
+        let opens = &row(&fold, "h1")["opens"];
+        assert_eq!(opens["kind"], "change");
+        assert_eq!(
+            opens["said"],
+            "Rebase on main and solve the conflicts. Keep both tests."
+        );
+        assert_eq!(
+            opens["files"],
+            json!([{"name": "one.rs", "path": "src/a/one.rs"}, {"name": "two.rs", "path": "src/b/two.rs"}])
+        );
+        assert_eq!(opens["part"], "hand h1");
+        assert_eq!(opens["open"], true, "the files fold is as you left it");
+        assert_eq!(opens["command"]["text"], "git rebase 0123456");
+        assert_eq!(
+            opens["command"]["title"], "git rebase 0123456789abcdef0123456789abcdef01234567",
+            "the full sha is the hover"
+        );
+        assert_eq!(opens["by"], "API-10-orders");
+        assert_eq!(opens["at"], "09:20");
+        assert_eq!(
+            opens["why"],
+            json!({"text": "https://chat.example/p1", "link": true})
+        );
+    }
+
+    #[test]
+    fn any_other_change_is_said_as_it_is() {
+        let change = json!({"id": "h2", "what": "Name the key after the order", "by": "API-10-orders",
+            "at": "2026-11-02T09:20:00Z", "why": "the lock waits"});
+        let fold = open_fold(&handed_card(change), &nothing);
+        let opens = &row(&fold, "h2")["opens"];
+        assert_eq!(opens["said"], "Name the key after the order");
+        assert_eq!(opens["files"], json!([]));
+        assert!(opens["command"].is_null());
+        assert_eq!(
+            opens["why"],
+            json!({"text": "the lock waits", "link": false})
+        );
+        assert_eq!(opens["open"], false);
+        let bare = json!({"id": "h3", "what": "Drop it", "by": "API-10-orders", "at": "2026-11-02T09:20:00Z"});
+        let fold = open_fold(&handed_card(bare), &nothing);
+        assert!(row(&fold, "h3")["opens"]["why"].is_null());
+    }
+
+    /// An entry behind main with the ready check's point `kind` for it.
+    fn behind_card(kind: &str, behind: Value, more: Value) -> Value {
+        let items = json!([point(8, kind, "behind · you", "you")]);
+        let mut shown = json!({"behindMain": behind, "state": "behind_main"});
+        for (key, value) in more.as_object().unwrap() {
+            shown[key] = value.clone();
+        }
+        card(json!([]), items, shown)
+    }
+
+    fn behind_of(shown: &Value, answer: &Value, id: &str) -> Value {
+        row(&open_answered(shown, answer, &nothing), id)["opens"].clone()
+    }
+
+    #[test]
+    fn the_conflict_and_behind_rows_open_to_the_branch_line() {
+        let conflict = json!({"main": "302518f", "conflicts": true});
+        let tried =
+            json!({"why": "conflicts", "main": "302518f9", "files": ["src/a.rs", "src/b.rs"]});
+        let shown = behind_card(
+            "conflict",
+            conflict.clone(),
+            json!({"rebase": tried, "conflict": {"files": ["old.rs"]},
+            "staleMain": {"state": "red", "text": "Stale main"}, "url": "https://github.example/12"}),
+        );
+        let opens = behind_of(&shown, &json!({}), "conflict");
+        assert_eq!(opens["kind"], "conflict");
+        assert_eq!(opens["what"], "Conflicts with main");
+        assert_eq!(
+            opens["tail"], " in src/a.rs, src/b.rs.",
+            "the rebase's try at this main"
+        );
+        assert_eq!(
+            opens["stale"],
+            json!({"url": "https://github.example/12", "title": "Stale main"})
+        );
+        assert_eq!(opens["solve"]["state"], "button");
+        assert_eq!(opens["key"], "orders#12");
+
+        let other = json!({"why": "conflicts", "main": "9999999", "files": ["x.rs"]});
+        let shown = behind_card(
+            "conflict",
+            conflict.clone(),
+            json!({"rebase": other, "conflict": {"files": ["old.rs"],
+            "suggestions": "Take main's.", "suggestedAt": "2026-11-02T09:40:00Z"}}),
+        );
+        let opens = behind_of(&shown, &json!({}), "conflict");
+        assert_eq!(
+            opens["tail"], " in old.rs.",
+            "an older main's files are not this main's"
+        );
+        assert_eq!(
+            opens["suggested"],
+            json!({"at": "09:40", "text": "Take main's."})
+        );
+        assert!(opens["stale"].is_null());
+
+        let solving = behind_card(
+            "conflict",
+            conflict,
+            json!({"solve": {"who": "API-3-orders", "at": "2026-11-02T09:00:00Z"}}),
+        );
+        let opens = behind_of(&solving, &json!({}), "conflict");
+        assert_eq!(
+            opens["solve"],
+            json!({"state": "on", "who": "API-3-orders", "at": "09:00"})
+        );
+        assert_eq!(opens["tail"], ".", "no files known");
+        assert!(
+            opens["commits"].is_null(),
+            "the conflict row says nothing of commits"
+        );
+    }
+
+    #[test]
+    fn a_behind_row_says_what_the_branch_lacks_and_how_many_commits_it_has() {
+        let behind = json!({"main": "302518f", "behind": 3});
+        let shown = behind_card("behind", behind, json!({"commits": 2}));
+        let opens = behind_of(&shown, &json!({}), "behind-behind · you");
+        assert_eq!(opens["what"], "Behind main");
+        assert_eq!(
+            opens["tail"],
+            " (302518f): 3 commits of main are not in this branch."
+        );
+        assert_eq!(opens["commits"], "2 commits: fold them into one");
+        assert_eq!(opens["quiet"], false);
+        assert!(opens["solve"].is_null());
+
+        let one = json!({"main": "302518f", "behind": 1, "branch": "feature/x", "pr": 72});
+        let opens = behind_of(
+            &behind_card("behind", one, json!({"commits": 1})),
+            &json!({}),
+            "behind-behind · you",
+        );
+        assert_eq!(
+            opens["what"], "Base moved",
+            "the PR it builds on moved: grey"
+        );
+        assert_eq!(opens["quiet"], true);
+        assert_eq!(
+            opens["tail"],
+            " (302518f): 1 commit of feature/x (#72) is not in this branch."
+        );
+        assert!(opens["commits"].is_null(), "one commit says nothing");
+
+        let none = json!({"main": "302518f"});
+        let opens = behind_of(
+            &behind_card("behind", none, json!({})),
+            &json!({}),
+            "behind-behind · you",
+        );
+        assert_eq!(
+            opens["tail"],
+            " (302518f): main has commits that are not in this branch."
+        );
+    }
+
+    #[test]
+    fn rebase_now_says_what_it_does_and_when_it_cannot() {
+        let behind = json!({"main": "302518f", "behind": 3});
+        let id = "behind-behind · you";
+        let shown = behind_card("behind", behind.clone(), json!({}));
+        let now = &behind_of(&shown, &json!({}), id)["now"];
+        assert_eq!(now["state"], "button");
+        assert_eq!(now["disabled"], false);
+        assert_eq!(
+            now["title"],
+            "Rebase the branch on main and push it, now (asks first): CI reruns, approvals may drop"
+        );
+        let running = json!({"autoRebase": {"running": ["orders#12"]}});
+        assert_eq!(behind_of(&shown, &running, id)["now"]["state"], "running");
+
+        let reviewing = behind_card(
+            "behind",
+            behind.clone(),
+            json!({"background": {"phase": "reviewing"}}),
+        );
+        let now = &behind_of(&reviewing, &json!({}), id)["now"];
+        assert_eq!(now["disabled"], true);
+        assert_eq!(
+            now["title"],
+            "Its private review runs now: rebase it once that is done"
+        );
+
+        let fork = behind_card("behind", behind, json!({"fork": true}));
+        assert!(
+            behind_of(&fork, &json!({}), id)["now"].is_null(),
+            "a fork's is not rebased here"
+        );
+
+        let built = behind_card(
+            "behind",
+            json!({"main": "", "pr": 72, "behind": 1}),
+            json!({"follows": 72}),
+        );
+        let now = &behind_of(&built, &json!({}), id)["now"];
+        assert_eq!(
+            now["title"],
+            "Move its own commits onto #72's rebased head and push it, now (asks first): CI reruns, approvals may drop"
+        );
+    }
+
+    #[test]
+    fn a_skipped_rebase_says_why_with_its_details_kept_and_auto_rebase_says_when_it_comes() {
+        let behind = json!({"main": "302518f", "behind": 3});
+        let id = "behind-behind · you";
+        let skipped = json!({"state": "skipped", "text": "not rebased: the check failed", "at": "2026-11-02T09:30:00Z", "detail": "last lines"});
+        let shown = behind_card(
+            "behind",
+            behind.clone(),
+            json!({"rebase": skipped, "head": "abcdef0123"}),
+        );
+        let kept = |key: &str| (key == "orders#12 rebase abcdef0123").then_some(json!(true));
+        let fold = open_answered(&shown, &json!({}), &kept);
+        let note = &row(&fold, id)["opens"]["note"];
+        assert_eq!(note["kind"], "skipped");
+        assert_eq!(note["text"], "the check failed");
+        assert_eq!(note["at"], "09:30");
+        assert_eq!(note["detail"], "last lines");
+        assert_eq!(note["part"], "rebase abcdef0123");
+        assert_eq!(note["open"], true);
+
+        let plain = behind_card("behind", behind, json!({}));
+        let auto = |answer: Value| behind_of(&plain, &answer, id)["note"].clone();
+        assert!(auto(json!({})).is_null(), "Auto-rebase off says nothing");
+        let on = json!({"autoRebase": {"on": true}});
+        assert_eq!(
+            auto(on.clone())["text"],
+            "Auto-rebase is on: rebased at the next check."
+        );
+        let answer = |more: Value| {
+            let mut answer = on.clone();
+            for (key, value) in more.as_object().unwrap() {
+                answer[key] = value.clone();
+            }
+            answer
+        };
+        let off = auto(answer(json!({"watcher": {"off": true}})));
+        assert_eq!(off["text"], "Auto-rebase is on: rebased once you power on.");
+        let hours = json!({"autoReview": {"hours": {"active": false, "from": "09:00"}}});
+        assert_eq!(
+            auto(answer(hours))["text"],
+            "Auto-rebase is on: rebased when the working hours start (09:00)."
+        );
+        let manual = auto(answer(json!({"watcher": {"interval": 0}})));
+        assert_eq!(
+            manual["text"],
+            "Auto-rebase is on: rebased at the next Check now."
+        );
+        let running = answer(json!({"autoRebase": {"on": true, "running": ["orders#12"]}}));
+        assert!(auto(running).is_null(), "it runs already");
+    }
+
+    /// An entry that waits, with the point `kind` for it.
+    fn wait_card(kind: &str, wait: Value) -> Value {
+        let items = json!([point(4, kind, "waits · Lena", "Lena")]);
+        card(json!([]), items, json!({"wait": wait}))
+    }
+
+    #[test]
+    fn a_wait_row_opens_to_the_mark_with_clear_and_a_closed_after() {
+        let mark = json!({"who": "Lena", "what": "which markets count as void?", "link": "https://chat.example/p1",
+            "linkName": "Slack", "pr": "orders#12", "ticket": "ORD-5", "by": "Stan", "at": "2026-11-02T09:00:00Z"});
+        let shown = wait_card("wait", json!({"ticket": "ORD-5", "mark": mark}));
+        let opens = opens_of(&shown, "wait-waits · Lena");
+        assert_eq!(opens["kind"], "wait");
+        assert_eq!(opens["key"], "orders#12");
+        assert!(opens["after"].is_null());
+        let line = &opens["mark"];
+        assert_eq!(line["yours"], false);
+        assert_eq!(line["who"], "Lena");
+        assert_eq!(line["what"], "which markets count as void?");
+        assert_eq!(
+            line["link"],
+            json!({"url": "https://chat.example/p1", "name": "Slack"})
+        );
+        assert_eq!(
+            line["by"],
+            "orders #12 and the PRs on it · set by Stan, 09:00"
+        );
+
+        let whole = json!({"yours": true, "ticket": "ORD-5", "link": "https://chat.example/p2"});
+        let shown = wait_card("go", json!({"mark": whole}));
+        let line = &opens_of(&shown, "go-waits · Lena")["mark"];
+        assert_eq!(line["yours"], true);
+        assert_eq!(
+            line["link"],
+            json!({"url": "https://chat.example/p2", "name": "link"})
+        );
+        assert_eq!(
+            line["by"], "ORD-5",
+            "a mark kept without who set it says less, never an empty gap"
+        );
+
+        let after = json!({"after": {"pr": "orders#11", "closed": true}});
+        let shown = wait_card("afterClosed", after);
+        let opens = &opens_of(&shown, "afterClosed-waits · Lena");
+        assert_eq!(opens["after"], json!({"pr": "orders#11"}));
+        assert!(opens["mark"].is_null());
+        let open_after = json!({"after": {"pr": "orders#11", "closed": false}});
+        let opens = &opens_of(&wait_card("after", open_after), "after-waits · Lena");
+        assert!(
+            opens.is_null(),
+            "a kind with no body of its own stays empty"
+        );
+    }
+
+    #[test]
+    fn a_merge_row_opens_to_merges_line() {
+        let held = json!({"kind": "held", "text": "held: waits for Lena"});
+        let items = json!([point(8, "merge", "Merge · GitHub", "GitHub")]);
+        let shown = card(json!([]), items.clone(), json!({"merge": held}));
+        let opens = &opens_of(&shown, "merge-Merge · GitHub");
+        assert_eq!(
+            opens,
+            &json!({"kind": "merge", "line": {"kind": "held", "text": "held: waits for Lena"}})
+        );
+        let quiet = card(
+            json!([]),
+            items,
+            json!({"merge": {"kind": "held", "text": ""}}),
+        );
+        let opens = &opens_of(&quiet, "merge-Merge · GitHub");
+        assert_eq!(opens["line"], Value::Null, "no words, no line");
+    }
+
+    #[test]
+    fn the_page_no_longer_fills_a_rows_body() {
+        let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
+        let read = |file: &str| fs::read_to_string(dashboard.join("ui").join(file)).unwrap();
+        let gone = |file: &str, names: &[&str]| {
+            let source = read(file);
+            for name in names {
+                assert!(!source.contains(name), "{file} still holds {name}");
+            }
+        };
+        gone(
+            "readyfold/readyfold.js",
+            &[
+                "const ITEMS",
+                "const BODIES",
+                "function fill(",
+                "SPINNER",
+                "{closed, html, fill,",
+            ],
+        );
+        let open = read("mineopen/mineopen.js");
+        let bodies = open.split("const BODIES = {").nth(1).unwrap();
+        let bodies = bodies.split("};").next().unwrap();
+        for name in ["check:", "conflict:"] {
+            assert!(
+                !bodies.contains(name),
+                "mineopen.js's BODIES still holds {name}"
+            );
+        }
+        assert!(
+            bodies.contains("comment:") && bodies.contains("change:"),
+            "the Settled fold keeps its comment and its change"
+        );
+        gone(
+            "ci/ci.js",
+            &[
+                "function one(",
+                "const lines",
+                "function word(",
+                "function found(",
+                "function rerun(",
+                "const opened",
+                "function bind(",
+                "part(\"ci\"",
+            ],
+        );
+        gone(
+            "owner/owner.js",
+            &["function rerun(", "const told", "const check ="],
+        );
+        gone(
+            "rebase/rebase.js",
+            &[
+                "function line(",
+                "function solve(",
+                "function note(",
+                "function suggested(",
+                "const moved",
+                "function lacking(",
+                "const autoLifts",
+            ],
+        );
+        gone(
+            "waitmark/waitmark.js",
+            &[
+                "const afterLine",
+                "const said = m",
+                "const part =",
+                "const holds",
+                "const setBy",
+            ],
+        );
+        for folder in ["mergeline", "onecommit"] {
+            assert!(
+                !dashboard.join("ui").join(folder).exists(),
+                "ui/{folder}/ is gone"
+            );
+        }
+        let card = read("minecard/minecard.js");
+        assert!(!card.contains("readyFold.fill"), "no page part fills a row");
+        let tour = read("tourchapters/tourchapters.js");
+        assert!(
+            !tour.contains("readyFold.fill"),
+            "the tour's sample fills nothing"
+        );
+        let page = fs::read_to_string(dashboard.join("index.html")).unwrap();
+        assert!(!page.contains("ciUi.bind"), "prw draws a check's fold");
     }
 
     #[test]
@@ -4076,7 +4649,7 @@ mod my_prs_band {
     fn fold_html(pr: Value, local: bool) -> String {
         let fold = prw_cards::minefold::MineFold::json(&pr, now());
         let fold = prw_cards::minefold::kept(&fold, "orders#12", &|_| None);
-        let fold = prw_cards::mineopens::opened(fold, &pr, now(), &|_| None);
+        let fold = prw_cards::mineopens::opened(fold, &pr, &json!({}), now(), &|_| None);
         let env = fold_env(&page_file);
         let card = json!({"key": "orders#12", "fold": fold});
         let template = env.get_template("mine_fold.html").unwrap();
@@ -4100,6 +4673,18 @@ mod my_prs_band {
         }
     }
 
+    /// The class each kind of body draws first.
+    const DRAWN: [(&str, &str); 8] = [
+        ("finding", r#"class="finding""#),
+        ("comment", r#"class="finding"#),
+        ("check", r#"class="cifail"#),
+        ("change", r#"class="meta">handed by"#),
+        ("conflict", r#"class="behind"#),
+        ("behind", r#"class="behind"#),
+        ("wait", r#"class="wmline""#),
+        ("merge", r#"class="mergeline ml-held""#),
+    ];
+
     #[test]
     fn the_ui_kits_body_states_draw() {
         let part: Value = serde_json::from_str(&page_file("ui-kit/mine_body.json")).unwrap();
@@ -4111,7 +4696,12 @@ mod my_prs_band {
             let html = template
                 .render(fixture)
                 .unwrap_or_else(|why| panic!("{state}: {why}"));
-            assert!(html.contains(r#"<div class="finding"#), "{state}: {html}");
+            let kind = fixture["opened"]["kind"].as_str().unwrap();
+            let (_, drawn) = DRAWN
+                .iter()
+                .find(|(of, _)| *of == kind)
+                .unwrap_or_else(|| panic!("{state}: no class known for a {kind} row"));
+            assert!(html.contains(drawn), "{state} draws no {drawn}: {html}");
         }
     }
 

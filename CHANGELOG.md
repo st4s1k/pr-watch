@@ -9,6 +9,16 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The My PRs card moves to htmx, part 6
+
+- **Changed** On a My PRs card, PR Watch now draws what a failing check, a handed change and the conflict line open to.
+  It also draws the behind line, a wait and Merge's line. The look does not change. The tour's sample check row has no
+  caret until part 9.
+- **Changed** A check's reading, a handed change's files and a rebase's details stay as you left them. They also stay
+  after a restart and on the phone.
+
 ## 2026-11
 
 - [v1.381.3](changelog/v1.381.3.md) · 2026-11-17 · A press on the page no longer reads as failed while it works; A prw word typed with a form it does not take is info in Errors; Fixed a build session that could not read its session-only skills

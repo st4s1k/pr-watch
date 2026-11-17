@@ -1,14 +1,16 @@
 //! One subtask row: a subtask in one repo, its steps 7–11 and Merged (ticket-workflow) from facts: the branch exists,
 //! WORK.md's boxes, a draft folder, the PRs and their CI and reviews; its state in a few words, and what is next.
-use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use crate::ci::{pr_status, severity, with_number, Ci, CiState};
-use crate::facts::{Check, Facts, GhPr, PrSay, Review, Run};
-use crate::linked::{followed, host_repo, pr_state, Deploy};
+use crate::ci::{pr_status, with_number, Ci};
+use crate::facts::{Check, Facts, GhPr, PrSay, Review};
+use crate::linked::Deploy;
 use crate::model::{Step, StepState, Tone};
 use crate::words::{Words, STEPS};
-use crate::work::{Bullet, TodoBlock, Work};
+use crate::work::{Blocker, Bullet, TodoBlock, Work};
+
+mod prs;
+use prs::{Branches, Prs};
 
 /// A subtask's row in one repo of several: `id` is its key, or key@repo for the rows after the first.
 pub struct Part {
@@ -286,13 +288,6 @@ fn without_key_tag(title: &str) -> &str {
     }
 }
 
-/// An open follow-up PR with its CI and word.
-struct Follow {
-    pr: GhPr,
-    ci: Option<Ci>,
-    status: (String, Tone, String),
-}
-
 const BRANCH: usize = 0;
 const CODE: usize = 1;
 const TESTS: usize = 2;
@@ -327,210 +322,214 @@ impl Subtask {
         folder: &Path,
         head: &str,
     ) -> Subtask {
-        let key = job.key.as_str();
-        let home = job.part.as_ref().is_none_or(|p| p.home);
-        let todo = match &job.todo {
+        let branches = Branches::read(facts, job.repo.as_deref(), &job.key);
+        let at = job.repo.as_deref().unwrap_or(Path::new(""));
+        let prs = Prs::read(facts, at, &branches.found, &branches.branch);
+        let pr_list = prs.list(facts);
+        let row = Row::new(facts, job, work, folder, head, &branches, &prs);
+        let steps = row.steps();
+        let (group, tone, state, brief) = row.words(&steps);
+        Subtask {
+            id: job.part.as_ref().map_or(&job.key, |p| &p.id).clone(),
+            part: job.part.as_ref().map_or(String::new(), |p| p.name.clone()),
+            key: job.key.clone(),
+            title: job.title.clone(),
+            place: job.place.clone(),
+            repo: job.repo.clone(),
+            current: job.current,
+            active: row.active,
+            group,
+            tone,
+            state,
+            brief,
+            done: steps.iter().filter(|s| s.state == StepState::Done).count(),
+            now: steps.iter().filter(|s| s.state == StepState::Now).count(),
+            steps,
+            pr: row.live.or(prs.own).map(|p| PrLink {
+                number: p.number,
+                url: p.url.clone(),
+                state: p.state.clone(),
+            }),
+            prs: pr_list,
+            branch: branches.branch.clone(),
+            has_branch: branches.has_branch,
+            base: row.todo.base.clone(),
+            drafted: row.drafted,
+            waits: if row.waiting {
+                row.waits.text.clone()
+            } else {
+                String::new()
+            },
+            next: row.next(),
+            blocker: row.blocker(),
+            version: row.waits.version.clone(),
+            acs: row.ac_list(),
+        }
+    }
+}
+
+impl Job {
+    /// Its own Todo block, else the key's in WORK.md.
+    fn todo(&self, work: Option<&Work>) -> TodoBlock {
+        match &self.todo {
             None => work
-                .and_then(|w| w.todo.get(key))
+                .and_then(|w| w.todo.get(&self.key))
                 .cloned()
                 .unwrap_or_default(),
             Some(own) => own.clone(),
-        };
+        }
+    }
+
+    /// The row of the repo that holds the key's own notes.
+    fn home(&self) -> bool {
+        self.part.as_ref().is_none_or(|p| p.home)
+    }
+
+    /// WORK.md's progress notes of the key: the home row's only.
+    fn progress<'a>(&self, work: Option<&'a Work>) -> &'a str {
+        if !self.home() {
+            return "";
+        }
+        work.and_then(|w| w.progress.get(&self.key))
+            .map_or("", String::as_str)
+    }
+}
+
+impl Pr {
+    fn of(p: &GhPr, rv: Review, ci: Option<Ci>, deploy: Option<Deploy>, follow: bool) -> Pr {
+        let (word, tone, todo_line) = pr_status(&p.state, ci.as_ref(), &rv);
+        Pr {
+            number: p.number,
+            url: p.url.clone(),
+            state: p.state.clone(),
+            title: Words::plain(without_key_tag(&p.title)),
+            follow,
+            ci: ci.as_ref().map_or(String::new(), |c| c.text.clone()),
+            ci_state: ci.as_ref().map_or("", |c| c.state.word()).into(),
+            ci_failed: ci.as_ref().map_or_else(Vec::new, |c| c.failed.clone()),
+            ci_optional: ci.as_ref().map_or(0, |c| c.optional),
+            branch: p.head.clone(),
+            base: p.base.clone(),
+            status: word,
+            tone,
+            todo: if todo_line.is_empty() {
+                String::new()
+            } else {
+                with_number(&todo_line, p.number)
+            },
+            approvals: rv.approvals,
+            changes: rv.changes,
+            comments: rv.comments,
+            threads: rv.threads,
+            said: rv.said,
+            head: rv.head,
+            checks: rv.checks,
+            deploy,
+        }
+    }
+}
+
+/// What a row's steps and words are read from.
+struct Row<'a> {
+    job: &'a Job,
+    work: Option<&'a Work>,
+    todo: TodoBlock,
+    items: Vec<Bullet>,
+    acs: Vec<Bullet>,
+    notes: String,
+    branches: &'a Branches,
+    prs: &'a Prs<'a>,
+    live: Option<&'a GhPr>,
+    closed: bool,
+    active: bool,
+    drafted: bool,
+    waiting: bool,
+    waits: Waits,
+    blocker_of: Option<&'a Blocker>,
+}
+
+impl<'a> Row<'a> {
+    fn new(
+        facts: &dyn Facts,
+        job: &'a Job,
+        work: Option<&'a Work>,
+        folder: &Path,
+        head: &str,
+        branches: &'a Branches,
+        prs: &'a Prs<'a>,
+    ) -> Row<'a> {
+        let key = job.key.as_str();
+        let home = job.home();
+        let todo = job.todo(work);
         let is_ac = |i: &Bullet| {
             i.text
                 .strip_prefix("AC ")
                 .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
         };
         let (acs, items): (Vec<Bullet>, Vec<Bullet>) = todo.items.iter().cloned().partition(is_ac);
-        let progress = if home {
-            work.and_then(|w| w.progress.get(key))
-                .map_or("", String::as_str)
-        } else {
-            ""
-        };
-        let notes = format!("{progress}\n{}", todo.text);
-        let repo = job.repo.as_deref();
-        let at = repo.unwrap_or(Path::new(""));
-        let names = repo.map_or_else(Vec::new, |r| facts.branches(r));
-        // The subtask's branches here: feature/KEY and feature/KEY-<suffix>, or another stem carrying the key. Every PR
-        // of each stem, open or merged; a closed one that never merged is left out.
-        let ours: Vec<String> = names
-            .iter()
-            .filter(|n| !Words::key_of(n, &[key.to_string()]).is_empty())
-            .cloned()
-            .collect();
-        let own_stem = format!("feature/{key}");
-        let side_stems: BTreeSet<String> = ours
-            .iter()
-            .map(|n| Words::branch_stem(n, key))
-            .filter(|s| *s != own_stem)
-            .collect();
-        let stems: Vec<String> = std::iter::once(own_stem.clone())
-            .chain(side_stems)
-            .collect();
-        let mut by_number: BTreeMap<u64, GhPr> = BTreeMap::new();
-        if repo.is_some() {
-            for stem in &stems {
-                for p in facts.prs_for(at, stem) {
-                    by_number.insert(p.number, p);
-                }
-            }
-        }
-        let found: Vec<GhPr> = by_number
-            .into_values()
-            .filter(|p| p.state == "OPEN" || p.state == "MERGED")
-            .collect();
-        // Its own branch: a stem that exists or had a PR (feature/KEY first), else the first PR's, else the oldest branch
-        let heads: BTreeSet<&str> = ours
-            .iter()
-            .map(String::as_str)
-            .chain(found.iter().map(|p| p.head.as_str()))
-            .collect();
-        let branch = stems
-            .iter()
-            .find(|b| heads.contains(b.as_str()))
-            .cloned()
-            .or_else(|| found.first().map(|p| p.head.clone()))
-            .or_else(|| ours.last().cloned())
-            .unwrap_or(own_stem);
-        let has_branch = names.contains(&branch);
-        let pr: Option<&GhPr> = found
-            .iter()
-            .filter(|p| p.head == branch)
-            .max_by_key(|p| (p.state == "OPEN", p.number));
-        let merged = pr.is_some_and(|p| p.state == "MERGED");
-        let main_open = pr.is_some_and(|p| p.state == "OPEN");
-        let others: Vec<&GhPr> = found
-            .iter()
-            .filter(|p| pr.is_none_or(|main| main.number != p.number))
-            .collect();
-        let info: BTreeMap<u64, Review> = found
-            .iter()
-            .filter(|p| p.state == "OPEN")
-            .map(|p| (p.number, facts.pr_info(at, p)))
-            .collect();
-        let follows: Vec<Follow> = others
-            .iter()
-            .filter(|p| p.state == "OPEN")
-            .map(|p| {
-                let review = &info[&p.number];
-                let ci = Ci::summary(&review.checks, &facts.runs(at, &p.head), Some(*p));
-                let status = pr_status("OPEN", ci.as_ref(), review);
-                Follow {
-                    pr: (*p).clone(),
-                    ci,
-                    status,
-                }
-            })
-            .collect();
-        let worst = follows
-            .iter()
-            .fold(None::<&Follow>, |worst, f| match worst {
-                Some(w) if severity(&f.status.0) >= severity(&w.status.0) => Some(w),
-                _ => Some(f),
-            });
-        let follow = follows.iter().find(|f| f.pr.head == head).or(worst);
-        let nums = follows
-            .iter()
-            .map(|f| format!("#{}", f.pr.number))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let notes = format!("{}\n{}", job.progress(work), todo.text);
         // Closed in Jira with no PR of its own open: finished, every step done, whatever made it so (a bug fixed under
         // other tickets' PRs: ABC-4655, the board said 0/6)
-        let closed = job.closed && !merged && !main_open && follows.is_empty();
-        // The steps and the row's CI are the subtask's own PR's; a follow-up's CI shows only on its own PR line
-        let main_ci = pr
-            .filter(|_| main_open)
-            .and_then(|p| Ci::summary(&info[&p.number].checks, &facts.runs(at, &branch), Some(p)));
-        let main_status = pr
-            .filter(|_| main_open)
-            .map(|p| pr_status("OPEN", main_ci.as_ref(), &info[&p.number]));
-        let live: Option<&GhPr> = if main_open { pr } else { follow.map(|f| &f.pr) };
-        let mut cis: BTreeMap<u64, Option<Ci>> = follows
-            .iter()
-            .map(|f| (f.pr.number, f.ci.clone()))
-            .collect();
-        if let Some(p) = pr.filter(|_| main_open) {
-            cis.insert(p.number, main_ci.clone());
-        }
-        // A merged PR's deploy run (checknews tells it): its repo's push runs on its base, asked once for each, while it
-        // is followed
-        let now = facts.now_ms();
-        let mut pushes: BTreeMap<String, Option<Vec<Run>>> = BTreeMap::new();
-        for p in found
-            .iter()
-            .filter(|p| followed(&p.state, &p.merged_at, now) && !host_repo(&p.url).is_empty())
-        {
-            let place = format!("{} {}", host_repo(&p.url), p.base);
-            pushes
-                .entry(place)
-                .or_insert_with(|| facts.push_runs(&host_repo(&p.url), &p.base));
-        }
-        let entry = |p: &GhPr| -> Pr {
-            let rv = info.get(&p.number).cloned().unwrap_or_default();
-            let ci = cis.get(&p.number).cloned().flatten();
-            let runs = if followed(&p.state, &p.merged_at, now) {
-                pushes
-                    .get(&format!("{} {}", host_repo(&p.url), p.base))
-                    .and_then(Option::as_ref)
-            } else {
-                None
-            };
-            let deploy = runs
-                .map(|runs| pr_state(&p.state, &p.merged_at, runs))
-                .filter(|d| d.state != "merged");
-            let (word, tone, todo_line) = pr_status(&p.state, ci.as_ref(), &rv);
-            Pr {
-                number: p.number,
-                url: p.url.clone(),
-                state: p.state.clone(),
-                title: Words::plain(without_key_tag(&p.title)),
-                follow: pr.is_none_or(|main| main.number != p.number),
-                ci: ci.as_ref().map_or(String::new(), |c| c.text.clone()),
-                ci_state: ci.as_ref().map_or("", |c| c.state.word()).into(),
-                ci_failed: ci.as_ref().map_or_else(Vec::new, |c| c.failed.clone()),
-                ci_optional: ci.as_ref().map_or(0, |c| c.optional),
-                branch: p.head.clone(),
-                base: p.base.clone(),
-                status: word,
-                tone,
-                todo: if todo_line.is_empty() {
-                    String::new()
-                } else {
-                    with_number(&todo_line, p.number)
-                },
-                approvals: rv.approvals,
-                changes: rv.changes,
-                comments: rv.comments,
-                threads: rv.threads,
-                said: rv.said,
-                head: rv.head,
-                checks: rv.checks,
-                deploy,
-            }
-        };
-        let pr_list: Vec<Pr> = pr
-            .into_iter()
-            .chain(others.iter().copied())
-            .map(entry)
-            .collect();
-        let active = job.active && !closed && (!merged || follow.is_some());
+        let closed = job.closed && !prs.merged() && !prs.main_open() && prs.follows.is_empty();
+        let active = job.active && !closed && (!prs.merged() || !prs.follows.is_empty());
         let drafted = (home && facts.list(&folder.join(format!("draft-{key}"))).is_some())
             || drafted_in(&todo.text);
-        let base = pr.map_or(todo.base.as_str(), |p| p.base.as_str());
-        let base = if base.is_empty() {
-            todo.base.as_str()
-        } else {
-            base
-        };
         let waits = waits_for(&todo);
         let blocker_of = work
             .and_then(|w| w.blocker.as_ref())
             .filter(|b| home && b.keys.iter().any(|k| k == key));
-        let blocked = blocker_of.is_some();
+        let waiting =
+            prs.own.is_none() && (blocker_of.is_some() || (drafted && !waits.text.is_empty()));
+        Row {
+            job,
+            work,
+            todo,
+            items,
+            acs,
+            notes,
+            branches,
+            prs,
+            live: prs.live(head),
+            closed,
+            active,
+            drafted,
+            waiting,
+            waits,
+            blocker_of,
+        }
+    }
 
+    fn base(&self) -> &str {
+        let own = self.prs.own.map_or("", |p| p.base.as_str());
+        if own.is_empty() {
+            &self.todo.base
+        } else {
+            own
+        }
+    }
+
+    fn steps(&self) -> Vec<Step> {
+        let (states, said) = (self.states(), self.said());
+        STEPS
+            .iter()
+            .enumerate()
+            .map(|(i, name)| Step {
+                name: (*name).into(),
+                state: states[i],
+                fact: if states[i] != StepState::Todo || i == BRANCH || i == MERGED {
+                    said[i].clone()
+                } else {
+                    String::new()
+                },
+            })
+            .collect()
+    }
+
+    fn states(&self) -> [StepState; 6] {
+        let pr = self.prs.own;
+        let (drafted, merged) = (self.drafted, self.prs.merged());
         let by = |k: &str| {
-            items
+            self.items
                 .iter()
                 .filter(move |i| kind(&i.full) == k)
                 .collect::<Vec<_>>()
@@ -538,7 +537,7 @@ impl Subtask {
         let ticked = |xs: &[&Bullet]| !xs.is_empty() && xs.iter().all(|i| i.boxed == Some(true));
         let mut st = [StepState::Todo; 6];
         let yes = |b: bool| if b { StepState::Done } else { StepState::Todo };
-        st[BRANCH] = yes(has_branch || pr.is_some());
+        st[BRANCH] = yes(self.branches.has_branch || pr.is_some());
         st[CODE] = yes(pr.is_some() || drafted || ticked(&by("code")));
         st[TESTS] = yes(pr.is_some()
             || drafted
@@ -547,95 +546,104 @@ impl Subtask {
                 && st[CODE] == StepState::Done
                 && st[BRANCH] == StepState::Done));
         st[VERIFY] = yes(pr.is_some() || ticked(&by("verify")));
-        st[HAND_OVER] = match (pr, main_ci.as_ref().map(|c| c.state)) {
-            (None, _) => StepState::Todo,
-            (_, Some(CiState::Failed)) => StepState::Failed,
-            (_, Some(CiState::Running)) => StepState::Now,
-            _ => StepState::Done,
-        };
+        st[HAND_OVER] = self.prs.hand_over();
         st[MERGED] = yes(merged);
-        if merged || closed {
+        if merged || self.closed {
             st = [StepState::Done; 6];
         }
-        let waiting = pr.is_none() && (blocked || (drafted && !waits.text.is_empty()));
-        if active && pr.is_none() && !waiting {
+        if self.active && pr.is_none() && !self.waiting {
             if let Some(first) = st.iter().position(|s| *s == StepState::Todo) {
                 st[first] = StepState::Now;
             }
         }
-        let done_items = items.iter().filter(|i| i.boxed == Some(true)).count();
+        st
+    }
+
+    fn said(&self) -> [String; 6] {
         let mut said: [String; 6] = Default::default();
-        said[BRANCH] = if has_branch || pr.is_some() {
+        said[BRANCH] = self.branch_said();
+        said[CODE] = self.code_said();
+        said[TESTS] = tests_fact(&self.notes);
+        if self.notes.contains("full reactor run green") || self.notes.contains("full build green")
+        {
+            said[VERIFY] = "full build passed".into();
+        }
+        if let Some(p) = self.prs.own {
+            let ci = self
+                .prs
+                .main_ci
+                .as_ref()
+                .map_or(String::new(), |c| format!(" · CI {}", c.state.word()));
+            said[HAND_OVER] = format!("PR #{} into {}{ci}", p.number, p.base);
+        }
+        said[MERGED] = self.merged_said();
+        said
+    }
+
+    fn branch_said(&self) -> String {
+        let (branch, base) = (&self.branches.branch, self.base());
+        if self.branches.has_branch || self.prs.own.is_some() {
             if base.is_empty() {
                 branch.clone()
             } else {
                 format!("{branch} from {base}")
             }
-        } else if drafted {
-            format!("no branch yet, draft in draft-{key}/")
-        } else if closed {
+        } else if self.drafted {
+            format!("no branch yet, draft in draft-{}/", self.job.key)
+        } else if self.closed {
             "no branch".into()
         } else {
             "no branch yet".into()
-        };
-        said[CODE] = if let (Some(r), false) = (repo, job.place.is_empty()) {
+        }
+    }
+
+    fn code_said(&self) -> String {
+        let job = self.job;
+        if let (Some(r), false) = (job.repo.as_deref(), job.place.is_empty()) {
             format!("in {}", Words::basename(r))
-        } else if drafted && pr.is_none() {
-            format!("drafted in draft-{key}/")
-        } else if !items.is_empty() {
-            format!("{done_items} of {} todo items done", items.len())
+        } else if self.drafted && self.prs.own.is_none() {
+            format!("drafted in draft-{}/", job.key)
+        } else if !self.items.is_empty() {
+            let done = self.items.iter().filter(|i| i.boxed == Some(true)).count();
+            format!("{done} of {} todo items done", self.items.len())
         } else {
             String::new()
-        };
-        said[TESTS] = tests_fact(&notes);
-        if notes.contains("full reactor run green") || notes.contains("full build green") {
-            said[VERIFY] = "full build passed".into();
         }
-        if let Some(p) = pr {
-            let ci = main_ci
-                .as_ref()
-                .map_or(String::new(), |c| format!(" · CI {}", c.state.word()));
-            said[HAND_OVER] = format!("PR #{} into {}{ci}", p.number, p.base);
-        }
-        said[MERGED] = match pr {
-            Some(p) if merged => {
+    }
+
+    fn merged_said(&self) -> String {
+        let base = self.base();
+        match self.prs.own {
+            Some(p) if self.prs.merged() => {
                 let day: String = p.merged_at.chars().take(10).collect();
-                let more = match follows.len() {
+                let nums = self.prs.nums();
+                let more = match self.prs.follows.len() {
                     0 => String::new(),
                     1 => format!(", follow-up {nums} open"),
                     _ => format!(", follow-ups {nums} open"),
                 };
                 format!("#{} merged {day}{more}", p.number)
             }
-            _ if closed => "closed in Jira".into(),
-            _ if !base.is_empty() && base != "main" => match stack_pr(work, base) {
+            _ if self.closed => "closed in Jira".into(),
+            _ if !base.is_empty() && base != "main" => match stack_pr(self.work, base) {
                 s if !s.is_empty() => format!("after {s} merges"),
                 _ => format!("after {base} merges"),
             },
             _ => String::new(),
-        };
-        let steps: Vec<Step> = STEPS
-            .iter()
-            .enumerate()
-            .map(|(i, name)| Step {
-                name: (*name).into(),
-                state: st[i],
-                fact: if st[i] != StepState::Todo || i == BRANCH || i == MERGED {
-                    said[i].clone()
-                } else {
-                    String::new()
-                },
-            })
-            .collect();
+        }
+    }
 
-        let waits_on = if waits.pr.is_empty() {
-            &waits.version
+    /// The row's group, tone, state words and brief.
+    fn words(&self, steps: &[Step]) -> (String, Tone, String, String) {
+        let prs = self.prs;
+        let waits_on = if self.waits.pr.is_empty() {
+            &self.waits.version
         } else {
-            &waits.pr
+            &self.waits.pr
         };
-        let prs = live.map_or(String::new(), |l| {
-            if !follows.is_empty() && !main_open {
-                format!("PR {nums}")
+        let label = self.live.map_or(String::new(), |l| {
+            if !prs.follows.is_empty() && !prs.main_open() {
+                format!("PR {}", prs.nums())
             } else {
                 format!("PR #{}", l.number)
             }
@@ -648,34 +656,34 @@ impl Subtask {
                 brief.to_string(),
             )
         };
-        let (group, tone, words, brief) = if let Some((word, tone, _)) = &main_status {
-            s(tone.group(), *tone, &format!("{word} · {prs}"), word)
-        } else if merged && !follows.is_empty() {
+        if let Some((word, tone, _)) = &prs.main_status {
+            s(tone.group(), *tone, &format!("{word} · {label}"), word)
+        } else if prs.merged() && !prs.follows.is_empty() {
             s(
                 "waiting",
                 Tone::Amber,
-                &format!("follow-ups · {prs}"),
+                &format!("follow-ups · {label}"),
                 "follow-ups open",
             )
-        } else if let (true, Some(p)) = (merged, pr) {
+        } else if let (true, Some(p)) = (prs.merged(), prs.own) {
             s(
                 "merged",
                 Tone::Green,
                 &format!("merged · PR #{}", p.number),
                 "merged",
             )
-        } else if closed {
+        } else if self.closed {
             s("merged", Tone::Green, "closed in Jira", "closed")
-        } else if let Some(b) = blocker_of {
-            let why = b.why.get(key).map_or("", String::as_str);
+        } else if let Some(b) = self.blocker_of {
+            let why = b.why.get(&self.job.key).map_or("", String::as_str);
             s(
                 "blocked",
                 Tone::Amber,
                 &format!("blocked · {why}"),
                 "blocked",
             )
-        } else if waiting {
-            let lead = if drafted {
+        } else if self.waiting {
+            let lead = if self.drafted {
                 "drafted · waits for "
             } else {
                 "waits for "
@@ -686,11 +694,11 @@ impl Subtask {
                 &format!("{lead}{waits_on}"),
                 &format!("waits for {waits_on}"),
             )
-        } else if active {
+        } else if self.active {
             // What is true now, not a step's name made a verb: "branching" and "handing over" read as something
             // running (the maintainer, 2026-10-09: "those states are unclear, either name them better, or add a legend")
-            let words = match st.iter().position(|s| *s == StepState::Now) {
-                Some(BRANCH) if drafted => "drafted",
+            let words = match steps.iter().position(|s| s.state == StepState::Now) {
+                Some(BRANCH) if self.drafted => "drafted",
                 Some(BRANCH) => "no branch",
                 Some(CODE) => "coding",
                 Some(TESTS) => "testing",
@@ -701,72 +709,49 @@ impl Subtask {
             s("running", Tone::Blue, words, words)
         } else {
             s("to do", Tone::Dim, "to do", "")
-        };
+        }
+    }
 
+    fn next(&self) -> String {
+        let prs = self.prs;
         let mut next = String::new();
-        if let (Some(p), Some((_, _, todo_line))) = (pr, &main_status) {
+        if let (Some(p), Some((_, _, todo_line))) = (prs.own, &prs.main_status) {
             next = with_number(todo_line, p.number);
-        } else if let Some(w) = worst {
+        } else if let Some(w) = prs.worst() {
             next = with_number(&w.status.2, w.pr.number);
-        } else if !merged && !closed {
-            next = items
+        } else if !prs.merged() && !self.closed {
+            next = self
+                .items
                 .iter()
-                .chain(&acs)
+                .chain(&self.acs)
                 .find(|i| i.boxed != Some(true))
                 .map_or(String::new(), |i| Words::first_clause(&i.text));
         }
-        let blocker = blocker_of
-            .and_then(|b| b.said.get(key))
-            .cloned()
-            .unwrap_or_default();
-        if blocked && (next.is_empty() || sees_blocker(&next)) {
+        if self.blocker_of.is_some() && (next.is_empty() || sees_blocker(&next)) {
             // "see Blocker" says nothing on its own: the blocker's plan, else its first sentence
+            let blocker = self.blocker();
             next = Words::first_clause(plan_of(&blocker).unwrap_or(&blocker));
         }
-        let shown = live.or(pr);
-        Subtask {
-            id: job.part.as_ref().map_or(key, |p| p.id.as_str()).into(),
-            part: job.part.as_ref().map_or(String::new(), |p| p.name.clone()),
-            key: job.key.clone(),
-            title: job.title.clone(),
-            place: job.place.clone(),
-            repo: job.repo.clone(),
-            current: job.current,
-            active,
-            group,
-            tone,
-            state: words,
-            brief,
-            done: steps.iter().filter(|s| s.state == StepState::Done).count(),
-            now: steps.iter().filter(|s| s.state == StepState::Now).count(),
-            steps,
-            pr: shown.map(|p| PrLink {
-                number: p.number,
-                url: p.url.clone(),
-                state: p.state.clone(),
-            }),
-            prs: pr_list,
-            branch,
-            has_branch,
-            base: todo.base.clone(),
-            drafted,
-            waits: if waiting {
-                waits.text.clone()
-            } else {
-                String::new()
-            },
-            next,
-            blocker,
-            version: waits.version.clone(),
-            acs: acs
-                .iter()
-                .flat_map(|a| {
-                    Work::ac_numbers(&a.text)
-                        .into_iter()
-                        .map(|n| (n, a.boxed, a.full.clone()))
-                })
-                .collect(),
-        }
+        next
+    }
+
+    fn blocker(&self) -> String {
+        self.blocker_of
+            .and_then(|b| b.said.get(&self.job.key))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The AC items of its Todo block, one per AC number: the number, its box, its line.
+    fn ac_list(&self) -> Vec<(u32, Option<bool>, String)> {
+        self.acs
+            .iter()
+            .flat_map(|a| {
+                Work::ac_numbers(&a.text)
+                    .into_iter()
+                    .map(|n| (n, a.boxed, a.full.clone()))
+            })
+            .collect()
     }
 }
 

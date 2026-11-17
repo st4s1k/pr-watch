@@ -13,10 +13,11 @@ use serde_json::{json, Value};
 use crate::auto::ordinal;
 use crate::autofix::AutoFix;
 use crate::button::Button;
+use crate::firstpr::FirstPr;
 use crate::order::{Needs, Steps, ENDED};
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{event, firstpr, prs, read};
+use crate::{event, prs, read};
 
 /// The steps a session works in: Stop ends them.
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -138,7 +139,7 @@ impl StoryStart<'_> {
             now,
         } = *self;
         Ticket::of(conn, key).press((conn, reg), event::StepEvent::BuildIt, version, now)?;
-        if let (Some(base), Some(here)) = (firstpr::base_named(state_dir, key), Work::of(conn, key))
+        if let (Some(base), Some(here)) = (FirstPr::base_named(state_dir, key), Work::of(conn, key))
         {
             here.on_base(&base, key);
         }

@@ -25,6 +25,7 @@ use serde_json::Value;
 
 use crate::branches::Branches;
 use crate::button::Button;
+use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::event::StepEvent;
 use crate::flow::TABLE;
@@ -33,7 +34,7 @@ use crate::points::Story as StoryRows;
 use crate::step::Step;
 use crate::who::OnTicket;
 use crate::work::Work;
-use crate::{claims, prs, read};
+use crate::{prs, read};
 
 /// What Jira says of a step that is still here after the check read it.
 const JIRA_SAYS: &str = ", Jira still says yours, not done";
@@ -359,7 +360,7 @@ impl Ticket {
 
     /// `found`, and a claim on it (or on its story) too: what every way into Starting asks first.
     pub fn on_it(&self, state_dir: &StateDir, conn: &Connection) -> Result<Option<String>, Error> {
-        match claims::held(conn, self.key()) {
+        match Claims::held(conn, self.key()) {
             Some(line) => Ok(Some(line)),
             None => self.found(state_dir, conn, true),
         }
@@ -405,7 +406,7 @@ impl Ticket {
                 )))
             }
         }
-        if let Some(line) = claims::held(conn, key) {
+        if let Some(line) = Claims::held(conn, key) {
             return Err(Error::Refused(line));
         }
         if let Some(line) = self.pr_hold(conn) {

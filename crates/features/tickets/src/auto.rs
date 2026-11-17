@@ -16,11 +16,12 @@ use serde_json::{json, Value};
 
 use crate::branches::Branches;
 use crate::button::Button;
+use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::order::Needs;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
-use crate::{claims, prs, read};
+use crate::{prs, read};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -95,7 +96,7 @@ fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
 impl Auto<'_> {
     /// True when nothing has started on `key` yet: no step, no claim, no PR in any state.
     fn fresh(conn: &Connection, steps: &HashMap<String, Ticket>, key: &str) -> bool {
-        !steps.contains_key(key) && claims::held(conn, key).is_none() && !prs::has_any(conn, key)
+        !steps.contains_key(key) && Claims::held(conn, key).is_none() && !prs::has_any(conn, key)
     }
 
     pub(crate) fn switch(&self, name: &str) -> bool {
@@ -203,7 +204,7 @@ impl Auto<'_> {
         ready.sort_by(|one, other| one.key().cmp(other.key()));
         for ticket in ready {
             let key = ticket.key();
-            if claims::held(conn, key).is_some() {
+            if Claims::held(conn, key).is_some() {
                 continue;
             }
             let built = ticket

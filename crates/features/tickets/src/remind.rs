@@ -7,7 +7,7 @@
 //! A state left before the hours never reminds, a later stay is a new one, and a notice held back is tried at the next
 //! check. A PR in Quiet waits as long as you like and never reminds. A stay long past its hour is let go, so a state
 //! kept for months does not speak. No timer: the stamps are the clock.
-use crate::claims;
+use crate::claims::Claims;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::statedir::StateDir;
@@ -108,7 +108,7 @@ impl Remind<'_> {
                 .is_some_and(|def| fix.lived(&one.tbl, &one.key, since, def).reminds());
             let own_done = one.tbl == "step"
                 && one.state == "done"
-                && claims::own_task(conn, &one.key).is_some();
+                && Claims::own_task(conn, &one.key).is_some();
             if reminds || own_done {
                 let pr = pr_of(&one.tbl, &one.key);
                 waiting.push(Waiting {

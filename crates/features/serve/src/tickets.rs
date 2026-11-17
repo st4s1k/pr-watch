@@ -229,7 +229,7 @@ impl TicketRoutes {
     /// A choice of the dialog open in the session's window: {"key", "id", "question", "choice"}.
     async fn choose(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "choose", request, |shared, _, conn, request| {
-            prw_tickets::choose_in_window(&shared.state_dir, conn, &Self::key_of(request), request)
+            prw_tickets::Dialog::choose(&shared.state_dir, conn, &Self::key_of(request), request)
         })
         .await
     }
@@ -254,7 +254,7 @@ impl TicketRoutes {
             "unclaim",
             request,
             |shared, registry, conn, request| {
-                prw_tickets::unclaim(
+                prw_tickets::Claims::unclaim(
                     &shared.state_dir,
                     registry,
                     conn,

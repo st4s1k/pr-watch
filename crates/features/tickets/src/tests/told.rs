@@ -21,8 +21,10 @@ fn a_tell_that_fails_leaves_the_key_untold_for_the_next_check() {
     let (mut conn, dir) = world();
     let (ask, _) = Asks::ask(
         &mut conn,
-        ("API-1", "API-1"),
-        ("Add the line", "It is missing"),
+        "API-1",
+        "API-1",
+        "Add the line",
+        "It is missing",
         "API-1-plan",
         1,
     )

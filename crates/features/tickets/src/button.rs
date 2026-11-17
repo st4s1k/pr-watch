@@ -12,7 +12,7 @@ use prw_core::store::Connection;
 use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
-use crate::claims::{self, Yours};
+use crate::claims::{Claims, Yours};
 use crate::ended::Ended;
 use crate::prs::Pr;
 use crate::read;
@@ -84,13 +84,15 @@ impl Button<'_> {
         state_dir: &StateDir,
         row: &Value,
         step: Option<&str>,
-        (prs, head, nested): (&[Pr], bool, bool),
+        prs: &[Pr],
+        head: bool,
+        nested: bool,
     ) -> Value {
         let Self { conn, key } = *self;
         if row["mine"] != true || read::done(row) {
             return Value::Null;
         }
-        if claimed::kept(conn, key).is_some() && claims::own_task(conn, key).is_none() {
+        if claimed::kept(conn, key).is_some() && Claims::own_task(conn, key).is_none() {
             return Self::give_back(&Yours::of(conn, key, prs));
         }
         if head {

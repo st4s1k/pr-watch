@@ -15,10 +15,11 @@ use prw_sessions::mine::Mine;
 use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
+use crate::claims::Claims;
 use crate::instructions::Instructions;
+use crate::read;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{claims, read};
 
 const BY: &str = "Start in my session";
 const PRESS: &str = "mine";
@@ -107,8 +108,8 @@ impl MySession<'_> {
             ))
         })?;
         let folder = repo.your_folder_or_why()?;
-        let made = claims::held(conn, key).is_none();
-        claims::claim(state_dir, reg, conn, (key, BY), now)?;
+        let made = Claims::held(conn, key).is_none();
+        Claims::claim(state_dir, reg, conn, key, BY, now)?;
         let prompt = format!("Use the {skill} skill: let's work on {key}");
         match Mine::of(state_dir, &folder, &prompt).open_ticket(key, &named) {
             Ok(id) => {
@@ -120,7 +121,7 @@ impl MySession<'_> {
             }
             Err(why) => {
                 if made {
-                    let _ = claims::unclaim(state_dir, reg, conn, key, now);
+                    let _ = Claims::unclaim(state_dir, reg, conn, key, now);
                 }
                 Err(Error::Refused(format!("Your session did not open: {why}")))
             }

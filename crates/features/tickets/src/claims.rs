@@ -33,138 +33,164 @@ pub fn is_key(key: &str) -> bool {
     })
 }
 
-/// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it.
-pub fn held(conn: &Connection, key: &str) -> Option<String> {
-    claimed::held(conn, key)
-}
+/// Your claims on tickets: who is on one, and the moves that claim it, make it your own task and give it back.
+pub struct Claims;
 
-/// `key` and the subtasks of it that are yours: what a claim on it reaches.
-fn reach(conn: &Connection, key: &str) -> Vec<String> {
-    let data = read::kept(conn);
-    let mut keys = vec![key.to_string()];
-    keys.extend(
-        read::all(&data)
-            .into_iter()
-            .filter(|row| row["parent"]["key"] == key && row["mine"] == true)
-            .filter_map(|row| row["key"].as_str().map(String::from)),
-    );
-    keys
-}
+impl Claims {
+    /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it.
+    pub fn held(conn: &Connection, key: &str) -> Option<String> {
+        claimed::held(conn, key)
+    }
 
-/// You are on `key` (`by`: who ran it): the first claim stays.
-pub fn claim(
-    state_dir: &StateDir,
-    reg: &Registry,
-    conn: &mut Connection,
-    (key, by): (&str, &str),
-    now: i64,
-) -> Result<String, Error> {
-    keep_claim(state_dir, reg, conn, (key, by), None, now)
-}
+    /// `key` and the subtasks of it that are yours: what a claim on it reaches.
+    fn reach(conn: &Connection, key: &str) -> Vec<String> {
+        let data = read::kept(conn);
+        let mut keys = vec![key.to_string()];
+        keys.extend(
+            read::all(&data)
+                .into_iter()
+                .filter(|row| row["parent"]["key"] == key && row["mine"] == true)
+                .filter_map(|row| row["key"].as_str().map(String::from)),
+        );
+        keys
+    }
 
-/// A session hands `key`, a subtask or a lone ticket with nothing to code, back as your own task: a claim marked with
-/// `why`. A story is refused: a claim on a story reaches its subtasks.
-pub fn own(
-    state_dir: &StateDir,
-    reg: &Registry,
-    conn: &mut Connection,
-    (key, by, why): (&str, &str, &str),
-    now: i64,
-) -> Result<String, Error> {
-    if !is_key(key) {
-        return Err(Error::NoJiraKey(key.to_string()));
+    /// You are on `key` (`by`: who ran it): the first claim stays.
+    pub fn claim(
+        state_dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        by: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        Self::keep_claim(state_dir, reg, conn, key, by, None, now)
     }
-    if why.trim().is_empty() {
-        return Err(Error::Refused(
-            "own needs the reason: prw own <KEY> \"<why>\"".into(),
-        ));
-    }
-    let data = read::kept(conn);
-    if read::all(&data)
-        .iter()
-        .any(|row| row["parent"]["key"] == key)
-    {
-        return Err(Error::Refused(
-            "own takes a subtask or a lone ticket".into(),
-        ));
-    }
-    let said = keep_claim(state_dir, reg, conn, (key, by), Some(why), now)?;
-    Ok(if said.contains("claimed already") {
-        said
-    } else {
-        format!("{key}: your own task. PR Watch starts nothing on it; this session ends now.")
-    })
-}
 
-/// The reason of the own task kept on `key` itself; none for a plain claim or no claim.
-pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
-    claimed::kept(conn, key)?["own"].as_str().map(String::from)
-}
-
-fn keep_claim(
-    state_dir: &StateDir,
-    reg: &Registry,
-    conn: &mut Connection,
-    (key, by): (&str, &str),
-    own: Option<&str>,
-    now: i64,
-) -> Result<String, Error> {
-    if !is_key(key) {
-        return Err(Error::NoJiraKey(key.to_string()));
-    }
-    if let Some(before) = claimed::kept(conn, key) {
-        return Ok(format!(
-            "{key}: claimed already, by {} since {}.",
-            before["by"].as_str().unwrap_or(""),
-            before["at"].as_str().unwrap_or("")
-        ));
-    }
-    let mut note = json!({"by": by, "at": clock::stamp(now)});
-    if let Some(why) = own {
-        note["own"] = json!(why);
-    }
-    keep::note_put(conn, claimed::NOTE, key, &note.to_string())?;
-    let reached = reach(conn, key);
-    let rows = read::kept(conn);
-    let rows = read::all(&rows);
-    let steps = Ticket::with_steps(conn, &rows);
-    // only a step the table gives a way to Not yours is sent the claim: Done, over or Stopped gets no move, so the
-    // door has nothing to refuse and park
-    let at_work = reached
-        .iter()
-        .filter_map(|one| steps.get(one))
-        .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
-    for ticket in at_work {
-        let why = match own {
-            Some(why) => format!("{key} is your own task: {why}"),
-            None => format!("you claimed {key}"),
-        };
-        if let Ok(Moved::Moved { .. }) =
-            ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
+    /// A session hands `key`, a subtask or a lone ticket with nothing to code, back as your own task: a claim marked with
+    /// `why`. A story is refused: a claim on a story reaches its subtasks.
+    pub fn own(
+        state_dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        by: &str,
+        why: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        if !is_key(key) {
+            return Err(Error::NoJiraKey(key.to_string()));
+        }
+        if why.trim().is_empty() {
+            return Err(Error::Refused(
+                "own needs the reason: prw own <KEY> \"<why>\"".into(),
+            ));
+        }
+        let data = read::kept(conn);
+        if read::all(&data)
+            .iter()
+            .any(|row| row["parent"]["key"] == key)
         {
-            for session in ticket.sessions(conn) {
-                let _ = prw_sessions::end::End::of(state_dir).close(conn, &session);
+            return Err(Error::Refused(
+                "own takes a subtask or a lone ticket".into(),
+            ));
+        }
+        let said = Self::keep_claim(state_dir, reg, conn, key, by, Some(why), now)?;
+        Ok(if said.contains("claimed already") {
+            said
+        } else {
+            format!("{key}: your own task. PR Watch starts nothing on it; this session ends now.")
+        })
+    }
+
+    /// The reason of the own task kept on `key` itself; none for a plain claim or no claim.
+    pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
+        claimed::kept(conn, key)?["own"].as_str().map(String::from)
+    }
+
+    fn keep_claim(
+        state_dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        by: &str,
+        own: Option<&str>,
+        now: i64,
+    ) -> Result<String, Error> {
+        if !is_key(key) {
+            return Err(Error::NoJiraKey(key.to_string()));
+        }
+        if let Some(before) = claimed::kept(conn, key) {
+            return Ok(format!(
+                "{key}: claimed already, by {} since {}.",
+                before["by"].as_str().unwrap_or(""),
+                before["at"].as_str().unwrap_or("")
+            ));
+        }
+        let mut note = json!({"by": by, "at": clock::stamp(now)});
+        if let Some(why) = own {
+            note["own"] = json!(why);
+        }
+        keep::note_put(conn, claimed::NOTE, key, &note.to_string())?;
+        let reached = Self::reach(conn, key);
+        let rows = read::kept(conn);
+        let rows = read::all(&rows);
+        let steps = Ticket::with_steps(conn, &rows);
+        // only a step the table gives a way to Not yours is sent the claim: Done, over or Stopped gets no move, so the
+        // door has nothing to refuse and park
+        let at_work = reached
+            .iter()
+            .filter_map(|one| steps.get(one))
+            .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
+        for ticket in at_work {
+            let why = match own {
+                Some(why) => format!("{key} is your own task: {why}"),
+                None => format!("you claimed {key}"),
+            };
+            if let Ok(Moved::Moved { .. }) =
+                ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
+            {
+                for session in ticket.sessions(conn) {
+                    let _ = prw_sessions::end::End::of(state_dir).close(conn, &session);
+                }
             }
         }
-    }
-    let all_prs = prs::by_ticket(conn);
-    let mut ctx = Ctx {
-        conn,
-        reg,
-        state_dir,
-        now,
-        auto_fix: false,
-        auto_push: false,
-        auto_merge: false,
-    };
-    for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
-        if pr.open() {
-            pr.leave_fixing(&mut ctx, &claimed_why(key));
+        let all_prs = prs::by_ticket(conn);
+        let mut ctx = Ctx {
+            conn,
+            reg,
+            state_dir,
+            now,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+        };
+        for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
+            if pr.open() {
+                pr.leave_fixing(&mut ctx, &claimed_why(key));
+            }
         }
-    }
-    Ok(format!(
+        Ok(format!(
         "{key}: claimed. PR Watch starts nothing on it; its own session on it stops before its next step."
     ))
+    }
+
+    /// You give `key` back (`prw unclaim-ticket`).
+    pub fn unclaim(
+        state_dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        GiveBack {
+            state_dir,
+            reg,
+            by: BY,
+            now,
+        }
+        .key(conn, key)
+    }
 }
 
 /// What the card of a PR that a claim on `key` took out of Fixing says.
@@ -191,23 +217,6 @@ impl<'a> Yours<'a> {
             None => Self::Ended,
         }
     }
-}
-
-/// You give `key` back (`prw unclaim-ticket`).
-pub fn unclaim(
-    state_dir: &StateDir,
-    reg: &Registry,
-    conn: &mut Connection,
-    key: &str,
-    now: i64,
-) -> Result<String, Error> {
-    GiveBack {
-        state_dir,
-        reg,
-        by: BY,
-        now,
-    }
-    .key(conn, key)
 }
 
 /// The move that gives a ticket back, by you or by the check (an own task with an open PR of yours, `owndone`).
@@ -245,7 +254,7 @@ impl GiveBack<'_> {
                 "{key}: its PRs all merged or closed. It stays Not yours until Jira shows Done."
             )));
         }
-        for one in reach(conn, key) {
+        for one in Claims::reach(conn, key) {
             if at_not_yours(&one) {
                 if let Some(line) = Ticket::of(conn, &one).found(state_dir, conn, false)? {
                     return Err(Error::Refused(line));
@@ -262,20 +271,20 @@ impl GiveBack<'_> {
             auto_push: false,
             auto_merge: false,
         };
-        for one in reach(ctx.conn, key) {
+        for one in Claims::reach(ctx.conn, key) {
             for pr in prs_of(&one).iter().filter(|pr| pr.open()) {
                 pr.back_to_fixing(&mut ctx, &claimed_why(key));
             }
         }
         let mut kept_prs = Vec::new();
-        for one in reach(conn, key) {
+        for one in Claims::reach(conn, key) {
             let row = rows
                 .iter()
                 .find(|row| row["key"] == one.as_str() && row["mine"] == true);
             let (Some(row), Some(ticket), true) = (
                 row,
                 steps.get(&one),
-                at_not_yours(&one) && held(conn, &one).is_none(),
+                at_not_yours(&one) && Claims::held(conn, &one).is_none(),
             ) else {
                 continue;
             };

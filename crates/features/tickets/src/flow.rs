@@ -12,12 +12,13 @@ use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use serde_json::Value;
 
+use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::order::Needs;
 use crate::prs::{self, Pr};
+use crate::read;
 use crate::step::Step;
 use crate::ticket::Ticket;
-use crate::{claims, read};
 
 pub const TABLE: &str = "step";
 const BY: Who = Who::Check;
@@ -70,99 +71,105 @@ impl Facts<'_> {
     }
 }
 
-/// One pass over the rows: each ticket with a kept step is sent its picture. `siblings` picks the moves of the
-/// waiting subtasks, which read the steps the first pass left.
-fn pass(
-    conn: &mut Connection,
-    reg: &Registry,
-    state_dir: &StateDir,
-    rows: &[&Value],
-    siblings: bool,
-    now: i64,
-) -> Vec<String> {
-    let steps = Ticket::with_steps(conn, rows);
-    let needs = Needs::of(conn, rows);
-    let prs = prs::by_ticket(conn);
-    let mut lines = Vec::new();
-    for row in rows {
-        let key = row["key"].as_str().unwrap_or("");
-        let Some(ticket) = steps.get(key) else {
-            continue;
-        };
-        let mut facts = Facts {
-            mine: row["mine"] == true,
-            done: read::done(row),
-            prs: prs.get(key).map_or(&[], Vec::as_slice),
-            blocker: needs.blocker(rows, &steps, key),
-            claimed: claims::held(conn, key).is_some(),
-            on_it: None,
-        };
-        let Some(step) = ticket.step() else {
-            continue;
-        };
-        let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
-        if free && facts.mine && !facts.claimed && !facts.done {
-            match ticket.found(state_dir, conn, true) {
-                Ok(found) => facts.on_it = found,
-                Err(why) => {
-                    lines.push(format!("{key}: stays where it is: {why}"));
-                    continue;
-                }
-            }
-        }
-        let Some((event, why)) = facts
-            .event(step)
-            .filter(|(event, _)| (*event == StepEvent::SiblingDone) == siblings)
-        else {
-            continue;
-        };
-        match ticket.advance((conn, reg), (event, why), BY, now) {
-            Ok(Moved::Moved { from, to, .. }) => {
-                let line = format!("{key}: {from} → {to}: {why}");
-                log::action(&line);
-                lines.push(line);
-                match to.as_str() {
-                    "finishing" => {
-                        lines.extend(crate::ticket::tell_to_finish(conn, state_dir, key))
-                    }
-                    "plan" => lines.push(
-                        ticket
-                            .begin_plan(state_dir, conn, row)
-                            .unwrap_or_else(|why| format!("{key}: its plan did not start: {why}")),
-                    ),
-                    _ => {}
-                }
-            }
-            Ok(Moved::Same { .. }) => {}
-            Err(why) => lines.push(format!("{key}: {why}")),
-        }
-    }
-    lines
+/// The check's step moves: each ticket of the read is sent its picture.
+pub struct Flow<'a> {
+    pub state_dir: &'a StateDir,
+    pub reg: &'a Registry,
+    pub now: i64,
 }
 
-/// The check's turn: the own tasks with an open PR of yours end, every ticket of the read is sent its picture, then
-/// the sessions of the merged tickets that stayed open long enough end.
-pub fn follow(
-    state_dir: &StateDir,
-    reg: &Registry,
-    conn: &mut Connection,
-    data: &Value,
-    now: i64,
-) -> Vec<String> {
-    let rows = read::all(data);
-    let mut lines = crate::owndone::OwnDone {
-        state_dir,
-        reg,
-        rows: &rows,
-        now,
+impl Flow<'_> {
+    /// One pass over the rows: each ticket with a kept step is sent its picture. `siblings` picks the moves of the
+    /// waiting subtasks, which read the steps the first pass left.
+    fn pass(&self, conn: &mut Connection, rows: &[&Value], siblings: bool) -> Vec<String> {
+        let Self {
+            state_dir,
+            reg,
+            now,
+        } = *self;
+        let steps = Ticket::with_steps(conn, rows);
+        let needs = Needs::of(conn, rows);
+        let prs = prs::by_ticket(conn);
+        let mut lines = Vec::new();
+        for row in rows {
+            let key = row["key"].as_str().unwrap_or("");
+            let Some(ticket) = steps.get(key) else {
+                continue;
+            };
+            let mut facts = Facts {
+                mine: row["mine"] == true,
+                done: read::done(row),
+                prs: prs.get(key).map_or(&[], Vec::as_slice),
+                blocker: needs.blocker(rows, &steps, key),
+                claimed: Claims::held(conn, key).is_some(),
+                on_it: None,
+            };
+            let Some(step) = ticket.step() else {
+                continue;
+            };
+            let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
+            if free && facts.mine && !facts.claimed && !facts.done {
+                match ticket.found(state_dir, conn, true) {
+                    Ok(found) => facts.on_it = found,
+                    Err(why) => {
+                        lines.push(format!("{key}: stays where it is: {why}"));
+                        continue;
+                    }
+                }
+            }
+            let Some((event, why)) = facts
+                .event(step)
+                .filter(|(event, _)| (*event == StepEvent::SiblingDone) == siblings)
+            else {
+                continue;
+            };
+            match ticket.advance((conn, reg), (event, why), BY, now) {
+                Ok(Moved::Moved { from, to, .. }) => {
+                    let line = format!("{key}: {from} → {to}: {why}");
+                    log::action(&line);
+                    lines.push(line);
+                    match to.as_str() {
+                        "finishing" => {
+                            lines.extend(crate::ticket::tell_to_finish(conn, state_dir, key))
+                        }
+                        "plan" => {
+                            lines.push(ticket.begin_plan(state_dir, conn, row).unwrap_or_else(
+                                |why| format!("{key}: its plan did not start: {why}"),
+                            ))
+                        }
+                        _ => {}
+                    }
+                }
+                Ok(Moved::Same { .. }) => {}
+                Err(why) => lines.push(format!("{key}: {why}")),
+            }
+        }
+        lines
     }
-    .run(conn);
-    lines.extend(pass(conn, reg, state_dir, &rows, false, now));
-    lines.extend(pass(conn, reg, state_dir, &rows, true, now));
-    lines.extend(crate::stay::Stay { state_dir, now }.run(conn, &rows));
-    lines.extend(crate::autofix::AutoFix { state_dir }.switches(conn));
-    lines.extend(crate::cleanup::Cleanup { state_dir }.run(conn, &rows));
-    lines
+
+    /// The check's turn: the own tasks with an open PR of yours end, every ticket of the read is sent its picture, then
+    /// the sessions of the merged tickets that stayed open long enough end.
+    pub fn follow(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+        let Self {
+            state_dir,
+            reg,
+            now,
+        } = *self;
+        let rows = read::all(data);
+        let mut lines = crate::owndone::OwnDone {
+            state_dir,
+            reg,
+            rows: &rows,
+            now,
+        }
+        .run(conn);
+        lines.extend(self.pass(conn, &rows, false));
+        lines.extend(self.pass(conn, &rows, true));
+        lines.extend(crate::stay::Stay { state_dir, now }.run(conn, &rows));
+        lines.extend(crate::autofix::AutoFix { state_dir }.switches(conn));
+        lines.extend(crate::cleanup::Cleanup { state_dir }.run(conn, &rows));
+        lines
+    }
 }
 
 #[cfg(test)]

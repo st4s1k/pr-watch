@@ -87,6 +87,13 @@ impl Record {
             && !matches!(Pass::kept(conn, &self.pr), Ok(Some(Pass::Paused)))
     }
 
+    /// Whether Claude Code kept this session's conversation in the project of `folder`, the one it runs in (a session
+    /// with no folder of its own runs in `<state>/jobs/<id>`), where `claude --resume` looks. A start held at a
+    /// prompt (the folder's trust) writes none, and `claude --resume` dies on it.
+    pub fn has_conversation(&self, folder: &Path) -> bool {
+        !self.claude.is_empty() && prw_usage::units::log_in_project(folder, &self.claude).is_some()
+    }
+
     /// This ended session goes on with `text`. Origin is fetched in its folder first, so a session taken up days
     /// later reads today's main: its own `git fetch` is refused. The session still goes on when the fetch fails.
     pub fn go_on(&self, state_dir: &StateDir, text: &str) -> Result<(), Error> {

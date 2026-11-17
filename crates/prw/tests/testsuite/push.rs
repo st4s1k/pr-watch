@@ -1163,6 +1163,7 @@ mod pushes {
                 .unwrap()
                 .to_string();
             let first = w.launched("build");
+            w.plant_log(flag(first["args"].as_array().unwrap(), "--session-id"), &[]);
             assert_eq!(comment(&w, &first, "ORD-5"), 0, "no check since its start");
 
             // it ends, and the next check removes its keys

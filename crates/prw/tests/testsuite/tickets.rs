@@ -1836,6 +1836,7 @@ mod tickets_ended {
             .unwrap()
             .to_string();
 
+        w.plant_log(&claude, &[]);
         // the first end: the check starts it again, with the same conversation, and the row says nothing is wrong
         vanishes(&w);
         check_with(&w, AT, ID.1);
@@ -1873,6 +1874,49 @@ mod tickets_ended {
         check_with(&w, "2026-11-02T09:16:00Z", ID.1);
         assert_eq!(row(&w, KEY)["now"], Value::Null);
         assert_eq!(errors(&w).len(), 0, "recovered");
+        server.stop();
+    }
+
+    #[test]
+    fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts_only_once() {
+        let (w, server, _jira) = planning();
+        let claude = w.session(ID.0).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let fresh = |launch: &Value| {
+            let args = launch["args"].as_array().unwrap();
+            assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
+            assert_eq!(common::flag(args, "--session-id"), claude);
+            assert!(
+                args.last()
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .contains("The ticket's folder ("),
+                "the brief: {args:?}"
+            );
+        };
+
+        vanishes(&w);
+        check_with(&w, AT, ID.1);
+        assert!(wait(|| w.state_of(ID.0) == "working"), "started again");
+        fresh(&w.launches(ID.1, 2).remove(1));
+        assert_eq!(w.session(ID.0).unwrap()["claude"], claude);
+        assert_eq!(w.sessions().len(), 1, "one record");
+
+        vanishes(&w);
+        check_with(&w, LATER, ID.1);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(w.state_of(ID.0), "ended", "not started a third time");
+        assert_eq!(row(&w, KEY)["now"]["text"], "Its session ended");
+
+        let pressed = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        assert_eq!(pressed["ok"], true, "{pressed}");
+        assert!(wait(|| w.state_of(ID.0) == "working"), "resumed");
+        fresh(&w.launches(ID.1, 3).remove(2));
+        check_with(&w, "2026-11-02T09:16:00Z", ID.1);
+        assert_eq!(row(&w, KEY)["now"], Value::Null);
         server.stop();
     }
 
@@ -5827,6 +5871,43 @@ mod tickets_on_it {
         server.stop();
     }
 
+    #[test]
+    fn resume_on_a_stopped_ticket_whose_session_wrote_no_conversation_starts_it_fresh_on_the_same_record(
+    ) {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let server = serve(&w, "res");
+        assert_eq!(
+            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            true
+        );
+        w.launches("res", 1);
+        let claude = w.session("API-5121-orders-plan").unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+        assert_eq!(stopped["ok"], true, "{stopped}");
+        github(&w, &[]);
+        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "API-5121"}));
+        assert_eq!(resumed["ok"], true, "{resumed}");
+        let second = w.launches("res", 2).remove(1);
+        let args = second["args"].as_array().unwrap();
+        assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
+        assert_eq!(common::flag(args, "--session-id"), claude);
+        assert!(
+            args.last().unwrap().as_str().unwrap().contains("API-5121"),
+            "the brief: {args:?}"
+        );
+        let plans: Vec<_> = w
+            .sessions()
+            .into_iter()
+            .filter(|one| one["kind"] == "plan")
+            .collect();
+        assert_eq!(plans.len(), 1, "{plans:?}");
+        assert_eq!(plans[0]["id"], "API-5121-orders-plan");
+        server.stop();
+    }
+
     /// API-5121 read at 09:00 with a plan session of its own that `sql` changes in its record (none: no session ever
     /// was), and the check two hours on, past every limit of a step.
     fn late_after(sql: Option<&str>) -> World {
@@ -7981,6 +8062,7 @@ mod tickets_work {
         assert!(rules.contains("Use AssertJ"), "{rules}");
         assert!(!rules.contains("Ops only"), "{rules}");
         let claude = session["claude"].clone();
+        w.plant_log(claude.as_str().unwrap(), &[]);
 
         // a second Start is refused
         let again = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
@@ -8273,6 +8355,7 @@ mod tickets_work {
         assert_eq!(started["ok"], true, "{started}");
         let id = ("API-5121-orders-plan", "claim");
         let claude = w.session(id.0).unwrap()["claude"].clone();
+        w.plant_log(claude.as_str().unwrap(), &[]);
         w.launches("claim", 1);
         assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
         assert_eq!(ctl("claim-ticket", "API-5121").code, 0);
@@ -8299,6 +8382,48 @@ mod tickets_work {
         assert_eq!(
             flag(again["args"].as_array().unwrap(), "--resume"),
             claude.as_str().unwrap()
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn letting_go_of_a_ticket_whose_session_wrote_no_conversation_starts_its_plan_fresh() {
+        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let server = serve(&w, "claim");
+        let (args, log) = (w.log("claim-args"), w.log("claim"));
+        let [a, b, c] = tag_env(&args, &log);
+        let ctl = |word: &str| {
+            w.run(
+                &[("PR_WATCH_BY", "the board"), a, b, c],
+                "",
+                &[word, "API-5121"],
+            )
+        };
+        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        assert_eq!(started["ok"], true, "{started}");
+        let id = ("API-5121-orders-plan", "claim");
+        let claude = w.session(id.0).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        w.launches("claim", 1);
+        assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
+        assert_eq!(ctl("claim-ticket").code, 0);
+        assert!(wait(|| w.state_of(id.0) == "ended"));
+        assert!(ctl("unclaim-ticket").out.contains("let go"));
+        assert_eq!(kept(&w, "API-5121")["state"], "plan");
+        assert!(wait(|| w.state_of(id.0) == "working"));
+        let again = w.launches("claim", 2).remove(1);
+        let args = again["args"].as_array().unwrap();
+        assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
+        assert_eq!(flag(args, "--session-id"), claude);
+        assert!(
+            args.last()
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .contains("is already at Planning"),
+            "the brief: {args:?}"
         );
         server.stop();
     }
@@ -8492,6 +8617,8 @@ mod tickets_work {
         let server = serve(&w, "fresh");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
+        let claude = w.session("API-5121-orders-plan").unwrap()["claude"].clone();
+        w.plant_log(claude.as_str().unwrap(), &[]);
         let plan = "API-5121-orders-plan";
         let folder = std::path::PathBuf::from(w.session(plan).unwrap()["folder"].as_str().unwrap());
         let version = stage(&w, "API-5121")["version"].clone();

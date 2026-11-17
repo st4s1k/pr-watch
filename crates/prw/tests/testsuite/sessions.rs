@@ -593,6 +593,95 @@ mod session_events {
     }
 
     #[test]
+    fn a_session_with_no_conversation_starts_again_under_its_own_id_never_resume() {
+        let w = World::new(CONFIG);
+        *w.now.borrow_mut() = T0.into();
+        assert_eq!(fix(&w, "a", "")["id"], ID);
+        let claude = w.session(ID).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        program_ends(&w);
+        let (args, log) = (w.log("a-args"), w.log("a"));
+        let told = w.run(
+            &common::tag_env(&args, &log),
+            "",
+            &["sessions", "restart", ID, "Go on."],
+        );
+        assert_eq!(told.code, 0, "{}", told.err);
+        let second = w.launches("a", 2).remove(1);
+        let args = second["args"].as_array().unwrap();
+        assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
+        assert_eq!(flag(args, "--session-id"), claude);
+        assert_eq!(w.session(ID).unwrap()["claude"], claude.as_str());
+    }
+
+    #[test]
+    fn a_session_with_no_folder_goes_on_with_resume_when_its_conversation_is_in_its_jobs_folder() {
+        let w = World::new(crate::common::reviewsworld::CONFIG);
+        *w.now.borrow_mut() = T0.into();
+        let said = w.start("a", "watch", &["--ticket", "0a1b2c3d"]);
+        let id = said["id"].as_str().expect("its id").to_string();
+        let claude = w.session(&id).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let jobs = w.s.state().join("jobs").join(&id);
+        let name: String = jobs
+            .to_string_lossy()
+            .chars()
+            .map(|sign| {
+                if sign.is_ascii_alphanumeric() {
+                    sign
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let project = w.s.home().join(".claude/projects").join(name);
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join(format!("{claude}.jsonl")), "").unwrap();
+        w.s.prw(&["send", &id, "quit"]);
+        assert!(wait(|| w.sessions().is_empty()), "the host ended");
+        let (args, log) = (w.log("a-args"), w.log("a"));
+        let told = w.run(
+            &common::tag_env(&args, &log),
+            "",
+            &["sessions", "restart", &id, "Go on."],
+        );
+        assert_eq!(told.code, 0, "{}", told.err);
+        let second = w.launches("a", 2).remove(1);
+        let args = second["args"].as_array().unwrap();
+        assert_eq!(flag(args, "--resume"), claude, "{args:?}");
+    }
+
+    #[test]
+    fn a_conversation_kept_under_another_project_is_none_for_the_restart() {
+        let w = World::new(CONFIG);
+        *w.now.borrow_mut() = T0.into();
+        assert_eq!(fix(&w, "a", "")["id"], ID);
+        let claude = w.session(ID).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let other = w.s.home().join(".claude/projects/-elsewhere");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join(format!("{claude}.jsonl")), "").unwrap();
+        program_ends(&w);
+        let (args, log) = (w.log("a-args"), w.log("a"));
+        let told = w.run(
+            &common::tag_env(&args, &log),
+            "",
+            &["sessions", "restart", ID, "Go on."],
+        );
+        assert_eq!(told.code, 0, "{}", told.err);
+        let second = w.launches("a", 2).remove(1);
+        let args = second["args"].as_array().unwrap();
+        assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
+        assert_eq!(flag(args, "--session-id"), claude);
+    }
+
+    #[test]
     fn a_sessions_hooks_move_its_state_and_a_done_closes_it_and_a_finding_resumes_it() {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
@@ -601,6 +690,7 @@ mod session_events {
             .as_str()
             .unwrap()
             .to_string();
+        w.plant_log(&claude, &[]);
 
         // Its Notification and Stop show as its state, with the line the card shows.
         assert_eq!(w.event("a", ID, "approval", "").code, 0);

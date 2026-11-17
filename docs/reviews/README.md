@@ -161,7 +161,7 @@ that PR, with the claim and release steps and the session's id.
 - Only on the Mac itself (never through the phone's address), with the page's token and its own Origin on every
   request.
 - Once its window has closed, the same button reads **Reopen terminal**: sessions are rows in `pr-watch.db`; an ended one
-  resumes with `claude --resume <id>` in a new host, in its own `jobs/<id>` folder, with the same list and hook. It
+  resumes with `claude --resume <id>` (or anew under its id when Claude Code kept no conversation) in a new host, in its own `jobs/<id>` folder, with the same list and hook. It
   closes `stay_open_minutes` after your last input. Nothing is typed into it: the terminal's top line says how far the
   PR moved since.
 - A newer review of the PR closes the older idle session.

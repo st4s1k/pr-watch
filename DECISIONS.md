@@ -301,7 +301,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A feature's api is typed, and its own tests check the types.](decisions/a-features-api-is-typed-and-its-own-tests-check.md)** — 2026-10-06
 - **[Speed and weight are budgets, measured by tests.](decisions/speed-and-weight-are-budgets-measured-by-tests.md)** — 2026-10-22
 - **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
-- **[A component gallery: `/gallery` shows every component in each of its states](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
+- **[A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
 - **[The queue runner builds the queue, one fresh session per item](decisions/the-queue-runner-builds-the-queue-one-fresh.md)** — 2026-10-04
 - **[The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).](decisions/the-mac-stays-cool-one-full-suite-at-a-time-test.md)** — 2026-09-26
 - **[Claude Code is logged out only when it says so.](decisions/claude-code-is-logged-out-only-when-it-says-so.md)** — 2026-10-06

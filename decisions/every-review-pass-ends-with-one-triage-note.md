@@ -7,7 +7,7 @@ state: in force
 
 # Every review pass ends with one triage note
 
-, the last thing on the PR. It says what is still open, or "Nothing
+Every review pass ends with one triage note, the last thing on the PR. It says what is still open, or "Nothing
 outstanding", and how each earlier comment ended.
 Why: the maintainer: "there are no triage notes anymore, saying that nothing is outstanding" (a PR was approved while
 it still showed comments, and nothing said why).

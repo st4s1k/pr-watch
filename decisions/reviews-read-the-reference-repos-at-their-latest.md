@@ -7,7 +7,7 @@ state: in force
 
 # Reviews read the reference repos at their latest main
 
-, fetched just before the pass, never a stale local copy.
+Reviews read the reference repos at their latest main, fetched just before the pass, never a stale local copy.
 The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review. The record says
 so, and findings that rest on that repo say "as of" the last good fetch.
 Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those

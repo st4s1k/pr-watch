@@ -1,0 +1,12 @@
+---
+name: a-github-call-that-fails-on-the-network-is-tried
+date: 2026-09-29
+section: product
+state: in force
+---
+
+# A GitHub call that fails on the network is tried again after about 2, 4 and 8 s; a change on GitHub only when it never reached GitHub.
+
+A 4xx or a GraphQL error is never tried again.
+Why: the maintainer: "the internet is spotty ... retry with exponential backoff"; a change that timed out after it
+was sent may have landed, and a second try would post it twice.

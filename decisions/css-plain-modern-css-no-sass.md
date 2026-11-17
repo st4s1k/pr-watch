@@ -1,0 +1,19 @@
+---
+name: css-plain-modern-css-no-sass
+date: 2026-11-14
+section: how-we-build
+state: in force
+---
+
+# CSS: plain modern CSS, no Sass.
+
+`@layer base, components, themes` (the pages' own CSS in base until
+it moves, each component's in components, the tokens in themes). A component uses the tokens only, never a
+colour value. Native nesting waits until the app's lowest macOS has it (13.0 has not, before Safari 16.5): flat
+selectors until then. A class that a rule styles alone (`.name { … }`) belongs to one part. `pages.rs` block
+`page_rules` refuses a second part that styles it (on 2026-11-14 the New ticket draft took My tickets' `.tkl2` and
+split into two columns). `ui/button/button.css` sits in base, served right after the tokens and before
+the pages' own CSS. So their button rules keep winning, until the button allow-list (the `buttons` rows
+of `KEPT` in `pages.rs` block `page_rules`) is empty.
+Why: the maintainer asked "how about using css, scss, sass"; today's CSS does layers and custom properties
+without a build.

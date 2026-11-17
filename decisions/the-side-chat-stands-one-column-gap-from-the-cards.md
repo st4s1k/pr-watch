@@ -1,0 +1,24 @@
+---
+name: the-side-chat-stands-one-column-gap-from-the-cards
+date: 2026-10-23
+section: how-we-build
+state: in force
+---
+
+# The side chat stands one column gap from the cards and always fits the window (2026-10-23, gap 2026-10-24).
+
+One gap, 16 px
+(--cols-gap, --space-l), at every width, around it. It is from the cards, above it when stuck, below it at the
+window's bottom. At the page's top it starts where it does; scrolled, it sticks one gap from the top. Its thread
+scrolls inside; the message field never leaves the window. The side column, whatever it shows, has a resize handle in
+that gap (2026-10-24). It is 12 px wide, centred, its line hidden until hovered, focused or dragged, then a 2 px
+focus-tone line. A drag sets the width from 320 px to half the page, and a double-click goes back to 400 px. The width
+is kept on this Mac (ui.json). Why: the maintainer, "we need some space between chat and main view", "chat should
+always be in the viewport, I don't want to scroll to find the chat text input box", "yes"
+(dev/mockups/chat-compact/chat-compact.png panels 1 and 4), "28 px"; "the ability to resize the sidebar, given that we
+have chat there now, but a general handle to resize would suffice, no matter what's in the sidebar", "Yes" (panel 6).
+2026-10-24: "gap is a kinda big", then "16 px, line on hover" (dev/mockups/column-gap/column-gap.png), replacing 28 px
+(20 px at 1100 px).
+Then (2026-11-03) below it, at the window's bottom, the page's own end padding (28 px), not 16 px, and the height
+follows the scroll. Why: 16 px under it grew the page 12 px on every scroll. So its height was frozen at the top, and
+an empty band showed once scrolled (dev/topics/images/341.png). The maintainer, 23:36: "yes to both, build it now".

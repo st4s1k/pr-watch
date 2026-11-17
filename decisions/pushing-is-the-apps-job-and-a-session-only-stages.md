@@ -1,0 +1,21 @@
+---
+name: pushing-is-the-apps-job-and-a-session-only-stages
+date: 2026-10-27
+section: how-we-build
+state: in force
+---
+
+# Pushing is the app's job, and a session only stages (prw, 2026-10-30).
+
+`prw fixes-staged <repo> <pr>` ends the fix
+job. The fixes staged in the PR's worktree (`checkouts/<repo>-<pr>`, one clone per repo in `checkouts/.repos/`) are
+folded into the PR's one commit. Its message is kept (`git commit --amend --no-edit`). They are pushed with
+`--force-with-lease=<branch>:<head>`, the head being the worktree's when the session said so. A refused lease (someone
+pushed meanwhile) pushes nothing. The staged items are open again, the replies written for the lost fixes are dropped
+and the PR is In review. Pushed, each reply is posted once in its thread (`addPullRequestReviewThreadReply`, a
+comment, never a review) and the PR is In review. Its findings and teammates' comments are the review's to read again.
+Auto-push is the global `auto_push.on` (on by default) and each PR's own switch (`prw switch`, kept in pr-watch.db);
+off, the PR waits in Staged. A failed push (the network) stays in Pushing and runs again at the next check. A worktree
+goes when its PR is merged or closed and no live session has its folder inside it.
+Why: the item "What prw does to a PR", part 1 (the maintainer, 2026-10-29, "yes to all five and the split"); on
+2026-10-27 "Yes, PR Watch pushes", and the job orders#167 lost was this one.

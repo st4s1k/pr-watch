@@ -1,0 +1,42 @@
+---
+name: the-mac-stays-cool-one-full-suite-at-a-time-test
+date: 2026-09-26
+section: how-we-build
+state: in force
+---
+
+# The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).
+
+At most one full `tests/run.sh` at a time, which is the
+tests job. A release is tested on its changed files, and the full suite runs nightly. Four runners build side by side.
+They are app, bugs, tools and tests (the lanes in dev/state/sessions.json), and there is no fifth. Builders run only
+the test they wrote (features) or none (bug and tools builds). The tests runner runs one test file at most,
+`TEST_JOBS=4 nice -n 10 tests/run.sh <module>`. Its load guard held it idle and was deleted 2026-10-22, and `load:
+200` in sessions.json keeps it off. Full runs and module runs use `TEST_JOBS=4`, never the CPU-minus-one default of 9
+jobs. The runners start under `nice -n 10` (dev/runner/ts/control.ts). Ticket sessions go first. The dev runners hold,
+and the tests job stops its suite, while a ticket session waits for the Mac (`prw mac-waits`). Tell build and merge
+agents the same. Check `uptime` before another heavy job. Why: 2026-09-26 four builds and two merge agents each ran
+the full suite (9 jobs). The load reached about 290 on 10 cores, and the maintainer asked why the MacBook's fan was
+running. 2026-09-29 the maintainer chose 6 ("faster suite"). 2026-10-04 at 6 jobs the load was 50-70, Chrome timed
+out, every full run failed and the night shipped nothing. Then "yes" to 4. `nice -n 10` since 2026-10-03 because a
+suite at full load made the installed dashboard's 20 s GitHub read take 5 min ("I get this often"). 2026-10-21, a
+fourth runner for the tests job's failing tests ("to run in parallel, and not pile up") and "ticket flow never waits
+on the dev pipeline".
+Rust (2026-11-02): the same rule for cargo. One full Rust test run at a time on this Mac, prw's and the devboard's
+alike. The checks take one lock for their test steps and wait for it. Builders run only the tests they wrote, and a
+fix session only the failing test, never the full suite (cargo-tests-one-at-a-time). Why: on 2026-11-02, 7 of 9 Rust
+checks failed, each on a different test. Meanwhile the Rust builder, the Rust check and the devboard builder ran cargo
+test at once. A green run took 2.5 min, failed ones up to 11 min. The maintainer, quiz 2026-11-02: "One suite at a
+time".
+Then (2026-11-03, 23:21): the Rust lane gets a second builder, a fifth runner. Checks still take the one test lock in
+turn, and every other lane keeps one builder (tools item rust-lane-two-builders). Why: a Rust build takes a median 31
+min. Its check takes 19 min, of which about 6 min is work and the rest the wait for the lock. 67 Rust items waited
+(dev/topics/parallel-in-lane.md). Two builders ship about 1.6 times the items. The maintainer, on running checks at
+once too: "go with A". One check at a time first. Two checks at once with half the test threads each is for later,
+after a day of the Mac's load.
+Then (2026-11-14 22:04, add-builder-button). Any build lane runs any count of builders. The maintainer sets the
+count with Add builder and Remove builder on the lane's row, which shows the count between them. Tools stays at one
+builder. Its row draws the pair greyed, and the hover says "The Tools lane builds one item at a time." A Later item
+asks whether Tools should run more. Why: the maintainer picked any lane, any count on 2026-11-08, but the build left
+Tools out and the row gave no reason. Tools runs its own loop in one worktree, and the load was 149 on 10 cores at
+21:43.

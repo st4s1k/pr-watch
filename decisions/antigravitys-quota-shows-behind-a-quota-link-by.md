@@ -1,0 +1,21 @@
+---
+name: antigravitys-quota-shows-behind-a-quota-link-by
+date: 2026-10-30
+section: how-we-build
+state: in force
+---
+
+# Antigravity's quota shows behind a Quota link by its switch (2026-10-30).
+
+The devboard reads `agy -p "/usage"`
+every 5 minutes (it uses no model): the 5-hour and week % left of each family and when each refills. Settings' foot
+shows only a "Quota" link after the Antigravity switch, amber under 25 % left for the Claude models, red at 0 %. A
+click opens a popup with the rows and local refill times. Google has no web page to link to. Why: the maintainer,
+"there's no usage info on antigravity? or link", "kinda verbose, maybe a button to show in a popup?", quiz "A Quota
+link" (tools item antigravity-quota-popup). That night `/usage` said 23 % of the Claude week left, refilling Fri 6
+Nov.
+Then (2026-11-12, the dev chat, the maintainer remote): the quota is read on need. That is when the popup opens,
+before a session picks Antigravity, and after a refusal. Was: every 5 minutes. Why: up to 288 runs a day with nobody
+there is the one use of ours that fits the words "unattended polling loop". Replies on Google's forum name that as not
+allowed on a personal plan. They are not confirmed as staff, and Google's own pages were not read. The sessions stay
+as they are, 50 in 7 days and 2 at once at most. Tools item quota-on-need.

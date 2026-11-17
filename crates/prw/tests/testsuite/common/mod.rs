@@ -174,7 +174,25 @@ impl World {
 
     /// Claude Code's log of its session `claude`, as it writes it: one JSON entry a line, in a project folder.
     pub fn plant_log(&self, claude: &str, entries: &[Value]) {
-        let folder = self.s.home().join(".claude/projects/-work");
+        let work: String = self
+            .sheet()
+            .into_iter()
+            .find(|one| one["claude"] == claude)
+            .map_or_else(
+                || "/work".into(),
+                |one| one["folder"].as_str().unwrap().into(),
+            );
+        let name: String = work
+            .chars()
+            .map(|sign| {
+                if sign.is_ascii_alphanumeric() {
+                    sign
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let folder = self.s.home().join(".claude/projects").join(name);
         std::fs::create_dir_all(&folder).unwrap();
         let lines: Vec<String> = entries.iter().map(Value::to_string).collect();
         std::fs::write(folder.join(format!("{claude}.jsonl")), lines.join("\n")).unwrap();

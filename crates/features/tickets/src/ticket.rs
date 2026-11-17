@@ -5,7 +5,7 @@ use crate::read::Read;
 use crate::Error;
 use prw_core::config::Settings;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use prw_core::door::{self, Advance, Kept, Machine, Moved, Refused};
 use prw_core::session::client::Client;
@@ -511,8 +511,10 @@ impl Ticket {
             return Err(Error::Refused(line));
         }
         if let Some(session) = self.last_session(conn) {
-            session.go_on(
+            self.go_on(
                 state_dir,
+                conn,
+                &session,
                 "Go on with the plan: the ticket is yours to work on again.",
             )?;
             return Ok(format!("{key}: session {} goes on", session.id));
@@ -538,8 +540,13 @@ impl Ticket {
         Ok(work)
     }
 
-    /// A stopped ticket that no session was ever on starts its plan session again, as the step Read.
-    fn fresh_plan(&self, state_dir: &StateDir, conn: &mut Connection) -> Result<String, Error> {
+    /// A stopped ticket that no session was ever on, or whose session wrote no conversation, starts its plan session
+    /// again, as the step Read.
+    pub(crate) fn fresh_plan(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Connection,
+    ) -> Result<String, Error> {
         let key = self.key();
         let data = Read::kept(conn);
         let row = read::all(&data)
@@ -547,7 +554,24 @@ impl Ticket {
             .find(|row| row["key"] == key)
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let work = self.work_for(state_dir, conn, row)?;
-        Ok(work.launch_plan(state_dir, row, false)?)
+        let at_plan = Ticket::of(conn, key).step() == Some(Step::Plan);
+        Ok(work.launch_plan(state_dir, row, at_plan)?)
+    }
+
+    /// `session` goes on with `text`; the ticket owns the choice, and a record with no conversation counts as no
+    /// session: the plan starts again with its full brief, on the same record and id.
+    pub(crate) fn go_on(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        session: &Record,
+        text: &str,
+    ) -> Result<(), Error> {
+        if session.has_conversation(Path::new(&session.folder)) {
+            Ok(session.go_on(state_dir, text)?)
+        } else {
+            self.fresh_plan(state_dir, conn).map(drop)
+        }
     }
 
     /// Stop on this ticket: the step stops, its plan and build sessions end. Its branch, folder and plan stay.
@@ -634,10 +658,9 @@ impl Ticket {
         }
         self.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
         let resumed = match &session {
-            Some(session) => session
-                .go_on(state_dir, "Go on where you stopped.")
-                .map(|()| format!("{key}: resumed, session {} goes on", session.id))
-                .map_err(Error::from),
+            Some(session) => self
+                .go_on(state_dir, conn, session, "Go on where you stopped.")
+                .map(|()| format!("{key}: resumed, session {} goes on", session.id)),
             None => self.fresh_plan(state_dir, conn),
         };
         if resumed.is_err() {

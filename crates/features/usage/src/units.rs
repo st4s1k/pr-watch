@@ -52,6 +52,31 @@ pub fn all_logs() -> Vec<PathBuf> {
         .collect()
 }
 
+/// The log of the Claude Code session `id` in the project of `folder`, where `claude --resume` looks when it starts
+/// there: `projects/<folder, each sign but a letter or digit a "-">/<id>.jsonl`. The folder is tried as given and
+/// with its links followed (Claude Code names the project by the real path).
+pub fn log_in_project(folder: &Path, id: &str) -> Option<PathBuf> {
+    let projects = claude_dir()?.join("projects");
+    let real = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    [folder, real.as_path()]
+        .iter()
+        .map(|path| {
+            let name: String = path
+                .to_string_lossy()
+                .chars()
+                .map(|sign| {
+                    if sign.is_ascii_alphanumeric() {
+                        sign
+                    } else {
+                        '-'
+                    }
+                })
+                .collect();
+            projects.join(name).join(format!("{id}.jsonl"))
+        })
+        .find(|log| log.is_file())
+}
+
 /// The log of the Claude Code session `id`.
 pub fn log_of(id: &str) -> Option<PathBuf> {
     log_in(&all_logs(), id).cloned()

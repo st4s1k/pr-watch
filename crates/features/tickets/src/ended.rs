@@ -1,7 +1,7 @@
 //! A ticket whose session ended with no Stop of yours (dev/specs/ticket-states.md, side state Ended, which only states 4
 //! to 10 have): its step is still reading, planning, building or testing, no plan or build session of PR Watch's runs on
 //! it and its owner reported no done. A ticket Jira shows in testing (T4) or Done, one that is not yours, and one whose
-//! PR merged have none: the work is delivered or left. With Plan by itself on the check starts it again once (`claude --resume`, the same conversation); the end
+//! PR merged have none: the work is delivered or left. With Plan by itself on the check starts it again once (`claude --resume`, the same conversation; anew with its brief when it wrote none); the end
 //! word of the session's hook starts it again too, and either one spends the single start. After a second end the row
 //! says "Its session ended", goes amber with Resume, and one record in Errors names the ticket; Resume takes the
 //! conversation up again and gives it its one start again. The record clears once a session runs. A ticket whose
@@ -17,6 +17,7 @@ use prw_errors::Report;
 use prw_sessions::end::End;
 use prw_sessions::record::Record;
 use serde_json::{json, Value};
+use std::path::Path;
 
 use crate::auto::Auto;
 use crate::question::Question;
@@ -89,7 +90,7 @@ impl Ended<'_> {
             return Err(Error::Refused(line));
         }
         Record::set_restarted(conn, &session.id, false)?;
-        session.go_on(self.state_dir, GO_ON)?;
+        Ticket::of(conn, key).go_on(self.state_dir, conn, &session, GO_ON)?;
         Ok(format!("{key}: resumed, session {} goes on", session.id))
     }
 
@@ -123,17 +124,30 @@ impl Ended<'_> {
     }
 
     fn again(&self, conn: &mut Connection, key: &str, session: &Record, now: i64) -> String {
-        let said = Record::set_restarted(conn, &session.id, true)
-            .and_then(|()| session.go_on(self.state_dir, GO_ON))
-            .map_or_else(
-                |why| format!("{key}: its session ended; starting it again failed: {why}"),
-                |()| {
-                    format!(
-                        "{key}: its session ended; started again at {}",
-                        clock::stamp(now)
-                    )
-                },
-            );
+        // the flag is set before a start that goes on in its conversation, so a session that ends at once counts the
+        // restart; a fresh start's claim clears it, so there it is set after the claim
+        let has = session.has_conversation(Path::new(&session.folder));
+        let before = if has {
+            Record::set_restarted(conn, &session.id, true).map_err(Error::from)
+        } else {
+            Ok(())
+        };
+        let went =
+            before.and_then(|()| Ticket::of(conn, key).go_on(self.state_dir, conn, session, GO_ON));
+        let kept = if has {
+            Ok(())
+        } else {
+            Record::set_restarted(conn, &session.id, true).map_err(Error::from)
+        };
+        let said = went.and(kept).map_or_else(
+            |why| format!("{key}: its session ended; starting it again failed: {why}"),
+            |()| {
+                format!(
+                    "{key}: its session ended; started again at {}",
+                    clock::stamp(now)
+                )
+            },
+        );
         log::action(&said);
         said
     }

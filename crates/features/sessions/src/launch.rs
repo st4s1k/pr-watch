@@ -102,7 +102,7 @@ impl<'a> Launcher<'a> {
         Ok(Started::Started(id))
     }
 
-    /// Starts the session again from its record, in a new host with `claude --resume`: a SessionEnd with no done, or the
+    /// Starts the session again from its record, in a new host with `claude --resume`, or anew under its id when it has no conversation: a SessionEnd with no done, or the
     /// page's terminal on a session whose host ended. Its folder, model and words are the kind's, as at its first start.
     pub fn resume(&self, id: &str) -> Result<(), Error> {
         self.resume_with(id, "")
@@ -171,6 +171,8 @@ impl<'a> Launcher<'a> {
                 return Err(Error::StillRunning(session.id.clone()));
             }
         }
+        // a start that wrote no conversation has nothing to resume: it starts anew under its id
+        let resume = resume && session.has_conversation(&options.folder);
         // before its program runs: its guard reads the file at its first call
         Keys { state_dir, conn }.at_launch(session);
         match self.run(job, session, &options, claude, resume) {

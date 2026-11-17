@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The triage note shows the head and "Nothing outstanding." once
+
+- **Fixed** The triage note has one head line and one "Nothing outstanding.", both in PR Watch's first line. A
+  session line "Head `abc1234`", bold or not, with a link or backticks, is dropped. So is a first "Nothing
+  outstanding." sentence when no thread of ours is open.
+- **Changed** `triage.md` tells the session to start at the problem, or at the first earlier thread when nothing
+  is open.
+
 ### A ticket session no longer stops at "Adding a new directory"
 
 - **Fixed** A plan or build session on a ticket no longer waits at Claude Code's question about its ticket folder.

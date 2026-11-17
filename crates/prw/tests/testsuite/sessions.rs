@@ -1855,6 +1855,17 @@ mod session_ticket_folder {
             w.start(kind, kind, &flags);
             assert_eq!(add_dirs(&w, kind), [work.display().to_string()], "{kind}");
             assert!(work.is_dir(), "{kind}: the folder is made at launch");
+            // Claude Code asks "Adding a new directory" for each `--add-dir` folder, so it is trusted too.
+            let json = std::fs::read_to_string(w.s.home().join(".claude.json")).unwrap();
+            let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+            let real = work.canonicalize().unwrap();
+            for path in [&work, &real] {
+                let at = path.to_str().unwrap();
+                assert_eq!(
+                    json["projects"][at]["hasTrustDialogAccepted"], true,
+                    "{kind}: {at}"
+                );
+            }
             assert!(prompt(&w, kind).contains(REFUSED), "{kind}");
         }
 

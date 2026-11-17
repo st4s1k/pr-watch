@@ -1,6 +1,6 @@
 // What a runner ships, read from its own lines and a temp git repo: a check that failed, a push that failed, a ship that
 // runs and wrote no line yet, and a commit git cannot find (an error with its reason, never a guess). The release side (a tag,
-// WORK.md only) is in runnerstate.rs.
+// BUILDING.md only) is in runnerstate.rs.
 mod common;
 use prw_dev::reader::shipping::{self, Ship, StageState};
 use common::{at, tagged_repo, Tools};

@@ -9,4 +9,4 @@ Before proposing or queuing a fix, find who owns the action by DECISIONS. The fi
 
 **Why:** 2026-11-09 I queued "let the build session's guard allow `gh pr edit`" for a refused chat ask, but DECISIONS 73d4f29c0 already lets the card chat act on its card. "What is conceptually correct, consistent and organic."
 
-**How:** each option and queue brief names the owning DECISIONS entry first. queue-add refuses an item with no Follows line, and .claude/agents/dig.md says the same. Code should be beautiful, modular, "a blessing to read" (WORK.md "How to build", DECISIONS "The code is types with methods").
+**How:** each option and queue brief names the owning DECISIONS entry first. queue-add refuses an item with no Follows line, and .claude/agents/dig.md says the same. Code should be beautiful, modular, "a blessing to read" (BUILDING.md "How to build", DECISIONS "The code is types with methods").

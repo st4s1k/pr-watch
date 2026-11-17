@@ -1,6 +1,6 @@
 // An item moved onto a main that moved (it was runner/ts/rebase.ts, and before that the shell runner's rebase_fix and the two
 // replays that called it: the push's over a release or the other runner's item, the loop's onto the item before after a fix):
-// git's rebase, with the merge drivers (CHANGELOG.md, WORK.md, the test ratchet) and the docs pictures settled; any other clash
+// git's rebase, with the merge drivers (CHANGELOG.md, BUILDING.md, the test ratchet) and the docs pictures settled; any other clash
 // gets one short session in the fix folder. A session the network or the API dropped: the same rebase again later, never a stop
 // (2026-10-06: the Mac offline for an hour; the maintainer: "yes go"). Pure: the runner's world comes in as a RebaseWorld, the
 // real one in clash.rs.
@@ -54,7 +54,7 @@ impl Rebase {
         format!(
             "A rebase stopped with conflicts in {fix}: the queue item {sha} (commits {from}..{sha}) is being moved onto {onto} (main, or \
              the item before it after a fix). You are a fresh pr-watch session started by the queue runner; nobody is watching. Read \
-             WORK.md's Rules for building. In {fix} only: resolve each conflict keeping both sides' intent; where both sides changed the \
+             BUILDING.md's Rules for building. In {fix} only: resolve each conflict keeping both sides' intent; where both sides changed the \
              same words for the same reason, keep {onto}'s. CHANGELOG.md: the item's '### ' section under '## Unreleased', released \
              sections untouched. Then GIT_EDITOR=true git rebase --continue until it is done, and check that the Python and shell files \
              you resolved still parse (python3 -m py_compile, bash -n); fix what does not there (amend). Run no tests at all, not even a \

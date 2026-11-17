@@ -1,6 +1,6 @@
 // What the build loop tells its sessions (it was runner/ts/buildloop.ts's prompts, with cargo.ts's, testbatch.ts's and
 // testrules.ts's notes): runner/prompt.md or prompt-plan.md, then the runner's note: the base to build on, what is different
-// for that lane, the test rule, the item. Word for word as node said them. The test rule is written once: WORK.md's
+// for that lane, the test rule, the item. Word for word as node said them. The test rule is written once: BUILDING.md's
 // "### Tests" section, read from the base commit (the maintainer, 2026-10-27: "no, drop the old switch, queue it").
 
 use crate::program::PROGRAM;
@@ -16,7 +16,7 @@ const BUG_NOTE: &str = " You are the BUG runner: your build folder is ../pr-watc
 
 pub const TESTS_RUNNER_NOTE: &str = " You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is the first of the tests queue (dev/queue/tests/), not the app queue: the runner moves it to dev/queue/done/tests/ when it ships, so use no `--changelog` in `prw-dev run ship-docs`, and write no CHANGELOG section: a test fix goes out with the next bugs or features release. A test of the app is yours to fix; dev/ is otherwise not.";
 
-/// What the tests runner does in place of WORK.md's Tests section: its item is one failing test, so it runs that test and its
+/// What the tests runner does in place of BUILDING.md's Tests section: its item is one failing test, so it runs that test and its
 /// crate and never more (the maintainer, 2026-10-21: "it runs only the failing test's file to confirm a fix, never the full
 /// suite"; the full suite is the tests job's)
 pub const TESTS_NOTE: &str = "\n\nRUN ONE FILE, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-21, on the tests runner: \"it runs only the failing test's file to confirm a fix, never the full suite\"): find why the test fails (its `cargo nextest run -E '...'` from the item, by `$HOME/.cargo/bin/cargo`, alone), fix the code or the test so it passes for the right reason, then run its crate once: `cargo nextest run -p <crate>`. Never the whole workspace and never another crate; the tests job tests the release. Write no page test of your own (a test that draws the dashboard or panel in a browser). A page test that is your item you fix like any test, alone. To load the Mac for a test, bound each loop by time (`perl -e 'alarm 120; 1 while 1'` or a loop that checks the clock), never a bare endless loop (2026-11-09: 40 of them spun for 6 hours).";
@@ -26,7 +26,7 @@ pub const TESTS_PLAN_NOTE: &str = "You are the TESTS runner: your folder is ../p
 const BUG_PLAN_NOTE: &str =
     "You are the BUG runner: your folder is ../pr-watch-work/bugs wherever the steps say ../pr-watch-work/dev, and your item is the first of the Bugs queue (dev/queue/bugs/). ";
 
-pub const TESTS_HEAD: &str = "\n\nTESTS, WORK.md's Rules for building, word for word:\n";
+pub const TESTS_HEAD: &str = "\n\nTESTS, BUILDING.md's Rules for building, word for word:\n";
 
 /// What a prompt is made for: the base commit, the build folder and the lane (LANE)
 pub struct On<'a> {
@@ -77,7 +77,7 @@ impl On<'_> {
         }
     }
 
-    /// The lane's words on tests: the tests runner's own, else WORK.md's Tests section, pasted word for word
+    /// The lane's words on tests: the tests runner's own, else BUILDING.md's Tests section, pasted word for word
     fn test_note(lane: &str, tests: &str) -> String {
         match (lane, tests) {
             ("testfix", _) => TESTS_NOTE.to_string(),
@@ -99,7 +99,7 @@ impl On<'_> {
         format!("\n\nYour item is a fold of {parts} parts, listed in its \"Built in <N> parts\" line. Build the next unbuilt part only (the first with no \"Part N built\" line), one commit per part, as any item built in parts; the item stays queued for the next part. When the part is done, run `{{TOOLS}}/{PROGRAM} run part-built <N> <what it did, a few words>`.")
     }
 
-    /// The build session's task: runner/prompt.md, then the runner's note. `tests`: WORK.md's Tests section at the base; `part`:
+    /// The build session's task: runner/prompt.md, then the runner's note. `tests`: BUILDING.md's Tests section at the base; `part`:
     /// where the build writes its item's new text ("": nowhere)
     pub fn build_prompt(&self, prompt: &str, tests: &str, item: &str, part: &str) -> String {
         let On { base, dev, lane } = self;
@@ -138,9 +138,15 @@ impl On<'_> {
         format!("{}\n\nRUNNER NOTE: review `git -C {folder} show {sha}`; edit and commit nothing; write the finds to {file}.{five}\n\nYour item: {item}", prompt.trim_end())
     }
 
+    /// The tests rules of a base commit: the Tests section of its BUILDING.md, else of its WORK.md (a base from before the
+    /// rename). `show` gives a file's text there, none when the commit has no such file
+    pub fn tests_rules(show: &mut dyn FnMut(&str) -> Option<String>) -> String {
+        ["BUILDING.md", "WORK.md"].iter().find_map(|file| show(file)).map(|text| Self::tests_section(&text)).unwrap_or_default()
+    }
+
     /// The "### Tests" heading and its lines up to the next "## " or "### " heading, trimmed; "" when there is none
-    pub fn tests_section(workmd: &str) -> String {
-        let lines: Vec<&str> = workmd.split('\n').collect();
+    pub fn tests_section(rules: &str) -> String {
+        let lines: Vec<&str> = rules.split('\n').collect();
         let Some(from) = lines.iter().position(|line| line.trim() == "### Tests") else { return String::new() };
         let heading = |line: &&str| line.trim_start_matches('#').starts_with(' ') && line.starts_with("##");
         let rest = &lines[from + 1..];

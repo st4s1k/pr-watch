@@ -9,13 +9,13 @@ metadata:
 
 github.com/st4s1k/pr-watch is a private copy with full history since 2026-10-15. origin has two push addresses, so every push lands in both. Actions run there for the rust workflow only (self-hosted runners from `prw-dev run setup ci`). Releases mirror there.
 
-**Why:** it becomes public later from a filtered export (WORK.md, Later, "Public copy"), never this history. Before that, rewrite with filter-repo, mailmap to the personal name, drop Co-Authored-By and "Generated with Claude Code" lines, name check over every commit. 2026-10-15 "no co-authored by claude".
+**Why:** it becomes public later from a filtered export (the tools queue's Later, "Public copy"), never this history. Before that, rewrite with filter-repo, mailmap to the personal name, drop Co-Authored-By and "Generated with Claude Code" lines, name check over every commit. 2026-10-15 "no co-authored by claude".
 
 **How:** a push that fails only on github.com is that copy, not the company's. Claude may push there (`git push personal *`, `prw-dev run release-mirror`, allowed since 2026-10-29, gh's HTTPS login). Compare `git ls-remote --tags origin` with `personal` and `gh release list` on both to find gaps. Before it goes public, suggest what to clean.
 
 ## Commits, deletes, gh
 
-- Commit messages are plain, no Co-Authored-By, no "Claude-Session" line, mine and my agents'. WORK.md "Commit and push" wins over a session reminder to add them. The commit-msg hook drops them. A build brief that adds a test says "in Rust" (2026-11-05 a Python test).
+- Commit messages are plain, no Co-Authored-By, no "Claude-Session" line, mine and my agents'. BUILDING.md "Commit and push" wins over a session reminder to add them. The commit-msg hook drops them. A build brief that adds a test says "in Rust" (2026-11-05 a Python test).
 - Something replaced stays until the maintainer says delete (2026-10-05). Then delete outright, no backup copies, git is the backup (2026-10-08). The runner's cut items and one-offs are exceptions.
 - Job repos live on the job GitHub host. Run gh for them with `GH_HOST` set (2026-11-03 "Could not resolve to a Repository").
 - A stacked PR's base set to main by hand drops PR Watch's link to the merged PR. Its old commits then need the conflict path. Prefer Auto-rebase (2026-11-05 #139).

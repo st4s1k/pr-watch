@@ -1,4 +1,4 @@
-# Building pr-watch
+# Building pr-watch: the rules
 
 The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the open topics are
 `dev/topics/<name>.md`. Why things are the way they are: `DECISIONS.md` lists them and `decisions/<name>.md` holds each (add a
@@ -6,33 +6,17 @@ decision the day the maintainer settles it, with its reason, when it passes the 
 and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 `git log`.
 
-## Resume here
-
-1. Work from a Claude session opened in this folder (`claude` in the clone), never from a session in a
-   service repo.
-2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
-   `../pr-watch-work/dev` on a branch named after the item; `../pr-watch-work/test` is only for test runs.
-3. Read the open topics (`dev/topics/`, listed at a new chat) and DECISIONS.md's titles, then take the first item of `dev/queue/<lane>/`.
-4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
-   releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `prw install` here
-   and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
-   `main`; a push of the app, bugs or Refactor lane cuts a release at once, and the app offers it.
-5. **Tools**, in `dev/` (the maintainer, 2026-10-13: "I want to be able to continue development from any github host
-   or machine, so pr-watch-tools has to become part of the repo"), each one in `dev/README.md`: the queue runner
-   (`prw-dev run`, built from `dev/board-window/`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
-   `prw-dev run ship-docs` (an item's docs at push time), `dev/pictures/shoot.py` (screenshots), `prw-dev run usage` (Claude
-   usage in % of the 5-hour window and of the week), `specs/` (the written-up specs of queued items) and Claude's memory notes (`dev/memory/`).
-   On another Mac: clone, then `prw-dev run setup` (its first build: `dev/README.md`, "Continue on another Mac"). The app never ships `dev/`.
-6. **Usage:** the runners wait while the week is ahead of the pace line by more than the gate's points
-   (`dev/state/gate.json`, set in the dev board's Gate box). Each shipped build says what it cost. Start a new session
-   every 2 or 3 queue items (a long session rereads a big context at every reply); before ending one,
-   the topic file in `dev/topics/` says exactly where things are.
-
 ## Rules for building
 
 ### How to build
 
-- Build in a worktree on a branch, directly in a session opened here. No build workflow from a service-repo session.
+- The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
+  releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `prw install` here
+  and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
+  `main`; a push of the app, bugs or Refactor lane cuts a release at once, and the app offers it.
+- Start a new session every 2 or 3 queue items (a long session rereads a big context at every reply); before ending
+  one, the topic file in `dev/topics/` says exactly where things are.
+- Build in a worktree on a branch, directly in a Claude session opened here (`claude` in the clone), never from a session in a service repo. No build workflow from one.
 - A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
   named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
@@ -97,7 +81,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   with a version bump where the dev board has one.
 - A Then goes into the decision's file in `decisions/`. A Then that changes a rule rewrites that rule's title in the
   file and in its line of DECISIONS.md, in the same commit (DECISIONS.md, top).
-- Nobody writes an item into WORK.md. A runner build hands its CHANGELOG lines to `prw-dev run ship-docs --changelog`;
+- Nobody writes an item into BUILDING.md. A runner build hands its CHANGELOG lines to `prw-dev run ship-docs --changelog`;
   a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
   does; test fix or dev tools (`dev/`): none.
 - Mark the item done in the same commit, or a runner builds it again: its file moves to `dev/queue/done/<lane>/`

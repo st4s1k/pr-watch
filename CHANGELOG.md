@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed the status comment and QA note landing on an epic
+
+- **Fixed** A Task under an epic now gets its QA steps in its own status comment. `prw jira qa` took the epic as its story.
+- **Fixed** A session's keys no longer list the epic or its other Tasks, so the guard refuses a comment on an epic.
+
 ### A session changes only its PR's row of the status comment
 - **Added** A session can now run `prw jira row <story> <PR> <file>`. It changes only that PR's row of the status
   comment's Pull requests table, in place. Other rows, smart links and mentions stay as they were. A PR with no row gets

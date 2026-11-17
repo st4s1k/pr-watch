@@ -1,7 +1,7 @@
 //! `prw jira qa <KEY> <file> [--dry-run]`: the QA note. The file holds what a tester does ("No: <why>" while nothing can
 //! be tested, else numbered steps); PR Watch puts it under the For QA heading of the story's one status comment, in
 //! place (it replaces the story's whole For QA part), and leaves every other part as it is. Only the session of the
-//! story's last merge writes it: the gate is `prw_tickets::qa_waits`, before this runs. The story is the ticket's parent, else the ticket itself. A story with
+//! story's last merge writes it: the gate is `prw_tickets::qa_waits`, before this runs. The story is the ticket's own story (a real subtask's parent), else the ticket itself; never an epic. A story with
 //! no status comment gets nothing (the session's first PR posts it).
 use std::fs;
 

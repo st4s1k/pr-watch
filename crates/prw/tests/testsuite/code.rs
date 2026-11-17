@@ -493,6 +493,50 @@ mod code_shape {
             .collect()
     }
 
+    /// Every raw read of Jira's parent in the sources (outside `claimed.rs`, the one story rule), by file: each is a
+    /// reason of its own (a row's parent, a creation's parent), never the story: the story is `claimed::story_in`, as a
+    /// Task under an epic has no story. The counts only go down; a new read is a failing test.
+    const PARENT_READS: [(&str, usize); 16] = [
+        ("crates/features/jira/src/create.rs", 2),
+        ("crates/features/newticket/src/plan.rs", 1),
+        ("crates/features/reviews/src/ticketprint.rs", 1),
+        ("crates/features/tickets/src/auto.rs", 1),
+        ("crates/features/tickets/src/claims.rs", 2),
+        ("crates/features/tickets/src/columns.rs", 1),
+        ("crates/features/tickets/src/comments.rs", 1),
+        ("crates/features/tickets/src/family.rs", 1),
+        ("crates/features/tickets/src/mysession.rs", 2),
+        ("crates/features/tickets/src/order.rs", 3),
+        ("crates/features/tickets/src/others.rs", 1),
+        ("crates/features/tickets/src/read.rs", 1),
+        ("crates/features/tickets/src/storystart.rs", 1),
+        ("crates/features/tickets/src/triage.rs", 1),
+        ("crates/features/tickets/src/view.rs", 7),
+        ("crates/features/tickets/src/work.rs", 2),
+    ];
+
+    #[test]
+    fn no_new_raw_read_of_jiras_parent_outside_the_one_story_rule() {
+        let needle = concat!("[\"parent\"]", "[\"key\"]");
+        let found: BTreeMap<String, usize> = sources()
+            .into_iter()
+            .filter(|(_, path, _)| !path.ends_with("core/src/claimed.rs"))
+            .map(|(_, path, text)| (path, text.matches(needle).count()))
+            .filter(|(_, count)| *count > 0)
+            .collect();
+        let allowed: BTreeMap<String, usize> = PARENT_READS
+            .iter()
+            .map(|(path, count)| (path.to_string(), *count))
+            .collect();
+        for (path, count) in &found {
+            assert!(
+                allowed.get(path).is_some_and(|most| count <= most),
+                "{path} reads a ticket's raw parent {count} time(s): the story is `claimed::story_in` \
+                 (a Task under an epic has none); a read that is not the story is added to PARENT_READS with its reason"
+            );
+        }
+    }
+
     /// The devboard's `src` files under the key `board-window`: the layout counts read them, the other shape counts do not
     /// (its string errors stay in `dev/board-window/tests/string_errors.json`, one owner).
     pub(crate) fn board_sources() -> Vec<(String, String, String)> {

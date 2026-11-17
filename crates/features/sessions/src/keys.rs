@@ -65,11 +65,11 @@ impl Keys<'_> {
     fn keys_of(ticket: &str, data: &Value) -> Vec<String> {
         let story = claimed::rows(data)
             .find(|row| row["key"].as_str() == Some(ticket))
-            .and_then(|row| row["parent"]["key"].as_str());
+            .and_then(claimed::story_in);
         let mut keys = vec![ticket.to_string()];
         keys.extend(story.map(String::from));
         for row in claimed::rows(data) {
-            let parent = row["parent"]["key"].as_str();
+            let parent = claimed::story_in(row);
             if let Some(key) = row["key"].as_str() {
                 if parent.is_some_and(|parent| parent == ticket || Some(parent) == story)
                     && !keys.iter().any(|kept| kept == key)

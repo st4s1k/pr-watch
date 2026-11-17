@@ -32,47 +32,54 @@ pub struct Ids {
     points: Vec<String>,
 }
 
-fn ids(jira: &Jira) -> Ids {
-    let listed = jira.get("/rest/api/3/field").unwrap_or(Value::Null);
-    let named = |wanted: &[&str]| -> Vec<String> {
-        listed
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|field| wanted.contains(&field["name"].as_str().unwrap_or("")))
-            .filter_map(|field| field["id"].as_str().map(String::from))
-            .collect()
-    };
-    Ids {
-        sprint: named(&["Sprint"]).into_iter().next(),
-        points: named(&["Story Points", "Story point estimate"]),
+impl Ids {
+    fn of(jira: &Jira) -> Ids {
+        let listed = jira.get("/rest/api/3/field").unwrap_or(Value::Null);
+        let named = |wanted: &[&str]| -> Vec<String> {
+            listed
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|field| wanted.contains(&field["name"].as_str().unwrap_or("")))
+                .filter_map(|field| field["id"].as_str().map(String::from))
+                .collect()
+        };
+        Ids {
+            sprint: named(&["Sprint"]).into_iter().next(),
+            points: named(&["Story Points", "Story point estimate"]),
+        }
     }
-}
 
-/// Every issue of `jql`, page by page, cut at PAGES pages. A page with no list of issues is a failed read, never "no
-/// issues".
-fn issues(jira: &Jira, jql: &str, ids: &Ids) -> Result<Vec<Value>, Fail> {
-    let mut fields: Vec<String> = BASE.iter().map(|name| name.to_string()).collect();
-    fields.extend(ids.sprint.clone());
-    fields.extend(ids.points.clone());
-    let (mut found, mut token) = (Vec::new(), None::<String>);
-    for _ in 0..PAGES {
-        let mut body = json!({"jql": jql, "fields": fields, "maxResults": 100});
-        if let Some(token) = &token {
-            body["nextPageToken"] = json!(token);
+    /// Every issue of `jql`, page by page, cut at PAGES pages. A page with no list of issues is a failed read, never "no
+    /// issues".
+    fn issues(&self, jira: &Jira, jql: &str) -> Result<Vec<Value>, Fail> {
+        let mut fields: Vec<String> = BASE.iter().map(|name| name.to_string()).collect();
+        fields.extend(self.sprint.clone());
+        fields.extend(self.points.clone());
+        let (mut found, mut token) = (Vec::new(), None::<String>);
+        for _ in 0..PAGES {
+            let mut body = json!({"jql": jql, "fields": fields, "maxResults": 100});
+            if let Some(token) = &token {
+                body["nextPageToken"] = json!(token);
+            }
+            let page = jira.search(&body)?;
+            let listed = page["issues"].as_array().ok_or_else(|| Fail::Failed {
+                status: None,
+                line: "Jira's search answered with no list of issues".into(),
+            })?;
+            found.extend(listed.iter().cloned());
+            token = page["nextPageToken"].as_str().map(String::from);
+            if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
+                break;
+            }
         }
-        let page = jira.search(&body)?;
-        let listed = page["issues"].as_array().ok_or_else(|| Fail::Failed {
-            status: None,
-            line: "Jira's search answered with no list of issues".into(),
-        })?;
-        found.extend(listed.iter().cloned());
-        token = page["nextPageToken"].as_str().map(String::from);
-        if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
-            break;
-        }
+        Ok(found)
     }
-    Ok(found)
+
+    /// The id of the field this site names Sprint.
+    pub(crate) fn sprint_field(jira: &Jira) -> Option<String> {
+        Self::of(jira).sprint
+    }
 }
 
 fn shaped(sprint: &Value, state: &str) -> Value {
@@ -85,11 +92,6 @@ fn shaped(sprint: &Value, state: &str) -> Value {
     };
     json!({"id": sprint["id"], "name": sprint["name"].as_str().unwrap_or(""), "state": state,
         "start": sprint["startDate"], "end": end})
-}
-
-/// The id of the field this site names Sprint.
-pub(crate) fn sprint_field(jira: &Jira) -> Option<String> {
-    ids(jira).sprint
 }
 
 /// The sprint a ticket counts in: an active one (ends first), else the next future one.
@@ -167,66 +169,72 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
     })
 }
 
-/// Jira's answer as the kept read: your rows, and the family: the subtasks of your open tickets, whoever's.
-/// `testing`: the statuses of testing (`Testing::read`): a ticket of yours in one stays yours whoever has it now.
-/// `kept`: the kept read: an answer with no ticket after one that has some is a failed read, so one empty answer
-/// never replaces your tickets (2026-11-12: a check read 0 tickets between two that read 139, with no failure).
-pub fn fetch(jira: &Jira, kept: &Value, now: i64, testing: &Testing) -> Result<Value, Fail> {
-    let me = jira.get("/rest/api/3/myself")?;
-    let me_id = me["accountId"].as_str().unwrap_or("");
-    let ids = ids(jira);
-    let site = jira.site();
-    let mine: Vec<Value> = issues(jira, &testing.jql(), &ids)?
-        .iter()
-        .map(|issue| {
-            let mut one = row(site, issue, &ids, me_id);
-            let tested = testing.iter().any(|name| one["status"] == name.as_str());
-            one["mine"] = json!(one["mine"] == true || tested); // the search found it: you had it
-            one
-        })
-        .collect();
-    let parents: Vec<&str> = mine
-        .iter()
-        .filter(|one| one["category"] != DONE && one["subtask"] == false)
-        .filter_map(|one| one["key"].as_str())
-        .collect();
-    let mut family = Vec::new();
-    for chunk in parents.chunks(CHUNK) {
-        let jql = format!(
-            "parent in ({}) AND issuetype in subTaskIssueTypes() ORDER BY Rank ASC",
-            chunk.join(", ")
-        );
-        for issue in issues(jira, &jql, &ids)? {
-            let one = row(site, &issue, &ids, me_id);
-            if !mine.iter().any(|have| have["key"] == one["key"]) {
-                family.push(one);
+/// The kept read of your Jira tickets: fetched from Jira, kept and read back.
+pub struct Read;
+
+impl Read {
+    /// Jira's answer as the kept read: your rows, and the family: the subtasks of your open tickets, whoever's.
+    /// `testing`: the statuses of testing (`Testing::read`): a ticket of yours in one stays yours whoever has it now.
+    /// `kept`: the kept read: an answer with no ticket after one that has some is a failed read, so one empty answer
+    /// never replaces your tickets (2026-11-12: a check read 0 tickets between two that read 139, with no failure).
+    pub fn fetch(jira: &Jira, kept: &Value, now: i64, testing: &Testing) -> Result<Value, Fail> {
+        let me = jira.get("/rest/api/3/myself")?;
+        let me_id = me["accountId"].as_str().unwrap_or("");
+        let ids = Ids::of(jira);
+        let site = jira.site();
+        let mine: Vec<Value> = ids
+            .issues(jira, &testing.jql())?
+            .iter()
+            .map(|issue| {
+                let mut one = row(site, issue, &ids, me_id);
+                let tested = testing.iter().any(|name| one["status"] == name.as_str());
+                one["mine"] = json!(one["mine"] == true || tested); // the search found it: you had it
+                one
+            })
+            .collect();
+        let parents: Vec<&str> = mine
+            .iter()
+            .filter(|one| one["category"] != DONE && one["subtask"] == false)
+            .filter_map(|one| one["key"].as_str())
+            .collect();
+        let mut family = Vec::new();
+        for chunk in parents.chunks(CHUNK) {
+            let jql = format!(
+                "parent in ({}) AND issuetype in subTaskIssueTypes() ORDER BY Rank ASC",
+                chunk.join(", ")
+            );
+            for issue in ids.issues(jira, &jql)? {
+                let one = row(site, &issue, &ids, me_id);
+                if !mine.iter().any(|have| have["key"] == one["key"]) {
+                    family.push(one);
+                }
             }
         }
+        let had = kept["rows"].as_array().map_or(0, Vec::len);
+        if had > 0 && mine.is_empty() {
+            return Err(Fail::Failed {
+                status: None,
+                line: format!("Jira answered with no tickets, after a read of {had}"),
+            });
+        }
+        Ok(
+            json!({"site": site, "at": clock::stamp(now), "me": me["displayName"].as_str().unwrap_or(""),
+            "meId": me_id, "rows": mine, "family": family, "sprints": ids.sprint.is_some(), "points": !ids.points.is_empty()}),
+        )
     }
-    let had = kept["rows"].as_array().map_or(0, Vec::len);
-    if had > 0 && mine.is_empty() {
-        return Err(Fail::Failed {
-            status: None,
-            line: format!("Jira answered with no tickets, after a read of {had}"),
-        });
+
+    /// The kept read, `{}` before the first.
+    pub fn kept(conn: &Connection) -> Value {
+        keep::serve_get(conn, KEY)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_else(|| json!({}))
     }
-    Ok(
-        json!({"site": site, "at": clock::stamp(now), "me": me["displayName"].as_str().unwrap_or(""),
-        "meId": me_id, "rows": mine, "family": family, "sprints": ids.sprint.is_some(), "points": !ids.points.is_empty()}),
-    )
-}
 
-/// The kept read, `{}` before the first.
-pub fn kept(conn: &Connection) -> Value {
-    keep::serve_get(conn, KEY)
-        .ok()
-        .flatten()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_else(|| json!({}))
-}
-
-pub fn keep_read(conn: &mut Connection, read: &Value) {
-    let _ = keep::serve_put(conn, KEY, &read.to_string());
+    pub fn keep(conn: &mut Connection, read: &Value) {
+        let _ = keep::serve_put(conn, KEY, &read.to_string());
+    }
 }
 
 /// Every row of the read, yours then the family's.

@@ -1,6 +1,7 @@
 //! A ticket as prw holds it: its key and the row the door kept for its step. Its actions are methods: callers ask the
 //! ticket to move, they do not build the door's call. A ticket with no step yet has no row; its first move makes one.
 
+use crate::read::Read;
 use crate::Error;
 use prw_core::config::Settings;
 use std::collections::HashMap;
@@ -34,7 +35,10 @@ use crate::points::Story as StoryRows;
 use crate::step::Step;
 use crate::who::OnTicket;
 use crate::work::Work;
-use crate::{prs, read};
+use crate::{
+    prs::{self, Pr},
+    read,
+};
 
 /// What Jira says of a step that is still here after the check read it.
 const JIRA_SAYS: &str = ", Jira still says yours, not done";
@@ -173,12 +177,12 @@ impl Ticket {
     /// PR: orders #167").
     pub fn pr_hold(&self, conn: &Connection) -> Option<String> {
         let key = self.key();
-        match prs::by_ticket(conn).get(key).and_then(|prs| prs.first()) {
+        match Pr::by_ticket(conn).get(key).and_then(|prs| prs.first()) {
             Some(pr) => Some(format!(
                 "{key} already has a PR: {} #{}",
                 pr.repo, pr.number
             )),
-            None => prs::delivered(conn, key).then(|| format!("{key} already has a merged PR")),
+            None => Pr::delivered(conn, key).then(|| format!("{key} already has a merged PR")),
         }
     }
 
@@ -322,7 +326,7 @@ impl Ticket {
     /// own PRs included), else an open PR of a teammate that names it. A line names what was found.
     pub fn on_it_by_pr(&self, conn: &Connection) -> Option<String> {
         let key = self.key();
-        if let Some(pr) = prs::by_ticket(conn)
+        if let Some(pr) = Pr::by_ticket(conn)
             .get(key)
             .and_then(|list| prs::shown(list))
         {
@@ -352,7 +356,7 @@ impl Ticket {
         if by_pr.is_some() {
             return Ok(by_pr);
         }
-        if prs::by_ticket(conn).contains_key(key) || !(Button { conn, key }).no_session() {
+        if Pr::by_ticket(conn).contains_key(key) || !(Button { conn, key }).no_session() {
             return Ok(None);
         }
         self.on_origin(state_dir)
@@ -416,7 +420,7 @@ impl Ticket {
         if let Some(line) = on_ticket.teammate_pr() {
             return Err(Error::Refused(line));
         }
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let rows = read::all(&data);
         let row = rows
             .iter()
@@ -492,7 +496,7 @@ impl Ticket {
     /// A stopped ticket that no session was ever on starts its plan session again, as the step Read.
     fn fresh_plan(&self, state_dir: &StateDir, conn: &mut Connection) -> Result<String, Error> {
         let key = self.key();
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let row = read::all(&data)
             .into_iter()
             .find(|row| row["key"] == key)
@@ -740,7 +744,7 @@ pub(crate) fn finishes(state_dir: &StateDir) -> bool {
 
 /// The number of the ticket's last merged PR, "" when none.
 pub(crate) fn merged_number(conn: &Connection, key: &str) -> String {
-    prs::by_ticket(conn)
+    Pr::by_ticket(conn)
         .get(key)
         .and_then(|found| {
             found
@@ -794,9 +798,9 @@ pub(crate) fn tell_to_finish(
     if !Ticket::of(conn, key).told(conn, state_dir) {
         return None;
     }
-    let read = read::kept(conn);
+    let read = Read::kept(conn);
     let rows = read::all(&read);
-    let prs = prs::by_ticket(conn);
+    let prs = Pr::by_ticket(conn);
     let story = rows
         .iter()
         .find(|row| row["key"] == key)

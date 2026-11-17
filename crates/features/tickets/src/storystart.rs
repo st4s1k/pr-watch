@@ -2,6 +2,7 @@
 //! sprint as it is"): it starts the first open subtask by the usual Start checks and lines the later ones up to wait;
 //! the chain then goes on by itself, one subtask at a time. Stop on the story ends the chain. The subtask rows show
 //! their place in the order, and the story row its Start and Stop.
+use crate::read::Read;
 use crate::Error;
 use std::collections::HashMap;
 
@@ -15,9 +16,10 @@ use crate::autofix::AutoFix;
 use crate::button::Button;
 use crate::firstpr::FirstPr;
 use crate::order::{Needs, ENDED};
+use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{event, prs, read};
+use crate::{event, read};
 
 /// The steps a session works in: Stop ends them.
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -70,7 +72,7 @@ impl StoryStart<'_> {
             now,
         } = *self;
         let auto = AutoFix { state_dir };
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let rows = read::all(&data);
         if !rows.iter().any(|row| row["parent"]["key"] == key) {
             let said = Ticket::of(conn, key).start(state_dir, reg, conn, version, now)?;
@@ -102,7 +104,7 @@ impl StoryStart<'_> {
             reg,
             now,
         } = *self;
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let rows = read::all(&data);
         let turns = Needs::of(conn, &rows).turns(&rows, key);
         if turns.is_empty() {
@@ -180,7 +182,7 @@ impl StoryStart<'_> {
             row_of(rows, key).is_some_and(|row| {
                 row["category"] == read::TODO || row["category"] == read::PROGRESS
             }) && step_of(steps, key).is_none()
-                && Button { conn, key }.nobody(prs::has_any(conn, key))
+                && Button { conn, key }.nobody(Pr::has_any(conn, key))
         };
         let story_open = row_of(rows, story).is_some_and(|row| !read::done(row));
         if story_open && first.is_some_and(startable) {

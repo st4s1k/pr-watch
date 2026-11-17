@@ -10,7 +10,7 @@ use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 
-use crate::prs;
+use crate::prs::Pr;
 use crate::work::Work;
 
 const NOTE: &str = "ticket-auto";
@@ -65,12 +65,12 @@ impl AutoFix<'_> {
             )));
         }
         keep::note_put(conn, NOTE, key, if on { "on" } else { "off" })?;
-        let open: Vec<String> = prs::by_ticket(conn)
+        let open: Vec<String> = Pr::by_ticket(conn)
             .get(key)
             .into_iter()
             .flatten()
             .filter(|pr| pr.open())
-            .map(prs::Pr::key)
+            .map(Pr::key)
             .collect();
         for pr in &open {
             for name in NAMES {
@@ -96,7 +96,7 @@ impl AutoFix<'_> {
         if before.is_none() {
             return lines;
         }
-        for (ticket, prs) in prs::by_ticket(conn) {
+        for (ticket, prs) in Pr::by_ticket(conn) {
             if Work::of(conn, &ticket).is_none() || Self::own(conn, &ticket).is_some() {
                 continue;
             }
@@ -117,7 +117,7 @@ impl AutoFix<'_> {
     /// The PRs of a ticket PR Watch started get the ticket's choice, once: a switch you flipped is never set again.
     pub fn switches(&self, conn: &mut Connection) -> Vec<String> {
         let mut lines = self.top_flipped(conn);
-        for (ticket, prs) in prs::by_ticket(conn) {
+        for (ticket, prs) in Pr::by_ticket(conn) {
             if Work::of(conn, &ticket).is_none() {
                 continue;
             }

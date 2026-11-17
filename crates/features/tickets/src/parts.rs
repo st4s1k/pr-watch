@@ -22,7 +22,7 @@ use prw_sessions::{end::End, launch};
 use serde_json::{json, Value};
 
 use crate::plan::Plan;
-use crate::prs::{self, Pr};
+use crate::prs::Pr;
 use crate::read;
 use crate::ticket::Ticket;
 use crate::work::Work;
@@ -50,37 +50,6 @@ struct Kept {
     ended: String,
 }
 
-fn kept(conn: &Connection, unit: &str) -> Option<Kept> {
-    let text = keep::note_get(conn, NOTE, unit).ok().flatten()?;
-    let value: Value = serde_json::from_str(&text).ok()?;
-    Some(Kept {
-        built: value["built"] == true,
-        ended: value["ended"].as_str().unwrap_or_default().into(),
-    })
-}
-
-fn keep_it(conn: &mut Connection, unit: &str, now: &Kept) {
-    let _ = keep::note_put(
-        conn,
-        NOTE,
-        unit,
-        &json!({"built": now.built, "ended": now.ended}).to_string(),
-    );
-}
-
-/// The live part sessions: `(ticket, repo, record)`.
-fn live_parts(conn: &Connection) -> Vec<(String, String, Record)> {
-    Record::live(conn)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|one| one.kind == Kind::Build)
-        .filter_map(|one| {
-            let (ticket, repo) = one.key.split_once('@')?;
-            Some((ticket.to_string(), repo.to_string(), one.clone()))
-        })
-        .collect()
-}
-
 /// The newest PR of yours for the ticket in `repo`.
 fn newest<'a>(found: &'a [Pr], repo: &str) -> Option<&'a Pr> {
     found
@@ -102,209 +71,249 @@ fn brief(key: &str, repo: &str, change: &str, first: &Work, folder: &str) -> Str
     )
 }
 
-/// Why the part's session ends now, "" while it goes on.
-fn ends(conn: &Connection, ticket: &str, repo: &str, found: &[Pr]) -> String {
-    let step = Ticket::of(conn, ticket).step_word().unwrap_or_default();
-    if !GO_ON.contains(&step.as_str()) {
-        return format!(
-            "its ticket stopped before the push ({})",
-            step.replace('_', " ")
-        );
-    }
-    if Work::of(conn, ticket).is_some_and(|work| work.repo == repo) {
-        return format!("the ticket's session works in {repo} now");
-    }
-    match newest(found, repo) {
-        Some(pr) if pr.merged => format!("its PR #{} merged", pr.number),
-        Some(pr) if pr.open() => format!("its PR #{} is open", pr.number),
-        _ => String::new(),
-    }
-}
+/// The parts of tickets: ended, started and told after each check.
+pub struct Parts;
 
-/// A part whose reason came: its session ends and the notes keep why.
-fn end_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
-    let all = prs::by_ticket(conn);
-    let mut lines = Vec::new();
-    for (ticket, repo, session) in live_parts(conn) {
-        let why = ends(
+impl Parts {
+    fn kept(conn: &Connection, unit: &str) -> Option<Kept> {
+        let text = keep::note_get(conn, NOTE, unit).ok().flatten()?;
+        let value: Value = serde_json::from_str(&text).ok()?;
+        Some(Kept {
+            built: value["built"] == true,
+            ended: value["ended"].as_str().unwrap_or_default().into(),
+        })
+    }
+
+    fn keep_it(conn: &mut Connection, unit: &str, now: &Kept) {
+        let _ = keep::note_put(
             conn,
-            &ticket,
-            &repo,
-            all.get(&ticket).map_or(&[], Vec::as_slice),
+            NOTE,
+            unit,
+            &json!({"built": now.built, "ended": now.ended}).to_string(),
         );
-        if why.is_empty() {
-            continue;
-        }
-        if End::of(state_dir).close(conn, &session).is_ok() {
-            let mut now = kept(conn, &session.key).unwrap_or_default();
-            now.ended = why.clone();
-            keep_it(conn, &session.key, &now);
-            let line = format!("{ticket}: its part in {repo} ended: {why}");
-            log::action(&line);
-            lines.push(line);
-        }
     }
-    lines
-}
 
-/// The part in `repo` of `key`, started (or taken up again once PR Watch had ended it): its line, none when nothing
-/// started.
-fn begin_one(
-    state_dir: &StateDir,
-    conn: &mut Connection,
-    (key, repo, change): (&str, &str, &str),
-    first: &Work,
-) -> Option<String> {
-    let unit = unit(key, repo);
-    let before = kept(conn, &unit);
-    if before
-        .as_ref()
-        .is_some_and(|before| before.ended.is_empty())
-    {
-        return None; // it ended by itself: nothing starts it again
+    /// The live part sessions: `(ticket, repo, record)`.
+    fn live_parts(conn: &Connection) -> Vec<(String, String, Record)> {
+        Record::live(conn)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|one| one.kind == Kind::Build)
+            .filter_map(|one| {
+                let (ticket, repo) = one.key.split_once('@')?;
+                Some((ticket.to_string(), repo.to_string(), one.clone()))
+            })
+            .collect()
     }
-    let folder = match Work::checkout(state_dir, repo, key) {
-        Ok(Some(folder)) => folder,
-        Ok(None) => return None,
-        Err(why) => return Some(format!("{key}: its part in {repo} did not start: {why}")),
-    };
-    if (Work {
-        repo: repo.into(),
-        folder: folder.clone(),
-    })
-    .keep(conn, &unit)
-    .is_err()
-    {
-        return None;
-    }
-    let input = brief(key, repo, change, first, &folder);
-    let job = Job {
-        kind: Kind::Build,
-        repo,
-        pr: "",
-        ticket: &unit,
-        folder: Some(folder.into()),
-        input: &input,
-        short: false,
-    };
-    match Launcher::of(state_dir).start(&job) {
-        Ok(launch::Started::Started(id)) => {
-            keep_it(
-                conn,
-                &unit,
-                &Kept {
-                    built: before.is_some_and(|before| before.built),
-                    ended: String::new(),
-                },
+
+    /// Why the part's session ends now, "" while it goes on.
+    fn ends(conn: &Connection, ticket: &str, repo: &str, found: &[Pr]) -> String {
+        let step = Ticket::of(conn, ticket).step_word().unwrap_or_default();
+        if !GO_ON.contains(&step.as_str()) {
+            return format!(
+                "its ticket stopped before the push ({})",
+                step.replace('_', " ")
             );
-            let line = format!("{key}: its plan names a change in {repo}: PR Watch starts its session there ({id})");
-            log::action(&line);
-            Some(line)
         }
-        Ok(launch::Started::Has(_)) => None,
-        Err(why) => Some(format!("{key}: its part in {repo} did not start: {why}")),
+        if Work::of(conn, ticket).is_some_and(|work| work.repo == repo) {
+            return format!("the ticket's session works in {repo} now");
+        }
+        match newest(found, repo) {
+            Some(pr) if pr.merged => format!("its PR #{} merged", pr.number),
+            Some(pr) if pr.open() => format!("its PR #{} is open", pr.number),
+            _ => String::new(),
+        }
     }
-}
 
-/// Each ticket whose plan is ready and whose session runs: a part in each other watched repo its plan names.
-fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
-    let all = prs::by_ticket(conn);
-    let settings = Settings::of(state_dir);
-    let mut lines = Vec::new();
-    for row in read::all(data) {
-        let key = row["key"].as_str().unwrap_or_default();
-        let step = Ticket::of(conn, key).step_word().unwrap_or_default();
-        let Some(first) = Work::of(conn, key).filter(|work| !work.repo.is_empty()) else {
-            continue;
-        };
-        if !START.contains(&step.as_str()) || Ticket::of(conn, key).sessions(conn).is_empty() {
-            continue;
+    /// A part whose reason came: its session ends and the notes keep why.
+    fn end_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
+        let all = Pr::by_ticket(conn);
+        let mut lines = Vec::new();
+        for (ticket, repo, session) in Self::live_parts(conn) {
+            let why = Self::ends(
+                conn,
+                &ticket,
+                &repo,
+                all.get(&ticket).map_or(&[], Vec::as_slice),
+            );
+            if why.is_empty() {
+                continue;
+            }
+            if End::of(state_dir).close(conn, &session).is_ok() {
+                let mut now = Self::kept(conn, &session.key).unwrap_or_default();
+                now.ended = why.clone();
+                Self::keep_it(conn, &session.key, &now);
+                let line = format!("{ticket}: its part in {repo} ended: {why}");
+                log::action(&line);
+                lines.push(line);
+            }
         }
-        let found = all.get(key).map_or(&[][..], Vec::as_slice);
-        for (repo, change) in Plan::of(state_dir, key).also {
-            if repo == first.repo
-                || settings.repo(&repo).is_none()
-                || newest(found, &repo).is_some()
-                || live_parts(conn)
-                    .iter()
-                    .any(|(ticket, one, _)| ticket == key && *one == repo)
+        lines
+    }
+
+    /// The part in `repo` of `key`, started (or taken up again once PR Watch had ended it): its line, none when nothing
+    /// started.
+    fn begin_one(
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        key: &str,
+        repo: &str,
+        change: &str,
+        first: &Work,
+    ) -> Option<String> {
+        let unit = unit(key, repo);
+        let before = Self::kept(conn, &unit);
+        if before
+            .as_ref()
+            .is_some_and(|before| before.ended.is_empty())
+        {
+            return None; // it ended by itself: nothing starts it again
+        }
+        let folder = match Work::checkout(state_dir, repo, key) {
+            Ok(Some(folder)) => folder,
+            Ok(None) => return None,
+            Err(why) => return Some(format!("{key}: its part in {repo} did not start: {why}")),
+        };
+        if (Work {
+            repo: repo.into(),
+            folder: folder.clone(),
+        })
+        .keep(conn, &unit)
+        .is_err()
+        {
+            return None;
+        }
+        let input = brief(key, repo, change, first, &folder);
+        let job = Job {
+            kind: Kind::Build,
+            repo,
+            pr: "",
+            ticket: &unit,
+            folder: Some(folder.into()),
+            input: &input,
+            short: false,
+        };
+        match Launcher::of(state_dir).start(&job) {
+            Ok(launch::Started::Started(id)) => {
+                Self::keep_it(
+                    conn,
+                    &unit,
+                    &Kept {
+                        built: before.is_some_and(|before| before.built),
+                        ended: String::new(),
+                    },
+                );
+                let line = format!("{key}: its plan names a change in {repo}: PR Watch starts its session there ({id})");
+                log::action(&line);
+                Some(line)
+            }
+            Ok(launch::Started::Has(_)) => None,
+            Err(why) => Some(format!("{key}: its part in {repo} did not start: {why}")),
+        }
+    }
+
+    /// Each ticket whose plan is ready and whose session runs: a part in each other watched repo its plan names.
+    fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
+        let all = Pr::by_ticket(conn);
+        let settings = Settings::of(state_dir);
+        let mut lines = Vec::new();
+        for row in read::all(data) {
+            let key = row["key"].as_str().unwrap_or_default();
+            let step = Ticket::of(conn, key).step_word().unwrap_or_default();
+            let Some(first) = Work::of(conn, key).filter(|work| !work.repo.is_empty()) else {
+                continue;
+            };
+            if !START.contains(&step.as_str()) || Ticket::of(conn, key).sessions(conn).is_empty() {
+                continue;
+            }
+            let found = all.get(key).map_or(&[][..], Vec::as_slice);
+            for (repo, change) in Plan::of(state_dir, key).also {
+                if repo == first.repo
+                    || settings.repo(&repo).is_none()
+                    || newest(found, &repo).is_some()
+                    || Self::live_parts(conn)
+                        .iter()
+                        .any(|(ticket, one, _)| ticket == key && *one == repo)
+                {
+                    continue;
+                }
+                lines.extend(Self::begin_one(
+                    state_dir, conn, key, &repo, &change, &first,
+                ));
+            }
+        }
+        lines
+    }
+
+    /// Each live part of a building ticket is told Build it, once: told again at the next check when it did not take.
+    fn tell_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
+        let mut lines = Vec::new();
+        for (ticket, repo, session) in Self::live_parts(conn) {
+            let mut now = Self::kept(conn, &session.key).unwrap_or_default();
+            let step = Ticket::of(conn, &ticket).step_word().unwrap_or_default();
+            if now.built || !BUILDING.contains(&step.as_str()) {
+                continue;
+            }
+            match Client::new(state_dir).send(&session.host, BUILD_IT) {
+                Ok(()) => {
+                    now.built = true;
+                    Self::keep_it(conn, &session.key, &now);
+                    lines.push(format!("{ticket}: Build it: its part in {repo} was told"));
+                }
+                Err(why) => lines.push(format!(
+                    "{ticket}: its part in {repo} did not get Build it: {why}"
+                )),
+            }
+        }
+        lines
+    }
+
+    /// With the plan's `Merges first: <repo>`: each other repo's open PR of the ticket waits for that repo's newest PR to
+    /// merge ("<repo>" while it has none yet); none when that PR merged or closed before another opened.
+    fn order(state_dir: &StateDir, conn: &mut Connection, ticket: &str) -> Vec<String> {
+        let Some(first) = Plan::of(state_dir, ticket).first else {
+            return Vec::new();
+        };
+        let all = Pr::by_ticket(conn);
+        let found = all.get(ticket).map_or(&[][..], Vec::as_slice);
+        let head = newest(found, &first);
+        if head.is_some_and(|head| !head.open()) {
+            return Vec::new();
+        }
+        let after = head.map_or_else(|| first.clone(), Pr::key);
+        let mut lines = Vec::new();
+        for pr in found.iter().filter(|pr| pr.repo != first && pr.open()) {
+            let key = pr.key();
+            if keep::note_get(conn, "after", &key)
+                .ok()
+                .flatten()
+                .as_deref()
+                == Some(after.as_str())
             {
                 continue;
             }
-            lines.extend(begin_one(state_dir, conn, (key, &repo, &change), &first));
-        }
-    }
-    lines
-}
-
-/// Each live part of a building ticket is told Build it, once: told again at the next check when it did not take.
-fn tell_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
-    let mut lines = Vec::new();
-    for (ticket, repo, session) in live_parts(conn) {
-        let mut now = kept(conn, &session.key).unwrap_or_default();
-        let step = Ticket::of(conn, &ticket).step_word().unwrap_or_default();
-        if now.built || !BUILDING.contains(&step.as_str()) {
-            continue;
-        }
-        match Client::new(state_dir).send(&session.host, BUILD_IT) {
-            Ok(()) => {
-                now.built = true;
-                keep_it(conn, &session.key, &now);
-                lines.push(format!("{ticket}: Build it: its part in {repo} was told"));
+            if Mark::put_after(conn, &key, &after).is_ok() {
+                let line = format!("{key}: merges after {after}");
+                log::action(&line);
+                lines.push(line);
             }
-            Err(why) => lines.push(format!(
-                "{ticket}: its part in {repo} did not get Build it: {why}"
-            )),
         }
+        lines
     }
-    lines
-}
 
-/// With the plan's `Merges first: <repo>`: each other repo's open PR of the ticket waits for that repo's newest PR to
-/// merge ("<repo>" while it has none yet); none when that PR merged or closed before another opened.
-fn order(state_dir: &StateDir, conn: &mut Connection, ticket: &str) -> Vec<String> {
-    let Some(first) = Plan::of(state_dir, ticket).first else {
-        return Vec::new();
-    };
-    let all = prs::by_ticket(conn);
-    let found = all.get(ticket).map_or(&[][..], Vec::as_slice);
-    let head = newest(found, &first);
-    if head.is_some_and(|head| !head.open()) {
-        return Vec::new();
-    }
-    let after = head.map_or_else(|| first.clone(), Pr::key);
-    let mut lines = Vec::new();
-    for pr in found.iter().filter(|pr| pr.repo != first && pr.open()) {
-        let key = pr.key();
-        if keep::note_get(conn, "after", &key)
-            .ok()
-            .flatten()
-            .as_deref()
-            == Some(after.as_str())
-        {
-            continue;
+    /// The check's turn: parts ended, started and told; then the order of the PRs of each ticket that has parts.
+    pub fn follow(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
+        let mut lines = Self::end_parts(state_dir, conn);
+        lines.extend(Self::begin_parts(state_dir, conn, data));
+        lines.extend(Self::tell_parts(state_dir, conn));
+        let tickets: BTreeSet<String> = keep::notes(conn, NOTE)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(unit, _)| paths::ticket_of(&unit).to_string())
+            .collect();
+        for ticket in tickets {
+            lines.extend(Self::order(state_dir, conn, &ticket));
         }
-        if Mark::put_after(conn, &key, &after).is_ok() {
-            let line = format!("{key}: merges after {after}");
-            log::action(&line);
-            lines.push(line);
-        }
+        lines
     }
-    lines
-}
-
-/// The check's turn: parts ended, started and told; then the order of the PRs of each ticket that has parts.
-pub fn follow(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
-    let mut lines = end_parts(state_dir, conn);
-    lines.extend(begin_parts(state_dir, conn, data));
-    lines.extend(tell_parts(state_dir, conn));
-    let tickets: BTreeSet<String> = keep::notes(conn, NOTE)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(unit, _)| paths::ticket_of(&unit).to_string())
-        .collect();
-    for ticket in tickets {
-        lines.extend(order(state_dir, conn, &ticket));
-    }
-    lines
 }

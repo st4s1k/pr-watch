@@ -66,7 +66,7 @@ impl World for Real {
     }
 
     fn pictures(&mut self) -> Vec<String> {
-        Diff::changed(&self.wt).into_iter().filter(|name| Diff::is_look(name) && Real::is_png(&self.wt.join(name))).collect() // sorted: a set
+        Diff::looks(&self.wt).into_iter().filter(|name| Real::is_png(&self.wt.join(name))).collect() // sorted: a set
     }
 
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {

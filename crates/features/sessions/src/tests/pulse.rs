@@ -654,3 +654,26 @@ fn a_review_with_no_picture_is_not_private_and_ends_with_end_pass() {
         "{acts:?}"
     );
 }
+
+#[test]
+fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_good() {
+    let mut w = world("unknown-skill");
+    let session = working(&mut w, "fix-1", Kind::Fix);
+    assert_eq!(Pulse::skill_tried(&w.conn, &session), None);
+    let mut pulse = Pulse::new(&mut w.conn, &w.dir);
+    pulse.do_act(Act::UnknownSkill(session.clone(), 1), T0);
+    assert_eq!(
+        Pulse::skill_tried(&w.conn, &session),
+        Some(1),
+        "started again once"
+    );
+    let state = |w: &World| Record::get(&w.conn, "fix-1").unwrap().unwrap().state;
+    let mut pulse = Pulse::new(&mut w.conn, &w.dir);
+    pulse.do_act(Act::UnknownSkill(session.clone(), 2), T0 + MINUTE);
+    assert_eq!(state(&w), "ended", "the second answer ends it");
+    assert_eq!(
+        Pulse::skill_tried(&w.conn, &session),
+        Some(1),
+        "no third start"
+    );
+}

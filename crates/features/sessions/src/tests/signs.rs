@@ -201,3 +201,20 @@ fn a_prompt_or_a_run_that_holds_the_window_is_no_idle_sign() {
     };
     assert!(!Seen::idle_open(&held));
 }
+
+#[test]
+fn an_unknown_skill_answer_is_counted() {
+    let unknown = |error: bool, result: &str| crate::tail::Call {
+        what: "Skill {\"skill\":\"prw:prw-pr-fix\"}".into(),
+        result: result.into(),
+        error,
+        refused: false,
+    };
+    let calls = [
+        unknown(true, "Unknown skill: prw:prw-pr-fix"),
+        unknown(false, "Launching skill"),
+        unknown(true, "Unknown skill: prw:pr-fix"),
+    ];
+    assert_eq!(crate::skillcheck::refused_in(&calls), 2);
+    assert_eq!(crate::skillcheck::refused_in(&calls[1..2]), 0);
+}

@@ -71,9 +71,24 @@ impl World {
             r#"{"currentContext": "colima", "credsStore": "desktop"}"#,
         )
         .unwrap();
-        World {
+        let world = World {
             s,
             now: Default::default(),
+        };
+        world.install_session_skills();
+        world
+    }
+
+    /// The plugin folder's session-only skills: a launch fails loud when its first skill is not in it.
+    pub fn install_session_skills(&self) {
+        for skill in prw_core::paths::SESSION_ONLY {
+            let folder = self.s.state().join("session-skills/skills").join(skill);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(
+                folder.join("SKILL.md"),
+                format!("---\nname: {skill}\n---\n"),
+            )
+            .unwrap();
         }
     }
 

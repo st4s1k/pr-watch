@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session told to use a skill its Claude Code lacks fails loud and starts again
+
+- **Added** A fix, check, conflict or implement session that Claude Code answers "Unknown skill" is ended and started
+  again within a minute, once. A second answer parks the PR with that reason.
+- **Added** A launch whose plugin folder lacks the first skill (`<skill>/SKILL.md` with that `name:`) starts no
+  session. It writes a log line and a record in Errors: "unknown skill prw:prw-pr-fix".
+
 ### My tickets row drops a merged PR's "on My PRs" line
 - **Changed** A My tickets row whose PR merged no longer says "PR #N · on My PRs" with a link to a card that is gone.
   Only an open PR gets that line. A merged PR at step Finishing keeps its stage line.

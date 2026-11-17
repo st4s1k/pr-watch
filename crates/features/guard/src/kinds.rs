@@ -138,6 +138,7 @@ const JIRA: Allowed = word(
     &[
         "comment",
         "qa",
+        "row",
         "transition",
         "fetch",
         "root",

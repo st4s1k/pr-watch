@@ -11,13 +11,13 @@ use std::sync::LazyLock;
 pub type Added = (String, usize, String);
 
 static HUNK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)").expect("a fixed pattern")); // where a part of the diff starts in the new file
-const LOOKS: &str = "tests/looks/"; // not shipped in the app, not a docs picture
+const LOOKS: &str = "tests/looks/"; // not shipped in the app, not a docs picture, not in git (.gitignore)
 
 /// What a build adds or changes, as one type
 pub struct Diff;
 
 impl Diff {
-    /// A changed file that may be a side-by-side picture: tests/looks/*.png (the caller checks it is a real PNG)
+    /// A file that may be a side-by-side picture: tests/looks/*.png (the caller checks it is a real PNG)
     pub fn is_look(name: &str) -> bool {
         name.starts_with(LOOKS) && name.ends_with(".png")
     }
@@ -59,9 +59,9 @@ impl Diff {
         Self::names(&Self::git(wt, &[&["ls-files", "-z", "--others", "--exclude-standard", "--"][..], paths].concat()))
     }
 
-    /// The files the build adds or changes, staged or not
-    pub fn changed(wt: &Path) -> BTreeSet<String> {
-        Self::new_files(wt, &[]).into_iter().chain(Self::names(&Self::git(wt, &["diff", "-z", "--name-only", "HEAD"]))).collect()
+    /// The side-by-side pictures the build made, in the folder git ignores (tests/looks/), sorted; none are committed
+    pub fn looks(wt: &Path) -> BTreeSet<String> {
+        Self::names(&Self::git(wt, &["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", LOOKS])).into_iter().filter(|name| Self::is_look(name)).collect()
     }
 
     /// A new file's lines; none for a picture, a font or a file gone since

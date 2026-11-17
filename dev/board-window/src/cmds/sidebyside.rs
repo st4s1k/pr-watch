@@ -15,14 +15,14 @@ pub const DESCRIPTION: &str = r#"prw-dev run side-by-side <built.png> <mockup.pn
 mockup, in one picture, each at its real size with its name above it: "Built" on the left, "Mockup" on the right, each
 with its file and its width in CSS px.
 
-A build that changes the look puts this picture in its commit, in tests/looks/ (runner/prompt.md; ship-docs refuses
-the item without one). The maintainer, 2026-10-08: "the styles don't match ... I like the mockup style it's cleaner,
+A build that changes the look writes this picture to tests/looks/ in its folder, which git ignores: it is never
+committed (ship-docs reads the pictures there and refuses one that shows a real word). The maintainer, 2026-10-08: "the styles don't match ... I like the mockup style it's cleaner,
 more modern". A picture at 144 dpi counts as a 2x shot (prw-dev run mock, page-shots.py), one at 72 dpi or with no dpi as 1x
 (shoot.py); --built-scale 2 or --mockup-scale 2 for a 2x shot with no dpi (some older mockups). Shot by headless
 Chrome (pictures/chrome.rs): no window.
 
-The mockup is drawn again from its page with neutral names (pictures/neutral.rs): tests/looks/ is in PR Watch's tracked files,
-and those keep no real names (found 2026-10-13). Its page is the .html beside the picture (prw-dev run mock writes both), or
+The mockup is drawn again from its page with neutral names (pictures/neutral.rs): a picture shown to others keeps no real
+names (found 2026-10-13). Its page is the .html beside the picture (prw-dev run mock writes both), or
 --mockup-page. Give the whole accepted picture; --mockup-clip X,Y,W,H shows a part of it (CSS px). A picture with
 no page is refused, unless --as-drawn: you read every word in it and none is a real name.
 --redraw W: the first picture is an earlier side-by-side picture. Its built half stays as it is, cut as its name line

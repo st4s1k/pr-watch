@@ -320,15 +320,13 @@ fn real_git_the_lines_a_build_adds() {
 #[test]
 fn real_git_the_builds_pictures() {
     let wt = built("pictures", "dev");
-    put(&wt, "tests/looks/rules.png", PNG);
-    commit(&wt, "the item before");
+    put(&wt, ".gitignore", "/tests/looks/\n"); // the repo's own line: the pictures are kept out of git
     let mut w = Real::at(Path::new("/t"), wt.to_str().unwrap());
-    assert_eq!(w.pictures(), Vec::<String>::new()); // one committed before is not this build's
+    assert_eq!(w.pictures(), Vec::<String>::new());
     put(&wt, "tests/looks/b.png", PNG);
     put(&wt, "tests/looks/a.png", "not a picture");
     put(&wt, "docs/using/shot.png", PNG);
     put(&wt, "tests/looks/c.png", PNG);
-    git(&wt, &["add", "tests/looks/c.png"]);
     assert_eq!(w.pictures(), ["tests/looks/b.png", "tests/looks/c.png"]);
 }
 

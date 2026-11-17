@@ -16,3 +16,5 @@ dist/
 /target/
 # Checkouts from before crates/ keep their old build output in rust/; git leaves it, so it is ignored here.
 /rust/
+# The side-by-side pictures a look build makes (prw-dev run side-by-side): never committed.
+/tests/looks/

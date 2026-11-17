@@ -222,34 +222,34 @@ fn a_clash_the_session_settles_lands() {
 
 #[test]
 fn notes_go_to_main() {
-    let mut m = made("notes", &[("memory/a.md", "a\n"), ("notes/n.md", "top\nmiddle\nbottom\n"), ("README.md", "r\n")]);
-    m.ahead(&[("other.md", "o\n"), ("notes/n.md", "top main\nmiddle\nbottom\n")], "ahead");
+    let mut m = made("notes", &[("memory/a.md", "a\n"), ("memory/n.md", "top\nmiddle\nbottom\n"), ("README.md", "r\n")]);
+    m.ahead(&[("other.md", "o\n"), ("memory/n.md", "top main\nmiddle\nbottom\n")], "ahead");
     write(&m.w.clone.join("dev/memory/a.md"), "a edited\n");
-    write(&m.w.clone.join("dev/notes/new.md"), "new\n");
-    write(&m.w.clone.join("dev/notes/n.md"), "top\nmiddle\nbottom mine\n"); // both sides edited it, in different places
+    write(&m.w.clone.join("dev/memory/new.md"), "new\n");
+    write(&m.w.clone.join("dev/memory/n.md"), "top\nmiddle\nbottom mine\n"); // both sides edited it, in different places
     write(&m.w.clone.join("dev/README.md"), "mine\n"); // an edit elsewhere is not committed
     let mut took = m.real.take_main();
     took.moved.sort();
-    assert_eq!(took, Taken { waits: String::new(), moved: ["memory/a.md", "notes/n.md", "notes/new.md", "other.md"].map(String::from).to_vec(), behind: 0 }, "{}", log(&m.w.q));
+    assert_eq!(took, Taken { waits: String::new(), moved: ["memory/a.md", "memory/n.md", "memory/new.md", "other.md"].map(String::from).to_vec(), behind: 0 }, "{}", log(&m.w.q));
     let top = m.origin(&["show", "--stat", "--format=%s", "main"]);
     assert!(top.starts_with(Notes::COMMIT), "{top}");
     assert!(top.contains("a.md") && top.contains("new.md") && top.contains("n.md") && !top.contains("other.md") && !top.contains("README"), "{top}");
-    assert_eq!(m.origin(&["show", "main:dev/notes/n.md"]), "top main\nmiddle\nbottom mine");
+    assert_eq!(m.origin(&["show", "main:dev/memory/n.md"]), "top main\nmiddle\nbottom mine");
     assert_eq!(m.clone(&["rev-parse", "HEAD"]), m.origin(&["rev-parse", "main"]), "the clone took main");
-    assert_eq!(m.clone(&["status", "--porcelain", "--", "dev/memory", "dev/notes", "dev/README.md"]), "M dev/README.md");
-    assert_eq!((m.in_clone("dev/memory/a.md"), m.in_clone("dev/notes/new.md"), m.in_clone("dev/README.md")), ("a edited\n".into(), "new\n".into(), "mine\n".into()));
+    assert_eq!(m.clone(&["status", "--porcelain", "--", "dev/memory", "dev/README.md"]), "M dev/README.md");
+    assert_eq!((m.in_clone("dev/memory/a.md"), m.in_clone("dev/memory/new.md"), m.in_clone("dev/README.md")), ("a edited\n".into(), "new\n".into(), "mine\n".into()));
     assert!(!m.w.tmp.join("work/tools-notes").exists() && !m.state(".ship.lock").exists());
 }
 
 #[test]
 fn same_line_keeps_the_edit() {
-    let mut m = made("sameline", &[("notes/n.md", "n\n")]);
-    m.ahead(&[("notes/n.md", "main changed\n")], "ahead");
-    write(&m.w.clone.join("dev/notes/n.md"), "my edit\n");
+    let mut m = made("sameline", &[("memory/n.md", "n\n")]);
+    m.ahead(&[("memory/n.md", "main changed\n")], "ahead");
+    write(&m.w.clone.join("dev/memory/n.md"), "my edit\n");
     write(&m.w.clone.join("dev/memory/b.md"), "b\n");
     let head = m.clone(&["rev-parse", "HEAD"]);
-    assert_eq!(m.real.take_main(), Taken { waits: "your edits to dev/notes/n.md in the clone clash with main".into(), moved: vec![], behind: 1 });
-    assert_eq!((m.in_clone("dev/notes/n.md"), m.in_clone("dev/memory/b.md")), ("my edit\n".into(), "b\n".into()));
+    assert_eq!(m.real.take_main(), Taken { waits: "your edits to dev/memory/n.md in the clone clash with main".into(), moved: vec![], behind: 1 });
+    assert_eq!((m.in_clone("dev/memory/n.md"), m.in_clone("dev/memory/b.md")), ("my edit\n".into(), "b\n".into()));
     assert_eq!(m.origin(&["log", "-1", "--format=%s", "main"]), "ahead", "nothing pushed");
     assert_eq!(m.clone(&["rev-parse", "HEAD"]), head);
     assert!(!m.w.tmp.join("work/tools-notes").exists() && !m.state(".ship.lock").exists());
@@ -257,7 +257,7 @@ fn same_line_keeps_the_edit() {
 
 #[test]
 fn checks_md_keeps_both_rows() {
-    let mut m = made("checksmd", &[("memory/a.md", "a\n"), ("notes/n.md", "n\n")]);
+    let mut m = made("checksmd", &[("memory/a.md", "a\n"), ("memory/n.md", "n\n")]);
     m.ahead(&[("memory/checks.md", "| Rule | By |\n| main row | hook |\n")], "ahead");
     write(&m.w.clone.join("dev/memory/checks.md"), "| Rule | By |\n| clone row | guard |\n");
     assert_eq!(m.real.take_main().waits, "", "{}", log(&m.w.q));

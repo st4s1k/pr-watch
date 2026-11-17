@@ -17,7 +17,8 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queu
   prw-dev run queuedir ensure                        the worktree there
   prw-dev run queuedir sync                          files written by hand committed, branch pulled and pushed
   prw-dev run queuedir done <lane> <name> <sha>      the item to done/<lane>/ with its sha
-                                                      then it leaves the disk (git keeps it) and frees the items that waited for it
+                                                      then it leaves the disk (git keeps it), frees the items that waited for it and deletes its
+                                                      spec files (dev/specs/) that no other item and no file names, in a commit on main
   prw-dev run queuedir fold <lane> <size> <title> <id> <id>...  queued items folded into one: their texts in order, the earliest time,
                                                       the needs on a part now on the fold (refused on one being built)
   prw-dev run queuedir drop <lane> <name> <why>      the item to later/<lane>/ when it has a Valuable line, else deleted
@@ -158,9 +159,14 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
             if !matches!(first, Went::Pushed) {
                 return first; // a done commit that did not go: the files stay
             }
+            let specs = q.spec_names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name)); // its spec files, named in its text, read before the text leaves
             let back = q.shipped(lane, &name, &title); // then gone from the disk, the waiting freed
             let freed = if back.is_empty() { String::new() } else { format!(" · {} back in the queue", back.len()) };
-            if q.branch.save(&format!("shipped: {title}{freed}")) { Went::Pushed } else { Went::NotPushed }
+            let went = q.branch.save(&format!("shipped: {title}{freed}"));
+            if went {
+                q.drop_specs(&specs, &title); // then the spec files no other item and no file names, deleted from main
+            }
+            if went { Went::Pushed } else { Went::NotPushed }
         }
         "park" => saved(q, ok(q.park(lane, &name, last)), &format!("parked: {title}")),
         "retry" => saved(q, ok(q.retry(lane, &name, last)), &format!("retry alone: {title}")),

@@ -578,7 +578,7 @@ fn main_moved_before_push_checks_again() {
 
 #[test]
 fn words_only_no_new_check() {
-    let words = names(&["work.md", "specs/x.md", "notes/y.md", "mockups/z.html", "memory/a.md", "runner/charter.md"]);
+    let words = names(&["work.md", "specs/x.md", "mockups/z.html", "memory/a.md", "runner/charter.md"]);
     let mut w = kit();
     w.mains = vec![true, false];
     w.since = vec![Some(words.clone())];

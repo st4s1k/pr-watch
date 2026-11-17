@@ -527,7 +527,7 @@ fn a_why_that_says_replaced_is_told_as_node_told_it() {
 
 /// The whys of the 2026-10-24 list under the sections that start with `section`: the indented line under each item
 fn whys(section: &str) -> Vec<String> {
-    let note = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../notes/cut-items-2026-10-24.md")).unwrap();
+    let note = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/cut-items-2026-10-24.md")).unwrap();
     let mut now = "";
     let mut out = vec![];
     for line in note.lines() {
@@ -950,4 +950,48 @@ fn a_start_with_nothing_after_it_is_building() {
     write_log(&w.q, &["2026-11-09 13:20 [tools] start: Fix the thing"]);
     assert!(w.q.is_building("tools", "Fix the thing"));
     assert!(!w.q.is_building("tools", "Another thing"));
+}
+
+/// A file committed on main and pushed (the clone's dev/specs and the like)
+fn on_main(w: &World, rel: &str, text: &str) {
+    fs::create_dir_all(w.clone.join(rel).parent().unwrap()).unwrap();
+    fs::write(w.clone.join(rel), text).unwrap();
+    git(&w.clone, &["add", rel]);
+}
+
+fn main_files(w: &World) -> Vec<String> {
+    git(&w.origin, &["ls-tree", "-r", "--name-only", "main", "dev/specs"]).lines().map(String::from).collect()
+}
+
+#[test]
+fn done_deletes_the_specs_nothing_else_names_in_a_commit_on_main() {
+    let w = ready("done-specs");
+    for name in ["own.md", "own-picture.png", "another-items.md", "named-by-code.md", "design-system.md"] {
+        on_main(&w, &format!("dev/specs/{name}"), name);
+    }
+    on_main(&w, "dev/README.md", "the look is in specs/named-by-code.md\n");
+    git(&w.clone, &["commit", "-q", "-m", "specs"]);
+    git(&w.clone, &["push", "-q", "origin", "main"]);
+    add(&w.q, "one", "One thing.");
+    add(&w.q, "two", "Two things.");
+    let words = |id: &str, text: &str| fs::write(w.q.pairs.root.join(format!("items/{id}.md")), text).unwrap();
+    words("one", "Spec: dev/specs/own.md and its picture specs/own-picture.png; see specs/another-items.md, specs/named-by-code.md, specs/design-system.md, specs/gone.md.\n");
+    words("two", "Reads specs/another-items.md.\n");
+    assert!(w.q.branch.save("words"));
+    assert_eq!(call(&w.q, &["done", "tools", "One thing.", "abc1234"]), Ok(String::new()));
+    assert_eq!(main_files(&w), ["dev/specs/another-items.md", "dev/specs/design-system.md", "dev/specs/named-by-code.md"], "only own.md and its picture went");
+    assert_eq!(git(&w.origin, &["log", "-1", "--format=%s", "main"]), "Specs: One thing. shipped, its spec files deleted");
+    assert_eq!(git(&w.origin, &["show", "--stat", "--format=", "main"]).lines().count(), 3, "two files and the summary: one commit");
+    assert!(!w.clone.join("dev/specs/own.md").exists());
+    assert_eq!(call(&w.q, &["done", "tools", "Two things.", "bcd2345"]), Ok(String::new()));
+    assert_eq!(main_files(&w), ["dev/specs/design-system.md", "dev/specs/named-by-code.md"], "two shipped: nothing else names another-items.md now");
+}
+
+#[test]
+fn done_with_no_spec_in_its_text_makes_no_commit_on_main() {
+    let w = ready("done-no-specs");
+    add(&w.q, "one", "One thing.");
+    let before = git(&w.origin, &["rev-parse", "main"]);
+    assert_eq!(call(&w.q, &["done", "tools", "One thing.", "abc1234"]), Ok(String::new()));
+    assert_eq!(git(&w.origin, &["rev-parse", "main"]), before);
 }

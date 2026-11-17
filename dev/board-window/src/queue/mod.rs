@@ -11,6 +11,7 @@ pub mod found;
 pub mod pairs;
 pub mod ran;
 pub mod scrub;
+pub mod specs;
 pub mod text;
 pub mod vip;
 

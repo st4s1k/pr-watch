@@ -44,7 +44,7 @@ pub static RUNNER_FILES: LazyLock<Regex> =
 /// Words only, never code: main gaining only these after a passed check lands with no new check (the pr-watch-dev session,
 /// 2026-10-08: one item checked five times in 14 min, each time a queue or spec commit landed on main). The world names only
 /// the tools' own files, so pr-watch's own commits never ask for a new check
-pub static NOTES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(work\.md$|specs/|notes/|mockups/|memory/|runner/charter\.md$)").expect("a fixed pattern"));
+pub static NOTES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(work\.md$|specs/|mockups/|memory/|runner/charter\.md$)").expect("a fixed pattern"));
 
 /// What a landing needs of the world: the item's worktree and its git, the check, the two locks, the queue folder, one fix
 /// session, the clone, the dev chat and the restart (twin of `LandWorld` and `ClashWorld` in node)

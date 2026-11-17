@@ -95,7 +95,9 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     let t = Tools::new("set-jobs");
     put(&t, json!({"groom": {"model": "sonnet", "effort": "low", "source": "subscription"}}));
     let s = read_in(&t);
-    assert_eq!(s.jobs.len(), 4);
+    assert_eq!(s.jobs.len(), 5);
+    let finder = &s.jobs["finder"];
+    assert_eq!((finder.model.as_deref(), finder.effort.as_deref()), (Ok("fable"), Ok("high")), "the finder defaults to Fable at high");
     let groom = &s.jobs["groom"];
     assert_eq!((groom.model.as_deref(), groom.effort.as_deref(), &groom.source), (Ok("sonnet"), Ok("low"), &Ok(Source::Subscription)));
     let doctor = &s.jobs["doctor"];
@@ -114,7 +116,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     let rec = prw_dev::Recorder::new();
     let mut h = common::running(saved(), &rec, WIDE);
     fold(&mut h, "Jobs settings"); // the jobs' pickers are in the Jobs card's own Settings part
-    for job in ["groom", "docsweep", "doctor", "triage"] {
+    for job in ["groom", "docsweep", "doctor", "triage", "finder"] {
         h.get_by_label(&format!("{job} model"));
         h.get_by_label(&format!("{job} effort"));
         h.get_by_label(&format!("source {job}"));

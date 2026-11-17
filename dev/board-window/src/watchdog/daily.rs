@@ -25,7 +25,7 @@ pub const GAP: i64 = 3600; // seconds: the watchdog cuts what is left once the n
 pub const SYSTEMS: &str = "pr-watch-systems"; // the tmux session of the three systems' run
 const SYSTEMS_TRIED: &str = ".watchdog-systems"; // when it last started that run
 pub const FINDER: &str = "pr-watch-finder"; // the tmux session of the Refactor lane's finder pass
-const FINDER_TRIED: &str = ".watchdog-finder"; // when it last started that pass: once a day
+pub const FINDER_TRIED: &str = ".watchdog-finder"; // when it last started that pass: once a day
 
 /// The jobs the watchdog starts by the clock
 pub struct Daily;
@@ -86,9 +86,10 @@ impl Daily {
         Daily::start_refactor(w, SYSTEMS, SYSTEMS_TRIED, "systems-day");
     }
 
-    /// The Refactor lane's finder pass: it does nothing while the Refactor queue has an item
+    /// The Refactor lane's finder pass, once a day: it does nothing while the Refactor queue has 3 items. Not while the sessions are
+    /// held or you paused it
     pub fn finder_due(w: &mut dyn WatchWorld) {
-        if w.has(FINDER) || Daily::tried(w, FINDER_TRIED) + DAY > w.seconds() {
+        if w.has(FINDER) || Daily::paused(w, "finder") || w.held() || Daily::tried(w, FINDER_TRIED) + DAY > w.seconds() {
             return; // once a day
         }
         Daily::start_refactor(w, FINDER, FINDER_TRIED, "refactor-find");

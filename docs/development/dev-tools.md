@@ -54,7 +54,7 @@ login):
 
 The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
 under 3 Refactor items queued, it fills the lane to 3. It reads seven measures (long and complex functions, the shape guard's strays,
-unused dependencies, the slowest tests, clippy pedantic lints, biggest files). Each item has its gain as a number; no number, no item (specs/watchdog.md).
+unused dependencies, the slowest tests, clippy pedantic lints, biggest files). Each item has its gain as a number; no number, no item (specs/watchdog.md). Once a week a model session also reads the three worst crates and writes at most 3 items.
 
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. At its When time (18:40 till set)

@@ -20,13 +20,14 @@ pub(crate) const PAUSE_ROWS: [(&str, &str); 6] = [
     ("suite", "tests"),
 ];
 pub(crate) const RUNNERS: usize = 5;
-/// The jobs that pause on their own, the four Claude jobs and the release cut and the systems check (the tests job's Pause is
+/// The jobs that pause on their own, the five Claude jobs and the release cut and the systems check (the tests job's Pause is
 /// its lane's): (hold id, job key). The triage is held under the errors loop's id
-pub(crate) const JOB_PAUSES: [(&str, &str); 6] = [
+pub(crate) const JOB_PAUSES: [(&str, &str); 7] = [
     ("groom", "groom"),
     ("docsweep", "docsweep"),
     ("doctor", "doctor"),
     ("errors", "triage"),
+    ("finder", "finder"),
     ("release", "release"),
     ("systems", "systems"),
 ];

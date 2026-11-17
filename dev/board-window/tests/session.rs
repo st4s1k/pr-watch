@@ -110,8 +110,8 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     assert_eq!(run(&mut unknown, "x", "build").model, "");
 
     // each session is named by its job; every session starts strict with the user's servers but the SonarQube one
-    let named: Vec<String> = [("", "build"), ("", "rebase"), ("bugs", "fix"), ("tools", "build"), ("testfix", "build"), ("refactor", "fix"), ("", "docsweep"), ("", "triage"), ("bugs", "doctor")].iter().map(|(lane, label)| Session::name(lane, label)).collect();
-    assert_eq!(named, ["pr-watch-build", "pr-watch-build", "pr-watch-bugfix", "pr-watch-tools", "pr-watch-testfix", "pr-watch-refactor", "pr-watch-docs", "pr-watch-triage", "pr-watch-doctor"]);
+    let named: Vec<String> = [("", "build"), ("", "rebase"), ("bugs", "fix"), ("tools", "build"), ("testfix", "build"), ("refactor", "fix"), ("", "docsweep"), ("", "triage"), ("bugs", "doctor"), ("refactor", "finder")].iter().map(|(lane, label)| Session::name(lane, label)).collect();
+    assert_eq!(named, ["pr-watch-build", "pr-watch-build", "pr-watch-bugfix", "pr-watch-tools", "pr-watch-testfix", "pr-watch-refactor", "pr-watch-docs", "pr-watch-triage", "pr-watch-doctor", "pr-watch-finder"]);
     assert_eq!(Session::mcp_without(Some(&json!({"idea": {"a": 1}, "sonarqube": {"b": 2}}))), r#"{"mcpServers":{"idea":{"a":1}}}"#);
     assert_eq!(Session::mcp_without(None), r#"{"mcpServers":{}}"#);
     assert_eq!(Texts::guard_settings("/t's"), r#"{"hooks":{"PreToolUse":[{"matcher":"Bash|Monitor","hooks":[{"type":"command","command":"'/t'\\''s/board-window/target/release/prw-dev' run screenguard"}]}]}}"#);

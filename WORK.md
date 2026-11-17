@@ -20,7 +20,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 5. **Tools**, in `dev/` (the maintainer, 2026-10-13: "I want to be able to continue development from any github host
    or machine, so pr-watch-tools has to become part of the repo"), each one in `dev/README.md`: the queue runner
    (`prw-dev run`, built from `dev/board-window/`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
-   `prw-dev run ship-docs` (an item's docs at push time), `pictures/shoot.py` (screenshots), `usage/usage.ts` (Claude
+   `prw-dev run ship-docs` (an item's docs at push time), `dev/pictures/shoot.py` (screenshots), `prw-dev run usage` (Claude
    usage in % of the 5-hour window and of the week), `specs/` (the written-up specs of queued items) and Claude's memory notes (`dev/memory/`).
    On another Mac: clone, then `prw-dev run setup` (its first build: `dev/README.md`, "Continue on another Mac"). The app never ships `dev/`.
 6. **Usage:** the runners wait while the week is ahead of the pace line by more than the gate's points
@@ -78,7 +78,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   board), never the whole suite: the runner's check runs it. The app has no Python tests any more
   (`crates/prw/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
-  The runner's check does the same (`dev/runner/ts/cargo.ts`, `.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
+  The runner's check does the same (`dev/board-window/src/testsjob/suite.rs`, `.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
 - Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
   (`crates/prw/tests/testsuite/sessions.rs`, block `session_surface`). A new word in a kind's table or a prompt or skill: add it to the
   fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious

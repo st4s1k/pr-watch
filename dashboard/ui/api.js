@@ -14,23 +14,25 @@ const TOKEN = (() => {                                  // on the phone: out of 
   } catch (e) { return given; }                         // storage off: the address keeps it
 })();
 const Q = "?t=" + encodeURIComponent(TOKEN);
+const LIMIT = 30e3;                                     // a request that does not answer in 30 s failed (its caller's catch runs)
+const limit = () => ({signal: AbortSignal.timeout(LIMIT)});
 const api = {
   url(path, params = {}) {                              // "/api/health", {fresh: 1}: "/api/health?t=…&fresh=1"
     return path + Q + Object.entries(params).map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join("");
   },
   async get(path, params) {                             // the answer's JSON
-    return (await fetch(api.url(path, params), {cache: "no-store"})).json();
+    return (await fetch(api.url(path, params), {cache: "no-store", ...limit()})).json();
   },
   async html(path) {                                    // a card as htmx asks for it: the answer's HTML, a 404's card too
-    return (await fetch(api.url(path), {headers: {"HX-Request": "true"}, cache: "no-store"})).text();
+    return (await fetch(api.url(path), {headers: {"HX-Request": "true"}, cache: "no-store", ...limit()})).text();
   },
   async post(path, body) {                              // the answer's JSON; one that is not JSON: {ok: false, message}
-    const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+    const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {}), ...limit()});
     try { return await answer.json(); } catch (e) { return {ok: false, message: "HTTP " + answer.status}; }
   },
   async form(path, fields) {                            // a form post, as Settings' pages send it: the answer's HTML, "" when refused
     const body = new URLSearchParams(fields).toString();
-    const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body});
+    const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body, ...limit()});
     return answer.ok ? answer.text() : "";
   },
   listen(heard, opened) {                              // GET /api/stream: {start, stop}

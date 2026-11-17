@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Pinned a reply that arrives after the last read of `prw review threads`
+
+- **Changed** Nothing changes for you, only a test. A reply posted after one `prw review threads` read showed in the
+  next read already: the read is live and prints every reply, so v1.331.27's fix held. A new test pins it.
+
 ### A session that may read only the reference repos gets the refs forms for `prw read`
 
 - **Fixed** A fix, conflict, check, plan or build session that ran `prw read pr` or `prw read code` got only

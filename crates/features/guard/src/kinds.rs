@@ -384,7 +384,7 @@ const PLAN: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &[],
-    gh: &["pr view", "pr list", "issue view", "api"],
+    gh: &["pr view", "pr list", "issue view", "run list", "api"],
     builds: false,
     web: &[],
     resumes: true,

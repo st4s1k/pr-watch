@@ -49,6 +49,7 @@ step 2 of 4**.
   reply from james**), or **no change**. A shut row still shows its PRs that changed.
 - After a check the panel stays as **Last check**, with the next check's time and **Check now**. Esc or a click
   outside closes it.
+- A check that runs past 25 s answers "Check still running: its result shows in Recent", and the check goes on.
 
 When something fails, the actions log gets it once, a "still failing" line at most every 30 minutes, and one
 "recovered" line when it works again. [Errors](../errors/README.md) counts it every time.

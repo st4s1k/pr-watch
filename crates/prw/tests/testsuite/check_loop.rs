@@ -485,6 +485,29 @@ mod errors {
     }
 
     #[test]
+    fn check_now_answers_while_a_long_check_runs() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0}"#);
+        s.world(&world(3000, None));
+        let server = serve(&s, &[("PRW_CHECK_NOW_ANSWER_SECS", "1")]);
+        let said = server
+            .api("POST", "/api/action", &json!({"action": "run"}))
+            .json();
+        assert_eq!(said["ok"], true, "{said}");
+        assert_eq!(
+            said["message"], "Check still running: its result shows in Recent",
+            "{said}"
+        );
+        assert!(
+            wait(|| log(&s, "actions")
+                .iter()
+                .any(|line| line.contains(" check: "))),
+            "{:?}",
+            log(&s, "actions")
+        );
+    }
+
+    #[test]
     fn a_stuck_check_ends_the_commands_it_started() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0}"#);

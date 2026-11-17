@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A press on the page no longer reads as failed while it works
+
+- **Fixed** A slow press holds up no other answer, so the page no longer shows "Action failed: the dashboard did not
+  answer" while the press still works. A press that takes over 2 s writes one line in `actions.log`.
+- **Fixed** Check now answers after 25 s with "Check still running: its result shows in Recent", and the check goes on.
+- **Changed** `actions.log` holds PR Watch's own lines only. The HTTP client's debug lines are gone.
+
 ### A prw word typed with a form it does not take is info in Errors
 
 - **Fixed** A wrong prw form now leaves an info line in Errors that says nothing is to add. Before, it was a

@@ -13,37 +13,42 @@ pub const FRESH: i64 = 60;
 /// The quota call is stopped after this
 const LIMIT: Duration = Duration::from_secs(30);
 
-/// Whether the kept read (the text of state/.progress-quota.json) is under a minute old at `now` (seconds since 1970)
-pub fn fresh(kept: &str, now: i64) -> bool {
-    let at = serde_json::from_str::<serde_json::Value>(kept).ok().and_then(|v| v["at"].as_f64());
-    at.is_some_and(|at| (0.0..FRESH as f64).contains(&(now as f64 - at)))
-}
+/// The quota read, as one type
+pub struct QuotaRead;
 
-/// What the call gave, as the file keeps it: when, whether it worked, its output, why it failed
-fn kept_json(answer: &Result<String, Error>, now: i64) -> String {
-    let (ok, out, err) = match answer {
-        Ok(text) => (true, text.clone(), String::new()),
-        Err(why) => (false, String::new(), why.to_string()),
-    };
-    serde_json::json!({"at": now, "ok": ok, "out": out, "err": err}).to_string()
-}
-
-/// Reads the quota with `call` (run in `dir`) unless the kept read is fresh at `now`; true when it ran
-pub fn read(tools: &Path, call: &[String], dir: &Path, now: i64) -> bool {
-    let state = tools.join("state");
-    if fresh(&std::fs::read_to_string(state.join(".progress-quota.json")).unwrap_or_default(), now) {
-        return false;
+impl QuotaRead {
+    /// Whether the kept read (the text of state/.progress-quota.json) is under a minute old at `now` (seconds since 1970)
+    pub fn fresh(kept: &str, now: i64) -> bool {
+        let at = serde_json::from_str::<serde_json::Value>(kept).ok().and_then(|v| v["at"].as_f64());
+        at.is_some_and(|at| (0.0..FRESH as f64).contains(&(now as f64 - at)))
     }
-    let answer = crate::slow::ran(call, dir, LIMIT);
-    crate::slow::keep(tools, ".progress-quota.json", &kept_json(&answer, now));
-    if let Ok(out) = &answer {
-        StaleWait::clear(&state, &Quota { at: now, limits: quota::parse(out) });
-    }
-    true
-}
 
-/// The real call: agy's /usage, run in the home folder (a folder of no repo)
-pub fn read_live(tools: &Path) -> bool {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-    read(tools, &[agy::agy_program(), "-p".into(), "/usage".into()], &home, jiff::Timestamp::now().as_second())
+    /// What the call gave, as the file keeps it: when, whether it worked, its output, why it failed
+    fn kept_json(answer: &Result<String, Error>, now: i64) -> String {
+        let (ok, out, err) = match answer {
+            Ok(text) => (true, text.clone(), String::new()),
+            Err(why) => (false, String::new(), why.to_string()),
+        };
+        serde_json::json!({"at": now, "ok": ok, "out": out, "err": err}).to_string()
+    }
+
+    /// Reads the quota with `call` (run in `dir`) unless the kept read is fresh at `now`; true when it ran
+    pub fn read(tools: &Path, call: &[String], dir: &Path, now: i64) -> bool {
+        let state = tools.join("state");
+        if Self::fresh(&std::fs::read_to_string(state.join(".progress-quota.json")).unwrap_or_default(), now) {
+            return false;
+        }
+        let answer = crate::slow::ran(call, dir, LIMIT);
+        crate::slow::keep(tools, ".progress-quota.json", &Self::kept_json(&answer, now));
+        if let Ok(out) = &answer {
+            StaleWait::clear(&state, &Quota { at: now, limits: quota::parse(out) });
+        }
+        true
+    }
+
+    /// The real call: agy's /usage, run in the home folder (a folder of no repo)
+    pub fn read_live(tools: &Path) -> bool {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        Self::read(tools, &[agy::agy_program(), "-p".into(), "/usage".into()], &home, jiff::Timestamp::now().as_second())
+    }
 }

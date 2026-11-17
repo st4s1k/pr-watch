@@ -211,13 +211,18 @@ impl Shared {
         Ok(store::open(&self.state_dir.db())?)
     }
 
+    /// Run `work` on the writing connection. A press may hold the lock for seconds: `block_in_place` lets the runtime
+    /// move its other tasks off this thread, so the server goes on answering. Threads outside the runtime, and the
+    /// blocking pool's, just run it.
     pub fn with_db<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {
-        work(
-            &mut self
-                .db
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
-        )
+        tokio::task::block_in_place(|| {
+            work(
+                &mut self
+                    .db
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            )
+        })
     }
 }
 

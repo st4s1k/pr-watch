@@ -3,7 +3,7 @@
 // folder, no real agy.
 mod common;
 use common::World;
-use prw_dev::quota_read::{fresh, read};
+use prw_dev::quota_read::QuotaRead;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::slow::{self, Calls};
 use std::fs::{self, File};
@@ -42,10 +42,10 @@ fn an_open_board_makes_no_quota_call() {
 fn a_read_under_a_minute_old_is_used_again() {
     let w = World::new("quota-fresh");
     let call = sh("echo x >> ran; printf 'Claude and GPT models\\tFive Hour Limit Remaining\\t49%%\\t2026-11-14T00:54:15Z\\n'");
-    assert!(read(w.path(), &call, w.path(), 1_000));
-    assert!(!read(w.path(), &call, w.path(), 1_059), "59 s later: not made twice");
+    assert!(QuotaRead::read(w.path(), &call, w.path(), 1_000));
+    assert!(!QuotaRead::read(w.path(), &call, w.path(), 1_059), "59 s later: not made twice");
     assert_eq!(runs(&w), 1);
-    assert!(read(w.path(), &call, w.path(), 1_060), "a minute later: read again");
+    assert!(QuotaRead::read(w.path(), &call, w.path(), 1_060), "a minute later: read again");
     assert_eq!(runs(&w), 2);
     let k = kept(&w).unwrap();
     assert_eq!((k["ok"].clone(), k["at"].as_i64()), (true.into(), Some(1_060)));
@@ -55,16 +55,16 @@ fn a_read_under_a_minute_old_is_used_again() {
 #[test]
 fn a_failed_read_is_kept_with_its_why() {
     let w = World::new("quota-failed");
-    read(w.path(), &sh("echo 'not signed in' >&2; exit 1"), w.path(), 5);
+    QuotaRead::read(w.path(), &sh("echo 'not signed in' >&2; exit 1"), w.path(), 5);
     let k = kept(&w).unwrap();
     assert!(k["ok"] == false && k["err"].as_str().unwrap().ends_with("exit 1: not signed in"), "{k}");
 }
 
 #[test]
 fn fresh_reads_only_the_age() {
-    assert!(fresh(r#"{"at": 100}"#, 130));
-    assert!(!fresh(r#"{"at": 100}"#, 160));
-    assert!(!fresh("", 100) && !fresh("{", 100));
+    assert!(QuotaRead::fresh(r#"{"at": 100}"#, 130));
+    assert!(!QuotaRead::fresh(r#"{"at": 100}"#, 160));
+    assert!(!QuotaRead::fresh("", 100) && !QuotaRead::fresh("{", 100));
 }
 
 #[test]
@@ -75,9 +75,9 @@ fn a_read_that_shows_a_pool_free_ends_its_wait() {
     fs::write(&wait, format!("{}\n", now + 86_400)).unwrap();
     File::options().write(true).open(&wait).unwrap().set_modified(UNIX_EPOCH + Duration::from_secs(now as u64 - 3600)).unwrap();
     let low = sh("printf 'Gemini 4 Argon\\tGemini 4 Argon Weekly Limit\\t9%%\\t2030-01-01T00:00:00Z\\n'");
-    read(w.path(), &low, w.path(), now);
+    QuotaRead::read(w.path(), &low, w.path(), now);
     assert!(wait.exists(), "9 % left keeps the wait");
     let free = sh("printf 'Gemini 4 Argon\\tGemini 4 Argon Weekly Limit\\t10%%\\t2030-01-01T00:00:00Z\\n'");
-    read(w.path(), &free, w.path(), now + 60);
+    QuotaRead::read(w.path(), &free, w.path(), now + 60);
     assert!(!wait.exists(), "10 % left ends it");
 }

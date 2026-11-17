@@ -42,7 +42,8 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 
 **In the state folder** (every path, its owner and its lifetime: `crates/core/src/paths.rs`):
 
-- `events.log` and `actions.log`: what the watcher saw and what it did. A log holds today; each past day is
+- `events.log` and `actions.log`: what the watcher saw and what PR Watch did, its own lines only (a press that took
+  over 2 s gets one line). A log holds today; each past day is
   `archive/<name>-<day>.log.gz` (read with `zless`), kept 7 days (`bin/logs/`). `errors.log`, the open errors, stays.
 - `main-ci.json`: each repo's main as last settled, red or green, and since when it is red: the notifications when
   main goes red or green again (`bin/mainred/`).

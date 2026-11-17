@@ -5,12 +5,12 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use prw_core::action::ReviewButton;
+use prw_core::action::{Button, ReviewButton};
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_reviews::{Press, Said};
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::app::App;
 
@@ -19,8 +19,28 @@ pub struct ReviewPress;
 
 impl ReviewPress {
     /// A button of the review queue (`POST /api/action`): its owner's press, run.
-    pub async fn button(app: &App, button: ReviewButton<'_>) -> Response {
-        let said = Self::pressed(app, |ctx, dir| match button {
+    pub async fn button(app: &App, request: &Value) -> Response {
+        let (held, request) = (app.clone(), request.clone());
+        let said = tokio::task::spawn_blocking(move || Self::pressed_by(&held, &request))
+            .await
+            .unwrap_or_else(|_| Self::broken("the press broke"));
+        Self::answer(app, said).await
+    }
+
+    fn broken(message: &str) -> Said {
+        Said {
+            ok: false,
+            message: message.into(),
+            extra: json!({}),
+        }
+    }
+
+    /// The button of `request`, pressed on the calling thread.
+    fn pressed_by(app: &App, request: &Value) -> Said {
+        let Some(Button::Review(button)) = Button::parse(request) else {
+            return Self::broken("not a press of the review queue");
+        };
+        Self::pressed(app, |ctx, dir| match button {
             ReviewButton::Now(pr) => Press::now(ctx, dir, &pr),
             ReviewButton::QuietMove(pr) => Press::quiet(ctx, dir, &pr, false),
             ReviewButton::QuietBack(pr) => Press::quiet(ctx, dir, &pr, true),
@@ -36,8 +56,7 @@ impl ReviewPress {
                 Press::order(ctx, dir, &keys, reset, moved)
             }
             ReviewButton::AtOnce { queue, n, ack } => Press::at_once(ctx, dir, queue, n, ack),
-        });
-        Self::answer(app, said).await
+        })
     }
 
     /// Run one press of the review queue with the state's context.

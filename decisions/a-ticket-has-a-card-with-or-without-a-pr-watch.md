@@ -56,3 +56,8 @@ earlier questions".
 Then (2026-11-12 12:25) the same answer part also sits on the question's bubble in the Ticket chat. An answer given in
 one place shows in both. The chat's bottom box no longer answers a question ("A chat has its own session", its
 Then of the same time).
+Then (2026-11-17) a ticket's button shows in one place at a time. A folded row shows it in its head. An opened card
+shows Resume, Give back or a story's Start at its foot, where Stop sits while a session runs. The head's place then
+stays blank. Build it stays in the head. Why: an ended ticket's opened card showed Resume twice, in its head and at its
+foot. The foot's copy came from the maintainer's ask of 2026-10-21 to find Resume where
+Stop was, with no long move of the mouse. On 2026-11-17 the maintainer picked one at a time from a picture of four ways.

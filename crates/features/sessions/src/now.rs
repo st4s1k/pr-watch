@@ -52,10 +52,12 @@ impl<'a> Transcript<'a> {
         Some((began, background))
     }
 
-    /// Whether the latest turn of the transcript started a run in the background: the session waits for it, and its result
-    /// comes back as a message. False when the file does not read.
-    pub fn runs_in_background(&self) -> bool {
-        self.latest_turn().is_some_and(|(_, background)| background)
+    /// Whether the latest turn of the transcript, if it began at or after `since`, started a run in the background: the
+    /// session waits for it, and its result comes back as a message. A turn of an earlier start (a build resuming its
+    /// plan's conversation) holds nothing. False when the file does not read.
+    pub fn runs_in_background(&self, since: i64) -> bool {
+        self.latest_turn()
+            .is_some_and(|(began, background)| background && began.is_none_or(|at| at >= since))
     }
 
     /// SAY when the session ends a turn with a run going and no line set since the turn began, and was not sent back

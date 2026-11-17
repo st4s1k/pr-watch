@@ -593,6 +593,38 @@ mod session_events {
     }
 
     #[test]
+    fn a_session_held_before_its_first_prompt_is_starting_until_its_prompt_word() {
+        let w = World::new(CONFIG);
+        *w.now.borrow_mut() = T0.into();
+        let folder = w.folder("orders-121");
+        let (args, log) = (w.log("a-args"), w.log("a"));
+        let env = [&common::tag_env(&args, &log)[..], &[("FAKE_TTY_HELD", ID)]].concat();
+        let started = w.run(
+            &env,
+            "",
+            &[
+                "sessions",
+                "start",
+                "fix",
+                "--json",
+                "--repo",
+                "orders",
+                "--pr",
+                "121",
+                "--ticket",
+                "API-1",
+                "--folder",
+                folder.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(started.code, 0, "{}", started.err);
+        w.launches("a", 1);
+        assert_eq!(w.state_of(ID), "starting", "a dialog holds it: no word yet");
+        assert_eq!(w.event("a", ID, "prompt", "").code, 0);
+        assert_eq!(w.state_of(ID), "working", "its prompt word ends Starting");
+    }
+
+    #[test]
     fn a_session_with_no_conversation_starts_again_under_its_own_id_never_resume() {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
@@ -2164,6 +2196,37 @@ mod session_watch {
         assert_eq!(w.state_of(&id), "ended");
         let again = w.run(&[], "", &["watch", "note", &id, "x"]);
         assert_ne!(again.code, 0, "an ended session is no one to look at");
+    }
+
+    /// A build resumes its plan's conversation: the file holds the plan's calls, made before the build's start.
+    #[test]
+    fn the_watch_log_lists_only_the_calls_since_the_start() {
+        let w = World::new(CONFIG);
+        *w.now.borrow_mut() = "2026-11-02T09:00:00Z".into();
+        let id = fix_session(&w);
+        let claude = w.session(&id).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let hour_before = "2026-11-02T08:00:00Z";
+        w.plant_log(
+            &claude,
+            &[
+                serde_json::json!({"type": "assistant", "timestamp": hour_before, "message": {"content": [
+                    {"type": "tool_use", "id": "p", "name": "Bash", "input": {"command": "prw step API-1 planned"}}]}}),
+                serde_json::json!({"type": "user", "timestamp": hour_before, "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": "p", "is_error": false, "content": "planned"}]}}),
+            ],
+        );
+
+        let log = w.run(&[], "", &["watch", "log", &id]);
+        assert_eq!(log.code, 0, "{}", log.err);
+        assert!(
+            log.out.contains("no call since its start at"),
+            "{}",
+            log.out
+        );
+        assert!(!log.out.contains("prw step API-1 planned"), "{}", log.out);
     }
 
     #[test]

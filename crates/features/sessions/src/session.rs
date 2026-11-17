@@ -18,9 +18,7 @@ events!(
     /// A session's messages: every word the `session` table holds as an event.
     SessionEvent {
         Start = "start",
-        Started = "started",
         End = "end",
-        Stalled = "stalled",
         NeedsApproval = "needs_approval",
         StepEnded = "step_ended",
         Approved = "approved",
@@ -32,7 +30,6 @@ events!(
 const SESSION: &[Who] = &[Who::ANY_SESSION];
 const ENDERS: &[Who] = &[Who::App, Who::Check, Who::You, Who::ANY_SESSION];
 const STARTERS: &[Who] = &[Who::App, Who::You];
-const RUNNERS: &[Who] = &[Who::App, Who::Check, Who::ANY_SESSION];
 const YOU_OR_SESSION: &[Who] = &[Who::You, Who::ANY_SESSION];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::ANY_SESSION];
 
@@ -79,9 +76,14 @@ impl State for Session {
             Session::Starting => {
                 const {
                     &[
-                        link(SessionEvent::Started, Session::Working, RUNNERS),
+                        link(SessionEvent::Prompt, Session::Working, SESSION),
+                        link(SessionEvent::StepEnded, Session::Idle, SESSION),
+                        link(
+                            SessionEvent::NeedsApproval,
+                            Session::WaitsForApproval,
+                            SESSION,
+                        ),
                         link(SessionEvent::End, Session::Ended, ENDERS),
-                        link(SessionEvent::Stalled, Session::Ended, SESSION),
                     ]
                 }
             }

@@ -56,6 +56,7 @@ impl Stage<'_> {
             ("waits", Some(sibling)) => format!("waits for {sibling}"),
             _ if claimed => "you claimed it".to_string(),
             _ if Ended { state_dir }.of(conn, key).is_some() => "yours".to_string(),
+            _ if ticket.starting(conn).is_some() => "session Starting".to_string(),
             _ => Self::owner_word(known.owner).to_string(),
         };
         let own = matches!(state.as_str(), "not_yours" | "done")

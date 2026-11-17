@@ -109,7 +109,13 @@ impl World {
         words.extend_from_slice(flags);
         let run = self.run(&tag_env(&args, &log), "", &words);
         assert_eq!(run.code, 0, "{}", run.err);
-        run.json()
+        let said = run.json();
+        // the fake claude's prompt hook lands a moment after the host answers, as Claude Code's does: a later event or
+        // edit of the record then meets a session that has left Starting
+        if let Some(id) = said["id"].as_str() {
+            wait(|| self.state_of(id) != "starting");
+        }
+        said
     }
 
     /// `prw <words>` with the world's clock and `env` added.

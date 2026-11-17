@@ -4,7 +4,10 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use prw_core::clock;
 use serde_json::Value;
+
+use crate::now::Transcript;
 
 /// Bytes of a transcript read: the calls that count are at its end.
 const TAIL: u64 = 512 * 1024;
@@ -22,6 +25,8 @@ pub struct Call {
     pub error: bool,
     /// An error that is the guard's refusal.
     pub refused: bool,
+    /// When the entry that made the call was written; 0 for one with no time.
+    pub at: i64,
 }
 
 impl Call {
@@ -42,8 +47,9 @@ impl Call {
         }
     }
 
-    /// The last `count` calls of the transcript `text`, oldest first; a call with no result yet has an empty one.
-    pub fn calls_in(text: &str, count: usize) -> Vec<Call> {
+    /// The last `count` calls of the transcript `text` made at `since` or later, oldest first; a call with no result
+    /// yet has an empty one. A conversation a later start goes on in holds the earlier start's calls too.
+    pub fn calls_in(text: &str, count: usize, since: i64) -> Vec<Call> {
         let mut made: Vec<(String, Call)> = Vec::new();
         for entry in text
             .lines()
@@ -57,6 +63,7 @@ impl Call {
                         id("id"),
                         Call {
                             what: Call::cut(&what),
+                            at: Transcript::time(&entry["timestamp"]).unwrap_or(0),
                             ..Call::default()
                         },
                     ));
@@ -71,12 +78,17 @@ impl Call {
                 }
             }
         }
-        let skip = made.len().saturating_sub(count);
-        made.into_iter().skip(skip).map(|(_, call)| call).collect()
+        let mut kept: Vec<Call> = made
+            .into_iter()
+            .map(|(_, call)| call)
+            .filter(|call| call.at >= since)
+            .collect();
+        kept.drain(..kept.len().saturating_sub(count));
+        kept
     }
 
-    /// The last `count` calls of the transcript file at `path`; none when it does not read.
-    pub fn calls(path: &Path, count: usize) -> Vec<Call> {
+    /// The last `count` calls of the transcript file at `path` made at `since` or later; none when it does not read.
+    pub fn calls(path: &Path, count: usize, since: i64) -> Vec<Call> {
         let read = || -> Option<String> {
             let mut file = std::fs::File::open(path).ok()?;
             let end = file.metadata().ok()?.len();
@@ -85,7 +97,7 @@ impl Call {
             file.read_to_end(&mut bytes).ok()?;
             Some(String::from_utf8_lossy(&bytes).into_owned())
         };
-        read().map_or_else(Vec::new, |text| Call::calls_in(&text, count))
+        read().map_or_else(Vec::new, |text| Call::calls_in(&text, count, since))
     }
 
     /// One call as a line of `prw watch log`.
@@ -95,7 +107,12 @@ impl Call {
             (false, true) => "error",
             (false, false) => "ok",
         };
-        format!("{} → {how}: {}", self.what, self.result.replace('\n', " "))
+        format!(
+            "{} {} → {how}: {}",
+            clock::local_time(self.at),
+            self.what,
+            self.result.replace('\n', " ")
+        )
     }
 }
 

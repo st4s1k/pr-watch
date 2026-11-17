@@ -127,6 +127,8 @@ impl OwnerLine<'_> {
                 format!("answer its question {}.", Self::when(step))
             };
             (words, true)
+        } else if let Some(session) = Ticket::of(conn, key).starting(conn) {
+            (format!("its {} session is starting.", session.kind), false)
         } else {
             match step {
                 None | Some("read") => (

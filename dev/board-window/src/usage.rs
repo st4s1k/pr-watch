@@ -236,6 +236,7 @@ pub enum Mark {
     Dashed,
     Dotted,
     Band,
+    Ring,
 }
 
 impl Swatch {
@@ -260,6 +261,14 @@ impl Swatch {
             name: name.into(),
             colour,
             kind: Mark::Dotted,
+        }
+    }
+
+    pub fn ring(name: impl Into<String>, colour: Color32) -> Self {
+        Swatch {
+            name: name.into(),
+            colour,
+            kind: Mark::Ring,
         }
     }
 
@@ -299,6 +308,9 @@ fn paint(ui: &Ui, s: &Swatch, r: egui::Rect) {
             for i in 0..5 {
                 p.circle_filled(egui::pos2(r.left() + 1.0 + i as f32 * 3.0, y), 0.5, s.colour);
             }
+        }
+        Mark::Ring => {
+            p.circle_stroke(r.center(), 4.0, (1.5, s.colour));
         }
         Mark::Band => {
             p.rect_filled(

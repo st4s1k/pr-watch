@@ -167,7 +167,7 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
     let (fold, parts) = (crate::cmds::groomrun::FOLD_BY_FEATURE, crate::cmds::groomrun::FOLD_PARTS);
     let _ = write!(
         p,
-        "\nCheck each item against DECISIONS.md (git -C {r} show origin/main:DECISIONS.md, its lines starting \"- **\") and \
+        "\nCheck each item against DECISIONS.md (git -C {r} show origin/main:DECISIONS.md, its lines starting \"- **\"; a decision is a file in decisions/, open the ones an item touches) and \
          against every other item: does it still agree with the decisions' meaning, does another item ask the same in other words, \
          is a later item still worth doing, is an item's Needs the real reason it waits. Open an item's file only to decide it. \
          You move items yourself, with {g} (<list> is queue, bugs, refactor or tools). \

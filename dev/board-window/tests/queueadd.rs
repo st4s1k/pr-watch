@@ -22,9 +22,9 @@ fn item(title: &str, size: &str, kind: &str, extra: &str) -> String {
     format!("**{title}** *({size} · {kind})* Words of {title}.\n{extra}")
 }
 
-/// DECISIONS.md in the clone, one commit: its entry "Rule one"
+/// DECISIONS.md in the clone, one commit: its index line "Rule one"
 fn decided(w: &World) -> String {
-    fs::write(w.clone.join("DECISIONS.md"), "- **Rule one (2026-11-09).** Words.\n").unwrap();
+    fs::write(w.clone.join("DECISIONS.md"), "- **[Rule one (2026-11-09).](decisions/rule-one.md)** — 2026-11-09\n").unwrap();
     git(&w.clone, &["add", "-A"]);
     git(&w.clone, &["commit", "-q", "-m", "decide"]);
     git(&w.clone, &["rev-parse", "--short", "HEAD"])
@@ -309,7 +309,7 @@ fn an_item_names_the_decisions_line_it_carries_out() {
     let try_with = |name: &str, title: &str, follows: &str, flags: &[&str]| add(&w, name, &item(title, "S", "behaviour", &format!("{yes}{follows}")), flags);
     let none = try_with("a", "Item a.", "", &[]);
     assert_eq!(none.0, 1);
-    assert!(none.2.contains("name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first"), "{}", none.2);
+    assert!(none.2.contains("name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first"), "{}", none.2);
     let unknown = try_with("b", "Item b.", "Follows: DECISIONS 1234567abcdef\n", &[]);
     assert_eq!(unknown.0, 1, "{}", unknown.2);
     let missing = try_with("c", "Item c.", "Follows: DECISIONS Rule two\n", &[]);
@@ -318,6 +318,13 @@ fn an_item_names_the_decisions_line_it_carries_out() {
     assert_eq!(by_sha.0, 0, "{}", by_sha.2);
     let by_title = try_with("e", "Item e.", "Follows: DECISIONS \"Rule one\"\n", &[]);
     assert_eq!(by_title.0, 0, "{}", by_title.2);
+    fs::create_dir_all(w.clone.join("decisions")).unwrap();
+    fs::write(w.clone.join("decisions/rule-three.md"), "# Rule three.\n").unwrap();
+    git(&w.clone, &["add", "-A"]);
+    git(&w.clone, &["commit", "-q", "-m", "a Then in a decision file"]);
+    let file_sha = git(&w.clone, &["rev-parse", "--short", "HEAD"]);
+    let by_file = try_with("h", "Item h.", &format!("Follows: DECISIONS {file_sha}\n"), &[]);
+    assert_eq!(by_file.0, 0, "a commit of decisions/ counts: {}", by_file.2);
     let forced = try_with("f", "Item f.", "", &["--force"]);
     assert_eq!(forced.0, 0, "{}", forced.2);
     let fix = add(&w, "g", &bug("A fix."), &[]);

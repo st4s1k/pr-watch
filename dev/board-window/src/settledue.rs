@@ -1,4 +1,4 @@
-// The dev chat's Stop hook (`dev-settle-due`): a topic is due to settle as soon as its decision is in DECISIONS.md, before
+// The dev chat's Stop hook (`dev-settle-due`): a topic is due to settle as soon as its decision is in decisions/, before
 // and without its queue item (the maintainer, 2026-11-13 03:30), and a topic set "settled" by hand is due while its file
 // still sits in dev/topics/ (/settle's save moves a done topic to dev/topics/done/). The chat kept deciding topics and
 // not running /settle: 15 topics on 2026-11-08, 7 and then 6 on 2026-11-13, and a memory note did not hold. Passes on a
@@ -12,16 +12,23 @@ use std::path::Path;
 pub struct SettleDue;
 
 impl SettleDue {
-    /// The reason to send the stop back, or None to let it end. `tools` is the dev folder; DECISIONS.md sits above it.
+    /// The reason to send the stop back, or None to let it end. `tools` is the dev folder; decisions/ sits above it.
     pub fn block(hook: &Value, tools: &Path) -> Option<String> {
         if hook["stop_hook_active"].as_bool().unwrap_or(false) {
             return None;
         }
-        let decisions = tools.parent().and_then(|root| fs::read_to_string(root.join("DECISIONS.md")).ok()).unwrap_or_default();
+        let decisions = tools.parent().map(|root| SettleDue::decisions_text(&root.join("decisions"))).unwrap_or_default();
         let due: Vec<String> = topics::open(tools).into_iter().filter(|t| is_due(t, tools, &decisions)).map(|t| t.stem).collect();
         (!due.is_empty()).then(|| {
             format!("settle-due: {} are decided and not settled. Run the settle skill now; a new message rides along as carried. A DECISIONS line is enough: do not wait for the queue item.", due.join(", "))
         })
+    }
+
+    /// Every file of decisions/ as one text, in the order of their names
+    fn decisions_text(folder: &Path) -> String {
+        let mut files: Vec<_> = fs::read_dir(folder).into_iter().flatten().filter_map(|e| e.ok()).map(|e| e.path()).collect();
+        files.sort();
+        files.iter().filter_map(|p| fs::read_to_string(p).ok()).collect::<Vec<_>>().join("\n")
     }
 
     /// Whether a DECISIONS line holds "topic <name>", or "(<date time>, <name>)" stamped at or after the topic opened

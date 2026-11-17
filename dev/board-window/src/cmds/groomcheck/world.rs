@@ -80,7 +80,9 @@ pub fn titles_of(text: &str) -> Vec<String> {
         }
         let chunk = lines[i..lines.len().min(i + 4)].join(" ");
         if let Some(end) = chunk[4..].find("**") {
-            out.push(chunk[4..4 + end].split_whitespace().collect::<Vec<_>>().join(" "));
+            let bold = &chunk[4..4 + end];
+            let title = bold.strip_prefix('[').and_then(|b| b.rfind("](").map(|i| &b[..i])).unwrap_or(bold); // the index links its titles: [title](decisions/name.md)
+            out.push(title.split_whitespace().collect::<Vec<_>>().join(" "));
         }
     }
     out

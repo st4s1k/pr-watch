@@ -117,10 +117,14 @@ impl Checks {
         (7..=40).contains(&word.len()) && word.chars().all(|c| c.is_ascii_hexdigit())
     }
 
-    /// Whether a line of DECISIONS.md starts with `title` in bold
+    /// Whether a line of DECISIONS.md starts with `title` in bold (its index line links the title: `- **[title](decisions/name.md)**`)
     pub fn decisions_has_title(decisions: &str, title: &str) -> bool {
         let bold = format!("**{title}");
-        decisions.lines().any(|l| l.trim_start().trim_start_matches("- ").starts_with(&bold))
+        let linked = format!("**[{title}");
+        decisions.lines().any(|l| {
+            let l = l.trim_start().trim_start_matches("- ");
+            l.starts_with(&bold) || l.starts_with(&linked)
+        })
     }
 
     /// An item the errors triage queues (error-<id>) names its error record, so a commit or a removal that names it ends the record's

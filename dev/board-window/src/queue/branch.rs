@@ -104,9 +104,9 @@ impl Branch {
         Ran { status, stdout: out.recv_timeout(wait).unwrap_or_default(), stderr: err.recv_timeout(wait).unwrap_or_default() }
     }
 
-    /// Whether the commit `rev` touched DECISIONS.md (a name git does not know says no)
+    /// Whether the commit `rev` touched DECISIONS.md or decisions/ (a name git does not know says no)
     pub fn touched_decisions(&self, rev: &str) -> bool {
-        let ran = self.git_repo(&["log", "-1", "--format=%H", rev, "--", "DECISIONS.md"]);
+        let ran = self.git_repo(&["log", "-1", "--format=%H", rev, "--", "DECISIONS.md", "decisions/"]);
         ran.ok() && !ran.stdout.trim().is_empty()
     }
 

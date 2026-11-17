@@ -58,6 +58,7 @@ pub mod sizereminder;
 pub mod sonar;
 pub mod sonarcheck;
 pub mod sonarscan;
+pub mod splitdecisions;
 pub mod survived;
 pub mod switches;
 pub mod systemsday;
@@ -169,6 +170,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("unpark", unpark::ARGS, unpark::HELP),
     ("groom", groom::ARGS, groom::HELP),
     ("docsweep", docsweep::ARGS, docsweep::HELP),
+    ("split-decisions", splitdecisions::ARGS, splitdecisions::HELP),
     ("item", itemwriter::ARGS, itemwriter::HELP),
     ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the Bugs wait only.\nThe usage gate, Pause, Pause here and Stop still hold it."),
     ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
@@ -209,6 +211,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "api-credit" => Switches::api_credit(tools, rest),
         "antigravity" => Switches::antigravity(tools, rest),
         "overlap" => overlap::run(tools, rest),
+        "split-decisions" => splitdecisions::Split::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
         "vip" | "unvip" => crate::queue::vip::Vip::main(tools, args).press(),
         n if control::NAMES.contains(&n) => control::World::press(tools, args, board),

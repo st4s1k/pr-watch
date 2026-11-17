@@ -21,7 +21,7 @@ How to build, commit, push and release: WORK.md's Rules for building.
 1. `dev/runner/charter.md`: the five principles ("What we build toward").
 2. `WORK.md`: "Resume here" and "Rules for building".
 3. `dev/topics/`: one file per open topic, what is going on now.
-4. `DECISIONS.md`: the settled choices. List them with `grep -n '^- \*\*' DECISIONS.md`, read in full the ones your
+4. `DECISIONS.md`: the settled choices, one file each in `decisions/`. List the titles with `grep -n '^- \*\*' DECISIONS.md`, open the files your
    item touches. Never reopen one; a new decision needs the maintainer's words.
 5. `dev/memory/MEMORY.md`, then the notes it lists that touch your item: how the maintainer wants the work done,
    learned over many sessions (one note per file, a Why and a How to apply in each). They were written for Claude
@@ -44,8 +44,8 @@ How to build, commit, push and release: WORK.md's Rules for building.
 - Touch the runners' folders (`../pr-watch-work*/`), their tmux sessions, or write to `dev/state/`.
 - Act for PR Watch on GitHub or Jira (reviews, comments, merges, ticket moves).
 - Delete anything without the maintainer's word; then delete outright, git is the backup.
-- Edit `DECISIONS.md` except to record a decision the maintainer just made, the same day, with a Why line that quotes
-  them.
+- Edit `DECISIONS.md` or `decisions/` except to record a decision the maintainer just made, the same day, with a Why
+  line that quotes them: a new file `decisions/<name>.md` and its line in `DECISIONS.md`, as that file's top says.
 
 ## When you stop
 

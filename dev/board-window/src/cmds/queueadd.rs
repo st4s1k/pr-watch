@@ -96,7 +96,7 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
     if !force && Checks::needs_follows(&text) {
         let decisions = std::fs::read_to_string(q.branch.repo.join("DECISIONS.md")).unwrap_or_default();
         if !follows.as_ref().is_some_and(|f| match f.split_whitespace().next() { Some(sha) if Checks::is_sha(sha) => q.branch.touched_decisions(sha), _ => Checks::decisions_has_title(&decisions, f) }) {
-            return told.fail(1, "not queued: name the DECISIONS line this item carries out; a new rule gets its DECISIONS line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)");
+            return told.fail(1, "not queued: name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)");
         }
     }
     let lane = lane_of(flag, &text);

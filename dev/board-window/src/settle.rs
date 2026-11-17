@@ -32,7 +32,7 @@ pub struct Settle {
     #[serde(default)]
     pub done: bool,
     #[serde(default)]
-    pub points: Vec<String>, // paths only: DECISIONS.md:<line>, the topic file, the queued items
+    pub points: Vec<String>, // paths only: decisions/<name>.md, the topic file, the queued items
     #[serde(default)]
     pub carried: String, // the maintainer's message that opened a new topic, word for word
     #[serde(default)]
@@ -81,7 +81,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
         said.push(format!("{:?}: not a topic name; one word for dev/topics/<name>.md", s.topic));
     }
     if s.points.is_empty() {
-        said.push("no points: name the DECISIONS line and the queued items".to_string());
+        said.push("no points: name the decisions/<name>.md file and the queued items".to_string());
     }
     for l in &s.lessons {
         if l.seen >= 2 && (l.fix != Fix::Check || !is_path(&l.by, repo)) {
@@ -99,7 +99,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     }
     let own = format!("topics/{}.md", s.topic);
     for p in s.points.iter().filter(|p| s.done && p.split([':', '#']).next().unwrap_or("").ends_with(&own)) {
-        said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its DECISIONS line and items"));
+        said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its decisions/<name>.md file and items"));
     }
     let owner = if s.from.is_empty() { &s.topic } else { &s.from }; // a carried picture belongs to the topic whose message it is
     if !s.from.is_empty() {

@@ -184,8 +184,8 @@ the Bugs ({t}/queue/bugs/), the Refactor lane ({t}/queue/refactor/), the parked 
 {t}/queue/parked/bugs/, {t}/queue/parked/refactor/) and the later ones ({t}/queue/later/app/, {t}/queue/later/bugs/, \
 {t}/queue/later/refactor/), one file per item. \
 Read the new items first. {overlap}Check every item against DECISIONS.md (git -C {repo} show \
-origin/main:DECISIONS.md, its lines starting \"- **\") and the newest decisions (git -C {repo} log -5 -p \
-origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main \
+origin/main:DECISIONS.md, its lines starting \"- **\"; a decision is a file in decisions/, open the ones an item touches) and the newest decisions (git -C {repo} log -5 -p \
+origin/main -- DECISIONS.md decisions/), and each new item against every other item. Shipped (what it asks is on main \
 already: its code and tests, CHANGELOG.md, a release; git -C {repo} log --oneline -300, grep the code) \
 and proven: {t}/{PROGRAM} run groom move <queue|bugs|refactor> \"<title start>\" done \"<sha> <the proof in a few words>\". {folds} {keep}{END}"
     )

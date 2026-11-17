@@ -15,7 +15,7 @@ and never start anything with run_in_background.
    {TOOLS}/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
 1. Read WORK.md's Resume here and Rules for building, and your item's own
-   text at the end of this task; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and read in full only the ones your item touches
+   text at the end of this task; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and open the files in decisions/ that your item touches
    (CLAUDE.md no longer loads either file: the maintainer agreed to cut what every session rereads). Your item is from
    `dev/queue/<lane>/`. `git fetch`; in ../pr-watch-work/dev create a branch named after the item from origin/main
    (`git -C ../pr-watch-work/dev checkout -B <branch> origin/main`). If ../pr-watch-work/dev has uncommitted changes, stop with

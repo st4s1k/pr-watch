@@ -15,7 +15,7 @@ const MOST_LINES: usize = 6;
 
 /// Where things are; the binary fills it from the machine, a test from a made-up world
 pub struct World {
-    pub decisions: PathBuf,
+    pub decisions: PathBuf, // the decisions/ folder
     pub held_dir: PathBuf,
     /// `prw sessions --json`'s text
     pub sessions: String,
@@ -24,7 +24,7 @@ pub struct World {
 impl World {
     pub fn live() -> World {
         let exe = std::env::current_exe().unwrap_or_default();
-        let decisions = exe.ancestors().map(|d| d.join("DECISIONS.md")).find(|p| p.exists()).unwrap_or_default();
+        let decisions = exe.ancestors().map(|d| d.join("decisions")).find(|p| p.is_dir()).unwrap_or_default();
         let sessions = Command::new("prw").args(["sessions", "--json"]).output().map(|o| o.stdout).unwrap_or_default();
         World { decisions, held_dir: std::env::temp_dir().join("dev-guard-held"), sessions: String::from_utf8_lossy(&sessions).into() }
     }
@@ -91,18 +91,23 @@ fn telling(text: &str) -> Vec<String> {
     out
 }
 
-// `DECISIONS.md:<line>` and its first 120 characters, for each bullet title or "Then (" line on a telling word
+// `decisions/<name>.md:<line>` and its first 120 characters, for each title or "Then (" line of a decision file on a telling word
 fn decisions_lines(text: &str, decisions: &Path) -> Vec<String> {
-    let (words, file) = (telling(text), std::fs::read_to_string(decisions).unwrap_or_default());
+    let words = telling(text);
+    let mut files: Vec<_> = std::fs::read_dir(decisions).into_iter().flatten().filter_map(|e| e.ok()).map(|e| e.path()).collect();
+    files.sort();
     let mut out = Vec::new();
-    for (n, line) in file.lines().enumerate() {
-        let t = line.trim_start();
-        if !(t.starts_with("- **") || t.contains("Then (")) {
-            continue;
-        }
-        let low = line.to_lowercase();
-        if words.iter().any(|w| contains_word(&low, w)) {
-            out.push(format!("DECISIONS.md:{}  {}", n + 1, t.chars().take(120).collect::<String>()));
+    for path in files.iter().filter(|p| p.extension().is_some_and(|e| e == "md")) {
+        let (name, file) = (path.file_name().unwrap_or_default().to_string_lossy(), std::fs::read_to_string(path).unwrap_or_default());
+        for (n, line) in file.lines().enumerate() {
+            let t = line.trim_start();
+            if !(t.starts_with("# ") || t.contains("Then (")) {
+                continue;
+            }
+            let low = line.to_lowercase();
+            if words.iter().any(|w| contains_word(&low, w)) {
+                out.push(format!("decisions/{name}:{}  {}", n + 1, t.chars().take(120).collect::<String>()));
+            }
         }
     }
     out

@@ -164,7 +164,7 @@ fn a_file_or_folder_git_shows_deleted_is_flagged_and_one_still_there_is_not() {
 #[test]
 fn a_decisions_quote_that_matches_no_title_is_flagged_and_a_shortened_title_is_not() {
     let t = Tools::new("gc-quotes");
-    repo_file(&t, "DECISIONS.md", "- **Shipping waits for the tests only on main.** Text.\n- **Then (2026-10-27) the state machine, step 5.**\n  More.\n- **Page tests are parked as a whole.** Text.\n");
+    repo_file(&t, "DECISIONS.md", "- **[Shipping waits for the tests only on main.](decisions/shipping-waits.md)** — 2026-10-27\n- **[Then (2026-10-27) the state machine, step 5.](decisions/then-the-state-machine.md)** — 2026-10-27\n- **[Page tests are parked as a whole.](decisions/page-tests.md)** — 2026-10-27\n");
     for (id, text) in [
         ("q1", "DECISIONS \"Shipping never waits for tests\""),
         ("q2", "DECISIONS \"Then (2026-10-27), state machine step 5\""),
@@ -587,7 +587,7 @@ fn a_daily_sweep_waits_for_the_cron_time() {
     repo_file(&t, "DECISIONS.md", "- **Old decision stays.** Text.\n");
     t.item("app", "old", json!({"title": "Old one.", "queued": "2026-10-01 09:00"}));
     check(&t, &["sweep"], T0); // the weekly one
-    repo_file(&t, "DECISIONS.md", "- **Old decision stays.** Text.\n- **A new decision.** Text.\n");
+    repo_file(&t, "DECISIONS.md", "- **[Old decision stays.](decisions/old.md)** — 2026-10-27\n- **[A new decision.](decisions/new.md)** — 2026-11-17\n");
     t.item("app", "added", json!({"title": "Added after the sweep.", "queued": "2026-11-20 09:00"})); // something for the short list
     t.file("state/sessions.json", &json!({"groom": {"when": "0 0 1 1 *"}}).to_string()); // New Year only
     assert_eq!(check(&t, &["sweep"], T0 + 2 * DAY), "", "news, but the time has not come");
@@ -672,4 +672,11 @@ fn a_lane_idle_3_h_with_ready_items_is_flagged_unless_a_hold_says_why() {
     log_line(&b, 30 * 60, "[tools] start: Tools one.");
     assert!(!idle(&b));
     assert!(check(&b, &[], T0).contains("builds Tools one since "));
+}
+
+#[test]
+fn the_titles_of_the_index_are_the_bold_link_texts_and_of_a_plain_line_the_bold_words() {
+    use prw_dev::cmds::groomcheck::world::titles_of;
+    let index = "- **[Rule one (2026-11-09).](decisions/rule-one.md)** — 2026-11-09\n- **Plain two.** Body.\n- **[(Retired 2026-10-29) Old.](decisions/old.md)** — 2026-10-01\n";
+    assert_eq!(titles_of(index), ["Rule one (2026-11-09).", "Plain two.", "(Retired 2026-10-29) Old."]);
 }

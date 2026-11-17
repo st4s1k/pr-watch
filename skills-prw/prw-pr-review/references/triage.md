@@ -45,7 +45,8 @@ log.
 
 **Never open it by describing the PR.** Not what it now does, not what is fixed, not what is correct.
 A note that starts "the guard is in and both beans are excluded" has told the author nothing they can
-act on before they reach the sentence that matters. Start at the problem, or at "Nothing outstanding". Never write
+act on before they reach the sentence that matters. Start at the problem; when nothing is open, at the first earlier thread, since `end-pass` writes
+"Nothing outstanding.". Never write
 "nothing blocks the merge": the build's colour is already visible.
 
 Lead with, in this order of cost: a business rule misread (money, tenancy, access first); an

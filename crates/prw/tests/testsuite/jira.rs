@@ -2030,6 +2030,7 @@ mod act_jira_qa {
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
         s.jira_login();
+        story_of_two(&s, true);
         let file = s.home().join("qa.md");
         std::fs::write(
             &file,
@@ -2091,6 +2092,42 @@ mod act_jira_qa {
             1,
             "the refused note never reached Jira"
         );
+    }
+
+    #[test]
+    fn a_task_under_an_epic_gets_its_own_status_comment_never_the_epics() {
+        let own = comment(
+            "91",
+            &[heading("Status"), heading("For QA"), paragraph("No")],
+        );
+        let jira = FakeJira::start(&[
+            (
+                "GET /rest/api/3/issue/API-6?fields=parent",
+                r#"{"fields": {"parent": {"key": "API-4"}}}"#,
+            ),
+            (
+                "GET /rest/api/3/issue/API-6/comment?startAt=0&maxResults=100&orderBy=-created",
+                &comments(&[own]),
+            ),
+            ("PUT /rest/api/3/issue/API-6/comment/91", r#"{"id": "91"}"#),
+        ]);
+        let s = Sandbox::new(PRW);
+        s.config(&json!({"jira_site": jira.url}).to_string());
+        s.jira_login();
+        keep_read(
+            &s,
+            &[
+                json!({"key": "API-6", "title": "A task", "category": "In Progress", "mine": true,
+                "subtask": false, "parent": {"key": "API-4", "title": "An epic"}}),
+            ],
+        );
+        let file = s.home().join("qa.md");
+        std::fs::write(&file, "1. Open the page.\n").unwrap();
+        let done = s.prw(&["jira", "qa", "API-6", file.to_str().unwrap()]);
+        assert_eq!(done.code, 0, "{}", done.err);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1);
+        assert_eq!(writes[0].path, "/rest/api/3/issue/API-6/comment/91");
     }
 
     /// Keeps the tickets' read with `rows`.
@@ -2240,6 +2277,7 @@ mod act_jira_qa {
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
         s.jira_login();
+        story_of_two(&s, true);
         let file = s.home().join("qa.md");
         let path = file.to_str().unwrap();
 

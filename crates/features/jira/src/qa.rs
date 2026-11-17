@@ -15,6 +15,10 @@ use crate::Word;
 
 pub(crate) const HEADING: &str = "For QA";
 
+/// The line a status comment's first post leaves under For QA: nothing is written for QA yet. PR Watch reads it as an
+/// empty note, never as "QA cannot test it". The skill `prw-pr-implement` names the same words.
+pub const NOT_YET: &str = "No: not yet";
+
 /// The QA note of one story, put under the For QA heading of its status comment.
 pub(crate) struct Qa<'a> {
     pub key: &'a str,
@@ -22,6 +26,23 @@ pub(crate) struct Qa<'a> {
 }
 
 impl Qa<'_> {
+    /// `body`'s For QA part made `NOT_YET`, whatever a session wrote there; a comment with no For QA heading is left as
+    /// it is.
+    pub(crate) fn first(body: &mut Value) {
+        let has = body["content"].as_array().is_some_and(|nodes| {
+            nodes.iter().any(|node| {
+                Self::is_heading(node) && adf::plain(node).trim().eq_ignore_ascii_case(HEADING)
+            })
+        });
+        if has {
+            let note = adf::to_adf(NOT_YET)["content"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            body["content"] = Value::Array(Self::with_note(body, note));
+        }
+    }
+
     fn is_heading(node: &Value) -> bool {
         node["type"] == "heading"
     }

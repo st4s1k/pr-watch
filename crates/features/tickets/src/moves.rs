@@ -127,9 +127,7 @@ fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
         .find(|one| path::plain(one["to"]["name"].as_str().unwrap_or("")) == path::plain(status))
 }
 
-/// The line the first PR's session leaves under For QA: nothing is written for QA yet. Read as an empty note, never as
-/// "QA cannot test it". The skill `prw-pr-implement` names the same words.
-pub const NOT_YET: &str = "No: not yet";
+pub use prw_jira::NOT_YET;
 
 /// The row's words while the story has no QA note.
 const EMPTY_NOTE: &str = "For QA is empty. Write the note, or does it need none?";

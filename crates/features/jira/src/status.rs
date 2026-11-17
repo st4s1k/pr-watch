@@ -1,6 +1,7 @@
 //! Editing the story's one status comment in place: what `prw jira qa` and `prw jira row` share. The story is the
-//! ticket's parent, else the ticket itself. A story with no status comment gets nothing (the session's first PR posts
-//! it). `--dry-run` prints the body and sends nothing.
+//! ticket's own story (`claimed::story_in`: a real subtask's parent), else the ticket itself. A story with no status
+//! comment gets nothing (the session's first PR posts it). `--dry-run` prints the body and sends nothing.
+use prw_core::claimed;
 use prw_core::jira::Jira;
 use prw_core::wire::{refused, usage, Failure, Reply};
 use prw_core::{keep, store};
@@ -23,12 +24,8 @@ impl Status<'_> {
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
     ) -> Reply {
         let (word, jira) = (self.word, self.jira);
-        let story = jira
-            .get(&format!("/rest/api/3/issue/{key}?fields=parent"))
-            .map_err(failure)?["fields"]["parent"]["key"]
-            .as_str()
-            .unwrap_or(key)
-            .to_string();
+        let mut conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let story = claimed::story_of(&conn, key).unwrap_or_else(|| key.to_string());
         let found = Issue::of(jira, &story).status_comment().map_err(failure)?;
         let Some(comment) = found else {
             return Err(refused(format!(
@@ -45,7 +42,6 @@ impl Status<'_> {
             &json!({"body": body}),
         )
         .map_err(failure)?;
-        let mut conn = store::open(&word.state_dir().db()).map_err(usage)?;
         keep::note_put(&mut conn, OWN, &format!("{story} {id}"), "1")?;
         Ok(format!(
             "200 {id} {}/browse/{story}?focusedCommentId={id}\n",

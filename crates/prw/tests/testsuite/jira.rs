@@ -1333,6 +1333,41 @@ mod act_jira_comment {
     use testkit::{FakeJira, Sandbox};
 
     #[test]
+    fn a_first_post_writes_no_not_yet_under_for_qa_and_an_edit_keeps_the_sessions_words() {
+        let jira = FakeJira::start(&[]);
+        let s = Sandbox::new(PRW);
+        s.config(&json!({"jira_site": jira.url}).to_string());
+        s.jira_login();
+        let file = s.home().join("status.md");
+        std::fs::write(
+            &file,
+            "#### Status\n\nbuilt\n\n#### For QA\n\nNo: nothing until deploy\n\n#### Waiting on\n\nNothing\n",
+        )
+        .unwrap();
+        let path = file.to_str().unwrap();
+        let first = s.prw(&["jira", "comment", "API-1", path, "--dry-run"]);
+        assert_eq!(first.code, 0, "{}", first.err);
+        assert!(first.out.contains("No: not yet"), "{}", first.out);
+        assert!(!first.out.contains("until deploy"), "{}", first.out);
+        assert!(first.out.contains("Nothing"), "{}", first.out);
+        let edit = s.prw(&[
+            "jira",
+            "comment",
+            "API-1",
+            path,
+            "--update",
+            "5",
+            "--dry-run",
+        ]);
+        assert_eq!(edit.code, 0, "{}", edit.err);
+        assert!(
+            edit.out.contains("No: nothing until deploy"),
+            "{}",
+            edit.out
+        );
+    }
+
+    #[test]
     fn a_comment_is_sent_once_edited_in_place_and_never_by_a_dry_run_or_outside_the_family() {
         let jira = FakeJira::start(&[
             ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),

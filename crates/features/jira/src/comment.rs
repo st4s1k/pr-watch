@@ -1,6 +1,6 @@
 //! `prw jira comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run]`: a small markdown file posted (or
 //! edited in place) as a comment in Atlassian document format. A status comment's State column is read from GitHub
-//! first (states.rs). Each comment posted or edited is kept as a (key, id) row, so the private review's ticket-change
+//! first (states.rs); a first post's For QA is `NOT_YET`, whatever the session wrote (qa.rs). Each comment posted or edited is kept as a (key, id) row, so the private review's ticket-change
 //! check skips PR Watch's own comments.
 use std::fs;
 
@@ -10,6 +10,7 @@ use prw_core::{keep, store};
 use serde_json::{json, Value};
 
 use crate::mention::Mentions;
+use crate::qa::Qa;
 use crate::states::StatusTable;
 use crate::{failure, Issue, Word};
 
@@ -59,6 +60,9 @@ impl Comment<'_> {
         let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
         let mut body = adf::to_adf(&StatusTable::of(&text).filled());
         let (update, reply_to) = (args.flag("--update"), args.flag("--reply-to"));
+        if update.is_none() && reply_to.is_none() {
+            Qa::first(&mut body);
+        }
         if args.has("--dry-run") && reply_to.is_none() && !Mentions::asked(&body) {
             return Ok(format!("{}\n", Word::pretty(&body)));
         }

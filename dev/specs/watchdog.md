@@ -176,5 +176,13 @@ It reads seven measures and they take turns, the worst of each first.
 - The slowest tests, from the newest cargo log in `sessions/`.
 - Clippy pedantic lints counted by name, and the biggest `.rs` files under `crates/`.
 
+Once a week, after the measures, one model session reads the three worst crates. They are the crates the readings name most. A function,
+file or strays reading names the crate it lies in. A slow check or a lint names none. The session finds what counts miss and writes at
+most 3 items. `state/.finder-read` keeps when the last read ended. A read cut by a limit, the network, the login, the API credit or a Stop stamps nothing, so the
+next day's pass tries again. An item is queued when its lane is refactor or bugs, its Gain line has a number and it has a
+`Follows: DECISIONS` line that names an entry DECISIONS.md holds. A found bug goes to bugs. Else queue.log says why it was not queued. The model's items come on top of the fill,
+so the lane may hold up to 6 that week. The job key is `finder` (Refactor finder in Jobs). It runs on Fable at high and falls back to Opus
+at high on Fable's limit. Its own Pause holds the pass and the start of the read; a read that runs finishes. No runner's Pause holds it.
+
 An add that queue-add refuses ("already queued") leaves its room to the next. A measure with no number queues no item. An item
 changes no behaviour: the tests pass unchanged.

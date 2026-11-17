@@ -21,12 +21,13 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("tools", "tools"),
     ("refactor", "refactor"),
 ];
-/// The background Claude jobs: each key in sessions.json, its name on the board, and the stage it borrows (the groom defaults to Fable high)
-pub const JOBS: [(&str, &str, &str); 4] = [
+/// The background Claude jobs: each key in sessions.json, its name on the board, and the stage it borrows (the groom and the finder default to Fable high)
+pub const JOBS: [(&str, &str, &str); 5] = [
     ("groom", "Groom", "plan"),
     ("docsweep", "Docs sweep", "build"),
     ("doctor", "Doctors", "plan"),
     ("triage", "Errors triage", "plan"),
+    ("finder", "Refactor finder", "plan"),
 ];
 /// The timers that are no Claude jobs, which have a When line and no model: each key in sessions.json and its name on the board
 pub const TIMERS: [(&str, &str); 3] = [("release", "Release cut"), ("tests", "Full suite"), ("systems", "Windows and Linux check")];
@@ -132,7 +133,7 @@ impl Default for BySize {
 pub struct Settings {
     /// By the settings key: "" (the features runner), bugs, testfix, tools, refactor
     pub lanes: BTreeMap<String, LaneSet>,
-    /// By the job key: groom, docsweep, doctor, triage
+    /// By the job key: groom, docsweep, doctor, triage, finder
     #[serde(default)]
     pub jobs: BTreeMap<String, JobSet>,
     /// The cron line of each timed job (jobclock.rs TIMED), "" for off, or why it is not a line
@@ -267,10 +268,10 @@ pub(crate) fn by_size(all: &Map<String, Value>) -> BySize {
     }
 }
 
-/// A background job's settings: its own key in `all`, falling back to Fable at high for the groom and to the Features runner's line
+/// A background job's settings: its own key in `all`, falling back to Fable at high for the groom and the finder and to the Features runner's line
 /// for the stage any other job borrows (with `by-size` read as M's cell of that stage's By size row)
 pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
-    const GROOM: (&str, &str) = ("fable", "high");
+    const FABLE_HIGH: (&str, &str) = ("fable", "high");
     let app = lane(&record(all.get("app").or_else(|| all.get(""))), "app");
     let sizes = by_size(all);
     let stage_name = JOBS.iter().find(|(k, ..)| *k == key).map_or("plan", |(.., s)| *s);
@@ -281,7 +282,7 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
         Ok(e) if e != "by-size" => e,
         _ => m_effort,
     };
-    let (default_model, default_effort) = if key == "groom" { GROOM } else { (stage_model, stage_effort) };
+    let (default_model, default_effort) = if matches!(key, "groom" | "finder") { FABLE_HIGH } else { (stage_model, stage_effort) };
     let default_source = app.source.unwrap_or(Source::Api);
     let got = record(all.get(key));
     let src = if field(&got, "source").is_some() { source(&got, key).map_err(|why| why.to_string()) } else { Ok(default_source) };

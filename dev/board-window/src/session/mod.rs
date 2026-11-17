@@ -353,7 +353,7 @@ impl Session {
     /// 2026-10-15: "I want normal, descriptive names/suffixes", over pr-watch-ef and pr-watch-e0): the label picks it, then the lane
     pub fn name(lane: &str, label: &str) -> String {
         match (label, lane) {
-            ("doctor" | "triage", _) => format!("pr-watch-{label}"),
+            ("doctor" | "triage" | "finder", _) => format!("pr-watch-{label}"),
             ("docsweep", _) => "pr-watch-docs".to_string(),
             (_, "tools") => "pr-watch-tools".to_string(),
             (_, "bugs") => "pr-watch-bugfix".to_string(),
@@ -401,7 +401,7 @@ impl Session {
     /// The effort a session had on Opus before its model went to Fable: a review or a groom high, a plan of an XL item max, any other xhigh
     fn before_fable(label: &str, size: &str) -> &'static str {
         match (label, size) {
-            ("review" | "groom", _) => "high",
+            ("review" | "groom" | "finder", _) => "high",
             (_, "XL") => "max",
             _ => "xhigh",
         }

@@ -194,6 +194,17 @@ fn a_release_cut_waits_for_its_line_and_an_off_line_cuts_nothing() {
 }
 
 #[test]
+fn a_paused_finder_starts_nothing() {
+    let mut w = paused("finder", world());
+    w.set(".watchdog-finder", &format!("{}\n", NOW - 3 * DAY as i64));
+    Daily::finder_due(&mut w);
+    assert!(w.started.is_empty());
+    w.holds.paused.clear();
+    Daily::finder_due(&mut w);
+    assert_eq!(w.started.len(), 1);
+}
+
+#[test]
 fn a_paused_systems_check_waits_for_resume() {
     let mut w = paused("systems", world());
     w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));

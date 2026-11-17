@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use testkit::Sandbox;
 
-const SKILL: &str = "# prw-pr-fix\nline one\nline two\nline three\nline four\nline five\n";
+const SKILL: &str = "---\nname: prw-pr-fix\n---\n# prw-pr-fix\nline one\nline two\nline three\nline four\nline five\n";
 const NOTES: &str = "shared line\n";
 const LOG: &str = "# Changelog\n\n## Unreleased\n\n### Not yet\n\n- **Added** later\n\n";
 
@@ -189,6 +189,8 @@ struct Setup {
 impl Setup {
     fn new(config: &str) -> Setup {
         let w = World::new(config);
+        // the install makes the plugin folder itself: no launch here needs the one World made
+        fs::remove_dir_all(w.s.state().join("session-skills")).unwrap();
         w.s.install("fake-installer", "codesign");
         let app = put_app(&w.s.root().join("Apps"), "v1.0.0");
         let release = app.join(INSIDE).to_string_lossy().into_owned();
@@ -213,6 +215,10 @@ impl Setup {
 
     /// A fix session on a PR: the job an update waits for.
     fn job(&self) {
+        // the plugin folder, unless an install already made it
+        if !self.w.s.state().join("session-skills").exists() {
+            self.w.install_session_skills();
+        }
         let folder = self.w.folder("orders-121");
         let at = folder.to_str().unwrap();
         self.w.start(

@@ -27,6 +27,7 @@ pub mod pulse;
 pub mod record;
 mod rogue;
 pub mod signs;
+pub mod skillcheck;
 pub mod story;
 mod stretch;
 pub mod tail;

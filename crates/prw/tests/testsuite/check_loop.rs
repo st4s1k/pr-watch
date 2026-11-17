@@ -1017,6 +1017,8 @@ mod refs {
                 }
             }
         }
+        // the plugin folder is the installer's, not a file a run of prw leaves
+        found.retain(|file| !file.starts_with("session-skills/"));
         found.sort();
         found
     }

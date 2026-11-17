@@ -1491,15 +1491,24 @@ mod session_skills {
         let at = folder.to_str().unwrap();
         let plugin = w.s.state().join("session-skills");
 
-        // not installed yet: no flag, since Claude Code refuses a folder it cannot find
-        w.start(
-            "fix-none",
-            "fix",
-            &["--repo", "orders", "--pr", "121", "--folder", at],
+        // not installed yet: the launch fails loud and starts no session
+        std::fs::remove_dir_all(&plugin).unwrap();
+        let run = w.run(
+            &[],
+            "",
+            &[
+                "sessions", "start", "fix", "--repo", "orders", "--pr", "121", "--folder", at,
+            ],
         );
-        assert_eq!(plugin_dir(&w, "fix-none"), None);
+        assert_ne!(run.code, 0);
+        assert!(
+            run.err.contains("unknown skill prw:prw-pr-fix"),
+            "{}",
+            run.err
+        );
+        assert!(!w.log("fix-none").exists(), "no session started");
 
-        std::fs::create_dir_all(&plugin).unwrap();
+        w.install_session_skills();
         for (tag, kind, id) in [("fix", "fix", "125"), ("conflict", "conflict", "122")] {
             w.start(tag, kind, &["--repo", "orders", "--pr", id, "--folder", at]);
             assert_eq!(

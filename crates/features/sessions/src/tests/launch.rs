@@ -79,3 +79,21 @@ fn a_session_s_environment_names_its_kind() {
     let env = Launcher::of(&state).environment(Path::new("/bin/prw"), &job, Kind::Review, "id");
     assert!(env.contains(&("PRW_SESSION_KIND".to_string(), "review".to_string())));
 }
+
+#[test]
+fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_session() {
+    let dir = std::env::temp_dir().join(format!("prw-skill-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = StateDir::new(dir.to_str().unwrap());
+    let session = Record::default();
+    let launcher = Launcher::of(&state);
+    let missing = launcher.first_skill_loads(Kind::Fix, &session);
+    assert!(matches!(missing, Err(Error::SkillMissing(name)) if name == "prw:prw-pr-fix"));
+    let skill = state.session_skills().join("skills/prw-pr-fix");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\nbody\n").unwrap();
+    assert!(launcher.first_skill_loads(Kind::Fix, &session).is_ok());
+    // a kind whose first skill is not session-only needs nothing from the folder
+    assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

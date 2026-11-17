@@ -45,6 +45,8 @@ pub enum Error {
     StillRunning(String),
     #[error("your session on it runs already")]
     MineRuns,
+    #[error("unknown skill {0}: the plugin folder has no such skill, no session started")]
+    SkillMissing(String),
     /// The usage limit's sentence.
     #[error("{0}")]
     Held(String),

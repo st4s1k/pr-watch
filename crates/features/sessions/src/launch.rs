@@ -22,6 +22,7 @@ use crate::end::End;
 use crate::keys::Keys;
 use crate::options::{Job, Options};
 use crate::record::{Claim, Record};
+use crate::skillcheck;
 use crate::usage::SessionUsage;
 use crate::Session;
 
@@ -158,6 +159,10 @@ impl<'a> Launcher<'a> {
             options.model.effort = effort;
         }
         options.end_standing(job);
+        if let Err(why) = self.first_skill_loads(job.kind, session) {
+            Record::set_state(conn, &session.id, Session::Ended)?;
+            return Err(why);
+        }
         if resume {
             // the host it replaces may still be going down
             End::of(state_dir).wait_gone(&session.host, Duration::from_secs(5));
@@ -259,6 +264,24 @@ impl<'a> Launcher<'a> {
         } else {
             &options.prompt
         }
+    }
+
+    /// A kind whose first skill is session-only needs it in the plugin folder: a launch that lacks it fails loud, with a
+    /// log line and an errors record, and starts no session (DECISIONS 2026-11-16).
+    fn first_skill_loads(&self, kind: Kind, session: &Record) -> Result<(), Error> {
+        let Some(skill) = skillcheck::first_of(kind) else {
+            return Ok(());
+        };
+        if skillcheck::Plugin::of(self.state_dir).has(skill) {
+            return Ok(());
+        }
+        let name = prw_guard::KindWords::skill_name(skill);
+        log::action(&format!(
+            "{}: unknown skill {name}, no session started",
+            session.id
+        ));
+        skillcheck::Plugin::of(self.state_dir).report(session, &name, "no session started");
+        Err(Error::SkillMissing(name))
     }
 
     /// The plugin folder of the session-only skills, for a kind whose skills include one of them; none while the folder

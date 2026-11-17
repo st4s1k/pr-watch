@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session may read /dev/null
+
+- **Fixed** A review or build session no longer gets a step refused for naming `/dev/null` as a file to read, such as
+  `grep -n x /dev/null`. Other `/dev` paths stay refused, and a write to `/dev/null` is unchanged.
+
 ### Old job folders are deleted by the daily step
 - **Fixed** Old `jobs/<session>/` folders no longer pile up in `~/.pr-watch`. The daily step deletes a folder
   "Keep logs for N days" after its newest file, unless its session still runs.

@@ -56,6 +56,7 @@ impl Jobs {
             "groom" | "docsweep" if running => Err(Tips::tip("Running", key)),
             "groom" => Ok(cmd(&["groom-check", "start"])),
             "docsweep" => Ok(cmd(&["docsweep", "start"])),
+            "finder" => Err("The finder starts once a day when the Refactor lane holds under 3 items."),
             "doctor" => Err("Doctors start on trouble, never by hand."),
             "release" => Err("The cut starts by itself when main has unreleased changes."),
             "tests" => Err("The full suite runs in each release cut, before the tag."),

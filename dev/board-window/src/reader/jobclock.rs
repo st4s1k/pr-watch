@@ -37,11 +37,12 @@ pub const TIMED: [(&str, &str); 4] = [
 ];
 
 /// The rule each job keeps besides its time, as text for the Next run cell (the jobs with no line have only this)
-pub const EVENT: [(&str, &str); 7] = [
+pub const EVENT: [(&str, &str); 8] = [
     ("groom", "if DECISIONS changed, or a week since the full sweep"),
     ("docsweep", "after a release · every page weekly"),
     ("doctor", "on trouble · at most 3 per lane in 12 h"),
     ("triage", "on new errors · one batch per 10 min"),
+    ("finder", "once a day when the Refactor lane holds under 3 items · the model read weekly"),
     ("release", "when main has unreleased changes and the newest tag is 1 h old · waits for the bugs above the mark, then the full suite"),
     ("tests", "in each release cut, before the tag"),
     ("systems", "when crates/ changed"),

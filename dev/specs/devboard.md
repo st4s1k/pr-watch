@@ -233,16 +233,16 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Either way the row moves at once (`board-window/src/lanecmd.rs`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
-- The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has eight rows. They are Groom, Docs sweep, Doctors,
-  Errors triage, Release cut, Full suite, the Windows and Linux check and the Item writer. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|docsweep|doctor|errors|release|systems|tests`).
+- The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has nine rows. They are Groom, Docs sweep, Doctors,
+  Errors triage, Refactor finder, Release cut, Full suite, the Windows and Linux check and the Item writer. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|docsweep|doctor|errors|finder|release|systems|tests`).
   Then it has Session, State, Last run, Next run, Run now and Share of the week as a percent
   (`reader/shares.rs`). A paused job's State reads "Paused by you · <time>" in amber, and its Next run reads "on Resume".
   The Pause ends no session. The next start waits.
-  Next run says the next time of the job's When line, then the line in words, then the job's rule as text. An empty line reads "Off".
+  Next run says the next time of the job's When line, then the line in words, then the job's rule as text. An empty line reads "Off". The Refactor finder has no When line. Its Next run is a day after its last start, then its rule. Its hover names the last weekly model read.
   The Settings part has a When column, a cron line for Groom and the Docs sweep, and a Timer table for the three timers.
   Run now is the flat Restart icon on
-  every row (`groom-check start` and `docsweep start`). Where it cannot act it is greyed. Its hover says why: a
-  session runs, or the job starts on its own cause (the doctors, the triage). Under the table is the card's own
+  every row (`groom-check start` and `docsweep start`). Where it cannot act it is greyed. Its hover says why. A
+  session runs, or the job starts on its own cause. The doctors, the triage and the finder do (the finder once a day, when the Refactor lane holds under 3 items). Under the table is the card's own
   Settings part (`jobset.rs`, key `JOBSET`, folded at first). It has Job, Model, Effort and Source, one line a job.
   With Source on Antigravity, Model lists the models agy offers by agy's names, and a pick stores agy's value whole.
   Effort lists that model's efforts. A model with no efforts shows "none", greyed, and its hover says "This model takes

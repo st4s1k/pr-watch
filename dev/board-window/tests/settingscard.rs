@@ -117,7 +117,7 @@ fn the_jobs_faces_of_a_column_end_on_one_x() {
     for _ in 0..3 {
         settle(&mut h);
     }
-    let jobs = ["groom", "docsweep", "doctor", "triage"];
+    let jobs = ["groom", "docsweep", "doctor", "triage", "finder"];
     one_column(&h, "model", &jobs.map(|k| format!("{k} model")));
     one_column(&h, "effort", &jobs.map(|k| format!("{k} effort")));
     one_column(&h, "source", &jobs.map(|k| format!("source {k}")));

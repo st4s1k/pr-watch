@@ -1,19 +1,27 @@
 // The Refactor lane's finder pass (src/cmds/refactorfind.rs) on a made-up world: a Refactor lane under 3 items is filled to 3 from
 // a fixed list of measures, in their order; a measure with no number is not queued; a refused add leaves its room to the next;
 // a lane with 3 gets none. Each reader turns a made-up string into measures. No test runs cargo, machete or a session.
-use prw_dev::cmds::refactorfind::{find_item, finder_pass, functions_of, lints_of, shape_of, slow_of, unused_of, worst_first, FinderWorld, Kind, Measure, MOST_ITEMS};
+use prw_dev::cmds::refactorfind::{read_answer, find_item, finder_pass, functions_of, lints_of, shape_of, slow_of, unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, MOST_ITEMS};
+use prw_dev::reader::jobclock::{DAY, WEEK};
+use prw_dev::session::End;
 
 struct Made {
     queued: usize,
     measures: Option<Vec<Measure>>, // none: reading them fails the test
-    added: Vec<(String, String)>,
+    added: Vec<(String, String, String)>, // name, text, lane
     said: Vec<String>,
     refuse: usize, // the first adds that are refused
     unread: Vec<String>, // the readers that failed
+    seconds: i64,
+    last_read: i64, // when the last model read ended
+    reply: Option<String>, // the model read's answer; none: it was cut
+    sessions: usize, // the model reads started
+    paused: bool, // the finder's own Pause
+    stamped: Option<i64>, // the second the last read was stamped with
 }
 
 fn made(queued: usize, measures: Option<Vec<Measure>>) -> Made {
-    Made { queued, measures, added: vec![], said: vec![], refuse: 0, unread: vec![] }
+    Made { queued, measures, added: vec![], said: vec![], refuse: 0, unread: vec![], seconds: 1_000_000, last_read: 1_000_000, reply: None, sessions: 0, paused: false, stamped: None } // the read is not due
 }
 
 fn measure(kind: Kind, what: &str, number: u64) -> Measure {
@@ -40,12 +48,34 @@ impl FinderWorld for Made {
     fn unread(&mut self) -> Vec<String> {
         self.unread.clone()
     }
-    fn add(&mut self, name: &str, text: &str) -> (bool, String) {
+    fn paused(&mut self) -> bool {
+        self.paused
+    }
+    fn seconds(&mut self) -> i64 {
+        self.seconds
+    }
+    fn last_read(&mut self) -> i64 {
+        self.last_read
+    }
+    fn read_done(&mut self, at: i64) {
+        (self.last_read, self.stamped) = (at, Some(at));
+    }
+    fn decisions(&mut self) -> String {
+        "- **The Refactor lane makes the code better and changes no behaviour**\n".to_string()
+    }
+    fn places(&mut self) -> (String, String) {
+        ("dev".to_string(), "repo".to_string())
+    }
+    fn read(&mut self, _task: &str) -> Option<String> {
+        self.sessions += 1;
+        self.reply.clone()
+    }
+    fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String) {
         if self.refuse > 0 {
             self.refuse -= 1;
             return (false, "not queued: already queued".to_string());
         }
-        self.added.push((name.to_string(), text.to_string()));
+        self.added.push((name.to_string(), text.to_string(), lane.to_string()));
         (true, "refactor place 1 of 1".to_string())
     }
     fn now(&mut self) -> String {
@@ -201,4 +231,122 @@ fn the_measures_take_turns_by_kind() {
     ]);
     let names: Vec<&str> = got.iter().map(|m| m.what.as_str()).collect();
     assert_eq!(names, ["f1", "s1", "t1", "f2", "t2", "t3"]);
+}
+
+/// One item block of the model's answer
+fn block(lane: &str, name: &str, gain: &str) -> String {
+    format!(
+        "ITEM {lane} {name}\n**Cut {name}.** *(S · refactor)* In crates/core/src/big.rs:10.\nGain: {gain}\n\
+         Follows: DECISIONS \"The Refactor lane makes the code better and changes no behaviour\"\nEND ITEM\n"
+    )
+}
+
+/// What the model read added: the adds that are not the fill's
+fn from_read(w: &Made) -> Vec<&(String, String, String)> {
+    w.added.iter().filter(|a| !a.0.starts_with("refactor-find-")).collect()
+}
+
+#[test]
+fn a_second_pass_inside_one_week_starts_no_session() {
+    let mut w = made(0, Some(fixture()));
+    w.last_read = 0;
+    w.reply = Some(block("refactor", "split-big", "40 lines cut"));
+    finder_pass(&mut w);
+    assert_eq!((w.sessions, w.stamped), (1, Some(w.seconds)));
+    assert_eq!(from_read(&w).len(), 1);
+    assert!(w.said.iter().any(|s| s.starts_with("finder: the model read of core starts")), "{:?}", w.said);
+    let stamped = w.seconds;
+    w.measures = Some(fixture());
+    w.seconds = stamped + WEEK - DAY;
+    finder_pass(&mut w);
+    assert_eq!(w.sessions, 1);
+    w.measures = Some(fixture());
+    w.seconds = stamped + WEEK;
+    finder_pass(&mut w);
+    assert_eq!(w.sessions, 2);
+
+    let mut w = made(0, Some(fixture())); // a read that was cut stamps no week
+    w.last_read = 0;
+    finder_pass(&mut w);
+    assert_eq!((w.sessions, w.stamped), (1, None));
+    assert!(w.said.iter().any(|s| s == "finder: the model read was cut; the next pass tries again"));
+}
+
+#[test]
+fn an_item_with_no_number_is_not_queued() {
+    let mut w = made(0, Some(fixture()));
+    w.last_read = 0;
+    w.reply = Some(format!("{}{}", block("refactor", "vague", "fewer lines"), block("refactor", "sharp", "40 lines cut")));
+    finder_pass(&mut w);
+    let read = from_read(&w);
+    assert_eq!(read.len(), 1);
+    assert_eq!((read[0].0.as_str(), read[0].2.as_str()), ("sharp", "refactor"));
+    assert!(w.said.iter().any(|s| s == "finder: vague not queued: no gain as a number"), "{:?}", w.said);
+    w.last_read = 0;
+    w.measures = Some(fixture());
+    w.reply = Some("ITEM refactor no-rule\n**Cut it.** *(S · refactor)*\nGain: 3 lines\nEND ITEM\n".to_string());
+    finder_pass(&mut w);
+    assert!(w.said.iter().any(|s| s == "finder: no-rule not queued: no DECISIONS line"));
+    w.last_read = 0;
+    w.measures = Some(fixture());
+    w.reply = Some("ITEM refactor made-up\n**Cut it.** *(S · refactor)*\nGain: 3 lines\nFollows: DECISIONS \"A rule nobody wrote\"\nEND ITEM\n".to_string());
+    finder_pass(&mut w);
+    assert!(w.said.iter().any(|s| s == "finder: made-up not queued: DECISIONS has no such entry"), "{:?}", w.said);
+}
+
+#[test]
+fn a_found_bug_lands_in_bugs() {
+    let mut w = made(0, Some(fixture()));
+    w.last_read = 0;
+    w.reply = Some(block("bugs", "wrong-owner", "1 bug fixed") + &block("tools", "elsewhere", "2 lines"));
+    finder_pass(&mut w);
+    let read = from_read(&w);
+    assert_eq!(read.len(), 1);
+    assert_eq!((read[0].0.as_str(), read[0].2.as_str()), ("wrong-owner", "bugs"));
+    assert!(w.said.iter().any(|s| s == "finder: elsewhere not queued: lane tools"));
+}
+
+#[test]
+fn the_worst_crates_are_the_ones_the_measures_name_most() {
+    let all = vec![
+        measure(Kind::File, "crates/a/src/x.rs", 100),
+        measure(Kind::Function, "crates/b/src/y.rs::f", 20),
+        measure(Kind::Function, "crates/a/src/z.rs::g", 10),
+        measure(Kind::Shape, "c", 5),
+        measure(Kind::Unused, "prw-d", 0), // no number: it counts for nothing
+        measure(Kind::Slow, "cargo nextest", 30), // no crate
+        measure(Kind::Complex, "crates/c/src/w.rs::h", 7),
+        measure(Kind::Unused, "prw-b", 1), // machete names the package: it is the folder b
+    ];
+    let worst = worst_crates(&all);
+    let names: Vec<&str> = worst.iter().map(|c| c.0.as_str()).collect();
+    assert_eq!(names, ["a", "b", "c"]); // 2 each, in the order seen: b has its package reading too
+    assert_eq!(worst[0].1.len(), 2);
+    let deep = measure(Kind::Function, "crates/features/ticketboard/src/subtask.rs::read", 90);
+    assert_eq!(worst_crates(&[deep])[0].0, "ticketboard");
+}
+
+#[test]
+fn a_read_gives_the_answer_files_text_and_a_cut_one_gives_none() {
+    let dir = std::env::temp_dir().join(format!("finder-read-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("answer.md");
+    std::fs::write(&file, "ITEM refactor x\nEND ITEM\n").unwrap();
+    let end = End { answer: file.display().to_string(), ..End::default() };
+    assert_eq!(read_answer(&end).as_deref(), Some("ITEM refactor x\nEND ITEM\n"));
+    for cut in [End { credit: true, ..end.clone() }, End { stopped: true, ..end.clone() }, End { limited: true, ..end.clone() }, End { answer: String::new(), ..end.clone() }] {
+        assert_eq!(read_answer(&cut), None);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_pause_pressed_during_the_measures_holds_the_read() {
+    let mut w = made(0, Some(fixture()));
+    w.last_read = 0;
+    w.paused = true;
+    w.reply = Some(block("refactor", "split-big", "40 lines cut"));
+    finder_pass(&mut w);
+    assert_eq!((w.sessions, w.stamped), (0, None));
+    assert_eq!(w.added.len(), MOST_ITEMS); // the fill is not the read
 }

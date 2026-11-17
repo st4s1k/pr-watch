@@ -1,5 +1,5 @@
-// The eight timed and background jobs in the Jobs table's order: the four Claude jobs (Groom, Docs sweep, Doctors, Errors
-// triage), then the release cut, the tests job, the Windows and Linux check and the Item writer, which runs on request (the maintainer, 2026-11-07: "a job needs
+// The nine timed and background jobs in the Jobs table's order: the five Claude jobs (Groom, Docs sweep, Doctors, Errors
+// triage, Refactor finder), then the release cut, the tests job, the Windows and Linux check and the Item writer, which runs on request (the maintainer, 2026-11-07: "a job needs
 // to have info about when it runs"). Each row's state, whether it runs now (its tmux session or a runner session with its
 // label), its last run, its next run (the time of its When line, then its rule as text: jobclock.rs; the doctors' and the
 // triage's rule alone), its hover, and why its clock could not be read.
@@ -11,7 +11,9 @@ use super::settings::{JOBS, TIMERS};
 use super::watchdog::Watchdog;
 use super::when::When;
 use super::Kept;
-use crate::watchdog::daily::SYSTEMS;
+use crate::cmds::refactorfind::READ_STAMP;
+use crate::watchdog::daily::{FINDER, FINDER_TRIED, SYSTEMS};
+use super::jobclock::DAY;
 use crate::watchdog::trouble::CUT;
 use jiff::civil::DateTime;
 use jiff::{tz::TimeZone, Timestamp, Zoned};
@@ -100,7 +102,7 @@ fn idle(key: &str, name: &str, next: &str, tip: String) -> Job {
 /// The Item writer's key and name: a row of its own, not in JOBS (no model, no When line) nor TIMERS (no clock)
 pub const ITEM_WRITER: (&str, &str) = ("itemwriter", "Item writer");
 
-/// The eight jobs before a read has run
+/// The nine jobs before a read has run
 pub fn defaults() -> Vec<Job> {
     let claude = JOBS.iter().map(|&(key, name, _)| match key {
         "doctor" => idle(key, name, JobClock::event(key), doctors_tip(&[])),
@@ -153,6 +155,28 @@ fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)],
     Job { state: if running { "Running".into() } else { "Idle".into() }, running, last, next, ..idle(key, name, "", String::new()) }
 }
 
+/// The Refactor finder's row: its last start from the file the watchdog keeps, its next one a day later (the rule after it), its
+/// hover the last weekly model read; running while its tmux session or a runner session of its label runs
+fn finder(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)], session_runs: bool) -> Job {
+    let last = started(kept, tools, FINDER_TRIED);
+    let event = JobClock::event("finder");
+    let next = match last.and_then(|t| Timestamp::from_second(t.as_second() + DAY).ok()).filter(|t| *t > now.timestamp()) {
+        Some(due) => format!("{} · {event}", When::said(due, now)),
+        None => format!("at the next look · {event}"),
+    };
+    let tip = match started(kept, tools, READ_STAMP) {
+        Some(t) => format!("Last model read: {}.", JobClock::seen(t.as_second(), now)),
+        None => "Last model read: none yet.".to_string(),
+    };
+    let running = session_runs || panes.iter().any(|(s, _)| s == FINDER);
+    Job {
+        state: if running { "Running".into() } else { "Idle".into() },
+        running,
+        last: last.map_or("not yet".to_string(), |t| JobClock::seen(t.as_second(), now)),
+        ..idle("finder", "Refactor finder", &next, tip)
+    }
+}
+
 /// The Item writer's row: Running while a `pr-watch-item-*` tmux session lives, Idle after; it runs on request, so it has no clock
 fn item_writer(panes: &[(String, String)]) -> Job {
     let running = panes.iter().any(|(s, _)| s.starts_with(crate::cmds::itemwriter::PREFIX));
@@ -160,7 +184,7 @@ fn item_writer(panes: &[(String, String)]) -> Job {
     Job { state: if running { "Running".into() } else { "Idle".into() }, running, last: String::new(), ..idle(key, name, "on request", String::new()) }
 }
 
-/// The eight jobs in `JOBS`, `TIMERS` then the Item writer's order; `held`: the pauses
+/// The nine jobs in `JOBS`, `TIMERS` then the Item writer's order; `held`: the pauses
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -175,6 +199,7 @@ pub fn read(
         match key {
             "groom" => from_clock(key, name, JobClock::groom(kept, tools, now, panes), session_runs),
             "docsweep" => from_clock(key, name, JobClock::docs_sweep(kept, tools, now, panes), session_runs),
+            "finder" => finder(kept, tools, now, panes, session_runs),
             _ => Job {
                 state: if session_runs { "Running".into() } else { "Idle".into() },
                 running: session_runs,

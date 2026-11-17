@@ -104,7 +104,7 @@ pub fn name(model: &str) -> String {
 fn ran_first(text: &str) -> String {
     let mut parts = text.lines().next().unwrap_or("").split(" · ").map(str::trim);
     let first = parts.next().unwrap_or("");
-    let first = if matches!(first, "plan" | "build" | "review" | "retry" | "groom" | "docsweep" | "doctor" | "triage") {
+    let first = if matches!(first, "plan" | "build" | "review" | "retry" | "groom" | "docsweep" | "doctor" | "triage" | "finder") {
         parts.next().unwrap_or("")
     } else {
         first

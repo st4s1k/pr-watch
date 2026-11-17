@@ -40,7 +40,7 @@ Suggest /clear when a session grows big, after saving the open topic to `dev/top
 
 - `for i in $L` over a string runs once. Use an array `L=(a b c)` (2026-11-02, a VIP reorder did nothing).
 - Never name a variable `path`, `fpath`, `cdpath` or `manpath`. `path` is PATH (2026-11-05, 3,665 "command not found, cut").
-- A glob that matches nothing stops the whole command. Search folders with `grep -r --include='*.md'` (quoted) or `find` (2026-11-05, twice). In a loop that deletes, start with `setopt nullglob`. A missed match skipped the rm of 12 topic files (2026-11-10).
+- A glob that matches nothing stops the whole command. Search folders with `grep -r --include='*.md'` (quoted) or `find` (2026-11-05, twice). In a loop that deletes, start with `setopt nullglob`. A missed match skipped the rm of 12 topic files (2026-11-10). On 2026-11-18 it stopped three of my commands in one night. Auto mode refused `setopt NO_NOMATCH` in ~/.zshenv, so that fix waits for the maintainer.
 - A `cd` stays for the next Bash call. Start each call from the repo's absolute path or `cd` in a subshell (2026-11-02).
 - Find a log's path by grepping the code that writes it, never a `**` glob over ~/Workspace (dev-guard `wide-glob`).
 - A skill that runs cargo calls `~/.cargo/bin/cargo`, it is not on PATH (2026-11-08 /devboard).

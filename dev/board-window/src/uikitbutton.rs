@@ -10,6 +10,10 @@ use eframe::egui::{self, Ui};
 const SIZE: f32 = 16.0; // the icon
 const BOX: f32 = 22.0; // the square it sits in
 
+/// The UI kit button of the header
+pub struct UiKitButton;
+
+impl UiKitButton {
 /// How wide the button is drawn, with the space beside it: the header's fit counts on it
 pub const WIDTH: f32 = BOX + 12.0;
 
@@ -28,4 +32,5 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
     if r.clicked() {
         b.press("UI kit", cmd(&["ui-kit"]));
     }
+}
 }

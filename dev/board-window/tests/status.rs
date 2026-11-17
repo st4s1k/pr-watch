@@ -232,5 +232,5 @@ fn the_ui_kit_button_takes_room_from_follows_changes_first() {
     let parts = [60.0, 40.0, 180.0, 90.0];
     let room = 300.0 + 370.0 + 4.0 * 8.0; // just holds the four parts without the button
     assert_eq!(Header::fit(room, 300.0, parts), [true; 4]);
-    assert_eq!(Header::fit(room, 300.0 + prw_dev::uikit_button_width(), parts), [true, true, true, false]);
+    assert_eq!(Header::fit(room, 300.0 + prw_dev::UiKitButton::WIDTH, parts), [true, true, true, false]);
 }

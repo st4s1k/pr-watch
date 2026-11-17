@@ -231,6 +231,7 @@ impl App {
             Action::Install => InstallWords { app, args }.install(),
             Action::Uninstall => InstallWords { app, args }.uninstall(),
             Action::Setup => InstallWords { app, args }.setup(),
+            Action::UiKit => InstallWords { app, args }.ui_kit(),
             Action::Watch(said) => WatchWords::of(app)?.run(said),
             Action::Update(said) => UpdateWords {
                 state_dir: app.state_dir(),

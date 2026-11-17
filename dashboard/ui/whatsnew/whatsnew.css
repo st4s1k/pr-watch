@@ -16,5 +16,5 @@
   .entry li .tag { text-transform: uppercase; }
   .releases .earlier { margin: var(--space-s) 0 var(--space-xs); }
   .releases .entry:focus, .releases .meta:focus { outline: none; }
-  .wn-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the gallery's frame */
+  .wn-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the UI kit's frame */
 }

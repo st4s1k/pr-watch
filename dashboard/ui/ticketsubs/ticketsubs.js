@@ -64,7 +64,7 @@ const ticketSubs = (() => {
 
   const draw = (el, {r, comments, why}) => render(html`<${Part} r=${r} comments=${comments} why=${why}/>`, el);
 
-  // the samples, for the gallery: closed, not yours, building, asking you, with a PR
+  // the samples, for the UI kit: closed, not yours, building, asking you, with a PR
   const sub = (key, title, status, tone, more = {}) => Object.assign({key, title, url: "#", status, tone, now: null}, more);
   const story = more => Object.assign({key: "API-212", onPrs: "#my-prs/ticket/API-212", card: {merged: 2}, subtasks: [
     sub("API-213", "Payouts: find the voided bets", "Closed", "done", {now: {kind: "pr", label: "Nothing for you now:", text: "PR #107 is open, on My PRs.",

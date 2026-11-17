@@ -66,5 +66,5 @@ const mergedUi = (() => {
   const pr = (more = {}) => Object.assign({repo: "api", number: 215, title: "Add the CSV export", url: "https://github.com/acme/api/pull/215",
     author: "lena", authorName: "Lena Kim", mine: false, mergedAt: at("14", "41"), mergedBy: "sam", branch: "feature/export",
     fork: false, branchThere: true, newCommits: [], moreCommits: false, branchState: "there", usedBy: [], refused: null}, more);
-  return {keyOf, acts, title, refused, commitsWord, shown, buttons, hide, busy, fixture: pr, at};   // the fixture: ui/mergedlist/'s gallery
+  return {keyOf, acts, title, refused, commitsWord, shown, buttons, hide, busy, fixture: pr, at};   // the fixture: ui/mergedlist/'s UI kit
 })();

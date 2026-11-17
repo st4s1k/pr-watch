@@ -3,7 +3,7 @@
    own tokens: the mockup's amber, green, blue and red are --amber, --green, --blue and --red; a wash is the text
    colour mixed in. Flat, no glow (look-direction). The primary button is the page's. */
 @layer components {
-  .chat-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame: the whole thread, no scroll */
+  .chat-frame { max-width: 760px; padding: var(--space-s); }   /* the UI kit's frame: the whole thread, no scroll */
   .chat-frame .cht { max-height: none; }
   .cht { --edge: color-mix(in srgb, var(--text) 7%, transparent);
     display: flex; flex-direction: column; position: relative; max-height: min(82vh, 820px); border-radius: var(--radius-l);

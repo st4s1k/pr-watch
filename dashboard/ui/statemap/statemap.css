@@ -1,13 +1,13 @@
 /* "Where it is" (ui/statemap/statemap.js), the list half of mockups/statemap (the diagram's: ui/statemap/mapdiagram.css) (extra.css: .sm-head, .sm-sub, .sm-sum, .sm-sec,
    .sm-row, .sm-now, .sm-go, .sm-ok, .sm-nowdot, .sm-ring), flat on the panel's surface, tokens only, no pills. The popup
    (#stateMap) is the page's .modal with a .sheet in What it did's frame (ui/didpanel/didpanel.css); the panel inside it (.sm)
-   fills the sheet and is what the gallery shows. Now is amber while it waits and blue while something runs on it
+   fills the sheet and is what the UI kit shows. Now is amber while it waits and blue while something runs on it
    (mineStrip.tone), green once merged. Flat selectors: no CSS nesting before Safari 16.5. */
 @layer components {
   .modal > .sheet.didsheet.mapsheet { padding: 0; max-width: none; }   /* the panel has its own rows' padding; the sheet fills the window */
   @media (min-width: 561px) { #stateMap.modal { padding-inline: var(--sheet-gap); } }   /* the same gap on all four sides; a phone keeps 16 px */
   .statemap-frame { display: flex; flex-direction: column; width: 864px; max-width: 100%; height: 720px; border-radius: var(--radius-l);
-    background: var(--panel); border: 1px solid var(--line); }   /* the sheet's width, so the gallery and the docs shot show the fitted diagram */
+    background: var(--panel); border: 1px solid var(--line); }   /* the sheet's width, so the UI kit and the docs shot show the fitted diagram */
 
   .sm { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--text); font-size: var(--size-title); line-height: 1.45; }
   .sm-head { display: flex; justify-content: space-between; align-items: flex-start; padding: var(--space-l) 22px 0; }

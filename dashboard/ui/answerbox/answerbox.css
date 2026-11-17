@@ -17,5 +17,5 @@
     .abhint { display: none; }
   }
   .abwhy { margin: 6px 0 0; color: var(--red); font-size: var(--size-small); font-weight: 600; }
-  .answerbox-frame { max-width: 640px; padding: var(--space-s); }   /* the gallery's frame */
+  .answerbox-frame { max-width: 640px; padding: var(--space-s); }   /* the UI kit's frame */
 }

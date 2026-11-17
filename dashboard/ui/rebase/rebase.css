@@ -16,5 +16,5 @@
   .band.mine > h2 .rball { margin-left: var(--space-m); font-size: var(--size-body); font-weight: 500; letter-spacing: 0; }
   .rbask { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-s) var(--space-m); align-items: baseline; margin: var(--space-xs) 0 var(--space-m); overflow-wrap: anywhere; }
   .rbask .k { color: var(--muted); white-space: nowrap; }
-  .rbask-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the gallery's frame */
+  .rbask-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the UI kit's frame */
 }

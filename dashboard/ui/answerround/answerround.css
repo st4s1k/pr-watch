@@ -10,5 +10,5 @@
   .arrec button { flex: none; }
   .arok { color: var(--tk-green); font-weight: 600; } .arown { color: var(--text); font-weight: 600; }
   .arown-btn { margin: 0 0 0 calc(-1 * var(--space-xs)); }
-  .answerround-frame { max-width: 640px; padding: var(--space-s); }   /* the gallery's frame */
+  .answerround-frame { max-width: 640px; padding: var(--space-s); }   /* the UI kit's frame */
 }

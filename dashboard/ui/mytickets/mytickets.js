@@ -104,7 +104,7 @@ const myTickets = (() => {
     ? html`<a href=${r.jira.href} target="_blank" rel="noopener">${r.jira.text}</a>` : r.jira.text}</div>`;
   // [the row, its card under it when opened], each keyed; t: the tab's {onAct, startFull: the dialog's choice at
   // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's words, so a card's comment counts read again, readComments: the
-  // gallery's, the server's by default}
+  // the UI kit's, the server's by default}
   const row = (r, t) => {
     const opens = ticketCard.holds(r), open = opens && t.opened.has(r.key);
     const act = opens ? () => t.flip(r.key) : () => ticketSide.choose(r.key);
@@ -178,7 +178,7 @@ const myTickets = (() => {
       onSettings=${onSettings} onAct=${onAct} onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened} needed=${needed} onNeeded=${onNeeded}
       readComments=${readComments} lit=${lit}/>`, el);
 
-  // the gallery's states: the design's rows and every group, a story with its subtasks and one of someone else's,
+  // the UI kit's states: the design's rows and every group, a story with its subtasks and one of someone else's,
   // cards opened, every status and priority colour, a read that failed, no login, no sprint field, no active sprint,
   // only Done tickets
   const priorities = {Highest: ["⇈", "highest"], High: ["↑", "high"], Medium: ["=", "medium"], Low: ["↓", ""],
@@ -271,7 +271,7 @@ const myTickets = (() => {
     {id: "backlog", title: "Backlog", note: "3", rows: backlog, fold: true},
     {id: "past:41", title: "Sprint 41", note: "ended Mon 28 Sept · 2", rows: done("API-160", "API-161"), fold: true},
     {id: "done", title: "Done, no sprint", note: "2", rows: done("API-150", "API-151"), fold: true}];
-  const quiet = () => Promise.resolve({ok: true, rows: []});   // the gallery reads no Jira: none posted
+  const quiet = () => Promise.resolve({ok: true, rows: []});   // the UI kit reads no Jira: none posted
   const thread = (...keys) => () => Promise.resolve({ok: true, rows: keys.flatMap(key => jiraComment.samples.map(c => ({...c, key})))});
   const read = (more, opened = [], readComments = quiet) => ({opened, local: true, readComments, answer: Object.assign({login: true, lastRead: "read from Jira 14:41", note: "",
     stale: false, refused: false, count: sprint.length + started.length + future.length + backlog.length, points: true,

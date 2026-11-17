@@ -35,6 +35,21 @@ impl<'a> Serve<'a> {
         Ok(serve.url(path))
     }
 
+    /// `prw ui-kit`: asks the app to show the UI kit in its own window. Why not, when no app is open.
+    pub fn ui_kit(&self) -> Result<(), wire::Failure> {
+        let serve = Running::find(self.0)?.ok_or_else(|| {
+            refused("prw serve is not running: open the PR Watch app, or run prw serve")
+        })?;
+        let (status, body) = serve.request("POST", "/api/app/ui-kit", "")?;
+        if status == 200 {
+            return Ok(());
+        }
+        let said: Value = serde_json::from_str(&body).unwrap_or_default();
+        Err(refused(
+            said["message"].as_str().unwrap_or("the app did not answer"),
+        ))
+    }
+
     /// `prw quit`: asks the running one to stop and waits until its port is free.
     #[allow(clippy::disallowed_methods)] // stray until app-root
     pub fn quit(&self) -> Reply {

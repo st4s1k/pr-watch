@@ -42,7 +42,7 @@ const jiraComments = (() => {
 
   const draw = (el, {k = "ABC-8", got}) => render(html`<${Thread} got=${got} k=${k}/>`, el);
 
-  // the samples, for the gallery: comments, none, failed, on a phone
+  // the samples, for the UI kit: comments, none, failed, on a phone
   const says = (...list) => ({ok: true, rows: list});
   return Object.assign(part("jiracomments", {kind: "card", note: "A ticket's comments.", draw, frame: "jiracomments-frame", states: {
     "comments": {got: says(...jiraComment.samples)},

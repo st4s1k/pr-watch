@@ -49,5 +49,5 @@
     .ticketside.asking { position: fixed; inset: 0; z-index: 20; padding: var(--space-s); box-sizing: border-box; background: var(--bg); }
   }
   .tview .tssurface { border-radius: 0; }              /* the dialog's card has the corners */
-  .ticketside-frame { padding: var(--space-s); }   /* the gallery's frame */
+  .ticketside-frame { padding: var(--space-s); }   /* the UI kit's frame */
 }

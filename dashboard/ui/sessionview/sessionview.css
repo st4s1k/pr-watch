@@ -16,7 +16,7 @@
   .svscreen { flex: 1; min-height: 0; overflow: auto; }
   .sview .screen { border: 0; border-radius: 0; }
   .svfoot { padding: 7px 14px; font-size: var(--size-small); color: var(--muted); border-top: 1px solid var(--hair); }
-  .sessionview-frame > .svopener { margin: 0 0 var(--space-s); }   /* the gallery's figure: the viewer below its link */
+  .sessionview-frame > .svopener { margin: 0 0 var(--space-s); }   /* the UI kit's figure: the viewer below its link */
   @media (min-width: 821px) {
     .svveil > .sview { width: 80vw; height: 80vh; }
   }

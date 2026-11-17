@@ -10,7 +10,7 @@
 // fold, its optional checks and a row are open is prw's too (bind(): a press is sent, prw keeps it). html() draws
 // pr.mineFold as the template does, for the tour's sample only: keep both alike. The page's esc and mineState.
 const readyFold = (() => {
-  const SPINNER = '<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>';   // the page's ICON.spinner; the gallery has none
+  const SPINNER = '<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>';   // the page's ICON.spinner; the UI kit has none
   const ITEMS = (({change, check, conflict}) => ({change, check, conflict}))(mineGroups.BODIES);   // a body that reads the item itself
   const BODIES = Object.assign({}, ITEMS, {
     wait: pr => waitMark.part(pr), go: pr => waitMark.part(pr), afterClosed: pr => waitMark.part(pr),

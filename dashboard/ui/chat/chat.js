@@ -5,7 +5,7 @@
 // args}: the chat opens, its session starts); title and letter of the session; slot: a vnode for the use's view;
 // onCard(message, label): a press on a button of its own cards; off: why the box is off, text or chat => text ("" for
 // on: Send and the field are disabled, the text its placeholder); a borrowed chat (its session is the ticket's) has no End chat and no Stop; onTerm(id): Open terminal (the Mac only); read(id), send(id, body) and
-// call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live, busy, now,
+// call(path, body) for a test or the UI kit (default: api); data: a thread to show as it is, {chat, messages, live, busy, now,
 // nowSince, noAnswer, seen}, with poll 0. "New" divides what came since you last looked; "↓ new" takes you to the bottom. What you
 // have seen is kept in the chat's folder (POST /api/chat/seen, once the bottom is in view), so a reload, the phone and
 // the ticket's Chat button (ui/ticketchat/) know it. onClose: a × at the head's right closes the pane the chat is in. onEnded: told after End chat was answered ok, so the page can drop the pane. quote ({head, words}) and onUnquote: a row quoted above the box (Ask ›, ui/askrow/); a send carries it and drops it.
@@ -30,7 +30,7 @@ const chatPart = (() => {
     const [busy, setBusy] = useState(false), [away, setAway] = useState(false), [note, setNote] = useState("");
     const list = useRef(null), boxRef = useRef(null), atEnd = useRef(true), told = useRef(0);
     const {chat, messages} = state;
-    const mark = n => {                                 // the server keeps what you have seen; a test or the gallery (poll 0) none
+    const mark = n => {                                 // the server keeps what you have seen; a test or the UI kit (poll 0) none
       if (!poll || !chatId || n <= told.current) return;
       told.current = n; call("/seen", {id: chatId, n}).catch(() => {});
     };
@@ -122,7 +122,7 @@ const chatPart = (() => {
 
   const draw = (el, props) => render(html`<${Chat} ...${props}/>`, el);
 
-  // the gallery's fixtures: a thread of every kind, a made-up use's card (a spec's buttons), a hold, a send not made
+  // the UI kit's fixtures: a thread of every kind, a made-up use's card (a spec's buttons), a hold, a send not made
   const at = hm => `2026-10-20T${hm}:00Z`;
   const msg = (n, hm, who, kind, text, fields = {}) => ({n, at: at(hm), who, kind, text, fields});
   const base = {id: "ab12cd34", spec: "demo", state: "started", hold: "", view: "", buttons: {plan: ["Build it", "Not now"]}};

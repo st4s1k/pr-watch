@@ -125,7 +125,7 @@ const pageShell = (() => {
     ...ticketsTab ? [{key: ticketsTab, label: "My tickets", own: true, title: "Your Jira tickets, one line each, by sprint"}] : [],
   ].map(t => Object.assign({on: t.key === chosen, err: false, mine: 0, findings: 0, title: undefined}, t));
 
-  // the tabs of one row: own true, My PRs and My tickets; false, the repos (All and each); left out, all (the gallery)
+  // the tabs of one row: own true, My PRs and My tickets; false, the repos (All and each); left out, all (the UI kit)
   const draw = (el, {list, onChoose = () => {}, own}) =>
     render(html`<${Tabs} list=${own === undefined ? list : list.filter(t => !!t.own === own)} onChoose=${onChoose}/>`, el);
 

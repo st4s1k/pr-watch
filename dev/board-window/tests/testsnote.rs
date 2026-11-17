@@ -21,7 +21,7 @@ fn failed(tests: &[&str], pages: bool) -> serde_json::Value {
 
 #[test]
 fn a_run_with_only_page_tests_red_says_parked_and_the_release_went() {
-    let mut h = drawn_from(Board::new(failed(&["prw::testsuite::chrome::gallery::the_gallery_x"], true)), WIDE);
+    let mut h = drawn_from(Board::new(failed(&["prw::testsuite::chrome::ui_kit::the_ui_kit_x"], true)), WIDE);
     fold(&mut h, "Notifications");
     h.get_by_label("The tests job on main 16df480: 1 page test failed, parked; the release went");
     assert!(h.query_by_label_contains("The tests job failed").is_none());

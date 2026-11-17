@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Old job folders are deleted by the daily step
+- **Fixed** Old `jobs/<session>/` folders no longer pile up in `~/.pr-watch`. The daily step deletes a folder
+  "Keep logs for N days" after its newest file, unless its session still runs.
+- **Changed** The `daily:` line in `actions.log` ends with ", N job folders deleted". The paths table now says a
+  `backups/claude-settings-<stamp>.json` file is kept a week, as the code does.
+
 ## 2026-11
 
 - [v1.381.0](changelog/v1.381.0.md) · 2026-11-17 · The waiting-PRs hook is kept right and a test run cannot rewrite it; start-pass no longer says a PR conflicts when GitHub says it merges; A failing check GitHub does not require shows on its card again, amber; My tickets no longer freezes when Jira does not answer; A session told to use a skill its Claude Code lacks fails loud and starts again; My tickets row drops a merged PR's "on My PRs" line; The first status comment writes "No: not yet" under For QA; A merged ticket's card leaves My PRs and keeps no dead Stop; Fixed the status comment and QA note landing on an epic; A session changes only its PR's row of the status comment; The merged message goes to a build session; The guard passes a bare `prw jira comment`; A plan session may list a commit's CI runs; Cleared 28 shape strays in the tickets code; The UI kit opens in a PR Watch window; The changelog is one file per release

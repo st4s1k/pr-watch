@@ -92,3 +92,20 @@ fn a_pace_piece_comes_once_an_hour_and_eases_to_the_target() {
     assert!((made[1].per_sec - (before + (target - before) / 3.0)).abs() < 1e-12, "a third of the way, got {}", made[1].per_sec);
     assert!(!made[1].is_overrun());
 }
+
+#[test]
+fn the_rate_from_now_runs_through_the_use_at_its_set_time_and_starts_anew_when_the_rate_changes() {
+    let tz = berlin();
+    let at = |t: &str| crate::clock::Clock::iso(t, &tz).unwrap();
+    let (t0, t1) = (at("2026-11-10T09:00:00"), at("2026-11-11T09:00:00"));
+    let made = Piece::from_now(&[], 8.0, 20.0, t0);
+    assert_eq!(made.len(), 1);
+    let (Track::Line(l), Track::Line(day)) = (Piece::rate_line(&made)(t0), Piece::rate_line(&made)(t1)) else { panic!("a line") };
+    assert_eq!(l.at(t0), 20.0, "through the builds' use then");
+    assert!((day.at(t1) - 28.0).abs() < 1e-9, "8 % a day on");
+    assert!(25.0 < day.at(t1) && 30.0 > day.at(t1), "a use of 25 % is under the line a day on, 30 % over");
+    assert_eq!(Piece::from_now(&made, 8.0, 31.0, t1).len(), 1, "the same rate keeps its piece");
+    let again = Piece::from_now(&made, 3.0, 31.0, t1);
+    assert_eq!(again.len(), 2, "a new rate starts a new piece");
+    assert_eq!((again[1].at, again[1].y0), (t1, 31.0));
+}

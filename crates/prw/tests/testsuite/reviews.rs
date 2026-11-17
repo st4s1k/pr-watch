@@ -399,6 +399,15 @@ mod passes {
     }
 
     #[test]
+    fn a_review_may_read_dev_null_but_no_other_device() {
+        let s = Sandbox::new(common::PRW);
+        let run = bash(&s, "grep -n x /dev/null");
+        assert_eq!(run.code, 0, "{}", run.err);
+        let run = bash(&s, "cat /dev/disk0");
+        assert_eq!(run.code, 2, "{}", run.err);
+    }
+
+    #[test]
     fn a_review_may_not_open_a_page_in_your_browser_with_web() {
         let s = Sandbox::new(common::PRW);
         for refused in [

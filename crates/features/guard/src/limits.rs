@@ -99,9 +99,10 @@ impl Limits {
             .is_some_and(|memory| resolve(&expand(path), cwd).starts_with(memory))
     }
 
-    /// True when `path` is inside the folders it may read.
+    /// True when `path` is inside the folders it may read, or is `/dev/null`, which holds nothing.
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
-        inside(&resolve(&expand(path), cwd), &self.readable)
+        let path = resolve(&expand(path), cwd);
+        path == Path::new("/dev/null") || inside(&path, &self.readable)
     }
 }
 

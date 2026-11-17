@@ -62,6 +62,9 @@ impl WeekChart {
                 all.push(Swatch::dashed(name, colour));
             }
         }
+        if !Self::chart(u)["limits"]["ring"].is_null() {
+            all.push(Swatch::ring("Builds go on", GREEN)); // the ring's own hover name
+        }
         if !Self::series(u, "extra").is_empty() {
             all.push(Swatch::line("Past 100 %", VIOLET));
         }

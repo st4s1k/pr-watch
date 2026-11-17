@@ -421,6 +421,67 @@ pub(crate) mod pr_merge {
     }
 
     #[test]
+    fn a_slow_press_holds_up_no_other_answer() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "clean");
+        node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [named_test()]}}}}]});
+        node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
+        let mut rerun = answer(&["run", "rerun", "555"], &[], String::new());
+        rerun["sleep_ms"] = json!(1500);
+        open_prs_with(
+            &w.s,
+            &[(number, node)],
+            vec![answer(&["run", "list"], &[], "555\n".into()), rerun],
+        );
+        let run = w.s.prw_with(
+            &[("PRW_NOW", "2026-11-13T23:30:00Z")],
+            "",
+            &["check", "--once"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        // one worker: a thread blocked by the press would stall the whole server
+        let server = Server::start(
+            &w.s,
+            &[
+                ("PRW_NOW", "2026-11-13T23:38:00Z"),
+                ("TOKIO_WORKER_THREADS", "1"),
+                ("PRW_TIME_SCALE", "4"),
+            ],
+        );
+        std::thread::scope(|scope| {
+            let press = scope.spawn(|| {
+                server.api(
+                    "POST",
+                    "/api/action",
+                    &json!({"action": "check-rerun", "repo": "orders", "pr": 167, "check": "test"}),
+                )
+            });
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let begun = std::time::Instant::now();
+            // a second press, one that takes no lock
+            let second = server.api("POST", "/api/action", &json!({"action": "pause-note-seen"}));
+            assert_eq!(second.code, 200, "{}", second.body);
+            assert!(
+                begun.elapsed() < std::time::Duration::from_millis(700),
+                "answered after {:?}",
+                begun.elapsed()
+            );
+            let press = press.join().unwrap();
+            assert_eq!(press.code, 200, "{}", press.body);
+        });
+        server.stop();
+        let lines = common::loopworld::log(&w.s, "actions");
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("press check-rerun orders#167: ")
+                    && line.ends_with(", 200")),
+            "{lines:?}"
+        );
+    }
+
+    #[test]
     fn a_check_without_an_actions_run_gets_no_rerun_line() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);

@@ -387,7 +387,7 @@ impl World for Real {
 
     /// The pool's quota, from a read made now unless the last is under a minute old (quota_read.rs)
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
-        crate::quota_read::read_live(self.tools());
+        crate::quota_read::QuotaRead::read_live(self.tools());
         Quota::of(&fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(), pool, Timestamp::now())
     }
 

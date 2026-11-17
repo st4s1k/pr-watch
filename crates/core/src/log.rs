@@ -1,5 +1,5 @@
 //! Logs: one line per event, `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`, through tracing. An
-//! event's target names its log (`state-machine`, `events`); any other goes to `actions`. The file is opened for each line, in
+//! event's target names its log (`state-machine`, `events`); PR Watch's own (`prw_*`) go to `actions`, and other crates' events (the HTTP client's) go nowhere. The file is opened for each line, in
 //! append mode: it follows the daily step's rename on all three systems, and one line is one write, so the lines of
 //! many processes never mix. Logs hold only today: `Logs::rotate` moves each log of an earlier day to
 //! `archive/<name>-YYYY-MM-DD.log.gz` and deletes the days past "Keep logs for N days".
@@ -12,9 +12,12 @@ use std::path::Path;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use tracing::field::{Field, Visit};
-use tracing::{Event, Subscriber};
+use tracing::{Event, Metadata, Subscriber};
+use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::layer::{Context, SubscriberExt};
+use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::Layer;
+use tracing_subscriber::Registry;
 
 use crate::clock;
 use crate::statedir::StateDir;
@@ -42,7 +45,15 @@ impl Visit for Line {
     }
 }
 
-impl<S: Subscriber> Layer<S> for Lines {
+impl Lines {
+    /// True for an event of PR Watch's own: a `prw_*` target, or the `events` or `state-machine` log's.
+    fn ours(meta: &Metadata<'_>) -> bool {
+        let target = meta.target();
+        target.starts_with("prw_") || target == EVENTS || target == STATE_MACHINE
+    }
+}
+
+impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Lines {
     fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
         let mut line = Line::default();
         event.record(&mut line);
@@ -67,10 +78,16 @@ impl<'a> Logs<'a> {
 
     /// Send tracing's events to the logs in this state folder. Once per process; a second call changes nothing.
     pub fn init(&self) {
-        let subscriber = tracing_subscriber::registry().with(Lines {
-            state_dir: self.state.clone(),
-        });
+        let subscriber = tracing_subscriber::registry().with(self.layer());
         let _ = tracing::subscriber::set_global_default(subscriber);
+    }
+
+    /// The layer that writes the logs, with only PR Watch's own events.
+    fn layer(&self) -> impl Layer<Registry> {
+        Lines {
+            state_dir: self.state.clone(),
+        }
+        .with_filter(filter_fn(Lines::ours))
     }
 }
 

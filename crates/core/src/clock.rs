@@ -60,6 +60,12 @@ pub fn real(secs: f64) -> Duration {
     Duration::from_secs_f64(secs / scale())
 }
 
+/// The moment a stretch of real time starts, for `elapsed` and a timer to read.
+#[allow(clippy::disallowed_methods)] // core owns the outside world
+pub fn begin() -> Instant {
+    Instant::now()
+}
+
 /// The clock's seconds since `since` (real time times `PRW_TIME_SCALE`).
 pub fn elapsed(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * scale()

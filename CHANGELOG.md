@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket session no longer stops at "Adding a new directory"
+
+- **Fixed** A plan or build session on a ticket no longer waits at Claude Code's question about its ticket folder.
+  The folder given with `--add-dir` (`$WORK`) is now marked trusted at every start and restart, as the session's own
+  folder already was since v1.247.1.
+
 ### A session may read /dev/null
 
 - **Fixed** A review or build session no longer gets a step refused for naming `/dev/null` as a file to read, such as

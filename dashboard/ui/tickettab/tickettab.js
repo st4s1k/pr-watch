@@ -149,9 +149,11 @@ const ticketTab = (() => {
       failed = false;
     } catch (e) {                                        // the last answer stays; none yet: says so, and asks again
       failed = !answer;
+    } finally {                                          // never left set: api's 30 s limit ends a read that does not answer
+      asking = false;
       if (answer && answer.checking) answer = Object.assign({}, answer, {checking: false});
     }
-    asking = false; draw();
+    draw();
     if (again) { again = false; void ask(false); }
   }
 
@@ -194,6 +196,9 @@ const ticketTab = (() => {
     if (hurried === key) return;
     hurried = key; groupsAt = 0; readGroups(groupKeys);
   }
+
+  // the window shows again: the kept read is drawn, still at most once per AGAIN (place() holds it)
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && box && box.isConnected) renderPrs(); });
 
   const stale = () => { askedAt = 0; groupsAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again
 

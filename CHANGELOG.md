@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets no longer freezes when Jira does not answer
+
+- **Fixed** The My tickets tab no longer stays on "checking now" for hours. A request the server does not answer in
+  30 s now counts as failed, "checking now" goes, and the last list stays.
+- **Changed** The tab reads its list again when the window shows, still at most once a minute.
+
 ### A session told to use a skill its Claude Code lacks fails loud and starts again
 
 - **Added** A fix, check, conflict or implement session that Claude Code answers "Unknown skill" is ended and started

@@ -39,7 +39,7 @@ const PARTS: [(&str, &str); 13] = [
     ("sonar", "SonarQube for the releases' scan: the sonar CLI linked in ~/.local/bin, host.docker.internal in /etc/hosts, Docker, the server at localhost:9000 and the CLI's login; it prints what is missing and runs no sudo and no login"),
     ("ci", "the three systems' runners for the github.com copy: Actions on there, a macOS runner in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet"),
     ("macos", "times the first start of a tiny new program; over 1 s, one line says to add your terminal under System Settings › Privacy & Security › Developer Tools; it never fails setup"),
-    ("check", "gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it"),
+    ("check", "gh logged in to origin's host, Claude Code logged in, the strings check's words file there (~/.pr-watch-dev/strings.txt, copied by hand from another Mac); for each one missing, the one command that fixes it"),
 ];
 
 /// This run: the folders, whether the runner ran here before, and what this Mac still needs

@@ -11,6 +11,7 @@
 // session (QUEUE_NO_FOLD) ask nobody.
 use super::files::with_lock;
 use super::queuepropose;
+use super::strings::Strings;
 use crate::error::Error;
 use crate::queue::checks::Checks;
 use crate::queue::scrub::Scrub;
@@ -55,6 +56,11 @@ fn lane_of(flag: &str, text: &str) -> String {
 
 /// The add as the command line has it, on the queue `q`
 pub fn add_on(q: &Queue, args: &[String]) -> Said {
+    add_with(q, args, &Strings::here())
+}
+
+/// The add, its text scrubbed of the words in `strings`
+pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     let mut told = Said::default();
     let names: Vec<&str> = lanes().map(|(lane, _)| lane).collect();
     let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -77,7 +83,7 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
     if let Some(why) = Checks::unreadable(&text) {
         return told.fail(1, &format!("not queued: {why}")); // read as the runner's apply will read it (2026-10-07)
     }
-    let pattern = Scrub::pattern(&std::fs::read_to_string(q.branch.repo.join("tests/strings.sh")).unwrap_or_default());
+    let pattern = strings.pattern();
     let (clean, count) = match Scrub::text(&Checks::with_record(name, &text), pattern.as_deref()) {
         Ok(got) => got,
         Err(why) => return told.fail(1, &format!("queue-add: {why}")),

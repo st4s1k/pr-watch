@@ -2,6 +2,7 @@
 // maintainer's: a sudo asks for a password and the login opens a browser (README.md, "SonarQube").
 use super::Setup;
 use crate::cmds::sonar::{Real, Up};
+use crate::cmds::strings::Strings;
 use crate::which::Which;
 use regex::Regex;
 use std::fs;
@@ -127,6 +128,13 @@ impl Machine {
         } else {
             s.say("Claude Code: not logged in");
             s.need("claude auth login");
+        }
+        let words = Strings::here();
+        if words.file().is_file() {
+            s.say(format!("strings words: {}", words.file().display()));
+        } else {
+            s.say(format!("strings words: {} is missing", words.file().display()));
+            s.need(format!("copy {} from another Mac by hand (one regex per line; it is in no repo, so the strings check can fail without it)", words.file().display()));
         }
     }
 }

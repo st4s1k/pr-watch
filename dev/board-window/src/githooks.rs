@@ -2,12 +2,13 @@
 // post-merge in state/git-hooks/ by `prw-dev run git-hooks` (prw-dev run setup githooks); core.hooksPath names that folder, so
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
+use crate::cmds::strings::Strings;
 use crate::program::Program;
 use crate::error::IoAt;
 use crate::Error;
 use crate::reader::procs;
 use std::io::Read;
-use std::os::unix::fs::{symlink, PermissionsExt};
+use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -52,23 +53,19 @@ impl GitHooks {
         }
     }
 
-    /// pre-commit: no personal or company strings in a commit (tests/strings.sh, the check PR Watch's tests run), so a commit to
+    /// pre-commit: no personal or company strings in a commit (the strings command: ~/.pr-watch-dev/strings.txt), so a commit to
     /// dev/, its notes or its memory is refused at once, naming the file and the line
     pub fn pre_commit() -> i32 {
         let Ok(root) = Command::new("git").args(["rev-parse", "--show-toplevel"]).output() else { return 0 };
         if !root.status.success() {
             return 0;
         }
-        let script = PathBuf::from(String::from_utf8_lossy(&root.stdout).trim()).join("tests/strings.sh");
-        if !script.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
+        let (passed, said) = Strings::here().check(Path::new(String::from_utf8_lossy(&root.stdout).trim()), true);
+        if passed {
             return 0;
         }
-        let Ok(ran) = Command::new(&script).arg("--staged").stderr(std::process::Stdio::inherit()).output() else { return 0 };
-        if ran.status.success() {
-            return 0;
-        }
-        println!("{}", String::from_utf8_lossy(&ran.stdout).trim_end_matches('\n'));
-        eprintln!("Commit refused: personal or company strings above (tests/strings.sh).");
+        println!("{}", said.trim_end_matches('\n'));
+        eprintln!("Commit refused: personal or company strings above (prw-dev run strings).");
         1
     }
 

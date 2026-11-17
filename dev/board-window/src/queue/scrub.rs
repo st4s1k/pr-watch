@@ -1,22 +1,16 @@
-// The strings of tests/strings.sh (the check the commit hook and the suite run) put out of a queue item as queue-add writes it
+// The strings of the strings check (prw-dev run strings, the words in ~/.pr-watch-dev/strings.txt) put out of a queue item as queue-add writes it
 // (it replaced node's stringscrub.ts). 2026-10-06: queued items quoting a repo's name failed a suite; 2026-10-19: the bug runner's queue
-// commit was refused for a home path and a team repo's name and it sat idle two days. Pure: the tool reads <repo>/tests/strings.sh
-// and hands its text here.
+// commit was refused for a home path and a team repo's name and it sat idle two days. Pure: the tool reads the words
+// (strings.rs) and hands their pattern here.
 use crate::Error;
 use regex::{Regex, RegexBuilder};
 use std::sync::LazyLock;
 
-/// The strings of tests/strings.sh, put out of a text
+/// The strings of the strings check, put out of a text
 pub struct Scrub;
 
 impl Scrub {
     const EDGE: &'static str = "()[]{},;:. '\"/-"; // what a match may take in at its edges
-
-    /// The pattern in the text of tests/strings.sh: read from it, so the two never differ; none without one
-    pub fn pattern(strings_sh: &str) -> Option<String> {
-        static GREP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"git grep \$mode -n -i -E "([^"]+)""#).expect("a fixed pattern"));
-        strings_sh.lines().find_map(|line| GREP.captures(line).map(|c| c[1].to_string()))
-    }
 
     /// (text, how many): a home path becomes ~, a match of the pattern "team-repo" (a match with a digit "…"), its edge characters kept.
     /// No pattern: the text as it is. A pattern that does not compile is why not
@@ -42,6 +36,6 @@ impl Scrub {
         if count == 0 {
             return String::new();
         }
-        format!("scrubbed {count} personal or company string{} (tests/run.sh's check)", if count == 1 { "" } else { "s" })
+        format!("scrubbed {count} personal or company string{} (the strings check)", if count == 1 { "" } else { "s" })
     }
 }

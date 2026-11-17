@@ -106,13 +106,15 @@ fn made(name: &str) -> Made {
         flaky: top.join("flaky.log"),
         root,
     };
-    write(&top.join("tests/strings.sh"), "#!/bin/sh\nexit 0\n");
+    write(&top.join("strings.txt"), "zorblax\n"); // made-up words; the strings check greps the repo made below
     write(&m.board.join("tests/test_ok.py"), "import unittest\n\n\nclass Ok(unittest.TestCase):\n    def test_ok(self):\n        pass\n");
-    write(&m.root.join("specs/ts-kept.txt"), "");
+    write(&m.root.join("specs/ts-kept.txt"), "dev/devboard/tests/test_ok.py\n"); // the repo below sees it as an untracked Python file
+    let init = Command::new("git").arg("-C").arg(&top).args(["init", "-q"]).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env_remove("GIT_INDEX_FILE").status().unwrap();
+    assert!(init.success());
     for (name, text) in [("npm", NPM), ("tsc", TSC), ("claude", CLAUDE), ("cargo", CARGO)] {
         write(&m.bin.join(name), text);
     }
-    for script in [m.bin.join("npm"), m.bin.join("tsc"), m.bin.join("claude"), m.bin.join("cargo"), top.join("tests/strings.sh")] {
+    for script in [m.bin.join("npm"), m.bin.join("tsc"), m.bin.join("claude"), m.bin.join("cargo")] {
         fs::set_permissions(script, fs::Permissions::from_mode(0o755)).unwrap();
     }
     write(&m.bin.join("version"), "7.0.2\n");
@@ -130,8 +132,9 @@ impl Made {
         }
         let path = format!("{}:{}", self.bin.display(), std::env::var("PATH").unwrap_or_default());
         check.args(["run", "check"]).args(args).env("PR_WATCH_TOOLS", &self.root).env("PATH", path).env("BIN", &self.bin);
+        check.env("PRW_STRINGS_FILE", self.root.join("../strings.txt"));
         check.env("CALLS", &self.calls).env("LATEST", "7.0.2").env("TMPDIR", &self.tmp).env("CARGO", self.bin.join("cargo"));
-        check.env("PRW_FLAKY_LOG", &self.flaky).env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR")); // no git: the made-up folder is in no repo
+        check.env("PRW_FLAKY_LOG", &self.flaky).env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"));
         let out = check.envs(env.iter().copied()).output().unwrap();
         Ran {
             code: out.status.code(),
@@ -289,4 +292,17 @@ fn a_test_that_fails_again_alone_fails_the_window() {
     assert_eq!(r.code, Some(1), "{}", r.out);
     assert!(r.out.contains("FAIL  window\n") && r.out.ends_with("FAILED: window\n"), "{}", r.out);
     assert!(!m.flaky.exists(), "nothing is named");
+}
+
+#[test]
+fn the_strings_part_fails_on_a_hit_and_with_no_words_file() {
+    let m = made("strings");
+    write(&m.root.join("../notes.md"), "a zorblax here\n");
+    assert!(Command::new("git").arg("-C").arg(m.root.join("..")).args(["add", "notes.md"]).status().unwrap().success());
+    let r = m.run(&["--no-update", "strings"], &[]);
+    assert_eq!(r.code, Some(1), "{}", r.out);
+    assert!(r.out.contains("FAIL  strings") && r.out.contains("notes.md:1:a zorblax here"), "{}", r.out);
+    let r = m.run(&["--no-update", "strings"], &[("PRW_STRINGS_FILE", "/no/such/words.txt")]);
+    assert_eq!(r.code, Some(1), "{}", r.out);
+    assert!(r.out.contains("make /no/such/words.txt"), "{}", r.out);
 }

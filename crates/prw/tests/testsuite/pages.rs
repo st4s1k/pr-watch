@@ -1942,7 +1942,7 @@ mod rawlooks {
 }
 
 mod controls {
-    //! The controls list (the switch, part 1): `dev/notes/controls-list.md` has a line for every address and every action
+    //! The controls list (the switch, part 1): `dev/specs/controls-list.md` has a line for every address and every action
     //! word the page sends, each line names a test that exists, and `prw serve` answers each one. The controls the switch
     //! built (`hours`, `thread-autopush`, `conflict-solve` and the two words that went with the LaunchAgent) work. `prw`
     //! runs as a program in the testkit's sandbox; the test reads `dashboard/` and the list as files.
@@ -2075,8 +2075,8 @@ mod controls {
 
     /// The list file, its text.
     fn list() -> String {
-        fs::read_to_string(repo().join("dev/notes/controls-list.md"))
-            .expect("dev/notes/controls-list.md")
+        fs::read_to_string(repo().join("dev/specs/controls-list.md"))
+            .expect("dev/specs/controls-list.md")
     }
 
     /// The text of one `## <name>` section of the list.
@@ -2368,7 +2368,7 @@ mod controls {
 }
 
 mod controls_own {
-    //! The controls the list (`dev/notes/controls-list.md`) once covered only by the check that `prw serve` answers them
+    //! The controls the list (`dev/specs/controls-list.md`) once covered only by the check that `prw serve` answers them
     //! (the switch, part 7): Wait for someone, the Jira comments of a story, Stop and End chat session, take a link off a
     //! new ticket, the rules' check, Restore built-in presets and the Logs folder. `prw` runs as a program in the
     //! sandbox; each press is made as the page makes it and read back from the page's own addresses. They cover what

@@ -367,7 +367,7 @@ impl LandWorld for Real {
         if !self.ship.state(SHIP_LOCK).exists() {
             let own = self.own();
             self.hold_ship();
-            let why = Notes { q: &self.ship.q, dirs: &[format!("{own}/memory"), format!("{own}/notes")], main: MAIN, tree: &self.ship.work.join(NOTES_TREE) }.to_main();
+            let why = Notes { q: &self.ship.q, dirs: &[format!("{own}/memory")], main: MAIN, tree: &self.ship.work.join(NOTES_TREE) }.to_main();
             self.let_go_ship();
             if !why.is_empty() {
                 return waits(why);

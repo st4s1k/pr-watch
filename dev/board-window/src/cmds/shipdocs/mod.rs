@@ -60,7 +60,7 @@ pub trait World {
     fn write(&mut self, path: &str, text: &str) -> Result<(), Error>;
     /// The lines the build adds under these paths (diff.rs)
     fn added(&mut self, paths: &[&str]) -> Vec<diff::Added>;
-    /// Its side-by-side pictures: new or changed tests/looks/*.png, real PNGs
+    /// Its side-by-side pictures: the real PNGs in tests/looks/, which git ignores
     fn pictures(&mut self) -> Vec<String>;
     /// The real words a picture shows (`RealWords::check`); an error when it cannot be read
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error>;

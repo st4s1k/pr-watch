@@ -43,7 +43,7 @@ and never start anything with run_in_background.
    and ship-docs refuses the hand under dashboard/. Use a theme token only where the token has the same value. The
    maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Shoot nothing and make no side-by-side
    picture: the maintainer checks the look in the app (the maintainer, 2026-10-23: "yes" to dropping the look builds'
-   shot step). Pictures already in tests/looks/ stay where they are.
+   shot step).
 4. Review: none here. After you end, the runner reviews an M, L or XL item, and its finds come back to you.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
    (in its chapter, in page order; before the chapters ship: first list if it is everyday, else More), one it

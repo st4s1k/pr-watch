@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 /// da902b426's message with the mark of today (it said "Live after dev/setup.sh"): the line sits in the middle of a paragraph
 const DA902: &str = "The dev tools move to Rust: the runner, run-queue.sh, setup and the git hooks become Rust commands, with no TypeScript or shell left\n\n\
 Part 1 of 8. The three git hooks and the two SonarQube scripts are Rust now, with the same words, exit codes and files.\n\n\
-Live after prw-dev run setup board githooks. Until it runs, git finds no hook. A commit then keeps its attribution line, and a push to main is not held. DECISIONS.md and tests/strings.sh still name the old paths, and both are outside dev/.\n\n\
+Live after prw-dev run setup board githooks. Until it runs, git finds no hook. A commit then keeps its attribution line, and a push to main is not held. DECISIONS.md and WORK.md still name the old paths, and both are outside dev/\n\n\
 Sonar: skipped, scan failed on the plugin-types tsconfig\n";
 
 fn git(dir: &Path, args: &[&str]) -> String {

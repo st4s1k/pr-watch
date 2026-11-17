@@ -20,6 +20,7 @@
 // `errors` (errors/, the fourth slice) is the errors loop, and `errorwatch` one call of the error watch: the triage session's, and the devboard's Clear in the window's own process.
 // `watch` (watchdog/, the fifth slice) is the watchdog: every lane's trouble gets a doctor session, and the daily jobs start by its clock.
 // `check` (check/, part 8, the third slice) is the dev side's check: the settle mod's tests, the types, the plugin, the Python left, the window and the strings.
+// `strings` (strings.rs) is the personal and company strings check: the words are in ~/.pr-watch-dev/strings.txt, never in the repo.
 // Any other name is refused: no shell and no node behind this door.
 pub mod buildcost;
 pub mod check;
@@ -58,6 +59,7 @@ pub mod sizereminder;
 pub mod sonar;
 pub mod sonarcheck;
 pub mod sonarscan;
+pub mod strings;
 pub mod splitdecisions;
 pub mod survived;
 pub mod switches;
@@ -88,6 +90,7 @@ use screenguard::ScreenGuard;
 use setsetting::SetSetting;
 use shipdocs::ShipDocs;
 use sizereminder::SizeReminder;
+use strings::Strings;
 use std::path::{Path, PathBuf};
 use switches::Switches;
 use targetsweep::TargetSweep;
@@ -181,6 +184,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("ship", "<sha> [answer file] [title]", "the runner's second half by hand: the checks and the push of a built commit.\nExit 0 shipped, 2 parked, 1 held back or not pushed. The answer file gets the word."),
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
     ("check", check::ARGS, check::HELP),
+    ("strings", strings::ARGS, strings::HELP),
     ("session", crate::session::cmd::ARGS, "one runner session in that folder (claude, or agy when the lane runs on Antigravity), until it answers or stops for good.\nIts end is written to the end file as JSON. Exit 0 written, 2 a wrong call, 1 the end could not be written."),
     ("settings", "[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source", "a runner's or a job's session settings from state/sessions.json: \"<model> <effort> <workflows>\", or its source alone."),
     ("loop", "", "the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in tmux.\nFIRST: a built commit shipped first while the next item builds on it. Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
@@ -311,6 +315,7 @@ pub fn main(args: &[String]) -> i32 {
         "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written
         "item" => return itemwriter::main(&tools, &args[1..]), // 1 refused or no answer
         "check" => return Check::main(&tools, &args[1..]), // 0 every part passed, 1 one failed or left something behind, 2 a wrong call, 130 stopped
+        "strings" => return Strings::main(&tools, &args[1..]), // 1 a hit or no words file, 2 a wrong call
         _ => {}
     }
     match run(&tools, args, board) {

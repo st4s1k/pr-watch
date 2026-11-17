@@ -6,6 +6,7 @@ mod queueworld;
 use prw_dev::cmds::queuepropose::{propose, ProposeWorld};
 use prw_dev::cmds::unpark::Unpark;
 use prw_dev::cmds::queueadd;
+use prw_dev::cmds::strings::Strings;
 use prw_dev::queue::checks::Checks;
 use prw_dev::queue::scrub::Scrub;
 use queueworld::*;
@@ -13,8 +14,8 @@ use serde_json::json;
 use std::fs;
 use std::path::Path;
 
-const HOME: [&str; 2] = ["/Users/", "sgirl"]; // written in pieces: the strings check reads this file too
-const STRINGS: &str = "git grep $mode -n -i -E \"s[g]irlea|n[x]t-api|(^|[^0-9])5[0]1([^0-9]|$)\" -- . && exit 1\n";
+const HOME: &str = "/Users/zorblax"; // a made-up user: any home path is scrubbed
+const WORDS: &str = "# made-up words\nquuxcorp\n(^|[^0-9])777([^0-9]|$)\n";
 const TESTS_ITEM: &str = "**tests.test_a.A.test_one fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n";
 const OTHER: &str = "**tests.test_b.B.test_two fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n";
 
@@ -34,13 +35,18 @@ fn bug(title: &str) -> String {
     item(title, "S", "bug", "")
 }
 
-/// queue-add on `w`'s queue with `text` written to a file: (exit code, stdout, stderr)
+/// queue-add on `w`'s queue with `text` written to a file: (exit code, stdout, stderr). No words file: nothing of this Mac is read
 fn add(w: &World, name: &str, text: &str, flags: &[&str]) -> (i32, String, String) {
+    add_words(w, name, text, flags, &Strings::at(Path::new("/no/such/words")))
+}
+
+/// The same with the words of `strings` scrubbed out
+fn add_words(w: &World, name: &str, text: &str, flags: &[&str], strings: &Strings) -> (i32, String, String) {
     let file = w.tmp.join("item.txt");
     fs::write(&file, text).unwrap();
     let mut args = vec![name.to_string(), file.display().to_string()];
     args.extend(flags.iter().map(|f| f.to_string()));
-    let said = queueadd::add_on(&w.q, &args);
+    let said = queueadd::add_with(&w.q, &args, strings);
     (said.code, said.out, said.err)
 }
 
@@ -143,18 +149,19 @@ fn a_refactor_item_needs_its_kind_and_gain() {
 
 #[test]
 fn the_strings_are_put_out_and_an_error_item_names_its_record() {
-    let home = format!("{}{}ea", HOME[0], HOME[1]);
-    let repo = format!("{}{}", "acme", "-api");
-    let pattern = Scrub::pattern(STRINGS);
-    let (text, count) = Scrub::text(&format!("Saw {home}/Workspace/x and {repo} fail on port 5{}01.", ""), pattern.as_deref()).unwrap();
+    let home = HOME;
+    let repo = "quuxcorp";
+    let words = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("queueadd-words-{}.txt", std::process::id()));
+    fs::write(&words, WORDS).unwrap();
+    let strings = Strings::at(&words);
+    let pattern = strings.pattern();
+    let (text, count) = Scrub::text(&format!("Saw {home}/Workspace/x and {repo} fail on port 777."), pattern.as_deref()).unwrap();
     assert_eq!((text.as_str(), count), ("Saw ~/Workspace/x and team-repo fail on port ….", 3));
     assert_eq!(Scrub::text("All plain.", pattern.as_deref()).unwrap(), ("All plain.".to_string(), 0));
-    assert_eq!(Scrub::text(&format!("{home}/x"), Scrub::pattern("").as_deref()).unwrap(), (format!("{home}/x"), 0));
+    assert_eq!(Scrub::text(&format!("{home}/x"), Strings::at(Path::new("/no/such/words")).pattern().as_deref()).unwrap(), (format!("{home}/x"), 0));
     assert!(Scrub::text("x", Some("(unclosed")).is_err());
-    assert_eq!(Scrub::said(1), "scrubbed 1 personal or company string (tests/run.sh's check)");
+    assert_eq!(Scrub::said(1), "scrubbed 1 personal or company string (the strings check)");
     assert_eq!(Scrub::said(0), "");
-    let real = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/strings.sh")).unwrap();
-    assert!(Scrub::text("x", Scrub::pattern(&real).as_deref()).is_ok(), "the pattern of tests/strings.sh must compile");
     let text = "**A pass is refused a read.** *(S · bug)*\nWhat the record says.";
     assert_eq!(Checks::with_record("error-1247a2c96ec2", text), format!("{text}\nError record: 1247a2c96ec2."));
     let named = format!("{text} Errors records 1247a2c96ec2 (2026-10-16).");
@@ -162,11 +169,9 @@ fn the_strings_are_put_out_and_an_error_item_names_its_record() {
     assert!(Checks::with_record("error-1247a2c96ec2", &format!("{text} 1247a2c96ec2f.")).ends_with("Error record: 1247a2c96ec2."));
     assert_eq!(Checks::with_record("tmux-long", text), text);
     let w = ready("add-strings");
-    fs::create_dir_all(w.clone.join("tests")).unwrap();
-    fs::write(w.clone.join("tests/strings.sh"), STRINGS).unwrap();
-    let (code, out, err) = add(&w, "error-1247a2c96ec2", &format!("- **A path {home}/Workspace/x is named.** *(S · bug)* And {repo} fails.\n"), &[]);
+    let (code, out, err) = add_words(&w, "error-1247a2c96ec2", &format!("- **A path {home}/Workspace/x is named.** *(S · bug)* And {repo} fails.\n"), &[], &strings);
     assert_eq!(code, 0, "{err}");
-    assert!(out.starts_with("scrubbed 2 personal or company strings (tests/run.sh's check)\nbugs place 1 of 1"), "{out}");
+    assert!(out.starts_with("scrubbed 2 personal or company strings (the strings check)\nbugs place 1 of 1"), "{out}");
     assert_eq!(json_of(&w.q, "bugs/error-1247a2c96ec2.json")["title"], "A path ~/Workspace/x is named.");
     assert_eq!(fs::read_to_string(w.q.pairs.root.join("items/error-1247a2c96ec2.md")).unwrap(), "And team-repo fails.\nError record: 1247a2c96ec2.\n");
 }

@@ -104,7 +104,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   (`./dev/board-window/target/release/prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `dev/queue/` is the worktree of
   the `queue` branch: every lane's item file changes are committed and pushed there.
 - Commit messages plain; no Co-Authored-By or other AI attribution lines. The pre-commit check refuses personal or
-  company names in shipped files (`tests/strings.sh`): write "the maintainer", never a name. No personal or company
+  company names in shipped files (`prw-dev run strings`; its words are in `~/.pr-watch-dev/strings.txt`, in no repo): write "the maintainer", never a name. No personal or company
   strings in tracked files, except `support.json` and `presets/default-presets.json`.
 - Push: `git fetch`, `git rebase --autostash origin/main`, `git push origin HEAD:main`. Never force-push.
 

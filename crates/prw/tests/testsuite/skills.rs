@@ -426,14 +426,11 @@ fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() 
         assert!(flat.contains(phrase), "prw-verify-changes lacks: {phrase}");
     }
     let lower = text.to_lowercase();
-    // written in two halves: tests/strings.sh refuses these words in tracked files
+    // the company words are the strings check's (prw-dev run strings): these are the generic ones a skill for any repo does not name
     for name in [
-        ["acme-s", "bk"].concat(),
-        ["sett", "lement"].concat(),
         "trading".to_string(),
         "event-schemas".to_string(),
         "nextest.toml".to_string(),
-        ["gis", "d88"].concat(),
     ] {
         assert!(!lower.contains(&name), "prw-verify-changes names {name}");
     }

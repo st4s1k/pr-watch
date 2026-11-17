@@ -171,3 +171,17 @@ fn a_wrong_part_prints_the_parts_and_exits_2() {
     }
     let _ = fs::remove_dir_all(&top);
 }
+
+#[test]
+fn the_check_part_says_the_strings_words_file_must_be_copied_by_hand_when_it_is_missing() {
+    let (top, repo) = clone("strings-words");
+    let words = top.join("home/.pr-watch-dev/strings.txt");
+    let env = [("PATH", "/usr/bin:/bin")]; // no gh and no claude to ask: the part says they are not installed
+    let out = said(&setup(&top, &repo, "check", &env));
+    assert!(out.contains(&format!("strings words: {} is missing", words.display())), "{out}");
+    assert!(out.contains(&format!("copy {} from another Mac by hand", words.display())), "{out}");
+    write(&words, "zorblax\n");
+    let out = said(&setup(&top, &repo, "check", &env));
+    assert!(out.contains(&format!("strings words: {}\n", words.display())) && !out.contains("from another Mac"), "{out}");
+    let _ = fs::remove_dir_all(&top);
+}

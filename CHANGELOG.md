@@ -9,6 +9,12 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Cleared 27 shape strays in the tickets crate
+
+- **Changed** Nothing changes for you, only the code's shape. The tickets crate's loose functions now live on `Round`, `Triage`, `Tab` and `Ticket`, and tuple arguments became plain ones.
+
 ## 2026-11
 
 - [v1.381.1](changelog/v1.381.1.md) · 2026-11-17 · A finished failing-check or conflict pass stops getting "open items"; The review skill tells a reply-only pass what ends it; Pinned a reply that arrives after the last read of `prw review threads`; A session that may read only the reference repos gets the refs forms for `prw read`; The triage note shows the head and "Nothing outstanding." once; A ticket session no longer stops at "Adding a new directory"; A session may read /dev/null; Old job folders are deleted by the daily step

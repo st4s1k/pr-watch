@@ -105,12 +105,8 @@ impl TicketWords<'_> {
                     } else {
                         Vec::new()
                     };
-                prw_tickets::Words { session: &me, key }.ask(
-                    registry,
-                    &mut conn,
-                    (&line, &questions),
-                    now,
-                )
+                prw_tickets::Words { session: &me, key }
+                    .ask(registry, &mut conn, &line, &questions, now)
             }
             Ticket::Unask { key, why } => prw_tickets::Words { session: &me, key }.unask(
                 registry,
@@ -131,10 +127,8 @@ impl TicketWords<'_> {
             }
             Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
                 &mut conn,
-                (
-                    args.flag("--what").unwrap_or(""),
-                    args.flag("--why").unwrap_or(""),
-                ),
+                args.flag("--what").unwrap_or(""),
+                args.flag("--why").unwrap_or(""),
                 now,
             ),
             Ticket::NeededDone { key, id } => {

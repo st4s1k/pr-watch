@@ -165,7 +165,7 @@ impl Words<'_> {
     /// check.
     pub fn tickets(&self) -> Reply {
         let conn = self.app.open()?;
-        let answer = prw_tickets::answer(self.app.state_dir(), &conn);
+        let answer = prw_tickets::Tab::answer(self.app.state_dir(), &conn);
         if self.args.json() {
             return Ok(wire::json(answer));
         }

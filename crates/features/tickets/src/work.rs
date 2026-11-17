@@ -17,8 +17,9 @@ use serde_json::{json, Value};
 
 use crate::pick::RepoPick;
 use crate::prs::Pr;
+use crate::read;
 use crate::startfiles::StartFiles;
-use crate::{read, ticket};
+use crate::ticket::Ticket;
 
 const NOTE: &str = "ticket-work";
 
@@ -115,7 +116,7 @@ impl Work {
     }
 
     /// The text of the ticket's first prompt: what it is, where it works, and your instructions for that repo.
-    fn brief(&self, row: &Value, state_dir: &StateDir, (at_plan, rules): (bool, &str)) -> String {
+    fn brief(&self, row: &Value, state_dir: &StateDir, at_plan: bool, rules: &str) -> String {
         let (key, title) = (
             row["key"].as_str().unwrap_or(""),
             row["title"].as_str().unwrap_or(""),
@@ -141,7 +142,7 @@ impl Work {
                 "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey.\n"
             ));
         }
-        if ticket::finishes(state_dir) {
+        if Ticket::finishes(state_dir) {
             text.push_str("Finish in Jira: on.\n");
         }
         if !rules.is_empty() {
@@ -169,7 +170,7 @@ impl Work {
             repo: &self.repo,
         }
         .write(&folder)?;
-        let input = self.brief(row, state_dir, (at_plan, &rules));
+        let input = self.brief(row, state_dir, at_plan, &rules);
         let job = Job {
             kind: Kind::Plan,
             repo: &self.repo,

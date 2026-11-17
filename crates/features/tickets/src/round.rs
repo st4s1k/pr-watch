@@ -57,57 +57,9 @@ pub fn lines(asked: &[One]) -> Result<(String, Vec<Value>), Error> {
     Ok((text, kept))
 }
 
-/// Keep the round the session asks as `text`, no answer yet. No questions (a plain question) keeps no round.
-pub fn keep_round(
-    conn: &mut Connection,
-    key: &str,
-    (text, questions): (&str, &[Value]),
-) -> Result<(), Error> {
-    let kept = kept_round(text, questions, &vec![Value::Null; questions.len()]);
-    keep::note_put(conn, ROUND, key, &kept).map_err(Error::from)
-}
-
 /// The round `question` with its `questions` and the `marks` so far, as kept.
 fn kept_round(question: &str, questions: &[Value], marks: &[Value]) -> String {
     json!({"question": question, "questions": questions, "marks": marks}).to_string()
-}
-
-/// The questions of the round the ticket asks now and the marks so far, one per question; none when it asks a plain
-/// question or nothing.
-fn open(conn: &Connection, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
-    let kept: Value =
-        serde_json::from_str(&keep::note_get(conn, ROUND, key).ok().flatten()?).ok()?;
-    let questions = kept["questions"].as_array().filter(|all| !all.is_empty())?;
-    if Question::asked(conn, key)? != kept["question"].as_str()? {
-        return None;
-    }
-    let marks = match kept["marks"].as_array() {
-        Some(marks) if marks.len() == questions.len() => marks.clone(),
-        _ => vec![Value::Null; questions.len()],
-    };
-    Some((questions.clone(), marks))
-}
-
-/// What the card adds to a round's question: {round: [{n, text, recommended, why, said}], left, acceptAll}.
-pub fn shown(conn: &Connection, key: &str) -> Option<Value> {
-    let (questions, marks) = open(conn, key)?;
-    let listed: Vec<Value> = questions
-        .iter()
-        .zip(&marks)
-        .enumerate()
-        .map(|(n, (one, mark))| {
-            let said = if mark.is_null() {
-                String::new()
-            } else {
-                let label = if mark["accepted"] == true { "Accepted" } else { "Your answer" };
-                format!("{label}: {}", mark["text"].as_str().unwrap_or(""))
-            };
-            json!({"n": n, "text": one["question"], "recommended": one["recommended"], "why": one["why"], "said": said})
-        })
-        .collect();
-    let open_ones: Vec<&Value> = listed.iter().filter(|one| one["said"] == "").collect();
-    Some(json!({"round": listed, "left": open_ones.len(),
-        "acceptAll": open_ones.iter().any(|one| one["recommended"] != "")}))
 }
 
 /// The marks after `asked` on a copy of `kept`. asked: {n, accept: true} (its recommended answer; one you wrote is left
@@ -166,32 +118,87 @@ fn composed(questions: &[Value], marks: &[Value]) -> String {
         .join("\n")
 }
 
-/// The press of `asked` on `key`'s card: kept, and the round told when that was the last open question. Ok("") when
-/// kept; the line that refused it otherwise.
-pub fn press(
-    state_dir: &StateDir,
-    reg: &Registry,
-    conn: &mut Connection,
-    (key, asked): (&str, &[Value]),
-    now: i64,
-) -> Result<String, Error> {
-    let (questions, kept) =
-        open(conn, key).ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
-    let marks = marked(&questions, &kept, asked)?;
-    let text = Question::asked(conn, key).unwrap_or_default();
-    if marks.iter().any(Value::is_null) {
-        keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
-        return Ok(String::new());
+/// A round of questions on a ticket's card, as kept.
+pub struct Round;
+
+impl Round {
+    /// Keep the round the session asks as `text`, no answer yet. No questions (a plain question) keeps no round.
+    pub fn keep(
+        conn: &mut Connection,
+        key: &str,
+        text: &str,
+        questions: &[Value],
+    ) -> Result<(), Error> {
+        let kept = kept_round(text, questions, &vec![Value::Null; questions.len()]);
+        keep::note_put(conn, ROUND, key, &kept).map_err(Error::from)
     }
-    let told = format!(
-        "Your user answered your round of questions on My tickets.\n{}\nGo on with {key} by the prw:prw-pr-implement skill.",
-        composed(&questions, &marks)
-    );
-    Ticket::of(conn, key).tell(state_dir, conn, &told)?;
-    // the marks stay after the round goes: asked again, it shows them
-    keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
-    Question::answered(reg, conn, key, now)?;
-    Ok(String::new())
+
+    /// The questions of the round the ticket asks now and the marks so far, one per question; none when it asks a plain
+    /// question or nothing.
+    fn open(conn: &Connection, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
+        let kept: Value =
+            serde_json::from_str(&keep::note_get(conn, ROUND, key).ok().flatten()?).ok()?;
+        let questions = kept["questions"].as_array().filter(|all| !all.is_empty())?;
+        if Question::asked(conn, key)? != kept["question"].as_str()? {
+            return None;
+        }
+        let marks = match kept["marks"].as_array() {
+            Some(marks) if marks.len() == questions.len() => marks.clone(),
+            _ => vec![Value::Null; questions.len()],
+        };
+        Some((questions.clone(), marks))
+    }
+
+    /// What the card adds to a round's question: {round: [{n, text, recommended, why, said}], left, acceptAll}.
+    pub fn shown(conn: &Connection, key: &str) -> Option<Value> {
+        let (questions, marks) = Self::open(conn, key)?;
+        let listed: Vec<Value> = questions
+            .iter()
+            .zip(&marks)
+            .enumerate()
+            .map(|(n, (one, mark))| {
+                let said = if mark.is_null() {
+                    String::new()
+                } else {
+                    let label = if mark["accepted"] == true { "Accepted" } else { "Your answer" };
+                    format!("{label}: {}", mark["text"].as_str().unwrap_or(""))
+                };
+                json!({"n": n, "text": one["question"], "recommended": one["recommended"], "why": one["why"], "said": said})
+            })
+            .collect();
+        let open_ones: Vec<&Value> = listed.iter().filter(|one| one["said"] == "").collect();
+        Some(json!({"round": listed, "left": open_ones.len(),
+            "acceptAll": open_ones.iter().any(|one| one["recommended"] != "")}))
+    }
+
+    /// The press of `asked` on `key`'s card: kept, and the round told when that was the last open question. Ok("") when
+    /// kept; the line that refused it otherwise.
+    pub fn press(
+        state_dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        asked: &[Value],
+        now: i64,
+    ) -> Result<String, Error> {
+        let (questions, kept) = Self::open(conn, key)
+            .ok_or_else(|| Error::Refused("It asks you nothing now".into()))?;
+        let marks = marked(&questions, &kept, asked)?;
+        let text = Question::asked(conn, key).unwrap_or_default();
+        if marks.iter().any(Value::is_null) {
+            keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
+            return Ok(String::new());
+        }
+        let told = format!(
+            "Your user answered your round of questions on My tickets.\n{}\nGo on with {key} by the prw:prw-pr-implement skill.",
+            composed(&questions, &marks)
+        );
+        Ticket::of(conn, key).tell(state_dir, conn, &told)?;
+        // the marks stay after the round goes: asked again, it shows them
+        keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
+        Question::answered(reg, conn, key, now)?;
+        Ok(String::new())
+    }
 }
 
 #[cfg(test)]

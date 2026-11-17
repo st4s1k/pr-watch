@@ -91,7 +91,7 @@ impl StoryStart<'_> {
             Ticket::of(conn, first).start_by(state_dir, reg, conn, &Value::Null, Who::You, now)?;
         auto.start_choice(conn, first, full)?;
         for later in open.iter().skip(1).filter(|one| !steps.contains_key(**one)) {
-            Ticket::of(conn, later).wait((conn, reg), now);
+            Ticket::of(conn, later).wait(conn, reg, now);
         }
         Ok(said)
     }

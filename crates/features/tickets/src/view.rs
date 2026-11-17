@@ -21,13 +21,14 @@ use crate::mysession::MySession;
 use crate::order::Needs;
 use crate::others::Others;
 use crate::prs::{self, Pr};
+use crate::read;
 use crate::read::Read;
 use crate::stage::Stage;
 use crate::storystart::StoryStart;
 use crate::ticket::Ticket;
+use crate::triage::Triage;
 use crate::who::OnTicket;
 use crate::{path, statusfolds::Folds};
-use crate::{read, triage};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -506,16 +507,6 @@ fn rank(line: &Value) -> usize {
     }
 }
 
-fn site_of(state_dir: &StateDir) -> String {
-    Settings::of(state_dir)
-        .setting("jira_site")
-        .as_str()
-        .unwrap_or("")
-        .trim()
-        .trim_end_matches('/')
-        .to_string()
-}
-
 /// The band's words for a read: "as of HH:MM" for the kept list, and after a failed check "Jira did not answer HH:MM"
 /// with the list's own time behind it.
 fn last_read(read: &Value, signed: bool) -> String {
@@ -543,167 +534,183 @@ fn merged(mut answer: Value, more: &Value) -> Value {
     answer
 }
 
-/// The tab's answer: {"login", "kept" (a read was ever kept), "lastRead", "note", "stale", "refused", "count", "points", "groups"}, and the flow's
-/// switches, versions and questions the page reads (their owners are the ticket work part).
-pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
-    let site = site_of(state_dir);
-    let signed = !site.is_empty() && jira::saved().is_some();
-    let mut data = Read::kept(conn);
-    if data["site"].as_str() != Some(site.as_str()) {
-        data = json!({});
-    }
-    let flow = Settings::of(state_dir).setting("tickets");
-    let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
-    let base = json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
-    if !signed {
-        let shown = json!({"login": false, "kept": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
-            "refused": false, "count": 0, "points": false, "groups": []});
-        return merged(shown, &base);
-    }
-    let all = read::all(&data);
-    let rows = data["rows"].as_array().cloned().unwrap_or_default();
-    let said = Moves::said(conn, clock::now());
-    let prs = Pr::by_ticket(conn);
-    let steps = Ticket::with_steps(conn, &all);
-    let needs = Needs::of(conn, &all);
-    let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
-    let heads: HashSet<&str> = all
-        .iter()
-        .filter_map(|row| row["parent"]["key"].as_str())
-        .collect();
-    let (queue, most) = {
-        let auto = Auto { state_dir };
-        (auto.queue(conn, &data), auto.most())
-    };
-    let sorted = triage::words(conn, &data);
-    let families = family::all(&all);
-    let mut lines: HashMap<String, Value> = all
-        .iter()
-        .map(|row| {
-            let key = row["key"].as_str().unwrap_or("").to_string();
-            let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
-            let family = Family::new(&key, subtasks);
-            let kept = Kept {
-                head: heads.contains(key.as_str()),
-                nested: row["parent"]["key"]
-                    .as_str()
-                    .is_some_and(|parent| keys.contains(&parent)),
-                state_dir,
-                conn,
-                me: data["me"].as_str().unwrap_or(""),
-                prs: prs.get(&key).map_or(&[], Vec::as_slice),
-                blocker: needs.blocker(&all, &steps, &key),
-                by_itself: flow["build"] == true,
-                queued: queue
-                    .iter()
-                    .position(|one| *one == key)
-                    .map(|at| (at + 1, most)),
-                sorted: sorted.get(&key).map(String::as_str),
-                family,
-                stand: family.pr_line(conn, &prs),
-            };
-            (key.clone(), line(row, said.get(&key), &kept))
-        })
-        .collect();
-    let nested = |row: &Value| {
-        row["parent"]["key"]
-            .as_str()
-            .is_some_and(|parent| keys.contains(&parent))
-    };
-    let units: Vec<Unit> = rows
-        .iter()
-        .filter(|row| !nested(row))
-        .map(|head| Unit {
-            head,
-            subtasks: all
-                .iter()
-                .copied()
-                .filter(|row| row["parent"]["key"] == head["key"])
-                .collect(),
-        })
-        .collect();
-    lift_owner(&units, &mut lines);
-    for story in &keys {
-        if heads.contains(story) {
-            StoryStart::shown(conn, &all, &steps, &needs, story, &mut lines);
-        }
-    }
-    let mut shown = groups(&units, &lines, &data, &Folds::kept(state_dir, conn, &data));
-    let versions: serde_json::Map<String, Value> = steps
-        .iter()
-        .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
-        .collect();
-    for group in &mut shown {
-        let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
-        rows.sort_by_key(rank);
-        group["rows"] = json!(rows);
-    }
-    let open = rows.iter().filter(|row| !read::done(row)).count();
-    let failed = data["failedAt"].is_string();
-    let note = if data["refused"] == true {
-        "Jira refused your login".to_string()
-    } else if data["at"].is_string() && !failed && open == 0 {
-        "No open ticket of yours".to_string()
-    } else {
-        String::new()
-    };
-    let questions = Others::questions(conn, &keys, &site);
-    let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
-        "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
-        "points": data["points"] == true, "groups": shown, "versions": versions,
-        "questions": questions});
-    merged(base, &answer)
-}
+/// The My tickets tab's answer, as the page and `prw` read it.
+pub struct Tab;
 
-/// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, `tickets` a map by key: one group per key asked,
-/// the story of each, and each story whose plan or build session lives, from the kept read.
-pub fn groups_of(state_dir: &StateDir, conn: &Connection, asked: &[&str]) -> Value {
-    let site = site_of(state_dir);
-    let shown = answer(state_dir, conn);
-    let mut rows: HashMap<String, (Value, String)> = HashMap::new();
-    for head in shown["groups"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .flat_map(|g| g["rows"].as_array().into_iter().flatten())
-    {
-        let story = head["key"].as_str().unwrap_or("").to_string();
-        rows.insert(story.clone(), (head.clone(), story.clone()));
-        for one in head["subtasks"].as_array().into_iter().flatten() {
-            rows.insert(
-                one["key"].as_str().unwrap_or("").to_string(),
-                (one.clone(), story.clone()),
-            );
+impl Tab {
+    fn site_of(state_dir: &StateDir) -> String {
+        Settings::of(state_dir)
+            .setting("jira_site")
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('/')
+            .to_string()
+    }
+
+    /// The tab's answer: {"login", "kept" (a read was ever kept), "lastRead", "note", "stale", "refused", "count", "points", "groups"}, and the flow's
+    /// switches, versions and questions the page reads (their owners are the ticket work part).
+    pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
+        let site = Self::site_of(state_dir);
+        let signed = !site.is_empty() && jira::saved().is_some();
+        let mut data = Read::kept(conn);
+        if data["site"].as_str() != Some(site.as_str()) {
+            data = json!({});
         }
-    }
-    // the stories whose plan or build session lives, on the story or on one of its subtasks
-    let started: Vec<String> = Ticket::working_keys(conn)
-        .iter()
-        .map(|key| {
-            rows.get(key)
-                .map_or(key.clone(), |(_, story)| story.clone())
-        })
-        .collect();
-    let mut keys: Vec<String> = asked.iter().map(|key| key.to_string()).collect();
-    keys.extend(
-        asked
+        let flow = Settings::of(state_dir).setting("tickets");
+        let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
+        let base =
+            json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
+        if !signed {
+            let shown = json!({"login": false, "kept": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
+                "refused": false, "count": 0, "points": false, "groups": []});
+            return merged(shown, &base);
+        }
+        let all = read::all(&data);
+        let rows = data["rows"].as_array().cloned().unwrap_or_default();
+        let said = Moves::said(conn, clock::now());
+        let prs = Pr::by_ticket(conn);
+        let steps = Ticket::with_steps(conn, &all);
+        let needs = Needs::of(conn, &all);
+        let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
+        let heads: HashSet<&str> = all
             .iter()
-            .filter_map(|key| rows.get(*key).map(|(_, story)| story.clone())),
-    );
-    keys.extend(started.iter().cloned());
-    let mut tickets = serde_json::Map::new();
-    for key in keys {
-        let (head, story) = rows
-            .get(&key)
-            .cloned()
-            .unwrap_or((Value::Null, key.clone()));
-        let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
-            "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
-            "now": head["now"], "card": head["card"], "running": started.contains(&key),
-            "version": shown["versions"][&key].as_str().unwrap_or("0.0"), "listed": rows.contains_key(&key)});
-        tickets.insert(key, group);
+            .filter_map(|row| row["parent"]["key"].as_str())
+            .collect();
+        let (queue, most) = {
+            let auto = Auto { state_dir };
+            (auto.queue(conn, &data), auto.most())
+        };
+        let sorted = Triage::words(conn, &data);
+        let families = family::all(&all);
+        let mut lines: HashMap<String, Value> = all
+            .iter()
+            .map(|row| {
+                let key = row["key"].as_str().unwrap_or("").to_string();
+                let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
+                let family = Family::new(&key, subtasks);
+                let kept = Kept {
+                    head: heads.contains(key.as_str()),
+                    nested: row["parent"]["key"]
+                        .as_str()
+                        .is_some_and(|parent| keys.contains(&parent)),
+                    state_dir,
+                    conn,
+                    me: data["me"].as_str().unwrap_or(""),
+                    prs: prs.get(&key).map_or(&[], Vec::as_slice),
+                    blocker: needs.blocker(&all, &steps, &key),
+                    by_itself: flow["build"] == true,
+                    queued: queue
+                        .iter()
+                        .position(|one| *one == key)
+                        .map(|at| (at + 1, most)),
+                    sorted: sorted.get(&key).map(String::as_str),
+                    family,
+                    stand: family.pr_line(conn, &prs),
+                };
+                (key.clone(), line(row, said.get(&key), &kept))
+            })
+            .collect();
+        let nested = |row: &Value| {
+            row["parent"]["key"]
+                .as_str()
+                .is_some_and(|parent| keys.contains(&parent))
+        };
+        let units: Vec<Unit> = rows
+            .iter()
+            .filter(|row| !nested(row))
+            .map(|head| Unit {
+                head,
+                subtasks: all
+                    .iter()
+                    .copied()
+                    .filter(|row| row["parent"]["key"] == head["key"])
+                    .collect(),
+            })
+            .collect();
+        lift_owner(&units, &mut lines);
+        for story in &keys {
+            if heads.contains(story) {
+                StoryStart::shown(conn, &all, &steps, &needs, story, &mut lines);
+            }
+        }
+        let mut shown = groups(&units, &lines, &data, &Folds::kept(state_dir, conn, &data));
+        let versions: serde_json::Map<String, Value> = steps
+            .iter()
+            .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
+            .collect();
+        for group in &mut shown {
+            let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
+            rows.sort_by_key(rank);
+            group["rows"] = json!(rows);
+        }
+        let open = rows.iter().filter(|row| !read::done(row)).count();
+        let failed = data["failedAt"].is_string();
+        let note = if data["refused"] == true {
+            "Jira refused your login".to_string()
+        } else if data["at"].is_string() && !failed && open == 0 {
+            "No open ticket of yours".to_string()
+        } else {
+            String::new()
+        };
+        let questions = Others::questions(conn, &keys, &site);
+        let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
+            "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
+            "points": data["points"] == true, "groups": shown, "versions": versions,
+            "questions": questions});
+        merged(base, &answer)
     }
-    json!({"ok": true, "login": shown["login"], "tickets": tickets})
+
+    /// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, `tickets` a map by key: one group per key asked,
+    /// the story of each, and each story whose plan or build session lives, from the kept read.
+    pub fn groups_of(state_dir: &StateDir, conn: &Connection, asked: &[&str]) -> Value {
+        let site = Self::site_of(state_dir);
+        let shown = Self::answer(state_dir, conn);
+        let mut rows: HashMap<String, (Value, String)> = HashMap::new();
+        for head in shown["groups"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|g| g["rows"].as_array().into_iter().flatten())
+        {
+            let story = head["key"].as_str().unwrap_or("").to_string();
+            rows.insert(story.clone(), (head.clone(), story.clone()));
+            for one in head["subtasks"].as_array().into_iter().flatten() {
+                rows.insert(
+                    one["key"].as_str().unwrap_or("").to_string(),
+                    (one.clone(), story.clone()),
+                );
+            }
+        }
+        // the stories whose plan or build session lives, on the story or on one of its subtasks
+        let started: Vec<String> = Ticket::working_keys(conn)
+            .iter()
+            .map(|key| {
+                rows.get(key)
+                    .map_or(key.clone(), |(_, story)| story.clone())
+            })
+            .collect();
+        let mut keys: Vec<String> = asked.iter().map(|key| key.to_string()).collect();
+        keys.extend(
+            asked
+                .iter()
+                .filter_map(|key| rows.get(*key).map(|(_, story)| story.clone())),
+        );
+        keys.extend(started.iter().cloned());
+        let mut tickets = serde_json::Map::new();
+        for key in keys {
+            let (head, story) = rows
+                .get(&key)
+                .cloned()
+                .unwrap_or((Value::Null, key.clone()));
+            let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
+                "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
+                "now": head["now"], "card": head["card"], "running": started.contains(&key),
+                "version": shown["versions"][&key].as_str().unwrap_or("0.0"), "listed": rows.contains_key(&key)});
+            tickets.insert(key, group);
+        }
+        json!({"ok": true, "login": shown["login"], "tickets": tickets})
+    }
 }
 
 #[cfg(test)]

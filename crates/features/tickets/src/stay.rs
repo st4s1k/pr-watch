@@ -13,7 +13,6 @@ use prw_sessions::end::End;
 use serde_json::Value;
 
 use crate::prs::Pr;
-use crate::ticket::finishes;
 use crate::ticket::Ticket;
 
 /// The sessions of merged tickets that stayed open long enough, at `now`.
@@ -54,7 +53,7 @@ impl Stay<'_> {
     pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
         let (state_dir, now) = (self.state_dir, self.now);
         let (finish_on, stay) = (
-            finishes(state_dir),
+            Ticket::finishes(state_dir),
             Settings::of(state_dir).stay_open_minutes(),
         );
         let all = Pr::by_ticket(conn);

@@ -15,7 +15,7 @@ use crate::family::Family;
 use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::question::Question;
-use crate::round;
+use crate::round::Round;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
 use crate::step;
@@ -71,7 +71,7 @@ impl Card<'_> {
         if let Some(reply) = Question::replied(conn, key) {
             one["reply"] = json!(reply);
         }
-        if let Some(Value::Object(round)) = round::shown(conn, key) {
+        if let Some(Value::Object(round)) = Round::shown(conn, key) {
             for (name, value) in round {
                 one[name] = value;
             }

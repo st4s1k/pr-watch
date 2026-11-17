@@ -1,5 +1,5 @@
 //! A ticket's step past its limit is read again from the world, once a stay: its plan and build sessions, and Jira
-//! (`flow::follow` read Jira's moves earlier in the same check, so a step still here is yours and not done;
+//! (`Flow::follow` read Jira's moves earlier in the same check, so a step still here is yours and not done;
 //! `Ticket::reread` decides). It moves when the world says another state; a step whose session never was is Stopped,
 //! which reminds you. A step with no living session that was not moved gets one look by the watch
 //! (`Judge::wake_key`); with the 3 looks of 12 hours used it goes to Your call, which is its park.

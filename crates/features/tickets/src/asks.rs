@@ -102,8 +102,10 @@ impl Asks {
     /// a chat, counts one more.
     pub fn ask(
         conn: &mut Connection,
-        (key, story): (&str, &str),
-        (what, why): (&str, &str),
+        key: &str,
+        story: &str,
+        what: &str,
+        why: &str,
         session: &str,
         now: i64,
     ) -> Result<(Value, bool), AsksError> {
@@ -157,8 +159,10 @@ impl Asks {
     /// stays.
     pub fn withdraw(
         conn: &mut Connection,
-        (id, story): (&str, &str),
-        (why, by): (&str, &str),
+        id: &str,
+        story: &str,
+        why: &str,
+        by: &str,
         now: i64,
     ) -> Result<Value, AsksError> {
         let why = Self::line("--why", why)?;

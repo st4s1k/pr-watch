@@ -15,11 +15,12 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use serde_json::Value;
 
+use crate::claims::Claims;
 use crate::order::ENDED;
+use crate::plan;
 use crate::prs::{self, Pr};
 use crate::read;
 use crate::ticket::Ticket;
-use crate::{claims, plan};
 
 pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
 pub const WORDS: [(&str, &str); 5] = [
@@ -222,7 +223,7 @@ pub fn found(
     let mut owned: Vec<&str> = rows
         .keys()
         .copied()
-        .filter(|key| !prs.contains_key(*key) && claims::own_task(conn, key).is_some())
+        .filter(|key| !prs.contains_key(*key) && Claims::own_task(conn, key).is_some())
         .collect();
     owned.sort_unstable();
     out.extend(

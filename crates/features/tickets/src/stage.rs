@@ -9,13 +9,14 @@ use serde_json::{json, Value};
 
 use crate::asks::Asks;
 use crate::auto::builds_by_itself;
+use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::prs::Pr;
 use crate::question::Question;
 use crate::remind::Remind;
+use crate::step;
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{claims, step};
 
 /// The row's grey lines of the ticket `key`.
 pub struct Stage<'a> {
@@ -50,7 +51,7 @@ impl Stage<'_> {
         let (state, since) = (ticket.step_word()?, ticket.since()?);
         let table = step::table();
         let known = table.state(&state)?;
-        let claimed = state == "not_yours" && claims::held(conn, key).is_some();
+        let claimed = state == "not_yours" && Claims::held(conn, key).is_some();
         let whose = match (state.as_str(), blocker) {
             ("waits", Some(sibling)) => format!("waits for {sibling}"),
             _ if claimed => "you claimed it".to_string(),
@@ -58,11 +59,11 @@ impl Stage<'_> {
             _ => Self::owner_word(known.owner).to_string(),
         };
         let own = matches!(state.as_str(), "not_yours" | "done")
-            .then(|| claims::own_task(conn, key))
+            .then(|| Claims::own_task(conn, key))
             .flatten();
         let text = if let Some(why) = own {
             format!("Your own task · {why}")
-        } else if state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {
+        } else if state == "plan_ready" && by_itself && Claims::held(conn, key).is_none() {
             builds_by_itself(since)
         } else if whose.is_empty() {
             known.word.to_string()

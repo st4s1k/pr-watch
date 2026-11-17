@@ -21,9 +21,10 @@ use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::button::Button;
+use crate::claims::Claims;
 use crate::instructions::Instructions;
 use crate::ticket::Ticket;
-use crate::{claims, prs, read};
+use crate::{prs, read};
 
 const KEY: &str = "tickets-triage";
 const SOURCE: &str = "tickets:triage";
@@ -87,7 +88,7 @@ fn untouched<'a>(conn: &Connection, rows: &[&'a Value]) -> Vec<Story<'a>> {
     let nobody = |row: &Value| {
         let one = key(row);
         !steps.contains_key(one)
-            && claims::held(conn, one).is_none()
+            && Claims::held(conn, one).is_none()
             && Button { conn, key: one }.nobody(prs::has_any(conn, one))
     };
     rows.iter()

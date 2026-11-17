@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared 28 shape strays in the tickets code
+- **Changed** Nothing changes for you, only the code. In `prw-tickets`, the claims, the window's question dialog, the first PR and the check's step moves are now methods of `Claims`, `Dialog`, `FirstPr` and `Flow`.
+- **Changed** Ten functions take plain arguments, not tuples. The shape guard's counts for `tickets` drop: `context_first` from 79 to 61, `tuple_args` from 30 to 20.
+
 ### The UI kit opens in a PR Watch window
 
 - **Added** `prw ui-kit` opens the UI kit in a window of the PR Watch app, beside the dashboard's. A second run

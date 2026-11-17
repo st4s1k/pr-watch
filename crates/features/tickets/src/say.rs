@@ -6,12 +6,13 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
+use crate::claims::Claims;
+use crate::dialog::Dialog;
 use crate::ended::Ended;
 use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::question::Question;
 use crate::ticket::Ticket;
-use crate::{claims, dialog};
 
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
@@ -81,7 +82,7 @@ impl OwnerLine<'_> {
     /// The reason of the own task `key` was handed back as, while it is at Not yours or done.
     fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
         matches!(step, Some("not_yours" | "done"))
-            .then(|| claims::own_task(conn, key))
+            .then(|| Claims::own_task(conn, key))
             .flatten()
     }
 
@@ -116,7 +117,7 @@ impl OwnerLine<'_> {
                 "it is not yours now: PR Watch leaves it alone.".to_string(),
                 true,
             )
-        } else if dialog::of(conn, key).is_some() {
+        } else if Dialog::of(conn, key).is_some() {
             ("pick an answer in its window.".to_string(), true)
         } else if Question::asked(conn, key).is_some() {
             let many = Question::all(conn, key).len();

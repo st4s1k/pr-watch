@@ -40,7 +40,9 @@ impl TicketWords<'_> {
         let (me, now) = (Self::session(), clock::now());
         let said = said?;
         // a ticket you are on stops its session before its next word
-        if let Some(line) = Self::stops_on(&said).and_then(|key| prw_tickets::held(&conn, key)) {
+        if let Some(line) =
+            Self::stops_on(&said).and_then(|key| prw_tickets::Claims::held(&conn, key))
+        {
             return Err(Failure { code: 3, line });
         }
         // a ticket that left My tickets opens no PR
@@ -50,15 +52,24 @@ impl TicketWords<'_> {
                 .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
         let line = match said {
-            Ticket::Claim(key) => {
-                prw_tickets::claim(state_dir, registry, &mut conn, (key, &Self::claimer()), now)
-            }
-            Ticket::Unclaim(key) => prw_tickets::unclaim(state_dir, registry, &mut conn, key, now),
-            Ticket::Own { key, why } => prw_tickets::own(
+            Ticket::Claim(key) => prw_tickets::Claims::claim(
                 state_dir,
                 registry,
                 &mut conn,
-                (key, &Self::claimer(), why),
+                key,
+                &Self::claimer(),
+                now,
+            ),
+            Ticket::Unclaim(key) => {
+                prw_tickets::Claims::unclaim(state_dir, registry, &mut conn, key, now)
+            }
+            Ticket::Own { key, why } => prw_tickets::Claims::own(
+                state_dir,
+                registry,
+                &mut conn,
+                key,
+                &Self::claimer(),
+                why,
                 now,
             ),
             Ticket::Step { key, step } => {
@@ -76,7 +87,7 @@ impl TicketWords<'_> {
                     message_file: given("--message-file"),
                     body_file: given("--body-file"),
                 };
-                prw_tickets::open_first_pr(state_dir, registry, &mut conn, (key, &me), &first, now)
+                first.open(state_dir, registry, &mut conn, key, &me, now)
             }
             Ticket::Ask(key) if args.has("--again") => {
                 if args.words().len() > 2 {

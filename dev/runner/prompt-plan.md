@@ -6,7 +6,7 @@ Edit nothing in the repo, commit nothing, push nothing; you only write the plan 
 
 Write the plan by the `writing-std` skill (`skills-prw/writing-std/SKILL.md`).
 
-1. Read WORK.md's "Rules for building", then your item (the RUNNER NOTE names it and its folder), its spec if it has
+1. Read BUILDING.md's "Rules for building", then your item (the RUNNER NOTE names it and its folder), its spec if it has
    one, and the decisions it touches (`grep -n '^- \*\*' DECISIONS.md`, then open their files in decisions/). Then read
    only the code the item names. A plan that touches `dashboard/` or `crates/features/pages/templates/` reads
    `dev/specs/design-system.md` first. No long exploration.

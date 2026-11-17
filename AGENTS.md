@@ -14,12 +14,12 @@ PR Watch is a macOS app that watches GitHub pull requests and runs Claude review
 
 Claude Code sessions ("runners") build the queues day and night. You work beside them, by hand, so the first rule is:
 never build what a runner is building, and never push while one ships.
-How to build, commit, push and release: WORK.md's Rules for building.
+How to build, commit, push and release: BUILDING.md's Rules for building.
 
 ## Read first, every session
 
 1. `dev/runner/charter.md`: the five principles ("What we build toward").
-2. `WORK.md`: "Resume here" and "Rules for building".
+2. `BUILDING.md`: the rules for building.
 3. `dev/topics/`: one file per open topic, what is going on now.
 4. `DECISIONS.md`: the settled choices, one file each in `decisions/`. List the titles with `grep -n '^- \*\*' DECISIONS.md`, open the files your
    item touches. Never reopen one; a new decision needs the maintainer's words.
@@ -51,4 +51,4 @@ How to build, commit, push and release: WORK.md's Rules for building.
 
 Write `dev/topics/<name>.md`, so the Claude Code dev session knows what changed: "# name", one line, "State: open. Opened: <date>", then "<agent>
 <date time>:" then one short line per item built (its commit), each release (its version), each decision the
-maintainer made with you (its `DECISIONS.md` title), and what you left unfinished and why. Commit and push it as WORK.md's Commit and push says.
+maintainer made with you (its `DECISIONS.md` title), and what you left unfinished and why. Commit and push it as BUILDING.md's Commit and push says.

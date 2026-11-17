@@ -260,7 +260,7 @@ fn a_summary_with_a_count_is_told_once_and_a_chat_not_reached_is_one_line() {
 #[test]
 fn the_prompts_name_their_lists_and_never_ask() {
     use prw_dev::cmds::groomcheck::{sweep, world as gw};
-    let no_list = Regex::new(r"WORK\.md").unwrap(); // WORK.md is named only for the Kinds line of its rules, never as a list
+    let no_list = Regex::new(r"BUILDING\.md").unwrap(); // BUILDING.md is named only for the Kinds line of its rules, never as a list
     let old = Regex::new(r###"one place down|tests-work\.md|\(in order\)|WORK\.md's (Queue|Bugs|Done|"##)|under "?Waiting for the maintainer|In progress, Waiting for the maintainer|work\.md \(its intro\)"###).unwrap();
     let sw = sweep::prompt(Path::new("/t"), &gw::World { repo: PathBuf::from("/r"), ..Default::default() }, 0, sweep::Sweep::Weekly, &[], &[], &[]);
     for (scope, list, task) in [
@@ -307,7 +307,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "(b) two or more small refactor items (title starting \"Move-out:\", S or M) fold into an open wave of at most 6 parts, or a new wave; L and XL stay alone",
             "(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved",
             "pin the chain's head right after the last such item (Pinned: right after \"<title>\"). ",
-            "(d) an item's kind follows the Kinds line in /r/WORK.md's Rules for building",
+            "(d) an item's kind follows the Kinds line in /r/BUILDING.md's Rules for building",
             "code a queued spec's later step rewrites anyway is left as it is",
             "the newer decision wins",
             "a Needs loop is broken by the DECISIONS order",
@@ -322,7 +322,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
         ] {
             assert!(task.contains(words), "{scope}: {words}");
         }
-        assert_eq!(no_list.find_iter(&task).count(), task.matches("WORK.md's Rules for building").count(), "{scope}");
+        assert_eq!(no_list.find_iter(&task).count(), task.matches("BUILDING.md's Rules for building").count(), "{scope}");
         assert!(!old.is_match(&task), "{scope}");
     }
     let q = groom_prompt("/t", "/r", "queues", &titles(&["New bug."]));

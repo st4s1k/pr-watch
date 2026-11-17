@@ -14,7 +14,7 @@ and never start anything with run_in_background.
    installed copy with the release's by git), then `touch
    {TOOLS}/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
-1. Read WORK.md's Resume here and Rules for building, and your item's own
+1. Read BUILDING.md's Rules for building, and your item's own
    text at the end of this task; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and open the files in decisions/ that your item touches
    (CLAUDE.md no longer loads either file: the maintainer agreed to cut what every session rereads). Your item is from
    `dev/queue/<lane>/`. `git fetch`; in ../pr-watch-work/dev create a branch named after the item from origin/main
@@ -27,8 +27,8 @@ and never start anything with run_in_background.
    with that question and goes on.
    An item that touches `dashboard/` or `crates/features/pages/templates/` reads `{TOOLS}/specs/design-system.md` first.
 3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item; a fold is one item built in parts too).
-   Tests: the TESTS part of the RUNNER NOTE below (WORK.md's Tests section) is the rule; with no such part,
-   read WORK.md's Tests section.
+   Tests: the TESTS part of the RUNNER NOTE below (BUILDING.md's Tests section) is the rule; with no such part,
+   read BUILDING.md's Tests section.
    A new skill in `skills-prw/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
    current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:
    neutral, paths from the config). The maintainer, 2026-10-09: "will the builder use create-skill?"
@@ -60,7 +60,7 @@ and never start anything with run_in_background.
    because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart."
    Run `{TOOLS}/board-window/target/release/prw-dev run ship-docs ../pr-watch-work/dev --changelog <file>`. It refuses a section with an untagged
    line or a sentence over 25 words (the skill's check.py), and names the lines. Fix the file and run it again. The
-   queue is a folder: the runner moves your item's file when your commit ships, so write nothing to WORK.md. An item
+   queue is a folder: the runner moves your item's file when your commit ships, so write nothing to BUILDING.md. An item
    built in parts stays queued until its last part; its text changes only through the file the RUNNER NOTE names. The
    build that splits it, or cuts a part into more parts, writes its one "Built in <N> parts" line and its numbered list "(1) … ; (2) …" again in its text, on the same line or the next, with a title for each part: a must, the devboard's Parts list reads them. Each part writes "Part N built <date>: <what>" there,
    its commit's subject is "<title before its colon>, part N: <what>". The dev board reads these words. The runner
@@ -82,7 +82,7 @@ and never start anything with run_in_background.
    proves nothing. A plain name or string is a grep, no agent. Every caller or user of a name is a grep or the code
    tools' find-usages, never Haiku. How things relate across repos or services is yours, on your own model. Haiku
    never edits, judges, reviews or builds.
-7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
+7. The rules in BUILDING.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
    with the fake gh in sandboxes, no company or personal strings in tracked files.
 8. A decision only the maintainer can make and that blocks the item: end with `WAITING <item title> · <one short
    question>`; the runner parks the item with that question.

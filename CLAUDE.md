@@ -3,7 +3,7 @@
 Not loaded by themselves, to keep every session small (the maintainer, 2026-10-06: "ok" to cutting the 165 KB of
 WORK.md and DECISIONS.md that every session reread on every reply). Read before working here:
 
-- **WORK.md**: "Resume here" and "Rules for building"; the queues
+- **BUILDING.md**: the rules for building; the queues
   live in `dev/queue/{app,bugs,tests,tools}/` on the `queue` branch.
 - **DECISIONS.md**: the settled choices, one file each in `decisions/`. List the titles with
   `grep -n '^- \*\*' DECISIONS.md`, then open the files your work touches before deciding anything. Never reopen one

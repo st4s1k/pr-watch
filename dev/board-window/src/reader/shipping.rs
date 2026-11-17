@@ -1,6 +1,6 @@
 // What a runner ships (the read in Rust, part 5): the item handed to its check, from the runner's own lines in queue.log, and
 // for each of its check, push and release whether it waits, runs, is done or failed; its version and the commit pushed.
-// Git gives the title, the tag that holds the pushed commit, and whether a build changed only WORK.md. It was shipping()
+// Git gives the title, the tag that holds the pushed commit, and whether a build changed only BUILDING.md. It was shipping()
 // in devboard/hooks/reader/shipping.ts.
 use crate::Error;
 use super::donegit::git;
@@ -36,7 +36,7 @@ pub struct Ship {
     /// The hash it went to main as, once pushed
     #[serde(default)]
     pub pushed: Option<String>,
-    /// The build changed nothing to ship (WORK.md only)
+    /// The build changed nothing to ship (BUILDING.md only)
     #[serde(default)]
     pub nothing: bool,
     /// The version it already shipped in, for a build that changed nothing to ship
@@ -123,11 +123,11 @@ fn step_of(rest: &[String], sha: &str) -> String {
     }
 }
 
-/// Whether the commit changed WORK.md and nothing else (nothing the app ships)
-fn only_work_md(repo: &Path, sha: &str) -> Result<bool, Error> {
+/// Whether the commit changed BUILDING.md (WORK.md, as it was called) and nothing else (nothing the app ships)
+fn only_building_md(repo: &Path, sha: &str) -> Result<bool, Error> {
     let said = git(repo, &["show", "--name-only", "--format=", sha], "git show of the pushed commit")?;
     let files: Vec<&str> = said.lines().map(str::trim).filter(|f| !f.is_empty()).collect();
-    Ok(!files.is_empty() && files.iter().all(|f| *f == "WORK.md"))
+    Ok(!files.is_empty() && files.iter().all(|f| *f == "BUILDING.md" || *f == "WORK.md"))
 }
 
 /// The steps of the check as the lines after it say them
@@ -202,7 +202,7 @@ pub fn read(repo: &Path, lines: &[String], release_now: Option<&Releasing>, run:
         let tags = git(repo, &["tag", "--contains", &p, "--sort=v:refname"], "git tag of the pushed commit")?;
         if let Some(tag) = tags.split_whitespace().find(|t| RELEASE.is_match(t)) {
             (ship.release, ship.version) = (StageState::Done, tag.to_string());
-        } else if has(&NOTHING) && only_work_md(repo, &p)? {
+        } else if has(&NOTHING) && only_building_md(repo, &p)? {
             (ship.release, ship.nothing) = (StageState::Done, true);
             let said = git(repo, &["log", "-1", "--format=%s", &p], "git log of the pushed commit")?;
             ship.shipped_in = ALREADY.captures(&said).map(|c| c[1].to_string());

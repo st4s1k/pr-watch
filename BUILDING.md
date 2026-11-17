@@ -1,0 +1,114 @@
+# Building pr-watch: the rules
+
+The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the open topics are
+`dev/topics/<name>.md`. Why things are the way they are: `DECISIONS.md` lists them and `decisions/<name>.md` holds each (add a
+decision the day the maintainer settles it, with its reason, when it passes the bar at the top of that file: a new file
+and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
+`git log`.
+
+## Rules for building
+
+### How to build
+
+- The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
+  releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `prw install` here
+  and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
+  `main`; a push of the app, bugs or Refactor lane cuts a release at once, and the app offers it.
+- Start a new session every 2 or 3 queue items (a long session rereads a big context at every reply); before ending
+  one, the topic file in `dev/topics/` says exactly where things are.
+- Build in a worktree on a branch, directly in a Claude session opened here (`claude` in the clone), never from a session in a service repo. No build workflow from one.
+- A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
+- Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
+  named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
+- The item's text is the spec: its Where, its Fix steps, its Test.
+- Code reads like the code around it: its naming, its comment density, its idiom. A file holds one type with all its
+  impls; over about 800 lines it splits by type (DECISIONS "The code is types with methods", 2026-11-13). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
+- The code is a joy to read: types with methods, one job per module, each change in the place that already owns that
+  job (DECISIONS "The code is types with methods"). A new side door, a widened guard or a relay to another session is
+  a workaround: stop and say which owner should do it (the maintainer, 2026-11-09).
+- Remove before you add: first delete the code, file or step the item makes unneeded, then build the rest. Same
+  features, less code.
+- Every step gives the same result when run twice: a runner step, a `prw` command, a write to saved state. A rerun
+  after a crash or a timeout finds the work done and goes on; it never posts, pushes or adds a thing twice.
+- Two writers on one piece of saved state: split it first (one file or key per writer), then lock only what is still
+  shared.
+- A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens.
+- PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
+- A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
+  the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),
+  never a visible window; sheets with `prw-dev run mock <folder> --width 1400`; saved under `dev/mockups/<name>/`.
+- Before calling a feature done, check: can the user do this without leaving the dashboard?
+- A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
+  (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
+  branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
+  over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
+- An item's Why is in plain words with the date; the maintainer's words, word for word, go only in its Confirmed
+  line (the maintainer, 2026-11-03).
+- Kinds, for every queue-add and groom: bug: broken, lies, or needed a person to step in. parity: the Rust code does what the old Python app did (sorts right after bug). behaviour: works differently.
+  feature: new. docs: words only, a skill's text included (an S docs item builds first). polish: looks only.
+
+### Tests
+
+- Every build follows the tests skill (`skills-prw/prw-tests/SKILL.md`) for the general rules; this section holds the
+  project's (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
+- A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
+  each behaviour and each "What you'll see" and "Expected" line gets a test: one test per behaviour, at the lowest
+  layer that shows it; no test for words, markup or CSS; a page test only where a control is pressed. The runner refuses the commit (a fix session follows) when it
+  changes no test file, or when no changed test names a dashboard/ui component you changed by its file name.
+- A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
+  looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
+  The runner refuses a bug or tools commit that adds or changes a page test (a test file using `browser::`).
+- Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
+  board), never the whole suite: the runner's check runs it. The app has no Python tests any more
+  (`crates/prw/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
+- Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
+  The runner's check does the same (`dev/board-window/src/testsjob/suite.rs`, `.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
+- Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
+  (`crates/prw/tests/testsuite/sessions.rs`, block `session_surface`). A new word in a kind's table or a prompt or skill: add it to the
+  fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious
+  edit of `shapes/session_surface.txt`, said in the commit (the maintainer, 2026-11-05).
+- A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
+  connection under load; rerun it before calling it a failure.
+- Tests only with the fake gh (`crates/testkit`) in temporary HOMEs; nothing may reach real GitHub or the real
+  LaunchAgent. Time-based features use the injectable clock, no long sleeps.
+- Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir` (otherwise macOS
+  asks for a keychain on the user's screen).
+
+### Commit and push
+
+- One commit per item, one feature per commit: an item with several features becomes several commits. Title: the
+  item's title, shortened if long. Look at the last runner commit of the same queue (`git log`) and copy its shape,
+  with a version bump where the dev board has one.
+- A Then goes into the decision's file in `decisions/`. A Then that changes a rule rewrites that rule's title in the
+  file and in its line of DECISIONS.md, in the same commit (DECISIONS.md, top).
+- Nobody writes an item into BUILDING.md. A runner build hands its CHANGELOG lines to `prw-dev run ship-docs --changelog`;
+  a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
+  does; test fix or dev tools (`dev/`): none.
+- Mark the item done in the same commit, or a runner builds it again: its file moves to `dev/queue/done/<lane>/`
+  (`./dev/board-window/target/release/prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `dev/queue/` is the worktree of
+  the `queue` branch: every lane's item file changes are committed and pushed there.
+- Commit messages plain; no Co-Authored-By or other AI attribution lines. The pre-commit check refuses personal or
+  company names in shipped files (`prw-dev run strings`; its words are in `~/.pr-watch-dev/strings.txt`, in no repo): write "the maintainer", never a name. No personal or company
+  strings in tracked files, except `support.json` and `presets/default-presets.json`.
+- Push: `git fetch`, `git rebase --autostash origin/main`, `git push origin HEAD:main`. Never force-push.
+
+### Release
+
+- Every item that changes what the app ships puts its lines under `## Unreleased` at the top of `CHANGELOG.md` (`### Added`,
+  `### Changed` or `### Fixed`, as the last releases do). A test fix or a dev tool adds none and never cuts a release
+  by itself; every cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
+  "nothing to release" and the commit waits for the next item that has one. The cut moves the section to `changelog/vX.Y.Z.md`
+  and leaves one line for it in `CHANGELOG.md`, under its month; an entry is still written under `## Unreleased`.
+- A push of the app, bugs or Refactor lane cuts a release at once. A tools or tests push waits, and the watchdog cuts what is left
+  1 hour after the newest tag. To release by hand, run `./dev/board-window/target/release/prw-dev run release`. It is the
+  runners' own cut: it picks the version (a feature is minor, a bug fix patch), cuts it in the clean copy
+  `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.
+- Never run `bin/release.sh` by hand: from this checkout it skips the ship lock and the version rule, and without
+  `RELEASE_TESTS=true` it runs the full suite and loads the Mac.
+- After a release, `git log -1 --format=%s origin/main` says "Release vX.Y.Z": name that version in your hand-over line.
+
+### Words
+
+- Everything people read is plain and short: the point first, sentences under 25 words, no file names in a message
+  to someone who has not seen the code. The full standard: `skills-prw/prw-writing-std/SKILL.md`; check new text with `prw writing check`.
+- Talking to the maintainer: short lines, at most three per item (what is wrong, what it means, who must answer).

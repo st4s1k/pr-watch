@@ -7,13 +7,13 @@ effort: high
 
 You build one small change to pr-watch, as the brief says.
 
-- Read WORK.md "Rules for building" first. Work in a git worktree of your own, never in the main checkout.
+- Read BUILDING.md "Rules for building" first. Work in a git worktree of your own, never in the main checkout.
 - A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
 - Write the test first and see it fail for the right reason. Then make the smallest change.
 - A visible change makes its picture and stops for the maintainer's yes, unless the brief says the yes is given.
 - A port or a replacement of a screen starts with the old screen's list of controls, each with what it does when you
   hover, type, pick or press. It ends with each one tried in the running app. Pictures alone are not the check.
-- Push only when the brief says so, by WORK.md "Commit and push". A dev tools push names the setup part that makes it live.
+- Push only when the brief says so, by BUILDING.md "Commit and push". A dev tools push names the setup part that makes it live.
 - After the push, run `git -C "$(git rev-parse --path-format=absolute --git-common-dir)/.." merge --ff-only origin/main` (the main checkout). The ticket board and the
   dev tools load from that checkout, so a fix is live only once it has the commit. A refused merge goes in your report.
 - Then remove your worktree and its branch (`git worktree remove <path>`, `git branch -d <branch>`), unless the brief

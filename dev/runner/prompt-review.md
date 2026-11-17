@@ -5,7 +5,7 @@ Review the diff for:
 - Behaviour: does it do what the item says, and nothing else.
 - Edge cases: an empty list, a missing file, a second run, a cut-off session.
 - A missing test: where a break stops a runner or loses work, a test must prove it.
-- The house rules: WORK.md's "Rules for building", and the rules in runner/prompt.md.
+- The house rules: BUILDING.md's "Rules for building", and the rules in runner/prompt.md.
 
 Add no work that was not asked for. Never edit a file and never commit; the commit named in your task is built in the folder it names.
 

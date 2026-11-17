@@ -4,7 +4,7 @@
 //              CHANGELOG.md's release sections have a line that is not a tagged bullet, or the section has a sentence over 25
 //              words (checks.rs). It refuses from the tests runner's or the tools runner's folder too: that work adds no
 //              section and waits for the next app release.
-// It writes nothing to WORK.md: the items live in dev/queue/ (the maintainer, 2026-10-27: "Rules only"). An option it does
+// It writes nothing to BUILDING.md: the items live in dev/queue/ (the maintainer, 2026-10-27: "Rules only"). An option it does
 // not know is ignored. Each run refuses, writing nothing, a build that adds `cursor: pointer` under dashboard/
 // (dashboard/vendor/ aside), and a build whose tests/looks/ picture shows a real word (checks.rs says both). Pure: the build
 // folder comes in as a World, the real one in world.rs. It was runner/ts/shipdocs.ts.

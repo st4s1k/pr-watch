@@ -230,9 +230,9 @@ fn a_pushed_commit_in_a_tag_reads_released_in_it() {
 }
 
 #[test]
-fn a_commit_of_only_work_md_reads_nothing_to_release() {
+fn a_commit_of_only_building_md_reads_nothing_to_release() {
     let t = Tools::new("nothing");
-    let sha = tagged_repo(&t, ("code.txt", "First"), &[("WORK.md", "The notes. This was already shipped in v1.2.0")]).remove(1);
+    let sha = tagged_repo(&t, ("code.txt", "First"), &[("BUILDING.md", "The notes. This was already shipped in v1.2.0")]).remove(1);
     let case = Case::new(BOTH);
     let all = case.read(&t, &[
         &format!("2026-10-30 10:10   {} parses", &sha[..7]),

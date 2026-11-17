@@ -45,7 +45,7 @@ pub trait BuildWorld: PassWorld {
     fn prompt(&mut self) -> String;
     /// runner/prompt-plan.md
     fn plan_prompt(&mut self) -> String;
-    /// WORK.md's Tests section at `base`
+    /// BUILDING.md's Tests section at `base`
     fn test_rules(&mut self, base: &str) -> String;
     /// The ship of a built commit starts, beside the next build. `title`: its item's as the build started ("": by its
     /// subject); `past`: a VIP item, not held for Bugs

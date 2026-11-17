@@ -10,6 +10,7 @@ where the clone is (`work_of` in `board-window/src/reader/sessions.rs`): the too
 `work(<name>)`, together in `../pr-watch-work/` beside the clone (the maintainer: "yes group them"), unless
 `PR_WATCH_WORK` names another place. `prw-dev run setup` keeps them really in `pr-watch-work.noindex` (Spotlight skips that
 name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both paths name the same folders.
+A build in progress lives in the worktree `../pr-watch-work/dev` on a branch named after its item; `../pr-watch-work/test` is only for test runs.
 
 ## Continue on another Mac
 
@@ -107,7 +108,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   keep no real names; a picture that shows a real word is refused. Output goes to `shots/` and `mockups/` (not in git).
   The parts catalogue is `/gallery` on the Mac. It shows every part of `dashboard/ui/` and every template part under its kind. A control has normal, hover, disabled, busy and error. `?only=<part>` draws one row and `?theme=<id>` one theme. A render test and a box test for it (page tests, queued for the tests lane; their code waits in `specs/gallery-page-tests.md`) open it in the headless shell `~/.cache/chrome-headless-shell/current`.
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`prw-dev run setup memory`).
-- `specs/`: the written-up specs of queued items, deleted when the item ships (`queuedir done` drops the ones no other item and no file names); `specs/design-system.md` is the app's look rules, read before any mockup or build of the page; audits and plans go in `dev/topics/`; `DECISIONS.md` and `WORK.md` are at the repo's top.
+- `specs/`: the written-up specs of queued items, deleted when the item ships (`queuedir done` drops the ones no other item and no file names); `specs/design-system.md` is the app's look rules, read before any mockup or build of the page; audits and plans go in `dev/topics/`; `DECISIONS.md` and `BUILDING.md` are at the repo's top.
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
   answer and logs).
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
@@ -480,7 +481,7 @@ pass, any process with no parent under the work folders (never tmux or `prw-dev`
   I healthy?" itself, six rules (the sixth: log cleanup ran today or yesterday), each a method of `Facts` and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
 - `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board`) ends "by you, on the board" or "by
   Claude, from the command line".
-- `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps
+- `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, BUILDING.md keeps
   no items). It refuses release notes with an untagged line or a sentence over 25 words, a build that adds
   `cursor: pointer`, and a picture that shows a real word. It is Rust's now (`prw-dev run ship-docs`, `board-window/src/cmds/shipdocs/`; its tests are `board-window/tests/shipdocs.rs`).
 - `prw-dev run side-by-side` (Rust, `board-window/src/cmds/sidebyside.rs`; the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the

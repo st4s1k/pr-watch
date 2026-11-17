@@ -372,7 +372,7 @@ fn an_item_is_built_on_main_and_shipped_beside_the_next_pass() {
     assert_eq!(w.steps, ["dev tree", "groom", "base main0", "keep", "sweep stamp", "session build", "sweep used", "ship sha1", "groom", "base sha1", "groom", "base main0", "unstop"]);
     assert_eq!(w.said, ["start: First.", "no features queued: waiting for one", "STOP file: the wait ends", "stopped (STOP file)"]);
     assert!(w.tasks[0].starts_with("PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit main0, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> main0`."), "{}", w.tasks[0]);
-    assert!(w.tasks[0].ends_with("\n\nTESTS, WORK.md's Rules for building, word for word:\nRULES@main0\n\nYour item: First.\n\n**First.** *(S · bug)* x"), "{}", w.tasks[0]);
+    assert!(w.tasks[0].ends_with("\n\nTESTS, BUILDING.md's Rules for building, word for word:\nRULES@main0\n\nYour item: First.\n\n**First.** *(S · bug)* x"), "{}", w.tasks[0]);
 }
 
 // :155

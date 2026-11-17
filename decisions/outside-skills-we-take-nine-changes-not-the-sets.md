@@ -23,7 +23,7 @@ question round, 7 Lessons become checks, 8 Clean-up"; the Accept button for reco
 Then (2026-11-03): two more from the page's tables, which the quiz never showed. (8) pr-implement's plan opens with
 the goal in one line. And ticket-workflow changes what another service reads in three steps, which are add the new,
 move the users, remove the old (item skills-goal-line-three-steps). (9) Four rules for building PR Watch. They are
-remove before you add, every step safe to run twice and split shared state before locking it (WORK.md "How to build").
+remove before you add, every step safe to run twice and split shared state before locking it (BUILDING.md "How to build").
 The fourth is the bar for a new entry here (top of this file). Was: seven changes.
 Why: the maintainer, 2026-11-03: "yes, and keep 3", to queuing 8 into the shipped skills and keeping 9 for PR
 Watch's own building.

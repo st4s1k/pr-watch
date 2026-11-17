@@ -53,7 +53,7 @@ Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/
    line: `Sonar: clean`, `Sonar: N fixed` or `Sonar: skipped, <why>`.
 6. Commit everything as ONE commit on your branch, the worktree left clean: its subject your item's title; after a
    blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
-   runners' restart"; the board reloads by itself). That paragraph stays the commit's own: write no line in WORK.md for
+   runners' restart"; the board reloads by itself). That paragraph stays the commit's own: write no line in BUILDING.md for
    your item (the runner moves its file after the merge). Add no CHANGELOG.md line and no `## Unreleased` section: tools work never cuts a release.
    An item built in parts, or whose title changes: its file stays in the queue with new words, so
    write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;

@@ -183,7 +183,8 @@ impl BuildWorld for Real {
     }
 
     fn test_rules(&mut self, base: &str) -> String {
-        On::tests_section(&self.git(&self.ship.q.branch.repo, &["show", &format!("{base}:WORK.md")]).stdout)
+        let repo = self.ship.q.branch.repo.clone();
+        On::tests_rules(&mut |file| Some(self.git(&repo, &["show", &format!("{base}:{file}")])).filter(Ran::ok).map(|shown| shown.stdout))
     }
 
     fn ship(&mut self, sha: &str, title: &str, past: bool) {

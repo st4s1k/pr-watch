@@ -114,7 +114,7 @@ fn words(t: &str) -> String {
     t.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Whether a commit's title head `said` is the item's `head`, or the start of it: a commit may shorten a long title (WORK.md)
+/// Whether a commit's title head `said` is the item's `head`, or the start of it: a commit may shorten a long title (BUILDING.md)
 fn is_head(said: &str, head: &str) -> bool {
     let (said, head) = (words(said), words(head));
     head.strip_prefix(&said).is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))

@@ -1,52 +1,23 @@
-// ---------- CI on My PRs: a card's failing checks (bin/cards/minechecks.py; others' cards: the page's check pills) ----------
+// ---------- CI on My PRs: a card's failing checks (others' cards: the page's check pills) ----------
 // The card says how the checks stand in the Not ready fold (ui/readyfold/) and, while GitHub blocks the merge, what
-// never ran in Merge's line (ui/mergeline/); a required one that runs: ui/cirunning/. Each
-// failing check is a row of the Not ready fold (ui/readyfold/, ui/mineopen/), opened to one(): "test failed · required · 19:42", the
-// name opening the check's Details on GitHub; a GitHub Actions one ends with Re-run (dashboard/checkrerun.py: its run's
-// failed jobs again, on the PR's head), then "re-running · started 01:20" until the check reports.
-// The card's colour follows: red while a required one fails (the review's word stays); only others failing change nothing on top; a required one nobody has is your move, its row amber "Your move · 1 failing check"
-// (ui/minemove/'s row()). The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
-// pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
-// yours is yours to fix, whoever broke it: no "the choice is yours"), and Copy as prompt; nothing of it goes to
-// GitHub. Under its line its owner (ui/owner/): PR Watch's re-run of a red required check,
-// then its check session; then your session's word on it (`reply … check:<name>`), as a finding's thread
-// (ui/thread/). The page's esc, state and copyText; when and the prompt's icon are props.
+// never ran in Merge's line; a required one that runs: ui/cirunning/. Each failing check is a row of that fold, and prw
+// draws what it opens to (crates/features/cards/src/minecheck.rs, templates/mine_body.html): "test failed · required ·
+// 19:42", the name opening the check's Details on GitHub, Re-run (a GitHub Actions one: its run's failed jobs again,
+// on the PR's head), then "re-running · started 01:20" until the check reports; under it its owner (PR Watch's re-run,
+// its check session), your session's word on it and the failing-check pass's reading with Copy as prompt. The page
+// only reads the failing checks (failing(), first()), makes the prompt text (prompt()) and acts on the two buttons
+// (buttons). The card's colour follows: red while a required one fails; only others failing change nothing on top; a
+// required one nobody has is your move, its row amber "Your move · 1 failing check" (ui/minemove/'s row()). The
+// panel's row says "test failed" when nothing more urgent shows there. The page's act and copyText.
 const ciUi = (() => {
   const failing = pr => (pr.ci || {}).failing || [];
   const first = pr => failing(pr).find(c => c.required) || failing(pr)[0];   // the one to name: a required one first
   const keyOf = pr => `${pr.repo}#${pr.number}`;
-  const opened = new Set();                             // the folds you opened: a redraw keeps them open
 
-  const name = c => c.url                               // the check's name, its Details on GitHub when it has some
-    ? `<a class="nm" href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">${esc(c.name)}</a>`
-    : `<span class="nm">${esc(c.name)}</span>`;
   const rerunning = c => !!c.rerun && c.rerun.ok && !(c.at && c.at > c.rerun.at);   // a re-run that has not reported
-  function rerun(pr, c, when) {                         // the line's end: Re-run, or your re-run running
-    if (rerunning(c) && c.rerun.by === "you") return ` · <span class="cirerun">re-running · started ${esc(when(c.rerun.at))}</span>`;
-    return c.run && !rerunning(c) ? ` <button class="linkbtn" data-cirerun="${esc(keyOf(pr))}" data-check="${esc(c.name)}"
-      title="Run this check's failed jobs again on GitHub">Re-run</button>` : "";
-  }
-  function one(pr, c, when, icon = "", view) {          // a failing check: its line, its owner, your session's word, the pass's reading
-    return `<div class="cifail ${c.required ? "red" : "amber"}">${name(c)} failed${c.required ? " · required" : ""}${
-      c.at ? ` · ${esc(when(c.at))}` : ""}${rerun(pr, c, when)}</div>${ownerUi.check(pr, c, view)}${word(pr, c, when)}${found(pr, c, when, icon)}`;
-  }
-  const lines = (pr, when, icon = "", view) => failing(pr).map(c => one(pr, c, when, icon, view)).join("");   // required first (bin/cardread.py's order)
-  function word(pr, c, when) {                          // your session's word on it, as a finding's thread
-    return threadUi.thread(pr.thread, ownerUi.checkId(c), when, keyOf(pr));
-  }
-  function found(pr, c, when, icon) {                   // the pass's reading of this check, under its line
-    const f = c.found;
-    if (!f) return "";
-    const fold = `${keyOf(pr)} ${c.name}`;
-    return `<div class="cifound ${c.required ? "red" : "amber"}"><details data-cifold="${esc(fold)}"${opened.has(fold) ? " open" : ""}><summary>${esc(f.verdict)}</summary><pre>${esc(f.details)}</pre></details>`
-      + `<div class="fhead">Investigated${f.at ? ` · ${esc(when(f.at))}` : ""} <button class="linkbtn" data-cicopy="${esc(keyOf(pr))}" data-check="${esc(c.name)}" title="The check's investigation as text, to paste into a session open in this repo">Copy as prompt${icon}</button></div></div>`;
-  }
   function prompt(pr, c) {                              // what was found, as text: a required one is the session's to fix
     return `Check ${c.name} of PR #${pr.number} failed${c.required ? " (required: yours to fix, whoever broke it; never only re-run)" : " (not required: does not block the merge)"}.`
       + `\nPR Watch's investigation:\nVerdict: ${c.found.verdict}\n${c.found.details}`;
-  }
-  function bind(root) {                                // each fold remembers that you opened it
-    root.querySelectorAll("details[data-cifold]").forEach(d => d.ontoggle = () => d.open ? opened.add(d.dataset.cifold) : opened.delete(d.dataset.cifold));
   }
   const pressed = (key, check) => {                    // the PR and its failing check a button names
     const pr = (state.myPrs || []).find(p => keyOf(p) === key);
@@ -62,32 +33,5 @@ const ciUi = (() => {
       if (c && !rerunning(c)) act("check-rerun", b, {repo: pr.repo, pr: pr.number, check: c.name});
     },
   };
-
-  function draw(el, {pr, when, view}) {                 // a word's folds measured once the UI kit shows it
-    el.innerHTML = `<div class="card">${lines(pr, when, "", view)}</div>`; queueMicrotask(() => foldUi.bind(el));
-  }
-  const check = (name, required, more = {}) => Object.assign({name, required, url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`,
-    run: "1", at: "2026-10-06T19:42:00Z"}, more);
-  const view = {when: () => "19:42", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};   // the UI kit has no page clock
-  const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: view.when, view});
-  const reading = {verdict: "infra, not this PR: the test database container crashed as it launched; a re-run should clear it.",
-    details: "- What failed: the brand tests never ran: their test database's container did not start.\n"
-      + "- Why it is not the PR: the PR changes only the chart; main hit the same crash in run 370194.\n"
-      + "- Suggestion: nothing to change here. Re-run the failed job.", at: "2026-10-06T19:50:00Z"};
-  const said = (shown, name, text) => {                 // your session's word on the check
-    const one = {who: "API-12", at: "2026-10-06T19:48:00Z", parts: [{kind: "text", text}]};
-    shown.pr.thread = {threads: {[ownerUi.checkId({name})]: [one]}};
-    return shown;
-  };
-  return Object.assign(part("ci", {kind: "card", note: "A card's failing checks.", draw, frame: "panel ci-frame", states: {
-    "a required check": of(check("test", true)),
-    "only one not required": of(check("PR Size Labeler", false)),
-    "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null, run: null}),
-      check("labeler", false, {at: null})),
-    "a required check a pass read": of(check("test", true, {found: reading})),
-    "PR Watch's re-run, and its check session told you": of(check("test", true, {rerun: {at: "2026-10-06T19:50:00Z", ok: true, why: "", by: "app"}, session: {name: "ORD-5-orders-167-check", at: "2026-10-06T20:10:00Z"}})),
-    "your re-run of it, running": of(check("test", true, {rerun: {at: "2026-10-06T19:50:00Z", ok: true, why: "", by: "you"}})),
-    "your session's word on one": said(of(check("labeler", false)), "labeler",
-      "noted, no change: not required, it only labels the size"),
-  }}), {failing, one, name, first, prompt, bind, buttons});
+  return {failing, first, prompt, buttons};
 })();

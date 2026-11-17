@@ -79,7 +79,7 @@ const TOUR = (() => {
       plainRow("running-test running", "running", "run", "test running", "checks", {kind: "plain", name: "GitHub", said: "GitHub"}, {point: 6, glyph: "spin"}),
       plainRow("approval-a teammate's approval", "approval", "wait", "an approval", "approval", {kind: "plain", name: "a teammate", said: "a teammate"}, {point: 10})],
     soft: {summary: "1 optional check failed \u00b7 8 passed", open: false,
-      rows: [plainRow("check:lint", "check", "check-soft", "lint failed", "check", {kind: "soft"}, {body: true})]},
+      rows: [plainRow("check:lint", "check", "check-soft", "lint failed", "check", {kind: "soft"})]},
     green: "Comments, criteria, waits, questions, your call: clear"});
   const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false}, mineSteps: mineSteps(), mineFold: mineFold(),
     mineState: {kind: "findings", word: "2 findings \u00b7 1 critical", colour: "amber", rank: 0, needs: true, when: `#123 \u00b7 ${when(ago(3600))}`},   // as prw says it (pr.mineState)
@@ -106,7 +106,7 @@ const TOUR = (() => {
   function mineSample(story) {                          // its Auto-fix and its sentence drawn here: the page draws only a PR of the status; story: its ticket's chat
     const pr = minePr(), card = fromHtml(mineCard.html(pr, undefined, undefined, story)), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
-    mineMove.mount(card, [pr]); readyFold.fill(card, pr); readyFold.you(card, pr); readyFold.mount(card, [pr]); mineGroups.bind(card); readyFold.bind(card);
+    mineMove.mount(card, [pr]); readyFold.you(card, pr); readyFold.mount(card, [pr]); mineGroups.bind(card); readyFold.bind(card);
     return card;
   }
   const mineBand = "#prs .band.mine", cards = `:is(${mineBand}, ${mineBand} > .tgroup, ${mineBand} .tgprs-in)`;   // a card sits in the band, in its ticket's group (ui/ticketgroups/) or in a ticket card's PRs (ui/groupcard/)

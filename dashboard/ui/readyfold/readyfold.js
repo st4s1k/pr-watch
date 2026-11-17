@@ -4,19 +4,12 @@
 // (closed()); opened, that line is a fold under the step bar: one row per thing that is not green, who acts at the right
 // (a session's name is its menu), one muted line naming the green points, then a fold of the optional checks that
 // failed. prw works the fold out (pr.mineFold: crates/features/cards/src/minefold.rs, the ready check's points and the
-// card's own items grouped by their owner) and draws it (crates/features/pages/templates/mine_fold.html, in the card of
-// GET /my-prs); the page only fills what a row opens to (fill(): BODIES, each the item in full: ui/mineopen/'s rows,
-// the page's parts) and a "You" cell's tooltip (you()), and draws a session's name as its menu (mount()). Whether the
+// card's own items grouped by their owner) and draws it, each row's body too (crates/features/pages/templates/mine_fold.html
+// and mine_body.html, in the card of GET /my-prs; crates/features/cards/src/mineopens.rs works the bodies out); the page
+// only writes a "You" cell's tooltip (you()) and draws a session's name as its menu (mount()). Whether the
 // fold, its optional checks and a row are open is prw's too (bind(): a press is sent, prw keeps it). html() draws
 // pr.mineFold as the template does, for the tour's sample only: keep both alike. The page's esc and mineState.
 const readyFold = (() => {
-  const SPINNER = '<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>';   // the page's ICON.spinner; the UI kit has none
-  const ITEMS = (({change, check, conflict}) => ({change, check, conflict}))(mineGroups.BODIES);   // a body that reads the item itself
-  const BODIES = Object.assign({}, ITEMS, {
-    wait: pr => waitMark.part(pr), go: pr => waitMark.part(pr), afterClosed: pr => waitMark.part(pr),
-    behind: pr => rebaseUi.line(pr) + oneCommit.line(pr), merge: pr => mergeLine.html(pr.merge),
-  });
-
   // Only a teammate's approval left, with or without checks still running: "Ready for review" (the maintainer, 2026-10-23)
   const words = line => line.state === "review" ? `<b class="rfreview">Ready for review</b><span class="rfrest"> · waits for ${line.checks ? "checks and " : ""}a teammate's approval</span>`
     : line.state === "not" ? `<b class="rfno">Not ready</b><span class="rfrest"> · ${line.left} left before merge</span>`
@@ -25,17 +18,6 @@ const readyFold = (() => {
     return pr.ready && !mineReady.ownLine(pr) ? words(pr.ready.line) : "";
   }
 
-  // what a row opens to: the item in full, written where prw left its body empty. A row prw drew that this older status
-  // does not hold yet stays empty until the next status (its body would throw).
-  function fill(card, pr, view = ownerUi.view()) {
-    const named = mineItems.named(pr);
-    card.querySelectorAll("[data-mobody-kind]").forEach(el => {
-      const {mobodyKind: kind, mobodyId: id} = el.dataset, body = BODIES[kind];
-      if (!body) return;
-      const item = named.find(i => i.kind === kind && i.id === id) || (kind in ITEMS ? null : {kind, id});
-      if (item) el.innerHTML = body(pr, item, view);   // the points' rows (wait, merge, ...) read no item
-    });
-  }
   function you(card, pr) {                              // the tooltip of "You": its move in words ("you stopped telling API-12.")
     const why = card.querySelector("[data-fold-you]") ? mineMove.why(pr, mineState(pr)) : "";
     if (why) card.querySelectorAll("[data-fold-you]").forEach(el => { el.title = why; });
@@ -89,5 +71,5 @@ const readyFold = (() => {
     d.querySelector(":scope > summary").onclick = () => mineBand.fold(d.closest(".minecard").dataset.key, !d.open, d.dataset.minePart);
   });
 
-  return {closed, html, fill, you, mount, bind};
+  return {closed, html, you, mount, bind};
 })();

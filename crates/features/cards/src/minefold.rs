@@ -37,7 +37,7 @@ const WAITING: [&str; 7] = [
 ];
 /// Their act is in their body.
 const SAID: [&str; 2] = ["go", "afterClosed"];
-/// The kinds that open to something: the page fills them (`readyfold.fill`).
+/// The kinds that open to something: `mineopens` works out each one.
 const BODIES: [&str; 12] = [
     "finding",
     "comment",

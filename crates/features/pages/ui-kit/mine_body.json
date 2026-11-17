@@ -1,6 +1,6 @@
 {
  "kind": "card",
- "note": "What a finding row and a comment row of an opened My PRs card open to.",
+ "note": "What each row of an opened My PRs card opens to: a finding, a comment, a failing check, a handed change, the conflict and behind lines, a wait and Merge's line.",
  "states": {
   "a comment staged, its reply waits for the push": {
    "opened": {
@@ -290,6 +290,329 @@
     "side": "fside-orders-12-f2",
     "thread": null,
     "why": ""
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a required check the pass read": {
+   "opened": {
+    "kind": "check",
+    "name": "test",
+    "url": "https://github.example/job/1",
+    "required": true,
+    "at": "09:42",
+    "key": "orders#12",
+    "rerun": {
+     "state": "button",
+     "started": ""
+    },
+    "ran": null,
+    "told": null,
+    "owner": null,
+    "thread": null,
+    "found": {
+     "verdict": "infra, not this PR: the test database container crashed as it launched; a re-run should clear it.",
+     "details": "- What failed: the brand tests never ran.\n- Why it is not the PR: main hit the same crash.\n- Suggestion: re-run the failed job.",
+     "at": "09:50",
+     "part": "found abc1234 test",
+     "open": false
+    }
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "PR Watch's re-run, and its check session told you": {
+   "opened": {
+    "kind": "check",
+    "name": "test",
+    "url": "https://github.example/job/1",
+    "required": true,
+    "at": "09:42",
+    "key": "orders#12",
+    "rerun": {
+     "state": "button",
+     "started": ""
+    },
+    "ran": {
+     "tone": "red",
+     "text": "PR Watch ran it again at 09:30 · failed again"
+    },
+    "told": {
+     "name": "ORD-5-orders-167-check",
+     "at": "10:10"
+    },
+    "owner": null,
+    "thread": {
+     "older": [],
+     "earlier": "",
+     "newest": [
+      {
+       "who": "API-12",
+       "at": "09:55",
+       "key": "orders#12 check:test 0",
+       "parts": [
+        {
+         "kind": "text",
+         "pieces": [
+          {
+           "kind": "text",
+           "text": "noted, no change: it only labels the size"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "wait": null
+    },
+    "found": {
+     "verdict": "infra, not this PR: the test database container crashed as it launched; a re-run should clear it.",
+     "details": "- What failed: the brand tests never ran.\n- Why it is not the PR: main hit the same crash.\n- Suggestion: re-run the failed job.",
+     "at": "09:50",
+     "part": "found abc1234 test",
+     "open": false
+    }
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "your re-run of a check, running": {
+   "opened": {
+    "kind": "check",
+    "name": "test",
+    "url": "https://github.example/job/1",
+    "required": true,
+    "at": "09:42",
+    "key": "orders#12",
+    "rerun": {
+     "state": "running",
+     "started": "09:50"
+    },
+    "ran": null,
+    "told": null,
+    "owner": null,
+    "thread": null,
+    "found": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a check not required, no link, no run": {
+   "opened": {
+    "kind": "check",
+    "name": "labeler",
+    "url": "",
+    "required": false,
+    "at": "09:42",
+    "key": "orders#12",
+    "rerun": {
+     "state": "",
+     "started": ""
+    },
+    "ran": null,
+    "told": null,
+    "owner": null,
+    "thread": null,
+    "found": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a handed Solve change": {
+   "opened": {
+    "kind": "change",
+    "said": "Rebase on main and solve the conflicts. Keep both tests.",
+    "files": [
+     {
+      "name": "one.rs",
+      "path": "src/a/one.rs"
+     },
+     {
+      "name": "two.rs",
+      "path": "src/b/two.rs"
+     }
+    ],
+    "command": {
+     "text": "git rebase 0123456",
+     "title": "git rebase 0123456789abcdef0123456789abcdef01234567"
+    },
+    "part": "hand h1",
+    "open": true,
+    "by": "API-10-orders",
+    "at": "09:20",
+    "why": {
+     "text": "https://chat.example/p1",
+     "link": true
+    }
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a conflict with Solve and a suggested resolution": {
+   "opened": {
+    "kind": "conflict",
+    "key": "orders#12",
+    "quiet": false,
+    "what": "Conflicts with main",
+    "stale": {
+     "url": "https://github.example/12",
+     "title": "Stale main"
+    },
+    "tail": " in src/a.rs, src/b.rs.",
+    "solve": {
+     "state": "button",
+     "who": "",
+     "at": ""
+    },
+    "now": null,
+    "note": null,
+    "suggested": {
+     "at": "09:40",
+     "text": "Take main's version of src/a.rs and keep your test."
+    },
+    "commits": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a conflict someone is on": {
+   "opened": {
+    "kind": "conflict",
+    "key": "orders#12",
+    "quiet": false,
+    "what": "Conflicts with main",
+    "stale": null,
+    "tail": " in src/a.rs, src/b.rs.",
+    "solve": {
+     "state": "on",
+     "who": "API-3-orders",
+     "at": "09:00"
+    },
+    "now": null,
+    "note": null,
+    "suggested": null,
+    "commits": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "behind, Rebase now, Auto-rebase on, two commits": {
+   "opened": {
+    "kind": "behind",
+    "key": "orders#12",
+    "quiet": false,
+    "what": "Behind main",
+    "stale": null,
+    "tail": " (302518f): 3 commits of main are not in this branch.",
+    "solve": null,
+    "now": {
+     "state": "button",
+     "disabled": false,
+     "title": "Rebase the branch on main and push it, now (asks first): CI reruns, approvals may drop"
+    },
+    "note": {
+     "kind": "auto",
+     "text": "Auto-rebase is on: rebased at the next check."
+    },
+    "suggested": null,
+    "commits": "2 commits: fold them into one"
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "behind, Rebasing…": {
+   "opened": {
+    "kind": "behind",
+    "key": "orders#12",
+    "quiet": false,
+    "what": "Behind main",
+    "stale": null,
+    "tail": " (302518f): 3 commits of main are not in this branch.",
+    "solve": null,
+    "now": {
+     "state": "running",
+     "disabled": false,
+     "title": ""
+    },
+    "note": null,
+    "suggested": null,
+    "commits": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "Base moved, not rebased": {
+   "opened": {
+    "kind": "behind",
+    "key": "orders#12",
+    "quiet": true,
+    "what": "Base moved",
+    "stale": null,
+    "tail": " (302518f): 3 commits of main are not in this branch.",
+    "solve": null,
+    "now": {
+     "state": "button",
+     "disabled": true,
+     "title": "Its private review runs now: rebase it once that is done"
+    },
+    "note": {
+     "kind": "skipped",
+     "text": "the check failed",
+     "at": "09:30",
+     "detail": "- tests/run.sh: 2 failed",
+     "part": "rebase abcdef0123",
+     "open": false
+    },
+    "suggested": null,
+    "commits": null
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a wait for someone, with a link": {
+   "opened": {
+    "kind": "wait",
+    "key": "orders#12",
+    "after": {
+     "pr": "orders#11"
+    },
+    "mark": {
+     "yours": false,
+     "who": "Lena",
+     "what": "which markets count as void?",
+     "link": {
+      "url": "https://chat.example/p1",
+      "name": "Slack"
+     },
+     "by": "orders #12 and the PRs on it · set by Stan, 09:00"
+    }
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "a wait of your own, no link": {
+   "opened": {
+    "kind": "wait",
+    "key": "orders#12",
+    "after": null,
+    "mark": {
+     "yours": true,
+     "who": "",
+     "what": "",
+     "link": null,
+     "by": "ORD-5"
+    }
+   },
+   "key": "orders#12",
+   "local": true
+  },
+  "Merge held": {
+   "opened": {
+    "kind": "merge",
+    "line": {
+     "kind": "held",
+     "text": "held: waits for Lena"
+    }
    },
    "key": "orders#12",
    "local": true

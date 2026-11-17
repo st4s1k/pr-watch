@@ -4,29 +4,20 @@
 // (2026-10-16) "yes on the narrower wait": a mark holds the PR it was set on and the PRs stacked on it (m.pr), or
 // the whole story (no m.pr); the card has a mark only when it holds that PR.
 // On each held PR prw makes the row's state amber "Waits for Lena" (pr.mineState; link() is its line's link), its
-// line what for (its first line, cut at 60 characters; the whole text is in the row's hover and in part()) and the link's name ("which markets count as void? · Slack"), the opened card's first sentence
-// "Waits for Lena: …" and the panel's word "waits for Lena"; what needs you still opens the card. part() is the
-// card's Waits part, the mark's line with Clear (the phone too); item() the ⋯ menu's "Waits for someone…", whose
+// line what for (its first line, cut at 60 characters; the whole text is in the row's hover and in the row's body) and the link's name ("which markets count as void? · Slack"), the opened card's first sentence
+// "Waits for Lena: …" and the panel's word "waits for Lena"; what needs you still opens the card. A wait row opens to
+// the mark's line with Clear (the phone too), drawn by prw (crates/features/cards/src/minewait.rs, templates/mine_body.html);
+// bind() presses its Clear; item() the ⋯ menu's "Waits for someone…", whose
 // small form (who, what, link, and what it holds: this PR and the ones on it, the default, or the whole story) opens in the page's dialog, on the Mac only, once the story is known (pr.wait.ticket:
-// none while Jira is asked). Merge's hold is its own line (ui/mergeline/). A PR kept after another of its ticket
+// none while Jira is asked). Merge's hold is its own line (templates/mine_body.html). A PR kept after another of its ticket
 // (pr.wait.after, bin/waits/after.py) clears itself once that one merges; one closed unmerged gets its line with
-// Clear here. The page's esc, when, ask and toast.
+// Clear in the same row. The page's esc, when, ask and toast.
 const waitMark = (() => {
   const markOf = pr => (pr.wait || {}).mark;
   const keyOf = pr => `${pr.repo}#${pr.number}`;
-  const holds = m => m.pr ? `${m.pr.replace("#", " #")} and the PRs on it` : m.ticket;   // what the mark holds
   const anchor = m => `<a href="${esc(m.link)}" target="_blank" rel="noopener" title="${esc(m.link)}">${esc(m.linkName || "link")} ↗</a>`;
   const link = m => m.link ? ` · ${anchor(m)}` : "";
-  // who set it and when; nothing for a mark kept without them: an older one says less, never an empty gap
-  const setBy = (m, lead, at) => m.by ? `${lead}set by ${m.by}${m.at ? at + when(m.at) : ""}` : "";
-
   const afterOf = pr => ((pr.wait || {}).after || null);
-  const afterLine = pr => (a => a && a.closed ? `<div class="wmline">${esc(a.pr)} closed unmerged`
-    + ` · <button class="linkbtn" data-afterclear="${esc(keyOf(pr))}" title="It waits for no other PR: Merge may merge it">Clear</button></div>` : "")(afterOf(pr));
-  const said = m => m.yours ? (m.link ? `${anchor(m)} · ` : "") : `<b>${esc(m.who)}</b>: ${esc(m.what)}${link(m)} · `;
-  const part = pr => afterLine(pr) + (m => m ? `<div class="wmline">${said(m)}`
-    + `<span class="wmby">${esc(holds(m) + setBy(m, " · ", ", "))}</span>`
-    + ` · <button class="linkbtn" data-waitclear="${esc(keyOf(pr))}" title="Its PRs wait for nobody: Merge may merge them again">Clear</button></div>` : "")(markOf(pr));
 
   const item = (pr, local) => local && pr.wait && pr.wait.ticket ? `<button class="linkbtn" data-waitset="${esc(keyOf(pr))}"`
     + ` title="This PR and the ones on it, or every PR of ${esc(pr.wait.ticket)}, turn amber; Merge holds them until you clear it">Waits for someone…</button>` : "";
@@ -68,5 +59,5 @@ const waitMark = (() => {
     root.querySelectorAll("[data-waitset]").forEach(button => button.onclick = () => (pr => pr && item(pr, true) && form(pr))(find(button.dataset.waitset)));
   }
 
-  return {link, part, item, bind};
+  return {link, item, bind};
 })();

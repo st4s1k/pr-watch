@@ -1,7 +1,8 @@
 // ---------- Rebase: Auto-rebase and Rebase now on My PRs (bin/rebase/) ----------
-// A card behind its base: its red line (its word is prw's: pr.mineState), Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now
-// skipped it, when Auto-rebase comes, what a rebase did, the branch's state as a prompt, Solve on a conflict (who is on it since). The heading's and the panel
-// caption's Rebase all behind, the last run's summary (its switch: ui/mineswitches/). RebaseAsk: the question before a
+// A card behind its base: prw draws its red line, Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now
+// skipped it, when Auto-rebase comes and Solve on a conflict (who is on it since) (crates/features/cards/src/minebehind.rs,
+// templates/mine_body.html); the page presses them (press, buttons), reads the branch's state as a prompt (prompt) and draws the
+// panel row's Rebase now (nowButton). The heading's and the panel caption's Rebase all behind, the last run's summary (its switch: ui/mineswitches/). RebaseAsk: the question before a
 // push, in the Shut down dialog's technical layout. The page's esc, when, ICON, state, ask, act, toast; staleMain.
 const rebaseUi = (() => {
   const {html, render} = htmPreact;
@@ -67,17 +68,6 @@ const rebaseUi = (() => {
     return s && Date.now() - Date.parse(s.at) < 3600e3 ? `<p class="rbsum">Rebase now · ${esc(when(s.at))}: ${esc(s.text)}</p>` : "";
   }
 
-  const autoLifts = pr => pr.state === "behind_main" || (pr.state === "fixing" && !(pr.live || []).some(l => l.fix));   // Auto-rebase works in Behind main and frees a Fixing PR whose session ended; never Your call
-  function note(pr) {                                   // on this head: why it was not rebased (red), or that Auto-rebase comes
-    const x = pr.rebase, ar = state.autoRebase || {};
-    if (x && x.state === "skipped") return `<span class="rbskip">Not rebased: ${esc(x.text.replace(/^not rebased: /, ""))} (${esc(when(x.at))})</span>${x.detail
-      ? `<details><summary>details</summary><pre>${esc(x.detail)}</pre></details>` : ""}`;
-    if (!ar.on || !able(pr) || run().includes(keyOf(pr)) || !autoLifts(pr)) return "";   // never by itself
-    const w = state.watcher || {}, hours = (state.autoReview || {}).hours || {};
-    const comes = w.off ? "once you power on" : hours.active === false ? `when the working hours start${hours.from ? ` (${hours.from})` : ""}`
-      : Number(w.interval) === 0 ? "at the next Check now" : "at the next check";
-    return `<span class="rbnote">Auto-rebase is on: rebased ${esc(comes)}.</span>`;
-  }
   function done(pr) {                                   // a rebase made this head: what it did
     const x = pr.rebase;
     return x && x.state === "rebased" ? `<div class="rebased">${esc(x.text.replace(/^rebased/, "Rebased"))} · ${esc(when(x.at))}${x.detail ? ` · ${esc(x.detail)}` : ""}</div>` : "";
@@ -86,31 +76,6 @@ const rebaseUi = (() => {
     const m = pr.behindMain, x = pr.rebase;
     if (m && m.conflicts && m.main && x && x.why === "conflicts" && String(x.main || "").startsWith(m.main)) return x.files || [];
     return m && m.conflicts && pr.conflict ? pr.conflict.files || [] : [];   // the conflict check's trial merge
-  }
-  const moved = ({behindMain: m, rebase: x}) =>          // the open PR it builds on moved, no conflict, no skip: grey
-    !!(m && m.pr && !m.conflicts) && !(x && x.state === "skipped");
-  function lacking(m) {                                 // what behind means: "1 commit of feature/x (#72) is not in this branch"
-    const of = `${m.branch || "main"}${m.pr ? ` (#${m.pr})` : ""}`;
-    return m.behind > 0 ? `${m.behind} commit${m.behind === 1 ? ` of ${of} is` : `s of ${of} are`} not in this branch`
-      : `${of} has commits that are not in this branch`;
-  }
-  function line(pr) {                                   // the red line (grey: Base moved), Copy as prompt; nothing to GitHub
-    const m = pr.behindMain, quiet = moved(pr);
-    if (!m) return "";
-    const b = esc(m.branch || "main"), what = m.conflicts ? `Conflicts with ${b}` : quiet ? "Base moved" : `Behind ${b}`, files = conflictFiles(pr);
-    const staleLink = staleMain.link(pr);
-    return `<div class="behind${quiet ? " moved" : ""}"><span>${staleLink ? `<a href="${esc(staleLink.url)}" target="_blank" rel="noopener" title="${esc(staleLink.title)}">${what}</a>` : what}${m.conflicts
-      ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: ${esc(lacking(m))}.`}</span>`
-      + `<button class="linkbtn" data-rebase="${esc(keyOf(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${m.conflicts ? solve(pr) : ""}${nowButton(pr)}${note(pr)}</div>${suggested(pr)}`;
-  }
-  function solve(pr) {                                  // Solve (bin/solveconflict.py), or who has it since
-    if (pr.solve) return `<span class="rbsolve">${esc(pr.solve.who)} is on it · ${esc(when(pr.solve.at))}</span>`;
-    return `<button class="linkbtn" data-rebasesolve="${esc(keyOf(pr))}" title="A conflict session rebases on main, solves the conflicts and runs the tests; PR Watch pushes with a lease">Solve</button>`;
-  }
-  function suggested(pr) {                              // the conflict pass's (bin/rebase/), never on GitHub
-    const c = pr.conflict;
-    if (!c || !c.suggestions) return "";
-    return `<div class="csug"><div class="fhead">Suggested resolution · ${esc(when(c.suggestedAt))} · the choice is yours</div><pre>${esc(c.suggestions)}</pre></div>`;
   }
   function prompt(pr) {                                 // the branch's state only: what to do is the session's (and its person's) call
     const m = pr.behindMain, b = m.branch || "main", files = conflictFiles(pr);
@@ -131,5 +96,5 @@ const rebaseUi = (() => {
     "one, nothing else": {prs: [fact("api#199", {behind: 1})]},
     "built on a rebased PR": {prs: [fact("api#200", {branch: "feature/x-part-2", base: "feature/x", main: "472b1ff", behind: 1, builtOn: 199})]},
     "all behind": {prs: [fact("api#199", {approvals: ["lena"]}), fact("orders#147", {branch: "a-very-long-branch-name-for-the-fix-of-the-week", behind: 12, check: "make test"})]},
-  }}), {press, line, solve, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons});
+  }}), {press, nowButton, allButton, summary, done, conflictFiles, prompt, buttons});
 })();

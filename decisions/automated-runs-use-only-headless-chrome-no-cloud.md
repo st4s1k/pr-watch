@@ -37,3 +37,6 @@ cloud credit was all used on 2026-10-17. The maintainer is not paying for extra 
 ("maybe someone will be willing to spend cloud credits, we would have controls for that in devboard"). Do not
 propose cloud
 builds again unless the plan or the git host changes.
+
+Then (2026-11-17): the git host changed, and pr-watch's own repo lives on the github.com copy. Cloud builds stay off
+until the maintainer asks.

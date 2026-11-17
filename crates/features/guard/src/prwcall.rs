@@ -76,7 +76,7 @@ impl PrwCall<'_> {
                 .copied()
                 .filter(|form| !form.is_empty())
                 .collect();
-            return Err(Error::Refused(format!(
+            return Err(Error::WrongForm(format!(
                 "prw {name} takes {}",
                 forms.join(", ")
             )));

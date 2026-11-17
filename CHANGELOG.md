@@ -9,18 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### The My PRs card moves to htmx, part 6
-
-- **Changed** On a My PRs card, PR Watch now draws what a failing check, a handed change and the conflict line open to.
-  It also draws the behind line, a wait and Merge's line. The look does not change. The tour's sample check row has no
-  caret until part 9.
-- **Changed** A check's reading, a handed change's files and a rebase's details stay as you left them. They also stay
-  after a restart and on the phone.
-
 ## 2026-11
 
+- [v1.382.0](changelog/v1.382.0.md) · 2026-11-17 · The My PRs card moves to htmx, part 6
 - [v1.381.3](changelog/v1.381.3.md) · 2026-11-17 · A press on the page no longer reads as failed while it works; A prw word typed with a form it does not take is info in Errors; Fixed a build session that could not read its session-only skills
 - [v1.381.2](changelog/v1.381.2.md) · 2026-11-17 · A session with no conversation starts fresh; Cleared 27 shape strays in the tickets crate
 - [v1.381.1](changelog/v1.381.1.md) · 2026-11-17 · A finished failing-check or conflict pass stops getting "open items"; The review skill tells a reply-only pass what ends it; Pinned a reply that arrives after the last read of `prw review threads`; A session that may read only the reference repos gets the refs forms for `prw read`; The triage note shows the head and "Nothing outstanding." once; A ticket session no longer stops at "Adding a new directory"; A session may read /dev/null; Old job folders are deleted by the daily step

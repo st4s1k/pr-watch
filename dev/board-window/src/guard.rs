@@ -16,7 +16,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
     ("queue-edit", "an edit to a file under dev/queue/ is lost: use prw-dev run queuedir replace, replace-part or drop-part, or queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
-    ("agent-max", "an agent at effort max on Sonnet or Opus: name fable at high"),
+    ("agent-max", "an agent at effort max on Sonnet or Opus. A plan or a decision runs on Fable at high. Research (a dig, a search, a review) runs on Opus at xhigh, and so does any work while Fable is at its limit"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("quiz-decisions", "a quiz whose words match the titles and Then lines of decisions/ files is held once, with the lines (held.rs)"),
     ("quiz-away", "a quiz in mode away, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
@@ -108,7 +108,7 @@ fn agent(input: &Value) -> Option<String> {
     let model = input.get("model").and_then(Value::as_str).unwrap_or_default();
     let max = input.get("effort").and_then(Value::as_str) == Some("max");
     if max && kind != Some("fork") && model != "fable" {
-        return Some("agent-max: no agent runs at max on Sonnet or Opus. Name model fable at effort high, or opus at xhigh while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; max work runs on Fable at high\").".into());
+        return Some("agent-max: no agent runs at max on Sonnet or Opus. A plan or a decision that would need max runs on Fable at high. Research that would need max (a dig, a search, a review) runs on Opus at xhigh. So does any work while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; max work runs on Fable at high\").".into());
     }
     let no_model = input.get("model").and_then(Value::as_str).is_none_or(str::is_empty);
     (no_model && matches!(kind, None | Some("general-purpose") | Some("Plan"))).then(|| {

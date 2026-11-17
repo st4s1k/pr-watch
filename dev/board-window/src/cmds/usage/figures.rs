@@ -172,6 +172,7 @@ impl Figures {
         let Some(builds) = self.builds else { return String::new() };
         let (allowed, from) = (self.allowed.unwrap_or_default(), self.from.unwrap_or_default());
         match g.mode {
+            Mode::Rate if g.from_now() => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % a day from now)", g.rate),
             Mode::Rate => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % at the start, {} % a day)", g.rate_start, g.rate),
             Mode::AutoDaily => format!(
                 ", builds {builds:.1} % of their {allowed:.1} % today (from {from:.1} %, {:.1} % a day), you about {:.1} % a work day",

@@ -76,6 +76,8 @@ pub struct Gate {
     pub rate: f64,
     #[serde(default)] // an older file has none: 0
     pub rate_start: f64,
+    #[serde(default)] // 1: the rate's line starts from the builds' use now, not the week's start
+    pub rate_now: f64,
     pub start: f64,
     pub under: f64,
     pub pause_start: f64,
@@ -98,6 +100,7 @@ impl Default for Gate {
             keep_day: 8.0,
             rate: 5.0,
             rate_start: 0.0,
+            rate_now: 0.0,
             start: 5.0,
             under: 5.0,
             pause_start: 2.0,
@@ -110,12 +113,13 @@ impl Default for Gate {
 }
 
 /// The keys gate-set writes, each with the range it keeps: (key, lowest, highest)
-const NUMBERS: [(&str, f64, f64); 12] = [
+const NUMBERS: [(&str, f64, f64); 13] = [
     ("keep_day", 0.0, 100.0),
     ("keep", 0.0, 100.0),
     ("budget", 0.0, 100.0),
     ("rate", 0.0, 100.0),
     ("rate_start", 0.0, 100.0),
+    ("rate_now", 0.0, 1.0),
     ("start", 0.0, 100.0),
     ("under", 0.0, 100.0),
     ("pause_start", 0.0, 100.0),
@@ -134,6 +138,12 @@ fn said(v: &Value) -> String {
 }
 
 impl Gate {
+    /// Whether the rate's line starts from the builds' use now (the maintainer, 2026-11-12: "a line from current to the end
+    /// of the week at a certain angle") and not from the week's start
+    pub fn from_now(&self) -> bool {
+        self.mode == Mode::Rate && self.rate_now >= 0.5
+    }
+
     /// The rule gate.json holds (none: the file is not there). A mode is gate.json's "mode" when it is one; else an older
     /// file's words: "budget" a number is budget, "on" not false calendar, "keep" a number with "keep_on" not false share,
     /// else the whole week. Nothing rewrites the file: the first write of the board adds "mode"
@@ -187,6 +197,7 @@ impl Gate {
             "budget" => &mut self.budget,
             "rate" => &mut self.rate,
             "rate_start" => &mut self.rate_start,
+            "rate_now" => &mut self.rate_now,
             "start" => &mut self.start,
             "under" => &mut self.under,
             "pause_start" => &mut self.pause_start,
@@ -211,6 +222,7 @@ impl Gate {
             "budget" => json!(self.budget),
             "rate" => json!(self.rate),
             "rate_start" => json!(self.rate_start),
+            "rate_now" => json!(self.rate_now),
             "start" => json!(self.start),
             "under" => json!(self.under),
             "pause_start" => json!(self.pause_start),
@@ -225,8 +237,8 @@ impl Gate {
 }
 
 /// gate-set's keys, in the order the board lists them
-pub const KEYS: [&str; 14] =
-    ["mode", "keep_day", "keep", "points", "gap", "pause_start", "corner", "budget", "rate_start", "rate", "start", "under", "free_day", "free_hour"];
+pub const KEYS: [&str; 15] =
+    ["mode", "keep_day", "keep", "points", "gap", "pause_start", "corner", "budget", "rate_now", "rate_start", "rate", "start", "under", "free_day", "free_hour"];
 
 #[cfg(test)]
 #[path = "tests/gaterule.rs"]

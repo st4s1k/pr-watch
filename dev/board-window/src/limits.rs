@@ -72,7 +72,7 @@ impl Limits {
             "corner" if mode == Mode::Calendar => "pause",
             "gap" => "go_on",
             "keep" | "keep_day" => "steps",
-            "budget" | "rate_start" | "rate" | "start" | "under" | "corner" => "builds",
+            "budget" | "rate_now" | "rate_start" | "rate" | "start" | "under" | "corner" => "builds",
             "free_day" | "free_hour" => "free",
             _ => return None,
         })

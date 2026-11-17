@@ -125,7 +125,7 @@ had a row of controls per setting; the gate's switch, mode dropdown, resume row 
   a word or two: work days "for each work day left" (0 to 20), a fixed share "kept for your own work" (0 to 100), the
   calendar "ahead at most: pause at 89 %" (0 to 50) and a second box "lower to go on: at 84 %", the 84 green (the gap,
   up to the pause points), then two more, "2 × the calendar's pace at first" (the pause line's start, 0 to 10) and "corner: 0
-  sharp, 10 soft" (no unit, 0 to 10); budget "of the week, spread evenly", rate "Start at" and "A day" (0 to 100 each; one line for the week, room not used stays); auto five (the maintainer,
+  sharp, 10 soft" (no unit, 0 to 10); budget "of the week, spread evenly", rate "From" (a toggle "Monday" / "Now", 2026-11-12: "a line from current to the end of the week at a certain angle"; "Now" greys "Start at" out and draws the line from the builds' use when it or the rate was set, a new piece when the rate changes, noted "8 % a day from now, 31 % by Mon 07:00"), "Start at" and "A day" (0 to 100 each; one line for the week, room not used stays); auto five (the maintainer,
   2026-10-20): % "a day at first", % "under the calendar", the corner, "Fri" "builds free from this day" (the day's
   name, 1 to 7) and "17:00" "on, no limit" (the hour, 0 to 23; the maintainer, 2026-10-20: "why is everything is percentages"). The whole week has no box, nor has auto (daily). Under the dropdown's column in a card 60 or more inside (two columns before it, so a one-digit number sits
   right under it), else from column 2; the words wrap in what is left.

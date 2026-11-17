@@ -26,6 +26,7 @@ use serde_json::{json, Map, Value};
 pub const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FIELD: f32 = 74.0; // a field is this wide
 const ARROWS: f32 = 14.0; // its two arrows, inside its right end
+const FROM: f32 = 52.0; // a start toggle ("Monday", "Now") is this wide
 const DAY: f32 = 33.0; // a day's toggle is this wide
 const HOT: Color32 = Color32::from_rgb(0x5d, 0x66, 0x7a); // a field's or toggle's edge under the pointer
 
@@ -36,6 +37,7 @@ pub enum Unit {
     None,
     Day,  // 1 Monday to 7 Sunday, shown as the day's name
     Hour, // 0 to 23, shown as "17:00"
+    From, // 0 the week's start, 1 now: a two-part toggle
 }
 
 /// One row: gate-set's `key`, the number now, its range and step, its unit; the `label` on the left, the `hover` text,
@@ -53,6 +55,8 @@ pub struct Spec {
     pub note: String,
     pub then: Option<String>,
     pub bad: Option<String>,
+    /// Greyed out: the row does not apply now
+    pub off: bool,
 }
 
 
@@ -66,6 +70,7 @@ impl Spec {
             ("corner", _) => self.corner(ui, b),
             (_, Unit::Day) => self.days(ui, b),
             (_, Unit::Hour) => self.hour(ui, b),
+            (_, Unit::From) => self.from(ui, b),
             _ => self.field(ui, b),
         }
     }
@@ -121,6 +126,31 @@ impl Spec {
             ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, regular(BODY), text);
             if res.clicked() {
                 write(b, self, day);
+            }
+        }
+        ui.spacing_mut().item_spacing.x = was;
+    }
+
+    /// The rate's start: two toggles side by side, "Monday" and "Now"
+    fn from(&self, ui: &mut Ui, b: &mut Board) {
+        let was = ui.spacing().item_spacing.x;
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for (i, name) in ["Monday", "Now"].iter().enumerate() {
+            let (rect, res) = ui.allocate_exact_size(vec2(FROM, CONTROL_HIGH), Sense::click());
+            let lit = self.value == i as f64;
+            res.widget_info(|| WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label)));
+            let (a, z) = (if i == 0 { CONTROL_CORNER } else { 0 }, if i == 1 { CONTROL_CORNER } else { 0 });
+            let round = CornerRadius { nw: a, sw: a, ne: z, se: z };
+            let (fill, edge, text) = match (lit, res.hovered()) {
+                (true, _) => (ACCENT.gamma_multiply(0.24), ACCENT, ACCENT),
+                (_, true) => (Color32::from_rgb(0x38, 0x3f, 0x4d), HOT, TEXT),
+                _ => (RAISED, LINE, TEXT2),
+            };
+            ui.painter().rect_filled(rect, round, fill);
+            ui.painter().rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, regular(BODY), text);
+            if res.clicked() {
+                write(b, self, i as f64);
             }
         }
         ui.spacing_mut().item_spacing.x = was;
@@ -231,7 +261,7 @@ pub fn tenth(n: f64) -> String {
 }
 
 fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'static str) -> Spec {
-    Spec { key, value, lo: 0.0, hi, step: 1.0, unit: Unit::Pct, label, hover, note: String::new(), then: None, bad: None }
+    Spec { key, value, lo: 0.0, hi, step: 1.0, unit: Unit::Pct, label, hover, note: String::new(), then: None, bad: None, off: false }
 }
 
 /// The rows of the gate's choice `mode`, from the read's usage `u`; none for the whole week and auto (daily). A row whose number
@@ -284,13 +314,28 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
             )
         }],
         Mode::Rate => vec![
-            spec(
-                "rate_start",
-                g.rate_start,
-                100.0,
-                "Start at",
-                "How much of the week the builds may use at the week's start.",
-            ),
+            Spec {
+                unit: Unit::From,
+                hi: 1.0,
+                note: if g.from_now() { GateWords::from_now_note(u, tz) } else { String::new() },
+                ..spec(
+                    "rate_now",
+                    g.rate_now,
+                    1.0,
+                    "From",
+                    "Where the line starts: the week's start, or the builds' use now (it starts again when the rate changes).",
+                )
+            },
+            Spec {
+                off: g.from_now(),
+                ..spec(
+                    "rate_start",
+                    g.rate_start,
+                    100.0,
+                    "Start at",
+                    "How much of the week the builds may use at the week's start.",
+                )
+            },
             spec(
                 "rate",
                 g.rate,
@@ -401,7 +446,7 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
             let label = ui.add(Label::new(RichText::new(s.label).color(TEXT2)).sense(Sense::hover())).on_hover_text(s.hover);
             let row = ui.horizontal(|ui| {
                 fill(ui);
-                s.control(ui, b);
+                ui.add_enabled_ui(!s.off, |ui| s.control(ui, b));
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0; // a space between words, not a gap
                     ui.label(RichText::new(&s.note).color(TEXT3));

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: f4f49258-bade-40db-a645-b0a2c5d9ee6a
-  modified: 2026-11-14T23:17:48.448Z
+  modified: 2026-11-17T14:08:34.126Z
 ---
 
 ## Debate, then a quiz
@@ -65,6 +65,7 @@ The rule is one, say only what I read or started this turn. Each line is a past 
 - A shared cause of several parks, check each park in the log (2026-11-04).
 - A button I ask them to press. Read the PR's row in `~/.pr-watch/pr-watch.db` and the code that draws it on that row (2026-11-02 auth #279, 2026-11-05 no Stop drawn).
 - What a screen does, answer from the code that draws it (2026-11-08 VIP unpause).
+- Who in the app may do what, grep DECISIONS and the code first, never a skill listing's one line (2026-11-17, I said most chats can draft a ticket; only the New ticket and Ticket chats can).
 - Before recommending a shape, check in code what each option gives (2026-11-07 runner Start).
 - "Nothing needs you", read each topic's open questions. Name a job as running only after I started it (2026-11-08).
 - Before asking at all, look at what the thing is, who made it, who uses it, and dry-run (2026-11-02 inbox draft).

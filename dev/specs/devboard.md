@@ -86,7 +86,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   wake no read: a build would keep the window reading all the while. A read that breaks
   (a panic is a failed read) keeps the last board; the header says "Read failed". Folds, sorts, the open row and the
   picks stay across reads. `git fetch` (every 5 min), `prw-dev run usage --figures` (every minute, or when `gate.json` changes; no node start a minute; its series is
-  `prw-dev run usage --series`) and `agy -p "/usage"` (every 5 min) run on threads of their own (`slow.rs`); the
+  `prw-dev run usage --series`) run on threads of their own (`slow.rs`); the
   usage figures (JSON) and the week's series are kept in `state/.progress-usage` and `.progress-series`, the read takes them, and each run asks for a read. A read never
   waits on them or on a button (`tests/slow.rs`: stand-ins that sleep 10 s). `/progress` runs its own fetch and usage
   figures each time (`progress/mod.rs`, in its own process), keeps the look in `state/.progress-seen` (`--peek` leaves it) and says a fetch that
@@ -273,8 +273,9 @@ SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out 
 18:41" on another date), then a Quota link (`quota.rs`): amber when the Claude models have under 25 % left of the 5 hours
 or the week, red at 0 %, plain otherwise. A click opens a popup, "Antigravity quota" and "read HH:MM", with a row for the
 Claude models, one for Gemini and one for each model with a limit of its own (Gemini 4 Argon), each with its 5 hours and
-week as "49 % left · 04:41" (a refill on another date: "23 % left · Fri 6 Nov 18:41"). `slow.rs` runs `agy -p "/usage"` every
-5 min from the home folder and keeps its output, or why it failed, in `state/.progress-quota.json`; `reader/quota.rs`
+week as "49 % left · 04:41" (a refill on another date: "23 % left · Fri 6 Nov 18:41"). `quota_read.rs` runs `agy -p "/usage"`
+on need, never on a timer (the popup opens, a session picks Antigravity, a refusal; a read under a minute old is used again, and one that
+shows a pool at 10 % or more ends its refusal wait), from the home folder, and keeps its output, or why it failed, in `state/.progress-quota.json`; `reader/quota.rs`
 parses it, and a line it cannot read, or an agy that failed, is a red line with its words (and counted in the header). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
 Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table. It has a Plan row, a Build row and a Review row, S M L XL across under the runners' columns. Review sets M, L and XL; S has no review (since v1.375.0). It is saved in sessions.json's
 `bySize` as `{plan:{…}, build:{…}, review:{…}}` (`set-setting by-size <plan|build|review> <size> <effort>`). An old flat bySize is read as the Plan row. A runner on

@@ -71,6 +71,7 @@ mod pause;
 pub mod program;
 pub mod progress;
 pub mod quota;
+pub mod quota_read;
 mod queuecard;
 pub mod read;
 pub mod queue;

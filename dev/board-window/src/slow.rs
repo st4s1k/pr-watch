@@ -1,11 +1,10 @@
-// The three slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min), `prw-dev run usage --figures`
-// (every minute, or at once when state/gate.json changes; its series is `prw-dev run usage --series`) and `agy -p "/usage"`,
-// Antigravity's quota (every 5 min). None holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
-// call's figures and its series are kept whole in state/.progress-usage and state/.progress-series, and the quota's
-// answer, or why it failed, in state/.progress-quota.json, where the read takes them, and each run asks for a read. After
+// The two slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min) and `prw-dev run usage --figures`
+// (every minute, or at once when state/gate.json changes; its series is `prw-dev run usage --series`). Antigravity's quota is
+// not here: it is read on need (quota_read.rs). None holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
+// call's figures and its series are kept whole in state/.progress-usage and state/.progress-series, where the read takes them,
+// and each run asks for a read. After
 // each fetch (and when state/errors.json changes) `landed::keep` keeps main's fixes of the error records in
 // state/.progress-landed.json, and the clone's main is checked for newer program code (restart.rs: Restart to update).
-// A quota answer also ends the refusal wait of a pool it shows above 0 % left (stalewait.rs).
 // A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): it reads agy when the
 // kept list is stale, at most once a day while all is well.
 use notify::{RecursiveMode, Watcher};
@@ -29,22 +28,17 @@ pub const USAGE_EVERY: Duration = Duration::from_secs(60);
 pub const FETCH_LIMIT: Duration = Duration::from_secs(20);
 /// The usage call is stopped after this
 pub const USAGE_LIMIT: Duration = Duration::from_secs(60);
-/// The quota call runs this often
-pub const QUOTA_EVERY: Duration = Duration::from_secs(300);
-/// The quota call is stopped after this
-pub const QUOTA_LIMIT: Duration = Duration::from_secs(30);
 /// Whether Antigravity's list is stale is looked at this often
 pub const CATALOG_LOOK: Duration = Duration::from_secs(10);
 /// A burst of gate.json writes runs the usage call once, after it has been quiet this long
 const QUIET: Duration = Duration::from_millis(150);
 
-/// The calls, each a command and its arguments, the folder the quota call and the list read run in (one of no repo), the
+/// The calls, each a command and its arguments, the folder the list read runs in (one of no repo), the
 /// read of Antigravity's list, and the check for newer program code that follows each fetch
 pub struct Calls {
     pub fetch: Vec<String>,
     pub usage: Vec<String>,
     pub series: Vec<String>,
-    pub quota: Vec<String>,
     pub quota_dir: PathBuf,
     /// Antigravity's models and efforts, read from agy in that folder (reader/agy.rs)
     pub catalog: fn(&Path) -> Result<AgyCatalog, Error>,
@@ -59,12 +53,10 @@ impl Calls {
         let prw_dev = crate::program::Program::of(tools).display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        let agy = agy::agy_program();
         Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
             usage: words(&[&prw_dev, "run", "usage", "--figures"]),
             series: words(&[&prw_dev, "run", "usage", "--series"]),
-            quota: words(&[&agy, "-p", "/usage"]),
             quota_dir: home,
             catalog: agy::read_live,
             newer: restart::newer,
@@ -141,16 +133,6 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
     }
 }
 
-/// What the quota call gave, as state/.progress-quota.json keeps it: when, whether it worked, its output, why it failed
-fn quota_json(answer: &Result<String, Error>) -> String {
-    let at = jiff::Timestamp::now().as_second();
-    let (ok, out, err) = match answer {
-        Ok(text) => (true, text.clone(), String::new()),
-        Err(why) => (false, String::new(), why.to_string()),
-    };
-    serde_json::json!({"at": at, "ok": ok, "out": out, "err": err}).to_string()
-}
-
 /// A commit of only dev commands builds the program with no window restart (restart::rebuild); a failed build is a line
 /// in state/prw-dev.log
 fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
@@ -181,20 +163,6 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
         w
     });
     let (fetch_wake, fetch_in) = (wake.clone(), tools.clone());
-    let (quota_wake, quota_in) = (wake.clone(), tools.clone());
-    let (quota_call, quota_dir) = (calls.quota.clone(), calls.quota_dir.clone());
-    std::thread::spawn(move || loop {
-        let answer = ran(&quota_call, &quota_dir, QUOTA_LIMIT);
-        keep(&quota_in, ".progress-quota.json", &quota_json(&answer));
-        if let Ok(out) = &answer {   // a pool the read shows free loses its stale refusal wait (stalewait.rs)
-            let at = jiff::Timestamp::now().as_second();
-            crate::stalewait::StaleWait::clear(&quota_in.join("state"), &crate::reader::quota::Quota { at, limits: crate::reader::quota::parse(out) });
-        }
-        if quota_wake.send(()).is_err() {
-            return;
-        }
-        std::thread::sleep(QUOTA_EVERY);
-    });
     let (list_wake, list_in, list_dir, catalog) = (wake.clone(), tools.clone(), calls.quota_dir.clone(), calls.catalog);
     std::thread::spawn(move || loop {
         // Antigravity's list: read when none is kept, the kept one is a day old, or a job's Source was set to Antigravity

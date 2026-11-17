@@ -96,14 +96,17 @@ fn hm(secs: i64) -> String {
     at.to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
 }
 
-/// The Quota link, as the Billing link beside it looks, tinted by its tone; a click opens the popup
-pub fn link(ui: &mut Ui, quota: &Option<Result<Quota, Error>>) {
+/// The Quota link, as the Billing link beside it looks, tinted by its tone; a click opens the popup. True on the click that
+/// opens it: the caller reads the quota then (quota_read.rs)
+pub fn link(ui: &mut Ui, quota: &Option<Result<Quota, Error>>) -> bool {
     let mut words = RichText::new("Quota").font(regular(BODY));
     if tone(quota) != Tone::Plain {
         words = words.color(tone(quota).colour());
     }
     let res = ui.link(words);
-    Popup::from_toggle_button_response(&res).show(|ui| {
+    let popup = Popup::from_toggle_button_response(&res);
+    let opened = res.clicked() && popup.is_open();
+    popup.show(|ui| {
         ui.set_max_width(430.0);
         ui.label(RichText::new("Antigravity quota").font(semibold(BODY)).color(TEXT));
         if let Some(Ok(q)) = quota {
@@ -133,4 +136,5 @@ pub fn link(ui: &mut Ui, quota: &Option<Result<Quota, Error>>) {
             ui.add(egui::Label::new(RichText::new(words).color(RED)).wrap());
         }
     });
+    opened
 }

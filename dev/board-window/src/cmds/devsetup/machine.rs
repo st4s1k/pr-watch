@@ -11,6 +11,7 @@ use std::process::Command;
 
 const NEXTEST: &str = "0.9.150"; // the pinned cargo-nextest, a prebuilt binary
 const SWEEP: &str = "0.8.0"; // the pinned cargo-sweep (target-sweep), built by cargo install
+const MACHETE: &str = "0.10.1"; // the pinned cargo-machete (the finder's unused dependencies), built by cargo install
 
 /// What this Mac has installed and logged in, as one type
 pub struct Machine;
@@ -38,20 +39,26 @@ impl Machine {
                 s.need(fetch);
             }
         }
-        let install = ["install", "cargo-sweep", "--version", SWEEP, "--locked"];
-        if Setup::output(Command::new(bin.join("cargo-sweep")).arg("--version")).is_some_and(|v| v.contains(SWEEP)) {
-            s.say(format!("cargo-sweep: {SWEEP}"));
-        } else if Setup::quiet(Command::new(&cargo).args(install)) {
-            s.say(format!("cargo-sweep: {SWEEP}, in {}", bin.display()));
-        } else {
-            s.say("cargo-sweep: not installed");
-            s.need(format!("{} {}", cargo.display(), install.join(" ")));
-        }
+        Self::pinned(s, &cargo, &bin, "cargo-sweep", SWEEP);
+        Self::pinned(s, &cargo, &bin, "cargo-machete", MACHETE);
         if Setup::quiet(Command::new(bin.join("rustup")).args(["target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"])) {
             s.say("targets: aarch64-apple-darwin and x86_64-apple-darwin");
         } else {
             s.say("targets: not added");
             s.need(format!("{}/rustup target add aarch64-apple-darwin x86_64-apple-darwin", bin.display()));
+        }
+    }
+
+    /// The cargo tool `name` at `version`: kept when its --version says so, else built by `cargo install --locked`
+    fn pinned(s: &mut Setup, cargo: &std::path::Path, bin: &std::path::Path, name: &str, version: &str) {
+        let install = ["install", name, "--version", version, "--locked"];
+        if Setup::output(Command::new(bin.join(name)).arg("--version")).is_some_and(|v| v.contains(version)) {
+            s.say(format!("{name}: {version}"));
+        } else if Setup::quiet(Command::new(cargo).args(install)) {
+            s.say(format!("{name}: {version}, in {}", bin.display()));
+        } else {
+            s.say(format!("{name}: not installed"));
+            s.need(format!("{} {}", cargo.display(), install.join(" ")));
         }
     }
 

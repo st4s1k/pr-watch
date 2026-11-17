@@ -76,6 +76,9 @@ pub mod read;
 pub mod queue;
 pub mod reader;
 pub mod restart;
+mod uikitbutton;
+/// The UI kit button's width, for the header's fit
+pub fn uikit_button_width() -> f32 { uikitbutton::WIDTH }
 mod room;
 pub mod rowstate;
 mod run;

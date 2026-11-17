@@ -171,7 +171,7 @@ fn set_setting_by_size_writes_both_rows() {
     let file = json_of(&t.join("state/sessions.json"));
     assert_eq!(file["bySize"]["plan"], json!({"S": "high", "M": "high", "L": "high", "XL": "high"}));
     assert_eq!(file["bySize"]["build"], json!({"S": "medium", "M": "medium", "L": "high", "XL": "xhigh"}));
-    assert_eq!(file["bySize"]["review"]["L"], json!({"model": "fable", "effort": "high"})); // the Review row stays beside them
+    assert_eq!(file["bySize"]["review"]["L"], json!({"model": "opus", "effort": "high"})); // the Review row stays beside them
     press(&t, &["set-setting", "by-size", "review", "M", "effort", "max"]).unwrap();
     press(&t, &["set-setting", "by-size", "build", "S", "low"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));

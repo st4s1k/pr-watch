@@ -13,7 +13,7 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
   #179's UTC times as local, and the next brief copied them.
 - Why a review waits is in `~/.pr-watch/logs/actions.log` ("the review did not start: X holds PR"). The holds in
   `dev/state/queue.log` are the dev runners' own.
-- How a ticket or PR moves comes from `dev/specs/ticket-states.md` and `dev/specs/state-machine.md`. For a Rust bug, say what the old Python app did (`bin/`).
+- How a ticket or PR moves comes from `dev/specs/ticket-states.md` and `dev/specs/state-machine.md`. For a Rust bug, say what the old Python app did (the git history of `bin/` from before the Rust move).
 - A button you say the maintainer can press must be one the page draws on that row. Read the code that draws it, such as `crates/features/tickets/src/button.rs`, against the row's state in `~/.pr-watch/pr-watch.db`.
 - Overlap: grep `dev/queue/{refactor,bugs,app,tools,parked,later}` and `dev/queue/items/` by the topic's words and files. Name items by title. Read `dev/state/queue.log` for what is building.
 - Before you write a question for the maintainer, grep DECISIONS.md for its words. A question DECISIONS answers is a fact.

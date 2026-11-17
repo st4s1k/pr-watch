@@ -198,14 +198,14 @@ fn the_groom_runs_on_fable_high_till_set() {
 fn the_review_row_gives_its_model_and_effort() {
     let review = |size: &str, json: &Value| said(&["tools", "--stage", "review", "--size", size], json);
     let none = Value::Null;
-    assert_eq!([review("M", &none), review("L", &none), review("XL", &none)], ["opus high off", "fable high off", "fable high off"]);
+    assert_eq!([review("M", &none), review("L", &none), review("XL", &none)], ["opus high off", "opus high off", "opus high off"]);
     assert_eq!(review("S", &none), "opus high off"); // a size with no review: M's
     assert_eq!(said(&["tools", "--stage", "review"], &none), "opus high off");
     // a saved cell wins, one cell at a time; another stage's row is as it was
     let saved = json!({"bySize": {"review": {"L": {"model": "opus", "effort": "xhigh"}, "XL": {"effort": "max"}}}});
-    assert_eq!([review("L", &saved), review("XL", &saved), review("M", &saved)], ["opus xhigh off", "fable max off", "opus high off"]);
+    assert_eq!([review("L", &saved), review("XL", &saved), review("M", &saved)], ["opus xhigh off", "opus max off", "opus high off"]);
     assert_eq!(said(&["tools", "--stage", "build", "--size", "L"], &saved), "sonnet high off");
     // a saved Sonnet or Haiku is not a review model: the cell's default
     let cheap = json!({"bySize": {"review": {"M": {"model": "sonnet"}, "L": {"model": "haiku"}}}});
-    assert_eq!([review("M", &cheap), review("L", &cheap)], ["opus high off", "fable high off"]);
+    assert_eq!([review("M", &cheap), review("L", &cheap)], ["opus high off", "opus high off"]);
 }

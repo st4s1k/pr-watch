@@ -16,7 +16,7 @@ ship, push, park, ...); of your own copy only `check` and `sonar-check`; the pro
 --peek; never push, never add a remote, never merge into main. Never a bare `git stash` or `git stash pop` (the stash
 list is shared by every worktree): set work aside with a WIP commit.
 
-1. Read README.md and specs/ for your item, if it has one. Your item is the first item of the tools'
+1. Read ../docs/development/dev-tools.md and specs/ for your item, if it has one. Your item is the first item of the tools'
    queue folder (dev/queue/tools/, one pair per item: its <id>.json holds its fields and names its words, a file under
    dev/queue/items/); its title and the path of its file are at the end of this task.
    Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
@@ -38,7 +38,7 @@ Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/
      (made-up worlds, temp folders), and settle-mod/tests/*.test.ts for the settle mod. Tests never read or write the live state/ or sessions/, and never start a real tmux session or runner.
    - The dev board: a change to it bumps the version in
      devboard/.claude-plugin/plugin.json (minor for a new part, patch for a fix).
-   - README.md and specs/ follow what you changed.
+   - ../docs/development/dev-tools.md and specs/ follow what you changed.
 3. Run `$HOME/.cargo/bin/cargo run -q --release --manifest-path board-window/Cargo.toml --bin prw-dev -- run check --no-update tests types plugin readers strings` (the settle mod's tests, the type check, the
    plugin check, the Python left and its tests, the strings) in the foreground, and fix what fails,
    until it passes. When board-window/ changed, also `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml

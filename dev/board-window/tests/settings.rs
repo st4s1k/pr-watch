@@ -257,7 +257,7 @@ fn a_saved_sonnet_review_reads_as_unknown() {
     let t = Tools::new("set-review");
     let s = read_in(&t);
     assert_eq!(s.by_size.review["M"].model, Ok("opus".to_string())); // the defaults
-    assert_eq!((s.by_size.review["L"].model.clone(), s.by_size.review["XL"].effort.clone()), (Ok("fable".to_string()), Ok("high".to_string())));
+    assert_eq!((s.by_size.review["L"].model.clone(), s.by_size.review["XL"].effort.clone()), (Ok("opus".to_string()), Ok("high".to_string())));
     assert!(!s.by_size.review.contains_key("S"));
     put(&t, json!({"bySize": {"review": {"M": {"model": "claude-sonnet-5-5", "effort": "high"}, "L": {"model": "Haiku"}, "XL": {"effort": "huge"}}}}));
     let s = read_in(&t);

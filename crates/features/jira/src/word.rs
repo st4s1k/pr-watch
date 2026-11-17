@@ -17,6 +17,7 @@ use crate::export::Export;
 use crate::filing::Filing;
 use crate::qa::Qa;
 use crate::render::Render;
+use crate::row::Row;
 use crate::transition::Transition;
 use crate::worklog::Worklog;
 
@@ -68,6 +69,7 @@ impl<'a> Word<'a> {
             JiraWord::Text(keys) => Export::open(self)?.text(keys),
             JiraWord::Comment { key, file } => Comment { key, file }.run(self),
             JiraWord::Qa { key, file } => Qa { key, file }.run(self),
+            JiraWord::Row { key, pr, file } => Row { key, pr, file }.run(self),
             JiraWord::Create(file) => Create { file }.run(self),
             JiraWord::DescriptionGet { key, file } => Description { key, file }.get(self),
             JiraWord::DescriptionPut { key, file } => Description { key, file }.put(self),

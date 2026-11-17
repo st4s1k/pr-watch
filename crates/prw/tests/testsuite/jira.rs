@@ -2558,3 +2558,137 @@ mod act_jira_writes {
         assert_eq!(jira.writes().len(), 2, "no session reached Jira");
     }
 }
+
+mod act_jira_row {
+    //! `prw jira row <story> <PR> <file>` changes one PR's row of the status comment's Pull requests table in place:
+    //! the other row and a smart link stay byte for byte; a PR with no row gets one at the end; no status comment is refused.
+    use crate::common;
+
+    use common::PRW;
+    use serde_json::{json, Value};
+    use testkit::{FakeJira, Sandbox};
+
+    fn cell(kind: &str, content: Value) -> Value {
+        json!({"type": kind, "content": [{"type": "paragraph", "content": content}]})
+    }
+
+    fn text(words: &str) -> Value {
+        json!([{"type": "text", "text": words}])
+    }
+
+    fn row(pr: &str, state: &str) -> Value {
+        json!({"type": "tableRow", "content": [
+            cell("tableCell", text("API-1")),
+            cell("tableCell", text("the change")),
+            cell("tableCell", text(pr)),
+            cell("tableCell", text(state)),
+        ]})
+    }
+
+    fn smart_link() -> Value {
+        json!({"type": "inlineCard", "attrs": {"url": "https://jira.example/browse/API-9"}})
+    }
+
+    fn status() -> Value {
+        let header = json!({"type": "tableRow", "content": [
+            cell("tableHeader", text("Subtask")), cell("tableHeader", text("What")),
+            cell("tableHeader", text("Pull request")), cell("tableHeader", text("State")),
+        ]});
+        let mut mine = row("orders #207", "Open");
+        mine["content"][1] = cell("tableCell", json!([smart_link()]));
+        json!({"id": "63", "body": {"type": "doc", "version": 1, "content": [
+            {"type": "heading", "attrs": {"level": 4}, "content": text("Status")},
+            {"type": "heading", "attrs": {"level": 4}, "content": text("Pull requests")},
+            {"type": "table", "attrs": {"layout": "default"}, "content": [
+                header, row("billing #12", "Open"), mine, row("orders #2070", "Open"),
+            ]},
+        ]}})
+    }
+
+    const LIST: &str =
+        "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created";
+
+    fn world(list: &str) -> (FakeJira, Sandbox) {
+        let jira = FakeJira::start(&[
+            (
+                "GET /rest/api/3/issue/API-1?fields=parent",
+                r#"{"fields": {}}"#,
+            ),
+            (LIST, list),
+            ("PUT /rest/api/3/issue/API-1/comment/63", r#"{"id": "63"}"#),
+        ]);
+        let s = Sandbox::new(PRW);
+        s.config(&json!({"jira_site": jira.url}).to_string());
+        s.jira_login();
+        (jira, s)
+    }
+
+    fn put(s: &Sandbox, jira: &FakeJira, line: &str, pr: &str) -> Vec<Value> {
+        let file = s.home().join("row.md");
+        std::fs::write(&file, line).unwrap();
+        let done = s.prw(&["jira", "row", "API-1", pr, file.to_str().unwrap()]);
+        assert_eq!(done.code, 0, "{}", done.err);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1, "one edit");
+        let sent: Value = serde_json::from_str(&writes[0].body).unwrap();
+        sent["body"]["content"][2]["content"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+
+    fn list() -> String {
+        json!({"comments": [status()], "total": 1}).to_string()
+    }
+
+    #[test]
+    fn the_prs_row_changes_and_the_other_row_and_the_smart_link_stay() {
+        let (jira, s) = world(&list());
+        let rows = put(
+            &s,
+            &jira,
+            "| API-1 | the change | orders #207 | Merged (abc1234) |\n",
+            "orders#207",
+        );
+        let before = status()["body"]["content"][2]["content"].clone();
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0], before[0]);
+        assert_eq!(rows[1], before[1], "the other row stays byte for byte");
+        assert_eq!(rows[3], before[3], "orders #2070 is another PR");
+        assert!(
+            adf_text(&rows[2]).contains("Merged (abc1234)"),
+            "{}",
+            rows[2]
+        );
+        assert_eq!(rows[2]["content"][3]["type"], "tableCell");
+    }
+
+    #[test]
+    fn a_pr_with_no_row_gets_one_at_the_end() {
+        let (jira, s) = world(&list());
+        let rows = put(&s, &jira, "| API-2 | more | web #5 | Open |\n", "web#5");
+        assert_eq!(rows.len(), 5);
+        assert!(adf_text(&rows[4]).contains("web #5"), "{}", rows[4]);
+        assert_eq!(
+            rows[..4],
+            status()["body"]["content"][2]["content"]
+                .as_array()
+                .unwrap()[..]
+        );
+    }
+
+    #[test]
+    fn a_story_with_no_status_comment_refuses() {
+        let (jira, s) = world(&json!({"comments": [], "total": 0}).to_string());
+        let file = s.home().join("row.md");
+        std::fs::write(&file, "| a | b | c | d |\n").unwrap();
+        let none = s.prw(&["jira", "row", "API-1", "orders#207", file.to_str().unwrap()]);
+        assert_eq!(none.code, 1, "{}", none.err);
+        assert!(none.err.contains("status comment"), "{}", none.err);
+        assert!(jira.writes().is_empty());
+    }
+
+    fn adf_text(node: &Value) -> String {
+        node.to_string()
+    }
+}

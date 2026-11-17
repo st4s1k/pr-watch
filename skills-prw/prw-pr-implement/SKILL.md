@@ -300,7 +300,9 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
   and asks your user, so the session of the story's last merge replaces it ("After the merge"); an earlier session leaves it as it is. Then the steps once something can be tested.
 
 Two rules: read it again just before each edit, as another session may have changed it; edit only your PR's row and
-the lines about your change, and leave another session's row as it is. Write it by the writing-std skill: every PR and ticket named
+the lines about your change, and leave another session's row as it is. Your row: write it as one markdown table row to
+`$WORK/row.md` and run `prw jira row <story> <repo#number> $WORK/row.md`: PR Watch changes only that PR's row in
+place (smart links, mentions and other rows stay; no row for the PR adds one). Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
 in it is a link, at each mention. With Finish in Jira off, post and edit nothing.
 
 When PR Watch tells you "<NEW> is created" for your ask, put it in the status comment's Waiting on, and go on.
@@ -320,7 +322,7 @@ leave For QA as it is, and run no `prw jira qa` (it refuses). Why: the maintaine
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
    merge commit passed. Write it to `$WORK/qa.md`. A query you cannot run in dev here still goes in the steps, as
    written from the code, with "Not run in dev" on its step. Never write "No steps yet" in its place, and never values you did not see.
-3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)". Then, only at the story's last merge, `prw jira qa $KEY
+3. **The status comment.** Change your row with `prw jira row` ("The status comment"): it says "Merged (<sha>)". Then, only at the story's last merge, `prw jira qa $KEY
    $WORK/qa.md`: PR Watch puts the note under For QA in the story's one status comment, replacing that whole part,
    and leaves the rest as it is.
    A subtask's steps go into the story's comment, never a comment of their own.

@@ -234,6 +234,7 @@ fn a_session_may_ask_any_of_its_words_for_help() {
     for call in [
         "prw jira qa qa.md",
         "prw jira qa API-9 qa.md",
+        "prw jira row API-9 orders#1 row.md",
         // after `--` it is a path, not the flag: prw would post
         "prw jira comment API-9 note.md -- --help",
         "prw nonsense --help",

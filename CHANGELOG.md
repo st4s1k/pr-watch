@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session changes only its PR's row of the status comment
+- **Added** A session can now run `prw jira row <story> <PR> <file>`. It changes only that PR's row of the status
+  comment's Pull requests table, in place. Other rows, smart links and mentions stay as they were. A PR with no row gets
+  one at the end.
+- **Changed** The pr-implement skill uses it for the row, at each change and after the merge.
+
 ### The merged message goes to a build session
 
 - **Fixed** After a merge on a ticket with no build session, PR Watch starts one from the plan's conversation.

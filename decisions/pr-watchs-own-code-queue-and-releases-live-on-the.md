@@ -12,8 +12,8 @@ share that one setting, so every runner fetches, locks and pushes there. The que
 the releases live there. `bin/release.sh` publishes on origin's host and writes that host into the app's `UPSTREAM`. So
 an installed app looks for its updates there, through gh's github.com login, since the repo is private. The app's job
 work stays on the job host, set by the presets, `github_host` and `GH_HOST`. The copy's GitHub Actions workflows stay as
-files and are disabled. The company copy froze at v1.382.0. It is deleted once five tags with no release on github.com
-are checked there. They are v1.209.3, v1.263.4, v1.301.2, v1.301.3 and v1.358.6.
+files and are disabled. The company copy froze at v1.382.0, and the maintainer deleted it on 2026-11-18. The one
+release that github.com lacked, the unfinished draft of v1.358.6, is a draft there now.
 
 Why: on 2026-11-17 the maintainer asked to move everything there, the releases and the app's updates too. That evening
 the company host did not answer from this Mac from 21:52, and every runner stalled on its fetch and its lock read.

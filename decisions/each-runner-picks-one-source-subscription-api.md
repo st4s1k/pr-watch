@@ -1,0 +1,99 @@
+---
+name: each-runner-picks-one-source-subscription-api
+date: 2026-10-25
+section: how-we-build
+state: in force
+---
+
+# Each runner picks one source: subscription, API credit, cloud or Antigravity; a master switch each for API credit, cloud and Antigravity (2026-10-25).
+
+On the dev board's SETTINGS card the switch is the first line in each runner's
+box, above plan and build. It sits there since it covers all that runner's sessions. A runner uses the API key only
+while its own switch is on. The credit is one pool. The card's foot says only "$X spent · Billing ↗", and when it is
+used up every runner's switch goes off. Cloud stays a switch per runner, off. Why: the maintainer, "should we move api
+credit into each runner, or move cloud out of each runner to common settings?", picked "API credit into each runner",
+then "Queue as drawn" on dev/mockups/settings-api-credit/after-80.txt.
+Was: Each runner has its own API credit switch; the credit's spend is one line for all (2026-10-25).
+Then (2026-10-25) each runner picks one source, subscription, API credit or cloud, as a radio group (the cloud switch
+per runner goes into it). The foot holds a master switch for API credit and one for cloud. Off means no runner uses
+that source. Each keeps its pick (shown dim) and runs on the subscription meanwhile. Why: the maintainer, "both global
+and granular control over usage sources", picked "Global is a master gate" and "Separate switches", "make sure it
+works like a radio button", then "lgtm" on dev/mockups/settings-api-credit/settings-api-credit.png. And its narrow
+layout keeps the boxes. Under BOX columns each runner stays in its box, model and effort on two lines, lines wrap
+inside, never cut. Why: the maintainer, "narrow layout is bad", then "lgtm" on narrow.png there.
+Then (2026-10-25): the 2026-10-22 "API credit used up" line in queue.log was false. The sessions got "Credit balance
+is too low" because the $200 credit (granted 2026-10-22, expires 2026-11-25) was not granted yet. When it really runs
+out, the runners fall back to the subscription by themselves. Never state a balance that was not read this turn (the
+maintainer, after "$196.60 left of $200", with the Console showing $132.51: "never assume the credit total balance if
+you don't know").
+Then (2026-10-30): a fourth source, Antigravity, the maintainer's Google AI Pro plan, and every runner picks it. The
+runner starts `agy -p` (Antigravity's command line, already signed in on this Mac, run like `claude -p`) with the same
+model the session would get. That is Claude Sonnet 5.5 or Opus 5.5 at its effort. It runs with no approval prompts, in
+the item's worktree. When Google's quota refuses a session, it goes on at once on the subscription. The runner tries
+Antigravity again after the refill (the time the refusal names, else 5 h). A master switch sits beside the other two.
+Antigravity's sessions never count against the Claude week. The subscription is kept for what needs Claude Code. That
+is the maintainer's job (PR Watch's reviews, their tickets), their own sessions and the dev chat. A newly granted API
+credit is spent first, since it expires. The dev chat's helpers move to Antigravity as T3 Code threads, each in its
+own worktree. This happens once T3's default permissions are Full access (auto mode refuses to set it). No allow rule
+for `agy` (the maintainer: "why do you need direct access to agy if you have t3 chat"). The runners start `agy`
+themselves: they run at night and never wait on a window being open. Antigravity never blocks work (the maintainer:
+"make sure antigravity usage doesn't block work, if exhausted, switch"). A runner's session that is refused, ends with
+no result or goes silent goes on at once as a Claude session. A helper's T3 thread that does the same is switched at
+once to Claude in the same thread, its context kept. Antigravity is tried again after the refill. Built in the
+TypeScript runner, although tools are Rust now, because it is small, needed now, and carried over in the tools' move
+to Rust. Why: the maintainer, 2026-10-30: "analyze on max how to best delegate and spend usage between existing
+subscriptions", "I don't want any approvals blocking work", "I also don't want to participate in the process of
+connection", then quiz: "Queue it, all runners", "I'll add the rule", and T3 "Keep it". That week, the runners took 30
+% of the Claude week, the dev chat about 20 %, PR Watch 13.5 %. Antigravity offers Claude Sonnet 5.5 and Opus 5.5
+beside Gemini, each family with its own 5-hour refill and weekly cap, numbers unpublished.
+Then (2026-10-30, 23:20): Cloud leaves the sources. Cloud credit cannot be bought. The one-time launch credit ran out
+on 2026-10-17, and cloud sessions now spend the same Claude week as the subscription. Paid extra usage is billed at
+API prices for local sessions too, which API credit already covers. Source offers Subscription, API credit and
+Antigravity; the cloud switch and the runner's cloud path go (tools item drop-cloud-source). The same evening every
+runner's source became Antigravity and its switch went on. Why: the maintainer, "is cloud a viable source? ... can it
+be purchased I mean, if not, I don't think we need that choice anymore", then quiz: "Drop it" and "On for all five
+now".
+Then (2026-10-31): on Antigravity, grooms and the docs sweep run on Gemini 3.8 Flash; plans and builds keep Claude.
+The two families have separate pools (that night 23 % of the Claude week left, 89 % of Gemini's), and a refusal holds
+only its own family. Why: the maintainer, "have you weighed the agy model usage rates relative to their capability, or
+are you using claude models in agy cause its consistent?" (it was consistency, not weighed), quiz "Grooms and docs on
+Gemini Flash" (tools item agy-light-sessions-gemini).
+Then (2026-11-01): every session runs on Claude again, grooms and the docs sweep too; no Gemini model is used. Gemini
+3.8 Flash on high scores 31 on Artificial Analysis' index, as Sonnet 5.5 on medium (30). That is against Sonnet high's
+41, at $7.77 a task against $1.64; its read-only queue check named two items shipped that were not. Why: the
+maintainer, "keep all claude".
+Then (2026-11-03): every build and fix runs on Antigravity's Gemini 4 Argon high first; plans, grooms, reviews and the
+docs sweep stay on Claude. When Argon's week is out or a run stops partway, the session goes on as Claude at once, as
+today. Why: Argon's week was 100 % left and Antigravity's Claude week 1 %. Argon trails Claude by 3 to 8 points on
+coding boards, far above Flash (dev/topics/antigravity-argon.md). The maintainer: "nah, I want some coding tasks
+building, why not?", then "every build on Argon first" (tools item builds-on-argon).
+Then (2026-11-06): with both switches on, a session goes down one order. The order is API credit, Antigravity's Claude
+models, Antigravity's Argon (builds and fixes only; plans stay off it), the subscription. A used-up source is skipped,
+never switched off. API credit's switch stays on when the credit runs out, and pressing Antigravity's switch no longer
+wipes its wait. A source comes back as soon as it can. Antigravity returns at its refill time, read from its quota.
+API credit returns an hour after its refusal, by the next session trying it (a refused call costs no tokens, so no
+probe). The runner's Source dropdown stays, so a runner can still be held to one source. "Argon" means the strongest
+Gemini for coding Antigravity offers, not a fixed name. Why: the maintainer, "I want to be able to switch both of
+those, to keep them on, but the fallback still would work", "as soon as available use those", "API > Antigravity
+(Claude) > Antigravity (Argon - or latest strongest for coding) > Subscription", quiz "It stays", "if it can be code
+only, no token usage, then hourly is ok", "Keep plan off Argon" (tools item source-order).
+Then (2026-11-06, 13:36): the order is set in Settings, not in code. A small Sources table under By size holds a Plan
+order and a Build order, shared by all runners. Each step is a source. Antigravity steps also name a model, picked
+from the models agy lists live, so a new Google model shows up by itself. API and subscription steps use the runner's
+own Plan or Build model and By size effort. Steps can be added, removed and moved. A runner's Source dropdown says
+"Order" or holds it to one source. The defaults are today's. Plan is API, Antigravity Claude, subscription; Build adds
+Antigravity Argon before the subscription. Why: the maintainer, "I want to be able to configure in settings what I
+want for plan and for build, what kind of approach, not hardcode (no argon for planning) what if google releases a
+cool coding model", quiz "One per stage" and "Runner's model".
+Then (2026-11-08, 01:32). The docs sweep and the errors triage run on Gemini 3.8 Flash through Antigravity again,
+reversing "keep all claude" (2026-11-01). Saves up to 3 % of a week. Risk: Flash once called two unshipped items
+shipped. The maintainer picked it (topic week-split).
+Then (2026-11-08, 02:14). The API credit and Antigravity switches get one place, for runners and jobs alike. It is a
+Sources card in the left column under Runners and Jobs. It holds both switches with their used-up and quota lines,
+which leave the Runners card's foot, and the Plan and Build orders. Every runner and job has "Order" in its Source
+dropdown, and it is the default, stored as no key. A row can still be held to one source. A job follows the order of
+its stage, Plan for groom, doctor and triage and Build for the docs sweep. A job held to Antigravity on Gemini Flash
+falls back to its Claude model when Flash is used up. That is Sonnet for the docs sweep and Opus for the triage. It
+does not wait. Why: the maintainer, "I still don't like that we configure API and antigravity in runners, either
+duplicate them , or find a common place for them cause it affects jobs as well as runners", then a yes to the mockup,
+B with B1 (topic sources-place, tools item source-order).

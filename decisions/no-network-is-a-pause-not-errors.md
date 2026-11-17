@@ -1,0 +1,36 @@
+---
+name: no-network-is-a-pause-not-errors
+date: 2026-10-06
+section: product
+state: in force
+---
+
+# No network is a pause, not errors.
+
+The first failure of a check that can't reach GitHub pauses PR Watch. Such a
+failure is a timeout, DNS, a refused or reset connection, or an HTML page where JSON was due. Claude's servers not
+answering a failed login check pause it too. Checks, reviews, rebases, Auto-fix sends and the update check wait. The
+update check's failure alone pauses nothing, because the releases' host need not be a repo's. One line says it:
+"Paused · can't reach GitHub since 12:36". It is one info record per place, never a notification; no other failure
+that means the network is written while paused. The health check asks every 30 s. Green (GitHub, and Claude's servers
+while it waits for them) ends the pause, closes those records and starts a check at once. A review the drop cut off is
+paused as Pause pauses one and goes on first, in its own session. Its lock on others' PRs says "paused: no network".
+Time the Mac sleeps or PR Watch is paused does not count toward a review's time limit. There is no Pause button, and
+Manual stays the only off switch. This extends the two rules above, and their record is now the pause's one record.
+What shows and the record wait until the pause is a minute old (from its "since"). This holds for the header line, the
+amber banner and the cover. It holds too for the menu-bar panel's line and icon, Health's lines and the info record in
+Errors. A drop under a minute shows nothing and leaves only its actions.log lines; the pause itself still begins at
+the first failure. A fix session's push, reply posts or description edit that fails on the network says so
+(`net-failed`), sets no wait mark. It is told once to finish it when the health check is green (2026-10-27, six fixes
+unpushed all night). Then (2026-11-14 12:01): with no network the words are "Can't reach GitHub · VPN?", with "since
+12:36" at the end. They replace "Paused · can't reach GitHub since 12:36" above. Why: the code and the accepted panel
+already say it so. The maintainer, "your picks" to [app-ux-3]. Why: the maintainer, 2026-10-06: "if connection
+disappears assume it's paused, to avoid a multitude of errors", "resumed automatically if healthcheck is green",
+"operations that don't require claude let them finish", "what if mac goes to sleep". errors.log after a few VPN drops
+held 1666 "Can't reach" hits and one record per repo and path. 2026-10-15, after 37 s and 45 s VPN drops each showed
+the banner, the cover and a record: "AGAIN I just got my laptop out of the backpack". Then "ok" to showing "Can't
+reach GitHub" only once a drop has lasted a minute. A shorter one shows nothing.
+Then (2026-11-14 20:05): with no network the grey cover sits on the PR cards only. The Review queue stays live, so
+its Pause and the running card's Stop can be pressed. The running card gets Pause beside Stop. While the cover
+stands, Pause is on the queue row. Why: those buttons are PR Watch's own and need no GitHub. The maintainer picked
+this as drawn in [app-ux-7] (`dev/topics/images/app-ux-fixes-mockup.png`).

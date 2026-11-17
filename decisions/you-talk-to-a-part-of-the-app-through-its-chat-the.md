@@ -1,0 +1,64 @@
+---
+name: you-talk-to-a-part-of-the-app-through-its-chat-the
+date: 2026-10-21
+section: how-we-build
+state: in force
+---
+
+# You talk to a part of the app through its chat; the app gives that chat's session tools to do what you ask there. Every chat is the one chat part, with a spec per use (2026-10-21).
+
+One chat feature (`bin/chat/`,
+`dashboard/ui/chat/`) does what every chat needs. That is the thread, its own session started on open and ended on
+close or after 30 idle minutes. The session is kept under `<state_dir>/chats/<id>/`, so a restart or the phone shows
+the same chat. It also covers the usage hold and the box. A use gives only its `Spec` in code (its skill and model
+row, its context, its tools, its view, its buttons, its first message). It is never a setting. The session shows
+messages only through a fixed list of tools. These are `say`, `ask`, `changed`, `working` in every chat, and the
+kinds the spec adds. Any other kind is refused (`pr-watch-ctl.sh chat`, exit 2). It may run no other word of the
+command. Later chats (a PR's card, Settings, Questions for others)
+are new specs, not new chats. The maintainer, 2026-10-17: "it's basically user communicating with parts of the app
+and the app should provide tools for the sessions to act upon user's wishes"; and "chat will be a popular feature in
+our app and it should be a configurable and reusable component … should accept args or something to adjust for a
+specific usecase in the app, not configurable by me, like a template design pattern". 2026-10-20, of the look in
+`mockups/chat-part2`: "it all happens in the chat", "a deterministic list of tools the session can use to display
+the message", then "lgtm for now".
+Then (2026-10-27) a session a chat asked may post `say` in that chat while its ask is open. Every chat's session
+runs on the new "Chat" model row ("A chat has its own session; it reads its card's sessions and messages them only
+through PR Watch", 2026-10-27).
+Then (2026-11-11 11:50): an opened "Questions for others" row has a Chat button. It opens the ticket's chat with
+the question named. The chat tells the session that asked, and that session asks again with
+`prw question --replaces <id>`. The new question takes the old row's place and the old one stays kept. With the
+session gone the chat rewrites nothing. Why: the maintainer typed a format wish into "Their answer", then asked
+"there is no way to chat about the message?" and "need a way to do similar things in the app". "rest ok" to
+[question-chat-1] to [question-chat-3].
+Then (2026-11-11 12:50): the button names the question by a quote above the chat box, as Ask does, and no `about`
+argument is used. After a rewrite the row keeps its age and place, stays open, and shows one quiet line, "Asked
+again today at 12:14." A question with an unread answer is not replaced. When the new words ask something else,
+the chat says to send the message again. Why: an open chat never reads `about`, no screen shows the first
+wording, and the old age alone would hide that the words changed. The maintainer, 12:47: "Idk, you decide think
+well with one of our fable workers"; decided by the dev chat after a second read, [question-chat-9] to
+[question-chat-11].
+Then (2026-11-12): the one chat part also owns attachments, and the answer boxes share them. Pasted text becomes a
+row when it has a line break or is over 200 characters. Was: over 500, a number that lived only in code. A pasted
+clipboard picture and a dropped file become rows, as a picked file does. A picture shows as a thumbnail, in the box
+and in the sent message; a click opens it as a full-screen popup over the page. A message sent while a session's
+question is open keeps its texts and files. The answer boxes (the card's answer, "Questions for others", the answer
+round) take a picture and a file by the same shared code, never a second copy. Why: the maintainer, 2026-11-12:
+"chat attachments in PR Watch app don't work correctly, by default pasted text should be an attachment, also a
+clipboard image should be able to be pasted and preview as an attachment before sending"; of the three breaks: "all
+of it"; of the large view: "opened preview should be a fullscreen popup"; of the answer boxes:
+"chat-attachments-4 - yes".
+Then (2026-11-12 12:25) a chat's session is no longer held to a list. It may run any command and any tool that your
+own settings allow. The app's tools for a chat stay, as advice in its context. The thread still draws only the kinds
+it knows, which are `say`, `ask`, `changed`, `working` and the spec's own. A chat's session starts with your first
+message, not on open. The New ticket chat still starts with its opening press, which asks for a draft. Two older
+Thens read on as they are. A message sent while a question is open keeps its texts and files, since the box no
+longer answers a question. By itself a chat rewrites no question for others, and that is now advice. Was: "it may
+run no other word of the command", and a session started on open. Why: the maintainer, 2026-11-12 11:24: "it is not
+guarded or filtered in any way, just like we do here" ("A chat has its own session", its Then of the same time).
+Then (2026-11-14): every chat's first message says again that you read only the chat, and that text in the session's
+window is not seen. A chat's turn that ends while your message is the thread's last is sent back once, and the
+session is told to answer with `prw chat <id> say`. Any message of the session after yours counts as an answer,
+including `changed` and a draft. The app never copies the window's text into the thread. Why: a New ticket chat
+answered in its window at 03:41 and the panel showed nothing. The old app had these words and the Rust port dropped
+them. The dev chat took the Recommended pick of [chat-reply-missing-1] at 03:57 in night mode, and you did not
+answer it.

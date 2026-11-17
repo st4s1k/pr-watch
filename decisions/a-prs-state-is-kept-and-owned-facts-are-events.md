@@ -1,0 +1,52 @@
+---
+name: a-prs-state-is-kept-and-owned-facts-are-events
+date: 2026-10-28
+section: how-we-build
+state: in force
+---
+
+# A PR's state is kept and owned; facts are events; every move with no row is refused (2026-10-28).
+
+Like ownership
+in Rust, a PR is in one state at a time, and that state owns it. Only the owner moves it, to one of the few next
+states its table lists. When the owner's session ends, it reports done with its outcome. The table picks the next
+state, whose owner the app starts, until an end state (Merged, Closed). The state is kept, not worked out again at
+each check. What the check reads on GitHub and Jira is an event sent to the state that owns the PR. It can be merged,
+closed, a new comment, behind main, a red check or a Jira status. The state takes it or keeps it for after its own
+job. A rebase or a push is a job the owner asks for, never a takeover by another part. This replaces the spec's "the
+PR itself ... worked out at each check, never kept" (dev/specs/state-machine.md, The parts, 1) and turns its step 4
+(the check's repair) into "the check sends facts as events". The door refuses every move with no row, not only your
+clicks, once the flow watch has gone 3 days with no "would refuse" line. A refused move parks the key with one line
+and never skips ahead.
+
+Why: the maintainer, 2026-10-28: "a PR can have only one state at a time, and that state/session holds the ownership
+of the PR, after it finishes, it knows who to pass the ownership onto, next state that will start the next session, it
+is a flow, not a random set of states ... the state machine should drive the process, it should be in code, it spawns
+sessions, and when a session is finished, it should call a (something) part of code that will start the next state,
+until we reach one of the final states"; then "A and A" to "the PR's state kept and owned, facts as events" and
+"refused for every move once 3 days pass with no would-refuse". The same evening showed the cost of the old way.
+orders#167's agreed fixes went Pushing, then Behind main, then Fixing as each check worked the state out again. The
+push was lost when PR Watch's own rebase carried the review over without its staged part. API-4664's "done" from PR
+open was refused and dropped. The ticket stayed in PR open for a week while Jira said Closed.
+Then (2026-10-28, "all yes"): refusal for every move is switched on by a release, never by itself. It comes after the
+flow watch reports 3 clean days and the maintainer says yes. The fixed branch order (bin/branchhold/record.py ORDER,
+rebase before fixes) goes. The owner asks for each job. Draft, Held and Your call stay owned by the maintainer. But
+the check moves Draft out once GitHub says ready (2026-11-05, as the old app followed isDraft, the copy rule). A check
+sends only Merged and Closed as moves otherwise. Every other fact is an event to the owner (today any row,
+bin/core/statemachine.py allowed()). The spec's new step 4 has seven parts, riskiest first
+(dev/specs/state-machine.md).
+Then (2026-10-29): when an owner is done and the picture holds several things to do, a fixed priority picks one, the
+highest. (1) Merged or closed, which ends it. (2) A conflict with main, solved first. (3) Staged fixes, pushed. (4)
+Behind main, rebased (seconds, so fixes and tests then run once on today's main). (5) A failing check, run again, then
+fixed. (6) Review findings and teammates' comments, fixed. (7) A head not reviewed, reviewed. (8) Approved and green,
+merged. A step that runs is never interrupted. What else is due waits for its done, then the priority picks again.
+Why: orders #170, 2026-10-29 (Lena's comments and "behind main" came at once). PR Watch started the fix session at
+16:34 and rebased the branch under it at 16:38. The maintainer: "there should be a priority to states, if from one
+state you can get to multiple states, like rebasing, or fixing, then there should be a priority", then "yes" to this
+order.
+Then (2026-10-30, built in prw, `crates/features/pr`): a change you asked for in a chat sits in the priority between
+behind main and a failing check. So the rework runs on a rebased head, and a merge never goes ahead of it. The job
+that ends says what it leaves. A push or a rebase leaves a head that is not reviewed yet, and a rebase leaves the PR
+level with main. The next state is picked on the picture as it is then. When the pick is the state the job just ended,
+the PR waits for GitHub, so a fix that found nothing is not started again. A job's id is `<kind>-<key>-<version>` and
+is kept on the row. An item's id belongs to one PR, and another PR's id is refused.

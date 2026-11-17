@@ -1,0 +1,43 @@
+---
+name: a-question-for-someone-else-is-kept-in-parts
+date: 2026-10-13
+section: how-we-build
+state: in force
+---
+
+# A question for someone else is kept in parts, listed at the top of My tickets, and answered with a link.
+
+A
+session asks with `pr-watch-ctl.sh question <KEY> --for <role> --blocks <what|none> --file <json>` (pr-fix adds
+`--pr <repo>#<PR>`). It gives the title, why, case, each rule with its link, today, the choices, its pick and why, and
+what it checked. Each sentence is 25 words at most, else refused with why (`bin/tickets/questions.py`). "Questions for
+others" shows them with Copy and Copy for Jira (rich text and plain) and the answer box with "Link to where it was
+decided", which is needed. A decision is cited by its link. Only one that blocks stops its ticket. Its row "Waits for
+a decision · <role>", My PRs' Ready point 5; one with `--blocks none` is built as the ticket says. The session never
+writes Jira
+for it. `dashboard_bytes` raised by the tour's stop. Why: the maintainer, 2026-10-13: "there may be discrepancies
+found, inconsistencies, or missed stuff, clarifications for implementation, those allow the flow to stop and need a
+place to easily view them and copy them for people who make the architectural or design decisions to decide".
+Then (2026-11-11): Copy marks code names (a column, a table, a variable, a type) with backticks, so Slack shows
+them as code. Copy for Jira stays as it is. Why: the maintainer typed "format code parts line var names with tilde
+plz for slack" into the answer box, and at 11:09 picked "Yes, an item of its own" over the same for Jira too.
+Queued app "Copy on a question for others marks code names for Slack" (queue baea83ea1).
+Then (2026-11-11 11:24): the session that asks also writes one short message for the decider. It has at most 70
+words, it is in the user's voice, and it ends in one yes or no ask on the pick. Copy copies that message, and the
+row shows it as it will be sent. Copy for Jira keeps the full parts. A question without the message copies as
+before. Why: the maintainer on the short Copy of a real question, "I can't send this to sam, it's too much text,
+too much to get into, a bit more concise would be nice and less robotic/AI", then "make it a lesson for the
+future", and "Yes, as proposed". Code can join the parts, and it cannot make them short or human.
+Then (2026-11-11 11:28): the row shows one message in two lengths, Short and Long, picked by a switch on the box.
+One Copy copies the formatted text that is shown. Long is the full parts as rich text. "Copy for Jira" and its wiki
+form go, and the row names no Jira. This replaces "Copy for Jira keeps the full parts" above. Why: the maintainer on
+the mockup, "short is not another alternative for jira, forget slack jira, just copy the formatted text, short/long
+variants, there's no jira in this concept". Before that, 11:21: "I'd rather not see them at all honestly, I wanna
+see the message formatted as it will be sent", so the row has no part labels (Why, Case, Rule 1).
+Then (2026-11-11 11:43): the user can turn a blocking question into a note on its row. The session then goes on
+with its pick. The decision is the user's own and needs no link. The message stays to copy as an FYI. A session
+raises a note, not a blocking question, when the code already does what the ticket asks. An answered row's head
+says "Answered", not "Blocks the build". Why: on API-5443 the two columns existed since V20260914, and the
+maintainer had to pass their own decision as "their answer" with a Slack link: "if it's already there, should there
+even be a question?", "need a way to do similar things in the app", "cause it currently blocks the build". Yes to
+[question-chat-4], [question-chat-5] and [answer-box-look-10] at 11:43.

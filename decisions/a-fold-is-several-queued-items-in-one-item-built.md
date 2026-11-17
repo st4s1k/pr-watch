@@ -1,0 +1,16 @@
+---
+name: a-fold-is-several-queued-items-in-one-item-built
+date: 2026-10-31
+section: how-we-build
+state: in force
+---
+
+# A fold is several queued items in one item, built one part per session (2026-10-31; parts since 2026-11-14).
+
+Its
+content lists each part's own text file, unchanged; its needs are the parts' needs; items that needed a part need
+the fold. Its size stays L (the queue knows S, M, L). Only a single item's XL is split into parts.
+Why: the maintainer, 2026-10-31: "not parallel, but in the same building session", "content is an array, you can
+add multiple sources to a queue item", "allow xl".
+Then (2026-11-14 12:33, commit 8f46791a5). A fold's build does the next unbuilt part only, one commit per part. Why:
+the maintainer, 2026-11-14 12:05, "fold them and have them shipped in parts".

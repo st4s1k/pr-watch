@@ -222,6 +222,9 @@ fn a_session_may_ask_any_of_its_words_for_help() {
         "prw jira qa --help",
         "prw jira comment --help",
         "prw jira transition --help",
+        // bare: prw prints its usage and writes nothing
+        "prw jira comment",
+        "prw jira qa",
     ] {
         let said = bash(&s, &build, &folder, call);
         assert_eq!(said.code, 0, "{call}: {}", said.err);

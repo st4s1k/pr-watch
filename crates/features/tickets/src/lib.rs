@@ -89,7 +89,7 @@ pub use firstpr::FirstPr;
 pub use forreview::ForReview;
 pub use instructions::Instructions;
 pub use left::Left;
-pub use moves::answer as move_answer;
+pub use moves::Moves;
 pub use moves::NOT_YET as QA_NOT_YET;
 pub use mysession::MySession;
 pub use others::Others;

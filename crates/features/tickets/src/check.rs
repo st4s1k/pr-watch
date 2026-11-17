@@ -17,11 +17,12 @@ use crate::back::Back;
 use crate::branches::Branches;
 use crate::columns::Columns;
 use crate::ended::Ended;
+use crate::moves::Moves;
 use crate::remind::Remind;
 use crate::reread::Reread;
 use crate::strays::Strays;
 use crate::testing::Testing;
-use crate::{flow, moves, parts, read, ticket, triage};
+use crate::{flow, parts, read, ticket, triage};
 
 const SOURCE: &str = "tickets";
 
@@ -76,7 +77,7 @@ impl Check<'_> {
         Keys { state_dir, conn }.renew(&data);
         prw_errors::Record::recovered(state_dir, SOURCE);
         let mut lines = Branches { state_dir }.look(conn, &data);
-        lines.extend(moves::follow(state_dir, conn, &jira, &data, now));
+        lines.extend(Moves { state_dir }.follow(conn, &jira, &data, now));
         lines.extend(
             flow::Flow {
                 state_dir,

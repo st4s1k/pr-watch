@@ -15,10 +15,11 @@ use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
 use crate::mirror::Mirror;
+use crate::plan::Plan;
+use crate::prs;
 use crate::question::{Question, QuestionEvent};
 use crate::ticket::Ticket;
 use crate::work::Work;
-use crate::{plan, prs};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, StepEvent, &str); 7] = [
@@ -73,7 +74,7 @@ impl Words<'_> {
         let line = self.reached(reg, conn, word, now)?;
         // a ticket with a part by hand is your own task once its delivery is done
         let hand = (word == "done")
-            .then(|| plan::of(state_dir, key).hand)
+            .then(|| Plan::of(state_dir, key).hand)
             .flatten();
         let Some(what) = hand else {
             return Ok(line);

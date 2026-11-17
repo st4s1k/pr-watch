@@ -372,8 +372,9 @@ Three more files in the same folder when they apply:
 
 ### Work in another repo: tell that repo's session directly
 
-**Never hand the user a prompt to copy into another session.** When work belongs to another repo (a schema in
-the repo that owns the contracts, a consumer in another service), send it to the session working there:
+**Never hand the user a prompt to copy into another session unasked. When they ask for the text, write it.** Work
+can belong to another repo, such as a schema in the repo that owns the contracts or a consumer in another service.
+Send that work to the session working there:
 
 1. **Find it.** `ListAgents` (load it with `ToolSearch` when it is deferred) lists the Claude sessions on this machine.
    Take the one whose folder is that repo (TEAM.md lists the repos and where they live). Several: ask which. None: say

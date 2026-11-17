@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The merged message goes to a build session
+
+- **Fixed** After a merge on a ticket with no build session, PR Watch starts one from the plan's conversation.
+  That session finishes the delivery. Before, the plan session got the message and its guard refused `prw pr-edit`.
+
 ### The guard passes a bare `prw jira comment`
 
 - **Fixed** A session may now run `prw jira comment` or `prw jira qa` with no key, to read its usage.

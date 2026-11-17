@@ -32,3 +32,24 @@ fn no_empty_status_fold() {
     assert_eq!(shown[1]["rows"].as_array().unwrap().len(), 2);
     assert_eq!(shown[1]["open"], true);
 }
+
+fn pr(number: &str, merged: bool) -> Pr {
+    Pr {
+        repo: "trading".into(),
+        number: number.into(),
+        merged,
+        closed: false,
+    }
+}
+
+#[test]
+fn a_merged_pr_has_no_on_my_prs_line() {
+    assert_eq!(on_my_prs(&[pr("300", true)]), None);
+}
+
+#[test]
+fn an_open_pr_has_an_on_my_prs_line() {
+    let line = on_my_prs(&[pr("299", true), pr("300", false)]).unwrap();
+    assert_eq!(line["text"], "PR #300 · on My PRs");
+    assert_eq!(line["href"], "#my-prs/trading/300");
+}

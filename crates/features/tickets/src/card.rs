@@ -1,6 +1,6 @@
 //! A ticket's card on the tab: what PR Watch's session on it holds, none for a ticket it is not on. Its open question
 //! (with the drafts it names), the dialog open in its window, the repo, the Fully automatic switch, and Stop while a
-//! session runs.
+//! session runs, and Open terminal beside it.
 
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -148,9 +148,10 @@ impl Card<'_> {
             .unwrap_or_default();
         let ticket = Ticket::of(conn, key);
         let (merged, over) = merged_of(prs, family.subtasks());
-        let stop = !ticket.sessions(conn).is_empty() && stoppable(ticket.id());
+        let runs = !ticket.sessions(conn).is_empty();
+        let stop = runs && stoppable(ticket.id());
         json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
-            "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop,
+            "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop, "term": runs,
             "merged": merged, "over": over, "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
             "criteria": criteria, "empty": empty})
     }

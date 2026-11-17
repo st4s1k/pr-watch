@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### A ticket's card draws Open terminal while its session runs
+
+- **Fixed** A ticket's card on My PRs and My tickets has Open terminal again while its session runs. It had
+  none since the Rust port, so the window opened only from the Sessions tab. The card now sends `term` beside `stop`.
+
 ## 2026-11
 
 - [v1.382.1](changelog/v1.382.1.md) · 2026-11-18 · A session held at a dialog before its first prompt says Starting and restarts with that prompt

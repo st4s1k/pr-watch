@@ -23,7 +23,7 @@ pictures `dev/topics/images/<name>-*`. Follow-up topics stay. Git ignores
 deleted", with "a bit of a buffer".
 
 0. Settle as soon as the decision is written, before the item is queued. A topic with nothing to queue settles on
-   its decision alone. A queueable topic writes its item with `prw-dev item` and settles in the same reply; the queue
+   its decision alone. A queueable topic writes its item with the `item` agent and settles in the same reply; the queue
    tracks the build. The hand-over names the agent still running (the maintainer, 2026-11-13 03:30: "maybe you should
    settle a topic before queueing it as well, if it is queueable, some are not").
 1. The topic's decision is a line in DECISIONS.md (or, below the bar at its top, its item's Confirmed line) and its

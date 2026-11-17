@@ -67,6 +67,7 @@ fn an_agent_without_a_model_is_refused() {
     assert!(Guard::refusal(&agent(json!({"prompt": "x"}))).is_some());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "general-purpose", "model": "sonnet"}))).is_none());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "fork"}))).is_none());
+    assert!(Guard::refusal(&agent(json!({"subagent_type": "item", "model": "opus", "effort": "high"}))).is_none(), "the item agent runs on the Settings' plan model");
 }
 
 #[test]

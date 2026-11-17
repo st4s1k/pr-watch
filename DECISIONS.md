@@ -512,7 +512,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[No outbox: the door is the outbox, and a write that waits is a state of its owner's machine (2026-11-09).](decisions/no-outbox-the-door-is-the-outbox-and-a-write-that.md)** — 2026-11-09
 - **[The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh (2026-11-10).](decisions/the-dev-chats-agents-run-on-sonnet-max-work-runs.md)** — 2026-11-10
 - **[Their own rate is one line for the week, b % at the week's start and then a % a day (2026-11-10).](decisions/their-own-rate-is-one-line-for-the-week-b-at-the.md)** — 2026-11-10
-- **[A queue item is written by `prw-dev item` in its own session, never by hand in the dev chat (2026-11-10).](decisions/a-queue-item-is-written-by-prw-dev-item-in-its-own.md)** — 2026-11-10
+- **[A queue item is written by the dev chat's `item` agent, never by hand in the dev chat (2026-11-10).](decisions/a-queue-item-is-written-by-prw-dev-item-in-its-own.md)** — 2026-11-10
 - **[The Day chart's floor is the day's lowest value, rounded down to a whole 10 % (2026-11-13).](decisions/the-day-charts-floor-is-the-days-lowest-value.md)** — 2026-11-13
 - **[A fix session that stalls shows it on the card, and a missing skill fails loud (2026-11-16).](decisions/a-fix-session-that-stalls-shows-it-on-the-card-and.md)** — 2026-11-16
 - **[My PRs shows your merged and closed PRs by sprint, in a History fold, from GitHub's search and a small link table (2026-11-17).](decisions/my-prs-shows-your-merged-and-closed-prs-by-sprint.md)** — 2026-11-17

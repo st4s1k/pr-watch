@@ -30,7 +30,7 @@ const PARTS: [(&str, &str); 13] = [
     ("work", "the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a worktree of this clone at origin/main; and dev/queue, the worktree of the branch queue"),
     ("state", "dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none; a Mac whose runner never ran also gets STOPPED, its runner waits for Start on the dev board"),
     ("agent", "the LaunchAgent local.pr-watch-runner: at login prw-dev run boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, gh and claude"),
-    ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)"),
+    ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/ and for each agent file of dev/agents/ (the dev chat's agent types), and the board's window built (board-window/, cargo)"),
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
     ("memory", "Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory"),
     ("githooks", "core.hooksPath at state/git-hooks, for every worktree: links to dev-git-hook (pre-commit, commit-msg, pre-push, post-merge)"),

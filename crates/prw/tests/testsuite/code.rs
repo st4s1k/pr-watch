@@ -1012,10 +1012,11 @@ mod crates_layout {
         "prw", "features", "core", "host", "testkit", "Cargo", "target", ".config",
     ];
 
-    /// Files that keep the old name on purpose: the released notes are history, and the sweep deletes the build files an
-    /// old worktree still holds under it.
+    /// Files that keep the old name on purpose: the released notes (CHANGELOG.md and the files of changelog/) are history, and
+    /// the sweep deletes the build files an old worktree still holds under it.
     const HISTORY: &[&str] = &[
         "CHANGELOG.md",
+        "changelog/",
         "dev/board-window/src/cmds/targetsweep/mod.rs",
     ];
 
@@ -1063,7 +1064,9 @@ mod crates_layout {
     fn no_file_outside_crates_names_the_old_rust_folder() {
         let mut named = Vec::new();
         for path in tracked() {
-            if path.starts_with("crates/") || HISTORY.contains(&path.as_str()) {
+            if path.starts_with("crates/")
+                || HISTORY.iter().any(|kept| path == *kept || (kept.ends_with('/') && path.starts_with(kept)))
+            {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(root().join(&path)) else {

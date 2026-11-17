@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::changelog::Changelog;
 use crate::git::{self, Git};
 use crate::{GitError, HereError};
 
@@ -123,8 +124,11 @@ impl Here {
         Ok((remote.clone(), wanted.clone(), format!("{remote}/{wanted}")))
     }
 
+    /// The changelog as one text: CHANGELOG.md's Unreleased section, then each file of `changelog/`, newest first (a copy
+    /// from before the split holds it all in CHANGELOG.md).
     pub fn changelog(&self) -> String {
-        fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default()
+        let index = fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default();
+        Changelog(&index).text(None, |name| fs::read_to_string(self.dir.join("changelog").join(format!("{name}.md"))).ok())
     }
 
     pub fn git(&self) -> Result<Git, HereError> {

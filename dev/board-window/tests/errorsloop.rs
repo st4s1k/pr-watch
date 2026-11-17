@@ -122,8 +122,8 @@ fn the_triages_task_names_the_runners_folders_and_asks_for_one_last_line() {
 #[test]
 fn the_triages_task_looks_for_a_fix_that_shipped_already_and_queues_one_that_came_back_through_back() {
     let task = ErrorsLoop::triage_prompt("/t", "/r", "[]");
-    assert!(task.contains("git -C /r show origin/main:CHANGELOG.md: each \"### <title>\" under its \"## vX.Y.Z\""));
-    assert!(task.contains("its commit (the one that added its note: git -C /r log origin/main --format=%H -1 -S \"### <its title>\" -- CHANGELOG.md)"));
+    assert!(task.contains("git -C /r grep -n \"### <title>\" origin/main -- changelog/: the file is changelog/vX.Y.Z.md"));
+    assert!(task.contains("its commit (the one that added its note: git -C /r log origin/main --format=%H -1 -S \"### <its title>\" -- changelog/)"));
     assert!(task.contains("run /t/board-window/target/release/prw-dev run errorwatch --back <id> /t/sessions/error-<id>.item <its vX.Y.Z> <its commit> \"<its title>\""));
     assert!(task.contains("when it says \"not back\" (the record is from before the fix), nothing is queued: record kind already or known"));
 }

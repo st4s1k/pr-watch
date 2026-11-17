@@ -67,8 +67,8 @@ board's README (plugins/ticketboard/README.md, once it is there)",
         "This is the weekly sweep: read every page below, whatever shipped. ".to_string()
     } else {
         format!(
-            "What shipped since the last sweep: the releases after {from} up to {upto}, CHANGELOG.md's sections above \
-\"## {from}\", git -C {repo} log --oneline {from}..origin/main and git -C {repo} diff --stat {from} \
+            "What shipped since the last sweep: the releases after {from} up to {upto}, the release files of changelog/ above \
+{from}'s (CHANGELOG.md lists them newest first), git -C {repo} log --oneline {from}..origin/main and git -C {repo} diff --stat {from} \
 origin/main. Read the pages below that those changes touch: a page about a part of the app that changed, or \
 one a release changed. "
         )

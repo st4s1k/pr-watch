@@ -328,7 +328,7 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
     let task = sweep_prompt("/t", "/r", false, &Releases { from: "v1.2.0".into(), upto: "v1.3.1".into() });
     assert_eq!(w.task, task);
     for words in [
-        "the releases after v1.2.0 up to v1.3.1, CHANGELOG.md's sections above \"## v1.2.0\"",
+        "the releases after v1.2.0 up to v1.3.1, the release files of changelog/ above v1.2.0's (CHANGELOG.md lists them newest first)",
         "git -C /r log --oneline v1.2.0..origin/main",
         "README.md",
         "docs/",

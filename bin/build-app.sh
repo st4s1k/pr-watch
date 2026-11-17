@@ -48,7 +48,7 @@ fail() { echo "✗ $*" >&2; exit 1; }
 # prw reads. No script (the shell scripts and the Python of the old app stay in the repo), no test of a plugin (the tests skill, skills-prw/prw-tests/, ships).
 release_files() {
   (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- dashboard skills-prw presets .claude-plugin \
-      plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md) |
+      plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md changelog) |
     while IFS= read -r -d '' file; do
       case "$file" in skills-prw/prw-tests/*) ;; */tests/*|*.sh) continue ;; esac
       [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"

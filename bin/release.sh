@@ -70,9 +70,27 @@ unreleased() {   # the notes under CHANGELOG.md's first heading, which must be "
   [ -n "$(echo "$notes" | tr -d '[:space:]')" ] || fail 'the "## Unreleased" section of CHANGELOG.md is empty'
   echo "$notes"
 }
-cut_heading() {   # "## Unreleased" becomes "## $VERSION · <today>"; what is under it stays
-  awk -v heading="## $VERSION · $(date +%Y-%m-%d)" '!done && /^##[ \t]+Unreleased[ \t]*$/ { print heading; done = 1; next } { print }' \
-    CHANGELOG.md > CHANGELOG.md.cut && mv CHANGELOG.md.cut CHANGELOG.md
+cut_section() {   # "## Unreleased" moves to changelog/$VERSION.md under "## $VERSION · <today>"; CHANGELOG.md keeps one line for it under its month
+  local day month titles
+  day=$(date +%Y-%m-%d); month=${day%-*}
+  mkdir -p changelog
+  { echo "## $VERSION · $day"
+    awk 'found && /^## / { exit } found { print } /^##[ \t]+Unreleased[ \t]*$/ && !found { found = 1 }' CHANGELOG.md \
+      | awk '{ line[NR] = $0 } END { n = NR; while (n > 0 && line[n] ~ /^[ \t]*$/) n--; for (i = 1; i <= n; i++) print line[i] }'
+  } > "changelog/$VERSION.md"
+  titles=$(awk '/^### / { sub(/^### /, ""); printf "%s%s", sep, $0; sep = "; " }' "changelog/$VERSION.md")
+  # the line goes in by the environment: awk -v would read a backslash in a title as an escape
+  LINE="- [$VERSION](changelog/$VERSION.md) · $day${titles:+ · $titles}" awk -v month="$month" '
+    function put() { if (!placed) { print "## " month; print ""; print ENVIRON["LINE"]; print ""; placed = 1 } }
+    !cut && /^##[ \t]+Unreleased[ \t]*$/ { cut = 1; skipping = 1; next }
+    skipping && /^## / { skipping = 0 }
+    skipping { next }
+    cut && !placed && $0 == "## " month { print; print ""; print ENVIRON["LINE"]; placed = 1; after = 1; next }
+    after && /^[ \t]*$/ { after = 0; next }
+    cut && !placed && /^## / { put() }
+    { after = 0; print }
+    END { if (cut && !placed) { print "## " month; print ""; print ENVIRON["LINE"] } }
+  ' CHANGELOG.md > CHANGELOG.md.cut && mv CHANGELOG.md.cut CHANGELOG.md
 }
 place() {   # host/owner/repo of a GitHub remote's address; fails for a folder on this computer
   local address=$1 host path
@@ -173,7 +191,7 @@ if [ $DRY = 1 ]; then
     say "the desktop app builds: $(basename "$dmg")"
   fi
   say "dry run, every check passed. A release would now:"
-  echo "  turn \"## Unreleased\" in CHANGELOG.md into \"## $VERSION · $(date +%Y-%m-%d)\""
+  echo "  move \"## Unreleased\" of CHANGELOG.md to changelog/$VERSION.md as \"## $VERSION · $(date +%Y-%m-%d)\", and add the release's line to CHANGELOG.md"
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMG from it"), push the commit and the tag to $upstream"
   echo "  run gh release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
@@ -181,9 +199,9 @@ if [ $DRY = 1 ]; then
   exit 0
 fi
 unreleased > "$NOTES"
-cut_heading
-git add -- CHANGELOG.md
-git commit --quiet -m "Release $VERSION" -- CHANGELOG.md
+cut_section
+git add -- CHANGELOG.md "changelog/$VERSION.md"
+git commit --quiet -m "Release $VERSION" -- CHANGELOG.md "changelog/$VERSION.md"
 git tag -a "$VERSION" -m "Release $VERSION"
 take_back() {
   git tag -d "$VERSION" >/dev/null
@@ -226,7 +244,7 @@ through_outage create_release || {
   report "gh release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
 its DMG"), and so do git checkouts that read the release list. Make it by hand with the commands bin/release.sh printed."
   fail "gh release create failed. The tag is pushed; publish its notes by hand:
-  gh release create $VERSION --notes-file <its section of CHANGELOG.md>$beta$attach"
+  gh release create $VERSION --notes-file changelog/$VERSION.md$beta$attach"
 }
 if [ $DMG = 1 ]; then
   through_outage gh release upload "$VERSION" --clobber \

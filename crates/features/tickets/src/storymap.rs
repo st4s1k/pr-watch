@@ -4,6 +4,7 @@ use prw_core::clock;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
+use crate::read::Read;
 use crate::ticket::Ticket;
 use crate::{family, read, step};
 
@@ -21,7 +22,7 @@ impl StoryMap<'_> {
     /// the kept read or no subtask of it has a step kept.
     pub fn of(&self, conn: &Connection) -> Option<Value> {
         let key = self.story;
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let rows = read::all(&data);
         let head = rows.iter().find(|row| row["key"] == key)?;
         let table = step::table();

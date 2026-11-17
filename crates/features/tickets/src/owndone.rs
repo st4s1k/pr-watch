@@ -10,7 +10,7 @@ use prw_core::{keep, log};
 use serde_json::Value;
 
 use crate::claims::{Claims, GiveBack};
-use crate::prs;
+use crate::prs::{self, Pr};
 use crate::ticket::Ticket;
 
 /// The note of the refusal last logged for a ticket (key: the ticket), so each refusal is logged once.
@@ -28,7 +28,7 @@ impl OwnDone<'_> {
     /// The own tasks at Not yours that have an open PR of yours.
     fn ended(&self, conn: &Connection) -> Vec<String> {
         let steps = Ticket::with_steps(conn, self.rows);
-        let prs = prs::by_ticket(conn);
+        let prs = Pr::by_ticket(conn);
         self.rows
             .iter()
             .filter(|row| row["mine"] == true)

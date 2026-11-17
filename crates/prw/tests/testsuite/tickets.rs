@@ -1997,7 +1997,7 @@ mod tickets_ended {
     }
 
     /// API-4934 on 2026-11-06: its PR merged on 2026-10-27, before this store began, so no picture of it is kept and
-    /// `prs::by_ticket` knows none. Jira's "Verified on Dev" is all the row has: delivered, so no words and no button. A
+    /// `Pr::by_ticket` knows none. Jira's "Verified on Dev" is all the row has: delivered, so no words and no button. A
     /// ticket in Pending, as API-4849, whose session ended, still gets both.
     #[test]
     fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {

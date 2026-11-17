@@ -19,7 +19,7 @@ use prw_core::table::Registry;
 use serde_json::{json, Value};
 
 use crate::question::Question;
-use crate::repomove::{move_repo, Restart};
+use crate::repomove::{RepoMove, Restart};
 use crate::ticket::Ticket;
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
@@ -82,7 +82,7 @@ impl Answer<'_> {
             .as_deref()
             .and_then(|target| Self::picked(state_dir, text, target));
         if let Some(name) = moved {
-            let line = move_repo(state_dir, conn, key, &name, &Restart::Now)?;
+            let line = RepoMove::run(state_dir, conn, key, &name, &Restart::Now)?;
             Question::answered(reg, conn, key, now)?;
             return Ok(line);
         }

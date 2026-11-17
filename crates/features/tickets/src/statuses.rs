@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use crate::columns::Columns;
 use crate::moves::{self, Moves};
-use crate::read;
+use crate::read::Read;
 
 const KEY: &str = "tickets-statuses";
 
@@ -54,7 +54,7 @@ impl Statuses<'_> {
             .trim()
             .trim_end_matches('/')
             .to_string();
-        let projects = projects(&read::kept(conn));
+        let projects = projects(&Read::kept(conn));
         let was = Self::kept(conn);
         let same = was["site"] == site.as_str() && was["projects"] == json!(projects);
         let young = was["at"].as_i64().is_some_and(|at| now - at < clock::DAY)

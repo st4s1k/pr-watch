@@ -7,6 +7,7 @@
 //! conversation up again and gives it its one start again. The record clears once a session runs. A ticket whose
 //! question is open has no Ended: it asks you (side state Asks you, no Errors record), whoever ended its session.
 
+use crate::read::Read;
 use crate::Error;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -22,7 +23,7 @@ use crate::question::Question;
 use crate::step::Step;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
-use crate::{prs, read};
+use crate::{prs::Pr, read};
 
 /// The steps whose session has work to do: its end leaves the ticket with nobody on it.
 const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
@@ -46,14 +47,14 @@ impl Ended<'_> {
     /// it merged: states 11 to 13 and the delivery, where no session is owed. A merged PR is known only while its picture
     /// is kept: one that merged before the store began has none, so the status carries it (API-4934, Verified on Dev).
     fn over(&self, conn: &Connection, key: &str) -> bool {
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {
             return true;
         };
         row["mine"] != true
             || read::done(row)
             || Testing::given(self.state_dir).delivered(row["status"].as_str().unwrap_or(""))
-            || prs::delivered(conn, key)
+            || Pr::delivered(conn, key)
     }
 
     /// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on, its owner

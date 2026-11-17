@@ -5,6 +5,7 @@
 //! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it
 //! stays Not yours until Jira shows Done. An own task with an open PR of yours is given back by the check (`owndone`).
 
+use crate::read::Read;
 use crate::Error;
 use prw_core::door::Moved;
 use prw_core::statedir::StateDir;
@@ -44,7 +45,7 @@ impl Claims {
 
     /// `key` and the subtasks of it that are yours: what a claim on it reaches.
     fn reach(conn: &Connection, key: &str) -> Vec<String> {
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let mut keys = vec![key.to_string()];
         keys.extend(
             read::all(&data)
@@ -86,7 +87,7 @@ impl Claims {
                 "own needs the reason: prw own <KEY> \"<why>\"".into(),
             ));
         }
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         if read::all(&data)
             .iter()
             .any(|row| row["parent"]["key"] == key)
@@ -133,7 +134,7 @@ impl Claims {
         }
         keep::note_put(conn, claimed::NOTE, key, &note.to_string())?;
         let reached = Self::reach(conn, key);
-        let rows = read::kept(conn);
+        let rows = Read::kept(conn);
         let rows = read::all(&rows);
         let steps = Ticket::with_steps(conn, &rows);
         // only a step the table gives a way to Not yours is sent the claim: Done, over or Stopped gets no move, so the
@@ -155,7 +156,7 @@ impl Claims {
                 }
             }
         }
-        let all_prs = prs::by_ticket(conn);
+        let all_prs = Pr::by_ticket(conn);
         let mut ctx = Ctx {
             conn,
             reg,
@@ -213,7 +214,7 @@ impl<'a> Yours<'a> {
     pub(crate) fn of(conn: &Connection, key: &str, prs: &'a [Pr]) -> Self {
         match prs::open(prs) {
             Some(pr) => Self::Open(pr),
-            None if prs.is_empty() && !prs::delivered(conn, key) => Self::Nothing,
+            None if prs.is_empty() && !Pr::delivered(conn, key) => Self::Nothing,
             None => Self::Ended,
         }
     }
@@ -239,7 +240,7 @@ impl GiveBack<'_> {
         if claimed::kept(conn, key).is_none() {
             return Ok(format!("{key}: nobody claimed it."));
         }
-        let data = read::kept(conn);
+        let data = Read::kept(conn);
         let rows = read::all(&data);
         let steps = Ticket::with_steps(conn, &rows);
         let at_not_yours = |one: &str| {
@@ -247,7 +248,7 @@ impl GiveBack<'_> {
                 .get(one)
                 .is_some_and(|ticket| ticket.id() == "not_yours")
         };
-        let all_prs = prs::by_ticket(conn);
+        let all_prs = Pr::by_ticket(conn);
         let prs_of = |one: &str| all_prs.get(one).map_or(&[][..], Vec::as_slice);
         if at_not_yours(key) && matches!(Yours::of(conn, key, prs_of(key)), Yours::Ended) {
             return Err(Error::Refused(format!(

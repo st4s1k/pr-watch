@@ -15,7 +15,7 @@ use std::collections::HashSet;
 
 use crate::instructions::Instructions;
 use crate::others::Others;
-use crate::question::Question;
+use crate::question::{NewQuestion, Question};
 use crate::work::Work;
 use crate::Error;
 
@@ -167,8 +167,13 @@ impl ForReview<'_> {
             found.push(Question::add(
                 conn,
                 ticket,
-                (ARCHITECT, BLOCKS, &said),
-                (Some(pr), Some(id)),
+                &NewQuestion {
+                    role: ARCHITECT,
+                    blocks: BLOCKS,
+                    parts: &said,
+                    pr: Some(pr),
+                    decision: Some(id),
+                },
                 now,
             )?);
         }

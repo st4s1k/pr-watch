@@ -18,11 +18,13 @@ use crate::branches::Branches;
 use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::moves::Moves;
+use crate::parts::Parts;
+use crate::read::Read;
 use crate::remind::Remind;
 use crate::reread::Reread;
 use crate::strays::Strays;
 use crate::testing::Testing;
-use crate::{flow, parts, read, ticket, triage};
+use crate::{flow, ticket, triage};
 
 const SOURCE: &str = "tickets";
 
@@ -35,10 +37,10 @@ pub struct Check<'a> {
 impl Check<'_> {
     fn failed_read(&self, conn: &mut Connection, fail: &Fail, began: Instant) -> JiraStep {
         let Self { state_dir, now } = *self;
-        let mut data = read::kept(conn);
+        let mut data = Read::kept(conn);
         data["failedAt"] = Value::String(clock::stamp(now));
         data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
-        read::keep_read(conn, &data);
+        Read::keep(conn, &data);
         let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
         error.detail = Some(fail.to_string());
         error.fix_hint = Some("It is tried again at the next check.".into());
@@ -68,11 +70,11 @@ impl Check<'_> {
             Err(fail) => return self.failed_read(conn, &fail, began),
         };
         let testing = Testing::read(state_dir, conn, &jira);
-        let data = match read::fetch(&jira, &read::kept(conn), now, &testing) {
+        let data = match Read::fetch(&jira, &Read::kept(conn), now, &testing) {
             Ok(data) => data,
             Err(fail) => return self.failed_read(conn, &fail, began),
         };
-        read::keep_read(conn, &data);
+        Read::keep(conn, &data);
         Columns::follow(state_dir, conn, &jira, &data, now);
         Keys { state_dir, conn }.renew(&data);
         prw_errors::Record::recovered(state_dir, SOURCE);
@@ -88,7 +90,7 @@ impl Check<'_> {
         );
         lines.extend(Auto { state_dir }.follow(reg, conn, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &data, now));
-        lines.extend(parts::follow(state_dir, conn, &data));
+        lines.extend(Parts::follow(state_dir, conn, &data));
         lines.extend(
             Back {
                 state_dir,
@@ -126,7 +128,7 @@ impl Check<'_> {
     #[allow(clippy::disallowed_methods)] // stray until app-root
     pub fn opened(&self, conn: &mut Connection) {
         let Self { state_dir, now } = *self;
-        let kept = read::kept(conn);
+        let kept = Read::kept(conn);
         let young = kept["at"]
             .as_str()
             .and_then(clock::parse)
@@ -138,8 +140,8 @@ impl Check<'_> {
         let began = Instant::now();
         if let Ok(jira) = Jira::open(state_dir) {
             let testing = Testing::read(state_dir, conn, &jira);
-            match read::fetch(&jira, &read::kept(conn), now, &testing) {
-                Ok(data) => read::keep_read(conn, &data),
+            match Read::fetch(&jira, &Read::kept(conn), now, &testing) {
+                Ok(data) => Read::keep(conn, &data),
                 Err(fail) => {
                     self.failed_read(conn, &fail, began);
                 }

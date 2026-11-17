@@ -9,7 +9,7 @@ use prw_core::check::Round;
 use prw_core::paths;
 use prw_pr::picture::Picture;
 
-use crate::prs::{self, Pr};
+use crate::prs::Pr;
 
 /// One PR's line: its open things joined by " · ", else "nothing open". `open` maps the open PRs' branches to their
 /// numbers (a PR on another's branch waits on it).
@@ -65,7 +65,7 @@ impl StoryLine {
     /// open now reads "merged".
     pub(crate) fn write(round: &mut Round) {
         let (state_dir, conn) = (round.state_dir, &*round.conn);
-        let all = prs::by_ticket(conn);
+        let all = Pr::by_ticket(conn);
         let mut running: Vec<String> = prw_sessions::record::Record::live(conn)
             .unwrap_or_default()
             .into_iter()

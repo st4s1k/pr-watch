@@ -121,7 +121,7 @@ pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
 parts, or a new wave; L and XL stay alone. \
 (c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain's head \
 right after the last such item (Pinned: right after \"<title>\"). \
-(d) an item's kind follows the Kinds line in {repo}/WORK.md's Rules for building; a wrong kind you fix yourself \
+(d) an item's kind follows the Kinds line in {repo}/BUILDING.md's Rules for building; a wrong kind you fix yourself \
 ({t}/{PROGRAM} run groom words: the item's text with the right kind). \
 {how} {FOLD_PARTS} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and \
 the oldest \

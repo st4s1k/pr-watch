@@ -146,7 +146,7 @@ fn release_again_holds_the_lock_as_release_again_and_lets_go() {
 
 #[test]
 fn ships_is_false_for_tests_dev_and_plugins_and_true_for_crates_bin_and_skills() {
-    for path in ["tests/looks/a.png", "dev/b.ts", "plugins/x/y.md", "WORK.md", "DECISIONS.md", ".github/workflows/ci.yml", "unknown.txt"] {
+    for path in ["tests/looks/a.png", "dev/b.ts", "plugins/x/y.md", "WORK.md", "BUILDING.md", "DECISIONS.md", ".github/workflows/ci.yml", "unknown.txt"] {
         assert!(!ReleaseCut::ships(path), "{path}");
     }
     for path in ["crates/prw/src/main.rs", "bin/release.sh", "skills-prw/pr-fix/SKILL.md", "README.md", "Cargo.toml", "dashboard/a.js", "changelog/v1.2.3.md"] {

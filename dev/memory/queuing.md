@@ -15,7 +15,7 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 **Why:** 2026-10-06 four builds stopped or redone in one evening on a first reading. 2026-10-23 "when I ask for UI changes I ALWAYS want to preview before queueing". Two theme builds were thrown away for words-only palettes.
 
 **How:** the mockup or lines go in the reply that proposes the item, the item file comes the turn after the answer.
-- Offer 2-4 variants side by side, named A/B, recommend one. One sheet with every state numbered, real size (WORK.md has the mock tools). Check the shot before showing it, marks aligned, bottom not cut.
+- Offer 2-4 variants side by side, named A/B, recommend one. One sheet with every state numbered, real size (BUILDING.md has the mock tools). Check the shot before showing it, marks aligned, bottom not cut.
 - The mockup brief names every option of the dig, each drawn as its own panel beside today. A sheet of today and the pick is no choice (2026-11-14 day-view-colors: "there's only one option in the pic").
 - Every mockup brief says "run the ux-check skill first" and the frontend-design skill, and asks for the ux-check verdict table on the final picture. I read it before showing (2026-11-07 Jobs card, Play icons).
 - `prw-dev run mock <folder>` loads the real CSS, so prefix a mock's own classes (a plain `.row` took the dashboard style, 2026-10-08).
@@ -60,7 +60,7 @@ A decision that changes a rule or passes the bar at DECISIONS.md's top goes in D
 
 ## When told to do the queue, and small jobs
 
-When told to work through the queue, keep going item after item without asking and report the sensible choices after. The runners do it, one fresh session per item (WORK.md "Rules for building").
+When told to work through the queue, keep going item after item without asking and report the sensible choices after. The runners do it, one fresh session per item (BUILDING.md "Rules for building").
 
 A job of a few lines is done at once by a `build` agent and pushed, not queued. It needs nothing and no building item touches its files (2026-11-05).
 - The writing check joins a title with the next line. Leave a blank line after the title and after Needs (2026-11-12, fable-worker-3).

@@ -7,7 +7,7 @@ state: in force
 
 # Tests: one rule, a table per lane (2026-10-27).
 
-The builder's copy is WORK.md's "Tests" section; the runner pastes
+The builder's copy is BUILDING.md's "Tests" section; the runner pastes
 it into the app and bugs build prompts from the base commit (`dev/runner/ts/testrules.ts`). The app and bugs build
 prompts hold no other copy.
 

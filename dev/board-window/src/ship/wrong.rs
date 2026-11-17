@@ -44,7 +44,7 @@ impl Wrong {
             check: "pagetest",
             said: format!("Commit {sha} adds or changes a page test ({}).", Self::first(missing)),
             todo: format!(
-                "a bug or tools commit has no page test (WORK.md's Tests): take the browser:: tests out of these files, and move \
+                "a bug or tools commit has no page test (BUILDING.md's Tests): take the browser:: tests out of these files, and move \
                  any plain test that must stay into a file without browser::; amend the commit there: {}",
                 missing.join(" ")
             ),
@@ -74,7 +74,7 @@ impl Wrong {
     /// start puts the real work folder there)
     pub fn fix_prompt(&self, fix: &str, dev: &str) -> String {
         format!(
-            "{} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read WORK.md's Rules for building. \
+            "{} You are a fresh pr-watch session started by the queue runner; nobody is watching. Read BUILDING.md's Rules for building. \
              The commit is checked out in {fix}: {}. Do not touch {dev}: the next item is being built in it, nor ../pr-watch-work/dev or \
              ../pr-watch-work/bugs (the two runners build there). Never end your reply while something of yours runs. End with \
              exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.",

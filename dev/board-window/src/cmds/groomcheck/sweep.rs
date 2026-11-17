@@ -177,7 +177,7 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
          One that keeps a part's title: write it into that part with {g} words, as in (e). Then {g} drop <list> each other part \"folded into <the merged title>\". The merged item keeps every part's facts, its Confirmed, Spec, Pinned and Placed lines, and the oldest Queued line. \
          (e) A path the code check flags as deleted: {g} words <list> \"<title start>\" <file>; the file holds the item's words as its file has them, with no bold title line (title, tag, needs and Confirmed stay); \
          the path becomes the file that does that job now, or goes; the meaning stays. \
-         (h) You decide every case yourself and ask nobody; report what you did, never a question. A wrong kind: {g} words, the item's text with the right kind (WORK.md's Kinds line). \
+         (h) You decide every case yourself and ask nobody; report what you did, never a question. A wrong kind: {g} words, the item's text with the right kind (BUILDING.md's Kinds line). \
          When two decisions disagree, the newer decision wins. A Needs loop is broken by the DECISIONS order. \
          An item held for a reason in the maintainer's words, such as \"not now (the maintainer)\", or a look change with no mockup, stays where it is. What no decision settles stays as it is. \
          Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>."

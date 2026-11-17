@@ -24,7 +24,7 @@ Parts
 
 - "The dashboard is built from components": one part, one folder.
 - "CSS: plain modern CSS, no Sass": how the CSS is written.
-- "A component gallery": where each part is shown in each state. It is the parts catalogue at `/gallery`.
+- "A UI kit": where each part is shown in each state. It is the parts catalogue at `/gallery`.
 - "Every close mark is one SVG X": the close mark. See `/gallery?only=button-close`.
 - "A tooltip sits at the end of the page": the hover text.
 

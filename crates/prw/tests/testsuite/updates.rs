@@ -26,15 +26,42 @@ const LOG: &str = "# Changelog\n\n## Unreleased\n\n### Not yet\n\n- **Added** la
 /// The changelog as an app carries it: CHANGELOG.md is the index (Unreleased on top, a line for each release) and each release
 /// is a file under changelog/. (path under the release folder, text)
 fn changelog(newest: &str) -> Vec<(String, String)> {
-    let new = ("v1.1.0", "2026-10-30", "### A better thing\n\n- **Added** It does more.\n");
+    let new = (
+        "v1.1.0",
+        "2026-10-30",
+        "### A better thing\n\n- **Added** It does more.\n",
+    );
     let old = [
-        ("v1.0.0", "2026-10-20", "### The first\n\n- **Added** It starts.\n"),
-        ("v0.9.0", "2026-10-10", "### Before\n\n- **Fixed** An old thing.\n"),
+        (
+            "v1.0.0",
+            "2026-10-20",
+            "### The first\n\n- **Added** It starts.\n",
+        ),
+        (
+            "v0.9.0",
+            "2026-10-10",
+            "### Before\n\n- **Fixed** An old thing.\n",
+        ),
     ];
-    let releases: Vec<_> = if newest == "v1.1.0" { std::iter::once(new).chain(old).collect() } else { old.to_vec() };
-    let lines: String = releases.iter().map(|(v, day, _)| format!("- [{v}](changelog/{v}.md) · {day} · x\n")).collect();
-    let mut files = vec![("CHANGELOG.md".to_string(), format!("{LOG}## 2026-10\n\n{lines}"))];
-    files.extend(releases.iter().map(|(v, day, body)| (format!("changelog/{v}.md"), format!("## {v} · {day}\n\n{body}"))));
+    let releases: Vec<_> = if newest == "v1.1.0" {
+        std::iter::once(new).chain(old).collect()
+    } else {
+        old.to_vec()
+    };
+    let lines: String = releases
+        .iter()
+        .map(|(v, day, _)| format!("- [{v}](changelog/{v}.md) · {day} · x\n"))
+        .collect();
+    let mut files = vec![(
+        "CHANGELOG.md".to_string(),
+        format!("{LOG}## 2026-10\n\n{lines}"),
+    )];
+    files.extend(releases.iter().map(|(v, day, body)| {
+        (
+            format!("changelog/{v}.md"),
+            format!("## {v} · {day}\n\n{body}"),
+        )
+    }));
     files
 }
 
@@ -70,7 +97,11 @@ fn release_files(version: &str) -> Vec<(&'static str, String)> {
             },
         ),
     ];
-    files.extend(changelog(version).into_iter().map(|(path, text)| (Box::leak(path.into_boxed_str()) as &'static str, text)));
+    files.extend(
+        changelog(version)
+            .into_iter()
+            .map(|(path, text)| (Box::leak(path.into_boxed_str()) as &'static str, text)),
+    );
     if new {
         for name in ["pr-new", "prw-ticket-workflow", "pr-mine"] {
             files.push((
@@ -1077,13 +1108,29 @@ mod release_cut {
         // the pushed commit has the release in a file of its own, under its heading, and one line for it in the index under its month
         let file = said(&git(&w.remote, &["show", "v1.1.0:changelog/v1.1.0.md"]));
         assert!(file.starts_with("## v1.1.0 · 20"), "{file}");
-        assert!(file.contains("### A new thing") && file.contains("### And another") && !file.contains("Unreleased"), "{file}");
+        assert!(
+            file.contains("### A new thing")
+                && file.contains("### And another")
+                && !file.contains("Unreleased"),
+            "{file}"
+        );
         let index = said(&git(&w.remote, &["show", "v1.1.0:CHANGELOG.md"]));
         let month = said(&Command::new("date").arg("+%Y-%m").output().unwrap());
-        let line = format!("- [v1.1.0](changelog/v1.1.0.md) · {}", said(&Command::new("date").arg("+%Y-%m-%d").output().unwrap()));
+        let line = format!(
+            "- [v1.1.0](changelog/v1.1.0.md) · {}",
+            said(&Command::new("date").arg("+%Y-%m-%d").output().unwrap())
+        );
         assert!(index.starts_with("# Changelog\n\nTop text.\n\n"), "{index}");
-        assert!(index.contains(&format!("\n## {month}\n\n{line} · A new thing; And another\n\n## 2026-01\n\n- [v1.0.0]")), "{index}");
-        assert!(!index.contains("## Unreleased") && !index.contains("### A new thing"), "{index}");
+        assert!(
+            index.contains(&format!(
+                "\n## {month}\n\n{line} · A new thing; And another\n\n## 2026-01\n\n- [v1.0.0]"
+            )),
+            "{index}"
+        );
+        assert!(
+            !index.contains("## Unreleased") && !index.contains("### A new thing"),
+            "{index}"
+        );
         assert_eq!(
             said(&git(&w.remote, &["log", "-1", "--format=%s", "main"])),
             "Release v1.1.0"
@@ -1110,7 +1157,10 @@ mod release_cut {
         assert!(out.status.success(), "{}", printed(&out));
         let index = said(&git(&w.remote, &["show", "v1.1.0:CHANGELOG.md"]));
         let want = format!("## {month}\n\n- [v1.1.0](changelog/v1.1.0.md) · {today} · A \\ new thing\n- [v1.0.0](changelog/v1.0.0.md) · {month}-01 · Before");
-        assert!(index.ends_with(&want) && !index.contains("Unreleased\n"), "{index}");
+        assert!(
+            index.ends_with(&want) && !index.contains("Unreleased\n"),
+            "{index}"
+        );
     }
 
     #[test]

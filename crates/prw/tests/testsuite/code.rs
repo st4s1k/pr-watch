@@ -1065,7 +1065,9 @@ mod crates_layout {
         let mut named = Vec::new();
         for path in tracked() {
             if path.starts_with("crates/")
-                || HISTORY.iter().any(|kept| path == *kept || (kept.ends_with('/') && path.starts_with(kept)))
+                || HISTORY
+                    .iter()
+                    .any(|kept| path == *kept || (kept.ends_with('/') && path.starts_with(kept)))
             {
                 continue;
             }

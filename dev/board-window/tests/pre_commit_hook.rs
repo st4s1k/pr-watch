@@ -63,3 +63,28 @@ fn the_pre_commit_hook_refuses_a_staged_name_or_the_user_id_naming_file_and_line
     assert!(!refused.status.success() && said.contains("no words file"), "{said}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+// The queue branch's old items name company repos: the check never scanned it (tests/strings.sh cd'd to main's tree); a commit on
+// the branch named queue passes with a word in an old file, the same commit on another branch is refused (2026-11-17).
+#[test]
+fn the_pre_commit_hook_leaves_the_queue_branch_alone_but_refuses_the_same_word_on_another_branch() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("strings-queue-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.with_extension("words"), WORDS).unwrap();
+    let hooks = dir.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    symlink(env!("CARGO_BIN_EXE_dev-git-hook"), hooks.join("pre-commit")).unwrap();
+    git(&dir, &["init", "-q", "-b", "other"]);
+    git(&dir, &["config", "core.hooksPath", hooks.to_str().unwrap()]);
+    write(dir.join("old.md"), &format!("asked {NAME} once\n"));
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "old", "--no-verify"]);
+    write(dir.join("new.md"), "clean\n");
+    git(&dir, &["add", "new.md"]);
+    assert!(!git(&dir, &["commit", "-q", "-m", "more"]).status.success()); // another branch: the old word is scanned
+    git(&dir, &["checkout", "-q", "-b", "queue"]);
+    assert!(git(&dir, &["commit", "-q", "-m", "more"]).status.success()); // the queue branch: not scanned
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_file(dir.with_extension("words")).unwrap();
+}

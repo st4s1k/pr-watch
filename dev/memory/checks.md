@@ -138,3 +138,10 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Before saying no review pass ran on a head, read the local pass logs, not only GitHub's reviews. | dev/memory/checks.md | On 2026-11-18 the dev chat said no pass ran on orders#208 324d15b; orders-208-review-18 had run 13:27-13:31Z and ended with nothing. |
 | A question carries its reason; with no doubt, queue and say so | dev/memory/queuing.md | Asked 'queue these?' as a formality with no doubt behind it |
 | Read the local pass logs before saying no pass ran | dev/memory/checks.md | Said no pass ran on orders#208's new head from GitHub's reviews alone |
+| In away mode the dev chat's pick is the yes; a topic never waits for the maintainer's yes while away. | dev/agents/item.md | Two topics sat 7 h on 'waits for your yes' in away mode, then reached the maintainer as bare questions. |
+| Every question carries its case and my pick. | talking-to-the-maintainer.md | Questions reached the maintainer without their case or my pick. |
+| No AI trailer on any commit; the commit-msg hook refuses it. | dev/board-window/src/bin/dev-git-hook.rs | A DECISIONS commit got the Claude trailer and was pushed as 05969a49a. |
+| Never call IntelliJ idle or suggest closing it. | dev/memory/machine-and-tools.md | Called IntelliJ idle and said to close it, while a job session runs in its terminal. |
+| No AI trailer in commits. | dev/memory/git-and-github.md | A commit carried the AI trailer; amended before push. |
+| Name files as file:/// links. | the relative-link stop hook | A file was named as a relative link. |
+| When the hand-over says a dig started, wait for its notice; never start a second dig on the same topic. | dev/memory/checks.md | On 2026-11-19 a second dig ran on board-prompt-stale beside the one started before the clear, and one overwrote the other's draft. |

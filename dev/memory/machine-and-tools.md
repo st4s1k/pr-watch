@@ -12,7 +12,7 @@ metadata:
 
 Ghostty since 2026-10-09 (also IntelliJ's terminal). Ghostty draws block glyphs without seams, OSC 8 links on ⌘Click (Cmd-Shift-Click inside the devboard) and pictures. IntelliJ's terminal and Terminal.app show seams and no pictures.
 
-**How:** a look that needs blocks or pictures checks `TERM_PROGRAM` and keeps a plain form (dev/specs/board-ghostty.md). Claude's background sessions have `GHOSTTY_RESOURCES_DIR` but no `TERM_PROGRAM` and never draw an Image, so `disableAgentView: true` is set in ~/.claude/settings.json (2026-10-14). Closed IntelliJ tabs leave stuck "?Es" Claude processes, never count them as sessions ([[session-names]]).
+**How:** a look that needs blocks or pictures checks `TERM_PROGRAM` and keeps a plain form (dev/specs/board-ghostty.md). Claude's background sessions have `GHOSTTY_RESOURCES_DIR` but no `TERM_PROGRAM` and never draw an Image, so `disableAgentView: true` is set in ~/.claude/settings.json (2026-10-14). Job sessions such as API-5673-orders run in IntelliJ's terminal with a ticketboard, so never call IntelliJ idle or suggest closing it to free memory (2026-11-19). Closed IntelliJ tabs leave stuck "?Es" Claude processes, never count them as sessions ([[session-names]]).
 
 ## The Mac stays awake on the charger
 

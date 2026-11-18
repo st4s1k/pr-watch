@@ -1085,12 +1085,7 @@ fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
     assert_eq!(single.code, 0, "{}", single.err);
     assert_eq!(refusal_records(&s), 0, "an allowed step leaves no record");
 
-    let double = bash(
-        &s,
-        &fix,
-        &folder,
-        r#"grep -nE "Skipped: [0-9]+$" build.log"#,
-    );
+    let double = bash(&s, &fix, &folder, r#"grep -nE "Skipped: $N" build.log"#);
     assert!(refused(&double), "{}", double.err);
     assert!(double.err.contains("use single quotes"), "{}", double.err);
     let hint = nothing_to_add(&s, "grep -nE");
@@ -1616,5 +1611,79 @@ fn a_build_session_checks_docker_and_looks_at_the_maven_settings_and_sockets() {
     let review = limits("review", &folder, &[]);
     for command in ["docker info", "ls /var/run/docker.sock"] {
         assert!(refused(&bash(&s, &review, &folder, command)), "{command}");
+    }
+}
+
+#[test]
+fn the_docker_socket_spelled_in_full_is_looked_at_by_a_build_session() {
+    let (s, folder) = world();
+    let home = s.home().display().to_string();
+    let full = format!("ls -la {home}/.docker/run/docker.sock");
+    let build = limits("build", &folder, &[]);
+    let said = bash(&s, &build, &folder, &full);
+    assert_eq!(said.code, 0, "{}", said.err);
+}
+
+#[test]
+fn a_build_session_removes_its_own_target_output_and_nothing_else() {
+    let (s, folder) = world();
+    for kind in ["build", "fix", "conflict", "check"] {
+        let session = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &session, &folder, command);
+        for command in [
+            "rm -rf target/surefire-reports",
+            "rm -r target/a target/b",
+            "rm -f target/x.log",
+            "rm -rf svc/target/classes",
+        ] {
+            let said = run(command);
+            assert_eq!(said.code, 0, "{kind} {command}: {}", said.err);
+        }
+        for command in [
+            "rm -rf ../x",
+            "rm -rf src",
+            "rm -rf target/../src",
+            "rm -rf target",
+            "rm -rf /etc/target/x",
+            "rm target/x.log",
+            "rm -rf",
+            "rm -rf target/a src",
+            "rm -rfv target/a",
+        ] {
+            assert!(refused(&run(command)), "{kind} {command}");
+        }
+    }
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "rm -rf target/surefire-reports"
+    )));
+}
+
+#[test]
+fn a_dollar_in_double_quotes_is_refused_only_where_an_expansion_can_start() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash(&s, &build, &folder, command);
+    for command in [
+        r#"grep -E "foo$" x.log"#,
+        r#"grep -E "a$ b" x.log"#,
+        r#"grep -E "a$)" x.log"#,
+    ] {
+        let said = run(command);
+        assert_eq!(said.code, 0, "{command}: {}", said.err);
+    }
+    for command in [
+        r#"echo "$HOME""#,
+        r#"echo "${HOME}""#,
+        r#"echo "$(id)""#,
+        r#"echo "$1""#,
+        r#"echo "$?""#,
+        r#"echo "a`id`""#,
+        r#"grep -E "a$" "$HOME""#,
+    ] {
+        assert!(refused(&run(command)), "{command}");
     }
 }

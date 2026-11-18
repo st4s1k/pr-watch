@@ -225,7 +225,7 @@ fn inside(path: &Path, folders: &[PathBuf]) -> bool {
 }
 
 /// `~` is the home folder.
-fn expand(path: &str) -> PathBuf {
+pub(crate) fn expand(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), dirs_home()) {
         (Some(rest), Some(home)) => home.join(rest),
         (None, Some(home)) if path == "~" => home,

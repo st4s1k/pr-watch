@@ -42,7 +42,10 @@ impl Words {
                         match chars.next() {
                             Some('"') => break,
                             Some('\\') => word.extend(chars.next()),
-                            Some('$' | '`') => return Err(Error::Expands),
+                            Some('`') => return Err(Error::Expands),
+                            Some('$') if expansion_starts(chars.clone().next()) => {
+                                return Err(Error::Expands)
+                            }
                             Some(inner) => word.push(inner),
                             None => return Err("a quote is not closed".into()),
                         }
@@ -76,4 +79,10 @@ impl Words {
             Some(_) => Ok(Words(words)),
         }
     }
+}
+
+/// True when a `$` followed by `next` (inside double quotes) starts an expansion: a name, `{`, `(` or a special
+/// parameter. Any other `$` stays a plain character, as in Bash.
+fn expansion_starts(next: Option<char>) -> bool {
+    next.is_some_and(|c| c.is_alphanumeric() || "_{(@*#?-$!".contains(c))
 }

@@ -1,4 +1,5 @@
 //! The reading and searching programs every kind has. A path they name must be inside the folders it may read.
+use crate::limits::expand;
 use crate::tools::ToolCall;
 use crate::Error;
 
@@ -147,7 +148,7 @@ impl ReadCall<'_> {
                 arg.starts_with(['/', '~']) || arg.split(['/', '\\']).any(|part| part == "..");
             let look = limits.spec.builds
                 && ["ls", "stat"].contains(&program)
-                && LOOK_ONLY.iter().any(|path| path == arg);
+                && LOOK_ONLY.iter().any(|path| expand(path) == expand(arg));
             far && !look
                 && !limits.may_read(arg, cwd)
                 && !limits.is_own_tool_output(arg, cwd, *session)

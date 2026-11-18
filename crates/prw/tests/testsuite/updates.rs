@@ -1396,3 +1396,31 @@ fn after_the_swap_the_app_opens_once_after_its_old_pid_has_gone() {
         [json!({"what": "app", "path": path, "window": "shown"})]
     );
 }
+
+/// The menu bar app's four posts. Its client must send serve's own Origin: the guard refuses a POST without it.
+/// This cannot fail first: the guard is unchanged and the fix is in `app/PRWatch.swift`; it pins the rule the app meets.
+#[test]
+fn the_apps_posts_need_serves_own_origin() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let server = Server::start(&s, &[]);
+    let posts = [
+        (
+            "/api/app/leaving",
+            json!({"pid": std::process::id(), "window": "hidden"}),
+        ),
+        ("/api/action", json!({"action": "interval", "seconds": 300})),
+        ("/api/action", json!({"action": "run"})),
+        ("/api/action", json!({"action": "power-on"})),
+    ];
+    for (path, body) in posts {
+        let bare = format!("{path}?t={}", server.token);
+        let headers = [("Content-Type", "application/json")];
+        let refused = server.ask("POST", &bare, &headers, &body.to_string());
+        assert_eq!(refused.code, 403, "{path} {body} without Origin");
+        let sent = server.api("POST", path, &body);
+        // 409 is the loop's "did not do it" answer, still past the guard
+        let ok = sent.code == 200 || (path == "/api/action" && sent.code == 409);
+        assert!(ok, "{path} {body} with Origin: {} {}", sent.code, sent.body);
+    }
+}

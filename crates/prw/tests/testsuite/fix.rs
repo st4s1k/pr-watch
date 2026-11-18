@@ -1831,8 +1831,8 @@ mod fix_threads {
         assert_eq!(
             list.out.lines().collect::<Vec<_>>(),
             [
-                "PRRT_1 open b.txt:1 why?",
-                "PRRT_2 resolved by me b.txt:2 rename it"
+                "PRRT_1 open b.txt:1 ann: why?",
+                "PRRT_2 resolved by me b.txt:2 ann: rename it"
             ]
         );
 

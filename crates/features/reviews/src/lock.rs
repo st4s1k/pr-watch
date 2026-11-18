@@ -26,6 +26,19 @@ pub const REFRESH: i64 = 60;
 pub(crate) const OFF: &str = "Lock off: this review no longer holds the merge.";
 const LOCK: &str = "review-lock";
 
+/// How a pass's lock comes off: the pass ended early, or it was reviewed (and the reason its level gives no approval).
+#[derive(Clone, Copy)]
+pub enum Off {
+    Early,
+    Reviewed(Option<&'static str>),
+}
+
+impl Off {
+    fn early(self) -> bool {
+        matches!(self, Self::Early)
+    }
+}
+
 /// The lock a pass put up: a change request that holds the merge while it runs.
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -117,11 +130,12 @@ impl Lock {
         conn: &Connection,
         key: &str,
         now: i64,
-        (state_dir, early): (&StateDir, bool),
+        (state_dir, off): (&StateDir, Off),
     ) -> Result<String, Error> {
         let plan = Plan::load(conn, key)?;
         let comments = Runs::counted(conn, key)?;
         // A pass that ended early has only its own skips: the steps after where it stopped are to come, not skipped.
+        let early = off.early();
         let skipped = if early {
             self.skips.clone()
         } else {
@@ -134,6 +148,10 @@ impl Lock {
             skipped: &skipped,
             at: now,
             goes_on: PlanLimit::stopped_until(conn, key).filter(|_| early),
+            no_approval: match off {
+                Off::Reviewed(why) => why,
+                Off::Early => None,
+            },
         };
         let repos = Source::all(state_dir);
         Ok(if early {
@@ -230,14 +248,14 @@ impl Lock {
     }
 
     /// The final body, then the dismissal (a lock with no id is adopted first: its post may have landed); the lock's record goes only when both were taken. A lock that is off already
-    /// (dismissed by hand, gone, or on a PR that ended) is only dropped from the record. `early`: the pass ended
+    /// (dismissed by hand, gone, or on a PR that ended) is only dropped from the record. `Off::Early`: the pass ended
     /// before its end, so the body says where it stopped, never "Reviewed".
     pub fn take_off(
         &self,
         conn: &mut Connection,
         (repo, pr): (&Repo, &PrKey),
         (now, state_dir): (i64, &StateDir),
-        early: bool,
+        off: Off,
     ) -> Result<(), Error> {
         let key = &pr.to_string();
         let mut found;
@@ -257,7 +275,7 @@ impl Lock {
             prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
             return Ok(Self::del(conn, key)?);
         }
-        let body = lock.finished(conn, key, now, (state_dir, early))?;
+        let body = lock.finished(conn, key, now, (state_dir, off))?;
         let github = Github::find()?;
         let on_github = github.pr(repo, pr.number());
         on_github.edit_review(&lock.id, &body).landed()?;

@@ -685,7 +685,7 @@ mod github_owner_reviews {
         );
         assert_eq!(
         seen(&s),
-        ["api repos/acme/orders/pulls/167 --jq [.state,.head.sha,.user.login,.base.ref]|@tsv"]
+        ["api repos/acme/orders/pulls/167 --jq [.state,.head.sha,.user.login,.base.ref,.base.repo.default_branch]|@tsv"]
     );
     }
 
@@ -753,7 +753,7 @@ mod github_owner_reviews {
         seen(&s),
         [
             "api repos/acme/orders/pulls/167/reviews/55 --jq .state",
-            "api repos/acme/orders/pulls/167 --jq [.state,.head.sha,.user.login,.base.ref]|@tsv",
+            "api repos/acme/orders/pulls/167 --jq [.state,.head.sha,.user.login,.base.ref,.base.repo.default_branch]|@tsv",
             "api repos/acme/orders/pulls/167/reviews/55/dismissals -X PUT -f event=DISMISS -f message=released"
         ]
     );

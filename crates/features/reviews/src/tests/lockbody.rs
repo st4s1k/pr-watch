@@ -12,6 +12,7 @@ fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_sk
         skipped: &skipped,
         at: MOMENT,
         goes_on: None,
+        no_approval: None,
     };
     let body = LockBody::stopped(3, &ended, &Plan::default(), &[]);
     assert!(body.contains("**Ticket** · skipped (no ticket)."), "{body}");
@@ -64,6 +65,7 @@ fn ended_at<'a>(skipped: &'a [(usize, String)]) -> Ended<'a> {
         skipped,
         at: MOMENT,
         goes_on: None,
+        no_approval: None,
     }
 }
 
@@ -142,6 +144,7 @@ fn no_lock_body_holds_a_macro_github_refuses() {
         skipped: &skips,
         at: MOMENT,
         goes_on: None,
+        no_approval: None,
     };
     let plan = Plan::default();
     let bodies = [

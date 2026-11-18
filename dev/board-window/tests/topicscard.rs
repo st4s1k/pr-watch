@@ -56,7 +56,9 @@ fn a_row_per_topic_waiting_first_and_the_settled_ones_in_a_closed_fold() {
     let (b, a) = (row(&h, "b").expect("no row b"), row(&h, "a").expect("no row a"));
     assert!(b.min.y < a.min.y, "the waiting topic is not first");
     assert_eq!(b.height(), 22.0);
-    assert!(h.query_by_label("follow-up").is_some(), "a row shows the state word, not its reason");
+    // the heading counts each state word too ("1 follow-up"), so the word is looked for inside row a
+    let in_row = h.query_all_by_label("follow-up").any(|n| a.contains(n.rect().center()));
+    assert!(in_row, "a row shows the state word, not its reason");
     assert_eq!(a.height(), 22.0);
     assert!(row(&h, "c").is_none(), "a settled topic shows with its fold closed");
     assert!(card(&h, "TOPICS").frame.min.y > card(&h, "QUEUES").frame.max.y - 1.0, "Topics is not under Lanes");

@@ -25,6 +25,10 @@ pub const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
 pub const TEXT3: Color32 = Color32::from_rgb(0x92, 0x99, 0xa9);
 
 // State, the terminal board's hues (it was devboard/hooks/palette.ts) set to one lightness
+/// The space between two widgets, and the box a part's mark stands in (a table sets the gap for its cells)
+pub const GAP: egui::Vec2 = egui::vec2(6.0, 3.0);
+pub const MARK_BOX: f32 = 16.0;
+
 pub const ACCENT: Color32 = Color32::from_rgb(0x93, 0xa5, 0xff); // what you can act on, and what runs
 pub const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);
 pub const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);
@@ -111,7 +115,7 @@ pub fn style(ctx: &Context) {
         s.interaction.selectable_labels = false;
 
         let sp = &mut s.spacing;
-        sp.item_spacing = egui::vec2(6.0, 3.0);
+        sp.item_spacing = GAP;
         sp.button_padding = egui::vec2(7.0, 2.0);
         sp.interact_size = egui::vec2(CONTROL_HIGH, CONTROL_HIGH);
         sp.indent = 14.0;

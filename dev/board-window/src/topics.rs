@@ -38,7 +38,9 @@ fn parse(stem: &str, text: &str) -> Topic {
             line = l.to_string();
         }
     }
-    Topic { stem: stem.to_string(), name, line, state }
+    // a bold title or line reads without its stars, as the hook and the Topics list show it
+    let bare = |s: String| s.replace("**", "");
+    Topic { stem: stem.to_string(), name: bare(name), line: bare(line), state }
 }
 
 /// The open topics: dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name

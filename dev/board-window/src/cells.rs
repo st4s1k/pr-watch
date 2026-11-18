@@ -8,7 +8,7 @@ use crate::parts::{cut, pill};
 use crate::reader::parts::PartMark;
 use crate::rowmenu::{RowMenu, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
-use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, GREEN, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, Tone, ACCENT, AMBER, BODY, CONTROL_HIGH, GAP, GREEN, MARK_BOX, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{
@@ -99,19 +99,30 @@ impl<'a> Cells<'a> {
         }
     }
 
-    /// A part's mark, then its number: a green check when built, a turning arc when in hand, a grey dashed circle to come
+    const SPINNER: f32 = 13.0; // the turning arc, centred in the mark's box
+
+    /// The colour of a part's number and its When words: the part in hand reads in the accent, the rest in the faint grey
+    fn time_ink(&self) -> Color32 {
+        match self.row.mark {
+            Some(PartMark::Hand) => ACCENT,
+            _ => TEXT3,
+        }
+    }
+
+    /// A part's mark in a box of its own, a gap, then its number right-aligned: a green check when built, a turning arc when
+    /// in hand, a grey dashed circle to come
     fn part_mark(&self, ui: &mut Ui, number: &str) {
         let faded = self.faded;
+        let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
         match self.row.mark {
-            Some(PartMark::Done) => {
-                ui.add(Icon::Check.image(16.0, Self::fade(GREEN, faded)));
-            }
-            Some(PartMark::Hand) => crate::spin::Spin::spinner(ui, 13.0, Tone::Accent.colour()),
-            _ => {
-                ui.add(Icon::Pending.image(16.0, Self::fade(TEXT3, faded)));
-            }
+            Some(PartMark::Done) => drop(ui.put(box_, Icon::Check.image(MARK_BOX, Self::fade(GREEN, faded)))),
+            Some(PartMark::Hand) => crate::spin::Spin::paint(ui, Rect::from_center_size(box_.center(), vec2(Self::SPINNER, Self::SPINNER)), Tone::Accent.colour()),
+            _ => drop(ui.put(box_, Icon::Pending.image(MARK_BOX, Self::fade(TEXT3, faded)))),
         }
-        ui.label(RichText::new(number).color(Self::fade(TEXT3, faded)));
+        ui.add_space(GAP.x - ui.spacing().item_spacing.x);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.label(RichText::new(number).color(Self::fade(self.time_ink(), faded)));
+        });
     }
 
     /// The title cut to the room less the note's, then the note
@@ -139,7 +150,8 @@ impl<'a> Cells<'a> {
         ui.add_space(pad);
         ui.horizontal_wrapped(|ui| {
             self.marks(ui);
-            ui.add(Label::new(RichText::new(words).color(Self::fade(self.title_ink(), self.faded))).wrap());
+            let job = crate::parts::code_job(words, regular(BODY), Self::fade(self.title_ink(), self.faded), ui);
+            ui.add(Label::new(job).wrap());
             if !self.row.note.is_empty() {
                 self.note(ui);
             }
@@ -195,7 +207,7 @@ impl<'a> Cells<'a> {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(TEXT2, faded));
             }
             Cell::Time => {
-                ui.add(Label::new(RichText::new(words).color(Self::fade(TEXT3, faded))).truncate());
+                ui.add(Label::new(RichText::new(words).color(Self::fade(self.time_ink(), faded))).truncate());
             }
             Cell::Name => {
                 Self::cut_here(ui, words, FontId::monospace(12.0), Self::fade(TEXT3, faded));

@@ -3083,6 +3083,34 @@ mod tickets_first_pr {
     }
 
     #[test]
+    fn a_base_that_moves_during_a_run_in_the_background_waits_for_the_run() {
+        let (w, remote, _held) = planned_for_auto("running", "main", |w, remote| {
+            remote.main_moves(&w.s, "big.txt", "one\n");
+        });
+        check_with(&w, AUTO_AT, "running");
+        let claude = w.session(BUILD).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let run = json!({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "input": {"command": "./mvnw verify", "run_in_background": true}}]}});
+        w.plant_log(&claude, std::slice::from_ref(&run));
+        assert_eq!(w.event("running", BUILD, "stop", "{}").code, 0);
+        remote.main_moves(&w.s, "big.txt", "two\n");
+        check_with(&w, "2026-11-02T09:02:00Z", "running");
+        assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        assert_eq!(heard(&w, "running", "Your folder moved"), 0);
+
+        // the run's result starts a later turn, which ends with no run going
+        let result = json!({"type": "user", "message": {"content": "the run ended"}});
+        w.plant_log(&claude, &[run, result]);
+        assert_eq!(w.event("running", BUILD, "stop", "{}").code, 0);
+        check_with(&w, "2026-11-02T09:03:00Z", "running");
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        assert_eq!(heard(&w, "running", "Your folder moved"), 1);
+    }
+
+    #[test]
     fn a_folder_that_was_not_committed_at_the_start_follows_the_base_later() {
         let branch = common::gitworld::BRANCH;
         let (w, remote, _held) = planned_for_auto("latefollow", branch, |_, _| {});

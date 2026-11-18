@@ -342,7 +342,7 @@ impl<'a> RefRead<'a> {
         if matched {
             Ok(out)
         } else {
-            Err((1, String::new()))
+            Err((1, "no match".to_string()))
         }
     }
 

@@ -1845,11 +1845,9 @@ mod refs_docs_folder {
             found.out
         );
         assert!(!found.out.contains(".secret"), "{}", found.out);
-        assert_eq!(
-            s.prw(&["read", "refs", "grep", "nowhere", "team-notes"])
-                .code,
-            1
-        );
+        let none = s.prw(&["read", "refs", "grep", "nowhere", "team-notes"]);
+        assert_eq!(none.code, 1);
+        assert!(none.err.contains("no match"), "{}", none.err);
         let diff = s.prw(&[
             "read",
             "refs",

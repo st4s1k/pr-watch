@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### prw read refs grep says "no match"
+- **Fixed** A search with `prw read refs grep` that finds nothing now prints `no match` and still exits 1. Before, it printed
+  only `prw:`, which looked like a failure.
+
 ### A build's folder follows the plan's base
 - **Fixed** Build by itself and Resume now put the ticket's folder on the plan's base, as Build it did. Before, a build
   that started by itself stayed on `origin/main` and could not compile.

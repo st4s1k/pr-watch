@@ -65,13 +65,16 @@ pub struct Review {
     pub lock: Option<crate::lockline::Lock>,
 }
 
-/// A person's latest word on the PR after which your review may be out of date: a comment, a reply, a review with
+/// A word of someone else on the PR after which your review may be out of date: a comment, a reply, a review with
 /// words.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Said {
     pub by: String,
     pub at: String,
+    /// "comment", "review" or "reply".
+    pub kind: String,
+    pub url: String,
 }
 
 /// A thread of yours that someone other than you resolved ("someone": GitHub names nobody).
@@ -82,6 +85,8 @@ pub struct Resolved {
     pub by: String,
     /// The thread's first comment: the finding that was resolved.
     pub text: String,
+    /// GitHub's page for that first comment.
+    pub url: String,
 }
 
 /// What the last pass of the PR had read when it began: the head, the time, and which of your threads others had
@@ -92,6 +97,31 @@ pub struct Mark {
     pub head: String,
     pub at: String,
     pub resolved: Vec<String>,
+}
+
+/// What a pass for news is told: the mark it counts from, the words after it (oldest first) and the threads of yours
+/// resolved since.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Told {
+    pub since: Mark,
+    pub said: Vec<Said>,
+    pub resolved: Vec<Resolved>,
+}
+
+impl Told {
+    /// Who did something, sorted, each once.
+    pub fn names(&self) -> Vec<String> {
+        let mut who: Vec<String> = self
+            .said
+            .iter()
+            .map(|said| said.by.clone())
+            .chain(self.resolved.iter().map(|one| one.by.clone()))
+            .collect();
+        who.sort();
+        who.dedup();
+        who
+    }
 }
 
 /// The repo's own "Stale main" check on a PR's head: `state` is red, pending or green, `text` its description.
@@ -388,9 +418,6 @@ pub struct Picture {
     /// The head a review pass of yours ended on, whether or not it posted to GitHub.
     #[serde(skip)]
     pub ended_head: String,
-    /// When that pass ended (a stamp; "" when none).
-    #[serde(skip)]
-    pub ended_at: String,
     /// What the last pass of this head had read when it began (empty: none, or of another head).
     #[serde(skip)]
     pub marked: Mark,
@@ -480,50 +507,70 @@ impl Picture {
         })
     }
 
-    /// When the last pass ended on this head ("" when it ended on another): it read, and answered, every word before.
-    fn ended_here(&self) -> &str {
-        if self.ended_head == self.head {
-            self.ended_at.as_str()
-        } else {
-            ""
+    /// The mark news counts from: the last pass's, else your last review of this head.
+    pub fn since(&self) -> Mark {
+        if !self.marked.at.is_empty() {
+            return self.marked.clone();
         }
-    }
-
-    /// Who did something on another's PR after your review of its head, which the review could not have read: a word
-    /// after the last pass ended on this head, or began (else after your last review there), or a thread of yours resolved that the pass did
-    /// not find resolved. Sorted, each once. Your own PR has none: its teammates' words are its comments.
-    pub fn news(&self) -> Vec<String> {
-        if self.mine {
-            return Vec::new();
-        }
-        let since = if self.marked.at.is_empty() && self.ended_here().is_empty() {
-            self.reviews
+        Mark {
+            head: self.head.clone(),
+            at: self
+                .reviews
                 .iter()
                 .filter(|review| review.mine && review.head == self.head)
                 .map(|review| review.at.as_str())
                 .max()
                 .unwrap_or("")
-        } else {
-            self.marked.at.as_str().max(self.ended_here())
-        };
-        if since.is_empty() {
-            return Vec::new();
+                .to_string(),
+            resolved: Vec::new(),
         }
-        let mut who: Vec<String> = self
+    }
+
+    /// `kept`, a mark a pass left; a note with no time (one from before marks held names) counts from `since()`.
+    pub fn counted_from(&self, kept: Mark) -> Mark {
+        if kept.at.is_empty() {
+            self.since()
+        } else {
+            kept
+        }
+    }
+
+    /// The words and resolved threads after `since`, which a review from then could not have read (empty without a time).
+    pub fn told_since(&self, since: &Mark) -> Told {
+        let mut told = Told {
+            since: since.clone(),
+            ..Told::default()
+        };
+        if self.mine || since.at.is_empty() {
+            return told;
+        }
+        told.said = self
             .said
             .iter()
-            .filter(|said| said.at.as_str() > since)
-            .map(|said| said.by.clone())
-            .chain(
-                self.resolved
-                    .iter()
-                    .filter(|one| !self.marked.resolved.contains(&one.id))
-                    .map(|one| one.by.clone()),
-            )
+            .filter(|said| said.at > since.at)
+            .cloned()
             .collect();
-        who.sort();
-        who.dedup();
-        who
+        told.said.sort_by(|a, b| a.at.cmp(&b.at));
+        told.resolved = self
+            .resolved
+            .iter()
+            .filter(|one| !since.resolved.contains(&one.id))
+            .cloned()
+            .collect();
+        told
+    }
+
+    /// What is new on another's PR since the last pass began (else since your last review of its head).
+    pub fn told(&self) -> Told {
+        self.told_since(&self.since())
+    }
+
+    /// Who did something on another's PR after the last pass began (else after your last review there), which it
+    /// could not have read: a word, or a thread of yours resolved that the pass did not find resolved. A word that
+    /// lands while a pass runs is news after it (DECISIONS 2026-10-22). Sorted, each once. Your own PR has none: its
+    /// teammates' words are its comments.
+    pub fn news(&self) -> Vec<String> {
+        self.told().names()
     }
 
     /// Your last verdict on the PR (an approval, a change request or a dismissal) and the head it was given at.

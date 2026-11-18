@@ -10,7 +10,7 @@ metadata:
 
 ## Show it, then queue
 
-Every UI change, however small, gets a rendered mockup before it is queued. Behaviour with nothing visible gets three lines, what you'll see, what happens by itself, what stays. Queue after a yes (queue-add wants a Confirmed line). Small fixes with no choice in them need no step. Never stop a running build for a wording change, queue a follow-up.
+Every UI change, however small, gets a rendered mockup before it is queued. Behaviour with nothing visible gets three lines, what you'll see, what happens by itself, what stays. Queue after a yes (queue-add wants a Confirmed line). In away mode the yes is mine: "dev chat pick, maintainer away". A topic never waits for the maintainer's yes while away (2026-11-18 19:09: two topics sat 7 h on "waits for your yes", then came back as bare questions). Small fixes with no choice in them need no step. Never stop a running build for a wording change, queue a follow-up.
 
 **Why:** 2026-10-06 four builds stopped or redone in one evening on a first reading. 2026-10-23 "when I ask for UI changes I ALWAYS want to preview before queueing". Two theme builds were thrown away for words-only palettes.
 

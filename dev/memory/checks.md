@@ -135,3 +135,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | When the week jumps 2 % or more in 30 minutes, find the session and ask it to cap its agents; never stop the job's work | dev/memory/usage.md | A job session's fan-out of agents (API-5673-orders, 4.4 % of the week in 34 minutes) ran with no pace |
 | A fix for why a pass started first shows the log line of that start; never build it from a report alone. | dev/memory/checks.md | On 2026-11-18 ef4fe95 was built from a report, and its end-of-pass floor dropped replies that land mid-pass. |
 | A fix for why a pass started first shows the log line of that start | dev/memory/checks.md | ef4fe95 was built from a report's text, and its end-of-pass floor dropped replies that land mid-pass |
+| Before saying no review pass ran on a head, read the local pass logs, not only GitHub's reviews. | dev/memory/checks.md | On 2026-11-18 the dev chat said no pass ran on orders#208 324d15b; orders-208-review-18 had run 13:27-13:31Z and ended with nothing. |
+| A question carries its reason; with no doubt, queue and say so | dev/memory/queuing.md | Asked 'queue these?' as a formality with no doubt behind it |
+| Read the local pass logs before saying no pass ran | dev/memory/checks.md | Said no pass ran on orders#208's new head from GitHub's reviews alone |

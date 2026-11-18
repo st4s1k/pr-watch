@@ -197,7 +197,7 @@ fn walk(
                     );
                 }
             }
-        } else if kind.is_file() && caches.reads_plain(dir) && holds(&file) {
+        } else if kind.is_file() && caches.reads_plain(dir, &file) && holds(&file) {
             names.insert(shown);
         }
     }
@@ -263,7 +263,7 @@ impl Grep<'_> {
             } else if kind.is_file() && name.ends_with(".jar") {
                 self.in_jar(&item.path(), &name, hits).ok();
             } else if kind.is_file()
-                && caches.reads_plain(dir)
+                && caches.reads_plain(dir, &name)
                 && self.wanted(&name)
                 && hits.spend()
                 && self.holds(&mut File::open(item.path())?)

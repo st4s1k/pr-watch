@@ -54,6 +54,13 @@ impl Spec {
     pub fn is_retired(&self, name: Word) -> bool {
         self.retired.contains(&name)
     }
+
+    /// Does the kind's `name` word take `form`?
+    pub fn has_form(&self, name: Word, form: &str) -> bool {
+        self.words
+            .iter()
+            .any(|word| word.name == name && word.forms.contains(&form))
+    }
 }
 
 /// The OpenAPI spec pages: a review quotes the rule it cites from them.
@@ -161,8 +168,8 @@ const REVIEW: Spec = Spec {
         JIRA_READS,
         word(
             Word::Read,
-            &["refs", "code", "pr", "prs", "log"],
-            "read the reference repos, the code, the PRs and their history",
+            &["refs", "code", "pr", "prs", "log", "job"],
+            "read the reference repos, the code, the PRs and their history, and save a CI job's log",
         ),
         word(
             Word::Review,
@@ -385,7 +392,14 @@ const PLAN: Spec = Spec {
         "prw-writing-std",
     ],
     git_writes: &[],
-    gh: &["pr view", "pr list", "issue view", "run list", "api"],
+    gh: &[
+        "pr view",
+        "pr diff",
+        "pr list",
+        "issue view",
+        "run list",
+        "api",
+    ],
     builds: false,
     web: &[],
     resumes: true,

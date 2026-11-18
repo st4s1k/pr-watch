@@ -2,7 +2,7 @@
 use prw_core::action::Word;
 use prw_core::wire::Args;
 
-use crate::limits::Limits;
+use crate::tools::ToolCall;
 use crate::Error;
 
 const FLAGS: [&str; 1] = ["--state-dir"];
@@ -11,12 +11,12 @@ const FLAGS: [&str; 1] = ["--state-dir"];
 pub(crate) struct PrwCall<'a> {
     pub(crate) program: &'a str,
     pub(crate) args: &'a [String],
-    pub(crate) limits: &'a Limits,
+    pub(crate) call: &'a ToolCall<'a>,
 }
 
 impl PrwCall<'_> {
     pub(crate) fn check(&self) -> Result<(), Error> {
-        let (program, args, limits) = (self.program, self.args, self.limits);
+        let (program, args, limits) = (self.program, self.args, self.call.limits);
         if program.contains(['/', '\\']) && program != limits.prw {
             return Err(Error::Refused(format!("run `prw`, not {program}")));
         }
@@ -84,6 +84,9 @@ impl PrwCall<'_> {
         if word.name == Word::Jira {
             return self.jira();
         }
+        if word.name == Word::Read && form == "job" {
+            return self.job();
+        }
         Ok(())
     }
 
@@ -99,13 +102,13 @@ impl PrwCall<'_> {
         let rest: Vec<&str> = self.args[1..].iter().map(String::as_str).collect();
         match rest.as_slice() {
             ["words", kind] | ["words", kind, "--json"] | ["words", "--json", kind]
-                if *kind == self.limits.kind.word() =>
+                if *kind == self.call.limits.kind.word() =>
             {
                 Ok(())
             }
             _ => Err(Error::Refused(format!(
                 "prw guard takes words {}",
-                self.limits.kind.word()
+                self.call.limits.kind.word()
             ))),
         }
     }
@@ -121,6 +124,15 @@ impl PrwCall<'_> {
             return Ok(());
         }
         Err("prw sessions takes <chat> list | read <who> | tell <who> \"<text>\"".into())
+    }
+
+    /// `prw read job <repo> <job-id> <file>` writes a file: only into the session's own scratchpad.
+    fn job(&self) -> Result<(), Error> {
+        let call = self.call;
+        match self.args.get(4) {
+            Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
+            _ => Err("prw read job writes only into your session's scratchpad: prw read job <repo> <job-id> <scratchpad>/<job-id>.log".into()),
+        }
     }
 
     /// `prw jira`: a comment, the QA note (bare, each only prints its usage), or a move with an id, only on the ticket, its story and the story's subtasks;
@@ -151,7 +163,7 @@ impl PrwCall<'_> {
             }
             _ => false,
         };
-        let jira_keys = &self.limits.jira_keys;
+        let jira_keys = &self.call.limits.jira_keys;
         if !writes || jira_keys.iter().any(|one| one.eq_ignore_ascii_case(key)) {
             return Ok(());
         }
@@ -167,7 +179,8 @@ impl PrwCall<'_> {
     }
 
     fn names(&self) -> String {
-        self.limits
+        self.call
+            .limits
             .spec
             .words
             .iter()

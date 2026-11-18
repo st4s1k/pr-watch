@@ -111,9 +111,11 @@ prw jira fetch <ticket-key>
 
 Reading and finding (§3, §4): the diff and its `@@` anchors, the repo's history of review comments (page by page),
 a job's attempts; then the findings, a JSON file you wrote (`{"body": "", "comments": [...]}`); then main and the
-checks (only to read why one is red; never to wait for one).
+checks (only to read why one is red; never to wait for one). A job's log too big to print: save it with `prw read job`,
+then read parts with `sed -n`.
 <!-- one plain command per Bash call -->
 ```bash
+prw read job <repo> <job-id> <scratchpad>/<job-id>.log
 git diff origin/main...origin/<branch> -- <path>
 gh api "repos/<owner/repo>/pulls/comments?per_page=100&sort=created&direction=desc&page=1" --jq '.[] | [.html_url, .body[0:300]]'
 gh api repos/<owner/repo>/actions/runs/<run-id>/attempts/<attempt>/jobs --jq '.jobs[] | [.name, .conclusion]'

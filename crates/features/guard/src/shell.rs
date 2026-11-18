@@ -32,7 +32,7 @@ impl Words {
                         match chars.next() {
                             Some('\'') => break,
                             Some(inner) => word.push(inner),
-                            None => return Err("a quote is not closed".into()),
+                            None => return Err(Error::Shell("a quote is not closed".into())),
                         }
                     }
                 }
@@ -47,7 +47,7 @@ impl Words {
                                 return Err(Error::Expands)
                             }
                             Some(inner) => word.push(inner),
-                            None => return Err("a quote is not closed".into()),
+                            None => return Err(Error::Shell("a quote is not closed".into())),
                         }
                     }
                 }
@@ -56,7 +56,7 @@ impl Words {
                     word.extend(chars.next());
                 }
                 '|' | '&' | ';' | '<' | '>' | '(' | ')' | '`' | '$' | '\n' | '{' | '}' => {
-                    return Err(PLAIN.into())
+                    return Err(Error::Shell(PLAIN.into()))
                 }
                 c if c.is_whitespace() => {
                     if started {
@@ -75,7 +75,9 @@ impl Words {
         }
         match words.first() {
             None => Err("the command is empty".into()),
-            Some(first) if first.starts_with('#') || first.contains('=') => Err(PLAIN.into()),
+            Some(first) if first.starts_with('#') || first.contains('=') => {
+                Err(Error::Shell(PLAIN.into()))
+            }
             Some(_) => Ok(Words(words)),
         }
     }

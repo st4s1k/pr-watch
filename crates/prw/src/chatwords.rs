@@ -19,7 +19,7 @@ use crate::app::App;
 /// Each form is written with its `refs` word in the line (`refs sync | refs status | refs ls ...`): `ls` alone is no read.
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
 
-const READS: [(&str, &str); 9] = [
+const READS: [(&str, &str); 10] = [
     ("list", "list"),
     ("/api/", "<address>"),
     (
@@ -31,6 +31,7 @@ const READS: [(&str, &str); 9] = [
     ("board", "board [open|<words>]"),
     ("log", "log <repo> [<path>]"),
     ("code", "code <repo> <pattern> | code <repo> show <path>"),
+    ("job", "job <repo> <job-id> <file>"),
     ("refs", REFS_FORMS),
 ];
 
@@ -179,6 +180,11 @@ impl ChatWords<'_> {
                 name: repo,
             }
             .show(path),
+            Read::Job { repo, id, file } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .job(id, file),
         }
     }
 }

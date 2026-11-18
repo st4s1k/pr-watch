@@ -20,7 +20,8 @@ use serde_json::{json, Value};
 
 use crate::columns::Columns;
 use crate::path::{self, Transitions};
-use crate::points::{self, Points, POINTS};
+use crate::points::{self, Points, Story, POINTS};
+use crate::prs::Pr;
 use crate::read;
 use crate::read::Read;
 use crate::storywait::Wait;
@@ -432,6 +433,23 @@ impl Moves<'_> {
         }
     }
 
+    /// A question on a story point of a ticket that has a subtask still open is taken back: the point comes when none is.
+    fn withdraw_held(conn: &mut Connection, read: &Value) {
+        let prs = Pr::by_ticket(conn);
+        let rows = read::all(read);
+        for (slot, mut record) in Self::records(conn) {
+            let key = record["key"].as_str().unwrap_or_default().to_string();
+            if record["state"] == "asked"
+                && record["point"] == "story"
+                && Story::around(&rows, &key, &prs).open().is_some()
+            {
+                record["state"] = json!("declined");
+                record["said"] = json!("");
+                let _ = keep::note_put(conn, KIND, &slot, &record.to_string());
+            }
+        }
+    }
+
     /// A "Jira has no way" line is read again like an open question: once its ticket is done, or at or past the move's
     /// target by the board's column order, the line is taken back. Before the target, on no column, with no board or with
     /// a failed column read, it stays.
@@ -488,6 +506,7 @@ impl Moves<'_> {
             .collect();
         self.forget_failures(conn, &reached, &wanted);
         Self::withdraw_done(conn, read);
+        Self::withdraw_held(conn, read);
         self.withdraw_unreachable(conn, jira, read, now);
         let mut lines = Vec::new();
         for (key, point, words) in &reached {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A story with a subtask still open gets no last-merge word
+- **Fixed** A ticket with a subtask still open no longer hears "This is the last merge of the story" when its PR merges. Its session hears that the QA note is not its own.
+- **Fixed** Its row asks no "For QA is empty" question while a subtask is open, and a question already asked goes at the next check. The question comes when no subtask is open.
+
 ### The prw read usage line writes every refs call with its refs word
 - **Changed** Review and fix sessions see `refs ls`, `refs show`, `refs grep`, `refs diff` and `refs permalink` in the
   `prw read` usage line, not a bare `ls` or `show`. They no longer try a read the guard refuses.

@@ -133,7 +133,7 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
 
     let open_rows = rows("In Progress");
     let refs: Vec<&Value> = open_rows.iter().collect();
-    let word = merged_word("API-2", "167", Some(&StoryRows::of(&refs, "API-1", &prs)));
+    let word = merged_word("API-2", "167", &StoryRows::of(&refs, "API-1", &prs));
     assert!(
         word.contains("not yours") && word.contains("skip"),
         "{word}"
@@ -145,12 +145,12 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
         ("API-2".into(), vec![pr("167", true)]),
         ("API-3".into(), vec![pr("168", true)]),
     ]);
-    let word = merged_word("API-3", "168", Some(&StoryRows::of(&refs, "API-1", &prs)));
+    let word = merged_word("API-3", "168", &StoryRows::of(&refs, "API-1", &prs));
     assert!(word.contains("- API-2 Two columns (orders#167)"), "{word}");
     assert!(word.contains("- API-3 Tests only (orders#168)"), "{word}");
     assert!(!word.contains("not yours"), "{word}");
 
-    let lone = merged_word("API-9", "5", None);
+    let lone = merged_word("API-9", "5", &StoryRows::of(&refs, "API-9", &prs));
     assert!(
         lone.contains("last merge of the story")
             && !lone.contains("not yours")

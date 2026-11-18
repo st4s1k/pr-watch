@@ -4931,6 +4931,38 @@ mod tickets_jira {
     }
 
     #[test]
+    fn a_ticket_with_a_subtask_still_open_asks_no_qa_note_question() {
+        let (jira, s) = full_world_open(false, ASK, &skill_status_comment(&[]), false, Sub::Open);
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert_ne!(said["text"], NO_NOTE, "{shown:#}");
+        assert!(said["ask"].is_null(), "{shown:#}");
+        assert!(jira.writes().is_empty());
+    }
+
+    #[test]
+    fn a_qa_note_question_asked_before_a_subtask_appeared_goes_at_the_next_check() {
+        let (jira, s) = full_world_open(false, ASK, &skill_status_comment(&[]), false, Sub::Later);
+        check(&s);
+        let link = format!("{}/browse/API-2?focusedCommentId=5", jira.url);
+        asks_for_the_note(&jira, &s, &link, "before the subtask");
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert_ne!(said["text"], NO_NOTE, "{shown:#}");
+        assert!(said["ask"].is_null(), "{shown:#}");
+    }
+
+    #[test]
+    fn a_ticket_with_no_subtasks_still_asks_its_qa_note_question() {
+        let (jira, s) = full_world_open(false, ASK, &skill_status_comment(&[]), false, Sub::None);
+        check(&s);
+        let link = format!("{}/browse/API-2?focusedCommentId=5", jira.url);
+        asks_for_the_note(&jira, &s, &link, "no subtask");
+    }
+
+    #[test]
     fn it_needs_none_moves_the_story_to_the_story_rows_status() {
         let (jira, s) = held_world_noted("ask", false, &[skill_status_comment(&["No: not yet"])]);
         merged_with_run(&s, "success");
@@ -5306,6 +5338,25 @@ mod tickets_jira {
         note: &str,
         full: bool,
     ) -> (FakeJira, Sandbox) {
+        full_world_open(subtask, row, note, full, Sub::None)
+    }
+
+    /// Whether the Task API-2 has a subtask API-3 still open (no PR yet): never, from the first check, or from the second.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Sub {
+        None,
+        Open,
+        Later,
+    }
+
+    /// `full_world_with`, and `sub` says when the Task API-2 gets its open subtask.
+    fn full_world_open(
+        subtask: bool,
+        row: (&str, &str),
+        note: &str,
+        full: bool,
+        sub: Sub,
+    ) -> (FakeJira, Sandbox) {
         let mut mine = vec![issue(
             "API-2",
             "Add the thing",
@@ -5327,7 +5378,20 @@ mod tickets_jira {
         } else {
             "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
         };
-        let mut routes = base(&mine);
+        let before = mine.clone();
+        if sub != Sub::None {
+            let mut later = issue(
+                "API-3",
+                "The follow-up",
+                "Sub-task",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            );
+            later["fields"]["parent"] =
+                json!({"key": "API-2", "fields": {"summary": "Add the thing"}});
+            mine.push(later);
+        }
+        let mut routes = base(if sub == Sub::Later { &before } else { &mine });
         routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
         routes.extend([
             (

@@ -33,5 +33,5 @@ Under it one muted line, repo #number · by author · age · the state words wit
 only the … menu. An always-open card (Your turn, Ready) has no line between its head and its review line.
 Why: the maintainer, on Author's turn with 3 PRs: "it's unclear what the separator separates", "there's no way to
 hide the content", "do I need to think about all of them at once?", "everything is so far right, for example
-github, simple, structured"; picked A of dev/mockups/review-rows-github/. Built as the rule "Others' PRs are
+github, simple, structured"; picked A of ~/.pr-watch-dev/mockups/review-rows-github/. Built as the rule "Others' PRs are
 two-line rows like GitHub's" (below): the MANY and NARROW limits are gone.

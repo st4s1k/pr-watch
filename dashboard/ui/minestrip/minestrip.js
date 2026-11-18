@@ -1,5 +1,5 @@
 // ---------- My PRs: where a PR of yours stands, Review → Fix → Push → Merge ----------
-// The maintainer, 2026-10-10: "now looks better" (specs/mycard-owners-accepted.png; mockups/mycard-rival, extra.css:
+// The maintainer, 2026-10-10: "now looks better" (~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png; mockups/mycard-rival, extra.css:
 // .rv-strip, .rv-stage). Under an opened card's title, equal columns on the card's own surface, as My PRs' flow
 // (ui/mineflow/): a dot each, a line between two, the stage's name and one fact centred under its dot. Done: green and a
 // solid line. Now: red when stuck, blue only while something runs on it (a session, the review, Auto-push), amber while

@@ -1,5 +1,5 @@
 /* The dot before a repo's name on the Repos list, and its words under the row (ui/cidot/cidot.js): the accepted look,
-   specs/main-ci-dot-accepted.png, its values as mockups/repos-cidot2 has them. Its row (.repo-line) is the box the
+   ~/.pr-watch-dev/mockups/specs/main-ci-dot-accepted.png, its values as mockups/repos-cidot2 has them. Its row (.repo-line) is the box the
    words sit in. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .cidot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; margin-right: 2px; }

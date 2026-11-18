@@ -1,6 +1,6 @@
 // ---------- My PRs: whose move it is, one sentence under an opened card's row ----------
 // The maintainer (2026-10-10, on #195's card): "need to improve the visual on my pr cards, hard to read, a lot of
-// text, little structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival,
+// text, little structure", then "now looks better" to ~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png (mockups/mycard-rival,
 // extra.css: .rv-say, .rv-who). One sentence says whose move it is, the owner's name its link and menu (ui/telling/), the
 // one action right after it: "API-12 ⌄ has not answered 4 findings for 49 min. Open terminal" (Stop telling and
 // Tell again stay in the name's menu while another session can be switched to, else in the card's ⋯ menu); "Your move: the check test failed. ·

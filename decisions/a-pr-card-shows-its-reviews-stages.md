@@ -34,7 +34,7 @@ another way to visualize activity?", then "3 steps ring" (stagering-accepted.png
 no PR row draws the line. The stages show in Reviewing now's bar, and on a My PRs row while its review runs. A row's
 review line ends with the result ("review of f467d3f · yesterday 20:02 · 2 findings"). Why: the maintainer, on
 v1.132.1's Author's turn rows: "the steps design, is this what we agreed on?", then "A" and "yes" to the three-way
-mockup (dev/mockups/rowsteps/). The line's drawing went with it (its points, its ring, its gallery states):
+mockup (~/.pr-watch-dev/mockups/rowsteps/). The line's drawing went with it (its points, its ring, its gallery states):
 `ui/stageline/` builds the stages and the last review's result only. The result joins the review's own words as one
 run of text, in its tone. For the red one that is "stopped early", and its session then says "review ended", not
 "done". It does this while automatic review handles the PR, as the Result point did. The line sits 7 px under the row
@@ -42,8 +42,8 @@ at 12.5 px, as the mockup's.
 Then (2026-10-22): on an opened card of others' PRs the line reads result first, "Approved · eae8a23 · yesterday
 11:17 · 3 min, 4 steps, 26 actions" ("comments only" after the result on a Comments only PR). It is the card's one
 review line, so the "✓ Reviewed in …" line merges into it.
-Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
-Then (2026-10-26): the running review card is look A2 of `dev/mockups/reviewing-card-calm/` (`a2.png`; before it:
+Why: the maintainer chose mockup B, 2026-10-22: "b" (`~/.pr-watch-dev/mockups/review-band/b.png`).
+Then (2026-10-26): the running review card is look A2 of `~/.pr-watch-dev/mockups/reviewing-card-calm/` (`a2.png`; before it:
 `current.png`). The stage bar, its labels, the meta line and the step list all start at the title column. The bar has
 four equal sections: "Get ready" (Next check, Queue, Get code), "Read" (Lock, Ticket, Code), "Find" (Find, Comments)
 and "Finish" (Verdict, Result). Each fills in proportion to its done steps, with green done, blue the running step,

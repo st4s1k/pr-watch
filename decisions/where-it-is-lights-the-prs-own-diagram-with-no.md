@@ -43,4 +43,4 @@ the map.
 The frame "After a review" holds Ready, Author's turn, Approved and the box "Reviewed, nothing open"; both stay.
 Why: the maintainer, 2026-11-11 00:45: "stages for other's reviews should be more detailed don't you think?", 00:47
 "yes" to the three-line plan, 01:07 "an in review block like in my prs is enough", 01:43 "Yes, build it" to
-`dev/mockups/review-map-ten/review-map-ten.png`. Also "Keep both" to the frame and the box.
+`~/.pr-watch-dev/mockups/review-map-ten/review-map-ten.png`. Also "Keep both" to the frame and the box.

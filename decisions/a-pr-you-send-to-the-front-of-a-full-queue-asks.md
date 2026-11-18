@@ -31,4 +31,4 @@ no free worker to pick it up, and automatically it started reviewing a less impo
 to review, should I say 'sorry, my app decided that it is not your turn'", "we could also have a dialog providing
 options of handling this situation, for example pause or increase worker by 1" and "now that we can do it, I think a
 button somewhere in the queue on the job should be there, for pause". The rule of the working hours, "what you press
-runs now", goes for work already running. Look: specs/workers8-accepted.png, columns 3 ("lgtm") and 4 ("I like it").
+runs now", goes for work already running. Look: ~/.pr-watch-dev/mockups/specs/workers8-accepted.png, columns 3 ("lgtm") and 4 ("I like it").

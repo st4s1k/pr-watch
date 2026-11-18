@@ -13,5 +13,5 @@ changes. On Ocean's blue header the words take the header's own text colour (--o
 The other themes keep --muted. The header's icon buttons (theme, notifications, settings) hover with a translucent
 --on-band wash on Ocean, the icon white, not the page's wash. Why: the maintainer, "between checks text contrast",
 the picker should adjust its width to its content, "Fit the value exactly", "Queue it"
-(dev/mockups/header-interval/header-interval.png). Also "ocean breeze header button hover problem", "Yes, fold it in"
-(dev/mockups/header-hover/header-hover.png).
+(~/.pr-watch-dev/mockups/header-interval/header-interval.png). Also "ocean breeze header button hover problem", "Yes, fold it in"
+(~/.pr-watch-dev/mockups/header-hover/header-hover.png).

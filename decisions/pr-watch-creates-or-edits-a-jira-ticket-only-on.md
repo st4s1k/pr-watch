@@ -25,4 +25,4 @@ the body at once and shows "Updated <time> · <what> · Undo"; Undo works from t
 to Jira before Create it. One markdown renderer, the one that matches what `bin/newticket/adf.py` sends. Why: "this
 is unreadable, I would prefer it open as a popup, like the state diagram, over the whole page that I can inspect",
 "but can I chat about it if I want changes?", "let it use the main view area, and leave chat visible"; to the
-mockup (`dev/mockups/ticket-popup/a.png`, `b.png`), "Yes, as drawn".
+mockup (`~/.pr-watch-dev/mockups/ticket-popup/a.png`, `b.png`), "Yes, as drawn".

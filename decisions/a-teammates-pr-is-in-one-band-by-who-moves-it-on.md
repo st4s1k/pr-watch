@@ -22,7 +22,7 @@ three questions.
 Then (2026-10-22) the Queued band sits after Reviewing now and before Author's turn. Reviewing now, the band that
 can need your answer, stays in one place whatever the queue's length. The queue reads top-down (running, next,
 2nd). Why: in flow order (Queued first) Reviewing now slid 383 px down with 2 queued and 520 px with 6
-(`dev/mockups/review-bands/queued-place.png`). The maintainer, 2026-10-22: "ok" to B.
+(`~/.pr-watch-dev/mockups/review-bands/queued-place.png`). The maintainer, 2026-10-22: "ok" to B.
  Then (2026-11-09) a teammate's PR in Your turn, Ready or Author's turn can be moved to Quiet by hand. A link "Move to
  Quiet" beside Review now (`quiet-move` on `/api/action`) holds it (Held by you). It stays there until you bring it
  back or it is merged or closed. You bring it back with "Back to Your turn" in the ⋯ menu of its Quiet row, drawn with

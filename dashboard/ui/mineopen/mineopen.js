@@ -1,6 +1,6 @@
 // ---------- My PRs: one row per item of a card's fold ----------
 // The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little structure",
-// then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival, mockups/full-card). One row each for
+// then "now looks better" to ~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png (mockups/mycard-rival, mockups/full-card). One row each for
 // the findings, the teammates' comments, the failing checks and a conflict (ui/mineitems/): its mark (◆ critical red,
 // ◆ major amber, ○ minor, ☐ a comment, a grey ✕ a check not required, a red one a required one, a hollow red ◆ the
 // conflict, a green ✓ a settled one; a finding's mark says its severity in words in its tooltip and aria-label, and on

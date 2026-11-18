@@ -12,4 +12,4 @@ has --space-s under it, so two opened subtasks never touch; closed rows keep the
 Was: for My tickets, an opened subtask stands 8 px apart from the next row (2026-10-24).
 Then (2026-10-25) subtasks never open. (My tickets: one click opens one card…, Then 2026-10-25) Every subtask row
 has the 8 px under it. Why: the maintainer,
-"there's no spacing between expanded tickets", "Queue it" (dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png).
+"there's no spacing between expanded tickets", "Queue it" (~/.pr-watch-dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png).

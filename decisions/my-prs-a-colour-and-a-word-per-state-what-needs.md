@@ -13,7 +13,7 @@ words of the card's row (look A, no coloured edge). The ones that need you come 
 row. A click on the row opens or folds a card until the next press; a `#my-prs/<repo>/<n>` link always opens it.
 Under the row's words, what it waits for and on whom ("waits for API-12", "waits for an approval").
 A muted › before each title, right on a closed row, down on an opened one. Opened, as `mockups/cardparts` (C2 + ›,
-`specs/mycard-parts-accepted.png`), it is the card on its own darker flat surface. The surface is 78 % panel, 22 %
+`~/.pr-watch-dev/mockups/specs/mycard-parts-accepted.png`), it is the card on its own darker flat surface. The surface is 78 % panel, 22 %
 black, with a faint edge, 10 px in from the band. First comes one muted sentence, what it waits for and on whom, then
 its checks ("2 open findings wait for API-12. Checks green.", `ui/minesay/`). That is the only line in the card under
 it. Then come its parts, each name in a muted left column on its first line, split by space (`ui/mineparts/`).
@@ -33,7 +33,7 @@ Then (2026-10-12) the one caret of every fold (`ui/caret/`) takes the place of t
 It is 14 px in an 18 px column. The title is plain words. A click anywhere on the row, the title too, opens or
 folds the card. The PR's link is its number, "#97 ↗". The Session part's name shows the dropdowns' drawn ⌄, no
 ▾. Why: the maintainer, 2026-10-12, "caret lgtm" to column A of mockups/carets.
-Then (2026-10-12, part 1 of 5 of specs/mycard-owners-accepted.png) one sentence under the row says whose move it
+Then (2026-10-12, part 1 of 5 of ~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png) one sentence under the row says whose move it
 is (`ui/minemove/`). The owner's name is its menu, and the one action comes after it ("API-12 ⌄ has not answered 4
 findings for 49 min. Open terminal"). Under it sits where the PR stands, as Review, Fix, Push, Merge
 (`ui/minestrip/`). Both take the place of the muted sentence and the Session part. The Session part's facts (how the
@@ -121,7 +121,7 @@ you asked about above it. The "Chat, plan and settled" fold is gone. Settled is 
 "Settled · N". The plan leaves the PR card ("What it did ›" and the ticket card show it). Why: the maintainer
 measured that a Chat button anywhere on the card sits 320 to 1,400 px from the criterion you decide on. Clicking it
 leaves what you read. The maintainer, 2026-10-22: "I want a beautiful chat button on the PR card not
-hidden in a spoiler", then "yes" to `specs/side-chat-accepted.png`, with Ask always shown faint.
+hidden in a spoiler", then "yes" to `~/.pr-watch-dev/mockups/specs/side-chat-accepted.png`, with Ask always shown faint.
 Then (2026-10-22) on My tickets' card there is no label column. Each part's name is a small muted heading over
 full-width content.
 Then (2026-10-22) the card has no sentence and no named parts. It has the step bar and one fold (the entry "A My PRs

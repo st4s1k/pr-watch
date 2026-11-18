@@ -20,7 +20,7 @@
 // Steps, Repo and Acceptance draw only what the card gives (prw's card holds the Repo, the questions with the drafts they
 // name, the dialog and the switch).
 // Questions, the body of the Question part, is also drawn on a running ticket's My PRs card (ui/groupcard/).
-// Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
+// Look: ~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const ticketCard = (() => {
   const {html, render} = htmPreact;
   const named = (name, body) => html`<div class="tpart"><b>${name}</b>${body}</div>`;   // a heading over full-width content

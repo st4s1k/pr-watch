@@ -51,7 +51,7 @@ the Runners rows and on In flight. The hover names the step ("No session runs in
 when the session list cannot be read. Clean up is greyed while nothing is idle ("No idle session to clean up.").
 Was: In flight's Session and the Tools row stayed on through Check, Push, Merge and Release, and each press only
 added a red note. Why: on 2026-11-03 a press of Session during a Check gave only red notes; the maintainer's quiz
-took dev/mockups/board-window/session-greyed.png as drawn. Item: devboard-session-greyed.
+took ~/.pr-watch-dev/mockups/board-window/session-greyed.png as drawn. Item: devboard-session-greyed.
 Then (2026-11-04): the content is at most 1,100 pt wide, centered (was 1,400). Why: the maintainer, 2026-11-04
 02:11, in full screen: "can the content be less wide in full screen?", then "ok" to 1,100 pt.
 Usage keeps its four figures two by two at that width (the maintainer, 02:32: "2 two by two").
@@ -74,7 +74,7 @@ maintainer, 2026-10-30, on the live window where a runner paused since 17:48 rea
 paused runners read "Stopping" in green. The quiz pick was "Queue all three (Recommended)".
 
 The window is built from round 3's mockup (branch tools/board-window-round-3; dev/board-window and the pictures in
-dev/mockups/board-window). When builds go on again is said once, in the builds' callout ("Room about 07:30"). The
+~/.pr-watch-dev/mockups/board-window). When builds go on again is said once, in the builds' callout ("Room about 07:30"). The
 lanes' queues, Usage's text and the chart's ring no longer give that time. The window computes the chart's numbers
 (where builds stop, the builds' line, when the week runs out) in Rust, from the read's usage figures. They are not
 taken from the terminal board's TypeScript model. The cost, said to the maintainer, is that the runner's gate keeps

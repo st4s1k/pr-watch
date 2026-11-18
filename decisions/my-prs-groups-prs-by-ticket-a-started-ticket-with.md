@@ -43,7 +43,7 @@ Then (2026-10-23) a ticket's own card (no PR yet, or a story's card) has a soft 
 one token per theme (`--surface-ticket`, from that theme's tokens only). It is strongest at the top-left, and a third
 of that at the right edge. Every text on it is 4.5:1 or more. A PR card keeps the plain surface. The maintainer: "a
 special tint for
-stories that are not pure prs", "no teal", "theme dependent colors", then "yes" to dev/mockups/ticket-wash/.
+stories that are not pure prs", "no teal", "theme dependent colors", then "yes" to ~/.pr-watch-dev/mockups/ticket-wash/.
 Then (2026-10-26) a started ticket with no PR yet lives on My tickets, not My PRs. Its row opens (a caret) to the step
 bar and the plan under its text. The bottom line has the key at the left and Stop · Open terminal · Chat at the
 right. Chat is at the edge (the main one). Stop is furthest in, red, and it asks first. The row's "working" line goes
@@ -52,7 +52,7 @@ button and My PRs has no card for it (no "My tickets ›" jump). The chat opens 
 Why: the maintainer, 2026-10-26: "I think this doesn't belong in my prs after all", yes to "My tickets until its
 first PR", "will I be able to chat with it and ask about how the process is going?", then "B, inside the row" (A was
 the top of the side column). That column hides on a phone, and the chat would cover it. Mockup
-`dev/mockups/preprs-ticket-card/b.png`, `narrow.png`.
+`~/.pr-watch-dev/mockups/preprs-ticket-card/b.png`, `narrow.png`.
 Then (2026-10-27) the Ticket chat has its own session, no borrow (`Spec.borrow` goes). It still never starts or
 closes the ticket's session, and what you type while its question is open goes as the card's answer ("A chat has its
 own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).

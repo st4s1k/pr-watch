@@ -17,7 +17,7 @@ Why. The maintainer, 2026-10-29, after the team's review was asked by hand on th
 nobody asked. He said "only guys working in java repos", "there should be a configurable list of usernames, maybe
 per repo as well, and with ability to create groups of users, and indicate the group instead of a list each time,
 some users may have different needs". Then in the quiz, "The whole group", "A default group", "Yes, a Reviewers row".
-Then, on the mockup (dev/mockups/reviewer-groups/sheet.png), the groups are the Groups list Settings › Repos &
+Then, on the mockup (~/.pr-watch-dev/mockups/reviewer-groups/sheet.png), the groups are the Groups list Settings › Repos &
 rules already has for the review rules. It is one list for both. Each group's line says which repos it is asked
 for, one marked Default. The Reviewers row is a row of its own under the card's fold, beside Review, always there, an
 approval kept in it (Roman `✓`). Only a PR PR Watch sees for the first time asks its group; PRs already open keep

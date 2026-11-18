@@ -20,7 +20,7 @@ What they changed: sprint as headings, a Plan step before the build, the PR alwa
 guard hook instead of words for the limits, one PR Watch session per story, a claim before any PR exists, and the
 user's ticket-workflow plugged in as rules or as their own session, never as PR Watch's driver.
 
-Look: specs/mytickets-design.png (specs/mytickets-design.html; source mockups/mytickets2/). The window, a phone and
+Look: ~/.pr-watch-dev/mockups/specs/mytickets-design.png (~/.pr-watch-dev/mockups/specs/mytickets-design.html; source mockups/mytickets2/). The window, a phone and
 Settings › Tickets. Build to it; its exact CSS is in mockups/mytickets2/extra.css (the .tk*, .t* classes) and maps to
 the page's own parts (ui/prrow's .onerow and .pstate, ui/mineflow, the card's named parts).
 

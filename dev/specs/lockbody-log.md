@@ -1,6 +1,6 @@
 # The review's lock comment: a time chart of the steps and a log (2026-10-09)
 
-Accepted look: specs/lockbody-accepted.png (the heading and the log; the chart: column I of mockups/lockbody/gen.py). Mockup source: mockups/lockbody (gen.py `i_()`,
+Accepted look: ~/.pr-watch-dev/mockups/specs/lockbody-accepted.png (the heading and the log; the chart: column I of mockups/lockbody/gen.py). Mockup source: mockups/lockbody (gen.py `i_()`,
 `log_g3()`, `logline()`; extra.css). The maintainer, on the running lock of a review (v1.132.10): "I don't completely
 like how it looks, plus there are those 'and more ...'"; then, after shapes A–G: "I like the log way, but I wish we
 could limit the height and have a scrollbar" (GitHub allows neither: a fold is the closest), then "let's try I".
@@ -21,7 +21,7 @@ cuts each step at 15 rows with "and N more" (bin/reviewactions.py action_rows(),
    current state in normal size, coloured as the running step's state is (orange; green when finished, red when
    stopped) through reviewsteps.coloured()'s math markup, its words escaped for it (words it cannot hold safely:
    plain text). The emoji progress bar goes (the chart says it). bin/cardread.py LOCK_UPDATED ("Updated HH:MM UTC")
-   must still find the time. Picture: specs/lockbody-accepted.png.
+   must still find the time. Picture: ~/.pr-watch-dev/mockups/specs/lockbody-accepted.png.
 2. **A time chart**: a ```mermaid gantt block GitHub draws. Title "Review of #97 at 4f1c2a0". One bar per step that
    started, from its start to its end (the running one to now, `active`; done ones `done`); a skipped step none.
    Times in UTC, as the "Updated" line (dateFormat HH:mm:ss, axisFormat %H:%M, tickInterval 1minute, todayMarker

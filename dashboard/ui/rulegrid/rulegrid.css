@@ -1,4 +1,4 @@
-/* Effective settings (ui/rulegrid/rulegrid.js), as the accepted mockup (specs/rules-grid-accepted.png: mockups/rules4) */
+/* Effective settings (ui/rulegrid/rulegrid.js), as the accepted mockup (~/.pr-watch-dev/mockups/specs/rules-grid-accepted.png: mockups/rules4) */
 @layer components {
   .g-head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
   .g-sub { font-size: var(--size-body); color: var(--muted); }

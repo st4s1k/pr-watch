@@ -27,5 +27,5 @@ relationship to the subtask or ticket, and the parent ticket if any". Then: "del
 table with stripped down info, I just need to know what PR belonged to what subtask+parent (if there's a parent) and
 in what sprint". At about 01:05: "I like C" (a fold, over a checkbox or a button), with "chevrons with lines the
 usual 2x2 grid we discussed, for sprint and story". At 01:12: "the rule about half width should apply only to the
-spoilers inside spoilers", as scenario-rs's expandable does. Picture: dev/mockups/my-prs-history/c-folds-4.png, "Yes,
+spoilers inside spoilers", as scenario-rs's expandable does. Picture: ~/.pr-watch-dev/mockups/my-prs-history/c-folds-4.png, "Yes,
 both" at 01:14. The search runs only while History is open: dev chat pick. Topic: `dev/topics/my-prs-history.md`.

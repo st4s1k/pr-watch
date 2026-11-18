@@ -6,14 +6,14 @@ no Open in Jira in the ⋯ menu (round 9). Then 2026-10-22: "wide window: yes" (
 a beautiful chat button on the PR card not hidden in a spoiler", then "yes" to the side chat (round 12).
 
 Pictures:
-- Now: `specs/card-redesign-now.png` (v1.229.0, live data, 640 px and 1100 px): two titles, two step bars, eight
+- Now: `~/.pr-watch-dev/mockups/specs/card-redesign-now.png` (v1.229.0, live data, 640 px and 1100 px): two titles, two step bars, eight
   points, the session named four times, Open terminal three times, the PR card pushed right by the "PRs" column.
-- Accepted: `specs/card-redesign-accepted.png` (mockup A6; its CSS values: `mockups/card-redesign/a6.html`). Narrow
+- Accepted: `~/.pr-watch-dev/mockups/specs/card-redesign-accepted.png` (mockup A6; its CSS values: `mockups/card-redesign/a6.html`). Narrow
   520 px opened, 1100 px opened with the diamond's tooltip, 520 px closed, and the same card once ready.
-- The Review row (round 10): `specs/review-row-accepted-1100.png` and `-1100-open.png`, `specs/review-row-accepted-520.png`
+- The Review row (round 10): `~/.pr-watch-dev/mockups/specs/review-row-accepted-1100.png` and `-1100-open.png`, `~/.pr-watch-dev/mockups/specs/review-row-accepted-520.png`
   and `-520-open.png` (panel 3 of `mockups/review-row/compare.png`, drawn on #120's live data by `compare.py`,
   `mock.js`, `mock.css` there). It is the card's lower part from the fold's last rows down.
-- The side chat (round 12): `specs/side-chat-accepted.png` (`mockups/review-row/side-chat.html`, `side.js`,
+- The side chat (round 12): `~/.pr-watch-dev/mockups/specs/side-chat-accepted.png` (`mockups/review-row/side-chat.html`, `side.js`,
   `side.css`; the bar's Chat button is version A of `mockups/review-row/chat-button.png`). Panel 1: 1600 px window,
   the chat in the side column's place. Panel 2: 1280 px, the same. Panel 3: 520 px, the bottom sheet. Panel 4: the
   card at rest with Chat in the bar.
@@ -93,7 +93,7 @@ widens them all.
     shows them wrapping).
 12. Added 2026-10-22: the ticket's chat opens beside the card, from a Chat button in the bar or from "Ask ›" on the
     row you read. The maintainer: "I want a beautiful chat button on the PR card not hidden in a spoiler", then "yes"
-    to `specs/side-chat-accepted.png` with one change (Ask always shows faint). Why: the maintainer measured that a
+    to `~/.pr-watch-dev/mockups/specs/side-chat-accepted.png` with one change (Ask always shows faint). Why: the maintainer measured that a
     Chat button anywhere on the card sits 320 to 1,400 px from the criterion you decide on, and clicking it leaves
     what you read. Asking from the row itself, with the chat beside it, keeps both in sight. "The side chat" below.
     - The "Chat, plan and settled" fold is gone. Settled moves to the bottom of the opened Review as its own fold,
@@ -410,7 +410,7 @@ New entry:
   (Auto-fix, Auto-push, Chat, Review now, ⋯). The chat opens beside the card, never in it (round 12). The count names only met and out of scope: a partly or missed criterion is already a row. Why: a
   colleague who saw the app for the first time said the cards feel crowded, and the maintainer saw a wide unused
   left gutter; the maintainer: "Not ready" followed by one thing it waits for wrongly suggests it'll be ready after
-  that one thing; "yes, queue it" (specs/card-redesign-accepted.png); the Review row: "I like it btw, compare.png 3"
+  that one thing; "yes, queue it" (~/.pr-watch-dev/mockups/specs/card-redesign-accepted.png); the Review row: "I like it btw, compare.png 3"
   (specs/review-row-accepted-*.png).
 
 Changed:

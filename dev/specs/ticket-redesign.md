@@ -6,13 +6,13 @@ taken from a subtask. Approved 2026-10-22: "yes". Then 2026-10-22: "yes" to ever
 (round 5).
 
 Pictures:
-- Now: `specs/ticket-redesign-now.png` (v1.230.0, the release's own markup and CSS, 1100 px and 520 px): a story's
+- Now: `~/.pr-watch-dev/mockups/specs/ticket-redesign-now.png` (v1.230.0, the release's own markup and CSS, 1100 px and 520 px): a story's
   row with its status from a subtask ("Closed in Jira" beside the story's "Pending"), "Not moved: Jira offers no
   move…" under it, the short card's "Its PRs" label column, "Jira comments · 11" and Open in Jira.
-- Accepted: `specs/ticket-redesign-accepted.png` (mockup A5; CSS values in `mockups/ticket-redesign/a5.html`, built
+- Accepted: `~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png` (mockup A5; CSS values in `mockups/ticket-redesign/a5.html`, built
   by `mockups/ticket-redesign/build.py` with `dirs.css`). Wide closed, wide opened, wide with a subtask expanded, the
   same three at 520 px.
-- The comments thread: `specs/ticket-redesign-comments.png` (round A4; `mockups/ticket-redesign/a4.html`). At rest,
+- The comments thread: `~/.pr-watch-dev/mockups/specs/ticket-redesign-comments.png` (round A4; `mockups/ticket-redesign/a4.html`). At rest,
   hover, the story's thread opened, a subtask's thread opened. A5's one surface wins over A4's inner boxes.
 - Where the words below and the pictures differ, the words win:
   - the picture's "Reviewers: PR #118 waits for an approval" is "Nothing for you now: PR #118 waits for an
@@ -230,7 +230,7 @@ New entry (part 1, completed by parts 2 and 3):
   figure out how statuses work", "should be a spoiler, nice one, like a button on hover with an arrow ›, and when you
   click it shows the comments nicely drawn and formatted", "subtasks can also have comments potentially", "I hate
   this connection between title and content: the content is rounded, the title is a rectangle", then "yes"
-  (specs/ticket-redesign-accepted.png).
+  (~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png).
 
 Changed:
 - "A ticket has a card, with or without a PR Watch session…" (was "A ticket PR Watch's session holds has a card"): its comments line is already changed (the dev session,

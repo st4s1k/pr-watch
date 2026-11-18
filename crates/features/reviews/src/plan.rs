@@ -292,8 +292,8 @@ impl PlanLimit {
         Hung::end_running(ctx, state_dir, key, (PassEvent::Hung, Who::App))?;
         keep::note_put(ctx.conn, STOPPED, key, &reset.to_string())?;
         review.queue(ctx)?;
-        if !news.is_empty() {
-            review.news_put(ctx, &news)?;
+        if let Some(since) = &news {
+            review.news_put(ctx, since)?;
         }
         let entry = Entry {
             at: began,

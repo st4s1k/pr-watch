@@ -35,6 +35,7 @@ fn said(by: &str, at: &str) -> Said {
     Said {
         by: by.into(),
         at: at.into(),
+        ..Said::default()
     }
 }
 
@@ -236,20 +237,14 @@ pub(crate) fn mine() -> Picture {
 }
 
 #[test]
-fn a_word_that_landed_while_a_pass_ran_is_not_news_once_the_pass_ended_on_the_head() {
-    let mut picture = reviewed_at_nine();
-    picture.marked = Mark {
+fn a_note_that_holds_no_time_counts_from_your_last_review() {
+    let picture = reviewed_at_nine();
+    let kept = Mark::default();
+    assert_eq!(picture.counted_from(kept).at, "2026-11-02T09:00:00Z");
+    let marked = Mark {
         head: "h1".into(),
-        at: "2026-11-02T09:40:00Z".into(),
-        ..Mark::default()
+        at: "2026-11-02T09:10:00Z".into(),
+        resolved: Vec::new(),
     };
-    picture.said = vec![said("bob", "2026-11-02T09:49:00Z")];
-    assert_eq!(picture.news(), ["bob"]);
-    picture.ended_head = "h1".into();
-    picture.ended_at = "2026-11-02T09:51:00Z".into();
-    assert!(picture.news().is_empty());
-    picture.said.push(said("bob", "2026-11-02T09:52:00Z"));
-    assert_eq!(picture.news(), ["bob"]);
-    picture.ended_head = "h0".into();
-    assert_eq!(picture.news(), ["bob"]);
+    assert_eq!(picture.counted_from(marked.clone()), marked);
 }

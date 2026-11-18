@@ -31,12 +31,14 @@ impl FirstLook {
             .unwrap_or_default()
     }
 
-    /// What a PR looks like to the hold: its head and how many words and reviews are on it.
-    fn signature(picture: &Picture) -> String {
+    /// What a PR looks like to the hold: its head and how many people spoke and reviews are on it (a second word of
+    /// one person leaves it as it was, as before words were listed one by one).
+    pub(crate) fn signature(picture: &Picture) -> String {
+        let speakers: HashSet<&str> = picture.said.iter().map(|said| said.by.as_str()).collect();
         format!(
             "{}|{}|{}",
             picture.head,
-            picture.said.len(),
+            speakers.len(),
             picture.reviews.len()
         )
     }

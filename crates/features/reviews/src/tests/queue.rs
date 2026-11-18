@@ -119,6 +119,7 @@ fn a_new_head_or_a_new_word_of_others_moves_the_wait_on_and_yours_does_not() {
     spoken.said = vec![prw_pr::picture::Said {
         by: "eve".into(),
         at: "2026-11-02T10:00:00Z".into(),
+        ..Default::default()
     }];
     entry.look(&spoken, 30);
     assert_eq!(entry.event_at, 30, "eve spoke");
@@ -132,6 +133,7 @@ fn spoken_by_others() -> Picture {
     one.said = vec![prw_pr::picture::Said {
         by: "eve".into(),
         at: "2026-11-02T10:00:00Z".into(),
+        ..Default::default()
     }];
     one
 }

@@ -130,6 +130,39 @@ impl Remote {
         self.branch_head(s)
     }
 
+    /// A teammate rebases the PR's branch onto main (b.txt written with `amend` in the same commit when given) and
+    /// force-pushes it, also as PR `number`'s head; the new head. The remote serves any sha, so the old head can be
+    /// fetched after the push.
+    pub fn teammate_rebases(&self, s: &Sandbox, number: u32, amend: Option<&str>) -> String {
+        git(
+            s,
+            &self.dir,
+            &["config", "uploadpack.allowAnySHA1InWant", "true"],
+        );
+        git(s, &self.teammate, &["checkout", "-q", BRANCH]);
+        git(s, &self.teammate, &["rebase", "-q", "main"]);
+        if let Some(text) = amend {
+            std::fs::write(self.teammate.join("b.txt"), text).unwrap();
+            git(
+                s,
+                &self.teammate,
+                &["commit", "-q", "-a", "--amend", "--no-edit"],
+            );
+        }
+        git(
+            s,
+            &self.teammate,
+            &["push", "-q", "--force", "origin", BRANCH],
+        );
+        let pull = format!("HEAD:refs/pull/{number}/head");
+        git(
+            s,
+            &self.teammate,
+            &["push", "-q", "--force", "origin", &pull],
+        );
+        self.branch_head(s)
+    }
+
     /// A teammate pushes one more commit to the PR's branch.
     pub fn teammate_pushes(&self, s: &Sandbox) -> String {
         git(s, &self.teammate, &["checkout", "-q", BRANCH]);

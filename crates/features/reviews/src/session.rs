@@ -18,7 +18,9 @@ use crate::level::Level;
 use crate::lock;
 use crate::lock::Lock;
 use crate::lockqa::Plan;
+use crate::newslines::NewsLines;
 use crate::pass::ReviewPass;
+use crate::rebaseline::RebaseLine;
 use crate::runs::Runs;
 use crate::standing::Standing;
 
@@ -107,7 +109,8 @@ impl SessionWords {
         let key = pr.to_string();
         let facts = Self::reviewable(state_dir, repo, pr, full)?;
         // a pass for news takes the head its earlier pass reviewed
-        let news = !ReviewPass::of(&key).news(ctx)?.is_empty();
+        let since = ReviewPass::of(&key).news(ctx)?;
+        let news = since.is_some();
         Claim::take(
             ctx.conn,
             &key,
@@ -145,11 +148,21 @@ impl SessionWords {
             prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
         }
         let _ = Runs::begin(ctx, &key, session, 1);
+        let picture = ctx.picture(&key).unwrap_or_default();
+        let told = since.map_or_else(String::new, |since| {
+            NewsLines(&picture.told_since(&picture.counted_from(since))).printed()
+        });
+        let rebase = match ReviewPass::of(&key).ended_head(ctx)? {
+            Some(old) if !full && old != facts.head => {
+                RebaseLine::of(state_dir, repo, pr.number(), &facts, &old).unwrap_or_default()
+            }
+            _ => String::new(),
+        };
         Ok(format!(
-            "head: {}\nbase: {}\n{}author: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n",
+            "head: {}\nbase: {}\n{}author: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n{told}{rebase}",
             facts.head,
             facts.base,
-            Standing(&ctx.picture(&key).unwrap_or_default()).lines(),
+            Standing(&picture).lines(),
             facts.author,
             lock.id,
             level.level,

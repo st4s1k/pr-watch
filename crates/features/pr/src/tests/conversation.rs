@@ -73,7 +73,7 @@ fn a_word_of_someone_else_counts_and_yours_a_bots_and_a_bare_approval_do_not() {
         .iter()
         .map(|s| (s.by.as_str(), s.at.as_str()))
         .collect();
-    assert_eq!(found, [("bob", "5"), ("eve", "6")]);
+    assert_eq!(found, [("eve", "2"), ("bob", "5"), ("eve", "6")]);
 }
 
 #[test]

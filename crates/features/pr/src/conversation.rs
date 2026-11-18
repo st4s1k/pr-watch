@@ -8,8 +8,6 @@
 use prw_core::footer::Footer;
 use serde_json::Value;
 
-use std::collections::BTreeMap;
-
 use crate::named::Comment;
 use crate::picture::{Resolved, Said, Thread};
 
@@ -157,21 +155,23 @@ impl<'a> Conversation<'a> {
         found
     }
 
-    /// Each other person's latest word: a comment of the conversation, a review with words, the last comment of a
-    /// thread (a reply under yours, or a line comment of their own). Yours, a bot's, a hidden one and PR Watch's own
-    /// are left out.
+    /// Every word of someone else, oldest first: a comment of the conversation, a review with words, each of the last
+    /// comments of a thread (a reply under yours, or a line comment of their own). Yours, a bot's, a hidden one and
+    /// PR Watch's own are left out.
     pub fn said(&self) -> Vec<Said> {
         let (pull, me) = (self.pull, self.me);
-        let mut latest = BTreeMap::<String, String>::new();
-        let mut note = |by: &str, at: &str| {
-            let kept = latest.entry(by.to_string()).or_default();
-            if at > kept.as_str() {
-                *kept = at.to_string();
-            }
+        let mut found = Vec::new();
+        let mut note = |node: &Value, kind: &str, at: &str| {
+            found.push(Said {
+                by: login(node).to_string(),
+                at: at.to_string(),
+                kind: kind.to_string(),
+                url: text(node, "url").to_string(),
+            });
         };
         for comment in nodes(pull, "comments") {
             if comment["isMinimized"] != true && teammate(comment, me) {
-                note(login(comment), text(comment, "createdAt"));
+                note(comment, "comment", text(comment, "createdAt"));
             }
         }
         for review in nodes(pull, "reviews") {
@@ -179,19 +179,24 @@ impl<'a> Conversation<'a> {
                 let at = [text(review, "submittedAt"), text(review, "createdAt")]
                     .into_iter()
                     .find(|at| !at.is_empty());
-                note(login(review), at.unwrap_or(""));
+                note(review, "review", at.unwrap_or(""));
             }
         }
         for thread in nodes(pull, "reviewThreads") {
-            let last = thread["last"]["nodes"]
-                .as_array()
-                .and_then(|nodes| nodes.last())
-                .unwrap_or(&Value::Null);
-            if !login(last).is_empty() && teammate(last, me) {
-                note(login(last), text(last, "createdAt"));
+            let first = &thread["comments"]["nodes"][0]["databaseId"];
+            for node in thread["last"]["nodes"].as_array().into_iter().flatten() {
+                if !login(node).is_empty() && teammate(node, me) {
+                    let own_first = !first.is_null() && node["databaseId"] == *first;
+                    note(
+                        node,
+                        if own_first { "comment" } else { "reply" },
+                        text(node, "createdAt"),
+                    );
+                }
             }
         }
-        latest.into_iter().map(|(by, at)| Said { by, at }).collect()
+        found.sort_by(|a, b| a.at.cmp(&b.at));
+        found
     }
 
     /// The threads of yours that someone other than you resolved.
@@ -209,6 +214,7 @@ impl<'a> Conversation<'a> {
                     .unwrap_or("someone")
                     .into(),
                 text: text(&thread["comments"]["nodes"][0], "body").into(),
+                url: text(&thread["comments"]["nodes"][0], "url").into(),
             })
             .filter(|one| !one.by.eq_ignore_ascii_case(me))
             .collect()

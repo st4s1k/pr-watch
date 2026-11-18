@@ -229,7 +229,10 @@ impl Start {
         } else if picture.mine {
             PrivateReview::first_words((repo, &gh_repo), &number)
         } else {
-            let news = ReviewPass::of(key).news(ctx)?;
+            let news = ReviewPass::of(key)
+                .news(ctx)?
+                .map(|since| picture.told_since(&picture.counted_from(since)).names())
+                .unwrap_or_default();
             Self::first_words((repo, &gh_repo), &number, &picture.head, (by_hand, &news))
         };
         let job = Job {

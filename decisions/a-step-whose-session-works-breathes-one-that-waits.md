@@ -18,7 +18,7 @@ Nothing moves, the clocks still tick. The "on it" clocks tick from the page's on
 never by a redraw. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "I don't see anything moving, is it
 doing anything?".
 Then (2026-10-26): under the stepper one live line at the title column shows what the working step's session does
-now (pictures `dev/mockups/step-opens-terminal/live.png`, `live-hover.png`, `open.png`). The line has a blue dot that
+now (pictures `~/.pr-watch-dev/mockups/step-opens-terminal/live.png`, `live-hover.png`, `open.png`). The line has a blue dot that
 breathes as the step does (no spinner; still under reduced motion). It shows the newest action's own words and how
 long ago ("Running the orders tests · 40 s", the newest tool call's `description` from the session's log, else
 `bin/devsession/sessiondoing.py`'s words). Under it, faint, is the session's newest sentence cut at one line

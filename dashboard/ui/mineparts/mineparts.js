@@ -1,6 +1,6 @@
 // ---------- My PRs: a card's named part, and the Review row's toggle ----------
 // The maintainer (2026-10-09): "it is unclear where what starts, a bit of a jumble", then "your pick" to C2 + ›
-// (specs/mycard-parts-accepted.png; mockups/cardparts). part() is a block under a small muted name ("In its window").
+// (~/.pr-watch-dev/mockups/specs/mycard-parts-accepted.png; mockups/cardparts). part() is a block under a small muted name ("In its window").
 // prw draws the Review row (crates/features/cards/src/minereview.rs, templates/mine_review.html): "Review", the
 // criteria's count that opens the review (summary, criteria, what it fixed, the facts, "Settled · N"), What it did ›
 // (ui/cardsteps/) at the right. The open items, the waits, the branch and the merge are the Not ready fold's rows

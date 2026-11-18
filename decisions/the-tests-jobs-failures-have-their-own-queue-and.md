@@ -16,4 +16,4 @@ suite. It starts an item only while the load average is under its limit (setting
 20). The items already in the Bugs move once (`runner/tests-move.py`).
 Why: the maintainer (2026-10-21): "I basically want to take the tests from the bug runner queue and put them in a
 separate runner to run in parallel, and not pile up" (47 failing-test items sat among the bugs), yes to the mockup of
-the Tests lane (dev/mockups/tests-lane/).
+the Tests lane (~/.pr-watch-dev/mockups/tests-lane/).

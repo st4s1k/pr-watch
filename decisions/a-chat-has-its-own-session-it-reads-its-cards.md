@@ -35,7 +35,7 @@ picked "through the table" (2026-10-27). Fix sessions keep only findings and com
 table's door (`dev/specs/state-machine.md`, "Chat with the ticket session"). Then the Ticket chat gets `ticket-draft`,
 as New ticket has, limited to editing its own ticket and its subtasks. Only your "Update <KEY>" press writes Jira (the
 2026-10-21 press rule stays). The preview shows an edit's body as a diff, variant A (the maintainer picked "A, lines
-in place", 2026-10-27, dev/mockups/ticket-edit-diff/). It has a count line, changed lines red and green with the
+in place", 2026-10-27, ~/.pr-watch-dev/mockups/ticket-edit-diff/). It has a count line, changed lines red and green with the
 changed words marked, unchanged runs folded.
 Then (2026-10-27): "These wait for state machine step 3" now means step 5 for "change asked" and Reworking; the
 session words they named shipped on 2026-10-20. The maintainer: "step 5, as the spec says".
@@ -56,7 +56,7 @@ never force pushes over the lease, and never acts on another card. Each action i
 Chat shows only on an opened My tickets row. For card chats, the sentences above no longer hold where they keep a chat
 from starting or stopping sessions, pushing, or messaging yours. Why: the maintainer, 13:09: "I wanted a chat
 interface for the user to be able to chat with each PR or ticket, and perform actions via chat, to unblock stuff like
-we are unblocking now". Then on mockup dev/mockups/card-chat/: "One chat per card", "Switches at once, rest waits",
+we are unblocking now". Then on mockup ~/.pr-watch-dev/mockups/card-chat/: "One chat per card", "Switches at once, rest waits",
 "Yes, shown in the thread", "Rebase, then tell your session", "Only on the opened row" and "Yes, with Undo" (topic
 card-chat).
 Then (2026-11-09 16:35) the maintainer picked "Only after the pass (Recommended)". The card chat may not edit a review
@@ -91,7 +91,7 @@ to do, and it should be generalized, when I open a chat for a PR or ticket, it o
 not guarded or filtered in any way, just like we do here". At 11:43: "I thought we would have a dedicated chat
 session", then "regular claude session ...-pr-chat" and "regular claude session ...-ticket-chat". At 11:45: "a guard
 only if it prompts a decision in chat with buttons and stuff, never block the user from something, it's bad". At
-12:25: "your picks", on the mockup (`dev/mockups/chat-unguarded/sheet.png`) and on the first message starting the
+12:25: "your picks", on the mockup (`~/.pr-watch-dev/mockups/chat-unguarded/sheet.png`) and on the first message starting the
 session. Topic: `dev/topics/chat-unguarded.md`. Items chat-own-session, chat-answer-row and chat-hard-asks.
 Then (2026-11-12 12:46) a chat steers its card's flow as you. It does what the card's buttons do. It starts, tells,
 stops and resumes a session, flips Auto-fix and Auto-push, starts a review, and moves the PR or the ticket to another

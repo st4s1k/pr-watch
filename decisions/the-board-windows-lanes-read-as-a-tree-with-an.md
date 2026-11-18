@@ -32,9 +32,9 @@ before part 2.
 Then (2026-11-04): a VIP row gets a 2 px violet bar at its left and a faint violet tint, also when sorted. No label
 or blank rows; the Queue head says "5 VIP" (tools item devboard-vip-bar-and-tint). Was: the divider "VIP · N" and a
 blank row per group. Why: the maintainer, on the Rust Queue: "are those multiple stacked tables?"; quiz on
-dev/mockups/board-window/vip-looks.png, "1 Bar and tint (Recommended)".
+~/.pr-watch-dev/mockups/board-window/vip-looks.png, "1 Bar and tint (Recommended)".
 Then (2026-11-05): In flight shows a VIP item with a VIP pill right of its title and a violet progress bar. The
-"Building" line shows them too. The item is found by its id (dev/mockups/board-window/vip-in-flight.png). The "no
+"Building" line shows them too. The item is found by its id (~/.pr-watch-dev/mockups/board-window/vip-in-flight.png). The "no
 label" rule is about queue rows only. Why: the maintainer asked to see at once that a VIP item is building; by hand,
 the comfort pause lifted for this one change.
 Then (2026-11-05): In flight finds a VIP item by its id, so a part title and builder 2's item show the pill too

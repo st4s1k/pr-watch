@@ -1,6 +1,6 @@
 # The state map: "Map ›" on a My PRs card opens "Where it is"
 
-The maintainer, 2026-10-21: yes to dev/mockups/statemap/statemap.png, with one change from the same night: a waiting
+The maintainer, 2026-10-21: yes to ~/.pr-watch-dev/mockups/statemap/statemap.png, with one change from the same night: a waiting
 "now" and the Merge step are amber while the card is Not ready (amber = Not ready), never blue. The picture was
 re-rendered with that change and the debate's (below). Shaped by a critic and a rival designer (memory
 adversarial-debate); what they changed is at the end.

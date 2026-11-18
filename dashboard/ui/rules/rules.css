@@ -1,5 +1,5 @@
 /* The rules in four groups (ui/rules/rules.js, ui/rulebuiltin/, ui/ruledrag/), as the accepted mockups:
-   specs/rules-groups-accepted.png (mockups/rules5) and the checks of specs/rules-grid-accepted.png (mockups/rules4);
+   ~/.pr-watch-dev/mockups/specs/rules-groups-accepted.png (mockups/rules5) and the checks of ~/.pr-watch-dev/mockups/specs/rules-grid-accepted.png (mockups/rules4);
    the title, lede, group titles, rows and locked lines as mockups/rules-defaults A (its extra.css) */
 @layer components {
   .rulesf { color: var(--text); font-size: var(--size-title); }

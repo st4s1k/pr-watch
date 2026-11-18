@@ -1,8 +1,8 @@
 # A folded row lights up a little under the mouse: My PRs' rows and the long lists' one-line rows
 
 The maintainer, 2026-10-09: "make the rows collapsed cards highlightable on hove a bit, mockup a browser example",
-then "go with your pick" (variant B). Mockup: specs/rowhover-accepted.html (open it and hover; column B), shot
-specs/rowhover-accepted.png. Source: mockups/rowhover (body.html, extra.css).
+then "go with your pick" (variant B). Mockup: ~/.pr-watch-dev/mockups/specs/rowhover-accepted.html (open it and hover; column B), shot
+~/.pr-watch-dev/mockups/specs/rowhover-accepted.png. Source: mockups/rowhover (body.html, extra.css).
 
 ## What you see
 - Mouse over a folded My PRs row: a faint wash under the whole row, 6 px in from the surface's sides, with the

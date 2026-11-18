@@ -23,11 +23,11 @@ many agents work at the same time for given jobs, like PR reviews and My PRs"; t
 that increasing the number may increase session usage, after the number is set and user acknowledged, need a backoff
 timer that won't show this warning again, but only for increasing". The look: "a big number and arrows up/down like
 OpenShift pod number configuration near the title of the queue (up/down) N workers" (picked A of
-`specs/workers-accepted.png`), "just the symbol bigger no need for the shape in the background". It replaces "your PRs
+`~/.pr-watch-dev/mockups/specs/workers-accepted.png`), "just the symbol bigger no need for the shape in the background". It replaces "your PRs
 only after every pass on other people's PRs" ("I don't want my PR to block PR reviews by making them wait their
 turn"). Up to 8 workers. The maintainer: "also why is max workers 4?" (no reason was written down; 4 was a cautious
 cap), then "want that" to 8, with what each extra one costs above 4, and "question should sound like 'Add an extra
-worker'". The look is `specs/workers8-accepted.png`, "lgtm". The cost is memory only, no share of the plan's 5-hour
+worker'". The look is `~/.pr-watch-dev/mockups/specs/workers8-accepted.png`, "lgtm". The cost is memory only, no share of the plan's 5-hour
 window. The maintainer, 2026-10-08: "we never exhaust the 5h window, I don't see a point in monitoring it".
 Then (2026-11-03): a worker is one PR in flight. Its review, fix, conflict and check sessions all count as that one
 worker. The PR gives its worker back when none of its sessions works, so an idle review open for questions holds none.

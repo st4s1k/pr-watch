@@ -27,7 +27,7 @@ Then (2026-10-09, later) the row holds down to a 300 px window. Below that it st
 so the flow's own limit is 268 px (`@container (max-width: 267px)`); every phone keeps the row. Its CSS and JS say why
 267 px. The page grows 311 bytes, `dashboard_bytes` raised. Why: in a 546 px window the flow stood one switch per row.
 The maintainer: "I think this doesn't need to be vertical so soon anymore", then "yes queue it" to
-specs/flowrow-accepted.png, where a 320 px small phone keeps the row.
+~/.pr-watch-dev/mockups/specs/flowrow-accepted.png, where a 320 px small phone keeps the row.
 Then (2026-11-14 20:05): the card's title line says "private reviews" only, with no "nothing goes to GitHub". The
 fold's act words, Push and Mark it ready on GitHub, are blue words in the owner cell, as Start a fix session is. A
 disabled switch is grey, so Auto-push is never bright green while Auto-fix is off. Why: the maintainer picked A for

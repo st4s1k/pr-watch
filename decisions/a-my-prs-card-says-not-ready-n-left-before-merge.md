@@ -20,5 +20,5 @@ Chat, Review now, ⋯). The chat opens beside the card, never in it (round 12). 
 scope. A partly or missed criterion is already a row. Why: a colleague who saw the app for the first time said the
 cards feel crowded. The maintainer saw a wide unused left gutter. The maintainer said "Not ready" followed by one
 thing it waits for wrongly suggests it'll be ready after that one thing, and "yes, queue it"
-(specs/card-redesign-accepted.png). For the Review row, "I like it btw, compare.png 3"
+(~/.pr-watch-dev/mockups/specs/card-redesign-accepted.png). For the Review row, "I like it btw, compare.png 3"
 (specs/review-row-accepted-*.png).

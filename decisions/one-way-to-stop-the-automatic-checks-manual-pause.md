@@ -19,4 +19,4 @@ having a timer", then "I like manual cause it implies something, that the user s
 doesn't do this, it's vague, unclear what can I do as a user when I paused and what is happening when I pause"; and
 "what if we make manual part of the picker". On the status's "Manual · press Check now · last check 14:41"
 (2026-10-10): "press check now seems redundant, I mean look at this [OK · 52 s ago] this has just OK and a timer"
-(specs/manual-status-accepted.png).
+(~/.pr-watch-dev/mockups/specs/manual-status-accepted.png).

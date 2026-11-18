@@ -15,7 +15,7 @@ and costly builds only. The dev chat (`pr-watch-dev`) gets one line per new reco
 (`tellSession('pr-watch-dev', line, folder)` in `runner/ts/flowworld.mjs`, used by the flow watch and the clone wait,
 `runner/ts/livewait.mjs`), so no new path. The errors loop calls it once per record. Why: "Tests inbox: inbox not
 applied: fatal: unable to read tree (a79d72d2e5f..." sat unseen on the board; the maintainer, to "Where should the
-runners' red errors go?", "Errors, sorted, and I'm told". The picture, `dev/mockups/runner-errors/errors.png`, waits
+runners' red errors go?", "Errors, sorted, and I'm told". The picture, `~/.pr-watch-dev/mockups/runner-errors/errors.png`, waits
 for the maintainer's yes before the item is queued.
 Then (2026-11-03): the loop reads PR Watch's errors with `prw errors --json` and acknowledges them with `prw
 errors-ack`. When it cannot read them, the Errors row says so in red with the reason, never as 0. It queues an app

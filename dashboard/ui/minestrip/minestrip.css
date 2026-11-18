@@ -1,7 +1,7 @@
 /* Where a PR of yours stands (ui/minestrip/minestrip.js): Review, Fix, Push, Merge (Built before them on a card) in equal
    columns on the card's own surface, each a dot on one line, a line between two, the name and one fact centred under
    the dot. Accepted values: mockups/mycard-rival, extra.css: .rv-strip, .rv-stage, .rv-dot, .rv-fact
-   (specs/mycard-owners-accepted.png). Amber for a stage that is yours or waits, blue only while something runs on it;
+   (~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png). Amber for a stage that is yours or waits, blue only while something runs on it;
    on a phone a fact is its state's one word. A step whose session works is active (mockups/active-step, B: a ring
    breathes out of its dot, the line after it drifts, a muted line says what it does); one that waits on a person is
    waiting (a still hollow dot in amber). The Map link (ui/statemap/) sits at the top right. common.css stops every

@@ -25,4 +25,4 @@ toast, "Deleted 3 of 4 merged branches on GitHub; <why one was not>". Its tour s
 (More) shows an example while nothing merged. The component is `dashboard/ui/mergedlist/`. The page grows by about
 12 KB (the component, its gallery states, the tour stop). tests/architecture.json's dashboard_bytes raised.
 Why: the maintainer (2026-10-07): "merged branches view in All tab can do a design overhaul, can you mockup? I want
-to be able to clear them all if I want to", then "I like the new merge style" (specs/merged-all-accepted.png).
+to be able to clear them all if I want to", then "I like the new merge style" (~/.pr-watch-dev/mockups/specs/merged-all-accepted.png).

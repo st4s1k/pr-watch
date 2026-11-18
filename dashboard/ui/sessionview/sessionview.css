@@ -1,6 +1,6 @@
 /* The one session viewer (ui/sessionview/sessionview.js): a dialog over the dimmed page, the page's .dialog scrim, the card about
    80% of the window wide and high; under 820 px a bottom sheet over the lower half, no dimming, the page's end padded so the
-   card can scroll above it (dev/mockups/session-view/).
+   card can scroll above it (~/.pr-watch-dev/mockups/session-view/).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .sview { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line);

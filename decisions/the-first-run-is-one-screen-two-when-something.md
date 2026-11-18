@@ -19,7 +19,7 @@ The rest sit under each section's Advanced, one click (Reviews have 3 shown and 
 show, a section at a time. Search, a link to a setting, a field that fails its check and the tour open the fold. The
 Jira work email and token move into Settings › Jira, with Test. The review skills, the ticket-workflow skill, the
 waiting-PRs hook and the ticket board move into Settings › Claude Code. It is built in the Rust setup item
-(rust-install) as HTML and CSS with htmx. It follows the pictures in dev/mockups/setup-lighter (branch
+(rust-install) as HTML and CSS with htmx. It follows the pictures in ~/.pr-watch-dev/mockups/setup-lighter (branch
 mockup/setup-lighter, ce87e96c4). There are no new mockups. The two bugs of the old setup wait for it, with no fix in
 Python. Its Extras said "change later in Settings" about the skills, the ticket board and the Jira token. Settings
 did not have these. And My tickets' "Connect Jira" landed on a Settings › Jira with no token field. For these pages

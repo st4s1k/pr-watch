@@ -16,4 +16,4 @@ plane's tooltip. Why: the maintainer, "too much wasted space here in chat that c
 "attach can be a big plus svg with a background on hover, and send could be a plane svg, not a big button", "why
 not put the + and send at the bottom row, and above the text input, like in slack?", "make the bottom part of the
 chat designated purely for message input, without unused space, padding can be inside the darker area",
-"agreed on 8a" (dev/mockups/chat-composer/chat-composer.png row 8).
+"agreed on 8a" (~/.pr-watch-dev/mockups/chat-composer/chat-composer.png row 8).

@@ -5,7 +5,7 @@
 // format (adf() below: text, lists, tables, code, quotes, panels, links, mentions), whole, never cut. Reading: "Reading Jira…"; none: "No comments yet."; a failed read: "Can't read Jira comments: <why>".
 // A story's card reads once for the story and its subtasks (ui/ticketcard/) for the counts on the subtask lines
 // ("· 2 comments"); the column reads for its ticket and again when the tab's read changes (GET /api/tickets/comments,
-// bin/tickets/jiracomments.py). Look: specs/ticket-redesign-comments.png (mockups/ticket-redesign, A4 with A5's one surface).
+// bin/tickets/jiracomments.py). Look: ~/.pr-watch-dev/mockups/specs/ticket-redesign-comments.png (mockups/ticket-redesign, A4 with A5's one surface).
 const jiraComments = (() => {
   const {html, render, useState, useEffect} = htmPreact;
   const PATH = "/api/tickets/comments";

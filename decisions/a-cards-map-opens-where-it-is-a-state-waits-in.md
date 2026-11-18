@@ -25,6 +25,6 @@ checked by `core/statecheck.py`; the history comes from the logs and GitHub, not
 fills the window with the same gap on all four sides (40 px), no fixed width or height. The diagram fills its pane
 and zooms (2026-10-24, "Stages: the diagram fills its pane and zooms"). Why: the maintainer, 2026-10-23: "how about
 leaving left and right same gaps as below and above"; the mockups
-`dev/mockups/review-map/` (review-map.png, width-ab.png). The maintainer: "by state", "two boxes", "B but adaptive,
+`~/.pr-watch-dev/mockups/review-map/` (review-map.png, width-ab.png). The maintainer: "by state", "two boxes", "B but adaptive,
 not hard set", "Map › on Quiet rows: yes". The table is `bin/reviews/reviewstates.py` (`REVIEWED`), its history
 `reviewfacts.py` and `reviewmap.py` (`GET /api/map/review`, `/api/map/review/diagram`); Now is always the card's band.

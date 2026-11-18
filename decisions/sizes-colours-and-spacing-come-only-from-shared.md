@@ -35,7 +35,7 @@ configurable".
 Then (2026-10-26) one size per text role, and the ticket card on the PR card's parts. The ticket card showed 18, 15.5,
 14, 13 and 12.5 px where the PR card shows 14, 13 and 12.5 ("wtf is this, I thought we have discussed consistency in
 fonts and sizes"). So the ticket card is drawn with the PR card's title, steps and button row (mstrip, cardbar,
-byline), picked "Use the PR card's parts" (`dev/mockups/card-type-roles/fixed.png`). There are role tokens in
+byline), picked "Use the PR card's parts" (`~/.pr-watch-dev/mockups/card-type-roles/fixed.png`). There are role tokens in
 tokens.css (--type-card-title, --type-meta, --type-state, --type-step, --type-step-fact, --type-section, --type-body)
 that card CSS reads instead of --size-*. `tests/test_architecture.py` refuses --size-* in card CSS (groupcard,
 ticketgroups, ticketcard, minestrip, cardbar, prrow, minerow, minecard) except a small named allow-list, picked "One

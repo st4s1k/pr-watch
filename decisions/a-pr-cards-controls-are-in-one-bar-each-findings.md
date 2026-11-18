@@ -25,4 +25,4 @@ Then (2026-10-22): an opened card of others' PRs ends with one row of links in n
 The links are Review now, What it did ›, then ⋯ at the right. The card is one rounded surface; its body starts under
 the title text, after a faint divider. The page grows about 8 KB (the review line's module and style, the tour stop,
 the card's markup): `dashboard_bytes` raised.
-Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
+Why: the maintainer chose mockup B, 2026-10-22: "b" (`~/.pr-watch-dev/mockups/review-band/b.png`).

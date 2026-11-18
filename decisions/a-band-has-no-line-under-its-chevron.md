@@ -13,7 +13,7 @@ line (the fold line decision of 2026-10-24 stands there). Why: the maintainer, "
 don't need lines", then "Every band".
 Then (2026-10-25) an opened My PRs card's body (and the folds inside it, Not ready, Settled, optional checks) starts
 at the title column. That is 32 px, after the 8 px pad, 18 px chevron and 6 px gap, not 14 px. It matches Review
-bands' 42 px and My tickets' +26 px. Why: the maintainer, on dev/mockups/band-no-line/band-no-line.png, "now that we
+bands' 42 px and My tickets' +26 px. Why: the maintainer, on ~/.pr-watch-dev/mockups/band-no-line/band-no-line.png, "now that we
 removed the line for the top level chevron, I noticed that the second level chevron isn't aligned to the left of the
 text content, it is slightly to the left, is that so in the real app?", then "Queue a bug to align My PRs' opened
 card body (and its folds) with the title column (32px)".

@@ -17,6 +17,6 @@ runner runs on the subscription until Fri 6 Nov 18:41.", on today's date "until 
 Antigravity. It is off for all, so this runner runs on the subscription until you turn it on."). The Settings foot's
 Antigravity line says the wait once, "Out of quota, back at 18:41". It adds the day when the time is not today ("back
 Fri 6 Nov 18:41"). The runner's log line and its message to the dev chat say the day the same way. Why: the
-maintainer, on dev/mockups/antigravity-note/sheet.png, "looks bad, not neat, out of place, the messages about
+maintainer, on ~/.pr-watch-dev/mockups/antigravity-note/sheet.png, "looks bad, not neat, out of place, the messages about
 antigravity, maybe it should be in the antigravity line? given that it is the same message", "so no need for that
 text", "would be nice to know the date as well", quiz "2 with the hover" (tools item settings-flat-dropdowns).

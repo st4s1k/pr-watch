@@ -5,7 +5,7 @@ the maintainer's words below for what the chart shows still hold. The terminal p
 
 The maintainer, 2026-10-09, after moving to Ghostty: "are there any improvements to the devboard we can make now that
 we use ghostty? performance and UI", then "3" (block bars and the week as a chart) "but the question is what will
-happen in other terminal apps". Picture: specs/board-ghostty.png (source mockups/board-ghostty/board-ghostty.html):
+happen in other terminal apps". Picture: ~/.pr-watch-dev/mockups/specs/board-ghostty.png (source mockups/board-ghostty/board-ghostty.html):
 left today, middle block bars, right block bars and the chart. Build the right one.
 
 ## Which terminal
@@ -46,7 +46,7 @@ left today, middle block bars, right block bars and the chart. Build the right o
   the week's last 12 h start. Nothing blits the picture: the pane, drawn again, gives the same source while no number
   changed, and the terminal gets nothing new. No text inside the picture: the day names
   are a terminal text row under it, in the board's font; the % stays on the Week line above it.
-- Its marks (the maintainer, 2026-10-14; `specs/usage-lines-accepted.png`, `hooks/weekmarks.ts`): a thin red dashed upright, as the Day view's drop under its ring,
+- Its marks (the maintainer, 2026-10-14; `~/.pr-watch-dev/mockups/specs/usage-lines-accepted.png`, `hooks/weekmarks.ts`): a thin red dashed upright, as the Day view's drop under its ring,
   where the pause line reaches 100 % (the week runs out if builds use all the gate allows; none with the gate off, when
   the last 12 h come first or when it is behind now), and a dotted line from now across to the calendar, then the same thin upright in white,
   a ring where they meet (the calendar catches up if nothing more is used; none when not ahead). Each time ("Fri
@@ -59,7 +59,7 @@ left today, middle block bars, right block bars and the chart. Build the right o
   no "catches up …" in the Bar view's words. When it comes first, or the week does not run out, all stay as before.
   One place decides it (`weekmarks.ts` marksOf), so every view follows.
 - The resume line (the maintainer, 2026-10-14: "the unpause line which will be below the pause line and configurable as
-  well", then "5"; `specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
+  well", then "5"; `~/.pr-watch-dev/mockups/specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
   (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py writes
   state/gate-held.json, written by the gate's answer; the board reads it): the week bounces between the two lines. Under the
   gate's line, "┇ [on]    5 % ▲▼  resume gap         resume 60 %", its mark green, its own box: the gap under the
@@ -78,7 +78,7 @@ left today, middle block bars, right block bars and the chart. Build the right o
   "next build fits · about 1.2 % · 35 min · under the pause line", "pause" in amber, its details giving by width. No vertical at the resume line's end: the week never runs down it
   ("it will bounce between resume and pause").
 - The zig-zag (the maintainer, 2026-10-14, "A" and "B" of mockups/usage-zigzag and mockups/usage-dayzigzag, then "yes"
-  to the median; `hooks/zigzag.ts`; `specs/usage-zigzag-accepted.png`): from now the week climbs at this week's usual pace (the median of its 15-minute
+  to the median; `hooks/zigzag.ts`; `~/.pr-watch-dev/mockups/specs/usage-zigzag-accepted.png`): from now the week climbs at this week's usual pace (the median of its 15-minute
   steps with use; usage.py --series steps every 15 minutes, "for the day view it's more rough"), waits flat at the
   pause line until the resume line reaches it, climbs again; with no gap it rides the pause line, with the gate off and
   in the last 12 h it climbs straight on. The red line and its time sit where it reaches 100 % ("┇ runs out · at this

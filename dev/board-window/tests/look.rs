@@ -181,7 +181,7 @@ fn limit_pictures(f: &str) {
     }
 }
 
-// The numbers of the ux check (dev/mockups/board-window/ux-check.md): with BOARD_MEASURE set, where each part starts
+// The numbers of the ux check (~/.pr-watch-dev/mockups/board-window/ux-check.md): with BOARD_MEASURE set, where each part starts
 // (in the first screen of a 900 high window or not), how wide the cards and the week chart are, and the sizes and
 // distances on the frequent paths, in points. Printed, not checked.
 #[test]

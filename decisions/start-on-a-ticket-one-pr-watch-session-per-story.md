@@ -103,7 +103,7 @@ only #197 seemed to have; the maintainer: "it's a choice, a simple one, does it 
 shouldn't be telling it that". Its notes.md then said stack on #197, "do not ask again". But main had such a test.
 So #199 opened on the wrong base, was moved to main after its push, and its CI never ran.
 Then (2026-10-20) Start asks how far PR Watch goes, in a dialog (ui/startdialog/, the look in
-specs/ticket-start-dialog-accepted.png). The choices are "Build it, then I decide" (its PRs wait for you in My PRs) or
+~/.pr-watch-dev/mockups/specs/ticket-start-dialog-accepted.png). The choices are "Build it, then I decide" (its PRs wait for you in My PRs) or
 "Fully automatic". With the second, its PRs get Auto-fix and Auto-push at first sight, and a fix session at once. The
 choice is the story record's `full`. Its row says "· fully automatic" while the session starts or runs. The opened
 ticket's "Its PRs" switch changes it later and flips the PRs it has open (`POST /api/tickets/auto`). The dialog opens

@@ -151,12 +151,6 @@ impl LogDay<'_> {
                 Self::tidy(&sessions);
                 Ok(old.len())
             });
-            clean(&|| {
-                let mocks = fs::read_dir(tools.join("mockups")).map(|d| d.flatten().map(|e| e.path().join(".chrome")).collect::<Vec<_>>()).unwrap_or_default();
-                let there: Vec<PathBuf> = mocks.into_iter().filter(|p| p.exists()).collect();
-                there.iter().try_for_each(|p| (if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) }).at(p.display().to_string()))?;
-                Ok(there.len())
-            });
             files::say(tools, &format!("logs: moved {moved} to archive, removed {removed} old files"));
             Ok(())
         })?

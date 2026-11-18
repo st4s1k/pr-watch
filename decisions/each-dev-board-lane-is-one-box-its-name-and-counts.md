@@ -11,4 +11,4 @@ state: in force
 · 4 waiting · 7 done · 0 parked ─╮", its four cards (In flight, Queue, Done, Parked) inside, a blank line between
 lanes; a folded lane is its box's two border lines. It costs 4 columns of row text (76 to 72 at 80 columns). Why:
 the maintainer, "maybe we should've just used cards instead of header titles with a line", then "B: lane box" on
-dev/mockups/lane-cards/{narrow,wide}.png.
+~/.pr-watch-dev/mockups/lane-cards/{narrow,wide}.png.

@@ -17,7 +17,7 @@ A claim is kept in `<state_dir>/tickets/claims.json` with who ran it; the first 
 the session's next `step` or `ask` keeps nothing and exits 3 with "Stop: …". The session stops there; its branch,
 worktree and plan stay.
 Why: a critic and a rival designer argued over the first draft of "Start on a ticket"
-(specs/mytickets-design.png). They put a claim before any PR exists, so PR Watch never starts on a ticket someone
+(~/.pr-watch-dev/mockups/specs/mytickets-design.png). They put a claim before any PR exists, so PR Watch never starts on a ticket someone
 is on. The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
 Then (2026-11-03, 22:52), on start-on-delivered-ticket, the Start button shows for To Do and for In Progress tickets.
 It has the same three checks as Plan by itself, which are no PR of any state, no branch, no session. Quiz pick: "In

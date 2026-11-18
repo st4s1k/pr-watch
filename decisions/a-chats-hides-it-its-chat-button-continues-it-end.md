@@ -14,4 +14,4 @@ the thread only when the resume fails). "End chat session", the app's small butt
 once it is stopped the head shows × only. My tickets' New ticket chat keeps its own rule. End chat session closes
 it. Why: the maintainer, "I want X to hide the chat, when I press chat button again I want to continue, end chat
 should say End chat session to be more precise, and should be more than just a hyperlink I think", "Queue both"
-(dev/mockups/chat-session-end/chat-session-end.png).
+(~/.pr-watch-dev/mockups/chat-session-end/chat-session-end.png).

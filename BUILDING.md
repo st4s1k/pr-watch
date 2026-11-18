@@ -36,7 +36,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
 - A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
   the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),
-  never a visible window; sheets with `prw-dev run mock <folder> --width 1400`; saved under `dev/mockups/<name>/`.
+  never a visible window; sheets with `prw-dev run mock <folder> --width 1400`; saved under `~/.pr-watch-dev/mockups/<name>/`, never in git (the dev chat added this on 2026-11-19, from dev/topics/no-default-presets.md).
 - Before calling a feature done, check: can the user do this without leaving the dashboard?
 - A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
   (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked

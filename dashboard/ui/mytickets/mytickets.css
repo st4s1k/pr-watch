@@ -7,8 +7,8 @@
    the corners, the row's caret and title where they were closed. A container query on the band: a phone or a narrow
    window keeps caret, key, title and the owner line; Build it moves into the row's card. A read that failed greys the
    rows. A row someone else's is grey (.tkrow.theirs). The flow under the line, with a Jira login: ui/mineflow/'s
-   stepper. Look: specs/ticket-redesign-accepted.png, its values from mockups/ticket-redesign/dirs.css (.arow.a2, .one,
-   .acard.a3); before it specs/mytickets-design.png (mockups/mytickets2: .band.tickets, [data-mineflow], .tkrow, .tkey,
+   stepper. Look: ~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png, its values from mockups/ticket-redesign/dirs.css (.arow.a2, .one,
+   .acard.a3); before it ~/.pr-watch-dev/mockups/specs/mytickets-design.png (mockups/mytickets2: .band.tickets, [data-mineflow], .tkrow, .tkey,
    .otitle, .tstate button.small, .tgroup, .tgroup.later, here .tgroup.fold, .pstate.dim, here .tklive: the line of its
    session). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0) has no
    CSS nesting before Safari 16.5 */

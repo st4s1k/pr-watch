@@ -13,5 +13,5 @@ required ones only, and names the check, never "CI red". Why: the maintainer: "C
 its non blocking", then "we can display all the checks that fail, even those non required, but with another color, not
 red" (a PR sat under Author must fix with only the labeler failing). Then (2026-10-23): "+N more" is a fold, never a
 cut. A click opens every failing check on the row, a second click folds it back (the rule "Every row of a list is
-shown, never 'and N more'", fold or scroll). The maintainer, on the mockup dev/mockups/failing-checks/all-checks.png:
+shown, never 'and N more'", fold or scroll). The maintainer, on the mockup ~/.pr-watch-dev/mockups/failing-checks/all-checks.png:
 "allow clicking those +2 more and expanding to all".

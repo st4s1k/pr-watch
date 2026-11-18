@@ -1,7 +1,7 @@
 //! The ticket's criteria in an opened My PRs card's Review row, as `prw` works them out from the review's `acs`: the
 //! count on the row's button ("AC 8 of 10 met · 1 out of scope"), each criterion in scope first and out of scope last
 //! with where it is met and its test, and where the criteria came from, or that the ticket has none. Named as the
-//! ticket names them, numbered only when it numbers them (specs/acs-kinds-accepted.png). The template
+//! ticket names them, numbered only when it numbers them (~/.pr-watch-dev/mockups/specs/acs-kinds-accepted.png). The template
 //! (`mine_review.html`) writes them out, as the page's `criteriaUi` did.
 use serde_json::{json, Value};
 

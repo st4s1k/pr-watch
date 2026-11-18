@@ -178,7 +178,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 ## Lane headings (2026-10-21, 2026-10-24)
 
 The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes to the mockup
-(`dev/mockups/tests-lane/tests-lane.png`, middle and right panels). The board is one column. The top group comes
+(`~/.pr-watch-dev/mockups/tests-lane/tests-lane.png`, middle and right panels). The board is one column. The top group comes
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
 heading and no log heading, cause it's on top, the first one"): Runners, Usage, Sessions, Released. Stuck is a Status popup row; Notifications and Errors are cards.
 Then five lanes under Lanes (its title adds up their waiting, done, parked and later counts), **Features**, **Bugs**, **Tests**, **Tools**, **Refactor** (`board-window/src/lane.rs`), each over its In flight card, its Done, its Queue and its Parked (the cards are
@@ -204,7 +204,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   as seen), parked (with un park on hover, and park on hover from queue somehow)"). Part 1: the headings, the top
   group, the Tests heading. Part 2: Done in every lane, Mark all seen, "N done" on every heading. Part 3 (built): Parked
   in every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
-- Done, in every lane (part 2; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ DONE  4 since you last
+- Done, in every lane (part 2; the mockup ~/.pr-watch-dev/mockups/board-lane-sections/mock.txt): "▾ DONE  4 since you last
   marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's); a row each,
   "10-24 15:30  <title>  <size>  <Sonar>  <commit>", newest first (the size is a pill, then a VIP pill when the item was built first as a VIP; read from the item's file, else from its done commit, since a shipped item's files leave the disk), kept until Mark all seen is pressed, never by the day or the
   size of a log; Queue's dropdown, 4 at first. Mark all seen shows folded too; pressed, the card goes at once and the
@@ -217,7 +217,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   out (In flight shows it). The rows are a Rust type, drawn with no lookup by name. A read that fails (git, or a mark
   that is no time) shows its reason in red where Done would be, with no Mark all seen, and the header counts it as
   Status's Read row. A hand commit is in no lane.
-- Parked, in every lane (part 3; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ PARKED  3", a row each,
+- Parked, in every lane (part 3; the mockup ~/.pr-watch-dev/mockups/board-lane-sections/mock.txt): "▾ PARKED  3", a row each,
   "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
   says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`board-window/src/ship/park.rs`), the why as the runner
   wrote it, "parked by you" for a Park. The tools'

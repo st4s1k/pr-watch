@@ -14,4 +14,4 @@ teammate's first words muted before it. A click opens the row's own fold, with t
 monospace as the chat shows it. A handed change and the comments of other PRs (kept with the push: `fixpush` "others")
 are rows too. No loose "pushed … fixed …" line under the card.
 Why: the maintainer, 2026-10-27, on #121's four cut-off comments and a hover box over the cards: "wtf is this format".
-Look B of `dev/mockups/pushed-in-push-step/`, and "Yes" to the phone rule.
+Look B of `~/.pr-watch-dev/mockups/pushed-in-push-step/`, and "Yes" to the phone rule.

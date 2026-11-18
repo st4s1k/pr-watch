@@ -60,4 +60,4 @@ their global names, so no `uses` list is written. A button shows its class recip
 "markup is yours"; no `button()` helper. Why: the maintainer, 2026-11-17 02:40, wanted "a wiki for reusable/reused
 components" where you click one and "see what it consists of, what are its input values, how it looks". The render
 checks that found 154 faults stay, so the screens stay on the page, folded. Drawn in
-`dev/mockups/ui-kit-wiki/sheet.png`, panel 2, insets 4 and 5, picked 2026-11-19 00:27 (the dev chat's record, no quoted words).
+`~/.pr-watch-dev/mockups/ui-kit-wiki/sheet.png`, panel 2, insets 4 and 5, picked 2026-11-19 00:27 (the dev chat's record, no quoted words).

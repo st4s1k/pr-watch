@@ -92,7 +92,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A reviewing card lists the review's six steps and what it did, live, from the pass's own files; a private review's too.](decisions/a-reviewing-card-lists-the-reviews-six-steps-and.md)** — 2026-10-09
 - **[A pass of this Mac that ended after its card's GitHub data was read wins over that data](decisions/a-pass-of-this-mac-that-ended-after-its-cards.md)** — 2026-09-30
 - **[A pass never starts for a head already reviewed with nothing new since.](decisions/a-pass-never-starts-for-a-head-already-reviewed.md)** — 2026-09-30
-- **[A review pass is told what is new: `since:`, each new word with its link, and a teammate's rebase change.](decisions/a-review-pass-is-told-what-is-new.md)** — 2026-11-18
+- **[A review pass is told what is new: `since:`, each new word with its link, and a teammate's rebase change (2026-11-18).](decisions/a-review-pass-is-told-what-is-new.md)** — 2026-11-18
 - **[Another reviewer's approval with no text is not news; a pass that ran to its end always records its mark.](decisions/another-reviewers-approval-with-no-text-is-not.md)** — 2026-10-05
 - **[A push to the head a running pass reads is never shown in the queue; it stays and runs only if that pass ends by itself with nothing recorded.](decisions/a-push-to-the-head-a-running-pass-reads-is-never.md)** — 2026-10-02
 - **[A background pass waits only while the author is working through your comments.](decisions/a-background-pass-waits-only-while-the-author-is.md)** — 2026-09-30

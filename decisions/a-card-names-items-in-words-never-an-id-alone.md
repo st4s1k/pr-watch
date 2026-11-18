@@ -18,4 +18,4 @@ c15190, c15191, …": "those hashes don't tell me anything".
 Then (2026-10-27) what a push fixed lives in the Push step, not a loose line. "pushed 468f9df · fixed 3 ⌄" opens a
 small panel hanging from the step ("Last push <sha> · fixed N"). It has one row per fixed thing, a handed conflict and
 another PR's comments included. On the phone the Push word is the button ("pushed ⌄"). Why: the maintainer, "what is
-this pushed 468... line, where does it belong"; picked look B of `dev/mockups/pushed-in-push-step/`.
+this pushed 468... line, where does it belong"; picked look B of `~/.pr-watch-dev/mockups/pushed-in-push-step/`.

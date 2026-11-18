@@ -12,4 +12,4 @@ other try, 10 px, was not chosen. A heading stays 3 px above its first row, and 
 headers' chevron (› closed, ⌄ open) and its words in the subheadings' grey, not egui's white triangle and white words.
 Its whole row opens it. Why: the maintainer, "a little bit of space above runners and your pr-watch sessions plz",
 then of the fold "▼ 1 other Claude session on this Mac": "inconsistent spoiler, plz use a chevron and not white text";
-the sheet dev/mockups/sessions-gap/sheet.png, quiz "A + gap above fold" (tools item sessions-gap-chevron).
+the sheet ~/.pr-watch-dev/mockups/sessions-gap/sheet.png, quiz "A + gap above fold" (tools item sessions-gap-chevron).

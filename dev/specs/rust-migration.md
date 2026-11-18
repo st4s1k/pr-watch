@@ -327,7 +327,7 @@ DECISIONS "Sessions run in `prw host` ...". prw never uses tmux; tmux goes with 
 4. Until the page moves to htmx, its own terminal stays: prw serve relays the host to it (POST /api/terminal/open,
    input, resize, close), keys included, as the page asks today. After the switch: Open terminal runs Settings ›
    Terminal's command with `prw attach <id>`, and the page only watches (its screen as HTML every 2 s, look A of
-   dev/mockups/session-view/).
+   ~/.pr-watch-dev/mockups/session-view/).
 5. Claude Code's hooks report to prw: Stop (the step ended), Notification (it waits for an approval or for input),
    SessionEnd (it closed), and the PreToolUse guard. Each runs `prw event <session> <kind>` or `prw guard`. A state's
    time limit catches a session that stalls; known dialogs are turned off at the launch.
@@ -603,7 +603,7 @@ The maintainer, 2026-10-30:
   Settings for Jira, Usage, Claude Code and Updates. Settings keeps its 14 sections with 38 settings shown first and the
   rest under each section's Advanced; the Jira token and work email move into Settings › Jira, and the skills, the
   waiting-PRs hook and the ticket board into Settings › Claude Code. Built in rust-install as HTML and CSS with htmx,
-  from the pictures in dev/mockups/setup-lighter (branch mockup/setup-lighter, ce87e96c4); no new mockups. Its two old
+  from the pictures in ~/.pr-watch-dev/mockups/setup-lighter (branch mockup/setup-lighter, ce87e96c4); no new mockups. Its two old
   bugs (the setup's Extras saying "change later in Settings" about things that are not there, and My tickets' Connect
   Jira landing where there is no token field) wait for it, with no fix in Python.
 - **Templates are minijinja's, not askama's:** quiz, "minijinja (Recommended)", to keep hot reloading ("with hot

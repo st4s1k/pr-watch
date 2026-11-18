@@ -1,6 +1,6 @@
 # A teammate's PR you review: every state, every event, one answer
 
-The "Where it is" map for others' PRs. It replaces the gaps of the draft in `dev/mockups/review-map/states.md`
+The "Where it is" map for others' PRs. It replaces the gaps of the draft in `~/.pr-watch-dev/mockups/review-map/states.md`
 (and `reviewstates.py`). Read against origin/main at b21c54c5: the band code is the same there as on this checkout.
 
 Today no table keeps this. The band is worked out again at every read, from facts, by one function:

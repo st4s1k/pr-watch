@@ -444,7 +444,7 @@ const PR_ROUTES: &[Route] = &[
 ];
 
 // Where a teammate's PR is drawn: its ten states and the Comments-only box, as in the accepted picture
-// (`dev/mockups/review-map-ten`). Queued and Your turn sit in one frame, the four states after a review in another, and
+// (`~/.pr-watch-dev/mockups/review-map-ten`). Queued and Your turn sit in one frame, the four states after a review in another, and
 // both are in OPEN. A new state is one line here, with its place.
 const REVIEW_OPEN: &[&str] = &[
     Queued.id(),

@@ -1,6 +1,6 @@
 // ---------- My PRs: the items of an opened card, one shape for every kind ----------
 // The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
-// structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Not ready fold
+// structure", then "now looks better" to ~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Not ready fold
 // lists (ui/readyfold/, ui/mineopen/), whoever owns it (prw groups them: crates/features/cards/src/mineowners.rs), each in one shape whatever its kind: {kind, id (its owner's
 // key in pr.thread.owners), ref (what its caret's label calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
 // check, check-soft, conflict), severity, who, name (its GitHub name) and words (a comment's: the row shows "lena: words"), title (part 4: a finding's own, at most 8 words, pr-review writes one, else

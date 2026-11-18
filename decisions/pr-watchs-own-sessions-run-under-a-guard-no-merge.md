@@ -29,7 +29,7 @@ move itself. One exception: the session on a ticket may run the jira-ticket skil
 from Jira at its launch, and on no other key. `jira-create.py`, `jira-description.py put`, the sync, acli changes and
 curl or wget writes stay refused. Auto-fix and the reviews keep no Jira write at all; PR Watch's own moves stay as
 they are.
-Why: a critic and a rival designer argued over the first draft of "Start on a ticket" (specs/mytickets-design.png).
+Why: a critic and a rival designer argued over the first draft of "Start on a ticket" (~/.pr-watch-dev/mockups/specs/mytickets-design.png).
 They put a guard hook in place of words for the limits. The maintainer, 2026-10-09: "I'll leave it up to you to
 improve and brainstorm about it". The subtasks' keys and the file at launch. On 2026-10-15 a story's session built its
 subtask on the subtask's branch. The guard refused the push, and nothing could widen its limits while it ran. The

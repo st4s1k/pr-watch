@@ -26,7 +26,7 @@ when the tab opens (`dashboard/pages.py` `LATER`, `GET /api/later`). The page gr
 (the mockup said "1 pts").
 Why: the maintainer, 2026-10-09: "wanna new view of jira tasks assigned to me, with details from jira like sprint
 and stuff, not much, enough to fit in a line", then "I'll leave it up to you to improve and brainstorm about it"
-(the design: specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).
+(the design: ~/.pr-watch-dev/mockups/specs/mytickets-design.png, after a critic and a rival designer argued over the first draft).
 Then (2026-10-12) every ticket of yours, Done ones too. The JQL drops `statusCategory != Done`, and each sprint
 keeps its start and end. The fold Later goes. Top to bottom: each active sprint open, its Done tickets in a fold "Done
 · 33" under its rows. "Started, no sprint · 2", open. Not done outside an active sprint. And Jira says in progress or

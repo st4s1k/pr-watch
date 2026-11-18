@@ -24,7 +24,7 @@ it is really ready, when there are no comments, no gaps, no dependencies, nothin
 everything is green and it satisfies everything". And on #107's row "Your move · 1 failing check" while its fix
 session worked, and #109's "Conflicts · Fri 20:40" with no owner. He said "a missing point a session owns is never
 'Your move'". The plan said to also stop the check being "yours" whenever the session told is on any item of the PR.
-The accepted picture (`specs/mycard-owners-accepted.png`, #194) keeps the check yours with a session on the findings
+The accepted picture (`~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png`, #194) keeps the check yours with a session on the findings
 only. So a check is not yours when the readiness names a session as the owner of the first missing point.
 Checklist: the maintainer, 2026-10-20, on #109: "plain text looks unfinished, not... neat", then "me too s3"
 (`mockups/ready-lines`, S3). The checklist's code and styles grew the page: `dashboard_bytes` raised to 1124218.

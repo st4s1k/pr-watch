@@ -12,13 +12,13 @@ box, above plan and build. It sits there since it covers all that runner's sessi
 while its own switch is on. The credit is one pool. The card's foot says only "$X spent · Billing ↗", and when it is
 used up every runner's switch goes off. Cloud stays a switch per runner, off. Why: the maintainer, "should we move api
 credit into each runner, or move cloud out of each runner to common settings?", picked "API credit into each runner",
-then "Queue as drawn" on dev/mockups/settings-api-credit/after-80.txt.
+then "Queue as drawn" on ~/.pr-watch-dev/mockups/settings-api-credit/after-80.txt.
 Was: Each runner has its own API credit switch; the credit's spend is one line for all (2026-10-25).
 Then (2026-10-25) each runner picks one source, subscription, API credit or cloud, as a radio group (the cloud switch
 per runner goes into it). The foot holds a master switch for API credit and one for cloud. Off means no runner uses
 that source. Each keeps its pick (shown dim) and runs on the subscription meanwhile. Why: the maintainer, "both global
 and granular control over usage sources", picked "Global is a master gate" and "Separate switches", "make sure it
-works like a radio button", then "lgtm" on dev/mockups/settings-api-credit/settings-api-credit.png. And its narrow
+works like a radio button", then "lgtm" on ~/.pr-watch-dev/mockups/settings-api-credit/settings-api-credit.png. And its narrow
 layout keeps the boxes. Under BOX columns each runner stays in its box, model and effort on two lines, lines wrap
 inside, never cut. Why: the maintainer, "narrow layout is bad", then "lgtm" on narrow.png there.
 Then (2026-10-25): the 2026-10-22 "API credit used up" line in queue.log was false. The sessions got "Credit balance

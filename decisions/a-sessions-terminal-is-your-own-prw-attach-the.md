@@ -16,7 +16,7 @@ only, token required, Origin checked on every terminal request". Claude Code use
 Then (2026-10-27) viewing is not typing. Any session PR Watch runs in its tmux can be watched view-only, also
 from the phone. No keys are sent. A snapshot comes every 2 s while open. Every session mention in the page is one
 link part (`ui/sessionlink/`, given the session id). It opens one viewer in the side column, where the chat opens
-(look A of `dev/mockups/session-view/`). On the phone it is a bottom sheet. An ended session shows its last screen,
+(look A of `~/.pr-watch-dev/mockups/session-view/`). On the phone it is a bottom sheet. An ended session shows its last screen,
 greyed. On a card row a click on the name opens the screen. The row's menu moves to a small ⌄ beside it.
 Typing stays in Open terminal, on the Mac only. Why: the maintainer, "I want to be able to click on any session
 mention and open a tmux view in UI view-only", "a generalized component … single point of truth"; picked A

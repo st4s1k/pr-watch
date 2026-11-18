@@ -15,9 +15,9 @@ that gap (2026-10-24). It is 12 px wide, centred, its line hidden until hovered,
 focus-tone line. A drag sets the width from 320 px to half the page, and a double-click goes back to 400 px. The width
 is kept on this Mac (ui.json). Why: the maintainer, "we need some space between chat and main view", "chat should
 always be in the viewport, I don't want to scroll to find the chat text input box", "yes"
-(dev/mockups/chat-compact/chat-compact.png panels 1 and 4), "28 px"; "the ability to resize the sidebar, given that we
+(~/.pr-watch-dev/mockups/chat-compact/chat-compact.png panels 1 and 4), "28 px"; "the ability to resize the sidebar, given that we
 have chat there now, but a general handle to resize would suffice, no matter what's in the sidebar", "Yes" (panel 6).
-2026-10-24: "gap is a kinda big", then "16 px, line on hover" (dev/mockups/column-gap/column-gap.png), replacing 28 px
+2026-10-24: "gap is a kinda big", then "16 px, line on hover" (~/.pr-watch-dev/mockups/column-gap/column-gap.png), replacing 28 px
 (20 px at 1100 px).
 Then (2026-11-03) below it, at the window's bottom, the page's own end padding (28 px), not 16 px, and the height
 follows the scroll. Why: 16 px under it grew the page 12 px on every scroll. So its height was frozen at the top, and
@@ -26,6 +26,6 @@ Then (2026-11-19) the side pane holds every chat you opened as a tab, in one str
 too and leaves My tickets' column; on a phone it is the 50 % sheet. A tab's × hides its chat and touches no session,
 and the card's Chat button brings it back. Tabs live while the page is open, not after a reload. A tab's mark is waits
 for you (amber, a ready New ticket draft counts), then unread (blue), then working. Why: switching from a Ticket chat
-to New ticket closed the first. No place listed the open chats. The picture is dev/mockups/chat-tabs/sheet.png,
+to New ticket closed the first. No place listed the open chats. The picture is ~/.pr-watch-dev/mockups/chat-tabs/sheet.png,
 option A. The maintainer, 2026-11-18 about 23:33: "lgtm", to A and the picks for
 [chat-tabs-1] to [chat-tabs-3].

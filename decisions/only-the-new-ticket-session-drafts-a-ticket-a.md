@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# Only the New ticket session drafts a ticket; a ticket's session only says one is needed (2026-10-21).
+# Only the New ticket session drafts a ticket; a ticket's session only says one is needed (2026-10-21; any chat drafts what you ask 2026-11-19).
 
 pr-implement
 and pr-fix never draft, create or edit a Jira ticket. They run

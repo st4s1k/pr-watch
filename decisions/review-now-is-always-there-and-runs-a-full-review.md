@@ -21,7 +21,7 @@ once. Before it starts, the start step asks only that the PR is still open and o
 new. A check that finds nothing new keeps it in the queue. Then (2026-10-22): on an opened card of others' PRs the
 button says only "Review now", never "· comments only". The words "comments only" show once, in the card's review
 line, and its tooltip keeps "Comments only: no approval, no change request". Why: the maintainer chose mockup B,
-2026-10-22: "b" (`dev/mockups/review-band/b.png`). Why: the maintainer: "I want a review button everywhere, so that I
+2026-10-22: "b" (`~/.pr-watch-dev/mockups/review-band/b.png`). Why: the maintainer: "I want a review button everywhere, so that I
 could manually trigger a full review, for others' and mine PRs, on the PR card". It replaces "Review now follows the
 rules of an event" (only a PR with something new since its last pass), whose limits stay. They keep automatic review
 within a usage plan, and the button is not a way around them.

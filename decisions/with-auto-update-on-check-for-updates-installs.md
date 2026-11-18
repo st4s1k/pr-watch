@@ -21,6 +21,6 @@ Then (2026-10-27) with auto-update on, a waiting update is no button. It is a sm
 then the reason in grey ("· after the review", "· local changes block it", "· own commits block it"). Clicking the
 text opens the Update available dialog (its notes, Cancel / Update now). Why: the maintainer, "shouldn't be a button,
 cause auto-update is on", "still should be clickable to see what's in it"; picked look F of
-`dev/mockups/update-available-label/`.
+`~/.pr-watch-dev/mockups/update-available-label/`.
 Then (2026-11-05): the grey reason "· after the review" is gone. A running session no longer holds an update (see "prw
 updates itself from a zip of the app"). "· local changes block it" and "· own commits block it" stay.

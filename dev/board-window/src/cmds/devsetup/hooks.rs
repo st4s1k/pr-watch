@@ -72,15 +72,13 @@ impl SessionHooks {
         Self::put(hooks, "PreToolUse", Some("Workflow"), &["usage/usage.py --gate", "run-queue.sh usage --gate", "prw-dev run usage --gate"], &format!("{beside}/prw-dev run usage --gate"), 120);
         Self::put(hooks, "PreToolUse", Some("Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage"), &["dev-guard"], &format!("{beside}/dev-guard"), 10);
         Self::put(hooks, "UserPromptSubmit", None, &["hooks/session-size-reminder.py", "run-queue.sh session-size-reminder", "prw-dev run session-size-reminder"], &format!("{beside}/prw-dev run session-size-reminder"), 10);
-        Self::put(hooks, "UserPromptSubmit", None, &["Topic check:", "prw-dev topics check"], &format!("{beside}/prw-dev topics check {tools}"), 5); // in the dev chat only (devchat.rs)
-        Self::remove(hooks, "UserPromptSubmit", &["Topic check ("]); // the echo with the time, added by hand: the command says it now
+        Self::remove(hooks, "UserPromptSubmit", &["Topic check", "prw-dev topics check"]); // hooks only stop damage (2026-11-19)
         Self::remove(hooks, "UserPromptSubmit", &["board-window topics prompt", "prw-dev topics prompt"]); // a prompt never renames the chat (2026-11-06)
         let start = ["hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start", "prw-dev topics start"];
         Self::put(hooks, "SessionStart", Some("startup|clear"), &start, &format!("{beside}/prw-dev topics start {tools}"), 10);
         Self::remove(hooks, "Stop", &["board-window settle stop", "prw-dev settle stop"]); // the settle mod runs it now
-        Self::put(hooks, "Stop", None, &["dev-open-question"], &format!("{beside}/dev-open-question"), 10);
+        Self::remove(hooks, "Stop", &["dev-open-question", "dev-settle-due"]); // hooks only stop damage (2026-11-19)
         Self::put(hooks, "Stop", None, &["dev-live-state"], &format!("{beside}/dev-live-state"), 10); // a press told with no live read (livestate.rs)
-        Self::put(hooks, "Stop", None, &["release/dev-settle-due"], &format!("{beside}/dev-settle-due"), 10); // a decided topic not yet settled (settledue.rs)
         Self::put(hooks, "SubagentStop", None, &["target-sweep drop"], &format!("{beside}/prw-dev run target-sweep drop --hook"), 60); // an agent worktree's target/
         Self::object(root, "extraKnownMarketplaces").insert("pr-watch-tools".into(), json!({"source": {"source": "directory", "path": tools}}));
         Self::object(root, "enabledPlugins").insert("settle-mod@pr-watch-tools".into(), json!(true)); // the settle mod, in this clone only
@@ -114,6 +112,6 @@ impl SessionHooks {
             s.say(format!("not written to {}", file.display()));
             return;
         }
-        s.say("written: the usage gate, the dev guard, the session size reminder, the topic check, the open topics at a new chat and after /clear, the settle mod, the open-choice check, the runner's commands allowed");
+        s.say("written: the usage gate, the dev guard, the session size reminder, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed");
     }
 }

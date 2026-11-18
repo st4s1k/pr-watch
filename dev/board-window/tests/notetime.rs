@@ -1,5 +1,5 @@
 // The note-time rule of the dev session's guard (src/guard.rs): a note written into dev/topics/ or dev/memory/ with a
-// time later than the clock is refused. The cases are the seven of 2026-11-05 and 2026-11-06, each with the clock of its call.
+// time more than 5 minutes later than the clock is refused. The cases are the seven of 2026-11-05 and 2026-11-06, each with the clock of its call.
 use jiff::civil::{datetime, DateTime};
 use prw_dev::guard::Guard;
 use serde_json::{json, Value};
@@ -26,42 +26,42 @@ fn blocked(hook: &Value, now: DateTime, time: &str, clock: &str) {
 #[test]
 fn a_heading_time_ahead_of_the_clock_is_refused() {
     let note = append("topics/fixing-not-freed.md", "## Notes from the chat (2026-11-05 22:27)\n\nThe cause.");
-    blocked(&note, at(2026, 11, 5, 22, 24), "2026-11-05 22:27", "22:24");
+    blocked(&note, at(2026, 11, 5, 22, 20), "2026-11-05 22:27", "22:20");
 }
 
 #[test]
 fn a_bullet_time_ahead_of_the_clock_is_refused() {
     let t = "topics/fixing-not-freed.md";
-    blocked(&append(t, "- 22:32, correction to the dig"), at(2026, 11, 5, 22, 31), "22:32", "22:31");
-    blocked(&append(t, "- 23:00. The cause of the stall"), at(2026, 11, 5, 22, 59), "23:00", "22:59");
-    blocked(&append(t, "- 23:56. Flow watch, 23:49"), at(2026, 11, 5, 23, 53), "23:56", "23:53");
-    blocked(&append(t, "- 00:18. Throw away now sends the PR on"), at(2026, 11, 6, 0, 16), "00:18", "00:16");
+    blocked(&append(t, "- 22:32, correction to the dig"), at(2026, 11, 5, 22, 25), "22:32", "22:25");
+    blocked(&append(t, "- 23:00. The cause of the stall"), at(2026, 11, 5, 22, 50), "23:00", "22:50");
+    blocked(&append(t, "- 23:56. Flow watch, 23:49"), at(2026, 11, 5, 23, 45), "23:56", "23:45");
+    blocked(&append(t, "- 00:18. Throw away now sends the PR on"), at(2026, 11, 6, 0, 10), "00:18", "00:10");
 }
 
 #[test]
 fn a_dated_bullet_after_midnight_is_refused() {
     let note = append("topics/rust-item-folds.md", "- 00:07 (2026-11-06). The rebase port");
-    blocked(&note, at(2026, 11, 6, 0, 6), "2026-11-06 00:07", "00:06");
+    blocked(&note, at(2026, 11, 5, 23, 55), "2026-11-06 00:07", "23:55");
 }
 
 #[test]
 fn a_time_after_the_first_words_of_a_memory_line_is_refused() {
     let note = append("memory/auto-mode-refusals.md", "A push to main was refused (2026-11-05 23:54), even with the yes");
-    blocked(&note, at(2026, 11, 5, 23, 52), "2026-11-05 23:54", "23:52");
+    blocked(&note, at(2026, 11, 5, 23, 45), "2026-11-05 23:54", "23:45");
 }
 
 #[test]
 fn an_opened_time_ahead_of_the_clock_is_refused() {
     let note = append("topics/new.md", "State: open. Opened: 2026-11-05 22:43.");
-    blocked(&note, at(2026, 11, 5, 22, 40), "2026-11-05 22:43", "22:40");
+    blocked(&note, at(2026, 11, 5, 22, 35), "2026-11-05 22:43", "22:35");
 }
 
 #[test]
 fn a_write_and_an_edit_into_a_topic_or_memory_file_are_read_too() {
     let write = json!({"tool_name": "Write", "tool_input": {"file_path": "/x/dev/memory/a.md", "content": "- 22:32, a note"}});
-    blocked(&write, at(2026, 11, 5, 22, 31), "22:32", "22:31");
+    blocked(&write, at(2026, 11, 5, 22, 25), "22:32", "22:25");
     let edit = json!({"tool_name": "Edit", "tool_input": {"file_path": "/x/dev/topics/a.md", "old_string": "x", "new_string": "- 22:32 a note"}});
-    blocked(&edit, at(2026, 11, 5, 22, 31), "22:32", "22:31");
+    blocked(&edit, at(2026, 11, 5, 22, 25), "22:32", "22:25");
     let elsewhere = json!({"tool_name": "Write", "tool_input": {"file_path": "/x/dev/README.md", "content": "- 22:32, a note"}});
     assert!(Guard::refusal_at(&elsewhere, at(2026, 11, 5, 22, 31)).is_none());
 }
@@ -74,6 +74,20 @@ fn a_time_equal_to_now_or_in_the_past_passes() {
     assert!(Guard::refusal_at(&append(t, "## Notes (2026-11-05 22:31)"), at(2026, 11, 5, 22, 31)).is_none());
     assert!(Guard::refusal_at(&append(t, "- 23:00 (2026-11-04), a note"), at(2026, 11, 5, 22, 31)).is_none());
     assert!(Guard::refusal_at(&append(t, "State: open. Opened: 2026-11-05 20:15."), at(2026, 11, 5, 22, 31)).is_none());
+}
+
+// 2026-11-19: hooks only stop damage; a note's time may run up to 5 minutes ahead of the clock
+#[test]
+fn a_time_up_to_five_minutes_ahead_passes_and_six_is_refused() {
+    let t = "topics/a.md";
+    let now = at(2026, 11, 5, 22, 31);
+    assert!(Guard::refusal_at(&append(t, "- 22:36, a note"), now).is_none());
+    assert!(Guard::refusal_at(&append(t, "## Notes (2026-11-05 22:36)"), now).is_none());
+    blocked(&append(t, "- 22:37, a note"), now, "22:37", "22:31");
+    blocked(&append(t, "## Notes (2026-11-05 22:37)"), now, "2026-11-05 22:37", "22:31");
+    // across midnight: 00:02 is 4 minutes ahead of 23:58, 00:05 is 7
+    assert!(Guard::refusal_at(&append(t, "- 00:02 (2026-11-06), a note"), at(2026, 11, 5, 23, 58)).is_none());
+    blocked(&append(t, "- 00:05 (2026-11-06), a note"), at(2026, 11, 5, 23, 58), "2026-11-06 00:05", "23:58");
 }
 
 #[test]

@@ -256,6 +256,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 
 ## How we build
 
+- **[Hooks only stop damage; style rules are no hook.](decisions/hooks-only-stop-damage-style-rules-are-no-hook.md)** — 2026-11-19
 - **[A new yes joins a queued item until it is on main; only then is it a follow-up item.](decisions/a-new-yes-joins-a-queued-item-until-it-is-on.md)** — 2026-11-18
 - **[A fold is several queued items in one item, built one part per session (2026-10-31; parts since 2026-11-14).](decisions/a-fold-is-several-queued-items-in-one-item-built.md)** — 2026-10-31
 - **[pr-watch is built from its own session](decisions/pr-watch-is-built-from-its-own-session.md)** — 2026-09-25

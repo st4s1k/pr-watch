@@ -1,6 +1,7 @@
 // The dev session's guard (`dev-guard`, a PreToolUse hook): a tool call that repeats a known mechanical mistake is
 // refused with the reason and the way out. `refusal` reads the hook's JSON and decides; RULES is the list `dev-guard
-// --list` prints. Anything it cannot read is allowed (the maintainer, 2026-11-02: mechanical rules become checks).
+// --list` prints. Anything it cannot read is allowed. Hooks only stop damage: style rules are no hook (dev chat,
+// 2026-11-19 01:09; decisions/hooks-only-stop-damage-style-rules-are-no-hook.md, which reverses "mechanical rules become checks" of 2026-11-02 for style).
 use regex::Regex;
 use jiff::civil::{Date, DateTime};
 use serde_json::Value;
@@ -20,14 +21,8 @@ pub const RULES: &[(&str, &str)] = &[
     ("agent-max", "an agent at effort max on Sonnet or Opus. A plan or a decision runs on Fable at high. Research (a dig, a search, a review) runs on Opus at xhigh, and so does any work while Fable is at its limit"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
-    ("quiz-decisions", "a quiz whose words match the titles and Then lines of decisions/ files is held once, with the lines (held.rs)"),
-    ("quiz-away", "a quiz in mode away, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
-    ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (guard.rs)"),
-    ("session-message", "a message to a PR Watch session is held once: decision lines, and what the session's guard refuses (held.rs)"),
-    ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (held.rs)"),
-    ("quiz-png-open", "a quiz that names a picture is held once when no `open <png>` ran since the maintainer's last message, or a .png path in the turn's words is not absolute (held.rs)"),
-    ("quiz-words", "a quiz with code words (a backtick, ::, a code file name, snake_case, fn, a () call, an option named by a letter) is held once (quizwords.rs)"),
-    ("relative-link", "a reply that links a file by a relative path, not file:///, goes back once at the Stop hook (openquestion.rs)"),
+    ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: run date in a call of its own (guard.rs)"),
+    ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
     ("worker-quiz", "a quiz from a tab with a name other than pr-watch-dev: a worker tab reports to the dev chat, it never quizzes the maintainer (devchat.rs)"),
 ];
 
@@ -236,11 +231,14 @@ fn stdin_script(cmd: &str) -> bool {
     !fed
 }
 
-// The note-time rule: a note written into dev/topics/ or dev/memory/ whose time is later than the clock is
+// The note-time rule: a note written into dev/topics/ or dev/memory/ whose time is more than 5 minutes later than the clock is
 // refused (the maintainer, 2026-11-06: the dev chat guessed times ahead of `date` seven times on 2026-11-05 and 06). Only
 // the times a note leads with are read: a bullet's "- HH:MM", a heading's "(date HH:MM)", "Opened: date HH:MM", and the
 // "(date HH:MM)" after a line's first words. Quoted lines and times inside a sentence are not read.
-const DATE: &str = r"(?P<d>\d{4}-\d{2}-\d{2})";
+/// How far ahead of the clock a note's time may run (hooks only stop damage, 2026-11-19)
+const SLACK_MINUTES: i32 = 5;
+const SLACK: jiff::SignedDuration = jiff::SignedDuration::from_mins(SLACK_MINUTES as i64);
+const DATE: &str =r"(?P<d>\d{4}-\d{2}-\d{2})";
 const TIME: &str = r"(?P<h>\d{2}):(?P<m>\d{2})";
 
 /// The four note-head shapes; each names the time h:m and, when it has one, the date d
@@ -281,9 +279,9 @@ fn later_than(line: &str, now: DateTime) -> Option<String> {
         let (h, m) = (c["h"].parse::<i8>().ok()?, c["m"].parse::<i8>().ok()?);
         let date = c.name("d").and_then(|d| d.as_str().parse::<Date>().ok());
         let ahead = match date {
-            Some(d) => d.at(h, m, 0, 0) > now.date().at(hour as i8, minute as i8, 0, 0),
+            Some(d) => d.at(h, m, 0, 0) > now.date().at(hour as i8, minute as i8, 0, 0) + SLACK,
             // no date: today, unless it is over 12 hours ahead (at 00:06 "23:56" is yesterday)
-            None => (1..=720).contains(&(h as i32 * 60 + m as i32 - hour * 60 - minute)),
+            None => (SLACK_MINUTES + 1..=720).contains(&(h as i32 * 60 + m as i32 - hour * 60 - minute)),
         };
         let time = match date {
             Some(d) => format!("{d} {h:02}:{m:02}"),

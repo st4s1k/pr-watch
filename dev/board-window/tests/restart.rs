@@ -140,8 +140,8 @@ fn a_commit_of_only_dev_commands_offers_no_restart() {
     assert!(!Stamp::older(&krate, Some(&built)), "a topics-only commit offered a restart");
     // each other command-only file: the guard and its hooks, away, a moved command, the groom check
     for file in [
-        "src/guard.rs", "src/away.rs", "src/held.rs", "src/openquestion.rs", "src/settledue.rs", "src/settle.rs",
-        "src/bin/dev-guard.rs", "src/bin/dev-open-question.rs", "src/bin/dev-settle-due.rs", "src/cmds/endsession.rs", "src/cmds/gateset.rs",
+        "src/guard.rs", "src/away.rs", "src/held.rs", "src/settle.rs",
+        "src/bin/dev-guard.rs", "src/cmds/endsession.rs", "src/cmds/gateset.rs",
         "src/cmds/lanemark.rs", "src/cmds/overlap.rs", "src/cmds/setsetting.rs", "src/cmds/switches.rs",
         "src/cmds/groomcheck/checks.rs", "src/cmds/devsetup/mod.rs",
     ] {

@@ -136,7 +136,7 @@ impl GateAsk {
 
     /// The ask of the runner of `lane` in the tools folder `tools`, for real; `say`: the runner's line in queue.log
     pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
-        Self::ask(&tools.join("state"), lane, &mut Real { tools, say })
+        Self::ask(&tools.join("state"), lane, &mut Real { tools, lane, say })
     }
 
     /// `prw-dev run gate-ask`: the ask of LANE's runner. Exit 0 there is room, 1 it waits (state/queue.log says why)
@@ -147,9 +147,10 @@ impl GateAsk {
     }
 }
 
-/// The real world of an ask in the tools folder `tools`
+/// The real world of an ask of `lane` in the tools folder `tools`
 struct Real<'a> {
     tools: &'a Path,
+    lane: &'a str, // whose ask it is: the line mode keeps each runner's wait apart
     say: &'a mut dyn FnMut(&str),
 }
 
@@ -167,9 +168,9 @@ impl GateWorld for Real<'_> {
         catch_unwind(AssertUnwindSafe(|| crate::progress::Progress::read(self.tools))).map_err(|panic| Error::Failed(LoopCmd::panic_line(panic.as_ref())))
     }
 
-    /// `usage --gate <figures>`, in this process. A usage tool that fails in the program: no build starts, said
+    /// `usage --gate <figures> --lane <lane>`, in this process. A usage tool that fails in the program: no build starts, said
     fn usage(&mut self, figures: &[String]) -> bool {
-        let args = [&["--gate".to_string()], figures].concat();
+        let args = [&["--gate".to_string()], figures, &["--lane".to_string(), self.lane.to_string()]].concat();
         match catch_unwind(AssertUnwindSafe(|| crate::cmds::usage::World::run(self.tools, &args))) {
             Ok(Ok(_)) => true,
             Ok(Err(why)) => {

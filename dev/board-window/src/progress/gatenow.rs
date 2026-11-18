@@ -31,6 +31,7 @@ impl GateNow {
                 GateNow { on: true, waits: pauses && GateNow::over_pause(u, l) }
             }
             Mode::Whole => GateNow { on: false, waits: false },
+            Mode::Line => GateNow { on: true, waits: u.held.is_some() }, // the gate's own hold says it
         }
     }
 

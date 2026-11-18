@@ -2,6 +2,7 @@
 // they use, the resume line and the calendar), on the typed Usage (reader/usage.rs). The gate is "on" wherever the builds have
 // a line of their own, so there is no gateOf here.
 use crate::clock::Clock;
+use crate::cmds::usage::lines::Line;
 use crate::curve::{builds_y, free_x, shape_of, Shape, DAY_END, WEEK_MS};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
@@ -159,6 +160,25 @@ pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
 /// The week used as the gate reads it: with its tenths when the line said them, else the whole %; none with no line read
 pub fn used_of(u: &Usage) -> Option<f64> {
     u.used()
+}
+
+/// The week's line (cmds/usage/lines.rs's, the gate's too): from the week used at the read to 100 % at the reset; none with no usage
+/// or pace line read
+fn week_line(u: &Usage, tz: &TimeZone) -> Option<Line> {
+    let pace = pace_ms(u, tz)?;
+    Some(Line::week(used_of(u)?, pace.now, pace.to))
+}
+
+/// The week's line's slope in % a day; none with no usage or pace line read, or past the reset
+pub fn week_rate(u: &Usage, tz: &TimeZone) -> Option<f64> {
+    week_line(u, tz).map(|l| l.per_day()).filter(|per_day| *per_day > 0.0)
+}
+
+/// The week's line as the chart draws it, from its start to its end; none outside the line mode
+pub fn week_line_path(u: &Usage, tz: &TimeZone) -> Option<Vec<At>> {
+    let (pace, l) = (pace_ms(u, tz)?, week_line(u, tz).filter(|_| u.gate.mode == Mode::Line)?);
+    let end = l.end?;
+    Some(vec![[pace.x(l.at0 as f64), l.y0], [pace.x(end as f64), l.at(end)]])
 }
 
 /// Whether the builds have a line of their own: the budget's, the rate's, auto's or auto (daily)'s

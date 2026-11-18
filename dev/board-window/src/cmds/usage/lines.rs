@@ -39,6 +39,18 @@ impl Line {
         Line { at0: start, y0: rate_start, per_sec: rate / DAY_SECS, end: None }
     }
 
+    /// The week's line: from the week used at `now` to 100 % at `reset`, drawn again at every read; no climb once the week is
+    /// full or the reset is past
+    pub fn week(used: f64, now: i64, reset: i64) -> Line {
+        let left = Track::secs(reset - now);
+        Line { at0: now, y0: used, per_sec: if left > 0.0 { (100.0 - used).max(0.0) / left } else { 0.0 }, end: Some(reset) }
+    }
+
+    /// The line's slope in % a day
+    pub fn per_day(&self) -> f64 {
+        self.per_sec * DAY_SECS
+    }
+
     /// Where a day starts: the latest moment up to `at` at the reset's hour and minute
     pub fn day_start(at: i64, reset: i64, tz: &TimeZone) -> i64 {
         Clock::day_start(at, reset, tz).unwrap_or(at)

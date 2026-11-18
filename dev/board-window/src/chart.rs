@@ -4,6 +4,7 @@
 // line's read time, never the wall clock (the maintainer, 2026-10-29: the chart's numbers are computed in Rust).
 use crate::budget::budget_plan;
 use crate::days::days;
+use crate::gate::week_line_path;
 use crate::keepsteps::keep_steps;
 use crate::limits::Limits;
 use crate::read::usage;
@@ -36,6 +37,6 @@ impl Chart {
         let out = path.as_ref().and_then(|z| z.out);
         let zig = path.map_or(Value::Null, |z| json!(z.path)); // the week from now, the dotted line on the Usage chart
         read["usage"]["chart"] = json!({ "room": room, "steps": steps, "plan": plan, "days": days, "out": out,
-            "zig": zig, "limits": Limits::limits(&u, &room, tz) });
+            "zig": zig, "week_line": week_line_path(&u, tz), "limits": Limits::limits(&u, &room, tz) });
     }
 }

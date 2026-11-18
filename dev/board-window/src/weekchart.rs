@@ -18,6 +18,7 @@ use crate::limitmarks;
 use crate::limits::Limits;
 use crate::parts::record;
 use crate::read::{list, num, point, points};
+use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::theme::{regular, semibold, AMBER, BUILDS, CONTROL_CORNER, GREEN, LINE, PRWATCH, RAISED, RED, SESSIONS, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::usage::{swatch, tone, Swatch};
@@ -48,15 +49,18 @@ pub struct WeekChart;
 impl WeekChart {
     /// What each line is, for the legend over the chart
     pub fn legend(u: &Usage) -> Vec<Swatch> {
+        let weeks_line = u.gate.mode == Mode::Line; // the one line of the whole week, and no stop of the builds' (the stop is the reset)
         let mut all = vec![
             Swatch::line("Week used", tone(u).colour()),
             Swatch::line("Builds", BUILDS),
             Swatch::line("PR Watch", PRWATCH),
             Swatch::line("Calendar", TEXT3),
-            Swatch::dashed("Builds' line", BUILDS),
-            Swatch::dashed("Builds stop", RED),
-            Swatch::dashed("The week allows", TEXT2),
+            Swatch::dashed(if weeks_line { "Week's line" } else { "Builds' line" }, BUILDS),
         ];
+        if !weeks_line {
+            all.push(Swatch::dashed("Builds stop", RED));
+        }
+        all.push(Swatch::dashed("The week allows", TEXT2));
         for (key, name, colour) in [("pause", "Pause", AMBER), ("go_on", "Go on", GREEN)] {
             if !Self::chart(u)["limits"][key].is_null() {
                 all.push(Swatch::dashed(name, colour));
@@ -210,6 +214,15 @@ impl WeekChart {
                         points(piece).into_iter().filter(|q| q[0] >= 0.0).collect();
                     p.line(
                         line(piece)
+                            .color(BUILDS)
+                            .width(if lit_line == Some("builds") { 2.5 } else { 1.5 })
+                            .style(LineStyle::Dashed { length: 6.0 }),
+                    );
+                }
+                let week_line = points(&Self::chart(u)["week_line"]); // the week's line, in the line mode only
+                if !week_line.is_empty() {
+                    p.line(
+                        line(week_line)
                             .color(BUILDS)
                             .width(if lit_line == Some("builds") { 2.5 } else { 1.5 })
                             .style(LineStyle::Dashed { length: 6.0 }),

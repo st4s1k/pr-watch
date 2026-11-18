@@ -25,6 +25,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   them in their own process, `Progress::data`); the usage gate takes the typed read itself (`Progress::read`). The window computes Sessions (yours, the others on this Mac, Clean up), the Log, each runner's
   state, every lane's Queue and In flight (the Tools lane's too), the tests job and a release's suite log, and all of
   `usage.chart` itself (the gate's room, where builds stop, the builds' line, each day, the week from now (`zig`) and the picked mode's limits: pause, go on, quiet hours, free time, ring (`limits.rs`); `board-window/src/chart.rs`). On the Week chart each limit line has a tag on the Y axis at its height now: the number only, in the line's colour, no box; the legend has a ring row, "Builds go on".
+  In the week's line mode the chart draws one line from the week used now to 100 % at the reset (`week_line`). The legend calls it "Week's line" and has no "Builds stop".
 - **Every button runs a `prw-dev run` command and never edits a file.** The list is below ("The window").
 
 ## Rules

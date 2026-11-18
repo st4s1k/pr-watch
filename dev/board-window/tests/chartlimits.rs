@@ -8,6 +8,7 @@ use prw_dev::limits::Limits;
 use prw_dev::read::{list, point, points};
 use prw_dev::reader::gaterule::{Mode, MODES};
 use prw_dev::reader::usage::Usage;
+use prw_dev::weekchart::WeekChart;
 use serde_json::{json, Value};
 
 fn tz() -> TimeZone {
@@ -45,7 +46,26 @@ fn each_mode_has_only_its_own_limits() {
         assert_eq!(!chart["steps"].is_null(), steps, "{name}: steps");
         let plan = matches!(mode, Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily);
         assert_eq!(!list(&chart["plan"]["line"]).is_empty(), plan, "{name}: the builds' line");
+        assert_eq!(!chart["week_line"].is_null(), mode == Mode::Line, "{name}: the week's line");
     }
+}
+
+#[test]
+fn the_weeks_line_runs_from_the_week_used_to_100_at_the_reset() {
+    let (read, u) = read(Mode::Line);
+    let line = points(&read["usage"]["chart"]["week_line"]);
+    let used = u.used().expect("a week read");
+    assert_eq!(line.len(), 2);
+    assert!(line[0][0] > 0.0 && line[0][0] < 100.0 && (line[0][1] - used).abs() < 1e-9, "it starts at the week used now: {:?}", line[0]);
+    assert_eq!(line[1], [100.0, 100.0], "it ends at 100 % at the reset");
+}
+
+#[test]
+fn the_legend_names_the_weeks_line_and_drops_builds_stop() {
+    let names = |mode| WeekChart::legend(&read(mode).1).into_iter().map(|s| s.name).collect::<Vec<_>>();
+    let (line, rate) = (names(Mode::Line), names(Mode::Rate));
+    assert!(line.contains(&"Week's line".to_string()) && !line.contains(&"Builds' line".to_string()) && !line.contains(&"Builds stop".to_string()), "{line:?}");
+    assert!(rate.contains(&"Builds' line".to_string()) && rate.contains(&"Builds stop".to_string()), "{rate:?}");
 }
 
 #[test]

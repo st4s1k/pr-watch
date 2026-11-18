@@ -21,11 +21,12 @@ pub enum Mode {
     Calendar,
     Budget,
     Rate,
+    Line,
 }
 
 /// The choices in the menu's order: auto first
-pub const MODES: [Mode; 8] =
-    [Mode::Auto, Mode::AutoDaily, Mode::Whole, Mode::Workdays, Mode::Share, Mode::Calendar, Mode::Budget, Mode::Rate];
+pub const MODES: [Mode; 9] =
+    [Mode::Auto, Mode::AutoDaily, Mode::Whole, Mode::Workdays, Mode::Share, Mode::Calendar, Mode::Budget, Mode::Rate, Mode::Line];
 
 impl Mode {
     /// gate.json's word for it
@@ -39,6 +40,7 @@ impl Mode {
             Mode::Calendar => "calendar",
             Mode::Budget => "budget",
             Mode::Rate => "rate",
+            Mode::Line => "line",
         }
     }
 
@@ -56,7 +58,8 @@ impl Mode {
         matches!(self, Mode::AutoDaily)
     }
 
-    /// Whether the builds have a line of their own: the budget's, the rate's, auto's or auto (daily)'s
+    /// Whether the builds have a line of their own: the budget's, the rate's, auto's or auto (daily)'s (not the week's line: it
+    /// measures the whole week, not the builds)
     pub fn own_line(self) -> bool {
         matches!(self, Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily)
     }

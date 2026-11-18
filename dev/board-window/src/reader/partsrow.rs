@@ -1,13 +1,12 @@
 // The Parts row of an In flight card (and of a Queue row, `queued`), for an item built in parts: "Part 4 of 8 · last push 15:48 d4b4406 · 5 pushes
 // today", and the list of the item's parts under it (partslist.rs). The part and the list's lines come from the item's own
 // text (parts.rs), a done part's commit and time from main's git log, the part in hand's Goal line from its plan file, and the
-// pushes from the lane's "pushed <commit> to main" lines of queue.log today. An item with no parts has no row. Rust only.
+// pushes from the lane's "pushed <commit> to main" lines of queue.log today, for the item's own part commits only. An item with no parts has no row. Rust only.
 use crate::queue::text::slug_of;
 use crate::Error;
 use super::donegit;
 use super::flight::hm;
-use super::items::same_title;
-use super::lanes::{stamp_at, start_item, text};
+use super::lanes::stamp_at;
 use super::parts::{self, head_of, parts_of, PartLine, PartMark};
 use super::ship::ShipTimes;
 use super::Kept;
@@ -47,8 +46,9 @@ pub struct PartsRow {
 
 impl PartsRow {
     /// The row's words in three: "Part 4 of 8", then " · last push 15:48" up to the commit (a link), then
-    /// " · 5 pushes today" after it. With no push today the row ends after the part
-    pub fn words(&self) -> (String, String, String) {
+    /// " · 5 pushes today" after it. With no push today the row ends after the part, and `open` (its list shows under it,
+    /// which says the rest) leaves only the part
+    pub fn words(&self, open: bool) -> (String, String, String) {
         if self.queued {
             if self.part <= 1 {
                 return (format!("{} parts", self.total.unwrap_or(self.list.len() as u32)), String::new(), " · none built yet".into());
@@ -58,14 +58,14 @@ impl PartsRow {
             return (head, when, String::new());
         }
         let head = format!("Part {}{}", self.part, self.total.map_or(String::new(), |t| format!(" of {t}")));
-        let Some((at, _)) = &self.last_push else { return (head, String::new(), String::new()) };
+        let Some((at, _)) = self.last_push.as_ref().filter(|_| !open) else { return (head, String::new(), String::new()) };
         let pushes = if self.pushes == 1 { "1 push".to_string() } else { format!("{} pushes", self.pushes) };
         (head, format!(" · last push {at}"), format!(" · {pushes} today"))
     }
 
     /// The whole row as one line, its commit in place
     pub fn line(&self) -> String {
-        let (head, before, after) = self.words();
+        let (head, before, after) = self.words(false);
         let commit = self.last_push.as_ref().map_or(String::new(), |(_, c)| format!(" {c}"));
         format!("{head}{before}{commit}{after}")
     }
@@ -141,19 +141,8 @@ fn goal(kept: &mut Kept, plans: &Path, lane: &str, title: &str, after: Option<Ti
 pub fn read(kept: &mut Kept, at: &Where, id: &str, md: &str, title: &str, lines: &[String], since: &str, now: Timestamp) -> Option<PartsRow> {
     let parts = parts_of(md)?;
     let part = parts.next.as_ref().map_or(parts.built + 1, |p| p.n);
-    let day = |at: Timestamp| at.to_zoned(TimeZone::system()).date();
-    let (mut mine, mut pushes, mut last_push) = (false, 0, None);
-    for l in lines {
-        if text(l).starts_with("start: ") {
-            mine = same_title(&start_item(l), title); // another item's pushes are not this one's
-        } else if let (true, Some(commit), Some(at)) = (mine, ShipTimes::pushed_sha(l), stamp_at(l)) {
-            if day(at) == day(now) {
-                pushes += 1;
-                last_push = Some((hm(at), commit.to_string()));
-            }
-        }
-    }
     let mut list = parts::lines_of(md);
+    let (mut pushes, mut last_push) = (0, None::<(Timestamp, String)>);
     let (unread, after) = match part_commits(kept, at.repo, title) {
         Ok(commits) => {
             let mut newest: Option<Timestamp> = None;
@@ -164,10 +153,26 @@ pub fn read(kept: &mut Kept, at: &Where, id: &str, md: &str, title: &str, lines:
                     newest = Some(newest.map_or(*time, |was| was.max(*time)));
                 }
             }
+            // a push counts only when it is one of this item's part commits (another item's push in the same stretch is not
+            // this one's), each once, today; the last push is that commit's own time, as its row in the list shows it
+            let day = |at: Timestamp| at.to_zoned(TimeZone::system()).date();
+            let ours: HashMap<&str, Timestamp> = commits.values().map(|(sha, _, time)| (sha.as_str(), *time)).collect();
+            let mut seen: HashSet<&str> = HashSet::new();
+            for l in lines {
+                let Some(sha) = ShipTimes::pushed_sha(l).map(|c| c.chars().take(7).collect::<String>()) else { continue };
+                let (Some((&sha, &time)), Some(pushed)) = (ours.get_key_value(sha.as_str()), stamp_at(l)) else { continue };
+                if day(pushed) == day(now) && seen.insert(sha) {
+                    pushes += 1;
+                    if last_push.as_ref().is_none_or(|(was, _)| time >= *was) {
+                        last_push = Some((time, sha.to_string()));
+                    }
+                }
+            }
             (None, newest)
         }
         Err(err) => (Some(err.to_string()), None),
     };
+    let last_push = last_push.map(|(time, sha)| (hm(time), sha));
     // a part done with no commit found: the plan file may be the last part's, not used
     let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);
     let goal = if since.is_empty() { None } else { goal(kept, at.plans, at.lane, title, after) }; // no build in hand: the line reads its title

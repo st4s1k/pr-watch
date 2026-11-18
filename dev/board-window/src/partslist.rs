@@ -56,7 +56,8 @@ impl PartsList<'_> {
         if !self.in_row && b.later_seen.insert(key.clone()) && !b.touched.contains_key(&key) {
             b.folded.insert(key.clone()); // closed at first, but in a Queue row
         }
-        let (head, before, after) = p.words();
+        let terse = !b.folded.contains(&key) && !p.queued; // open, the list under the title says the rest
+        let (head, before, after) = p.words(terse);
         let said = |ui: &mut Ui, words: &str| {
             if !words.is_empty() {
                 ui.label(RichText::new(words.trim_start()).color(TEXT3));
@@ -64,7 +65,7 @@ impl PartsList<'_> {
         };
         let rest = |ui: &mut Ui| {
             said(ui, &before);
-            if let Some((_, sha)) = &p.last_push {
+            if let Some((_, sha)) = p.last_push.as_ref().filter(|_| !terse) {
                 match Links::commit(self.web, sha) {
                     Some(url) => web_link(ui, sha, &url),
                     None => said(ui, sha),

@@ -61,6 +61,23 @@ fn shot(h: &mut Harness<'static, Board>, folder: &str, name: &str, around: Optio
         .expect("save");
 }
 
+/// The parts picture: every shared part in its looks (partsheet.rs), then each part's normal cell under the pointer
+fn parts_pictures(folder: &str) {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(900.0, 1100.0))
+        .with_pixels_per_point(2.0)
+        .with_render_cursor(false)
+        .build_ui_state(|ui, b: &mut Board| prw_dev::partsheet::sheet(ui, b), board(&[]));
+    h.run_steps(6);
+    shot(&mut h, folder, "look-parts", None);
+    for part in drawn(&h.ctx).into_iter().filter(|d| d.key.starts_with("PART ")) {
+        h.hover_at(part.frame.center());
+        h.run_steps(4);
+        let name: String = part.key[5..].chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+        shot(&mut h, folder, &format!("look-parts-hover-{name}"), Some(part.frame));
+    }
+}
+
 #[test]
 fn pictures() {
     let Ok(f) = std::env::var("BOARD_PICTURES") else {
@@ -70,6 +87,7 @@ fn pictures() {
     let mut h = harness(board(&[]), 1100.0, 900.0, 1.0);
     tall(&mut h);
     shot(&mut h, f, "look-whole", None);
+    parts_pictures(f);
 
     let mut h = harness(board(&[]), 1100.0, 1250.0, 2.0);
     shot(&mut h, f, "look-top", None);

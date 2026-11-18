@@ -1,4 +1,4 @@
-use super::{cut, grid, time_tail};
+use super::{code_job, cut, grid, time_tail};
 use crate::theme::{regular, BODY};
 use eframe::egui::{vec2, Color32};
 use egui_kittest::kittest::Queryable;
@@ -66,4 +66,64 @@ fn time_tail_finds_the_time_and_its_day() {
     assert_eq!(tail("at this week's pace"), None);
     assert_eq!(tail("12 waiting"), None);
     assert_eq!(tail(""), None);
+}
+
+#[test]
+fn a_backtick_text_is_code_with_no_marks() {
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let out = seen.clone();
+    let mut h = Harness::builder().with_size(vec2(200.0, 30.0)).build_ui(move |ui| {
+        *out.borrow_mut() = Some(code_job("the `prw` row", regular(BODY), Color32::WHITE, ui));
+    });
+    h.run();
+    let job = seen.borrow().clone().unwrap();
+    assert_eq!(job.text, "the prw row");
+    let families: Vec<_> = job.sections.iter().map(|s| s.format.font_id.family.clone()).collect(); // "the ", "prw", " row"
+    assert_eq!(families.len(), 3);
+    assert_eq!(families[1], eframe::egui::FontFamily::Monospace);
+    assert_ne!(families[0], eframe::egui::FontFamily::Monospace);
+}
+
+#[test]
+fn a_backtick_text_that_fits_shows_no_tip_and_a_cut_one_shows_one() {
+    let tips = |width: f32| {
+        let mut h = Harness::builder().with_size(vec2(width, 60.0)).build_ui(|ui| {
+            cut(ui, "the `prw` row of a long title", regular(BODY), Color32::WHITE);
+        });
+        h.run();
+        h.get_by_label("the prw row of a long title").hover();
+        h.run();
+        h.run();
+        h.query_all_by_label("the prw row of a long title").count()
+    };
+    assert_eq!(tips(400.0), 1, "fits: the text alone, no tip");
+    assert_eq!(tips(90.0), 2, "cut: the label and one tip");
+}
+
+#[test]
+fn an_odd_backtick_stays_plain_and_a_lone_run_still_draws() {
+    let job_of = |words: &'static str| {
+        let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let out = seen.clone();
+        let mut h = Harness::builder().with_size(vec2(200.0, 30.0)).build_ui(move |ui| {
+            *out.borrow_mut() = Some(code_job(words, regular(BODY), Color32::WHITE, ui));
+        });
+        h.run();
+        let job = seen.borrow().clone().unwrap();
+        job
+    };
+    let job = job_of("a `b` c `d");
+    assert_eq!(job.text, "a b c `d"); // the last, unpaired mark is plain text
+    let code: Vec<_> = job.sections.iter().filter(|s| s.format.font_id.family == eframe::egui::FontFamily::Monospace).collect();
+    assert_eq!(code.len(), 1);
+    assert_eq!(job_of("```").text, "`");
+}
+
+#[test]
+fn a_cut_backtick_text_keeps_its_time() {
+    let mut h = Harness::builder().with_size(vec2(110.0, 30.0)).build_ui(|ui| {
+        cut(ui, "the `prw` row of a long title 14:41", regular(BODY), Color32::WHITE);
+    });
+    h.run();
+    assert!(h.query_by_label("14:41").is_some(), "the time stays whole");
 }

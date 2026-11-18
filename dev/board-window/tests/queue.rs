@@ -458,7 +458,7 @@ fn a_queued_item_in_parts_carries_its_count_and_list() {
     let rows = lane(&t, "queue", &[], &no_prices()).rows;
     let oak = rows.iter().find(|r| r.id == "oak").unwrap();
     let p = oak.parts.as_ref().expect("a row in parts");
-    assert_eq!(p.words().0, "Part 2 of 4 next");
+    assert_eq!(p.words(false).0, "Part 2 of 4 next");
     assert!(p.queued && p.list.len() == 4 && p.since.is_empty());
     assert_eq!(rows.iter().find(|r| r.id == "plain").unwrap().parts, None);
 }

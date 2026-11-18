@@ -134,3 +134,26 @@ fn no_build_in_hand_reads_no_goal() {
     let p = partsrow::read(&mut Kept::default(), &w, "oak-table", md, "The oak table: legs and top", &[], "", at("2026-10-30 14:30")).unwrap();
     assert_eq!(p.list[1].words, "the top", "a part not in hand read a plan's Goal");
 }
+
+#[test]
+fn another_item_s_push_between_two_parts_is_not_counted() {
+    let t = Tools::new("own-pushes");
+    let (t1, t2) = (ago(30), ago(10));
+    let first = commit_at(&t, &t1, "The oak table, part 1: legs", &[("a.txt", "1")]);
+    let second = commit_at(&t, &t2, "The oak table, part 2: top", &[("b.txt", "2")]);
+    on_main(&t);
+    let push = |at: &str, sha: &str| format!("{at}   pushed {} to main", &sha[..7]);
+    let lines = [
+        push("2026-10-30 09:00", &first),
+        push("2026-10-30 09:10", "9999999aaaa"), // another item's push, between the two
+        push("2026-10-30 09:20", &second),
+        push("2026-10-30 09:30", &second), // part 2 pushed again: counted once
+    ];
+    let repo = t.path().parent().unwrap();
+    let plans = t.path().join("state/plans");
+    let w = Where { repo, plans: &plans, lane: "tools" };
+    let md = "Built in 3 parts: (1) the legs; (2) the top; (3) the drawer.\nPart 1 built 2026-10-27: the legs.\nPart 2 built 2026-10-28: the top.\n";
+    let p = partsrow::read(&mut Kept::default(), &w, "oak-table", md, "The oak table: legs, top and drawer", &lines, "14:26", at("2026-10-30 14:30")).unwrap();
+    assert_eq!(p.pushes, 2);
+    assert_eq!(p.last_push, Some((stamp(&t2)[6..].to_string(), second[..7].to_string())), "the last push is part 2's commit time");
+}

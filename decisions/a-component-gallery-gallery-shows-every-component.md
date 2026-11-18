@@ -49,3 +49,15 @@ Then (2026-11-17). The gallery is renamed the UI kit: the page is `/ui-kit` and 
 the devboard's button open it in a window of the PR Watch app, as the app shows its own page, not in the browser.
 Why: the maintainer, 02:42, "I'd rename it to ui-kit, instead of gallery"; 02:43, "can UI kit open in a separate
 webkit window? or something like that, instead of browser?", and "Change, then VIP both" to the two items.
+
+Then (2026-11-19). The UI kit is a wiki. The index at the left lists only the small shared parts, about 30, by kind:
+Buttons, Fields and switches, Menus, Rows, Folds and Marks. The cards, popups and screens stay on the page, in one
+closed group "Built from parts" at the bottom. A part has a page at `/ui-kit?only=<part>` with four blocks: What it is,
+Made of and Used in, Inputs, and How it looks (the states, as before). `part()` gets a `props` list (name, type, default,
+meaning), written by hand, only on the small parts. A test fails when a fixture uses a name missing from `props`. A
+template part keeps its `props` in its json. The server reads Made of and Used in from the code. Each part's file names other parts by
+their global names, so no `uses` list is written. A button shows its class recipe and says
+"markup is yours"; no `button()` helper. Why: the maintainer, 2026-11-17 02:40, wanted "a wiki for reusable/reused
+components" where you click one and "see what it consists of, what are its input values, how it looks". The render
+checks that found 154 faults stay, so the screens stay on the page, folded. Drawn in
+`dev/mockups/ui-kit-wiki/sheet.png`, panel 2, insets 4 and 5, picked 2026-11-19 00:27 (the dev chat's record, no quoted words).

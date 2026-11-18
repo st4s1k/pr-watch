@@ -2,7 +2,7 @@
 //! points at other places (`RISKY`); the old file is kept as config.json.bak. What a form leaves out stays: a key the
 //! saved config has and the form does not name at all (not even empty) is taken from the saved config, at the top
 //! (`groups`, `rules`, `reference_repos`) and in each repo the form names (its switches, `auto_rebase`, `folder`,
-//! `host`, `me` and its short name). A key named empty is cleared.
+//! `host`, `reviewer_group`, `me` and its short name). A key named empty is cleared.
 use prw_core::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
@@ -26,7 +26,7 @@ pub const RISKY: [&str; 9] = [
 const TOP: [&str; 3] = ["groups", "rules", "reference_repos"];
 
 /// The keys of one repo's entry the form may leave out.
-const REPO: [&str; 9] = [
+const REPO: [&str; 10] = [
     "name",
     "auto_review",
     "review_level",
@@ -36,6 +36,7 @@ const REPO: [&str; 9] = [
     "auto_rebase",
     "folder",
     "host",
+    "reviewer_group",
 ];
 
 /// Who an Undo's save is, in the settings log.

@@ -270,7 +270,7 @@ impl GithubPr<'_> {
 
     pub fn facts(&self) -> Result<Facts, Error> {
         let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
-        let jq = "[.state,.head.sha,.user.login,.base.ref]|@tsv";
+        let jq = "[.state,.head.sha,.user.login,.base.ref,.base.repo.default_branch]|@tsv";
         let out = self.github.read(self.repo, &["api", &path, "--jq", jq])?;
         let mut parts = out.trim().split('\t').map(str::to_string);
         let mut next = || parts.next().unwrap_or_default();
@@ -279,6 +279,7 @@ impl GithubPr<'_> {
             head: next(),
             author: next(),
             base: next(),
+            default_branch: next(),
         })
     }
 

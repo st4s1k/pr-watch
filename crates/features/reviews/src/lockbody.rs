@@ -110,6 +110,8 @@ pub struct Ended<'a> {
     pub at: i64,
     /// The plan's limit stopped the pass, and the app starts it again after this reset.
     pub goes_on: Option<i64>,
+    /// Why this pass ends with no approval, when its level refuses one ("Comments only: no approval").
+    pub no_approval: Option<&'a str>,
 }
 
 /// The body of a pass's lock.
@@ -181,7 +183,7 @@ impl LockBody {
     }
 
     /// The finished lock: "**Reviewed** 4600d2e · 1 comment · 1 step skipped · finished 09:06 UTC (12:06 GMT+3)" ("nothing
-    /// to fix" with no comment), the stepper, the open fold of what the pass checked (none without a question, a search or a limit), then the list,
+    /// to fix" with no comment; "Comments only: no approval" and its like come after the skipped part), the stepper, the open fold of what the pass checked (none without a question, a search or a limit), then the list,
     /// closed when there is a checked fold.
     pub fn finished(ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
         let mut words = vec![if ended.head.is_empty() {
@@ -200,6 +202,7 @@ impl LockBody {
                 Self::plural(ended.skipped.len(), "step")
             ));
         }
+        words.extend(ended.no_approval.map(String::from));
         words.push(format!("finished {}", Self::utc_time(ended.at)));
         Self::parts(
             &words.join(" · "),

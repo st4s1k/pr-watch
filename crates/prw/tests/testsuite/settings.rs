@@ -3800,6 +3800,43 @@ mod settings_tools {
             .collect()
     }
 
+    #[test]
+    fn a_save_of_one_rule_keeps_the_other_rules_and_the_reviewer_group() {
+        let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api", "reviewer_group": "mobile"}],
+ "groups": {"mobile": ["bo", "bea"]},
+ "rules": [{"group": "mobile", "review_level": "full"}, {"author": "bo", "review_level": "comments"}]}"#,
+        );
+        s.world(
+            &json!({"answers": [
+                {"args": ["api", "user"], "stdout": "me\n"},
+                {"args": ["api", "repos/acme/api"], "stdout": "{\"n\": \"x\"}"},
+            ]})
+            .to_string(),
+        );
+        let server = Server::start(&s, &[]);
+        let mut fields = rows(&[
+            ["", "bo", "full", "", "", ""],
+            ["", "mobile", "full", "", "", ""],
+        ]);
+        fields.push(("find", ""));
+        let saved = post(&server, "/settings/repos/save", &fields);
+        assert_eq!(saved.code, 200, "{}", saved.body);
+        let after = config(&s);
+        let level = |who: &str| {
+            let rule = after["rules"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["group"] == who || r["author"] == who);
+            rule.map(|r| r["review_level"].clone())
+        };
+        assert_eq!(level("mobile"), Some(json!("full")), "{after}");
+        assert_eq!(level("bo"), Some(json!("full")), "{after}");
+        assert_eq!(after["repos"][0]["reviewer_group"], "mobile", "{after}");
+    }
+
     /// The cells of the grid, one row per repo: {repo: [cell texts across]}.
     fn grid(html: &str) -> Vec<(String, Vec<String>)> {
         let table = html.split("<table class=\"eg\"").nth(1).expect("the grid");

@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use crate::claim::{Claim, EndAsk, Triage};
 use crate::level::Level;
-use crate::lock::Lock;
+use crate::lock::{Lock, Off};
 use crate::lockqa::Plan;
 use crate::pass::{Ending, ReviewPass, CARRIED};
 use crate::view::View;
@@ -85,6 +85,11 @@ impl EndPass {
             if let Some(why) = Level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict)
             {
                 return Err(refused(why));
+            }
+            if ask.verdict == "approve" && Self::holds_approval(ask.note.as_deref()) {
+                return Err(refused(format!(
+                    "{key}: the note lists an open ask: it holds the approval: end with --verdict comment; another reviewer's question goes under Other reviewers"
+                )));
             }
             if ask.verdict == "request" && Self::only_existing(pr, repo) {
                 return Err(refused(format!(
@@ -261,21 +266,32 @@ impl EndPass {
     ) -> Result<(), Error> {
         let key = pr.to_string();
         let at = (repo, pr);
+        let facts = Github::find()?.pr(repo, pr.number()).facts()?;
+        let level = Level::of(state_dir, &repo.name, &claim.author);
         if !ending.has(PassEvent::LockOff) {
             let held = Lock::get(ctx.conn, &key)?;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
-                held.take_off(ctx.conn, at, (ctx.now, state_dir), ask.no_mark)?;
+                let off = if ask.no_mark {
+                    Off::Early
+                } else {
+                    // A moved head posts no verdict and offers nothing: no reason is true then.
+                    let current = facts.open && facts.head == claim.head;
+                    Off::Reviewed(
+                        current
+                            .then(|| Self::no_approval(&level, ask, facts.to_default()))
+                            .flatten(),
+                    )
+                };
+                held.take_off(ctx.conn, at, (ctx.now, state_dir), off)?;
             }
             ending.receipt(ctx, &key, PassEvent::LockOff, "lock off")?;
         }
-        let facts = Github::find()?.pr(repo, pr.number()).facts()?;
         let mut carried = ending.carried();
         if !ending.has(PassEvent::Verdict) {
             let mut why = "none";
             if facts.open {
                 if facts.head == claim.head {
-                    let level = Level::of(state_dir, &repo.name, &claim.author);
-                    carried = Self::verdict(ctx, at, &level, (claim, ask))?;
+                    carried = Self::verdict(ctx, at, &level, (claim, ask), facts.to_default())?;
                     why = if carried { CARRIED } else { "posted" };
                 } else {
                     log::action(&format!(
@@ -300,11 +316,43 @@ impl EndPass {
         Ok(())
     }
 
+    /// Why a pass that ends with a comment gives no approval, for its "Reviewed" line: its level, or a base that is not
+    /// the default branch (post.md's rule).
+    fn no_approval(level: &Level, ask: &EndAsk, to_default: bool) -> Option<&'static str> {
+        if ask.verdict != "comment" {
+            return None;
+        }
+        if !level.comments_only() && !to_default {
+            return Some("Base is not the default branch: no approval");
+        }
+        level.no_approval()
+    }
+
+    fn holds_approval(note: Option<&str>) -> bool {
+        note.is_some_and(Self::lists_open)
+    }
+
+    /// Whether the note lists an ask of ours that is still open: a line that is only the head Spec, Standards or Still
+    /// open (bold, a heading or with a colon). Another reviewer's question goes under Other reviewers and is theirs.
+    fn lists_open(text: &str) -> bool {
+        text.lines().any(|line| {
+            let plain = line.trim_start_matches(['*', '#', '_', ' ']).to_lowercase();
+            ["spec", "standards", "still open"]
+                .iter()
+                .filter_map(|head| plain.strip_prefix(head))
+                .any(|rest| {
+                    let rest = rest.trim_matches(['*', '_', ' ']);
+                    rest.is_empty() || rest.starts_with(':')
+                })
+        })
+    }
+
     fn verdict(
         ctx: &mut Ctx,
         (repo, pr): (&Repo, &PrKey),
         level: &Level,
         (claim, ask): (&Claim, &EndAsk),
+        to_default: bool,
     ) -> Result<bool, Error> {
         let key = &pr.to_string();
         let head = claim.head.as_str();
@@ -350,7 +398,11 @@ impl EndPass {
             triage.put(ctx.conn, key)?;
             triage.replace(old, repo, pr)?;
         }
-        let offer = (carried && !level.comments_only()).then_some(head);
+        let offer = (carried
+            && !level.comments_only()
+            && to_default
+            && !Self::holds_approval(ask.note.as_deref()))
+        .then_some(head);
         if offer.is_some() || event == "APPROVE" {
             Claim::drop_approval(ctx.conn, key, None)?;
         }

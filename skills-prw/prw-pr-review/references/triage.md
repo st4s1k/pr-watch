@@ -83,3 +83,4 @@ drop it and let the thread carry it.
 
 The note lists what is open under the same two heads as the record, **Spec** and **Standards**.
 A check with nothing open has no head.
+Another reviewer's open question goes under **Other reviewers**, by link: it is theirs, holds no approval and no Nothing outstanding.

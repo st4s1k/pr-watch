@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that may not approve says why
+
+- **Added** A finished review's "Reviewed" line now says why it did not approve: "Comments only: no approval", "Approve by itself is off: ready for approval" or "Base is not the default branch: no approval".
+- **Fixed** A Settings save no longer drops a repo's `reviewer_group`.
+- **Fixed** `prw review end-pass --verdict approve` is refused while the note lists an open Spec, Standards or Still open ask. Another reviewer's question goes under **Other reviewers** and holds no approval.
+
 ### PR Watch takes down its own comments once their cause is gone
 
 - **Added** On someone else's PR, PR Watch deletes its "Failing checks" comment once every required check is green at the head. It deletes its "Conflicts with main" comment once the PR has no conflict. Both go when the PR merges or closes.

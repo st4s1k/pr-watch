@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build's folder follows the plan's base
+- **Fixed** Build by itself and Resume now put the ticket's folder on the plan's base, as Build it did. Before, a build
+  that started by itself stayed on `origin/main` and could not compile.
+- **Fixed** A base that moves or merges while the build runs moves the folder too, and keeps its changes. A folder
+  that cannot move tells its session why, once.
+
 ### The My PRs card moves to htmx, part 7
 
 - **Changed** On an opened My PRs card, PR Watch now draws the Review row. It has the criteria's count, the criteria,

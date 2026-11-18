@@ -31,6 +31,7 @@ use crate::ended::Ended;
 use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::left::Left;
+use crate::onbase::OnBase;
 use crate::points::Story as StoryRows;
 use crate::step::Step;
 use crate::who::OnTicket;
@@ -131,6 +132,11 @@ impl Ticket {
     /// The word the db keeps for its step, none before a start.
     pub fn step_word(&self) -> Option<String> {
         self.has_step().then(|| self.id().to_string())
+    }
+
+    /// Whether the step is one a build session works in the folder at, before its PR opens.
+    fn is_working(&self) -> bool {
+        matches!(self.step(), Some(Step::Build | Step::Test))
     }
 
     /// The step the db word names, if it names one.
@@ -575,6 +581,10 @@ impl Ticket {
         text: &str,
     ) -> Result<(), Error> {
         if session.has_conversation(Path::new(&session.folder)) {
+            if session.kind == Kind::Build && self.is_working() {
+                let text = Self::with_base_line(state_dir, conn, &session.key, text);
+                return Ok(session.go_on(state_dir, &text)?);
+            }
             Ok(session.go_on(state_dir, text)?)
         } else {
             self.fresh_plan(state_dir, conn).map(drop)
@@ -683,13 +693,18 @@ impl Ticket {
         conn: &mut Connection,
     ) -> Result<String, Error> {
         let key = self.key();
-        let input =
-            "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.";
         let Some(session) = self.last_session(conn) else {
             return Ok(format!(
                 "{key}: building; no session of PR Watch's is on it to go on"
             ));
         };
+        let input = Self::with_base_line(
+            state_dir,
+            conn,
+            key,
+            "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.",
+        );
+        let input = input.as_str();
         for live in self.sessions(conn) {
             End::of(state_dir).close(conn, &live)?;
         }
@@ -702,6 +717,19 @@ impl Ticket {
             "{key}: building, session {id} goes on from {}",
             session.id
         ))
+    }
+
+    /// `text`, and a line after it when the folder of `key` was not put on the plan's base.
+    pub(crate) fn with_base_line(
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        key: &str,
+        text: &str,
+    ) -> String {
+        match OnBase::start_line(state_dir, conn, key) {
+            Some(line) => format!("{text}\n{line}"),
+            None => text.to_string(),
+        }
     }
 
     /// The plan's conversation goes on in a build session of its own, named for what it is, hearing `input`; the plan's
@@ -781,7 +809,7 @@ impl Ticket {
             .max_by_key(|one| one.began)
     }
 
-    fn tell_session(
+    pub(crate) fn tell_session(
         state_dir: &StateDir,
         conn: &Connection,
         session: &Record,

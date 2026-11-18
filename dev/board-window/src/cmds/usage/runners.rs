@@ -6,7 +6,19 @@ use jiff::Timestamp;
 use std::collections::HashSet;
 
 const BEFORE: i64 = 12 * HOUR; // a session started up to 12 h before the week may reply in it
-const PR_WATCH: [&str; 2] = ["pr-watch-checkouts", "-pr-watch-jobs-review-"]; // PR Watch's own folders: its checkouts (fixes, channels) and its review jobs
+const JOBS: &str = "-pr-watch-jobs-";
+
+/// Whether a projects folder is PR Watch's own. The names that exist: its checkouts (fixes, channels) `...pr-watch-checkouts...`;
+/// the review jobs `-Users-<name>--pr-watch-jobs-<repo>-<n>-review` and `...-review-<n>` (a rerun); the old review jobs
+/// `-Users-<name>--pr-watch-jobs-review-<repo>-<n>`
+fn is_pr_watch(folder: &str) -> bool {
+    if folder.contains("pr-watch-checkouts") {
+        return true;
+    }
+    let Some((_, jobs)) = folder.split_once(JOBS) else { return false };
+    let tail = jobs.rsplit_once("-review").map(|(_, rest)| rest);
+    jobs.starts_with("review-") || tail.is_some_and(|rest| rest.is_empty() || rest.strip_prefix('-').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
+}
 
 /// The runner sessions of a week: the projects folder their logs are under and their ids
 pub struct Runners {
@@ -45,7 +57,11 @@ impl Runners {
     /// The runners' replies and PR Watch's among `rows`
     pub(super) fn split<'a>(&self, rows: &'a [Row]) -> (Vec<&'a Row>, Vec<&'a Row>) {
         let mine = rows.iter().filter(|r| self.has(&r.path)).collect();
-        let theirs = rows.iter().filter(|r| !self.has(&r.path) && PR_WATCH.iter().any(|p| self.parts_of(&r.path)[0].contains(p))).collect();
+        let theirs = rows.iter().filter(|r| !self.has(&r.path) && is_pr_watch(self.parts_of(&r.path)[0])).collect();
         (mine, theirs)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/runners.rs"]
+mod tests;

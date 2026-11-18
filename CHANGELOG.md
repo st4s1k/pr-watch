@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A paused Docker reads as a block, and three guard forms refuse harmless calls
+
+- **Changed** A session whose tests cannot find Docker now looks for the cause, such as a paused Docker Desktop. It
+  names it under "Tests not run here:" and asks you with `prw ask`, instead of reporting a block.
+- **Fixed** Build, fix, conflict and check sessions may run `ls` on the Docker socket by its full path. They were
+  refused with "is outside your folders".
+- **Fixed** The same sessions may run `rm -r`, `rm -f` and `rm -rf` on paths inside a `target/` folder of their own
+  folders. Any other `rm` stays refused.
+- **Fixed** A `$` inside double quotes is refused only where an expansion can start, so `grep -E "foo$" x.log` runs.
+  `"$HOME"`, `"$(…)"` and every backtick stay refused.
+
 ### A ticket's card draws Open terminal while its session runs
 
 - **Fixed** A ticket's card on My PRs and My tickets has Open terminal again while its session runs. It had

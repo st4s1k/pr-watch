@@ -428,6 +428,11 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// Whether a fix of this PR is staged for the push: the one rule, read by the engine and the card.
+    pub fn fix_staged(conn: &Connection, key: &str) -> Result<bool, Failure> {
+        Ok(keep::items_in(conn, key, "staged")? > 0 || keep::staged(conn, key)?.is_some())
+    }
+
     /// A teammate's comment you closed here: GitHub cannot resolve a review's own text, so the card's Mark (Done or Not
     /// relevant) and your "not changed" reply, once it is posted, take it out of the open comments and their count.
     /// Read each thread's mark and close the open ones you closed (open again when the mark is taken off), keeping the

@@ -290,8 +290,7 @@ impl Ctx<'_> {
             .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
             .filter(|mark| mark.head == picture.head)
             .unwrap_or_default();
-        picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0
-            || keep::staged(self.conn, key)?.is_some();
+        picture.staged_fixes = Picture::fix_staged(self.conn, key)?;
         picture.staged_unread =
             picture.staged_fixes && keep::note_get(self.conn, STAGED_UNREAD, key)?.is_some();
         picture.hold_push =

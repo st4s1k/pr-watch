@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR whose fix you pushed yourself leaves Fixing
+
+- **Fixed** A PR whose fix you pushed yourself no longer sits in Fixing with "ready to push". A review pass that reads
+  a head without the problem now closes a finding marked fixed locally. It does so when nothing is staged and no
+  session works on it.
+- **Changed** The card's first line says "Not ready · 1 left" while a finding is fixed locally and nothing is staged.
+  It says "all agreed · ready to push" once a fix is staged.
+
 ### PR Watch never moves a session's folder while its build or test step runs
 
 - **Fixed** A build session whose build or test run is still going no longer has its folder moved onto a new main. The run read a mixed tree, so its result counted for nothing. The folder moves after the run ends, and the session hears "Your folder moved" once.

@@ -2,6 +2,7 @@
 //! holds what the card shows (where, the point, the problem, the fix, how bad).
 use prw_core::keep;
 use prw_core::prkey::PrKey;
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -14,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::closes::Close;
 use crate::press::{Press, Said};
 use crate::textpass::TextPass;
+use prw_sessions::record::Record;
 
 /// One finding as the session writes it in its findings file.
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -213,19 +215,30 @@ impl Found {
         if read == Read::References {
             return Ok(());
         }
-        // What the pass read and does not name is fixed, agreed or not: an agreed finding whose fix is still owed is named.
+        // What the pass read and does not name is fixed, agreed or not: an agreed finding whose fix is still owed is
+        // named. A finding fixed locally is fixed too once nothing is staged and no session works on the PR.
+        let waits = ctx.picture(key)?.staged_fixes || Self::worked_on(ctx, key)?;
         for row in rows.iter().filter(|row| !named.contains(&row.item)) {
             if read == Read::Text && Self::detail(ctx, key, &row.item)?.area.is_empty() {
                 continue;
             }
             let event = match row.state.as_str() {
                 "open" | "asked" | "debating" | "agreed" => ItemEvent::NotFound,
+                "fixed_locally" if !waits => ItemEvent::NotFound,
                 "pushed" => ItemEvent::Read,
                 _ => continue,
             };
             PrItem::of(key, &row.item).advance(ctx, event, by, &owner)?;
         }
         Ok(())
+    }
+
+    /// A live session of PR Watch's, other than the review, holds the PR: yours (`Kind::Mine`) does not.
+    fn worked_on(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        Ok(Record::live(ctx.conn)
+            .map_err(refused)?
+            .iter()
+            .any(|one| one.pr == key && !matches!(one.kind, Kind::Review | Kind::Mine)))
     }
 
     /// The item move each mark makes.

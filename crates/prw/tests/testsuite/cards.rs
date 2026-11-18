@@ -13,7 +13,7 @@ mod cards_calls {
             .as_str()
             .unwrap_or("")
             .to_string();
-        let by = if event == "fixed" {
+        let by = if event == "fixed" || event == "stage" {
             format!("session:{job}")
         } else {
             "you".into()
@@ -66,10 +66,21 @@ mod cards_calls {
     }
 
     #[test]
-    fn all_agreed_is_the_top_line_once_every_finding_is_fixed_and_nothing_else_is_open() {
+    fn all_agreed_is_the_top_line_once_every_finding_is_fixed_and_staged() {
         let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
         finding_to(&w, "f1", "agree");
         finding_to(&w, "f1", "fixed");
+        let card = my_card(&w, B);
+        assert_eq!(
+            card["settle"]["top"], "Not ready · 1 left",
+            "{}",
+            card["settle"]
+        );
+        assert_eq!(
+            at(&w, B, &["switch", "orders#167", "auto_push", "off"]).code,
+            0
+        );
+        finding_to(&w, "f1", "stage");
         let card = my_card(&w, B);
         assert_eq!(
             card["settle"]["top"], "all agreed · ready to push",
@@ -90,6 +101,47 @@ mod cards_calls {
             my_card(&w, B)["settle"]["top"],
             "",
             "a handed change is open"
+        );
+    }
+
+    #[test]
+    fn a_staged_fix_with_auto_push_on_says_pr_watch_pushes_it() {
+        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        finding_to(&w, "f1", "agree");
+        finding_to(&w, "f1", "fixed");
+        finding_to(&w, "f1", "stage");
+        assert_eq!(
+            at(&w, B, &["switch", "orders#167", "auto_push", "on"]).code,
+            0
+        );
+        let card = my_card(&w, B);
+        assert_eq!(
+            card["settle"]["top"], "all agreed · PR Watch pushes it",
+            "{}",
+            card["settle"]
+        );
+    }
+
+    #[test]
+    fn a_staged_fix_with_the_global_auto_push_off_says_ready_to_push() {
+        let w = told_on(|w| mine_github_with(w, vec![thread("PRRT_me", "me", "rename it")]));
+        finding_to(&w, "f1", "agree");
+        finding_to(&w, "f1", "fixed");
+        finding_to(&w, "f1", "stage");
+        assert_eq!(
+            at(&w, B, &["switch", "orders#167", "auto_push", "on"]).code,
+            0
+        );
+        let path = w.s.state().join("config.json");
+        let mut config: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or("{}".into())).unwrap();
+        config["auto_push"] = serde_json::json!({"on": false});
+        std::fs::write(&path, config.to_string()).unwrap();
+        let card = my_card(&w, B);
+        assert_eq!(
+            card["settle"]["top"], "all agreed · ready to push",
+            "{}",
+            card["settle"]
         );
     }
 
@@ -793,9 +845,14 @@ mod cards_mine_state {
             json!({"settle": {"top": "1 agreed · 1 your call"}}),
         ));
         assert_eq!(debated["word"], "1 agreed · 1 your call");
-        let local = state(reviewed(
+        let unstaged = state(reviewed(
             json!([{"id": "f1", "mark": "fixed locally"}]),
             json!({}),
+        ));
+        assert_eq!(unstaged["word"], "Not ready · 1 left");
+        let local = state(reviewed(
+            json!([{"id": "f1", "mark": "fixed locally"}]),
+            json!({"staged": true}),
         ));
         assert_eq!(
             (&local["kind"], &local["word"]),

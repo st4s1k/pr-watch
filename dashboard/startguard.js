@@ -68,6 +68,7 @@
   });
   addEventListener("unhandledrejection", e => {
     const reason = e.reason;
+    if (reason && reason.name === "AbortError") return;   // a fetch aborted on purpose (terminal closed, page reloading): no failure
     fail(reason && reason.message || String(reason), reason && reason.stack);
   });
   function arm() {                                     // the 10 s count only while the page shows (a hidden one reads later)

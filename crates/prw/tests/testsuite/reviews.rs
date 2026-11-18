@@ -9045,9 +9045,15 @@ mod act_review_post {
 
     /// A clear full pass ends with `verdict` and a note `text`, under FULL_AUTO: that run, and how many approvals GitHub got.
     fn end_with_note(verdict: &str, text: &str) -> (Run, usize) {
+        let (run, all) = end_over(verdict, text, no_threads());
+        (run, count(&all, "event=APPROVE"))
+    }
+
+    /// The same pass over the PR's `threads`: that run, and every post GitHub got.
+    fn end_over(verdict: &str, text: &str, threads: Value) -> (Run, Vec<String>) {
         let s = Sandbox::new(PRW);
         s.config(FULL_AUTO);
-        world(&s);
+        world_with(&s, threads);
         started(&s);
         prw(
             &s,
@@ -9070,7 +9076,82 @@ mod act_review_post {
                 note.to_str().unwrap(),
             ],
         );
-        (run, count(&posts(&s), "event=APPROVE"))
+        (run, posts(&s))
+    }
+
+    /// Review threads as GitHub answers them: `(id, author, resolved by, anchor number)` each.
+    fn threads_json(nodes: &[(&str, &str, Option<&str>, u32)]) -> Value {
+        let nodes: Vec<Value> = nodes
+            .iter()
+            .map(|(id, by, resolved, n)| {
+                json!({"id": id, "isResolved": resolved.is_some(), "resolvedBy": resolved.map(|r| json!({"login": r})),
+                    "isOutdated": false, "path": "src/a.rs", "line": 4,
+                    "comments": {"nodes": [{"author": {"login": by}, "body": "Rename it.",
+                        "url": format!("https://github.example/acme/orders/pull/301#discussion_r{n}")}]}})
+            })
+            .collect();
+        answer(
+            &["api", "graphql"],
+            &["reviewThreads(first: 100)"],
+            json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": nodes}}}}})
+                .to_string(),
+        )
+    }
+
+    #[test]
+    fn a_note_with_still_open_and_a_resolved_thread_gets_the_head_line_and_no_resolve_ask() {
+        let threads = threads_json(&[
+            ("t1", "me", Some("ann"), 10),
+            ("t2", "roman", Some("ann"), 11),
+        ]);
+        let note = "**Still open:**\n- Re-run the `OrderIT` job: a flake.\n- [roman's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed in the code. roman resolves it.";
+        let (run, all) = end_over("comment", note, threads);
+        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
+        let body = all
+            .iter()
+            .find(|call| call.contains("event=COMMENT"))
+            .expect("a COMMENT review");
+        assert!(body.contains("**Triage: head `h301`.**"), "{body}");
+        assert!(!body.contains("Nothing outstanding."), "{body}");
+        assert!(!body.contains("resolves it"), "{body}");
+        assert!(body.contains("Re-run"), "{body}");
+    }
+
+    #[test]
+    fn a_head_whose_only_line_links_a_resolved_thread_leaves_with_it() {
+        let threads = threads_json(&[("t2", "roman", Some("ann"), 11)]);
+        let note = "**Still open:**\n- [roman's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed. roman resolves it.";
+        let (run, all) = end_over("comment", note, threads);
+        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
+        let body = all
+            .iter()
+            .find(|call| call.contains("event=COMMENT"))
+            .expect("a COMMENT review");
+        assert!(body.contains("Nothing outstanding."), "{body}");
+        assert!(!body.contains("Still open"), "{body}");
+    }
+
+    #[test]
+    fn an_approval_is_not_held_by_a_head_whose_only_line_links_a_resolved_thread() {
+        let threads = threads_json(&[("t2", "roman", Some("ann"), 11)]);
+        let note = "**Still open:**\n- [roman's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed. roman resolves it.";
+        let (run, all) = end_over("approve", note, threads);
+        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
+        assert!(all.iter().any(|call| call.contains("APPROVE")), "{all:?}");
+    }
+
+    #[test]
+    fn a_note_naming_another_reviewers_open_thread_gets_the_head_line_alone() {
+        let threads = threads_json(&[("t3", "bo", None, 12)]);
+        let note = "**Other reviewers**\n- [bo asks](https://github.example/acme/orders/pull/301#discussion_r12) enum or plain String";
+        let (run, all) = end_over("comment", note, threads);
+        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
+        let body = all
+            .iter()
+            .find(|call| call.contains("event=COMMENT"))
+            .expect("a COMMENT review");
+        assert!(!body.contains("Nothing outstanding."), "{body}");
+        assert!(body.contains("enum or plain String"), "{body}");
     }
 
     // Green before the change too: it is the pair of the test below, which holds the approval.

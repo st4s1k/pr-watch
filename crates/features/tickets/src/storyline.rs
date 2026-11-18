@@ -62,7 +62,7 @@ impl StoryLine {
     }
 
     /// The file of each ticket whose session runs and that has an open PR of yours; a PR the last file listed that is not
-    /// open now reads "merged".
+    /// open now reads "merged", "closed" (closed without a merge) or "unknown" (no longer known).
     pub(crate) fn write(round: &mut Round) {
         let (state_dir, conn) = (round.state_dir, &*round.conn);
         let all = Pr::by_ticket(conn);
@@ -99,7 +99,19 @@ impl StoryLine {
                     .before()
                     .into_iter()
                     .filter(|number| !shown.contains(&number.as_str()))
-                    .map(|number| format!("#{number} merged")),
+                    .map(|number| {
+                        let word = match all
+                            .get(&ticket)
+                            .into_iter()
+                            .flatten()
+                            .find(|pr| pr.number == number)
+                        {
+                            Some(pr) if pr.merged => "merged",
+                            Some(_) => "closed",
+                            None => "unknown",
+                        };
+                        format!("#{number} {word}")
+                    }),
             );
             if !lines.is_empty() {
                 // a fix session of the ticket works in its PR's folder: the ticket's own folder may not exist yet

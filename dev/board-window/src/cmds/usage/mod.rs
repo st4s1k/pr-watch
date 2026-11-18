@@ -6,8 +6,9 @@
 // session logs), week.rs (the week's figure) with real.rs (the live numbers), falls.rs (a reset's fall inside the week),
 // series.rs (the points) with runners.rs (which logs are the runners'), figures.rs (the figures) with look.rs (the gate's
 // look), pause.rs (the pause line's gate), builds.rs (the builds' own look), lines.rs (the builds' own line and the week's), lineask.rs (each runner's ask in the line mode), pieces.rs
-// (auto (daily)'s pieces) and workday.rs (your learned work day).
+// (auto (daily)'s pieces), workday.rs (your learned work day) and chatroom.rs (the dev chat's room on each prompt).
 mod builds;
+pub mod chatroom;
 mod falls;
 pub mod figures;
 pub mod gate;

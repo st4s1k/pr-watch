@@ -39,6 +39,11 @@ impl Line {
         Line { at0: start, y0: rate_start, per_sec: rate / DAY_SECS, end: None }
     }
 
+    /// What the line climbs from its start to `at`, % of the week; 0 for a week over 100 %
+    pub fn climb(&self, at: i64) -> f64 {
+        (self.at(at) - self.y0).max(0.0)
+    }
+
     /// The week's line: from the week used at `now` to 100 % at `reset`, drawn again at every read; no climb once the week is
     /// full or the reset is past
     pub fn week(used: f64, now: i64, reset: i64) -> Line {

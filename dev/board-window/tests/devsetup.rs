@@ -77,7 +77,10 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     assert_eq!(hook("PreToolUse", 1), json!({"matcher": "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-guard"), "timeout": 10}]}));
     let prompt: Vec<String> = settings["hooks"]["UserPromptSubmit"].as_array().unwrap().iter().map(|e| e["hooks"][0]["command"].as_str().unwrap().to_string()).collect();
     assert_eq!(prompt[..2], ["echo mine".to_string(), format!("{t}/board-window/target/release/prw-dev run session-size-reminder")]); // yours kept, ours in the old one's place
-    assert_eq!(prompt.len(), 2, "{prompt:?}"); // no topics prompt hook (a prompt never renames the chat) and no topic check (hooks only stop damage)
+    assert_eq!(prompt[2], format!("{t}/board-window/target/release/prw-dev run chat-room")); // the room, after the reminder
+    let room_wait = settings["hooks"]["UserPromptSubmit"][2]["hooks"][0]["timeout"].as_u64().unwrap();
+    assert!(room_wait > 15, "the room's wait {room_wait} s must pass the 15 s live fetch"); // else a slow fetch is killed and never refreshes the reading
+    assert_eq!(prompt.len(), 3, "{prompt:?}"); // no topics prompt hook (a prompt never renames the chat) and no topic check (hooks only stop damage)
     assert_eq!(hook("SessionStart", 0), json!({"matcher": "startup|clear", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev topics start {t}"), "timeout": 10}]}));
     let stop = |name: &str| json!({"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/{name}"), "timeout": 10}]});
     assert_eq!(settings["hooks"]["Stop"], json!([stop("dev-live-state")])); // the old settle, open-question and settle-due Stop hooks are gone

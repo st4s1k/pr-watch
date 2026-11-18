@@ -27,3 +27,9 @@ new key goes to the story's running session. A failed tell is tried again at eac
 became the story, and only the asking session was told. The old app did both (`bin/neededtell.py`). Item
 port-chat-losses.
 Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-2]".
+Then (2026-11-19) every chat drafts any ticket you ask it for, from the chat's own context. That holds for a
+separate ticket too, not only a subtask of its own ticket. A chat is you talking, and you are not gatekept. Work
+sessions (plan, build, fix, review) still only say `ticket-needed`. Only your press creates the ticket. Was: only
+the New ticket chat drafted anything; a ticket's chat drafted its own ticket and its subtasks. The maintainer,
+2026-11-19 01:45: "if a user wants a ticket based on the context of a chat, this should be allowed ... we don't
+gatekeep the user". Topic paste-prompt-refused.

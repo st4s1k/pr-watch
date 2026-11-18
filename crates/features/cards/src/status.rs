@@ -327,7 +327,7 @@ pub fn summary(
         .filter(|card| !card.pic.mine && Turn::new(card).base() == "me")
         .count();
     let needs = open
-        .filter(|card| card.pic.mine && card.state.needs_your_call())
+        .filter(|card| card.pic.mine && card.needs_your_call())
         .count();
     Ok(json!({
         "configured": state_dir.config().is_file(), "off": false, "paused": false, "since": null,

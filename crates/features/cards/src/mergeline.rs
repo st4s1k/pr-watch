@@ -96,7 +96,7 @@ impl<'a> MergeLine<'a> {
             return json!({"kind": "base", "text": format!("not merged: its base is {}", card.pic.base)});
         }
         if card.state == Pr::MergeRefused {
-            return json!({"kind": "refused", "text": format!("not merged: {}", card.merge.refused)});
+            return json!({"kind": "refused", "text": format!("not merged: {}", card.merge.refused), "yours": card.merge.refused_yours});
         }
         if let Some(held) = &card.merge.held {
             return json!({"kind": "held", "text": held.text});

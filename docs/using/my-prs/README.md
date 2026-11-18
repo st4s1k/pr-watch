@@ -852,6 +852,7 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   amber, and PR Watch does not try it. An open PR into the same base ran checks this one never ran: *"GitHub blocks
   the merge: test, Code Quality never ran on this PR"*. This happens to a PR opened into a feature branch and moved
   to main later. Else: *"GitHub blocks the merge: a rule of the repo PR Watch cannot read"*.
-- **Refused.** A merge GitHub refuses says why on the card, in amber (*"not merged: … · tried again at the next
-  check"*), and is tried again at the next check, once; then it waits for a push.
+- **Refused.** A merge GitHub refuses says why on the card (*"Not merged: … · tried again at the next check"*), and
+  the next check whose picture is ready tries it once more. A second refusal at the same head is yours: *"Merge
+  refused: … · you"*, with **Try the merge again**. A new head starts the count again.
 - **Merged.** One line in Activity (*"merged #73 · squash"*) and one notification; the PR moves to **Merged**.

@@ -123,6 +123,11 @@ impl Card {
         }
     }
 
+    /// The PR waits for you to answer: your call, or a merge GitHub refused twice at its head.
+    pub fn needs_your_call(&self) -> bool {
+        self.state.needs_your_call() || (self.state == Pr::MergeRefused && self.merge.refused_yours)
+    }
+
     pub fn open(&self) -> bool {
         !self.ended
     }

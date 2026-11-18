@@ -22,6 +22,7 @@ use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
 use crate::picture::{Mark, Picture, Thread};
 use crate::pr::Pr;
+use crate::refusal::Refusal;
 use crate::request::PullRequest;
 use crate::waits::Held;
 
@@ -300,11 +301,13 @@ impl Ctx<'_> {
     }
 
     /// The facts of a PR's way to the merge that prw keeps: a red check run again at this head, the base's own checks
-    /// red, Auto-merge off, a wait that holds it, a call of its check session that holds it in Your call.
+    /// red, Auto-merge off, a wait that holds it, a call of its check session that holds it in Your call, whether a refused merge is tried again.
     fn merge_facts(&self, picture: &mut Picture) -> Result<(), Failure> {
         let key = picture.key.as_str();
         picture.rerun_due = picture.checks.failing > 0
             && keep::note_get(self.conn, RERUN, key)?.as_deref() != Some(picture.head.as_str());
+        picture.retry_merge =
+            Refusal::of(self.conn, key)?.is_none_or(|refusal| !refusal.yours(&picture.head));
         picture.main_red =
             keep::note_get(self.conn, MAIN_RED, &main_key(key, &picture.base))?.is_some();
         picture.held = Held::of(self.conn, picture)?.map(|held| held.text);

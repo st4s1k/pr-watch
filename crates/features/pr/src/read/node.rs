@@ -7,6 +7,13 @@ use crate::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Threa
 use prw_core::prkey::PrKey;
 use serde_json::Value;
 
+/// The marker lines of the comments the short passes leave (the kinds of `reviews/src/short.rs` name them too).
+const SHORT_MARKERS: [&str; 3] = [
+    "<!-- pr-watch:failing-checks-comment -->",
+    "<!-- pr-watch:conflict-suggestions -->",
+    "<!-- pr-watch:out-of-date -->",
+];
+
 const NOT_TICKETS: [&str; 26] = [
     "AES", "CVE", "GH", "GHSA", "GO", "HTTP", "ISO", "JDK", "JEP", "PR", "PYSEC", "RFC", "RHSA",
     "RSA", "SHA", "SSL", "TLS", "UTF", "BUGFIX", "CHORE", "FEAT", "FEATURE", "FIX", "HOTFIX",
@@ -138,6 +145,7 @@ impl<'a> Node<'a> {
             stale_main: self.stale_main(),
             said: Conversation::of(node, me).said(),
             resolved: Conversation::of(node, me).resolved(),
+            kept_comments: Conversation::of(node, me).marked(&SHORT_MARKERS),
             reviews,
             ticket: self.ticket(),
             merge_state: text(node, &["mergeStateStatus"]).into(),

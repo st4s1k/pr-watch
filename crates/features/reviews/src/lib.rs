@@ -41,6 +41,7 @@ mod screen;
 mod session;
 mod settle;
 mod short;
+mod shortclear;
 mod standing;
 mod start;
 mod textpass;

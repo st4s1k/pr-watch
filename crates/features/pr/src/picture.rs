@@ -352,6 +352,10 @@ pub struct Picture {
     /// Others' latest words, and the threads of yours they resolved: the raw facts of `news`.
     pub said: Vec<Said>,
     pub resolved: Vec<Resolved>,
+    /// Your comments that carry a short pass's marker (REST id, marker line): what the pass left, found by its words.
+    pub kept_comments: Vec<(String, String)>,
+    /// Why GitHub refused to hide an old note of PR Watch at the last read, one line each; the reviews crate records them.
+    pub hide_refused: Vec<String>,
     /// The page of the review that asks for changes (the latest of those still open); "" when none does.
     pub changes_url: String,
     pub stale_main: Option<StaleMain>,

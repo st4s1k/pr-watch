@@ -33,18 +33,18 @@ use prw_pr::request::PullRequest;
 /// The note of what a kind was last queued for (key: `<kind key>/<PR>`).
 const DONE: &str = "short-done";
 /// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
-const COMMENT: &str = "short-comment";
+pub(crate) const COMMENT: &str = "short-comment";
 
 /// The comment a kind left, and the run that left it.
 #[derive(Deserialize, Serialize)]
-struct Left {
-    id: String,
+pub(crate) struct Left {
+    pub id: String,
     run: i64,
 }
 
 impl Left {
     /// A bare id (before runs were named) is a comment of run 0.
-    fn read(raw: &str) -> Left {
+    pub(crate) fn read(raw: &str) -> Left {
         serde_json::from_str(raw).unwrap_or_else(|_| Left {
             id: raw.into(),
             run: 0,
@@ -73,6 +73,12 @@ pub struct Kind {
     pub due: fn(&Picture) -> Option<String>,
     /// The first words of its session: the repo's name and the PR's number.
     pub words: fn(&str, &str) -> String,
+    /// The hidden line its comment carries (`shortclear` finds a comment from before the note by it).
+    pub marker: &'static str,
+    /// Whether what it was about is gone from the PR (the conflict, the failing checks): its comment is then out of date.
+    pub gone: fn(&Picture) -> bool,
+    /// The one line an out-of-date comment is edited to when GitHub refuses its deletion, for the head.
+    pub out_of_date: fn(&str) -> String,
 }
 
 const CONFLICT: Kind = Kind {
@@ -80,6 +86,9 @@ const CONFLICT: Kind = Kind {
     noun: "conflict pass",
     session: session::Kind::Conflict,
     on: |level| level.suggest_conflicts,
+    marker: "<!-- pr-watch:conflict-suggestions -->",
+    gone: |picture| !picture.conflicts,
+    out_of_date: |head| format!("Out of date: no conflict with main at `{head}`"),
     due: |picture| picture.conflicts.then(|| picture.head.clone()),
     words: |repo, number| {
         format!(
@@ -96,6 +105,11 @@ const CHECKS: Kind = Kind {
     noun: "failing-check pass",
     session: session::Kind::Check,
     on: |level| level.investigate_checks,
+    marker: "<!-- pr-watch:failing-checks-comment -->",
+    gone: |picture| {
+        picture.checks.total > 0 && picture.checks.failing == 0 && picture.checks.pending == 0
+    },
+    out_of_date: |head| format!("Out of date: the checks pass at `{head}`"),
     due: |picture| {
         let mut names: Vec<&str> = picture
             .checks

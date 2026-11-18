@@ -277,7 +277,7 @@ mod read_usage {
         let s = Sandbox::new(PRW);
         let line = usage(&s, "orders-190-fix", "fix");
         assert!(
-            line.contains("usage: prw read refs sync | status | ls <repo> [<dir>]"),
+            line.contains("usage: prw read refs sync | refs status | refs ls <repo> [<dir>] | refs show <repo> <path> | refs grep"),
             "{line}"
         );
         assert!(
@@ -285,5 +285,19 @@ mod read_usage {
             "{line}"
         );
         assert!(!line.contains("refs ..."), "{line}");
+        // every refs call names its refs word: `ls`, `show`, `grep`, `diff`, `permalink` alone are no reads
+        for call in [
+            "refs ls ",
+            "refs show ",
+            "refs grep ",
+            "refs diff ",
+            "refs permalink ",
+        ] {
+            assert!(line.contains(call), "{call} is missing: {line}");
+        }
+        assert!(
+            !line.contains("| ls ") && !line.contains("| show "),
+            "{line}"
+        );
     }
 }

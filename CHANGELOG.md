@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The prw read usage line writes every refs call with its refs word
+- **Changed** Review and fix sessions see `refs ls`, `refs show`, `refs grep`, `refs diff` and `refs permalink` in the
+  `prw read` usage line, not a bare `ls` or `show`. They no longer try a read the guard refuses.
+- **Fixed** `prw read refs grep` with no match prints `no match` and exits 1, not an empty `prw:`.
+
 ### prw read refs grep says "no match"
 - **Fixed** A search with `prw read refs grep` that finds nothing now prints `no match` and still exits 1. Before, it printed
   only `prw:`, which looked like a failure.

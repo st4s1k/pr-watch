@@ -3,17 +3,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::Pr;
-use crate::ci::{pr_status, severity, Ci, CiState};
+use crate::ci::{Ci, CiState};
 use crate::facts::{Facts, GhPr, Review, Run};
 use crate::linked::{followed, host_repo, pr_state};
-use crate::model::{StepState, Tone};
+use crate::model::StepState;
+use crate::status::PrStatus;
 use crate::words::Words;
 
-/// An open follow-up PR with its CI and word.
+/// An open follow-up PR with its CI and status.
 pub(super) struct Follow {
     pub(super) pr: GhPr,
     pub(super) ci: Option<Ci>,
-    pub(super) status: (String, Tone, String),
+    pub(super) standing: PrStatus,
 }
 
 /// The subtask's own branch in a repo and every PR of its stems.
@@ -84,7 +85,7 @@ pub(super) struct Prs<'a> {
     pub(super) info: BTreeMap<u64, Review>,
     pub(super) follows: Vec<Follow>,
     pub(super) main_ci: Option<Ci>,
-    pub(super) main_status: Option<(String, Tone, String)>,
+    pub(super) main_standing: Option<PrStatus>,
 }
 
 impl<'a> Prs<'a> {
@@ -108,11 +109,11 @@ impl<'a> Prs<'a> {
             .map(|p| {
                 let review = &info[&p.number];
                 let ci = Ci::summary(&review.checks, &facts.runs(at, &p.head), Some(*p));
-                let status = pr_status("OPEN", ci.as_ref(), review);
+                let standing = PrStatus::of("OPEN", ci.as_ref(), review);
                 Follow {
                     pr: (*p).clone(),
                     ci,
-                    status,
+                    standing,
                 }
             })
             .collect();
@@ -120,14 +121,14 @@ impl<'a> Prs<'a> {
         let open = own.filter(|p| p.state == "OPEN");
         let main_ci = open
             .and_then(|p| Ci::summary(&info[&p.number].checks, &facts.runs(at, branch), Some(p)));
-        let main_status = open.map(|p| pr_status("OPEN", main_ci.as_ref(), &info[&p.number]));
+        let main_standing = open.map(|p| PrStatus::of("OPEN", main_ci.as_ref(), &info[&p.number]));
         Prs {
             own,
             others,
             info,
             follows,
             main_ci,
-            main_status,
+            main_standing,
         }
     }
 
@@ -144,7 +145,7 @@ impl<'a> Prs<'a> {
         self.follows
             .iter()
             .fold(None::<&Follow>, |worst, f| match worst {
-                Some(w) if severity(&f.status.0) >= severity(&w.status.0) => Some(w),
+                Some(w) if f.standing.rank() >= w.standing.rank() => Some(w),
                 _ => Some(f),
             })
     }

@@ -7,11 +7,11 @@ use std::thread;
 
 use crate::acceptance::{Acceptance, Planning};
 use crate::checks::{checks_of, UrlCheck};
-use crate::ci::severity;
 use crate::facts::Facts;
 use crate::locate::Story;
 use crate::model::{StepState, Tone};
 use crate::stack::{stack, Chain};
+use crate::status::PrStatus;
 use crate::subtask::{Job, Part, Subtask};
 use crate::words::{Words, CLOSED, STEPS};
 use crate::work::TodoBlock;
@@ -369,12 +369,15 @@ impl Board {
                     .map(|p| (p, s.key.as_str()))
             })
             .collect();
-        let mut red: Vec<_> = open.iter().filter(|(p, _)| p.tone == Tone::Red).collect();
-        red.sort_by_key(|(p, _)| (severity(&p.status), p.number));
+        let mut red: Vec<_> = open
+            .iter()
+            .filter(|(p, _)| p.standing.tone() == Tone::Red)
+            .collect();
+        red.sort_by_key(|(p, _)| (p.standing.rank(), p.number));
         let attention = red.into_iter().map(|(p, key)| pick(p, key)).collect();
         let approved = open
             .iter()
-            .filter(|(p, _)| p.status == "approved")
+            .filter(|(p, _)| p.standing == PrStatus::Approved)
             .map(|(p, key)| pick(p, key))
             .collect();
         let sx = &at.sx;

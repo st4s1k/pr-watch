@@ -335,7 +335,7 @@ impl<'a> GitHubRead<'a> {
             .map_err(|why| usage(said(why)))
     }
 
-    /// `read code <repo> <pattern>`: the repo's full name, then a search in its code at main.
+    /// `read code <repo> <pattern>`: the repo's full name, then a search (an extended regex, `a|b` is either) in its code at main.
     pub fn code(&self, pattern: &str) -> Result<String, Failure> {
         if pattern.is_empty() || pattern.starts_with('-') {
             return Err(usage(format!("{pattern:?} is not a pattern")));
@@ -344,7 +344,7 @@ impl<'a> GitHubRead<'a> {
         let (_, out) = git
             .read(
                 &clone,
-                &["grep", "-n", "-I", "-e", pattern, "origin/main"],
+                &["grep", "-n", "-I", "-E", "-e", pattern, "origin/main"],
                 &[1],
             )
             .map_err(|why| usage(said(why)))?;

@@ -176,6 +176,14 @@ mod read_repo_name {
     }
 
     #[test]
+    fn a_search_pattern_with_a_bar_finds_lines_with_either_word() {
+        let s = watching("github.com");
+        let run = s.prw(&["read", "code", "ledger", "no-such-text|one"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert!(run.out.contains("a.txt:1:one"), "{}", run.out);
+    }
+
+    #[test]
     fn on_an_enterprise_host_the_full_name_starts_with_the_host() {
         let s = watching("ghe.test");
         assert_eq!(

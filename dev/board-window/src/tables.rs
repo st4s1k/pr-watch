@@ -16,8 +16,8 @@ use crate::run::Cmd;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
 use crate::wheel::Wheel;
-use crate::widths::Widths;
-use crate::theme::{regular, COLUMNS, LINE, BODY, SMALL, TEXT2, TEXT3};
+use crate::widths::{self, Widths};
+use crate::theme::{self, regular, COLUMNS, LINE, BODY, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Sense, Ui};
 use egui_extras::{Column, TableBuilder};
@@ -129,11 +129,14 @@ fn open_id(key: &str, title: &str) -> Id {
     Id::unique(("board-window-open-row", key, title))
 }
 
-/// A column's width: the title's takes what is left, the rest start at their widest cell (widths.rs); every one can be
-/// dragged at its header edge, and egui keeps the width over restarts (the maintainer, 2026-11-10: "make columns resizable")
+/// A column's width: the title's takes what is left and is not resizable (egui keeps a resizable column's old width, so
+/// the table would stop short after the window widens); the rest start at their widest cell (widths.rs), a name or a
+/// quiet one at most `CAP`; they can be dragged at their header edge, and egui keeps the width over restarts (the
+/// maintainer, 2026-11-10: "make columns resizable")
 fn column(c: &Col, fitted: f32) -> Column {
     match c.cell {
-        Cell::Title => Column::remainder().at_least(60.0).clip(true).resizable(true),
+        Cell::Title => Column::remainder().at_least(60.0).clip(true).resizable(false),
+        Cell::Name | Cell::Quiet => Column::initial(fitted).at_least(30.0).at_most(widths::CAP).clip(true).resizable(true),
         _ => Column::initial(fitted).at_least(30.0).clip(true).resizable(true),
     }
 }
@@ -193,7 +196,10 @@ pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
-    inset(ui, |ui| table_in(ui, b, t, rows));
+    inset(ui, |ui| {
+        ui.spacing_mut().item_spacing = theme::GAP; // the block that draws a table cannot change its gaps
+        table_in(ui, b, t, rows)
+    });
 }
 
 fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
@@ -253,29 +259,33 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         }
                         return;
                     }
-                    let sorted_here = b
-                        .sorts
-                        .get(t.key)
-                        .filter(|(col, _)| *col == i)
-                        .map(|(_, up)| *up);
-                    let colour = if sorted_here.is_some() { TEXT2 } else { TEXT3 };
-                    let name = egui::Button::new(
-                        RichText::new(c.name).font(regular(SMALL)).color(colour),
-                    )
-                    .frame(false);
-                    let name = ui.add(name);
-                    names.push((c.name.to_string(), name.rect));
-                    if name
-                        .on_hover_text(format!("Sort by {}", c.name.to_lowercase()))
-                        .clicked()
-                        && armed
-                    {
-                        b.sorts.click(t.key, i);
-                    }
-                    if let Some(up) = sorted_here {
-                        let icon = if up { Icon::SortUp } else { Icon::SortDown };
-                        ui.add(icon.image(11.0, TEXT2));
-                    }
+                    // a part's number column names itself over its right-aligned numbers
+                    let side = if c.cell == Cell::Mark { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
+                    ui.with_layout(side, |ui| {
+                        let sorted_here = b
+                            .sorts
+                            .get(t.key)
+                            .filter(|(col, _)| *col == i)
+                            .map(|(_, up)| *up);
+                        let colour = if sorted_here.is_some() { TEXT2 } else { TEXT3 };
+                        let name = egui::Button::new(
+                            RichText::new(c.name).font(regular(SMALL)).color(colour),
+                        )
+                        .frame(false);
+                        let name = ui.add(name);
+                        names.push((c.name.to_string(), name.rect));
+                        if name
+                            .on_hover_text(format!("Sort by {}", c.name.to_lowercase()))
+                            .clicked()
+                            && armed
+                        {
+                            b.sorts.click(t.key, i);
+                        }
+                        if let Some(up) = sorted_here {
+                            let icon = if up { Icon::SortUp } else { Icon::SortDown };
+                            ui.add(icon.image(11.0, TEXT2));
+                        }
+                    });
                 });
             }
         })

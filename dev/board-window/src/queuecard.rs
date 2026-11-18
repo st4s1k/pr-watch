@@ -71,7 +71,7 @@ impl QueueCard {
             .map(|(i, x)| {
                 let builds = Some(i) == first && yours != Some(i) && wait.is_some(); // the row that carries the Builds mark
                 let gate = if builds { wait.clone().unwrap_or_default() } else { String::new() };
-                let count = x.parts.as_ref().map_or(String::new(), |p| p.words().0); // "Part 3 of 6 next", "4 parts"
+                let count = x.parts.as_ref().map_or(String::new(), |p| p.words(false).0); // "Part 3 of 6 next", "4 parts"
                 let note = [count, x.after_note(&next), gate].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
                 Row {
                     cells: vec![(i + 1).to_string(), x.id.clone(), x.title.clone(), x.size.map_or("", Size::word).into(), Self::kind(x.kind.clone())],

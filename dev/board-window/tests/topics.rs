@@ -251,3 +251,11 @@ fn the_list_command_with_open_leaves_out_the_settled_line() {
     let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).arg(w.tools()).arg("open").output().unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
 }
+
+#[test]
+fn a_bold_title_reads_without_stars() {
+    let w = World::new("bold");
+    fs::write(w.tools().join("topics/d.md"), "# **Chat tabs**\n\nA **bold** line. State: open.\n").unwrap();
+    let d = open(&w.tools()).into_iter().find(|t| t.stem == "d").unwrap();
+    assert_eq!((d.name.as_str(), d.line.as_str()), ("Chat tabs", "A bold line."));
+}

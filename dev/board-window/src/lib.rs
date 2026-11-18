@@ -65,6 +65,7 @@ mod pages;
 mod wheel;
 mod parts;
 mod partslist;
+pub mod partsheet;
 mod paths;
 mod pin;
 mod pause;

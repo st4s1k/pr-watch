@@ -7,7 +7,7 @@ use crate::theme::{
 };
 use crate::widths::Widths;
 use eframe::egui::{
-    self, text::{LayoutJob, TextWrapping}, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Rect, Response, RichText, Sense, Ui,
+    self, text::{LayoutJob, TextFormat, TextWrapping}, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Rect, Response, RichText, Sense, Ui,
     WidgetInfo,
 };
 
@@ -167,22 +167,54 @@ fn time_tail(words: &str) -> Option<usize> {
     Some(words_at[first].0)
 }
 
+/// `words` cut into (piece, is code): what stands between two backticks is code. A last mark with no mate stays plain text
+fn pieces(words: &str) -> Vec<(&str, bool)> {
+    let lone = if words.matches('`').count() % 2 == 1 { words.rfind('`') } else { None };
+    let (paired, rest) = words.split_at(lone.unwrap_or(words.len()));
+    let mut out: Vec<_> = paired.split('`').enumerate().map(|(i, p)| (p, i % 2 == 1)).collect();
+    out.push((rest, false));
+    out.retain(|(p, _)| !p.is_empty());
+    out
+}
+
+/// `words` as one line of text where what stands between two backticks is code: in the monospace, on the code ground,
+/// with no backtick marks
+pub fn code_job(words: &str, font: FontId, colour: Color32, ui: &Ui) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    for (piece, code) in pieces(words) {
+        let format = TextFormat {
+            font_id: if code { FontId::monospace(font.size) } else { font.clone() },
+            color: colour,
+            background: if code { ui.visuals().code_bg_color } else { Color32::TRANSPARENT },
+            ..Default::default()
+        };
+        job.append(piece, 0.0, format);
+    }
+    job
+}
+
+/// `words` without the marks of its code pieces: what a tip says
+fn plain(words: &str) -> String {
+    pieces(words).iter().map(|(p, _)| *p).collect()
+}
+
 const AIR: f32 = 3.0; // between the cut head's … and the end that stays
 
 /// `words` on one line, cut with … where it does not fit (whole on hover) but never in its time or date: that end
 /// gives way last, the words before it first (the maintainer, 2026-10-31: a cut "Resets Mon 07:…" tells nothing).
 /// Says whether it was cut
 pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response, bool) {
-    let label = |w: &str| Label::new(RichText::new(w).font(font.clone()).color(colour));
+    let label = |ui: &Ui, w: &str| Label::new(code_job(w, font.clone(), colour, ui));
+    let width = |ui: &Ui, w: &str| ui.fonts_mut(|f| f.layout_job(code_job(w, font.clone(), colour, ui)).size().x);
     let room = ui.available_width();
-    let fits = Widths::text(ui.ctx(), words, font.clone()) <= room;
+    let fits = width(ui, words) <= room;
     let Some(at) = time_tail(words).filter(|_| !fits) else {
-        return (ui.add(label(words).truncate()), !fits);
+        return (ui.add(label(ui, words).truncate()), !fits); // a cut label shows its whole text itself
     };
     let (head, tail) = words.split_at(at);
-    let left = room - Widths::text(ui.ctx(), tail, font.clone()) - AIR;
+    let left = room - width(ui, tail) - AIR;
     if left < 0.0 {
-        return (ui.add(label(words).truncate()), true); // not even the end fits: cut as any text
+        return (ui.add(label(ui, words).truncate()), true); // not even the end fits: cut as any text
     }
     let layout = egui::Layout::left_to_right(egui::Align::Center);
     let high = ui.fonts_mut(|f| f.row_height(&font)); // one line high, so the cell centres it as it does any text
@@ -191,14 +223,14 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
             ui.spacing_mut().item_spacing.x = 0.0;
             if left >= Widths::text(ui.ctx(), "…", font.clone()) {
                 ui.allocate_ui_with_layout(vec2(left, high), layout, |ui| {
-                    ui.add(label(head).truncate().show_tooltip_when_elided(false))
+                    ui.add(label(ui, head).truncate().show_tooltip_when_elided(false))
                 });
                 ui.add_space(AIR);
             }
-            ui.add(label(tail).extend())
+            ui.add(label(ui, tail).extend())
         })
         .response
-        .on_hover_text(words);
+        .on_hover_text(plain(words));
     (res, true)
 }
 

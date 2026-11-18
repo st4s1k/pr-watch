@@ -954,3 +954,22 @@ fn each_running_builder_has_its_own_in_flight_card_and_an_off_one_none() {
     assert!(!keys.contains(&"BUGS 3 IN FLIGHT".to_string()), "a card for builder 3 that is off");
     assert!(h.query_by_label("In flight, builder 2").is_some(), "no head naming builder 2");
 }
+
+#[test]
+fn a_queue_table_reaches_the_lane_edge_after_the_window_widens() {
+    let mut h = common::board(640.0);
+    h.set_size(egui::vec2(1400.0, 900.0));
+    settle(&mut h);
+    tall(&mut h);
+    let frame = card(&h, "FEATURES QUEUE").frame;
+    let kind = h
+        .query_all_by_label("Kind")
+        .map(|n| n.rect())
+        .find(|r| frame.contains(r.center()))
+        .expect("the queue table has a Kind column");
+    assert!(
+        frame.max.x - kind.max.x < 120.0,
+        "Kind ends {} pt before the card's edge",
+        frame.max.x - kind.max.x
+    );
+}

@@ -169,6 +169,10 @@ fn queued_row(total: u32, built: u32) -> (String, PartsRow) {
 
 fn queueing(total: u32, built: u32, open: bool) -> H {
     let (title, parts) = queued_row(total, built);
+    queueing_as(title, parts, open)
+}
+
+fn queueing_as(title: String, parts: PartsRow, open: bool) -> H {
     let mut r = saved();
     common::queue(&mut r, "queue", |q| {
         q.rows.insert(0, prw_dev::reader::queue::QueueRow { n:  1, id: "oak-bench".into(), title: title.clone(), parts: Some(parts), ..Default::default() });
@@ -193,6 +197,16 @@ fn an_open_queue_row_says_part_3_of_6_next_and_its_list() {
     }
     let frame = card(&h, "FEATURES QUEUE").frame;
     picture(&mut h, "parts-foldout-queue", Some(frame));
+}
+
+#[test]
+fn an_open_queue_row_draws_its_backticks_as_code_like_the_closed_one() {
+    let title = "The `oak` bench is sanded";
+    for open in [false, true] {
+        let (_, parts) = queued_row(6, 2);
+        let h = queueing_as(title.into(), parts, open);
+        assert!(h.query_all_by_label("The oak bench is sanded").next().is_some(), "open: {open}: the title shows its marks");
+    }
 }
 
 #[test]
@@ -242,4 +256,30 @@ fn an_item_in_flight_and_queued_folds_each_place_alone() {
     settle(&mut h);
     let drawers = h.query_all_by_label("the oak drawer").count(); // the Queue row's parts 4 to 6; the card's list is closed
     assert_eq!(drawers, 3, "the card is closed at first and the Queue row open: {drawers} parts show");
+}
+
+/// How far "When" stands right of "#" in the lowest table head of `card`'s frame: the Parts list's, under the rows' own
+fn when_from_hash(h: &H, key: &str) -> f32 {
+    let frame = card(h, key).frame;
+    let hash = h
+        .query_all_by_label("#")
+        .map(|n| n.rect())
+        .filter(|r| frame.contains(r.center()))
+        .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
+        .expect("no # head");
+    let when = h
+        .query_all_by_label("When")
+        .map(|n| n.rect())
+        .find(|r| (r.min.y - hash.min.y).abs() < 3.0 && frame.contains(r.center()))
+        .expect("no When head on its line");
+    when.min.x - hash.min.x
+}
+
+#[test]
+fn when_stands_as_far_from_hash_in_flight_as_in_a_queue_row() {
+    let mut flight = building(Some(parts(4)));
+    fold(&mut flight, "Part 3 of 4");
+    let queue = queueing(4, 2, true);
+    let (a, b) = (when_from_hash(&flight, "TOOLS IN FLIGHT"), when_from_hash(&queue, "FEATURES QUEUE"));
+    assert!((a - b).abs() < 0.5, "When stands {a} pt from # in flight and {b} pt in a queue row");
 }

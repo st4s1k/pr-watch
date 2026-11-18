@@ -150,7 +150,7 @@ fn hover_node(h: &mut common::H, name: &str, role: Role, nth: usize) {
 fn a_cut_title_shows_only_the_full_title() {
     let r = read();
     let mut h = board(CUT_AT);
-    let full = title(&next(&r, "queue", 0)["title"]);
+    let full = title(&next(&r, "queue", 0)["title"]).replace('`', ""); // a code piece is painted without its marks
     assert_eq!(painted(&h, &full), 1, "the title itself is painted once");
     hover(&mut h, &first(&next(&r, "queue", 0)));
     h.run_steps(8);

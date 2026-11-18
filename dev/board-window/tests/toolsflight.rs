@@ -14,7 +14,7 @@ use prw_dev::reader::sessions::Sessions;
 use prw_dev::reader::shipping::StageState::{Done, Failed, Held, Running, Waits};
 use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::reader::{tools, Kept};
-use common::{at, commit_files, session, Tools};
+use common::{ago, at, commit_at, commit_files, git, session, Tools};
 use serde_json::{json, Value};
 
 /// A tools folder with two items in dev/queue/tools and this record
@@ -145,19 +145,29 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
     let t = world("parts", json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00"}));
     assert_eq!(parts_row(&t, &[]), None, "an item with no parts has no row");
     t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 1 built 2026-10-27: the ash.\nPart 2 built 2026-10-28: the elm.\nPart 3 built 2026-10-29: the oak.\n");
+    // the item's three part commits on main; only a push of one of them counts, once, and its time is the commit's
+    let repo = t.path().parent().unwrap();
+    let times = [ago(50), ago(40), ago(30)];
+    let sha: Vec<String> = (1..=3)
+        .map(|n| commit_at(&t, &times[n - 1], &format!("The tool, part {n}: the part"), &[(&format!("p{n}.txt"), "x")])[..7].to_string())
+        .collect();
+    git(repo, &ago(0), &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    let hm = |n: usize| times[n][11..16].to_string();
     let log = [
-        "2026-10-29 23:10 start: The tool.",
-        "2026-10-29 23:50   pushed aaaaaaa to main",
-        "2026-10-30 08:00 start: Another tool.",
-        "2026-10-30 08:30   pushed bbbbbbb to main",
-        "2026-10-30 09:00 start: The tool.",
-        "2026-10-30 09:20   pushed ccccccc to main",
-        "2026-10-30 09:21   pushed the queue to origin",
-        "2026-10-30 09:30 start: The tool.",
-        "2026-10-30 09:48   pushed d4b4406 to main",
+        "2026-10-29 23:10 start: The tool.".to_string(),
+        format!("2026-10-29 23:50   pushed {} to main", sha[0]), // yesterday's
+        "2026-10-30 08:00 start: Another tool.".to_string(),
+        "2026-10-30 08:30   pushed bbbbbbb to main".to_string(), // another item's
+        "2026-10-30 09:00 start: The tool.".to_string(),
+        format!("2026-10-30 09:20   pushed {} to main", sha[1]),
+        "2026-10-30 09:21   pushed the queue to origin".to_string(),
+        "2026-10-30 09:30 start: The tool.".to_string(),
+        format!("2026-10-30 09:48   pushed {} to main", sha[2]),
+        format!("2026-10-30 09:49   pushed {} to main", sha[2]), // the same commit twice counts once
     ];
-    assert_eq!(parts_row(&t, &log).as_deref(), Some("Part 4 of 8 · last push 09:48 d4b4406 · 2 pushes today"));
-    assert_eq!(parts_row(&t, &log[..6]).as_deref(), Some("Part 4 of 8 · last push 09:20 ccccccc · 1 push today"));
+    let log: Vec<&str> = log.iter().map(String::as_str).collect();
+    assert_eq!(parts_row(&t, &log).as_deref(), Some(format!("Part 4 of 8 · last push {} {} · 2 pushes today", hm(2), sha[2]).as_str()));
+    assert_eq!(parts_row(&t, &log[..7]).as_deref(), Some(format!("Part 4 of 8 · last push {} {} · 1 push today", hm(1), sha[1]).as_str()));
     // no push of this item today: the row ends after the part
     assert_eq!(parts_row(&t, &log[..5]).as_deref(), Some("Part 4 of 8"));
     // a new total changes the row; an item that names no total leaves that out

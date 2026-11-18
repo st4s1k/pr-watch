@@ -64,3 +64,5 @@ A tools item parked "clashes with main, rebase it by hand" is landed by hand, ne
 - Delegated work (digs, mockups, queue edits, builds by hand) goes to my own agents with the Agent tool, on the model I pick, Fable included. The agent files in `.claude/agents/` say how each works. The worker tabs fable-worker-1 to 5 are gone. The maintainer, 2026-11-12 18:07: "you can forget about fable workers and start using your own agents on your discression (including fable)".
 - The mode band's buttons set the mode themselves. When the maintainer says or presses away or normal, never reread the mode skill; confirm in one line and go on. The watch already runs in every mode (2026-11-13 03:36: "what is the point in pressing a button for night mode if you need to read the skill?").
 - Start the watchdog only in its tmux session `pr-watch-watchdog`, the way the devboard does (`control/runners.rs`). Never run `prw-dev run watch` as a chat's background job: it then lives only as long as the chat (2026-11-14 18:31).
+
+- Code Mode stays off: it needs telemetry on, and the maintainer said "no telemetry" (2026-11-18 11:17).

@@ -61,3 +61,11 @@ Two things still run on other models when the devboard's table says Fable everyw
 ## Back off Fable (2026-11-12 18:05)
 
 On the maintainer's word ("change devboard settings after fable reset") the dev chat set `dev/state/sessions.json` back to the models of 2026-11-08 and 09 read from queue.log: every lane plans on Opus and builds on Sonnet; groom, docs sweep and errors triage on Opus. Efforts and sources unchanged. A build in flight keeps its model until it ends.
+
+## Job sessions count on the week too (2026-11-18)
+
+On 2026-11-18 between 01:50 and 02:24, the job session API-5673-orders used 4.4 % of the week with a fan-out of agents. Nothing paced it. On the maintainer's word, the dev chat asked it to run at most 2 agents at a time, on Sonnet. It agreed and slowed down.
+
+**Why:** the maintainer, 02:31: "keep an eye on API-5673-orders it has a lot of agents running", then "maybe help it not get too crazy".
+
+**How:** when the week jumps 2 % or more in 30 minutes, find the session with ListAgents and ask it to cap its agents. The job comes first, so never stop its work.

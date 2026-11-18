@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session closes only the threads it began
+- **Changed** A review session can no longer close another reviewer's thread. `prw review resolve <repo> <thread-id>`
+  refuses it and says who began it. A fix session's `prw resolve` is as before.
+- **Fixed** `prw review threads` now shows the login of each thread's first comment, before its text.
+
+### A review session closes only the threads it began
+- **Changed** A review session can no longer close another reviewer's thread. `prw review resolve <repo> <thread-id>`
+  refuses it and says who began it. A fix session's `prw resolve` is as before.
+- **Fixed** `prw review threads` now shows the login of each thread's first comment, before its text.
+
 ### A review pass is told what is new
 
 - **Fixed** A reply that lands while a review pass runs starts the next pass again. The end of a pass no longer

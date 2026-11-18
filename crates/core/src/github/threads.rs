@@ -41,6 +41,8 @@ pub(super) const THREADS: &str = "query($owner: String!, $name: String!, $number
 pub(super) const RESOLVE: &str =
     "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }";
 
+pub(super) const STARTER: &str = "query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { comments(first: 1) { nodes { author { login } } } } } }";
+
 pub(super) fn thread(node: &Value) -> Thread {
     let text = |value: &Value, default: &'static str| value.as_str().unwrap_or(default).to_string();
     Thread {

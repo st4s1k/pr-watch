@@ -5273,6 +5273,8 @@ mod reviews_words {
         answer(&["api", "repos/acme/orders/issues/comments/7001"], &[], String::new()),
         answer(&["api", &format!("{REVIEWS}/9002")], &[], "NODE9002\n".into()),
         answer(&["api", "graphql"], &["resolveReviewThread"], "{}".into()),
+        answer(&["api", "graphql"], &["comments(first: 1)", "id=t-1"], starter("me")),
+        answer(&["api", "graphql"], &["comments(first: 1)", "id=t-3"], starter("vic")),
         answer(&["api", "graphql"], &["minimizeComment"], "{}".into()),
         answer(
             &["api", "graphql"],
@@ -5289,6 +5291,12 @@ mod reviews_words {
         ),
     ]);
         s.world(&json!({ "answers": answers }).to_string());
+    }
+
+    /// GitHub's answer for a thread whose first comment `login` wrote.
+    fn starter(login: &str) -> String {
+        json!({"data": {"node": {"comments": {"nodes": [{"author": {"login": login}}]}}}})
+            .to_string()
     }
 
     fn prw(s: &Sandbox, session: &str, words: &[&str]) -> Run {
@@ -5357,6 +5365,19 @@ mod reviews_words {
         ]});
         std::fs::write(&file, review.to_string()).unwrap();
         file.to_str().unwrap().to_string()
+    }
+
+    /// A thread another reviewer began is not the session's to close (errors record 1f4c381a90c9): refused, saying
+    /// whose it is, and no resolve goes to GitHub.
+    #[test]
+    fn resolve_refuses_a_thread_another_reviewer_began() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        world(&s, vec![]);
+        let run = prw(&s, "s1", &["review", "resolve", "orders", "t-3"]);
+        assert_eq!(run.code, 1, "{} {}", run.out, run.err);
+        assert!(run.err.contains("begun by vic"), "{}", run.err);
+        assert!(with(&calls(&s), "resolveReviewThread").is_empty());
     }
 
     /// The threads are read from GitHub on every call, never kept: a reply posted after one read shows in the next.
@@ -5477,6 +5498,11 @@ mod reviews_words {
         assert!(
             threads.out.contains("\n  vic: Done, see 15978.\n"),
             "a reply is missing: {}",
+            threads.out
+        );
+        assert!(
+            threads.out.contains("src/a.rs:4 me: Rename it.\n"),
+            "who began it is missing: {}",
             threads.out
         );
         one_line(&prw(&s, "s1", &["review", "resolve", "orders", "t-1"]));

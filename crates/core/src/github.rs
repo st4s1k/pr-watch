@@ -12,7 +12,7 @@ use crate::githuberror::says_gone;
 use crate::settings::Repo;
 use crate::GithubError as Error;
 use account::{brief, brief_error};
-use threads::RESOLVE;
+use threads::{RESOLVE, STARTER};
 
 mod account;
 mod edit;
@@ -415,6 +415,31 @@ impl Github {
             Wrote::Refused(why) if says_gone(&why.0) => Wrote::Already,
             other => other,
         }
+    }
+
+    /// The login of the thread's (its node id) first comment; `None` when GitHub has no such thread.
+    pub fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, Error> {
+        let query = format!("query={STARTER}");
+        let out = self.read(
+            repo,
+            &[
+                "api",
+                "graphql",
+                "-f",
+                &query,
+                "-f",
+                &format!("id={thread}"),
+            ],
+        )?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's thread".into(),
+            why,
+        })?;
+        Ok(
+            data["data"]["node"]["comments"]["nodes"][0]["author"]["login"]
+                .as_str()
+                .map(str::to_string),
+        )
     }
 
     /// The thread (its node id) marked resolved.

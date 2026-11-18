@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed prw read code finding nothing for a pattern with a bar
+
+- **Fixed** A search like `prw read code <repo> 'a|b'` now finds lines with either word. It matched nothing before,
+  because the pattern was read as a basic regex where `|` is a plain character. It is now an extended regex.
+
 ### The triage note says Nothing outstanding only when nothing is open
 - **Fixed** The triage note no longer says "Nothing outstanding." while it lists a Spec, Standards, Still open or
   Other reviewers item.

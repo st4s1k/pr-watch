@@ -12,7 +12,7 @@ metadata:
 
 A review session's folder is not a git checkout: `gh pr view` needs `-R <owner/repo>` and `git show` / `git diff` fail
 there; read with `prw read code` and `prw read pr <repo> <pr> file <path>` (the prompt names the repo). A search pattern
-goes in single quotes: `prw read code <repo> 'a|b'`.
+(an extended regex) goes in single quotes: `prw read code <repo> 'a|b'`.
 Works in whichever service repo you are standing in. A pass on one PR starts with `start-pass` (§5): it prints
 the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME` or

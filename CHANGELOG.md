@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An aborted fetch is no longer an error
+- **Fixed** An aborted fetch no longer lands in Errors as "The page hit an error: Fetch is aborted". The start guard now skips a rejection named `AbortError`; a real failure still reports.
+
 ### After an update the window comes back as it was
 
 - **Fixed** After an update, the app comes back by itself with its window as it was. A closed or hidden window stays

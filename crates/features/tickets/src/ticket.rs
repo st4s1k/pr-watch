@@ -318,12 +318,8 @@ impl Ticket {
         let read = Read::kept(conn);
         let rows = read::all(&read);
         let prs = Pr::by_ticket(conn);
-        let story = rows
-            .iter()
-            .find(|row| row["key"] == key)
-            .and_then(|row| prw_core::claimed::story_in(row))
-            .map(|story| StoryRows::of(&rows, story, &prs));
-        let word = merged_word(key, &Pr::merged_number(conn, key), story.as_ref());
+        let story = StoryRows::around(&rows, key, &prs);
+        let word = merged_word(key, &Pr::merged_number(conn, key), &story);
         Some(
             match Ticket::of(conn, key).tell_merged(state_dir, conn, &word) {
                 Ok(id) => format!("{key}: finishing: session {id} told"),
@@ -842,17 +838,17 @@ pub(crate) enum Hearer {
 /// What the session is told when its last PR merged. A subtask whose story has another subtask open is told the
 /// story's QA note is not its own. The story's last merge (or a ticket with no story) writes the one note, about every
 /// merged subtask, listed one per line.
-pub(crate) fn merged_word(key: &str, number: &str, story: Option<&StoryRows>) -> String {
+pub(crate) fn merged_word(key: &str, number: &str, story: &StoryRows) -> String {
     let head = format!(
         "PR Watch: {key}'s PR #{number} merged. Finish the delivery now by the prw:prw-pr-implement skill's \"After the \
          merge\""
     );
     let then = format!("then `step {key} done`.");
-    let Some(story) = story else {
+    if !story.has_subtasks() {
         return format!(
             "{head}. This is the last merge of the story: write its one QA note, about your change. {then}"
         );
-    };
+    }
     if let Some(open) = story.open() {
         return format!(
             "{head}. The story's QA note is not yours, because {open} is still open: skip the QA call and `prw jira \

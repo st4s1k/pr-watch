@@ -91,30 +91,5 @@ impl TopicsCard {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn topic(state: &str) -> Topic {
-        Topic { stem: "t".into(), name: "t".into(), line: String::new(), state: state.into() }
-    }
-
-    #[test]
-    fn heading_counts_each_state_word_in_order() {
-        let all = vec![
-            topic("settled. Opened: 2026-11-01"),
-            topic("waiting"),
-            topic("digging"),
-            topic("waiting (for a yes)"),
-            topic("follow-up (dug)"),
-        ];
-        let got: Vec<(String, String, Tone)> =
-            TopicsCard::heading_facts(&all).into_iter().map(|f| (f.value, f.what, f.tone)).collect();
-        let want = vec![
-            ("1".to_string(), "digging".to_string(), Tone::Plain),
-            ("2".to_string(), "waiting".to_string(), Tone::Warn),
-            ("1".to_string(), "settled".to_string(), Tone::Plain),
-            ("1".to_string(), "follow-up".to_string(), Tone::Plain),
-        ];
-        assert_eq!(got, want);
-    }
-}
+#[path = "tests/topicscard.rs"]
+mod tests;

@@ -544,6 +544,30 @@ fn a_review_may_edit_its_own_skill_and_no_other_skill_or_kind() {
 }
 
 #[test]
+fn a_review_reads_the_teams_team_file_and_nothing_else_of_that_skill() {
+    let (s, folder) = world();
+    let team = s.home().join(".claude/skills/ticket-workflow");
+    fs::create_dir_all(&team).expect("the team skill");
+    fs::write(team.join("TEAM.md"), "repos\n").expect("the team file");
+    fs::write(team.join("SKILL.md"), "steps\n").expect("the skill");
+    let run = |kind: &str, tool: &str, file: &str| {
+        let limits = json!({"kind": kind, "folders": [folder]}).to_string();
+        let call =
+            json!({"tool_name": tool, "tool_input": {"file_path": team.join(file)}, "cwd": folder});
+        // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may use
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits],
+        )
+    };
+    assert_eq!(run("review", "Read", "TEAM.md").code, 0);
+    assert!(refused(&run("review", "Write", "TEAM.md")));
+    assert!(refused(&run("review", "Read", "SKILL.md")));
+    assert!(refused(&run("fix", "Read", "TEAM.md")));
+}
+
+#[test]
 fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
     let (s, folder) = world();
     let claude = s.home().join(".claude");

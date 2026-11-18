@@ -8,7 +8,9 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log, paths};
+use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
+use prw_usage::units;
 
 use crate::firstpr::FirstPr;
 use crate::ticket::Ticket;
@@ -105,14 +107,20 @@ impl OnBase {
     }
 
     /// Each live build session of a ticket that builds or tests has its folder put on its base again; the session hears
-    /// the one line when the folder moved or could not. Parts follow too: their key is `KEY@repo`.
+    /// the one line when the folder moved or could not. Parts follow too: their key is `KEY@repo`. A session whose
+    /// run in the background still goes on is left alone: the run would read a mixed tree.
     pub fn follow(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
         let mut lines = Vec::new();
+        let logs = units::all_logs();
         let live: Vec<Record> = Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .filter(|one| {
-                one.kind == Kind::Build && BETWEEN_TURNS.iter().any(|word| *word == one.event)
+                one.kind == Kind::Build
+                    && BETWEEN_TURNS.iter().any(|word| *word == one.event)
+                    && !units::log_in(&logs, &one.claude).is_some_and(|path| {
+                        Transcript::at(&path.to_string_lossy()).runs_in_background(one.began)
+                    })
             })
             .collect();
         for session in live {

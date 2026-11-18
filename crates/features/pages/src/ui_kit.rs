@@ -18,6 +18,7 @@ pub const PARTS: &[(&str, &str)] = &[
     ("mine_steps", include_str!("../ui-kit/mine_steps.json")),
     ("mine_fold", include_str!("../ui-kit/mine_fold.json")),
     ("mine_body", include_str!("../ui-kit/mine_body.json")),
+    ("mine_review", include_str!("../ui-kit/mine_review.json")),
 ];
 
 /// Each part with its kind, its note and each state's fixture and drawn HTML (or the template's error).

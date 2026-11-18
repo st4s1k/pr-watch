@@ -79,7 +79,7 @@ states). The switch sits on every My PRs card and must flip at once.
 And by about 0.8 KB for Beta updates. They are the Updates switch in Settings and its help, and the tour's words. They
 are also "beta" next to a pre-release's version in Update, its dialog and What's new, and the component's gallery
 state. Settings is always served, and the word must show wherever the version does.
-And by about 4.3 KB for the ticket's criteria on a My PRs card (`ui/criteria/`, "AC 6 of 7 met · 1 partly" and its
+And by about 4.3 KB for the ticket's criteria on a My PRs card (`ui/findings/criteria.css`, "AC 6 of 7 met · 1 partly" and its
 rows; `ui/findings/`: critical first, its word, "2 findings · 1 critical"). The card shows them as each review ends;
 the findings list moved out of index.html with them.
 And by about 0.17 KB for the recheck of your own PRs: "recheck since 3b57126" on a My PRs card and the tour's words

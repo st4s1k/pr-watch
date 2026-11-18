@@ -2,9 +2,9 @@
 // Under the review's bar: the six steps, each with its mark, name, what it does (a skipped one: why) and its state (a
 // done one with its action count, the running one "working"); "What it did" opens them in the panel (ui/didpanel/) as
 // for a finished pass and keeps it current: in the card's control row (didRunning()), or under a My PRs card's steps. Once the pass ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
-// PRs card with the review's facts after it (line()); on an opened card of others' PRs the review line (ui/reviewline/)
-// takes its numbers (brief()) and its link (didLink()). Your private reviews alike. The page's
-// esc, span and ICON.
+// PRs card prw draws it with the review's facts after it (crates/features/cards/src/minefacts.rs) and the page keeps
+// what its What it did opens (keep()); on an opened card of others' PRs the review line (ui/reviewline/) takes its
+// numbers (brief()) and its link (didLink()). Your private reviews alike. The page's esc, span and ICON.
 const cardSteps = (() => {
   const MARK = {done: "✓", waiting: "·", skipped: "–"};      // working: the page's spinner (ICON), read when drawn
   const PART = {done: "done", working: "now", skipped: "skip"};
@@ -44,6 +44,9 @@ const cardSteps = (() => {
 
   const ran = done => !!done && (done.steps || []).length > 0;
 
+  // what a finished pass's What it did › opens: the panel (ui/didpanel/) reads it, by the card's key, from the last draw
+  function keep(key, done, result = null) { opens[key] = {key, running: false, done, result}; }
+
   // a finished pass's numbers: took (seconds, null when its start or end is not known), actions, done and skipped
   function numbers(done) {
     const took = Date.parse(done.endedAt) - Date.parse(done.startedAt), steps = done.steps || [];
@@ -55,7 +58,7 @@ const cardSteps = (() => {
   // {tone, words} for the panel's summary ("1 finding" amber), or null; link false: without What it did (the card has it elsewhere)
   function oneLine(key, done, facts = "", result = null, link = true) {
     const f = numbers(done);
-    opens[key] = {key, running: false, done, result};
+    keep(key, done, result);
     const words = [`Reviewed${f.took === null ? "" : " in " + span(f.took)}`, f.skipped ? done.title : `${done.steps.length} steps`,
       f.actions ? actions(f.actions) : ""].filter(Boolean).join(" · ");
     return `<div class="csdone"><span class="csok">✓</span><span class="csline">${esc(words)}${facts ? `<span class="csrest"> · ${facts}</span>` : ""}</span>`
@@ -73,18 +76,12 @@ const cardSteps = (() => {
   // "What it did ›" for that review line's row of links: opens the same panel as oneLine's; "" with no finished pass here
   function didLink(key, done, result = null) {
     if (!ran(done)) return "";
-    opens[key] = {key, running: false, done, result};
+    keep(key, done, result);
     return askDid(key, "Every step and what it did, in a panel", "What it did ›");
   }
 
   // done: {steps, title, did, startedAt, endedAt, head} of the PR's last pass here, or none: "" with none
   const finished = (key, done, result = null) => ran(done) ? oneLine(key, done, "", result) : "";
-
-  // a My PRs card's Review part ends with it (ui/mineparts/): "✓ Reviewed in 6 min · 6 steps · at 4f1c2a0 · Opus ·
-  // questions until 14:41"; facts: HTML after its words, notes: HTML on a line above it; "" with no finished pass here
-  function line(key, done, facts = "", notes = "", result = null, link = true) {
-    return ran(done) ? (notes ? `<div class="csnotes">${notes}</div>` : "") + oneLine(key, done, facts, result, link) : "";
-  }
 
   function follow(prs, cards) {                         // the stream's reviewing cards ({lock}) onto My PRs' running
     let moved = false;                                  // ones (their background.progress): true when one moved
@@ -107,5 +104,5 @@ const cardSteps = (() => {
     });
   }
 
-  return {parts, running, didRunning, finished, line, brief, didLink, numbers, says, mark, actions, code, follow, bind};
+  return {parts, running, didRunning, finished, keep, brief, didLink, numbers, says, mark, actions, code, follow, bind};
 })();

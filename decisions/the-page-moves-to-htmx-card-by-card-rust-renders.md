@@ -42,5 +42,7 @@ Then (2026-11-14): nine parts. Part 4 is cut in four. They are the fold's rows, 
 what the other rows open to, and the Review row. The fold's own folds are kept in `memory` too, as
 `fold.mine.<repo>#<n> <part>`. A finding's fix fold is kept the same way, as `fix <head> <id>`. A fix closed on one
 review's head does not close the next review's. So are a failing check's reading (`found <head> <name>`), a handed
-change's files (`hand <id>`) and a rebase's details (`rebase <head>`). Why: the fold's rows alone take the ready
+change's files (`hand <id>`) and a rebase's details (`rebase <head>`). So are the Review row's folds: the row itself
+(`review`), what the head fixed (`fixed <head>`, so a new head starts folded), the Settled fold (`settled`), each of its
+rows (`settled <id>`) and a settled finding's replies (`replies <id>`). Why: the fold's rows alone take the ready
 check, the items, their owners and their clocks over from the page.

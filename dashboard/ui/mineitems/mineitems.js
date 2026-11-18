@@ -11,7 +11,7 @@
 // comments (ui/teamcomments/), the changes the ticket's session handed the fix session (pr.handed, bin/handed/: h1,
 // "done" once that session staged it, "pushed" once Auto-push's push carried it; one with a `finding` that is still
 // open rides with it: riders() gives it to that finding's details, it has no row of its own), the failing checks (ui/ci/, required
-// first), a conflict with the base branch (pr.behindMain, ui/rebase/). open() gives the open ones, settled() the rest; running() and inConflict() say why one
+// first), a conflict with the base branch (pr.behindMain, ui/rebase/). open() gives the open ones (prw draws the settled: crates/features/cards/src/minesettled.rs); running() and inConflict() say why one
 // is left out. named() gives every item, the findings also while a review runs: what a session was told, in words (ui/itemwords/).
 const mineItems = (() => {
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
@@ -57,8 +57,7 @@ const mineItems = (() => {
   ];
   const all = pr => KINDS.flatMap(kind => kind(pr));
   const open = pr => all(pr).filter(i => !i.word);
-  const settled = pr => all(pr).filter(i => i.word);
   const named = pr => [...(pr.review ? findings(pr) : []), ...KINDS.slice(1).flatMap(kind => kind(pr, true))];   // every one, a review running too
 
-  return {open, settled, named, running, inConflict, riders};
+  return {open, named, running, inConflict, riders};
 })();

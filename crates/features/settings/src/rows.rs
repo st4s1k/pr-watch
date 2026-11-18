@@ -46,6 +46,14 @@ impl Rows {
         })
     }
 
+    /// Whether a repo row's error is about one of its details (short name, host or local folder), which the page opens.
+    /// The texts are written above (`repo_name`, `repo_host`) and in `check.rs` (`local folder: ...`).
+    pub fn is_detail_error(error: &str) -> bool {
+        ["short name", "host", "local folder"]
+            .iter()
+            .any(|start| error.starts_with(start))
+    }
+
     fn say(kind: &str, values: &[&str]) -> String {
         let mut text = Self::page()[kind]["rule"]
             .as_str()

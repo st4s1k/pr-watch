@@ -1,6 +1,7 @@
 //! One Settings section as the template draws it: its settings shown first and under Advanced, each part with its
 //! value, choices and error, what Search keeps, and whether anything was changed since the last save.
 use prw_settings::apply::READ_STARTS_WITH;
+use prw_settings::rows::Rows;
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
@@ -310,9 +311,7 @@ fn repo_rows(ask: &Ask, value: &str) -> Value {
                 .get(&format!("repos.{n}"))
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let details = ["short name", "host", "local folder", "auto-rebase check"]
-                .iter()
-                .any(|word| error.starts_with(word));
+            let details = Rows::is_detail_error(error);
             let note = ask
                 .notes
                 .get(&format!("repos.{n}"))

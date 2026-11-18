@@ -11,7 +11,7 @@ The source is `crates/` (one cargo workspace; it was `rust/` until 2026-11-06, c
 libfile <path> [<entry>]` is the first and replaced `bin/jarentry.py`. The binary is `bin/prw` (built, never tracked).
 The app's build puts one signed file for both CPUs in it. A checkout builds it with cargo, or downloads the release's
 `prw-<tag>` (SHA-256 checked) in `./install.sh`. `libfile` reads a file only inside six caches (Maven's and Gradle's
-jars, this checkout's `node_modules` and `.venv/lib`, Go's and Cargo's). It goes by real path, so no link or `..`
+jars and `.pom` files, this checkout's `node_modules` and `.venv/lib`, Go's and Cargo's). It goes by real path, so no link or `..`
 leaves them. "This checkout" is the nearest folder up from the working directory that holds `.git`. This does not
 reopen "PR Watch stays Python". The trial measures, the maintainer decides.
 Was: PR Watch's commands in Rust are subcommands of one binary, `prw` (trial, 2026-10-19).

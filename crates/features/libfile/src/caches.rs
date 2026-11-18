@@ -18,7 +18,17 @@ struct Row {
     name: &'static str,
     base: Base,
     root: &'static str,
-    jars_only: bool,
+    /// The extensions a file may have to be read (empty: any file).
+    only: &'static [&'static str],
+}
+
+impl Row {
+    fn reads(&self, file: &Path) -> bool {
+        self.only.is_empty()
+            || file
+                .extension()
+                .is_some_and(|ext| self.only.iter().any(|only| ext == *only))
+    }
 }
 
 const ROWS: [Row; 7] = [
@@ -26,43 +36,43 @@ const ROWS: [Row; 7] = [
         name: "Maven",
         base: Base::Home,
         root: ".m2/repository",
-        jars_only: true,
+        only: &["jar", "pom"],
     },
     Row {
         name: "Gradle",
         base: Base::Home,
         root: ".gradle/caches/modules-2",
-        jars_only: true,
+        only: &["jar", "pom"],
     },
     Row {
         name: "npm, yarn and pnpm",
         base: Base::Checkout,
         root: "node_modules",
-        jars_only: false,
+        only: &[],
     },
     Row {
         name: "Python",
         base: Base::Checkout,
         root: ".venv/lib",
-        jars_only: false,
+        only: &[],
     },
     Row {
         name: "Go",
         base: Base::Home,
         root: "go/pkg/mod",
-        jars_only: false,
+        only: &[],
     },
     Row {
         name: "Cargo",
         base: Base::Home,
         root: ".cargo/registry/src",
-        jars_only: false,
+        only: &[],
     },
     Row {
         name: "NuGet",
         base: Base::Home,
         root: ".nuget/packages",
-        jars_only: false,
+        only: &[],
     },
 ];
 
@@ -80,15 +90,13 @@ impl Caches {
         }
     }
 
-    /// Ok when the real path `real` is a file inside a cache (a jar, in a jar cache) or a folder inside one (below the root);
+    /// Ok when the real path `real` is a file inside a cache (a jar or pom, in a jar cache) or a folder inside one (below the root);
     /// else exit 2 naming the caches. `shown` is the path as it was written.
     pub fn check(&self, real: &Path, shown: &str) -> Result<(), Failure> {
         let inside = ROWS.iter().any(|row| {
             self.root(row)
                 .is_some_and(|root| real != root && real.starts_with(&root))
-                && (!row.jars_only
-                    || real.is_dir()
-                    || (real.is_file() && real.extension().is_some_and(|ext| ext == "jar")))
+                && (real.is_dir() || (real.is_file() && row.reads(real)))
         });
         if inside {
             Ok(())
@@ -111,14 +119,12 @@ impl Caches {
         )
     }
 
-    /// Ok when `real` is a cache's root, a folder in one, or a file in one (a jar, in a jar cache): what a search
+    /// Ok when `real` is a cache's root, a folder in one, or a file in one (a jar or pom, in a jar cache): what a search
     /// may start from. Else exit 2 naming the caches.
     pub fn check_search(&self, real: &Path, shown: &str) -> Result<(), Failure> {
         let inside = ROWS.iter().any(|row| {
             self.root(row).is_some_and(|root| real.starts_with(&root))
-                && (real.is_dir()
-                    || !row.jars_only
-                    || real.extension().is_some_and(|ext| ext == "jar"))
+                && (real.is_dir() || row.reads(real))
         });
         if inside {
             Ok(())
@@ -130,10 +136,11 @@ impl Caches {
         }
     }
 
-    /// True when the real path `real` is in a cache whose plain files may be read (not a jars-only one).
-    pub fn reads_plain(&self, real: &Path) -> bool {
-        ROWS.iter()
-            .any(|row| !row.jars_only && self.root(row).is_some_and(|root| real.starts_with(&root)))
+    /// True when the plain file `file`, in the folder `real`, may be read: its cache reads that extension.
+    pub fn reads_plain(&self, real: &Path, file: &str) -> bool {
+        ROWS.iter().any(|row| {
+            row.reads(Path::new(file)) && self.root(row).is_some_and(|root| real.starts_with(&root))
+        })
     }
 
     /// A row's root, as a real path (None: the folder is not there, there is no checkout, or the checkout's root is
@@ -156,7 +163,11 @@ impl Caches {
                     "{} (~/{}{})",
                     row.name,
                     row.root,
-                    if row.jars_only { ", jars" } else { "" }
+                    if row.only.is_empty() {
+                        ""
+                    } else {
+                        ", jars and poms"
+                    }
                 ),
                 Base::Checkout => format!("{} (this checkout's {})", row.name, row.root),
             })

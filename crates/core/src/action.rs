@@ -155,6 +155,11 @@ impl<'a> Action<'a> {
     pub fn parse(words: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         let (first, rest) = words.split_first()?;
         let word = Word::parse(first)?;
+        Self::basic_words(word, rest, args)
+    }
+
+    /// The words that read no PR: the plain commands, the dashboard's presses and the chat words.
+    fn basic_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
             Word::Version => bare(rest, Action::Version),
             Word::Db => bare(rest, Action::Db),
@@ -208,6 +213,13 @@ impl<'a> Action<'a> {
                 ["refs", rest @ ..] => Action::ReadRefs(read::refs(rest)),
                 _ => Action::Read(read::parse(rest)),
             }),
+            other => Self::session_words(other, rest, args),
+        }
+    }
+
+    /// The words of one PR's checkout, reply and switch, and of the sessions.
+    fn session_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
+        match word {
             Word::Event => match rest {
                 [id, word] => Some(Action::Event { id, word }),
                 _ => None,
@@ -234,6 +246,13 @@ impl<'a> Action<'a> {
                 [key, name, value] => Some(Action::Switch { key, name, value }),
                 _ => None,
             },
+            other => Self::fix_words(other, rest, args),
+        }
+    }
+
+    /// The words of the conflict, fix, review and merge sessions.
+    fn fix_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
+        match word {
             Word::ConflictsSolved => {
                 conflict(word, rest, |pr, rest| bare(rest, pr.map(Conflict::Solved)))
             }
@@ -289,6 +308,13 @@ impl<'a> Action<'a> {
             Word::CheckCall => merge(word, rest, |pr, rest| {
                 one(rest).map(|why| pr.map(|pr| Merge::CheckCall { pr, why }))
             }),
+            other => Self::ticket_words(other, rest, args),
+        }
+    }
+
+    /// The Jira and ticket words.
+    fn ticket_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
+        match word {
             Word::Jira => Some(Action::Jira(jira::parse(rest))),
             Word::Ticketboard => Some(Action::Ticketboard(ticketboard::parse(rest))),
             Word::Tickets => bare(rest, Action::Tickets),
@@ -306,6 +332,13 @@ impl<'a> Action<'a> {
             Word::ClaimTicket => ticket(one(rest).map(Ticket::Claim)),
             Word::UnclaimTicket => ticket(one(rest).map(Ticket::Unclaim)),
             Word::Own => ticket(two(rest).map(|(key, why)| Ticket::Own { key, why })),
+            other => Self::app_words(other, rest, args),
+        }
+    }
+
+    /// The install, watch, update and writing words.
+    fn app_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
+        match word {
             Word::NotifyTest => bare(rest, Action::NotifyTest),
             Word::AutoReviewHours => Some(Action::AutoReviewHours(hours::parse(rest))),
             Word::Switches => two(rest).map(|(repo, number)| Action::Switches { repo, number }),
@@ -323,6 +356,8 @@ impl<'a> Action<'a> {
                 ["check", paths @ ..] => Some(Action::WritingCheck(paths)),
                 _ => None,
             },
+            // each word is read by the one function above that lists it
+            _other => None,
         }
     }
 }

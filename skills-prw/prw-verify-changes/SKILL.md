@@ -74,6 +74,11 @@ The last line of the first grep is the build's verdict. In the second, read each
 When a build fails after every test passed, read the `[ERROR] Failed to execute goal ...` line before you name the
 cause. Style checks and image builds run after the tests and fail the build alone.
 
+**"Could not find a valid Docker environment" is the machine, not a test.** Testcontainers prints it once per test
+class. Read the cause lines above the first one, then run `docker info` and read what it prints. Docker Desktop paused
+by hand, stopped or still starting are the usual causes. Do not blame a sandbox or a setting before you have the cause.
+Name it under "Tests not run here:", ask the maintainer with `prw ask`, and rerun when told. Report no block.
+
 **Surefire reports are stale.** `target/surefire-reports/*.txt` survives from earlier runs, other branches included.
 Trust the current log, or `clean` first.
 

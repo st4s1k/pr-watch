@@ -47,6 +47,32 @@ pub(crate) struct BuildCall<'a> {
 }
 
 impl BuildCall<'_> {
+    /// `rm -r`, `rm -f` or `rm -rf` only on paths inside a `target/` folder of a folder the session may write, never
+    /// through `..`: a build clears its own output.
+    pub(crate) fn rm(&self) -> Result<(), Error> {
+        let ToolCall { limits, cwd, .. } = self.call;
+        let (flags, paths): (Vec<_>, Vec<_>) = self.words[1..]
+            .iter()
+            .partition(|word| word.starts_with('-'));
+        let flags_ok = flags
+            .iter()
+            .all(|flag| flag.len() > 1 && flag[1..].chars().all(|c| c == 'r' || c == 'f'));
+        let inside_target = |path: &&String| {
+            let parts: Vec<&str> = path.split(['/', '\\']).collect();
+            !parts.contains(&"..")
+                && parts.iter().rev().skip(1).any(|part| *part == "target")
+                && limits.may_write(path, cwd)
+        };
+        if flags_ok && !flags.is_empty() && !paths.is_empty() && paths.iter().all(inside_target) {
+            Ok(())
+        } else {
+            Err(Error::Refused(
+                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders"
+                    .into(),
+            ))
+        }
+    }
+
     /// `docker info` and `docker version` only read the daemon's state, with the `--format` option and its template.
     /// Light: no wait for a loaded computer.
     pub(crate) fn docker(&self) -> Result<(), Error> {

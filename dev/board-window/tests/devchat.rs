@@ -1,6 +1,7 @@
 // The dev chat's hooks act only in the session named pr-watch-dev (devchat.rs): the size reminder and the live-state
 // check. A tab of another name is never quizzed from: the guard refuses its AskUserQuestion.
 use prw_dev::devchat::DevChat;
+use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Write;
@@ -40,6 +41,7 @@ impl World {
             .args(args)
             .env("HOME", &self.0)
             .env("PR_WATCH_TOOLS", self.0.join("dev"))
+            .env("PRW_PLAN", self.0.join("no-plan.json")) // no such file: no login, so no call to Anthropic or the Keychain
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -53,6 +55,14 @@ impl World {
         let tools = self.0.join("dev").to_string_lossy().into_owned();
         let args: Vec<&str> = args.iter().copied().chain([tools.as_str()]).collect();
         String::from_utf8_lossy(&self.run(env!("CARGO_BIN_EXE_prw-dev"), &args, hook).stdout).into_owned()
+    }
+}
+
+impl World {
+    fn code(&self, args: &[&str], hook: &Value) -> Option<i32> {
+        let tools = self.0.join("dev").to_string_lossy().into_owned();
+        let args: Vec<&str> = args.iter().copied().chain([tools.as_str()]).collect();
+        self.run(env!("CARGO_BIN_EXE_prw-dev"), &args, hook).status.code()
     }
 }
 
@@ -86,6 +96,24 @@ fn the_size_reminder_speaks_only_in_the_dev_chat() {
     let kept = fs::read_to_string(w.0.join("dev/state/.session-size-reminded.json")).expect("the World's own state file");
     let kept: Value = serde_json::from_str(&kept).unwrap();
     assert!(kept["s2"].as_f64().is_some_and(|mb| mb >= 6.0), "{kept}");
+}
+
+#[test]
+fn the_chat_room_speaks_only_in_the_dev_chat() {
+    let w = World::new("chat-room");
+    let (dev, worker) = (json!({"session_title": "pr-watch-dev"}), json!({"session_title": "temp-worker-1"}));
+    assert_eq!(w.prw(&["run", "chat-room"], &dev), "", "no reading, nothing to say");
+    let at = |hours: i64| Timestamp::now().checked_add(jiff::SignedDuration::from_hours(hours)).unwrap().strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string();
+    fs::create_dir_all(w.0.join("dev/usage")).unwrap();
+    let reading = json!({"at": at(1), "window": 10, "window_reset": at(2), "week": 47, "week_reset": at(96)});
+    fs::write(w.0.join("dev/usage/usage-live.json"), reading.to_string()).unwrap();
+    let said: Value = serde_json::from_str(&w.prw(&["run", "chat-room"], &dev)).expect("JSON for the dev chat");
+    let note = said["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+    assert!(note.starts_with("Week used 47.0 %") && note.contains("room "), "{note}");
+    assert_eq!(w.prw(&["run", "chat-room"], &worker), "");
+    for hook in [&dev, &worker] {
+        assert_eq!(w.code(&["run", "chat-room"], hook), Some(0));
+    }
 }
 
 #[test]

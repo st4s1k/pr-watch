@@ -72,6 +72,7 @@ impl SessionHooks {
         Self::put(hooks, "PreToolUse", Some("Workflow"), &["usage/usage.py --gate", "run-queue.sh usage --gate", "prw-dev run usage --gate"], &format!("{beside}/prw-dev run usage --gate"), 120);
         Self::put(hooks, "PreToolUse", Some("Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage"), &["dev-guard"], &format!("{beside}/dev-guard"), 10);
         Self::put(hooks, "UserPromptSubmit", None, &["hooks/session-size-reminder.py", "run-queue.sh session-size-reminder", "prw-dev run session-size-reminder"], &format!("{beside}/prw-dev run session-size-reminder"), 10);
+        Self::put(hooks, "UserPromptSubmit", None, &["prw-dev run chat-room"], &format!("{beside}/prw-dev run chat-room"), 20); // over the 15 s live fetch: a slow answer still refreshes the reading
         Self::remove(hooks, "UserPromptSubmit", &["Topic check", "prw-dev topics check"]); // hooks only stop damage (2026-11-19)
         Self::remove(hooks, "UserPromptSubmit", &["board-window topics prompt", "prw-dev topics prompt"]); // a prompt never renames the chat (2026-11-06)
         let start = ["hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start", "prw-dev topics start"];
@@ -112,6 +113,6 @@ impl SessionHooks {
             s.say(format!("not written to {}", file.display()));
             return;
         }
-        s.say("written: the usage gate, the dev guard, the session size reminder, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed");
+        s.say("written: the usage gate, the dev guard, the session size reminder, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed");
     }
 }

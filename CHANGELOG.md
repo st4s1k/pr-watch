@@ -9,6 +9,15 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### After an update the window comes back as it was
+
+- **Fixed** After an update, the app comes back by itself with its window as it was. A closed or hidden window stays
+  hidden. The update that installs this fix still loses the window once.
+- **Fixed** The menu bar's Interval, Run and Power on work again. The app's requests were refused for lacking the
+  server's own `Origin`.
+
 ## 2026-11
 
 - [v1.383.0](changelog/v1.383.0.md) · 2026-11-18 · A refused merge is tried again once per head, and its card row shows GitHub's words; A story with a subtask still open gets no last-merge word; The prw read usage line writes every refs call with its refs word; prw read refs grep says "no match"; A build's folder follows the plan's base; The My PRs card moves to htmx, part 7

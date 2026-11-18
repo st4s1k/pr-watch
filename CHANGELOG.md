@@ -9,30 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A review session closes only the threads it began
-- **Changed** A review session can no longer close another reviewer's thread. `prw review resolve <repo> <thread-id>`
-  refuses it and says who began it. A fix session's `prw resolve` is as before.
-- **Fixed** `prw review threads` now shows the login of each thread's first comment, before its text.
-
-### A review session closes only the threads it began
-- **Changed** A review session can no longer close another reviewer's thread. `prw review resolve <repo> <thread-id>`
-  refuses it and says who began it. A fix session's `prw resolve` is as before.
-- **Fixed** `prw review threads` now shows the login of each thread's first comment, before its text.
-
-### A review pass is told what is new
-
-- **Fixed** A reply that lands while a review pass runs starts the next pass again. The end of a pass no longer
-  hides it, as `DECISIONS` 2026-10-22 says.
-- **Added** `prw review start-pass` for a pass for news prints `since:` and one `new:` line per new word with its
-  link, at most 10, then `and N more`. After a teammate's rebase it prints an `after the rebase:` line from
-  `git range-diff`.
-- **Added** `actions.log` gets one line each time a pass is queued for news, with the person, the word's time and the
-  mark's time.
-
 ## 2026-11
 
+- [v1.383.2](changelog/v1.383.2.md) · 2026-11-18 · A review session closes only the threads it began; A review session closes only the threads it began; A review pass is told what is new
 - [v1.383.1](changelog/v1.383.1.md) · 2026-11-18 · Fixed a session's guard refusing plain reads and recording its own shell slips as gaps; Fixed a review pass starting for a reply an earlier pass already answered; An aborted fetch is no longer an error; After an update the window comes back as it was
 - [v1.383.0](changelog/v1.383.0.md) · 2026-11-18 · A refused merge is tried again once per head, and its card row shows GitHub's words; A story with a subtask still open gets no last-merge word; The prw read usage line writes every refs call with its refs word; prw read refs grep says "no match"; A build's folder follows the plan's base; The My PRs card moves to htmx, part 7
 - [v1.382.2](changelog/v1.382.2.md) · 2026-11-18 · A review session can read the team's TEAM.md; A paused Docker reads as a block, and three guard forms refuse harmless calls; A ticket's card draws Open terminal while its session runs

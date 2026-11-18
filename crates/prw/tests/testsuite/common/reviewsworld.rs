@@ -1,6 +1,8 @@
 //! The world of the review tests: a repo with four PRs of others waiting for a pass, the hours and limits that hold them,
 //! and `prw` run at a given time with the fake claude.
 #![allow(dead_code)]
+use super::session_id;
+use prw_core::session::Kind;
 use serde_json::{json, Value};
 use testkit::{Run, Sandbox};
 
@@ -199,7 +201,10 @@ pub fn guard(s: &Sandbox, kind: &str, call: Value) -> testkit::Run {
     let mut call = call;
     call["cwd"] = json!(folder.to_str().unwrap());
     s.prw_with(
-        &[("PR_WATCH_BACKGROUND", "orders-201-review")],
+        &[(
+            "PR_WATCH_BACKGROUND",
+            session_id(Kind::Review, "", "orders", "201"),
+        )],
         &call.to_string(),
         &["guard", &limits],
     )

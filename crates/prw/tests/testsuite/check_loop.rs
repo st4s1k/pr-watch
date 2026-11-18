@@ -1242,6 +1242,8 @@ mod refs {
 mod sessions {
     //! Parity check, part 2 (dev/specs/rust-parity.md): more unsure lines of the loop group: the sessions, the chat, new tickets and the phone.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::node;
     use common::server::Server;
@@ -1564,30 +1566,11 @@ mod sessions {
         );
     }
 
-    #[test]
-    fn a_session_name_has_no_character_tmux_refuses() {
-        let w = common::World::new(
-            r#"{"repos": [{"repo": "acme/api.v2", "name": "api.v2"}], "me": "me"}"#,
-        );
-        let folder = w.folder("api-121");
-        let flags = [
-            "--repo",
-            "api.v2",
-            "--pr",
-            "121",
-            "--ticket",
-            "API-1",
-            "--folder",
-            folder.to_str().unwrap(),
-        ];
-        assert_eq!(w.start("a", "fix", &flags)["id"], "API-1-api-v2-121-fix");
-    }
-
     /// A New ticket chat with a complete draft: its id and the draft's version.
     fn drafted(w: &common::World, server: &Server) -> (String, Value) {
         use common::chatworld::{get as read, open};
         let id = open(server, "New ticket", json!({"about": "retry"}));
-        let session = format!("{id}-chat");
+        let session = session_id(Kind::Chat, &id, "", "");
         let fields = [
             "ticket-draft",
             &id,
@@ -1604,10 +1587,7 @@ mod sessions {
             "# Add the retry flag\n\nStop after three tries.\n",
         ];
         for words in [&fields[..], &body[..]] {
-            assert_eq!(
-                common::ticketworld::say(w, (&session, "act"), words).code,
-                0
-            );
+            assert_eq!(common::ticketworld::say(w, (session, "act"), words).code, 0);
         }
         let draft = read(server, &format!("/api/newticket/draft?chat={id}"));
         (id, draft["version"].clone())
@@ -1656,11 +1636,13 @@ mod sessions {
         save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 2}), None);
         check_with(&w, "2026-11-02T09:01:00Z", "auto");
         assert!(
-            w.session("API-5121-orders-plan").is_some(),
+            w.session(session_id(Kind::Plan, "API-5121", "orders", ""))
+                .is_some(),
             "the other story is planned by itself"
         );
         assert!(
-            w.session("API-5300-orders-plan").is_none(),
+            w.session(session_id(Kind::Plan, "API-5300", "orders", ""))
+                .is_none(),
             "the ticket the chat made is not"
         );
     }

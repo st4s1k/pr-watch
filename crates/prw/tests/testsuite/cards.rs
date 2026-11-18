@@ -2057,6 +2057,8 @@ mod cards_mine_opens {
     //! (crates/features/cards/src/mineopens.rs, with `minereplies` and `mineownerline`) and drawn by
     //! `mine_body.html`: findings.js, teamcomments.js and the rest no longer draw it. Each test reads the fold of one
     //! entry of `myPrs` at a fixed time, run through `opened`.
+    use crate::common::session_id;
+    use prw_core::session::Kind;
     use std::fs;
     use std::path::Path;
 
@@ -2597,13 +2599,16 @@ mod cards_mine_opens {
 
     #[test]
     fn the_check_session_that_looked_and_told_you_is_named() {
-        let session = json!({"name": "ORD-5-orders-167-check", "at": "2026-11-02T09:10:00Z"});
+        let session = json!({"name": session_id(Kind::Check, "ORD-5", "orders", "167"), "at": "2026-11-02T09:10:00Z"});
         let fold = open_fold(
             &failing_card(red_test(json!({"session": session})), json!({})),
             &nothing,
         );
         let told = &row(&fold, "check:test")["opens"]["told"];
-        assert_eq!(told["name"], "ORD-5-orders-167-check");
+        assert_eq!(
+            told["name"],
+            session_id(Kind::Check, "ORD-5", "orders", "167")
+        );
         assert_eq!(told["at"], "09:10");
         let fold = open_fold(&failing_card(red_test(json!({})), json!({})), &nothing);
         assert!(row(&fold, "check:test")["opens"]["told"].is_null());
@@ -3261,6 +3266,8 @@ mod cards_ready {
     //! My PRs cards, the seven-point ready check (dev/specs/rust-parity.md): what waits (point 4: a draft, a wait mark, the
     //! PR it is built on) is named with who must act. `prw` runs as a program with the fake gh.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{node, open_prs};
     use common::server::Server;
@@ -3564,7 +3571,10 @@ mod cards_ready {
         let start = s.prw_with(
             &[
                 ("PRW_NOW", T0),
-                ("PR_WATCH_BACKGROUND", "ORD-5-orders-402-review"),
+                (
+                    "PR_WATCH_BACKGROUND",
+                    session_id(Kind::Review, "ORD-5", "orders", "402"),
+                ),
             ],
             "",
             &["review", "self-start", "orders", "402"],
@@ -3894,6 +3904,8 @@ mod maps_look {
     //! The Stages pictures, end to end: `prw serve` with the fake gh draws a PR's and a ticket's step at the old
     //! hand-placed places, and a teammate's PR shows its ten states, lit by the page's own classes.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, watch_looked, CONFIG, T1, T1_5};
     use common::World;
@@ -3901,7 +3913,9 @@ mod maps_look {
 
     use crate::common::reviewsworld::serve;
 
-    const ID: &str = "orders-201-review";
+    fn the_id() -> &'static str {
+        session_id(Kind::Review, "", "orders", "201")
+    }
 
     fn get(server: &common::server::Server, path: &str) -> common::server::Reply {
         server.api("GET", path, &json!({}))
@@ -3912,10 +3926,10 @@ mod maps_look {
         let w = World::new(CONFIG);
         github(&w);
         check(&w, T1);
-        let idle = w.s.prw(&["event", ID, "idle"]);
+        let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
         // the watch told it and looked: its pass ends
-        watch_looked(&w, ID);
+        watch_looked(&w, the_id());
         check(&w, T1_5);
         w
     }

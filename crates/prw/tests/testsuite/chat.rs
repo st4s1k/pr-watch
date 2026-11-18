@@ -5,6 +5,8 @@ mod chats {
     //! the story's session once, waits for a working one and sends nothing to one held by a prompt; the plan card of the
     //! Ticket chat loses its Build it when the build starts by itself.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::chatworld::{
         chat, get, jira_with_create, of_kind, open, open_started, serve_at, story, thread,
@@ -32,8 +34,8 @@ mod chats {
         let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
         let server = serve_at(&w, "chat", T0);
         let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
-        let session = format!("{id}-chat");
-        assert!(wait(|| w.session(&session).is_some()), "its own session");
+        let session = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(session).is_some()), "its own session");
 
         // its first message names what it is about and the chat's words
         let first = common::ticketworld::prompt(&w, "chat", 0);
@@ -51,7 +53,7 @@ mod chats {
         // its words show in the thread; a written \n is a line break, except inside backticks
         let said = say(
             &w,
-            (&session, "chat"),
+            (session, "chat"),
             &["chat", &id, "say", r"One.\n\nTwo, with `a\nb` kept."],
         );
         assert_eq!(said.code, 0, "{}", said.err);
@@ -60,7 +62,7 @@ mod chats {
         assert_eq!(words[0]["who"], "session");
 
         // a kind that is not one of its words is refused, and another session's use of this chat
-        let odd = say(&w, (&session, "chat"), &["chat", &id, "ponder", "x"]);
+        let odd = say(&w, (session, "chat"), &["chat", &id, "ponder", "x"]);
         assert_eq!(odd.code, 2, "{}", odd.out);
         let other = say(&w, ("ffffffff-chat", "chat"), &["chat", &id, "say", "x"]);
         assert_eq!(other.code, 2, "{}", other.out);
@@ -71,9 +73,9 @@ mod chats {
         assert_eq!(chat(&server, &id)["chat"]["state"], "started");
         check(&w, LATER);
         assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
-        assert_eq!(w.state_of(&session), "ended");
+        assert_eq!(w.state_of(session), "ended");
         assert_eq!(
-            say(&w, (&session, "chat"), &["chat", &id, "say", "late"]).code,
+            say(&w, (session, "chat"), &["chat", &id, "say", "late"]).code,
             2
         );
 
@@ -124,9 +126,9 @@ mod chats {
         let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tm", T0);
         let id = open(&server, "Ticket", json!({"key": "API-5121"}));
-        let session = format!("{id}-chat");
+        let session = session_id(Kind::Chat, &id, "", "");
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
-        assert!(w.session(&session).is_none(), "opening starts nothing");
+        assert!(w.session(session).is_none(), "opening starts nothing");
 
         let sent = post(
             &server,
@@ -134,7 +136,7 @@ mod chats {
             &json!({"id": id, "text": "hello"}),
         );
         assert_eq!(sent["ok"], true, "{sent}");
-        assert!(w.session(&session).is_some(), "your message starts it");
+        assert!(w.session(session).is_some(), "your message starts it");
         assert_eq!(chat(&server, &id)["chat"]["state"], "started");
         let first = common::ticketworld::prompt(&w, "tm", 0);
         assert!(first.contains("alone in its own message"), "{first}");
@@ -309,24 +311,24 @@ mod chats {
         let server = serve_at(&w, "tell", T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let story_id = "API-5121-orders-plan";
+        let story_id = session_id(Kind::Plan, "API-5121", "orders", "");
         let plan_name = story_id;
         let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
-        let mine = format!("{id}-chat");
+        let mine = session_id(Kind::Chat, &id, "", "");
         assert!(
-            wait(|| w.session(&mine).is_some()),
+            wait(|| w.session(mine).is_some()),
             "the Ticket chat's own session"
         );
         let ticket_session = w.session(story_id).expect("the story's session");
         assert_ne!(ticket_session["id"], mine, "never the ticket's own session");
 
-        let run = |words: &[&str]| say(&w, (&mine, "tell"), words);
+        let run = |words: &[&str]| say(&w, (mine, "tell"), words);
         let listed = run(&["sessions", &id, "list"]);
         assert_eq!(listed.code, 0, "{}", listed.err);
         assert!(listed.out.contains("story"), "{}", listed.out);
         assert!(listed.out.contains(story_id), "{}", listed.out);
         assert!(
-            !listed.out.contains(&mine),
+            !listed.out.contains(mine),
             "its own session is never listed: {}",
             listed.out
         );
@@ -493,7 +495,7 @@ mod chats {
         let server = serve_at(&w, "build", T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-10-orders-plan", "build");
+        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "build");
         assert_eq!(say(&w, id, &["step", "API-10", "plan"]).code, 0);
         assert_eq!(say(&w, id, &["ask", "API-10", "Which", "flag?"]).code, 0);
         assert_eq!(say(&w, id, &["unask", "API-10", "answered"]).code, 0);
@@ -531,13 +533,17 @@ mod chat_ask_back {
     //! A session the Ticket chat messaged asks back with `chat <id> ask` and its ask stays open; `say` gives the result and
     //! closes it; a told session with no open ask, or any other word, is refused with the real rule.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::chatworld::{open_started, serve_at, thread};
     use common::ticketworld::{check, post, say, setup, ticket, T0};
     use common::{wait, World};
     use serde_json::json;
 
-    const STORY: &str = "API-5131-orders-plan";
+    fn story_id() -> &'static str {
+        session_id(Kind::Plan, "API-5131", "orders", "")
+    }
     const RULE: &str = "a told session may only ask or say while its ask is open";
 
     /// The lines the fake window of the session under `tag` was typed, those holding `needle`.
@@ -557,16 +563,16 @@ mod chat_ask_back {
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5131"}));
         assert_eq!(started["ok"], true, "{started}");
         let id = open_started(&server, "Ticket", json!({"key": "API-5131"}));
-        let mine = format!("{id}-chat");
-        assert!(wait(|| w.session(&mine).is_some()), "the chat's session");
+        let mine = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(mine).is_some()), "the chat's session");
         if tell {
             let told = say(
                 &w,
-                (&mine, tag),
+                (mine, tag),
                 &["sessions", &id, "tell", "story", "Add it"],
             );
             assert_eq!(told.code, 0, "{}", told.err);
-            assert_eq!(w.event(tag, STORY, "stop", "{}").code, 0);
+            assert_eq!(w.event(tag, story_id(), "stop", "{}").code, 0);
             check(&w, "2026-11-02T09:02:00Z");
             assert!(wait(|| !sent(&w, tag, &format!("chat {id}")).is_empty()));
         }
@@ -576,7 +582,11 @@ mod chat_ask_back {
     #[test]
     fn an_ask_back_keeps_the_ask_open_and_your_answer_goes_to_the_told_session() {
         let (w, server, id) = told("askback", true);
-        let ask = say(&w, (STORY, "askback"), &["chat", &id, "ask", "Which Nicu?"]);
+        let ask = say(
+            &w,
+            (story_id(), "askback"),
+            &["chat", &id, "ask", "Which Nicu?"],
+        );
         assert_eq!(ask.code, 0, "{}", ask.err);
         let asked: Vec<_> = thread(&server, &id)
             .into_iter()
@@ -584,14 +594,14 @@ mod chat_ask_back {
             .collect();
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert_eq!(asked[0]["who"], "session");
-        assert_eq!(asked[0]["fields"]["from"], STORY);
+        assert_eq!(asked[0]["fields"]["from"], story_id());
         let again = say(
             &w,
-            (STORY, "askback"),
+            (story_id(), "askback"),
             &["chat", &id, "ask", "Or the other?"],
         );
         assert_eq!(again.code, 0, "still open: {}", again.err);
-        assert_eq!(w.event("askback", STORY, "stop", "{}").code, 0);
+        assert_eq!(w.event("askback", story_id(), "stop", "{}").code, 0);
         let answer = post(
             &server,
             "/api/chat/send",
@@ -614,13 +624,14 @@ mod chat_ask_back {
     #[test]
     fn a_say_after_an_ask_back_closes_the_ask() {
         let (w, server, id) = told("sayclose", true);
-        let run = |kind: &str, text: &str| say(&w, (STORY, "sayclose"), &["chat", &id, kind, text]);
+        let run =
+            |kind: &str, text: &str| say(&w, (story_id(), "sayclose"), &["chat", &id, kind, text]);
         assert_eq!(run("ask", "Which Nicu?").code, 0);
         let said = run("say", "Added.");
         assert_eq!(said.code, 0, "{}", said.err);
         let kept: Vec<_> = thread(&server, &id)
             .into_iter()
-            .filter(|one| one["kind"] == "say" && one["fields"]["from"] == STORY)
+            .filter(|one| one["kind"] == "say" && one["fields"]["from"] == story_id())
             .collect();
         assert_eq!(kept.len(), 1, "{kept:?}");
         assert_eq!(run("ask", "One more?").code, 2, "closed");
@@ -630,7 +641,7 @@ mod chat_ask_back {
     #[test]
     fn a_told_session_is_refused_with_the_real_rule() {
         let (w, server, id) = told("rule", true);
-        let refused = say(&w, (STORY, "rule"), &["chat", &id, "working", "x"]);
+        let refused = say(&w, (story_id(), "rule"), &["chat", &id, "working", "x"]);
         assert_eq!(refused.code, 2, "{}", refused.out);
         assert!(
             format!("{}{}", refused.out, refused.err).contains(RULE),
@@ -645,7 +656,7 @@ mod chat_ask_back {
     fn a_session_with_no_open_ask_is_still_refused() {
         let (w, server, id) = told("noask", false);
         for kind in ["ask", "say"] {
-            let run = say(&w, (STORY, "noask"), &["chat", &id, kind, "x"]);
+            let run = say(&w, (story_id(), "noask"), &["chat", &id, kind, "x"]);
             assert_eq!(run.code, 2, "{kind}: {}", run.out);
             assert!(
                 format!("{}{}", run.out, run.err).contains(RULE),
@@ -666,7 +677,7 @@ mod chat_ask_back {
     #[test]
     fn a_told_session_that_says_a_kind_that_is_no_tool_is_refused_with_the_real_rule() {
         let (w, server, id) = told("notool", true);
-        let refused = say(&w, (STORY, "notool"), &["chat", &id, "plan", "x"]);
+        let refused = say(&w, (story_id(), "notool"), &["chat", &id, "plan", "x"]);
         assert_eq!(refused.code, 2, "{}", refused.out);
         assert!(
             format!("{}{}", refused.out, refused.err).contains(RULE),

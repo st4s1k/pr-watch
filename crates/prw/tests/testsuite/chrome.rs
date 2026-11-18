@@ -1047,14 +1047,23 @@ mod session_row {
     use crate::common;
     use common::server::Server;
     use common::World;
+    use prw_core::session::Kind;
     use serde_json::json;
 
     const CONFIG: &str =
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
 
-    const REVIEW: &str = "orders-121-review";
+    fn review_id() -> &'static str {
+        common::session_id(Kind::Review, "", "orders", "121")
+    }
 
-    const FIX: &str = "API-1-orders-121-fix";
+    fn fix_id() -> &'static str {
+        common::session_id(Kind::Fix, "API-1", "orders", "121")
+    }
+
+    fn plan_id() -> &'static str {
+        common::session_id(Kind::Plan, "ABC-5012", "", "")
+    }
 
     /// The page's Sessions sheet in headless Chrome: each row's title and what its buttons send. The terminal's library and
     /// the server's answers to a press are stood in for; the requests are what the page really sends.
@@ -1129,7 +1138,7 @@ mod session_row {
             &plan,
             &["--ticket", "ABC-5012"],
         );
-        assert_eq!(id, "ABC-5012-plan");
+        assert_eq!(id, plan_id());
         let server = Server::start(&w.s, &common::tag_env(&w.log("p-args"), &w.log("p")));
         // the page's origin is not the server's, so the page is handed the list
         let sheet = common::browser::body_of(server.api("GET", "/api/sessions", &json!({})));
@@ -1149,9 +1158,9 @@ mod session_row {
             "{got}"
         );
         for (part, id) in [
-            ("review", REVIEW),
-            ("fix session", FIX),
-            ("plan session", "ABC-5012-plan"),
+            ("review", review_id()),
+            ("fix session", fix_id()),
+            ("plan session", plan_id()),
         ] {
             assert_eq!(
                 by(part)["sent"],

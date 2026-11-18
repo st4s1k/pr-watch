@@ -239,6 +239,8 @@ mod sessions_end_and_flow {
     //! record knows ends once its ticket is closed, its PR is merged and it is an hour old; a key that stays in a state
     //! past its limit is a Health problem (`late`); an old state folder is named in Errors until it is gone.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::jiraworld::issue;
     use common::ticketworld::{check, github, jira_of, sub, world, T0};
@@ -246,12 +248,23 @@ mod sessions_end_and_flow {
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
-    const SESSION: &str = "API-2-orders-121-fix";
+    fn session_name() -> &'static str {
+        session_id(Kind::Fix, "API-2", "orders", "121")
+    }
 
     fn stray(w: &common::World, now: &str) {
         *w.now.borrow_mut() = now.into();
         let args = [
-            "host", SESSION, "--job", "fix", "--ticket", "API-2", "--pr", "121", "--", "claude",
+            "host",
+            session_name(),
+            "--job",
+            "fix",
+            "--ticket",
+            "API-2",
+            "--pr",
+            "121",
+            "--",
+            "claude",
         ];
         assert_eq!(w.run(&[], "", &args).code, 0);
     }
@@ -275,7 +288,7 @@ mod sessions_end_and_flow {
             .as_array()
             .unwrap()
             .iter()
-            .any(|one| one["id"] == SESSION)
+            .any(|one| one["id"] == session_name())
     }
 
     #[test]
@@ -449,10 +462,14 @@ mod session_docker_images {
     //! container uses go, named ones and used ones stay; Docker missing or failing changes nothing; one log line names
     //! the count and the room.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::{wait, World, CONFIG, DOCKER};
 
-    const ID: &str = "API-1-orders-121-fix";
+    fn the_id() -> &'static str {
+        session_id(Kind::Fix, "API-1", "orders", "121")
+    }
 
     /// Starts a session, ends it, and waits until `prw sessions` (run with `env`) has seen it end.
     fn session_ends(w: &World, env: &[(&str, &str)]) {
@@ -468,7 +485,7 @@ mod session_docker_images {
         let mut words = vec!["sessions", "start", "fix", "--json"];
         words.extend_from_slice(&flags);
         assert_eq!(w.run(&all, "", &words).code, 0);
-        w.run(&all, "", &["send", ID, "quit"]);
+        w.run(&all, "", &["send", the_id(), "quit"]);
         // `sessions tell` ends the records whose host is gone (it refuses once none holds the PR)
         let gone = || {
             let run = w.run(&all, "", &["sessions", "tell", "orders#121", "hi"]);
@@ -559,6 +576,8 @@ mod session_events {
     //! it, a new finding resumes it with Claude's own id, a crash restarts it once, an idle one ends. The program in the
     //! host is the testkit's fake tty, installed as `claude`.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::{flag, wait, World, CONFIG};
     use rusqlite::params;
@@ -568,7 +587,9 @@ mod session_events {
     const T1: &str = "2026-11-02T10:00:20Z";
     const T2: &str = "2026-11-02T10:00:40Z";
     const LATE: &str = "2026-11-02T10:31:00Z";
-    const ID: &str = "API-1-orders-121-fix";
+    fn the_id() -> &'static str {
+        session_id(Kind::Fix, "API-1", "orders", "121")
+    }
 
     fn fix(w: &World, tag: &str, input: &str) -> Value {
         let folder = w.folder("orders-121");
@@ -590,7 +611,7 @@ mod session_events {
 
     /// The program of the session ends, as when Claude exits.
     fn program_ends(w: &World) {
-        w.s.prw(&["send", ID, "quit"]);
+        w.s.prw(&["send", the_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()), "the host ended");
     }
 
@@ -600,7 +621,11 @@ mod session_events {
         *w.now.borrow_mut() = T0.into();
         let folder = w.folder("orders-121");
         let (args, log) = (w.log("a-args"), w.log("a"));
-        let env = [&common::tag_env(&args, &log)[..], &[("FAKE_TTY_HELD", ID)]].concat();
+        let env = [
+            &common::tag_env(&args, &log)[..],
+            &[("FAKE_TTY_HELD", the_id())],
+        ]
+        .concat();
         let started = w.run(
             &env,
             "",
@@ -621,17 +646,25 @@ mod session_events {
         );
         assert_eq!(started.code, 0, "{}", started.err);
         w.launches("a", 1);
-        assert_eq!(w.state_of(ID), "starting", "a dialog holds it: no word yet");
-        assert_eq!(w.event("a", ID, "prompt", "").code, 0);
-        assert_eq!(w.state_of(ID), "working", "its prompt word ends Starting");
+        assert_eq!(
+            w.state_of(the_id()),
+            "starting",
+            "a dialog holds it: no word yet"
+        );
+        assert_eq!(w.event("a", the_id(), "prompt", "").code, 0);
+        assert_eq!(
+            w.state_of(the_id()),
+            "working",
+            "its prompt word ends Starting"
+        );
     }
 
     #[test]
     fn a_session_with_no_conversation_starts_again_under_its_own_id_never_resume() {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
-        assert_eq!(fix(&w, "a", "")["id"], ID);
-        let claude = w.session(ID).unwrap()["claude"]
+        assert_eq!(fix(&w, "a", "")["id"], the_id());
+        let claude = w.session(the_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -640,14 +673,14 @@ mod session_events {
         let told = w.run(
             &common::tag_env(&args, &log),
             "",
-            &["sessions", "restart", ID, "Go on."],
+            &["sessions", "restart", the_id(), "Go on."],
         );
         assert_eq!(told.code, 0, "{}", told.err);
         let second = w.launches("a", 2).remove(1);
         let args = second["args"].as_array().unwrap();
         assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
         assert_eq!(flag(args, "--session-id"), claude);
-        assert_eq!(w.session(ID).unwrap()["claude"], claude.as_str());
+        assert_eq!(w.session(the_id()).unwrap()["claude"], claude.as_str());
     }
 
     #[test]
@@ -693,8 +726,8 @@ mod session_events {
     fn a_conversation_kept_under_another_project_is_none_for_the_restart() {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
-        assert_eq!(fix(&w, "a", "")["id"], ID);
-        let claude = w.session(ID).unwrap()["claude"]
+        assert_eq!(fix(&w, "a", "")["id"], the_id());
+        let claude = w.session(the_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -706,7 +739,7 @@ mod session_events {
         let told = w.run(
             &common::tag_env(&args, &log),
             "",
-            &["sessions", "restart", ID, "Go on."],
+            &["sessions", "restart", the_id(), "Go on."],
         );
         assert_eq!(told.code, 0, "{}", told.err);
         let second = w.launches("a", 2).remove(1);
@@ -719,29 +752,29 @@ mod session_events {
     fn a_sessions_hooks_move_its_state_and_a_done_closes_it_and_a_finding_resumes_it() {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
-        assert_eq!(fix(&w, "a", "")["id"], ID);
-        let claude = w.session(ID).unwrap()["claude"]
+        assert_eq!(fix(&w, "a", "")["id"], the_id());
+        let claude = w.session(the_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
         w.plant_log(&claude, &[]);
 
         // Its Notification and Stop show as its state, with the line the card shows.
-        assert_eq!(w.event("a", ID, "approval", "").code, 0);
-        assert_eq!(w.session(ID).unwrap()["state"], "waits_for_approval");
+        assert_eq!(w.event("a", the_id(), "approval", "").code, 0);
+        assert_eq!(w.session(the_id()).unwrap()["state"], "waits_for_approval");
         let stop = r#"{"last_assistant_message": "Staged two fixes.\nThe tests pass."}"#;
-        assert_eq!(w.event("a", ID, "stop", stop).code, 0);
-        let idle = w.session(ID).unwrap();
+        assert_eq!(w.event("a", the_id(), "stop", stop).code, 0);
+        let idle = w.session(the_id()).unwrap();
         assert_eq!(idle["state"], "idle");
         assert_eq!(idle["now"], "Staged two fixes. The tests pass.");
         let tool = r#"{"tool_name": "Bash", "tool_input": {"command": "cargo test", "description": "Run the tests"}}"#;
-        assert_eq!(w.event("a", ID, "tool", tool).code, 0);
-        let working = w.session(ID).unwrap();
+        assert_eq!(w.event("a", the_id(), "tool", tool).code, 0);
+        let working = w.session(the_id()).unwrap();
         assert_eq!(working["state"], "working");
         assert_eq!(working["tool"], "Run the tests");
         assert!(working["tool_at"].as_str().unwrap().ends_with('Z'));
         assert!(
-            w.event("a", ID, "bogus", "").code != 0,
+            w.event("a", the_id(), "bogus", "").code != 0,
             "a word it does not know"
         );
 
@@ -758,51 +791,54 @@ mod session_events {
                 .as_str()
                 .unwrap();
             assert!(
-                command.contains(&format!("event {ID} {word}")),
+                command.contains(&format!("event {} {word}", the_id())),
                 "{hook}: {command}"
             );
         }
         let notes = settings["hooks"]["Notification"].to_string();
         assert!(
-            notes.contains("permission_prompt") && notes.contains(&format!("event {ID} approval"))
+            notes.contains("permission_prompt")
+                && notes.contains(&format!("event {} approval", the_id()))
         );
-        assert!(notes.contains("idle_prompt") && notes.contains(&format!("event {ID} idle")));
+        assert!(
+            notes.contains("idle_prompt") && notes.contains(&format!("event {} idle", the_id()))
+        );
 
         // Its owner's done closes it: the host ends and the record is ended.
         *w.now.borrow_mut() = T1.into();
-        done(&w, ID, T1);
-        assert_eq!(w.event("a", ID, "stop", stop).code, 0);
+        done(&w, the_id(), T1);
+        assert_eq!(w.event("a", the_id(), "stop", stop).code, 0);
         assert!(wait(|| w.sessions().is_empty()), "closed");
-        assert_eq!(w.state_of(ID), "ended");
+        assert_eq!(w.state_of(the_id()), "ended");
 
         // A new finding resumes it, with Claude's own id, in a new host.
         *w.now.borrow_mut() = T2.into();
         let again = fix(&w, "b", "A new finding: the name is wrong.");
         assert_eq!(
             (again["result"].as_str(), again["id"].as_str()),
-            (Some("started"), Some(ID))
+            (Some("started"), Some(the_id()))
         );
         let second = w.launched("b");
         let args = second["args"].as_array().unwrap();
         assert_eq!(flag(args, "--resume"), claude);
         assert!(!args.iter().any(|arg| arg == "--session-id"), "{args:?}");
         assert_eq!(args.last().unwrap(), "A new finding: the name is wrong.");
-        assert_eq!(w.session(ID).unwrap()["claude"], claude.as_str());
+        assert_eq!(w.session(the_id()).unwrap()["claude"], claude.as_str());
         assert_eq!(w.sheet().len(), 1, "one record for the session");
         // The done before the resume is not this run's done.
-        assert_eq!(w.event("b", ID, "stop", stop).code, 0);
-        assert_eq!(w.session(ID).unwrap()["state"], "idle");
+        assert_eq!(w.event("b", the_id(), "stop", stop).code, 0);
+        assert_eq!(w.session(the_id()).unwrap()["state"], "idle");
 
         // A SessionEnd with no done starts it again once, then it is Stopped.
         program_ends(&w);
-        assert_eq!(w.event("c", ID, "end", "").code, 0);
-        assert!(wait(|| w.session(ID).is_some()), "started again");
+        assert_eq!(w.event("c", the_id(), "end", "").code, 0);
+        assert!(wait(|| w.session(the_id()).is_some()), "started again");
         let args = w.launched("c")["args"].clone();
         assert_eq!(flag(args.as_array().unwrap(), "--resume"), claude);
-        assert_eq!(w.session(ID).unwrap()["state"], "working");
+        assert_eq!(w.session(the_id()).unwrap()["state"], "working");
         program_ends(&w);
-        assert_eq!(w.event("c", ID, "end", "").code, 0);
-        assert_eq!(w.state_of(ID), "ended");
+        assert_eq!(w.event("c", the_id(), "end", "").code, 0);
+        assert_eq!(w.state_of(the_id()), "ended");
         assert!(w.sessions().is_empty(), "not started a second time");
     }
 
@@ -821,7 +857,7 @@ mod session_events {
         let w = World::new(CONFIG);
         *w.now.borrow_mut() = T0.into();
         fix(&w, "a", "");
-        assert_eq!(w.event("a", ID, "stop", "").code, 0);
+        assert_eq!(w.event("a", the_id(), "stop", "").code, 0);
 
         // Not yet: another job starts and both run.
         *w.now.borrow_mut() = "2026-11-02T10:20:00Z".into();
@@ -839,7 +875,11 @@ mod session_events {
 
         // Past its time the idle one ends; the working one stays.
         *w.now.borrow_mut() = LATE.into();
-        assert_eq!(w.event("b", "orders-9-fix", "tool", "").code, 0);
+        assert_eq!(
+            w.event("b", session_id(Kind::Fix, "", "orders", "9"), "tool", "")
+                .code,
+            0
+        );
         let flags = [
             "--repo",
             "orders",
@@ -849,14 +889,14 @@ mod session_events {
             folder.to_str().unwrap(),
         ];
         assert_eq!(w.start("c", "fix", &flags)["result"], "started");
-        assert_eq!(w.state_of(ID), "ended");
+        assert_eq!(w.state_of(the_id()), "ended");
         let live: Vec<String> = w
             .sessions()
             .iter()
             .map(|one| one["id"].as_str().unwrap().into())
             .collect();
         assert_eq!(live.len(), 2, "{live:?}");
-        assert!(!live.contains(&ID.to_string()), "{live:?}");
+        assert!(!live.contains(&the_id().to_string()), "{live:?}");
     }
 }
 
@@ -866,6 +906,8 @@ mod session_now {
     //! session that waits on PR Watch for over 30 minutes is a problem, and so is an error over an hour old that is
     //! still seen. The clock is `PRW_NOW`.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::guardworld::{bash, limits};
     use common::World;
@@ -874,7 +916,9 @@ mod session_now {
     const T0: &str = "2026-11-02T10:00:00Z";
     const T1: &str = "2026-11-02T10:05:00Z";
     const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me"}"#;
-    const ID: &str = "API-1-orders-121-fix";
+    fn the_id() -> &'static str {
+        session_id(Kind::Fix, "API-1", "orders", "121")
+    }
 
     /// A session of `kind` on orders #121 (ticket API-1), in its folder; its id.
     fn start(w: &World, kind: &str) -> String {
@@ -893,7 +937,7 @@ mod session_now {
     }
 
     fn fix(w: &World) {
-        assert_eq!(start(w, "fix"), ID);
+        assert_eq!(start(w, "fix"), the_id());
     }
 
     fn at(w: &World, now: &str) {
@@ -917,7 +961,7 @@ mod session_now {
     fn now(w: &World, words: &[&str]) -> testkit::Run {
         let mut all = vec!["now"];
         all.extend_from_slice(words);
-        w.run(&[("PR_WATCH_BACKGROUND", ID)], "", &all)
+        w.run(&[("PR_WATCH_BACKGROUND", the_id())], "", &all)
     }
 
     /// A chat's session with a thread of the given (who, kind) messages; its id.
@@ -981,18 +1025,18 @@ mod session_now {
         // The turn began at T0, runs a test in the background and sets no line: sent back, state unchanged.
         let path = transcript(&w);
         let hook = json!({"transcript_path": path, "session_id": "c1"}).to_string();
-        let sent_back = w.event("a", ID, "stop", &hook);
+        let sent_back = w.event("a", the_id(), "stop", &hook);
         assert_eq!(sent_back.code, 2, "{}", sent_back.err);
         assert!(
             sent_back.err.contains("Say what you wait for"),
             "{}",
             sent_back.err
         );
-        assert_ne!(w.session(ID).unwrap()["state"], "idle");
+        assert_ne!(w.session(the_id()).unwrap()["state"], "idle");
 
         // Sent back already (stop_hook_active): the turn ends.
         let active = json!({"transcript_path": path, "stop_hook_active": true}).to_string();
-        assert_eq!(w.event("a", ID, "stop", &active).code, 0);
+        assert_eq!(w.event("a", the_id(), "stop", &active).code, 0);
 
         // The session says what it waits for; the next stop lets the turn end.
         at(&w, T1);
@@ -1008,7 +1052,7 @@ mod session_now {
             ],
         );
         assert_eq!(said.code, 0, "{}", said.err);
-        let line = w.session(ID).unwrap();
+        let line = w.session(the_id()).unwrap();
         assert_eq!(
             (
                 line["doing"].clone(),
@@ -1021,18 +1065,18 @@ mod session_now {
                 json!("PR Watch")
             )
         );
-        assert_eq!(w.event("a", ID, "stop", &hook).code, 0);
-        assert_eq!(w.session(ID).unwrap()["state"], "idle");
+        assert_eq!(w.event("a", the_id(), "stop", &hook).code, 0);
+        assert_eq!(w.session(the_id()).unwrap()["state"], "idle");
 
         // The line shows on the session's card; by its PR a new line replaces the old; --clear drops it.
         assert_eq!(now(&w, &["orders", "121", "Back at it"]).code, 0);
-        let line = w.session(ID).unwrap();
+        let line = w.session(the_id()).unwrap();
         assert_eq!(
             (line["doing"].clone(), line["waits"].clone()),
             (json!("Back at it"), json!(""))
         );
         assert_eq!(now(&w, &["API-1", "--clear"]).code, 0);
-        assert_eq!(w.session(ID).unwrap()["doing"], "");
+        assert_eq!(w.session(the_id()).unwrap()["doing"], "");
     }
 
     #[test]
@@ -1117,7 +1161,10 @@ mod session_now {
         assert_eq!(code, 1, "{out}");
         assert_eq!(
             out,
-            format!("session {ID} waits for PR Watch since 10:00 UTC: the push · app · waits\n")
+            format!(
+                "session {} waits for PR Watch since 10:00 UTC: the push · app · waits\n",
+                the_id()
+            )
         );
     }
 
@@ -1160,6 +1207,8 @@ pub(crate) mod session_page {
     //! opens a session's terminal in the page (its keys reach the program), and `prw session-start` is the hook of a
     //! Claude you open yourself. The program in the host is the testkit's fake tty, installed as `claude`.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use std::path::Path;
     use std::process::Command;
@@ -1169,7 +1218,9 @@ pub(crate) mod session_page {
     use serde_json::{json, Value};
 
     pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
-    const ID: &str = "API-1-orders-121-fix";
+    fn the_id() -> &'static str {
+        session_id(Kind::Fix, "API-1", "orders", "121")
+    }
     pub(crate) const CONFIG: &str =
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
 
@@ -1203,17 +1254,17 @@ pub(crate) mod session_page {
             "--folder",
             folder.to_str().unwrap(),
         ];
-        assert_eq!(w.start("a", "fix", &flags)["id"], ID);
+        assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
 
         // An event while prw serve is down is kept; serve takes it at its start.
-        assert_eq!(w.event("a", ID, "approval", "").code, 0);
+        assert_eq!(w.event("a", the_id(), "approval", "").code, 0);
         let (args, log) = (w.log("page-args"), w.log("page"));
         let env = [
             ("FAKE_TTY_ARGS", args.to_str().unwrap()),
             ("FAKE_TTY_LOG", log.to_str().unwrap()),
         ];
         let server = Server::start(&w.s, &env);
-        let mine = one(&server, ID).expect("the session is listed");
+        let mine = one(&server, the_id()).expect("the session is listed");
         assert_eq!(
             mine["state"], "running",
             "it waits for an approval, and its row runs"
@@ -1228,7 +1279,7 @@ pub(crate) mod session_page {
         let open = json!({"repo": "orders", "pr": 121, "cols": 100, "rows": 30});
         let mut term = server.stream("/api/terminal/open", &open);
         assert!(term.head.starts_with("HTTP/1.1 200"), "{}", term.head);
-        assert_eq!(term.header("x-terminal-session").as_deref(), Some(ID));
+        assert_eq!(term.header("x-terminal-session").as_deref(), Some(the_id()));
         assert_eq!(term.header("x-terminal-reopened").as_deref(), Some("0"));
         let id = term.header("x-terminal-id").expect("its id");
         assert!(term.sees("ready", 5), "the screen at open: {}", term.text());
@@ -1251,21 +1302,21 @@ pub(crate) mod session_page {
         let close = server.api("POST", "/api/terminal/close", &json!({"id": id}));
         assert_eq!(close.json()["ok"], true);
         assert!(wait(|| w
-            .session(ID)
+            .session(the_id())
             .is_some_and(|one| one["attached"] == false)));
         assert_eq!(input("late\r").code, 404);
 
         // A host no record knows is rogue; End it ends it. A host with a live record is never called rogue.
         assert_eq!(w.s.prw(&["host", "rogue1", "--", "claude"]).code, 0);
         assert_ne!(one(&server, "rogue1").unwrap()["rogue"], "");
-        assert_eq!(one(&server, ID).unwrap()["rogue"], "");
-        assert_eq!(action(&server, "end-rogue", ID), 409);
+        assert_eq!(one(&server, the_id()).unwrap()["rogue"], "");
+        assert_eq!(action(&server, "end-rogue", the_id()), 409);
         assert_eq!(action(&server, "end-rogue", "rogue1"), 200);
         assert!(wait(|| one(&server, "rogue1").is_none()), "ended");
 
         // The Claude log as Markdown.
-        w.plant_turns(ID);
-        let export = json!({"repo": "orders", "pr": 121, "session": ID});
+        w.plant_turns(the_id());
+        let export = json!({"repo": "orders", "pr": 121, "session": the_id()});
         let exported = server.api("POST", "/api/terminal/export", &export);
         assert_eq!(exported.code, 200, "{}", exported.body);
         let text = std::fs::read_to_string(exported.json()["path"].as_str().unwrap()).unwrap();
@@ -1275,13 +1326,13 @@ pub(crate) mod session_page {
         );
 
         // A session whose host ended is resumed first.
-        w.s.prw(&["send", ID, "quit"]);
+        w.s.prw(&["send", the_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()));
-        assert_eq!(w.event("a", ID, "end", "").code, 0); // started again by the hook
-        w.s.prw(&["send", ID, "quit"]);
+        assert_eq!(w.event("a", the_id(), "end", "").code, 0); // started again by the hook
+        w.s.prw(&["send", the_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()));
-        assert_eq!(w.event("a", ID, "end", "").code, 0);
-        assert_eq!(w.state_of(ID), "ended");
+        assert_eq!(w.event("a", the_id(), "end", "").code, 0);
+        assert_eq!(w.state_of(the_id()), "ended");
         let mut again = server.stream("/api/terminal/open", &open);
         assert_eq!(
             again.header("x-terminal-reopened").as_deref(),
@@ -1290,7 +1341,7 @@ pub(crate) mod session_page {
             again.head
         );
         assert!(again.sees("ready", 5), "{}", again.text());
-        let claude = w.session(ID).unwrap()["claude"]
+        let claude = w.session(the_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -1384,7 +1435,10 @@ pub(crate) mod session_page {
         );
         // A session PR Watch started needs none of it.
         let run = w.run(
-            &[("PR_WATCH_BACKGROUND", "orders-1-fix")],
+            &[(
+                "PR_WATCH_BACKGROUND",
+                session_id(Kind::Fix, "", "orders", "1"),
+            )],
             &json!({"hook_event_name": "SessionStart", "cwd": mine}).to_string(),
             &["session-start"],
         );
@@ -1465,7 +1519,7 @@ pub(crate) mod session_page {
             "--folder",
             folder.to_str().unwrap(),
         ];
-        assert_eq!(w.start("a", "fix", &flags)["id"], ID);
+        assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
         let seen = wait(|| common::quiet_starts(&w.s) >= 1);
         assert!(seen, "the host started claude");
     }
@@ -2011,28 +2065,35 @@ mod session_tool_words {
     //! OutboxPurgeJob.java", "reading the code", "running tests"), never as a path or a command, and a live line that is
     //! too long for a row is cut. `prw` runs as a program with the fake claude; the hook is the one Claude Code runs.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::server::Server;
     use common::World;
     use serde_json::{json, Value};
 
     const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "me": "me"}"#;
-    const ID: &str = "API-1-orders-121-fix";
+    fn the_id() -> &'static str {
+        session_id(Kind::Fix, "API-1", "orders", "121")
+    }
     const JAVA: &str = "/Users/me/.pr-watch/checkouts/accounts-171/src/OutboxPurgeJob.java";
 
     fn fix(w: &World) {
         let folder = w.folder("orders-121");
         let flags = ["--repo", "orders", "--pr", "121", "--ticket", "API-1"];
         let flags = [&flags[..], &["--folder", folder.to_str().unwrap()]].concat();
-        assert_eq!(w.start("a", "fix", &flags)["id"], ID);
+        assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
     }
 
     /// The words the card shows for the call `tool` with `input`.
     fn shown(w: &World, tool: &str, input: Value) -> String {
         let hook = json!({"tool_name": tool, "tool_input": input}).to_string();
-        let run = w.event("a", ID, "tool", &hook);
+        let run = w.event("a", the_id(), "tool", &hook);
         assert_eq!(run.code, 0, "{tool} {hook}: {}", run.err);
-        w.session(ID).unwrap()["tool"].as_str().unwrap().into()
+        w.session(the_id()).unwrap()["tool"]
+            .as_str()
+            .unwrap()
+            .into()
     }
 
     #[test]
@@ -2123,7 +2184,7 @@ mod session_tool_words {
         fix(&w);
         let long = "x".repeat(160);
         let said = json!({"last_assistant_message": long}).to_string();
-        assert_eq!(w.event("a", ID, "stop", &said).code, 0);
+        assert_eq!(w.event("a", the_id(), "stop", &said).code, 0);
         shown(&w, "Bash", json!({"command": "ls", "description": long}));
         // the card of the PR: a live line for the session working on it
         w.run(
@@ -2278,6 +2339,8 @@ mod jobs {
     //! kind's prompt, model, guard and environment; one record per session in pr-watch.db keeps who owns it. The program
     //! in the host is the testkit's fake tty, installed as `claude`; the fake docker answers the current context.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use std::path::Path;
 
@@ -2300,9 +2363,9 @@ mod jobs {
         );
         assert_eq!(fix["version"], 1);
         assert_eq!(fix["result"], "started");
-        assert_eq!(fix["id"], "API-1-orders-121-fix");
+        assert_eq!(fix["id"], session_id(Kind::Fix, "API-1", "orders", "121"));
         let listed = w
-            .session("API-1-orders-121-fix")
+            .session(session_id(Kind::Fix, "API-1", "orders", "121"))
             .expect("it runs in a host");
         assert_eq!(listed["pr"], "orders#121");
         assert_eq!(listed["job"], "fix");
@@ -2354,7 +2417,7 @@ mod jobs {
         );
         assert_eq!(
             launched["env"]["PR_WATCH_BACKGROUND"],
-            "API-1-orders-121-fix"
+            session_id(Kind::Fix, "API-1", "orders", "121")
         );
 
         // The folder is trusted, so no dialog waits.
@@ -2369,7 +2432,7 @@ mod jobs {
             &["--repo", "orders", "--pr", "121", "--folder", at],
         );
         assert_eq!(again["result"], "has");
-        assert_eq!(again["id"], "API-1-orders-121-fix");
+        assert_eq!(again["id"], session_id(Kind::Fix, "API-1", "orders", "121"));
         assert_eq!(w.sessions().len(), 1);
 
         // A message for #121 reaches the session whose record holds #121, not the one of #120.
@@ -2389,7 +2452,8 @@ mod jobs {
             ],
         );
         assert_eq!(
-            first["id"], "API-1-orders-120-fix",
+            first["id"],
+            session_id(Kind::Fix, "API-1", "orders", "120"),
             "the same ticket, another PR: its own session"
         );
         let told = w.s.prw(&["sessions", "tell", "orders#121", "go on"]);
@@ -2413,22 +2477,31 @@ mod jobs {
             &["--repo", "orders", "--ticket", "API-10", "--folder", at],
         );
         assert_eq!(story["result"], "started");
-        let before = w.session("API-10-orders-plan").unwrap();
+        let before = w
+            .session(session_id(Kind::Plan, "API-10", "orders", ""))
+            .unwrap();
         let subtask = w.start(
             "plan11",
             "plan",
             &["--repo", "orders", "--ticket", "API-11", "--folder", at],
         );
         assert_eq!(subtask["result"], "started");
-        assert_eq!(subtask["id"], "API-11-orders-plan");
-        assert_eq!(w.session("API-10-orders-plan").unwrap(), before);
+        assert_eq!(
+            subtask["id"],
+            session_id(Kind::Plan, "API-11", "orders", "")
+        );
+        assert_eq!(
+            w.session(session_id(Kind::Plan, "API-10", "orders", ""))
+                .unwrap(),
+            before
+        );
         let twice = w.start(
             "plan10b",
             "plan",
             &["--repo", "orders", "--ticket", "API-10", "--folder", at],
         );
         assert_eq!(twice["result"], "has");
-        assert_eq!(twice["id"], "API-10-orders-plan");
+        assert_eq!(twice["id"], session_id(Kind::Plan, "API-10", "orders", ""));
     }
 
     #[test]
@@ -2458,6 +2531,8 @@ mod word_checks_first {
     //! chat's session checks that its chat is open and its own, and a Ticket chat is asked about a word of the draft, before
     //! the line of a wrong shape. `prw` runs as a program.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::chatworld::{open, open_started, serve_at};
     use common::reviewsworld;
@@ -2467,7 +2542,12 @@ mod word_checks_first {
     use testkit::Sandbox;
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const SESSION: (&str, &str) = ("PR_WATCH_BACKGROUND", "ORD-5-orders-168-review");
+    fn session_name() -> (&'static str, &'static str) {
+        (
+            "PR_WATCH_BACKGROUND",
+            session_id(Kind::Review, "ORD-5", "orders", "168"),
+        )
+    }
 
     #[test]
     fn a_ticket_you_are_on_stops_a_step_before_the_line_of_its_wrong_shape() {
@@ -2521,7 +2601,11 @@ mod word_checks_first {
             assert_eq!(run.code, code, "{words:?}: {}", run.err);
             assert!(run.err.contains(line), "{words:?}: {}", run.err);
         }
-        let run = s.prw_with(&[SESSION], "", &["review", "claim", "orders", "7", "more"]);
+        let run = s.prw_with(
+            &[session_name()],
+            "",
+            &["review", "claim", "orders", "7", "more"],
+        );
         assert_eq!(run.code, 2, "{}", run.err);
         assert!(
             run.err
@@ -2618,7 +2702,7 @@ mod word_checks_first {
             "no question 4: prw review ask",
         ),
     ] {
-        let run = s.prw_with(&[SESSION], "", words);
+        let run = s.prw_with(&[session_name()], "", words);
         assert_eq!(run.code, 2, "{words:?}: {}", run.err);
         assert!(run.err.contains(line), "{words:?}: {}", run.err);
     }
@@ -2705,15 +2789,14 @@ mod word_checks_first {
         let server = serve_at(&w, "chatwords", T0);
         let own = open_started(&server, "Ticket", json!({"key": "API-5131"}));
         assert!(
-            wait(|| w.session(&format!("{own}-chat")).is_some()),
+            wait(|| w.session(session_id(Kind::Chat, &own, "", "")).is_some()),
             "the chat's session"
         );
         let new = open(&server, "New ticket", json!({"about": "retry"}));
-        let (own_session, new_session) = (format!("{own}-chat"), format!("{new}-chat"));
         let (mine, drafts, other) = (
-            own_session.as_str(),
-            new_session.as_str(),
-            "API-5131-orders-plan",
+            session_id(Kind::Chat, &own, "", ""),
+            session_id(Kind::Chat, &new, "", ""),
+            session_id(Kind::Plan, "API-5131", "orders", ""),
         );
         let refused = |session: &str, words: &[&str], line: &str| {
             let run = say(&w, (session, "chatwords"), words);
@@ -2843,16 +2926,22 @@ mod sessions_error_words {
 mod session_row {
     //! The plain tests of `session_row` that `chrome.rs` held: no browser runs here.
     use crate::common;
+    use crate::common::session_id;
     use common::server::Server;
     use common::World;
+    use prw_core::session::Kind;
     use serde_json::json;
 
     const CONFIG: &str =
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
 
-    const REVIEW: &str = "orders-121-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "", "orders", "121")
+    }
 
-    const FIX: &str = "API-1-orders-121-fix";
+    fn fix_id() -> &'static str {
+        session_id(Kind::Fix, "API-1", "orders", "121")
+    }
 
     #[test]
     fn a_row_opens_and_exports_its_own_session_by_its_id() {
@@ -2874,43 +2963,43 @@ mod session_row {
                 .to_string()
         };
         *w.now.borrow_mut() = "2026-11-05T01:00:00Z".into();
-        assert_eq!(start("r", "review", &review_folder, &[]), REVIEW);
+        assert_eq!(start("r", "review", &review_folder, &[]), review_id());
         *w.now.borrow_mut() = "2026-11-05T02:00:00Z".into();
         assert_eq!(
             start("f", "fix", &fix_folder, &["--ticket", "API-1"]),
-            FIX,
+            fix_id(),
             "the fix began last"
         );
-        let claude = w.session(REVIEW).unwrap()["claude"]
+        let claude = w.session(review_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
 
-        w.plant_turns(REVIEW);
+        w.plant_turns(review_id());
         let (args, log) = (w.log("row-args"), w.log("row"));
         let server = Server::start(&w.s, &common::tag_env(&args, &log));
         let ask = |session: &str| json!({"repo": "orders", "pr": 121, "session": session});
         let export = |session: &str| server.api("POST", "/api/terminal/export", &ask(session));
 
         // the review's row: its own id picks the review, though the fix is newer on the same PR
-        let exported = export(REVIEW);
+        let exported = export(review_id());
         assert_eq!(exported.code, 200, "{}", exported.body);
         let path = exported.json()["path"].as_str().unwrap().to_string();
         assert!(
-            path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
+            path.contains(&format!("{}-", review_id())) && path.ends_with(".md"),
             "{path}"
         );
-        let term = server.stream("/api/terminal/open", &ask(REVIEW));
+        let term = server.stream("/api/terminal/open", &ask(review_id()));
         assert_eq!(
             term.header("x-terminal-session").as_deref(),
-            Some(REVIEW),
+            Some(review_id()),
             "{}",
             term.head
         );
-        let term = server.stream("/api/terminal/open", &ask(FIX));
+        let term = server.stream("/api/terminal/open", &ask(fix_id()));
         assert_eq!(
             term.header("x-terminal-session").as_deref(),
-            Some(FIX),
+            Some(fix_id()),
             "{}",
             term.head
         );
@@ -2921,7 +3010,7 @@ mod session_row {
         assert_eq!(by_claude.code, 200, "{}", by_claude.body);
         let path = by_claude.json()["path"].as_str().unwrap().to_string();
         assert!(
-            path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
+            path.contains(&format!("{}-", review_id())) && path.ends_with(".md"),
             "{path}"
         );
         let none = export("no-such-session");

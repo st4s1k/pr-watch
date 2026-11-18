@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `prw libfile` reads and greps a `.pom` in Maven's cache
+
+- **Fixed** `prw libfile` now shows a `.pom` in `~/.m2` and in Gradle's cache, and `--grep` on a version folder
+  lists it. Before, `show` said "not in a package cache" and `--grep` found nothing, so a review could not read a
+  parent pom. Other plain files there (`.sha1`, `_remote.repositories`, `.lastUpdated`) are still refused.
+
 ### The story line no longer calls a closed PR merged
 
 - **Fixed** A ticket's PR that someone closed without merging read "#N merged" in the line a ticket session gets with

@@ -342,3 +342,49 @@ mod read_job {
         assert_eq!(bad.code, 2, "{}", bad.err);
     }
 }
+
+mod libfile_pom {
+    //! `prw libfile` reads and greps a `.pom` in Maven's cache; the other plain files there stay refused.
+    use crate::common::PRW;
+    use testkit::Sandbox;
+
+    #[test]
+    fn a_pom_in_the_maven_cache_is_shown_and_found_but_a_sha1_is_refused() {
+        let s = Sandbox::new(PRW);
+        let version = s.home().join(".m2/repository/acme/platform/1.0-SNAPSHOT");
+        std::fs::create_dir_all(&version).unwrap();
+        std::fs::write(
+            version.join("platform-1.0-SNAPSHOT.pom"),
+            "<plugin>x</plugin>\n",
+        )
+        .unwrap();
+        std::fs::write(
+            version.join("platform-1.0-SNAPSHOT.pom.sha1"),
+            "plugin abc\n",
+        )
+        .unwrap();
+        let pom = version.join("platform-1.0-SNAPSHOT.pom");
+        let sha = version.join("platform-1.0-SNAPSHOT.pom.sha1");
+
+        let shown = s.prw(&["libfile", pom.to_str().unwrap()]);
+        assert_eq!(shown.code, 0, "{}", shown.err);
+        assert!(shown.out.contains("<plugin>x</plugin>"), "{}", shown.out);
+
+        let found = s.prw(&["libfile", version.to_str().unwrap(), "--grep", "plugin"]);
+        assert_eq!(found.code, 0, "{}", found.err);
+        assert!(
+            found.out.contains("platform-1.0-SNAPSHOT.pom"),
+            "{}",
+            found.out
+        );
+        assert!(!found.out.contains(".sha1"), "{}", found.out);
+
+        let refused = s.prw(&["libfile", sha.to_str().unwrap()]);
+        assert_eq!(refused.code, 2, "{}", refused.out);
+        assert!(
+            refused.err.contains("not in a package cache"),
+            "{}",
+            refused.err
+        );
+    }
+}

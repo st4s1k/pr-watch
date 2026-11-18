@@ -18,6 +18,7 @@ use crate::branches::Branches;
 use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::moves::Moves;
+use crate::onbase::OnBase;
 use crate::parts::Parts;
 use crate::read::Read;
 use crate::remind::Remind;
@@ -92,6 +93,7 @@ impl Check<'_> {
         lines.extend(Auto { state_dir }.follow(reg, conn, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &data, now));
         lines.extend(Parts::follow(state_dir, conn, &data));
+        lines.extend(OnBase::follow(state_dir, conn));
         lines.extend(
             Back {
                 state_dir,

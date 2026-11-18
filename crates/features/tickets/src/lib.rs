@@ -37,6 +37,7 @@ mod left;
 mod mirror;
 mod moves;
 mod mysession;
+mod onbase;
 mod order;
 mod others;
 mod owndone;

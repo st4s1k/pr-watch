@@ -83,7 +83,7 @@ impl Pace {
                 let b = Builds::watch(w, g, rows, used, week_reset, now);
                 Pace::fields(w, &Gate::default(), used, week_reset, now, points, Some(&b), 0.0)
             }
-            Mode::Whole | Mode::Workdays | Mode::Share => {
+            Mode::Whole | Mode::Workdays | Mode::Share | Mode::Line => {
                 Pace::fields(w, &Gate::default(), used, week_reset, now, 0.0, None, 0.0)
             }
         }

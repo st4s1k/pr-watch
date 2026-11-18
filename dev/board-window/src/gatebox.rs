@@ -382,7 +382,7 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
                 )
             },
         ],
-        Mode::Whole | Mode::AutoDaily => vec![],
+        Mode::Whole | Mode::AutoDaily | Mode::Line => vec![],
     }
 }
 

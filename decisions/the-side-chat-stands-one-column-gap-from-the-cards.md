@@ -22,3 +22,10 @@ have chat there now, but a general handle to resize would suffice, no matter wha
 Then (2026-11-03) below it, at the window's bottom, the page's own end padding (28 px), not 16 px, and the height
 follows the scroll. Why: 16 px under it grew the page 12 px on every scroll. So its height was frozen at the top, and
 an empty band showed once scrolled (dev/topics/images/341.png). The maintainer, 23:36: "yes to both, build it now".
+Then (2026-11-19) the side pane holds every chat you opened as a tab, in one strip over its head. New ticket is a tab
+too and leaves My tickets' column; on a phone it is the 50 % sheet. A tab's × hides its chat and touches no session,
+and the card's Chat button brings it back. Tabs live while the page is open, not after a reload. A tab's mark is waits
+for you (amber, a ready New ticket draft counts), then unread (blue), then working. Why: switching from a Ticket chat
+to New ticket closed the first. No place listed the open chats. The picture is dev/mockups/chat-tabs/sheet.png,
+option A. The maintainer, 2026-11-18 about 23:33: "lgtm", to A and the picks for
+[chat-tabs-1] to [chat-tabs-3].

@@ -410,6 +410,8 @@ mod health_stream {
     //! sends the `session` slice (a reviewing card's lock moves in place) and the `errors` slice (the toast of a new
     //! error); /api/status carries the toasts (`notices`) and /api/activity the week's line per kind and model (`models`).
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use std::io::{Read, Write};
     use std::net::TcpStream;
@@ -421,7 +423,9 @@ mod health_stream {
     use common::{tag_env, World};
     use serde_json::{json, Value};
 
-    const SESSION: &str = "orders-201-review";
+    fn session_name() -> &'static str {
+        session_id(Kind::Review, "", "orders", "201")
+    }
 
     fn serve(w: &World) -> Server {
         let (args, log) = (w.log("rev-args"), w.log("rev"));
@@ -516,10 +520,14 @@ mod health_stream {
         let mut events = Events::open(&server);
 
         // the pass says its step: the card's lock comes in the stream, for the page to put in place
-        prw(&w, SESSION, &["review", "start-pass", "orders", "201"]);
         prw(
             &w,
-            SESSION,
+            session_name(),
+            &["review", "start-pass", "orders", "201"],
+        );
+        prw(
+            &w,
+            session_name(),
             &[
                 "review",
                 "heartbeat",
@@ -555,7 +563,7 @@ mod health_stream {
         assert_eq!(state["errors"], errors["errors"]);
 
         // Activity's week: the pass's line, its model and use from its Claude Code log (740 output tokens: 3700 units)
-        let claude = w.session(SESSION).expect("the review session")["claude"]
+        let claude = w.session(session_name()).expect("the review session")["claude"]
             .as_str()
             .unwrap()
             .to_string();

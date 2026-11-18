@@ -5,6 +5,8 @@ mod jira_time {
     //! PRs it pushed; a story gets none; a failed worklog is one line in Errors and is tried again; a move Jira refuses
     //! with a 400 names the fields it needs.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, open_prs_with};
     use common::jiraworld::{issue, page, SEARCH};
@@ -14,7 +16,9 @@ mod jira_time {
     use testkit::FakeJira;
 
     const WORKLOG: &str = "POST /rest/api/3/issue/API-2/worklog";
-    const BUILD: &str = "API-2-orders-build";
+    fn build_id() -> &'static str {
+        session_id(Kind::Build, "API-2", "orders", "")
+    }
 
     fn entry(at: &str) -> Value {
         json!({"type": "assistant", "timestamp": format!("2026-11-04T{at}:00.000Z"), "message": {"content": "x"}})
@@ -178,7 +182,7 @@ mod jira_time {
             false,
         );
         let id = start(&w, "b", "build", "API-2", None);
-        assert_eq!(id, BUILD);
+        assert_eq!(id, build_id());
         // 10:00 to 10:05 and 10:30 to 10:40 count; the 25 minutes between are a wait
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
@@ -447,7 +451,7 @@ mod jira_time {
         // the post went through, then the mark was not kept (a kill, a failed write): Jira lists the worklog already
         let there = json!({"worklogs": [{"id": "5", "started": "2026-11-04T10:00:00.000+0000",
         "comment": {"type": "doc", "version": 1, "content": [{"type": "paragraph",
-            "content": [{"type": "text", "text": format!("Worked by {BUILD} (build)")}]}]}}]});
+            "content": [{"type": "text", "text": format!("Worked by {} (build)", build_id())}]}]}}]});
         let (w, jira) = world(
             &[
                 parent("API-2"),
@@ -483,7 +487,7 @@ mod jira_time {
     fn a_worklog_of_another_start_is_posted_even_when_jira_lists_others() {
         let other = json!({"worklogs": [{"id": "5", "started": "2026-11-04T08:00:00.000+0000",
         "comment": {"type": "doc", "version": 1, "content": [{"type": "paragraph",
-            "content": [{"type": "text", "text": format!("Worked by {BUILD} (build)")}]}]}}]});
+            "content": [{"type": "text", "text": format!("Worked by {} (build)", build_id())}]}]}}]});
         let (w, jira) = world(
             &[
                 parent("API-2"),
@@ -1702,6 +1706,8 @@ mod act_jira_create {
     //! The draft's edits, the preview and the chat's words send nothing; your press of Create sends one create, with the
     //! body converted for Jira; a ticket that looks the same sends nothing until you answer "Create anyway?".
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::chatworld::{get, jira_with_create, open, serve_at, story};
     use common::ticketworld::{post, say, world_of, T0};
@@ -1715,8 +1721,8 @@ mod act_jira_create {
         let before = jira.writes().len();
         let server = serve_at(&w, "act", T0);
         let id = open(&server, "New ticket", json!({"about": "retry"}));
-        let session = format!("{id}-chat");
-        let run = |words: &[&str]| say(&w, (&session, "act"), words);
+        let session = session_id(Kind::Chat, &id, "", "");
+        let run = |words: &[&str]| say(&w, (session, "act"), words);
 
         // the edits, the card and the preview send nothing
         for words in [

@@ -1,6 +1,9 @@
 //! The fake gh's world for a read of GitHub: the GraphQL node of a PR, a repo's answers, and a world of them.
 #![allow(dead_code)]
+use prw_core::session::Kind;
 use serde_json::{json, Value};
+
+use super::session_id;
 
 /// `{"data": {"repository": {"defaultBranchRef": {"name": "main"}, "pr<N>": node}}}` for the PRs given.
 pub fn world_for(prs: &[(u32, Value)]) -> Value {
@@ -145,7 +148,7 @@ pub fn ticket_session(s: &testkit::Sandbox, ticket: &str) {
     db.execute(
         "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
          VALUES (?1, 'plan', ?2, '', '', '', '', 1, 'ended')",
-        [&format!("{ticket}-plan"), ticket],
+        [session_id(Kind::Plan, ticket, "", ""), ticket],
     )
     .unwrap();
 }

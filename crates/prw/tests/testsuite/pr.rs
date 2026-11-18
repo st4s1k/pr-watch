@@ -213,11 +213,18 @@ mod pr_checks_first {
     //! also a word of a session of yours, so it reads the line of its shape in any shell. `prw` runs as a
     //! program.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use testkit::Sandbox;
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const SESSION: (&str, &str) = ("PR_WATCH_BACKGROUND", "ORD-5-orders-168-fix");
+    fn session_name() -> (&'static str, &'static str) {
+        (
+            "PR_WATCH_BACKGROUND",
+            session_id(Kind::Fix, "ORD-5", "orders", "168"),
+        )
+    }
 
     #[test]
     fn a_word_for_a_session_says_so_before_the_line_of_its_wrong_shape() {
@@ -237,7 +244,7 @@ mod pr_checks_first {
             "{}",
             run.err
         );
-        let in_session = |words: &[&str]| s.prw_with(&[SESSION], "", words);
+        let in_session = |words: &[&str]| s.prw_with(&[session_name()], "", words);
         for (words, code, line) in [
             (
                 &["now", "--waits", "the review"][..],
@@ -263,14 +270,22 @@ mod pr_edit {
     //! its PR, and PR Watch makes the one `gh pr edit` call with only the flags named. `prw` runs as a program with the fake
     //! gh; the PR is read by one check first, the session is a row of the database.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, mine, open_prs_with};
     use testkit::{Run, Sandbox};
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const BUILD: &str = "ORD-5-orders-168-build";
-    const FIX: &str = "ORD-5-orders-168-fix";
-    const OTHER: &str = "ORD-9-orders-190-build";
+    fn build_id() -> &'static str {
+        session_id(Kind::Build, "ORD-5", "orders", "168")
+    }
+    fn fix_id() -> &'static str {
+        session_id(Kind::Fix, "ORD-5", "orders", "168")
+    }
+    fn other_id() -> &'static str {
+        session_id(Kind::Build, "ORD-9", "orders", "190")
+    }
 
     /// The PR 168 of yours, built on `feature/below`, read by one check; `listed` is the fake gh's list of the PRs from
     /// that branch. The sessions: a build and a fix session on 168, a build session on PR 190.
@@ -293,9 +308,9 @@ mod pr_edit {
         assert_eq!(run.code, 0, "{}", run.err);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         for (id, kind, key, pr) in [
-            (BUILD, "build", "ORD-5", "orders#168"),
-            (FIX, "fix", "ORD-5", "orders#168"),
-            (OTHER, "build", "ORD-9", "orders#190"),
+            (build_id(), "build", "ORD-5", "orders#168"),
+            (fix_id(), "fix", "ORD-5", "orders#168"),
+            (other_id(), "build", "ORD-9", "orders#190"),
         ] {
             db.execute(
                 "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
@@ -348,7 +363,7 @@ mod pr_edit {
         assert_eq!(edits(s), [call]);
         let said = actions(s);
         assert!(
-            said.contains(what) && said.contains(BUILD),
+            said.contains(what) && said.contains(build_id()),
             "{what}: {said}"
         );
     }
@@ -356,7 +371,7 @@ mod pr_edit {
     #[test]
     fn the_title_flag_edits_only_the_title() {
         let s = world("[]");
-        let run = ask(&s, BUILD, &["--title", "ORD-5 New"]);
+        let run = ask(&s, build_id(), &["--title", "ORD-5 New"]);
         edited_once(
             &s,
             &run,
@@ -371,7 +386,7 @@ mod pr_edit {
         let file = s.home().join("body.md");
         std::fs::write(&file, "text\n").unwrap();
         let file = file.display().to_string();
-        let run = ask(&s, BUILD, &["--body-file", &file]);
+        let run = ask(&s, build_id(), &["--body-file", &file]);
         edited_once(
             &s,
             &run,
@@ -383,7 +398,7 @@ mod pr_edit {
     #[test]
     fn the_base_flag_edits_only_the_base() {
         let s = world("[]");
-        let run = ask(&s, BUILD, &["--base", "feature/other"]);
+        let run = ask(&s, build_id(), &["--base", "feature/other"]);
         edited_once(
             &s,
             &run,
@@ -395,7 +410,7 @@ mod pr_edit {
     #[test]
     fn a_fix_session_is_refused_the_base() {
         let s = world("[]");
-        let said = refused(&ask(&s, FIX, &["--base", "main"]));
+        let said = refused(&ask(&s, fix_id(), &["--base", "main"]));
         assert!(said.contains("never sets the base"), "{said}");
         assert!(edits(&s).is_empty());
     }
@@ -403,7 +418,7 @@ mod pr_edit {
     #[test]
     fn a_fix_session_edits_the_title() {
         let s = world("[]");
-        let run = ask(&s, FIX, &["--title", "ORD-5 New"]);
+        let run = ask(&s, fix_id(), &["--title", "ORD-5 New"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(edits(&s).len(), 1);
     }
@@ -412,7 +427,7 @@ mod pr_edit {
     fn the_full_owner_slash_repo_key_is_the_sessions_own_pr_too() {
         let s = world("[]");
         let run = s.prw_with(
-            &[("PR_WATCH_BACKGROUND", BUILD)],
+            &[("PR_WATCH_BACKGROUND", build_id())],
             "",
             &["pr-edit", "acme/orders#168", "--title", "ORD-5 New"],
         );
@@ -427,7 +442,7 @@ mod pr_edit {
     #[test]
     fn a_pr_that_is_not_the_sessions_own_is_refused() {
         let s = world("[]");
-        let said = refused(&ask(&s, OTHER, &["--title", "x"]));
+        let said = refused(&ask(&s, other_id(), &["--title", "x"]));
         assert!(said.contains("is not your PR"), "{said}");
         assert!(edits(&s).is_empty());
     }
@@ -435,7 +450,7 @@ mod pr_edit {
     #[test]
     fn a_word_with_no_flag_is_refused() {
         let s = world("[]");
-        let run = ask(&s, BUILD, &[]);
+        let run = ask(&s, build_id(), &[]);
         assert_eq!(run.code, 2, "{}", run.err);
         assert!(run.err.contains("usage"), "{}", run.err);
         assert!(edits(&s).is_empty());
@@ -444,7 +459,7 @@ mod pr_edit {
     #[test]
     fn the_base_is_refused_once_the_pr_below_merged() {
         let s = world(&below("MERGED", "me"));
-        let said = refused(&ask(&s, BUILD, &["--base", "main"]));
+        let said = refused(&ask(&s, build_id(), &["--base", "main"]));
         assert!(said.contains("Auto-rebase sets the base"), "{said}");
         assert!(edits(&s).is_empty());
     }
@@ -452,7 +467,7 @@ mod pr_edit {
     #[test]
     fn the_base_is_set_while_the_pr_below_is_open() {
         let s = world(&below("OPEN", "me"));
-        let run = ask(&s, BUILD, &["--base", "main"]);
+        let run = ask(&s, build_id(), &["--base", "main"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(edits(&s), ["pr edit 168 -R acme/orders --base main"]);
     }
@@ -460,7 +475,7 @@ mod pr_edit {
     #[test]
     fn the_base_is_set_on_a_plain_branch() {
         let s = world("[]");
-        let run = ask(&s, BUILD, &["--base", "release/1"]);
+        let run = ask(&s, build_id(), &["--base", "release/1"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(edits(&s), ["pr edit 168 -R acme/orders --base release/1"]);
     }
@@ -477,23 +492,23 @@ mod pr_edit {
     fn a_pr_of_the_sessions_ticket_is_edited_but_one_of_a_longer_key_is_not() {
         let s = world("[]");
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute("UPDATE sessions SET pr = '' WHERE id = ?1", [BUILD])
+        db.execute("UPDATE sessions SET pr = '' WHERE id = ?1", [build_id()])
             .unwrap();
         db.execute(
             "UPDATE sessions SET pr = '', key = 'ORD-50' WHERE id = ?1",
-            [OTHER],
+            [other_id()],
         )
         .unwrap();
-        let run = ask(&s, BUILD, &["--title", "ORD-5 New"]);
+        let run = ask(&s, build_id(), &["--title", "ORD-5 New"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        assert!(refused(&ask(&s, OTHER, &["--title", "x"])).contains("is not your PR"));
+        assert!(refused(&ask(&s, other_id(), &["--title", "x"])).contains("is not your PR"));
         assert_eq!(edits(&s).len(), 1);
     }
 
     #[test]
     fn a_build_sessions_edit_leaves_no_note_for_a_fix_sessions_description_reply() {
         let s = world("[]");
-        assert_eq!(ask(&s, BUILD, &["--title", "ORD-5 New"]).code, 0);
+        assert_eq!(ask(&s, build_id(), &["--title", "ORD-5 New"]).code, 0);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         let notes: i64 = db
             .query_row(
@@ -511,7 +526,7 @@ mod pr_edit {
     #[test]
     fn a_flag_with_no_value_is_refused() {
         let s = world("[]");
-        let run = ask(&s, BUILD, &["--title", "x", "--base"]);
+        let run = ask(&s, build_id(), &["--title", "x", "--base"]);
         assert_eq!(run.code, 2, "{}", run.err);
         assert!(edits(&s).is_empty());
     }

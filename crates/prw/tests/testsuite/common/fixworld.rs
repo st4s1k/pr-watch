@@ -1,5 +1,7 @@
 //! The world of the fix-session tests: PR 167 of yours with threads, a finding told to its fix session, the clock.
 #![allow(dead_code)]
+use super::session_id;
+use prw_core::session::Kind;
 use serde_json::{json, Value};
 
 use super::ghworld::{answer, node, world_for};
@@ -12,7 +14,9 @@ pub const A: &str = "2026-11-02T10:00:00Z";
 pub const B: &str = "2026-11-02T10:01:00Z";
 pub const LATE: &str = "2026-11-02T10:13:00Z";
 pub const STUCK: &str = "2026-11-02T10:30:00Z";
-pub const FIX: &str = "ORD-5-orders-167-fix";
+pub fn fix_id() -> &'static str {
+    session_id(Kind::Fix, "ORD-5", "orders", "167")
+}
 
 pub fn thread(id: &str, by: &str, body: &str) -> Value {
     json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,

@@ -5,6 +5,8 @@ pub(crate) mod pr_rebase {
     //! and follows their push; a conflict starts the conflict session, whose words finish the rebase or make it your call;
     //! the trial merge finds a conflict GitHub has not seen.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{mine, open_prs};
     use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, STACK};
@@ -18,7 +20,9 @@ pub(crate) mod pr_rebase {
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     pub(crate) const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
-    pub(crate) const CONFLICT_SESSION: &str = "ORD-5-orders-167-conflict";
+    pub(crate) fn conflict_session() -> &'static str {
+        session_id(Kind::Conflict, "ORD-5", "orders", "167")
+    }
 
     pub(crate) fn check(s: &Sandbox) {
         let run = s.prw(&["check", "--once"]);
@@ -210,7 +214,7 @@ pub(crate) mod pr_rebase {
         let remote = conflicting(&w);
         check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
-        let session = w.session(CONFLICT_SESSION).expect("the conflict session");
+        let session = w.session(conflict_session()).expect("the conflict session");
         assert_eq!(session["pr"], "orders#167");
         assert!(rebasing(&w.s), "the rebase stopped in the PR's worktree");
         assert_eq!(remote.branch_head(&w.s), remote.head);
@@ -352,7 +356,7 @@ pub(crate) mod pr_rebase {
         remote.main_moves(&w.s, "b.txt", "main's version\n");
         check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
-        assert!(w.session(CONFLICT_SESSION).is_some());
+        assert!(w.session(conflict_session()).is_some());
     }
 
     /// orders#167 behind main in Your call (Auto-rebase `config`): the call came from the two open comments.
@@ -529,11 +533,14 @@ pub(crate) mod pr_rebase {
         assert_eq!((code, &done["ok"]), (200, &json!(true)), "{done}");
         assert_eq!(
             done["message"],
-            format!("orders #167: the conflict session {CONFLICT_SESSION} started"),
+            format!(
+                "orders #167: the conflict session {} started",
+                conflict_session()
+            ),
             "{done}"
         );
         assert_eq!(state(&w.s), "conflicts_with_main");
-        let session = w.session(CONFLICT_SESSION).expect("the conflict session");
+        let session = w.session(conflict_session()).expect("the conflict session");
         assert_eq!(session["pr"], "orders#167");
         assert!(rebasing(&w.s));
         assert_eq!(remote.branch_head(&w.s), remote.head);
@@ -1782,8 +1789,8 @@ pub(crate) mod rebase_own_session {
     //! a program with real git on a temp remote, the fake gh and the fake claude.
     use crate::common;
     use crate::rebase::pr_rebase::{
-        check, checkout_dir, clashing_and_behind, conflicting, rebase_now, rebasing, state,
-        stop_a_rebase, CONFLICT_SESSION, OFF, ON, SOLVE_OFF,
+        check, checkout_dir, clashing_and_behind, conflict_session, conflicting, rebase_now,
+        rebasing, state, stop_a_rebase, OFF, ON, SOLVE_OFF,
     };
 
     use common::ghworld::{mine, open_prs};
@@ -1859,7 +1866,7 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "conflicts_with_main", "{}", actions(&w));
         check(&w.s);
         assert!(
-            w.session(CONFLICT_SESSION).is_some(),
+            w.session(conflict_session()).is_some(),
             "the conflict session runs: {}",
             actions(&w)
         );
@@ -2019,7 +2026,7 @@ pub(crate) mod rebase_own_session {
             "the staged file is kept"
         );
         assert_ne!(w.state_of(&fix), "ended", "the fix session is not closed");
-        assert!(w.session(CONFLICT_SESSION).is_none());
+        assert!(w.session(conflict_session()).is_none());
         assert_eq!(remote.branch_head(&w.s), remote.head);
         assert!(
             actions(&w).contains("its owner is working there"),

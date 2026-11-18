@@ -358,8 +358,10 @@ mod held_session_told {
     //! session's socket), with the words to answer. With no ack, reply or not-mine in 10 minutes PR Watch's fix session
     //! takes the PR, never while your session waits at a prompt. The card says who holds it, since when, and when it was told.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
-    use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0, T10, T9};
+    use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10, T9};
     use crate::tickets::claimed_ticket::{actions, story_read};
     use common::gitworld::{remote, Remote};
     use common::server::Server;
@@ -472,7 +474,7 @@ mod held_session_told {
         check(&w, T9);
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         check(&w, T10);
-        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+        assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
     }
 
     /// The words your session says on a PR after the fix session took it.
@@ -496,7 +498,7 @@ mod held_session_told {
         check(&w, T0);
         check(&w, T9);
         check(&w, T10);
-        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+        assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
         for words in YOURS {
             let run = at(&w, T10, words);
             assert_ne!(run.code, 0, "{words:?}: {}", run.out);
@@ -537,7 +539,7 @@ mod held_session_told {
         check(&w, T10);
         // the session starts in a host of its own: under load its record shows a moment after the check
         assert!(
-            common::wait(|| w.session(FIX).is_some()),
+            common::wait(|| w.session(fix_id()).is_some()),
             "it takes the PR once the prompt is answered"
         );
     }
@@ -794,7 +796,7 @@ mod held_session_told {
         let (w, _, _) = held("idle");
         check(&w, T0);
         check(&w, T10);
-        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+        assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
         assert_eq!(name_of(&card(&w, T10)), "Fixing · fix session");
         check(&w, T79);
         assert!(!parked(&w), "70 minutes from the take at 10:10 is 11:20");
@@ -822,7 +824,7 @@ mod held_session_told {
         let (w, _, file) = held("idle");
         story_read(&w);
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        let claim = json!({"at": "2026-11-01T21:44:07Z", "by": "ORD-5-orders-plan", "own": "a walk by hand, no code"});
+        let claim = json!({"at": "2026-11-01T21:44:07Z", "by": session_id(Kind::Plan, "ORD-5", "orders", ""), "own": "a walk by hand, no code"});
         db.execute(
             "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:ticket-claim:ORD-5', ?1)",
             [claim.to_string()],
@@ -851,7 +853,10 @@ mod held_session_told {
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         let log = actions(&w.s);
         assert!(
-            log.contains("orders#167: left alone: ORD-5 is claimed by ORD-5-orders-plan"),
+            log.contains(&format!(
+                "orders#167: left alone: ORD-5 is claimed by {}",
+                session_id(Kind::Plan, "ORD-5", "orders", "")
+            )),
             "{log}"
         );
         assert_eq!(sent(&w).len(), 1, "nothing more was sent");
@@ -888,7 +893,7 @@ mod held_session_told {
             assert!(told[0].contains(want), "{want}: {}", told[0]);
         }
         check(&w, T11);
-        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+        assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
     }
 }
 
@@ -959,6 +964,8 @@ mod post_not_changed {
     //! answered and a PR in Fixing with nothing else open leaves it. With the switch off it waits for the card's Post; a
     //! thread that has a reply of yours on GitHub gets nothing.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use crate::fix::pr_fix::{github, prw, CONFIG, T0, T9};
     use common::gitworld::{kept, remote, Remote};
@@ -1031,7 +1038,15 @@ mod post_not_changed {
         // GitHub has the reply now: the thread is answered, nothing is open, the PR leaves Fixing
         github(&w, &remote, threads(Some("me")));
         // The fix session that started at the first check has said its piece and waits
-        let idle = prw(&w, T9, &["event", "ORD-5-orders-167-fix", "idle"]);
+        let idle = prw(
+            &w,
+            T9,
+            &[
+                "event",
+                session_id(Kind::Fix, "ORD-5", "orders", "167"),
+                "idle",
+            ],
+        );
         assert_eq!(idle.code, 0, "{}", idle.err);
         check(&w, T9);
         assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
@@ -1227,7 +1242,7 @@ mod reply_in_old_thread {
     //! is drafted, and lapses an old word; `prw not-mine` takes a comment's id.
     use crate::common;
 
-    use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
+    use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10};
     use common::gitworld::remote;
     use common::{wait, World};
     use serde_json::{json, Value};
@@ -1264,7 +1279,7 @@ mod reply_in_old_thread {
             then_check(w, T10);
             let ends = std::time::Instant::now() + std::time::Duration::from_secs(40);
             while std::time::Instant::now() < ends {
-                if w.session(FIX).is_some() {
+                if w.session(fix_id()).is_some() {
                     return true;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(50));

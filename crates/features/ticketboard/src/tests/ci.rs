@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::*;
+use crate::facts::Review;
 
 #[test]
 fn githubs_graphql_answer_as_plain_facts() {

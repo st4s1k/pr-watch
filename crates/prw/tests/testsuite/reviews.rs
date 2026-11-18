@@ -315,6 +315,49 @@ mod news {
         json!({"comments": {"nodes": nodes}})
     }
 
+    /// A thread `by` opened and resolved, as GitHub lists it.
+    fn resolved_thread(by: &str) -> Value {
+        json!({"reviewThreads": {"nodes": [{"id": "t1", "isResolved": true, "resolvedBy": {"login": by},
+            "isOutdated": false, "path": "src/a.rs", "line": 4,
+            "comments": {"nodes": [{"databaseId": 1, "author": {"login": by}, "body": "Rename it.",
+                "url": "https://github.com/acme/orders/pull/201#discussion_r1"}]}}]}})
+    }
+
+    #[test]
+    fn a_thread_another_reviewer_resolved_starts_one_pass_naming_them() {
+        let w = World::new(CONFIG);
+        world(&w, json!({}));
+        check(&w, T1);
+        run_pass(&w, T1);
+        world(&w, resolved_thread("roman"));
+        check(&w, T1_5);
+        assert_eq!(state(&w), "in_review", "a pass for the resolved thread");
+        let out = start_pass(&w, T1_5);
+        assert!(
+            out.contains("new: roman, resolved thread, \"Rename it.\""),
+            "{out}"
+        );
+        end_pass(&w, T1_5);
+        check(&w, T1_10);
+        assert_eq!(state(&w), "waits_for_github", "once per resolved thread");
+    }
+
+    /// Guard: an approval with no text is no news.
+    #[test]
+    fn a_bare_approval_after_the_pass_queues_nothing() {
+        let w = World::new(CONFIG);
+        world(&w, json!({}));
+        check(&w, T1);
+        run_pass(&w, T1);
+        let approval = json!({"reviews": {"nodes": [{"id": "r1", "state": "APPROVED", "body": "",
+            "submittedAt": "2026-11-02T10:03:00Z", "createdAt": "2026-11-02T10:03:00Z",
+            "url": "https://github.com/acme/orders/pull/201#pullrequestreview-1",
+            "author": {"login": "bo"}, "commit": {"oid": "h201"}}]}});
+        world(&w, approval);
+        check(&w, T1_5);
+        assert_eq!(state(&w), "waits_for_github");
+    }
+
     /// A first pass that read the PR, then ann's words: the next check queues a pass for them.
     fn news_queued(w: &World, words: Value) {
         world(w, json!({}));
@@ -409,7 +452,12 @@ mod news {
 
     /// PR 201 of ann at the remote's `head`, a branch of the temp remote.
     fn world_at(w: &World, head: &str) {
-        let fields = json!({"headRefOid": head, "headRefName": BRANCH});
+        world_at_with(w, head, "MERGEABLE");
+    }
+
+    /// `world_at`, with GitHub's `mergeable` answer for the PR.
+    fn world_at_with(w: &World, head: &str, mergeable: &str) {
+        let fields = json!({"headRefOid": head, "headRefName": BRANCH, "mergeable": mergeable});
         let prs = [(201, node(201, "ann", "Fix a thing", fields))];
         let mut answers = vec![
             answer(
@@ -447,6 +495,30 @@ mod news {
         check(&w, T1_5);
         assert_eq!(state(&w), "in_review", "a pass for the new head");
         start_pass(&w, T1_5)
+    }
+
+    /// Guard (green before its commit): a pass ended on the old head, which then conflicted with main; the teammate's
+    /// rebase clears the conflict and pushes a new head: a pass queues for it.
+    #[test]
+    fn a_rebase_that_clears_a_conflict_starts_a_pass() {
+        let w = World::new(CONFIG);
+        let r = remote(&w.s);
+        world_at(&w, &r.head);
+        check(&w, T1);
+        start_pass(&w, T1);
+        end_pass_at(&w, T1, &r.head);
+        world_at_with(&w, &r.head, "CONFLICTING");
+        check(&w, T1_5);
+        assert_eq!(state(&w), "waits_for_github", "the old head was reviewed");
+        r.main_moves(&w.s, "c.txt", "main moves\n");
+        let new = r.teammate_rebases(&w.s, 201, None);
+        world_at_with(&w, &new, "MERGEABLE");
+        check(&w, T1_10);
+        assert_eq!(state(&w), "in_review", "a pass for the new head");
+        assert!(
+            start_pass(&w, T1_10).contains("after the rebase:"),
+            "the pass reads the rebase"
+        );
     }
 
     #[test]

@@ -389,7 +389,7 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   first status on: grey in the lock's stepper, with why in its item ("Ticket · skipped (no ticket).") and on its line
   ("· Ticket skipped (no ticket)"), **no ticket** on the card, and the review reads the PR against its description.
   A pass for news also prints `since:` (the last pass's head and time) and one `new:` line per new word with its link
-  (at most 10, then `and N more`); after a teammate's rebase it prints an `after the rebase:` line from `git range-diff`.
+  (at most 10, then `and N more`), a thread someone else resolved included, whoever opened it; after a teammate's rebase it prints an `after the rebase:` line from `git range-diff`.
 - `prw review end-pass <repo> <pr> --head <sha> --verdict approve|request|comment|none` (or `--no-mark`, with no verdict)
   `[--note <file>] [--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 1, and nothing is done.

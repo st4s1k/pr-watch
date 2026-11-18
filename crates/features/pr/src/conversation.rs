@@ -3,7 +3,7 @@
 //! line comment. Left out: yours, a bot's, one hidden on GitHub, PR Watch's own posts, a review that is pending or
 //! dismissed, and a review's text of a few words ("check comments", "LGTM"; an approval's thanks run longer). A comment
 //! of yours answers only the say it names (`named`). It holds too what others did on a PR that your review of its head
-//! may not have read: their words with the time they came, and the threads of yours they resolved (`Picture::news`
+//! may not have read: their words with the time they came, and the threads they resolved, yours or theirs (`Picture::news`
 //! weighs them against the last pass).
 use prw_core::footer::Footer;
 use serde_json::Value;
@@ -218,11 +218,20 @@ impl<'a> Conversation<'a> {
 
     /// The threads of yours that someone other than you resolved.
     pub fn resolved(&self) -> Vec<Resolved> {
+        self.resolved_where(true)
+    }
+
+    /// The threads someone else opened (a bot too) that someone other than you resolved.
+    pub fn others_resolved(&self) -> Vec<Resolved> {
+        self.resolved_where(false)
+    }
+
+    fn resolved_where(&self, yours: bool) -> Vec<Resolved> {
         let me = self.me;
         nodes(self.pull, "reviewThreads")
             .iter()
             .filter(|thread| thread["isResolved"] == true)
-            .filter(|thread| mine(&thread["comments"]["nodes"][0], me))
+            .filter(|thread| mine(&thread["comments"]["nodes"][0], me) == yours)
             .map(|thread| Resolved {
                 id: text(thread, "id").into(),
                 by: thread["resolvedBy"]["login"]

@@ -100,6 +100,7 @@ pub const fn def(state: Pr) -> StateDef {
             Limit::reread(60),
         ),
         Pr::Merging => waits("merging", "Merging", Owner::App, Limit::reread(10)),
+        // Yours after a second refusal at one head; the first is tried again at the next check (the card says so)
         Pr::MergeRefused => waits("merge_refused", "Merge refused", Owner::You, Limit::Remind),
         Pr::Merged => over("merged", "Merged"),
         Pr::Closed => over("closed", "Closed"),
@@ -335,10 +336,10 @@ impl Pr {
         def(self).end
     }
 
-    /// The PR waits for you to answer: your call, or a merge GitHub refused.
+    /// The PR waits for you to answer: your call (a merge refused twice is the card's: `Card::needs_your_call`).
     pub fn needs_your_call(self) -> bool {
         match self {
-            Pr::YourCall | Pr::MergeRefused => true,
+            Pr::YourCall => true,
             Pr::Draft
             | Pr::InReview
             | Pr::Fixing
@@ -351,6 +352,7 @@ impl Pr {
             | Pr::CheckFailing
             | Pr::Reworking
             | Pr::Merging
+            | Pr::MergeRefused
             | Pr::Merged
             | Pr::Closed => false,
         }
@@ -389,7 +391,8 @@ impl Pr {
     /// job waits for its done (In review also leaves when no pass is left to end it; Behind main and Conflicts with
     /// main also leave once the picture is level, for a PR rebased by hand or held by your session, whose job never
     /// ends). A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the next
-    /// check: it moves on when the picture no longer says merge.
+    /// check: it moves on when the picture no longer says merge. Merge refused goes back to Merging once per head, when
+    /// the picture says ready.
     pub fn takes(self, picture: &Picture) -> Option<Pr> {
         match self {
             Pr::WaitsForGitHub | Pr::Merging => Some(picture.pick()).filter(|to| *to != self),
@@ -421,9 +424,13 @@ impl Pr {
             | Pr::Held
             | Pr::CheckFailing
             | Pr::Reworking
-            | Pr::MergeRefused
             | Pr::Merged
             | Pr::Closed => None,
+            // A refused merge is tried again once per head: it leaves where the picture sends it (ready: Merging).
+            Pr::MergeRefused => picture
+                .retry_merge
+                .then(|| picture.pick())
+                .filter(|to| *to != self),
         }
     }
 

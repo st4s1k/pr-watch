@@ -6,6 +6,7 @@ use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::call::Call;
 use prw_pr::picture::Picture;
+use prw_pr::refusal::Refusal;
 use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
 use serde_json::{json, Value};
@@ -17,6 +18,8 @@ pub struct MergeNotes {
     pub held: Option<Held>,
     /// GitHub's answer to the merge it refused, for the card.
     pub refused: String,
+    /// GitHub refused the merge twice at this head: the card is yours, with Try the merge again.
+    pub refused_yours: bool,
     /// A merged PR: taken off the page, and its branch deleted.
     pub gone: bool,
     pub branch_deleted: bool,
@@ -31,10 +34,12 @@ pub struct MergeNotes {
 impl MergeNotes {
     /// The notes of the PR `key`, whose picture is `pic`.
     pub(crate) fn of(conn: &Connection, key: &str, pic: &Picture) -> Result<Self, Failure> {
+        let refusal = Refusal::of(conn, key)?;
         Ok(Self {
             auto: keep::switch(conn, key, "auto_merge")?.unwrap_or(true),
             held: Held::of(conn, pic)?,
-            refused: keep::note_get(conn, "refused", key)?.unwrap_or_default(),
+            refused: refusal.as_ref().map(|r| r.why.clone()).unwrap_or_default(),
+            refused_yours: refusal.is_some_and(|r| r.yours(&pic.head)),
             gone: keep::note_get(conn, "merged-gone", key)?.is_some(),
             branch_deleted: keep::note_get(conn, "branch-deleted", key)?.is_some(),
             branch_refused: keep::note_get(conn, "branch-refused", key)?.unwrap_or_default(),

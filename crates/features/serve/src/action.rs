@@ -104,6 +104,7 @@ impl Buttons {
             | Button::ConflictSolve(_)
             | Button::CheckRerun { .. }
             | Button::CheckAgain(_)
+            | Button::MergeAgain(_)
             | Button::Fix(_) => Self::off_thread(app, request).await,
             Button::TakeWatcher => {
                 Self::retired("the check loop runs in this prw: nothing to move")
@@ -140,6 +141,7 @@ impl Buttons {
             Button::ConflictSolve(pr) => RebasePress::solve(app, &pr),
             Button::CheckRerun { pr, check } => MergePress::rerun(app, &pr, check),
             Button::CheckAgain(pr) => MergePress::again(app, &pr),
+            Button::MergeAgain(pr) => MergePress::merge_again(app, &pr),
             Button::Fix(button) => FixPress::button(app, button),
             Button::Loop(_)
             | Button::Quit

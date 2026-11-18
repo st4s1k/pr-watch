@@ -361,6 +361,9 @@ pub struct Picture {
     /// The PR is in Your call by its check session's call alone.
     #[serde(skip)]
     pub check_called: bool,
+    /// A merge GitHub refused is tried again at this head: fewer than two refusals here.
+    #[serde(skip)]
+    pub retry_merge: bool,
     /// A required check is red and has not been run again at this head yet.
     #[serde(skip)]
     pub rerun_due: bool,

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused merge is tried again once per head, and its card row shows GitHub's words
+- **Fixed** A merge GitHub refuses is tried again at the next ready check, once for each head. A second refusal at the same head is yours. The card shows GitHub's words and the press **Try the merge again**.
+- **Added** The press `merge-again` (**Try the merge again**) sends a PR in Merge refused back to Merging. It never runs by itself.
+
 ### A story with a subtask still open gets no last-merge word
 - **Fixed** A ticket with a subtask still open no longer hears "This is the last merge of the story" when its PR merges. Its session hears that the QA note is not its own.
 - **Fixed** Its row asks no "For QA is empty" question while a subtask is open, and a question already asked goes at the next check. The question comes when no subtask is open.

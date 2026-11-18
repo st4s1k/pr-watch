@@ -33,6 +33,13 @@ fn counted(mut item: Value, rows: u32) -> Value {
     item
 }
 
+const MERGE_AGAIN: &str = "Try the merge again";
+
+/// The press a row's owner cell offers: the button word it sends, its words and its tip.
+fn press(word: &str, words: &str, tip: &str) -> Value {
+    json!({"do": word, "words": words, "tip": tip})
+}
+
 /// A point whose words already name who must act.
 fn plain(number: u32, kind: &str, say: &str, owner: &str) -> Value {
     json!({"point": number, "kind": kind, "say": say, "owner": owner})
@@ -245,6 +252,7 @@ impl<'a> Ready<'a> {
                 }
             });
         }
+        found.extend(self.refused_point());
         let blocked = [
             (checkouts::FIX_STOPPED, "fix"),
             (checkouts::REBASE_STOPPED, "rebase"),
@@ -265,7 +273,36 @@ impl<'a> Ready<'a> {
         found
     }
 
-    /// Point 7: what waits for your call. A card in Your call with a teammate's comment open says how many fix sessions
+    /// Point 7 of a card in Merge refused: Merge's own row with GitHub's words. The first refusal at a head is GitHub's
+    /// to settle (tried again at the next check); the second is yours, with Try the merge again.
+    fn refused_point(&self) -> Option<Value> {
+        if self.card.state != Pr::MergeRefused {
+            return None;
+        }
+        let why = self.card.merge.refused.as_str();
+        if !self.card.merge.refused_yours {
+            let say = if why.is_empty() {
+                "Not merged · tried again at the next check".to_string()
+            } else {
+                format!("Not merged: {why} · tried again at the next check")
+            };
+            return Some(plain(7, "merge", &say, "GitHub"));
+        }
+        let say = if why.is_empty() {
+            "Merge refused".to_string()
+        } else {
+            format!("Merge refused: {why}")
+        };
+        let mut item = point(7, "merge", &say, "you", Some(MERGE_AGAIN));
+        item["again"] = press(
+            "merge-again",
+            MERGE_AGAIN,
+            "PR Watch tries the merge again at the next check",
+        );
+        Some(item)
+    }
+
+    /// Point 7: what waits for your call. Merge refused never reaches it (`refused_point`). A card in Your call with a teammate's comment open says how many fix sessions
     /// ended and how many comments are still open, once; any other call says only that it is yours.
     fn call_point(&self) -> Value {
         if let Some(item) = self.session_call_point() {
@@ -322,7 +359,15 @@ impl<'a> Ready<'a> {
         };
         let mut item = plain(7, SESSION_CALL, &say, "you");
         item["words"] = json!(call.why);
-        item["again"] = json!(job == Job::Check);
+        item["again"] = if job == Job::Check {
+            press(
+                "check-again",
+                "Try the fix again",
+                "PR Watch takes up the check session again in its own conversation",
+            )
+        } else {
+            Value::Null
+        };
         Some(item)
     }
 

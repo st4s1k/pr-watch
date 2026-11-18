@@ -416,7 +416,12 @@ impl<'a> MineSteps<'a> {
         if !now_due {
             return Step::new("Merge", State::Wait, "after the push");
         }
-        let points = self.points();
+        // Merge's own row (a refused merge) is the Merge step's word below, not a point that holds it.
+        let points: Vec<Point> = self
+            .points()
+            .into_iter()
+            .filter(|point| point.kind != "merge")
+            .collect();
         if let Some(first) = points.first() {
             let state = if points.iter().any(|point| point.yours) {
                 State::You
@@ -460,7 +465,14 @@ impl<'a> MineSteps<'a> {
             },
             "ready" => Step::new("Merge", State::Run, "merges next"),
             "held" => Step::new("Merge", State::You, "held"),
-            "refused" => Step::new("Merge", State::You, "refused"),
+            "refused" => {
+                let state = if truthy(&merge["yours"]) {
+                    State::You
+                } else {
+                    State::Waits
+                };
+                Step::new("Merge", state, "refused")
+            }
             "blocked" => Step::new("Merge", State::You, "blocked"),
             "base" => Step::new("Merge", State::You, "another base"),
             "merged" => Step::new("Merge", State::Done, "merged"),

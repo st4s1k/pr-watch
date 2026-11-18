@@ -1,21 +1,21 @@
 //! Merging, owned by the app. A PR in Merging (approved, green, nothing open on its card, no wait, no change asked) is
 //! merged with `gh pr merge --<method> --match-head-commit <the head it read>`: a push made since is never merged
 //! unread. Never `--admin` and never GitHub's own auto-merge: the repo's rules decide. A merge GitHub refuses is kept
-//! with its answer and the PR is Merge refused, for you; no answer from GitHub is tried again at the next check.
+//! with its answer and the PR is Merge refused: tried again once per head at the next ready check, then yours; no answer
+//! from GitHub is tried again at the next check and counts no try.
 //! One merge per repo at a check (main moved: the others stay in Merging and are compared with it at the next check),
 //! only inside the working hours, only in a repo this check read, only while gh posts as you.
 use prw_core::config::Settings;
 use std::collections::HashSet;
 
 use prw_core::github::{Github, Wrote};
+use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
+use prw_pr::refusal::Refusal;
 use prw_pr::request::PullRequest;
-
-/// The note of why GitHub refused a PR's merge.
-pub const REFUSED: &str = "refused";
 
 /// How one PR's turn ended.
 enum Turn {
@@ -61,6 +61,27 @@ impl Merge {
         Ok(())
     }
 
+    /// The press "Try the merge again": a PR in Merge refused goes to Merging; the next check merges it. `(ok,
+    /// message)` in the toast's words.
+    pub fn again(ctx: &mut Ctx, key: &str) -> (bool, String) {
+        let toast = key
+            .parse::<PrKey>()
+            .map_or(key.to_string(), |pr| pr.shown());
+        let moved = PullRequest::load(ctx, key).and_then(|pr| {
+            if pr.is_merge_refused() {
+                pr.merge_again(ctx, Who::You, "Try the merge again")
+                    .map(|_| true)
+            } else {
+                Ok(false)
+            }
+        });
+        match moved {
+            Ok(true) => (true, format!("{toast}: tried again at the next check")),
+            Ok(false) => (false, format!("{toast}: no refused merge waits for you")),
+            Err(why) => (false, format!("{toast}: {}", why.line)),
+        }
+    }
+
     fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
         let picture = ctx.picture(key)?;
         let pr_key: PrKey = key.parse()?;
@@ -82,7 +103,7 @@ impl Merge {
         let pr = github.pr(&repo, number);
         match pr.merge(method, &picture.head) {
             Wrote::Done(_) | Wrote::Already => {
-                keep::note_del(ctx.conn, REFUSED, key)?;
+                Refusal::forget(ctx.conn, key)?;
                 log::action(&format!("{key}: merged #{number} · {method}"));
                 if let Err(why) = pr.fold_notes_after_merge() {
                     log::action(&format!("{key}: old notes not hidden: {why}"));
@@ -94,7 +115,7 @@ impl Merge {
                 Err(refused(format!("not merged, GitHub did not answer: {why}")))
             }
             Wrote::Refused(why) => {
-                keep::note_put(ctx.conn, REFUSED, key, &why.to_string())?;
+                Refusal::count(ctx.conn, key, &picture.head, &why.to_string())?;
                 log::action(&format!("{key}: not merged: {why}"));
                 PullRequest::done(ctx, key, "refused", job)?;
                 Ok(Turn::Refused)

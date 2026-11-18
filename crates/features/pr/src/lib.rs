@@ -23,6 +23,7 @@ pub mod picture;
 pub mod pictures;
 pub mod pr;
 pub mod read;
+pub mod refusal;
 pub mod replaced;
 pub mod request;
 pub mod reread;

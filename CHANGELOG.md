@@ -9,32 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A review session can read the team's TEAM.md
-
-- **Fixed** A review session can now read the team's `TEAM.md` (its repos, reference repos and code-style skill) in
-  `~/.claude/skills/ticket-workflow`. Before, the guard refused the read as outside its folders.
-- **Fixed** It still cannot write that file or read the skill's other files.
-
-### A paused Docker reads as a block, and three guard forms refuse harmless calls
-
-- **Changed** A session whose tests cannot find Docker now looks for the cause, such as a paused Docker Desktop. It
-  names it under "Tests not run here:" and asks you with `prw ask`, instead of reporting a block.
-- **Fixed** Build, fix, conflict and check sessions may run `ls` on the Docker socket by its full path. They were
-  refused with "is outside your folders".
-- **Fixed** The same sessions may run `rm -r`, `rm -f` and `rm -rf` on paths inside a `target/` folder of their own
-  folders. Any other `rm` stays refused.
-- **Fixed** A `$` inside double quotes is refused only where an expansion can start, so `grep -E "foo$" x.log` runs.
-  `"$HOME"`, `"$(…)"` and every backtick stay refused.
-
-### A ticket's card draws Open terminal while its session runs
-
-- **Fixed** A ticket's card on My PRs and My tickets has Open terminal again while its session runs. It had
-  none since the Rust port, so the window opened only from the Sessions tab. The card now sends `term` beside `stop`.
-
 ## 2026-11
 
+- [v1.382.2](changelog/v1.382.2.md) · 2026-11-18 · A review session can read the team's TEAM.md; A paused Docker reads as a block, and three guard forms refuse harmless calls; A ticket's card draws Open terminal while its session runs
 - [v1.382.1](changelog/v1.382.1.md) · 2026-11-18 · A session held at a dialog before its first prompt says Starting and restarts with that prompt
 - [v1.382.0](changelog/v1.382.0.md) · 2026-11-17 · The My PRs card moves to htmx, part 6
 - [v1.381.3](changelog/v1.381.3.md) · 2026-11-17 · A press on the page no longer reads as failed while it works; A prw word typed with a form it does not take is info in Errors; Fixed a build session that could not read its session-only skills

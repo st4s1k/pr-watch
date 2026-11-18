@@ -254,7 +254,8 @@ impl Parts {
             if now.built || !BUILDING.contains(&step.as_str()) {
                 continue;
             }
-            match Client::new(state_dir).send(&session.host, BUILD_IT) {
+            let text = Ticket::with_base_line(state_dir, conn, &session.key, BUILD_IT);
+            match Client::new(state_dir).send(&session.host, &text) {
                 Ok(()) => {
                     now.built = true;
                     Self::keep_it(conn, &session.key, &now);

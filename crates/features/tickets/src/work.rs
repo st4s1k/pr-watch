@@ -1,16 +1,15 @@
 //! Where a ticket works: the repo picked for it and the checkout made, kept under its key. The plan session starts
-//! there (`ticket.rs` holds the clicks that start, stop and resume it), and Build it puts the folder on the plan's base.
+//! there (`ticket.rs` holds the clicks that start, stop and resume it); `onbase.rs` keeps the folder on the plan's base.
 use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
-use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::jira::adf;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{checkouts, keep, log};
+use prw_core::{checkouts, keep};
 use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::Job;
 use serde_json::{json, Value};
@@ -183,31 +182,6 @@ impl Work {
             short: false,
         };
         Ok(started(Launcher::of(state_dir).start(&job)?, key))
-    }
-
-    /// Build it puts the ticket's folder on the plan's base (`Base: API-5443`): the session's tests need the base
-    /// PR's code, and its own `git checkout` is refused. Only a folder with no tracked change moves (untracked files
-    /// stay). The session still starts when the move fails; `prw pr-staged` says so again.
-    pub fn on_base(&self, base: &str, key: &str) {
-        if self.folder.is_empty() {
-            return;
-        }
-        let folder = Path::new(&self.folder);
-        let target = format!("origin/{base}");
-        let moved = Git::find().map_err(WorkError::from).and_then(|git| {
-            let run = |args: &[&str]| git.run(folder, args).map_err(WorkError::from);
-            run(&["fetch", "--quiet", "origin"])?;
-            run(&["rev-parse", "--verify", "--quiet", &target])?;
-            if !run(&["status", "--porcelain", "--untracked-files=no"])?.is_empty() {
-                return Ok(());
-            }
-            run(&["checkout", "--quiet", "--detach", &target]).map(drop)
-        });
-        if let Err(why) = moved {
-            log::action(&format!(
-                "tickets: {key}: folder not put on {target}: {why}"
-            ));
-        }
     }
 }
 

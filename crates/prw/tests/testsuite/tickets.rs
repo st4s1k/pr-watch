@@ -2540,7 +2540,9 @@ mod tickets_first_pr {
 
     use common::ghworld::{answer, node, open_prs_with};
     use common::gitworld::git;
-    use common::ticketworld::{check, kept, post, say, serve, setup_with_remote, ticket};
+    use common::ticketworld::{
+        check, check_with, kept, post, save_tickets, say, serve, setup_with_remote, ticket,
+    };
     use serde_json::{json, Value};
 
     const KEY: &str = "API-10";
@@ -2929,6 +2931,272 @@ mod tickets_first_pr {
             std::fs::read_to_string(folder_of(&w).join("a.txt")).unwrap(),
             "changed\n"
         );
+    }
+
+    const AUTO_AT: &str = "2026-11-02T09:01:00Z";
+
+    /// A ticket at Plan ready whose plan names `base`, Build by itself on; `prep` runs on the world first. The check that
+    /// starts its build is not made yet.
+    fn planned_for_auto(
+        name: &str,
+        base: &str,
+        prep: impl FnOnce(&common::World, &common::gitworld::Remote),
+    ) -> (
+        common::World,
+        common::gitworld::Remote,
+        (common::server::Server, testkit::FakeJira),
+    ) {
+        let (w, jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
+        prep(&w, &remote);
+        save_tickets(&w, &jira, json!({"auto_build": true}), None);
+        let server = serve(&w, name);
+        assert_eq!(
+            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            true
+        );
+        for word in ["plan", "planned"] {
+            assert_eq!(say(&w, (ID, name), &["step", KEY, word]).code, 0);
+        }
+        let work = w.s.state().join("tickets").join(KEY);
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(
+            work.join("plan.md"),
+            format!("# API-10\n\nRepo: orders\nBase: {base}\n"),
+        )
+        .unwrap();
+        (w, remote, (server, jira))
+    }
+
+    /// How many times the build session heard `needle` under `tag`: as its first words or as a line sent to it.
+    fn heard(w: &common::World, tag: &str, needle: &str) -> usize {
+        let log = std::fs::read_to_string(w.log(tag)).unwrap_or_default();
+        common::ticketworld::sent(w, tag, needle).len() + log.matches(needle).count()
+    }
+
+    fn heard_once(w: &common::World, tag: &str, needle: &str) -> bool {
+        common::wait(|| heard(w, tag, needle) == 1)
+    }
+
+    #[test]
+    fn build_by_itself_puts_the_folder_on_the_plans_base() {
+        let branch = common::gitworld::BRANCH;
+        let (w, remote, _held) = planned_for_auto("autobase", branch, |_, _| {});
+        std::fs::write(folder_of(&w).join("mine.txt"), "untracked\n").unwrap();
+        check_with(&w, AUTO_AT, "autobase");
+        assert_eq!(common::ticketworld::kept(&w, KEY)["state"], "build");
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
+        let folder = folder_of(&w);
+        assert_eq!(
+            git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
+            "HEAD"
+        );
+        assert!(folder.join("mine.txt").exists(), "untracked files stay");
+    }
+
+    #[test]
+    fn build_by_itself_leaves_a_dirty_folder_and_says_why() {
+        let (w, remote, _held) = planned_for_auto("autodirty", common::gitworld::BRANCH, |_, _| {});
+        std::fs::write(folder_of(&w).join("a.txt"), "changed\n").unwrap();
+        check_with(&w, AUTO_AT, "autodirty");
+        let line = "It has a change that is not committed";
+        assert!(heard_once(&w, "autodirty", line));
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        assert_eq!(
+            std::fs::read_to_string(folder_of(&w).join("a.txt")).unwrap(),
+            "changed\n"
+        );
+        check_with(&w, "2026-11-02T09:02:00Z", "autodirty");
+        assert_eq!(heard(&w, "autodirty", line), 1, "said once");
+    }
+
+    #[test]
+    fn build_by_itself_on_base_main_says_nothing() {
+        let (w, remote, _held) = planned_for_auto("automain", "main", |_, _| {});
+        check_with(&w, AUTO_AT, "automain");
+        assert_eq!(common::ticketworld::kept(&w, KEY)["state"], "build");
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        assert_eq!(heard(&w, "automain", "Your folder"), 0);
+    }
+
+    const BUILD: &str = "API-10-orders-build";
+
+    /// Ten lines in big.txt on main, the build started on it, an edit staged in the folder (line 1, or line 10 when
+    /// `mine_on_10`); main then changes line 10. The check that follows is made under `name`.
+    fn base_moved_under_an_edit(
+        name: &str,
+        mine_on_10: bool,
+        hook: &str,
+    ) -> (
+        common::World,
+        common::gitworld::Remote,
+        (common::server::Server, testkit::FakeJira),
+    ) {
+        let ten = |last: &str| format!("{}{last}\n", "line\n".repeat(9));
+        let (w, remote, held) = planned_for_auto(name, "main", |w, remote| {
+            remote.main_moves(&w.s, "big.txt", &ten("last"));
+        });
+        check_with(&w, AUTO_AT, name);
+        assert_eq!(common::ticketworld::kept(&w, KEY)["state"], "build");
+        assert_eq!(w.event(name, BUILD, hook, "{}").code, 0);
+        let folder = folder_of(&w);
+        let mine = if mine_on_10 {
+            ten("mine")
+        } else {
+            ten("last").replacen("line", "first", 1)
+        };
+        std::fs::write(folder.join("big.txt"), mine).unwrap();
+        git(&w.s, &folder, &["add", "big.txt"]);
+        remote.main_moves(&w.s, "big.txt", &ten("theirs"));
+        check_with(&w, "2026-11-02T09:02:00Z", name);
+        (w, remote, held)
+    }
+
+    #[test]
+    fn a_merged_base_moves_the_folder_and_keeps_the_change() {
+        let (w, remote, _held) = base_moved_under_an_edit("merged", false, "stop");
+        assert!(heard_once(
+            &w,
+            "merged",
+            "Your folder moved to origin/main at"
+        ));
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        let folder = folder_of(&w);
+        assert_eq!(
+            git(&w.s, &folder, &["diff", "--cached", "--name-only"]),
+            "big.txt"
+        );
+        let kept = std::fs::read_to_string(folder.join("big.txt")).unwrap();
+        assert!(
+            kept.starts_with("first\n") && kept.ends_with("theirs\n"),
+            "{kept}"
+        );
+    }
+
+    #[test]
+    fn a_base_that_moves_mid_turn_waits_for_the_stop() {
+        let (w, remote, _held) = base_moved_under_an_edit("midturn", false, "tool");
+        assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        assert_eq!(heard(&w, "midturn", "Your folder moved"), 0);
+        assert_eq!(w.event("midturn", BUILD, "stop", "{}").code, 0);
+        check_with(&w, "2026-11-02T09:03:00Z", "midturn");
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+    }
+
+    #[test]
+    fn a_folder_that_was_not_committed_at_the_start_follows_the_base_later() {
+        let branch = common::gitworld::BRANCH;
+        let (w, remote, _held) = planned_for_auto("latefollow", branch, |_, _| {});
+        let folder = folder_of(&w);
+        std::fs::write(folder.join("a.txt"), "changed\n").unwrap();
+        check_with(&w, AUTO_AT, "latefollow");
+        assert!(heard_once(&w, "latefollow", "not committed"));
+        assert_eq!(w.event("latefollow", BUILD, "stop", "{}").code, 0);
+        check_with(&w, "2026-11-02T09:02:00Z", "latefollow");
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
+        assert_eq!(
+            std::fs::read_to_string(folder.join("a.txt")).unwrap(),
+            "changed\n"
+        );
+    }
+
+    #[test]
+    fn a_folder_whose_head_is_not_behind_the_base_stays() {
+        let (w, _remote, _held) = planned_for_auto("ahead", common::gitworld::BRANCH, |_, _| {});
+        let folder = folder_of(&w);
+        std::fs::write(folder.join("mine.txt"), "mine\n").unwrap();
+        git(&w.s, &folder, &["add", "mine.txt"]);
+        git(
+            &w.s,
+            &folder,
+            &[
+                "-c",
+                "user.name=a",
+                "-c",
+                "user.email=a@b",
+                "commit",
+                "-qm",
+                "mine",
+            ],
+        );
+        let before = head_of_folder(&w);
+        check_with(&w, AUTO_AT, "ahead");
+        assert!(heard_once(&w, "ahead", "is not behind origin/"));
+        assert_eq!(head_of_folder(&w), before);
+    }
+
+    #[test]
+    fn a_change_that_does_not_fit_stays_and_says_why() {
+        let (w, remote, _held) = base_moved_under_an_edit("nofit", true, "stop");
+        assert!(heard_once(&w, "nofit", "does not fit on origin/main"));
+        assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        let kept = std::fs::read_to_string(folder_of(&w).join("big.txt")).unwrap();
+        assert!(kept.ends_with("mine\n"), "{kept}");
+    }
+
+    #[test]
+    fn a_squash_merged_base_moves_a_clean_folder_to_main() {
+        let branch = common::gitworld::BRANCH;
+        let (w, remote, _held) = planned_for_auto("squashed", branch, |_, _| {});
+        check_with(&w, AUTO_AT, "squashed");
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
+        assert_eq!(w.event("squashed", BUILD, "stop", "{}").code, 0);
+        // the base merged as one new commit on main: the branch's head is not behind it
+        remote.main_moves(&w.s, "squash.txt", "the branch, squashed\n");
+        std::fs::write(
+            w.s.state().join("tickets").join(KEY).join("plan.md"),
+            "# API-10\n\nRepo: orders\nBase: main\n",
+        )
+        .unwrap();
+        check_with(&w, "2026-11-02T09:02:00Z", "squashed");
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        assert!(heard_once(
+            &w,
+            "squashed",
+            "Your folder moved to origin/main"
+        ));
+    }
+
+    #[test]
+    fn a_build_session_that_ended_and_starts_again_hears_the_base_line_again() {
+        let (w, _remote, held) = planned_for_auto("again", common::gitworld::BRANCH, |_, _| {});
+        std::fs::write(folder_of(&w).join("a.txt"), "changed\n").unwrap();
+        check_with(&w, AUTO_AT, "again");
+        let line = "It has a change that is not committed";
+        assert!(heard_once(&w, "again", line));
+        let claude = w.session(BUILD).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        w.plant_log(&claude, &[]);
+        w.s.prw(&["send", BUILD, "quit"]);
+        assert!(common::wait(|| w
+            .sessions()
+            .iter()
+            .all(|one| one["id"] != BUILD)));
+        check_with(&w, "2026-11-02T09:02:00Z", "again");
+        let pressed = post(&held.0, "/api/tickets/start", &json!({"key": KEY}));
+        assert_eq!(pressed["ok"], true, "{pressed}");
+        assert!(common::wait(|| w.state_of(BUILD) == "working"));
+        let again = w.launches("again", 2).remove(1);
+        let said = again["args"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .to_string();
+        assert!(said.contains(line), "{said}");
+    }
+
+    #[test]
+    fn a_base_not_on_origin_stays_and_says_why() {
+        let (w, remote, _held) = planned_for_auto("gone", "gone/branch", |_, _| {});
+        check_with(&w, AUTO_AT, "gone");
+        assert!(heard_once(
+            &w,
+            "gone",
+            "gone/branch is not a branch on origin"
+        ));
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
     }
 
     #[test]
@@ -6934,6 +7202,8 @@ mod tickets_parts {
         assert_eq!(built["ok"], true, "{built}");
         check_with(&w, "2026-11-02T09:07:00Z", "part");
         assert!(wait(|| log("part").contains("Build it")), "{}", log("part"));
+        // main is the part's base and its folder is on it: no base line comes with Build it
+        assert!(!log("part").contains("Your folder"), "{}", log("part"));
 
         // the part stages its change in ops and says its word: one branch, one commit, one PR, ready for review
         let folder = w.s.state().join("checkouts/tickets/ops-API-10");

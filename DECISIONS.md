@@ -92,6 +92,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A reviewing card lists the review's six steps and what it did, live, from the pass's own files; a private review's too.](decisions/a-reviewing-card-lists-the-reviews-six-steps-and.md)** — 2026-10-09
 - **[A pass of this Mac that ended after its card's GitHub data was read wins over that data](decisions/a-pass-of-this-mac-that-ended-after-its-cards.md)** — 2026-09-30
 - **[A pass never starts for a head already reviewed with nothing new since.](decisions/a-pass-never-starts-for-a-head-already-reviewed.md)** — 2026-09-30
+- **[A review pass is told what is new: `since:`, each new word with its link, and a teammate's rebase change.](decisions/a-review-pass-is-told-what-is-new.md)** — 2026-11-18
 - **[Another reviewer's approval with no text is not news; a pass that ran to its end always records its mark.](decisions/another-reviewers-approval-with-no-text-is-not.md)** — 2026-10-05
 - **[A push to the head a running pass reads is never shown in the queue; it stays and runs only if that pass ends by itself with nothing recorded.](decisions/a-push-to-the-head-a-running-pass-reads-is-never.md)** — 2026-10-02
 - **[A background pass waits only while the author is working through your comments.](decisions/a-background-pass-waits-only-while-the-author-is.md)** — 2026-09-30
@@ -255,6 +256,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 
 ## How we build
 
+- **[A new yes joins a queued item until it is on main; only then is it a follow-up item.](decisions/a-new-yes-joins-a-queued-item-until-it-is-on.md)** — 2026-11-18
 - **[A fold is several queued items in one item, built one part per session (2026-10-31; parts since 2026-11-14).](decisions/a-fold-is-several-queued-items-in-one-item-built.md)** — 2026-10-31
 - **[pr-watch is built from its own session](decisions/pr-watch-is-built-from-its-own-session.md)** — 2026-09-25
 - **[The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.](decisions/the-tour-follows-the-page-an-item-that-adds.md)** — 2026-10-09

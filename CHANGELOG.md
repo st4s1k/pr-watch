@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a review pass starting for a reply an earlier pass already answered
+
+- **Fixed** A reply that came in while a pass ran no longer starts another pass once that pass has ended on the same head.
+  Before, a reply at 09:49 started a second pass although the pass that ended at 09:51 had answered it. Only a newer word, or a new head, starts one now.
+
 ### An aborted fetch is no longer an error
 - **Fixed** An aborted fetch no longer lands in Errors as "The page hit an error: Fetch is aborted". The start guard now skips a rejection named `AbortError`; a real failure still reports.
 

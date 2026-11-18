@@ -234,3 +234,22 @@ pub(crate) fn mine() -> Picture {
         ..Picture::default()
     }
 }
+
+#[test]
+fn a_word_that_landed_while_a_pass_ran_is_not_news_once_the_pass_ended_on_the_head() {
+    let mut picture = reviewed_at_nine();
+    picture.marked = Mark {
+        head: "h1".into(),
+        at: "2026-11-02T09:40:00Z".into(),
+        ..Mark::default()
+    };
+    picture.said = vec![said("bob", "2026-11-02T09:49:00Z")];
+    assert_eq!(picture.news(), ["bob"]);
+    picture.ended_head = "h1".into();
+    picture.ended_at = "2026-11-02T09:51:00Z".into();
+    assert!(picture.news().is_empty());
+    picture.said.push(said("bob", "2026-11-02T09:52:00Z"));
+    assert_eq!(picture.news(), ["bob"]);
+    picture.ended_head = "h0".into();
+    assert_eq!(picture.news(), ["bob"]);
+}

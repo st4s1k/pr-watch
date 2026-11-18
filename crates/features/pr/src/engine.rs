@@ -286,6 +286,7 @@ impl Ctx<'_> {
         picture.private_head = keep::note_get(self.conn, PRIVATE, key)?.unwrap_or_default();
         picture.pass_active = pass_active(self.conn, key)?;
         picture.ended_head = keep::note_get(self.conn, PASS_ENDED, key)?.unwrap_or_default();
+        picture.ended_at = keep::note_get(self.conn, PASS_ENDED_AT, key)?.unwrap_or_default();
         picture.marked = keep::note_get(self.conn, PASS_MARK, key)?
             .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
             .filter(|mark| mark.head == picture.head)

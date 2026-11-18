@@ -82,13 +82,17 @@ impl PlanWord<'_> {
     pub const USAGE: &'static str = "prw review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
 }
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review tidy";
+const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review resolve <repo> <thread-id> (the id from prw review threads), prw review tidy";
 
 /// The words after `review`.
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Pass<'a>> {
     match rest {
         ["tidy"] => Ok(Pass::Tidy),
         ["status", repo, pr] => Ok(Pass::Status { repo, pr }),
+        ["resolve", _, number] if number.bytes().all(|b| b.is_ascii_digit()) => Err(usage(
+            "prw review resolve wants a thread id from `prw review threads`, not a PR number: prw review resolve <repo> <thread-id>"
+                .to_string(),
+        )),
         ["resolve", repo, thread] => Ok(Pass::Resolve { repo, thread }),
         [word, repo, pr, more @ ..] => Ok(Pass::OnPr {
             repo,

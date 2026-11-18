@@ -40,19 +40,25 @@ fn limit_text(limit: Duration) -> String {
 }
 
 /// Your PR's older notes of PR Watch's kinds are folded away as outdated (all of them once it merged). A refusal is one
-/// line in the log; the next check asks again.
-fn hide_old_notes(github: &Github, repo: &settings::Repo, node: &Value, merged: bool) {
+/// line in the log, and its reason is handed back for the Errors record; the next check asks again.
+fn hide_old_notes(
+    github: &Github,
+    repo: &settings::Repo,
+    node: &Value,
+    merged: bool,
+) -> Vec<String> {
     let comments = node["comments"]["nodes"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
+    let key = PrKey::new(&repo.name, node["number"].as_u64().unwrap_or(0));
+    let mut refused = Vec::new();
     for id in github::outdated(comments, &repo.me, merged) {
         if let Err(why) = github.minimize(repo, &id).landed() {
-            log::action(&format!(
-                "{}: an old note was not hidden: {why}",
-                PrKey::new(&repo.name, node["number"].as_u64().unwrap_or(0))
-            ));
+            log::action(&format!("{key}: an old note was not hidden: {why}"));
+            refused.push(why.to_string());
         }
     }
+    refused
 }
 
 /// One watched repo, read on GitHub.
@@ -142,7 +148,7 @@ impl<'a> Repo<'a> {
                     let (mut picture, who) = Node::of(&repo.name, &repo.me, node).picture();
                     picture.main = main.into();
                     if picture.mine {
-                        hide_old_notes(github, repo, node, picture.merged);
+                        picture.hide_refused = hide_old_notes(github, repo, node, picture.merged);
                     }
                     pictures.push(picture);
                     ran.push(Behind::ran(node));

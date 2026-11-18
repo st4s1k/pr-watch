@@ -3,7 +3,7 @@
 // The settled ones sit in a fold at the bottom, closed at first. The folder is read again at each regular read of the
 // board (Board::reading drops the copy), never on every frame.
 use crate::cards::{part, section, Head};
-use crate::parts::fact;
+use crate::parts::{fact, Fact};
 use crate::theme::{regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH, STRIPE, TEXT, TEXT2, TEXT3};
 use crate::topics::{grouped, open, state_word, Topic};
 use crate::Board;
@@ -19,11 +19,26 @@ impl TopicsCard {
     const KEY: &str = "TOPICS";
     const SETTLED: &str = "TOPICS SETTLED";
 
+    /// One fact per state word, in a fixed order; a state with no topics is left out
+    fn heading_facts(all: &[Topic]) -> Vec<Fact> {
+        const ORDER: [&str; 5] = ["open", "digging", "waiting", "decided", "settled"];
+        let mut counts: Vec<(&str, usize)> = Vec::new();
+        for word in all.iter().map(|t| state_word(&t.state)) {
+            match counts.iter_mut().find(|(w, _)| *w == word) {
+                Some((_, n)) => *n += 1,
+                None => counts.push((word, 1)),
+            }
+        }
+        // stable: the other words keep the order they first show in
+        counts.sort_by_key(|(w, _)| ORDER.iter().position(|o| o == w).unwrap_or(ORDER.len()));
+        counts.into_iter().map(|(w, n)| fact(n, w, if w == "waiting" { Tone::Warn } else { Tone::Plain })).collect()
+    }
+
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let Some(tools) = b.tools.clone() else { return };
         let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
+        let head = Head::new(Self::KEY, "Topics").facts(Self::heading_facts(&all));
         let (live, settled) = grouped(all);
-        let head = Head::new(Self::KEY, "Topics").facts(vec![fact(live.len(), "open", Tone::Plain)]);
         section(ui, b, false, head, |_, _| {}, |ui, b| {
             ui.add_space(6.0);
             if live.is_empty() && settled.is_empty() {
@@ -72,5 +87,34 @@ impl TopicsCard {
                 ui.add(Label::new(RichText::new(format!("dev/topics/{}.md", t.stem)).font(regular(BODY)).color(TEXT3)));
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn topic(state: &str) -> Topic {
+        Topic { stem: "t".into(), name: "t".into(), line: String::new(), state: state.into() }
+    }
+
+    #[test]
+    fn heading_counts_each_state_word_in_order() {
+        let all = vec![
+            topic("settled. Opened: 2026-11-01"),
+            topic("waiting"),
+            topic("digging"),
+            topic("waiting (for a yes)"),
+            topic("follow-up (dug)"),
+        ];
+        let got: Vec<(String, String, Tone)> =
+            TopicsCard::heading_facts(&all).into_iter().map(|f| (f.value, f.what, f.tone)).collect();
+        let want = vec![
+            ("1".to_string(), "digging".to_string(), Tone::Plain),
+            ("2".to_string(), "waiting".to_string(), Tone::Warn),
+            ("1".to_string(), "settled".to_string(), Tone::Plain),
+            ("1".to_string(), "follow-up".to_string(), Tone::Plain),
+        ];
+        assert_eq!(got, want);
     }
 }

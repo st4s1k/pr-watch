@@ -7,6 +7,8 @@ pub struct Thread {
     pub resolved_by: Option<String>,
     pub outdated: bool,
     pub place: String,
+    /// The first comment's link, "" when it has none.
+    pub link: String,
     /// Every comment of the thread, oldest first: author and first line.
     pub comments: Vec<(String, String)>,
 }
@@ -30,6 +32,30 @@ impl Thread {
         Self::open_of(threads, me).next().is_some()
     }
 
+    /// Whether the line links at least one `#discussion_r<digits>` anchor and every anchor names a resolved thread.
+    /// An anchor with no thread counts as not resolved.
+    pub fn all_resolved(threads: &[Thread], line: &str) -> bool {
+        let anchors = Self::anchors(line);
+        !anchors.is_empty()
+            && anchors.iter().all(|anchor| {
+                threads.iter().any(|thread| {
+                    thread.resolved_by.is_some() && thread.link.ends_with(&format!("#{anchor}"))
+                })
+            })
+    }
+
+    /// Each `discussion_r<digits>` anchor of the line, whole digits.
+    fn anchors(line: &str) -> Vec<String> {
+        const MARK: &str = "#discussion_r";
+        line.split(MARK)
+            .skip(1)
+            .filter_map(|rest| {
+                let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+                (!digits.is_empty()).then(|| format!("discussion_r{digits}"))
+            })
+            .collect()
+    }
+
     /// Whether `me` began open threads and every one of them says Already there.
     pub fn only_existing(threads: &[Thread], me: &str) -> bool {
         Self::any_open(threads, me)
@@ -37,7 +63,7 @@ impl Thread {
     }
 }
 
-pub(super) const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 50) { nodes { author { login } body } } } } } } }";
+pub(super) const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 50) { nodes { author { login } body url } } } } } } }";
 pub(super) const RESOLVE: &str =
     "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }";
 
@@ -57,6 +83,7 @@ pub(super) fn thread(node: &Value) -> Thread {
             text(&node["path"], ""),
             node["line"].as_u64().unwrap_or(0)
         ),
+        link: text(&node["comments"]["nodes"][0]["url"], ""),
         comments: node["comments"]["nodes"]
             .as_array()
             .into_iter()

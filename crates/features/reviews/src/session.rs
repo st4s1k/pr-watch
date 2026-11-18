@@ -229,8 +229,13 @@ impl SessionWords {
                 .comments
                 .first()
                 .map_or(("", ""), |(author, body)| (author, body));
+            let link = if thread.link.is_empty() {
+                String::new()
+            } else {
+                format!(" {}", thread.link)
+            };
             out.push_str(&format!(
-                "{} {state}{outdated} {} {began}: {first}\n",
+                "{} {state}{outdated}{link} {} {began}: {first}\n",
                 thread.id, thread.place
             ));
             for (author, body) in thread.comments.iter().skip(1) {

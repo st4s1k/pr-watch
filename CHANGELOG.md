@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The triage note says Nothing outstanding only when nothing is open
+- **Fixed** The triage note no longer says "Nothing outstanding." while it lists a Spec, Standards, Still open or
+  Other reviewers item.
+- **Fixed** A line that links only resolved threads is left out of the note, so it never asks someone to resolve a
+  resolved thread. `prw review threads` shows each thread's link.
+
 ### A review that may not approve says why
 
 - **Added** A finished review's "Reviewed" line now says why it did not approve: "Comments only: no approval", "Approve by itself is off: ready for approval" or "Base is not the default branch: no approval".

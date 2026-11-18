@@ -71,8 +71,8 @@ requested changes". GitHub keeps **every** `CHANGES_REQUESTED` review of ours un
 latest. `end-pass` dismisses this pass's lock, and PR Watch's next check (`prw review tidy`) takes off a lock whose
 pass is gone. A change request of ours that still stands and no longer holds: say so with `prw report`.
 
-Threads opened by other reviewers (not this account) are theirs to close — if they are fixed in the
-code, say so in the triage note and move on.
+Threads opened by other reviewers (not this account) are theirs to close — if one is fixed in the
+code and `prw review threads` still shows it open, name it under **Other reviewers** by its link; never name a resolved one.
 
 **The triage note is replaced, never edited.** `end-pass --note <file>` posts the new note and deletes the previous
 one, so exactly one remains, the last thing in the timeline. An edited comment keeps its original position and

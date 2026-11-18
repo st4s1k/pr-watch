@@ -86,7 +86,9 @@ impl EndPass {
             {
                 return Err(refused(why));
             }
-            if ask.verdict == "approve" && Self::holds_approval(ask.note.as_deref()) {
+            if ask.verdict == "approve"
+                && Self::holds_approval(ask.note.as_deref(), &Self::threads_or_none(repo, pr))
+            {
                 return Err(refused(format!(
                     "{key}: the note lists an open ask: it holds the approval: end with --verdict comment; another reviewer's question goes under Other reviewers"
                 )));
@@ -328,16 +330,27 @@ impl EndPass {
         level.no_approval()
     }
 
-    fn holds_approval(note: Option<&str>) -> bool {
-        note.is_some_and(Self::lists_open)
+    /// The PR's threads, or none when they cannot be read: the raw note then holds the approval, the safe side.
+    fn threads_or_none(repo: &Repo, pr: &PrKey) -> Vec<Thread> {
+        Github::find()
+            .and_then(|github| github.pr(repo, pr.number()).threads())
+            .unwrap_or_default()
     }
 
-    /// Whether the note lists an ask of ours that is still open: a line that is only the head Spec, Standards or Still
-    /// open (bold, a heading or with a colon). Another reviewer's question goes under Other reviewers and is theirs.
-    fn lists_open(text: &str) -> bool {
+    /// Whether the note lists an ask of ours that is still open: lines of resolved threads do not count.
+    fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
+        note.is_some_and(|text| Self::lists(&Self::without_resolved(text, threads), &Self::OURS))
+    }
+
+    /// The heads of the note's asks of ours. Another reviewer's question goes under `OTHERS` and is theirs.
+    const OURS: [&'static str; 3] = ["spec", "standards", "still open"];
+    const OTHERS: &'static str = "other reviewers";
+
+    /// Whether the note has a line that is only one of the heads (bold, a heading or with a colon).
+    fn lists(text: &str, heads: &[&str]) -> bool {
         text.lines().any(|line| {
             let plain = line.trim_start_matches(['*', '#', '_', ' ']).to_lowercase();
-            ["spec", "standards", "still open"]
+            heads
                 .iter()
                 .filter_map(|head| plain.strip_prefix(head))
                 .any(|rest| {
@@ -360,9 +373,10 @@ impl EndPass {
             // The comment review is the triage: its body is the triage text.
             "comment" => (
                 "COMMENT",
-                Self::framed(
+                Self::note_body(
                     head,
-                    Thread::any_open(&Github::find()?.pr(repo, pr.number()).threads()?, &repo.me),
+                    &Github::find()?.pr(repo, pr.number()).threads()?,
+                    &repo.me,
                     ask.note.as_deref().unwrap_or(""),
                 ),
             ),
@@ -401,7 +415,7 @@ impl EndPass {
         let offer = (carried
             && !level.comments_only()
             && to_default
-            && !Self::holds_approval(ask.note.as_deref()))
+            && !Self::holds_approval(ask.note.as_deref(), &Self::threads_or_none(repo, pr)))
         .then_some(head);
         if offer.is_some() || event == "APPROVE" {
             Claim::drop_approval(ctx.conn, key, None)?;
@@ -434,7 +448,47 @@ impl EndPass {
             .map(|id| id.to_string())
     }
 
-    /// The note's first line is PR Watch's: the head, and "Nothing outstanding." when no thread of ours is open. The
+    /// The note as it goes up, from the threads read now: lines that link only resolved threads are left out, and
+    /// anything open (a thread of ours, or a listed ask) keeps "Nothing outstanding." off.
+    fn note_body(head: &str, threads: &[Thread], me: &str, text: &str) -> String {
+        let text = Self::without_resolved(text, threads);
+        let open = Thread::any_open(threads, me)
+            || Self::lists(&text, &Self::OURS)
+            || Self::lists(&text, &[Self::OTHERS]);
+        Self::framed(head, open, &text)
+    }
+
+    /// The note without the lines that link only resolved threads, and without a head left with nothing under it.
+    fn without_resolved(text: &str, threads: &[Thread]) -> String {
+        let is_head =
+            |line: &str| Self::lists(line, &Self::OURS) || Self::lists(line, &[Self::OTHERS]);
+        let mut kept: Vec<&str> = Vec::new();
+        // Index in `kept` of the last head, and whether it lost a line.
+        let mut head: Option<(usize, bool)> = None;
+        let emptied = |kept: &mut Vec<&str>, head: Option<(usize, bool)>| {
+            if let Some((at, true)) = head {
+                if kept[at + 1..].iter().all(|line| line.trim().is_empty()) {
+                    kept.truncate(at);
+                }
+            }
+        };
+        for line in text.lines() {
+            if is_head(line) {
+                emptied(&mut kept, head);
+                head = Some((kept.len(), false));
+            } else if Thread::all_resolved(threads, line) {
+                if let Some((_, lost)) = head.as_mut() {
+                    *lost = true;
+                }
+                continue;
+            }
+            kept.push(line);
+        }
+        emptied(&mut kept, head);
+        kept.join("\n")
+    }
+
+    /// The note's first line is PR Watch's: the head, and "Nothing outstanding." when nothing is open. The
     /// session's file goes under it.
     fn framed(head: &str, open: bool, text: &str) -> String {
         let short: String = head.chars().take(7).collect();
@@ -489,9 +543,8 @@ impl EndPass {
         let key = &pr.to_string();
         let github = Github::find()?;
         let on_github = github.pr(repo, pr.number());
-        let open = Thread::any_open(&on_github.threads()?, &repo.me);
         let old = Triage::get(ctx.conn, key)?;
-        let body = Self::framed(head, open, text);
+        let body = Self::note_body(head, &on_github.threads()?, &repo.me, text);
         let id = Self::found_if_unsure(on_github.note(&body), || {
             let first = body.lines().next().unwrap_or_default();
             let notes = on_github.conversation().ok()?;

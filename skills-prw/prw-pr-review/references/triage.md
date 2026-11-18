@@ -66,7 +66,7 @@ Follow-up, not worth a round trip: <the rest>
 If nothing is open, the note is the short "Nothing outstanding" form above. Then stop.
 
 `end-pass` heads the note with the commit it judges (`**Triage: head \`abc1234\`.**`, and "Nothing outstanding." when
-no thread of ours is open) and puts your file under it; never write that line yourself. On any later round, post a fresh note and delete the previous one rather
+no thread of ours is open and the note lists nothing open) and puts your file under it; never write that line yourself. On any later round, post a fresh note and delete the previous one rather
 than editing; §7 says why.
 
 The note carries problems and fixes only. No list of what was checked and found correct, no "the build
@@ -83,4 +83,4 @@ drop it and let the thread carry it.
 
 The note lists what is open under the same two heads as the record, **Spec** and **Standards**.
 A check with nothing open has no head.
-Another reviewer's open question goes under **Other reviewers**, by link: it is theirs, holds no approval and no Nothing outstanding.
+Another reviewer's open question goes under **Other reviewers**, by its link from `prw review threads`. It is theirs and holds no approval, but the note's first line then has no "Nothing outstanding.". A line whose linked threads are all resolved is left out.

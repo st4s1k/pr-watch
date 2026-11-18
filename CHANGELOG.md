@@ -9,41 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A refused merge is tried again once per head, and its card row shows GitHub's words
-- **Fixed** A merge GitHub refuses is tried again at the next ready check, once for each head. A second refusal at the same head is yours. The card shows GitHub's words and the press **Try the merge again**.
-- **Added** The press `merge-again` (**Try the merge again**) sends a PR in Merge refused back to Merging. It never runs by itself.
-
-### A story with a subtask still open gets no last-merge word
-- **Fixed** A ticket with a subtask still open no longer hears "This is the last merge of the story" when its PR merges. Its session hears that the QA note is not its own.
-- **Fixed** Its row asks no "For QA is empty" question while a subtask is open, and a question already asked goes at the next check. The question comes when no subtask is open.
-
-### The prw read usage line writes every refs call with its refs word
-- **Changed** Review and fix sessions see `refs ls`, `refs show`, `refs grep`, `refs diff` and `refs permalink` in the
-  `prw read` usage line, not a bare `ls` or `show`. They no longer try a read the guard refuses.
-- **Fixed** `prw read refs grep` with no match prints `no match` and exits 1, not an empty `prw:`.
-
-### prw read refs grep says "no match"
-- **Fixed** A search with `prw read refs grep` that finds nothing now prints `no match` and still exits 1. Before, it printed
-  only `prw:`, which looked like a failure.
-
-### A build's folder follows the plan's base
-- **Fixed** Build by itself and Resume now put the ticket's folder on the plan's base, as Build it did. Before, a build
-  that started by itself stayed on `origin/main` and could not compile.
-- **Fixed** A base that moves or merges while the build runs moves the folder too, and keeps its changes. A folder
-  that cannot move tells its session why, once.
-
-### The My PRs card moves to htmx, part 7
-
-- **Changed** On an opened My PRs card, PR Watch now draws the Review row. It has the criteria's count, the criteria,
-  what the head fixed, the review's facts and the Settled fold. The look does not change. The tour's sample card has no
-  Review row until part 9.
-- **Changed** The Review row, what it fixed, the Settled fold, each settled row and a settled finding's replies stay as
-  you left them. They also stay after a restart and on the phone.
-
 ## 2026-11
 
+- [v1.383.0](changelog/v1.383.0.md) · 2026-11-18 · A refused merge is tried again once per head, and its card row shows GitHub's words; A story with a subtask still open gets no last-merge word; The prw read usage line writes every refs call with its refs word; prw read refs grep says "no match"; A build's folder follows the plan's base; The My PRs card moves to htmx, part 7
 - [v1.382.2](changelog/v1.382.2.md) · 2026-11-18 · A review session can read the team's TEAM.md; A paused Docker reads as a block, and three guard forms refuse harmless calls; A ticket's card draws Open terminal while its session runs
 - [v1.382.1](changelog/v1.382.1.md) · 2026-11-18 · A session held at a dialog before its first prompt says Starting and restarts with that prompt
 - [v1.382.0](changelog/v1.382.0.md) · 2026-11-17 · The My PRs card moves to htmx, part 6

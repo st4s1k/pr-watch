@@ -31,6 +31,7 @@ impl GateWords {
             Mode::Calendar => "up to the calendar",
             Mode::Budget => "their own budget",
             Mode::Rate => "their own rate",
+            Mode::Line => "the week's line",
         }
     }
 
@@ -64,6 +65,11 @@ impl GateWords {
     /// The reset, "Mon 07:00"; "unknown" with no usage line
     fn reset_of(u: &Usage) -> String {
         u.line().map_or("unknown".to_string(), |l| l.reset().replace(' ', "\u{a0}"))
+    }
+
+    /// The week's line's slope, "10.4 %"; "unknown" with no week read
+    fn rate_of(u: &Usage, tz: &TimeZone) -> String {
+        crate::gate::week_rate(u, tz).map_or("unknown".to_string(), Self::pct)
     }
 
     /// The work days left, by name; none with no pace line read
@@ -110,6 +116,7 @@ impl GateWords {
                     Self::free_words(u)
                 )
             }
+            Mode::Line => format!("{} a day to 100\u{a0}% at {}", Self::rate_of(u, tz), Self::reset_of(u)),
             Mode::AutoDaily => match u.auto_day {
                 Some(day) => format!("keeps your {} a work day and {} a weekend day, the rest evenly", Self::pct(day), Self::pct(u.auto_weekend.unwrap_or(KEEP_DAY))),
                 None => "learns your work day, the rest evenly".into(),
@@ -168,6 +175,10 @@ impl GateWords {
                 line.extend(wait(over));
             }
             Mode::AutoDaily => line.push(plain(Self::daily(u, tz))),
+            Mode::Line => {
+                line.push(plain(format!("The week's line climbs {} a day to 100\u{a0}% at {}.", Self::rate_of(u, tz), Self::reset_of(u))));
+                line.extend(wait(u.held.is_some()));
+            }
         }
         line
     }

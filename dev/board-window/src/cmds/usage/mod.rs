@@ -2,16 +2,17 @@
 // run's lines in words (report.rs, with sessions.rs for its biggest sessions), `--series` (the week every 15 minutes as JSON,
 // for the devboard's chart), `--figures` (the Usage card and /progress), `--gate` (a build waits or not, gate.rs), `--session`,
 // `--since` and `--calibrate`. They write their files with a temp file and a rename (usage/usage-*.json, state/usage-refill.json,
-// gate-held.json, gate-pieces.json), so two runs at once take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the
+// gate-held.json, gate-line.json, gate-pieces.json), so two runs at once take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the
 // session logs), week.rs (the week's figure) with real.rs (the live numbers), falls.rs (a reset's fall inside the week),
 // series.rs (the points) with runners.rs (which logs are the runners'), figures.rs (the figures) with look.rs (the gate's
-// look), pause.rs (the pause line's gate), builds.rs (the builds' own look), lines.rs (the builds' own line), pieces.rs
+// look), pause.rs (the pause line's gate), builds.rs (the builds' own look), lines.rs (the builds' own line and the week's), lineask.rs (each runner's ask in the line mode), pieces.rs
 // (auto (daily)'s pieces) and workday.rs (your learned work day).
 mod builds;
 mod falls;
 pub mod figures;
 pub mod gate;
-mod lines;
+mod lineask;
+pub(crate) mod lines;
 pub(crate) mod logs;
 mod look;
 mod pause;

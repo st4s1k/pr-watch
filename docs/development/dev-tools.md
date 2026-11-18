@@ -154,7 +154,13 @@ Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes .
 beautifully", then "yes" to its mockup; `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on
 the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's never. The choices: auto (a curve that
 climbs through the week, `board-window/src/curve.rs`), auto (daily), the whole week, all but my work days, all but a fixed share,
-up to the calendar, their own budget, their own rate. Each keeps its own numbers, so a switch back finds them.
+up to the calendar, their own budget, their own rate, the week's line. Each keeps its own numbers, so a switch back finds them.
+- The week's line (the maintainer, 2026-11-18: "the start is our current position and the end is the start of the next week"; topic
+  `dev/topics/chat-pacing.md`) measures the whole week, not the builds. At each read it starts at the week used now and ends at 100 %
+  at the reset. A build waits for the line to climb its cost plus the cost of the builds running. The wait counts from its
+  ask (kept for its runner alone, in `state/gate-line.json`, and forgotten 10 min after its wait ended) and stops at the
+  reset. The hold the cards show is the latest end of the asks still waiting. A build with no cost never waits; a runner's ask
+  with no figures (the board could not be read) waits 5 min.
 - Work days (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; measured
   that day: their job work takes 37-46 % of a full week, 7.6 % a work day on average). The work day is learned from the
   last 28 days; the usual end of day too (the maintainer, 2026-10-27: "drop at my usual end of day").

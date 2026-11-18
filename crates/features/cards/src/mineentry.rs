@@ -59,7 +59,7 @@ impl<'a> Entry<'a> {
     /// The findings' first line: where their debate stands, else how many are `left` open.
     pub(crate) fn top(&self, left: &[&Value]) -> String {
         match text(&self["settle"]["top"]) {
-            "" if left.is_empty() && self.conflict_waits() => "Not ready · 1 left".to_string(),
+            "" if left.is_empty() && !truthy(&self["staged"]) => "Not ready · 1 left".to_string(),
             "" if left.is_empty() => "all agreed · ready to push".to_string(),
             "" => findings_word(left),
             debate => debate.to_string(),

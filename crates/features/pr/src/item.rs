@@ -177,6 +177,8 @@ impl State for Item {
                         link(ItemEvent::Stage, Item::Staged, SESSION),
                         // A fix that is no commit (a file outside the repo): there is nothing to stage and push.
                         link(ItemEvent::Applied, Item::Done, SESSION),
+                        // A later pass reads a head that holds the fix, pushed by someone else, with nothing staged.
+                        link(ItemEvent::NotFound, Item::Done, SESSION),
                     ]
                 }
             }

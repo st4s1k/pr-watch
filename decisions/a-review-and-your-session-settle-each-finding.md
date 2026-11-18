@@ -26,11 +26,15 @@ it still has (one fixed locally and found again starts over). A fallback taken i
 open. It is settled, never fixed, never raised again. Under each finding: "debating · round 2", "agreed: <the fix> ·
 your session builds it", "agreed: <the fix> · fixed, checked by the review", "agreed: not a problem (<why>)", "left as
 is: <what stays open>", "your call", or "your mark: …". The card's first line says "all agreed · ready to push" once
-nothing is open and a fix waits for your push ("· your session pushes it" with Auto-push on). A finding gone to you
+nothing is open and a fix is staged for your push ("all agreed · PR Watch pushes it" with Auto-push on). A finding gone to you
 ends it with the amber "needs your call" (below). A finding marked or gone to you waits for nobody's answer (no
 "waiting for the review's answer", no "sent to").
 A mark you set on the card is final (`markBy`). The review's commands refuse to change it, and pr-watch tells your
 session (with the PR's Auto-fix on). The push stays yours, unless the PR's Auto-push is on (below).
+Then (2026-11-18): a finding fixed locally that a later pass no longer finds is Done, when nothing is staged and no
+session works on the PR (someone pushed the fix). The first line says "ready to push" only with a staged fix, and
+"Not ready · 1 left" while a finding is fixed locally with nothing staged. Why: orders#224 sat 34 minutes in Fixing, its
+fix already pushed.
 Why: the maintainer (2026-10-06), on a critical finding "fixed" by one CHANGELOG line, the review's fallback. The
 review then accepted it. The maintainer said "it is the reviewers job to present the best solution", "review and dev
 session can debate btw", "they should compete for a better solution ... both have to agree in the end and there should

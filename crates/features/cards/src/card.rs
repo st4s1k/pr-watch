@@ -175,6 +175,7 @@ impl Card {
                 .and_then(|facts| serde_json::from_str(&facts).ok())
                 .unwrap_or_default();
             pic.settle_closed(conn);
+            pic.staged_fixes = Picture::fix_staged(conn, &kept.key)?;
             pic.private_head = keep::note_get(conn, PRIVATE, &kept.key)?.unwrap_or_default();
             pic.marked = keep::note_get(conn, PASS_MARK, &kept.key)?
                 .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
@@ -228,8 +229,10 @@ impl Card {
         state_dir: &StateDir,
     ) -> Result<Vec<Card>, Failure> {
         let mut cards = Self::all(conn, reg)?;
-        let auto_fix = Settings::of(state_dir).auto_fix();
+        let settings = Settings::of(state_dir);
+        let auto_fix = settings.auto_fix();
         for card in &mut cards {
+            card.pic.hold_push = !(settings.auto_push() && card.push.auto);
             let level = prw_settings::level::Level::of(state_dir, &card.repo, &card.pic.author);
             card.level = level.pass();
             card.level_why = level.why;

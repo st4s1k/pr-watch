@@ -38,7 +38,7 @@ impl PassWords<'_> {
             Pass::Status { repo, pr } => {
                 SessionWords::status(&ctx, &PrKey::said(&repo_of(repo)?.name, pr)?.to_string())
             }
-            Pass::Resolve { repo, thread } => SessionWords::resolve(&repo_of(repo)?, thread),
+            Pass::Resolve { repo, thread } => SessionWords::resolve_own(&repo_of(repo)?, thread),
             Pass::OnPr { repo, pr, step } => {
                 let repo: Repo = repo_of(repo)?;
                 let pr = PrKey::said(&repo.name, pr)?;

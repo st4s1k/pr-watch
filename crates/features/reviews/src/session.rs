@@ -225,9 +225,12 @@ impl SessionWords {
                 .resolved_by
                 .map_or("open".to_string(), |by| format!("resolved by {by}"));
             let outdated = if thread.outdated { " outdated" } else { "" };
-            let first = thread.comments.first().map_or("", |(_, body)| body);
+            let (began, first) = thread
+                .comments
+                .first()
+                .map_or(("", ""), |(author, body)| (author, body));
             out.push_str(&format!(
-                "{} {state}{outdated} {} {first}\n",
+                "{} {state}{outdated} {} {began}: {first}\n",
                 thread.id, thread.place
             ));
             for (author, body) in thread.comments.iter().skip(1) {
@@ -249,6 +252,21 @@ impl SessionWords {
                 .and_then(|github| github.resolve(repo, thread).landed())
                 .map(|_| format!("{thread}: resolved\n")),
         )
+    }
+
+    /// `resolve` for a review session: only a thread the session's own login began.
+    pub fn resolve_own(repo: &Repo, thread: &str) -> Said {
+        let began = Github::find()
+            .and_then(|github| github.thread_starter(repo, thread))
+            .map_err(|e| refused(e.to_string()))?;
+        match began {
+            Some(author) if author == repo.me => Self::resolve(repo, thread),
+            Some(author) => Err(refused(format!(
+                "{thread} was begun by {author}, not by {}: only its author closes it",
+                repo.me
+            ))),
+            None => Err(refused(format!("{thread} is not a thread on GitHub"))),
+        }
     }
 
     pub fn hide(repo: &Repo, pr: &PrKey, review: &str) -> Said {

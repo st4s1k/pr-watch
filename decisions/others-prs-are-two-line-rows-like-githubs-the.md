@@ -17,4 +17,4 @@ cards (`ui/minerow/`) are not part of this.
 Why: the maintainer, 2026-10-24: "it's unclear what the separator separates", "also there's no way to hide the
 content, it doesn't collapse", "why should the content be visible by default, do I need to think about all of them
 at once?", "everything is so far right, for example github, simple, structured, easy to comprehend"; picked "Lines,
-except needs-you" and A of dev/mockups/review-rows-github/.
+except needs-you" and A of ~/.pr-watch-dev/mockups/review-rows-github/.

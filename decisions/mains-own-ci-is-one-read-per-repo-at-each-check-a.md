@@ -10,7 +10,7 @@ state: in force
 The cards' read asks for the check runs on the default branch's newest commit (bin/mainred/mainci.py), with the ETag
 of the last answer. So an unchanged main costs no rate. The cards keep it as "mainCi" (green, red, running), the
 failing check and its page, and "red since" kept across checks until main is green. On the Repos list a dot before
-each name shows it (specs/main-ci-dot-accepted.png, ui/cidot/). Dim green means passed, red with a halo failed, blue
+each name shows it (~/.pr-watch-dev/mockups/specs/main-ci-dot-accepted.png, ui/cidot/). Dim green means passed, red with a halo failed, blue
 running, a grey ring not read yet or no checks. Its hover (a tap on a phone) says what it means. A click on a red dot
 opens the failing check. On a green or blue dot it opens the checks page of the commit main was read on (mainci keeps
 its full sha). Two notifications, by the Notifications switch (bin/mainred/): "trading: main went red" (the check, the

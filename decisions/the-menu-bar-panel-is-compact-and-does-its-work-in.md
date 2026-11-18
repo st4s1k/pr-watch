@@ -14,7 +14,7 @@ Rows act in place (hover actions, a click opens GitHub). Errors and the question
 come below (Automatic review, Notifications; Open the dashboard, Logs, Errors, Settings…; Quit in red). Only Open the
 dashboard, Settings and Logs open a window.
 Why: the maintainer: "this is too big for a tray app", "avoid redirecting to the main app when possible", "I like
-native menu stuff"; the picture is frozen at `dev/specs/panel-accepted.png`. Line 1 since then is at
-`specs/panel-combined-accepted.png` ("I am positive on the combined button", "let's swap back check and picker"; Check
+native menu stuff"; the picture is frozen at `~/.pr-watch-dev/mockups/specs/panel-accepted.png`. Line 1 since then is at
+`~/.pr-watch-dev/mockups/specs/panel-combined-accepted.png` ("I am positive on the combined button", "let's swap back check and picker"; Check
 now in words: "press Check now" in the state must match the button). Its picker menu is at
-`specs/panel-picker-accepted.png` P2, one line per list ("the picker popup is too bulky for the panel").
+`~/.pr-watch-dev/mockups/specs/panel-picker-accepted.png` P2, one line per list ("the picker popup is too bulky for the panel").

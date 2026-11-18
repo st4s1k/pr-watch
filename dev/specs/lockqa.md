@@ -1,6 +1,6 @@
 # The review's lock shows its questions, its broad search and its limits (2026-10-09)
 
-Accepted: specs/lockqa-accepted.png (as posted on api #92, review 48076, opened) and its exact markdown
+Accepted: ~/.pr-watch-dev/mockups/specs/lockqa-accepted.png (as posted on api #92, review 48076, opened) and its exact markdown
 specs/lockqa-accepted.md. The maintainer: "I want to be able to communicate the AI algorithm and thinking for the
 author, for transparency, so that they would understand what is happening and why", then on #92: "something like
 that". Replaces the dropped "time chart and a log" item (parked/lockbody-log.item; its spec specs/lockbody-log.md

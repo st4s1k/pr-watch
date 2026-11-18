@@ -18,7 +18,7 @@ pane scrolls. The up and down arrow keys pick a step. The loop keeps the counts 
 `<status>.steps.json`, `--final` the finished steps with every row (also with no lock). A private review has no
 lock. Self-start writes its status file and starts the loop with none (Lock, Comments and Verdict skipped: "a
 private review: …"). Its session may write that one file. Self-end keeps the finished steps. Nothing of it goes to
-GitHub. Mockup: `dev/specs/cardsteps-accepted.png`.
+GitHub. Mockup: `~/.pr-watch-dev/mockups/specs/cardsteps-accepted.png`.
 Why: the maintainer: "it's also weird that I don't see the review steps in the UI except some colored pills", then
 "yep" to the mockup.
 The finished card's line and panel (2026-10-09), six step lines and a 4-column table of 61 actions on the card. The
@@ -33,6 +33,6 @@ is ours" (`test_no_list_of_the_systems_is_left` names that file).
 Then (2026-10-22): on an opened card of others' PRs the finished line and the stages' result merge into one review
 line, "Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions". Also "What it did ›" moves into the row
 of links under it (Review now, What it did ›, ⋯). A running review keeps its step lines; My PRs cards keep theirs.
-Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
+Why: the maintainer chose mockup B, 2026-10-22: "b" (`~/.pr-watch-dev/mockups/review-band/b.png`).
 Then (2026-10-26): a running card's byline says only "Reviewing", and its step list's running row says "working"
 with no count; see "A PR card shows its review's stages".

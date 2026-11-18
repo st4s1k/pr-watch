@@ -43,7 +43,7 @@
 // is open or not; its two buttons open that chat, "New ticket · about <KEY>". Questions for others, what a ticket's
 // session needs someone else to decide, list under the band's line (ui/questions/), before the flow.
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
-// stuff, not much, enough to fit in a line". Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
+// stuff, not much, enough to fit in a line". Look: ~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const myTickets = (() => {
   const {html, render, useState, useRef, useLayoutEffect} = htmPreact;
   const caret = open => html`<span class=${caretUi.cls(open)} aria-hidden="true"></span>`;   // every fold's (ui/caret/)

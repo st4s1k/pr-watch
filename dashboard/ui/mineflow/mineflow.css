@@ -7,12 +7,12 @@
    lines vertical: a container query on the flow's place, so a narrow column stacks it too (Safari 16.0 has them).
    The page keeps 16 px each side (common.css .wrap), so a 300 px window leaves the flow 268 px and the query stacks
    it at 267 px and less: four columns of 63 px still hold each name on one line and a line between two switches;
-   every phone keeps the row (specs/flowrow-accepted.png).
+   every phone keeps the row (~/.pr-watch-dev/mockups/specs/flowrow-accepted.png).
    Look A's values: mockups/redesign-rows, extra.css: .mh, .sh.big, .msub; the flow's: mockups/flowfix2, extra.css:
-   .ff-step-row, .ff-step (specs/mineflow-stepper-accepted.png).
+   .ff-step-row, .ff-step (~/.pr-watch-dev/mockups/specs/mineflow-stepper-accepted.png).
    My tickets' flow (.tkflow, in a .flowbox): its three steps in equal columns, then the words "then My PRs: …" across
    two more, muted, level with the switches; from 268 to 559 px they go under the steps; stacked, they come last. Its values: mockups/mytickets2, extra.css:
-   .tkflow, .flowtail (specs/mytickets-design.png).
+   .tkflow, .flowtail (~/.pr-watch-dev/mockups/specs/mytickets-design.png).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.mine > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-s) 14px; margin: 0;

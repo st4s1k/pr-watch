@@ -19,7 +19,7 @@ Never `tickets_dir` (the jira-ticket skill's sync and its WORK.md): that folder 
 another branch or writes to Jira; PR Watch makes the one Jira move.
 Why: the maintainer, 2026-10-09: "I want a feature to start implementing it, so it will be really like ticket
 workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow", then "I'll leave it up
-to you to improve and brainstorm about it" (the design: specs/mytickets-design.png, after a critic and a rival
+to you to improve and brainstorm about it" (the design: ~/.pr-watch-dev/mockups/specs/mytickets-design.png, after a critic and a rival
 designer argued over the first draft). The design had a plan before the build, the PR always a draft, answers on the
 page.
 Then (2026-10-17) the PR opens ready. Why: the maintainer, 2026-10-15: "merging is author's responsibility and I am

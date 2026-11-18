@@ -3,7 +3,7 @@
    (ui/dropdown/'s plain box, no words), the one action a blue word after it, a
    muted aside; under it, muted and small, how the session got the PR and when it was told, the push of the fixes,
    how a session claims a PR, and the others on the ticket behind a blue fold. The accepted values: mockups/mycard-rival,
-   extra.css: .rv-say, .rv-who, .rv-dim (specs/mycard-owners-accepted.png). Flat selectors: the app's lowest macOS
+   extra.css: .rv-say, .rv-who, .rv-dim (~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png). Flat selectors: the app's lowest macOS
    (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .mmsay { margin: 0; font-size: var(--size-title); line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }

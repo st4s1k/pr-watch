@@ -10,4 +10,4 @@ state: in force
 One answered but not yet
 read stays; questions.json keeps it whole, so the ticket's chat still shows it. And New ticket on a phone stays the
 full-height sheet with its × as built. Why: the maintainer picked "Once the session read the answer" and "Yes" on
-dev/mockups/new-ticket-phone/phone-sheet.png.
+~/.pr-watch-dev/mockups/new-ticket-phone/phone-sheet.png.

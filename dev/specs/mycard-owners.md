@@ -4,7 +4,7 @@ The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to 
 structure", then "yeah have a combat" (a critic and a rival designer argued over a first proposal,
 mockups/mycard-scan), then on the stage strip "doesn't look polished", and "now looks better" to the redrawn picture.
 
-Picture: specs/mycard-owners-accepted.png (source mockups/mycard-rival/: body.html, extra.css with the exact values;
+Picture: ~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png (source mockups/mycard-rival/: body.html, extra.css with the exact values;
 #195 with one stuck owner, #194 with three owners). Build to it. It keeps the card structure (memory card-structure,
 DECISIONS on the opened card's named parts): a sentence first, an owner per open item, named parts in a muted left
 column, every clickable thing blue, no pills.

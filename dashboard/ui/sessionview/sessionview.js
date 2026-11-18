@@ -1,4 +1,4 @@
-// ---------- sessionview: one viewer for every session link, view only (look A of dev/mockups/session-view/) ----------
+// ---------- sessionview: one viewer for every session link, view only (look A of ~/.pr-watch-dev/mockups/session-view/) ----------
 // A press on any `[data-session-view=<id>]` (ui/sessionlink/) opens the session's screen card (GET /session/<id>/screen,
 // crates/features/pages) in a big dialog: the page's `.dialog` scrim dims the page, the card about 80% of the window wide and
 // high. The side column and the ticket chat stay. Under 820 px it is a bottom sheet over the lower half (`body.viewsheet`), no

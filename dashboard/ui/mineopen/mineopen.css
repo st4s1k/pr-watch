@@ -1,6 +1,6 @@
 /* My PRs' item rows and Settled fold (ui/mineopen/mineopen.js). Accepted values: mockups/mycard-rival, extra.css: .rv-item
-   (specs/mycard-owners-accepted.png), and mockups/full-card, extra.css: .fc-h, .sf-row, .sf-sec, .sf-fold
-   (specs/mycard-full-accepted.png). A long title is cut to one line with "…". The opener is the one caret of
+   (~/.pr-watch-dev/mockups/specs/mycard-owners-accepted.png), and mockups/full-card, extra.css: .fc-h, .sf-row, .sf-sec, .sf-fold
+   (~/.pr-watch-dev/mockups/specs/mycard-full-accepted.png). A long title is cut to one line with "…". The opener is the one caret of
    every fold (ui/caret/), in blue. Below 560 px the state goes under the title, but a settled row stays one line
    (spec card-redesign.md, round 11). Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {

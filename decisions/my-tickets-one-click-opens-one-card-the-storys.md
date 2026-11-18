@@ -24,7 +24,7 @@ hover. Every text of the tab passes 4.5:1 in every theme. Why: the maintainer, 2
 tickets title opens a panel and list of
 subtasks", "this column eats up a lot of horizontal space", "I hate this connection between title and content: the
 content is rounded, the title is a rectangle", "do we need this whole section?", "why does it put it on me to figure
-out how statuses work", then "yes" (specs/ticket-redesign-accepted.png).
+out how statuses work", then "yes" (~/.pr-watch-dev/mockups/specs/ticket-redesign-accepted.png).
 Then (2026-10-24) Comments leave the card and the status line leaves the row. Both are in the side column (The tab
 row is split…). Comments · N open at its end, the opened ticket's own, newest last.
 Then (2026-10-25) nothing opens that has nothing in it. Subtasks never open. A click on a subtask picks it for the
@@ -37,7 +37,7 @@ kept, so keys line up) and a click picks it. One hover look, the 5 % wash, one 8
 "API-4815
 is hovered, this is strange", "hard to distinguish expanded and hovered", "do we need expandable subtasks? what could
 be their content?", "and if a ticket has no subtasks, does it need to be expandable?", picked "No expand" on
-dev/mockups/subtask-rows/noexpand-springnight.png, then "buttons should be next to the ask with a space between",
+~/.pr-watch-dev/mockups/subtask-rows/noexpand-springnight.png, then "buttons should be next to the ask with a space between",
 "I don't like the selected line on the side, how about a tint", "stronger tint" (noexpand2-springnight.png at 6 %).
 Then (2026-10-26) a My tickets row's buttons go below all its text, like a dialog's [OK] [Cancel]. The title, the
 state
@@ -53,7 +53,7 @@ those are
 controls, reminds me of a dialog with buttons [OK] [CANCEL]", "I like b.png B2", "first column consumes a lot of
 space,
 what if we put it on the same row as the buttons but left most?", then "C, key on the buttons row"
-(dev/mockups/mytickets-start-button/c.png). Finding a ticket by its key is slower. There is no column of keys to scan.
+(~/.pr-watch-dev/mockups/mytickets-start-button/c.png). Finding a ticket by its key is slower. There is no column of keys to scan.
 Then (2026-11-12 14:31, design-system): the look of a button follows its weight on every screen. Start stays the
 green box. The lesser buttons of a My tickets row, Stages and My PRs, become plain blue words, after their picture.
 Their place and order stay. The rule is "The app's look has one page of rules".

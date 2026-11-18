@@ -1,7 +1,7 @@
 // ---------- sessionlink: every place that names a session draws it through this one part ----------
 // link({id, name, words, ended}): a small screen icon and the session's name, optionally its live words ("running
 // tests · 1 h"). A press opens the one viewer (ui/sessionview/) on its screen, view only. Look A of
-// dev/mockups/session-view/. The part reads nothing: the page gives it the session's id, its name and its words.
+// ~/.pr-watch-dev/mockups/session-view/. The part reads nothing: the page gives it the session's id, its name and its words.
 // link() is for Preact; text() is the same markup as a string, for the places that draw HTML (never inside a button,
 // an anchor or a title: a link cannot nest there).
 const sessionLink = (() => {

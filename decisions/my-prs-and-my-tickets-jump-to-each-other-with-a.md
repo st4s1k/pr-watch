@@ -19,4 +19,4 @@ tickets card of a running ticket is two lines. They are the Fully automatic swit
 then Comments. No heading over a near-empty line. Why: the maintainer, "I want to go to the ticket somehow from here",
 "that blue outline as in other features, highlighting exactly where to look", "too many links, On My PRs and Map could
 be nice buttons", "what if we put the buttons in the title like start resume", "c1 but c2 if it's too narrow", "let's
-ditch the verb", "svg chevron" (dev/mockups/tab-jumps/tab-jumps-abc.png, tab-jumps-arrows.png).
+ditch the verb", "svg chevron" (~/.pr-watch-dev/mockups/tab-jumps/tab-jumps-abc.png, tab-jumps-arrows.png).

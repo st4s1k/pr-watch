@@ -93,7 +93,7 @@ of its 15-minute steps with use, waiting at each hold for the resume line) and w
 on top of its line, the days from midnight. The Usage tab takes both (WORK.md's item). Its gap is set in its own
 budget's terms: the budget line climbs slowly (a 20 % budget about 0.12 % an hour), so the default is what it climbs in
 about 8 h (1 point of the week on a 20 % budget), the dev board's 5 points being about 8 h of its own line. Pictures:
-dev/specs/usage-lines-accepted.png, usage-resume-accepted.png, usage-zigzag-accepted.png.
+~/.pr-watch-dev/mockups/specs/usage-lines-accepted.png, usage-resume-accepted.png, usage-zigzag-accepted.png.
 
 Later that night the dev board's gate got more, and the Usage tab item takes it too: the resume box shows the gap (not
 the line's own %) and moves with the budget; its switch picks the mode (on: the two lines alone, no pass cost counted;
@@ -107,4 +107,4 @@ The dev board's pause line no longer starts at the calendar plus the points on t
 climbs at twice the calendar's pace and turns into the calendar plus the points, with a rounded corner. "Auto" is a
 curve too, the builds' line: 0 at the start, 5 % a day, turning into the calendar less 5 %, no limit from Fri 17:00;
 today's auto stays as "auto (daily)", its line kept in pieces. Each number is a box on the card. The Usage tab takes the
-same shapes when it takes the gate: dev/mockups/usage-buildcurve (usage-buildcurve.png, body.html), and `usage/curve.py`.
+same shapes when it takes the gate: ~/.pr-watch-dev/mockups/usage-buildcurve (usage-buildcurve.png, body.html), and `usage/curve.py`.

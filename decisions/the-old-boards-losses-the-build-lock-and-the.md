@@ -17,4 +17,4 @@ gone (nothing has been marked flaky since 6 Oct, and the Python tests it could m
 failed-test notice (Notifications and Status already show failed tests), the API credit's spending and the calm-week
 fold. Weaker side, accepted: nothing shows at rest; you open Status to learn why nothing builds. Why: the maintainer,
 choosing from what the old board lost, "Another Mac's builds" and "Costly build". Of the Flaky row and the failed-test
-notice, "why not 3 and 4", then "Drop both". Quiz "Build as drawn" (dev/mockups/old-board-back/sheet.png).
+notice, "why not 3 and 4", then "Drop both". Quiz "Build as drawn" (~/.pr-watch-dev/mockups/old-board-back/sheet.png).

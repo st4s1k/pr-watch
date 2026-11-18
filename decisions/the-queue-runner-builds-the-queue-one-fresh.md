@@ -38,7 +38,7 @@ Then (2026-11-12 12:25). The Review row by size of 2026-11-10 stays. M reviews o
 item names none. The fixed `model: "opus"` and `effort: "high"` lines leave the runner's three prompts. The floor is
 the rule of 2026-10-15 only. A review never runs on Sonnet or Haiku. There is no floor "never below the build's
 model". Why: the fixed line put an Opus review under every Fable build, and the devboard did not show it. A Review
-cell per runner was picked first and queued at 11:38. Its picture (dev/mockups/runner-review-model/sheet.png) showed
+cell per runner was picked first and queued at 11:38. Its picture (~/.pr-watch-dev/mockups/runner-review-model/sheet.png) showed
 three faults. All five runners build on Fable, and on a Fable build the cell's model list had one live row. The cell
 did not fit the narrow view, where it needed 653 pt and the card has 576. One cell per runner cannot split by size, so
 M could not get a cheaper review than L and XL. The row by size fits the narrow view and keeps that

@@ -21,7 +21,7 @@ pub(crate) struct Row<'a> {
     pub file: &'a str,
 }
 
-fn squeezed(text: &str) -> String {
+pub(crate) fn squeezed(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 

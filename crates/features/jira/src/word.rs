@@ -15,6 +15,7 @@ use crate::create::Create;
 use crate::description::Description;
 use crate::export::Export;
 use crate::filing::Filing;
+use crate::line::Line;
 use crate::qa::Qa;
 use crate::render::Render;
 use crate::row::Row;
@@ -70,6 +71,18 @@ impl<'a> Word<'a> {
             JiraWord::Comment { key, file } => Comment { key, file }.run(self),
             JiraWord::Qa { key, file } => Qa { key, file }.run(self),
             JiraWord::Row { key, pr, file } => Row { key, pr, file }.run(self),
+            JiraWord::Line {
+                key,
+                section,
+                old,
+                file,
+            } => Line {
+                key,
+                section,
+                old,
+                file,
+            }
+            .run(self),
             JiraWord::Create(file) => Create { file }.run(self),
             JiraWord::DescriptionGet { key, file } => Description { key, file }.get(self),
             JiraWord::DescriptionPut { key, file } => Description { key, file }.put(self),

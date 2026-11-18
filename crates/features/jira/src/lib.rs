@@ -1,4 +1,4 @@
-//! The jira-ticket skill's words as `prw jira <word>`: fetch, root, sync, text, comment, qa, row, create, description,
+//! The jira-ticket skill's words as `prw jira <word>`: fetch, root, sync, text, comment, qa, row, line, create, description,
 //! transition, worklog, changes, attachments, render and login. None takes a site: it is config.json's `jira_site`. With no
 //! login each says to run `prw jira login`. What a session may write is the guard's table (prw-guard). The call is
 //! parsed in prw-core (`JiraWord`).
@@ -10,6 +10,7 @@ mod description;
 mod export;
 mod filing;
 mod issue;
+mod line;
 mod mention;
 mod people;
 mod qa;

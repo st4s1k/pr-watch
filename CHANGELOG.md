@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `prw jira line` changes one line of a story's status comment
+
+- **Changed** A session can now change one line of the status comment. `prw jira line <story> "<heading>" "<words of the old line>" <file>` replaces the one paragraph or list item under that heading that holds the words.
+- **Changed** Other lines, rows, smart links and mentions stay as they were. With no line or two lines that hold the words, it refuses and sends nothing. `--dry-run` prints the body only.
+
 ### Fixed prw read code finding nothing for a pattern with a bar
 
 - **Fixed** A search like `prw read code <repo> 'a|b'` now finds lines with either word. It matched nothing before,

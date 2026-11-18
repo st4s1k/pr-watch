@@ -9,6 +9,7 @@ build prw jira changes
 build prw jira comment
 build prw jira description
 build prw jira fetch
+build prw jira line
 build prw jira qa
 build prw jira render
 build prw jira root
@@ -116,6 +117,7 @@ plan prw jira changes
 plan prw jira comment
 plan prw jira description
 plan prw jira fetch
+plan prw jira line
 plan prw jira qa
 plan prw jira render
 plan prw jira root
@@ -165,6 +167,7 @@ prompts-and-skills prw jira comment --update
 prompts-and-skills prw jira create
 prompts-and-skills prw jira description
 prompts-and-skills prw jira fetch
+prompts-and-skills prw jira line
 prompts-and-skills prw jira login
 prompts-and-skills prw jira qa
 prompts-and-skills prw jira render

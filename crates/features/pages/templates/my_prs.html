@@ -1,6 +1,6 @@
 {#- The My PRs band: its heading, its note and each card's row. The page fills the four data-mine-slot places and
     puts its own parts under each row (dashboard/ui/mineband/) until they move here too; an opened card's step bar
-    is mine_steps.html and its Not ready fold mine_fold.html. A row's tags are those of
+    is mine_steps.html, its Not ready fold mine_fold.html and its Review row mine_review.html. A row's tags are those of
     mineRowUi.top (dashboard/ui/minerow/), which still draws the tour's sample: keep both alike. No space between two
     tags of a row: the row's words sit as the page wrote them. -#}
 <div class="band mine"><h2><span class="mtitle">My PRs <span class="n">{% if band.count %}{{ band.count }}{% endif %}</span></span><span data-mine-slot="title"></span></h2>
@@ -29,7 +29,7 @@
 </div>{% endif -%}
 {%- if card.calls %}<span class="needscall">needs your call{% if card.calls > 1 %} · {{ card.calls }}{% endif %}</span>{% endif -%}
 </div><div class="ptime">{% if card.age is not none %}<span class="age{% if card.old %} old{% endif %}" data-age="{{ card.activeAt }}">{{ card.age }}</span>{% endif %}</div></div></div>
-{%- if card.open %}{% include "mine_steps.html" %}{% if card.fold %}{% include "mine_fold.html" %}{% endif %}{% endif -%}
+{%- if card.open %}{% include "mine_steps.html" %}{% if card.fold %}{% include "mine_fold.html" %}{% endif %}{% include "mine_review.html" %}{% endif -%}
 </div>
 {%- else -%}
 <div class="clear">No open PRs of yours in the watched repos</div>

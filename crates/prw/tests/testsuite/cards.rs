@@ -2916,19 +2916,6 @@ mod cards_mine_opens {
                 "{closed, html, fill,",
             ],
         );
-        let open = read("mineopen/mineopen.js");
-        let bodies = open.split("const BODIES = {").nth(1).unwrap();
-        let bodies = bodies.split("};").next().unwrap();
-        for name in ["check:", "conflict:"] {
-            assert!(
-                !bodies.contains(name),
-                "mineopen.js's BODIES still holds {name}"
-            );
-        }
-        assert!(
-            bodies.contains("comment:") && bodies.contains("change:"),
-            "the Settled fold keeps its comment and its change"
-        );
         gone(
             "ci/ci.js",
             &[
@@ -3011,13 +2998,6 @@ mod cards_mine_opens {
         assert!(
             thread.contains("function sendAllButton("),
             "thread.js keeps the card bar's Send all"
-        );
-        let open = read("mineopen/mineopen.js");
-        let bodies = open.split("const BODIES = {").nth(1).unwrap();
-        let bodies = bodies.split("};").next().unwrap();
-        assert!(
-            !bodies.contains("finding:"),
-            "an open finding's body is prw's"
         );
         let fold = read("readyfold/readyfold.js");
         assert!(!fold.contains("ended:"), "the call row's body is prw's");
@@ -3976,6 +3956,861 @@ mod maps_look {
     }
 }
 
+mod cards_mine_review {
+    //! The Review row of an opened My PRs card is worked out by `prw` (crates/features/cards/src/minereview.rs, with
+    //! `minecriteria`, `minefacts` and `minesettled`) and drawn by `mine_review.html`: mineparts.js, criteria.js,
+    //! findings.js and mineopen.js no longer draw it. Each test reads the row of one entry of `myPrs` at a fixed time.
+    use std::fs;
+    use std::path::Path;
+
+    use prw_cards::minereview::MineReview;
+    use prw_core::clock;
+    use serde_json::{json, Value};
+
+    const NOW: &str = "2026-11-02T10:00:00Z";
+
+    fn nothing(_: &str) -> Option<Value> {
+        None
+    }
+
+    /// The row at `NOW`, in a zone with no offset, with `kept` and the status `answer`.
+    fn row_with(pr: &Value, answer: &Value, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        MineReview::json(pr, answer, clock::parse(NOW).unwrap(), kept)
+    }
+
+    fn row(pr: &Value) -> Value {
+        row_with(pr, &json!({}), &nothing)
+    }
+
+    /// #12 of orders, reviewed at its head, with `more` over it.
+    fn card(review: Value, more: Value) -> Value {
+        let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
+            "url": "https://github.example/12", "mineState": {"kind": "clean"},
+            "review": {"head": "abc1234", "findings": []}});
+        for (key, value) in review.as_object().unwrap() {
+            pr["review"][key] = value.clone();
+        }
+        for (key, value) in more.as_object().unwrap() {
+            pr[key] = value.clone();
+        }
+        pr
+    }
+
+    fn finding(id: &str, more: Value) -> Value {
+        let mut found = json!({"id": id, "severity": "major", "problem": format!("Problem {id}. More words."),
+            "file": "src/limits.rs", "line": 25, "link": "https://github.example/12/files#L25"});
+        for (key, value) in more.as_object().unwrap() {
+            found[key] = value.clone();
+        }
+        found
+    }
+
+    fn criterion(ac: &str, verdict: &str, more: Value) -> Value {
+        let mut row = json!({"ac": ac, "says": format!("Says {ac}."), "verdict": verdict});
+        for (key, value) in more.as_object().unwrap() {
+            row[key] = value.clone();
+        }
+        row
+    }
+
+    /// The facts line of the Mac, as the words it says: each fact's pieces joined, the bold ones in stars.
+    fn said(line: &Value) -> Vec<String> {
+        let facts = line["facts"].as_array().unwrap();
+        facts
+            .iter()
+            .map(|fact| {
+                let pieces = fact["pieces"].as_array().unwrap();
+                pieces
+                    .iter()
+                    .map(|piece| match piece["b"] == true {
+                        true => format!("*{}*", piece["text"].as_str().unwrap()),
+                        false => piece["text"].as_str().unwrap().to_string(),
+                    })
+                    .collect::<String>()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_count_says_met_and_out_of_scope_else_summary() {
+        let rows = json!([
+            criterion("1", "met", json!({})),
+            criterion("2", "met", json!({})),
+            criterion("3", "out of scope", json!({}))
+        ]);
+        let named = card(
+            json!({"acs": rows, "acs_from": "Acceptance criteria", "acs_numbered": true}),
+            json!({}),
+        );
+        assert_eq!(row(&named)["count"], "AC 2 of 3 met · 1 out of scope");
+
+        let done = json!([
+            criterion("a", "met", json!({})),
+            criterion("b", "met", json!({}))
+        ]);
+        let other = card(
+            json!({"acs": done, "acs_from": "Definition of done"}),
+            json!({}),
+        );
+        assert_eq!(row(&other)["count"], "Definition of done: 2 of 2 met");
+
+        let short = card(json!({"acs": done, "acs_from": "ACs"}), json!({}));
+        assert_eq!(
+            row(&short)["count"],
+            "AC 2 of 2 met",
+            "the ticket's \"ACs\" says AC"
+        );
+        let dotted = card(json!({"acs": done, "acs_from": "  A.C.s: list"}), json!({}));
+        assert_eq!(row(&dotted)["count"], "AC 2 of 2 met");
+        let access = card(json!({"acs": done, "acs_from": "Access rules"}), json!({}));
+        assert_eq!(
+            row(&access)["count"],
+            "Access rules: 2 of 2 met",
+            "a word that only starts with ac is its own name"
+        );
+
+        let plain = card(json!({"summary": "It retries."}), json!({}));
+        assert_eq!(row(&plain)["count"], "Summary");
+        assert_eq!(row(&plain)["summary"], "It retries.");
+    }
+
+    #[test]
+    fn criteria_list_in_scope_first_with_place_test_and_ask() {
+        let rows = json!([
+            criterion(
+                "1",
+                "met",
+                json!({"file": "src/a.py", "line": 4, "test": "shouldRetry", "link": "https://github.example/a#L4"})
+            ),
+            criterion("2", "out of scope", json!({})),
+            criterion("3", "missed", json!({})),
+            criterion("4", "partly", json!({"file": "src/b.py"}))
+        ]);
+        let pr = card(
+            json!({"acs": rows, "acs_from": "Acceptance criteria", "acs_key": "ABC-1", "acs_numbered": true}),
+            json!({}),
+        );
+        let criteria = &row(&pr)["criteria"];
+        let order: Vec<&str> = criteria["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["n"].as_str().unwrap())
+            .collect();
+        assert_eq!(order, ["1", "3", "4", "2"], "out of scope last");
+        let first = &criteria["rows"][0];
+        assert_eq!(first["class"], "ac-met");
+        assert_eq!(
+            first["under"][0],
+            json!({"kind": "file", "name": "a.py", "line": "4", "title": "src/a.py: where the code meets it, on GitHub", "url": "https://github.example/a#L4"})
+        );
+        assert_eq!(
+            first["under"][1],
+            json!({"kind": "test", "text": "shouldRetry"})
+        );
+        assert_eq!(
+            first["ask"],
+            json!({"id": "orders#12 ac-1", "head": "AC 1 · a.py:4", "words": "Says 1."})
+        );
+        assert_eq!(
+            criteria["rows"][1]["under"],
+            json!([{"kind": "none", "text": "Not in the change"}])
+        );
+        assert_eq!(
+            criteria["rows"][2]["under"][0]["url"],
+            Value::Null,
+            "no link: a plain name"
+        );
+        assert_eq!(
+            criteria["rows"][2]["under"][1],
+            json!({"kind": "none", "text": "no test"})
+        );
+        assert_eq!(
+            criteria["rows"][3]["under"],
+            json!([]),
+            "out of scope with no file and no test says nothing"
+        );
+        assert_eq!(
+            criteria["source"],
+            json!({"ticket": "ABC-1", "from": "Acceptance criteria"})
+        );
+
+        let named = card(
+            json!({"acs": [criterion("Metric", "partly", json!({}))], "acs_from": "Acceptance criteria",
+            "acs_numbered": false}),
+            json!({}),
+        );
+        let one = &row(&named)["criteria"]["rows"][0];
+        assert_eq!(
+            (one["n"].as_str(), one["ask"]["head"].as_str()),
+            (Some("•"), Some("Metric"))
+        );
+
+        let before = card(
+            json!({"acs": [criterion("5", "met", json!({}))]}),
+            json!({}),
+        );
+        assert_eq!(
+            row(&before)["criteria"]["rows"][0]["n"],
+            "5",
+            "a review from before names no source: numbered"
+        );
+
+        let none = card(json!({"noCriteria": true, "acs_key": "ABC-2"}), json!({}));
+        assert_eq!(row(&none)["criteria"]["none"], json!({"ticket": "ABC-2"}));
+    }
+
+    #[test]
+    fn fixed_since_groups_by_file_and_a_new_head_starts_folded() {
+        let fixed = json!([
+            finding("f1", json!({"problem": "One."})),
+            finding("f2", json!({"problem": "Two.", "line": 30, "link": null})),
+            finding(
+                "f3",
+                json!({"problem": "Three.", "file": null, "line": null, "link": null, "where": "description"})
+            )
+        ]);
+        let pr = card(
+            json!({"previousHead": "1111111aaaa", "fixed": fixed}),
+            json!({}),
+        );
+        let drawn = row(&pr);
+        let list = &drawn["fixed"];
+        assert_eq!(list["summary"], "Fixed since 1111111: 3");
+        assert_eq!(list["part"], "fixed abc1234");
+        assert_eq!(list["open"], false);
+        let files = list["files"].as_array().unwrap();
+        assert_eq!(files.len(), 2, "src/limits.rs and the description");
+        assert_eq!(
+            files[0]["head"],
+            json!({"kind": "file", "dir": "src/", "name": "limits.rs",
+            "url": "https://github.example/12/files", "title": "src/limits.rs"})
+        );
+        assert_eq!(files[0]["items"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            files[0]["items"][1],
+            json!({"line": "30", "url": "", "problem": "Two."})
+        );
+        assert_eq!(
+            files[1]["head"],
+            json!({"kind": "pr", "text": "The PR description", "url": "https://github.example/12"})
+        );
+
+        let kept = |key: &str| (key == "orders#12 fixed abc1234").then_some(json!(true));
+        assert_eq!(row_with(&pr, &json!({}), &kept)["fixed"]["open"], true);
+        let next = card(
+            json!({"previousHead": "1111111aaaa", "head": "abc9999", "fixed": [finding("f1", json!({}))]}),
+            json!({}),
+        );
+        assert_eq!(
+            row_with(&next, &json!({}), &kept)["fixed"]["open"],
+            false,
+            "the next head starts folded"
+        );
+        let first = card(json!({"fixed": [finding("f1", json!({}))]}), json!({}));
+        assert_eq!(
+            row(&first)["fixed"],
+            Value::Null,
+            "no earlier head, nothing fixed since"
+        );
+    }
+
+    fn mac(pr: &Value, answer: &Value) -> Vec<String> {
+        said(&row_with(pr, answer, &nothing)["facts"]["mac"])
+    }
+
+    #[test]
+    fn the_facts_say_findings_open_fixed_locally_since_and_carried() {
+        let findings = json!([
+            finding("f1", json!({"since": "new"})),
+            finding("f2", json!({"mark": "fixed locally"})),
+            finding("f3", json!({"mark": "done"}))
+        ]);
+        let pr = card(
+            json!({"findings": findings, "noTicket": true, "previousHead": "1111111aaaa", "recheck": true,
+            "fixed": [finding("f9", json!({}))], "carried": {"from": "2222222bbbb", "base": "develop", "main": "3333333cccc"}}),
+            json!({}),
+        );
+        let facts = mac(&pr, &json!({}));
+        assert_eq!(
+            facts[0],
+            "reviewed at abc1234: 3 findings, 1 open, 1 fixed locally · no ticket · recheck since 1111111: 1 fixed, 1 new · carried over from 2222222 after a rebase on develop 3333333"
+        );
+
+        let before = card(
+            json!({"findings": [finding("f1", json!({}))], "carried": {"local": true}}),
+            json!({"mineState": {"kind": "findings"}}),
+        );
+        assert_eq!(
+            mac(&before, &json!({}))[0],
+            "reviewed at abc1234 · reviewed before the push"
+        );
+        let clean = card(json!({}), json!({}));
+        assert_eq!(
+            mac(&clean, &json!({}))[0],
+            "reviewed at abc1234: nothing found"
+        );
+        let open = card(
+            json!({"findings": [finding("f1", json!({})), finding("f2", json!({}))]}),
+            json!({"mineState": {"kind": "findings"}}),
+        );
+        assert_eq!(
+            mac(&open, &json!({}))[0],
+            "reviewed at abc1234",
+            "every finding open under a findings card says nothing more"
+        );
+        let one = card(
+            json!({"findings": [finding("f1", json!({"mark": "done"}))]}),
+            json!({}),
+        );
+        assert_eq!(
+            mac(&one, &json!({}))[0],
+            "reviewed at abc1234: 1 finding, 0 open"
+        );
+    }
+
+    #[test]
+    fn a_push_since_the_review_says_review_now() {
+        let stale = |more: Value, kind: &str| {
+            let mut pr = card(
+                json!({}),
+                json!({"current": false, "mineState": {"kind": kind}}),
+            );
+            for (key, value) in more.as_object().unwrap() {
+                pr[key] = value.clone();
+            }
+            mac(&pr, &json!({}))
+        };
+        assert_eq!(
+            stale(json!({}), "unreviewed"),
+            ["pushed since the review of abc1234: *Review now* reviews abcdef0"]
+        );
+        assert_eq!(
+            stale(json!({}), "clean"),
+            ["pushed since the review of abc1234"]
+        );
+        assert_eq!(
+            stale(json!({"changedSince": "2 commits"}), "unreviewed"),
+            ["2 commits since the review of abc1234: *Review now* reviews it again"]
+        );
+        assert_eq!(
+            stale(json!({"edited": true}), "unreviewed"),
+            ["title or description edited since the review of abc1234: *Review now* reviews it again"]
+        );
+    }
+
+    fn pass(steps: Value, more: Value) -> Value {
+        let mut pass = json!({"steps": steps, "title": "4 steps done, 2 skipped", "startedAt": "2026-11-02T09:00:00Z",
+            "endedAt": "2026-11-02T09:06:00Z"});
+        for (key, value) in more.as_object().unwrap() {
+            pass[key] = value.clone();
+        }
+        pass
+    }
+
+    fn steps(done: usize, skipped: usize, actions: i64) -> Value {
+        let mut all: Vec<Value> = (0..done)
+            .map(|_| json!({"state": "done", "actions": actions}))
+            .collect();
+        all.extend((0..skipped).map(|_| json!({"state": "skipped"})));
+        json!(all)
+    }
+
+    #[test]
+    fn the_done_line_counts_time_steps_and_actions_and_names_skipped_steps() {
+        let session = json!({"phase": "done", "closesAt": "2026-11-02T14:41:00Z", "model": "Opus",
+            "reviewed": pass(steps(6, 0, 10), json!({}))});
+        let pr = card(json!({}), json!({"background": session}));
+        let drawn = row(&pr);
+        let line = &drawn["facts"]["mac"];
+        assert_eq!(line["mode"], "done");
+        assert_eq!(line["words"], "Reviewed in 6 min · 6 steps · 60 actions");
+        assert_eq!(
+            said(line),
+            ["at abc1234: nothing found", "Opus", "questions until 14:41"]
+        );
+        assert_eq!(
+            line["notes"],
+            json!([]),
+            "a done line needs no \"review done\""
+        );
+
+        let skipped =
+            json!({"phase": "done", "reviewed": pass(steps(4, 2, 1), json!({"startedAt": null}))});
+        let line = row(&card(json!({}), json!({"background": skipped})))["facts"]["mac"].clone();
+        assert_eq!(
+            line["words"], "Reviewed · 4 steps done, 2 skipped · 4 actions",
+            "no start, no time; skipped names the title"
+        );
+
+        let one = json!({"phase": "done", "reviewed": pass(steps(1, 0, 1), json!({}))});
+        let line = row(&card(json!({}), json!({"background": one})))["facts"]["mac"].clone();
+        assert_eq!(line["words"], "Reviewed in 6 min · 1 steps · 1 action");
+    }
+
+    #[test]
+    fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_count() {
+        let ran = json!({"phase": "done", "reviewed": pass(steps(2, 0, 1), json!({}))});
+        assert_eq!(
+            row(&card(json!({}), json!({"background": ran})))["did"],
+            true
+        );
+        let none = json!({"phase": "done", "reviewed": pass(json!([]), json!({}))});
+        let bare = row(&card(json!({}), json!({"background": none})));
+        assert_eq!(
+            bare["did"], false,
+            "a pass with no step has nothing to open"
+        );
+        assert_eq!(bare["facts"]["mac"]["mode"], "line");
+        assert_eq!(
+            said(&bare["facts"]["mac"])[0],
+            "reviewed at abc1234: nothing found"
+        );
+        assert_eq!(
+            bare["facts"]["mac"]["notes"],
+            json!([]),
+            "a pass is done: no \"review done\" note"
+        );
+        let unfinished = json!({"phase": "done"});
+        let waiting = row(&card(json!({}), json!({"background": unfinished})));
+        let facts = waiting["facts"]["mac"]["facts"].as_array().unwrap();
+        let note = &facts.last().unwrap()["pieces"][0]["text"];
+        assert_eq!(
+            note, "review done",
+            "no pass here to show: the note says it"
+        );
+
+        let past =
+            json!({"at": "2026-11-02T08:00:00Z", "reviewed": pass(steps(2, 0, 1), json!({}))});
+        assert_eq!(
+            row(&card(json!({}), json!({"past": past})))["did"],
+            true,
+            "a closed session's pass too"
+        );
+
+        let running = json!({"phase": "reviewing", "asking": true, "name": "orders-12", "attach": "tmux attach -t orders-12",
+            "model": "Opus", "reviewed": pass(steps(2, 0, 1), json!({}))});
+        let drawn = row(&card(
+            json!({"findings": [finding("f1", json!({}))]}),
+            json!({"background": running}),
+        ));
+        assert_eq!(drawn["running"], true);
+        assert_eq!(drawn.get("count"), None, "no count and no body");
+        assert_eq!(drawn.get("did"), None);
+        assert_eq!(drawn["facts"]["mac"]["mode"], "line");
+        let words = said(&drawn["facts"]["mac"]);
+        assert_eq!(
+            words[0],
+            "may be waiting for your answer · reviewed at abc1234: 1 finding"
+        );
+        assert_eq!(words[1], "Opus");
+        assert_eq!(words[2], "open the terminal to answer (tmux orders-12)");
+        assert_eq!(
+            said(&drawn["facts"]["phone"])[2],
+            "open it to answer: tmux attach -t orders-12"
+        );
+    }
+
+    #[test]
+    fn the_closed_sessions_facts_are_the_macs() {
+        let past = json!({"at": "2026-11-02T08:00:00Z", "head": "9999999aaaa", "ended": "ended at 08:20", "why": "its folder is gone"});
+        let pr = card(json!({}), json!({"past": past}));
+        let drawn = row(&pr);
+        assert_eq!(
+            said(&drawn["facts"]["mac"]),
+            [
+                "reviewed at abc1234: nothing found",
+                "review of 9999999aaaa · 08:00",
+                "ended at 08:20",
+                "Nothing to reopen: its folder is gone"
+            ]
+        );
+        assert_eq!(
+            said(&drawn["facts"]["phone"]),
+            ["reviewed at abc1234: nothing found"]
+        );
+        let bare = card(
+            json!({"head": "9999999aaaa"}),
+            json!({"past": {"at": "2026-11-02T08:00:00Z", "head": "9999999aaaa"}, "review": null}),
+        );
+        let none = row(&bare);
+        assert_eq!(
+            none["shown"],
+            json!({"mac": true, "phone": false}),
+            "the phone has nothing to show"
+        );
+    }
+
+    fn hint(pr: &Value, answer: &Value) -> Option<Vec<String>> {
+        let line = row_with(pr, answer, &nothing)["facts"]["mac"].clone();
+        let facts = said(&line);
+        let all = line["facts"].as_array().unwrap();
+        let at = all.iter().position(|fact| fact["class"] == "pushhint");
+        at.map(|at| vec![facts[at].clone()])
+    }
+
+    #[test]
+    fn the_hint_says_what_the_next_push_starts() {
+        let open = card(
+            json!({"findings": [finding("f1", json!({}))]}),
+            json!({"lines": 40}),
+        );
+        let on = json!({"background": {"active": true}, "repos": [{"name": "orders"}]});
+        assert_eq!(
+            hint(&open, &on),
+            Some(vec![
+                "The next private review starts after a push.".to_string()
+            ])
+        );
+        let off = json!({"repos": [{"name": "orders"}]});
+        assert_eq!(
+            hint(&open, &off),
+            Some(vec![
+                "The next private review reads what is on GitHub.".to_string()
+            ])
+        );
+        let by_hand = json!({"background": {"active": true}, "repos": [{"name": "orders", "autoReview": false}]});
+        assert_eq!(
+            hint(&open, &by_hand),
+            Some(vec![
+                "After a push, *Review now* starts the next private review.".to_string()
+            ])
+        );
+        let mine_off = json!({"background": {"active": true}, "mineReview": {"on": false}});
+        assert_eq!(
+            hint(&open, &mine_off),
+            Some(vec![
+                "After a push, *Review now* starts the next private review.".to_string()
+            ])
+        );
+        let big = json!({"background": {"active": true}, "autoReview": {"maxLines": 30}});
+        assert_eq!(
+            hint(&open, &big),
+            Some(vec![
+                "The next private review reads what is on GitHub.".to_string()
+            ])
+        );
+        let spent =
+            json!({"background": {"active": true}, "autoReview": {"maxPerDay": 3, "today": 3}});
+        assert_eq!(
+            hint(&open, &spent),
+            Some(vec![
+                "The next private review reads what is on GitHub.".to_string()
+            ])
+        );
+
+        let described = card(
+            json!({"findings": [finding("f1", json!({"where": "description"}))]}),
+            json!({}),
+        );
+        assert_eq!(
+            hint(&described, &on),
+            Some(vec![
+                "The next private review starts after an edit of the PR.".to_string()
+            ])
+        );
+        let local = card(
+            json!({"findings": [finding("f1", json!({"mark": "fixed locally"}))]}),
+            json!({}),
+        );
+        assert_eq!(
+            hint(&local, &on),
+            Some(vec![
+                "A push of what the review read locally needs no new review.".to_string()
+            ])
+        );
+        let clean = card(
+            json!({"findings": [finding("f1", json!({"mark": "done"}))]}),
+            json!({}),
+        );
+        assert_eq!(hint(&clean, &on), None, "nothing open, nothing to start");
+        let waits = card(
+            json!({"findings": [finding("f1", json!({}))]}),
+            json!({"thread": {"tell": {"state": "none", "waits": true}}}),
+        );
+        assert_eq!(
+            hint(&waits, &on),
+            None,
+            "while a session claim waits, its own note says how"
+        );
+    }
+
+    #[test]
+    fn the_review_fold_starts_closed_and_a_kept_press_wins() {
+        let pr = card(json!({"summary": "It retries."}), json!({}));
+        assert_eq!(row(&pr)["open"], false);
+        let kept = |key: &str| (key == "orders#12 review").then_some(json!(true));
+        assert_eq!(row_with(&pr, &json!({}), &kept)["open"], true);
+        let shut = |key: &str| (key == "orders#12 review").then_some(json!(false));
+        assert_eq!(row_with(&pr, &json!({}), &shut)["open"], false);
+    }
+
+    /// The card with every kind settled: findings f1 (fixed) and f2 (not relevant), a resolved and an answered thread,
+    /// and a change done and pushed, one closed.
+    fn settled_card() -> Value {
+        let threads = json!([
+            {"id": "PRRT_1", "label": "c1", "by": "lena", "resolved": true, "url": "https://github.example/c1",
+                "comments": [{"by": "lena", "at": "2026-11-02T09:30:00Z", "text": "Why not reuse it?"}]},
+            {"id": "PRRT_2", "by": "kim", "answered": true, "url": "https://github.example/c2",
+                "comments": [{"by": "kim", "at": "2026-11-02T09:31:00Z", "text": "Rename it."}]},
+            {"id": "PRRT_3", "by": "joe", "comments": [{"by": "joe", "text": "Still open."}]}]);
+        let handed = json!([
+            {"id": "h1", "what": "Name the key.", "by": "API-10", "at": "2026-11-02T09:00:00Z", "done": {"did": "renamed it", "pushed": true}},
+            {"id": "h2", "what": "Drop it.", "by": "API-10", "at": "2026-11-02T09:00:00Z", "closed": "closed by you"},
+            {"id": "h3", "what": "Still going.", "by": "API-10", "at": "2026-11-02T09:00:00Z"}]);
+        card(
+            json!({"findings": [finding("f1", json!({"mark": "fixed"})), finding("f2", json!({"mark": "not relevant", "severity": "critical"})),
+                finding("f3", json!({}))]}),
+            json!({"fromReviewers": {"threads": threads}, "handed": handed,
+                "settle": {"findings": {"f1": {"kind": "agreed", "text": "agreed: fixed it"}}},
+                "thread": {"threads": {"f1": [{"who": "review", "at": "2026-11-02T09:40:00Z", "parts": [{"kind": "text", "text": "Fixed."}]},
+                    {"who": "API-12", "at": "2026-11-02T09:41:00Z", "parts": [{"kind": "text", "text": "Done."}]}]}}}),
+        )
+    }
+
+    #[test]
+    fn settled_lists_each_kind_under_its_heading_with_its_word() {
+        let drawn = row(&settled_card());
+        let settled = &drawn["settled"];
+        assert_eq!(settled["summary"], "Settled");
+        assert_eq!(settled["count"], 6);
+        assert_eq!(settled["open"], false);
+        let sections = settled["sections"].as_array().unwrap();
+        let heads: Vec<&str> = sections
+            .iter()
+            .map(|s| s["heading"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            heads,
+            ["Findings", "Comments", "Changes handed to the session"]
+        );
+        let words = |section: &Value| -> Vec<String> {
+            let rows = section["rows"].as_array().unwrap();
+            rows.iter()
+                .map(|r| {
+                    format!(
+                        "{}={}",
+                        r["id"].as_str().unwrap(),
+                        r["word"].as_str().unwrap()
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(
+            words(&sections[0]),
+            ["f2=not relevant", "f1=fixed"],
+            "critical first"
+        );
+        assert_eq!(words(&sections[1]), ["c1=resolved", "PRRT_2=answered"]);
+        assert_eq!(words(&sections[2]), ["h1=pushed", "h2=closed by you"]);
+        let first = &sections[0]["rows"][1];
+        assert_eq!(
+            (
+                first["part"].as_str(),
+                first["open"].clone(),
+                first["mark"].as_str()
+            ),
+            (Some("settled f1"), json!(false), Some("ok"))
+        );
+
+        let one = card(
+            json!({"findings": [finding("f1", json!({"mark": "done"}))]}),
+            json!({}),
+        );
+        assert_eq!(row(&one)["settled"]["sections"][0]["heading"], "Finding");
+
+        let kept = |key: &str| match key {
+            "orders#12 settled" | "orders#12 settled f1" => Some(json!(true)),
+            _ => None,
+        };
+        let held = row_with(&settled_card(), &json!({}), &kept);
+        assert_eq!(held["settled"]["open"], true);
+        assert_eq!(held["settled"]["sections"][0]["rows"][1]["open"], true);
+        assert_eq!(held["settled"]["sections"][0]["rows"][0]["open"], false);
+
+        let open_only = card(json!({"findings": [finding("f3", json!({}))]}), json!({}));
+        assert_eq!(
+            row(&open_only)["settled"],
+            Value::Null,
+            "nothing settled, no fold"
+        );
+    }
+
+    fn opens(id: &str) -> Value {
+        let drawn = row(&settled_card());
+        let rows = drawn["settled"]["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|s| s["rows"].as_array().unwrap().clone());
+        let found = rows.into_iter().find(|r| r["id"] == id);
+        found.unwrap()["opens"].clone()
+    }
+
+    #[test]
+    fn a_settled_finding_opens_to_what_it_found_and_how() {
+        let opens = opens("f1");
+        assert_eq!(opens["kind"], "settledfinding");
+        assert_eq!(opens["problem"], "Problem f1. More words.");
+        assert_eq!(opens["how"], "agreed: fixed it", "the settle line first");
+        assert_eq!(opens["fixed"], true);
+        assert_eq!(opens["place"]["text"], "src/limits.rs:25");
+        assert_eq!(opens["replies"]["summary"], "2 replies");
+        assert_eq!(opens["replies"]["part"], "replies f1");
+        assert_eq!(opens["replies"]["open"], false);
+        assert_eq!(
+            opens["replies"]["thread"]["newest"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2,
+            "every reply, not a cut of the newest"
+        );
+        assert_eq!(opens["mark"]["value"], "fixed");
+        assert_eq!(
+            opens["mark"]["label"], "Fixed",
+            "a mark the box does not always list is listed once the finding holds it"
+        );
+        let choices = opens["mark"]["choices"].as_str().unwrap();
+        assert!(
+            choices.contains(r#""value":"fixed""#) && choices.contains(r#""value":"left as is""#),
+            "{choices}"
+        );
+
+        let drawn = opens_of_second();
+        assert_eq!(
+            drawn["how"], "Marked not relevant",
+            "no settle line, no reason"
+        );
+        assert_eq!(drawn["fixed"], false);
+        assert_eq!(drawn["replies"], Value::Null, "no replies, no fold");
+
+        let mut why = settled_card();
+        why["review"]["findings"][0]["why"] = json!("it was already handled");
+        why["settle"] = json!({});
+        let drawn = row(&why);
+        assert_eq!(
+            drawn["settled"]["sections"][0]["rows"][1]["opens"]["how"],
+            "it was already handled"
+        );
+
+        let kept = |key: &str| (key == "orders#12 replies f1").then_some(json!(true));
+        let held = row_with(&settled_card(), &json!({}), &kept);
+        assert_eq!(
+            held["settled"]["sections"][0]["rows"][1]["opens"]["replies"]["open"],
+            true
+        );
+    }
+
+    fn opens_of_second() -> Value {
+        opens("f2")
+    }
+
+    #[test]
+    fn a_done_change_says_what_was_done_and_pushed() {
+        let pushed = opens("h1");
+        assert_eq!(pushed["kind"], "change");
+        assert_eq!(pushed["done"], json!({"did": "renamed it", "pushed": true}));
+        assert_eq!(pushed["said"], "Name the key.");
+        let closed = opens("h2");
+        assert_eq!(closed["done"], Value::Null, "a closed one was not done");
+        let comment = opens("c1");
+        assert_eq!(comment["kind"], "comment");
+        assert_eq!(comment["first"]["who"], "lena");
+    }
+
+    #[test]
+    fn the_page_no_longer_draws_the_review_row() {
+        let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
+        let read = |file: &str| fs::read_to_string(dashboard.join("ui").join(file)).unwrap();
+        let gone = |file: &str, names: &[&str]| {
+            let source = read(file);
+            for name in names {
+                assert!(!source.contains(name), "{file} still holds {name}");
+            }
+        };
+        gone(
+            "mineparts/mineparts.js",
+            &[
+                "function reviewFacts",
+                "function reviewLine",
+                "const doneOf",
+                "const foundOf",
+                "function reviewRow",
+                "const opened",
+            ],
+        );
+        assert!(
+            !dashboard.join("ui/criteria/criteria.js").exists(),
+            "criteria.js is gone"
+        );
+        assert!(
+            dashboard.join("ui/findings/criteria.css").exists(),
+            "its look stays, in the findings folder"
+        );
+        gone(
+            "findings/findings.js",
+            &[
+                "function settled(",
+                "function fixedList(",
+                "function review(",
+                "const fixedShown",
+                "const chosen",
+            ],
+        );
+        gone(
+            "mineopen/mineopen.js",
+            &[
+                "const SETTLED",
+                "SETTLED_BODIES",
+                "function settled(",
+                "const BODIES",
+                "const handed",
+                "const fold =",
+            ],
+        );
+        gone("mineitems/mineitems.js", &["const settled"]);
+        for file in ["handedwhat/handedwhat.js", "findings/findingsstates.js"] {
+            assert!(!dashboard.join("ui").join(file).exists(), "{file} is gone");
+        }
+        assert!(
+            dashboard.join("ui/mineopen/handedwhat.css").exists(),
+            "its look stays: the files fold is prw's"
+        );
+        gone("cardsteps/cardsteps.js", &["function line("]);
+        gone("sessionline/sessionline.js", &["function brief("]);
+        gone("minecard/minecard.js", &["reviewRow", "next: pushNext"]);
+        let page = fs::read_to_string(dashboard.join("index.html")).unwrap();
+        assert!(
+            !page.contains("function pushNext"),
+            "the next push's words are prw's"
+        );
+        assert!(
+            read("cardsteps/cardsteps.js").contains("function keep("),
+            "What it did › keeps its pass"
+        );
+    }
+
+    /// The band prw drew can be one status behind: a running review stopped, its session gone (`background` null), while
+    /// the old band still holds the place for the steps. `fillReview` must not read the session then.
+    #[test]
+    fn a_band_one_status_behind_does_not_break_the_card() {
+        let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
+        let card = fs::read_to_string(dashboard.join("ui/minecard/minecard.js")).unwrap();
+        let fill = card.split("function fillReview").nth(1).unwrap();
+        let fill = fill.split("function onRow").next().unwrap();
+        assert!(
+            fill.contains(r#"steps && b && b.phase === "reviewing""#),
+            "the steps are drawn only while the status has a running review: {fill}"
+        );
+        assert!(
+            !fill.contains("if (steps) steps.outerHTML"),
+            "a place for the steps alone does not draw them"
+        );
+    }
+}
+
 mod my_prs_band {
     use crate::common;
     use common::ghworld::{node, open_prs};
@@ -4287,7 +5122,7 @@ mod my_prs_band {
             "url": "https://github.example/acme/orders/pull/1", "lines": 40, "draft": false, "head7": "abc1234",
             "stale": false, "colour": "green", "word": "Nothing found", "icon": null, "tip": "", "mark": "idle",
             "calls": 0, "activeAt": "2026-11-02T06:59:00Z", "age": "3 h", "old": true, "open": false,
-            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null}),
+            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null, "review": null}),
             "a folded card says how ready it is"
         );
         let two = card(2);
@@ -4632,7 +5467,12 @@ mod my_prs_band {
     fn fold_env(read: &dyn Fn(&str) -> String) -> minijinja::Environment<'static> {
         let mut env = minijinja::Environment::new();
         env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
-        for name in ["mine_fold.html", "mine_body.html"] {
+        for name in [
+            "mine_fold.html",
+            "mine_body.html",
+            "mine_rows.html",
+            "mine_review.html",
+        ] {
             env.add_template_owned(name, read(&format!("templates/{name}")))
                 .unwrap();
         }
@@ -4670,6 +5510,162 @@ mod my_prs_band {
                 .render(fixture)
                 .unwrap_or_else(|why| panic!("{state}: {why}"));
             assert!(html.contains("rfold"), "{state}: {html}");
+        }
+    }
+
+    #[test]
+    fn the_ui_kits_review_states_draw() {
+        let part: Value = serde_json::from_str(&page_file("ui-kit/mine_review.json")).unwrap();
+        let env = fold_env(&page_file);
+        let states = part["states"].as_object().unwrap();
+        assert!(states.len() >= 4, "{part}");
+        for (state, fixture) in states {
+            let template = env.get_template("mine_review.html").unwrap();
+            let html = template
+                .render(fixture)
+                .unwrap_or_else(|why| panic!("{state}: {why}"));
+            assert!(html.contains(r#"class="mreview""#), "{state}: {html}");
+        }
+    }
+
+    /// The Review row template written out for a card of `key` at `NOW`, on the Mac itself or not.
+    fn review_html(pr: &Value, local: bool, kept: &dyn Fn(&str) -> Option<Value>) -> String {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        let review = prw_cards::minereview::MineReview::json(pr, &json!({}), now(), kept);
+        let env = fold_env(&page_file);
+        let card = json!({"key": "orders#12", "review": review});
+        let template = env.get_template("mine_review.html").unwrap();
+        template
+            .render(json!({"card": card, "local": local}))
+            .unwrap()
+    }
+
+    #[test]
+    fn the_review_row_is_drawn_closed_with_what_it_did_and_open_as_kept() {
+        let steps = json!([{"state": "done", "actions": 3}, {"state": "done", "actions": 2}]);
+        let session = json!({"phase": "done", "reviewed": {"steps": steps, "startedAt": "2026-11-02T09:00:00Z",
+            "endedAt": "2026-11-02T09:06:00Z"}});
+        let past = json!({"at": "2026-11-02T08:00:00Z", "why": "its folder is gone"});
+        let mut pr = pr(12, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
+        pr["review"]["summary"] = json!("One finding is open.");
+        pr["review"]["acs"] = json!([{"ac": "1", "says": "Retries.", "verdict": "met"}]);
+        pr["background"] = session;
+        let closed = review_html(&pr, true, &|_| None);
+        for part in [
+            r#"<div class="mreview"><div class="mrrow"><span class="mrhead">Review</span><button class="mrtoggle" data-mrfold="orders#12" aria-expanded="false"><span class="mrac">AC 1 of 1 met</span>"#,
+            r#"data-csdid="orders#12" title="Every step and what it did, in a panel">What it did ›</button></div><div class="mrbody" hidden>"#,
+            r#"<div class="fhead">One finding is open.</div>"#,
+            r#"<div class="acrow ac-met"><span class="acn">1</span>"#,
+            r#"<div class="csdone"><span class="csok">✓</span><span class="csline">Reviewed in 6 min · 2 steps · 5 actions"#,
+        ] {
+            assert!(closed.contains(part), "{part} in {closed}");
+        }
+        let kept = |key: &str| (key == "orders#12 review").then_some(json!(true));
+        let open = review_html(&pr, true, &kept);
+        assert!(
+            open.contains(r#"aria-expanded="true""#)
+                && open.contains(r#"<div class="mrbody"><div"#),
+            "{open}"
+        );
+
+        pr["background"] = json!(null);
+        pr["past"] = past;
+        let (mac, phone) = (
+            review_html(&pr, true, &|_| None),
+            review_html(&pr, false, &|_| None),
+        );
+        assert!(
+            mac.contains("Nothing to reopen: its folder is gone"),
+            "{mac}"
+        );
+        assert!(!phone.contains("Nothing to reopen"), "{phone}");
+    }
+
+    #[test]
+    fn the_band_draws_an_opened_cards_review_row_after_its_fold() {
+        let mut open = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
+        open["review"]["summary"] = json!("One finding is open.");
+        let clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
+        let drawn = band(&status(json!([open, clean]), json!({})));
+        assert_eq!(
+            drawn["cards"][0]["review"]["summary"],
+            "One finding is open."
+        );
+        assert_eq!(
+            drawn["cards"][1]["review"],
+            Value::Null,
+            "a folded card draws none"
+        );
+        let mut env = minijinja::Environment::new();
+        env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
+        for name in [
+            "my_prs.html",
+            "mine_steps.html",
+            "mine_fold.html",
+            "mine_review.html",
+            "mine_rows.html",
+            "mine_body.html",
+        ] {
+            env.add_template_owned(name, page_file(&format!("templates/{name}")))
+                .unwrap();
+        }
+        let template = env.get_template("my_prs.html").unwrap();
+        let html = template
+            .render(json!({"band": drawn, "local": true}))
+            .unwrap();
+        let (fold, review) = (
+            html.find(r#"class="rfold"#),
+            html.find(r#"<div class="mreview">"#),
+        );
+        assert!(
+            fold.is_some() && review.is_some() && fold < review,
+            "the Review row follows the fold: {html}"
+        );
+        assert_eq!(
+            html.matches(r#"class="mreview""#).count(),
+            1,
+            "only the opened card has one"
+        );
+    }
+
+    #[test]
+    fn a_running_review_has_no_toggle_and_a_place_for_its_steps() {
+        let running = json!({"phase": "reviewing", "model": "Opus"});
+        let mut pr = pr(12, "2026-11-02T09:00:00Z", reviewed(json!([])));
+        pr["background"] = running;
+        let html = review_html(&pr, true, &|_| None);
+        assert!(
+            html.starts_with(r#"<div class="mreview"><div class="mrrow"><span class="mrhead">Review</span></div><div data-mine-steps></div>"#),
+            "{html}"
+        );
+        assert!(
+            !html.contains("mrtoggle") && html.contains(r#"<span class="meta" title="#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn the_settled_fold_is_drawn_with_its_rows_and_what_they_open_to() {
+        let mut pr = pr(
+            12,
+            "2026-11-02T09:00:00Z",
+            reviewed(json!([{"id": "f1", "mark": "done", "problem": "It looped.",
+            "file": "src/a.rs", "line": 4}])),
+        );
+        pr["handed"] = json!([{"id": "h1", "what": "Name it.", "by": "API-10", "at": "2026-11-02T09:00:00Z",
+            "done": {"did": "renamed it", "pushed": true}}]);
+        let html = review_html(&pr, true, &|_| None);
+        for part in [
+            r#"<details class="mofold mosettled" data-mine-part="settled"><summary>Settled<span class="mocount"> · 2</span></summary>"#,
+            r#"<div class="mosec">Finding</div><div class="moitem settled" data-moitem="orders#12 f1" data-mine-part="settled f1">"#,
+            r#"<span class="momk ok" aria-hidden="true"></span>"#,
+            r#"<span class="mostate">done</span>"#,
+            r#"<div class="finding fsettled marked fixed" id="finding-orders-12-f1">"#,
+            r#"<div class="fhow">Marked done</div>"#,
+            r#"<div class="mosec">Change handed to the session</div>"#,
+            "handed by API-10, 09:00 · done: renamed it · pushed</div>",
+        ] {
+            assert!(html.contains(part), "{part} in {html}");
         }
     }
 

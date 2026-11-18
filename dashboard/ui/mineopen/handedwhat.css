@@ -1,4 +1,4 @@
-/* A handed change's files and command (ui/handedwhat/handedwhat.js): names in a fold, the command on its own line;
+/* A handed change's files and command (templates/mine_body.html): names in a fold, the command on its own line;
    long words break inside the card, never past it. */
 @layer components {
   .mohfiles { margin: 2px 0; }

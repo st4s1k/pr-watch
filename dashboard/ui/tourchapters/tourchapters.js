@@ -121,15 +121,6 @@ const TOUR = (() => {
       {"PAY-12": {key: "PAY-12", story: "PAY-12", title: "Add a retry to the payment call", url: "#", card: null, running: false}}, () => "", LOCAL_PAGE));
   }, put: el => { const into = document.querySelector(mineBand);
     into.insertBefore(el, into.querySelector(":scope > .minecard, :scope > .tgroup, :scope > .clear, :scope > .mergedlist")); }};
-  const asked = {say: "no PR of yours is opened right now.", in: mineBand, empty: () => !real(openCard), put: afterYours, draw() {   // its Review opened, its ticket's chat button shown
-    const loaded = typeof groupCard !== "undefined";    // My tickets' parts load with its tab: before it, a plain Chat button
-    const card = mineSample(loaded ? {key: "PAY-12", running: true} : undefined);
-    if (!loaded) card.querySelector(".cardbar .acts").insertAdjacentHTML("afterbegin", '<button type="button" class="cbchat">Chat</button>');
-    card.querySelectorAll(".cbchat").forEach(button => { button.hidden = false; });
-    mineParts.bind(card);
-    card.querySelector(".mrtoggle").click();
-    return card;
-  }};
   const noneOpened = () => !real(openCard);             // a part your opened card lacks: no stop, never the example beside it
   const opened = mine("no PR of yours is opened right now.", noneOpened);
 
@@ -285,8 +276,8 @@ const TOUR = (() => {
       {at: `${openCard} > .rfold > summary`, title: "Not ready.", text: "What is left; with only an approval left, Ready for review.", example: opened},
       {at: `${openCard} .rfgreen`, title: "All clear.", text: "Everything green, named once.", example: opened},
       {at: `${openCard} .rfsoft > summary`, title: "Optional checks.", text: "Checks not required that failed. They never block a merge.", example: opened},
-      {at: `${openCard} .mrtoggle`, title: "Review.", text: "How many criteria are met. Click for each, with its file.", example: opened},
-      {at: `${openCard} .acrow .askrow`, title: "Ask about it.", text: "Ask the ticket's session about this row. Your draft quotes it.", example: asked},
+      {at: `${openCard} .mrtoggle`, title: "Review.", text: "How many criteria are met. Click for each, with its file."},   // no example until part 9: the sample has no Review row
+      {at: `${openCard} .acrow .askrow`, title: "Ask about it.", text: "Ask the ticket's session about this row. Your draft quotes it."},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, its session fixes this PR. On by itself when fully automatic.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} .cbchat:not([hidden])`, or: `${openCard} > .cardbar`, title: "A ticket's chat.",

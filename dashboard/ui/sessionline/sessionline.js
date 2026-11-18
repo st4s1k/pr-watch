@@ -45,21 +45,6 @@ const sessionLine = (() => {
   }
   const facts = (pr, said, res, quiet) => line(factList(pr, said, res, quiet));
 
-  // the same, short, for a My PRs card's review line (ui/mineparts/): {facts, notes}, each a list of HTML. facts go
-  // on the line (the model, "questions until 14:41", who claimed it), notes above it ("review done", but not when the
-  // line says it: reviewed, "✓ Reviewed in 6 min")
-  function brief(pr, said = "", reviewed = false) {
-    const b = pr.background, p = pr.past;
-    if (b) {
-      const running = b.phase === "reviewing", open = b.owes ? `open ${until(b)}` : `questions until ${when(b.closesAt)}`;
-      return {facts: [model(b), running ? b.asking && meta(asking(b), tipOf(b)) : meta(open, tipOf(b)), pr.claim && claim(pr)].filter(Boolean),
-        notes: running || reviewed ? [] : [meta("review done")]};
-    }
-    if (!p || !LOCAL_PAGE) return {facts: [], notes: []};
-    return {facts: [meta(`${pastHead(p, said)}${when(p.at)}`), p.ended && !p.open && meta(p.ended)].filter(Boolean),
-      notes: p.why ? [meta(`Nothing to reopen: ${p.why}`, NOTHING)] : []};
-  }
-
   function buttons(pr) {                                // {main, more}: the bar's own buttons, and its ⋯ menu's
     const b = pr.background, p = pr.past, key = keyOf(pr);
     if (b) {
@@ -77,5 +62,5 @@ const sessionLine = (() => {
     p.open && endButton(key)]};
   }
 
-  return {facts, factList, brief, buttons, claim, done, endButton, END_TIP};
+  return {facts, factList, buttons, claim, done, endButton, END_TIP};
 })();

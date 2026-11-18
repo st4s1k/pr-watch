@@ -341,7 +341,7 @@ impl<'a> MineFold<'a> {
             "id": item.id, "point": line.point, "kind": item.kind, "ref": item.reference, "mark": item.mark, "severity": item.severity,
             "glyph": if line.spin { "spin" } else { "" }, "title": item.title, "who": item.who, "words": item.words,
             "link": line.link, "fresh": item.fresh, "existing": item.existing, "call": item.call, "clock": clock,
-            "tip": tip, "body": BODIES.iter().any(|body| *body == item.kind), "open": item.call,
+            "tip": tip, "body": BODIES.iter().any(|body| *body == item.kind), "open": item.call, "word": "",
             "part": self.part(item), "owner": self.owner(line, groups, tool),
         })
     }

@@ -747,7 +747,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("tints", "dashboard/ui/chat/chat.css", 2),
     ("tints", "dashboard/ui/checksteps/checksteps.css", 1),
     ("tints", "dashboard/ui/cidot/cidot.css", 2),
-    ("tints", "dashboard/ui/criteria/criteria.css", 1),
+    ("tints", "dashboard/ui/findings/criteria.css", 1),
     ("tints", "dashboard/ui/didpanel/didpanel.css", 3),
     ("tints", "dashboard/ui/draftfold/draftfold.css", 1),
     ("tints", "dashboard/ui/findings/findings.css", 1),
@@ -790,7 +790,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "dashboard/ui/checksteps/checksteps.css", 18),
     ("spacing", "dashboard/ui/ci/ci.css", 3),
     ("spacing", "dashboard/ui/cidot/cidot.css", 3),
-    ("spacing", "dashboard/ui/criteria/criteria.css", 6),
+    ("spacing", "dashboard/ui/findings/criteria.css", 6),
     ("spacing", "dashboard/ui/didpanel/didpanel.css", 18),
     ("spacing", "dashboard/ui/draftfold/draftfold.css", 5),
     ("spacing", "dashboard/ui/dropdown/dropdown.css", 4),
@@ -798,7 +798,7 @@ const KEPT: &[(&str, &str, usize)] = &[
     ("spacing", "dashboard/ui/findings/findings.css", 23),
     ("spacing", "dashboard/ui/fold/fold.css", 1),
     ("spacing", "dashboard/ui/groupcard/groupcard.css", 7),
-    ("spacing", "dashboard/ui/handedwhat/handedwhat.css", 4),
+    ("spacing", "dashboard/ui/mineopen/handedwhat.css", 4),
     ("spacing", "dashboard/ui/headerfit/headerfit.css", 1),
     ("spacing", "dashboard/ui/health/health.css", 8),
     ("spacing", "dashboard/ui/heldpass/heldpass.css", 2),
@@ -3015,7 +3015,8 @@ pub mod ui_kit {
     }
 
     /// The templates that draw no part of the page's own: the page's frame, Settings, the tools of Settings, the first
-    /// run and a session's screen. Each is a whole screen or a piece of one, not a part of the app's cards.
+    /// run, a session's screen and the card's row macros. Each is a whole screen or a piece of one, not a part of the
+    /// app's cards.
     fn needs_no_part(template: &str) -> bool {
         let name = template.trim_end_matches(".html");
         [
@@ -3023,6 +3024,7 @@ pub mod ui_kit {
             "claude_how",
             "effective_table",
             "fold_summary",
+            "mine_rows",
             "phone_box",
             "presets_editor",
             "result",
@@ -3150,7 +3152,7 @@ mod ui_kit_word {
 
     /// The gallery was renamed the UI kit: the comments of these parts say "the UI kit", never "gallery"
     /// (`ui/button/buttonstates.js`, `ui/chat/chat.js`, `ui/checkpills/checkpills.js`, `ui/cidot/cidot.js`,
-    /// `ui/criteria/criteria.js`, `ui/findings/findingsstates.js`, `ui/itemwords/itemwords.js`,
+    /// `ui/itemwords/itemwords.js`,
     /// `ui/jiracomment/jiracomment.js`, `ui/merged/merged.js`, `ui/minecard/minecardstates.js`, `ui/parts.js`,
     /// `ui/prrow/prrowstates.js`, `ui/questions/questions.js`, `ui/rowstate/rowstates.js`, `ui/shell/shell.js`,
     /// `ui/startdialog/startdialog.js`, `ui/ticketneeded/ticketneeded.js`, `ui/ticketsubs/ticketsubs.js`).
@@ -3162,8 +3164,6 @@ mod ui_kit_word {
             "chat/chat.js",
             "checkpills/checkpills.js",
             "cidot/cidot.js",
-            "criteria/criteria.js",
-            "findings/findingsstates.js",
             "itemwords/itemwords.js",
             "jiracomment/jiracomment.js",
             "merged/merged.js",

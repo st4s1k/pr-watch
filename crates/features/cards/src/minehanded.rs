@@ -2,7 +2,8 @@
 //! conflicts in <paths>. <notes> Run exactly: <command>": on the card the paths are names in a fold (the path on hover),
 //! the command is on its own line with its shas short (the full one on hover), and the hand's full text stays for the
 //! session. Any other change is shown as it is. The template (`mine_body.html`) writes it out, as the page's
-//! `handedWhatUi` and `mineGroups`' `handed` did. Only an open change has a row here: a done one is the Settled fold's.
+//! `handedWhatUi` and `mineGroups`' `handed` did. A done change has no row in the Not ready fold: its line, with what was
+//! done, is the Settled fold's.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy};
@@ -46,9 +47,12 @@ impl HandedBody {
                 || text(&change["why"]).starts_with("https://");
             json!({"text": text(&change["why"]), "link": link})
         });
+        let done = truthy(&change["done"]).then(|| {
+            json!({"did": text(&change["done"]["did"]), "pushed": truthy(&change["done"]["pushed"])})
+        });
         json!({
             "kind": "change", "said": said_words, "files": paths, "command": command, "part": part, "open": open,
-            "by": text(&change["by"]), "at": said(&change["at"], now), "why": why,
+            "by": text(&change["by"]), "at": said(&change["at"], now), "why": why, "done": done,
         })
     }
 

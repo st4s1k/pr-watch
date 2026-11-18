@@ -3,7 +3,8 @@
 //! `prw cards --json`. `minestate` is a My PRs card's state, `minesteps` its steps and `minefold` its Not ready fold
 //! (with `mineitems` and `mineowners` under it), which the page only reads; `mineopens` is what a finding and a
 //! comment row open to (with `minereplies` and `mineownerline`), and so does every other row (`minecheck`, `minehanded`,
-//! `minebehind` and `minewait`); `MineBand` is the My PRs band with each card's row,
+//! `minebehind` and `minewait`); `minereview` is the Review row (with `minecriteria`, `minefacts` and `minesettled`);
+//! `MineBand` is the My PRs band with each card's row,
 //! which the htmx page writes out.
 mod card;
 mod github;
@@ -15,7 +16,9 @@ mod mergeline;
 pub mod mineband;
 mod minebehind;
 mod minecheck;
+mod minecriteria;
 mod mineentry;
+mod minefacts;
 pub mod minefold;
 mod minehanded;
 mod mineitems;
@@ -24,7 +27,9 @@ mod mineownerline;
 mod mineowners;
 mod minequeue;
 mod minereplies;
+pub mod minereview;
 mod minerow;
+mod minesettled;
 pub mod minestate;
 pub mod minesteps;
 mod minewait;

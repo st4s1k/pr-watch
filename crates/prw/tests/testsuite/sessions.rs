@@ -547,7 +547,9 @@ mod session_docker_images {
     fn no_docker_on_the_path_ends_the_session_all_the_same() {
         let w = World::new(CONFIG);
         w.s.remove("docker");
-        session_ends(&w, &[]);
+        // the real PATH follows the sandbox's bin: a Docker the Mac has must not answer for the missing one
+        let bin = w.s.bin();
+        session_ends(&w, &[("PATH", bin.to_str().unwrap())]);
         assert!(!actions(&w).contains("docker:"), "{}", actions(&w));
     }
 }

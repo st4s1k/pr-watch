@@ -9,32 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Fixed a session's guard refusing plain reads and recording its own shell slips as gaps
-
-- **Fixed** A plan session reads its PR's diff with `gh pr diff`, and any session sees how long a process ran with `ps -o etime= -p <pid>`.
-  A review saves a CI job's log with `prw read job <repo> <job-id> <file>` into its scratchpad and gets its line count.
-- **Fixed** A step refused for an unquoted `|`, a redirect or an open quote is info in Errors.
-  Before, it was a warning that the session's list lacked the step, which was not true.
-
-### Fixed a review pass starting for a reply an earlier pass already answered
-
-- **Fixed** A reply that came in while a pass ran no longer starts another pass once that pass has ended on the same head.
-  Before, a reply at 09:49 started a second pass although the pass that ended at 09:51 had answered it. Only a newer word, or a new head, starts one now.
-
-### An aborted fetch is no longer an error
-- **Fixed** An aborted fetch no longer lands in Errors as "The page hit an error: Fetch is aborted". The start guard now skips a rejection named `AbortError`; a real failure still reports.
-
-### After an update the window comes back as it was
-
-- **Fixed** After an update, the app comes back by itself with its window as it was. A closed or hidden window stays
-  hidden. The update that installs this fix still loses the window once.
-- **Fixed** The menu bar's Interval, Run and Power on work again. The app's requests were refused for lacking the
-  server's own `Origin`.
-
 ## 2026-11
 
+- [v1.383.1](changelog/v1.383.1.md) · 2026-11-18 · Fixed a session's guard refusing plain reads and recording its own shell slips as gaps; Fixed a review pass starting for a reply an earlier pass already answered; An aborted fetch is no longer an error; After an update the window comes back as it was
 - [v1.383.0](changelog/v1.383.0.md) · 2026-11-18 · A refused merge is tried again once per head, and its card row shows GitHub's words; A story with a subtask still open gets no last-merge word; The prw read usage line writes every refs call with its refs word; prw read refs grep says "no match"; A build's folder follows the plan's base; The My PRs card moves to htmx, part 7
 - [v1.382.2](changelog/v1.382.2.md) · 2026-11-18 · A review session can read the team's TEAM.md; A paused Docker reads as a block, and three guard forms refuse harmless calls; A ticket's card draws Open terminal while its session runs
 - [v1.382.1](changelog/v1.382.1.md) · 2026-11-18 · A session held at a dialog before its first prompt says Starting and restarts with that prompt

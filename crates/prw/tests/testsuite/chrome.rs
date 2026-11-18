@@ -250,27 +250,28 @@ mod confirm_dangerous {
   const merge = box('auto-merge'), rebase = box('auto-rebase'), fix = box('auto-fix');
   mineSwitches.bind();
   const out = {{}};
-  const settle = () => sleep(50);
+  const until = async cond => {{ for (let i = 0; i < 250 && !cond(); i++) await sleep(20); }};
+  const open = () => asked().open, closed = () => !asked().open, n = () => calls.length;
   // on: the question first; Cancel puts the box back and sends nothing
-  merge.click(); await settle();
+  merge.click(); await until(open);
   out.mergeAsked = asked(); out.mergeCallsWhileAsking = calls.length;
-  document.getElementById('dlgB0').click(); await settle();
+  document.getElementById('dlgB0').click(); await until(closed); await sleep(50);
   out.mergeAfterCancel = [calls.length, merge.checked];
-  merge.click(); await settle();
-  document.getElementById('dlgB1').click(); await settle();
+  merge.click(); await until(open);
+  document.getElementById('dlgB1').click(); await until(() => closed() && n() == 1);
   out.mergeAfterYes = [calls.slice(), merge.checked];
   // off: no question
-  merge.click(); await settle();
+  merge.click(); await until(() => n() == 2);
   out.mergeOff = [calls.slice(), asked().open, merge.checked];
-  rebase.click(); await settle();
+  rebase.click(); await until(open);
   out.rebaseAsked = asked(); out.rebaseCallsWhileAsking = calls.length;
-  document.getElementById('dlgB0').click(); await settle();
+  document.getElementById('dlgB0').click(); await until(closed); await sleep(50);
   out.rebaseAfterCancel = [calls.length, rebase.checked];
-  rebase.click(); await settle();
-  document.getElementById('dlgB1').click(); await settle();
+  rebase.click(); await until(open);
+  document.getElementById('dlgB1').click(); await until(() => closed() && n() == 3);
   out.rebaseAfterYes = [calls.slice(), rebase.checked];
   // a switch that sends nothing by itself turns on with no question
-  fix.click(); await settle();
+  fix.click(); await until(() => n() == 4);
   out.fix = [calls.slice(), asked().open];
   return out;"#
         );

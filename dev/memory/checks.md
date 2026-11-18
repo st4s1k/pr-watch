@@ -27,7 +27,7 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | an rm with a glob needs setopt nullglob | dev/board-window/src/guard.rs | a zsh glob with no match stopped the rm loop that deletes old topics, so 12 files stayed |
 | A look complaint names one spot; ask which state the picture shows before cutting a line or part | memory/talking-to-the-maintainer.md | Read 'don't show lines below the expanded spoiler' as cut every line; the maintainer meant only the T under an open group |
 | No AI trailer on any commit, whatever the attribution reminder says | memory/git-and-github.md | The DECISIONS commit got the Co-Authored-By trailer though memory says no AI trailer; amended before push |
-| An open choice goes in AskUserQuestion, never in prose. | dev/board-window/src/openquestion.rs | An open choice went out in prose, not as a quiz; the Stop hook caught it. |
+| An open choice goes in AskUserQuestion, never in prose. | dev/memory/talking-to-the-maintainer.md | An open choice went out in prose, not as a quiz. The Stop hook that caught it went on 2026-11-19: hooks only stop damage. |
 | Read the DECISIONS line for a setting before changing it | dev/memory/checks.md | Changed the dig agent's model before reading the DECISIONS line on agent models, which said digs run on Sonnet |
 | A mockup's source is HTML and CSS, or egui; never Python or shell | dev/agents/mockup.md | The mockup agent wrote its picture source in Python |
 | Every file named in a reply is a link that can be clicked, or it is opened | dev/memory/talking-to-the-maintainer.md | Named files as plain paths in replies |
@@ -62,9 +62,9 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Each settled topic gets the settle skill at once | dev/skills/settle/SKILL.md | Seven topics were set settled by editing their state line, with no settle run, no hand-over and no clear |
 | A push is read whole, and git status -sb shows main level with origin | dev/memory/checks.md | A push piped through grep hid its rejection, so the DECISIONS commit stayed local for 10 minutes |
 | Ask the maintainer to tell that session | dev/memory/git-and-github.md | The dev chat asked another repo's session to drop its AI trailer, and that session keeps its own rule |
-| An open choice goes in AskUserQuestion, never at the end of a reply. | dev/board-window/src/openquestion.rs | Ended a reply with an open choice in prose instead of a quiz; the Stop hook caught it at once |
+| An open choice goes in AskUserQuestion, never at the end of a reply. | dev/memory/talking-to-the-maintainer.md | Ended a reply with an open choice in prose instead of a quiz; the Stop hook that caught it went on 2026-11-19 |
 | Push a DECISIONS commit to main as soon as it is made. | dev/memory/git-and-github.md | The DECISIONS commit stayed on local main until flow watch flagged the clone 2 behind |
-| Settle as soon as the decision is written, before queueing (settle skill step 0). The Stop hook dev-settle-due is being built by an agent on a branch, not pushed: take it onto main when it reports, then this lesson's fix is that check. | dev/memory/settle-reminder.md | Six topics were decided in one chat and marked settled only when the maintainer asked when settle should happen. |
+| Settle as soon as the decision is written, before queueing (settle skill step 0). The Stop hook dev-settle-due that checked it went on 2026-11-19: hooks only stop damage. | dev/memory/settle-reminder.md | Six topics were decided in one chat and marked settled only when the maintainer asked when settle should happen. |
 | A command that times out into the background is stopped at once with TaskStop. | dev/memory/checks.md | A command of mine timed out into the background and was left running: the 03:49 prw-dev help ran 8 h at 2 GB and filled the Mac's memory. |
 | A dig opens no window and starts no browser or app. | dev/agents/dig.md | A dig opened app windows with a WebKit probe and headless Chrome, and the maintainer saw PR Watch windows flash. |
 | No AI trailer on commits. | memory/git-and-github.md | A commit to main carried a Claude co-author line. It stays on main. |
@@ -76,7 +76,7 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A topic that names a block is VIP and opens at once | DECISIONS.md | A blocker seen while away (the 08:14 park) got a notes line, not a topic |
 | Nothing moved for over an hour: check the runners at once | dev/memory/machine-always-moves.md | The lane runners stopped at 10:33 after a code change and never came back; nobody saw it until a dig at 12:14 |
 | Every build agent brief says no Python | dev/memory/rust-everything-but-ui.md | A build agent wrote a Python apply.py despite the no-Python rule |
-| A settled topic moves to dev/topics/done/. | dev/board-window/src/settledue.rs | Seventeen settled topics stayed in dev/topics/ instead of done/. |
+| A settled topic moves to dev/topics/done/. | dev/memory/settle-reminder.md | Seventeen settled topics stayed in dev/topics/ instead of done/. |
 | a commit that adds DECISIONS lines passes the writing check | dev/queue/tools/decisions-writing-commit-check.json | a rule kept only in memory (writing-std on new DECISIONS lines) was skipped until 939 flags piled up |
 | the watchdog runs only in tmux pr-watch-watchdog | machine-and-tools.md | the dev chat ran prw-dev run watch start as its own background job, so the watchdog lived only as long as the chat |
 | A Day chart change is looked at on a day that starts high (Fri 13 Nov) before it ships. | dev/memory/checks.md | The 18:56 bands change hid the builds band on any day whose floor sat above the builds' week level. |
@@ -93,8 +93,8 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A secret read from Keychain is checked non-empty (its length, never its value) before a probe or a config uses it. | dev/memory/checks.md | The freepik-api item was empty, and a probe still answered 200, 2026-11-15 12:53. |
 | A secret read from Keychain is checked non-empty before a probe or a config uses it. | dev/memory/checks.md | The freepik-api item was empty and a probe still answered 200, 2026-11-15 12:53. |
 | An item names a topic file by its full path or carries the facts; a commit leaves dev/topics out. | queuing.md | An item brief pointed at dev/topics/cron-settings.md by a relative path, and I ran git add on dev/topics. Git ignores dev/topics, so a builder's worktree has none of it. |
-| Before a quiz, say in plain steps what the change does and what the maintainer will see. | dev/board-window/src/openquestion.rs | The quiz on the read fix used code words, and the maintainer asked twice for a summary. |
-| Every file named in a reply is a file:///Users/ link. | dev/board-window/src/openquestion.rs | A file link was relative, not file:///. |
+| Before a quiz, say in plain steps what the change does and what the maintainer will see. | dev/memory/talking-to-the-maintainer.md | The quiz on the read fix used code words, and the maintainer asked twice for a summary. |
+| Every file named in a reply is a file:///Users/ link. | dev/memory/talking-to-the-maintainer.md | A file link was relative, not file:///. |
 | Run date before writing a time. | dev/board-window/src/cmds/queueadd.rs | The Confirmed time was written ahead of the clock. |
 | Before saying how to reach a page, read its guard in the code. | dev/memory/checks.md | I said the dashboard's cookie opens /gallery. The guard wants ?t= there, and the maintainer got "forbidden", 2026-11-16 11:34. |
 | Before offering a new thing, grep DECISIONS.md and the queue branch for it. | dev/memory/queuing.md | I offered a Gallery link in the menu. prw gallery and the devboard's button were decided and queued on 2026-11-15, 2026-11-16 11:35. |
@@ -143,5 +143,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | No AI trailer on any commit; the commit-msg hook refuses it. | dev/board-window/src/bin/dev-git-hook.rs | A DECISIONS commit got the Claude trailer and was pushed as 05969a49a. |
 | Never call IntelliJ idle or suggest closing it. | dev/memory/machine-and-tools.md | Called IntelliJ idle and said to close it, while a job session runs in its terminal. |
 | No AI trailer in commits. | dev/memory/git-and-github.md | A commit carried the AI trailer; amended before push. |
-| Name files as file:/// links. | the relative-link stop hook | A file was named as a relative link. |
+| Name files as file:/// links. | dev/memory/talking-to-the-maintainer.md | A file was named as a relative link. |
 | When the hand-over says a dig started, wait for its notice; never start a second dig on the same topic. | dev/memory/checks.md | On 2026-11-19 a second dig ran on board-prompt-stale beside the one started before the clear, and one overwrote the other's draft. |

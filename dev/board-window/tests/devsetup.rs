@@ -57,8 +57,13 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
                 {"hooks": [{"type": "command", "command": "echo mine"}]},
                 {"hooks": [{"type": "command", "command": format!("/usr/bin/python3 {old}/hooks/session-size-reminder.py"), "timeout": 10}]},
                 {"hooks": [{"type": "command", "command": format!("{old}/board-window/target/release/prw-dev topics prompt {old}"), "timeout": 5}]},
+                {"hooks": [{"type": "command", "command": format!("{old}/board-window/target/release/prw-dev topics check {old}"), "timeout": 5}]},
             ],
-            "Stop": [{"hooks": [{"type": "command", "command": format!("SETTLE_SENT=/x {old}/board-window/target/release/prw-dev settle stop {old}"), "timeout": 10}]}],
+            "Stop": [
+                {"hooks": [{"type": "command", "command": format!("SETTLE_SENT=/x {old}/board-window/target/release/prw-dev settle stop {old}"), "timeout": 10}]},
+                {"hooks": [{"type": "command", "command": format!("{old}/board-window/target/release/dev-open-question"), "timeout": 10}]},
+                {"hooks": [{"type": "command", "command": format!("{old}/board-window/target/release/dev-settle-due"), "timeout": 10}]},
+            ],
             "SessionStart": [{"matcher": "clear", "hooks": [{"type": "command", "command": format!("{old}/run-queue.sh resume-after-clear"), "timeout": 10}]}],
         },
         "permissions": {"allow": ["Bash(git status:*)"]},
@@ -72,10 +77,10 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     assert_eq!(hook("PreToolUse", 1), json!({"matcher": "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-guard"), "timeout": 10}]}));
     let prompt: Vec<String> = settings["hooks"]["UserPromptSubmit"].as_array().unwrap().iter().map(|e| e["hooks"][0]["command"].as_str().unwrap().to_string()).collect();
     assert_eq!(prompt[..2], ["echo mine".to_string(), format!("{t}/board-window/target/release/prw-dev run session-size-reminder")]); // yours kept, ours in the old one's place
-    assert!(prompt[2] == format!("{t}/board-window/target/release/prw-dev topics check {t}") && prompt.len() == 3, "{prompt:?}"); // no topics prompt hook: a prompt never renames the chat
+    assert_eq!(prompt.len(), 2, "{prompt:?}"); // no topics prompt hook (a prompt never renames the chat) and no topic check (hooks only stop damage)
     assert_eq!(hook("SessionStart", 0), json!({"matcher": "startup|clear", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev topics start {t}"), "timeout": 10}]}));
     let stop = |name: &str| json!({"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/{name}"), "timeout": 10}]});
-    assert_eq!(settings["hooks"]["Stop"], json!([stop("dev-open-question"), stop("dev-live-state"), stop("dev-settle-due")])); // the old settle Stop hook is gone
+    assert_eq!(settings["hooks"]["Stop"], json!([stop("dev-live-state")])); // the old settle, open-question and settle-due Stop hooks are gone
     assert_eq!(settings["hooks"]["SubagentStop"], json!([{"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run target-sweep drop --hook"), "timeout": 60}]}])); // an agent worktree's target/ goes
     assert_eq!(settings["enabledPlugins"], json!({"settle-mod@pr-watch-tools": true}));
     assert_eq!(settings["extraKnownMarketplaces"]["pr-watch-tools"], json!({"source": {"source": "directory", "path": t}}));

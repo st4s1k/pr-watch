@@ -16,6 +16,9 @@ pub enum Error {
     /// A `$` or a backtick inside double quotes.
     #[error("a $ or backtick inside double quotes is expanded by the shell: use single quotes")]
     Expands,
+    /// Refused for its shell form: a pipe, `&&`, `;`, a redirect, `(`, `)`, a quote not closed.
+    #[error("{0}")]
+    Shell(String),
     #[error("it could not read this call ({0})")]
     Stdin(#[from] std::io::Error),
     #[error("it could not read this call ({0})")]

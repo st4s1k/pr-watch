@@ -48,6 +48,12 @@ pub enum Read<'a> {
         repo: &'a str,
         path: &'a str,
     },
+    /// `job <repo> <job-id> <file>`: a CI job's log saved to a file.
+    Job {
+        repo: &'a str,
+        id: &'a str,
+        file: &'a str,
+    },
 }
 
 /// The words after `read`: none for a shape no read takes.
@@ -68,6 +74,7 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
             repo,
             path: Some(path),
         },
+        ["job", repo, id, file] => Read::Job { repo, id, file },
         ["code", repo, "show", path] => Read::CodeShow { repo, path },
         ["code", repo, pattern] => Read::Code { repo, pattern },
         _ => return None,

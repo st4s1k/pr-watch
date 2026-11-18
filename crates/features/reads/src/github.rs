@@ -1,4 +1,4 @@
-//! What a chat reads of GitHub and of a repo's code: `read pr`, `read prs`, `read log`, `read code`. Each argument is
+//! What a chat reads of GitHub and of a repo's code: `read pr`, `read prs`, `read log`, `read code`, `read job`. Each argument is
 //! checked as a name, a number or a path inside the repo before anything runs; a bad one exits 2.
 
 use prw_core::checkouts;
@@ -249,6 +249,32 @@ impl<'a> GitHubRead<'a> {
             )
             .map_err(|why| usage(said(why)))?;
         Ok(out)
+    }
+
+    /// `read job <repo> <job-id> <file>`: a CI job's log saved to `file` (a rerun gives the same file), then the repo's
+    /// full name and the file with its line count, so a log too big to print is read in parts.
+    pub fn job(&self, id: &str, file: &str) -> Result<String, Failure> {
+        let repo = self.repo()?;
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(usage(format!("{id:?} is not a job id")));
+        }
+        let log = Github::find()
+            .and_then(|github| {
+                github.read(
+                    &repo,
+                    &[
+                        "api",
+                        &format!("repos/{}/actions/jobs/{id}/logs", repo.repo),
+                    ],
+                )
+            })
+            .map_err(|e| usage(e.to_string()))?;
+        std::fs::write(file, &log).map_err(|e| usage(format!("{file} was not written ({e})")))?;
+        Ok(format!(
+            "gh -R {}\n{file}: {} lines\n",
+            repo.gh_arg(),
+            log.lines().count()
+        ))
     }
 
     /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.

@@ -55,6 +55,21 @@ fn a_plan_session_may_list_a_commits_ci_runs_and_not_rerun_one() {
     assert!(refused(&bash(&s, &plan, &folder, "gh run rerun 12")));
 }
 
+/// A plan session reads the diff of its ticket's PR; `--web` opens a page, so it stays refused.
+#[test]
+fn a_plan_session_may_read_a_prs_diff_and_not_open_its_page() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    let diff = bash(
+        &s,
+        &plan,
+        &folder,
+        "gh pr diff 221 -R github.example.com/acme/orders",
+    );
+    assert_eq!(diff.code, 0, "{}", diff.err);
+    assert!(refused(&bash(&s, &plan, &folder, "gh pr diff 221 --web")));
+}
+
 #[test]
 fn the_guard_keeps_a_session_inside_its_kind() {
     let (s, folder) = world();
@@ -400,7 +415,9 @@ fn the_word_block_lists_exactly_the_kinds_table() {
     for kind in KINDS {
         let rules = words(&s, kind)["permissions"].to_string();
         assert!(
-            rules.contains("Bash(pgrep:*)") && rules.contains("Bash(bash -n:*)"),
+            rules.contains("Bash(pgrep:*)")
+                && rules.contains("Bash(ps:*)")
+                && rules.contains("Bash(bash -n:*)"),
             "{kind}"
         );
     }
@@ -626,6 +643,38 @@ fn a_session_writes_in_its_own_scratchpad_and_not_a_siblings() {
     }
 }
 
+/// A review saves a CI job's log with `prw read job`, into its own scratchpad only; a redirect stays refused and the
+/// refusal names the word.
+#[test]
+fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/x.log");
+    let run = |command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command},
+            "cwd": folder, "session_id": "s1"});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &review],
+        )
+    };
+    let own = run(&format!("prw read job orders 671598 {}", pad("s1")));
+    assert_eq!(own.code, 0, "{}", own.err);
+    assert!(refused(&run(&format!(
+        "prw read job orders 671598 {}",
+        pad("s2")
+    ))));
+    assert!(refused(&run("prw read job orders 671598 x.log")));
+    assert!(refused(&run("prw read job orders 671598")));
+    let redirect = run(&format!(
+        "gh api repos/acme/orders/actions/jobs/671598/logs > {}",
+        pad("s1")
+    ));
+    assert!(refused(&redirect), "{}", redirect.err);
+    assert!(redirect.err.contains("prw read job"), "{}", redirect.err);
+}
+
 #[test]
 fn a_session_reads_its_own_scratchpad_and_not_a_siblings() {
     let (s, folder) = world();
@@ -827,6 +876,42 @@ fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
             "pgrep -fl x y",
             "pgrep -fl x | xargs kill",
             "while pgrep x; do sleep 1; done",
+        ] {
+            assert!(refused(&run(command)), "{kind}: {command}");
+        }
+    }
+}
+
+/// A session sees how long a process it started has run: `ps` with -o, -O and -p only; no environment dump.
+#[test]
+fn a_session_may_look_at_one_process_with_ps_o_and_p_only() {
+    let (s, folder) = world();
+    for kind in ["build", "review"] {
+        let limits = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &limits, &folder, command);
+        let before = refusal_records(&s);
+        for command in [
+            "ps -o etime= -p 38063",
+            "ps -o pid=,lstart=,stat= -p 1",
+            "ps -ww -o command= -p 1,2",
+            "ps -ax -O etime",
+        ] {
+            let said = run(command);
+            assert_eq!(said.code, 0, "{kind}: {command}: {}", said.err);
+        }
+        assert_eq!(
+            refusal_records(&s),
+            before,
+            "an allowed step leaves no record"
+        );
+        for command in [
+            "ps -E -p 1",
+            "ps eww -p 1",
+            "ps -e",
+            "ps -U root",
+            "ps -o etime= -p x",
+            "ps -o etime= -p",
+            "ps -o 'etime=$x' -p 1",
         ] {
             assert!(refused(&run(command)), "{kind}: {command}");
         }
@@ -1117,11 +1202,45 @@ fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
     assert!(hint.contains("use single quotes"), "{hint}");
     assert_eq!(refusal_records(&s), 1);
 
-    // a pipe is still a step the list lacks
+    // no list allows a pipe: the session's own shell form, so nothing to add
     let pipe = bash(&s, &fix, &folder, "cat build.log | wc -l");
     assert!(refused(&pipe), "{}", pipe.err);
-    let gap = refusal_record(&s, "cat build.log");
+    nothing_to_add(&s, "cat build.log");
+}
+
+/// A pipe or an open quote is the session's own shell slip: info. A step no list has is still a warning.
+#[test]
+fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let pipe = bash(&s, &review, &folder, "prw read code orders a|b");
+    assert!(refused(&pipe), "{}", pipe.err);
+    assert!(
+        pipe.err.contains("one plain command per call"),
+        "{}",
+        pipe.err
+    );
+    let hint = nothing_to_add(&s, "prw read code orders a|b");
+    assert!(hint.contains("shell form"), "{hint}");
+
+    let open = bash(&s, &review, &folder, "prw read code orders 'a");
+    assert!(refused(&open), "{}", open.err);
+    assert!(open.err.contains("a quote is not closed"), "{}", open.err);
+    let hint = nothing_to_add(&s, "prw read code orders 'a");
+    assert!(hint.contains("shell form"), "{hint}");
+
+    let quoted = bash(&s, &review, &folder, "prw read code orders 'a|b'");
+    assert_eq!(quoted.code, 0, "{}", quoted.err);
+
+    let curl = bash(&s, &review, &folder, "curl x");
+    assert!(refused(&curl), "{}", curl.err);
+    let gap = refusal_record(&s, "curl x");
     assert_eq!(gap["severity"], "warning", "{gap}");
+    assert!(gap["fixHint"]
+        .as_str()
+        .unwrap_or_default()
+        .contains("lacks it"));
 }
 
 /// PR Watch fetches origin, so `git fetch` is kept off for every kind: the session hears what to read, and its

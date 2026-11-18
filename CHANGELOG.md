@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a session's guard refusing plain reads and recording its own shell slips as gaps
+
+- **Fixed** A plan session reads its PR's diff with `gh pr diff`, and any session sees how long a process ran with `ps -o etime= -p <pid>`.
+  A review saves a CI job's log with `prw read job <repo> <job-id> <file>` into its scratchpad and gets its line count.
+- **Fixed** A step refused for an unquoted `|`, a redirect or an open quote is info in Errors.
+  Before, it was a warning that the session's list lacked the step, which was not true.
+
 ### Fixed a review pass starting for a reply an earlier pass already answered
 
 - **Fixed** A reply that came in while a pass ran no longer starts another pass once that pass has ended on the same head.

@@ -1,7 +1,8 @@
 //! A step the guard refused a session is one record in Errors, so a gap in what a kind of session may run is seen where
 //! the other failures are: one record per step, counted when it comes again, with no notification. A step the list
-//! lacks is a warning; a step kept off on purpose (`keptoff`), an allowed step refused only for its quotes, or a
-//! prw word typed with a form it does not take, is info, with nothing to add.
+//! lacks is a warning; a step kept off on purpose (`keptoff`), an allowed step refused only for its quotes, a step
+//! refused for its shell form (a pipe, a redirect, an open quote), or a prw word typed with a form it does not take,
+//! is info, with nothing to add.
 use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use serde_json::Value;
@@ -18,6 +19,8 @@ const GAP_HINT: &str =
 const KEPT_OFF_HINT: &str = "This step is kept off on purpose, so nothing is to add.";
 const QUOTES_HINT: &str =
     "This step is allowed, only its quotes were refused, so nothing is to add.";
+const SHELL_HINT: &str =
+    "This step was refused for its shell form, the session's own, so nothing is to add.";
 const WRONG_FORM_HINT: &str =
     "This prw word does not take that form, the session's own mistake, so nothing is to add.";
 
@@ -35,6 +38,7 @@ impl Refused<'_> {
             Error::KeptOff(_) => Some(KEPT_OFF_HINT),
             Error::Expands => Some(QUOTES_HINT),
             Error::WrongForm(_) => Some(WRONG_FORM_HINT),
+            Error::Shell(_) => Some(SHELL_HINT),
             Error::Refused(_)
             | Error::Stdin(_)
             | Error::Call(_)

@@ -1829,10 +1829,11 @@ mod session_surface {
     }
 
     /// What a word needs after it for the guard to judge it as a session would call it.
-    fn operand(word: &str) -> &'static str {
-        match word {
-            "jira" => " API-1",
-            "sessions" => " 0123abcd list",
+    fn operand(words: &[String]) -> &'static str {
+        match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+            ["jira", ..] => " API-1",
+            ["sessions", ..] => " 0123abcd list",
+            ["read", "job"] => " orders 1 /tmp/claude-1/-p/s1/scratchpad/x.log",
             _ => "",
         }
     }
@@ -1857,9 +1858,8 @@ mod session_surface {
                 let limits =
                     json!({"kind": entry.source, "folders": [folder], "jira_keys": ["API-1"]})
                         .to_string();
-                let command = format!("prw {}{}", entry.words.join(" "), operand(&entry.words[0]));
-                let hook =
-                    json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+                let command = format!("prw {}{}", entry.words.join(" "), operand(&entry.words));
+                let hook = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder, "session_id": "s1"});
                 let run = s.prw_with(&[], &hook.to_string(), &["guard", &limits]);
                 if run.code != 0 {
                     gone.push(format!(

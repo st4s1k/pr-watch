@@ -12,6 +12,7 @@ build prw jira fetch
 build prw jira qa
 build prw jira render
 build prw jira root
+build prw jira row
 build prw jira text
 build prw jira transition
 build prw libfile
@@ -118,6 +119,7 @@ plan prw jira fetch
 plan prw jira qa
 plan prw jira render
 plan prw jira root
+plan prw jira row
 plan prw jira text
 plan prw jira transition
 plan prw libfile
@@ -153,6 +155,7 @@ prompts-and-skills prw conflicts-call
 prompts-and-skills prw conflicts-solved
 prompts-and-skills prw decided
 prompts-and-skills prw fixes-staged
+prompts-and-skills prw fixes-staged --folder
 prompts-and-skills prw fixes-staged --folder --note
 prompts-and-skills prw fixes-staged --note
 prompts-and-skills prw jira changes
@@ -167,6 +170,7 @@ prompts-and-skills prw jira qa
 prompts-and-skills prw jira render
 prompts-and-skills prw jira render --comments
 prompts-and-skills prw jira root
+prompts-and-skills prw jira row
 prompts-and-skills prw jira sync
 prompts-and-skills prw jira text
 prompts-and-skills prw jira transition
@@ -189,6 +193,7 @@ prompts-and-skills prw question --blocks --file --for
 prompts-and-skills prw question --blocks --file --for --pr
 prompts-and-skills prw read
 prompts-and-skills prw read code
+prompts-and-skills prw read job
 prompts-and-skills prw read list
 prompts-and-skills prw read log
 prompts-and-skills prw read pr
@@ -201,6 +206,7 @@ prompts-and-skills prw report --detail --pr
 prompts-and-skills prw report --pr
 prompts-and-skills prw resolve
 prompts-and-skills prw review
+prompts-and-skills prw review ask
 prompts-and-skills prw review checks-end
 prompts-and-skills prw review checks-end --none
 prompts-and-skills prw review checks-start
@@ -210,6 +216,7 @@ prompts-and-skills prw review conflict-start
 prompts-and-skills prw review end-pass --head --no-mark
 prompts-and-skills prw review heartbeat
 prompts-and-skills prw review hide
+prompts-and-skills prw review limit
 prompts-and-skills prw review post
 prompts-and-skills prw review release
 prompts-and-skills prw review self-end
@@ -256,6 +263,7 @@ review prw jira root
 review prw jira text
 review prw libfile
 review prw read code
+review prw read job
 review prw read log
 review prw read pr
 review prw read prs

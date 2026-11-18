@@ -1,6 +1,7 @@
 //! One tool call, Claude Code's hook input: what the tool is, and the rule for it.
 use std::path::PathBuf;
 
+use prw_core::action::Word;
 use serde_json::Value;
 
 use crate::bash::BashCall;
@@ -62,13 +63,27 @@ impl<'a> ToolCall<'a> {
     pub(crate) fn check(&self) -> Result<Pass, Error> {
         match self.tool {
             "Bash" | "Monitor" => {
-                let words = Words::split(self.input["command"].as_str().unwrap_or_default())?;
+                let command = self.input["command"].as_str().unwrap_or_default();
+                let words = Words::split(command).map_err(|why| self.job_log_hint(command, why))?;
                 BashCall { call: self, words }.check()
             }
             t if READERS.contains(&t) => self.read().map(|()| Pass::Plain),
             t if WRITERS.contains(&t) => self.write().map(|()| Pass::Plain),
             t if t.starts_with("mcp__") => self.server().map(|()| Pass::Plain),
             _ => Ok(Pass::Plain),
+        }
+    }
+
+    /// A shell refusal of a command that saves a CI job's log also names the word that does it, where the kind has it.
+    fn job_log_hint(&self, command: &str, why: Error) -> Error {
+        let saves_a_log = command.contains("/actions/jobs/") && command.contains("/logs");
+        match why {
+            Error::Shell(line) if saves_a_log && self.limits.spec.has_form(Word::Read, "job") => {
+                Error::Shell(format!(
+                    "{line}; save a job's log with prw read job <repo> <job-id> <file in your scratchpad>"
+                ))
+            }
+            other => other,
         }
     }
 

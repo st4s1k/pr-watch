@@ -24,8 +24,30 @@ const DENIED: [&str; 14] = [
     "-fls",
 ];
 
-/// The permission rules of the three checks, `pgrep`, `bash -n` and `sed -n`.
-pub const CHECKS: [&str; 3] = ["pgrep", "bash -n", "sed -n"];
+/// The permission rules of the four checks, `pgrep`, `ps`, `bash -n` and `sed -n`.
+pub const CHECKS: [&str; 4] = ["pgrep", "ps", "bash -n", "sed -n"];
+
+/// `ps` only looks at processes: one `-o`/`-O` field list, one `-p` pid list, the flags a, x and w.
+const PS_ONLY: &str = "ps runs only with -o <fields>, -O <fields>, -p <pids>, -a, -x, -w";
+
+/// A field list of `ps -o`: comma parts, each a name with an optional `=` and a header of letters and digits.
+fn ps_fields(list: &str) -> bool {
+    !list.is_empty()
+        && list.split(',').all(|part| {
+            let (name, header) = part.split_once('=').unwrap_or((part, ""));
+            !name.is_empty()
+                && name.chars().all(|c| c.is_ascii_lowercase() || c == '%')
+                && header.chars().all(|c| c.is_ascii_alphanumeric())
+        })
+}
+
+/// A pid list of `ps -p`: digits and commas.
+fn ps_pids(list: &str) -> bool {
+    !list.is_empty()
+        && list
+            .split(',')
+            .all(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
+}
 
 /// The rest of `text` after one sed address: a line number, `$` or `/regex/` (no `\\`, so it ends at the first `/`).
 fn address(text: &str) -> Option<&str> {
@@ -89,6 +111,24 @@ impl ReadCall<'_> {
         } else {
             Err("pgrep runs only with -f, -l, -a and one pattern".into())
         }
+    }
+
+    /// `ps` only looks: `-o`/`-O` with fields, `-p` with pids, and the flags a, x and w; no environment (`-E`, `e`).
+    pub(crate) fn ps(&self) -> Result<(), Error> {
+        let mut args = self.args.iter();
+        while let Some(arg) = args.next() {
+            let ok = match arg.as_str() {
+                "-o" | "-O" => args.next().is_some_and(|list| ps_fields(list)),
+                "-p" => args.next().is_some_and(|list| ps_pids(list)),
+                flags => flags
+                    .strip_prefix('-')
+                    .is_some_and(|f| !f.is_empty() && f.chars().all(|c| "axw".contains(c))),
+            };
+            if !ok {
+                return Err(PS_ONLY.into());
+            }
+        }
+        Ok(())
     }
 
     /// `bash -n <script>` only parses a script of the session's own folder; it runs nothing.

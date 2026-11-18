@@ -218,7 +218,7 @@ in PR Watch's Settings, per repo and author, most specific wins). Keep to them:
   the triage text, with no separate note.
 - **Not reviewed**: `start-pass` refuses unless it has `--full` (a Review now): then it runs as Comments only.
 `end-pass` refuses a verdict the level forbids (nothing done): run it again with `--verdict comment`.
-Another reviewer's open question goes under **Other reviewers**, by link: it is theirs, holds no approval and no Nothing outstanding.
+Another reviewer's open question goes under **Other reviewers**, by its link from `prw review threads`. It is theirs and holds no approval, but the note's first line then has no "Nothing outstanding.". A line whose linked threads are all resolved is left out.
 Why: the maintainer, after a pass approved a PR of another team's developer in a shared repo: "I can't approve
 their PRs ... pr watch can still review them, so we need to be able to configure what actions are possible per
 person, or list of people"; then "I want automatic approval to be togglable, off by default"; and on Comments

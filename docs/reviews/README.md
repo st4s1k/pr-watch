@@ -498,7 +498,7 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 | Setting | Effect |
 |---|---|
 | **Full review** | Comments, the short "reviewing" lock, and its verdict |
-| **Comments only** (default) | The review holds the merge while it runs (its lock, with its progress), then leaves only comments and a closing comment that is its triage (the head, and "Nothing outstanding." when no thread is open): never an approval or a change request. Its lock's "Reviewed" line says "Comments only: no approval" |
+| **Comments only** (default) | The review holds the merge while it runs (its lock, with its progress), then leaves only comments and a closing comment that is its triage (the head, and "Nothing outstanding." when no thread is open and the note lists nothing open): never an approval or a change request. Its lock's "Reviewed" line says "Comments only: no approval" |
 | **Only when you ask** | No pass starts by itself; **Review now** runs a full review. A repo's Auto review off says this for its PRs, Automatic review off for every PR no rule answers; then Review now runs at the level the switch gives when on |
 | **Not reviewed** | No pass by itself; **Review now** runs Comments only. No Your turn card, no notification; the PR shows folded under **Not reviewed** |
 | **Auto approve** / **manual approve** (manual by default) | Auto: a review that finds nothing outstanding approves. Manual: it says "Reviewed: nothing outstanding, ready for approval", and the card waits under **Ready for your approval** with **Approve** |

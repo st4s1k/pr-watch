@@ -1,4 +1,42 @@
 use super::EndPass;
+use prw_core::github::Thread;
+
+fn thread(link: &str, resolved: bool) -> Thread {
+    Thread {
+        id: "t".into(),
+        resolved_by: resolved.then(|| "ann".to_string()),
+        outdated: false,
+        place: "a.rs:1".into(),
+        link: format!("https://x/pull/1#{link}"),
+        comments: vec![],
+    }
+}
+
+#[test]
+fn a_line_is_left_out_only_when_every_thread_it_links_is_resolved() {
+    let threads = [
+        thread("discussion_r1", true),
+        thread("discussion_r2", false),
+    ];
+    let left_out = |line: &str| Thread::all_resolved(&threads, line);
+    assert!(left_out("- [a](https://x/pull/1#discussion_r1) fixed"));
+    assert!(!left_out(
+        "- [a](https://x/pull/1#discussion_r1) and [b](https://x/pull/1#discussion_r2)"
+    ));
+    assert!(!left_out("- [c](https://x/pull/1#discussion_r3) unknown"));
+    assert!(!left_out(
+        "- [a](https://x/pull/1#discussion_r11) longer number"
+    ));
+    assert!(!left_out("- a plain line"));
+}
+
+#[test]
+fn a_head_left_with_only_blank_lines_goes_with_its_resolved_lines() {
+    let threads = [thread("discussion_r11", true)];
+    let note =
+        "**Still open:**\n\n- [x](https://x/pull/1#discussion_r11) resolved\n\n**Spec**\n- ask";
+    assert_eq!(EndPass::without_resolved(note, &threads), "**Spec**\n- ask");
+}
 
 #[test]
 fn the_triage_note_starts_with_the_line_pr_watch_builds_and_the_sessions_file_goes_under_it() {

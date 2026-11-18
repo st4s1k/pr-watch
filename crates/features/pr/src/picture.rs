@@ -388,6 +388,9 @@ pub struct Picture {
     /// The head a review pass of yours ended on, whether or not it posted to GitHub.
     #[serde(skip)]
     pub ended_head: String,
+    /// When that pass ended (a stamp; "" when none).
+    #[serde(skip)]
+    pub ended_at: String,
     /// What the last pass of this head had read when it began (empty: none, or of another head).
     #[serde(skip)]
     pub marked: Mark,
@@ -477,14 +480,23 @@ impl Picture {
         })
     }
 
+    /// When the last pass ended on this head ("" when it ended on another): it read, and answered, every word before.
+    fn ended_here(&self) -> &str {
+        if self.ended_head == self.head {
+            self.ended_at.as_str()
+        } else {
+            ""
+        }
+    }
+
     /// Who did something on another's PR after your review of its head, which the review could not have read: a word
-    /// after the last pass began (else after your last review there), or a thread of yours resolved that the pass did
+    /// after the last pass ended on this head, or began (else after your last review there), or a thread of yours resolved that the pass did
     /// not find resolved. Sorted, each once. Your own PR has none: its teammates' words are its comments.
     pub fn news(&self) -> Vec<String> {
         if self.mine {
             return Vec::new();
         }
-        let since = if self.marked.at.is_empty() {
+        let since = if self.marked.at.is_empty() && self.ended_here().is_empty() {
             self.reviews
                 .iter()
                 .filter(|review| review.mine && review.head == self.head)
@@ -492,7 +504,7 @@ impl Picture {
                 .max()
                 .unwrap_or("")
         } else {
-            self.marked.at.as_str()
+            self.marked.at.as_str().max(self.ended_here())
         };
         if since.is_empty() {
             return Vec::new();

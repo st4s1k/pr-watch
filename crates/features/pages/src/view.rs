@@ -149,20 +149,9 @@ fn named(ask: &Ask, key: &str) -> Option<Vec<(String, String)>> {
     }
 }
 
-fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, bool) {
-    let saved = shown(ask.doc, ask.defaults, part);
-    let typed = ask
-        .sent
-        .iter()
-        .rev()
-        .find(|(key, _)| key == part.key)
-        .map(|(_, text)| text.as_str());
-    let changed = typed.is_some_and(|text| canon(part, text) != saved);
-    let value = typed.map_or(saved, |text| match part.kind {
-        Kind::Switch => canon(part, text),
-        _ => text.to_string(),
-    });
-    let (kind, choices) = match part.kind {
+/// The template kind of a part and its choices (a Pick's, a Status's).
+fn kind_and_choices(ask: &Ask, part: &Part, value: &str) -> (&'static str, Vec<Value>) {
+    match part.kind {
         Kind::Switch => ("switch", vec![]),
         Kind::Text => ("text", vec![]),
         Kind::Number => ("number", vec![]),
@@ -202,19 +191,56 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
             }
             ("pick", all)
         }
-    };
-    let lines = value.lines().count();
+    }
+}
+
+/// The grey hint of an empty field: its default, else a made-up example.
+fn placeholder_of(ask: &Ask, part: &Part) -> String {
     let default = part.key.split('.').fold(ask.defaults, |at, name| &at[name]);
     let placeholder = match default {
         Value::String(text) => text.clone(),
         Value::Number(number) => number.to_string(),
         _ => String::new(),
     };
-    let placeholder = if placeholder.is_empty() {
+    if placeholder.is_empty() {
         example(part.key).to_string()
     } else {
         placeholder
-    };
+    }
+}
+
+/// The gate of a part and, for the usage read, the limit its first tick picks.
+fn add_gate(ask: &Ask, part: &Part, shown_part: &mut Value) {
+    if !part.gate.is_empty() {
+        shown_part["gate"] = json!(part.gate);
+        shown_part["off"] = json!(current(ask, part.gate) != "1");
+    }
+    if part.gate == "usage.read" && ask.find.trim().is_empty() {
+        // the limit a first tick of the read picks: the list fills itself with it, so it shows what Save writes. Not
+        // under a search, which may draw only some of the lists: a fill of some would make Save skip the others
+        let limit = part.key.rsplit('.').next();
+        if let Some((_, start)) = READ_STARTS_WITH.iter().find(|(key, _)| Some(*key) == limit) {
+            shown_part["start"] = json!(start.to_string());
+        }
+    }
+}
+
+fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, bool) {
+    let saved = shown(ask.doc, ask.defaults, part);
+    let typed = ask
+        .sent
+        .iter()
+        .rev()
+        .find(|(key, _)| key == part.key)
+        .map(|(_, text)| text.as_str());
+    let changed = typed.is_some_and(|text| canon(part, text) != saved);
+    let value = typed.map_or(saved, |text| match part.kind {
+        Kind::Switch => canon(part, text),
+        _ => text.to_string(),
+    });
+    let (kind, choices) = kind_and_choices(ask, part, &value);
+    let lines = value.lines().count();
+    let placeholder = placeholder_of(ask, part);
     let on = value == "1";
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
@@ -249,18 +275,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     if part.key.starts_with("auto_review.models.") && part.key.ends_with(".effort") {
         shown_part["follows"] = json!(ask.claude.follows().to_string());
     }
-    if !part.gate.is_empty() {
-        shown_part["gate"] = json!(part.gate);
-        shown_part["off"] = json!(current(ask, part.gate) != "1");
-    }
-    if part.gate == "usage.read" && ask.find.trim().is_empty() {
-        // the limit a first tick of the read picks: the list fills itself with it, so it shows what Save writes. Not
-        // under a search, which may draw only some of the lists: a fill of some would make Save skip the others
-        let limit = part.key.rsplit('.').next();
-        if let Some((_, start)) = READ_STARTS_WITH.iter().find(|(key, _)| Some(*key) == limit) {
-            shown_part["start"] = json!(start.to_string());
-        }
-    }
+    add_gate(ask, part, &mut shown_part);
     match (part.kind, seen) {
         (Kind::Rules, Some(seen)) => shown_part["rules"] = seen.rules.clone(),
         (Kind::Repos, _) => shown_part["repos"] = repo_rows(ask, &value),

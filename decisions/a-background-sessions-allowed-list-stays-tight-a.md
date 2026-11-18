@@ -18,6 +18,9 @@ A step kept off on purpose is no gap. A refused `git grep` (its `-O` runs a comm
 2026-10-09).
 Then (2026-11-11): a refused `gh pr edit` is info too, a second row of `keptoff`. A step refused only for a `$` or
 backtick in double quotes is info as well. The step is allowed, so nothing is to add.
+Then (2026-11-18): a step refused for its shell form (a pipe, a redirect, an open quote) is info too: no list allows
+one. A review saves a CI job's log with `prw read job`, not a redirect. `ps -o <fields> -p <pid>` is on every list, as
+`pgrep` is.
 `grep`, `rg` and `find` in Bash are on every fixed list, never with an option that runs a command or writes a file.
 Examples are `find -exec`, `-delete`, `-fprint`, ugrep's `--filter` and rg's `--pre` (`bin/searchreads.py`). The Grep
 and Glob tools stay on for a build that has them. Why: 2026-10-16, Claude Code 2.1.301 has no Grep or Glob tool, and a

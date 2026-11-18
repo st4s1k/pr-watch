@@ -301,3 +301,36 @@ mod read_usage {
         );
     }
 }
+
+mod read_job {
+    //! `prw read job <repo> <job-id> <file>` saves a CI job's log to the named file and prints its path and line count, so
+    //! a review reads a log too big to print in parts.
+    use crate::common;
+
+    use common::chatworld::{jira_with_create, story};
+    use common::ghworld::answer;
+    use common::ticketworld::world_of;
+    use serde_json::json;
+
+    #[test]
+    fn a_jobs_log_is_saved_to_the_named_file_with_its_line_count() {
+        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        w.s.world(
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/actions/jobs/671598/logs"], &[], "one\ntwo\nthree\n".into()),
+            ]})
+            .to_string(),
+        );
+        let file = w.s.home().join("x.log");
+        let file = file.to_str().unwrap();
+
+        let saved = w.s.prw(&["read", "job", "orders", "671598", file]);
+        assert_eq!(saved.code, 0, "{}", saved.err);
+        assert!(saved.out.contains("x.log: 3 lines"), "{}", saved.out);
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "one\ntwo\nthree\n");
+
+        let bad = w.s.prw(&["read", "job", "orders", "67a", file]);
+        assert_eq!(bad.code, 2, "{}", bad.err);
+    }
+}

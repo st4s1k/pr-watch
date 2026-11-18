@@ -108,7 +108,8 @@ in its own host process, so it survives a dashboard restart and you can open it 
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
   hours, at once: the queue takes its turn once at the end of each check and after a button press, never between checks. A raise on the queue's head asks "Add another PR-review worker?" and says how many reviews would run at the same time; a lower one stops nothing that runs.
 - A review runs in `jobs/<id>` and reads code with `prw read code`, at origin/main of `checkouts/.repos/<repo>`.
-  `prw read code` and `prw read log` start with the repo's full name, as `gh -R` takes it. A repo
+  `prw read code` and `prw read log` start with the repo's full name, as `gh -R` takes it. `prw read job <repo>
+  <job-id> <file>` saves a CI job's log into the review's own scratchpad and prints its line count. A repo
   with its own local folder takes one pass at a time there, as it is; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
   first after waiting**) goes first, oldest first. Its card says **next in the background · waited 18 min, goes

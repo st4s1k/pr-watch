@@ -23,7 +23,7 @@ impl BashCall<'_> {
         let spec = &self.call.limits.spec;
         format!(
             "{program} is not one of this session's commands. Use `prw` with the words of your list, git reads, `gh` reads \
-             ({}), grep, rg, find, ls, cat, pgrep -fl, bash -n, sed -n{}.",
+             ({}), grep, rg, find, ls, cat, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n{}.",
             spec.gh.join(", "),
             if spec.builds {
                 " and the repo's own build and test commands"
@@ -43,7 +43,7 @@ impl BashCall<'_> {
             return PrwCall {
                 program,
                 args,
-                limits,
+                call,
             }
             .check()
             .map(|()| Pass::Plain);
@@ -65,6 +65,7 @@ impl BashCall<'_> {
             "git" => GitCall::of(call, args).check(),
             "gh" => GhCall { args, limits }.check().map(|()| Pass::Plain),
             "pgrep" => reading("pgrep", args).pgrep().map(|()| Pass::Plain),
+            "ps" => reading("ps", args).ps().map(|()| Pass::Plain),
             "sed" => {
                 let files = ReadCall::sed_files(args).ok_or_else(|| reads::SED_ONLY.to_string())?;
                 reading("sed", files).check().map(|()| Pass::Plain)

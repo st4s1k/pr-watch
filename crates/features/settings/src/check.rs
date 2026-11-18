@@ -243,6 +243,10 @@ impl Form {
             if !host.is_empty() && host != github_host {
                 cleaned.insert("host".into(), json!(host));
             }
+            let group = text("reviewer_group");
+            if !group.is_empty() {
+                cleaned.insert("reviewer_group".into(), json!(group));
+            }
             let own = text("me");
             if !own.is_empty() && own != me {
                 cleaned.insert("me".into(), json!(own));

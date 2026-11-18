@@ -1956,6 +1956,35 @@ mod reviews_lock_note {
     }
 
     #[test]
+    fn a_comments_only_pass_says_no_approval_in_its_reviewed_line() {
+        let s = sandbox();
+        ok(&prw(&s, &["start-pass", "orders", "301"]));
+        ok(&prw(
+            &s,
+            &["limit", "orders", "301", "checked nothing more"],
+        ));
+        ok(&prw(
+            &s,
+            &[
+                "end-pass",
+                "orders",
+                "301",
+                "--head",
+                HEAD,
+                "--verdict",
+                "comment",
+            ],
+        ));
+        let body = last_body(&s);
+        assert!(
+            body.starts_with(
+                "**Reviewed** 206fde1 · nothing to fix · 1 step skipped · Comments only: no approval · finished"
+            ),
+            "{body}"
+        );
+    }
+
+    #[test]
     fn the_plan_words_refuse_what_does_not_fit() {
         let s = sandbox();
         ok(&prw(&s, &["start-pass", "orders", "301"]));
@@ -8725,9 +8754,14 @@ mod act_review_post {
     }
 
     fn world_with(s: &Sandbox, threads: Value) {
+        world_on(s, threads, "main\tmain");
+    }
+
+    /// The PR goes into `bases`: its base branch and the repo's default branch, tab apart.
+    fn world_on(s: &Sandbox, threads: Value, bases: &str) {
         s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], "open\th301\tann\tmain\n".into()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], format!("open\th301\tann\t{bases}\n")),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
             answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
@@ -9007,6 +9041,84 @@ mod act_review_post {
                 .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=h301")),
             "{all:?}"
         );
+    }
+
+    /// A clear full pass ends with `verdict` and a note `text`, under FULL_AUTO: that run, and how many approvals GitHub got.
+    fn end_with_note(verdict: &str, text: &str) -> (Run, usize) {
+        let s = Sandbox::new(PRW);
+        s.config(FULL_AUTO);
+        world(&s);
+        started(&s);
+        prw(
+            &s,
+            &["review", "limit", "orders", "301", "checked nothing more"],
+        );
+        let note = s.home().join("note.md");
+        std::fs::write(&note, text).unwrap();
+        let run = prw(
+            &s,
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "301",
+                "--head",
+                "h301",
+                "--verdict",
+                verdict,
+                "--note",
+                note.to_str().unwrap(),
+            ],
+        );
+        (run, count(&posts(&s), "event=APPROVE"))
+    }
+
+    // Green before the change too: it is the pair of the test below, which holds the approval.
+    #[test]
+    fn a_note_whose_only_ask_is_another_reviewers_approves_at_full_review() {
+        let note = "**Other reviewers**\n- [bo asks](https://x/pull/301#pullrequestreview-9) enum or plain String";
+        let (run, approvals) = end_with_note("approve", note);
+        assert_eq!((run.code, approvals), (0, 1), "{} {}", run.out, run.err);
+    }
+
+    #[test]
+    fn a_note_with_a_spec_ask_of_ours_holds_the_approval() {
+        let (run, approvals) = end_with_note("approve", "**Spec**\n- Answer the timeout question.");
+        refused(&run);
+        assert_eq!(approvals, 0);
+    }
+
+    /// A full pass into `bases` ends with a comment: the lock's words and how many approvals GitHub got.
+    fn comment_pass_on(bases: &str) -> (String, usize) {
+        let s = Sandbox::new(PRW);
+        s.config(FULL_AUTO);
+        world_on(&s, no_threads(), bases);
+        started(&s);
+        let run = end(&s, "comment");
+        assert_eq!(run.code, 0, "{}", run.err);
+        let all = s
+            .gh_calls()
+            .iter()
+            .map(|call| call.join(" "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        (all, count(&posts(&s), "event=APPROVE"))
+    }
+
+    #[test]
+    fn a_comment_pass_into_the_default_branch_says_no_base_reason() {
+        let (all, _) = comment_pass_on("develop\tdevelop");
+        assert!(!all.contains("no approval"), "{all}");
+    }
+
+    #[test]
+    fn a_comment_pass_into_another_branch_says_why_it_gives_no_approval() {
+        let (all, approvals) = comment_pass_on("release\tmain");
+        assert!(
+            all.contains("Base is not the default branch: no approval"),
+            "{all}"
+        );
+        assert_eq!(approvals, 0);
     }
 
     #[test]

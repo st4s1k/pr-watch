@@ -90,6 +90,7 @@ fn ended(skipped: &[(usize, String)]) -> Ended<'_> {
         skipped,
         at: MOMENT,
         goes_on: Some(MOMENT + 3600),
+        no_approval: None,
     }
 }
 

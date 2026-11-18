@@ -210,6 +210,17 @@ impl Level {
         }
     }
 
+    /// Why a pass at this level ends without an approval, in the words of its "Reviewed" line; none when it may approve.
+    pub fn no_approval(&self) -> Option<&'static str> {
+        if self.comments_only() {
+            Some("Comments only: no approval")
+        } else if !self.auto_approve {
+            Some("Approve by itself is off: ready for approval")
+        } else {
+            None
+        }
+    }
+
     /// Whether end-pass may end with `verdict`; else why not, in one line.
     pub fn refuses(&self, verdict: &str) -> Option<String> {
         match verdict {

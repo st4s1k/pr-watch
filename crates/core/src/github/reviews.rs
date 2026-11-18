@@ -7,6 +7,14 @@ pub struct Facts {
     pub head: String,
     pub author: String,
     pub base: String,
+    pub default_branch: String,
+}
+
+impl Facts {
+    /// Whether the PR goes into the repo's default branch; an answer without the default branch counts as yes.
+    pub fn to_default(&self) -> bool {
+        self.default_branch.is_empty() || self.base == self.default_branch
+    }
 }
 
 /// An inline comment of a review: where, and its text.

@@ -16,7 +16,7 @@ use crate::claim::Claim;
 use crate::endpass::EndPass;
 use crate::level::Level;
 use crate::lock;
-use crate::lock::Lock;
+use crate::lock::{Lock, Off};
 use crate::lockqa::Plan;
 use crate::newslines::NewsLines;
 use crate::pass::ReviewPass;
@@ -339,7 +339,7 @@ impl SessionWords {
             Runs::stopped(ctx, &key, false);
         }
         let off = match Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-            Some(lock) => lock.take_off(ctx.conn, (repo, pr), (ctx.now, state_dir), true),
+            Some(lock) => lock.take_off(ctx.conn, (repo, pr), (ctx.now, state_dir), Off::Early),
             None => Ok(()),
         };
         Claim::release(ctx.conn, &key, session)?;
@@ -393,7 +393,7 @@ impl SessionWords {
                 }
             } else if !live {
                 let at = (&repo, &pr);
-                match lock.take_off(ctx.conn, at, (ctx.now, state_dir), true) {
+                match lock.take_off(ctx.conn, at, (ctx.now, state_dir), Off::Early) {
                     Ok(()) => {
                         Self::lock_recovered(state_dir, &key);
                         off += 1;

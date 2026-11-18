@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session can read the team's TEAM.md
+
+- **Fixed** A review session can now read the team's `TEAM.md` (its repos, reference repos and code-style skill) in
+  `~/.claude/skills/ticket-workflow`. Before, the guard refused the read as outside its folders.
+- **Fixed** It still cannot write that file or read the skill's other files.
+
 ### A paused Docker reads as a block, and three guard forms refuse harmless calls
 
 - **Changed** A session whose tests cannot find Docker now looks for the cause, such as a paused Docker Desktop. It

@@ -34,6 +34,9 @@ struct Raw {
 /// The skill a review session may edit: it records its lessons there (the skill says so; the update keeps the edits).
 const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
 
+/// The one file of the team's skill a review may read, never write: the team's repos, reference repos and style skill.
+const TEAM_FILE: &str = "~/.claude/skills/ticket-workflow/TEAM.md";
+
 pub struct Limits {
     pub kind: Kind,
     pub spec: &'static Spec,
@@ -69,6 +72,9 @@ impl Limits {
         let readable = folders
             .iter()
             .cloned()
+            .chain(
+                matches!(kind, Kind::Review).then(|| resolve(&expand(TEAM_FILE), Path::new("/"))),
+            )
             .chain(
                 raw.read
                     .iter()

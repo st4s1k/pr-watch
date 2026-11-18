@@ -73,7 +73,8 @@
       "tip": "",
       "title": "PR 2",
       "url": "https://github.example/acme/orders/pull/2",
-      "word": "1 finding"
+      "word": "1 finding",
+      "review": null
      },
      {
       "activeAt": "2026-11-02T07:00:00Z",
@@ -106,7 +107,8 @@
       "tip": "",
       "title": "PR 1",
       "url": "https://github.example/acme/orders/pull/1",
-      "word": "Nothing found"
+      "word": "Nothing found",
+      "review": null
      }
     ],
     "count": 2,

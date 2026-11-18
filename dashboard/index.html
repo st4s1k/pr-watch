@@ -1011,12 +1011,6 @@ function mineQuietText(until) {                       // "Queued · waits until 
   if (Number((state.watcher || {}).interval) === 0) return `Queued · waits until you stop pushing · starts at a Check now from ${when(until)}`;
   return `Queued · waits until you stop pushing · starts ${when(until)}`;
 }
-function pushNext(pr, what) {                          // what a push (or an edit) starts: a pass by itself, Review now, or neither; a fact, never a step
-  const ar = state.autoReview || {}, repo = (state.repos || []).find(x => x.name === pr.repo) || {};
-  if (!(state.background || {}).active || ar.maxLines && pr.lines > ar.maxLines || ar.maxPerDay && ar.today >= ar.maxPerDay)
-    return "The next private review reads what is on GitHub.";
-  return repo.autoReview === false || (state.mineReview || {}).on === false ? `After ${what}, <b>Review now</b> starts the next private review.` : `The next private review starts after ${what}.`;
-}
 function promptOf(findings) {                           // the findings as text, for a session already open in the repo: no repo,
   // PR or branch line, and no step before or after them: what to do is that session's (and its person's) call
   const one = f => (f.where ? `The PR ${f.where}` : `${f.file || "The PR"}${f.line ? ":" + f.line : ""}`) + `\n${String(f.problem || "").trimEnd()}`

@@ -40,6 +40,10 @@
 {%- endif -%}
 {%- endmacro -%}
 {%- macro place(p) -%}<a class="fline" href="{{ p.url }}" target="_blank" rel="noopener" title="{{ p.title }}">{{ p.text }}</a>{%- endmacro -%}
+{#- a finding's mark box and Copy as prompt, the end of its row -#}
+{%- macro findmark(o, key) -%}
+<button type="button" class="ddbox mark" value="{{ o.mark.value }}" role="combobox" aria-haspopup="listbox" aria-expanded="false" tabindex="0" data-dd="" data-choices="{{ o.mark.choices }}" data-mark="{{ key }}" data-id="{{ o.id }}" aria-label="Mark this finding">{{ o.mark.label }}</button><button class="linkbtn" data-copy="{{ key }}" data-copy-id="{{ o.id }}" title="The finding as text, to paste into a session open in this repo">Copy as prompt{{ robot() }}</button>
+{%- endmacro -%}
 {%- macro finding(o, key, local) -%}
 <div class="finding" id="{{ o.dom }}"><div class="ftext"><span class="fproblem">{{ o.problem }}</span>
 {%- if o.settle %}<span class="fsettle fs-{{ o.settle.kind }}">{{ o.settle.text }}</span>
@@ -48,13 +52,21 @@
 </div>{{ owner(o.owner, key, local) }}{{ thread(o.thread) }}
 <div class="fside" id="{{ o.side }}">{{ place(o.place) }}
 {%- if local and o.send %}<button class="linkbtn" data-thread-send="{{ key }}" data-id="{{ o.id }}" title="Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here">Send to my session</button>{% endif -%}
-<span class="fend"><button type="button" class="ddbox mark" value="{{ o.mark.value }}" role="combobox" aria-haspopup="listbox" aria-expanded="false" tabindex="0" data-dd="" data-choices="{{ o.mark.choices }}" data-mark="{{ key }}" data-id="{{ o.id }}" aria-label="Mark this finding">{{ o.mark.label }}</button><button class="linkbtn" data-copy="{{ key }}" data-copy-id="{{ o.id }}" title="The finding as text, to paste into a session open in this repo">Copy as prompt{{ robot() }}</button></span></div>
+<span class="fend">{{ findmark(o, key) }}</span></div>
 {%- if o.fix %}<details class="ffold" data-ffold="{{ o.fix.key }}" data-mine-part="{{ o.fix.part }}"{% if o.fix.open %} open{% endif %}><summary>{{ o.fix.words }}</summary>
 {%- if o.fix.text %}<pre class="fold" data-fold="{{ o.fix.key }}">{{ o.fix.text }}</pre><button class="linkbtn fmore" aria-expanded="false" hidden>Show all</button>{% endif -%}
 {%- if o.fix.fallback %}<div class="ffallback">fallback, which leaves open {{ o.fix.stays }}: <code>{{ o.fix.fallback }}</code></div>{% endif -%}
 </details>{% endif -%}
 </div>
 {%- for h in o.asked %}<div class="meta">Asked by {{ h.by }}, with this fix: {{ h.what }}</div>{% endfor -%}
+{%- endmacro -%}
+{#- a settled finding opened: what it found, how it was settled (green when dealt with), where, its replies behind a fold -#}
+{%- macro settledfinding(o, key) -%}
+<div class="finding fsettled marked{% if o.fixed %} fixed{% endif %}" id="{{ o.dom }}"><div class="flab">What it found</div><div class="fproblem">{{ o.problem }}</div>
+<div class="flab">How it was settled</div><div class="fhow">{{ o.how }}</div>
+<div class="flab">Where</div><div class="fwhere">{{ place(o.place) }}</div>
+{%- if o.replies %}<details class="ffold" data-ffold="{{ o.replies.key }}" data-mine-part="{{ o.replies.part }}"{% if o.replies.open %} open{% endif %}><summary>{{ o.replies.summary }}</summary>{{ thread(o.replies.thread) }}</details>{% endif -%}
+<div class="fside" id="{{ o.side }}"><span class="fend">{{ findmark(o, key) }}</span></div></div>
 {%- endmacro -%}
 {%- macro comment(o, key, local) -%}
 <div class="finding{% if o.marked %} marked{% endif %}" id="{{ o.dom }}">{{ first(o.first) }}
@@ -91,6 +103,7 @@
 {%- if o.command %}<code class="mohrun" title="{{ o.command.title }}">{{ o.command.text }}</code>{% endif -%}
 <div class="meta">handed by {{ o.by }}, {{ o.at }}
 {%- if o.why %} · {% if o.why.link %}<a href="{{ o.why.text }}" target="_blank" rel="noopener">{{ o.why.text }}</a>{% else %}{{ o.why.text }}{% endif %}{% endif -%}
+{%- if o.done %} · done: {{ o.done.did }}{% if o.done.pushed %} · pushed{% endif %}{% endif -%}
 </div>
 {%- endmacro -%}
 {#- the conflict and behind lines: the red line (grey: Base moved), Copy as prompt, Solve, Rebase now and what Auto-rebase does; nothing goes to GitHub -#}
@@ -120,6 +133,7 @@
 {#- a row's body by its kind; the call row opens to each open comment that is not a call; a wait is its marks -#}
 {%- macro opens(o, key, local) -%}
 {%- if o.kind == "finding" %}{{ finding(o, key, local) }}
+{%- elif o.kind == "settledfinding" %}{{ settledfinding(o, key) }}
 {%- elif o.kind == "comment" %}{{ comment(o, key, local) }}
 {%- elif o.kind == "ended" %}{% for one in o.parts %}{{ comment(one, key, local) }}{% endfor %}
 {%- elif o.kind == "sessioncall" %}<span class="ttext">{{ o.text }}</span>

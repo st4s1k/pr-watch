@@ -60,13 +60,7 @@ pub fn opened(
     if fold.is_null() {
         return fold;
     }
-    let key = format!("{}#{}", text(&pr["repo"]), js_string(&pr["number"]));
-    let opens = Opens {
-        pr: Entry(pr),
-        key,
-        now,
-        kept,
-    };
+    let opens = Opens::of(pr, now, kept);
     let fill = |rows: Option<&mut Value>| {
         for row in rows.and_then(Value::as_array_mut).into_iter().flatten() {
             let id = text(&row["id"]).to_string();
@@ -92,6 +86,26 @@ pub fn opened(
     fold
 }
 
+/// What a settled row of the Review row's Settled fold opens to: a finding's account, a comment in full or a change.
+pub(crate) fn settled_body(
+    pr: &Value,
+    now: i64,
+    kept: &dyn Fn(&str) -> Option<Value>,
+    kind: &str,
+    id: &str,
+) -> Value {
+    let opens = Opens::of(pr, now, kept);
+    match kind {
+        "finding" => opens.settled_finding(id),
+        "comment" => opens.comment(id),
+        "change" => HandedBody::json(pr, &opens.key, id, now, kept),
+        _ => Value::Null,
+    }
+}
+
+/// A mark that says the finding is dealt with: its settle line is green.
+const FIXED: [&str; 3] = ["fixed", "done", "fixed locally"];
+
 /// A box's choices as the page's picker holds them, in one string for its `data-choices`.
 fn choices(list: &[(&str, String)]) -> String {
     let each: Vec<Value> = list
@@ -101,7 +115,16 @@ fn choices(list: &[(&str, String)]) -> String {
     serde_json::to_string(&each).unwrap_or_default()
 }
 
-impl Opens<'_> {
+impl<'a> Opens<'a> {
+    fn of(pr: &'a Value, now: i64, kept: &'a dyn Fn(&str) -> Option<Value>) -> Opens<'a> {
+        Opens {
+            pr: Entry(pr),
+            key: format!("{}#{}", text(&pr["repo"]), js_string(&pr["number"])),
+            now,
+            kept,
+        }
+    }
+
     fn repo(&self) -> &str {
         text(&self.pr["repo"])
     }
@@ -141,8 +164,42 @@ impl Opens<'_> {
             "owner": OwnerLine::of(self.pr.0, self.now).json(id),
             "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
             "place": self.finding_place(f), "send": !call && !truthy(&f["mark"]) && !told,
-            "mark": self.finding_mark(call, name), "fix": self.fix(f, id, call),
+            "mark": self.finding_mark(call, name, ""), "fix": self.fix(f, id, call),
             "asked": self.asked(id),
+        })
+    }
+
+    /// A settled finding opened: what it found, how it was settled (green when dealt with), where, its replies behind
+    /// a fold kept as `replies <id>`, then its mark box and Copy as prompt.
+    fn settled_finding(&self, id: &str) -> Value {
+        let found = list(&self.pr["review"]["findings"]).iter();
+        let Some(f) = found.into_iter().find(|f| js_string(&f["id"]) == id) else {
+            return Value::Null;
+        };
+        let settle = &self.pr["settle"]["findings"][id];
+        let (mark, why) = (text(&f["mark"]), text(&f["why"]));
+        let said = [text(&settle["text"]), why]
+            .into_iter()
+            .find(|words| !words.is_empty());
+        let how = said.map_or_else(|| format!("Marked {mark}"), str::to_string);
+        let name = match text(&self.pr["thread"]["tell"]["name"]) {
+            "" => "your session",
+            named => named,
+        };
+        let count = list(&self.pr["thread"]["threads"][id]).len();
+        let part = format!("replies {id}");
+        let held = (self.kept)(&format!("{} {part}", self.key));
+        let replies = (count > 0).then(|| {
+            let word = if count == 1 { "reply" } else { "replies" };
+            json!({"summary": format!("{count} {word}"), "key": format!("{} {id}", self.key), "part": part,
+                "open": held.is_some_and(|said| truthy(&said)),
+                "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0)})
+        });
+        json!({
+            "kind": "settledfinding", "id": id, "dom": self.dom("finding", id), "side": self.dom("fside", id),
+            "problem": text(&f["problem"]), "how": how, "fixed": FIXED.contains(&mark),
+            "place": self.finding_place(f), "replies": replies,
+            "mark": self.finding_mark(settle["kind"] == "call", name, mark),
         })
     }
 
@@ -170,20 +227,31 @@ impl Opens<'_> {
         json!({"url": text(link), "title": title, "text": format!("{file}{}", at(":"))})
     }
 
-    /// The finding's box: open (or your call, which also takes either side's fix), then the marks.
-    fn finding_mark(&self, call: bool, name: &str) -> Value {
+    /// The finding's box: open (or your call, which also takes either side's fix), then the marks; a mark the box does
+    /// not always list (fixed locally) is listed too, once the finding holds it. `held` is the finding's mark.
+    fn finding_mark(&self, call: bool, name: &str, held: &str) -> Value {
         let first = if call { "Your call" } else { "Open" };
         let mut list = vec![("", first.to_string())];
         if call {
             list.push(("pick:review", "The review's fix".to_string()));
             list.push(("pick:session", format!("{name}'s fix")));
         }
-        list.extend(
-            FINDING_MARKS
-                .iter()
-                .map(|(value, label)| (*value, label.to_string())),
-        );
-        json!({"choices": choices(&list), "label": first, "value": ""})
+        let each = |marks: &[(&'static str, &str)]| {
+            let said = marks.iter();
+            said.map(|(value, label)| (*value, label.to_string()))
+                .collect::<Vec<_>>()
+        };
+        let (done, rest) = FINDING_MARKS.split_at(1);
+        list.extend(each(done));
+        if !held.is_empty() && FINDING_MARKS.iter().all(|(value, _)| *value != held) {
+            list.push((held, capital(held)));
+        }
+        list.extend(each(rest));
+        let shown = list
+            .iter()
+            .find(|(value, _)| *value == held)
+            .unwrap_or(&list[0]);
+        json!({"choices": choices(&list), "label": shown.1, "value": shown.0})
     }
 
     /// The fix and its fallback behind their fold, kept by `fix <head> <id>`; a call starts open.
@@ -368,6 +436,13 @@ impl Opens<'_> {
         };
         json!({"head": head, "text": text(&word["reply"]), "post": post})
     }
+}
+
+/// "fixed locally" as "Fixed locally".
+fn capital(words: &str) -> String {
+    let mut chars = words.chars();
+    let first = chars.next().map(|c| c.to_uppercase().collect::<String>());
+    format!("{}{}", first.unwrap_or_default(), chars.as_str())
 }
 
 /// The login you answered: the last comment that is not yours, else the thread's author.

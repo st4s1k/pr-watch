@@ -1,4 +1,4 @@
-/* The ticket's criteria under a My PRs card's findings (ui/criteria/criteria.js; mockups/acs-kinds, extra.css) */
+/* The ticket's criteria under a My PRs card's findings (templates/mine_review.html; mockups/acs-kinds, extra.css) */
 @layer components {
   /* One label column for every row (subgrid), so the texts line up: as wide as the widest label, 16px for numbers.
      A label named by a word ("WARN log") never breaks inside it; past about 9em it wraps between its words. */

@@ -9,6 +9,16 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The My PRs card moves to htmx, part 7
+
+- **Changed** On an opened My PRs card, PR Watch now draws the Review row. It has the criteria's count, the criteria,
+  what the head fixed, the review's facts and the Settled fold. The look does not change. The tour's sample card has no
+  Review row until part 9.
+- **Changed** The Review row, what it fixed, the Settled fold, each settled row and a settled finding's replies stay as
+  you left them. They also stay after a restart and on the phone.
+
 ## 2026-11
 
 - [v1.382.2](changelog/v1.382.2.md) · 2026-11-18 · A review session can read the team's TEAM.md; A paused Docker reads as a block, and three guard forms refuse harmless calls; A ticket's card draws Open terminal while its session runs

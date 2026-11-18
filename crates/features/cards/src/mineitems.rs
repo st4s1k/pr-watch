@@ -40,6 +40,8 @@ pub(crate) struct Item {
     pub owner: Value,
     /// Its own clock when it differs from its group's, else null.
     pub clock: Value,
+    /// What settled it, for a settled item: the finding's mark, the thread's state, the change's end. Empty while open.
+    pub word: String,
 }
 
 impl Item {
@@ -63,6 +65,7 @@ impl Item {
             described: Value::Null,
             owner: Value::Null,
             clock: Value::Null,
+            word: String::new(),
         }
     }
 }
@@ -92,26 +95,54 @@ impl<'a> MineItems<'a> {
         items
     }
 
+    /// The settled items in the card's order, each with what settled it: the marked findings (critical first, only
+    /// while no review runs), the teammates' threads with a word and the changes done or closed.
+    pub(crate) fn settled(&self) -> Vec<Item> {
+        let mut items: Vec<Item> = self.every_finding().into_iter().filter(has_word).collect();
+        let threads = list(&self.pr["fromReviewers"]["threads"]);
+        items.extend(threads.iter().filter_map(|thread| {
+            let word = thread_word(thread);
+            (!word.is_empty()).then(|| Item {
+                word: word.to_string(),
+                ..comment(thread)
+            })
+        }));
+        let ended = list(&self.pr["handed"]).iter().filter_map(|handed| {
+            let word = change_word(handed);
+            (!word.is_empty()).then(|| Item {
+                word,
+                ..change(handed)
+            })
+        });
+        items.extend(ended);
+        items
+    }
+
     /// Whether a finding of this card is a call: its settle line says so.
     fn is_call(&self, id: &str) -> bool {
         self.pr["settle"]["findings"][id]["kind"] == "call"
     }
 
-    /// The review's open findings, critical first.
-    fn findings(&self) -> Vec<Item> {
+    /// The review's findings, critical first, each with its mark as its word: none while a review runs.
+    fn every_finding(&self) -> Vec<Item> {
         if !self.listed() {
             return Vec::new();
         }
         let found = list(&self.pr["review"]["findings"]);
         let critical = |finding: &&Value| finding["severity"] == "critical";
         let (first, rest): (Vec<&Value>, Vec<&Value>) = found.iter().partition(critical);
-        let open = |finding: &&Value| !truthy(&finding["mark"]);
-        first
-            .into_iter()
-            .chain(rest)
-            .filter(open)
-            .map(|f| self.finding(f))
-            .collect()
+        let item = |finding: &Value| Item {
+            word: text(&finding["mark"]).to_string(),
+            ..self.finding(finding)
+        };
+        first.into_iter().chain(rest).map(item).collect()
+    }
+
+    /// The review's open findings, critical first.
+    fn findings(&self) -> Vec<Item> {
+        let mut items = self.every_finding();
+        items.retain(|item| !has_word(item));
+        items
     }
 
     fn finding(&self, found: &Value) -> Item {
@@ -219,6 +250,33 @@ impl<'a> MineItems<'a> {
         }
         list(&self.pr.0["conflict"]["files"])
     }
+}
+
+fn has_word(item: &Item) -> bool {
+    !item.word.is_empty()
+}
+
+/// A thread's word once it is settled: its mark, else resolved, not changed or answered; empty while it is open.
+fn thread_word(thread: &Value) -> &str {
+    match text(&thread["mark"]) {
+        "" if truthy(&thread["resolved"]) => "resolved",
+        "" if truthy(&thread["noted"]) => "not changed",
+        "" if truthy(&thread["answered"]) => "answered",
+        mark => mark,
+    }
+}
+
+/// A handed change's word once it ends: how it was closed, else done, or pushed once Auto-push carried it.
+fn change_word(handed: &Value) -> String {
+    if truthy(&handed["closed"]) {
+        return js_string(&handed["closed"]);
+    }
+    match (truthy(&handed["done"]), truthy(&handed["done"]["pushed"])) {
+        (true, true) => "pushed",
+        (true, false) => "done",
+        _ => "",
+    }
+    .to_string()
 }
 
 fn comment(thread: &Value) -> Item {

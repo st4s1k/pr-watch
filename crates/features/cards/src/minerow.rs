@@ -1,7 +1,8 @@
 //! A PR of yours as one row of the My PRs band: the title, the state's mark and word, the words under it, its age,
 //! and whether its card is open. Read from the entry of `myPrs` and the state `minestate` put on it; the template
 //! (crates/features/pages/templates/my_prs.html) only writes it out. An opened card carries its steps (`minesteps`)
-//! and its Not ready fold (`minefold`, its finding and comment rows opened by `mineopens`) as you left it.
+//! and its Not ready fold (`minefold`, its rows opened by `mineopens`) as you left it, then its Review row
+//! (`minereview`).
 use std::cmp::Ordering;
 
 use prw_core::clock;
@@ -11,6 +12,7 @@ use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefold;
 use crate::mineopens;
 use crate::minequeue::Queue;
+use crate::minereview::MineReview;
 
 /// The row's mark by the state's colour: amber needs you, red is yours to fix, blue moves. The rest waits.
 const MARKS: [(&str, &str); 3] = [("amber", "you"), ("red", "fix"), ("blue", "run")];
@@ -182,6 +184,10 @@ impl<'a> Row<'a> {
             }
             false => Value::Null,
         };
+        let review = match open {
+            true => MineReview::json(pr.0, answer, now, kept),
+            false => Value::Null,
+        };
         json!({
             "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
@@ -189,7 +195,7 @@ impl<'a> Row<'a> {
             "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
             "activeAt": pr["activeAt"], "age": age.map(clock::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)), "open": open,
-            "fact": fact.map(Fact::json), "steps": steps, "fold": fold,
+            "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
         })
     }
 }

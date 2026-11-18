@@ -1,61 +1,28 @@
 {#- An opened My PRs card's Not ready fold as `minefold` works it out: one row per thing that is not green, the green
-    line, the heads-up lines and the fold of optional checks. Each row is written as readyFold.html (dashboard/ui/readyfold/)
-    writes it for the tour's sample: keep both alike. A finding row, a comment row and the call row open to what
+    line, the heads-up lines and the fold of optional checks. Its rows are `mine_rows.html`'s, written as readyFold.html (dashboard/ui/readyfold/)
+    writes them for the tour's sample: keep both alike. A finding row, a comment row and the call row open to what
     `mineopens` works out (`row.opens`, mine_body.html); no row is filled by the page. A part of the fold carries `data-mine-part`, the name prw
     keeps its state by. The Ask › button is askRow.html's. "You" gets its move for a tooltip from the page
     (`data-fold-you`). -#}
-{%- import "mine_body.html" as body -%}
-{%- macro caret(open) -%}<span class="fcaret{% if open %} on{% endif %}" aria-hidden="true"></span>{%- endmacro -%}
-{%- macro askbtn(ask) -%}<button type="button" class="askrow " data-askid="{{ ask.id }}" data-askhead="{{ ask.head }}" data-askwords="{{ ask.words }}">Ask ›</button>{%- endmacro -%}
+{%- import "mine_rows.html" as rows -%}
 {%- macro words(line) -%}
 {%- if line.state == "review" %}<b class="rfreview">Ready for review</b><span class="rfrest"> · waits for {% if line.checks %}checks and {% endif %}a teammate's approval</span>
 {%- elif line.state == "not" %}<b class="rfno">Not ready</b><span class="rfrest"> · {{ line.left }} left before merge</span>
 {%- else %}<b class="rfok">Ready to merge</b><span class="rfrest"> · all clear</span>
 {%- endif -%}
 {%- endmacro -%}
-{%- macro owner(owner, key, local) -%}
-{%- if owner.kind == "told" -%}
-<span class="mostate rfwho" title="{{ owner.said }}">{{ askbtn(owner.ask) }}<b class="mmwho blue" data-fold-pick="{{ key }}" data-fold-name="{{ owner.name }}" data-fold-id="{{ owner.id }}" data-fold-words="{{ owner.live }}" title="{{ owner.title }}">{{ owner.name }}</b></span>
-{%- elif owner.kind == "call" -%}
-<span class="mostate rfwho rfcall" title="{{ owner.said }}" data-fold-you><span class="owneracts">
-{%- if local and owner.again %}<button class="olink" data-owner-do="again" data-owner="{{ key }}" data-ids="" title="PR Watch takes up the check session again in its own conversation">Try the fix again</button>{% endif -%}
-{%- if local and owner.start %}{% if owner.holds %}<span>{{ owner.holds }} holds it</span>{% else %}<button class="olink" data-owner-do="start" data-owner="{{ key }}" data-ids="" title="PR Watch starts a fix session for this PR now">Start a fix session</button>{% endif %}{% endif -%}
-</span>{{ askbtn(owner.ask) }}You</span>
-{%- elif owner.kind == "you" -%}
-<span class="mostate rfwho" title="{{ owner.said }}" data-fold-you>{{ askbtn(owner.ask) }}You</span>
-{%- elif owner.kind == "session" -%}
-<span class="mostate rfwho" title="{{ owner.said }}">{{ body.session(owner.id, owner.name, owner.live) }}</span>
-{%- elif owner.kind == "soft" -%}
-<span class="mostate">not required</span>
-{%- else -%}
-<span class="mostate rfwho" title="{{ owner.said }}">{{ owner.name }}</span>
-{%- endif -%}
-{%- endmacro -%}
-{%- macro row(row, key, local) -%}
-<div class="moitem" data-moitem="{{ key }} {{ row.id }}" data-mine-part="{{ row.part }}"><div class="morow">
-{%- if row.kind == "finding" %}<span class="momk {{ row.mark }}" tabindex="0" role="img" aria-label="{{ row.tip }}" title="{{ row.tip }}" data-tip="{{ row.tip }}"></span>
-{%- else %}<span class="momk {{ row.mark }}" aria-hidden="true">{% if row.glyph == "spin" %}{{ body.spin() }}{% endif %}</span>
-{%- endif -%}
-<span class="motext">{% if row.who %}<span class="mowho">{{ row.who }}:</span> <span class="motitle">{{ row.words }}</span>{% else %}<span class="motitle">{{ row.title }}</span>{% endif %}
-{%- if row.link %} <a class="molink" href="{{ row.link.url }}" target="_blank" rel="noopener">{{ row.link.text }}</a>{% endif -%}
-{%- if row.fresh %}<span class="monew">new</span>{% endif -%}
-{%- if row.existing %}<span class="monew">Already there</span>{% endif -%}
-</span>{{ owner(row.owner, key, local) }}
-{%- if row.body %}<button type="button" class="moopen" aria-expanded="{% if row.open %}true{% else %}false{% endif %}" aria-label="{{ row.ref }} {{ row.title }}">{{ caret(row.open) }}</button>{% else %}<span></span>{% endif -%}
-</div><div class="mobody" data-mobody-kind="{{ row.kind }}" data-mobody-id="{{ row.id }}"{% if not row.open %} hidden{% endif %}>{% if row.opens %}{{ body.opens(row.opens, key, local) }}{% endif %}</div></div>
-{%- endmacro -%}
 {%- macro tail(fold, key, local) -%}
 {%- for head in fold.heads %}<p class="mrheads">Heads-up: {{ head }}</p>{% endfor -%}
 {%- if fold.soft %}<details class="mofold rfsoft" data-mine-part="soft"{% if fold.soft.open %} open{% endif %}><summary>{{ fold.soft.summary }}</summary>
-{%- for line in fold.soft.rows %}{{ row(line, key, local) }}{% endfor -%}
+{%- for line in fold.soft.rows %}{{ rows.row(line, key, local) }}{% endfor -%}
 </details>{% endif -%}
 {%- endmacro -%}
 {%- set fold = card.fold -%}
 {%- if fold.line.state == "ready" -%}
-<div class="rfold ok">{{ caret(false) }}{{ words(fold.line) }}</div>{{ tail(fold, card.key, local) }}
+<div class="rfold ok">{{ rows.caret(false) }}{{ words(fold.line) }}</div>{{ tail(fold, card.key, local) }}
 {%- else -%}
 <details class="rfold{% if fold.line.state == "review" %} review{% endif %}" data-mine-part="ready"{% if fold.open %} open{% endif %}><summary>{{ words(fold.line) }}</summary>
-{%- for line in fold.rows %}{{ row(line, card.key, local) }}{% endfor -%}
+{%- for line in fold.rows %}{{ rows.row(line, card.key, local) }}{% endfor -%}
 {%- if fold.green %}<p class="rfgreen">{{ fold.green }}</p>{% endif -%}
 {{ tail(fold, card.key, local) }}</details>
 {%- endif -%}

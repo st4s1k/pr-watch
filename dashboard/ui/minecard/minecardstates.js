@@ -4,7 +4,7 @@
 // this file apart, so the page itself never carries it.
 (() => {
   const view = {when: () => "14:12", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true, age: () => '<span class="age">2 h</span>',
-    button: () => '<button class="linkbtn revnow">Review now</button>', said: {}, next: (pr, what) => `The next private review starts after ${what}.`};
+    button: () => '<button class="linkbtn revnow">Review now</button>', said: {}};
   const ago = min => new Date(Date.now() - min * 60000).toISOString();
   const f1 = {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"};
   const f2 = {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."};
@@ -29,7 +29,7 @@
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
     mineGroups.bind(el); findingsUi.bind(el);
   };
-  part("minecard", {kind: "card", frame: "panel", draw, note: "A PR of yours as one card: its row, and opened, its steps, fold, Review row and bar. A running review is the prrow part's.", states: {
+  part("minecard", {kind: "card", frame: "panel", draw, note: "A PR of yours as one card: its row, and opened, its steps, fold and bar (prw draws the Review row: the mine_review part). A running review is the prrow part's.", states: {
     "closed": {pr: closed()},
     "not reviewed yet": {pr: pr({mineState: state("unreviewed", "Not reviewed yet", "grey", 4, false, "#123"), review: null})},
     "open, two findings": {pr: pr({mineState: state("findings", "2 findings · 1 critical", "amber", 0, true, "#123 · 14:12"), review: review([f1, f2, f3]),

@@ -8,6 +8,8 @@ mod cards {
     use crate::common::fixworld::{at, my_card, told, B};
     use crate::common::privateworld as private;
     use crate::common::reviewsworld::{bash, card, running, serve, status};
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::reviewsworld::{check, github, CONFIG as REVIEWS, T1, T1_5};
@@ -140,10 +142,10 @@ mod cards {
         let w = World::new(REVIEWS);
         github(&w);
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         w.s.prw(&[
             "send",
-            "orders-201-review",
+            session_id(Kind::Review, "", "orders", "201"),
             "API Error: Unable to connect to API (ConnectionRefused)",
         ]);
         std::thread::sleep(std::time::Duration::from_millis(500));
@@ -166,7 +168,11 @@ mod cards {
         let goes_on = card(&status(&server), 201)["background"].clone();
         server.stop();
         assert!(goes_on["paused"].is_null(), "it goes on: {goes_on}");
-        assert_eq!(running(&w), ["orders-201-review"], "in its own session");
+        assert_eq!(
+            running(&w),
+            [session_id(Kind::Review, "", "orders", "201")],
+            "in its own session"
+        );
     }
 
     #[test]
@@ -175,7 +181,7 @@ mod cards {
         github(&w);
         let server = serve(&w, T1);
         assert!(
-            wait(|| running(&w) == ["orders-201-review"]),
+            wait(|| running(&w) == [session_id(Kind::Review, "", "orders", "201")]),
             "serve ticks the passes: {:?}",
             running(&w)
         );
@@ -200,6 +206,8 @@ mod news {
     //! Review news, end to end (dev/specs/rust-parity.md): what others say or do after your pass began is news once. A pass
     //! that read the PR is for the next word only; the pass for news is not refused as a duplicate of the head.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{remote, BRANCH};
@@ -208,7 +216,9 @@ mod news {
     use common::World;
     use serde_json::{json, Value};
 
-    const SESSION: &str = "orders-201-review";
+    fn session_name() -> &'static str {
+        session_id(Kind::Review, "", "orders", "201")
+    }
 
     /// GitHub's world: PR 201 of ann, as `extra` changes it, and what a pass on it reads and posts.
     fn world(w: &World, extra: Value) {
@@ -254,7 +264,7 @@ mod news {
         *w.now.borrow_mut() = now.into();
         w.run(
             &[
-                ("PR_WATCH_BACKGROUND", SESSION),
+                ("PR_WATCH_BACKGROUND", session_name()),
                 ("PRW_ZONE_OFFSET_MINUTES", "0"),
             ],
             "",
@@ -546,6 +556,8 @@ mod passes {
     //! file: the review passes of other people's PRs (queue, holds, news, limits, tools). One small test per behaviour of
     //! the old app; a test that fails is ignored and names the item that un-ignores it.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{
         bash, card, check, github, reviewed_pr, running, serve, status, CONFIG, T1, T1_5,
@@ -567,7 +579,11 @@ mod passes {
         // the switch goes on: the same PR, with no new event, is taken at the next check
         w.s.config(CONFIG);
         check(&w, T1_5);
-        assert_eq!(running(&w), ["orders-201-review"], "taken again");
+        assert_eq!(
+            running(&w),
+            [session_id(Kind::Review, "", "orders", "201")],
+            "taken again"
+        );
     }
 
     #[test]
@@ -579,7 +595,11 @@ mod passes {
         assert!(running(&w).is_empty(), "12 lines are over the limit of 10");
         w.s.config(CONFIG);
         check(&w, T1_5);
-        assert_eq!(running(&w), ["orders-201-review"], "taken again");
+        assert_eq!(
+            running(&w),
+            [session_id(Kind::Review, "", "orders", "201")],
+            "taken again"
+        );
     }
 
     fn turn_of_205(w: &World) -> String {
@@ -701,19 +721,19 @@ mod passes {
         let w = World::new(CONFIG);
         github(&w);
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         // the session's screen shows Claude Code's own answer
         w.s.prw(&[
             "send",
-            "orders-201-review",
+            session_id(Kind::Review, "", "orders", "201"),
             "You've hit your session limit · resets 9pm (Europe/Chisinau)",
         ]);
         std::thread::sleep(std::time::Duration::from_millis(500));
         check(&w, T1_5);
         assert!(
-            wait(|| w.state_of("orders-201-review") == "ended"),
+            wait(|| w.state_of(session_id(Kind::Review, "", "orders", "201")) == "ended"),
             "the pass stops, goes back in its queue and waits for the reset; it is {}",
-            w.state_of("orders-201-review")
+            w.state_of(session_id(Kind::Review, "", "orders", "201"))
         );
         let server = serve(&w, T1_5);
         let queued = card(&status(&server), 201)["queued"].clone();
@@ -922,7 +942,7 @@ mod threads {
     #[test]
     fn a_session_held_by_a_prompt_waits_for_you_and_is_not_called_stuck() {
         let w = told();
-        let run = w.event("fix", FIX, "approval", "{}");
+        let run = w.event("fix", fix_id(), "approval", "{}");
         assert_eq!(run.code, 0, "{}", run.err);
         let owner = my_card(&w, STUCK)["thread"]["owners"]["c1"].clone();
         assert_eq!(owner["kind"], "approval", "{owner}");
@@ -1016,6 +1036,8 @@ mod reviews_background_off {
     //! program with the fake gh and the fake claude. The check queues the passes and starts none; a press on Review now
     //! still starts one.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, prw, CONFIG, T1};
     use common::World;
@@ -1048,7 +1070,11 @@ mod reviews_background_off {
             .iter()
             .map(|one| one["id"].as_str().unwrap().to_string())
             .collect();
-        assert_eq!(live, ["orders-201-review"], "only the asked pass starts");
+        assert_eq!(
+            live,
+            [session_id(Kind::Review, "", "orders", "201")],
+            "only the asked pass starts"
+        );
     }
 }
 
@@ -1056,13 +1082,17 @@ mod reviews_ended_head_reviewed {
     //! A head whose pass already ended counts as reviewed, end to end: `prw` run as a program with the fake gh. A pass
     //! that posted nothing leaves another's PR in Waits for GitHub over every later check; a new head is read again.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{node, open_prs};
     use common::reviewsworld::{check, github, T1};
     use common::World;
     use serde_json::{json, Value};
 
-    const SESSION: &str = "orders-201-review";
+    fn session_name() -> &'static str {
+        session_id(Kind::Review, "", "orders", "201")
+    }
 
     fn pr_row(w: &World) -> Value {
         let list = w.s.prw(&["state", "list", "pr", "--json"]).json();
@@ -1079,7 +1109,7 @@ mod reviews_ended_head_reviewed {
         *w.now.borrow_mut() = T1.into();
         w.run(
             &[
-                ("PR_WATCH_BACKGROUND", SESSION),
+                ("PR_WATCH_BACKGROUND", session_name()),
                 ("PRW_ZONE_OFFSET_MINUTES", "0"),
             ],
             "",
@@ -1389,6 +1419,8 @@ mod reviews_hung_pass {
     //! whose session went idle, or that ran past `auto_review.session_minutes`, ends and frees its worker. The first stop at
     //! the time limit tries the pass once more; a second one, or a Stop you press, does not.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, prw, watch_looked, CONFIG, T1};
     use common::World;
@@ -1396,7 +1428,9 @@ mod reviews_hung_pass {
 
     use crate::common::reviewsworld::{card, running, serve, status};
 
-    const ID: &str = "orders-201-review";
+    fn the_id() -> &'static str {
+        session_id(Kind::Review, "", "orders", "201")
+    }
     const MIN_31: &str = "2026-11-02T10:31:00Z";
     const MIN_62: &str = "2026-11-02T11:02:00Z";
     const MIN_5: &str = "2026-11-02T10:05:00Z";
@@ -1420,16 +1454,16 @@ mod reviews_hung_pass {
         let w = World::new(&config());
         github(&w);
         check(&w, T1);
-        assert_eq!(running(&w), [ID]);
+        assert_eq!(running(&w), [the_id()]);
         assert_eq!(pass_state(&w), "running");
-        let idle = w.s.prw(&["event", ID, "idle"]);
+        let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
         // the watch told it and looked: it is left to the pass's own end
-        watch_looked(&w, ID);
+        watch_looked(&w, the_id());
         check(&w, MIN_5);
         assert_eq!(pass_state(&w), "ended");
         // the next PR in line has the worker
-        assert_eq!(running(&w), ["orders-202-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
     }
 
     /// The watch alone says what an idle session with work open becomes (`prw serve`'s watch, not a timer): until it
@@ -1439,7 +1473,7 @@ mod reviews_hung_pass {
         let w = World::new(&config());
         github(&w);
         check(&w, T1);
-        let idle = w.s.prw(&["event", ID, "idle"]);
+        let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
         check(&w, "2026-11-02T10:03:00Z");
         assert_eq!(
@@ -1449,7 +1483,7 @@ mod reviews_hung_pass {
         );
         check(&w, "2026-11-02T10:20:00Z");
         assert_eq!(pass_state(&w), "running", "the watch has not looked yet");
-        watch_looked(&w, ID);
+        watch_looked(&w, the_id());
         check(&w, "2026-11-02T10:21:00Z");
         assert_eq!(pass_state(&w), "ended", "the watch looked: its pass ends");
     }
@@ -1467,7 +1501,7 @@ mod reviews_hung_pass {
         let queued = card(&status(&server), 201)["queued"].clone();
         server.stop();
         assert_eq!(queued["retried"], true, "{queued}");
-        assert_eq!(running(&w), ["orders-202-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
         // 202 and 204 are done with: the retry gets its turn
         for number in ["202", "204"] {
             let stop = prw(&w, MIN_31, &["review-stop", "orders", number]);
@@ -1543,6 +1577,8 @@ mod reviews_idle_holds {
     //! and one with a terminal open still hold it, and the queued card names the holder and when it was last heard.
     //! `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::reviewsworld::{check, CONFIG, T1, T1_10, T1_5};
@@ -1551,7 +1587,9 @@ mod reviews_idle_holds {
     use serde_json::{json, Value};
 
     const T1_17: &str = "2026-11-02T10:17:00Z";
-    const FIX: &str = "orders-201-fix";
+    fn fix_id() -> &'static str {
+        session_id(Kind::Fix, "", "orders", "201")
+    }
 
     fn config() -> String {
         CONFIG
@@ -1611,9 +1649,12 @@ mod reviews_idle_holds {
     }
 
     fn review_live(w: &World) -> bool {
-        w.sessions()
-            .iter()
-            .any(|one| one["id"].as_str().unwrap().starts_with("orders-201-review"))
+        w.sessions().iter().any(|one| {
+            one["id"]
+                .as_str()
+                .unwrap()
+                .starts_with(session_id(Kind::Review, "", "orders", "201"))
+        })
     }
 
     #[test]
@@ -1621,13 +1662,15 @@ mod reviews_idle_holds {
         let w = World::new(&config());
         github(&w);
         let fix = fix_session(&w);
-        assert_eq!(fix, FIX);
+        assert_eq!(fix, fix_id());
         assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
         check(&w, T1);
         assert!(review_live(&w), "the review started: {}", log(&w));
         assert_eq!(w.state_of(&fix), "ended", "the fix session closed for it");
         assert!(
-            log(&w).contains("orders#201: orders-201-fix closed: its job ended, the review starts"),
+            log(&w).contains(&format!(
+                "orders#201: {fix} closed: its job ended, the review starts"
+            )),
             "{}",
             log(&w)
         );
@@ -1646,13 +1689,14 @@ mod reviews_idle_holds {
         assert!(!review_live(&w));
         assert_eq!(w.state_of(&fix), "working");
         assert!(
-            log(&w)
-                .contains("orders#201: the review did not start: orders-201-fix holds orders#201"),
+            log(&w).contains(&format!(
+                "orders#201: the review did not start: {fix} holds orders#201"
+            )),
             "{}",
             log(&w)
         );
         let held = queued(&w, T1_5)["blockedBy"].clone();
-        assert_eq!(held["session"], FIX, "{held}");
+        assert_eq!(held["session"], fix_id(), "{held}");
         assert_eq!(held["state"], "working");
         assert_eq!(held["at"], T1, "when it was last heard");
 
@@ -2287,6 +2331,8 @@ mod reviews_out_of_date {
     //! on the text, which keeps the code's findings and refuses a finding with a file; (4) with the private review of your
     //! PRs on, an edit of the text or the ticket on a PR already reviewed starts its pass at the next check.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{remote, BRANCH, TITLE};
@@ -2302,7 +2348,9 @@ mod reviews_out_of_date {
     const T3: &str = "2026-11-02T10:03:00Z";
     const T4: &str = "2026-11-02T10:04:00Z";
     const T5: &str = "2026-11-02T10:05:00Z";
-    const REVIEW: &str = "ORD-5-orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
 
     fn config(site: &str) -> String {
         json!({"me": "me", "check_interval": 0, "jira_site": site,
@@ -2352,7 +2400,7 @@ mod reviews_out_of_date {
     }
 
     fn session(w: &World, words: &[&str]) -> Run {
-        w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words)
+        w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words)
     }
 
     fn check(w: &World, now: &str) {
@@ -2429,7 +2477,7 @@ mod reviews_out_of_date {
         .unwrap();
         let end = session(w, &["review", "self-end", "orders", "167", "--file", &file]);
         assert_eq!(end.code, 0, "{}", end.err);
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         start.out
     }
@@ -2632,7 +2680,7 @@ mod reviews_out_of_date {
             session(w, &["review", "self-end", "orders", "167", "--file", &file]).code,
             0
         );
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
         // an unchanged repo or a change to another file marks nothing
@@ -2802,7 +2850,7 @@ mod reviews_out_of_date {
         check(w, T0);
         check(w, T1);
         assert_eq!(
-            w.state_of(REVIEW),
+            w.state_of(review_id()),
             "working",
             "the second look starts the review"
         );
@@ -2818,7 +2866,7 @@ mod reviews_out_of_date {
         std::fs::write(&file, text.to_string()).unwrap();
         let end = session(w, &["review", "self-end", "orders", "167", "--file", &file]);
         assert_eq!(end.code, 0, "{}", end.err);
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         check(w, T2);
         assert_eq!(state(w), "waits_for_github");
@@ -2841,7 +2889,7 @@ mod reviews_out_of_date {
         );
         check(&w, T3);
         assert_eq!(
-            w.state_of(REVIEW),
+            w.state_of(review_id()),
             "working",
             "the edit starts the short pass"
         );
@@ -2871,7 +2919,11 @@ mod reviews_out_of_date {
         w.s.config(&config_mine(&after.url));
         check(&w, T3);
         assert_eq!(card(&w, T3)["changedSince"], "ORD-5 edited");
-        assert_eq!(w.state_of(REVIEW), "working", "the edit starts the pass");
+        assert_eq!(
+            w.state_of(review_id()),
+            "working",
+            "the edit starts the pass"
+        );
     }
 }
 
@@ -2880,12 +2932,16 @@ mod reviews_pass_moves_pr {
     //! for a teammate's PR ends done with its comments posted: the PR leaves In review (its review job is over) and is
     //! not parked there.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, T1};
     use common::World;
     use serde_json::{json, Value};
 
-    const SESSION: &str = "orders-201-review";
+    fn session_name() -> &'static str {
+        session_id(Kind::Review, "", "orders", "201")
+    }
 
     fn pr_row(w: &World) -> Value {
         let list = w.s.prw(&["state", "list", "pr", "--json"]).json();
@@ -2902,7 +2958,7 @@ mod reviews_pass_moves_pr {
         *w.now.borrow_mut() = T1.into();
         w.run(
             &[
-                ("PR_WATCH_BACKGROUND", SESSION),
+                ("PR_WATCH_BACKGROUND", session_name()),
                 ("PRW_ZONE_OFFSET_MINUTES", "0"),
             ],
             "",
@@ -2958,12 +3014,16 @@ mod reviews_paused_stays {
     //! live, the pass is Paused, and Resume types "continue" into it. A paused pass whose host died is dropped at the
     //! next check. (A pass that ended closes its idle session at that time: `reviews_private_closes.rs`.)
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, running, serve, CONFIG, T1};
     use common::{wait, World};
     use serde_json::{json, Value};
 
-    const REVIEW: &str = "orders-201-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "", "orders", "201")
+    }
     /// 45 minutes after the pause, past the 30 of `stay_open_minutes`, and five hours after it.
     const T1_45: &str = "2026-11-02T10:45:00Z";
     const T1_300: &str = "2026-11-02T15:00:00Z";
@@ -2996,22 +3056,22 @@ mod reviews_paused_stays {
         );
         github(&w);
         check(&w, T1);
-        assert!(running(&w).contains(&REVIEW.to_string()));
+        assert!(running(&w).contains(&review_id().to_string()));
         let said = press(&w, T1, "review-pause");
         assert_eq!(said["ok"], true, "{said}");
-        assert_eq!(w.event("rev", REVIEW, "idle", "").code, 0);
-        assert_eq!(w.session(REVIEW).unwrap()["state"], "idle");
+        assert_eq!(w.event("rev", review_id(), "idle", "").code, 0);
+        assert_eq!(w.session(review_id()).unwrap()["state"], "idle");
         w
     }
 
     #[test]
     fn a_paused_review_keeps_its_session_past_the_stay_open_time_and_resume_reaches_it() {
         let w = paused();
-        let host = w.session(REVIEW).unwrap()["pid"].clone();
+        let host = w.session(review_id()).unwrap()["pid"].clone();
 
         check(&w, T1_45);
         check(&w, T1_300);
-        let session = w.session(REVIEW).expect("the paused review's session");
+        let session = w.session(review_id()).expect("the paused review's session");
         assert_eq!(session["attached"], false, "no terminal holds it open");
         assert_eq!(session["pid"], host, "the same host, not a new one");
         assert_eq!(pass(&w), "paused");
@@ -3026,17 +3086,20 @@ mod reviews_paused_stays {
     #[test]
     fn a_paused_review_whose_host_is_gone_is_dropped_at_the_next_check() {
         let w = paused();
-        let host = w.session(REVIEW).unwrap()["pid"].to_string();
+        let host = w.session(review_id()).unwrap()["pid"].to_string();
         let killed = std::process::Command::new("kill")
             .args(["-9", &host])
             .status()
             .unwrap();
         assert!(killed.success());
-        assert!(wait(|| w.session(REVIEW).is_none()), "the host is gone");
+        assert!(
+            wait(|| w.session(review_id()).is_none()),
+            "the host is gone"
+        );
 
         check(&w, T1);
         assert_eq!(pass(&w), "ended");
-        assert_eq!(w.state_of(REVIEW), "ended");
+        assert_eq!(w.state_of(review_id()), "ended");
     }
 }
 
@@ -3044,6 +3107,8 @@ mod reviews_plan_limit {
     //! The Claude plan's limit, end to end: `prw` run as a program with the fake gh and the fake claude. A pass that met it
     //! says so once in Errors, holds every start (also Review now) until the reset and goes on after it.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, prw, CONFIG, T1, T1_5};
     use common::{wait, World};
@@ -3067,10 +3132,15 @@ mod reviews_plan_limit {
         let w = World::new(CONFIG);
         github(&w);
         check(&w, T1);
-        w.s.prw(&["send", "orders-201-review", LIMIT]);
+        w.s.prw(&["send", session_id(Kind::Review, "", "orders", "201"), LIMIT]);
         std::thread::sleep(std::time::Duration::from_millis(500));
         check(&w, T1_5);
-        assert!(wait(|| w.state_of("orders-201-review") == "ended"));
+        assert!(wait(|| w.state_of(session_id(
+            Kind::Review,
+            "",
+            "orders",
+            "201"
+        )) == "ended"));
 
         // the next check reads the same answer nowhere: one line, not two
         check(&w, T1_5);
@@ -3095,12 +3165,17 @@ mod reviews_plan_limit {
         check(&w, T1);
         w.s.prw(&[
             "send",
-            "orders-201-review",
+            session_id(Kind::Review, "", "orders", "201"),
             "You've reached your Fable limit",
         ]);
         std::thread::sleep(std::time::Duration::from_millis(500));
         check(&w, T1_5);
-        assert!(wait(|| w.state_of("orders-201-review") == "ended"));
+        assert!(wait(|| w.state_of(session_id(
+            Kind::Review,
+            "",
+            "orders",
+            "201"
+        )) == "ended"));
 
         // no plan line in Errors, and Review now is not held by the plan
         check(&w, T1_5);
@@ -3118,6 +3193,8 @@ mod reviews_private {
     //! word handed after its push asks the review nothing); with Private review on a new head starts one by itself; and
     //! the fake gh sees no write at all.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{kept, remote, stage, BRANCH, TITLE};
@@ -3135,7 +3212,9 @@ mod reviews_private {
     const T6: &str = "2026-11-02T10:06:00Z";
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "quiet_minutes": 0, "at_once": {"prs": 1, "mine": 1}}}"#;
-    const REVIEW: &str = "ORD-5-orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
     const F1: &str = "orders-167-f1";
     const F2: &str = "orders-167-f2";
 
@@ -3161,7 +3240,7 @@ mod reviews_private {
 
     /// A word of the review session, as its Claude runs it.
     fn session(w: &World, words: &[&str]) -> Run {
-        w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words)
+        w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words)
     }
 
     fn check(w: &World, now: &str) {
@@ -3258,7 +3337,7 @@ mod reviews_private {
 
     /// The session ends by itself once its review is done; its record is ended before the next check.
     fn session_ends(w: &World) {
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()), "the host ended");
     }
 
@@ -3270,7 +3349,10 @@ mod reviews_private {
         check(&w, T0);
         let asked = prw(&w, T1, &["watch", "review", "orders#167"]);
         assert_eq!(asked.code, 0, "{}", asked.err);
-        assert!(wait(|| w.session(REVIEW).is_some()), "one review session");
+        assert!(
+            wait(|| w.session(review_id()).is_some()),
+            "one review session"
+        );
         let again = prw(&w, T2, &["watch", "review", "orders#167"]);
         assert_eq!(again.code, 0, "{}", again.err);
         assert!(
@@ -3333,8 +3415,11 @@ mod reviews_private {
         let server = serve(&w, T2);
         let (code, said) = press(&server, "review-mine");
         assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
-        assert!(wait(|| w.session(REVIEW).is_some()), "one review session");
-        let started = w.session(REVIEW).expect("one review session");
+        assert!(
+            wait(|| w.session(review_id()).is_some()),
+            "one review session"
+        );
+        let started = w.session(review_id()).expect("one review session");
         assert_eq!(started["pr"], "orders#167");
         let prompt = w.launched("priv")["args"]
             .as_array()
@@ -3467,9 +3552,9 @@ mod reviews_private {
         session_ends(&w);
         check(&w, T3);
         assert!(
-            wait(|| w.state_of(REVIEW) == "ended"),
+            wait(|| w.state_of(review_id()) == "ended"),
             "{}",
-            w.state_of(REVIEW)
+            w.state_of(review_id())
         );
 
         // the fix session fixes in its folder and stages; with Auto-push off the fixes wait: Review now reads them first
@@ -3528,9 +3613,9 @@ mod reviews_private {
         assert_eq!(state(&w), "in_review", "the push carried the fixes");
         assert_ne!(remote.branch_head(&w.s), remote.head);
         assert!(
-            wait(|| w.state_of(REVIEW) == "working"),
+            wait(|| w.state_of(review_id()) == "working"),
             "the new head starts the review by itself: {}",
-            w.state_of(REVIEW)
+            w.state_of(review_id())
         );
         github(&w, &remote.branch_head(&w.s));
         check(&w, T6);
@@ -3696,7 +3781,7 @@ mod reviews_private {
             "the fix session ended"
         );
         check(&w, T3);
-        assert!(w.session(REVIEW).is_some(), "the review started");
+        assert!(w.session(review_id()).is_some(), "the review started");
         assert_eq!(state(&w), "in_review", "the start moved it");
         server.stop();
     }
@@ -3708,6 +3793,8 @@ mod reviews_private_closes {
     //! at 29 minutes and closes at the last mark at once; a later message starts its time again; an open terminal holds
     //! it. Each close puts its reason in the action log.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{remote, BRANCH, TITLE};
@@ -3720,7 +3807,9 @@ mod reviews_private_closes {
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-    const REVIEW: &str = "ORD-5-orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
     const PRW: &str = env!("CARGO_BIN_EXE_prw");
 
     /// Minute `min` of the test's day as the clock says it (it starts at 10:00).
@@ -3780,7 +3869,7 @@ mod reviews_private_closes {
             let mut all = vec!["review", word, "orders", "167"];
             all.extend(extra);
             *w.now.borrow_mut() = at(min).into();
-            w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", &all)
+            w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", &all)
         };
         let start = words("self-start", &[]);
         assert_eq!(start.code, 0, "{}", start.err);
@@ -3803,7 +3892,7 @@ mod reviews_private_closes {
     }
 
     fn alive(w: &World) -> bool {
-        w.session(REVIEW).is_some()
+        w.session(review_id()).is_some()
     }
 
     fn gone(w: &World) -> bool {
@@ -3821,7 +3910,7 @@ mod reviews_private_closes {
 
     fn stop(w: &World, min: i64) {
         *w.now.borrow_mut() = at(min).into();
-        let run = w.event("closes", REVIEW, "stop", "");
+        let run = w.event("closes", review_id(), "stop", "");
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
@@ -3837,7 +3926,7 @@ mod reviews_private_closes {
             .unwrap();
         let from = w.s.command(Path::new(PRW));
         let mut command = CommandBuilder::new(PRW);
-        command.args(["attach", REVIEW]);
+        command.args(["attach", review_id()]);
         for (key, value) in from.get_envs() {
             match value {
                 Some(value) => command.env(key, value),
@@ -3856,7 +3945,10 @@ mod reviews_private_closes {
             }
         });
         std::mem::forget(pair.master);
-        let attached = || w.session(REVIEW).is_some_and(|one| one["attached"] == true);
+        let attached = || {
+            w.session(review_id())
+                .is_some_and(|one| one["attached"] == true)
+        };
         assert!(
             wait(attached),
             "attached: {:?} {}",
@@ -3913,7 +4005,7 @@ mod reviews_private_closes {
         stop(&w, 40);
         *w.now.borrow_mut() = at(60).into();
         let tool = r#"{"tool_name": "Bash", "tool_input": {"command": "ls"}}"#;
-        assert_eq!(w.event("closes", REVIEW, "tool", tool).code, 0);
+        assert_eq!(w.event("closes", review_id(), "tool", tool).code, 0);
         stop(&w, 61);
         check(&w, 85);
         assert!(alive(&w), "24 minutes after the last message");
@@ -3933,7 +4025,9 @@ mod reviews_private_closes {
         assert!(alive(&w), "its terminal is open");
         terminal.kill().unwrap();
         assert!(
-            wait(|| w.session(REVIEW).is_none_or(|one| one["attached"] == false)),
+            wait(|| w
+                .session(review_id())
+                .is_none_or(|one| one["attached"] == false)),
             "detached"
         );
         check(&w, 201);
@@ -3959,7 +4053,7 @@ mod reviews_private_closes {
             let mut all = vec!["review", word, "orders", "167"];
             all.extend(extra);
             *w.now.borrow_mut() = at(0).into();
-            w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", &all)
+            w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", &all)
         };
         let start = run("self-start", &[]);
         assert_eq!(start.code, 0, "{}", start.err);
@@ -4035,7 +4129,7 @@ mod reviews_private_closes {
         let settle = |min: i64| {
             *w.now.borrow_mut() = at(min).into();
             w.run(
-                &[("PR_WATCH_BACKGROUND", REVIEW)],
+                &[("PR_WATCH_BACKGROUND", review_id())],
                 "",
                 &[
                     "review",
@@ -4067,7 +4161,7 @@ mod reviews_private_closes {
     fn fixed_locally(w: &World, head: &str) {
         pass(w, head, 0, json!([finding("Rename it", "")]));
         let settled = w.run(
-            &[("PR_WATCH_BACKGROUND", REVIEW)],
+            &[("PR_WATCH_BACKGROUND", review_id())],
             "",
             &[
                 "review",
@@ -4205,7 +4299,7 @@ mod reviews_private_closes {
 
         let settle = |id: &str, word: &str| {
             w.run(
-                &[("PR_WATCH_BACKGROUND", REVIEW)],
+                &[("PR_WATCH_BACKGROUND", review_id())],
                 "",
                 &["review", "settle", "orders", "167", id, word, "it is fine"],
             )
@@ -4232,6 +4326,8 @@ mod reviews_private_ticket_reads {
     //! comes back empty, or without the story, marks no decision change; (4) a new decision marks the review, and its pass
     //! is a recheck at the same head that keeps the criteria and the findings.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::jiraworld::{base, page, start, SEARCH};
     use common::ticketworld::{
@@ -4242,8 +4338,12 @@ mod reviews_private_ticket_reads {
     use serde_json::{json, Value};
     use testkit::FakeJira;
 
-    const REVIEW: &str = "ORD-5-orders-167-review";
-    const SUB_REVIEW: &str = "ORD-6-orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
+    fn sub_review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-6", "orders", "167")
+    }
     const LINK: &str = "https://chat.example.test/thread/7";
     const ADR: &str = "https://arch.example.test/adr/7";
     const FLAG: &str = "Ship the thing behind a flag.\nA flag per tenant.";
@@ -4270,7 +4370,7 @@ mod reviews_private_ticket_reads {
 
     /// Review now, the session's start and its end with these verdicts on the decisions; returns the start's words.
     fn round(w: &common::World, server: &common::server::Server, verdicts: Value) -> String {
-        round_of(w, server, REVIEW, json!({"decisions": verdicts}))
+        round_of(w, server, review_id(), json!({"decisions": verdicts}))
     }
 
     /// The same for the review session `id`, whose findings file holds `more` too.
@@ -4490,7 +4590,7 @@ mod reviews_private_ticket_reads {
         "fix": "let total = 1;", "severity": "minor"});
         let first = json!({"findings": [finding],
         "acs": [{"ac": "1", "says": "A cap is refused", "verdict": "met"}]});
-        let said = round_of(&w, &server, SUB_REVIEW, first);
+        let said = round_of(&w, &server, sub_review_id(), first);
         assert!(said.contains("the first private review"), "{said}");
         assert!(said.contains("decision d1"), "the story's: {said}");
         check(&w, T2);
@@ -4510,7 +4610,7 @@ mod reviews_private_ticket_reads {
             let now = card(&server);
             assert_eq!(now["changedSince"], Value::Null, "{now}");
             assert_eq!(now["current"], true, "the head stays reviewed: {now}");
-            assert!(w.session(SUB_REVIEW).is_none(), "no pass starts");
+            assert!(w.session(sub_review_id()).is_none(), "no pass starts");
         }
         server.stop();
         w
@@ -4551,7 +4651,7 @@ mod reviews_private_ticket_reads {
         let now = card(&server);
         assert_eq!(now["changedSince"], "ORD-5's decisions changed", "{now}");
 
-        let said = round_of(&w, &server, SUB_REVIEW, json!({}));
+        let said = round_of(&w, &server, sub_review_id(), json!({}));
         assert!(said.contains("pass: a recheck at "), "{said}");
         assert!(!said.contains("the first private review"), "{said}");
         assert!(said.contains("AC 1 met A cap is refused"), "{said}");
@@ -4574,6 +4674,8 @@ mod reviews_queue {
     //! named on the card; Review now starts at any hour; the page's presses (Pause, Resume, the busy question, how many at
     //! once, Stop) do the same.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, prw, CONFIG, T1, T1_10, T1_5, T2, T3};
     use common::server::Server;
@@ -4638,7 +4740,7 @@ mod reviews_queue {
 
         // inside the hours the smallest PR starts; the next waits; the one over the limit says why
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         assert_eq!(card(&w, "orders#201")["background"]["phase"], "reviewing");
         let waiting = card(&w, "orders#202");
         assert_eq!(waiting["queued"]["place"], 1);
@@ -4665,12 +4767,15 @@ mod reviews_queue {
 
         // Stop ends the pass and frees its worker; the stopped head does not start again by itself
         one_line(&prw(&w, T1, &["review-stop", "orders", "201"]));
-        assert_eq!(w.state_of("orders-201-review"), "ended");
+        assert_eq!(
+            w.state_of(session_id(Kind::Review, "", "orders", "201")),
+            "ended"
+        );
         assert!(card(&w, "orders#201")["background"].is_null());
         check(&w, T1_5);
         assert_eq!(
             running(&w),
-            ["orders-204-review"],
+            [session_id(Kind::Review, "", "orders", "204")],
             "yours first, 201 not again"
         );
 
@@ -4702,7 +4807,7 @@ mod reviews_queue {
         assert_eq!(queued["held"]["reason"], "hours");
         assert_eq!(queued["held"]["until"], "2026-11-03T09:00:00Z");
         one_line(&prw(&w, T3, &["review-now", "orders", "202"]));
-        assert_eq!(running(&w), ["orders-202-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
 
         // the page's presses
         let (args, log) = (w.log("rev-args"), w.log("rev"));
@@ -4781,7 +4886,7 @@ mod reviews_queue {
         assert_eq!(asked["wait"]["title"], "Wait at the front");
         assert_eq!(asked["wait"]["text"], "It starts when a worker is free.");
         assert!(asked["kept"].is_null(), "{busy}");
-        assert_eq!(running(&w), ["orders-202-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
         let (_, how) = press(
             &server,
             json!({"action": "review-busy", "repo": "orders", "pr": 204, "how": "pause"}),
@@ -4810,7 +4915,7 @@ mod reviews_queue {
         w.s.config(&CONFIG.replace("\"max_per_day\": 2", "\"max_per_day\": 5"));
         one_line(&prw(&w, T3, &["review-stop", "orders", "202"]));
         one_line(&prw(&w, T3, &["review-now", "orders", "205"]));
-        assert_eq!(running(&w), ["orders-205-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "205")]);
     }
 
     #[test]
@@ -4843,7 +4948,13 @@ mod reviews_queue {
             .map(|one| one["id"].as_str().unwrap().to_string())
             .expect("the fix session");
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review", "orders-204-review"]);
+        assert_eq!(
+            running(&w),
+            [
+                session_id(Kind::Review, "", "orders", "201"),
+                session_id(Kind::Review, "", "orders", "204")
+            ]
+        );
         let (args, log) = (w.log("rev-args"), w.log("rev"));
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
@@ -4871,6 +4982,8 @@ mod reviews_queue_lines {
     //! The lines the queue and the running review show, end to end: `prw` run as a program with the fake gh and the fake claude.
     //! A PR that waited long for a worker says since when; a running pass says when its time limit would stop it.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::reviewsworld::{check, github, CONFIG, T1};
     use common::World;
@@ -4884,7 +4997,11 @@ mod reviews_queue_lines {
         let w = World::new(CONFIG);
         github(&w);
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review"], "one worker: 202 waits");
+        assert_eq!(
+            running(&w),
+            [session_id(Kind::Review, "", "orders", "201")],
+            "one worker: 202 waits"
+        );
         check(&w, MIN_16);
         let server = serve(&w, MIN_16);
         let state = status(&server);
@@ -4933,6 +5050,8 @@ mod reviews_quiet_wait {
     //! wait for an answer waits while the author works (`auto_review.quiet_minutes`); a PR with none, a pass you asked for
     //! and 0 minutes wait for nothing. The queue note says until when, and since when a PR waited its turn.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::reviewsworld::{check, CONFIG, T1, T1_5};
@@ -4990,7 +5109,7 @@ mod reviews_quiet_wait {
         assert_eq!(note["pushes"], false, "{note}");
         // quiet for the 5 minutes: it starts
         check(&w, T1_5);
-        assert_eq!(running(&w), ["orders-206-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "206")]);
     }
 
     #[test]
@@ -5000,7 +5119,7 @@ mod reviews_quiet_wait {
         check(&w, T1);
         assert_eq!(
             running(&w),
-            ["orders-206-review"],
+            [session_id(Kind::Review, "", "orders", "206")],
             "eve answered every thread"
         );
 
@@ -5010,7 +5129,11 @@ mod reviews_quiet_wait {
         ));
         world(&w, "me");
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-206-review"], "0 minutes: no wait");
+        assert_eq!(
+            running(&w),
+            [session_id(Kind::Review, "", "orders", "206")],
+            "0 minutes: no wait"
+        );
 
         let w = World::new(CONFIG);
         world(&w, "me");
@@ -5020,7 +5143,7 @@ mod reviews_quiet_wait {
         assert_eq!(asked.code, 0, "{}", asked.err);
         assert_eq!(
             running(&w),
-            ["orders-206-review"],
+            [session_id(Kind::Review, "", "orders", "206")],
             "Review now does not wait"
         );
     }
@@ -5032,6 +5155,8 @@ mod reviews_second_pass_words {
     //! PR only when the level that wins for it is Full review or Comments only; a repo's switch off counts as Only when
     //! you ask, the lowest rule. `prw` runs as a program with the fake gh and the fake claude.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::reviewsworld::{check, prw, T1};
@@ -5121,12 +5246,12 @@ mod reviews_second_pass_words {
     }
 
     fn start_pass(w: &World, number: &str, full: bool) -> testkit::Run {
-        let session = format!("orders-{number}-review");
+        let session = session_id(Kind::Review, "", "orders", number);
         let mut words = vec!["review", "start-pass", "orders", number];
         if full {
             words.push("--full");
         }
-        w.run(&[("PR_WATCH_BACKGROUND", session.as_str())], "", &words)
+        w.run(&[("PR_WATCH_BACKGROUND", session)], "", &words)
     }
 
     fn world(more: &str, workers: u32) -> World {
@@ -5144,7 +5269,7 @@ mod reviews_second_pass_words {
 
         // the first pass: a new session, the opening line and the words, without --full
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         let first = prompt(&w.launches("rev", 1)[0]);
         assert!(first.contains("Use the prw-pr-review skill"), "{first}");
         assert!(first.contains("at head h201"), "{first}");
@@ -5170,8 +5295,14 @@ mod reviews_second_pass_words {
             !new_claude.is_empty() && new_claude != first_claude,
             "{args:?}"
         );
-        assert_eq!(common::flag(args, "--name"), "orders-201-review-2");
-        assert_eq!(w.state_of("orders-201-review"), "ended");
+        assert_eq!(
+            common::flag(args, "--name"),
+            format!("{}-2", session_id(Kind::Review, "", "orders", "201"))
+        );
+        assert_eq!(
+            w.state_of(session_id(Kind::Review, "", "orders", "201")),
+            "ended"
+        );
         let heard = prompt(&second);
         assert!(heard.contains("Use the prw-pr-review skill"), "{heard}");
         assert!(
@@ -5179,7 +5310,10 @@ mod reviews_second_pass_words {
             "{heard}"
         );
         let run = w.run(
-            &[("PR_WATCH_BACKGROUND", "orders-201-review-2")],
+            &[(
+                "PR_WATCH_BACKGROUND",
+                &format!("{}-2", session_id(Kind::Review, "", "orders", "201")),
+            )],
             "",
             &["review", "start-pass", "orders", "201", "--full"],
         );
@@ -5251,7 +5385,7 @@ mod reviews_second_pass_words {
             4,
         );
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
 
         // a rule Full review over the switched-off repo queues its PRs
         let w = world(
@@ -5259,7 +5393,7 @@ mod reviews_second_pass_words {
             4,
         );
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-202-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
     }
 
     #[test]
@@ -5267,7 +5401,7 @@ mod reviews_second_pass_words {
         // a pass queued before the PR became Not reviewed is dropped when a worker frees up, never started without --full
         let w = world(r#"}]}"#, 1);
         check(&w, T1);
-        assert_eq!(running(&w), ["orders-201-review"]);
+        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         assert_eq!(w.launches("rev", 1).len(), 1);
         w.s.config(&config(
         r#", "review_level": "comments", "auto_review": false}], "groups": {"Core": ["bob", "dee"]}, "rules": [{"group": "Core", "review_level": "none"}]}"#,
@@ -5299,6 +5433,8 @@ mod reviews_stale_picture_after_pass {
     //! when it did (a pass queued meanwhile) the next check finds the head reviewed, no pass queued and no pass running,
     //! so the PR leaves In review (never parks there).
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{BRANCH, TITLE};
@@ -5307,7 +5443,9 @@ mod reviews_stale_picture_after_pass {
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-    const REVIEW: &str = "ORD-5-orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
     const NOW: &str = "2026-11-02T10:00:00Z";
 
     /// GitHub's world: your PR 167 at head h1, and GitHub still says it is behind main.
@@ -5370,7 +5508,7 @@ mod reviews_stale_picture_after_pass {
         // a pass of the head, ended with nothing
         prw(&w, &["review-mine", "orders", "167"]);
         let start = w.run(
-            &[("PR_WATCH_BACKGROUND", REVIEW)],
+            &[("PR_WATCH_BACKGROUND", review_id())],
             "",
             &["review", "self-start", "orders", "167"],
         );
@@ -5384,7 +5522,7 @@ mod reviews_stale_picture_after_pass {
         let text = json!({"head": "h1", "summary": "done", "findings": [], "fixed": []});
         std::fs::write(&file, text.to_string()).unwrap();
         let end = w.run(
-            &[("PR_WATCH_BACKGROUND", REVIEW)],
+            &[("PR_WATCH_BACKGROUND", review_id())],
             "",
             &["review", "self-end", "orders", "167", "--file", &file],
         );
@@ -6459,6 +6597,8 @@ mod reviews_workers {
     //! review session first, unless a message reached it; the page's presses answer with the state; End session closes a
     //! finished review's session of a merged PR.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::reviewsworld::{check, prw, CONFIG, T1, T1_10, T1_5};
@@ -6572,7 +6712,10 @@ mod reviews_workers {
         // the review of 201 starts at once; none of the four sessions closes
         let live = ids(&w);
         assert_eq!(live.len(), 4, "{live:?}");
-        assert!(live.contains(&"orders-201-review".to_string()), "{live:?}");
+        assert!(
+            live.contains(&session_id(Kind::Review, "", "orders", "201").to_string()),
+            "{live:?}"
+        );
         for id in &idle {
             assert!(live.contains(id), "{id} stays: {live:?}");
         }
@@ -6602,13 +6745,13 @@ mod reviews_workers {
         assert_eq!(reason(&state, 201), "New PR by Name of ann");
         // 202 holds the worker already: it needs no other, so its card does not say it waits
         assert_eq!(reason(&state, 202), "New PR by Name of bob");
-        assert!(!ids(&w).contains(&"orders-201-review".to_string()));
+        assert!(!ids(&w).contains(&session_id(Kind::Review, "", "orders", "201").to_string()));
 
         // the fix session ends: the worker is free and the review starts at the next check
         w.s.prw(&["send", &fix, "quit"]);
         assert!(wait(|| w.session(&fix).is_none()));
         check(&w, T1_5);
-        assert!(ids(&w).contains(&"orders-201-review".to_string()));
+        assert!(ids(&w).contains(&session_id(Kind::Review, "", "orders", "201").to_string()));
         server.stop();
     }
 
@@ -6621,7 +6764,10 @@ mod reviews_workers {
             *w.now.borrow_mut() = now.into();
             let run = w.run(
                 &[
-                    ("PR_WATCH_BACKGROUND", "orders-201-review"),
+                    (
+                        "PR_WATCH_BACKGROUND",
+                        session_id(Kind::Review, "", "orders", "201"),
+                    ),
                     ("PRW_ZONE_OFFSET_MINUTES", "0"),
                 ],
                 "",
@@ -6647,37 +6793,80 @@ mod reviews_workers {
                 "comment",
             ],
         );
-        assert_eq!(w.event("idle", "orders-201-review", "stop", "{}").code, 0);
+        assert_eq!(
+            w.event(
+                "idle",
+                session_id(Kind::Review, "", "orders", "201"),
+                "stop",
+                "{}"
+            )
+            .code,
+            0
+        );
 
         // a new push; a message reached the session since its pass ended: it stays and the review waits
         github(&w, "h201b", false);
         let tool = r#"{"tool_name": "Read", "tool_input": {}}"#;
         *w.now.borrow_mut() = T1_5.into();
-        assert_eq!(w.event("idle", "orders-201-review", "tool", tool).code, 0);
+        assert_eq!(
+            w.event(
+                "idle",
+                session_id(Kind::Review, "", "orders", "201"),
+                "tool",
+                tool
+            )
+            .code,
+            0
+        );
         check(&w, T1_10);
         assert!(
-            log(&w).contains(
-                "orders#201: the review did not start: orders-201-review holds orders#201"
-            ),
+            log(&w).contains(&format!(
+                "orders#201: the review did not start: {} holds orders#201",
+                session_id(Kind::Review, "", "orders", "201")
+            )),
             "{}",
             log(&w)
         );
-        assert_eq!(w.state_of("orders-201-review"), "working");
+        assert_eq!(
+            w.state_of(session_id(Kind::Review, "", "orders", "201")),
+            "working"
+        );
 
         // idle again: the next check closes it and starts the new review
         *w.now.borrow_mut() = T1_10.into();
-        assert_eq!(w.event("idle", "orders-201-review", "stop", "{}").code, 0);
+        assert_eq!(
+            w.event(
+                "idle",
+                session_id(Kind::Review, "", "orders", "201"),
+                "stop",
+                "{}"
+            )
+            .code,
+            0
+        );
         check(&w, T1_10);
         assert!(
-            log(&w).contains("orders#201: orders-201-review closed: replaced by a newer review"),
+            log(&w).contains(&format!(
+                "orders#201: {} closed: replaced by a newer review",
+                session_id(Kind::Review, "", "orders", "201")
+            )),
             "{}",
             log(&w)
         );
-        assert_eq!(w.state_of("orders-201-review"), "ended");
+        assert_eq!(
+            w.state_of(session_id(Kind::Review, "", "orders", "201")),
+            "ended"
+        );
         let live = ids(&w);
         assert_eq!(live.len(), 2, "{live:?}");
-        assert!(live[0].starts_with("orders-201-review-"), "{live:?}");
-        assert_eq!(live[1], "orders-202-review");
+        assert!(
+            live[0].starts_with(&format!(
+                "{}-",
+                session_id(Kind::Review, "", "orders", "201")
+            )),
+            "{live:?}"
+        );
+        assert_eq!(live[1], session_id(Kind::Review, "", "orders", "202"));
     }
 
     #[test]
@@ -6686,7 +6875,7 @@ mod reviews_workers {
         let w = World::new(&config(2));
         github(&w, "h201", false);
         let first = start(&w, "first", "review", &["--pr", "201"]);
-        assert_eq!(first, "orders-201-review");
+        assert_eq!(first, session_id(Kind::Review, "", "orders", "201"));
         check(&w, T1);
         assert_eq!(w.state_of(&first), "working");
         assert!(
@@ -6710,7 +6899,10 @@ mod reviews_workers {
             *w.now.borrow_mut() = T1.into();
             let run = w.run(
                 &[
-                    ("PR_WATCH_BACKGROUND", "orders-201-review"),
+                    (
+                        "PR_WATCH_BACKGROUND",
+                        session_id(Kind::Review, "", "orders", "201"),
+                    ),
                     ("PRW_ZONE_OFFSET_MINUTES", "0"),
                 ],
                 "",
@@ -6730,7 +6922,16 @@ mod reviews_workers {
             "--verdict",
             "comment",
         ]);
-        assert_eq!(w.event("idle", "orders-201-review", "stop", "{}").code, 0);
+        assert_eq!(
+            w.event(
+                "idle",
+                session_id(Kind::Review, "", "orders", "201"),
+                "stop",
+                "{}"
+            )
+            .code,
+            0
+        );
         // the PR merged: it is not open any more
         github(&w, "h201", true);
         let _ = prw(&w, T1_5, &["check", "--once"]);
@@ -6740,7 +6941,10 @@ mod reviews_workers {
         let closed = press(json!({"action": "review-close", "repo": "orders", "pr": 201}));
         assert_eq!(closed["ok"], true, "{closed}");
         assert_eq!(closed["message"], "orders #201: its session is closed");
-        assert_eq!(w.state_of("orders-201-review"), "ended");
+        assert_eq!(
+            w.state_of(session_id(Kind::Review, "", "orders", "201")),
+            "ended"
+        );
         let stop = press(json!({"action": "review-stop", "repo": "orders", "pr": 201}));
         assert_eq!(stop["ok"], false);
         assert_eq!(stop["message"], "orders #201: no review to stop");
@@ -6768,6 +6972,8 @@ mod review_bands {
     //! The bands of another's PR that nothing is new on (dev/specs/review-states.md): Approved and a clean Comments-only pass
     //! are Quiet, a PR a rule leaves out is Not reviewed. `prw` run as a program with the fake gh.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::reviewsworld::{map_of, pass_answers, prw, T1, T1_5};
@@ -6776,7 +6982,9 @@ mod review_bands {
 
     use crate::common::reviewsworld::{card, serve, status};
 
-    const SESSION: &str = "acme-orders-171-review";
+    fn session_name() -> &'static str {
+        session_id(Kind::Review, "", "acme-orders", "171")
+    }
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/acme-orders", "name": "acme-orders"}],
     "auto_review": {"on": true, "max_lines": 100, "max_per_day": 2, "at_once": {"prs": 1, "mine": 1}}}"#;
 
@@ -6815,7 +7023,7 @@ mod review_bands {
         *w.now.borrow_mut() = T1.into();
         let run = w.run(
             &[
-                ("PR_WATCH_BACKGROUND", SESSION),
+                ("PR_WATCH_BACKGROUND", session_name()),
                 ("PRW_ZONE_OFFSET_MINUTES", "0"),
             ],
             "",
@@ -7299,10 +7507,14 @@ mod review_words {
     use crate::common;
     use crate::common::fixworld::{at, item_state, told, B};
     use crate::common::privateworld as private;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use serde_json::json;
 
-    const REVIEW: &str = "ORD-5-orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
 
     #[test]
     fn a_position_said_again_goes_to_you_and_your_session_answers_it_no_more() {
@@ -7327,7 +7539,7 @@ mod review_words {
             let words = [
                 "review", "settle", "orders", "167", "f1", "round", review, session,
             ];
-            w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", &words)
+            w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", &words)
         };
         assert_eq!(round("Rename it", "It is needed later").code, 0);
         assert_eq!(
@@ -7357,7 +7569,7 @@ mod review_words {
         assert_eq!(answer.code, 1, "{}", answer.out);
         assert!(answer.err.contains("went to you"), "{}", answer.err);
         let verdict = w.run(
-            &[("PR_WATCH_BACKGROUND", REVIEW)],
+            &[("PR_WATCH_BACKGROUND", review_id())],
             "",
             &[
                 "review",
@@ -7580,6 +7792,8 @@ mod short_passes {
     //! and its end posts ONE comment on the PR (the earlier one deleted). Neither marks a head reviewed, each waits after the
     //! full reviews, is off with its switch or for a Not reviewed PR, and counts toward the day's limit.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, main_checks, node, open_prs_with};
     use common::gitworld::{git, remote, Remote, BRANCH, TITLE};
@@ -7588,7 +7802,9 @@ mod short_passes {
     use serde_json::{json, Value};
     use testkit::Run;
 
-    const REVIEW: &str = "orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "", "orders", "167")
+    }
     const COMMENTS: &str = "repos/acme/orders/issues/167/comments";
 
     /// Only when you ask (so no full review starts by itself), one repo; `top` is more of the config's top level (a switch,
@@ -7641,7 +7857,7 @@ mod short_passes {
     }
 
     fn session(w: &World, words: &[&str]) -> Run {
-        w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words)
+        w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words)
     }
 
     fn posts(w: &World) -> Vec<String> {
@@ -7771,7 +7987,7 @@ mod short_passes {
         assert!(deleted(&w).is_empty());
 
         // the session ends: the pass is over and marks no head read; the same conflict starts no other pass
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         check(&w, T1);
         check(&w, T2);
@@ -7806,7 +8022,7 @@ mod short_passes {
             session(&w, &["review", "conflict-end", "orders", "167"]).code,
             0
         );
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
         // a push to the PR is a new conflict: the second comment goes up, the first comes down
@@ -7898,7 +8114,7 @@ mod short_passes {
         assert!(sent[0].contains("orders::t_cache"), "{sent:?}");
 
         // the same failure at the same head starts no other pass
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         check(&w, T1);
         check(&w, T2);
@@ -7932,7 +8148,7 @@ mod short_passes {
             session(&w, &["review", "checks-end", "orders", "167"]).code,
             0
         );
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
         // a push, still red: the second comment goes up, the first comes down
@@ -7977,7 +8193,7 @@ mod short_passes {
             session(w, &["review", "checks-end", "orders", "167"]).code,
             0
         );
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
         assert!(deleted(w).is_empty());
     }
@@ -8011,7 +8227,7 @@ mod short_passes {
             session(&w, &["review", "conflict-end", "orders", "167"]).code,
             0
         );
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
         check(&w, T1);
@@ -8172,7 +8388,7 @@ mod short_passes {
             session(&w, &["review", "conflict-end", "orders", "167"]).code,
             0
         );
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
 
         // a new push, still in conflict: its pass waits in line, the limit of one a day is used
@@ -8407,6 +8623,8 @@ mod debate_unread {
     //! with no review to answer it). End to end: `prw` runs as a program with real git on a temp remote, the fake gh and
     //! the fake claude; the clock is `PRW_NOW`.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{kept, remote, BRANCH, TITLE};
@@ -8422,7 +8640,9 @@ mod debate_unread {
     const T5: &str = "2026-11-02T10:05:00Z";
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": true}, "quiet_minutes": 0, "at_once": {"prs": 1, "mine": 1}}}"#;
-    const REVIEW: &str = "ORD-5-orders-167-review";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
     const F1: &str = "orders-167-f1";
     const ANSWER: &str = "No change needed: the head already has this";
 
@@ -8451,7 +8671,7 @@ mod debate_unread {
     }
 
     fn session(w: &World, words: &[&str]) -> Run {
-        w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words)
+        w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words)
     }
 
     fn state(w: &World) -> String {
@@ -8469,7 +8689,7 @@ mod debate_unread {
     }
 
     fn session_ends(w: &World) {
-        w.s.prw(&["send", REVIEW, "quit"]);
+        w.s.prw(&["send", review_id(), "quit"]);
         assert!(wait(|| w.sessions().is_empty()), "the host ended");
     }
 
@@ -8481,7 +8701,7 @@ mod debate_unread {
         ok(prw(&w, T0, &["check", "--once"]));
         ok(prw(&w, T1, &["check", "--once"]));
         assert_eq!(
-            w.state_of(REVIEW),
+            w.state_of(review_id()),
             "working",
             "the second look starts the review"
         );
@@ -8525,12 +8745,12 @@ mod debate_unread {
             "the answer is for the review, not the fix session"
         );
         assert_eq!(
-            w.state_of(REVIEW),
+            w.state_of(review_id()),
             "working",
             "the review was started for it"
         );
         assert!(
-            w.sessions().iter().all(|one| one["id"] == REVIEW),
+            w.sessions().iter().all(|one| one["id"] == review_id()),
             "no fix session: {:?}",
             w.sessions()
         );
@@ -8571,7 +8791,7 @@ mod debate_unread {
         ok(prw(&w, T3, &["check", "--once"]));
         assert_ne!(state(&w), "fixing", "nothing is left to fix");
         assert!(
-            w.sessions().iter().all(|one| one["id"] != REVIEW),
+            w.sessions().iter().all(|one| one["id"] != review_id()),
             "{:?}",
             w.sessions()
         );

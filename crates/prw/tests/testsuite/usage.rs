@@ -5,6 +5,8 @@
 //! of any kind is refused; a failed read is estimated for an hour, then says why and gives one Errors record.
 use crate::common;
 use crate::common::server::Server;
+use crate::common::session_id;
+use prw_core::session::Kind;
 
 use std::fs;
 
@@ -170,7 +172,11 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         None,
         "a hold takes the place away"
     );
-    assert!(w.session("orders-202-review").is_none(), "nothing started");
+    assert!(
+        w.session(session_id(Kind::Review, "", "orders", "202"))
+            .is_none(),
+        "nothing started"
+    );
     assert_eq!(
         api(&server, "/api/usage")["waits"],
         "Waits: week budget · goes on about Sat 12:00"
@@ -259,7 +265,7 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         "no guard: a session of yours: {args:?}"
     );
     let session = w
-        .session("orders-202-mine")
+        .session(session_id(Kind::Mine, "", "orders", "202"))
         .expect("a session of yours is up");
     assert_eq!(session["pr"], "orders#202");
     assert_eq!(session["folder"], yours.to_str().unwrap());

@@ -26,6 +26,26 @@ use testkit::{Run, Sandbox};
 pub const PRW: &str = env!("CARGO_BIN_EXE_prw");
 pub const DOCKER: &str = "tcp://docker.test:2375";
 
+/// A session's id as PR Watch names it (`Job::name`; the format is pinned by prw-sessions' own tests). Leaked, so it
+/// stands where a `const` string stood (an array, a tuple, a closure): a test process is short.
+pub fn session_id(
+    kind: prw_core::session::Kind,
+    ticket: &str,
+    repo: &str,
+    pr: &str,
+) -> &'static str {
+    let job = prw_sessions::options::Job {
+        kind,
+        repo,
+        pr,
+        ticket,
+        folder: None,
+        input: "",
+        short: false,
+    };
+    Box::leak(job.name().into_boxed_str())
+}
+
 /// A sandbox with a `claude` and a `docker` on its PATH and one watched repo; ends the sessions it started.
 pub struct World {
     pub s: Sandbox,

@@ -1,5 +1,7 @@
 //! The world of the private review tests: your PR 167 on a temp remote, the review session and what it writes.
 #![allow(dead_code)]
+use super::session_id;
+use prw_core::session::Kind;
 use serde_json::{json, Value};
 use testkit::Run;
 
@@ -14,7 +16,9 @@ pub const T2: &str = "2026-11-02T10:02:00Z";
 pub const T3: &str = "2026-11-02T10:03:00Z";
 pub const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-pub const REVIEW: &str = "ORD-5-orders-167-review";
+pub fn review_id() -> &'static str {
+    session_id(Kind::Review, "ORD-5", "orders", "167")
+}
 
 /// GitHub's world: your PR 167 at `head`, called `title`.
 pub fn github(w: &World, head: &str, title: &str) {
@@ -37,7 +41,7 @@ pub fn prw(w: &World, now: &str, words: &[&str]) -> Run {
 }
 
 pub fn session(w: &World, words: &[&str]) -> Run {
-    w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words)
+    w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words)
 }
 
 pub fn check(w: &World, now: &str) {
@@ -95,7 +99,7 @@ pub fn finish(w: &World, file: &str, head: &str, more: Value) -> Run {
 }
 
 pub fn session_ends(w: &World) {
-    w.s.prw(&["send", REVIEW, "quit"]);
+    w.s.prw(&["send", review_id(), "quit"]);
     assert!(wait(|| w.sessions().is_empty()), "the host ended");
 }
 

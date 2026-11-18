@@ -3,6 +3,8 @@
 mod chat {
     //! The Ticket chat and the answers to a ticket's question.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::chatworld::serve_at;
     use common::jiraworld::issue;
@@ -14,7 +16,9 @@ mod chat {
     use serde_json::json;
     use testkit::FakeJira;
 
-    const SESSION: &str = "API-5121-orders-plan";
+    fn session_name() -> &'static str {
+        session_id(Kind::Plan, "API-5121", "orders", "")
+    }
 
     fn screen(w: &World, id: &str) -> String {
         w.s.prw(&["screen", id]).out
@@ -26,8 +30,15 @@ mod chat {
         let server = serve_at(&w, "t", T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        assert!(wait(|| w.session(SESSION).is_some()), "the plan session");
-        let asked = say(&w, (SESSION, "t"), &["ask", "API-5121", "Which flag name?"]);
+        assert!(
+            wait(|| w.session(session_name()).is_some()),
+            "the plan session"
+        );
+        let asked = say(
+            &w,
+            (session_name(), "t"),
+            &["ask", "API-5121", "Which flag name?"],
+        );
         assert_eq!(asked.code, 0, "{}", asked.err);
         (w, server, jira)
     }
@@ -52,9 +63,9 @@ mod chat {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), long.trim());
         // the message names the file instead of carrying the answer
         assert!(
-            wait(|| screen(&w, SESSION).contains("answer.md")),
+            wait(|| screen(&w, session_name()).contains("answer.md")),
             "the session is not told where it is: {}",
-            screen(&w, SESSION)
+            screen(&w, session_name())
         );
         server.stop();
     }
@@ -130,7 +141,7 @@ mod chat {
         assert_eq!(row(&w, "API-5121")["now"]["label"], "You:");
         let run = say(
             &w,
-            (SESSION, "t"),
+            (session_name(), "t"),
             &["unask", "API-5121", "answered in its window"],
         );
         assert_eq!(run.code, 0, "{}", run.err);
@@ -141,7 +152,11 @@ mod chat {
     }
 
     fn again(w: &World, reply: &str) -> testkit::Run {
-        say(w, (SESSION, "t"), &["ask", "API-5121", "--again", reply])
+        say(
+            w,
+            (session_name(), "t"),
+            &["ask", "API-5121", "--again", reply],
+        )
     }
 
     #[test]
@@ -165,7 +180,11 @@ mod chat {
         assert_eq!(said[0]["who"], "session");
         answer_card(&w, &server, "Fine, flag it is");
         assert_eq!(row(&w, "API-5121")["card"]["questions"], json!([]));
-        let plain = say(&w, (SESSION, "t"), &["ask", "API-5121", "Which name?"]);
+        let plain = say(
+            &w,
+            (session_name(), "t"),
+            &["ask", "API-5121", "Which name?"],
+        );
         assert_eq!(plain.code, 0, "{}", plain.err);
         let card = row(&w, "API-5121")["card"].clone();
         assert!(card["questions"][0]["reply"].is_null(), "{card}");
@@ -179,12 +198,16 @@ mod chat {
         let open = again(&w, "x");
         assert_ne!(open.code, 0);
         assert!(open.err.contains("has a question open"), "{}", open.err);
-        let never = say(&w, (SESSION, "t"), &["ask", "API-4444", "--again", "x"]);
+        let never = say(
+            &w,
+            (session_name(), "t"),
+            &["ask", "API-4444", "--again", "x"],
+        );
         assert_ne!(never.code, 0);
         assert!(never.err.contains("never asked"), "{}", never.err);
         assert_eq!(row(&w, "API-5121")["card"], before);
         answer_card(&w, &server, "Does API-5108 add it?");
-        let stepped = say(&w, (SESSION, "t"), &["step", "API-5121", "plan"]);
+        let stepped = say(&w, (session_name(), "t"), &["step", "API-5121", "plan"]);
         assert_eq!(stepped.code, 0, "{}", stepped.err);
         let late = again(&w, "x");
         assert_ne!(late.code, 0);
@@ -517,6 +540,8 @@ mod stories {
     //! Where a story's PRs stand and its map, and the key put under "Waiting on" for the session whose ask for a ticket
     //! was made.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::chatworld::{get, jira_with_create, serve_at, story};
     use common::ticketworld::{check, post, say, world_of, T0};
@@ -539,7 +564,7 @@ mod stories {
         let server = serve_at(&w, "nt", T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let session = "API-5121-orders-plan";
+        let session = session_id(Kind::Plan, "API-5121", "orders", "");
         let asked = say(
             &w,
             (session, "nt"),
@@ -567,12 +592,12 @@ mod stories {
         );
         assert_eq!(opened["ok"], true, "{opened}");
         let chat = opened["chat"]["id"].as_str().unwrap().to_string();
-        let mine = format!("{chat}-chat");
-        assert!(wait(|| w.session(&mine).is_some()), "the chat's session");
+        let mine = session_id(Kind::Chat, chat.as_str(), "", "");
+        assert!(wait(|| w.session(mine).is_some()), "the chat's session");
         let draft = |words: &[&str]| {
             let mut all = vec!["ticket-draft", chat.as_str()];
             all.extend_from_slice(words);
-            let said = say(&w, (&mine, "nt"), &all);
+            let said = say(&w, (mine, "nt"), &all);
             assert_eq!(said.code, 0, "{}", said.err);
         };
         draft(&[
@@ -608,6 +633,8 @@ mod subtasks {
     //! The order and the turn of a story's subtasks, the questions for others with their copy texts and their list, and
     //! the point "Waits for a decision" on a PR's card.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::chatworld::serve_at;
     use common::jiraworld::issue;
@@ -771,7 +798,7 @@ mod subtasks {
         std::fs::write(&parts, one.to_string()).unwrap();
         let said = say(
             &w,
-            ("API-5121-orders-plan", "t"),
+            (session_id(Kind::Plan, "API-5121", "orders", ""), "t"),
             &[
                 "question",
                 "API-5121",
@@ -900,7 +927,7 @@ My pick is b, it matches `order_legs`.";
     #[test]
     fn a_question_the_session_has_read_the_answer_of_leaves_the_list() {
         let (w, server, _jira) = asked();
-        let id = ("API-5121-orders-plan", "t");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "t");
         let answered = post(
             &server,
             "/api/tickets/question",
@@ -1002,6 +1029,8 @@ mod tickets_auto {
     //! builds a ready plan inside the working hours; the card's Fully automatic switch sets Auto-fix and Auto-push of the
     //! ticket's PRs, those open now and those that come.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, open_prs_with};
     use common::jiraworld::issue;
@@ -1056,7 +1085,8 @@ mod tickets_auto {
         check_with(&w, IN, "auto");
         assert_eq!(state_of(&w, "API-10"), "read");
         assert!(
-            w.session("API-10-orders-plan").is_some(),
+            w.session(session_id(Kind::Plan, "API-10", "orders", ""))
+                .is_some(),
             "its plan session"
         );
         for key in ["API-11", "API-12", "API-13"] {
@@ -1066,7 +1096,7 @@ mod tickets_auto {
         assert_eq!(state_of(&w, "API-11"), "", "no room: Sessions at once is 1");
 
         // its PR is open: the session no longer counts, the next one starts
-        let id = ("API-10-orders-plan", "auto");
+        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "auto");
         for word in ["plan", "planned", "build", "test", "pr"] {
             let words = ["step", "API-10", word];
             if word == "build" {
@@ -1119,7 +1149,7 @@ mod tickets_auto {
         let server = serve(&w, "build");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-10-orders-plan", "build");
+        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "build");
         for word in ["plan", "planned"] {
             assert_eq!(say(&w, id, &["step", "API-10", word]).code, 0);
         }
@@ -1476,12 +1506,16 @@ mod tickets_choose {
     //! is answered by a click on a choice, which presses the keys a person would; and a question that names a draft lists
     //! the draft on the card, cut to its file name.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ticketworld::{post, row, say, serve, setup, ticket};
     use serde_json::{json, Value};
 
     const KEY: &str = "API-5121";
-    const ID: &str = "API-5121-orders-plan";
+    fn the_id() -> &'static str {
+        session_id(Kind::Plan, "API-5121", "orders", "")
+    }
 
     fn asking(id: &str, multi: bool) -> String {
         json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": "AskUserQuestion",
@@ -1505,7 +1539,7 @@ mod tickets_choose {
         let server = serve(&w, "choose");
         let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
         assert_eq!(started["ok"], true, "{started}");
-        let claude = w.session(ID).unwrap()["claude"]
+        let claude = w.session(the_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -1597,7 +1631,7 @@ mod tickets_choose {
             "I wrote {} for the other team and read notes.md and README.md: post it?",
             path.display()
         );
-        let asked = say(&w, (ID, "drafts"), &["ask", KEY, &text]);
+        let asked = say(&w, (the_id(), "drafts"), &["ask", KEY, &text]);
         assert_eq!(asked.code, 0, "{}", asked.err);
 
         let question = row(&w, KEY)["card"]["questions"][0].clone();
@@ -1614,9 +1648,17 @@ mod tickets_choose {
         );
 
         // a question with no draft has no list
-        let plain = say(&w, (ID, "drafts"), &["unask", KEY, "answered elsewhere"]);
+        let plain = say(
+            &w,
+            (the_id(), "drafts"),
+            &["unask", KEY, "answered elsewhere"],
+        );
         assert_eq!(plain.code, 0, "{}", plain.err);
-        let asked = say(&w, (ID, "drafts"), &["ask", KEY, "Use the main branch?"]);
+        let asked = say(
+            &w,
+            (the_id(), "drafts"),
+            &["ask", KEY, "Use the main branch?"],
+        );
         assert_eq!(asked.code, 0, "{}", asked.err);
         let question = row(&w, KEY)["card"]["questions"][0].clone();
         assert_eq!(question["drafts"], json!(null), "{question}");
@@ -1636,7 +1678,7 @@ mod tickets_choose {
         let text = format!("Post {}?", folder.join("jira-comment-ABC-9.md").display());
         let asked = say(
             &w,
-            (ID, "rounddrafts"),
+            (the_id(), "rounddrafts"),
             &["ask", KEY, &text, "--recommended", "Yes"],
         );
         assert_eq!(asked.code, 0, "{}", asked.err);
@@ -1650,11 +1692,15 @@ mod tickets_choose {
         assert_eq!(question["round"][0]["drafts"], json!([draft]));
 
         // a round of two questions lists each draft once, under the first question that names it
-        let gone = say(&w, (ID, "rounddrafts"), &["unask", KEY, "asked again"]);
+        let gone = say(
+            &w,
+            (the_id(), "rounddrafts"),
+            &["unask", KEY, "asked again"],
+        );
         assert_eq!(gone.code, 0, "{}", gone.err);
         let asked = say(
             &w,
-            (ID, "rounddrafts"),
+            (the_id(), "rounddrafts"),
             &[
                 "ask",
                 KEY,
@@ -1773,6 +1819,8 @@ mod tickets_ended {
     //! the fake Jira and claude: the check starts the session again once (Plan on); after a second end the row says "Its
     //! session ended", goes amber with one record in Errors, and offers Resume, which takes the same conversation up again.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ticketworld::{check_with, post, row, say, serve, setup_with, ticket};
     use common::wait;
@@ -1780,7 +1828,9 @@ mod tickets_ended {
     use testkit::FakeJira;
 
     const KEY: &str = "API-4849";
-    const ID: (&str, &str) = ("API-4849-orders-plan", "ended");
+    fn the_id() -> (&'static str, &'static str) {
+        (session_id(Kind::Plan, "API-4849", "orders", ""), "ended")
+    }
     const AT: &str = "2026-11-02T09:01:00Z";
     const LATER: &str = "2026-11-02T09:06:00Z";
 
@@ -1800,22 +1850,25 @@ mod tickets_ended {
             json!({"auto_plan": true}),
             None,
         );
-        let (args, log) = (w.log(&format!("{}-args", ID.1)), w.log(ID.1));
+        let (args, log) = (w.log(&format!("{}-args", the_id().1)), w.log(the_id().1));
         let env = [&common::tag_env(&args, &log)[..], more].concat();
         let server = common::server::Server::start(&w.s, &env);
         assert_eq!(
             post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
             true
         );
-        w.launches(ID.1, 1);
-        assert_eq!(say(&w, ID, &["step", KEY, "plan"]).code, 0);
+        w.launches(the_id().1, 1);
+        assert_eq!(say(&w, the_id(), &["step", KEY, "plan"]).code, 0);
         (w, server, jira)
     }
 
     /// The program of the session quits and its host is gone; no word of it reaches prw.
     fn vanishes(w: &common::World) {
-        w.s.prw(&["send", ID.0, "quit"]);
-        assert!(wait(|| w.sessions().iter().all(|one| one["id"] != ID.0)));
+        w.s.prw(&["send", the_id().0, "quit"]);
+        assert!(wait(|| w
+            .sessions()
+            .iter()
+            .all(|one| one["id"] != the_id().0)));
     }
 
     fn errors(w: &common::World) -> Vec<Value> {
@@ -1831,7 +1884,7 @@ mod tickets_ended {
     #[test]
     fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is_yours() {
         let (w, server, _jira) = planning();
-        let claude = w.session(ID.0).unwrap()["claude"]
+        let claude = w.session(the_id().0).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -1839,9 +1892,12 @@ mod tickets_ended {
         w.plant_log(&claude, &[]);
         // the first end: the check starts it again, with the same conversation, and the row says nothing is wrong
         vanishes(&w);
-        check_with(&w, AT, ID.1);
-        assert!(wait(|| w.state_of(ID.0) == "working"), "started again");
-        let again = w.launches(ID.1, 2).remove(1);
+        check_with(&w, AT, the_id().1);
+        assert!(
+            wait(|| w.state_of(the_id().0) == "working"),
+            "started again"
+        );
+        let again = w.launches(the_id().1, 2).remove(1);
         assert_eq!(
             common::flag(again["args"].as_array().unwrap(), "--resume"),
             claude
@@ -1851,10 +1907,10 @@ mod tickets_ended {
 
         // the second end: no third start; the row says it, amber, with Resume; one record, however many checks
         vanishes(&w);
-        check_with(&w, LATER, ID.1);
-        check_with(&w, "2026-11-02T09:11:00Z", ID.1);
+        check_with(&w, LATER, the_id().1);
+        check_with(&w, "2026-11-02T09:11:00Z", the_id().1);
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_eq!(w.state_of(ID.0), "ended", "not started a third time");
+        assert_eq!(w.state_of(the_id().0), "ended", "not started a third time");
         let drawn = row(&w, KEY);
         assert_eq!(drawn["now"]["text"], "Its session ended");
         assert_eq!(drawn["now"]["tone"], "you");
@@ -1865,13 +1921,13 @@ mod tickets_ended {
         // Resume takes the same conversation up again; the record clears at the next check
         let pressed = post(&server, "/api/tickets/start", &json!({"key": KEY}));
         assert_eq!(pressed["ok"], true, "{pressed}");
-        assert!(wait(|| w.state_of(ID.0) == "working"), "resumed");
-        let third = w.launches(ID.1, 3).remove(2);
+        assert!(wait(|| w.state_of(the_id().0) == "working"), "resumed");
+        let third = w.launches(the_id().1, 3).remove(2);
         assert_eq!(
             common::flag(third["args"].as_array().unwrap(), "--resume"),
             claude
         );
-        check_with(&w, "2026-11-02T09:16:00Z", ID.1);
+        check_with(&w, "2026-11-02T09:16:00Z", the_id().1);
         assert_eq!(row(&w, KEY)["now"], Value::Null);
         assert_eq!(errors(&w).len(), 0, "recovered");
         server.stop();
@@ -1881,11 +1937,15 @@ mod tickets_ended {
     fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
         // its server on the tests' clock too, and a dialog holds every start before its first prompt
         let (w, server, _jira) = planning_with(&[
-            ("FAKE_TTY_HELD", ID.0),
+            ("FAKE_TTY_HELD", the_id().0),
             ("PRW_NOW", common::ticketworld::T0),
         ]);
-        assert_eq!(w.state_of(ID.0), "starting", "held before its first prompt");
-        let claude = w.session(ID.0).unwrap()["claude"]
+        assert_eq!(
+            w.state_of(the_id().0),
+            "starting",
+            "held before its first prompt"
+        );
+        let claude = w.session(the_id().0).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -1893,10 +1953,10 @@ mod tickets_ended {
         // a check at `now`, whose own start is held by a dialog too
         let held_check = |now: &str| {
             *w.now.borrow_mut() = now.into();
-            let (args, log) = (w.log(&format!("{}-args", ID.1)), w.log(ID.1));
+            let (args, log) = (w.log(&format!("{}-args", the_id().1)), w.log(the_id().1));
             let env = [
                 &common::tag_env(&args, &log)[..],
-                &[("FAKE_TTY_HELD", ID.0)],
+                &[("FAKE_TTY_HELD", the_id().0)],
             ]
             .concat();
             let run = w.run(&env, "", &["check", "--once", "--json"]);
@@ -1905,8 +1965,8 @@ mod tickets_ended {
 
         // 11 awake minutes in Starting: closed, then started again with its own first prompt, not `GO_ON`
         held_check("2026-11-02T09:11:00Z");
-        assert_eq!(w.state_of(ID.0), "starting", "held again");
-        let again = w.launches(ID.1, 2).remove(1);
+        assert_eq!(w.state_of(the_id().0), "starting", "held again");
+        let again = w.launches(the_id().1, 2).remove(1);
         let args = again["args"].as_array().unwrap();
         assert_eq!(common::flag(args, "--resume"), claude, "{args:?}");
         let heard = args.last().unwrap().as_str().unwrap();
@@ -1916,8 +1976,8 @@ mod tickets_ended {
         // 11 minutes after that start: closed again, and the second end is yours
         held_check("2026-11-02T09:22:00Z");
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_eq!(w.state_of(ID.0), "ended", "not started a third time");
-        let starts = std::fs::read_to_string(w.log(&format!("{}-args", ID.1))).unwrap();
+        assert_eq!(w.state_of(the_id().0), "ended", "not started a third time");
+        let starts = std::fs::read_to_string(w.log(&format!("{}-args", the_id().1))).unwrap();
         assert_eq!(starts.lines().count(), 2, "{starts}");
         assert_eq!(row(&w, KEY)["now"]["text"], "Its session ended");
         server.stop();
@@ -1926,7 +1986,7 @@ mod tickets_ended {
     #[test]
     fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts_only_once() {
         let (w, server, _jira) = planning();
-        let claude = w.session(ID.0).unwrap()["claude"]
+        let claude = w.session(the_id().0).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -1945,23 +2005,26 @@ mod tickets_ended {
         };
 
         vanishes(&w);
-        check_with(&w, AT, ID.1);
-        assert!(wait(|| w.state_of(ID.0) == "working"), "started again");
-        fresh(&w.launches(ID.1, 2).remove(1));
-        assert_eq!(w.session(ID.0).unwrap()["claude"], claude);
+        check_with(&w, AT, the_id().1);
+        assert!(
+            wait(|| w.state_of(the_id().0) == "working"),
+            "started again"
+        );
+        fresh(&w.launches(the_id().1, 2).remove(1));
+        assert_eq!(w.session(the_id().0).unwrap()["claude"], claude);
         assert_eq!(w.sessions().len(), 1, "one record");
 
         vanishes(&w);
-        check_with(&w, LATER, ID.1);
+        check_with(&w, LATER, the_id().1);
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_eq!(w.state_of(ID.0), "ended", "not started a third time");
+        assert_eq!(w.state_of(the_id().0), "ended", "not started a third time");
         assert_eq!(row(&w, KEY)["now"]["text"], "Its session ended");
 
         let pressed = post(&server, "/api/tickets/start", &json!({"key": KEY}));
         assert_eq!(pressed["ok"], true, "{pressed}");
-        assert!(wait(|| w.state_of(ID.0) == "working"), "resumed");
-        fresh(&w.launches(ID.1, 3).remove(2));
-        check_with(&w, "2026-11-02T09:16:00Z", ID.1);
+        assert!(wait(|| w.state_of(the_id().0) == "working"), "resumed");
+        fresh(&w.launches(the_id().1, 3).remove(2));
+        check_with(&w, "2026-11-02T09:16:00Z", the_id().1);
         assert_eq!(row(&w, KEY)["now"], Value::Null);
         server.stop();
     }
@@ -1972,11 +2035,11 @@ mod tickets_ended {
         let (w, server, _jira) = planning();
         for _ in 0..2 {
             vanishes(&w);
-            assert_eq!(w.event(ID.1, ID.0, "end", "").code, 0);
-            check_with(&w, AT, ID.1);
+            assert_eq!(w.event(the_id().1, the_id().0, "end", "").code, 0);
+            check_with(&w, AT, the_id().1);
         }
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_eq!(w.state_of(ID.0), "ended");
+        assert_eq!(w.state_of(the_id().0), "ended");
         assert_eq!(row(&w, KEY)["now"]["text"], "Its session ended");
         assert_eq!(row(&w, KEY)["button"], resume());
         server.stop();
@@ -1993,18 +2056,18 @@ mod tickets_ended {
             ("FAKE_TTY_END_WORD", common::PRW),
             ("PRW_NOW", common::ticketworld::T0),
         ]);
-        assert_eq!(say(&w, ID, &["ask", KEY, "Which flag?"]).code, 0);
-        assert_eq!(w.event(ID.1, ID.0, "stop", "").code, 0);
+        assert_eq!(say(&w, the_id(), &["ask", KEY, "Which flag?"]).code, 0);
+        assert_eq!(w.event(the_id().1, the_id().0, "stop", "").code, 0);
         // 31 minutes idle: the check closes it, and its end word comes while it closes
-        check_with(&w, "2026-11-02T09:31:00Z", ID.1);
-        assert_eq!(w.state_of(ID.0), "ended", "closed: idle too long");
-        let said = std::fs::read_to_string(w.log(ID.1)).unwrap_or_default();
+        check_with(&w, "2026-11-02T09:31:00Z", the_id().1);
+        assert_eq!(w.state_of(the_id().0), "ended", "closed: idle too long");
+        let said = std::fs::read_to_string(w.log(the_id().1)).unwrap_or_default();
         assert!(said.contains("said end"), "the end word came: {said}");
-        check_with(&w, "2026-11-02T09:36:00Z", ID.1);
+        check_with(&w, "2026-11-02T09:36:00Z", the_id().1);
         std::thread::sleep(std::time::Duration::from_millis(300));
 
-        assert_eq!(w.state_of(ID.0), "ended", "not started again");
-        let starts = std::fs::read_to_string(w.log(&format!("{}-args", ID.1))).unwrap();
+        assert_eq!(w.state_of(the_id().0), "ended", "not started again");
+        let starts = std::fs::read_to_string(w.log(&format!("{}-args", the_id().1))).unwrap();
         assert_eq!(starts.lines().count(), 1, "one start, its first: {starts}");
         assert_eq!(errors(&w).len(), 0, "{:?}", errors(&w));
         let drawn = row(&w, KEY);
@@ -2021,10 +2084,14 @@ mod tickets_ended {
     #[test]
     fn an_idle_planning_session_with_its_step_open_is_not_closed_at_30_minutes() {
         let (w, server, _jira) = planning_with(&[("PRW_NOW", common::ticketworld::T0)]);
-        assert_eq!(w.event(ID.1, ID.0, "stop", "").code, 0);
-        check_with(&w, "2026-11-02T09:31:00Z", ID.1);
+        assert_eq!(w.event(the_id().1, the_id().0, "stop", "").code, 0);
+        check_with(&w, "2026-11-02T09:31:00Z", the_id().1);
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_ne!(w.state_of(ID.0), "ended", "the watch has not looked yet");
+        assert_ne!(
+            w.state_of(the_id().0),
+            "ended",
+            "the watch has not looked yet"
+        );
         server.stop();
     }
 
@@ -2053,26 +2120,30 @@ mod tickets_ended {
         common::ticketworld::check(&w, AT);
         common::ticketworld::save_tickets(&w, &jira, json!({"auto_plan": true}), None);
         common::ticketworld::github(&w, &[]);
-        let server = serve(&w, ID.1);
+        let server = serve(&w, the_id().1);
         let keys = ["API-4850", "API-4934"];
         for key in keys {
             let said = post(&server, "/api/tickets/start", &json!({"key": key}));
             assert_eq!(said["ok"], true, "{key}: {said}");
         }
-        w.launches(ID.1, 2);
+        w.launches(the_id().1, 2);
         for key in keys {
-            let id = format!("{key}-orders-plan");
-            assert_eq!(say(&w, (&id, ID.1), &["step", key, "plan"]).code, 0);
-            w.s.prw(&["send", &id, "quit"]);
+            let id = session_id(Kind::Plan, key, "orders", "");
+            assert_eq!(say(&w, (id, the_id().1), &["step", key, "plan"]).code, 0);
+            w.s.prw(&["send", id, "quit"]);
         }
         assert!(wait(|| w.sessions().is_empty()));
         common::ticketworld::github(&w, &[(167, "API-4934", "merged")]);
-        check_with(&w, LATER, ID.1);
-        check_with(&w, "2026-11-02T09:11:00Z", ID.1);
+        check_with(&w, LATER, the_id().1);
+        check_with(&w, "2026-11-02T09:11:00Z", the_id().1);
         std::thread::sleep(std::time::Duration::from_millis(300));
 
         for key in keys {
-            assert_eq!(w.state_of(&format!("{key}-orders-plan")), "ended", "{key}");
+            assert_eq!(
+                w.state_of(session_id(Kind::Plan, key, "orders", "")),
+                "ended",
+                "{key}"
+            );
             let drawn = row(&w, key);
             assert_ne!(drawn["now"]["text"], "Its session ended", "{key}: {drawn}");
             assert_eq!(drawn["button"], Value::Null, "{key}");
@@ -2113,20 +2184,20 @@ mod tickets_ended {
         common::ticketworld::check(&w, AT);
         common::ticketworld::save_tickets(&w, &jira, json!({}), None);
         common::ticketworld::github(&w, &[]);
-        let server = serve(&w, ID.1);
+        let server = serve(&w, the_id().1);
         let keys = ["API-4849", "API-4934"];
         for key in keys {
             let said = post(&server, "/api/tickets/start", &json!({"key": key}));
             assert_eq!(said["ok"], true, "{key}: {said}");
         }
-        w.launches(ID.1, 2);
+        w.launches(the_id().1, 2);
         for key in keys {
-            let id = format!("{key}-orders-plan");
-            assert_eq!(say(&w, (&id, ID.1), &["step", key, "plan"]).code, 0);
-            w.s.prw(&["send", &id, "quit"]);
+            let id = session_id(Kind::Plan, key, "orders", "");
+            assert_eq!(say(&w, (id, the_id().1), &["step", key, "plan"]).code, 0);
+            w.s.prw(&["send", id, "quit"]);
         }
         assert!(wait(|| w.sessions().is_empty()));
-        check_with(&w, LATER, ID.1);
+        check_with(&w, LATER, the_id().1);
 
         let quiet = row(&w, "API-4934");
         assert_ne!(quiet["now"]["text"], "Its session ended", "{quiet}");
@@ -2144,18 +2215,18 @@ mod tickets_ended {
     fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() {
         let (w, server, _jira) = planning();
         common::ticketworld::github(&w, &[(167, KEY, "merged")]);
-        check_with(&w, AT, ID.1);
+        check_with(&w, AT, the_id().1);
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute("DELETE FROM pictures WHERE tbl = 'pr'", [])
             .unwrap();
         common::ticketworld::github(&w, &[]);
         for _ in 0..2 {
             vanishes(&w);
-            assert_eq!(w.event(ID.1, ID.0, "end", "").code, 0);
-            check_with(&w, LATER, ID.1);
+            assert_eq!(w.event(the_id().1, the_id().0, "end", "").code, 0);
+            check_with(&w, LATER, the_id().1);
         }
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_eq!(w.state_of(ID.0), "ended");
+        assert_eq!(w.state_of(the_id().0), "ended");
         assert_ne!(row(&w, KEY)["now"]["text"], "Its session ended");
         assert_eq!(row(&w, KEY)["button"], Value::Null);
         assert!(errors(&w).is_empty(), "{:?}", errors(&w));
@@ -2173,14 +2244,20 @@ mod tickets_ended {
 
         // the session ends twice with no Stop: Resume is on the row, so the map must not say it runs
         vanishes(&w);
-        check_with(&w, AT, ID.1);
-        assert!(wait(|| w.state_of(ID.0) == "working"), "started again");
+        check_with(&w, AT, the_id().1);
+        assert!(
+            wait(|| w.state_of(the_id().0) == "working"),
+            "started again"
+        );
         // the start is not instant: quitting before it registered would leave the new session alive after "ending"
-        w.launches(ID.1, 2);
-        assert!(wait(|| w.sessions().iter().any(|one| one["id"] == ID.0)));
+        w.launches(the_id().1, 2);
+        assert!(wait(|| w
+            .sessions()
+            .iter()
+            .any(|one| one["id"] == the_id().0)));
         assert_eq!(running(&server), true, "started again, so alive");
         vanishes(&w);
-        check_with(&w, LATER, ID.1);
+        check_with(&w, LATER, the_id().1);
         assert_eq!(row(&w, KEY)["button"], resume());
         let map = common::chatworld::get(&server, &format!("/api/map?ticket={KEY}"));
         assert_eq!(map["now"]["state"], "Planning", "{map}");
@@ -2190,13 +2267,17 @@ mod tickets_ended {
     #[test]
     fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
         let (w, server, _jira) = planning();
-        let closed = w.run(&[], "", &["watch", "close", ID.0, "it", "loops"]);
+        let closed = w.run(&[], "", &["watch", "close", the_id().0, "it", "loops"]);
         assert_eq!(closed.code, 0, "{}", closed.err);
-        assert_eq!(w.state_of(ID.0), "ended");
-        check_with(&w, AT, ID.1);
+        assert_eq!(w.state_of(the_id().0), "ended");
+        check_with(&w, AT, the_id().1);
         std::thread::sleep(std::time::Duration::from_millis(500));
-        assert_eq!(w.state_of(ID.0), "ended", "the step is parked: your call");
-        assert_eq!(w.launches(ID.1, 1).len(), 1, "no second start");
+        assert_eq!(
+            w.state_of(the_id().0),
+            "ended",
+            "the step is parked: your call"
+        );
+        assert_eq!(w.launches(the_id().1, 1).len(), 1, "no second start");
         server.stop();
     }
 }
@@ -2537,6 +2618,8 @@ mod tickets_first_pr {
     //! makes the branch named after the key from the plan's base, commits with the session's message file, pushes the
     //! branch and opens the PR ready for review (never a draft). A second word opens no second PR, and My PRs shows the PR.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, open_prs_with};
     use common::gitworld::git;
@@ -2546,7 +2629,9 @@ mod tickets_first_pr {
     use serde_json::{json, Value};
 
     const KEY: &str = "API-10";
-    const ID: &str = "API-10-orders-plan";
+    fn the_id() -> &'static str {
+        session_id(Kind::Plan, "API-10", "orders", "")
+    }
     const URL: &str = "https://github.com/acme/orders/pull/167";
 
     fn creates(w: &common::World) -> Vec<Vec<String>> {
@@ -2565,7 +2650,7 @@ mod tickets_first_pr {
         // the start made the folder and the session: the server's own checks must not touch the folder or the store while
         // the test stages and says its words (a lock held under load failed the word)
         server.stop();
-        let me = (ID, "first");
+        let me = (the_id(), "first");
         for word in ["plan", "planned"] {
             assert_eq!(say(&w, me, &["step", KEY, word]).code, 0, "{word}");
         }
@@ -2700,7 +2785,7 @@ mod tickets_first_pr {
         );
         // the server's own checks must not touch the folder or the store while the test says its words
         server.stop();
-        let me = (ID, "bare");
+        let me = (the_id(), "bare");
         for word in ["plan", "planned"] {
             assert_eq!(say(&w, me, &["step", KEY, word]).code, 0);
         }
@@ -2763,7 +2848,7 @@ mod tickets_first_pr {
         );
         server.stop();
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, (ID, name), &["step", KEY, word]).code, 0);
+            assert_eq!(say(&w, (the_id(), name), &["step", KEY, word]).code, 0);
         }
         let built = w.run(
             &[],
@@ -2820,7 +2905,7 @@ mod tickets_first_pr {
         );
         let opened = say(
             &w,
-            (ID, "lost"),
+            (the_id(), "lost"),
             &[
                 "pr-staged",
                 KEY,
@@ -2841,8 +2926,8 @@ mod tickets_first_pr {
     #[test]
     fn the_step_word_pr_is_refused_while_no_pr_is_open() {
         let (w, _texts) = at_test("early");
-        assert_eq!(say(&w, (ID, "early"), &["step", KEY, "test"]).code, 0);
-        let early = say(&w, (ID, "early"), &["step", KEY, "pr"]);
+        assert_eq!(say(&w, (the_id(), "early"), &["step", KEY, "test"]).code, 0);
+        let early = say(&w, (the_id(), "early"), &["step", KEY, "pr"]);
         assert_ne!(early.code, 0, "{}", early.out);
         assert!(
             early
@@ -2872,7 +2957,7 @@ mod tickets_first_pr {
             true
         );
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, (ID, name), &["step", KEY, word]).code, 0);
+            assert_eq!(say(&w, (the_id(), name), &["step", KEY, word]).code, 0);
         }
         let work = w.s.state().join("tickets").join(KEY);
         std::fs::create_dir_all(&work).unwrap();
@@ -2955,7 +3040,7 @@ mod tickets_first_pr {
             true
         );
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, (ID, name), &["step", KEY, word]).code, 0);
+            assert_eq!(say(&w, (the_id(), name), &["step", KEY, word]).code, 0);
         }
         let work = w.s.state().join("tickets").join(KEY);
         std::fs::create_dir_all(&work).unwrap();
@@ -3018,7 +3103,9 @@ mod tickets_first_pr {
         assert_eq!(heard(&w, "automain", "Your folder"), 0);
     }
 
-    const BUILD: &str = "API-10-orders-build";
+    fn build_id() -> &'static str {
+        session_id(Kind::Build, "API-10", "orders", "")
+    }
 
     /// Ten lines in big.txt on main, the build started on it, an edit staged in the folder (line 1, or line 10 when
     /// `mine_on_10`); main then changes line 10. The check that follows is made under `name`.
@@ -3037,7 +3124,7 @@ mod tickets_first_pr {
         });
         check_with(&w, AUTO_AT, name);
         assert_eq!(common::ticketworld::kept(&w, KEY)["state"], "build");
-        assert_eq!(w.event(name, BUILD, hook, "{}").code, 0);
+        assert_eq!(w.event(name, build_id(), hook, "{}").code, 0);
         let folder = folder_of(&w);
         let mine = if mine_on_10 {
             ten("mine")
@@ -3077,7 +3164,7 @@ mod tickets_first_pr {
         let (w, remote, _held) = base_moved_under_an_edit("midturn", false, "tool");
         assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
         assert_eq!(heard(&w, "midturn", "Your folder moved"), 0);
-        assert_eq!(w.event("midturn", BUILD, "stop", "{}").code, 0);
+        assert_eq!(w.event("midturn", build_id(), "stop", "{}").code, 0);
         check_with(&w, "2026-11-02T09:03:00Z", "midturn");
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
     }
@@ -3088,14 +3175,14 @@ mod tickets_first_pr {
             remote.main_moves(&w.s, "big.txt", "one\n");
         });
         check_with(&w, AUTO_AT, "running");
-        let claude = w.session(BUILD).unwrap()["claude"]
+        let claude = w.session(build_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
         let run = json!({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "input": {"command": "./mvnw verify", "run_in_background": true}}]}});
         w.plant_log(&claude, std::slice::from_ref(&run));
-        assert_eq!(w.event("running", BUILD, "stop", "{}").code, 0);
+        assert_eq!(w.event("running", build_id(), "stop", "{}").code, 0);
         remote.main_moves(&w.s, "big.txt", "two\n");
         check_with(&w, "2026-11-02T09:02:00Z", "running");
         assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
@@ -3104,7 +3191,7 @@ mod tickets_first_pr {
         // the run's result starts a later turn, which ends with no run going
         let result = json!({"type": "user", "message": {"content": "the run ended"}});
         w.plant_log(&claude, &[run, result]);
-        assert_eq!(w.event("running", BUILD, "stop", "{}").code, 0);
+        assert_eq!(w.event("running", build_id(), "stop", "{}").code, 0);
         check_with(&w, "2026-11-02T09:03:00Z", "running");
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
         assert_eq!(heard(&w, "running", "Your folder moved"), 1);
@@ -3118,7 +3205,7 @@ mod tickets_first_pr {
         std::fs::write(folder.join("a.txt"), "changed\n").unwrap();
         check_with(&w, AUTO_AT, "latefollow");
         assert!(heard_once(&w, "latefollow", "not committed"));
-        assert_eq!(w.event("latefollow", BUILD, "stop", "{}").code, 0);
+        assert_eq!(w.event("latefollow", build_id(), "stop", "{}").code, 0);
         check_with(&w, "2026-11-02T09:02:00Z", "latefollow");
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
         assert_eq!(
@@ -3167,7 +3254,7 @@ mod tickets_first_pr {
         let (w, remote, _held) = planned_for_auto("squashed", branch, |_, _| {});
         check_with(&w, AUTO_AT, "squashed");
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
-        assert_eq!(w.event("squashed", BUILD, "stop", "{}").code, 0);
+        assert_eq!(w.event("squashed", build_id(), "stop", "{}").code, 0);
         // the base merged as one new commit on main: the branch's head is not behind it
         remote.main_moves(&w.s, "squash.txt", "the branch, squashed\n");
         std::fs::write(
@@ -3191,20 +3278,20 @@ mod tickets_first_pr {
         check_with(&w, AUTO_AT, "again");
         let line = "It has a change that is not committed";
         assert!(heard_once(&w, "again", line));
-        let claude = w.session(BUILD).unwrap()["claude"]
+        let claude = w.session(build_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
         w.plant_log(&claude, &[]);
-        w.s.prw(&["send", BUILD, "quit"]);
+        w.s.prw(&["send", build_id(), "quit"]);
         assert!(common::wait(|| w
             .sessions()
             .iter()
-            .all(|one| one["id"] != BUILD)));
+            .all(|one| one["id"] != build_id())));
         check_with(&w, "2026-11-02T09:02:00Z", "again");
         let pressed = post(&held.0, "/api/tickets/start", &json!({"key": KEY}));
         assert_eq!(pressed["ok"], true, "{pressed}");
-        assert!(common::wait(|| w.state_of(BUILD) == "working"));
+        assert!(common::wait(|| w.state_of(build_id()) == "working"));
         let again = w.launches("again", 2).remove(1);
         let said = again["args"]
             .as_array()
@@ -3231,7 +3318,10 @@ mod tickets_first_pr {
     fn the_staged_word_branches_from_a_base_other_than_main_and_opens_the_pr_against_it() {
         let base = common::gitworld::BRANCH;
         let (w, remote, (message, body)) = at_test_on("stacked", base);
-        assert_eq!(say(&w, (ID, "stacked"), &["step", KEY, "test"]).code, 0);
+        assert_eq!(
+            say(&w, (the_id(), "stacked"), &["step", KEY, "test"]).code,
+            0
+        );
         w.s.world(
             &json!({"answers": [
                 answer(&["pr", "list"], &[], String::new()),
@@ -3243,7 +3333,7 @@ mod tickets_first_pr {
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
         let opened = say(
             &w,
-            (ID, "stacked"),
+            (the_id(), "stacked"),
             &[
                 "pr-staged",
                 KEY,
@@ -3698,6 +3788,8 @@ mod tickets_folders {
     //! The folders a ticket's plan and build sessions work in, end to end: Start launches the plan session, and the guard
     //! hook it was launched with (run as Claude Code runs it) lets it write the ticket's folder (`$WORK`) and read the
     //! skills, and nothing else outside its worktree and the temp folder.
+    use crate::common::session_id;
+    use prw_core::session::Kind;
     use std::io::Write;
     use std::path::Path;
     use std::process::{Command, Stdio};
@@ -3766,7 +3858,9 @@ mod tickets_folders {
             first.contains(&format!("($WORK): {}", work.display())),
             "{first}"
         );
-        let folder = w.session("API-5121-orders-plan").unwrap()["folder"]
+        let folder = w
+            .session(session_id(Kind::Plan, "API-5121", "orders", ""))
+            .unwrap()["folder"]
             .as_str()
             .unwrap()
             .to_string();
@@ -6108,6 +6202,8 @@ mod tickets_on_it {
     //! subtask whose sibling is done goes to Not yours when a PR of yours already names it (and to Planning, with a brief
     //! that says so, when none does), and Resume and an unclaim refuse with the line saying what was found.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{node, open_prs_with};
     use common::gitworld;
@@ -6270,7 +6366,7 @@ mod tickets_on_it {
         let second = w.launches("res", 2)[1].to_string();
         assert!(!second.contains("--resume"), "a fresh session: {second}");
         assert!(
-            second.contains("API-5121-orders-plan"),
+            second.contains(session_id(Kind::Plan, "API-5121", "orders", "")),
             "a plan session: {second}"
         );
         assert_ne!(kept(&w, "API-5121")["state"], "stopped");
@@ -6287,7 +6383,9 @@ mod tickets_on_it {
             true
         );
         w.launches("res", 1);
-        let claude = w.session("API-5121-orders-plan").unwrap()["claude"]
+        let claude = w
+            .session(session_id(Kind::Plan, "API-5121", "orders", ""))
+            .unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
@@ -6310,7 +6408,10 @@ mod tickets_on_it {
             .filter(|one| one["kind"] == "plan")
             .collect();
         assert_eq!(plans.len(), 1, "{plans:?}");
-        assert_eq!(plans[0]["id"], "API-5121-orders-plan");
+        assert_eq!(
+            plans[0]["id"],
+            session_id(Kind::Plan, "API-5121", "orders", "")
+        );
         server.stop();
     }
 
@@ -6708,6 +6809,8 @@ mod tickets_others {
     //! is kept with the question and becomes a decision of the story; an agreement you add yourself is a decision too.
     //! An answer with no link, or none, or a question that is not there, is refused and tells nothing.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ticketworld::{post, row_in, say, serve, setup, ticket};
     use serde_json::json;
@@ -6720,7 +6823,7 @@ mod tickets_others {
         let server = serve(&w, "others");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "others");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "others");
         let parts = w.s.home().join("q.json");
         std::fs::write(
             &parts,
@@ -6805,6 +6908,8 @@ mod tickets_own {
     //! A plan or build session hands a ticket with nothing to code back with `prw own <KEY> "<why>"`: the claim is marked
     //! as an own task, the step is Not yours, the session ends, Start and the check leave it, and a story is refused.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::jiraworld::issue;
     use common::ticketworld::{
@@ -6824,7 +6929,7 @@ mod tickets_own {
         let server = serve(&w, "own");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "own");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "own");
         w.launches("own", 1);
         assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
 
@@ -6888,7 +6993,7 @@ mod tickets_own {
         let server = serve(&w, "own4");
         let started = post(&server, "/api/tickets/start", &json!({"key": key}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "own4");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "own4");
         assert_eq!(say(&w, id, &["step", key, "plan"]).code, 0);
         assert_eq!(
             say(&w, id, &["own", key, "a walk by hand, no code"]).code,
@@ -6915,7 +7020,7 @@ mod tickets_own {
         let server = serve(&w, "own2");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-3"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-3-orders-plan", "own2");
+        let id = (session_id(Kind::Plan, "API-3", "orders", ""), "own2");
         assert_eq!(say(&w, id, &["step", "API-3", "plan"]).code, 0);
 
         let refused = say(&w, id, &["own", "API-1", "x"]);
@@ -6937,7 +7042,7 @@ mod tickets_own {
         let server = serve(&w, "own3");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "own3");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "own3");
         assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
         assert_eq!(say(&w, id, &["own", "API-5121", "walk"]).code, 0);
         let notes = w.s.home().join("notices.log");
@@ -6969,7 +7074,7 @@ mod tickets_own {
         let server = serve(&w, tag);
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", tag);
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), tag);
         assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
         let words: &[&str] = if own {
             &["own", "API-5121", "a walk by hand, no code"]
@@ -7200,6 +7305,8 @@ mod tickets_parts {
     //! once, beside the ticket's session, is told Build it when the ticket builds, opens its PR with `prw pr-staged
     //! <KEY>@<repo>`, and ends once that PR is open; the plan's `Merges first:` holds the part's PR until the ticket's merges.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, open_prs_with, world_for};
     use common::gitworld::git;
@@ -7210,8 +7317,12 @@ mod tickets_parts {
     use serde_json::{json, Value};
 
     const KEY: &str = "API-10";
-    const STORY: &str = "API-10-orders-plan";
-    const PART: &str = "API-10-ops-build";
+    fn story_id() -> &'static str {
+        session_id(Kind::Plan, "API-10", "orders", "")
+    }
+    fn part_id() -> &'static str {
+        session_id(Kind::Build, "API-10", "ops", "")
+    }
     const URL: &str = "https://github.com/acme/ops/pull/168";
 
     fn creates(w: &common::World) -> Vec<Vec<String>> {
@@ -7245,7 +7356,7 @@ mod tickets_parts {
             true
         );
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, (STORY, "story"), &["step", KEY, word]).code, 0);
+            assert_eq!(say(&w, (story_id(), "story"), &["step", KEY, word]).code, 0);
         }
         let work = w.s.state().join("tickets").join(KEY);
         std::fs::create_dir_all(&work).unwrap();
@@ -7260,7 +7371,7 @@ mod tickets_parts {
         check_with(&w, "2026-11-02T09:05:00Z", "part");
         let mine = parts(&w);
         assert_eq!(mine.len(), 1, "{:?}", w.sheet());
-        assert_eq!(mine[0]["id"], PART);
+        assert_eq!(mine[0]["id"], part_id());
         assert_eq!(mine[0]["kind"], "build");
         assert!(
             mine[0]["folder"].as_str().unwrap().ends_with("ops-API-10"),
@@ -7275,7 +7386,7 @@ mod tickets_parts {
             "{first}"
         );
         assert!(
-            w.session(STORY).is_some(),
+            w.session(story_id()).is_some(),
             "the ticket's own session goes on"
         );
         check_with(&w, "2026-11-02T09:06:00Z", "part");
@@ -7317,7 +7428,7 @@ mod tickets_parts {
             "--body-file",
             body.to_str().unwrap(),
         ];
-        let opened = say(&w, (PART, "part"), &words);
+        let opened = say(&w, (part_id(), "part"), &words);
         assert_eq!(opened.code, 0, "{}", opened.err);
         assert!(opened.out.contains(URL), "{}", opened.out);
         let made = creates(&w);
@@ -7363,8 +7474,8 @@ mod tickets_parts {
         ];
         open_prs_with(&w.s, &[(167, theirs)], ops);
         check(&w, "2026-11-02T09:08:00Z");
-        assert!(wait(|| w.state_of(PART) == "ended"), "{:?}", w.sheet());
-        let again = say(&w, (PART, "part"), &words);
+        assert!(wait(|| w.state_of(part_id()) == "ended"), "{:?}", w.sheet());
+        let again = say(&w, (part_id(), "part"), &words);
         assert_eq!(again.code, 0, "{}", again.err);
         assert!(again.out.contains("no second PR"), "{}", again.out);
         assert_eq!(creates(&w).len(), 1);
@@ -7405,7 +7516,7 @@ mod tickets_parts {
             true
         );
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, (STORY, "story"), &["step", KEY, word]).code, 0);
+            assert_eq!(say(&w, (story_id(), "story"), &["step", KEY, word]).code, 0);
         }
         let work = w.s.state().join("tickets").join(KEY);
         std::fs::create_dir_all(&work).unwrap();
@@ -7416,7 +7527,11 @@ mod tickets_parts {
         .unwrap();
         check_with(&w, "2026-11-02T09:05:00Z", "part");
         assert_eq!(parts(&w).len(), 1);
-        assert!(wait(|| w.state_of(PART) == "working"), "{:?}", w.sheet());
+        assert!(
+            wait(|| w.state_of(part_id()) == "working"),
+            "{:?}",
+            w.sheet()
+        );
 
         // Build it, then Stop on the ticket: its part ends at the next check
         let built = post(
@@ -7432,7 +7547,7 @@ mod tickets_parts {
         );
         assert_eq!(stopped["ok"], true, "{stopped}");
         check_with(&w, "2026-11-02T09:06:00Z", "part");
-        assert!(wait(|| w.state_of(PART) == "ended"), "{:?}", w.sheet());
+        assert!(wait(|| w.state_of(part_id()) == "ended"), "{:?}", w.sheet());
 
         // Resume: the story's session goes on and the part's conversation is taken up again, under its own id
         let resumed = post(
@@ -7442,10 +7557,14 @@ mod tickets_parts {
         );
         assert_eq!(resumed["ok"], true, "{resumed}");
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, (STORY, "story"), &["step", KEY, word]).code, 0);
+            assert_eq!(say(&w, (story_id(), "story"), &["step", KEY, word]).code, 0);
         }
         check_with(&w, "2026-11-02T09:07:00Z", "part");
-        assert!(wait(|| w.state_of(PART) == "working"), "{:?}", w.sheet());
+        assert!(
+            wait(|| w.state_of(part_id()) == "working"),
+            "{:?}",
+            w.sheet()
+        );
         assert_eq!(parts(&w).len(), 1, "one record, taken up again");
     }
 }
@@ -7505,11 +7624,15 @@ mod tickets_round {
     //! ticket; the last answer sends the whole round to the session as one message. A refused send keeps the last answer
     //! unkept, so the next press sends again. The send is an irreversible act: its own test.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ticketworld::{post, row, say, serve, setup, ticket};
     use serde_json::{json, Value};
 
-    const ID: (&str, &str) = ("API-6001-orders-plan", "round");
+    fn the_id() -> (&'static str, &'static str) {
+        (session_id(Kind::Plan, "API-6001", "orders", ""), "round")
+    }
 
     fn round(w: &common::World, extra: &[&str]) -> Vec<String> {
         let mut words = vec![
@@ -7523,7 +7646,7 @@ mod tickets_round {
             "Where is it stored?",
         ];
         words.extend_from_slice(extra);
-        let asked = say(w, ID, &words);
+        let asked = say(w, the_id(), &words);
         assert_eq!(asked.code, 0, "{}", asked.err);
         words.iter().map(|word| word.to_string()).collect()
     }
@@ -7632,7 +7755,11 @@ mod tickets_round {
         );
         assert_eq!(marked["ok"], true, "{marked}");
         assert!(common::wait(|| typed().contains("round of questions")));
-        let again = say(&w, ID, &["ask", "API-6001", "--again", "Orders holds it"]);
+        let again = say(
+            &w,
+            the_id(),
+            &["ask", "API-6001", "--again", "Orders holds it"],
+        );
         assert_eq!(again.code, 0, "{}", again.err);
         let shown = card(&w);
         assert_eq!(
@@ -7662,7 +7789,7 @@ mod tickets_round {
         w.launches("round", 1);
         let said = say(
             &w,
-            ID,
+            the_id(),
             &[
                 "ask",
                 "API-6001",
@@ -7695,14 +7822,18 @@ mod tickets_round {
 
         // taken back: the round is gone and a press finds nothing
         round(&w, &[]);
-        let gone = say(&w, ID, &["unask", "API-6001", "answered", "elsewhere"]);
+        let gone = say(
+            &w,
+            the_id(),
+            &["unask", "API-6001", "answered", "elsewhere"],
+        );
         assert_eq!(gone.code, 0, "{}", gone.err);
         assert_eq!(card(&w), json!(null));
         let late = mark(&server, json!([{"n": 0, "accept": true}]));
         assert_eq!(late["ok"], false, "{late}");
 
         // one plain question has no round
-        assert_eq!(say(&w, ID, &["ask", "API-6001", "Plain?"]).code, 0);
+        assert_eq!(say(&w, the_id(), &["ask", "API-6001", "Plain?"]).code, 0);
         let plain = card(&w);
         assert_eq!(plain["text"], "Plain?");
         assert_eq!(plain["round"], json!(null), "{plain}");
@@ -7717,7 +7848,7 @@ mod tickets_round {
             vec!["ask", "API-6001", "A question?", "--why"],
             vec!["ask", "API-6001", "A question?", "--recommended"],
         ] {
-            let refused = say(&w, ID, &words);
+            let refused = say(&w, the_id(), &words);
             assert_eq!(refused.code, 2, "{words:?}: {}", refused.out);
             assert!(
                 refused.err.contains("usage: prw ask"),
@@ -7779,6 +7910,8 @@ mod tickets_start_button {
     //! shows Resume. An In Progress ticket with a branch
     //! on origin that names its key is refused at the press, and nothing moves.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, open_prs_with};
     use common::jiraworld::issue;
@@ -7900,7 +8033,7 @@ mod tickets_start_button {
         let server = serve(&w, "giveback");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-2"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-2-orders-plan", "giveback");
+        let id = (session_id(Kind::Plan, "API-2", "orders", ""), "giveback");
         assert_eq!(say(&w, id, &["step", "API-2", "plan"]).code, 0);
         let owned = say(&w, id, &["own", "API-2", "by hand"]);
         assert_eq!(owned.code, 0, "{}{}", owned.out, owned.err);
@@ -7928,6 +8061,8 @@ mod tickets_story_card {
     //! story has none; the PR line counts a PR whose kept state is merged although its picture is stale. `prw` runs as a
     //! program with the fake Jira, gh and claude.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::jiraworld::issue;
     use common::server::Server;
@@ -7940,7 +8075,9 @@ mod tickets_story_card {
     const STORY: &str = "API-1";
     const SUB: &str = "API-24";
     const TAG: &str = "storycard";
-    const ID: &str = "API-24-plan";
+    fn the_id() -> &'static str {
+        session_id(Kind::Plan, "API-24", "", "")
+    }
 
     /// A story with one subtask whose plan session ended twice with no Stop of yours: the subtask's row says "Its session
     /// ended" and offers Resume (a story's subtask whose session ended twice).
@@ -7964,17 +8101,20 @@ mod tickets_story_card {
         let started = post(&server, "/api/tickets/start", &json!({"key": SUB}));
         assert_eq!(started["ok"], true, "{started}");
         w.launches(TAG, 1);
-        assert_eq!(say(&w, (ID, TAG), &["step", SUB, "plan"]).code, 0);
+        assert_eq!(say(&w, (the_id(), TAG), &["step", SUB, "plan"]).code, 0);
         // the end word twice (the hook started it again once): left ended
         for _ in 0..2 {
-            w.s.prw(&["send", ID, "quit"]);
-            assert!(wait(|| w.sessions().iter().all(|one| one["id"] != ID)));
-            let ended = w.event(TAG, ID, "end", "");
+            w.s.prw(&["send", the_id(), "quit"]);
+            assert!(wait(|| w
+                .sessions()
+                .iter()
+                .all(|one| one["id"] != the_id())));
+            let ended = w.event(TAG, the_id(), "end", "");
             assert_eq!(ended.code, 0, "{}{}", ended.out, ended.err);
             check_with(&w, "2026-11-02T09:01:00Z", TAG);
         }
         std::thread::sleep(std::time::Duration::from_millis(300));
-        assert_eq!(w.state_of(ID), "ended");
+        assert_eq!(w.state_of(the_id()), "ended");
         (w, server)
     }
 
@@ -8265,11 +8405,15 @@ mod tickets_unsent {
     //! Your answer to a ticket's question that did not reach its session stays in the card's box, and the question stays
     //! open; the next Send tells the session. The send is an irreversible act: its own test.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ticketworld::{post, row, say, serve, setup, stage, ticket};
     use serde_json::{json, Value};
 
-    const ID: (&str, &str) = ("API-6002-plan", "unsent");
+    fn the_id() -> (&'static str, &'static str) {
+        (session_id(Kind::Plan, "API-6002", "", ""), "unsent")
+    }
 
     fn question(w: &common::World) -> Value {
         row(w, "API-6002")["card"]["questions"][0].clone()
@@ -8290,11 +8434,14 @@ mod tickets_unsent {
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-6002"}));
         assert_eq!(started["ok"], true, "{started}");
         w.launches("unsent", 1);
-        assert_eq!(say(&w, ID, &["ask", "API-6002", "Which flag?"]).code, 0);
+        assert_eq!(
+            say(&w, the_id(), &["ask", "API-6002", "Which flag?"]).code,
+            0
+        );
         assert_eq!(question(&w)["unsent"], Value::Null);
 
         // its window is gone: the answer cannot be told
-        let pid = w.session(ID.0).unwrap()["pid"].as_u64().unwrap();
+        let pid = w.session(the_id().0).unwrap()["pid"].as_u64().unwrap();
         let killed = std::process::Command::new("kill")
             .args(["-9", &pid.to_string()])
             .status()
@@ -8324,6 +8471,8 @@ mod tickets_waiting {
     //! and on, in the order Plan by itself takes the tickets, while its switch is on; "Builds by itself · waiting since
     //! HH:MM" on a ready plan while Build by itself is on. With the switches off the rows say neither.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ticketworld::{
         check_with, post, row, save_tickets, say, serve, setup_with, stage, ticket,
@@ -8389,7 +8538,7 @@ mod tickets_waiting {
             post(&server, "/api/tickets/start", &json!({"key": "API-10"}))["ok"],
             true
         );
-        let id = ("API-10-orders-plan", "waiting");
+        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "waiting");
         for word in ["plan", "planned"] {
             assert_eq!(say(&w, id, &["step", "API-10", word]).code, 0);
         }
@@ -8417,6 +8566,8 @@ mod tickets_work {
     //! question | decided | repo`, Build it goes on in the same conversation, Stop ends it and Resume brings it back with
     //! the same id, and a reply to "Move to <repo>?" moves only on a yes or a repo's name.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::gitworld;
     use common::jiraworld::issue;
@@ -8427,7 +8578,9 @@ mod tickets_work {
     use common::{flag, tag_env, wait};
     use serde_json::{json, Value};
 
-    const BUILD: &str = "API-5121-orders-build";
+    fn build_id() -> &'static str {
+        session_id(Kind::Build, "API-5121", "orders", "")
+    }
 
     #[test]
     fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_and_back_from_a_stop(
@@ -8455,7 +8608,7 @@ mod tickets_work {
         // Start: orders, not ops; a checkout of its own; the plan session hears the ticket and your rules for that repo
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "work");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "work");
         assert_eq!(kept(&w, "API-5121")["state"], "read");
         let session = w.session(id.0).expect("the plan session");
         let folder = session["folder"].as_str().unwrap().to_string();
@@ -8575,14 +8728,14 @@ mod tickets_work {
         let plan = mine.iter().find(|one| one["id"] == id.0).unwrap();
         assert_eq!(plan["kind"], "plan");
         assert_eq!(plan["state"], "ended");
-        let build = mine.iter().find(|one| one["id"] == BUILD).unwrap();
+        let build = mine.iter().find(|one| one["id"] == build_id()).unwrap();
         assert_eq!(build["kind"], "build");
         assert_eq!(build["claude"], claude);
-        assert!(wait(|| w.state_of(BUILD) == "working"));
+        assert!(wait(|| w.state_of(build_id()) == "working"));
         let second = w.launches("work", 2).remove(1);
         let args = second["args"].as_array().unwrap();
         assert_eq!(flag(args, "--resume"), claude.as_str().unwrap());
-        assert_eq!(flag(args, "--name"), BUILD);
+        assert_eq!(flag(args, "--name"), build_id());
         assert!(args.last().unwrap().as_str().unwrap().contains("Build it"));
 
         // Stop ends the session; Resume brings it back with the same id and memory
@@ -8594,7 +8747,7 @@ mod tickets_work {
         );
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(kept(&w, "API-5121")["state"], "stopped");
-        assert!(wait(|| w.state_of(BUILD) == "ended"));
+        assert!(wait(|| w.state_of(build_id()) == "ended"));
         let version = stage(&w, "API-5121")["version"].clone();
         let resumed = post(
             &server,
@@ -8603,7 +8756,7 @@ mod tickets_work {
         );
         assert_eq!(resumed["ok"], true, "{resumed}");
         assert_eq!(kept(&w, "API-5121")["state"], "read");
-        assert!(wait(|| w.state_of(BUILD) == "working"));
+        assert!(wait(|| w.state_of(build_id()) == "working"));
         let third = w.launches("work", 3).remove(2);
         assert_eq!(
             flag(third["args"].as_array().unwrap(), "--resume"),
@@ -8618,7 +8771,7 @@ mod tickets_work {
         let server = serve(&w, "move");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-7"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-7-plan", "move");
+        let id = (session_id(Kind::Plan, "API-7", "", ""), "move");
         assert_eq!(
             stage(&w, "API-7")["repo"],
             "",
@@ -8679,7 +8832,7 @@ mod tickets_work {
         let said = post(&server, "/api/tickets/start", &json!({"key": "API-8"}));
         assert_eq!(said["ok"], true, "{said}");
         w.launches("repo", 1);
-        let id = ("API-8-plan", "repo");
+        let id = (session_id(Kind::Plan, "API-8", "", ""), "repo");
         let nowhere = say(&w, id, &["repo", "API-8", "nowhere"]);
         assert_eq!(nowhere.code, 2);
         assert!(
@@ -8770,7 +8923,7 @@ mod tickets_work {
         // a claim on a ticket at work: Not yours, its session ends, its words are refused with exit 3
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "claim");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "claim");
         let claude = w.session(id.0).unwrap()["claude"].clone();
         w.plant_log(claude.as_str().unwrap(), &[]);
         w.launches("claim", 1);
@@ -8818,7 +8971,7 @@ mod tickets_work {
         };
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "claim");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "claim");
         let claude = w.session(id.0).unwrap()["claude"]
             .as_str()
             .unwrap()
@@ -8880,8 +9033,15 @@ mod tickets_work {
 
         check(&w, LATER);
         assert_eq!(kept(&w, "API-3")["state"], "plan");
-        assert!(wait(|| w.state_of("API-3-orders-plan") == "working"));
-        let session = w.session("API-3-orders-plan").unwrap();
+        assert!(wait(|| w.state_of(session_id(
+            Kind::Plan,
+            "API-3",
+            "orders",
+            ""
+        )) == "working"));
+        let session = w
+            .session(session_id(Kind::Plan, "API-3", "orders", ""))
+            .unwrap();
         assert!(session["folder"].as_str().unwrap().contains("orders-API-3"));
         check(&w, "2026-11-02T09:06:00Z");
         let of_it = |w: &common::World| {
@@ -8910,11 +9070,11 @@ mod tickets_work {
     ) -> ((&'static str, &'static str), std::path::PathBuf) {
         let started = post(server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = ("API-5121-orders-plan", "gone");
+        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "gone");
         let folder = std::path::PathBuf::from(w.session(id.0).unwrap()["folder"].as_str().unwrap());
         assert_eq!(say(w, id, &["step", "API-5121", "plan"]).code, 0);
         assert_eq!(say(w, id, &["step", "API-5121", "planned"]).code, 0);
-        let build = (BUILD, "gone");
+        let build = (build_id(), "gone");
         // the ticket's version can move while the stage settles: a refused build is asked again with the new one
         assert!(wait(|| {
             let version = stage(w, "API-5121")["version"].clone();
@@ -9034,9 +9194,12 @@ mod tickets_work {
         let server = serve(&w, "fresh");
         let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let claude = w.session("API-5121-orders-plan").unwrap()["claude"].clone();
+        let claude = w
+            .session(session_id(Kind::Plan, "API-5121", "orders", ""))
+            .unwrap()["claude"]
+            .clone();
         w.plant_log(claude.as_str().unwrap(), &[]);
-        let plan = "API-5121-orders-plan";
+        let plan = session_id(Kind::Plan, "API-5121", "orders", "");
         let folder = std::path::PathBuf::from(w.session(plan).unwrap()["folder"].as_str().unwrap());
         let version = stage(&w, "API-5121")["version"].clone();
         let stopped = post(
@@ -9267,6 +9430,8 @@ pub(crate) mod claimed_ticket {
     //! PR whose ticket a session you opened yourself is on (named for it, or on the PR's branch), while it runs. A PR
     //! whose ticket is not claimed, or whose claim was let go, or whose session ended, gets them as before.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{mine, open_prs};
     use common::gitworld::{kept, remote, BRANCH};
@@ -9275,9 +9440,9 @@ pub(crate) mod claimed_ticket {
     use std::path::{Path, PathBuf};
     use testkit::Sandbox;
 
-    use crate::fix::pr_fix::{github, prw, FIX, T0, T10, T20};
+    use crate::fix::pr_fix::{fix_id, github, prw, T0, T10, T20};
     use crate::merge::pr_merge::{red, CONFIG as MERGE};
-    use crate::rebase::pr_rebase::{conflicting, CONFLICT_SESSION, ON};
+    use crate::rebase::pr_rebase::{conflict_session, conflicting, ON};
 
     fn check(w: &World) {
         let run = w.s.prw(&["check", "--once"]);
@@ -9324,7 +9489,7 @@ pub(crate) mod claimed_ticket {
         assert!(actions(&w.s).contains("left alone: ORD-5 is claimed"));
         ctl(&w.s, "unclaim-ticket");
         check(&w);
-        assert!(w.session(CONFLICT_SESSION).is_some(), "it starts again");
+        assert!(w.session(conflict_session()).is_some(), "it starts again");
     }
 
     #[test]
@@ -9341,7 +9506,9 @@ pub(crate) mod claimed_ticket {
         assert!(actions(&w.s).contains("left alone: ORD-5 is claimed"));
         ctl(&w.s, "unclaim-ticket");
         check(&w);
-        assert!(w.session("ORD-5-orders-167-check").is_some());
+        assert!(w
+            .session(session_id(Kind::Check, "ORD-5", "orders", "167"))
+            .is_some());
     }
 
     #[test]
@@ -9377,7 +9544,7 @@ pub(crate) mod claimed_ticket {
         assert_eq!(prw(&w, T10, &["unclaim-ticket", "ORD-5"]).code, 0);
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
         prw(&w, T20, &["check", "--once"]);
-        assert!(w.session(FIX).is_some(), "it starts again");
+        assert!(w.session(fix_id()).is_some(), "it starts again");
     }
 
     /// A session of yours that runs (this test's own process) in `folder`, as Claude Code lists it. Removing the file is the
@@ -9463,7 +9630,7 @@ pub(crate) mod claimed_ticket {
         check(&w);
         assert_ne!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
         assert!(
-            w.session(CONFLICT_SESSION).is_none(),
+            w.session(conflict_session()).is_none(),
             "no conflict session starts"
         );
     }
@@ -9551,7 +9718,7 @@ pub(crate) mod claimed_ticket {
         assert!(actions(&w.s).contains("left alone: ORD-5 is held by your session"));
         std::fs::remove_file(session).unwrap();
         check(&w);
-        assert!(w.session(CONFLICT_SESSION).is_some(), "it starts again");
+        assert!(w.session(conflict_session()).is_some(), "it starts again");
     }
 
     /// `check --once` where the messenger's run answers SENT; the texts it was asked to send, oldest first.
@@ -9626,7 +9793,9 @@ pub(crate) mod claimed_ticket {
         assert!(actions(&w.s).contains("left alone: ORD-5 is held by your session"));
         std::fs::remove_file(session).unwrap();
         check(&w);
-        assert!(w.session("ORD-5-orders-167-check").is_some());
+        assert!(w
+            .session(session_id(Kind::Check, "ORD-5", "orders", "167"))
+            .is_some());
     }
 
     #[test]
@@ -9661,7 +9830,7 @@ pub(crate) mod claimed_ticket {
         assert!(actions(&w.s).contains("left alone: ORD-5 is held by your session"));
         std::fs::remove_file(session).unwrap();
         prw(&w, T0, &["check", "--once"]);
-        assert!(w.session(FIX).is_some(), "it starts again");
+        assert!(w.session(fix_id()).is_some(), "it starts again");
     }
 
     #[test]
@@ -9708,12 +9877,16 @@ mod leftovers_story {
     //! fake gh and Jira. The old files' tests: tests/test_storystatus.py, tests/test_storyfooter.py.
     use crate::common::ghworld::{answer, node, open_prs_with};
     use crate::common::server::Server;
+    use crate::common::session_id;
     use crate::common::ticketworld::{check_with, post, say, serve, setup, ticket};
     use crate::common::{wait, World};
+    use prw_core::session::Kind;
     use serde_json::{json, Value};
 
     const KEY: &str = "API-6004";
-    const ID: (&str, &str) = ("API-6004-plan", "story");
+    fn the_id() -> (&'static str, &'static str) {
+        (session_id(Kind::Plan, "API-6004", "", ""), "story")
+    }
     const HEAD: &str = "Your story's PRs now:";
 
     fn at(minute: u32) -> String {
@@ -9748,7 +9921,7 @@ mod leftovers_story {
             true
         );
         w.launches("story", 1);
-        assert_eq!(say(&w, ID, &["step", KEY, "plan"]).code, 0);
+        assert_eq!(say(&w, the_id(), &["step", KEY, "plan"]).code, 0);
         (w, server)
     }
 
@@ -9853,28 +10026,28 @@ mod leftovers_story {
             settings["statusLine"]["command"]
                 .as_str()
                 .unwrap()
-                .ends_with(&format!("event {} status", ID.0)),
+                .ends_with(&format!("event {} status", the_id().0)),
             "{settings}"
         );
         assert!(
             settings["hooks"]["UserPromptSubmit"]
                 .to_string()
-                .contains(&format!("event {} prompt", ID.0)),
+                .contains(&format!("event {} prompt", the_id().0)),
             "{settings}"
         );
 
         // no check yet: no file, nothing added
-        assert_eq!(w.event("story", ID.0, "prompt", "").out, "");
-        assert_eq!(w.event("story", ID.0, "status", "").out, "");
+        assert_eq!(w.event("story", the_id().0, "prompt", "").out, "");
+        assert_eq!(w.event("story", the_id().0, "status", "").out, "");
 
         github(&w, &[(167, "feature/a", "main", 1, false)]);
         check_with(&w, &at(1), "story");
         assert_eq!(
-            w.event("story", ID.0, "status", "").out.trim(),
+            w.event("story", the_id().0, "status", "").out.trim(),
             "#167 1 finding"
         );
         assert_eq!(
-            w.event("story", ID.0, "prompt", "").out.trim(),
+            w.event("story", the_id().0, "prompt", "").out.trim(),
             format!("{HEAD}\n#167 1 finding")
         );
         server.stop();
@@ -9892,7 +10065,7 @@ mod leftovers_story {
             &[
                 "watch",
                 "tell",
-                ID.0,
+                the_id().0,
                 "Your task still has open items: the plan. Continue with them.",
             ],
         );

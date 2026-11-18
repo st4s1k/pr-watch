@@ -5,6 +5,8 @@ pub(crate) mod pr_fix {
     //! items and end its job, the replies it drafts are posted after the push (or by the card's Post, once), the card's
     //! presses reach your session, and a comment after the merge reaches it marked as merged.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, before_a_push, node, thread_quiet, world_for};
     use common::gitworld::{git, kept, remote, Remote, BRANCH, TITLE};
@@ -23,7 +25,9 @@ pub(crate) mod pr_fix {
     /// Private review is off: the push of this world's fixes does not wait for a review to read them.
     const NO_REVIEW: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"mine": {"on": false}, "models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
-    pub(crate) const FIX: &str = "ORD-5-orders-167-fix";
+    pub(crate) fn fix_id() -> &'static str {
+        session_id(Kind::Fix, "ORD-5", "orders", "167")
+    }
 
     fn thread(id: &str, by: &str, line: u32, body: &str) -> Value {
         json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": line,
@@ -143,7 +147,7 @@ pub(crate) mod pr_fix {
     fn the_check_that_reads_a_comment_starts_the_fix_session_with_no_session_of_yours() {
         let (w, _) = auto_world();
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
-        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+        assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
     }
 
     #[test]
@@ -208,7 +212,7 @@ pub(crate) mod pr_fix {
         assert!(w.sessions().is_empty(), "Auto-fix is off for this PR");
         one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
         check(T0);
-        let session = w.session(FIX).expect("one fix session");
+        let session = w.session(fix_id()).expect("one fix session");
         assert_eq!(session["pr"], "orders#167");
         let prompt = w.launched("fix");
         let prompt = prompt["args"]
@@ -456,7 +460,7 @@ pub(crate) mod pr_fix {
             "a change closed with --no-code has nothing to push"
         );
         let now = w.run(
-            &[("PR_WATCH_BACKGROUND", FIX)],
+            &[("PR_WATCH_BACKGROUND", fix_id())],
             "",
             &[
                 "now",
@@ -470,7 +474,7 @@ pub(crate) mod pr_fix {
             ],
         );
         one_line(&now);
-        let line = w.session(FIX).unwrap();
+        let line = w.session(fix_id()).unwrap();
         assert_eq!(
             (&line["doing"], &line["waits"], &line["on"]),
             (&json!("waiting for CI"), &json!("CI"), &json!("GitHub"))
@@ -664,7 +668,7 @@ pub(crate) mod pr_fix {
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
         one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
         check(T10);
-        let session = w.session(FIX).expect("one fix session");
+        let session = w.session(fix_id()).expect("one fix session");
 
         // main moves while the session runs: the PR is behind, and nothing is rebased under the session
         remote.main_moves(&w.s, "c.txt", "from main\n");
@@ -680,7 +684,7 @@ pub(crate) mod pr_fix {
         // the session ends: the next check rebases the PR, one commit over the new main
         let quit = w.s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
         assert_eq!(quit.code, 0, "{}", quit.err);
-        assert!(wait(|| w.session(FIX).is_none()), "the session ended");
+        assert!(wait(|| w.session(fix_id()).is_none()), "the session ended");
         check(T20);
         assert_ne!(remote.branch_head(&w.s), remote.head);
         assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
@@ -703,7 +707,7 @@ pub(crate) mod pr_fix {
             assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
             one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
             check(T10);
-            let session = w.session(FIX).expect("one fix session");
+            let session = w.session(fix_id()).expect("one fix session");
             let id = session["id"].as_str().unwrap();
 
             // the comments are answered on GitHub, nothing is open: the session still works, the PR stays in Fixing
@@ -719,7 +723,7 @@ pub(crate) mod pr_fix {
             };
             assert_eq!(run.code, 0, "{}", run.err);
             if ends == "quit" {
-                assert!(wait(|| w.session(FIX).is_none()), "the session ended");
+                assert!(wait(|| w.session(fix_id()).is_none()), "the session ended");
             }
             check(T20);
             assert_ne!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
@@ -743,7 +747,10 @@ pub(crate) mod pr_fix {
         github(&w, &remote, json!({"reviewThreads": {"nodes": []}}));
         check(T20);
         assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
-        assert!(w.session(FIX).is_none(), "Auto-fix is off: no fix session");
+        assert!(
+            w.session(fix_id()).is_none(),
+            "Auto-fix is off: no fix session"
+        );
         let log = std::fs::read_to_string(w.s.state().join("logs").join("actions.log"))
             .unwrap_or_default();
         assert!(log.contains("nothing to fix"), "{log}");
@@ -759,7 +766,10 @@ pub(crate) mod pr_fix {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
         }
-        assert!(w.session(FIX).is_none(), "Auto-fix is off: no fix session");
+        assert!(
+            w.session(fix_id()).is_none(),
+            "Auto-fix is off: no fix session"
+        );
         let log = std::fs::read_to_string(w.s.state().join("logs").join("actions.log"))
             .unwrap_or_default();
         assert_eq!(
@@ -793,7 +803,7 @@ pub(crate) mod pr_fix {
         one_line(&prw(&w, T20, &["switch", "orders#167", "auto_fix", "on"]));
         check(T20);
         assert!(
-            w.session(FIX).is_some(),
+            w.session(fix_id()).is_some(),
             "turned on by hand, the fix session starts"
         );
     }
@@ -884,6 +894,8 @@ mod pr_fix_description {
     //! fix session back; the fix session is told the text of each finding, asks PR Watch to edit the description
     //! with `prw pr-edit` (never `--base`; `gh pr edit` is refused), and closes the findings by that edit. `prw` runs as a program with the fake gh and fake claude.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use crate::tickets::claimed_ticket::{story_read, yours};
     use common::ghworld::{answer, node, world_for};
@@ -899,8 +911,12 @@ mod pr_fix_description {
     const T12: &str = "2026-11-02T10:12:00Z";
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-    const REVIEW: &str = "ORD-5-orders-167-review";
-    const FIX: &str = "ORD-5-orders-167-fix";
+    fn review_id() -> &'static str {
+        session_id(Kind::Review, "ORD-5", "orders", "167")
+    }
+    fn fix_id() -> &'static str {
+        session_id(Kind::Fix, "ORD-5", "orders", "167")
+    }
     const F1: &str = "orders-167-f1";
     const F2: &str = "orders-167-f2";
 
@@ -971,7 +987,7 @@ mod pr_fix_description {
         );
         assert_eq!(press.json()["ok"], true, "{}", press.body);
         server.stop();
-        let session = |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words);
+        let session = |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words);
         let start = session(&["review", "self-start", "orders", "167"]);
         ok(&start);
         let file = start
@@ -1009,9 +1025,9 @@ mod pr_fix_description {
 
         // the fix session starts at the check that reads them, although the review session lives; it is told nothing
         ok(&prw(&w, "fix", T11, &["check", "--once"]));
-        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+        assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
         assert!(
-            w.session(REVIEW).is_some(),
+            w.session(review_id()).is_some(),
             "the finished review session lives"
         );
         assert!(
@@ -1078,7 +1094,7 @@ mod pr_fix_description {
         std::fs::write(w.s.home().join("body.md"), "new\n").unwrap();
         let body = w.s.home().join("body.md").display().to_string();
         ok(&w.run(
-            &[("PR_WATCH_BACKGROUND", FIX)],
+            &[("PR_WATCH_BACKGROUND", fix_id())],
             "",
             &["pr-edit", "orders#167", "--body-file", &body],
         ));
@@ -1178,7 +1194,7 @@ mod fix_beside_ticket {
     use crate::common;
 
     use crate::fix::fix_start_fails::{check, dirty, FIXING};
-    use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
+    use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10};
     use crate::tickets::claimed_ticket::{clone_on, story_read, yours};
     use common::gitworld::{git, kept, remote};
     use common::server::Server;
@@ -1231,7 +1247,10 @@ mod fix_beside_ticket {
         );
         std::fs::remove_file(held).unwrap();
         then_check(&w, LATER);
-        assert!(w.session(FIX).is_some(), "it starts once the hold is gone");
+        assert!(
+            w.session(fix_id()).is_some(),
+            "it starts once the hold is gone"
+        );
     }
 
     #[test]
@@ -1252,7 +1271,10 @@ mod fix_beside_ticket {
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         std::fs::remove_file(held).unwrap();
         check(&w);
-        assert!(w.session(FIX).is_some(), "it starts once the hold is gone");
+        assert!(
+            w.session(fix_id()).is_some(),
+            "it starts once the hold is gone"
+        );
     }
 
     #[test]
@@ -1265,7 +1287,7 @@ mod fix_beside_ticket {
         let said = press(&server, "start");
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
-        assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+        assert!(w.session(fix_id()).is_some(), "{:?}", w.sessions());
     }
 
     #[test]
@@ -1277,7 +1299,10 @@ mod fix_beside_ticket {
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
         then_check(&w, T10);
-        assert!(wait(|| w.session(FIX).is_some()), "the fix session runs");
+        assert!(
+            wait(|| w.session(fix_id()).is_some()),
+            "the fix session runs"
+        );
         let held = yours(&w, HELD, &w.folder("elsewhere"));
         let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?"), thread("t-3", "new one?")]});
         github(&w, &remote, json!({"reviewThreads": threads}));
@@ -1359,7 +1384,7 @@ mod fix_beside_ticket {
         std::fs::remove_file(held).unwrap();
         then_check(&w, LATER);
         assert!(
-            w.session(FIX).is_some(),
+            w.session(fix_id()).is_some(),
             "it starts once the session is gone"
         );
     }
@@ -1373,7 +1398,10 @@ mod fix_beside_ticket {
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
         then_check(&w, T10);
-        assert!(wait(|| w.session(FIX).is_some()), "the fix session runs");
+        assert!(
+            wait(|| w.session(fix_id()).is_some()),
+            "the fix session runs"
+        );
         let why = "the ticket's session has it";
         let words: [&[&str]; 2] = [
             &["settled", "orders", "167", "t-1", "no-change", why],
@@ -1416,13 +1444,20 @@ mod fix_beside_ticket {
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
         then_check(&w, T10);
-        assert!(wait(|| w.session(FIX).is_some()), "the fix session runs");
+        assert!(
+            wait(|| w.session(fix_id()).is_some()),
+            "the fix session runs"
+        );
         let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?")]});
         github(&w, &remote, json!({"reviewThreads": threads}));
         then_check(&w, LATER);
         let server = Server::start(&w.s, &[("PRW_NOW", LATER)]);
         let before = card(&server);
-        assert_eq!(before["thread"]["owners"]["c1"]["who"], FIX, "{before}");
+        assert_eq!(
+            before["thread"]["owners"]["c1"]["who"],
+            fix_id(),
+            "{before}"
+        );
 
         // your session takes the ticket: the comments are its round now
         let held = yours(&w, HELD, &w.folder("elsewhere"));
@@ -1436,7 +1471,7 @@ mod fix_beside_ticket {
         std::fs::remove_file(held).unwrap();
         let gone = card(&server);
         server.stop();
-        assert_eq!(gone["thread"]["owners"]["c1"]["who"], FIX, "{gone}");
+        assert_eq!(gone["thread"]["owners"]["c1"]["who"], fix_id(), "{gone}");
     }
 }
 
@@ -1445,7 +1480,7 @@ pub(crate) mod fix_start_fails {
     //! works clears the count. `prw` as a program with real git on a temp remote, a dirty checkout and the fake claude.
     use crate::common;
 
-    use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
+    use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10};
     use common::gitworld::{git, kept, remote, Remote};
     use common::server::Server;
     use common::{wait, World};
@@ -1504,7 +1539,7 @@ pub(crate) mod fix_start_fails {
                 && why.contains("Unsaved changes left from an earlier session"),
             "{why}"
         );
-        assert!(w.session(FIX).is_none(), "no session started");
+        assert!(w.session(fix_id()).is_none(), "no session started");
     }
 
     #[test]
@@ -1533,7 +1568,7 @@ pub(crate) mod fix_start_fails {
         assert_eq!(count(&w).as_deref(), Some("2"));
         git(&w.s, &folder, &["checkout", "--", "b.txt"]);
         check(&w);
-        assert!(w.session(FIX).is_some(), "the start worked");
+        assert!(w.session(fix_id()).is_some(), "the start worked");
         assert_eq!(count(&w), None, "the count is cleared");
         assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
     }
@@ -1576,7 +1611,7 @@ mod fix_start_stopped_rebase {
     //! `prw` as a program with real git on a temp remote, the fake gh and the fake claude.
     use crate::common;
     use crate::fix::fix_start_fails::{check, dirty, FIXING};
-    use crate::fix::pr_fix::{github, prw, CONFIG, FIX, T0};
+    use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0};
     use crate::rebase::pr_rebase::{clashing_and_behind, rebasing, state, stop_a_rebase, OFF, ON};
     use crate::rebase::rebase_own_session::session_of_yours_in;
 
@@ -1636,7 +1671,7 @@ mod fix_start_stopped_rebase {
     fn the_fix_start_gives_a_stopped_rebase_of_an_older_head_up_and_starts_at_the_pushed_head() {
         let (w, _, folder, pushed) = stopped_from_an_older_head();
         check(&w);
-        assert!(w.session(FIX).is_some(), "the fix session started");
+        assert!(w.session(fix_id()).is_some(), "the fix session started");
         at_the_head_and_clean(&w, &folder, &pushed);
         let pr = kept(&w.s, FIXING);
         assert_eq!(pr["state"], "fixing");
@@ -1671,8 +1706,8 @@ mod fix_start_stopped_rebase {
     fn a_close_on_a_prs_session_writes_no_park_and_sends_your_call() {
         let (w, _, _, _) = stopped_from_an_older_head();
         check(&w);
-        assert!(w.session(FIX).is_some(), "the fix session started");
-        let closed = w.s.prw(&["watch", "close", FIX, "it", "loops"]);
+        assert!(w.session(fix_id()).is_some(), "the fix session started");
+        let closed = w.s.prw(&["watch", "close", fix_id(), "it", "loops"]);
         assert_eq!(closed.code, 0, "{}", closed.err);
         let pr = kept(&w.s, FIXING);
         assert_eq!(pr["state"], "your_call", "{pr}");
@@ -1688,7 +1723,7 @@ mod fix_start_stopped_rebase {
         // the check reads the pushed head; Auto-fix is off for the PR, so no session starts
         assert_eq!(prw(&w, T0, &["switch", FIXING, "auto_fix", "off"]).code, 0);
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
-        assert!(w.session(FIX).is_none());
+        assert!(w.session(fix_id()).is_none());
         let run = w.s.prw(&["checkout", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(PathBuf::from(run.out.trim()), folder);
@@ -1701,7 +1736,7 @@ mod fix_start_stopped_rebase {
         session_of_yours_in(&w, &folder);
         check(&w);
         assert!(rebasing(&w.s), "the stopped rebase is left as it is");
-        assert!(w.session(FIX).is_none(), "no fix session started");
+        assert!(w.session(fix_id()).is_none(), "no fix session started");
     }
 
     #[test]
@@ -1783,7 +1818,7 @@ mod fix_start_stopped_rebase {
             std::fs::read_to_string(folder.join("b.txt")).unwrap(),
             "my fix\n"
         );
-        assert!(w.session(FIX).is_none(), "no session started");
+        assert!(w.session(fix_id()).is_none(), "no session started");
     }
 }
 
@@ -1792,6 +1827,8 @@ mod fix_threads {
     //! `prw resolve <repo> <thread id>` resolves one, the same reads and writes as a review session's, with no review
     //! session. The pr-fix skill and the guard's fix words name both; PR Watch itself never resolves a thread.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::answer;
     use common::PRW;
@@ -1823,7 +1860,10 @@ mod fix_threads {
         );
 
         let list = s.prw_with(
-            &[("PR_WATCH_BACKGROUND", "ORD-5-orders-167-fix")],
+            &[(
+                "PR_WATCH_BACKGROUND",
+                session_id(Kind::Fix, "ORD-5", "orders", "167"),
+            )],
             "",
             &["threads", "orders", "167"],
         );
@@ -1837,7 +1877,10 @@ mod fix_threads {
         );
 
         let done = s.prw_with(
-            &[("PR_WATCH_BACKGROUND", "ORD-5-orders-167-fix")],
+            &[(
+                "PR_WATCH_BACKGROUND",
+                session_id(Kind::Fix, "ORD-5", "orders", "167"),
+            )],
             "",
             &["resolve", "orders", "PRRT_1"],
         );

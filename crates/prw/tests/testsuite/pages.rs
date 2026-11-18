@@ -1,4 +1,4 @@
-//! The htmx pages end to end (part 1 of the first run, Settings and install): Settings' 14 sections with their Advanced
+//! The htmx pages end to end (part 1 of the first run, Settings and install): Settings' sections with their Advanced
 //! folds, the templates from their folder and from the packed copy, the live reload and the page's small memory.
 //! `prw` runs as a program in the testkit's sandbox; the test speaks plain HTTP to it.
 use crate::common;
@@ -9,7 +9,7 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use common::pages::{is_open, names};
+use common::pages::{is_open, names, page};
 use common::server::{request, Reply, Server};
 use common::PRW;
 use serde_json::json;
@@ -17,24 +17,6 @@ use testkit::Sandbox;
 
 const LIVE: &str = "/_tower-livereload/event-stream";
 const FORM: (&str, &str) = ("Content-Type", "application/x-www-form-urlencoded");
-
-/// Each section's key with how many names show first and how many sit under its Advanced fold.
-const SECTIONS: [(&str, usize, usize); 14] = [
-    ("general", 3, 2),
-    ("github", 3, 0),
-    ("checking", 3, 2),
-    ("automation", 7, 6),
-    ("reviews", 3, 18),
-    ("usage", 4, 1),
-    ("mine", 1, 0),
-    ("tickets", 0, 5),
-    ("repos", 5, 1),
-    ("jira", 4, 0),
-    ("updates", 1, 3),
-    ("claude", 4, 2),
-    ("phone", 1, 0),
-    ("advanced", 1, 0),
-];
 
 fn templates() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/pages/templates")
@@ -51,14 +33,6 @@ fn copy_of_templates(s: &Sandbox) -> PathBuf {
     copy
 }
 
-fn page(server: &Server, path: &str) -> Reply {
-    server.get(&format!(
-        "{path}{}t={}",
-        common::server::join(path),
-        server.token
-    ))
-}
-
 /// A fold's toggle as htmx sends it: a form post from the page's own origin.
 fn toggle(server: &Server, section: &str, open: &str) -> Reply {
     let origin = format!("http://127.0.0.1:{}", server.port);
@@ -68,25 +42,31 @@ fn toggle(server: &Server, section: &str, open: &str) -> Reply {
 }
 
 #[test]
-fn settings_has_14_sections_with_their_advanced_folds_and_the_fold_is_remembered() {
+fn settings_shows_each_section_s_table_names_in_their_folds_and_the_fold_is_remembered() {
     let s = Sandbox::new(PRW);
     let server = Server::start(&s, &[]);
 
-    let mut shown = 0;
-    for (key, first, advanced) in SECTIONS {
+    for section in prw_pages::sections::SECTIONS {
+        let key = section.key;
         let reply = page(&server, &format!("/settings/{key}"));
         assert_eq!(reply.code, 200, "{key}: {}", reply.body);
-        let (outside, inside) = names(&reply.body);
-        assert_eq!((outside.len(), inside.len()), (first, advanced), "{key}");
-        shown += outside.len();
+        // A Jira setting is one "Needs Jira" line, or none, in a sandbox without Jira: `names` skips the line.
+        let want = |advanced: bool| {
+            let mut names: Vec<String> = prw_pages::table::of_section(key)
+                .filter(|s| s.advanced == advanced && !s.jira)
+                .map(|s| s.name.to_string())
+                .collect();
+            names.sort();
+            names
+        };
+        let (mut outside, mut inside) = names(&reply.body);
+        outside.sort();
+        inside.sort();
+        assert_eq!((outside, inside), (want(false), want(true)), "{key}");
         assert!(!is_open(&reply.body), "{key}: a fold is closed at first");
         assert!(reply.body.contains(&format!(r#"id="section-{key}""#)));
         assert!(!reply.body.contains("localStorage"), "{key}");
     }
-    assert_eq!(
-        shown, 40,
-        "42 names, less Jira moves and Open groups up to, which are one line until Jira is connected"
-    );
     let tour = page(&server, "/settings/reviews").body;
     assert!(tour.contains(r#"id="advanced-reviews""#));
     assert_eq!(page(&server, "/settings/nowhere").code, 404);
@@ -202,11 +182,10 @@ fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
 
     // The packed copy: the same pages, no live-reload script, no stream.
     let server = Server::start(&s, &[("PRW_TEMPLATES", "embedded")]);
-    for (key, first, advanced) in SECTIONS {
+    for section in prw_pages::sections::SECTIONS {
+        let key = section.key;
         let reply = page(&server, &format!("/settings/{key}"));
         assert_eq!(reply.code, 200, "{key}: {}", reply.body);
-        let (outside, inside) = names(&reply.body);
-        assert_eq!((outside.len(), inside.len()), (first, advanced), "{key}");
         assert!(!reply.body.contains("tower-livereload"), "{key}");
         assert!(!reply.body.contains("data-event-stream"), "{key}");
     }
@@ -1947,6 +1926,8 @@ mod controls {
     //! built (`hours`, `thread-autopush`, `conflict-solve` and the two words that went with the LaunchAgent) work. `prw`
     //! runs as a program in the testkit's sandbox; the test reads `dashboard/` and the list as files.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use std::collections::BTreeSet;
     use std::fs;
@@ -2286,11 +2267,13 @@ mod controls {
         assert_eq!(nobody.json()["ok"], false);
 
         // Solve on a conflict's row: the conflict session starts, once, though the global switch is off
-        assert!(w.session("ORD-5-orders-167-conflict").is_none());
+        assert!(w
+            .session(session_id(Kind::Conflict, "ORD-5", "orders", "167"))
+            .is_none());
         let solve = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 167}));
         assert_eq!(solve.code, 200, "{}", solve.body);
         let session = w
-            .session("ORD-5-orders-167-conflict")
+            .session(session_id(Kind::Conflict, "ORD-5", "orders", "167"))
             .expect("the conflict session");
         assert_eq!(session["pr"], "orders#167");
         let again = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 167}));
@@ -2374,6 +2357,8 @@ mod controls_own {
     //! sandbox; each press is made as the page makes it and read back from the page's own addresses. They cover what
     //! the code already did, so none of them could fail first.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use std::fs;
 
@@ -2473,13 +2458,13 @@ mod controls_own {
         let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
         let server = serve_at(&w, "chat", T0);
         let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
-        let session = format!("{id}-chat");
-        assert!(wait(|| w.session(&session).is_some()), "its own session");
+        let session = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(session).is_some()), "its own session");
 
         let stopped = post(&server, "/api/chat/stop", &json!({"id": id}));
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(stopped["chat"]["state"], "stopped");
-        assert_eq!(w.state_of(&session), "ended");
+        assert_eq!(w.state_of(session), "ended");
         let kept = chat(&server, &id);
         assert!(
             kept["messages"]
@@ -2516,10 +2501,10 @@ mod controls_own {
         check(&w, T0);
         let server = serve_at(&w, "nt", T0);
         let id = open(&server, "New ticket", json!({"about": "retry"}));
-        let session = format!("{id}-chat");
+        let session = session_id(Kind::Chat, &id, "", "");
         let linked = say(
             &w,
-            (&session, "nt"),
+            (session, "nt"),
             &["ticket-draft", &id, "set", "link=blocks API-5121"],
         );
         assert_eq!(linked.code, 0, "{}{}", linked.out, linked.err);

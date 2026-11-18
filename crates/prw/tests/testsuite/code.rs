@@ -1911,7 +1911,9 @@ mod run_leftovers {
     //! What a test run leaves in the temp folder ends with the run: the `prw-alone-<pid>` folder goes with its sandbox, and
     //! the testkit's sweep removes the folders of a dead test process and ends the sessions it started. A folder whose
     //! owner still runs stays, and so does every folder when the process list cannot be read.
+    use crate::common::session_id;
     use crate::common::{wait, World, CONFIG, PRW};
+    use prw_core::session::Kind;
     use std::env;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -2073,7 +2075,9 @@ mod run_leftovers {
             ],
         );
         w.launched("fix121"); // its program runs
-        let host = w.session("API-1-orders-121-fix").expect("a host")["pid"]
+        let host = w
+            .session(session_id(Kind::Fix, "API-1", "orders", "121"))
+            .expect("a host")["pid"]
             .as_u64()
             .unwrap();
         let whole = Path::new(&file).with_extension("part");

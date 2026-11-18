@@ -231,6 +231,8 @@ mod pushes {
         //! Parity check, part 2 (dev/specs/rust-parity.md): the fix pushes and the fix sessions of the pushes group, settled by
         //! running prw with real git on a temp remote, the fake gh and the fake claude.
         use crate::common;
+        use crate::common::session_id;
+        use prw_core::session::Kind;
 
         use std::time::Duration;
 
@@ -245,9 +247,15 @@ mod pushes {
         const T0: &str = "2026-11-02T10:00:00Z";
         const T1: &str = "2026-11-02T10:01:00Z";
         const T10: &str = "2026-11-02T10:10:00Z";
-        const FIX: &str = "ORD-5-orders-167-fix";
-        const REVIEW: &str = "ORD-5-orders-167-review";
-        const CONFLICT: &str = "ORD-5-orders-167-conflict";
+        fn fix_id() -> &'static str {
+            session_id(Kind::Fix, "ORD-5", "orders", "167")
+        }
+        fn review_id() -> &'static str {
+            session_id(Kind::Review, "ORD-5", "orders", "167")
+        }
+        fn conflict_id() -> &'static str {
+            session_id(Kind::Conflict, "ORD-5", "orders", "167")
+        }
 
         fn log_of(w: &World, tag: &str) -> String {
             std::fs::read_to_string(w.log(tag)).unwrap_or_default()
@@ -376,12 +384,13 @@ mod pushes {
             // the check starts the private review; the fixes wait while it reads them
             at(&w, T0, &["check", "--once"]);
             assert_eq!(
-                w.state_of(REVIEW),
+                w.state_of(review_id()),
                 "working",
                 "the review reads the staged fix"
             );
             assert_eq!(remote.branch_head(&w.s), remote.head, "still waiting");
-            let as_review = |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words);
+            let as_review =
+                |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words);
             let start = as_review(&["review", "self-start", "orders", "167"]);
             assert_eq!(start.code, 0, "{}", start.err);
             assert!(start.out.contains("+the fix"), "{}", start.out);
@@ -511,7 +520,7 @@ mod pushes {
             let server = Server::start(&w.s, &[("PRW_NOW", T1)]);
             let press = |what: &str| {
                 let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what,
-            "session": FIX, "name": FIX});
+            "session": fix_id(), "name": fix_id()});
                 server.api("POST", "/api/action", &body).json()
             };
             assert_eq!(press("stop")["ok"], true);
@@ -526,7 +535,7 @@ mod pushes {
         }
 
         fn end(w: &World) {
-            end_of(w, FIX);
+            end_of(w, fix_id());
         }
 
         fn end_of(w: &World, id: &str) {
@@ -543,18 +552,18 @@ mod pushes {
             github(&w, &remote, true);
             at(&w, T0, &["check", "--once"]);
             at(&w, T10, &["check", "--once"]);
-            assert!(w.session(FIX).is_some(), "the fix session started");
+            assert!(w.session(fix_id()).is_some(), "the fix session started");
 
             // it ends with work waiting: started once more
             end(&w);
             at(&w, T10, &["check", "--once"]);
-            assert!(w.session(FIX).is_some(), "started again, once");
+            assert!(w.session(fix_id()).is_some(), "started again, once");
 
             // that one ends too: nothing starts by itself a third time
             end(&w);
             at(&w, T10, &["check", "--once"]);
             assert!(
-                w.session(FIX).is_none(),
+                w.session(fix_id()).is_none(),
                 "a third fix session started by itself"
             );
         }
@@ -594,7 +603,7 @@ mod pushes {
             );
             // the PR's own fix session starts at that check, and it is the one that hears the finding
             assert!(
-                wait(|| w.session(FIX).is_some()),
+                wait(|| w.session(fix_id()).is_some()),
                 "the fix session started for the finding"
             );
             assert!(
@@ -641,7 +650,7 @@ mod pushes {
                 folder.to_str().unwrap(),
             ];
             assert_eq!(w.start("conflict", "conflict", &flags)["result"], "started");
-            assert!(w.session(CONFLICT).is_some(), "{:?}", w.sessions());
+            assert!(w.session(conflict_id()).is_some(), "{:?}", w.sessions());
 
             // later: the conflict session hears nothing, and no fix session starts beside it
             at(&w, T10, &["check", "--once"]);
@@ -652,14 +661,14 @@ mod pushes {
                 "the conflict session was told the finding: {heard:?}"
             );
             assert!(
-                w.session(FIX).is_none(),
+                w.session(fix_id()).is_none(),
                 "no fix session beside the conflict session"
             );
 
-            end_of(&w, CONFLICT);
+            end_of(&w, conflict_id());
             at(&w, T10, &["check", "--once"]);
             assert!(
-                wait(|| w.session(FIX).is_some()),
+                wait(|| w.session(fix_id()).is_some()),
                 "the fix session started once the conflict session ended"
             );
         }

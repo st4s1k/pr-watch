@@ -237,6 +237,8 @@ mod read_usage {
     //! session never sees `list`, a read only a chat may run (the guard refused it: "prw read takes refs, code, pr, prs,
     //! log"). `prw` runs as a program; the session is a row of the database.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::PRW;
     use testkit::Sandbox;
@@ -261,7 +263,7 @@ mod read_usage {
     #[test]
     fn a_review_session_s_read_usage_names_only_its_own_reads() {
         let s = Sandbox::new(PRW);
-        let line = usage(&s, "orders-190-review", "review");
+        let line = usage(&s, session_id(Kind::Review, "", "orders", "190"), "review");
         for read in ["refs", "code <repo>", "pr <repo>", "prs", "log <repo>"] {
             assert!(line.contains(read), "{read} is missing: {line}");
         }
@@ -283,7 +285,7 @@ mod read_usage {
     fn a_session_that_reads_only_refs_gets_the_refs_forms_and_is_told_pr_and_code_are_not_its_reads(
     ) {
         let s = Sandbox::new(PRW);
-        let line = usage(&s, "orders-190-fix", "fix");
+        let line = usage(&s, session_id(Kind::Fix, "", "orders", "190"), "fix");
         assert!(
             line.contains("usage: prw read refs sync | refs status | refs ls <repo> [<dir>] | refs show <repo> <path> | refs grep"),
             "{line}"

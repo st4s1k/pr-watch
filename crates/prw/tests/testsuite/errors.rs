@@ -4,6 +4,8 @@ pub(crate) mod errors_health {
     //! for the system's opener (`PRW_OPEN_LOG`). One scenario in six worlds: the records and their announcing, a stopped
     //! check, the health check, the activity sheet, the logs with the support bundle, and the stream of events.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use std::io::{BufRead, BufReader, Read};
     use std::path::PathBuf;
@@ -132,7 +134,7 @@ pub(crate) mod errors_health {
         let first = prw(
             &s,
             T1,
-            "orders-167-fix",
+            session_id(Kind::Fix, "", "orders", "167"),
             &[
                 "report", said, "--pr", "orders", "167", "--detail", &detail, "--json",
             ],
@@ -147,7 +149,10 @@ pub(crate) mod errors_health {
         assert_eq!(errors.len(), 1, "{listed}");
         let record = &errors[0];
         assert_eq!(record["message"], said);
-        assert_eq!(record["reporter"], "session orders-167-fix");
+        assert_eq!(
+            record["reporter"],
+            format!("session {}", session_id(Kind::Fix, "", "orders", "167"))
+        );
         assert_eq!(
             (record["repo"].as_str(), record["pr"].as_u64()),
             (Some("orders"), Some(167))
@@ -162,7 +167,7 @@ pub(crate) mod errors_health {
         let again = prw(
             &s,
             T1_LATER,
-            "orders-167-fix",
+            session_id(Kind::Fix, "", "orders", "167"),
             &[
                 "report",
                 "The push of orders #168 failed: no write access (HTTP 403)",
@@ -201,7 +206,7 @@ pub(crate) mod errors_health {
         let back = prw(
             &s,
             T2,
-            "orders-167-fix",
+            session_id(Kind::Fix, "", "orders", "167"),
             &[
                 "report",
                 "The push of orders #169 failed: no write access (HTTP 403)",

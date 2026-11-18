@@ -5,6 +5,8 @@ pub(crate) mod pr_merge {
     //! check session (main red blames nobody); a wait holds the merge until it is cleared; the merged PR's branch goes
     //! when the page asks.
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, main_checks, mine, open_prs_with, ticket_session};
     use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
@@ -192,7 +194,7 @@ pub(crate) mod pr_merge {
         check(&w.s);
         assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
         assert!(reruns(&w).is_empty(), "{:?}", w.s.gh_calls());
-        assert!(session(&w, "ORD-5-orders-167-check").is_none());
+        assert!(session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none());
 
         // main is green: the red required check runs again, once
         let main_green = main_checks("success");
@@ -202,14 +204,15 @@ pub(crate) mod pr_merge {
         assert!(reruns(&w)[0].contains("-R acme/orders") && reruns(&w)[0].contains("--failed"));
         assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
         assert!(
-            session(&w, "ORD-5-orders-167-check").is_none(),
+            session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none(),
             "not before it ran again"
         );
 
         // still red at the next check: the check session starts in the PR's worktree, nothing runs a third time
         check(&w.s);
         assert_eq!(state(&w.s, "orders#167"), "check_failing");
-        let started = session(&w, "ORD-5-orders-167-check").expect("the check session");
+        let started = session(&w, session_id(Kind::Check, "ORD-5", "orders", "167"))
+            .expect("the check session");
         assert_eq!(started["pr"], "orders#167");
         assert_eq!(reruns(&w).len(), 1);
         check(&w.s);
@@ -242,7 +245,7 @@ pub(crate) mod pr_merge {
         check(&w.s);
         assert_ne!(state(&w.s, "orders#167"), "check_failing");
         assert!(calls(&w.s, "run rerun").is_empty(), "{:?}", w.s.gh_calls());
-        assert!(session(&w, "ORD-5-orders-167-check").is_none());
+        assert!(session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none());
         let server = Server::start(&w.s, &[]);
         let card = &server.api("GET", "/api/status", &json!({})).json()["myPrs"][0];
         assert_eq!(card["staleMain"]["state"], "red");
@@ -311,7 +314,10 @@ pub(crate) mod pr_merge {
         assert_eq!(rows[0]["rerun"]["at"], "2026-11-13T12:29:00Z");
         // The check ended after the rerun: the card says "failed again".
         assert_eq!(rows[0]["at"], "2026-11-13T12:40:00Z");
-        assert_eq!(rows[0]["session"]["name"], "ORD-5-orders-167-check");
+        assert_eq!(
+            rows[0]["session"]["name"],
+            session_id(Kind::Check, "ORD-5", "orders", "167")
+        );
         assert_eq!(rows[0]["session"]["at"], "2026-11-13T12:47:00Z");
         let point = missing
             .as_array()
@@ -342,7 +348,7 @@ pub(crate) mod pr_merge {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
         called(&w, &remote);
-        let id = "ORD-5-orders-167-check";
+        let id = session_id(Kind::Check, "ORD-5", "orders", "167");
         // a program that ends with no done is started again once, then the session is over
         for round in 0..2 {
             w.s.prw(&["send", id, "quit"]);
@@ -369,7 +375,12 @@ pub(crate) mod pr_merge {
         assert_eq!(state(&w.s, "orders#167"), "check_failing");
         assert_ne!(w.state_of(id), "ended");
         assert_eq!(w.sessions().len(), 1);
-        assert!(w.session("ORD-5-orders-167-check-2").is_none());
+        assert!(w
+            .session(&format!(
+                "{}-2",
+                crate::common::session_id(prw_core::session::Kind::Check, "ORD-5", "orders", "167")
+            ))
+            .is_none());
     }
 
     #[test]

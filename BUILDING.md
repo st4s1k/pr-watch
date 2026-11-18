@@ -51,6 +51,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 
 - Every build follows the tests skill (`skills-prw/prw-tests/SKILL.md`) for the general rules; this section holds the
   project's (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
+- A devboard test finds a control by its card and row, never by a count or its place. An app test builds a session id
+  through `Job::name()`, never as typed text.
 - A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
   each behaviour and each "What you'll see" and "Expected" line gets a test: one test per behaviour, at the lowest
   layer that shows it; no test for words, markup or CSS; a page test only where a control is pressed. The runner refuses the commit (a fix session follows) when it

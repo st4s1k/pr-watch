@@ -100,6 +100,11 @@ impl PullRequest {
         self.runs(Job::Merge)
     }
 
+    /// The PR is in Merge refused.
+    pub fn is_merge_refused(&self) -> bool {
+        self.state == Pr::MergeRefused
+    }
+
     pub fn is_open(&self) -> bool {
         !self.state.has_ended()
     }
@@ -198,6 +203,11 @@ impl PullRequest {
     /// Check failing: its check session is taken up again.
     pub fn check_again(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
         self.enter(ctx, Pr::CheckFailing, who, why)
+    }
+
+    /// Merge refused: its merge is tried again at the next check.
+    pub fn merge_again(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
+        self.enter(ctx, Pr::Merging, who, why)
     }
 
     /// Behind main: its next check rebases it.

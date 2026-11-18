@@ -721,6 +721,7 @@ mod act_merge {
 
     use common::ghworld::{answer, main_checks, mine, open_prs_with};
     use common::gitworld::{kept, BRANCH};
+    use common::server::Server;
     use common::PRW;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -730,15 +731,20 @@ mod act_merge {
     pub(crate) const OFF: &str =
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
-    pub(crate) fn review(by: &str, state: &str) -> Value {
-        json!({"author": {"login": by}, "state": state, "commit": {"oid": "h167"}})
+    fn review_at(by: &str, state: &str, head: &str) -> Value {
+        json!({"author": {"login": by}, "state": state, "commit": {"oid": head}})
     }
 
     /// Your PR 167, reviewed by you and approved by ann, as `change` leaves it; `merge` is what the fake gh says of the
     /// merge call: its stderr and exit code.
     pub(crate) fn github(s: &Sandbox, change: fn(&mut Value), merge: (&str, u64)) {
-        let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
-        node["reviews"] = json!({"nodes": [review("me", "COMMENTED"), review("ann", "APPROVED")]});
+        github_at(s, "h167", change, merge);
+    }
+
+    /// `github` with the PR at `head`, approved there.
+    fn github_at(s: &Sandbox, head: &str, change: fn(&mut Value), merge: (&str, u64)) {
+        let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
+        node["reviews"] = json!({"nodes": [review_at("me", "COMMENTED", head), review_at("ann", "APPROVED", head)]});
         change(&mut node);
         let mut said = answer(&["pr", "merge"], &[], String::new());
         said["stderr"] = json!(merge.0);
@@ -766,6 +772,21 @@ mod act_merge {
     pub(crate) fn state(s: &Sandbox) -> String {
         kept(s, "orders#167")["state"].as_str().unwrap().to_string()
     }
+
+    /// Merge's own row of the card's ready check: the one of kind `merge`.
+    fn merge_row(s: &Sandbox) -> Value {
+        let cards = s.prw(&["cards", "--json"]).json();
+        cards["cards"][0]["ready"]["missing"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["kind"] == "merge"))
+            .cloned()
+            .unwrap_or(Value::Null)
+    }
+
+    const POLICY: (&str, u64) = (
+        "Pull request is not mergeable: the base branch policy prohibits the merge.",
+        1,
+    );
 
     pub(crate) fn line(s: &Sandbox) -> Value {
         s.prw(&["cards", "--json"]).json()["cards"][0]["merge"].clone()
@@ -851,35 +872,105 @@ mod act_merge {
     }
 
     #[test]
-    fn a_merge_github_refuses_shows_its_why_and_is_not_marked_merged() {
+    fn a_refused_merge_is_tried_again_once_then_waits_for_you() {
         let s = start(ON);
-        github(
-            &s,
-            quiet,
-            (
-                "Pull request is not mergeable: the base branch policy prohibits the merge.",
-                1,
-            ),
-        );
+        github(&s, quiet, POLICY);
         check(&s);
         assert_eq!(merges(&s).len(), 1);
         assert_eq!(state(&s), "merge_refused");
         let said = line(&s);
         assert_eq!(said["kind"], "refused");
+        assert_eq!(said["yours"], false, "{said}");
+        let first = merge_row(&s);
+        assert_eq!(first["owner"], "GitHub", "{first}");
+        assert_eq!(
+            first["say"],
+            "Not merged: Pull request is not mergeable: the base branch policy prohibits the merge. \
+             · tried again at the next check",
+            "{first}"
+        );
+        assert!(first["act"].is_null(), "{first}");
+        check(&s);
+        assert_eq!(merges(&s).len(), 2, "the next ready check tries it again");
+        assert_eq!(state(&s), "merge_refused");
+        let second = merge_row(&s);
+        assert_eq!(second["owner"], "you", "{second}");
+        assert_eq!(second["act"], "Try the merge again", "{second}");
+        assert_eq!(second["again"]["do"], "merge-again", "{second}");
         assert!(
-            said["text"]
+            second["say"]
                 .as_str()
                 .unwrap()
-                .contains("the base branch policy prohibits the merge"),
-            "{said}"
+                .starts_with("Merge refused: Pull request is not mergeable"),
+            "{second}"
         );
         check(&s);
-        assert_eq!(
-            merges(&s).len(),
-            1,
-            "a refused PR waits for you, it is not tried again"
-        );
+        assert_eq!(merges(&s).len(), 2, "a second refusal at one head is yours");
         assert_eq!(state(&s), "merge_refused");
+    }
+
+    #[test]
+    fn a_refusal_at_a_new_head_is_tried_again() {
+        let s = start(ON);
+        github(&s, quiet, POLICY);
+        check(&s);
+        check(&s);
+        assert_eq!(merges(&s).len(), 2);
+        github_at(&s, "h168", quiet, POLICY);
+        check(&s);
+        assert_eq!(merges(&s).len(), 3, "a new head starts the count again");
+        assert_eq!(merge_row(&s)["owner"], "GitHub");
+    }
+
+    #[test]
+    fn a_merge_github_did_not_answer_counts_no_try() {
+        let s = start(ON);
+        github(
+            &s,
+            quiet,
+            ("gh was stopped: its check ran past its limit", 1),
+        );
+        check(&s);
+        assert_eq!(state(&s), "merging");
+        github(&s, quiet, POLICY);
+        check(&s);
+        assert_eq!(state(&s), "merge_refused");
+        assert_eq!(merge_row(&s)["owner"], "GitHub", "one refusal is not yours");
+        check(&s);
+        assert_eq!(merges(&s).len(), 3, "the refusal is tried again");
+    }
+
+    #[test]
+    fn a_refused_merge_with_no_words_says_gh_failed_as_its_reason() {
+        let s = start(ON);
+        github(&s, quiet, ("", 1));
+        check(&s);
+        check(&s);
+        assert_eq!(state(&s), "merge_refused");
+        assert_eq!(merge_row(&s)["say"], "Merge refused: gh failed · you");
+    }
+
+    #[test]
+    fn try_the_merge_again_moves_a_twice_refused_pr_to_merging() {
+        let s = start(ON);
+        github(&s, quiet, POLICY);
+        check(&s);
+        check(&s);
+        assert_eq!(state(&s), "merge_refused");
+        let server = Server::start(&s, &[]);
+        let press = |server: &Server| {
+            server.api(
+                "POST",
+                "/api/action",
+                &json!({"action": "merge-again", "repo": "orders", "pr": 167}),
+            )
+        };
+        let first = press(&server);
+        assert_eq!(first.code, 200, "{}", first.body);
+        let second = press(&server);
+        server.stop();
+        assert_eq!(second.code, 400, "{}", second.body);
+        assert_eq!(state(&s), "merging");
     }
 
     #[test]

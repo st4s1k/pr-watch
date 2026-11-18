@@ -104,6 +104,26 @@ fn your_call_by_the_check_session_leaves_once_its_checks_are_green() {
 }
 
 #[test]
+fn a_refused_merge_is_taken_back_to_merging_once_per_head() {
+    let ready = Picture {
+        approvals: 1,
+        retry_merge: true,
+        ..mine()
+    };
+    assert_eq!(Pr::MergeRefused.takes(&ready), Some(Pr::Merging));
+    let tried = Picture {
+        retry_merge: false,
+        ..ready.clone()
+    };
+    assert_eq!(Pr::MergeRefused.takes(&tried), None);
+    let behind = Picture {
+        behind_main: true,
+        ..ready
+    };
+    assert_eq!(Pr::MergeRefused.takes(&behind), Some(Pr::BehindMain));
+}
+
+#[test]
 fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
     let ready = Picture {
         approvals: 1,

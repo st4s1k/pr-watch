@@ -30,6 +30,7 @@ fn bare(word: ButtonWord) -> Button<'static> {
         },
         ButtonWord::ConflictSolve => Button::ConflictSolve(none()),
         ButtonWord::CheckAgain => Button::CheckAgain(none()),
+        ButtonWord::MergeAgain => Button::MergeAgain(none()),
         ButtonWord::CheckRerun => Button::CheckRerun {
             pr: none(),
             check: "",

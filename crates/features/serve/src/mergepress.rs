@@ -1,6 +1,6 @@
 //! What a PR needs to merge, on the page: the wait marks (`POST /api/waits/set`, `/clear`, `/after/clear`), the merged
 //! lines (`POST /api/merged/remove`, `/branch`, `/clear`, `/branches`) and a failing check's Re-run (`POST /api/action
-//! check-rerun`, Try the fix again: `check-again`). Each answers `{"ok", "message"}`; the code is the press's own (400 a wrong request, 404 not a merged
+//! check-rerun`, Try the fix again: `check-again`, Try the merge again: `merge-again`). Each answers `{"ok", "message"}`; the code is the press's own (400 a wrong request, 404 not a merged
 //! PR, 409 GitHub would close a PR, 502 GitHub said no).
 
 use axum::extract::State;
@@ -13,6 +13,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_merge::branch::Branch;
 use prw_merge::checks::{CheckSession, Checks};
+use prw_merge::merge::Merge;
 use prw_merge::waits::Waits;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
@@ -87,6 +88,17 @@ impl MergePress {
                 key: &pr.to_string(),
             }
             .again(ctx);
+            (
+                if ok { 200 } else { 400 },
+                json!({"ok": ok, "message": message}),
+            )
+        })
+    }
+
+    /// Try the merge again on `pr`, refused twice (`POST /api/action merge-again`): 400 when no refused merge waits.
+    pub fn merge_again(app: &App, pr: &PrKey) -> Response {
+        Self::run(app, |ctx, _| {
+            let (ok, message) = Merge::again(ctx, &pr.to_string());
             (
                 if ok { 200 } else { 400 },
                 json!({"ok": ok, "message": message}),

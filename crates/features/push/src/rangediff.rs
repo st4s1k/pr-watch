@@ -3,7 +3,7 @@
 //! much its patch moved.
 use std::path::Path;
 
-use prw_core::git::Git;
+use prw_core::git::{Failed, Git};
 
 /// How a rebase left the PR's patches. `same`: true when every commit's patch is unchanged, false when one changed,
 /// None when git could not tell. `files`: the PR's own files whose patches changed.
@@ -35,20 +35,7 @@ impl Compared {
                 head: new_head,
             },
         ) = (old, new);
-        let (old, new) = (
-            format!("{old_base}..{old_head}"),
-            format!("{new_base}..{new_head}"),
-        );
-        let Ok(out) = git.run(
-            folder,
-            &[
-                "range-diff",
-                "--no-color",
-                "--creation-factor=100",
-                &old,
-                &new,
-            ],
-        ) else {
+        let Ok(out) = Self::run(git, folder, old, new) else {
             return Compared {
                 same: None,
                 paired: None,
@@ -71,6 +58,38 @@ impl Compared {
             touched.extend(listed.unwrap_or_default().lines().map(String::from));
         }
         Self::read(&out, &touched, kept.as_deref())
+    }
+
+    /// `git range-diff` of the old span against the new, each commit paired with its old self.
+    fn run(git: &Git, folder: &Path, old: Span, new: Span) -> Result<String, Failed> {
+        let (old, new) = (
+            format!("{}..{}", old.base, old.head),
+            format!("{}..{}", new.base, new.head),
+        );
+        git.run(
+            folder,
+            &[
+                "range-diff",
+                "--no-color",
+                "--creation-factor=100",
+                &old,
+                &new,
+            ],
+        )
+    }
+
+    /// Each commit pair of the range-diff as its mark (`=` same, `!` changed, `<` only old, `>` only new) and its line.
+    pub fn pairs(
+        git: &Git,
+        folder: &Path,
+        old: Span,
+        new: Span,
+    ) -> Result<Vec<(char, String)>, Failed> {
+        let out = Self::run(git, folder, old, new)?;
+        Ok(out
+            .lines()
+            .filter_map(|line| Self::pair(line).map(|(_, mark)| (mark, line.trim().to_string())))
+            .collect())
     }
 
     /// The one commit pair a range-diff line names: the sha and the mark (`=` same, `!` changed, `<` only old, `>` only

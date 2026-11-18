@@ -21,6 +21,7 @@ use crate::holds::Hold;
 use crate::hung::Hung;
 use crate::level::Level;
 use crate::netcut::NetCut;
+use crate::newslines::NewsLines;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
@@ -231,7 +232,8 @@ impl Act {
         let out_of_date = Self::text_or_sources_changed(ctx, key)
             || picture.staged_unread
             || picture.debate_unread;
-        let news = picture.news();
+        let told = picture.told();
+        let news = told.names();
         if !out_of_date
             && news.is_empty()
             && ReviewPass::of(key).ended_head(ctx)?.as_deref() == Some(picture.head.as_str())
@@ -250,7 +252,8 @@ impl Act {
         let pass = ReviewPass::of(key);
         pass.queue(ctx)?;
         if !news.is_empty() {
-            pass.news_put(ctx, &news)?;
+            pass.news_put(ctx, &told.since)?;
+            log::action(&NewsLines(&told).queued(key));
         }
         Entry::seen(&picture, ctx.now).put(ctx.conn, key)
     }

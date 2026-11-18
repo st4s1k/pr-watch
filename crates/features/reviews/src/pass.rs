@@ -223,17 +223,17 @@ impl<'a> ReviewPass<'a> {
         keep::note_del(ctx.conn, RESUME, key)
     }
 
-    /// The pass is for what came since the PR's last review: these people did it (`start-pass` then takes the reviewed head
-    /// again, and the first words say so).
-    pub fn news_put(&self, ctx: &mut Ctx, who: &[String]) -> Result<(), Failure> {
-        keep::note_put(ctx.conn, NEWS, self.key, &who.join(", "))
+    /// The pass is for what came after `since` (the mark, or your last review): `start-pass` then takes the reviewed
+    /// head again, lists those words and says so in the first words.
+    pub fn news_put(&self, ctx: &mut Ctx, since: &Mark) -> Result<(), Failure> {
+        let kept = serde_json::to_string(since).unwrap_or_default();
+        keep::note_put(ctx.conn, NEWS, self.key, &kept)
     }
 
-    /// Who did something since the PR's last review, when the pass is for that; empty for any other pass.
-    pub fn news(&self, ctx: &Ctx) -> Result<Vec<String>, Failure> {
+    /// What the pass counts from, when it is for news; None for any other pass.
+    pub fn news(&self, ctx: &Ctx) -> Result<Option<Mark>, Failure> {
         Ok(keep::note_get(ctx.conn, NEWS, self.key)?
-            .map(|who| who.split(", ").map(String::from).collect())
-            .unwrap_or_default())
+            .map(|kept| serde_json::from_str(&kept).unwrap_or_default()))
     }
 
     pub fn ended_head(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {

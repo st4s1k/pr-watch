@@ -202,6 +202,7 @@ mod news {
     use crate::common;
 
     use common::ghworld::{answer, node, world_for};
+    use common::gitworld::{remote, BRANCH};
     use common::reviewsworld::{check, pass_201, CONFIG, T1, T1_10, T1_5};
     use common::ticketworld::prompt;
     use common::World;
@@ -263,8 +264,21 @@ mod news {
 
     /// The pass on 201 as its session runs it: start, then end at the head with a comment verdict.
     fn run_pass(w: &World, now: &str) {
+        start_pass(w, now);
+        end_pass(w, now);
+    }
+
+    fn start_pass(w: &World, now: &str) -> String {
         let start = as_session(w, now, &["review", "start-pass", "orders", "201"]);
         assert_eq!(start.code, 0, "start-pass: {}", start.err);
+        start.out
+    }
+
+    fn end_pass(w: &World, now: &str) {
+        end_pass_at(w, now, "h201");
+    }
+
+    fn end_pass_at(w: &World, now: &str, head: &str) {
         as_session(
             w,
             now,
@@ -279,12 +293,36 @@ mod news {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                head,
                 "--verdict",
                 "comment",
             ],
         );
         assert_eq!(end.code, 0, "end-pass: {}", end.err);
+    }
+
+    fn log(w: &World) -> String {
+        std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
+    }
+
+    /// `n` comments of ann, one minute apart from 10:01.
+    fn many(n: usize) -> Value {
+        let nodes: Vec<Value> = (0..n)
+            .map(|i| json!({"id": format!("c{i}"), "url": format!("https://github.com/acme/orders/pull/201#c{i}"),
+            "createdAt": format!("2026-11-02T10:{:02}:00Z", i + 1), "body": "again", "isMinimized": false,
+            "author": {"login": "ann", "__typename": "User", "name": "Ann"}}))
+            .collect();
+        json!({"comments": {"nodes": nodes}})
+    }
+
+    /// A first pass that read the PR, then ann's words: the next check queues a pass for them.
+    fn news_queued(w: &World, words: Value) {
+        world(w, json!({}));
+        check(w, T1);
+        run_pass(w, T1);
+        world(w, words);
+        check(w, T1_5);
+        assert_eq!(state(w), "in_review", "a pass for what came since");
     }
 
     #[test]
@@ -315,6 +353,120 @@ mod news {
         // the same word is not news again: it came before this pass began (10:05)
         check(&w, T1_10);
         assert_eq!(state(&w), "waits_for_github", "once per news line");
+    }
+
+    #[test]
+    fn a_reply_while_a_pass_runs_starts_the_next_pass() {
+        let w = World::new(CONFIG);
+        world(&w, json!({}));
+        check(&w, T1);
+        start_pass(&w, T1);
+        // ann answers at 10:03, while the pass runs; the pass ends at 10:05 without having read it
+        world(&w, said("2026-11-02T10:03:00Z"));
+        end_pass(&w, T1_5);
+        check(&w, T1_10);
+        assert_eq!(state(&w), "in_review", "the reply is news after the pass");
+    }
+
+    #[test]
+    fn a_pass_for_news_prints_since_and_the_new_word_with_its_link() {
+        let w = World::new(CONFIG);
+        news_queued(&w, said("2026-11-02T10:03:00Z"));
+        let out = start_pass(&w, T1_5);
+        assert!(
+            out.contains("since: h201 reviewed at 2026-11-02T10:00:00Z\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "new: ann, comment, 2026-11-02T10:03:00Z, https://github.com/acme/orders/pull/201#c1\n"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn twelve_new_words_print_as_ten_and_2_more() {
+        let w = World::new(CONFIG);
+        news_queued(&w, many(12));
+        let out = start_pass(&w, T1_5);
+        assert_eq!(out.matches("\nnew: ann, comment").count(), 10, "{out}");
+        assert!(out.ends_with("and 2 more\n"), "{out}");
+    }
+
+    #[test]
+    fn a_pass_queued_for_news_logs_who_when_and_the_mark() {
+        let w = World::new(CONFIG);
+        news_queued(&w, said("2026-11-02T10:03:00Z"));
+        assert!(
+            log(&w).contains(
+                "orders#201 queued for news, ann 2026-11-02T10:03:00Z, mark 2026-11-02T10:00:00Z"
+            ),
+            "{}",
+            log(&w)
+        );
+    }
+
+    /// PR 201 of ann at the remote's `head`, a branch of the temp remote.
+    fn world_at(w: &World, head: &str) {
+        let fields = json!({"headRefOid": head, "headRefName": BRANCH});
+        let prs = [(201, node(201, "ann", "Fix a thing", fields))];
+        let mut answers = vec![
+            answer(
+                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+                &[],
+                "201\n".into(),
+            ),
+            answer(
+                &["api", "graphql"],
+                &["name=orders"],
+                world_for(&prs).to_string(),
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201"],
+                &[],
+                format!("open\t{head}\tann\tmain\n"),
+            ),
+        ];
+        answers.extend(pass_201().into_iter().skip(1));
+        w.s.world(&json!({ "answers": answers }).to_string());
+    }
+
+    /// A pass read the PR at its first head; a teammate then rebased the branch (b.txt amended when `amend`); the second
+    /// pass's start words.
+    fn after_a_rebase(amend: Option<&str>) -> String {
+        let w = World::new(CONFIG);
+        let r = remote(&w.s);
+        world_at(&w, &r.head);
+        check(&w, T1);
+        start_pass(&w, T1);
+        end_pass_at(&w, T1, &r.head);
+        r.main_moves(&w.s, "c.txt", "main moves\n");
+        let new = r.teammate_rebases(&w.s, 201, amend);
+        world_at(&w, &new);
+        check(&w, T1_5);
+        assert_eq!(state(&w), "in_review", "a pass for the new head");
+        start_pass(&w, T1_5)
+    }
+
+    #[test]
+    fn a_rebase_with_no_patch_change_prints_the_range_diff_line() {
+        let out = after_a_rebase(None);
+        assert!(
+            out.contains("after the rebase: no patch changed\n"),
+            "{out}"
+        );
+        assert!(out.contains(" = "), "{out}");
+    }
+
+    #[test]
+    fn a_rebase_that_changes_a_patch_prints_the_changed_pair() {
+        let out = after_a_rebase(Some("the other thing\n"));
+        assert!(
+            out.contains("after the rebase: these patches changed\n"),
+            "{out}"
+        );
+        assert!(out.contains(" ! "), "{out}");
     }
 }
 mod passes {

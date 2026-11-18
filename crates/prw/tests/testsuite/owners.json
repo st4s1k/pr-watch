@@ -88,6 +88,7 @@
     "prw-reviews -> prw-errors",
     "prw-reviews -> prw-jira",
     "prw-reviews -> prw-pr",
+    "prw-reviews -> prw-push",
     "prw-reviews -> prw-sessions",
     "prw-reviews -> prw-settings",
     "prw-reviews -> prw-usage",

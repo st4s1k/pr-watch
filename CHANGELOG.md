@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The story line no longer calls a closed PR merged
+
+- **Fixed** A ticket's PR that someone closed without merging read "#N merged" in the line a ticket session gets with
+  each prompt. It now reads "#N closed". A PR PR Watch no longer knows reads "#N unknown".
+
 ### A thread another reviewer resolves starts a review pass
 
 - **Fixed** A PR you review goes to In review when another reviewer resolves a thread, also one you did not open.

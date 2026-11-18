@@ -9792,6 +9792,48 @@ mod leftovers_story {
     }
 
     #[test]
+    fn a_pr_closed_without_a_merge_reads_closed_and_one_gone_reads_unknown() {
+        let (w, server) = started();
+        github(
+            &w,
+            &[
+                (167, "feature/a", "main", 0, false),
+                (168, "feature/b", "main", 0, false),
+                (169, "feature/c", "main", 0, false),
+            ],
+        );
+        check_with(&w, &at(1), "story");
+        // #167 closed with no merge, #168 merged, #999 listed before and unknown to PR Watch
+        let path = w.s.state().join("tickets").join(KEY).join("prs-status.txt");
+        let before = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, before + "#999 nothing open\n").unwrap();
+        let none = answer(
+            &["api", "graphql"],
+            &["refPrefix"],
+            json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+        );
+        let closed = node(
+            167,
+            "me",
+            &format!("{KEY} Do the thing"),
+            json!({"headRefName": "feature/a", "closed": true}),
+        );
+        let merged = node(
+            168,
+            "me",
+            &format!("{KEY} Do the thing"),
+            json!({"headRefName": "feature/b", "merged": true, "closed": true}),
+        );
+        open_prs_with(&w.s, &[(167, closed), (168, merged)], vec![none]);
+        check_with(&w, &at(2), "story");
+        assert_eq!(
+            file(&w),
+            "#169 nothing open\n#167 closed\n#168 merged\n#999 unknown\n"
+        );
+        server.stop();
+    }
+
+    #[test]
     fn the_status_line_and_the_prompt_hook_print_the_file_and_a_story_with_none_prints_nothing() {
         let (w, server) = started();
         let settings = w.launched("story")["args"]

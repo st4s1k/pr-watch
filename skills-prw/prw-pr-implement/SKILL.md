@@ -302,7 +302,9 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
 Two rules: read it again just before each edit, as another session may have changed it; edit only your PR's row and
 the lines about your change, and leave another session's row as it is. Your row: write it as one markdown table row to
 `$WORK/row.md` and run `prw jira row <story> <repo#number> $WORK/row.md`: PR Watch changes only that PR's row in
-place (smart links, mentions and other rows stay; no row for the PR adds one). Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
+place (smart links, mentions and other rows stay; no row for the PR adds one). A line about your change: write the new line to
+`$WORK/line.md` and run `prw jira line <story> "<heading>" "<words of the old line>" $WORK/line.md`: PR Watch changes the one
+line under that heading that holds the words (none or several: it refuses, give more of the line). Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
 in it is a link, at each mention. With Finish in Jira off, post and edit nothing.
 
 When PR Watch tells you "<NEW> is created" for your ask, put it in the status comment's Waiting on, and go on.

@@ -148,7 +148,7 @@ impl PrwCall<'_> {
             .collect();
         let key = operands.get(1).copied().unwrap_or("");
         let writes = match form {
-            "comment" | "qa" | "row" => operands.len() > 1,
+            "comment" | "qa" | "row" | "line" => operands.len() > 1,
             "transition" => operands.len() > 2,
             "description" if operands.contains(&"put") => {
                 return Err(

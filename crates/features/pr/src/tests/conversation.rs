@@ -98,3 +98,17 @@ fn a_thread_of_yours_someone_else_resolved_is_listed_with_who() {
         ]
     );
 }
+
+#[test]
+fn a_thread_a_bot_opened_is_listed_when_a_teammate_resolves_it() {
+    let pull = json!({"reviewThreads": {"nodes": [
+        {"id": "a", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "bob"}}]}},
+        {"id": "b", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "x[bot]", "__typename": "Bot"}}]}},
+    ]}});
+    let found: Vec<String> = Conversation::of(&pull, "me")
+        .others_resolved()
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    assert_eq!(found, ["a", "b"]);
+}

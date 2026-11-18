@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A thread another reviewer resolves starts a review pass
+
+- **Fixed** A PR you review goes to In review when another reviewer resolves a thread, also one you did not open.
+  The pass names who resolved it, once. Before, only a thread of yours counted. A bare approval still starts nothing.
+
 ### A PR whose fix you pushed yourself leaves Fixing
 
 - **Fixed** A PR whose fix you pushed yourself no longer sits in Fixing with "ready to push". A review pass that reads

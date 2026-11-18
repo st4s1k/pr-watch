@@ -417,6 +417,13 @@ impl Github {
         }
     }
 
+    /// The body of the comment with this REST id, replaced (the AI line is added).
+    pub fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
+        let path = format!("repos/{}/issues/comments/{id}", repo.repo);
+        let body = format!("body={}", crate::footer::Footer::Short.add(body));
+        self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
+    }
+
     /// The login of the thread's (its node id) first comment; `None` when GitHub has no such thread.
     pub fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, Error> {
         let query = format!("query={STARTER}");

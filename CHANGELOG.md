@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch takes down its own comments once their cause is gone
+
+- **Added** On someone else's PR, PR Watch deletes its "Failing checks" comment once every required check is green at the head. It deletes its "Conflicts with main" comment once the PR has no conflict. Both go when the PR merges or closes.
+- **Added** When GitHub refuses the delete, PR Watch edits the comment to one line, "Out of date: the checks pass at `<head>`" or "Out of date: no conflict with main at `<head>`". A refusal of both shows in Errors with the PR, the comment's link and GitHub's answer, once.
+- **Fixed** A refusal to hide an old note on your own PR (`minimizeComment`) was one line in `actions.log` only. It now shows in Errors too.
+
 ### A review resolve with a PR number says what it wants
 
 - **Fixed** `prw review resolve <repo> <pr>` now says it wants a thread id from `prw review threads`, not a PR number. The usage line names `resolve <repo> <thread-id>`.

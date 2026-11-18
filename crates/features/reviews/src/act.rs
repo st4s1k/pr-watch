@@ -29,6 +29,7 @@ use crate::refschange::RefsChange;
 use crate::rules::Rules;
 use crate::session::SessionWords;
 use crate::short::Kind;
+use crate::shortclear::Clear;
 use crate::start;
 use crate::start::Start;
 use crate::textpass::TextPass;
@@ -55,6 +56,7 @@ impl Act {
             .and_then(|()| TicketPrint::watch(ctx, state_dir))
             .and_then(|()| RefsChange::watch(ctx, state_dir))
             .and_then(|()| TextPass::watch(ctx))
+            .and_then(|()| Clear::run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
             .and_then(|()| Self::discover(ctx, state_dir))
             .and_then(|()| Start::next(ctx, state_dir))

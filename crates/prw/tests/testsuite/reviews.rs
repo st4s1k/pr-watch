@@ -7388,15 +7388,21 @@ mod short_passes {
 
     /// Bob's PR 167 at the remote's branch head, with `extra` fields; GitHub posts a comment as 7001, then 7002.
     fn github(w: &World, head: &str, extra: &Value, posted: &[&str]) {
+        github_with(w, head, extra, posted, Vec::new());
+    }
+
+    /// `github`, with `first` answers GitHub gives before the rest (a refusal of the delete, say).
+    fn github_with(w: &World, head: &str, extra: &Value, posted: &[&str], first: Vec<Value>) {
         let mut fields = json!({"headRefOid": head, "headRefName": BRANCH});
         for (name, value) in extra.as_object().expect("extra") {
             fields[name] = value.clone();
         }
-        let mut answers = vec![answer(
+        let mut answers = first;
+        answers.push(answer(
             &["api", "repos/acme/orders/issues/comments/7001"],
             &[],
             String::new(),
-        )];
+        ));
         answers.extend(
             posted
                 .iter()
@@ -7483,6 +7489,7 @@ mod short_passes {
     const T0: &str = "2026-11-03T10:00:00Z";
     const T1: &str = "2026-11-03T10:01:00Z";
     const T2: &str = "2026-11-03T10:02:00Z";
+    const T3: &str = "2026-11-03T10:03:00Z";
 
     /// A teammate's PR you moved to Quiet gets no short pass, though it conflicts with main.
     #[test]
@@ -7731,6 +7738,165 @@ mod short_passes {
         let none = session(&w, &["review", "checks-end", "orders", "167", "--none"]);
         assert_eq!(none.code, 1, "{}", none.out);
         assert_eq!(posts(&w).len(), 2);
+    }
+
+    /// Bob's PR with its one required check `test` at `conclusion` ("SUCCESS", or "" while it runs).
+    fn checks_at(conclusion: &str) -> Value {
+        let status = if conclusion.is_empty() {
+            "IN_PROGRESS"
+        } else {
+            "COMPLETED"
+        };
+        json!({"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+        {"__typename": "CheckRun", "name": "test", "status": status, "conclusion": conclusion, "isRequired": true,
+         "detailsUrl": "https://github.com/acme/orders/actions/runs/555/job/9", "completedAt": "2026-11-03T09:00:00Z"}]}}}}]}})
+    }
+
+    /// The failing-check pass has run on a red PR 167 and left comment 7001; its session is over.
+    fn red_pass_left_a_comment(w: &World, remote: &Remote) {
+        github(w, &remote.head, &red(), &["7001", "7002"]);
+        check(w, T0);
+        let start = session(w, &["review", "checks-start", "orders", "167"]);
+        write_file(&start, VERDICT_FILE);
+        assert_eq!(
+            session(w, &["review", "checks-end", "orders", "167"]).code,
+            0
+        );
+        w.s.prw(&["send", REVIEW, "quit"]);
+        assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
+        assert!(deleted(w).is_empty());
+    }
+
+    fn comment_down(w: &World, verb: &str) -> usize {
+        w.s.gh_calls()
+            .iter()
+            .map(|call| call.join(" "))
+            .filter(|call| call.contains("issues/comments/7001") && call.contains(verb))
+            .count()
+    }
+
+    #[test]
+    fn the_conflict_comment_goes_once_the_conflict_is_gone_and_stays_while_it_holds() {
+        let w = World::new(&config("", ""));
+        let mut remote = remote(&w.s);
+        conflict(&w, &mut remote);
+        github(
+            &w,
+            &remote.head,
+            &json!({"mergeable": "CONFLICTING"}),
+            &["7001", "7002"],
+        );
+        check(&w, T0);
+        let start = session(&w, &["review", "conflict-start", "orders", "167"]);
+        write_file(
+            &start,
+            "## a.txt\nPR: x\nmain: y\nSuggested resolution:\n```\nz\n```\n",
+        );
+        assert_eq!(
+            session(&w, &["review", "conflict-end", "orders", "167"]).code,
+            0
+        );
+        w.s.prw(&["send", REVIEW, "quit"]);
+        assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
+
+        check(&w, T1);
+        assert!(deleted(&w).is_empty(), "{:?}", deleted(&w));
+
+        github(&w, &remote.head, &json!({"mergeable": "MERGEABLE"}), &[]);
+        check(&w, T2);
+        let gone = deleted(&w);
+        assert_eq!(gone.len(), 1, "{gone:?}");
+        assert!(gone[0].contains("issues/comments/7001"), "{gone:?}");
+    }
+
+    #[test]
+    fn the_failing_checks_comment_goes_once_the_checks_are_green_and_stays_while_one_fails_or_runs()
+    {
+        let w = World::new(&config("", ""));
+        let mut remote = remote(&w.s);
+        red_pass_left_a_comment(&w, &remote);
+
+        // a new head: the check runs, then it fails again: the comment stays
+        remote.head = remote.teammate_pushes(&w.s);
+        github(&w, &remote.head, &checks_at(""), &[]);
+        check(&w, T1);
+        github(&w, &remote.head, &red(), &[]);
+        check(&w, T2);
+        assert!(deleted(&w).is_empty(), "{:?}", deleted(&w));
+
+        github(&w, &remote.head, &checks_at("SUCCESS"), &[]);
+        check(&w, T3);
+        assert_eq!(comment_down(&w, "-X DELETE"), 1, "{:?}", w.s.gh_calls());
+    }
+
+    #[test]
+    fn a_refused_delete_edits_the_comment_to_the_out_of_date_line() {
+        let w = World::new(&config("", ""));
+        let mut remote = remote(&w.s);
+        red_pass_left_a_comment(&w, &remote);
+        remote.head = remote.teammate_pushes(&w.s);
+        let refused = json!({"args": ["api", "repos/acme/orders/issues/comments/7001"], "has": ["DELETE"],
+            "stdout": "", "stderr": "HTTP 403 Forbidden", "code": 1});
+        github_with(&w, &remote.head, &checks_at("SUCCESS"), &[], vec![refused]);
+        check(&w, T1);
+        let edits: Vec<String> =
+            w.s.gh_calls()
+                .iter()
+                .map(|call| call.join(" "))
+                .filter(|call| call.contains("PATCH"))
+                .collect();
+        assert_eq!(edits.len(), 1, "{edits:?}");
+        assert!(
+            edits[0].contains("Out of date: the checks pass at")
+                && edits[0].contains("pr-watch:out-of-date"),
+            "{edits:?}"
+        );
+        assert_eq!(
+            w.s.prw(&["errors", "--json"]).json()["errors"]
+                .as_array()
+                .map_or(0, Vec::len),
+            0
+        );
+
+        // it is not looked at again
+        check(&w, T2);
+        assert_eq!(comment_down(&w, "PATCH"), 1);
+    }
+
+    #[test]
+    fn a_refused_delete_and_a_refused_edit_make_one_errors_record_not_one_per_check() {
+        let w = World::new(&config("", ""));
+        let mut remote = remote(&w.s);
+        red_pass_left_a_comment(&w, &remote);
+        remote.head = remote.teammate_pushes(&w.s);
+        let refuse = |verb: &str| {
+            json!({"args": ["api", "repos/acme/orders/issues/comments/7001"], "has": [verb],
+            "stdout": "", "stderr": "HTTP 403 Forbidden", "code": 1})
+        };
+        github_with(
+            &w,
+            &remote.head,
+            &checks_at("SUCCESS"),
+            &[],
+            vec![refuse("DELETE"), refuse("PATCH")],
+        );
+        check(&w, T1);
+        github_with(
+            &w,
+            &remote.head,
+            &checks_at("SUCCESS"),
+            &[],
+            vec![refuse("DELETE"), refuse("PATCH")],
+        );
+        check(&w, T2);
+        let listed = w.s.prw(&["errors", "--json"]).json();
+        let records = listed["errors"].as_array().expect("the records");
+        assert_eq!(records.len(), 1, "{listed}");
+        let text = records[0].to_string();
+        assert!(
+            text.contains("403") && text.contains("issuecomment-7001") && text.contains("orders"),
+            "{text}"
+        );
     }
 
     #[test]

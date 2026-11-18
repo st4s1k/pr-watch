@@ -107,6 +107,23 @@ impl<'a> Conversation<'a> {
         )
     }
 
+    /// Your conversation comments that carry one of the `markers` lines, as (REST id, marker): the id is the number
+    /// that ends the comment's page (`#issuecomment-<id>`).
+    pub fn marked(&self, markers: &[&str]) -> Vec<(String, String)> {
+        nodes(self.pull, "comments")
+            .iter()
+            .filter(|c| mine(c, self.me))
+            .filter_map(|c| {
+                let id = text(c, "url").rsplit_once("issuecomment-")?.1;
+                let body = text(c, "body");
+                let marker = markers
+                    .iter()
+                    .find(|marker| body.lines().any(|line| line.trim() == **marker))?;
+                Some((id.to_string(), (*marker).to_string()))
+            })
+            .collect()
+    }
+
     /// Each teammate's say of the PR (its node, with `fields()`), oldest first, `answered` by a comment of yours: a
     /// reply PR Watch posted for you counts, a note of its own (marked) does not.
     pub fn threads(&self) -> Vec<Thread> {

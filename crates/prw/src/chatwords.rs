@@ -16,6 +16,7 @@ use crate::app::App;
 
 /// Each read: its form in a kind's `read` word (the guard's table) and how it is called, in the usage's order.
 /// `refs` with its forms in full: a session that may read only the reference repos has no other line to learn them from.
+/// Each form is written with its `refs` word in the line (`refs sync | refs status | refs ls ...`): `ls` alone is no read.
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
 
 const READS: [(&str, &str); 9] = [
@@ -87,10 +88,13 @@ impl ChatWords<'_> {
                     .find(|word| word.name == Word::Read)
             })
             .map(|word| word.forms);
-        let calls: Vec<&str> = READS
+        let calls: Vec<String> = READS
             .iter()
             .filter(|(form, _)| forms.is_none_or(|forms| forms.contains(form)))
-            .map(|(_, call)| *call)
+            .map(|(form, call)| match *form {
+                "refs" => call.replace(" | ", " | refs "),
+                _ => call.to_string(),
+            })
             .collect();
         let line = format!("usage: prw read {}", calls.join(" | "));
         match forms {

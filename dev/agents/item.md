@@ -17,11 +17,11 @@ The brief holds five things.
 
 - The lane, which is app, bugs, tests, tools, refactor or later.
 - The size, which is S, M, L or XL. No size means M.
-- The maintainer's yes, word for word.
+- The maintainer's yes, word for word. In away mode it is "dev chat pick, maintainer away" with the time and topic, and it counts as a yes.
 - The mockup's path, if there is one.
 - The words of the item.
 
-With no yes, end with `FAILED no yes`. The item's id is the first five words of the item's words, in lowercase
+With no yes and no away pick, end with `FAILED no yes`. The item's id is the first five words of the item's words, in lowercase
 letters and digits, joined with dashes. Cut it at 40 characters and drop a dash at its end.
 
 Below, `run` means `dev/board-window/target/release/prw-dev run`.

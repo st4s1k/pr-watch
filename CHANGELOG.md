@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch never moves a session's folder while its build or test step runs
+
+- **Fixed** A build session whose build or test run is still going no longer has its folder moved onto a new main. The run read a mixed tree, so its result counted for nothing. The folder moves after the run ends, and the session hears "Your folder moved" once.
+
 ### `prw jira line` changes one line of a story's status comment
 
 - **Changed** A session can now change one line of the status comment. `prw jira line <story> "<heading>" "<words of the old line>" <file>` replaces the one paragraph or list item under that heading that holds the words.

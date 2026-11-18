@@ -172,20 +172,34 @@ impl Items {
             .collect()
     }
 
-    /// `{findings: {id: line}, top}`: the first line of the card says "all agreed · ready to push" once nothing is open and
-    /// a fix is staged for your push; while a comment, a handed change or a conflict is open it is not all agreed.
-    /// `open_elsewhere`: a teammate's comment or a conflict is open on the PR.
-    pub fn settle(&self, open_elsewhere: bool) -> Value {
+    /// `{findings: {id: line}, top}`: the first line of the card, once every finding is marked and none is open
+    /// elsewhere (a teammate's comment, a conflict, a handed change). With a fix staged it says "all agreed · ready to
+    /// push", or "all agreed · PR Watch pushes it" when Auto-push is on; with a finding fixed locally and nothing
+    /// staged it says "Not ready · N left". Auto-push is on when neither its switch nor the global one holds pushes.
+    pub fn settle(&self, pic: &prw_pr::picture::Picture) -> Value {
         let lines: Map<String, Value> = self
             .findings()
             .filter_map(|item| Some((item.id.clone(), line(item)?)))
             .collect();
-        let elsewhere = open_elsewhere || self.iter().any(open_change);
+        let elsewhere = pic.teammate_comments > 0 || pic.conflicts || self.iter().any(open_change);
+        let fixed = self
+            .findings()
+            .filter(|item| item.state == "fixed_locally")
+            .count();
         let agreed = self.findings().all(|item| !mark_of(&item.state).is_empty())
             && self
                 .findings()
                 .any(|item| mark_of(&item.state) == "fixed locally");
-        json!({"findings": lines, "top": if agreed && !elsewhere { "all agreed · ready to push" } else { "" }})
+        let top = if !agreed || elsewhere {
+            String::new()
+        } else if !pic.staged_fixes && fixed > 0 {
+            format!("Not ready · {fixed} left")
+        } else if !pic.hold_push {
+            "all agreed · PR Watch pushes it".to_string()
+        } else {
+            "all agreed · ready to push".to_string()
+        };
+        json!({"findings": lines, "top": top})
     }
 
     /// The findings as the card lists them: what the private review wrote, and your mark in the box's words.

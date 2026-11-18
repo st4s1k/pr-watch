@@ -352,7 +352,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   in place of a file and line.
 - Mark each **Open**, **Done**, **Not relevant** or **Left as is** (a smaller fix taken, settled but not fixed).
   **Fixed locally** shows when the review read your fix in your checkout and you have not pushed it yet (below); the
-  push makes it **Done**.
+  push makes it **Done**, and so does a later review pass that reads a head without the problem while nothing is staged.
 - **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: the findings as text, to paste into a
   session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
   suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
@@ -615,7 +615,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   card. Under each finding: *"debating · round 2"*, *"agreed: <the fix> · your session builds it"*, then
   *"agreed: <the fix> · fixed, checked by the review"* once the review read the staged change, *"agreed: not a problem
   (<why>)"*, *"left as is: <what stays open>"*, or *"your call"*. The card's state says what is left for you:
-  *"all agreed · ready to push"* (*"all agreed · PR Watch pushes it"* with Auto-push on); a finding gone to
+  *"all agreed · ready to push"* (*"all agreed · PR Watch pushes it"* with Auto-push on) once a fix is staged, *"Not ready · 1 left"* while a finding is
+  fixed locally and nothing is staged; a finding gone to
   you adds the amber *"needs your call"* under it; a settled finding waits for nobody's answer. A finding fixed is
   Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot change
   it, and your session is told.
@@ -661,7 +662,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   branch; else the reply is refused at once in your session: *"Say where the fix is: --folder <your worktree> or
   --diff <file>"*. It only reads there (`git status`, the commits since that head, `git diff`). Each finding it
   sees fixed is marked **Fixed locally**, each one still there is said open again; a new finding only on a line your
-  work changed. Once nothing is left open it says *"ready to push"*, and the card says **all agreed · ready to push**.
+  work changed. Once nothing is left open it says *"ready to push"*, and, once the fix is staged, the card says **all agreed · ready to push**.
   A push of exactly that change needs no new review: the review moves to the new head (*"reviewed before the push"*,
   its summary *"At 6bc7a0c, before the push: …"*, the head it was written at) and the findings fixed locally are
   Done. A push with anything else in it (more changes, other spacing, a rebase), or with a finding the review left

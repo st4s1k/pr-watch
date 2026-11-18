@@ -3699,7 +3699,7 @@ mod reviews_private_closes {
     }
 
     /// One private pass at minute `min`: Review now, then the session's start and its end with `found`.
-    fn pass(w: &World, head: &str, min: i64, found: Value) {
+    fn pass(w: &World, head: &str, min: i64, found: Value) -> String {
         check(w, min);
         let server = serve(w, min);
         press(&server);
@@ -3722,6 +3722,7 @@ mod reviews_private_closes {
         std::fs::write(&file, text.to_string()).unwrap();
         let end = words("self-end", &["--file", &file]);
         assert_eq!(end.code, 0, "{}", end.err);
+        end.out
     }
 
     fn finding(title: &str, earlier: &str) -> Value {
@@ -3988,6 +3989,119 @@ mod reviews_private_closes {
             )
             .unwrap();
         assert_eq!(state, "done");
+    }
+
+    /// A pass found f1, it was agreed, and the session fixed it in its worktree: f1 is "fixed locally".
+    fn fixed_locally(w: &World, head: &str) {
+        pass(w, head, 0, json!([finding("Rename it", "")]));
+        let settled = w.run(
+            &[("PR_WATCH_BACKGROUND", REVIEW)],
+            "",
+            &[
+                "review",
+                "settle",
+                "orders",
+                "167",
+                "orders-167-f1",
+                "agreed",
+                "fix the description",
+            ],
+        );
+        assert_eq!(settled.code, 0, "{}{}", settled.out, settled.err);
+        let job = common::gitworld::kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let by = format!("session:{job}");
+        let call = [
+            "state",
+            "item",
+            "orders#167",
+            "orders-167-f1",
+            "fixed",
+            "--by",
+            &by,
+            "--job",
+            &job,
+        ];
+        let moved = w.s.prw(&call);
+        assert_eq!(moved.code, 0, "{}{}", moved.out, moved.err);
+    }
+
+    fn state_of_f1(w: &World) -> String {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT state FROM states WHERE tbl = 'item' AND key LIKE '%orders-167-f1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    /// A finding fixed locally that a later pass no longer names, with nothing staged, is fixed: someone pushed it.
+    #[test]
+    fn a_later_pass_that_finds_nothing_closes_a_finding_fixed_locally_with_nothing_staged() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        fixed_locally(&w, &remote.head);
+        assert_eq!(state_of_f1(&w), "fixed_locally");
+
+        let out = pass(&w, &remote.head, 5, json!([]));
+        assert_eq!(state_of_f1(&w), "done");
+        assert!(out.contains("0 open finding(s)"), "{out}");
+    }
+
+    #[test]
+    fn a_later_pass_keeps_a_finding_fixed_locally_while_a_fix_is_staged() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        fixed_locally(&w, &remote.head);
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'h', 1)",
+            [],
+        )
+        .unwrap();
+
+        pass(&w, &remote.head, 5, json!([]));
+        assert_eq!(state_of_f1(&w), "fixed_locally");
+    }
+
+    /// A session still starting, so the sweep of dead hosts leaves it be.
+    fn live_session(w: &World, kind: &str) {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+             VALUES ('s1', ?1, 'ORD-5', 'orders#167', '', '', '', 1, 'starting', 9999999999)",
+            [kind],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_later_pass_keeps_a_finding_fixed_locally_while_a_fix_session_works_on_the_pr() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        fixed_locally(&w, &remote.head);
+        live_session(&w, "fix");
+
+        pass(&w, &remote.head, 5, json!([]));
+        assert_eq!(state_of_f1(&w), "fixed_locally");
+    }
+
+    #[test]
+    fn a_later_pass_closes_a_finding_fixed_locally_while_only_your_own_session_lives_on_the_pr() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        fixed_locally(&w, &remote.head);
+        live_session(&w, "mine");
+
+        pass(&w, &remote.head, 5, json!([]));
+        assert_eq!(state_of_f1(&w), "done");
     }
 
     fn wrong_lines(w: &World) -> Vec<String> {

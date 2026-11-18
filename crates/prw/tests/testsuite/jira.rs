@@ -2765,3 +2765,120 @@ mod act_jira_row {
         node.to_string()
     }
 }
+
+mod act_jira_line {
+    //! `prw jira line <story> "<section>" <old-line-match> <file>` changes the one line under the heading that holds the
+    //! words; the rest of the comment stays byte for byte; no line or two lines that hold them are refused, nothing sent.
+    use crate::common;
+
+    use common::PRW;
+    use serde_json::{json, Value};
+    use testkit::{FakeJira, Sandbox};
+
+    fn text(words: &str) -> Value {
+        json!([{"type": "text", "text": words}])
+    }
+
+    fn para(words: &str) -> Value {
+        json!({"type": "paragraph", "content": text(words)})
+    }
+
+    fn heading(words: &str) -> Value {
+        json!({"type": "heading", "attrs": {"level": 4}, "content": text(words)})
+    }
+
+    fn item(words: &str) -> Value {
+        json!({"type": "listItem", "content": [para(words)]})
+    }
+
+    fn status() -> Value {
+        json!({"id": "63", "body": {"type": "doc", "version": 1, "content": [
+            heading("Status"),
+            heading("Waiting on"),
+            {"type": "bulletList", "content": [
+                item("A rejected single does not yet return maxAllowedStake."),
+                item("A review of billing #12."),
+            ]},
+            para("Twice: same words here"),
+            para("Twice: same words there"),
+            heading("Not changed"),
+            para("A rejected single does not yet return maxAllowedStake."),
+        ]}})
+    }
+
+    fn world() -> (FakeJira, Sandbox) {
+        let list = json!({"comments": [status()], "total": 1}).to_string();
+        let jira = FakeJira::start(&[
+            (
+                "GET /rest/api/3/issue/API-1?fields=parent",
+                r#"{"fields": {}}"#,
+            ),
+            (
+                "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                &list,
+            ),
+            ("PUT /rest/api/3/issue/API-1/comment/63", r#"{"id": "63"}"#),
+        ]);
+        let s = Sandbox::new(PRW);
+        s.config(&json!({"jira_site": jira.url}).to_string());
+        s.jira_login();
+        (jira, s)
+    }
+
+    fn line(s: &Sandbox, old: &str, new: &str) -> testkit::Run {
+        let file = s.home().join("line.md");
+        std::fs::write(&file, new).unwrap();
+        s.prw(&[
+            "jira",
+            "line",
+            "API-1",
+            "Waiting on",
+            old,
+            file.to_str().unwrap(),
+        ])
+    }
+
+    #[test]
+    fn the_one_line_that_holds_the_words_is_replaced_and_the_rest_stays() {
+        let (jira, s) = world();
+        let done = line(
+            &s,
+            "does not yet return  maxAllowedStake",
+            "Orders #237 adds it.\n",
+        );
+        assert_eq!(done.code, 0, "{}", done.err);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1, "one edit");
+        let sent: Value = serde_json::from_str(&writes[0].body).unwrap();
+        let mut want = status()["body"].clone();
+        want["content"][2]["content"][0]["content"] = json!([para("Orders #237 adds it.")]);
+        assert_eq!(sent["body"], want, "only that line changes");
+    }
+
+    #[test]
+    fn no_line_that_holds_the_words_refuses_and_sends_nothing() {
+        let (jira, s) = world();
+        let done = line(&s, "never written", "x\n");
+        assert_eq!(done.code, 1, "{}", done.err);
+        assert!(
+            done.err.contains("No line under Waiting on holds"),
+            "{}",
+            done.err
+        );
+        assert!(jira.writes().is_empty());
+    }
+
+    #[test]
+    fn two_lines_that_hold_the_words_refuse_and_send_nothing() {
+        let (jira, s) = world();
+        let done = line(&s, "same words", "x\n");
+        assert_eq!(done.code, 1, "{}", done.err);
+        assert!(
+            done.err.contains("2 lines under Waiting on hold"),
+            "{}",
+            done.err
+        );
+        assert!(done.err.contains("Give more of the line."), "{}", done.err);
+        assert!(jira.writes().is_empty());
+    }
+}

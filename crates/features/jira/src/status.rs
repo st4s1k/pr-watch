@@ -1,4 +1,4 @@
-//! Editing the story's one status comment in place: what `prw jira qa` and `prw jira row` share. The story is the
+//! Editing the story's one status comment in place: what `prw jira qa`, `row` and `line` share. The story is the
 //! ticket's own story (`claimed::story_in`: a real subtask's parent), else the ticket itself. A story with no status
 //! comment gets nothing (the session's first PR posts it). `--dry-run` prints the body and sends nothing.
 use prw_core::claimed;

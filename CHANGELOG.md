@@ -9,6 +9,12 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### A review resolve with a PR number says what it wants
+
+- **Fixed** `prw review resolve <repo> <pr>` now says it wants a thread id from `prw review threads`, not a PR number. The usage line names `resolve <repo> <thread-id>`.
+
 ## 2026-11
 
 - [v1.383.2](changelog/v1.383.2.md) · 2026-11-18 · A review session closes only the threads it began; A review session closes only the threads it began; A review pass is told what is new

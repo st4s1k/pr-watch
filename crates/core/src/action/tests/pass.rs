@@ -45,6 +45,21 @@ fn a_word_of_a_pass_parses_into_its_pr_as_said_and_its_own_fields() {
 }
 
 #[test]
+fn resolve_with_a_pr_number_says_it_wants_a_thread_id_and_the_usage_names_its_form() {
+    let Err(failure) = parse(&["resolve", "orders", "7"]) else {
+        panic!("a number is not a thread id");
+    };
+    assert_eq!(
+        failure,
+        usage(
+            "prw review resolve wants a thread id from `prw review threads`, not a PR number: prw review resolve <repo> <thread-id>"
+                .to_string()
+        )
+    );
+    assert!(USAGE.contains("resolve <repo> <thread-id>"), "{USAGE}");
+}
+
+#[test]
 fn a_wrong_shape_parses_into_its_line_and_a_wrong_word_on_a_pr_into_one_said_after_the_checks() {
     for rest in [&[][..], &["tidy", "more"], &["claim", "orders"]] {
         assert_eq!(

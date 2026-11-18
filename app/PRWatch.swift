@@ -291,6 +291,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
+    /// Asks the server and hands back the answer's data: on a 2xx, and on a 409 (the server's "did not do it", whose
+    /// message the caller shows). Any other status, or none, hands back nil; a refused one is written to the log.
+    /// A POST carries the server's own Origin, or its guard answers 403.
     func api(_ path: String, post body: [String: Any]? = nil, timeout: TimeInterval? = nil,
              then done: @escaping @MainActor (Data?) -> Void) {
         guard let url = address(path) else { done(nil); return }
@@ -298,10 +301,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if let body = body {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("http://\(url.host ?? ""):\(url.port ?? 80)", forHTTPHeaderField: "Origin")
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         }
+        let log = self.log
         URLSession.shared.dataTask(with: request) { data, response, _ in
-            let ok = (response as? HTTPURLResponse).map { $0.statusCode < 500 } ?? false
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let ok = (200..<300).contains(status) || status == 409
+            if !ok { log?.write(Data("\(path): \(status)\n".utf8)) }
             Task { @MainActor in done(ok ? data : nil) }
         }.resume()
     }

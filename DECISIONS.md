@@ -195,6 +195,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Between two update checks, a quick look every 5 minutes and right after a wake: a conditional request for the release list.](decisions/between-two-update-checks-a-quick-look-every-5.md)** — 2026-09-30
 - **[A page that cannot start says so, and the dashboard always runs the code on disk.](decisions/a-page-that-cannot-start-says-so-and-the-dashboard.md)** — 2026-11-11
 - **[An update of the app says it will restart, then restarts within seconds.](decisions/an-update-of-the-app-says-it-will-restart-then.md)** — 2026-10-12
+- **[An update brings the window back as it was: shown stays shown, closed or hidden stays hidden.](decisions/an-update-brings-the-window-back-as-it-was.md)** — 2026-11-18
 - **[After an update, What's new opens by itself, once, with every release since the one it last showed.](decisions/after-an-update-whats-new-opens-by-itself-once.md)** — 2026-10-01
 - **[With auto-update on, Check for updates installs what it finds at once](decisions/with-auto-update-on-check-for-updates-installs.md)** — 2026-10-24
 - **[An update waits only when it changes what a running job uses.](decisions/an-update-waits-only-when-it-changes-what-a.md)** — 2026-10-03

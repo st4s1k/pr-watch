@@ -172,7 +172,13 @@ impl<'a> ReviewPass<'a> {
         let mark = Mark {
             head: head.clone(),
             at: clock::stamp(ctx.now),
-            resolved: picture.resolved.into_iter().map(|one| one.id).collect(),
+            resolved: picture
+                .resolved
+                .into_iter()
+                .chain(picture.others_resolved)
+                .map(|one| one.id)
+                .collect(),
+            others: true,
         };
         keep::note_put(
             ctx.conn,

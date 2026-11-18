@@ -73,6 +73,7 @@ fn the_pass_that_began_moves_the_line_and_lists_the_threads_it_found_resolved() 
         head: "h1".into(),
         at: "2026-11-02T10:00:00Z".into(),
         resolved: vec!["a".into()],
+        ..Default::default()
     };
     assert_eq!(
         picture.news(),
@@ -244,7 +245,25 @@ fn a_note_that_holds_no_time_counts_from_your_last_review() {
     let marked = Mark {
         head: "h1".into(),
         at: "2026-11-02T09:10:00Z".into(),
-        resolved: Vec::new(),
+        ..Default::default()
     };
     assert_eq!(picture.counted_from(marked.clone()), marked);
+}
+
+#[test]
+fn a_mark_from_before_others_threads_makes_none_of_them_news() {
+    let mut picture = reviewed_at_nine();
+    picture.others_resolved = vec![Resolved {
+        id: "a".into(),
+        by: "roman".into(),
+        ..Default::default()
+    }];
+    picture.marked = Mark {
+        head: "h1".into(),
+        at: "2026-11-02T10:00:00Z".into(),
+        ..Default::default()
+    };
+    assert!(picture.news().is_empty());
+    picture.marked.others = true;
+    assert_eq!(picture.news(), ["roman"]);
 }

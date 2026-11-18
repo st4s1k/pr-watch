@@ -145,6 +145,7 @@ impl<'a> Node<'a> {
             stale_main: self.stale_main(),
             said: Conversation::of(node, me).said(),
             resolved: Conversation::of(node, me).resolved(),
+            others_resolved: Conversation::of(node, me).others_resolved(),
             kept_comments: Conversation::of(node, me).marked(&SHORT_MARKERS),
             reviews,
             ticket: self.ticket(),

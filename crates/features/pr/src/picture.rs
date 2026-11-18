@@ -77,7 +77,7 @@ pub struct Said {
     pub url: String,
 }
 
-/// A thread of yours that someone other than you resolved ("someone": GitHub names nobody).
+/// A thread that someone other than you resolved ("someone": GitHub names nobody).
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Resolved {
@@ -97,6 +97,8 @@ pub struct Mark {
     pub head: String,
     pub at: String,
     pub resolved: Vec<String>,
+    /// `resolved` also lists others' threads (a mark from before this fix does not).
+    pub others: bool,
 }
 
 /// What a pass for news is told: the mark it counts from, the words after it (oldest first) and the threads of yours
@@ -352,6 +354,8 @@ pub struct Picture {
     /// Others' latest words, and the threads of yours they resolved: the raw facts of `news`.
     pub said: Vec<Said>,
     pub resolved: Vec<Resolved>,
+    /// The threads others opened that someone other than you resolved.
+    pub others_resolved: Vec<Resolved>,
     /// Your comments that carry a short pass's marker (REST id, marker line): what the pass left, found by its words.
     pub kept_comments: Vec<(String, String)>,
     /// Why GitHub refused to hide an old note of PR Watch at the last read, one line each; the reviews crate records them.
@@ -532,6 +536,7 @@ impl Picture {
                 .unwrap_or("")
                 .to_string(),
             resolved: Vec::new(),
+            others: false,
         }
     }
 
@@ -563,6 +568,7 @@ impl Picture {
         told.resolved = self
             .resolved
             .iter()
+            .chain(self.others_resolved.iter().filter(|_| since.others))
             .filter(|one| !since.resolved.contains(&one.id))
             .cloned()
             .collect();
@@ -575,7 +581,7 @@ impl Picture {
     }
 
     /// Who did something on another's PR after the last pass began (else after your last review there), which it
-    /// could not have read: a word, or a thread of yours resolved that the pass did not find resolved. A word that
+    /// could not have read: a word, or a thread resolved that the pass did not find resolved. A word that
     /// lands while a pass runs is news after it (DECISIONS 2026-10-22). Sorted, each once. Your own PR has none: its
     /// teammates' words are its comments.
     pub fn news(&self) -> Vec<String> {

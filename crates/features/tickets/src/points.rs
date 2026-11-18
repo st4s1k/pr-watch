@@ -76,6 +76,7 @@ fn finished(prs: &[Pr]) -> bool {
 
 /// One story and its subtasks, by the kept read and the PRs. The story's last merge is when no subtask is open.
 pub(crate) struct Story<'a> {
+    key: &'a str,
     subtasks: Vec<&'a Value>,
     prs: &'a HashMap<String, Vec<Pr>>,
 }
@@ -88,7 +89,31 @@ impl<'a> Story<'a> {
             .filter(|row| story_in(row) == Some(key))
             .collect();
         subtasks.sort_by_key(|row| row["key"].as_str().unwrap_or_default());
-        Self { subtasks, prs }
+        Self { key, subtasks, prs }
+    }
+
+    /// The story of the ticket `key`: its parent when it is a subtask, else itself. The one way to count the open
+    /// subtasks: the merge word, the story point and the QA guard all use it.
+    pub(crate) fn around(
+        rows: &[&'a Value],
+        key: &'a str,
+        prs: &'a HashMap<String, Vec<Pr>>,
+    ) -> Self {
+        let story = rows
+            .iter()
+            .find(|row| row["key"] == key)
+            .and_then(|row| story_in(row))
+            .unwrap_or(key);
+        Self::of(rows, story, prs)
+    }
+
+    pub(crate) fn key(&self) -> &'a str {
+        self.key
+    }
+
+    /// The story has subtasks at all: a lone ticket has none, and its one merge is the last.
+    pub(crate) fn has_subtasks(&self) -> bool {
+        !self.subtasks.is_empty()
     }
 
     fn finished(&self, row: &Value) -> bool {
@@ -136,10 +161,10 @@ impl<'a> Story<'a> {
 pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
     let read = Read::kept(conn);
     let all = read::all(&read);
-    let row = all.iter().find(|row| row["key"] == key)?;
-    let story = story_in(row).unwrap_or(key);
+    all.iter().find(|row| row["key"] == key)?;
     let prs = Pr::by_ticket(conn);
-    let open = Story::of(&all, story, &prs).open()?;
+    let found = Story::around(&all, key, &prs);
+    let (story, open) = (found.key(), found.open()?);
     Some(format!(
         "{open} of {story} is not merged yet: the session of the story's last merge writes its QA note, after that merge"
     ))
@@ -207,6 +232,7 @@ impl Points {
             .into_iter()
             .map(|key| (key, "start", words("start").to_string()))
             .collect();
+        let all: Vec<&Value> = rows.values().copied().collect();
         let mut merged: HashSet<&str> = HashSet::new();
         for key in &keys {
             let ours = &prs[*key];
@@ -219,8 +245,11 @@ impl Points {
                     ((*key).clone(), "hand", words("hand").to_string())
                 } else if story_in(rows[key.as_str()]).is_some() {
                     ((*key).clone(), "merge", words("merge").to_string())
-                } else {
+                } else if Story::around(&all, key.as_str(), &prs).open().is_none() {
                     ((*key).clone(), "story", OWN.to_string())
+                } else {
+                    // a subtask of it is still open: the story point comes when none is
+                    continue;
                 });
             }
         }
@@ -236,7 +265,6 @@ impl Points {
                 .into_iter()
                 .map(|key| (key.to_string(), "hand", words("hand").to_string())),
         );
-        let all: Vec<&Value> = rows.values().copied().collect();
         let mut named: Vec<&str> = all.iter().filter_map(|row| story_in(row)).collect();
         named.sort_unstable();
         named.dedup();

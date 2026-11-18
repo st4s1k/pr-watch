@@ -2,10 +2,11 @@
 //! WORK.md's boxes, a draft folder, the PRs and their CI and reviews; its state in a few words, and what is next.
 use std::path::{Path, PathBuf};
 
-use crate::ci::{pr_status, with_number, Ci};
+use crate::ci::Ci;
 use crate::facts::{Check, Facts, GhPr, PrSay, Review};
 use crate::linked::Deploy;
 use crate::model::{Step, StepState, Tone};
+use crate::status::PrStatus;
 use crate::words::{Words, STEPS};
 use crate::work::{Blocker, Bullet, TodoBlock, Work};
 
@@ -47,8 +48,8 @@ pub struct Pr {
     pub branch: String,
     pub base: String,
     pub status: String,
-    pub tone: Tone,
-    pub todo: String,
+    /// What it needs; `status` is its word.
+    pub standing: PrStatus,
     pub approvals: u32,
     pub changes: u32,
     pub comments: u32,
@@ -414,7 +415,7 @@ impl Job {
 
 impl Pr {
     fn of(p: &GhPr, rv: Review, ci: Option<Ci>, deploy: Option<Deploy>, follow: bool) -> Pr {
-        let (word, tone, todo_line) = pr_status(&p.state, ci.as_ref(), &rv);
+        let standing = PrStatus::of(&p.state, ci.as_ref(), &rv);
         Pr {
             number: p.number,
             url: p.url.clone(),
@@ -427,13 +428,8 @@ impl Pr {
             ci_optional: ci.as_ref().map_or(0, |c| c.optional),
             branch: p.head.clone(),
             base: p.base.clone(),
-            status: word,
-            tone,
-            todo: if todo_line.is_empty() {
-                String::new()
-            } else {
-                with_number(&todo_line, p.number)
-            },
+            status: standing.word(),
+            standing,
             approvals: rv.approvals,
             changes: rv.changes,
             comments: rv.comments,
@@ -682,8 +678,10 @@ impl<'a> Row<'a> {
                 brief.to_string(),
             )
         };
-        if let Some((word, tone, _)) = &prs.main_status {
-            s(tone.group(), *tone, &format!("{word} · {label}"), word)
+        if let Some(status) = &prs.main_standing {
+            let word = status.word();
+            let tone = status.tone();
+            s(tone.group(), tone, &format!("{word} · {label}"), &word)
         } else if prs.merged() && !prs.follows.is_empty() {
             s(
                 "waiting",
@@ -731,10 +729,10 @@ impl<'a> Row<'a> {
     fn next(&self) -> String {
         let prs = self.prs;
         let mut next = String::new();
-        if let (Some(p), Some((_, _, todo_line))) = (prs.own, &prs.main_status) {
-            next = with_number(todo_line, p.number);
+        if let (Some(p), Some(status)) = (prs.own, &prs.main_standing) {
+            next = status.todo(p.number);
         } else if let Some(w) = prs.worst() {
-            next = with_number(&w.status.2, w.pr.number);
+            next = w.standing.todo(w.pr.number);
         } else if !prs.merged() && !self.closed {
             next = self
                 .items

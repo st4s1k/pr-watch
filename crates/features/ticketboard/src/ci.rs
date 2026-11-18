@@ -1,10 +1,9 @@
-//! A PR's CI and reviews: the CI line and the word a PR gets, worst first (`Review::of`, GitHub's answer as plain facts, is in facts.rs). Pure.
+//! A PR's CI and reviews: the CI line (`Review::of`, GitHub's answer as plain facts, is in facts.rs). Pure.
 use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::facts::{text, Check, GhPr, Review, Run};
-use crate::model::Tone;
+use crate::facts::{text, Check, GhPr, Run};
 
 /// The GraphQL query the facts ask for one PR.
 pub const PR_QUERY: &str = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
@@ -179,69 +178,6 @@ impl Ci {
             failed: failed_names,
             optional: optional_failed,
         })
-    }
-}
-
-/// What one open PR needs, worst first: a word, its tone, and what to do next ("%d" stands for its number).
-pub fn pr_status(state: &str, ci: Option<&Ci>, rv: &Review) -> (String, Tone, String) {
-    let n = rv.comments;
-    let s = |word: &str, tone: Tone, todo: &str| (word.to_string(), tone, todo.to_string());
-    if state == "MERGED" {
-        return s("merged", Tone::Green, "");
-    }
-    if let Some(ci) = ci.filter(|ci| ci.state == CiState::Failed) {
-        let names = if ci.failed.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", ci.failed.join(", "))
-        };
-        return s("CI failed", Tone::Red, &format!("Fix CI on PR #%d{names}"));
-    }
-    if rv.changes > 0 {
-        return s(
-            "changes asked",
-            Tone::Red,
-            "Make the changes asked for on PR #%d",
-        );
-    }
-    if n > 0 {
-        let plural = if n == 1 { "" } else { "s" };
-        return (
-            format!("{n} comment{plural}"),
-            Tone::Red,
-            format!("Answer {n} comment{plural} on PR #%d"),
-        );
-    }
-    if ci.is_some_and(|ci| ci.state == CiState::Running) {
-        return s(
-            "CI running",
-            Tone::Blue,
-            "Wait for CI on PR #%d, then for its review",
-        );
-    }
-    if rv.decision == "APPROVED" || (rv.decision.is_empty() && rv.approvals > 0) {
-        return s("approved", Tone::Green, "Merge PR #%d");
-    }
-    s("in review", Tone::Amber, "Get PR #%d reviewed")
-}
-
-/// A todo line with its PR's number in place of "%d".
-pub fn with_number(todo: &str, n: u64) -> String {
-    todo.replacen("%d", &n.to_string(), 1)
-}
-
-/// How bad a PR's word is: 0 is the worst.
-pub fn severity(word: &str) -> u32 {
-    if word.ends_with("comment") || word.ends_with("comments") {
-        return 2;
-    }
-    match word {
-        "CI failed" => 0,
-        "changes asked" => 1,
-        "CI running" => 3,
-        "approved" => 5,
-        "merged" => 6,
-        _ => 4,
     }
 }
 

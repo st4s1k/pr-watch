@@ -71,6 +71,9 @@ impl BashCall<'_> {
                 reading("sed", files).check().map(|()| Pass::Plain)
             }
             "docker" if limits.spec.builds => build.docker().map(|()| Pass::Plain),
+            "python3" if limits.spec.builds && !builds::starts_build(name, args) => {
+                build.cloudbeaver().map(|()| Pass::Plain)
+            }
             "rm" if limits.spec.builds => build.rm().map(|()| Pass::Plain),
             "bash" => reading("bash", args).syntax().map(|()| Pass::Plain),
             _ if reads::is_read(name) => reading(name, args).check().map(|()| Pass::Plain),

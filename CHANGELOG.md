@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build session may run the team skill's CloudBeaver query
+
+- **Fixed** A ticket's build session can now check a QA query against the dev database, as the team skill tells it to.
+  The guard refused `python3 -I ~/.claude/skills/ticket-workflow/cloudbeaver-query.py` before.
+- **Fixed** Only that one script runs, with `-I`, one connection id and one or more queries. Any other script, flag or
+  `python3 -c` stays refused, and a review session still cannot run it.
+
 ### A claim holds its PR in every stage
 
 - **Fixed** `prw claim` lasts until `prw unclaim`, until the PR closes or merges, or until the claiming session ends.

@@ -202,7 +202,8 @@ parks and the queue goes on. A release waits for the full suite.
 - Ticket work comes first (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): while a ticket
   session waits for the Mac, no runner starts an item, a session, a check or a release.
 - Nothing on the maintainer's screen: every session's prompt says no window, no app, no `open`, no osascript, never
-  /tmp, and `prw-dev run screenguard` (Rust, `board-window/src/cmds/screenguard.rs`) refuses such a command.
+  /tmp, and `prw-dev run screenguard` (Rust, `board-window/src/cmds/screenguard.rs`) refuses such a command, and the window program itself (`prw-dev` with no no-window word first: the list is
+  `board-window/src/nowindow.rs`, also read by main.rs). `prw-dev run <command>` keeps itself out of the Dock.
 - Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
   healthcheck is green", "operations that don't require claude let them finish"): no Claude session starts while the
   health check is red or Pause is on; a cut-off session goes on in the same session. Suites, parse checks and git

@@ -34,6 +34,7 @@ mod fonts;
 mod gate;
 mod gatebox;
 mod gatewords;
+pub mod decisionswriting;
 pub mod githooks;
 pub mod guard;
 pub mod node;

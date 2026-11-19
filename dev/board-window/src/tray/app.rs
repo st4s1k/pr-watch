@@ -57,7 +57,7 @@ impl App {
         }
         if let Some(tray) = &self.tray {
             tray.set_menu(Some(Box::new(Self::menu(&now))));
-            tray.set_icon_with_as_template(icon::of(now.look), true).ok(); // the plain set_icon drops the template flag
+            tray.set_icon_with_as_template(icon::MenuIcon::of(now.look), true).ok(); // the plain set_icon drops the template flag
         }
         self.shown = Some(now);
     }
@@ -131,7 +131,7 @@ impl ApplicationHandler<Press> for App {
             let look = Look::Dim;
             self.tray = TrayIconBuilder::new()
                 .with_icon_as_template(true)
-                .with_icon(icon::of(look).expect("the icon draws"))
+                .with_icon(icon::MenuIcon::of(look).expect("the icon draws"))
                 .with_tooltip("PR Watch devboard")
                 .build()
                 .map_err(|e| eprintln!("the menu bar icon could not be made: {e}"))

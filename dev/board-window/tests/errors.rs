@@ -72,6 +72,11 @@ fn followed_through_the_bug_runners_lines() {
     assert_eq!(status(&t, &store, &pushed), Status::Pushed);
     let later = [pushed.as_slice(), &["09:50   released v1.2.4"]].concat();
     assert_eq!(status(&t, &store, &later), Status::Fixed("v1.2.4".into()));
+    // the usual path: the bug runner's push line, then another job's release line without the [bugs] prefix
+    let pushed_to_main = [start, ready, "09:25 [bugs]   pushed abc1234 to main"];
+    assert_eq!(status(&t, &store, &pushed_to_main), Status::Pushed);
+    let released = [pushed_to_main.as_slice(), &["09:50   released v1.2.5"]].concat();
+    assert_eq!(status(&t, &store, &released), Status::Fixed("v1.2.5".into()));
     // a stop or no progress sends a build back to the list; a parked line parks it
     assert_eq!(status(&t, &store, &[start, "09:10 [bugs] no progress on Fix the thing."]), Status::Queued);
     assert_eq!(status(&t, &store, &[start, "09:10 [bugs] stopping: usage"]), Status::Queued);

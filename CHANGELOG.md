@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A held PR Behind main tells its session
+
+- **Fixed** A PR your session holds that falls Behind main now tells that session once. The message says to rebase and
+  push it. Before, the session heard nothing, and the PR waited.
+
 ### A build session may run the team skill's CloudBeaver query
 
 - **Fixed** A ticket's build session can now check a QA query against the dev database, as the team skill tells it to.

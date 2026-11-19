@@ -2056,6 +2056,19 @@ mod act_push_note {
             posted[0].contains(&format!("body=<!-- pr-watch:push-note -->\n{NOTE}")),
             "{posted:?}"
         );
+        assert_eq!(
+            posted[0]
+                .matches("🤖 Written by AI. It can be wrong.")
+                .count(),
+            1,
+            "{posted:?}"
+        );
+        assert!(
+            posted[0]
+                .trim_end()
+                .ends_with("🤖 Written by AI. It can be wrong.</sub>"),
+            "{posted:?}"
+        );
         let pushed = remote.branch_head(&s);
         assert_ne!(pushed, remote.head);
 

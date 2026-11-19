@@ -735,6 +735,13 @@ mod act_base_change {
             .collect();
         assert_eq!(comments.len(), 1, "{comments:?}");
         assert!(comments[0].contains("Rebased on main"), "{comments:?}");
+        assert_eq!(
+            comments[0]
+                .matches("🤖 Written by AI. It can be wrong.")
+                .count(),
+            1,
+            "{comments:?}"
+        );
     }
 }
 

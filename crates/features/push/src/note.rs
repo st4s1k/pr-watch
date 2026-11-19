@@ -1,6 +1,7 @@
 //! The push note: what a fix session says its push fixes. `prw fixes-staged --note <file>` keeps the text for the PR's
 //! next push; the push that lands posts it as one comment in the PR's conversation. A push that does not land (Auto-push
 //! off, a lost lease) leaves it kept for the push that does.
+use prw_core::footer::Footer;
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::log;
@@ -46,7 +47,7 @@ impl PushNote {
         let again = keep::note_get(ctx.conn, PUSH_NOTE_DUE, key).is_ok_and(|due| due.is_some());
         let posted = Github::find().map_err(Error::from).and_then(|github| {
             let pr = github.pr(repo, pr_key.number());
-            Post::comment(&pr, &format!("{MARKER}\n{text}"), again)
+            Post::comment(&pr, &Footer::Short.add(&format!("{MARKER}\n{text}")), again)
         });
         match posted {
             Ok(()) => {

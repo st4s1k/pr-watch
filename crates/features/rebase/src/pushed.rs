@@ -1,6 +1,7 @@
 //! What a rebase that pushed leaves, before its job ends: the private review carried over when no patch changed, the
 //! card's result, the ticket's session told and the one comment on the PR.
 use prw_core::config::Settings;
+use prw_core::footer::Footer;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
@@ -104,8 +105,12 @@ impl Pushed<'_> {
         let body = Why::text(&words, &patches, &check);
         let pr_key: PrKey = key.parse()?;
         let number = pr_key.number();
-        let posted =
-            Github::find().and_then(|github| github.pr(repo, number).comment_once(&body).landed());
+        let posted = Github::find().and_then(|github| {
+            github
+                .pr(repo, number)
+                .comment_once(&Footer::Short.add(&body))
+                .landed()
+        });
         if let Err(failed) = posted {
             log::action(&format!("{key}: no comment after the push: {failed}"));
         }

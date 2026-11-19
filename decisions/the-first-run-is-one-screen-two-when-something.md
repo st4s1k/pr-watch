@@ -32,9 +32,11 @@ at a time.
 Then (2026-11-02): the Rust Settings item builds Your instructions in Claude Code and the grey lines behind a "?"
 (the Thens of 2026-10-27 and 2026-10-29), not as the pictures draw them. Why: the maintainer, quiz 2026-11-02: "Fold
 both".
-Then (2026-11-20): the egui window has no setup screens. An empty window shows one Add repo button. GitHub's sign-in,
-the other credentials and Jira live in Settings, each with its check. A missing tool, such as git or the GitHub CLI,
-shows as a line in its Settings section, and the empty window links to it. The web setup under `/setup` stays only
-until the web window goes, and gets no new work. Why: the maintainer, 2026-11-20: "we can drop the setup and tour
-guide shenanigans, it should be intuitive enough, add repo button, config github and credentials in settings, jira as
-well".
+Then (2026-11-20): the egui window has no setup screens, only a welcome screen. It shows while the app lacks
+something it needs. Examples are GitHub's sign-in, git, the GitHub CLI, a repo, or a Jira token once Jira is used.
+Each row says what to do and opens its Settings section, and Add repo is one of them. It closes by itself when
+nothing is missing. GitHub's sign-in, the other credentials and Jira live in Settings, each with its check. The web
+setup under `/setup` stays only until the web window goes, and gets no new work. Why: the maintainer, 2026-11-20: "we
+can drop the setup and tour guide shenanigans, it should be intuitive enough, add repo button, config github and
+credentials in settings, jira as well", then "there could be a wellcome screen, that suggests what to do, like login
+in github and get a jira token, etc. whatever is required for the app to run".

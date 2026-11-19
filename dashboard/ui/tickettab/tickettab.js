@@ -49,7 +49,7 @@ const ticketTab = (() => {
     if (holder) ticketSide.pick(target, target !== holder && target === wanted);
     fresh("card");
     try {
-      myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => openSettings("jira"), onAct: press, onFlip: flip,
+      myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => openSettings("jira"), onRead: readNow, onAct: press, onFlip: flip,
         onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : [], lit: lit && Date.now() < lit.until ? lit.key : ""});
     // half a card may be in the box: the next draw starts a new one
     } catch (e) { shown = ""; throw e; }
@@ -137,6 +137,18 @@ const ticketTab = (() => {
     const [, kept] = await Promise.all([load(), api.get("/api/tickets")]);
     if (sent > actedAt && kept && Array.isArray(kept.groups) && (kept.kept || !kept.login)) { answer = Object.assign({}, kept, {checking: true}); draw(); }   // no read ever kept: the note stays until Jira answers
     return api.post("/api/tickets/read");
+  }
+
+  async function readNow() {                            // the round arrow: Jira read at once, the read's age no matter; a press while one runs does nothing
+    if (asking || !answer || answer.checking) return;
+    asking = true; answer = Object.assign({}, answer, {checking: true}); draw();
+    try {
+      const got = await api.post("/api/tickets/read", {now: true});
+      if (got && Array.isArray(got.groups)) answer = got;
+    } catch (e) { /* the last answer stays */ }
+    asking = false;
+    if (answer.checking) answer = Object.assign({}, answer, {checking: false});
+    draw();
   }
 
   async function ask(fresh) {                           // fresh: the tab opened, Jira read first when it is due

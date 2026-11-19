@@ -128,18 +128,23 @@ impl Check<'_> {
     }
 
     /// The tab opened: Jira is read again when the kept read is older than one minute, the moves left to the next check.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
     pub fn opened(&self, conn: &mut Connection) {
-        let Self { state_dir, now } = *self;
+        let now = self.now;
         let kept = Read::kept(conn);
         let young = kept["at"]
             .as_str()
             .and_then(clock::parse)
             .is_some_and(|at| now - at < 60)
             && kept["failedAt"].is_null();
-        if young {
-            return;
+        if !young {
+            self.read_now(conn);
         }
+    }
+
+    /// The round arrow's press: Jira is read again at once, the kept read's age no matter.
+    #[allow(clippy::disallowed_methods)] // stray until app-root
+    pub fn read_now(&self, conn: &mut Connection) {
+        let Self { state_dir, now } = *self;
         let began = Instant::now();
         if let Ok(jira) = Jira::open(state_dir) {
             let testing = Testing::read(state_dir, conn, &jira);

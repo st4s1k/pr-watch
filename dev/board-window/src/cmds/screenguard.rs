@@ -1,12 +1,13 @@
 // `prw-dev run screenguard`: a PreToolUse hook on Bash and Monitor in every runner session (session/texts.rs gives it to
 // claude with --settings). It refuses a command that could put something on the maintainer's screen: one that names
-// NSWindow or NSApplication, or one that runs open (open -a, open on a file, a folder or a link), osascript or docker run.
+// NSWindow or NSApplication, or one that runs open (open -a, open on a file, a folder or a link), osascript, docker run, or the prw-dev window (no no-window word first: nowindow.rs).
 // Refused: exit 2 and the reason on stderr, which Claude reads. Anything else, or input it cannot read: exit 0, the
 // command runs. The maintainer, 2026-10-07, when a build's Swift probe opened a window over the terminal: "caught me
 // off guard". The patterns need lookbehind and backreference, so they run in `fancy-regex` (the `regex`
 // crate has no lookbehind and no backreference).
 //
 //     echo '{"tool_name": "Bash", "tool_input": {"command": "open a.html"}}' | prw-dev run screenguard
+use crate::nowindow::NO_WINDOW;
 use fancy_regex::{Regex, RegexBuilder};
 use serde_json::Value;
 use std::io::Read;
@@ -23,6 +24,10 @@ static QUOTED: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(r#""(?:\\.|[^"
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(r"(?m)(^|\s)#.*$"));
 static RUNS: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?(open|osascript)(?=\s|$)"))); // not "--state open", not a fake's path
 static DOCKER: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?docker\s+(?:-\S+\s+)*(run|create)(?=\s|$)"))); // a container of its own
+static WINDOW: LazyLock<Regex> = LazyLock::new(|| { // the program with no no-window word after it
+    let words = NO_WINDOW.join("|").replace("-", "\\-");
+    ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?prw-dev(?=\s|$)(?!\s+(?:{words})(?=\s|$))"))
+});
 
 /// The guard against a window on the maintainer's screen, as one type
 pub struct ScreenGuard;
@@ -64,6 +69,9 @@ impl ScreenGuard {
             return format!("Refused: {ran} can put a window or an app on the maintainer's screen; a runner session shows \
     nothing there. Check pages and pictures through PR Watch's tests/browser.py or the tools' \
     pictures/shoot.py, or write the check down as a note for the maintainer.");
+        }
+        if WINDOW.is_match(&Self::commands(command)).unwrap_or(false) {
+            return "Refused: a bare prw-dev, a folder, open or app starts the dev board's window and puts an icon in the Dock; a build session shows nothing there (the maintainer, 2026-11-14). Run a command: `prw-dev run <command>`.".to_string();
         }
         if DOCKER.is_match(&Self::commands(command)).unwrap_or(false) {
             return "Refused: a build session starts no container of its own (the maintainer, 2026-10-31: an unnamed one ran on and \

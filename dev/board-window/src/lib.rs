@@ -110,6 +110,7 @@ pub mod theme;
 mod testruns;
 mod tips;
 pub mod topics;
+pub mod nowindow;
 mod topicscard;
 pub mod usage;
 mod week;

@@ -99,3 +99,16 @@ fn a_long_command_is_read_whole_not_let_through_unread() {
     let long = format!("ls {}; open a.html", "x".repeat(600_000));
     assert!(guarded(&long).starts_with("Refused: open"), "a 600 KB command");
 }
+
+#[test]
+fn the_prw_dev_window_is_refused_a_no_window_word_goes_through() {
+    for command in ["prw-dev", "/x/target/release/prw-dev /some/folder", "prw-dev open", "prw-dev app", "cd x && ./prw-dev tray",
+        "$HOME/Workspace/x/dev/board-window/target/release/prw-dev"] {
+        assert!(guarded(command).starts_with("Refused: a bare prw-dev"), "{command}");
+    }
+    for command in ["prw-dev run overlap x", "prw-dev topics start x", "/x/release/prw-dev run check --no-update tests", "prw-dev --help",
+        "prw-dev progress /x --peek", "cargo run -q --release --bin prw-dev -- run check", "echo prw-dev", "git commit -m \"prw-dev open\"",
+        "ls dev/board-window/target/release/prw-dev-old"] {
+        assert_eq!(guarded(command), "", "{command}");
+    }
+}

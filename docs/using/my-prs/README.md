@@ -495,8 +495,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   session you rename or resume stays the ticket's, under its new name.
 - **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
   `prw claim api 199` (`unclaim` lets it go): from then on the sentence says *"API-12 is on 2 findings"*
-  (*"claimed #199 at 14:52"* under it), PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
-  command from its process, not from its folder, branch or name. Every message says how to claim and how to answer.
+  (*"claimed #199 at 14:52"* under it), PR Watch tells it and only it, and never picks another over it. PR Watch takes the claimer to be the
+  session of yours that holds the PR's ticket (by its folder, branch or name), else "a terminal". Every message says how to claim and how to answer. The claim lasts until `unclaim`, until the PR closes or merges, or until the session ends.
 - **The first message says why.** It tells the session why the PR is its own. It names the story, and says whether
   the session claimed the PR, you gave it, or PR Watch picked it. A session on another branch, or in another repo's
   folder, is told to fix the PR in a worktree of its branch. Its checkout stays as it is. An answer or a

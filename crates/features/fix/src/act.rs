@@ -72,8 +72,6 @@ impl Act {
     fn fixing(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let _ = End::of(state_dir).reap(ctx.conn);
         let fixing = Self::in_fixing(ctx)?;
-        let keys: Vec<String> = fixing.iter().map(|(key, _)| key.clone()).collect();
-        Claim::clear_left(ctx, &keys)?;
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
             let open = Open::read(ctx, &key, &picture)?;
@@ -90,7 +88,7 @@ impl Act {
             let held = place.held(ctx.conn, state_dir);
             let yours = place.holder(ctx.conn, state_dir);
             let stay = Wait::of(ctx.conn, &kept, &key)?.since;
-            Held::hold(ctx, &key, yours.as_ref(), stay)?;
+            Held::hold(ctx, &key, held.is_some(), stay)?;
             let unsaid = open.unsaid(ctx, &key);
             if let Some(one) = &yours {
                 Held::tell(ctx, state_dir, &key, (&picture, &unsaid), one);
@@ -135,6 +133,8 @@ impl Act {
             }
             // Any live session on the PR, a conflict or failing-check session too: no fix session starts beside it.
             let taken = matches!(Record::worker_of_pr(ctx.conn, &key), Ok(Some(_)));
+            // a claim by a session PR Watch started has no hold of its own (`Owner::held` skips it): it keeps the fix
+            // session off the PR all the same
             if !taken && Claim::held(ctx.conn, &key)?.is_none() {
                 let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
                 if takes {
@@ -329,5 +329,6 @@ impl Act {
 
 /// Auto-fix acts at each check, in its turn among the switches.
 pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Cards, Held::mark);
     registry.add_step(Place::Fix, Act::run);
 }

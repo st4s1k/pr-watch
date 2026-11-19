@@ -1,6 +1,7 @@
 //! Who owns a PR's Fixing: the fix session while the PR's Auto-fix is on, you while it is off (the fix session never
 //! starts then, so nothing but you can move the PR on), and your own session while it holds the ticket (the fix
-//! session leaves the PR to it until it stays silent for 10 minutes).
+//! session leaves the PR to it until it stays silent for 10 minutes). A PR held by a session of yours or a claim is
+//! yours too in the states whose work the hold stops (`STOPPED`), and its limit is a reminder.
 use prw_core::state::State;
 use prw_core::table::{Limit, Owner, StateDef};
 use prw_core::uncounted;
@@ -10,13 +11,21 @@ use prw_core::{keep, store::Connection};
 use crate::engine::PR;
 use crate::pr::Pr;
 
+/// The states, besides Fixing, whose work PR Watch's own session or rebase leaves to a holder of the PR: a held PR there
+/// is the holder's, not read again at its limit. Any other state is moved by what the holder does not stop.
+const STOPPED: [Pr; 3] = [Pr::BehindMain, Pr::ConflictsWithMain, Pr::CheckFailing];
+
 /// The switch of each card (`auto_fix`).
 pub const SWITCH: &str = "auto_fix";
 
-/// When your session was first seen holding the PR (key: the PR); the fix tick keeps it while the hold lasts.
+/// When your session or a claim was first seen holding the PR (key: the PR); the fix tick keeps it while the hold lasts.
 pub const HELD_SINCE: &str = "holdsince";
-/// The name of the session that holds the PR (key: the PR).
+/// The name of whoever holds the PR: a session of yours or a claim (key: the PR); each check keeps it.
 pub const HELD_BY: &str = "holdname";
+/// The claim of a PR (`prw claim`): who took it (key: the PR).
+pub const CLAIMED: &str = "claim";
+/// Claude Code's id of the session of yours that took the claim (key: the PR): a rename of the session keeps the claim.
+pub const CLAIMED_SESSION: &str = "claimsession";
 /// When the fix session took the PR from its holder (key: the PR); it ends the hold for the clock.
 pub const TAKEN: &str = "holdtaken";
 
@@ -50,12 +59,18 @@ impl<'a> FixOwner<'a> {
         (at >= since).then_some(at)
     }
 
-    /// Who the open work of the PR `key` waits on, in the Fixing stay that began at `since`: `you` while its Auto-fix
-    /// is off (the fix session never starts then), else your session that holds the ticket (the fix session leaves the
-    /// PR to it until the take). None: the fix session has it.
+    /// Who the PR `key` waits on. In a state of `STOPPED`, whoever holds it (`HELD_BY`). In the Fixing stay that began
+    /// at `since`: `you` while its Auto-fix is off (the fix session never starts then), else your session that holds
+    /// the ticket (the fix session leaves the PR to it until the take). None: nobody holds it, or the fix session has it.
     pub fn waits_on(&self, key: &str, state: &str, since: i64) -> Option<String> {
-        if Pr::parse(state) != Some(Pr::Fixing) {
-            return None;
+        let state = Pr::parse(state);
+        if state != Some(Pr::Fixing) {
+            return state.filter(|state| STOPPED.contains(state)).and_then(|_| {
+                keep::Keep::on(self.conn)
+                    .note_get(HELD_BY, key)
+                    .ok()
+                    .flatten()
+            });
         }
         if !self.on(key).unwrap_or(true) {
             return Some(Owner::You.word());

@@ -550,6 +550,7 @@ a push made meanwhile (the lease fails, nothing is forced), and every PR of a ti
 skip a PR with unpushed commits or uncommitted changes in your checkout of that branch. When you work a ticket by hand,
 run `prw claim-ticket <story key>` first: PR Watch then starts no rebase, conflict, fix or check session on any PR of
 that story or its subtasks (reviews go on). Hand it back with `prw unclaim-ticket <story key>`, or with Give back on its My tickets row.
+A session of yours claims the PR before it acts on it: `prw claim <repo> <pr>`, and `prw unclaim <repo> <pr>` when done. The claim lasts in every stage until then, until the PR closes or merges, or until your session ends. A session PR Watch started needs none.
 So the two rules below apply only when Auto-rebase is off, or when PR Watch skipped the PR; outside the hours
 leave it for the morning unless the user asks. A session PR Watch started follows neither after a merge, even then:
 once the PR below its own merged it touches nothing (no `prw pr-edit --base`, no rebase, no push). PR Watch sets the

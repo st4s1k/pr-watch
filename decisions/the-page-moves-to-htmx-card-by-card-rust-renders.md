@@ -46,3 +46,8 @@ change's files (`hand <id>`) and a rebase's details (`rebase <head>`). So are th
 (`review`), what the head fixed (`fixed <head>`, so a new head starts folded), the Settled fold (`settled`), each of its
 rows (`settled <id>`) and a settled finding's replies (`replies <id>`). Why: the fold's rows alone take the ready
 check, the items, their owners and their clocks over from the page.
+Then (2026-11-20): the htmx move stops at My PRs part 7. The window is drawn with egui ("The desktop app is a Swift
+app today and moves to a Tauri window", Then of 2026-11-20), so no card moves to htmx any more. The three htmx items
+are dropped. The state work stays, because `prw` works out each card's state (`crates/features/cards`) and egui draws
+that same state. A web page for the phone is set aside for later, to be confirmed. The maintainer, 2026-11-20: "not
+sure I need it". Why: the maintainer said yes to egui on 2026-11-20.

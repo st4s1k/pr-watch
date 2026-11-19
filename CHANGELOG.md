@@ -9,14 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Cleared 9 shape strays in the core code
-- **Changed** Nothing changes for you, only the code. In `prw-core`, the calendar date, HTML escaping and the computer checks are now `Civil`, `Html` and `Computer`.
-- **Changed** Five functions take plain arguments, not tuples, and the shape guard no longer counts `&mut (impl …)` as a tuple. The shape guard's counts for `core` drop: `tuple_args` from 6 to 0, `files_without_type` from 3 to 0.
-
 ## 2026-11
 
+- [v1.383.4](changelog/v1.383.4.md) · 2026-11-19 · Cleared 9 shape strays in the core code
 - [v1.383.3](changelog/v1.383.3.md) · 2026-11-19 · The Mac app's window loads its page again when its web process dies; `prw libfile` reads and greps a `.pom` in Maven's cache; The story line no longer calls a closed PR merged; A thread another reviewer resolves starts a review pass; A PR whose fix you pushed yourself leaves Fixing; PR Watch never moves a session's folder while its build or test step runs; `prw jira line` changes one line of a story's status comment; Fixed prw read code finding nothing for a pattern with a bar; The triage note says Nothing outstanding only when nothing is open; A review that may not approve says why; PR Watch takes down its own comments once their cause is gone; A review resolve with a PR number says what it wants
 - [v1.383.2](changelog/v1.383.2.md) · 2026-11-18 · A review session closes only the threads it began; A review session closes only the threads it began; A review pass is told what is new
 - [v1.383.1](changelog/v1.383.1.md) · 2026-11-18 · Fixed a session's guard refusing plain reads and recording its own shell slips as gaps; Fixed a review pass starting for a reply an earlier pass already answered; An aborted fetch is no longer an error; After an update the window comes back as it was

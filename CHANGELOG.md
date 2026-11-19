@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed end-pass approving a PR whose base is not the default branch
+
+- **Fixed** A pass ending with `prw review end-pass --verdict approve` no longer approves a PR whose base is not the
+  default branch. It is refused with "Base is not the default branch: no approval", says to end with
+  `--verdict comment`, and posts nothing.
+
 ### A build session may run docker image inspect
 - **Fixed** A build session can now run `docker image inspect` and `docker inspect` on images, with `--format` or `-f`.
   It sees which image and architecture its tests pull. Before, the guard refused them and each try became an Errors

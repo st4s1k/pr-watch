@@ -84,6 +84,12 @@ impl Claims<'_> {
             claim["at"].as_str().unwrap_or("")
         ))
     }
+
+    /// Who the claim that holds `key` (its own, or its story's) is by; none when nobody is on it or `key` is empty.
+    pub fn by(&self, key: &str) -> Option<String> {
+        let claim = self.kept(&self.holder(key)?)?;
+        Some(claim["by"].as_str().unwrap_or("a terminal").to_string())
+    }
 }
 
 #[cfg(test)]

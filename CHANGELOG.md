@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session's refused word names the session that holds the PR
+
+- **Fixed** `prw settled` and `prw fixes-staged` on a PR your session holds said "it is Behind main", so the session
+  rebased for nothing. They now say "held by ORD-034-orders, nothing to settle". A claim on the ticket is named the same way.
+
 ### Cleared 32 shape strays in the core code
 - **Changed** Nothing changes for you, only the code. In `prw-core`, `Checkouts`, `Claims`, `Kept`, `KeyState`, `MoveRow`, `ParkedLine`, `Store`, `Info`, `Wrong` and `Relay` now own 32 loose functions as methods. The shape guard's `context_first` count for `core` drops from 63 to 31.
 

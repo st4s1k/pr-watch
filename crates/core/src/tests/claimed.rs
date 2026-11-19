@@ -51,3 +51,21 @@ fn a_task_under_an_epic_is_its_own_story() {
     assert_eq!(Claims(&conn).story_of("ORD-7"), None);
     assert_eq!(crate::story::Story::of(&conn, "ORD-7").key, "ORD-7");
 }
+
+#[test]
+fn a_claim_names_who_holds_it() {
+    let mut conn = conn();
+    let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}"#;
+    keep::serve_put(&mut conn, READ, read).expect("the read");
+    assert_eq!(Claims(&conn).by("ORD-5"), None, "no claim, no name");
+    keep::note_put(
+        &mut conn,
+        NOTE,
+        "ORD-1",
+        r#"{"by": "ORD-034-orders", "at": "t"}"#,
+    )
+    .expect("claim");
+    assert_eq!(Claims(&conn).by("ORD-5").as_deref(), Some("ORD-034-orders"));
+    keep::note_put(&mut conn, NOTE, "ORD-1", r#"{"at": "t"}"#).expect("claim");
+    assert_eq!(Claims(&conn).by("ORD-5").as_deref(), Some("a terminal"));
+}

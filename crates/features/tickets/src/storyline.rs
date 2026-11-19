@@ -7,14 +7,18 @@ use std::path::{Path, PathBuf};
 
 use prw_core::check::Round;
 use prw_core::paths;
+use prw_pr::engine::Ctx;
+use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
 
 use crate::prs::Pr;
 
 /// One PR's line: its open things joined by " · ", else "nothing open". `open` maps the open PRs' branches to their
-/// numbers (a PR on another's branch waits on it).
-fn line(number: &str, picture: &Picture, open: &HashMap<String, String>) -> String {
-    let found = picture.findings;
+/// numbers (a PR on another's branch waits on it). `private` is how many findings the PR's private review holds open
+/// (what self-end names): the count of findings is the larger of that and the threads you started, never the sum (a
+/// finding posted as a thread is both).
+fn line(number: &str, picture: &Picture, private: u32, open: &HashMap<String, String>) -> String {
+    let found = picture.findings.max(private);
     let waiting = open
         .get(&picture.base)
         .filter(|_| picture.base != picture.branch);
@@ -64,7 +68,8 @@ impl StoryLine {
     /// The file of each ticket whose session runs and that has an open PR of yours; a PR the last file listed that is not
     /// open now reads "merged", "closed" (closed without a merge) or "unknown" (no longer known).
     pub(crate) fn write(round: &mut Round) {
-        let (state_dir, conn) = (round.state_dir, &*round.conn);
+        let ctx = Ctx::of(round);
+        let (state_dir, conn) = (ctx.state_dir, &*ctx.conn);
         let all = Pr::by_ticket(conn);
         let mut running: Vec<String> = prw_sessions::record::Record::live(conn)
             .unwrap_or_default()
@@ -91,7 +96,11 @@ impl StoryLine {
                 .collect();
             let mut lines: Vec<String> = found
                 .iter()
-                .map(|(pr, picture)| line(&pr.number, picture, &open))
+                .map(|(pr, picture)| {
+                    let private =
+                        ItemRow::open_findings(&ctx, &pr.key()).map_or(0, |rows| rows.len() as u32);
+                    line(&pr.number, picture, private, &open)
+                })
                 .collect();
             let shown: Vec<&str> = found.iter().map(|(pr, _)| pr.number.as_str()).collect();
             lines.extend(

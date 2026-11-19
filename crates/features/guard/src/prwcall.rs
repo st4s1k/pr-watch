@@ -1,5 +1,8 @@
 //! PR Watch's own command, `prw`, run only with the words of the kind's table.
-use prw_core::action::Word;
+use prw_core::action::{GrepWords, Word, REFS_USAGE};
+use prw_core::config::Settings;
+use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::wire::Args;
 
 use crate::tools::ToolCall;
@@ -70,6 +73,11 @@ impl PrwCall<'_> {
                 .iter()
                 .any(|one| one.ends_with('/') && form.starts_with(one));
         if has_forms && !fits {
+            if word.name == Word::Read {
+                if let Some(line) = self.under_refs(form) {
+                    return Err(Error::WrongForm(line));
+                }
+            }
             let forms: Vec<&str> = word
                 .forms
                 .iter()
@@ -178,6 +186,80 @@ impl PrwCall<'_> {
         )))
     }
 
+    /// The refusal of `prw read <form>` for a form that lives under `refs`: the call that does it, or, on the session's
+    /// own repo, its checkout. None for any other form.
+    fn under_refs(&self, form: &str) -> Option<String> {
+        let usage = REFS_USAGE.strip_prefix("usage: prw read refs ")?;
+        let part = usage
+            .split(" | ")
+            .find(|part| part.split(' ').next() == Some(form))
+            .filter(|_| !matches!(form, "sync" | "status"))?;
+        let repo = self.named_repo(form);
+        let own = self.own_repo();
+        let called = repo.and_then(|named| self.called(named));
+        let is_own = |named: &str, own: &str| {
+            let short = named.rsplit('/').next().unwrap_or(named);
+            named.eq_ignore_ascii_case(own)
+                || short.eq_ignore_ascii_case(own)
+                || called
+                    .as_deref()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(own))
+        };
+        let Some(repo) = repo.filter(|named| own.as_deref().is_some_and(|own| is_own(named, own)))
+        else {
+            return Some(format!(
+                "prw read {form} is under refs: prw read refs {part}"
+            ));
+        };
+        let mut line = format!("{repo} is your own repo. Read it in your checkout");
+        if self.call.limits.spec.has_form(Word::Read, "code") {
+            line.push_str(&format!(
+                ", or run `prw read code {repo} <pattern>` or `prw read code {repo} show <path>`"
+            ));
+        }
+        Some(line)
+    }
+
+    /// The repo a `prw read <form>` names: the first argument after the form, for `grep` the optional one after the
+    /// pattern (`[<option>...] <pattern> [<repo>]`).
+    fn named_repo(&self, form: &str) -> Option<&str> {
+        let rest = self.args.get(1..)?.get(1..)?;
+        if form == "grep" {
+            let words: Vec<&str> = rest.iter().map(String::as_str).collect();
+            let split = GrepWords::of(&words);
+            return match split.repos[..] {
+                [repo] if !split.patterns.is_empty() => Some(repo),
+                _ => None,
+            };
+        }
+        rest.first()
+            .map(String::as_str)
+            .filter(|arg| !arg.starts_with('-'))
+    }
+
+    /// The short name of the watched repo `named` points at (its name, full name or `owner/name`), as the config has it.
+    fn called(&self, named: &str) -> Option<String> {
+        let state_dir = StateDir::find(None).ok()?;
+        Settings::of(&state_dir)
+            .repo_called(named)
+            .map(|repo| repo.name)
+    }
+
+    /// The repo of the calling session's row, read as `prw` reads it. A direct query: `prw-sessions` depends on this
+    /// crate, so its `Record::get` would be a cycle; one column, no new state. None with no row or no PR.
+    fn own_repo(&self) -> Option<String> {
+        let id = std::env::var("PR_WATCH_BACKGROUND").ok()?;
+        let state_dir = StateDir::find(None).ok()?;
+        let db = prw_core::store::open(&state_dir.db()).ok()?;
+        let pr: String = db
+            .query_row("SELECT pr FROM sessions WHERE id = ?1", [&id], |row| {
+                row.get(0)
+            })
+            .ok()?;
+        PrKey::repo_of(&pr).map(str::to_string)
+    }
+
+    /// The kind's words, comma between, for a refusal.
     fn names(&self) -> String {
         self.call
             .limits

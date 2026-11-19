@@ -235,7 +235,7 @@ mod read_repo_name {
 mod read_usage {
     //! `prw read` with wrong arguments answers a usage line of the reads the calling session's kind may run: a review
     //! session never sees `list`, a read only a chat may run (the guard refused it: "prw read takes refs, code, pr, prs,
-    //! log"). `prw` runs as a program; the session is a row of the database.
+    //! log, job"). `prw` runs as a program; the session is a row of the database.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;

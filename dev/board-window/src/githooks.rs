@@ -3,6 +3,7 @@
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
 use crate::cmds::strings::Strings;
+use crate::decisionswriting::DecisionsWriting;
 use crate::program::Program;
 use crate::error::IoAt;
 use crate::Error;
@@ -53,7 +54,7 @@ impl GitHooks {
         }
     }
 
-    /// pre-commit: no personal or company strings in a commit (the strings command: ~/.pr-watch-dev/strings.txt), so a commit to
+    /// pre-commit: the DECISIONS.md lines it adds pass `prw writing check` (decisionswriting.rs; 2026-11-14: "Queue the commit check"); no personal or company strings in a commit (the strings command: ~/.pr-watch-dev/strings.txt), so a commit to
     /// dev/, its notes or its memory is refused at once, naming the file and the line. The branch named queue is left alone: its old
     /// items name company repos, and the check only ever scanned main's tree (2026-11-17; queue-add scrubs each new item itself)
     pub fn pre_commit() -> i32 {
@@ -64,12 +65,20 @@ impl GitHooks {
         if !root.status.success() {
             return 0;
         }
-        let (passed, said) = Strings::here().check(Path::new(String::from_utf8_lossy(&root.stdout).trim()), true);
-        if passed {
+        let root = PathBuf::from(String::from_utf8_lossy(&root.stdout).trim());
+        let (passed, said) = Strings::here().check(&root, true);
+        if !passed {
+            println!("{}", said.trim_end_matches('\n'));
+            eprintln!("Commit refused: personal or company strings above (prw-dev run strings).");
+            return 1;
+        }
+        let git_dir = git_out(&["rev-parse", "--absolute-git-dir"]).map(PathBuf::from).unwrap_or_else(|| root.join(".git"));
+        let flagged = DecisionsWriting::flagged(&root, &git_dir);
+        if flagged.is_empty() {
             return 0;
         }
-        println!("{}", said.trim_end_matches('\n'));
-        eprintln!("Commit refused: personal or company strings above (prw-dev run strings).");
+        println!("{flagged}");
+        eprintln!("Commit refused: the DECISIONS.md lines you add break the writing rules (prw writing check; skill writing-std).");
         1
     }
 

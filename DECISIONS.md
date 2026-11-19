@@ -525,6 +525,8 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The code keeps six rules: three layers, one owner per fact, state machines as tables, outside writes through an adapter, one way to the server, no shipped script (2026-11-17).](decisions/the-code-keeps-six-rules-three-layers-one-owner-pe.md)** — 2026-11-17
 - **[A shipped item's spec files go when it ships, and audits and plans live in dev/topics/ (2026-11-17).](decisions/a-shipped-items-spec-files-go-when-it-ships-audits.md)** — 2026-11-17
 - **[PR Watch's own code, queue and releases live on the personal github.com copy, and the job host keeps only the job work (2026-11-17).](decisions/pr-watchs-own-code-queue-and-releases-live-on-the.md)** — 2026-11-17
+- **[A build session waits for another session's build with `prw wait-build`, run in the background.](decisions/a-build-session-waits-with-prw-wait-build.md)** — 2026-11-19
+- **[Mockups and spec pictures live in `~/.pr-watch-dev/mockups/`, not in git.](decisions/mockups-live-outside-git.md)** — 2026-11-19
 
 ## Retired
 

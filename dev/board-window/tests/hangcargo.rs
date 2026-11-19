@@ -28,6 +28,18 @@ fn runs_cargo_is_the_check_and_a_line_for_the_cargo_lock_waits_while_its_holder_
 }
 
 #[test]
+fn a_line_for_the_release_suite_or_the_tools_runners_window_tests_waits_in_line() {
+    for wait in ["waits for the runner's release suite of 3f14e1f", "waits for the tools runner's devboard window tests"] {
+        let mut lines = night();
+        lines[2] = format!("2026-11-04 04:17  {wait} (since 04:17), then runs cargo tests of 216f2fa");
+        let u = hang::usuals(&lines, &lines);
+        let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+        assert!(r.queued, "{wait}");
+        assert!(hang::waits(&r, false, false, true), "{wait}");
+    }
+}
+
+#[test]
 fn a_lane_with_no_release_takes_the_usual_release_time_of_every_lane() {
     let all: Vec<String> = [
         "2026-11-06 11:34 [bugs]   pushed aaaaaaa to main",

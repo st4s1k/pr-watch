@@ -32,7 +32,7 @@ static CLASHES: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} clashes with mai
 static TESTS_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs its changed files' tests"));
 static SYSTEMS: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs on the three systems"));
 static CARGO_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs cargo"));
-static CARGO_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  waits for the \w+ runner's (?:cargo tests|devboard window tests)"));
+static CARGO_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  waits for the (?:\w+ )?runner's (?:cargo tests|devboard window tests|release suite)"));
 static JOB_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  waits for the runner's tests job run of")); // the tests job runs the suite: it ends by itself
 static CHECKED_ON: LazyLock<Regex> = LazyLock::new(|| {
     re(r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main")
@@ -304,7 +304,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
 }
 
 /// A ship's stage that waits on purpose, not stuck: a Claude session while the sessions are held (a Pause, the network down),
-/// a push or a release while the other runner holds the ship lock (`theirs`), a line for the cargo tests lock while the other
+/// a push or a release while another process holds the ship lock (`theirs`), a line for the cargo tests lock while the other
 /// runner holds it (`cargo`)
 pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
     (r.session.is_some() && held) || (theirs && r.step != Step::Check) || (r.queued && cargo) || r.job

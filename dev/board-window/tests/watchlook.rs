@@ -346,7 +346,7 @@ fn a_limit_that_resets_more_than_30_min_away_brings_the_doctor_again_in_30_min()
 }
 
 #[test]
-fn a_ship_waiting_for_the_other_runners_turn_at_the_ship_lock_is_not_stuck_and_one_held_by_no_runners_process_is() {
+fn a_ship_waits_for_the_ship_lock_while_its_holder_runs_and_is_stuck_when_the_holder_is_gone() {
     let pushing = || {
         let mut w = hung();
         w.pane("pr-watch-queue", "700");
@@ -359,12 +359,35 @@ fn a_ship_waiting_for_the_other_runners_turn_at_the_ship_lock_is_not_stuck_and_o
     w.set(".ship.lock/pid", "777\n");
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-queue"]);
     assert!(!Watch::look_once(&mut w), "the feature runner's turn: the bug runner waits");
-    let mut stray = Made { results: [doc("READY - doctor · ended the cut")].into(), ..pushing() };
+    let mut stray = pushing();
     stray.set(".ship.lock/pid", "999\n");
-    stray.set(".ship.lock/for", "a doctor: release again\n");
     stray.procs.push(proc("999", "1", 60, "/t/board-window/target/release/prw-dev run release"));
-    assert!(Watch::look_once(&mut stray));
-    assert!(stray.prompts[0].contains("The ship lock (state/.ship.lock) is held by 999 · /t/board-window/target/release/prw-dev run release (a doctor: release again)."));
+    assert!(!Watch::look_once(&mut stray), "the release cut's turn");
+    let mut gone = Made { results: [doc("READY - doctor · ended the cut")].into(), ..pushing() };
+    gone.set(".ship.lock/pid", "999\n");
+    gone.set(".ship.lock/for", "a doctor: release again\n");
+    assert!(Watch::look_once(&mut gone));
+    assert!(gone.prompts[0].contains("The ship lock (state/.ship.lock) is held by 999 · a process that is gone"));
+}
+
+#[test]
+fn a_check_in_line_for_the_tools_runners_or_the_cuts_cargo_lock_is_not_stuck() {
+    let mut w = hung();
+    w.pane("pr-watch-queue", "700");
+    w.pane("pr-watch-tools-runner", "800");
+    w.procs.extend([
+        proc("700", "1", 600, "/t/board-window/target/release/prw-dev run loop"),
+        proc("800", "1", 600, "/t/board-window/target/release/prw-dev run loop"),
+        proc("888", "800", 60, "cargo nextest run"),
+    ]);
+    w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-queue", "pr-watch-tools-runner"]);
+    w.log.extend([ago(239, "[bugs]   3cf1224 runs cargo"), ago(238, "[bugs]   waits for the tools runner's devboard window tests (since 04:17), then runs cargo tests of 3cf1224")]);
+    w.cargo = "888".into();
+    assert!(!Watch::look_once(&mut w), "the tools runner holds the cargo lock");
+    w.procs.push(proc("999", "1", 60, "/t/board-window/target/release/prw-dev run release"));
+    w.log.push(ago(237, "[bugs]   waits for the runner's release suite of 3f14e1f (since 04:17), then runs cargo tests of 3cf1224"));
+    w.cargo = "999".into();
+    assert!(!Watch::look_once(&mut w), "the cut holds the cargo lock");
 }
 
 #[test]

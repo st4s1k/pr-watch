@@ -96,9 +96,7 @@ impl<'a> ToolCall<'a> {
         if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, self.session) {
             Ok(())
         } else {
-            Err(Error::Refused(format!(
-                "{path} is outside your folders; read only inside them"
-            )))
+            Err(limits.outside_read(path, cwd))
         }
     }
 

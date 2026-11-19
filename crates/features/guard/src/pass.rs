@@ -26,14 +26,14 @@ pub(crate) enum Pass {
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
 
 /// The hook: `limits` is the JSON in the settings' command, the call is on stdin.
-pub fn hook(limits: &str) -> ExitCode {
+pub fn hook(limits: &str, in_cache: limits::CacheUsage) -> ExitCode {
     let mut input = String::new();
     let verdict = std::io::stdin()
         .read_to_string(&mut input)
         .map_err(Error::from)
         .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
         .and_then(|call| {
-            let limits = limits::Limits::parse(limits)?;
+            let limits = limits::Limits::parse(limits, in_cache)?;
             let heavy = ToolCall::of(&call, &limits).check().inspect_err(|line| {
                 Refused {
                     kind: limits.kind.word(),

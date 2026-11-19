@@ -135,13 +135,16 @@ impl Answer<'_> {
     /// Keep the answer as the unsent answer to `question`.
     pub fn keep_unsent(&self, conn: &mut Connection, question: &str) -> Result<(), Error> {
         let kept = json!({"question": question, "text": self.text}).to_string();
-        keep::note_put(conn, UNSENT, self.key, &kept).map_err(Error::from)
+        keep::Keep::on(conn)
+            .note_put(UNSENT, self.key, &kept)
+            .map_err(Error::from)
     }
 
     /// The words of `key`'s unsent answer, when they answer `question`.
     pub fn unsent(conn: &Connection, key: &str, question: &str) -> Option<String> {
         let kept: Value =
-            serde_json::from_str(&keep::note_get(conn, UNSENT, key).ok().flatten()?).ok()?;
+            serde_json::from_str(&keep::Keep::on(conn).note_get(UNSENT, key).ok().flatten()?)
+                .ok()?;
         (kept["question"] == question)
             .then(|| kept["text"].as_str().map(String::from))
             .flatten()
@@ -149,7 +152,9 @@ impl Answer<'_> {
 
     /// The question is answered: nothing is unsent.
     pub fn clear_unsent(conn: &mut Connection, key: &str) -> Result<(), Error> {
-        keep::note_del(conn, UNSENT, key).map_err(Error::from)
+        keep::Keep::on(conn)
+            .note_del(UNSENT, key)
+            .map_err(Error::from)
     }
 }
 

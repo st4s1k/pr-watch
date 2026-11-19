@@ -110,7 +110,10 @@ impl<'a> Pulse<'a> {
     }
 
     fn told(conn: &Connection, session: &Record) -> Option<Told> {
-        let kept = keep::note_get(conn, SIGN, &session.id).ok().flatten()?;
+        let kept = keep::Keep::on(conn)
+            .note_get(SIGN, &session.id)
+            .ok()
+            .flatten()?;
         let mut parts = kept.split(':');
         let began: i64 = parts.next()?.parse().ok()?;
         let sign = Sign::parse(parts.next()?)?;
@@ -127,7 +130,7 @@ impl<'a> Pulse<'a> {
             told.at,
             told.step.word()
         );
-        let _ = keep::note_put(self.conn, SIGN, &session.id, &kept);
+        let _ = keep::Keep::on(self.conn).note_put(SIGN, &session.id, &kept);
     }
 
     /// The messages sent to this session's current start: (count, when the last went).
@@ -213,7 +216,8 @@ impl<'a> Pulse<'a> {
                 over_for: Owed::over_for(self.conn, session, now),
                 calls: &calls,
             };
-            let own = keep::note_get(self.conn, SESSION_BEAT, &session.id)
+            let own = keep::Keep::on(self.conn)
+                .note_get(SESSION_BEAT, &session.id)
                 .ok()
                 .flatten()
                 .and_then(|text| text.parse::<i64>().ok());
@@ -221,7 +225,8 @@ impl<'a> Pulse<'a> {
                 acts.push(Act::SessionBeat(session.id.clone(), latest));
             }
             if !session.pr.is_empty() && session.kind != Kind::Review {
-                let kept = keep::note_get(self.conn, OWNER_BEAT, &session.pr)
+                let kept = keep::Keep::on(self.conn)
+                    .note_get(OWNER_BEAT, &session.pr)
                     .ok()
                     .flatten()
                     .and_then(|text| text.parse::<i64>().ok());
@@ -297,18 +302,20 @@ impl<'a> Pulse<'a> {
             Act::Log(id, entry) => entry.keep(self.conn, &id),
             Act::Beat(pr, at) => {
                 // two sessions on one PR each compare with the old note: the later beat stays
-                let kept = keep::note_get(self.conn, OWNER_BEAT, &pr)
+                let kept = keep::Keep::on(self.conn)
+                    .note_get(OWNER_BEAT, &pr)
                     .ok()
                     .flatten()
                     .and_then(|text| text.parse::<i64>().ok())
                     .unwrap_or(0);
-                let _ = keep::note_put(self.conn, OWNER_BEAT, &pr, &at.max(kept).to_string());
+                let _ =
+                    keep::Keep::on(self.conn).note_put(OWNER_BEAT, &pr, &at.max(kept).to_string());
             }
             Act::SessionBeat(id, at) => {
-                let _ = keep::note_put(self.conn, SESSION_BEAT, &id, &at.to_string());
+                let _ = keep::Keep::on(self.conn).note_put(SESSION_BEAT, &id, &at.to_string());
             }
             Act::Clear(session) => {
-                let _ = keep::note_del(self.conn, SIGN, &session.id);
+                let _ = keep::Keep::on(self.conn).note_del(SIGN, &session.id);
             }
             Act::Count(session, sign, at) => self.put_told(
                 &session,
@@ -327,7 +334,7 @@ impl<'a> Pulse<'a> {
                             .keep(self.conn, &session.id);
                         let (count, _) = self.sent(&session);
                         let sent = format!("{}:{}:{now}", session.began, count + 1);
-                        let _ = keep::note_put(self.conn, NUDGES, &session.id, &sent);
+                        let _ = keep::Keep::on(self.conn).note_put(NUDGES, &session.id, &sent);
                         let told = Told {
                             sign,
                             at: now,
@@ -372,7 +379,8 @@ impl<'a> Pulse<'a> {
     /// How many unknown-skill answers the session's transcript held when it was started again for them; none when it
     /// was not, in this conversation.
     fn skill_tried(conn: &Connection, session: &Record) -> Option<usize> {
-        let note = keep::note_get(conn, SKILL_TRY, &session.id)
+        let note = keep::Keep::on(conn)
+            .note_get(SKILL_TRY, &session.id)
             .ok()
             .flatten()?;
         let (claude, count) = note.split_once(':')?;
@@ -406,8 +414,7 @@ impl<'a> Pulse<'a> {
             }
             return;
         }
-        let _ = keep::note_put(
-            self.conn,
+        let _ = keep::Keep::on(self.conn).note_put(
             SKILL_TRY,
             &session.id,
             &format!("{}:{refused}", session.claude),
@@ -425,7 +432,8 @@ impl<'a> Pulse<'a> {
     /// The watch's turn, at most once a minute: what `look` says is done.
     pub fn run(&mut self) {
         let now = clock::now();
-        let last = keep::note_get(self.conn, LAST_RUN, "all")
+        let last = keep::Keep::on(self.conn)
+            .note_get(LAST_RUN, "all")
             .ok()
             .flatten()
             .and_then(|text| text.parse::<i64>().ok())
@@ -433,7 +441,7 @@ impl<'a> Pulse<'a> {
         if now - last < EVERY {
             return;
         }
-        let _ = keep::note_put(self.conn, LAST_RUN, "all", &now.to_string());
+        let _ = keep::Keep::on(self.conn).note_put(LAST_RUN, "all", &now.to_string());
         // a sleep since the last look counts from here, whoever's tick comes first
         uncounted::tick();
         for act in self.look(now) {

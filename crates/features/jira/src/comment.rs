@@ -101,8 +101,8 @@ impl Comment<'_> {
             .map(String::from)
             .or_else(|| update.map(String::from))
             .unwrap_or_default();
-        let mut conn = store::open(&word.state_dir().db()).map_err(usage)?;
-        keep::note_put(&mut conn, OWN, &format!("{key} {id}"), "1")?;
+        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        keep::Keep::on(&conn).note_put(OWN, &format!("{key} {id}"), "1")?;
         let thread = said["parentId"]
             .as_str()
             .map_or(String::new(), |parent| format!(" in thread {parent}"));

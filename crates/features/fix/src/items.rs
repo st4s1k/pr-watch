@@ -117,8 +117,7 @@ impl Items {
                 .iter()
                 .find(|thread| thread.named(id))
                 .map_or_else(|| id.clone(), Thread::mark);
-            keep::note_put(
-                ctx.conn,
+            keep::Keep::on(ctx.conn).note_put(
                 Thread::READ,
                 &format!("{key}/{mark}"),
                 &ctx.now.to_string(),

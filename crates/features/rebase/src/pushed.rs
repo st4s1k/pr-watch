@@ -28,14 +28,9 @@ impl Pushed<'_> {
     /// The rebase changed no patch: `new` is `old` and every head `old` was the same as. A reviewer's verdict on one of
     /// them still holds for `new`, so nobody is asked to review again.
     fn same_as_before(ctx: &mut Ctx, key: &str, old: &str, new: &str) -> Result<(), Failure> {
-        let before = keep::note_get(ctx.conn, REBASED_SAME, &format!("{key}/{old}"))?;
+        let before = keep::Keep::on(ctx.conn).note_get(REBASED_SAME, &format!("{key}/{old}"))?;
         let heads = [before.as_deref().unwrap_or_default(), old].join(" ");
-        keep::note_put(
-            ctx.conn,
-            REBASED_SAME,
-            &format!("{key}/{new}"),
-            heads.trim(),
-        )
+        keep::Keep::on(ctx.conn).note_put(REBASED_SAME, &format!("{key}/{new}"), heads.trim())
     }
 
     /// Do all of it. A comment GitHub does not take undoes nothing: the log says so.
@@ -123,15 +118,16 @@ impl Pushed<'_> {
     /// review had read `old` and moved; false when it had read some other head, or none.
     fn carry_review(ctx: &mut Ctx, map: &LineMap, key: &str) -> Result<bool, Failure> {
         let (old, new) = (map.old, map.new);
-        if keep::note_get(ctx.conn, PRIVATE, key)?.as_deref() != Some(old) {
+        if keep::Keep::on(ctx.conn).note_get(PRIVATE, key)?.as_deref() != Some(old) {
             return Ok(false);
         }
-        for (item, kind) in keep::items_of(ctx.conn, key)? {
+        for (item, kind) in keep::Keep::on(ctx.conn).items_of(key)? {
             if kind != "finding" {
                 continue;
             }
             let at = format!("{key}/{item}");
-            let Some(mut found) = keep::note_get(ctx.conn, DETAIL, &at)?
+            let Some(mut found) = keep::Keep::on(ctx.conn)
+                .note_get(DETAIL, &at)?
                 .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
             else {
                 continue;
@@ -142,10 +138,10 @@ impl Pushed<'_> {
             );
             if let (false, Some(line)) = (file.is_empty(), line) {
                 found["line"] = map.moved(&file, line).into();
-                keep::note_put(ctx.conn, DETAIL, &at, &found.to_string())?;
+                keep::Keep::on(ctx.conn).note_put(DETAIL, &at, &found.to_string())?;
             }
         }
-        keep::note_put(ctx.conn, PRIVATE, key, new)?;
+        keep::Keep::on(ctx.conn).note_put(PRIVATE, key, new)?;
         Ok(true)
     }
 }

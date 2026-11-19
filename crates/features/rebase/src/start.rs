@@ -33,12 +33,15 @@ impl Start {
         let onto = git
             .run(folder, &["rev-parse", upstream])
             .map_err(|why| usage(said(why)))?;
-        keep::note_put(ctx.conn, KEPT, key, &format!("{head} {onto} {upstream}"))
+        keep::Keep::on(ctx.conn).note_put(KEPT, key, &format!("{head} {onto} {upstream}"))
     }
 
     /// The heads kept for `key`; none for a job kept before PR Watch kept them.
     pub fn read(ctx: &Ctx, key: &str) -> Option<Start> {
-        let kept = keep::note_get(ctx.conn, KEPT, key).ok().flatten()?;
+        let kept = keep::Keep::on(ctx.conn)
+            .note_get(KEPT, key)
+            .ok()
+            .flatten()?;
         let mut words = kept.split_whitespace().map(String::from);
         let (head, onto, upstream) = (words.next()?, words.next()?, words.next()?);
         Some(Start {
@@ -50,7 +53,7 @@ impl Start {
 
     /// The rebase is over: nothing is kept.
     pub fn clear(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        keep::note_del(ctx.conn, KEPT, key)
+        keep::Keep::on(ctx.conn).note_del(KEPT, key)
     }
 
     /// True when the base is not where the rebase started: pushing would put the PR on a base that has moved.

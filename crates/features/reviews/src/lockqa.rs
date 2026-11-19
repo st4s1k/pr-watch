@@ -96,19 +96,20 @@ impl Plan {
     }
 
     pub fn load(conn: &Connection, key: &str) -> Result<Self, Failure> {
-        Ok(keep::note_get(conn, PLAN, key)?
+        Ok(keep::Keep::on(conn)
+            .note_get(PLAN, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
     fn save(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).map_err(|why| usage(format!("{PLAN}: {why}")))?;
-        keep::note_put(conn, PLAN, key, &text)
+        keep::Keep::on(conn).note_put(PLAN, key, &text)
     }
 
     /// A new pass starts with an empty plan.
     pub fn clear(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-        keep::note_del(conn, PLAN, key)
+        keep::Keep::on(conn).note_del(PLAN, key)
     }
 
     /// `ask|answer|searched|limit` of a session: what it prints. The call is parsed in prw-core (`PlanWord`); a wrong

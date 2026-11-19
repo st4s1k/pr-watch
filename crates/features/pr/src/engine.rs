@@ -72,7 +72,8 @@ impl<'a> Beats<'a> {
     }
 
     fn of(&self, note: &str, key: &str) -> i64 {
-        keep::note_get(self.conn, note, key)
+        keep::Keep::on(self.conn)
+            .note_get(note, key)
             .ok()
             .flatten()
             .and_then(|text| text.parse().ok())
@@ -259,7 +260,7 @@ impl Ctx<'_> {
 
     /// The latest picture of the key with the facts prw keeps: a change asked, fixes staged.
     pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
-        let mut picture = match keep::picture(self.conn, PR, key)? {
+        let mut picture = match keep::Keep::on(self.conn).picture(PR, key)? {
             Some(facts) => serde_json::from_str(&facts)
                 .map_err(|why| usage(format!("the picture of {key} is not readable: {why}")))?,
             None => Picture {
@@ -268,7 +269,7 @@ impl Ctx<'_> {
                 ..Picture::default()
             },
         };
-        picture.change_asked = keep::change_open(self.conn, key)?;
+        picture.change_asked = keep::Keep::on(self.conn).change_open(key)?;
         picture.handed = u32::try_from(
             ItemRow::list(self, key)?
                 .iter()
@@ -283,18 +284,27 @@ impl Ctx<'_> {
         let debating = crate::debate::Debate::of(key).debating(self)?;
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
         picture.debate_unread = debating.iter().any(|(_, unread)| *unread);
-        picture.private_head = keep::note_get(self.conn, PRIVATE, key)?.unwrap_or_default();
+        picture.private_head = keep::Keep::on(self.conn)
+            .note_get(PRIVATE, key)?
+            .unwrap_or_default();
         picture.pass_active = pass_active(self.conn, key)?;
-        picture.ended_head = keep::note_get(self.conn, PASS_ENDED, key)?.unwrap_or_default();
-        picture.marked = keep::note_get(self.conn, PASS_MARK, key)?
+        picture.ended_head = keep::Keep::on(self.conn)
+            .note_get(PASS_ENDED, key)?
+            .unwrap_or_default();
+        picture.marked = keep::Keep::on(self.conn)
+            .note_get(PASS_MARK, key)?
             .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
             .filter(|mark| mark.head == picture.head)
             .unwrap_or_default();
         picture.staged_fixes = Picture::fix_staged(self.conn, key)?;
-        picture.staged_unread =
-            picture.staged_fixes && keep::note_get(self.conn, STAGED_UNREAD, key)?.is_some();
-        picture.hold_push =
-            !(self.auto_push && keep::switch(self.conn, key, "auto_push")?.unwrap_or(false));
+        picture.staged_unread = picture.staged_fixes
+            && keep::Keep::on(self.conn)
+                .note_get(STAGED_UNREAD, key)?
+                .is_some();
+        picture.hold_push = !(self.auto_push
+            && keep::Keep::on(self.conn)
+                .switch(key, "auto_push")?
+                .unwrap_or(false));
         self.merge_facts(&mut picture)?;
         Ok(picture)
     }
@@ -304,17 +314,22 @@ impl Ctx<'_> {
     fn merge_facts(&self, picture: &mut Picture) -> Result<(), Failure> {
         let key = picture.key.as_str();
         picture.rerun_due = picture.checks.failing > 0
-            && keep::note_get(self.conn, RERUN, key)?.as_deref() != Some(picture.head.as_str());
+            && keep::Keep::on(self.conn).note_get(RERUN, key)?.as_deref()
+                != Some(picture.head.as_str());
         picture.retry_merge =
             Refusal::of(self.conn, key)?.is_none_or(|refusal| !refusal.yours(&picture.head));
-        picture.main_red =
-            keep::note_get(self.conn, MAIN_RED, &main_key(key, &picture.base))?.is_some();
+        picture.main_red = keep::Keep::on(self.conn)
+            .note_get(MAIN_RED, &main_key(key, &picture.base))?
+            .is_some();
         picture.held = Held::of(self.conn, picture)?.map(|held| held.text);
         picture.check_called = door::Kept::read(self.conn, PR, key)?.is_some_and(|kept| {
             Pr::parse(&kept.state) == Some(Pr::YourCall)
                 && Job::of_call(&kept.why) == Some(Job::Check)
         });
-        let off = !(self.auto_merge && keep::switch(self.conn, key, "auto_merge")?.unwrap_or(true));
+        let off = !(self.auto_merge
+            && keep::Keep::on(self.conn)
+                .switch(key, "auto_merge")?
+                .unwrap_or(true));
         picture.hold_merge = off || (picture.approvals > 0 && self.built_on_open(picture)?);
         Ok(())
     }
@@ -325,7 +340,8 @@ impl Ctx<'_> {
             if key == picture.key || !PrKey::same_repo(&picture.key, &key) {
                 continue;
             }
-            let theirs: Option<Picture> = keep::picture(self.conn, PR, &key)?
+            let theirs: Option<Picture> = keep::Keep::on(self.conn)
+                .picture(PR, &key)?
                 .and_then(|facts| serde_json::from_str(&facts).ok());
             if theirs.is_some_and(|other| !other.branch.is_empty() && other.branch == picture.base)
             {
@@ -344,7 +360,8 @@ impl Ctx<'_> {
 
     /// Whether the finding is on a line the PR did not change (Already there): it holds nothing.
     pub fn existing(&self, pr: &str, id: &str) -> bool {
-        keep::note_get(self.conn, DETAIL, &format!("{pr}/{id}"))
+        keep::Keep::on(self.conn)
+            .note_get(DETAIL, &format!("{pr}/{id}"))
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
@@ -359,8 +376,12 @@ impl Ctx<'_> {
         for kept in door::KeyState::list(self.conn, self.reg, Some(PR))? {
             let on_the_list = Pr::parse(&kept.state) == Some(Pr::Merged)
                 && self.now - clock::parse(&kept.since).unwrap_or(0) <= keep
-                && keep::note_get(self.conn, MERGED_GONE, &kept.key)?.is_none()
-                && keep::note_get(self.conn, BRANCH_DELETED, &kept.key)?.is_none();
+                && keep::Keep::on(self.conn)
+                    .note_get(MERGED_GONE, &kept.key)?
+                    .is_none()
+                && keep::Keep::on(self.conn)
+                    .note_get(BRANCH_DELETED, &kept.key)?
+                    .is_none();
             if on_the_list {
                 let picture = self.picture(&kept.key)?;
                 if picture.branch_there && !picture.fork {
@@ -407,7 +428,8 @@ impl Ctx<'_> {
         for picture in pictures {
             let key = picture.key.clone();
             let settled = |id: &str| {
-                keep::note_get(conn, "said", &format!("{key}/{id}"))
+                keep::Keep::on(conn)
+                    .note_get("said", &format!("{key}/{id}"))
                     .ok()
                     .flatten()
                     .is_some_and(|word| word.starts_with(Thread::UNCHANGED))

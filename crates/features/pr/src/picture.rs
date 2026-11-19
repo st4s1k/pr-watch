@@ -234,7 +234,9 @@ impl Thread {
     }
 
     fn noted(conn: &Connection, kind: &str, key: &str) -> bool {
-        keep::note_get(conn, kind, key).is_ok_and(|kept| kept.is_some())
+        keep::Keep::on(conn)
+            .note_get(kind, key)
+            .is_ok_and(|kept| kept.is_some())
     }
 
     /// The session has read the thread's newest teammate comment (nothing to read when no comment id is known).
@@ -248,7 +250,7 @@ impl Thread {
         if !Self::noted(conn, "said", &note) {
             return false;
         }
-        match keep::note_get(conn, Self::SAID_FOR, &note) {
+        match keep::Keep::on(conn).note_get(Self::SAID_FOR, &note) {
             Ok(Some(mark)) => mark == self.mark(),
             Ok(None) => self.mark() == self.id,
             Err(_) => false,
@@ -257,12 +259,7 @@ impl Thread {
 
     /// The session gives the thread a word now: it covers what the thread holds now.
     pub fn keep_said_for(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
-        keep::note_put(
-            conn,
-            Self::SAID_FOR,
-            &format!("{key}/{}", self.id),
-            &self.mark(),
-        )
+        keep::Keep::on(conn).note_put(Self::SAID_FOR, &format!("{key}/{}", self.id), &self.mark())
     }
 
     /// The refusal of a reply on a comment nobody has read.
@@ -279,7 +276,8 @@ impl Thread {
 
     /// Your "not changed" word on the thread still holds and its reply went up.
     fn answered_no(&self, conn: &Connection, key: &str) -> bool {
-        keep::note_get(conn, "said", &format!("{key}/{}", self.id))
+        keep::Keep::on(conn)
+            .note_get("said", &format!("{key}/{}", self.id))
             .ok()
             .flatten()
             .is_some_and(|word| word.starts_with(Self::UNCHANGED))
@@ -434,7 +432,8 @@ pub struct Picture {
 impl Picture {
     /// Whether a fix of this PR is staged for the push: the one rule, read by the engine and the card.
     pub fn fix_staged(conn: &Connection, key: &str) -> Result<bool, Failure> {
-        Ok(keep::items_in(conn, key, "staged")? > 0 || keep::staged(conn, key)?.is_some())
+        Ok(keep::Keep::on(conn).items_in(key, "staged")? > 0
+            || keep::Keep::on(conn).staged(key)?.is_some())
     }
 
     /// A teammate's comment you closed here: GitHub cannot resolve a review's own text, so the card's Mark (Done or Not
@@ -445,7 +444,8 @@ impl Picture {
         let key = self.key.clone();
         let mut open = i64::from(self.teammate_comments);
         for thread in &mut self.threads {
-            thread.marked = keep::note_get(conn, "mark", &format!("{key}/{}", thread.id))
+            thread.marked = keep::Keep::on(conn)
+                .note_get("mark", &format!("{key}/{}", thread.id))
                 .ok()
                 .flatten()
                 .unwrap_or_default();
@@ -467,7 +467,8 @@ impl Picture {
 
     /// The picture kept for a key.
     pub fn kept(conn: &prw_core::store::Connection, key: &str) -> Option<Picture> {
-        prw_core::keep::picture(conn, crate::engine::PR, key)
+        prw_core::keep::Keep::on(conn)
+            .picture(crate::engine::PR, key)
             .ok()
             .flatten()
             .and_then(|facts| serde_json::from_str(&facts).ok())
@@ -477,7 +478,7 @@ impl Picture {
     /// (`level`) also leaves the PR level with its base, so a review that ends before then does not send it back to
     /// Behind main. The conflict and the merge state GitHub reported were the old head's: after it they are unknown.
     pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
-        let Some(facts) = keep::picture(ctx.conn, PR, key)? else {
+        let Some(facts) = keep::Keep::on(ctx.conn).picture(PR, key)? else {
             return Ok(());
         };
         let Ok(mut picture) = serde_json::from_str::<Picture>(&facts) else {
@@ -492,9 +493,11 @@ impl Picture {
             picture.conflicts = false;
             picture.merge_state.clear();
         }
-        let at = keep::picture_at(ctx.conn, PR, key)?.unwrap_or(ctx.now);
+        let at = keep::Keep::on(ctx.conn)
+            .picture_at(PR, key)?
+            .unwrap_or(ctx.now);
         let kept = serde_json::to_string(&picture).unwrap_or(facts);
-        keep::put_picture(ctx.conn, PR, key, at, &kept)
+        keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
     }
 
     /// The card's own label of a teammate's thread: c1, c2, … in the order they are listed (what the page calls it).

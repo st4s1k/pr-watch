@@ -49,22 +49,30 @@ impl ReviewNotes {
     /// The notes of the PR `key`, whose ticket is `ticket` (criteria written for another ticket are not its own).
     pub(crate) fn of(conn: &Connection, key: &str, ticket: &str) -> Result<Self, Failure> {
         Ok(Self {
-            note: keep::note_get(conn, REVIEW, key)?
+            note: keep::Keep::on(conn)
+                .note_get(REVIEW, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
             changed_since: [TICKET_CHANGED, REFS_CHANGED, TEXT_CHANGED]
                 .into_iter()
-                .filter_map(|kind| keep::note_get(conn, kind, key).ok().flatten())
+                .filter_map(|kind| keep::Keep::on(conn).note_get(kind, key).ok().flatten())
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
                 .join(", "),
-            offered: keep::note_get(conn, OFFERED, key)?,
-            offered_at: keep::note_get(conn, OFFERED_AT, key)?.unwrap_or_default(),
-            lock_live: keep::note_get(conn, LOCK, key)?.is_some(),
-            dropped: keep::note_get(conn, DROPPED, key)?,
-            reviewed_at: keep::note_get(conn, PASS_ENDED_AT, key)?.unwrap_or_default(),
-            pass_head: keep::note_get(conn, PASS_ENDED, key)?.unwrap_or_default(),
-            criteria: keep::note_get(conn, CRITERIA, key)?
+            offered: keep::Keep::on(conn).note_get(OFFERED, key)?,
+            offered_at: keep::Keep::on(conn)
+                .note_get(OFFERED_AT, key)?
+                .unwrap_or_default(),
+            lock_live: keep::Keep::on(conn).note_get(LOCK, key)?.is_some(),
+            dropped: keep::Keep::on(conn).note_get(DROPPED, key)?,
+            reviewed_at: keep::Keep::on(conn)
+                .note_get(PASS_ENDED_AT, key)?
+                .unwrap_or_default(),
+            pass_head: keep::Keep::on(conn)
+                .note_get(PASS_ENDED, key)?
+                .unwrap_or_default(),
+            criteria: keep::Keep::on(conn)
+                .note_get(CRITERIA, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .filter(|table: &Value| table["ticket"] == ticket)
                 .unwrap_or_default(),

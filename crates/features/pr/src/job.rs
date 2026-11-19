@@ -51,7 +51,7 @@ impl Reply {
         }
         let rebase = Job::of_id(job) == Some(Job::Rebase);
         let pushing = matches!(state, Pr::Staged | Pr::Pushing)
-            || keep::items_in(ctx.conn, key, "staged")? > 0;
+            || keep::Keep::on(ctx.conn).items_in(key, "staged")? > 0;
         if rebase && pushing && !owns {
             if by == "you" {
                 let line = format!(

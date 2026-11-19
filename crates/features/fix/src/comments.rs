@@ -53,7 +53,7 @@ impl Comments {
         } else {
             format!("{word}: {why}")
         };
-        keep::note_put(ctx.conn, "said", &format!("{key}/{}", open.id), &note)?;
+        keep::Keep::on(ctx.conn).note_put("said", &format!("{key}/{}", open.id), &note)?;
         open.keep_said_for(ctx.conn, key)?;
         Ok(match reply {
             Some(text) => {
@@ -87,10 +87,10 @@ impl Comments {
             return Err(refused(format!("a mark is {MARK} letters at most")));
         }
         if mark.is_empty() {
-            keep::note_del(ctx.conn, "mark", &format!("{key}/{thread}"))?;
+            keep::Keep::on(ctx.conn).note_del("mark", &format!("{key}/{thread}"))?;
             Ok(format!("{key}: {thread} unmarked\n"))
         } else {
-            keep::note_put(ctx.conn, "mark", &format!("{key}/{thread}"), mark)?;
+            keep::Keep::on(ctx.conn).note_put("mark", &format!("{key}/{thread}"), mark)?;
             Ok(format!("{key}: {thread} marked {mark}\n"))
         }
     }

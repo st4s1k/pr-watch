@@ -45,13 +45,9 @@ fn late_for(
 }
 
 fn beat(conn: &mut Connection, minutes: i64) {
-    keep::note_put(
-        conn,
-        OWNER_BEAT,
-        KEY,
-        &(BEGAN + minutes * MINUTE).to_string(),
-    )
-    .unwrap();
+    keep::Keep::on(conn)
+        .note_put(OWNER_BEAT, KEY, &(BEGAN + minutes * MINUTE).to_string())
+        .unwrap();
 }
 
 #[test]
@@ -120,16 +116,16 @@ fn a_sleep_before_the_take_does_not_stretch_fixings_limit_twice() {
     uncounted::paused(true, BEGAN + 5 * MINUTE);
     uncounted::paused(false, BEGAN + 840 * MINUTE);
     let taken = |conn: &mut Connection| {
-        keep::put_switch(conn, KEY, crate::autofix::SWITCH, true).unwrap();
+        keep::Keep::on(conn)
+            .put_switch(KEY, crate::autofix::SWITCH, true)
+            .unwrap();
         let at = (BEGAN + 841 * MINUTE).to_string();
-        keep::note_put(
-            conn,
-            crate::autofix::HELD_SINCE,
-            KEY,
-            &(BEGAN + 1).to_string(),
-        )
-        .unwrap();
-        keep::note_put(conn, crate::autofix::TAKEN, KEY, &at).unwrap();
+        keep::Keep::on(conn)
+            .note_put(crate::autofix::HELD_SINCE, KEY, &(BEGAN + 1).to_string())
+            .unwrap();
+        keep::Keep::on(conn)
+            .note_put(crate::autofix::TAKEN, KEY, &at)
+            .unwrap();
     };
     let limit = 70;
     assert!(late_for("take-in", Pr::Fixing, true, taken, 841 + limit).is_none());

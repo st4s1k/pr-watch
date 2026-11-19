@@ -37,7 +37,8 @@ fn projects(read: &Value) -> Vec<String> {
 
 impl Statuses<'_> {
     fn kept(conn: &Connection) -> Value {
-        keep::serve_get(conn, KEY)
+        keep::Keep::on(conn)
+            .serve_get(KEY)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -104,7 +105,7 @@ impl Statuses<'_> {
             }
         }
         let found = json!({"at": now, "site": site, "projects": projects, "names": names, "ids": ids, "cats": cats});
-        let _ = keep::serve_put(conn, KEY, &found.to_string());
+        let _ = keep::Keep::on(conn).serve_put(KEY, &found.to_string());
         found
     }
 

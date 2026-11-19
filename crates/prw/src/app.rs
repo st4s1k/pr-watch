@@ -289,7 +289,7 @@ impl App {
         read: &mut Repos,
     ) -> Result<(usize, Vec<Answer>), Failure> {
         read.finish(ctx, repos);
-        let names = keep::put_names(ctx.conn, &read.names, ctx.now)?;
+        let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply(ctx)?;
         let read_well = |repo: &Repo| !read.failed.iter().any(|(name, _)| *name == repo.name);
         let looked: Vec<(String, bool)> = repos

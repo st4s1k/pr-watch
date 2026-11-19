@@ -24,7 +24,7 @@ impl Status<'_> {
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
     ) -> Reply {
         let (word, jira) = (self.word, self.jira);
-        let mut conn = store::open(&word.state_dir().db()).map_err(usage)?;
+        let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         let story = claimed::Claims(&conn)
             .story_of(key)
             .unwrap_or_else(|| key.to_string());
@@ -44,7 +44,7 @@ impl Status<'_> {
             &json!({"body": body}),
         )
         .map_err(failure)?;
-        keep::note_put(&mut conn, OWN, &format!("{story} {id}"), "1")?;
+        keep::Keep::on(&conn).note_put(OWN, &format!("{story} {id}"), "1")?;
         Ok(format!(
             "200 {id} {}/browse/{story}?focusedCommentId={id}\n",
             jira.site()

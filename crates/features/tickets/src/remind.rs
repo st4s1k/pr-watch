@@ -77,7 +77,10 @@ impl Remind<'_> {
 
     /// The stay of `tbl`'s `key` that was reminded: its `since`, and when.
     fn reminded(conn: &Connection, tbl: &str, key: &str) -> Option<(i64, i64)> {
-        let text = keep::note_get(conn, KIND, &slot(tbl, key)).ok().flatten()?;
+        let text = keep::Keep::on(conn)
+            .note_get(KIND, &slot(tbl, key))
+            .ok()
+            .flatten()?;
         let kept: Value = serde_json::from_str(&text).ok()?;
         Some((kept["since"].as_i64()?, kept["at"].as_i64()?))
     }
@@ -162,7 +165,8 @@ impl Remind<'_> {
                 &card,
             );
             let record = json!({"since": since, "at": now});
-            let _ = keep::note_put(conn, KIND, &slot(&one.tbl, &one.key), &record.to_string());
+            let _ =
+                keep::Keep::on(conn).note_put(KIND, &slot(&one.tbl, &one.key), &record.to_string());
             let line = format!(
                 "{} {}: reminded in {} after {waited} h",
                 one.tbl, one.key, one.state

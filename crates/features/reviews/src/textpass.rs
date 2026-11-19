@@ -39,11 +39,12 @@ impl TextPass {
 
     /// The words of the edit that marks the review of `key`, if any.
     pub fn marked(conn: &Connection, key: &str) -> Option<String> {
-        keep::note_get(conn, CHANGED, key).ok().flatten()
+        keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 
     fn read_of(conn: &Connection, key: &str) -> Option<(String, String)> {
-        let value = keep::note_get(conn, READ, key)
+        let value = keep::Keep::on(conn)
+            .note_get(READ, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())?;
@@ -61,12 +62,12 @@ impl TextPass {
         let only = Self::marked(ctx.conn, key).is_some()
             && !other
             && Self::read_of(ctx.conn, key).is_some_and(|(head, _)| head == picture.head);
-        keep::note_del(ctx.conn, CHANGED, key)?;
-        keep::note_del(ctx.conn, START, key)?;
+        keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
+        keep::Keep::on(ctx.conn).note_del(START, key)?;
         let read = json!({"head": picture.head, "print": Self::print_of(&picture)});
-        keep::note_put(ctx.conn, READ, key, &read.to_string())?;
+        keep::Keep::on(ctx.conn).note_put(READ, key, &read.to_string())?;
         if only {
-            keep::note_put(ctx.conn, START, key, "only")?;
+            keep::Keep::on(ctx.conn).note_put(START, key, "only")?;
         }
         Ok(only)
     }
@@ -74,12 +75,12 @@ impl TextPass {
     /// At `self-end`, before the findings are kept: whether this pass read the text alone. A findings file refused leaves
     /// it so, for the file that follows.
     pub fn only(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
-        Ok(keep::note_get(ctx.conn, START, key)?.is_some())
+        Ok(keep::Keep::on(ctx.conn).note_get(START, key)?.is_some())
     }
 
     /// At `self-end`, once the findings are kept: the pass is over.
     pub fn finish(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        keep::note_del(ctx.conn, START, key)
+        keep::Keep::on(ctx.conn).note_del(START, key)
     }
 
     /// A finding of a text pass is about the text: it names "title" or "description", never a file.
@@ -140,21 +141,21 @@ impl TextPass {
     /// Each check: a private review that read this PR's head and its text, and is still current, is marked when the text
     /// is another; the head is then no longer reviewed.
     pub fn watch(ctx: &mut Ctx) -> Result<(), Failure> {
-        for (key, _) in keep::notes(ctx.conn, READ)? {
+        for (key, _) in keep::Keep::on(ctx.conn).notes(READ)? {
             let Some((head, print)) = Self::read_of(ctx.conn, &key) else {
                 continue;
             };
             let Ok(picture) = ctx.picture(&key) else {
                 continue;
             };
-            let reviewed = keep::note_get(ctx.conn, PRIVATE, &key)?;
+            let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
             if picture.head == head
                 && reviewed.as_deref() == Some(head.as_str())
                 && Self::marked(ctx.conn, &key).is_none()
                 && Self::print_of(&picture) != print
             {
-                keep::note_put(ctx.conn, CHANGED, &key, SAID)?;
-                keep::note_del(ctx.conn, PRIVATE, &key)?;
+                keep::Keep::on(ctx.conn).note_put(CHANGED, &key, SAID)?;
+                keep::Keep::on(ctx.conn).note_del(PRIVATE, &key)?;
                 prw_core::log::action(&format!(
                 "{key}: {SAID}: a short pass on the title and description goes in line at the next check"
             ));

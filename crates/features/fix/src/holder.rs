@@ -43,7 +43,7 @@ impl Held<'_> {
     }
 
     fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {
-        keep::note_get(conn, kind, key).ok()??.parse().ok()
+        keep::Keep::on(conn).note_get(kind, key).ok()??.parse().ok()
     }
 
     /// When the item was told to the holder (`id` is a finding's id or a comment's mark: `Open::marks`).
@@ -58,7 +58,9 @@ impl Held<'_> {
 
     /// Whether the holder answered the item: `prw ack` reads it.
     pub fn answered(conn: &Connection, key: &str, id: &str) -> bool {
-        keep::note_get(conn, "read", &format!("{key}/{id}")).is_ok_and(|read| read.is_some())
+        keep::Keep::on(conn)
+            .note_get("read", &format!("{key}/{id}"))
+            .is_ok_and(|read| read.is_some())
     }
 
     /// Whether the fix session may take the PR from your session: never while a claim holds the ticket.
@@ -80,8 +82,10 @@ impl Held<'_> {
     /// The PR is held by `one` (none: no longer): the time it was first seen is kept for the card.
     pub fn hold(ctx: &mut Ctx, key: &str, one: Option<&Listed>) -> Result<(), Failure> {
         match (one, Self::since(ctx.conn, key)) {
-            (Some(_), None) => keep::note_put(ctx.conn, SINCE, key, &ctx.now.to_string())?,
-            (None, Some(_)) => keep::note_del(ctx.conn, SINCE, key)?,
+            (Some(_), None) => {
+                keep::Keep::on(ctx.conn).note_put(SINCE, key, &ctx.now.to_string())?
+            }
+            (None, Some(_)) => keep::Keep::on(ctx.conn).note_del(SINCE, key)?,
             _ => {}
         }
         match one {
@@ -91,20 +95,21 @@ impl Held<'_> {
                 } else {
                     &one.name
                 };
-                keep::note_put(ctx.conn, autofix::HELD_BY, key, name)
+                keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, name)
             }
-            None => keep::note_del(ctx.conn, autofix::HELD_BY, key),
+            None => keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key),
         }
     }
 
     /// The fix session takes the PR from its holder at `ctx.now`: the hold ends for the clock (once per stay).
     pub fn take(ctx: &mut Ctx, key: &str, stay: i64) -> Result<(), Failure> {
-        let kept =
-            keep::note_get(ctx.conn, autofix::TAKEN, key)?.and_then(|at| at.parse::<i64>().ok());
+        let kept = keep::Keep::on(ctx.conn)
+            .note_get(autofix::TAKEN, key)?
+            .and_then(|at| at.parse::<i64>().ok());
         if kept.is_some_and(|at| at >= stay) {
             return Ok(());
         }
-        keep::note_put(ctx.conn, autofix::TAKEN, key, &ctx.now.to_string())
+        keep::Keep::on(ctx.conn).note_put(autofix::TAKEN, key, &ctx.now.to_string())
     }
 
     /// Tell `one` the open items it was not told yet, once each.

@@ -141,7 +141,7 @@ impl Staged {
             head: local.clone(),
             read: read.clone(),
         };
-        keep::put_staged(ctx.conn, &key, &staged, ctx.now)?;
+        keep::Keep::on(ctx.conn).put_staged(&key, &staged, ctx.now)?;
         if let Some(text) = note {
             PushNote::keep_for(ctx, &key, text)?;
         }
@@ -168,9 +168,9 @@ impl Staged {
             .iter()
             .any(|row| row.kind == "finding" && row.state == "staged");
         if review && finding_staged {
-            keep::note_put(ctx.conn, STAGED_UNREAD, key, "1")
+            keep::Keep::on(ctx.conn).note_put(STAGED_UNREAD, key, "1")
         } else {
-            keep::note_del(ctx.conn, STAGED_UNREAD, key)
+            keep::Keep::on(ctx.conn).note_del(STAGED_UNREAD, key)
         }
     }
 
@@ -225,7 +225,9 @@ impl Branch<'_> {
         let below = (picture.base_pr > 0)
             .then(|| {
                 let under = format!("{}#{}", PrKey::repo_of(&picture.key)?, picture.base_pr);
-                keep::note_get(ctx.conn, REBASED_FROM, &under).ok()?
+                keep::Keep::on(ctx.conn)
+                    .note_get(REBASED_FROM, &under)
+                    .ok()?
             })
             .flatten()
             .filter(|sha| {

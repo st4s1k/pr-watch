@@ -40,27 +40,28 @@ impl<'a> Tell<'a> {
 
     /// Stop telling: nothing more about this PR goes to the session by itself, and Send is refused.
     pub fn stop(&self, conn: &mut Connection) -> Result<(), Failure> {
-        keep::note_put(conn, STOPPED, self.key, self.session)
+        keep::Keep::on(conn).note_put(STOPPED, self.key, self.session)
     }
 
     /// Tell again: the open work goes to the session at the next check, as if it had heard none of it.
     pub fn again(&self, conn: &mut Connection) -> Result<(), Failure> {
-        keep::note_del(conn, STOPPED, self.key)?;
+        keep::Keep::on(conn).note_del(STOPPED, self.key)?;
         let note = self.note();
-        keep::note_del(conn, TOLD, &note)?;
-        keep::note_del(conn, TOLD_AT, &note)
+        keep::Keep::on(conn).note_del(TOLD, &note)?;
+        keep::Keep::on(conn).note_del(TOLD_AT, &note)
     }
 
     /// The session heard the work `ids` of the PR just now.
     pub fn heard(&self, conn: &mut Connection, ids: &str, now: i64) -> Result<(), Failure> {
         let note = self.note();
-        keep::note_put(conn, TOLD, &note, ids)?;
-        keep::note_put(conn, TOLD_AT, &note, &now.to_string())
+        keep::Keep::on(conn).note_put(TOLD, &note, ids)?;
+        keep::Keep::on(conn).note_put(TOLD_AT, &note, &now.to_string())
     }
 
     /// Whether you stopped telling this session the PR's work.
     pub fn stopped(&self, conn: &Connection) -> bool {
-        keep::note_get(conn, STOPPED, self.key)
+        keep::Keep::on(conn)
+            .note_get(STOPPED, self.key)
             .is_ok_and(|kept| kept.as_deref() == Some(self.session))
     }
 
@@ -94,13 +95,13 @@ impl<'a> Tell<'a> {
             return Ok(false);
         }
         let note = tell.note();
-        let Some(before) = keep::note_claim(conn, TOLD, &note, heard)? else {
+        let Some(before) = keep::Keep::on(conn).note_claim(TOLD, &note, heard)? else {
             return Ok(false);
         };
         if let Err(why) = Self::send(state_dir, session, text) {
             let undone = match before {
-                Some(ids) => keep::note_put(conn, TOLD, &note, &ids),
-                None => keep::note_del(conn, TOLD, &note),
+                Some(ids) => keep::Keep::on(conn).note_put(TOLD, &note, &ids),
+                None => keep::Keep::on(conn).note_del(TOLD, &note),
             };
             return Err(undone.map_or_else(Error::from, |()| why));
         }

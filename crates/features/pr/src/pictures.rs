@@ -60,9 +60,9 @@ impl<'a> Pictures<'a> {
             }
             let facts = serde_json::to_string(picture)
                 .map_err(|why| prw_core::wire::usage(why.to_string()))?;
-            keep::put_picture(ctx.conn, PR, &picture.key, ctx.now, &facts)?;
+            keep::Keep::on(ctx.conn).put_picture(PR, &picture.key, ctx.now, &facts)?;
             if picture.mine && picture.merged && !picture.ticket.is_empty() {
-                keep::note_put(ctx.conn, MERGED_NOTE, &picture.ticket, &picture.key)?;
+                keep::Keep::on(ctx.conn).note_put(MERGED_NOTE, &picture.ticket, &picture.key)?;
             }
             crate::waits::Mark::clear_closed(ctx.conn, picture)?;
             answers.push(Self::settle(ctx, picture)?);

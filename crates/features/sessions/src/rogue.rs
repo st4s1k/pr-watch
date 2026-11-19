@@ -25,11 +25,12 @@ impl Rogue {
             .filter_map(|one| one["id"].as_str().map(String::from))
             .collect();
         found.sort();
-        let before = keep::note_get(conn, Self::SEEN, "all")
+        let before = keep::Keep::on(conn)
+            .note_get(Self::SEEN, "all")
             .ok()
             .flatten()
             .unwrap_or_default();
-        let _ = keep::note_put(conn, Self::SEEN, "all", &found.join(","));
+        let _ = keep::Keep::on(conn).note_put(Self::SEEN, "all", &found.join(","));
         let shown: Vec<&String> = found
             .iter()
             .filter(|id| before.split(',').any(|seen| seen == id.as_str()))

@@ -28,7 +28,8 @@ impl<'a> Late<'a> {
     /// When the session that works a PR last showed a sign of life (the session watch writes it each minute); 0 when
     /// none did.
     fn owner_beat(&self, key: &str) -> i64 {
-        keep::note_get(self.conn, OWNER_BEAT, key)
+        keep::Keep::on(self.conn)
+            .note_get(OWNER_BEAT, key)
             .ok()
             .flatten()
             .and_then(|text| text.parse().ok())

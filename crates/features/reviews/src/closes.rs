@@ -20,12 +20,12 @@ pub struct Close;
 impl Close {
     /// The private pass of `key` ended now.
     pub fn pass_ended(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        keep::note_put(ctx.conn, ENDED, key, &ctx.now.to_string())
+        keep::Keep::on(ctx.conn).note_put(ENDED, key, &ctx.now.to_string())
     }
 
     /// A new private pass starts: the last one's end no longer counts.
     pub fn pass_began(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        keep::note_del(ctx.conn, ENDED, key)
+        keep::Keep::on(ctx.conn).note_del(ENDED, key)
     }
 
     /// A review session that works on a message since its pass ended at `ended`.
@@ -88,7 +88,8 @@ impl Close {
         else {
             return Ok(false);
         };
-        let ended = keep::note_get(ctx.conn, ENDED, key)?
+        let ended = keep::Keep::on(ctx.conn)
+            .note_get(ENDED, key)?
             .and_then(|at| at.parse::<i64>().ok())
             .unwrap_or_default();
         if Self::blocked(state_dir, &session, ended).is_some() {
@@ -121,7 +122,8 @@ impl Close {
         state_dir: &StateDir,
         key: &str,
     ) -> Result<Option<serde_json::Value>, Failure> {
-        let ended = keep::note_get(ctx.conn, ENDED, key)?
+        let ended = keep::Keep::on(ctx.conn)
+            .note_get(ENDED, key)?
             .and_then(|at| at.parse::<i64>().ok())
             .unwrap_or_default();
         Ok(Record::live(ctx.conn)
@@ -140,8 +142,9 @@ impl Close {
 
     /// Closes the session of `key` if its private pass ended with nothing left to answer.
     pub fn check(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-        let Some(ended) =
-            keep::note_get(ctx.conn, ENDED, key)?.and_then(|at| at.parse::<i64>().ok())
+        let Some(ended) = keep::Keep::on(ctx.conn)
+            .note_get(ENDED, key)?
+            .and_then(|at| at.parse::<i64>().ok())
         else {
             return Ok(());
         };

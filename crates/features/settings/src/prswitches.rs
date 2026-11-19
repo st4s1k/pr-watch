@@ -82,7 +82,8 @@ impl<'a> PrSwitches<'a> {
         let conn = store::open(&state_dir.db())?;
         let key = pr.to_string();
         let own = |name: &str| {
-            keep::switch(&conn, &key, name)
+            keep::Keep::on(&conn)
+                .switch(&key, name)
                 .ok()
                 .flatten()
                 .unwrap_or(false)

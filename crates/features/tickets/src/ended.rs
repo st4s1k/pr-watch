@@ -102,9 +102,14 @@ impl Ended<'_> {
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
             let Some(session) = self.of(conn, key) else {
-                if keep::note_get(conn, NOTE, key).ok().flatten().is_some() {
+                if keep::Keep::on(conn)
+                    .note_get(NOTE, key)
+                    .ok()
+                    .flatten()
+                    .is_some()
+                {
                     prw_errors::Record::recovered(state_dir, &source(key));
-                    let _ = keep::note_del(conn, NOTE, key);
+                    let _ = keep::Keep::on(conn).note_del(NOTE, key);
                 }
                 continue;
             };
@@ -152,7 +157,12 @@ impl Ended<'_> {
     }
 
     fn second(&self, conn: &mut Connection, key: &str) -> Option<String> {
-        if keep::note_get(conn, NOTE, key).ok().flatten().is_some() {
+        if keep::Keep::on(conn)
+            .note_get(NOTE, key)
+            .ok()
+            .flatten()
+            .is_some()
+        {
             return None;
         }
         let what = format!("{key}: its session ended a second time");
@@ -160,7 +170,7 @@ impl Ended<'_> {
         error.detail =
             Some("PR Watch started it again once. Resume on its row goes on from its plan.".into());
         error.send(self.state_dir);
-        let _ = keep::note_put(conn, NOTE, key, "1");
+        let _ = keep::Keep::on(conn).note_put(NOTE, key, "1");
         log::action(&what);
         Some(what)
     }

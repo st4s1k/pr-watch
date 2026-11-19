@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared 31 shape strays in the core code
+
+- **Changed** Nothing changes for you, only the code. In `prw-core`, the new `Keep` type over the connection owns the
+  31 loose functions of `keep` as methods. The shape guard's `context_first` count for `core` drops from 31 to 0.
+
 ### A refused merge whose base moved goes back to Behind main
 
 - **Fixed** A PR of yours in Merge refused now leaves it when main moves. It goes to Behind main, where Auto-rebase

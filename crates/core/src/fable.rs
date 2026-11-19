@@ -14,7 +14,8 @@ pub struct Fable;
 impl Fable {
     /// The reset Fable waits for, while it is ahead.
     pub fn limited_until(conn: &Connection, now: i64) -> Option<i64> {
-        keep::note_get(conn, NOTE, "all")
+        keep::Keep::on(conn)
+            .note_get(NOTE, "all")
             .ok()
             .flatten()
             .and_then(|text| text.parse::<i64>().ok())
@@ -23,7 +24,7 @@ impl Fable {
 
     /// Fable is limited until `until`.
     pub fn mark(conn: &mut Connection, until: i64) -> Result<(), Failure> {
-        keep::note_put(conn, NOTE, "all", &until.to_string())
+        keep::Keep::on(conn).note_put(NOTE, "all", &until.to_string())
     }
 
     /// The effort a start runs with on Opus, when it is a Fable start while Fable is limited (one effort up);

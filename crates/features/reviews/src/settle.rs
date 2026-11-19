@@ -68,7 +68,8 @@ impl Settle {
     }
 
     fn heard(ctx: &Ctx, at: &str, side: &str) -> Result<Vec<String>, Failure> {
-        Ok(keep::note_get(ctx.conn, HEARD, &format!("{at}/{side}"))?
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(HEARD, &format!("{at}/{side}"))?
             .unwrap_or_default()
             .lines()
             .map(String::from)
@@ -83,7 +84,11 @@ impl Settle {
             let now = Self::plain(text);
             again |= before.contains(&now);
             before.push(now);
-            keep::note_put(ctx.conn, HEARD, &format!("{at}/{side}"), &before.join("\n"))?;
+            keep::Keep::on(ctx.conn).note_put(
+                HEARD,
+                &format!("{at}/{side}"),
+                &before.join("\n"),
+            )?;
         }
         Ok(again)
     }
@@ -94,7 +99,9 @@ impl Settle {
             .find(|row| row.item == id && row.kind == "finding")
             .ok_or_else(|| refused(format!("{key} has no finding {id}")))?;
         if row.state == "your_call" {
-            let why = keep::note_get(ctx.conn, SAID, &format!("{key}/{id}"))?.unwrap_or_default();
+            let why = keep::Keep::on(ctx.conn)
+                .note_get(SAID, &format!("{key}/{id}"))?
+                .unwrap_or_default();
             return Err(refused(format!(
                 "{id} went to you ({why}): you pick on the card"
             )));
@@ -135,7 +142,7 @@ impl Settle {
         Debate::of(key).read(ctx.conn, id)?;
         let ends = |ctx: &mut Ctx, event: ItemEvent| {
             PrItem::of(key, id).advance(ctx, event, by, &job)?;
-            keep::note_put(ctx.conn, SAID, &at, &texts[0])
+            keep::Keep::on(ctx.conn).note_put(SAID, &at, &texts[0])
         };
         let said = match word {
             "agreed" => {

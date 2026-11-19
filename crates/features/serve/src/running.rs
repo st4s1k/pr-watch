@@ -19,8 +19,10 @@ impl Running {
     pub fn find(state_dir: &StateDir) -> Result<Option<Running>, Failure> {
         let conn = store::open(&state_dir.db()).map_err(usage)?;
         let (port, token) = (
-            keep::serve_get(&conn, "port")?.and_then(|port| port.parse::<u16>().ok()),
-            keep::serve_get(&conn, "token")?,
+            keep::Keep::on(&conn)
+                .serve_get("port")?
+                .and_then(|port| port.parse::<u16>().ok()),
+            keep::Keep::on(&conn).serve_get("token")?,
         );
         let (Some(port), Some(token)) = (port, token) else {
             return Ok(None);

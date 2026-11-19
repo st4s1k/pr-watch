@@ -179,23 +179,24 @@ impl Phone {
     pub async fn reconcile(&self, shared: &Arc<Shared>, build: fn(App) -> Router) -> String {
         let _turn = self.turn.lock().await;
         let on = shared
-            .with_db(|db| keep::serve_get(db, "phone"))
+            .with_db(|db| keep::Keep::on(db).serve_get("phone"))
             .ok()
             .flatten()
             .as_deref()
             == Some("on");
         let port = shared
-            .with_db(|db| keep::serve_get(db, "port"))
+            .with_db(|db| keep::Keep::on(db).serve_get("port"))
             .ok()
             .flatten()
             .and_then(|p| p.parse().ok());
         let network = if on { local_network() } else { None };
         let remembered = shared
-            .with_db(|db| keep::serve_get(db, "phone_network"))
+            .with_db(|db| keep::Keep::on(db).serve_get("phone_network"))
             .ok()
             .flatten();
         if let (true, Some(network), None) = (on, &network, &remembered) {
-            let _ = shared.with_db(|db| keep::serve_put(db, "phone_network", &network.cidr));
+            let _ =
+                shared.with_db(|db| keep::Keep::on(db).serve_put("phone_network", &network.cidr));
         }
         let status = match (&network, remembered, on) {
             (_, _, false) => "off",
@@ -261,7 +262,7 @@ impl Phone {
     /// What Settings shows: {on, status, url, network, lines [{text, level}], qr}.
     pub fn answer(&self, shared: &Shared) -> Value {
         let on = shared
-            .with_db(|db| keep::serve_get(db, "phone"))
+            .with_db(|db| keep::Keep::on(db).serve_get("phone"))
             .ok()
             .flatten()
             .as_deref()
@@ -318,10 +319,10 @@ impl Phone {
             );
         }
         let kept = shared.with_db(|db| {
-            keep::serve_put(db, "phone", if on { "on" } else { "off" })?;
+            keep::Keep::on(db).serve_put("phone", if on { "on" } else { "off" })?;
             match &network {
-                Some(network) => keep::serve_put(db, "phone_network", &network.cidr),
-                None => keep::serve_put(db, "phone_network", ""),
+                Some(network) => keep::Keep::on(db).serve_put("phone_network", &network.cidr),
+                None => keep::Keep::on(db).serve_put("phone_network", ""),
             }
         });
         if let Err(why) = kept {

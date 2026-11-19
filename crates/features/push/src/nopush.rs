@@ -80,8 +80,9 @@ impl NoPush {
             .collect();
         let mut pushed: Vec<&String> = Vec::new();
         for id in &fixed {
-            let place =
-                keep::note_get(ctx.conn, FIXED_AT, &format!("{key}/{id}"))?.unwrap_or_default();
+            let place = keep::Keep::on(ctx.conn)
+                .note_get(FIXED_AT, &format!("{key}/{id}"))?
+                .unwrap_or_default();
             if PushedHead(key).holds(ctx, Path::new(&place))? {
                 pushed.push(id);
             } else if !Self::outside_repo(&place) {
@@ -116,8 +117,8 @@ impl NoPush {
         }
         if !pushed.is_empty() {
             // the review confirms a fix it has not read as one: the head is no longer reviewed
-            keep::note_del(ctx.conn, PRIVATE, key)?;
-            keep::note_del(ctx.conn, PASS_ENDED, key)?;
+            keep::Keep::on(ctx.conn).note_del(PRIVATE, key)?;
+            keep::Keep::on(ctx.conn).note_del(PASS_ENDED, key)?;
         }
         for reply in &written {
             keep::Replies::on(ctx.conn).due_now(reply.id)?;
@@ -133,8 +134,9 @@ impl NoPush {
     /// The reply on `thread` speaks of a change: the session's word for it is no "not changed" and no "your call". A plain
     /// reply has no word.
     fn speaks_of_change(ctx: &Ctx, key: &str, thread: &str) -> Result<bool, Failure> {
-        let word =
-            keep::note_get(ctx.conn, items::SAID, &format!("{key}/{thread}"))?.unwrap_or_default();
+        let word = keep::Keep::on(ctx.conn)
+            .note_get(items::SAID, &format!("{key}/{thread}"))?
+            .unwrap_or_default();
         Ok(!(word.starts_with(Thread::UNCHANGED) || word.starts_with("your call")))
     }
 

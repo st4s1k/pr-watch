@@ -2,7 +2,7 @@
 //! contradicts, what GitHub says of a PR or Jira of a ticket's step. A state kept under 10 minutes ago is left (the
 //! next look decides), and so is a key the world has said nothing fresh of (a picture or a read over 10 minutes old).
 
-use prw_core::keep::{self, picture_at};
+use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -23,9 +23,9 @@ struct Said {
 impl Said {
     /// What GitHub says of a PR, from the picture the check kept.
     fn of_pr(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
-        let at = picture_at(conn, "pr", key).ok().flatten()?;
+        let at = keep::Keep::on(conn).picture_at("pr", key).ok().flatten()?;
         let pic: Value =
-            serde_json::from_str(&keep::picture(conn, "pr", key).ok().flatten()?).ok()?;
+            serde_json::from_str(&keep::Keep::on(conn).picture("pr", key).ok().flatten()?).ok()?;
         if now - at > FRESH {
             return None;
         }
@@ -57,8 +57,13 @@ impl Said {
 
     /// What Jira says of a ticket, from the read the check kept.
     fn of_step(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
-        let read: Value =
-            serde_json::from_str(&keep::serve_get(conn, claimed::READ).ok().flatten()?).ok()?;
+        let read: Value = serde_json::from_str(
+            &keep::Keep::on(conn)
+                .serve_get(claimed::READ)
+                .ok()
+                .flatten()?,
+        )
+        .ok()?;
         if now - clock::parse(read["at"].as_str()?)? > FRESH {
             return None;
         }

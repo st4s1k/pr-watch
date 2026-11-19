@@ -54,7 +54,8 @@ impl Branches<'_> {
 
     /// {key: ["<repo>: <branch>"]} as the last look kept it, none before the first.
     pub fn kept(conn: &Connection) -> Value {
-        keep::note_get(conn, NOTE, "all")
+        keep::Keep::on(conn)
+            .note_get(NOTE, "all")
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -110,7 +111,9 @@ impl Branches<'_> {
                 }
             }
         }
-        if let Err(failure) = keep::note_put(conn, NOTE, "all", &Value::Object(found).to_string()) {
+        if let Err(failure) =
+            keep::Keep::on(conn).note_put(NOTE, "all", &Value::Object(found).to_string())
+        {
             lines.push(format!(
                 "the branches on origin are not kept: {}",
                 failure.line

@@ -171,18 +171,23 @@ impl Card {
         for kept in door::KeyState::list(conn, reg, Some(PR))? {
             let (repo, number) = PrKey::parts_of(&kept.key);
             let repo = repo.to_string();
-            let mut pic: Picture = keep::picture(conn, PR, &kept.key)?
+            let mut pic: Picture = keep::Keep::on(conn)
+                .picture(PR, &kept.key)?
                 .and_then(|facts| serde_json::from_str(&facts).ok())
                 .unwrap_or_default();
             pic.settle_closed(conn);
             pic.staged_fixes = Picture::fix_staged(conn, &kept.key)?;
-            pic.private_head = keep::note_get(conn, PRIVATE, &kept.key)?.unwrap_or_default();
-            pic.marked = keep::note_get(conn, PASS_MARK, &kept.key)?
+            pic.private_head = keep::Keep::on(conn)
+                .note_get(PRIVATE, &kept.key)?
+                .unwrap_or_default();
+            pic.marked = keep::Keep::on(conn)
+                .note_get(PASS_MARK, &kept.key)?
                 .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
                 .filter(|mark| mark.head == pic.head)
                 .unwrap_or_default();
-            let author_name =
-                keep::name_of(conn, &pic.author)?.unwrap_or_else(|| pic.author.clone());
+            let author_name = keep::Keep::on(conn)
+                .name_of(&pic.author)?
+                .unwrap_or_else(|| pic.author.clone());
             let state = Pr::parse(&kept.state).ok_or_else(|| {
                 refused(format!(
                     "{} is in {}, no state of the PR table",
@@ -213,7 +218,9 @@ impl Card {
                 owner: kept.owner,
                 parked: kept.parked,
                 why: kept.why,
-                auto_fix: keep::switch(conn, &kept.key, "auto_fix")?.unwrap_or(false),
+                auto_fix: keep::Keep::on(conn)
+                    .switch(&kept.key, "auto_fix")?
+                    .unwrap_or(false),
                 key: kept.key,
                 pic,
                 push,
@@ -249,7 +256,8 @@ impl Card {
     /// runs no job, so the note is found by the key); None before it started one.
     fn fix_starts(conn: &Connection, key: &str) -> Result<Option<u32>, Failure> {
         let under = format!("fix-{key}-");
-        Ok(keep::notes_under(conn, FIX_STARTED, &under)?
+        Ok(keep::Keep::on(conn)
+            .notes_under(FIX_STARTED, &under)?
             .into_iter()
             .filter_map(|(job, count)| {
                 Some((
@@ -283,12 +291,13 @@ impl Card {
         let mut found = Map::new();
         for thread in threads {
             let at = format!("{key}/{}", thread.id);
-            let Some(said) = keep::note_get(conn, "said", &at)? else {
+            let Some(said) = keep::Keep::on(conn).note_get("said", &at)? else {
                 continue;
             };
             let (state, why) = said.split_once(": ").unwrap_or((&said, ""));
             let reply = keep::Replies::on(conn).last(key, &thread.id)?;
-            let posted = keep::note_get(conn, REPLY_POSTED_AT, &at)?
+            let posted = keep::Keep::on(conn)
+                .note_get(REPLY_POSTED_AT, &at)?
                 .filter(|_| reply.as_ref().is_some_and(|(_, up)| *up));
             let carried = pushed["ids"]
                 .as_array()
@@ -298,7 +307,7 @@ impl Card {
                 json!({
                     "state": state, "why": why, "reply": reply.map(|(body, _)| body).unwrap_or_default(), "posted": posted,
                     "pushed": pushed["sha"].as_str().filter(|_| carried),
-                    "unsure": keep::note_get(conn, REPLY_UNSURE, &at)?.is_some(),
+                    "unsure": keep::Keep::on(conn).note_get(REPLY_UNSURE, &at)?.is_some(),
                 }),
             );
         }
@@ -310,7 +319,8 @@ impl Card {
         if ticket.is_empty() {
             return Vec::new();
         }
-        keep::note_get(conn, QUESTIONS, ticket)
+        keep::Keep::on(conn)
+            .note_get(QUESTIONS, ticket)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())

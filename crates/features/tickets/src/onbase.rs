@@ -65,7 +65,7 @@ impl OnBase {
             return OnBase::Stayed;
         }
         let target = format!("origin/{base}");
-        let said = keep::note_get(conn, NOTE, key).ok().flatten();
+        let said = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
         let tried = Try {
             folder: Path::new(&work.folder),
             target: &target,
@@ -78,7 +78,7 @@ impl OnBase {
                 if carry && said.as_deref() == Some(&mark) {
                     return OnBase::Stayed;
                 }
-                let _ = keep::note_put(conn, NOTE, key, &mark);
+                let _ = keep::Keep::on(conn).note_put(NOTE, key, &mark);
                 OnBase::NotMoved {
                     base: base.into(),
                     why,

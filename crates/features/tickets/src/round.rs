@@ -130,14 +130,17 @@ impl Round {
         questions: &[Value],
     ) -> Result<(), Error> {
         let kept = kept_round(text, questions, &vec![Value::Null; questions.len()]);
-        keep::note_put(conn, ROUND, key, &kept).map_err(Error::from)
+        keep::Keep::on(conn)
+            .note_put(ROUND, key, &kept)
+            .map_err(Error::from)
     }
 
     /// The questions of the round the ticket asks now and the marks so far, one per question; none when it asks a plain
     /// question or nothing.
     fn open(conn: &Connection, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
         let kept: Value =
-            serde_json::from_str(&keep::note_get(conn, ROUND, key).ok().flatten()?).ok()?;
+            serde_json::from_str(&keep::Keep::on(conn).note_get(ROUND, key).ok().flatten()?)
+                .ok()?;
         let questions = kept["questions"].as_array().filter(|all| !all.is_empty())?;
         if Question::asked(conn, key)? != kept["question"].as_str()? {
             return None;
@@ -186,7 +189,7 @@ impl Round {
         let marks = marked(&questions, &kept, asked)?;
         let text = Question::asked(conn, key).unwrap_or_default();
         if marks.iter().any(Value::is_null) {
-            keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
+            keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
             return Ok(String::new());
         }
         let told = format!(
@@ -195,7 +198,7 @@ impl Round {
         );
         Ticket::of(conn, key).tell(state_dir, conn, &told)?;
         // the marks stay after the round goes: asked again, it shows them
-        keep::note_put(conn, ROUND, key, &kept_round(&text, &questions, &marks))?;
+        keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
         Question::answered(reg, conn, key, now)?;
         Ok(String::new())
     }

@@ -24,14 +24,14 @@ impl<'a> Replaced<'a> {
 
     /// PR Watch pushed over `old`, the PR's head until now.
     pub fn keep(&self, ctx: &mut Ctx, old: &str) -> Result<(), Failure> {
-        keep::note_put(ctx.conn, KEPT, self.key, &format!("{old} {}", ctx.now))
+        keep::Keep::on(ctx.conn).note_put(KEPT, self.key, &format!("{old} {}", ctx.now))
     }
 
     /// True when the open PR's `picture` still has the head PR Watch's last push replaced: it was read before the
     /// push. Any other head ends the wait (GitHub shows the push, or a later one), and so does `WAIT`.
     pub fn read_before_push(&self, ctx: &mut Ctx, picture: &Picture) -> Result<bool, Failure> {
         let key = self.key;
-        let Some(kept) = keep::note_get(ctx.conn, KEPT, key)? else {
+        let Some(kept) = keep::Keep::on(ctx.conn).note_get(KEPT, key)? else {
             return Ok(false);
         };
         if picture.merged || picture.closed {
@@ -47,7 +47,7 @@ impl<'a> Replaced<'a> {
             ));
             return Ok(true);
         }
-        keep::note_del(ctx.conn, KEPT, key)?;
+        keep::Keep::on(ctx.conn).note_del(KEPT, key)?;
         Ok(false)
     }
 }

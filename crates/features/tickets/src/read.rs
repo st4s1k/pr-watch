@@ -225,7 +225,8 @@ impl Read {
 
     /// The kept read, `{}` before the first.
     pub fn kept(conn: &Connection) -> Value {
-        keep::serve_get(conn, KEY)
+        keep::Keep::on(conn)
+            .serve_get(KEY)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -233,7 +234,7 @@ impl Read {
     }
 
     pub fn keep(conn: &mut Connection, read: &Value) {
-        let _ = keep::serve_put(conn, KEY, &read.to_string());
+        let _ = keep::Keep::on(conn).serve_put(KEY, &read.to_string());
     }
 }
 

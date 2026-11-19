@@ -64,7 +64,7 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
 fn finding(w: &mut World, pr: &str, id: &str, events: &[ItemEvent]) {
     let mut reg = prw_core::table::Registry::default();
     prw_pr::register(&mut reg);
-    keep::put_item(&mut w.conn, pr, id, "finding").unwrap();
+    keep::Keep::on(&w.conn).put_item(pr, id, "finding").unwrap();
     for event in events {
         let item = PrItem::of(pr, id).machine(&w.conn).unwrap();
         let moved = item.advance(*event, Who::App).send(&mut w.conn, &reg, T0);
@@ -239,7 +239,9 @@ fn the_session_that_works_a_pr_beats_for_its_clock() {
         acts.contains(&Act::Beat("acme-orders#171".into(), T0)),
         "{acts:?}"
     );
-    keep::note_put(&mut w.conn, OWNER_BEAT, "acme-orders#171", &T0.to_string()).unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(OWNER_BEAT, "acme-orders#171", &T0.to_string())
+        .unwrap();
     let acts = look_at(&mut w, T0 + MINUTE);
     assert!(
         !acts.iter().any(|act| matches!(act, Act::Beat(..))),
@@ -260,9 +262,11 @@ fn a_sign_gets_one_look_and_the_watch_sends_two_messages_a_start() {
     let acts = look_at(&mut w, T0 + 60 * MINUTE);
     assert_eq!(looks(&acts), 0, "{acts:?}");
 
-    keep::note_del(&mut w.conn, SIGN, "fix-1").unwrap();
+    keep::Keep::on(&w.conn).note_del(SIGN, "fix-1").unwrap();
     let sent = format!("{}:{}:{T0}", session.began, crate::keepgoing::LIMIT);
-    keep::note_put(&mut w.conn, NUDGES, "fix-1", &sent).unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(NUDGES, "fix-1", &sent)
+        .unwrap();
     let at = T0 + 30 * MINUTE;
     let acts = look_at(&mut w, at);
     assert_eq!(nudges(&acts), 0, "{acts:?}");
@@ -288,7 +292,9 @@ fn a_session_beat_is_kept_under_its_own_id() {
     let mut w = world("session-beat");
     let mut pulse = Pulse::new(&mut w.conn, &w.dir);
     pulse.do_act(Act::SessionBeat("fix-1".into(), 100), 0);
-    let kept = keep::note_get(&w.conn, SESSION_BEAT, "fix-1").unwrap();
+    let kept = keep::Keep::on(&w.conn)
+        .note_get(SESSION_BEAT, "fix-1")
+        .unwrap();
     assert_eq!(kept.as_deref(), Some("100"));
 }
 
@@ -298,7 +304,9 @@ fn the_later_beat_of_two_sessions_on_one_pr_stays() {
     let mut pulse = Pulse::new(&mut w.conn, &w.dir);
     pulse.do_act(Act::Beat("acme-orders#171".into(), 100), 0);
     pulse.do_act(Act::Beat("acme-orders#171".into(), 50), 0);
-    let kept = keep::note_get(&w.conn, OWNER_BEAT, "acme-orders#171").unwrap();
+    let kept = keep::Keep::on(&w.conn)
+        .note_get(OWNER_BEAT, "acme-orders#171")
+        .unwrap();
     assert_eq!(kept.as_deref(), Some("100"));
 }
 
@@ -396,15 +404,9 @@ fn a_session_that_reported_its_result_gets_no_message_and_no_look() {
     let mut w = world("reported");
     let session = working(&mut w, "fix-1", Kind::Fix);
     stopped(&mut w, "fix-1", T0 + MINUTE);
-    keep::put_done(
-        &mut w.conn,
-        "acme-orders#171",
-        "fix-1",
-        "pushed",
-        false,
-        T0 + MINUTE,
-    )
-    .unwrap();
+    keep::Keep::on(&w.conn)
+        .put_done("acme-orders#171", "fix-1", "pushed", false, T0 + MINUTE)
+        .unwrap();
     let acts = look_at(&mut w, T0 + 30 * MINUTE);
     assert_eq!((nudges(&acts), looks(&acts)), (0, 0), "{acts:?}");
     assert!(
@@ -441,10 +443,14 @@ fn pass(w: &mut World, id: &str, step: Option<usize>, mine: bool) {
             rusqlite::params![pr, T0],
         )
         .unwrap();
-    keep::note_put(&mut w.conn, prw_pr::engine::PASS_SESSION, pr, id).unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(prw_pr::engine::PASS_SESSION, pr, id)
+        .unwrap();
     if let Some(step) = step {
         let moves = serde_json::json!([[step, T0]]).to_string();
-        keep::note_put(&mut w.conn, prw_pr::engine::REVIEW_MOVES, pr, &moves).unwrap();
+        keep::Keep::on(&w.conn)
+            .note_put(prw_pr::engine::REVIEW_MOVES, pr, &moves)
+            .unwrap();
     }
     let picture = prw_pr::picture::Picture {
         key: pr.into(),
@@ -452,7 +458,9 @@ fn pass(w: &mut World, id: &str, step: Option<usize>, mine: bool) {
         ..Default::default()
     };
     let facts = serde_json::to_string(&picture).unwrap();
-    keep::put_picture(&mut w.conn, "pr", pr, T0, &facts).unwrap();
+    keep::Keep::on(&w.conn)
+        .put_picture("pr", pr, T0, &facts)
+        .unwrap();
 }
 
 fn items_of(acts: &[Act]) -> String {
@@ -513,7 +521,9 @@ fn an_idle_review_gets_one_message_however_many_checks_look() {
     // what `do_act` keeps once the message went (no host answers here)
     let session = Record::get(&w.conn, "review-1").unwrap().unwrap();
     let sent = format!("{}:1:{now}", session.began);
-    keep::note_put(&mut w.conn, NUDGES, "review-1", &sent).unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(NUDGES, "review-1", &sent)
+        .unwrap();
     let told = Told {
         sign: Sign::IdleOpen,
         at: now,
@@ -532,28 +542,28 @@ fn a_short_pass_an_end_pass_on_its_way_or_a_prompt_in_the_window_get_no_message(
     working(&mut w, "review-1", Kind::Review);
     stopped(&mut w, "review-1", T0);
     pass(&mut w, "review-1", Some(3), false);
-    keep::note_put(
-        &mut w.conn,
-        prw_pr::engine::PASS_SHORT,
-        "acme-orders#171",
-        "conflict\tx",
-    )
-    .unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(prw_pr::engine::PASS_SHORT, "acme-orders#171", "conflict\tx")
+        .unwrap();
     assert_eq!(nudges(&look_at(&mut w, T0 + 3 * MINUTE)), 0, "a short pass");
-    keep::note_del(&mut w.conn, prw_pr::engine::PASS_SHORT, "acme-orders#171").unwrap();
-    keep::note_put(
-        &mut w.conn,
-        prw_pr::engine::REVIEW_END,
-        "acme-orders#171",
-        "{\"state\":\"pending\"}",
-    )
-    .unwrap();
+    keep::Keep::on(&w.conn)
+        .note_del(prw_pr::engine::PASS_SHORT, "acme-orders#171")
+        .unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(
+            prw_pr::engine::REVIEW_END,
+            "acme-orders#171",
+            "{\"state\":\"pending\"}",
+        )
+        .unwrap();
     assert_eq!(
         nudges(&look_at(&mut w, T0 + 3 * MINUTE)),
         0,
         "end-pass on its way"
     );
-    keep::note_del(&mut w.conn, prw_pr::engine::REVIEW_END, "acme-orders#171").unwrap();
+    keep::Keep::on(&w.conn)
+        .note_del(prw_pr::engine::REVIEW_END, "acme-orders#171")
+        .unwrap();
     assert_eq!(
         nudges(&look_at(&mut w, T0 + 3 * MINUTE)),
         1,
@@ -585,7 +595,9 @@ fn a_third_message_is_never_sent_and_the_count_is_in_one_note() {
     working(&mut w, "fix-1", Kind::Fix);
     let session = stopped(&mut w, "fix-1", T0);
     let sent = format!("{}:{}:{T0}", session.began, crate::keepgoing::LIMIT);
-    keep::note_put(&mut w.conn, NUDGES, "fix-1", &sent).unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put(NUDGES, "fix-1", &sent)
+        .unwrap();
     let at = T0 + 30 * MINUTE;
     let acts = look_at(&mut w, at);
     assert_eq!(nudges(&acts), 0, "{acts:?}");
@@ -599,7 +611,9 @@ fn a_message_of_an_old_sender_is_no_message() {
     let session = working(&mut w, "fix-1", Kind::Fix);
     stopped(&mut w, "fix-1", T0);
     let sent = format!("{}:1:{}", session.began, T0 + MINUTE);
-    keep::note_put(&mut w.conn, "reviewgoon", "acme-orders#171", &sent).unwrap();
+    keep::Keep::on(&w.conn)
+        .note_put("reviewgoon", "acme-orders#171", &sent)
+        .unwrap();
     let acts = look_at(&mut w, T0 + 3 * MINUTE);
     assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
 }

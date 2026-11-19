@@ -30,8 +30,9 @@ impl Pr {
     /// {ticket: its PRs}; `kept` counts the kept state of a PR too, `false` reads the pictures only.
     pub(crate) fn by_ticket_as(conn: &Connection, kept: bool) -> HashMap<String, Vec<Pr>> {
         let mut found: HashMap<String, Vec<Pr>> = HashMap::new();
-        for key in keep::picture_keys(conn, PR).unwrap_or_default() {
-            let Some(picture) = keep::picture(conn, PR, &key)
+        for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
+            let Some(picture) = keep::Keep::on(conn)
+                .picture(PR, &key)
                 .ok()
                 .flatten()
                 .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
@@ -69,7 +70,10 @@ impl Pr {
 
     /// The picture of the PR the last check kept, none before the first.
     pub fn picture(&self, conn: &Connection) -> Option<Picture> {
-        let facts = keep::picture(conn, PR, &self.key()).ok().flatten()?;
+        let facts = keep::Keep::on(conn)
+            .picture(PR, &self.key())
+            .ok()
+            .flatten()?;
         serde_json::from_str(&facts).ok()
     }
 
@@ -146,11 +150,12 @@ impl Pr {
 
     /// An open PR of a teammate that names `key`: (the PR, its author). The first by repo and number.
     pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
-        let mut found: Vec<(Pr, String)> = keep::picture_keys(conn, PR)
+        let mut found: Vec<(Pr, String)> = keep::Keep::on(conn)
+            .picture_keys(PR)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|id| {
-                let facts = keep::picture(conn, PR, &id).ok().flatten()?;
+                let facts = keep::Keep::on(conn).picture(PR, &id).ok().flatten()?;
                 let picture = serde_json::from_str::<Picture>(&facts).ok()?;
                 if picture.mine || picture.ticket != key || picture.merged || picture.closed {
                     return None;
@@ -175,7 +180,8 @@ impl Pr {
         Self::by_ticket(conn)
             .get(key)
             .is_some_and(|prs| prs.iter().any(|pr| pr.merged))
-            || keep::note_get(conn, MERGED_NOTE, key)
+            || keep::Keep::on(conn)
+                .note_get(MERGED_NOTE, key)
                 .ok()
                 .flatten()
                 .is_some()

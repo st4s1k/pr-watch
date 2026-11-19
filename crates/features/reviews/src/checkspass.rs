@@ -61,7 +61,7 @@ impl ChecksPass {
         ));
         }
         let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
-        keep::note_put(ctx.conn, NAMES, &key, &names.join("\n"))?;
+        keep::Keep::on(ctx.conn).note_put(NAMES, &key, &names.join("\n"))?;
         let file = Kind::file_of(state_dir, session, FILE);
         if let Some(folder) = file.parent() {
             let _ = std::fs::create_dir_all(folder);
@@ -163,7 +163,7 @@ impl ChecksPass {
         if none {
             return Ok("failing-check pass ended; nothing posted\n".into());
         }
-        let Some(names) = keep::note_get(ctx.conn, NAMES, &key)? else {
+        let Some(names) = keep::Keep::on(ctx.conn).note_get(NAMES, &key)? else {
             return Ok("no failing check any more: nothing posted\n".into());
         };
         let file = Kind::file_of(state_dir, session, FILE);
@@ -198,7 +198,7 @@ impl ChecksPass {
             folds.join("\n\n")
         );
         let said = Self::kind().replace(ctx, state_dir, (repo, pr), &body)?;
-        keep::note_del(ctx.conn, NAMES, &key)?;
+        keep::Keep::on(ctx.conn).note_del(NAMES, &key)?;
         Ok(said)
     }
 }

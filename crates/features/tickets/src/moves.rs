@@ -333,7 +333,8 @@ impl Moves<'_> {
 
     /// {slot: record} as kept.
     fn records(conn: &Connection) -> Vec<(String, Value)> {
-        keep::notes(conn, KIND)
+        keep::Keep::on(conn)
+            .notes(KIND)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(slot, text)| Some((slot, serde_json::from_str(&text).ok()?)))
@@ -341,7 +342,8 @@ impl Moves<'_> {
     }
 
     fn record_of(conn: &Connection, slot: Slot) -> Option<Value> {
-        keep::note_get(conn, KIND, &slot.id())
+        keep::Keep::on(conn)
+            .note_get(KIND, &slot.id())
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -364,12 +366,12 @@ impl Moves<'_> {
                 if other["key"] == key && other["state"] == "asked" {
                     other["state"] = json!("declined");
                     other["said"] = json!("");
-                    let _ = keep::note_put(conn, KIND, &id, &other.to_string());
+                    let _ = keep::Keep::on(conn).note_put(KIND, &id, &other.to_string());
                 }
             }
         }
         let record = json!({"key": key, "point": point, "status": status, "state": state, "said": said, "why": why, "at": now});
-        let _ = keep::note_put(conn, KIND, &slot.id(), &record.to_string());
+        let _ = keep::Keep::on(conn).note_put(KIND, &slot.id(), &record.to_string());
     }
 
     /// Move the ticket of `due` to its target for its point now, and keep what came of it.
@@ -428,7 +430,7 @@ impl Moves<'_> {
             if record["state"] == "asked" && done.iter().any(|key| record["key"] == *key) {
                 record["state"] = json!("declined");
                 record["said"] = json!("");
-                let _ = keep::note_put(conn, KIND, &slot, &record.to_string());
+                let _ = keep::Keep::on(conn).note_put(KIND, &slot, &record.to_string());
             }
         }
     }
@@ -445,7 +447,7 @@ impl Moves<'_> {
             {
                 record["state"] = json!("declined");
                 record["said"] = json!("");
-                let _ = keep::note_put(conn, KIND, &slot, &record.to_string());
+                let _ = keep::Keep::on(conn).note_put(KIND, &slot, &record.to_string());
             }
         }
     }
@@ -574,7 +576,7 @@ impl Moves<'_> {
             if state == Some("waits") {
                 // the wait is over: its row words go before anything else is read
                 prw_errors::Record::recovered(state_dir, &slot.source());
-                let _ = keep::note_del(conn, KIND, &slot.id());
+                let _ = keep::Keep::on(conn).note_del(KIND, &slot.id());
             }
             let mut empty = None;
             match noted(&status) {
@@ -596,7 +598,7 @@ impl Moves<'_> {
                 if !same {
                     let record = json!({"key": key, "point": point, "status": status, "state": "asked", "note": true,
                     "said": EMPTY_NOTE, "url": link, "why": words, "at": now});
-                    let _ = keep::note_put(conn, KIND, &slot.id(), &record.to_string());
+                    let _ = keep::Keep::on(conn).note_put(KIND, &slot.id(), &record.to_string());
                     lines.push(format!("{key}: asks for its QA note"));
                 }
             } else if asked
@@ -652,7 +654,7 @@ impl Moves<'_> {
         }
         let new = before.is_none_or(|one| one["said"] != said.as_str());
         let record = json!({"key": key, "point": slot.point, "status": status, "state": "waits", "said": said, "url": url, "why": why, "at": now});
-        let _ = keep::note_put(conn, KIND, &slot.id(), &record.to_string());
+        let _ = keep::Keep::on(conn).note_put(KIND, &slot.id(), &record.to_string());
         new.then(|| format!("{key}: {}", lowered(&said)))
     }
 
@@ -675,7 +677,7 @@ impl Moves<'_> {
                 });
             if matches!(record["state"].as_str(), Some("failed" | "waits")) && !still {
                 prw_errors::Record::recovered(self.state_dir, &Slot { key, point }.source());
-                let _ = keep::note_del(conn, KIND, &id);
+                let _ = keep::Keep::on(conn).note_del(KIND, &id);
             }
         }
     }

@@ -71,8 +71,8 @@ impl Checks {
             };
             let kept = match blocked {
                 None => continue,
-                Some(true) => keep::note_put(conn, MAIN_RED, &name, "1"),
-                Some(false) => keep::note_del(conn, MAIN_RED, &name),
+                Some(true) => keep::Keep::on(conn).note_put(MAIN_RED, &name, "1"),
+                Some(false) => keep::Keep::on(conn).note_del(MAIN_RED, &name),
             };
             if let Err(why) = kept {
                 log::action(&why.line);
@@ -142,7 +142,7 @@ impl Checks {
                 };
                 tried.put(ctx.conn, &key, &row.name)?;
             }
-            keep::note_put(ctx.conn, RERUN, &key, &picture.head)?;
+            keep::Keep::on(ctx.conn).note_put(RERUN, &key, &picture.head)?;
         }
         Ok(())
     }

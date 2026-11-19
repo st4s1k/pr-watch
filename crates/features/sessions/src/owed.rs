@@ -57,7 +57,8 @@ impl<'a> Owed<'a> {
     /// The pass of the session's PR when it is this session's own: its row in the pass table.
     pub fn pass(conn: &Connection, session: &Record) -> Option<Kept> {
         let kept = door::Kept::read(conn, PASS, &session.pr).ok().flatten()?;
-        let mine = keep::note_get(conn, PASS_SESSION, &session.pr)
+        let mine = keep::Keep::on(conn)
+            .note_get(PASS_SESSION, &session.pr)
             .ok()
             .flatten()
             .is_some_and(|id| id == session.id);
@@ -75,7 +76,7 @@ impl<'a> Owed<'a> {
 
     /// The PR's picture as kept; none when it is not there or not readable.
     fn picture(conn: &Connection, pr: &str) -> Option<Picture> {
-        let facts = keep::picture(conn, PR, pr).ok().flatten()?;
+        let facts = keep::Keep::on(conn).picture(PR, pr).ok().flatten()?;
         serde_json::from_str(&facts).ok()
     }
 
@@ -106,20 +107,23 @@ impl<'a> Owed<'a> {
     fn by_review(&self, conn: &Connection) -> Option<String> {
         let key = &self.session.pr;
         Self::pass(conn, self.session).filter(|kept| kept.state == "running")?;
-        let ending = keep::note_get(conn, REVIEW_END, key)
+        let ending = keep::Keep::on(conn)
+            .note_get(REVIEW_END, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .is_some_and(|end| matches!(end["state"].as_str(), Some("pending" | "failed")));
         if ending
-            || keep::note_get(conn, PASS_SHORT, key)
+            || keep::Keep::on(conn)
+                .note_get(PASS_SHORT, key)
                 .ok()
                 .flatten()
                 .is_some()
         {
             return None;
         }
-        let moves: Vec<(usize, i64)> = keep::note_get(conn, REVIEW_MOVES, key)
+        let moves: Vec<(usize, i64)> = keep::Keep::on(conn)
+            .note_get(REVIEW_MOVES, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -142,7 +146,7 @@ impl<'a> Owed<'a> {
         let pr = &self.session.pr;
         let table = prw_pr::item::table();
         let mut owed = Vec::new();
-        for (item, _) in keep::items_of(conn, pr).unwrap_or_default() {
+        for (item, _) in keep::Keep::on(conn).items_of(pr).unwrap_or_default() {
             let kept = door::Kept::read(conn, ITEM, &format!("{pr}/{item}"));
             let state = kept
                 .ok()

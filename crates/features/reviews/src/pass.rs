@@ -120,13 +120,13 @@ impl<'a> ReviewPass<'a> {
     /// A short pass is queued: the PR stays where it is (no lock, no review), and `ended_on` marks no head read.
     pub fn queue_short(&self, ctx: &mut Ctx, short: &str) -> Result<(), Failure> {
         self.queue_pass(ctx)?;
-        keep::note_put(ctx.conn, PASS_SHORT, self.key, short)
+        keep::Keep::on(ctx.conn).note_put(PASS_SHORT, self.key, short)
     }
 
     fn queue_pass(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         door::Kept::forget(ctx.conn, PASS, self.key)?;
         for kind in [PASS_SESSION, BY_HAND, RESUME, NEWS, PASS_SHORT] {
-            keep::note_del(ctx.conn, kind, self.key)?;
+            keep::Keep::on(ctx.conn).note_del(kind, self.key)?;
         }
         self.advance(ctx, PassEvent::Queue, Who::App).map(|_| ())
     }
@@ -146,17 +146,18 @@ impl<'a> ReviewPass<'a> {
 
     /// The session that runs the pass, read from the db alone.
     pub fn session_in(&self, conn: &Connection) -> Result<Option<String>, Failure> {
-        keep::note_get(conn, PASS_SESSION, self.key)
+        keep::Keep::on(conn).note_get(PASS_SESSION, self.key)
     }
 
     /// The pass runs in session `id`; `by_hand` when you asked for it.
     pub fn started(&self, ctx: &mut Ctx, id: &str, by_hand: bool) -> Result<(), Failure> {
         let key = self.key;
-        keep::note_put(ctx.conn, PASS_SESSION, key, id)?;
+        keep::Keep::on(ctx.conn).note_put(PASS_SESSION, key, id)?;
         let picture = ctx.picture(key)?;
         let head = picture.head;
-        keep::note_put(ctx.conn, READ, key, &head)?;
-        let before = keep::note_get(ctx.conn, PASS_MARK, key)?
+        keep::Keep::on(ctx.conn).note_put(READ, key, &head)?;
+        let before = keep::Keep::on(ctx.conn)
+            .note_get(PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
             .unwrap_or_default();
         for one in Wrongs::resolved_unchanged(&before, &head, &picture.resolved) {
@@ -180,29 +181,30 @@ impl<'a> ReviewPass<'a> {
                 .collect(),
             others: true,
         };
-        keep::note_put(
-            ctx.conn,
+        keep::Keep::on(ctx.conn).note_put(
             PASS_MARK,
             key,
             &serde_json::to_string(&mark).unwrap_or_default(),
         )?;
-        keep::note_del(ctx.conn, RESUME, key)?;
+        keep::Keep::on(ctx.conn).note_del(RESUME, key)?;
         PlanLimit::forget(ctx.conn, key)?;
         if by_hand {
-            keep::note_put(ctx.conn, BY_HAND, key, "1")?;
+            keep::Keep::on(ctx.conn).note_put(BY_HAND, key, "1")?;
         } else {
-            keep::note_del(ctx.conn, BY_HAND, key)?;
+            keep::Keep::on(ctx.conn).note_del(BY_HAND, key)?;
         }
         Ok(())
     }
 
     /// The head the pass started on: the one it reads, whatever is pushed meanwhile.
     pub fn head_read(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
-        keep::note_get(ctx.conn, READ, self.key)
+        keep::Keep::on(ctx.conn).note_get(READ, self.key)
     }
 
     pub fn by_hand(&self, ctx: &Ctx) -> Result<bool, Failure> {
-        Ok(keep::note_get(ctx.conn, BY_HAND, self.key)?.is_some())
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(BY_HAND, self.key)?
+            .is_some())
     }
 
     /// The pass ended on `head`: it does not start again by itself for that head, and the staged fixes wait for it no more
@@ -210,54 +212,58 @@ impl<'a> ReviewPass<'a> {
     pub fn ended_on(&self, ctx: &mut Ctx, head: &str) -> Result<(), Failure> {
         let key = self.key;
         // a short pass read no review's worth of the PR: it ends without a head read
-        if keep::note_get(ctx.conn, PASS_SHORT, key)?.is_some() {
-            return keep::note_del(ctx.conn, PASS_SHORT, key);
+        if keep::Keep::on(ctx.conn)
+            .note_get(PASS_SHORT, key)?
+            .is_some()
+        {
+            return keep::Keep::on(ctx.conn).note_del(PASS_SHORT, key);
         }
-        keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key)?;
-        let began = keep::note_get(ctx.conn, prw_pr::engine::PASS_MARK, key)?
+        keep::Keep::on(ctx.conn).note_del(prw_pr::engine::STAGED_UNREAD, key)?;
+        let began = keep::Keep::on(ctx.conn)
+            .note_get(prw_pr::engine::PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<prw_pr::picture::Mark>(&mark).ok())
             .map(|mark| mark.at);
         prw_pr::debate::Debate::of(key).pass_ended(ctx.conn, began.as_deref())?;
-        keep::note_put(ctx.conn, prw_pr::engine::PASS_ENDED, key, head)?;
-        keep::note_put(
-            ctx.conn,
+        keep::Keep::on(ctx.conn).note_put(prw_pr::engine::PASS_ENDED, key, head)?;
+        keep::Keep::on(ctx.conn).note_put(
             prw_pr::engine::PASS_ENDED_AT,
             key,
             &clock::stamp(ctx.now),
         )?;
-        keep::note_del(ctx.conn, NEWS, key)?;
-        keep::note_del(ctx.conn, RESUME, key)
+        keep::Keep::on(ctx.conn).note_del(NEWS, key)?;
+        keep::Keep::on(ctx.conn).note_del(RESUME, key)
     }
 
     /// The pass is for what came after `since` (the mark, or your last review): `start-pass` then takes the reviewed
     /// head again, lists those words and says so in the first words.
     pub fn news_put(&self, ctx: &mut Ctx, since: &Mark) -> Result<(), Failure> {
         let kept = serde_json::to_string(since).unwrap_or_default();
-        keep::note_put(ctx.conn, NEWS, self.key, &kept)
+        keep::Keep::on(ctx.conn).note_put(NEWS, self.key, &kept)
     }
 
     /// What the pass counts from, when it is for news; None for any other pass.
     pub fn news(&self, ctx: &Ctx) -> Result<Option<Mark>, Failure> {
-        Ok(keep::note_get(ctx.conn, NEWS, self.key)?
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(NEWS, self.key)?
             .map(|kept| serde_json::from_str(&kept).unwrap_or_default()))
     }
 
     pub fn ended_head(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
-        keep::note_get(ctx.conn, prw_pr::engine::PASS_ENDED, self.key)
+        keep::Keep::on(ctx.conn).note_get(prw_pr::engine::PASS_ENDED, self.key)
     }
 
     /// A paused pass goes on first at the next free worker, once `after` (the PR that took its worker) has started; ""
     /// waits for no one. None: it waits for you.
     pub fn resume_next(&self, ctx: &mut Ctx, after: Option<&str>) -> Result<(), Failure> {
         match after {
-            Some(after) => keep::note_put(ctx.conn, RESUME, self.key, after),
-            None => keep::note_del(ctx.conn, RESUME, self.key),
+            Some(after) => keep::Keep::on(ctx.conn).note_put(RESUME, self.key, after),
+            None => keep::Keep::on(ctx.conn).note_del(RESUME, self.key),
         }
     }
 
     /// The paused pass goes on at the next free worker: it was told so, and what took its worker has started.
     pub fn resumes_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
-        let Some(after) = keep::note_get(ctx.conn, RESUME, self.key)? else {
+        let Some(after) = keep::Keep::on(ctx.conn).note_get(RESUME, self.key)? else {
             return Ok(false);
         };
         Ok(after.is_empty() || !ReviewPass::keys_in(ctx, "queued")?.contains(&after))
@@ -265,7 +271,9 @@ impl<'a> ReviewPass<'a> {
 
     /// The paused pass is told to go on at the next free worker (shown on its card).
     pub fn goes_on_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
-        Ok(keep::note_get(ctx.conn, RESUME, self.key)?.is_some())
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(RESUME, self.key)?
+            .is_some())
     }
 }
 

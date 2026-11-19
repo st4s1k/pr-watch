@@ -204,7 +204,7 @@ impl Plan {
             Mark::put_after(conn, pr, first)?;
         }
         for (pr, name, on) in &self.switches {
-            keep::put_switch(conn, pr, name, *on)?;
+            keep::Keep::on(conn).put_switch(pr, name, *on)?;
         }
         for one in &self.finals {
             one.close(reg, conn, now)?;
@@ -225,9 +225,9 @@ impl Final {
         if item.row().is_some() {
             return Ok(());
         }
-        keep::put_item(conn, &self.pr, &self.id, "finding")?;
+        keep::Keep::on(conn).put_item(&self.pr, &self.id, "finding")?;
         if let Some(detail) = &self.detail {
-            keep::note_put(conn, DETAIL, item.key(), &detail.to_string())?;
+            keep::Keep::on(conn).note_put(DETAIL, item.key(), &detail.to_string())?;
         }
         for (event, who) in [(ItemEvent::Found, Who::App), (self.event, Who::You)] {
             item.advance(event, who)

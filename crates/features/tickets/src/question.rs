@@ -103,14 +103,22 @@ impl Question {
     /// The session's reply to your answer, while the question it opened again is open.
     pub fn replied(conn: &Connection, key: &str) -> Option<String> {
         Self::asked(conn, key)?;
-        keep::note_get(conn, Self::REPLY, key).ok().flatten()
+        keep::Keep::on(conn)
+            .note_get(Self::REPLY, key)
+            .ok()
+            .flatten()
     }
 
     /// The question a ticket's session has open, if one is.
     pub fn asked(conn: &Connection, key: &str) -> Option<String> {
         let open = Self::of(conn, key).state() == Some(Question::Asked);
-        open.then(|| keep::note_get(conn, Self::ASKED, key).ok().flatten())
-            .flatten()
+        open.then(|| {
+            keep::Keep::on(conn)
+                .note_get(Self::ASKED, key)
+                .ok()
+                .flatten()
+        })
+        .flatten()
     }
 
     /// Your answer arrived: the question is answered, as you.
@@ -121,7 +129,7 @@ impl Question {
         now: i64,
     ) -> Result<(), Error> {
         Self::advance(reg, conn, key, QuestionEvent::Answer, Who::You, now)?;
-        keep::note_del(conn, Self::REPLY, key)?;
+        keep::Keep::on(conn).note_del(Self::REPLY, key)?;
         crate::answer::Answer::clear_unsent(conn, key)
     }
 
@@ -144,7 +152,8 @@ impl Question {
 
     /// The questions for someone else of `key`, each {id, for, blocks, parts, pr, asked, decided}.
     pub fn all(conn: &Connection, key: &str) -> Vec<Value> {
-        keep::note_get(conn, QUESTIONS, key)
+        keep::Keep::on(conn)
+            .note_get(QUESTIONS, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
@@ -153,13 +162,9 @@ impl Question {
 
     /// Keep the questions of `key` as given.
     pub fn keep_all(conn: &mut Connection, key: &str, all: &[Value]) -> Result<(), Error> {
-        keep::note_put(
-            conn,
-            QUESTIONS,
-            key,
-            &Value::Array(all.to_vec()).to_string(),
-        )
-        .map_err(Error::from)
+        keep::Keep::on(conn)
+            .note_put(QUESTIONS, key, &Value::Array(all.to_vec()).to_string())
+            .map_err(Error::from)
     }
 
     /// What a question stops, as the person wrote it: "" for nothing ("none", "nothing" or no words).

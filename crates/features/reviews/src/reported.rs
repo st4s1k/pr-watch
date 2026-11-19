@@ -34,7 +34,7 @@ impl Reviewed {
             return None;
         }
         let picture: Picture =
-            serde_json::from_str(&keep::picture(conn, PR, &review.pr).ok()??).ok()?;
+            serde_json::from_str(&keep::Keep::on(conn).picture(PR, &review.pr).ok()??).ok()?;
         let pr: PrKey = review.pr.parse().ok()?;
         picture.mine.then(|| Self {
             story: if picture.ticket.is_empty() {

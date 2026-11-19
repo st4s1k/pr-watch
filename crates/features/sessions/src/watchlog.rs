@@ -107,7 +107,8 @@ impl WatchLog {
     /// The log kept for session `id`; empty for a session with none.
     pub fn read(conn: &Connection, id: &str) -> WatchLog {
         WatchLog(
-            keep::note_get(conn, NOTE, id)
+            keep::Keep::on(conn)
+                .note_get(NOTE, id)
                 .ok()
                 .flatten()
                 .and_then(|text| serde_json::from_str(&text).ok())
@@ -130,7 +131,7 @@ impl WatchLog {
     }
 
     fn save(&self, conn: &mut Connection, id: &str) {
-        let _ = keep::note_put(conn, NOTE, id, &serde_json::json!(self.0).to_string());
+        let _ = keep::Keep::on(conn).note_put(NOTE, id, &serde_json::json!(self.0).to_string());
     }
 
     /// When the newest line was written; 0 for a session with no log.

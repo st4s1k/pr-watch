@@ -69,7 +69,8 @@ impl Back<'_> {
             found.retain(|one| one["author"]["displayName"].as_str() != Some(me));
             found.sort_by_key(id_of);
             let newest = found.last().map_or(0, id_of);
-            let seen: Option<u64> = keep::note_get(conn, NOTE, &key)
+            let seen: Option<u64> = keep::Keep::on(conn)
+                .note_get(NOTE, &key)
                 .ok()
                 .flatten()
                 .and_then(|text| text.parse().ok());
@@ -89,7 +90,7 @@ impl Back<'_> {
                 }
             }
             if seen != Some(newest) {
-                let _ = keep::note_put(conn, NOTE, &key, &newest.to_string());
+                let _ = keep::Keep::on(conn).note_put(NOTE, &key, &newest.to_string());
             }
         }
         lines

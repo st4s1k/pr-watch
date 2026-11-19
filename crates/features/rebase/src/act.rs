@@ -38,7 +38,7 @@ impl Act {
 
     /// A global switch and the card's own, which is on until its owner flips it.
     fn on(ctx: &Ctx, global: bool, key: &str, name: &str) -> Result<bool, Failure> {
-        Ok(global && keep::switch(ctx.conn, key, name)?.unwrap_or(true))
+        Ok(global && keep::Keep::on(ctx.conn).switch(key, name)?.unwrap_or(true))
     }
 
     /// A PR in Fixing whose fix session has ended and that is behind main: it goes to Behind main, to be rebased. A fix

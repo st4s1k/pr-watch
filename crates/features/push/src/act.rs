@@ -67,7 +67,7 @@ impl Act {
     /// Push notes that a push left and GitHub did not take: posted now.
     fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
-        for (key, _) in keep::notes(ctx.conn, PUSH_NOTE_DUE)? {
+        for (key, _) in keep::Keep::on(ctx.conn).notes(PUSH_NOTE_DUE)? {
             if let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()

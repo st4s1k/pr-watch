@@ -212,31 +212,31 @@ impl View {
                 .collect();
             runs.insert(name.into(), json!(keys));
         }
-        keep::note_put(
-            ctx.conn,
+        keep::Keep::on(ctx.conn).note_put(
             RUNNING,
             "all",
             &json!({"running": running, "runs": runs}).to_string(),
         )?;
-        for (key, why) in keep::notes(ctx.conn, NOT_STARTED)? {
+        for (key, why) in keep::Keep::on(ctx.conn).notes(NOT_STARTED)? {
             if !cards.iter().any(|(name, _)| *name == key) {
                 cards.push((key, json!({"notStarted": why})));
             }
         }
-        for (key, _) in keep::notes(ctx.conn, CARD)? {
+        for (key, _) in keep::Keep::on(ctx.conn).notes(CARD)? {
             if !cards.iter().any(|(name, _)| *name == key) {
-                keep::note_del(ctx.conn, CARD, &key)?;
+                keep::Keep::on(ctx.conn).note_del(CARD, &key)?;
             }
         }
         for (key, card) in cards {
-            keep::note_put(ctx.conn, CARD, &key, &card.to_string())?;
+            keep::Keep::on(ctx.conn).note_put(CARD, &key, &card.to_string())?;
         }
         Ok(())
     }
 
     /// The line a session of yours runs for the pass a limit of Settings › Usage holds on `key`; none when no limit holds it.
     pub fn held_prompt(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
-        let card: Value = serde_json::from_str(&keep::note_get(conn, CARD, key).ok()??).ok()?;
+        let card: Value =
+            serde_json::from_str(&keep::Keep::on(conn).note_get(CARD, key).ok()??).ok()?;
         card["queued"]["usageWait"]["prompt"]
             .as_str()
             .map(String::from)
@@ -245,7 +245,8 @@ impl View {
     /// The status's `background`: whether reviews start by themselves, the passes that run (and by queue), and how many of
     /// each queue run at once and at most. The workers are read from the settings, so a press shows at once.
     pub fn background(conn: &prw_core::store::Connection, state_dir: &StateDir) -> Value {
-        let kept: Value = keep::note_get(conn, RUNNING, "all")
+        let kept: Value = keep::Keep::on(conn)
+            .note_get(RUNNING, "all")
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())

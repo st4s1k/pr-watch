@@ -150,8 +150,8 @@ impl Act {
 
     /// One line in actions.log for a Fixing stay that Auto-fix off leaves to you, not one at each check.
     fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
-        if keep::note_get(ctx.conn, SKIPPED, job)?.is_none() {
-            keep::note_put(ctx.conn, SKIPPED, job, "1")?;
+        if keep::Keep::on(ctx.conn).note_get(SKIPPED, job)?.is_none() {
+            keep::Keep::on(ctx.conn).note_put(SKIPPED, job, "1")?;
             log::action(&format!(
                 "{key}: Auto-fix is off for this PR: the open work waits for you"
             ));
@@ -167,7 +167,8 @@ impl Act {
         (key, kept): (&str, &Kept),
         (picture, open): (&Picture, &Open),
     ) -> Result<(), Failure> {
-        let started: u32 = keep::note_get(ctx.conn, STARTED, &kept.job)?
+        let started: u32 = keep::Keep::on(ctx.conn)
+            .note_get(STARTED, &kept.job)?
             .and_then(|count| count.parse().ok())
             .unwrap_or(0);
         if started >= STARTS {
@@ -185,8 +186,12 @@ impl Act {
         }
         match Self::start(ctx, state_dir, key, picture, open) {
             Ok(said) => {
-                keep::note_put(ctx.conn, STARTED, &kept.job, &(started + 1).to_string())?;
-                keep::note_del(ctx.conn, FAILED, &kept.job)?;
+                keep::Keep::on(ctx.conn).note_put(
+                    STARTED,
+                    &kept.job,
+                    &(started + 1).to_string(),
+                )?;
+                keep::Keep::on(ctx.conn).note_del(FAILED, &kept.job)?;
                 log::action(&format!("{key}: {said}"));
             }
             Err(why) => Self::failed_start(ctx, key, &kept.job, &why.to_string())?,
@@ -196,15 +201,16 @@ impl Act {
 
     /// A start that failed is counted; the third in a row puts the PR in Your call with the reason.
     fn failed_start(ctx: &mut Ctx, key: &str, job: &str, why: &str) -> Result<(), Failure> {
-        let failed: u32 = keep::note_get(ctx.conn, FAILED, job)?
+        let failed: u32 = keep::Keep::on(ctx.conn)
+            .note_get(FAILED, job)?
             .and_then(|count| count.parse().ok())
             .unwrap_or(0)
             + 1;
         log::action(&format!("{key}: the fix session did not start: {why}"));
         if failed < FAILS {
-            return keep::note_put(ctx.conn, FAILED, job, &failed.to_string());
+            return keep::Keep::on(ctx.conn).note_put(FAILED, job, &failed.to_string());
         }
-        keep::note_del(ctx.conn, FAILED, job)?;
+        keep::Keep::on(ctx.conn).note_del(FAILED, job)?;
         let because = format!("{FIX_STOPPED} {FAILS} times: {why}");
         log::action(&format!("{key}: {because}"));
         YourCall {
@@ -304,16 +310,16 @@ impl Act {
 
     /// A step that failed on the network is told to its session once GitHub gave this check its picture.
     fn network(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        for (name, error) in keep::notes(ctx.conn, "net")? {
+        for (name, error) in keep::Keep::on(ctx.conn).notes("net")? {
             let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
-            if keep::picture_at(ctx.conn, PR, key)? != Some(ctx.now) {
+            if keep::Keep::on(ctx.conn).picture_at(PR, key)? != Some(ctx.now) {
                 continue;
             }
             if let Some(session) = Tell::holder(ctx.conn, key) {
                 let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
                 let _ = Tell::send(state_dir, &session, &text);
             }
-            keep::note_del(ctx.conn, "net", &name)?;
+            keep::Keep::on(ctx.conn).note_del("net", &name)?;
         }
         Ok(())
     }

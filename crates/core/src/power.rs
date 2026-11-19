@@ -39,11 +39,11 @@ impl<'a> Power<'a> {
 
     /// Keep the power: `on` false is Shut down, and when.
     pub fn set(&self, on: bool) -> Result<(), Failure> {
-        let mut conn = store::open(&self.state_dir.db()).map_err(usage)?;
+        let conn = store::open(&self.state_dir.db()).map_err(usage)?;
         if !on && !self.is_off() {
-            keep::serve_put(&mut conn, SINCE, &clock::now().to_string())?;
+            keep::Keep::on(&conn).serve_put(SINCE, &clock::now().to_string())?;
         }
-        keep::serve_put(&mut conn, KEY, if on { "on" } else { OFF })
+        keep::Keep::on(&conn).serve_put(KEY, if on { "on" } else { OFF })
     }
 
     /// True while a check runs: it began, did not end, and began less than `CHECK_LIMIT` ago.
@@ -55,7 +55,7 @@ impl<'a> Power<'a> {
 
     fn kept(&self, key: &str) -> Option<String> {
         let conn = store::open(&self.state_dir.db()).ok()?;
-        keep::serve_get(&conn, key).ok().flatten()
+        keep::Keep::on(&conn).serve_get(key).ok().flatten()
     }
 }
 

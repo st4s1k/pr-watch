@@ -112,7 +112,7 @@ impl<'a> PrItem<'a> {
                 }
             )));
         }
-        let owners = keep::item_owners(ctx.conn, item)?;
+        let owners = keep::Keep::on(ctx.conn).item_owners(item)?;
         if let Some(other) = owners.iter().find(|owner| owner.as_str() != pr) {
             return Err(refused(format!("{item} belongs to {other}, not {pr}")));
         }
@@ -123,7 +123,7 @@ impl<'a> PrItem<'a> {
     pub fn close_all(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
         // with no item table registered this refuses, as it did when the end of a state was read from the table
         ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
-        for (item, _) in keep::items_of(ctx.conn, pr)? {
+        for (item, _) in keep::Keep::on(ctx.conn).items_of(pr)? {
             let machine = PrItem::of(pr, &item).machine(ctx.conn)?;
             if machine.state().is_some_and(|state| !state.has_ended()) {
                 machine
@@ -147,7 +147,7 @@ impl<'a> PrItem<'a> {
             let kind = self.kind.ok_or_else(|| {
                 usage("a new item needs --kind (finding, comment, change or check)")
             })?;
-            keep::put_item(ctx.conn, pr, item, kind)?;
+            keep::Keep::on(ctx.conn).put_item(pr, item, kind)?;
         }
         let machine = self.machine(ctx.conn)?;
         if !found && machine.row().is_none() {
@@ -178,7 +178,7 @@ impl ItemRow {
     pub fn list(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
         let table = ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
         let mut rows = Vec::new();
-        for (item, kind) in keep::items_of(ctx.conn, pr)? {
+        for (item, kind) in keep::Keep::on(ctx.conn).items_of(pr)? {
             let Some(kept) = door::Kept::read(ctx.conn, ITEM, &key_of(pr, &item))? else {
                 continue;
             };

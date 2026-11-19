@@ -245,7 +245,7 @@ impl Of<'_, '_> {
         } else {
             self.close.why
         };
-        keep::note_put(ctx.conn, SAID, &format!("{}/{id}", self.key), text)
+        keep::Keep::on(ctx.conn).note_put(SAID, &format!("{}/{id}", self.key), text)
     }
 
     fn on_thread(
@@ -320,7 +320,7 @@ impl Of<'_, '_> {
         close(ctx, &row.item)?;
         if row.kind == "change" {
             if let Some(finding) =
-                keep::note_get(ctx.conn, RIDES, &format!("{}/{}", self.key, row.item))?
+                keep::Keep::on(ctx.conn).note_get(RIDES, &format!("{}/{}", self.key, row.item))?
             {
                 let waits = ItemRow::list(ctx, self.key)?
                     .iter()
@@ -360,7 +360,7 @@ impl Of<'_, '_> {
             row,
             |ctx, id| {
                 Items::fixed(ctx, self.key, id, &job)?;
-                keep::note_put(ctx.conn, FIXED_AT, &format!("{}/{id}", self.key), &at)
+                keep::Keep::on(ctx.conn).note_put(FIXED_AT, &format!("{}/{id}", self.key), &at)
             },
             riders,
         )?;
@@ -404,9 +404,8 @@ impl Of<'_, '_> {
     fn no_change(&self, ctx: &mut Ctx, row: &ItemRow) -> Result<String, Failure> {
         let (key, id) = (self.key, row.item.as_str());
         if row.kind == "check" {
-            keep::note_put(ctx.conn, SAID, &format!("{key}/{id}"), self.close.why)?;
-            keep::note_put(
-                ctx.conn,
+            keep::Keep::on(ctx.conn).note_put(SAID, &format!("{key}/{id}"), self.close.why)?;
+            keep::Keep::on(ctx.conn).note_put(
                 SAID_AT,
                 &format!("{key}/{id}"),
                 &clock::stamp(ctx.now),
@@ -429,8 +428,9 @@ impl Of<'_, '_> {
         match row.state.as_str() {
             "open" | "asked" | "debating" => {}
             "your_call" => {
-                let why =
-                    keep::note_get(ctx.conn, SAID, &format!("{key}/{id}"))?.unwrap_or_default();
+                let why = keep::Keep::on(ctx.conn)
+                    .note_get(SAID, &format!("{key}/{id}"))?
+                    .unwrap_or_default();
                 return Err(refused(format!(
                     "{id} went to you ({why}): answer it no more, you pick on the card"
                 )));

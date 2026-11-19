@@ -123,8 +123,12 @@ impl<'a> Yours<'a> {
             return String::new();
         };
         let told = format!("told:{session}:{}@{}", pr.key, pr.head);
-        let heard = keep::serve_get(conn, &told).ok().flatten().is_some();
-        if pr.findings.is_empty() || heard || keep::serve_put(conn, &told, "1").is_err() {
+        let heard = keep::Keep::on(conn)
+            .serve_get(&told)
+            .ok()
+            .flatten()
+            .is_some();
+        if pr.findings.is_empty() || heard || keep::Keep::on(conn).serve_put(&told, "1").is_err() {
             return String::new();
         }
         format!(

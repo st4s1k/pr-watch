@@ -40,13 +40,16 @@ impl Decided {
     /// The head the review of `key` read, when only its story's decisions changed since: the next pass is a recheck
     /// from that head, and the criteria it made stay.
     pub fn at(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
-        keep::note_get(conn, DECIDED_AT, key).ok().flatten()
+        keep::Keep::on(conn)
+            .note_get(DECIDED_AT, key)
+            .ok()
+            .flatten()
     }
 
     /// Mark the review of `key` for a change of these decisions' story, keeping the head it read.
     fn mark(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        if let Some(head) = keep::note_get(ctx.conn, PRIVATE, key)? {
-            keep::note_put(ctx.conn, DECIDED_AT, key, &head)?;
+        if let Some(head) = keep::Keep::on(ctx.conn).note_get(PRIVATE, key)? {
+            keep::Keep::on(ctx.conn).note_put(DECIDED_AT, key, &head)?;
         }
         TicketPrint::mark(ctx, key, &format!("{}'s decisions changed", self.story))
     }
@@ -132,7 +135,8 @@ impl TicketPrint {
 
     /// The ids PR Watch's sessions recorded as their own comments (`<KEY> <id>`).
     fn own_ids(ctx: &Ctx) -> HashSet<String> {
-        keep::notes(ctx.conn, prw_jira::OWN)
+        keep::Keep::on(ctx.conn)
+            .notes(prw_jira::OWN)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(key, _)| key.split(' ').next_back().map(String::from))
@@ -223,9 +227,9 @@ impl TicketPrint {
         key: &str,
         ticket: &str,
     ) -> Result<(), Failure> {
-        keep::note_del(ctx.conn, CHANGED, key)?;
-        keep::note_del(ctx.conn, DECIDED_AT, key)?;
-        keep::note_del(ctx.conn, READ, key)?;
+        keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
+        keep::Keep::on(ctx.conn).note_del(DECIDED_AT, key)?;
+        keep::Keep::on(ctx.conn).note_del(READ, key)?;
         if ticket.is_empty() {
             return Ok(());
         }
@@ -236,7 +240,7 @@ impl TicketPrint {
             return Ok(());
         }
         let read = json!({"keys": found, "decisions": decisions, "story": story.key});
-        keep::note_put(ctx.conn, READ, key, &read.to_string())
+        keep::Keep::on(ctx.conn).note_put(READ, key, &read.to_string())
     }
 
     /// What changed in `now` since the prints `read` were taken, per key ("ABC-123 edited, ABC-100 new comment"), or "".
@@ -257,13 +261,13 @@ impl TicketPrint {
 
     /// The words of the change that marks the review of `key`, if any.
     pub fn marked(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
-        keep::note_get(conn, CHANGED, key).ok().flatten()
+        keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 
     /// Mark the review of `key` out of date for `said`: its head is no longer reviewed.
     fn mark(ctx: &mut Ctx, key: &str, said: &str) -> Result<(), Failure> {
-        keep::note_put(ctx.conn, CHANGED, key, said)?;
-        keep::note_del(ctx.conn, PRIVATE, key)?;
+        keep::Keep::on(ctx.conn).note_put(CHANGED, key, said)?;
+        keep::Keep::on(ctx.conn).note_del(PRIVATE, key)?;
         prw_core::log::action(&format!("{key}: private review out of date ({said})"));
         Ok(())
     }
@@ -271,8 +275,8 @@ impl TicketPrint {
     /// head is no longer reviewed. One Jira read for all of the tickets; a Jira that fails marks no ticket change.
     pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let mut due: Vec<(String, Read)> = Vec::new();
-        for (key, text) in keep::notes(ctx.conn, READ)? {
-            let reviewed = keep::note_get(ctx.conn, PRIVATE, &key)?;
+        for (key, text) in keep::Keep::on(ctx.conn).notes(READ)? {
+            let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
             let picture = ctx.picture(&key);
             let current = picture
                 .is_ok_and(|p| !p.head.is_empty() && reviewed.as_deref() == Some(p.head.as_str()));

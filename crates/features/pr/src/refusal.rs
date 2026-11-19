@@ -24,7 +24,7 @@ pub struct Refusal {
 impl Refusal {
     /// The refusal kept for `key`. An old plain-text note has no head: it counts as an earlier head.
     pub fn of(conn: &Connection, key: &str) -> Result<Option<Self>, Failure> {
-        Ok(keep::note_get(conn, REFUSED, key)?.map(|text| {
+        Ok(keep::Keep::on(conn).note_get(REFUSED, key)?.map(|text| {
             if text.starts_with('{') {
                 serde_json::from_str(&text).unwrap_or_default()
             } else {
@@ -45,12 +45,12 @@ impl Refusal {
             tries: before.map_or(0, |kept| kept.tries) + 1,
         };
         let text = serde_json::to_string(&now).unwrap_or_default();
-        keep::note_put(conn, REFUSED, key, &text)?;
+        keep::Keep::on(conn).note_put(REFUSED, key, &text)?;
         Ok(now)
     }
 
     pub fn forget(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-        keep::note_del(conn, REFUSED, key)
+        keep::Keep::on(conn).note_del(REFUSED, key)
     }
 
     /// Refused enough times at `head` that the merge is yours.

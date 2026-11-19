@@ -60,13 +60,16 @@ pub struct Rebased<'a> {
 
 impl Last {
     pub fn read(ctx: &Ctx, key: &str) -> Option<Last> {
-        let kept = keep::note_get(ctx.conn, KEPT, key).ok().flatten()?;
+        let kept = keep::Keep::on(ctx.conn)
+            .note_get(KEPT, key)
+            .ok()
+            .flatten()?;
         serde_json::from_str(&kept).ok()
     }
 
     fn put(ctx: &mut Ctx, key: &str, last: &Last) -> Result<(), Failure> {
         let kept = serde_json::to_string(last).unwrap_or_default();
-        keep::note_put(ctx.conn, KEPT, key, &kept)
+        keep::Keep::on(ctx.conn).note_put(KEPT, key, &kept)
     }
 
     fn started(ctx: &Ctx, key: &str, head: &str, main: &str) -> Last {
@@ -134,7 +137,8 @@ impl Last {
         else {
             return;
         };
-        if !keep::switch(ctx.conn, key, "auto_fix")
+        if !keep::Keep::on(ctx.conn)
+            .switch(key, "auto_fix")
             .ok()
             .flatten()
             .unwrap_or(true)

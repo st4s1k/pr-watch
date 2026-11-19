@@ -31,12 +31,12 @@ pub struct Claims<'a>(pub &'a Connection);
 impl Claims<'_> {
     /// The kept read of your tickets; none before the first.
     pub fn read(&self) -> Option<Value> {
-        serde_json::from_str(&keep::serve_get(self.0, READ).ok().flatten()?).ok()
+        serde_json::from_str(&keep::Keep::on(self.0).serve_get(READ).ok().flatten()?).ok()
     }
 
     /// The claim kept on `key` itself: {by, at}.
     pub fn kept(&self, key: &str) -> Option<Value> {
-        serde_json::from_str(&keep::note_get(self.0, NOTE, key).ok().flatten()?).ok()
+        serde_json::from_str(&keep::Keep::on(self.0).note_get(NOTE, key).ok().flatten()?).ok()
     }
 
     /// The story of a real subtask in the kept read of your tickets; none for a Task under an epic.

@@ -98,14 +98,15 @@ impl Claim {
         let mine =
             Note::read::<Claim>(conn, CLAIM, key)?.is_some_and(|claim| claim.session == session);
         if mine {
-            keep::note_del(conn, CLAIM, key)?;
+            keep::Keep::on(conn).note_del(CLAIM, key)?;
         }
         Ok(mine)
     }
 
     /// The PRs a session holds.
     pub fn of_session(conn: &Connection, session: &str) -> Result<Vec<String>, Failure> {
-        Ok(keep::notes(conn, CLAIM)?
+        Ok(keep::Keep::on(conn)
+            .notes(CLAIM)?
             .into_iter()
             .filter(|(_, value)| {
                 serde_json::from_str::<Claim>(value).is_ok_and(|claim| claim.session == session)
@@ -116,39 +117,38 @@ impl Claim {
 
     /// The head a pass marked reviewed.
     pub fn reviewed(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
-        keep::note_get(conn, DONE, key)
+        keep::Keep::on(conn).note_get(DONE, key)
     }
 
     pub fn mark(conn: &mut Connection, key: &str, head: &str) -> Result<(), Failure> {
-        keep::note_put(conn, DONE, key, head)
+        keep::Keep::on(conn).note_put(DONE, key, head)
     }
 
     /// The head the last pass offered for your approval.
     pub fn offered(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
-        keep::note_get(conn, OFFER, key)
+        keep::Keep::on(conn).note_get(OFFER, key)
     }
 
     pub fn offer(conn: &mut Connection, key: &str, head: Option<&str>) -> Result<(), Failure> {
         match head {
             Some(head) => {
-                keep::note_put(
-                    conn,
+                keep::Keep::on(conn).note_put(
                     OFFER_AT,
                     key,
                     &prw_core::clock::stamp(prw_core::clock::now()),
                 )?;
-                keep::note_put(conn, OFFER, key, head)
+                keep::Keep::on(conn).note_put(OFFER, key, head)
             }
             None => {
-                keep::note_del(conn, OFFER_AT, key)?;
-                keep::note_del(conn, OFFER, key)
+                keep::Keep::on(conn).note_del(OFFER_AT, key)?;
+                keep::Keep::on(conn).note_del(OFFER, key)
             }
         }
     }
 
     /// The head at which a pass put its lock over your approval, until you approve again or a pass offers the approval.
     pub fn dropped(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
-        keep::note_get(conn, DROPPED, key)
+        keep::Keep::on(conn).note_get(DROPPED, key)
     }
 
     pub fn drop_approval(
@@ -157,8 +157,8 @@ impl Claim {
         head: Option<&str>,
     ) -> Result<(), Failure> {
         match head {
-            Some(head) => keep::note_put(conn, DROPPED, key, head),
-            None => keep::note_del(conn, DROPPED, key),
+            Some(head) => keep::Keep::on(conn).note_put(DROPPED, key, head),
+            None => keep::Keep::on(conn).note_del(DROPPED, key),
         }
     }
 }
@@ -193,8 +193,8 @@ impl Triage {
 
     /// The triage on the PR. A bare id is a comment; `review:<id>` is a review.
     pub fn get(conn: &Connection, key: &str) -> Result<Option<Triage>, Failure> {
-        Ok(
-            keep::note_get(conn, NOTE, key)?.map(|raw| match raw.strip_prefix(REVIEW_MARK) {
+        Ok(keep::Keep::on(conn).note_get(NOTE, key)?.map(|raw| {
+            match raw.strip_prefix(REVIEW_MARK) {
                 Some(id) => Triage {
                     id: id.to_string(),
                     review: true,
@@ -203,8 +203,8 @@ impl Triage {
                     id: raw,
                     review: false,
                 },
-            }),
-        )
+            }
+        }))
     }
 
     pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
@@ -213,6 +213,6 @@ impl Triage {
         } else {
             self.id.clone()
         };
-        keep::note_put(conn, NOTE, key, &raw)
+        keep::Keep::on(conn).note_put(NOTE, key, &raw)
     }
 }

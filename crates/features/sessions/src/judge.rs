@@ -111,7 +111,8 @@ impl Judge<'_> {
     }
 
     fn looks_of(conn: &Connection, id: &str, now: i64) -> Vec<i64> {
-        let kept: Vec<i64> = keep::note_get(conn, LOOKS, id)
+        let kept: Vec<i64> = keep::Keep::on(conn)
+            .note_get(LOOKS, id)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -172,7 +173,8 @@ impl Judge<'_> {
         if let Started::Started(judge) = Launcher::of(self.state_dir).start(&job)? {
             log::action(&format!("{id}: a look at it started ({judge}): {why}"));
             kept.push(now);
-            let _ = keep::note_put(self.conn, LOOKS, id, &serde_json::json!(kept).to_string());
+            let _ =
+                keep::Keep::on(self.conn).note_put(LOOKS, id, &serde_json::json!(kept).to_string());
         }
         Ok(true)
     }

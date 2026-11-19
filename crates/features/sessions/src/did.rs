@@ -94,12 +94,14 @@ impl Done {
             .map_or(0, |since| since.subsec_micros());
         let key = format!("{id}/{at:012}{micros:06}{:07}", std::process::id());
         let note = json!({"at": done.at, "what": done.what, "why": done.why, "book": done.book});
-        keep::note_put(conn, KIND, &key, &note.to_string()).map_err(Error::from)
+        keep::Keep::on(conn)
+            .note_put(KIND, &key, &note.to_string())
+            .map_err(Error::from)
     }
 
     /// Every tool call kept for session `id`, in the order they ran.
     pub fn of(conn: &Connection, id: &str) -> Result<Vec<Done>, Error> {
-        let notes = keep::notes_under(conn, KIND, &format!("{id}/"))?;
+        let notes = keep::Keep::on(conn).notes_under(KIND, &format!("{id}/"))?;
         Ok(notes
             .iter()
             .filter_map(|(_, text)| serde_json::from_str::<Value>(text).ok())
@@ -114,6 +116,8 @@ impl Done {
 
     /// Forget what session `id` did: a new pass starts clean.
     pub fn clear(conn: &mut Connection, id: &str) -> Result<(), Error> {
-        keep::note_del_under(conn, KIND, &format!("{id}/")).map_err(Error::from)
+        keep::Keep::on(conn)
+            .note_del_under(KIND, &format!("{id}/"))
+            .map_err(Error::from)
     }
 }

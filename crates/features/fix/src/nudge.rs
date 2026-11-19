@@ -20,12 +20,16 @@ pub(crate) struct Nudge;
 
 impl Nudge {
     fn read(conn: &Connection, key: &str, id: &str) -> bool {
-        keep::note_get(conn, "read", &format!("{key}/{id}")).is_ok_and(|at| at.is_some())
+        keep::Keep::on(conn)
+            .note_get("read", &format!("{key}/{id}"))
+            .is_ok_and(|at| at.is_some())
     }
 
     /// When the item was reminded of the telling at `told`, if it was.
     pub fn when(conn: &Connection, key: &str, id: &str, told: i64) -> Option<i64> {
-        let kept = keep::note_get(conn, NUDGED, &format!("{key}/{id}")).ok()??;
+        let kept = keep::Keep::on(conn)
+            .note_get(NUDGED, &format!("{key}/{id}"))
+            .ok()??;
         let (at, reminded) = kept.split_once(':')?;
         (at.parse::<i64>().ok()? == told)
             .then(|| reminded.parse().ok())
@@ -59,7 +63,7 @@ impl Nudge {
             return Ok(());
         }
         let note = format!("{}/{key}", session.id);
-        let get = |kind: &str| keep::note_get(conn, kind, &note).ok().flatten();
+        let get = |kind: &str| keep::Keep::on(conn).note_get(kind, &note).ok().flatten();
         let Some(told) = get(TOLD_AT).and_then(|at| at.parse::<i64>().ok()) else {
             return Ok(());
         };
@@ -74,8 +78,7 @@ impl Nudge {
         }
         Tell::send(state_dir, session, &Self::words(&due, told))?;
         for id in due {
-            keep::note_put(
-                conn,
+            keep::Keep::on(conn).note_put(
                 NUDGED,
                 &format!("{key}/{id}"),
                 &format!("{told}:{now}"),

@@ -27,7 +27,8 @@ impl std::ops::Deref for Testing {
 impl Testing {
     /// Jira's status names of `site`, kept for a day.
     fn statuses(conn: &mut Connection, jira: &Jira, now: i64) -> Vec<String> {
-        let kept: Value = keep::serve_get(conn, KEPT)
+        let kept: Value = keep::Keep::on(conn)
+            .serve_get(KEPT)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -46,7 +47,7 @@ impl Testing {
                         .filter_map(|one| one["name"].as_str())
                         .collect();
                     let put = json!({"site": jira.site(), "at": now, "names": names});
-                    let _ = keep::serve_put(conn, KEPT, &put.to_string());
+                    let _ = keep::Keep::on(conn).serve_put(KEPT, &put.to_string());
                     put["names"].clone()
                 }
                 Err(_) => kept["names"].clone(), // the search goes on with what was kept

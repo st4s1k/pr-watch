@@ -40,24 +40,22 @@ pub struct Entry {
 
 impl Entry {
     pub fn get(conn: &Connection, key: &str) -> Result<Option<Entry>, Failure> {
-        Ok(keep::note_get(conn, KIND, key)?.and_then(|text| serde_json::from_str(&text).ok()))
+        Ok(keep::Keep::on(conn)
+            .note_get(KIND, key)?
+            .and_then(|text| serde_json::from_str(&text).ok()))
     }
 
     pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
-        keep::note_put(
-            conn,
-            KIND,
-            key,
-            &serde_json::to_string(self).unwrap_or_default(),
-        )
+        keep::Keep::on(conn).note_put(KIND, key, &serde_json::to_string(self).unwrap_or_default())
     }
 
     pub fn del(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-        keep::note_del(conn, KIND, key)
+        keep::Keep::on(conn).note_del(KIND, key)
     }
 
     pub fn all(conn: &Connection) -> Result<Vec<(String, Entry)>, Failure> {
-        Ok(keep::notes(conn, KIND)?
+        Ok(keep::Keep::on(conn)
+            .notes(KIND)?
             .into_iter()
             .filter_map(|(key, text)| Some((key, serde_json::from_str(&text).ok()?)))
             .collect())
@@ -116,11 +114,12 @@ impl Entry {
 
     /// The number of the next press that asks for a pass.
     pub fn next_ask(conn: &mut Connection) -> Result<u64, Failure> {
-        let next = keep::note_get(conn, ASKS, "count")?
+        let next = keep::Keep::on(conn)
+            .note_get(ASKS, "count")?
             .and_then(|text| text.parse::<u64>().ok())
             .unwrap_or(0)
             + 1;
-        keep::note_put(conn, ASKS, "count", &next.to_string())?;
+        keep::Keep::on(conn).note_put(ASKS, "count", &next.to_string())?;
         Ok(next)
     }
 

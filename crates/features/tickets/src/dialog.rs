@@ -77,7 +77,7 @@ impl Dialog {
 
     /// How many of the dialog `id` were clicked.
     fn clicked(conn: &Connection, key: &str, id: &str) -> usize {
-        let kept = keep::note_get(conn, NOTE, key).ok().flatten();
+        let kept = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
         kept.as_deref()
             .and_then(|text| text.split_once('\t'))
             .filter(|(kept, _)| *kept == id)
@@ -154,7 +154,7 @@ impl Dialog {
             .press(&session.id, &Self::keys_of(choice, of > 1 && at + 1 == of))
             .map_err(|why| Error::Refused(format!("Its window did not take the keys: {why}")))?;
         let id = opened["id"].as_str().unwrap_or("");
-        keep::note_put(conn, NOTE, key, &format!("{id}\t{}", at + 1))?;
+        keep::Keep::on(conn).note_put(NOTE, key, &format!("{id}\t{}", at + 1))?;
         let label = opened["choices"][choice].as_str().unwrap_or("");
         log::action(&format!(
             "{key}: your choice on My tickets went to PR Watch's session's window: {label}"

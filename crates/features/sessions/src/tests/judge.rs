@@ -7,14 +7,10 @@ fn world(name: &str, looks: &[i64]) -> (Connection, StateDir) {
     let dir = StateDir::new(
         std::env::temp_dir().join(format!("prw-judge-{}-{name}", std::process::id())),
     );
-    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
-    keep::note_put(
-        &mut conn,
-        LOOKS,
-        "fix-1",
-        &serde_json::json!(looks).to_string(),
-    )
-    .unwrap();
+    let conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    keep::Keep::on(&conn)
+        .note_put(LOOKS, "fix-1", &serde_json::json!(looks).to_string())
+        .unwrap();
     (conn, dir)
 }
 
@@ -74,13 +70,13 @@ fn look<'a>(tbl: &'a str, key: &'a str) -> KeyLook<'a> {
 fn a_key_gets_its_own_3_looks_in_12_hours() {
     let hour = 3600;
     let (mut conn, dir) = world("key", &[]);
-    keep::note_put(
-        &mut conn,
-        LOOKS,
-        KEY,
-        &serde_json::json!([NOW - 11 * hour, NOW - 5 * hour, NOW - hour]).to_string(),
-    )
-    .unwrap();
+    keep::Keep::on(&conn)
+        .note_put(
+            LOOKS,
+            KEY,
+            &serde_json::json!([NOW - 11 * hour, NOW - 5 * hour, NOW - hour]).to_string(),
+        )
+        .unwrap();
     let mut judge = Judge {
         state_dir: &dir,
         conn: &mut conn,

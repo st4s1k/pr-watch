@@ -12,7 +12,8 @@ impl Note {
         kind: &str,
         key: &str,
     ) -> Result<Option<T>, Failure> {
-        keep::note_get(conn, kind, key)?
+        keep::Keep::on(conn)
+            .note_get(kind, key)?
             .map(|text| {
                 serde_json::from_str(&text).map_err(|why| usage(format!("{kind} of {key}: {why}")))
             })
@@ -26,6 +27,6 @@ impl Note {
         value: &T,
     ) -> Result<(), Failure> {
         let text = serde_json::to_string(value).map_err(|why| usage(format!("{kind}: {why}")))?;
-        keep::note_put(conn, kind, key, &text)
+        keep::Keep::on(conn).note_put(kind, key, &text)
     }
 }

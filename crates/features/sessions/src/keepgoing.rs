@@ -43,7 +43,10 @@ pub struct Nudges<'a> {
 impl Nudges<'_> {
     /// What was sent to the start that began at `began`: (count, when the last went).
     pub fn sent(&self, conn: &Connection, began: i64) -> (u32, i64) {
-        let kept = keep::note_get(conn, self.note, self.key).ok().flatten();
+        let kept = keep::Keep::on(conn)
+            .note_get(self.note, self.key)
+            .ok()
+            .flatten();
         let mut parts = kept.as_deref().unwrap_or("").split(':');
         let mut number = || parts.next().and_then(|text| text.parse::<i64>().ok());
         match (number(), number(), number()) {

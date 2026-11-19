@@ -112,7 +112,7 @@ impl Criteria {
     /// The table kept for the PR, as the card reads it, when it is of this ticket.
     fn earlier(ctx: &Ctx, key: &str, ticket: &str) -> Option<Value> {
         let kept: Value =
-            serde_json::from_str(&keep::note_get(ctx.conn, CRITERIA, key).ok()??).ok()?;
+            serde_json::from_str(&keep::Keep::on(ctx.conn).note_get(CRITERIA, key).ok()??).ok()?;
         (kept["ticket"] == ticket).then_some(kept)
     }
 
@@ -205,7 +205,7 @@ impl Criteria {
 
     /// Keep the table `next` made.
     pub fn keep_table(ctx: &mut Ctx, key: &str, table: &Value) -> Result<(), Failure> {
-        keep::note_put(ctx.conn, CRITERIA, key, &table.to_string())
+        keep::Keep::on(ctx.conn).note_put(CRITERIA, key, &table.to_string())
     }
 
     /// What `self-start` prints of the table a recheck keeps up to date: its rows, or that the ticket has none. Nothing

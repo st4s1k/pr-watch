@@ -145,7 +145,9 @@ impl Open {
         if kind == "finding" {
             return Finding::text(ctx, key, id);
         }
-        keep::note_get(ctx.conn, WHAT, &format!("{key}/{id}")).ok()?
+        keep::Keep::on(ctx.conn)
+            .note_get(WHAT, &format!("{key}/{id}"))
+            .ok()?
     }
 
     /// What the fix session is told: the work, and the folder it is done in.

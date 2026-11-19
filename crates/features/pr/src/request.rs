@@ -219,7 +219,7 @@ impl PullRequest {
     /// and forgets what it had unsent.
     fn entered(&self, ctx: &mut Ctx, to: Pr) -> Result<(), Failure> {
         match to {
-            Pr::Reworking => keep::clear_change(ctx.conn, self.key()),
+            Pr::Reworking => keep::Keep::on(ctx.conn).clear_change(self.key()),
             Pr::Merged | Pr::Closed => {
                 crate::items::PrItem::close_all(ctx, self.key())?;
                 PullRequest::forget_unsent(ctx, self.key())
@@ -250,7 +250,7 @@ impl PullRequest {
                 ctx.word(&pr.kept().state)
             )));
         }
-        keep::put_change(ctx.conn, key, why, ctx.now)?;
+        keep::Keep::on(ctx.conn).put_change(key, why, ctx.now)?;
         let picture = pr.picture(ctx)?;
         let mut answer = Answer::new(key, pr.id());
         match pr.takes(&picture) {
@@ -287,7 +287,7 @@ impl PullRequest {
                 usage(format!("{job} is a {kind} job and has no outcome {word}"))
             })?;
         let mut answer = Answer::new(key, pr.id());
-        match keep::done_state(ctx.conn, key, job)? {
+        match keep::Keep::on(ctx.conn).done_state(key, job)? {
             Done::Taken => {
                 answer.why = format!("{job} was done already");
                 return Ok(answer);
@@ -295,7 +295,7 @@ impl PullRequest {
             Done::New | Done::Waiting => {}
         }
         if kept.job != job {
-            keep::put_done(ctx.conn, key, job, word, false, ctx.now)?;
+            keep::Keep::on(ctx.conn).put_done(key, job, word, false, ctx.now)?;
             answer.kept = true;
             answer.why = format!(
                 "{word} of {job} waits for its turn: {key} is {}{}",
@@ -322,7 +322,7 @@ impl PullRequest {
         };
         let why = because.map_or_else(|| format!("{job} done: {word}"), str::to_string);
         answer = pr.enter(ctx, to, who, &why)?;
-        keep::put_done(ctx.conn, key, job, word, true, ctx.now)?;
+        keep::Keep::on(ctx.conn).put_done(key, job, word, true, ctx.now)?;
         PullRequest::take_waiting(ctx, key, &mut answer)?;
         Ok(answer)
     }
@@ -331,7 +331,7 @@ impl PullRequest {
     /// it).
     pub fn take_waiting(ctx: &mut Ctx, key: &str, answer: &mut Answer) -> Result<(), Failure> {
         while let Some(start) = answer.start.clone() {
-            let Some(word) = keep::waiting_done(ctx.conn, key, &start.job)? else {
+            let Some(word) = keep::Keep::on(ctx.conn).waiting_done(key, &start.job)? else {
                 return Ok(());
             };
             let taken = PullRequest::done(ctx, key, &word, &start.job)?;
@@ -346,18 +346,19 @@ impl PullRequest {
     /// the notes of a reply that got no answer. Nothing can still be posted to it, so nothing is kept.
     fn forget_unsent(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         keep::Replies::on(ctx.conn).drop_unposted(key)?;
-        keep::clear_staged(ctx.conn, key)?;
-        keep::note_del(ctx.conn, PUSH_NOTE, key)?;
-        keep::note_del(ctx.conn, PUSH_NOTE_DUE, key)?;
-        keep::note_del_under(ctx.conn, REPLY_UNSURE, &format!("{key}/"))
+        keep::Keep::on(ctx.conn).clear_staged(key)?;
+        keep::Keep::on(ctx.conn).note_del(PUSH_NOTE, key)?;
+        keep::Keep::on(ctx.conn).note_del(PUSH_NOTE_DUE, key)?;
+        keep::Keep::on(ctx.conn).note_del_under(REPLY_UNSURE, &format!("{key}/"))
     }
 
     /// The same for the PRs that ended before the move did it.
     pub fn sweep_unsent(ctx: &mut Ctx) -> Result<(), Failure> {
         let table = ctx.reg.table(PR).ok_or_else(|| usage("no table pr"))?;
-        let mut keys = keep::keys_with_unsent(ctx.conn)?;
+        let mut keys = keep::Keep::on(ctx.conn).keys_with_unsent()?;
         keys.extend(
-            keep::notes(ctx.conn, PUSH_NOTE)?
+            keep::Keep::on(ctx.conn)
+                .notes(PUSH_NOTE)?
                 .into_iter()
                 .map(|(key, _)| key),
         );

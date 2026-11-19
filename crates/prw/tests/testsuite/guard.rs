@@ -1942,6 +1942,31 @@ fn a_build_session_checks_docker_and_looks_at_the_maven_settings_and_sockets() {
 }
 
 #[test]
+fn a_build_session_looks_at_local_docker_images_and_changes_none() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    for command in [
+        "docker image inspect apicurio/apicurio-registry:3.2.3 quay.io/apicurio/apicurio-registry:3.2.3 --format '{{.RepoTags}} {{.Id}} {{.Architecture}} {{.Created}} {{.RepoDigests}}'",
+        "docker image inspect alpine",
+        "docker image inspect -f '{{.Id}}' alpine",
+        "docker inspect alpine",
+        "docker inspect --format '{{.Architecture}}' alpine redis",
+    ] {
+        let said = bash(&s, &build, &folder, command);
+        assert_eq!(said.code, 0, "{command}: {}", said.err);
+    }
+    for command in [
+        "docker image rm alpine",
+        "docker image inspect",
+        "docker image inspect --format",
+        "docker inspect",
+        "docker run alpine",
+    ] {
+        assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
+    }
+}
+
+#[test]
 fn the_docker_socket_spelled_in_full_is_looked_at_by_a_build_session() {
     let (s, folder) = world();
     let home = s.home().display().to_string();

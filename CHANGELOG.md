@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build session may run docker image inspect
+- **Fixed** A build session can now run `docker image inspect` and `docker inspect` on images, with `--format` or `-f`.
+  It sees which image and architecture its tests pull. Before, the guard refused them and each try became an Errors
+  record. Every other docker command stays refused.
+
 ### A press with no answer says it may have worked
 - **Fixed** A press or Check now with no answer in 30 s, or a lost connection, now says PR Watch may have done it.
   The card reads the state again at once. Before, it said "the dashboard did not answer" and the card stayed old.

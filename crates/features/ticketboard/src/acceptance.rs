@@ -115,8 +115,9 @@ impl Acceptance {
         for r in rows {
             let s = by_key.get(r.story.as_str()).copied();
             let main = s.and_then(|s| s.prs.iter().find(|p| !p.follow));
-            let merged =
-                s.is_some_and(|s| s.group == "merged" || main.is_some_and(|p| p.state == "MERGED"));
+            let merged = s.is_some_and(|s| {
+                s.group == crate::model::Group::Merged || main.is_some_and(|p| p.state == "MERGED")
+            });
             let pr = main.map_or(String::new(), |p| format!(" (#{})", p.number));
             let g = if !r.ignored.is_empty() {
                 group_of("ignored", &r.ignored, "")
@@ -294,7 +295,7 @@ impl Acceptance {
 
 /// Where the ACs a subtask covers stand, from where the subtask stands.
 fn covered(s: &Subtask) -> (&'static str, String) {
-    if s.group == "merged" {
+    if s.group == crate::model::Group::Merged {
         return ("met", format!("met in {}", s.key));
     }
     if let Some(main) = s.prs.iter().find(|p| !p.follow && p.state == "OPEN") {

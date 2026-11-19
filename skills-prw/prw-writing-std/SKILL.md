@@ -435,7 +435,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **A draft sent from the maintainer's account says "I", never "we".** The colleague reads it as the maintainer's own
   words, so "I tried", "I see two ways". **Why:** 2026-10-16, a Slack question to the architect said "We tried a
   2-second limit"; the maintainer: "you're talking from my account so We is I".
-- **A PR body is scanned, not read: one table row per commit, colored time differences, details in a spoiler.**
+- **A PR body is scanned, not read, with one table row per commit, colored time differences and details in a spoiler.**
   "What changed" is one table (commit, what it does, before, after, saved), then one short "why it is safe" line per
   commit. No four-column prose tables and no `1.1` number column, because a narrow column wraps the number over three
   lines. Per-change numbers go in a closed `<details><summary>Measurements for each change</summary>` block in the body, not in a comment (the maintainer, 2026-11-19: "can we move measurements into a spoiler in description?"). This replaces the older rule of one Measurements comment. GitHub (Enterprise too) colors text through math:

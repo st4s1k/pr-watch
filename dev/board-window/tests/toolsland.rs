@@ -58,6 +58,7 @@ struct Kit {
     since: Vec<Option<Vec<String>>>,    // the files changed since its check passed at each look (none: git failed); the last stays
     restart_marks: bool,
     restart_said: String,
+    message: String,                    // the worktree's last commit message
 }
 
 fn kit() -> Kit {
@@ -96,6 +97,7 @@ fn kit() -> Kit {
         since: vec![Some(vec!["runner/x.ts".into()])],
         restart_marks: false,
         restart_said: String::new(),
+        message: String::new(),
     }
 }
 
@@ -203,6 +205,13 @@ impl LandWorld for Kit {
     }
     fn let_go_ship(&mut self) {
         self.step("let go ship".into());
+    }
+    fn message(&mut self) -> String {
+        self.message.clone()
+    }
+    fn reword(&mut self, message: &str) {
+        self.step(format!("reword {}", message.replace('\n', "|")));
+        self.message = message.into();
     }
     fn push(&mut self) -> bool {
         let went = next(&mut self.pushes).unwrap_or(true);
@@ -720,6 +729,35 @@ fn queue_done_or_part() {
     ToolsLand::land(&mut refused, ITEM, BRANCH);
     assert!(refused.says(&format!("  the queue folder did not take \"{ITEM}\" (see queue.log): it stays queued")));
     assert!(refused.has("take main") && refused.has("let go"));
+}
+
+#[test]
+fn a_part_commit_gets_its_subject_and_body() {
+    let text = "**First item: more** *(S · bug)* Built in 4 parts.\nPart 1 built 2026-11-03: a.\nPart 2 built 2026-11-04: the second thing. Then more.\n";
+    let mut part = kit(); // the session wrote the whole title
+    part.message = "First item: more\n\nChanged it.".into();
+    part.part = text.into();
+    ToolsLand::land(&mut part, ITEM, BRANCH);
+    let said = "reword First item, part 2: the second thing||Part 2 of 4.||Changed it.";
+    assert!(part.has(said), "{:?}", part.steps);
+    let at = |s: &str| part.steps.iter().position(|x| x == s).unwrap();
+    assert!(at(said) < at("push"), "the subject is set before the push");
+
+    let mut again = kit(); // a rerun on the result changes nothing
+    again.message = "First item, part 2: the second thing\n\nPart 2 of 4.\n\nChanged it.".into();
+    again.part = text.into();
+    ToolsLand::land(&mut again, ITEM, BRANCH);
+    assert!(!again.steps.iter().any(|s| s.starts_with("reword")));
+
+    let mut none = kit(); // an item with no parts, and a part with no "built" line, keep the session's message
+    none.message = "First item\n\nChanged it.".into();
+    none.part = "**First item** *(S · bug)* Done.".into();
+    ToolsLand::land(&mut none, ITEM, BRANCH);
+    let mut bare = kit();
+    bare.message = "First item: more\n\nChanged it.".into();
+    bare.part = "**First item: more** *(S · bug)* Built in 4 parts.\nPart 1 built.\n".into();
+    ToolsLand::land(&mut bare, ITEM, BRANCH);
+    assert!(![&none, &bare].iter().any(|k| k.steps.iter().any(|s| s.starts_with("reword"))));
 }
 
 #[test]

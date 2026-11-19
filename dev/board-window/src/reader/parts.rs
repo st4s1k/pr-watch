@@ -221,19 +221,30 @@ fn part_lines_of(md: &str) -> HashMap<u32, String> {
     PART_LINE.captures_iter(md).filter_map(|c| Some((c[1].parse().ok()?, words_of(&c[2])))).collect()
 }
 
+/// The "Part N built <date>: <what>" lines by part number: the date ("MM-DD", "" when none) and the words
+fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
+    let mut lines = HashMap::new();
+    for c in BUILT_WORDS.captures_iter(md) {
+        if let Ok(n) = c[1].parse::<u32>() {
+            let when = c.get(3).map_or(String::new(), |m| m.as_str().to_string());
+            lines.insert(n, (when, words_of(&c[4])));
+        }
+    }
+    lines
+}
+
+/// What part `n` did, from the item's "Part N built" line; none when it has no such line or no words
+pub fn built_words(md: &str, n: u32) -> Option<String> {
+    built_lines_of(md).remove(&n).map(|(_, words)| words).filter(|w| !w.is_empty())
+}
+
 /// An item's parts as lines for the Parts list; none when the text says it has no parts
 pub fn lines_of(md: &str) -> Vec<PartLine> {
     let Some(parts) = parts_of(md) else { return vec![] };
     let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
     let titles = titles_of(&own);
     let lone = part_lines_of(md);
-    let mut built_lines: HashMap<u32, (String, String)> = HashMap::new();
-    for c in BUILT_WORDS.captures_iter(md) {
-        if let Ok(n) = c[1].parse::<u32>() {
-            let when = c.get(3).map_or(String::new(), |m| m.as_str().to_string());
-            built_lines.insert(n, (when, words_of(&c[4])));
-        }
-    }
+    let mut built_lines = built_lines_of(md);
     let count = parts.total.unwrap_or(0).max(parts.built + 1).max(titles.len() as u32);
     (1..=count)
         .map(|n| {

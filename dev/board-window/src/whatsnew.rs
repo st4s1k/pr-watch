@@ -5,6 +5,7 @@
 // The file is the restart record, one JSON line per start on new code ({"sha","at","titles"}, oldest first, the last 50
 // kept): its last line is the commit shown last, and the Released card's Devboard rows are its lines (reader/boards.rs).
 // A line that is no JSON is the old bare sha. No file before is no note, as the app's first install has no What's new.
+use crate::reader::parts::part_said;
 use crate::stamp::Stamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -18,7 +19,7 @@ const FILE: &str = "state/.board-built";
 const KEPT: usize = 50;
 
 /// "Parts 3 and 4 of 5." or "Part 2 of 5." at the start of a commit's body
-static PARTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Parts? (\d+)(?: (?:and|to) (\d+))? of (\d+)\.").expect("a fixed pattern"));
+pub(crate) static PARTS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Parts? (\d+)(?: (?:and|to) (\d+))? of (\d+)\.").expect("a fixed pattern"));
 
 /// The note's key (it is marked seen by it) and the lines, newest first
 pub struct News {
@@ -49,17 +50,19 @@ pub fn starts(tools: &Path) -> Vec<Start> {
 /// The lines for commits (subject, body), newest first: those with one title are one line, at the newest one's place
 fn join(commits: &[(&str, &str)]) -> Vec<String> {
     let mut lines: Vec<String> = vec![];
-    let mut done: Vec<&str> = vec![];
-    for (title, _) in commits {
-        if done.contains(title) {
+    let mut done: Vec<String> = vec![];
+    let head = |t: &str| part_said(t).map_or_else(|| t.to_string(), |(head, _, _)| head); // a part's commit joins its item's others
+    for (subject, _) in commits {
+        let title = head(subject);
+        if done.contains(&title) {
             continue;
         }
-        done.push(title);
-        let same: Vec<&str> = commits.iter().filter(|(t, _)| t == title).map(|(_, body)| *body).collect();
-        let parts: Vec<_> = same.iter().filter_map(|b| PARTS.captures(b.trim_start())).collect();
+        done.push(title.clone());
+        let same: Vec<(&str, &str)> = commits.iter().filter(|(t, _)| head(t) == title).copied().collect();
+        let parts: Vec<_> = same.iter().filter_map(|(_, b)| PARTS.captures(b.trim_start())).collect();
         let num = |c: &regex::Captures, i: usize| c.get(i).and_then(|m| m.as_str().parse::<u32>().ok());
         lines.push(match same.len() {
-            1 => title.to_string(),
+            1 => subject.to_string(),
             n if parts.len() == n => {
                 let lo = parts.iter().filter_map(|c| num(c, 1)).min().unwrap_or(0);
                 let hi = parts.iter().filter_map(|c| num(c, 2).or(num(c, 1))).max().unwrap_or(lo);

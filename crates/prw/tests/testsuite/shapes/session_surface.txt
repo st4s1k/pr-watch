@@ -249,6 +249,7 @@ prompts-and-skills prw unclaim
 prompts-and-skills prw unclaim-ticket
 prompts-and-skills prw unwait
 prompts-and-skills prw wait
+prompts-and-skills prw wait-build
 prompts-and-skills prw waiting
 prompts-and-skills prw watch close
 prompts-and-skills prw watch give-up-rebase

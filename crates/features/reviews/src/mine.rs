@@ -222,6 +222,7 @@ impl PrivateReview {
             TicketPrint::take(ctx, state_dir, key, &picture.ticket)?;
         }
         let rows = ItemRow::list(ctx, key)?;
+        let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
         let mut said = format!(
         "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\n{}ticket: {}\nfindings file: {}\nyou answer to: {}\n",
         picture.head,
@@ -245,7 +246,10 @@ impl PrivateReview {
                     &pr_key,
                     &picture.base,
                     (since, &picture.head),
-                    decided_at.is_some(),
+                    (
+                        decided_at.is_some(),
+                        !earlier.is_empty() || changed.is_some() || refs_marked || text_edited,
+                    ),
                 ) {
                     said.push_str(&format!("{line}\n"));
                 }
@@ -269,7 +273,6 @@ impl PrivateReview {
         if let Some((true, ref line)) = refs_due {
             said.push_str(&format!("{line}\n"));
         }
-        let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
         if text_only {
             said.push_str(&TextPass::start_lines(ctx, key, &earlier)?);
         } else if short {
@@ -419,7 +422,7 @@ impl PrivateReview {
     }
 
     /// What a private pass is, in the lines `self-start` prints: the first review of the PR, a full review again
-    /// (Review now at a head reviewed before), or a recheck since the head the last review read, with the range to read.
+    /// (Review now at a head reviewed before, or no head kept while a review was done here), or a recheck since the head the last review read, with the range to read.
     /// A recheck reads that range and the code it calls and that calls it, checks each earlier finding, and raises a new
     /// one outside the range only for a real defect. A recheck at the head reviewed before has no range: the story's
     /// decisions changed, the code did not.
@@ -429,15 +432,18 @@ impl PrivateReview {
     ///
     /// The `pass:` line, and a recheck's `range:` line. `since`: the head the last private review read (none: the PR was
     /// never reviewed here); `head`: the head now; `base`: the PR's base branch; `decided`: the story's decisions changed
-    /// since that review.
+    /// since that review; `found`: a review was done here (earlier findings stand, or a mark took its head away).
     pub fn recheck_lines(
         repo: &Repo,
         pr: &PrKey,
         base: &str,
         (since, head): (&str, &str),
-        decided: bool,
+        (decided, found): (bool, bool),
     ) -> Vec<String> {
         let number = pr.number();
+        if since.is_empty() && found {
+            return vec!["pass: a full review again: the last review's head is not kept; review the whole PR and check each earlier finding listed below".into()];
+        }
         if since.is_empty() {
             return vec!["pass: a full review: the first private review of this PR".into()];
         }

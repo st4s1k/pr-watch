@@ -40,6 +40,24 @@ pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
     (starts.is_empty() || starts.contains(&word(0))) && (!python || word(1) == "pytest")
 }
 
+/// The words after `docker inspect`: one or more image names, with `--format`/`-f` and its template anywhere.
+fn inspect_ok(words: &[String]) -> bool {
+    let mut images = 0;
+    let mut rest = words.iter();
+    while let Some(word) = rest.next() {
+        if word == "--format" || word == "-f" {
+            if rest.next().is_none_or(String::is_empty) {
+                return false;
+            }
+        } else if word.starts_with('-') || word.is_empty() {
+            return false;
+        } else {
+            images += 1;
+        }
+    }
+    images > 0
+}
+
 /// A command of the words of a Bash call that may be a build: the program and the words after it.
 pub(crate) struct BuildCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
@@ -73,14 +91,14 @@ impl BuildCall<'_> {
         }
     }
 
-    /// `docker info` and `docker version` only read the daemon's state, with the `--format` option and its template.
-    /// Light: no wait for a loaded computer.
+    /// `docker info` and `docker version` only read the daemon's state; `docker inspect` and `docker image inspect`
+    /// look at local images. Each takes the `--format` option and its template. Light: no wait for a loaded computer.
     pub(crate) fn docker(&self) -> Result<(), Error> {
         if self.docker_read() {
             Ok(())
         } else {
             Err(Error::Refused(
-                "docker runs only as docker info or docker version (with --format)".into(),
+                "docker runs only as docker info, docker version, docker inspect or docker image inspect (with --format)".into(),
             ))
         }
     }
@@ -92,6 +110,8 @@ impl BuildCall<'_> {
                 [flag, template] => (flag == "--format" || flag == "-f") && !template.is_empty(),
                 _ => false,
             },
+            Some([word, rest @ ..]) if word == "inspect" => inspect_ok(rest),
+            Some([word, sub, rest @ ..]) if word == "image" && sub == "inspect" => inspect_ok(rest),
             _ => false,
         }
     }

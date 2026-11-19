@@ -265,6 +265,7 @@ impl<'a> GitHubRead<'a> {
                     &[
                         "api",
                         &format!("repos/{}/actions/jobs/{id}/logs", repo.repo),
+                        "--allow-escape-sequences",
                     ],
                 )
             })

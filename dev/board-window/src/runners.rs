@@ -127,13 +127,13 @@ pub(crate) struct Share {
 }
 
 /// The largest share bar across the runners, the jobs and Others, at least 1.0
-pub(crate) fn most_share(shares: &Shares, unit: Option<f64>) -> f32 {
+pub(crate) fn most_share(shares: &Shares) -> f32 {
     RUNNERS
         .iter()
         .map(|(k, _)| if k.is_empty() { "runner" } else { *k })
         .chain(crate::reader::settings::JOBS.iter().map(|(k, _, _)| *k))
         .chain(["others"])
-        .map(|k| share(shares, unit, k).bar)
+        .map(|k| share(shares, k).bar)
         .fold(1.0, f32::max)
 }
 
@@ -149,13 +149,13 @@ fn idle_hover(r: &Value, lane: &str) -> String {
 }
 
 fn now(ui: &mut Ui, b: &mut Board) {
-    let (shares, unit) = (shares_of(&b.read), usage_of(&b.read).week_unit);
+    let shares = shares_of(&b.read);
     let rows: Vec<NowRow> = RUNNERS
         .iter()
         .map(|(key, name)| {
             let id = if key.is_empty() { "runner" } else { key };
             let lane = if key.is_empty() { "queue" } else { key };
-            let share = share(&shares, unit, id);
+            let share = share(&shares, id);
             let runner = runner_of(&b.read, lane);
             let (words, tone, building) = RowState::of(&b.read, lane, &runner);
             let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting) && words.starts_with("Waiting"); // not while paused
@@ -165,8 +165,8 @@ fn now(ui: &mut Ui, b: &mut Board) {
             (*key, *name, state, share, running, idle)
         })
         .collect();
-    let others = share(&shares, unit, "others");
-    let most = most_share(&shares, unit);
+    let others = share(&shares, "others");
+    let most = most_share(&shares);
     // the share column takes what is left of the card: a scroll area has no end, so the table is told where the card's is
     let label_w = rows
         .iter()
@@ -195,7 +195,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                 .column(Column::auto().at_least(110.0))
                 .column(Column::remainder().at_least(100.0).clip(true)) // clipped: its bar must not widen it
                 .header(HEAD_HIGH, |mut h| {
-                    for name in ["", "Runner", "State", "Share of the week"] {
+                    for name in ["", "Runner", "State", "Share of use"] {
                         h.col(|ui| {
                             head_cell(ui);
                             ui.label(RichText::new(name).color(TEXT3));
@@ -228,7 +228,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                         row.col(|_| {});
                         row.col(|ui| {
                             ui.add_space(14.0); // a dot and the gap after it
-                            ui.label(RichText::new("Others").color(TEXT2));
+                            ui.label(RichText::new("Other").color(TEXT2));
                         });
                         row.col(|_| {});
                         row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
@@ -274,16 +274,15 @@ pub(crate) fn share_words(ui: &mut Ui, share: &Share) {
     }
 }
 
-/// What a runner's own sessions used of the week: its units over the week's unit (the Usage card's way); "reading" until every
-/// session of the week was read once, and "unknown" in red, with the reason, when the shares or the unit cannot be said
-pub(crate) fn share(shares: &Shares, unit: Option<f64>, lane: &str) -> Share {
+/// A runner's part of the use the week counted (its units over all counted units, so every row and Others add to 100 %); "reading" until every
+/// session of the week was read once, and "unknown" in red, with the reason, when the shares cannot be said
+pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
     let unknown = |why: String| Share { words: "unknown".into(), bar: 0.0, why: Some(why) };
-    match (shares, unit) {
-        (Err(why), _) => unknown(why.clone()),
-        (Ok(None), _) => Share { words: "reading".into(), bar: 0.0, why: None },
-        (Ok(Some(_)), None) => unknown("the week's unit is not known: no usage calibration".into()),
-        (Ok(Some(by)), Some(unit)) => {
-            let x = by.of(lane) / unit;
+    match shares {
+        Err(why) => unknown(why.clone()),
+        Ok(None) => Share { words: "reading".into(), bar: 0.0, why: None },
+        Ok(Some(by)) => {
+            let x = by.part(lane);
             let words = if x < 0.5 { "< 1 %".to_string() } else { format!("{x:.0} %") };
             Share { words, bar: x as f32, why: None }
         }

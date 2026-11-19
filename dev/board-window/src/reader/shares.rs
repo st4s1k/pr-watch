@@ -50,6 +50,17 @@ pub struct ByRunner {
 impl ByRunner {
     /// A runner's or job's share by its name (runner or queue for the features runner, bugs, testfix, tools, refactor, or a job key);
     /// the rest is others
+    /// Everything the week used that was counted: the runners, the jobs and the rest
+    pub fn total(&self) -> f64 {
+        self.runner + self.bugs + self.testfix + self.tools + self.refactor + self.others + self.jobs.values().sum::<f64>()
+    }
+
+    /// A lane's part of the counted use, in percent: all the parts and the rest add to 100
+    pub fn part(&self, lane: &str) -> f64 {
+        let total = self.total();
+        if total > 0.0 { 100.0 * self.of(lane) / total } else { 0.0 }
+    }
+
     pub fn of(&self, lane: &str) -> f64 {
         if let Some(v) = self.jobs.get(lane) {
             return *v;
@@ -289,4 +300,19 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: 
         others,
         jobs,
     }))
+}
+
+#[cfg(test)]
+mod part_tests {
+    use super::*;
+
+    #[test]
+    fn three_lanes_a_job_and_the_rest_add_to_100() {
+        let jobs = [("doctor".to_string(), 1.0)].into_iter().collect();
+        let by = ByRunner { runner: 0.0, bugs: 3.0, testfix: 0.0, tools: 5.0, refactor: 0.0, others: 1.0, jobs };
+        let sum: f64 = ["runner", "bugs", "testfix", "tools", "refactor", "doctor", "others"].iter().map(|k| by.part(k)).sum();
+        assert!((sum - 100.0).abs() < 1e-9, "{sum}");
+        assert!((by.part("tools") - 50.0).abs() < 1e-9);
+        assert_eq!(ByRunner::default().part("tools"), 0.0, "no use counted: no divide by zero");
+    }
 }

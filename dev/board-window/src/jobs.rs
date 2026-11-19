@@ -12,7 +12,7 @@ use crate::controls::{dot, quiet, quiet_tip, quiet_why};
 use crate::icons::Icon;
 use crate::reader::holds::pause_id;
 use crate::reader::jobrows::Job;
-use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job, usage as usage_of};
+use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job};
 use crate::run::{cmd, Cmd};
 use crate::runners::{share, share_words, Share};
 use crate::sessionview::{Target, View};
@@ -94,11 +94,11 @@ impl Jobs {
     }
 
     fn table(ui: &mut Ui, b: &mut Board) {
-        let (shares, unit) = (shares_of(&b.read), usage_of(&b.read).week_unit);
+        let shares = shares_of(&b.read);
         let rows: Vec<(Job, Share)> = jobs_of(&b.read)
             .into_iter()
             .map(|j| {
-                let s = share(&shares, unit, &j.key);
+                let s = share(&shares, &j.key);
                 (j, s)
             })
             .collect();
@@ -106,7 +106,7 @@ impl Jobs {
         let job_w = Self::col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
         let state_w = Self::col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
         let last_min = Widths::text(ctx, "Last run", regular(BODY)) + 2.0;
-        let share_w = Self::col_width(ctx, "Share of the week", rows.iter().map(|(_, s)| s.words.clone()), 4.0);
+        let share_w = Self::col_width(ctx, "Share of use", rows.iter().map(|(_, s)| s.words.clone()), 4.0);
         let room = ui.available_width();
         let next_w = Self::col_width(
             ctx,
@@ -135,7 +135,7 @@ impl Jobs {
                         .column(Column::exact(CONTROL_HIGH)) // Run now
                         .column(Column::exact(share_w))
                         .header(HEAD_HIGH, |mut h| {
-                            for name in ["", "", "Job", "State", "Last run", "Next run", "", "Share of the week"] {
+                            for name in ["", "", "Job", "State", "Last run", "Next run", "", "Share of use"] {
                                 h.col(|ui| {
                                     head_cell(ui);
                                     if name == "Job" {

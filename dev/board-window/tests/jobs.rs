@@ -1,7 +1,7 @@
 // The Jobs card under Runners: one row each for Groom, Docs sweep, Doctors, Errors triage, the release cut, the tests' night run
 // and the Windows and Linux check, with Session, State, Last run, Next run (its time and rule; "on trouble" for the doctors and the
 // triage), Run now (an icon on every row, greyed with its reason where
-// it cannot act) and Share of the week as a percent; an unreadable clock is a reason in red in place of Last and Next,
+// it cannot act) and Share of use as a percent; an unreadable clock is a reason in red in place of Last and Next,
 // never a time. Its Settings part holds the jobs' model, effort and source; the runners' Settings has no job row.
 mod common;
 use common::{card, click, drawn_from, running, saved, Tools, WIDE};
@@ -199,9 +199,9 @@ fn on_a_narrow_window_run_now_and_the_share_stay_inside_the_table_and_a_long_las
     let runners = card(&h, "JOBS").frame;
     let run = h.query_all(By::new().label("Run now").role(Role::Button)).next().unwrap().rect();
     assert!(runners.contains(run.max), "Run now runs past the Jobs card: {run:?} vs {runners:?}");
-    let heads: Vec<_> = h.query_all_by_label("Share of the week").map(|n| n.rect()).collect();
-    let head = *heads.last().expect("no Share of the week head"); // the Jobs table's, below the Runners table's
-    assert!(runners.contains(head.max), "Share of the week starts past the card: {head:?} vs {runners:?}");
+    let heads: Vec<_> = h.query_all_by_label("Share of use").map(|n| n.rect()).collect();
+    let head = *heads.last().expect("no Share of use head"); // the Jobs table's, below the Runners table's
+    assert!(runners.contains(head.max), "Share of use starts past the card: {head:?} vs {runners:?}");
     let last = h.query_all_by_label_contains("10:05 sweep").next().expect("no Last run text");
     assert!(runners.contains(last.rect().max), "the Last run text runs past the card: {:?}", last.rect());
 }

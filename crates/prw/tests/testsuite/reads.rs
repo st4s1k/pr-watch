@@ -12,6 +12,31 @@ mod read_pr_head {
     const PAGE: usize = 400;
 
     #[test]
+    fn a_name_only_the_pr_head_has_is_found_there_and_not_at_main() {
+        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        let remote = common::gitworld::remote(&w.s);
+        git(
+            &w.s,
+            &remote.teammate,
+            &["push", "-q", "origin", "HEAD:refs/pull/190/head"],
+        );
+        w.s.world(&json!({"answers": []}).to_string());
+
+        let on_pr =
+            w.s.prw(&["read", "pr", "orders", "190", "grep", "the thing"]);
+        assert_eq!(on_pr.code, 0, "{}", on_pr.err);
+        assert_eq!(on_pr.out, "gh -R acme/orders\nb.txt:1:the thing\n");
+        let on_main = w.s.prw(&["read", "code", "orders", "the thing"]);
+        assert_eq!(on_main.code, 0, "{}", on_main.err);
+        assert!(on_main.out.ends_with("no match\n"), "{}", on_main.out);
+        assert_eq!(
+            w.s.prw(&["read", "pr", "orders", "190", "grep", "-x"]).code,
+            2
+        );
+    }
+
+    #[test]
     fn a_file_only_on_the_pr_head_is_read_there_and_a_long_diff_is_paged_with_its_next_word() {
         let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);

@@ -2959,3 +2959,166 @@ mod app_kept {
         assert!(app_calls(&s).is_empty());
     }
 }
+
+mod json_answers {
+    //! Every POST under /api/ that answers 2xx answers JSON: the page reads the answer as JSON, and one that is not counts
+    //! as done only as a safety net (`api.post` in `dashboard/ui/api.js`). `prw` runs as a program in the testkit's sandbox.
+    use crate::common;
+
+    use common::server::Server;
+    use common::PRW;
+    use serde_json::{json, Value};
+    use std::path::Path;
+    use testkit::Sandbox;
+
+    /// The POST addresses under /api/ that the walk sends `{}` to; `registered_posts` keeps this list and `SKIPPED` whole.
+    const POSTS: &[&str] = &[
+        "/api/action",
+        "/api/app/leaving",
+        "/api/app/ui-kit",
+        "/api/approve",
+        "/api/chat/close",
+        "/api/chat/open",
+        "/api/chat/seen",
+        "/api/chat/send",
+        "/api/chat/stop",
+        "/api/chat/undo",
+        "/api/config",
+        "/api/config/rollback",
+        "/api/errors/acknowledge",
+        "/api/merged/branch",
+        "/api/merged/branches",
+        "/api/merged/clear",
+        "/api/merged/remove",
+        "/api/newticket/create",
+        "/api/newticket/needed/dismiss",
+        "/api/newticket/needed/open",
+        "/api/newticket/title",
+        "/api/newticket/unlink",
+        "/api/newticket/update",
+        "/api/page-error",
+        "/api/phone",
+        "/api/presets/delete",
+        "/api/presets/preview",
+        "/api/presets/restore",
+        "/api/presets/save",
+        "/api/refs/fetch",
+        "/api/rules/check",
+        "/api/setup/rules",
+        "/api/teamcomments/mark",
+        "/api/teamcomments/post",
+        "/api/terminal/close",
+        "/api/terminal/export",
+        "/api/terminal/input",
+        "/api/terminal/resize",
+        "/api/tickets/answer",
+        "/api/tickets/auto",
+        "/api/tickets/choose",
+        "/api/tickets/decision",
+        "/api/tickets/instructions/add",
+        "/api/tickets/instructions/edit",
+        "/api/tickets/instructions/mine",
+        "/api/tickets/instructions/remove",
+        "/api/tickets/jiramoves/read",
+        "/api/tickets/mark",
+        "/api/tickets/mine",
+        "/api/tickets/question",
+        "/api/tickets/read",
+        "/api/tickets/stop",
+        "/api/tickets/unclaim",
+        "/api/ui",
+        "/api/update/check",
+        "/api/usage/mine",
+        "/api/waits/after/clear",
+        "/api/waits/clear",
+        "/api/waits/set",
+    ];
+
+    /// Addresses with a real effect on any body, and why they stay out of the walk.
+    const SKIPPED: &[(&str, &str)] = &[
+        ("/api/quit", "stops the server"),
+        ("/api/update", "starts the update"),
+        ("/api/setup/uninstall", "removes the install"),
+        ("/api/terminal/open", "starts a terminal"),
+        ("/api/tickets/build", "starts a build session"),
+        ("/api/tickets/start", "starts a session on a ticket"),
+        ("/api/tickets/resume", "resumes a session"),
+        ("/api/tickets/jiramove", "writes to Jira"),
+    ];
+
+    /// The POST addresses the server's own source registers under /api/: a `"/api/..."` literal whose route text, up to the
+    /// next route or the end of the function, holds `post(` (or `Self::change(`, which wraps it), or an entry of a press table (`("/api/...", |...| ...)`).
+    fn registered_posts() -> Vec<String> {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/serve/src");
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(src).unwrap() {
+            let path = entry.unwrap().path();
+            // the guard's list and the quit client name addresses without registering them
+            if path.extension().is_none_or(|e| e != "rs")
+                || path.ends_with("guard.rs")
+                || path.ends_with("quit.rs")
+            {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let mut rest = text.as_str();
+            while let Some(at) = rest.find("\"/api/") {
+                let after = &rest[at + 1..];
+                let address = &after[..after.find('"').unwrap()];
+                let route = &after[address.len() + 1..];
+                let end = [".route(", ";", "\n    }", "\n}", "\"/api/"]
+                    .iter()
+                    .filter_map(|stop| route.find(stop))
+                    .min()
+                    .unwrap_or(route.len());
+                let route = &route[..end];
+                if route.contains("post(")
+                    || route.contains("Self::change(")
+                    || route.starts_with(", |")
+                {
+                    found.push(address.to_string());
+                }
+                rest = &after[address.len()..];
+            }
+        }
+        found.sort();
+        found.dedup();
+        found
+    }
+
+    #[test]
+    fn the_walk_lists_every_post_the_server_registers() {
+        let mut listed: Vec<String> = POSTS.iter().map(|path| path.to_string()).collect();
+        listed.extend(SKIPPED.iter().map(|(path, _)| path.to_string()));
+        listed.sort();
+        assert_eq!(
+            listed.windows(2).find(|pair| pair[0] == pair[1]),
+            None,
+            "an address is both walked and skipped"
+        );
+        assert_eq!(
+            listed,
+            registered_posts(),
+            "POSTS and SKIPPED must name exactly the POST routes the server registers"
+        );
+    }
+
+    /// Sends `{}` to each address: it checks the routes that answer 2xx to an empty request; one that refuses `{}` is not reached.
+    #[test]
+    fn every_post_that_answers_2xx_answers_json() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+        let server = Server::start(&s, &[]);
+        for path in POSTS {
+            let reply = server.api("POST", path, &json!({}));
+            if (200..300).contains(&reply.code) {
+                assert!(
+                    serde_json::from_str::<Value>(&reply.body).is_ok(),
+                    "{path} answered {} with no JSON: {:?}",
+                    reply.code,
+                    reply.body
+                );
+            }
+        }
+    }
+}

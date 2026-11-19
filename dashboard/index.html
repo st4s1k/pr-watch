@@ -1657,7 +1657,7 @@ async function checkNow() {                            // spinner at once; the t
     answered = true;
     tellApp("run");
     if (body.status) { state = body.status; }
-    toast(body.ok ? "Check done: " + body.message : body.message, !body.ok);
+    toast(body.ok ? "Check done" + (body.message ? ": " + body.message : "") : body.message, !body.ok);
   } catch (failure) {
     const failed = api.failed(failure, answered, "Check failed"); lost = failed.lost;
     toast(failed.words, true);

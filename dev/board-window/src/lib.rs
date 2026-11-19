@@ -42,6 +42,7 @@ pub mod held;
 pub mod away;
 pub mod livestate;
 pub mod header;
+pub mod donebutton;
 pub mod window;
 mod hold;
 mod icons;

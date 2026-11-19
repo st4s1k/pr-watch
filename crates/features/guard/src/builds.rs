@@ -1,7 +1,11 @@
 //! The repo's own build and test commands, for the kinds that build. A table, one row per tool; a step that ships the
 //! build (`deploy`, `publish`, `release`) is never allowed.
+use crate::limits::expand;
 use crate::tools::ToolCall;
 use crate::Error;
+
+/// The team skill's CloudBeaver query script, beside its `TEAM.md`: it refuses anything but a SELECT.
+const CLOUDBEAVER_SCRIPT: &str = "~/.claude/skills/ticket-workflow/cloudbeaver-query.py";
 
 /// (the program, the first words after it that make it a build: none means any)
 const BUILDS: [(&str, &[&str]); 15] = [
@@ -88,6 +92,26 @@ impl BuildCall<'_> {
                 "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders"
                     .into(),
             ))
+        }
+    }
+
+    /// `python3 -I <the team skill's CloudBeaver script> <connection id> <query>...`: that one script, no other flag.
+    pub(crate) fn cloudbeaver(&self) -> Result<(), Error> {
+        let script = expand(CLOUDBEAVER_SCRIPT);
+        match self.words {
+            [python, flag, path, connection, queries @ ..]
+                if python == "python3"
+                    && flag == "-I"
+                    && expand(path) == script
+                    && !connection.starts_with('-')
+                    && !queries.is_empty()
+                    && queries.iter().all(|query| !query.is_empty()) =>
+            {
+                Ok(())
+            }
+            _ => Err(Error::Refused(format!(
+                "python3 runs only as python3 -I {CLOUDBEAVER_SCRIPT} <connection id> \"select ...\", or python3 -m pytest"
+            ))),
         }
     }
 

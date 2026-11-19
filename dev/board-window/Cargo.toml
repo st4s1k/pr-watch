@@ -29,6 +29,8 @@ anyhow = "1.0.104"
 thiserror = "2.0.21"
 tray-icon = "0.21" # the menu bar icon (src/tray/)
 winit = "0.30" # its event loop; the one eframe brings
+objc2 = "0.6" # `prw-dev run` keeps itself out of the Dock (src/nowindow.rs); the one winit brings
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
 rfd = { version = "0.15", default-features = false } # the "Stop all and quit" question
 resvg = "0.45" # draws the icons from the SVGs
 

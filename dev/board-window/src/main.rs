@@ -15,35 +15,24 @@ fn main() -> eframe::Result {
     let path = std::env::var("PATH").unwrap_or_default();
     let home = std::env::var("HOME").unwrap_or_default();
     std::env::set_var("PATH", DockPath::fixed(&path, &home));
-    // `prw-dev progress <tools> [flags]`: /progress's lines (progress/), no window
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // `help`, `--help` and `-h` print the usage before any folder is made
-    if args.first().is_some_and(|a| a == "help" || a == "--help" || a == "-h") {
-        println!("{USAGE}");
-        return Ok(());
+    // the words that open no window (nowindow.rs, which the screen guard reads too), each its own command
+    let word = args.first().map(String::as_str).filter(|w| prw_dev::nowindow::NO_WINDOW.contains(w));
+    match word {
+        Some("help" | "--help" | "-h") => {
+            println!("{USAGE}"); // before any folder is made
+            return Ok(());
+        }
+        Some("progress") => std::process::exit(prw_dev::progress::Progress::main(&args[1..])), // /progress's lines (progress/)
+        Some("settle") => std::process::exit(prw_dev::settle::main(&args[1..])), // /settle's hand-over and clear flag (settle.rs)
+        Some("worker") => std::process::exit(prw_dev::workertab::main(&args[1..])), // a worker tab's task by message (workertab.rs)
+        Some("run") => std::process::exit(prw_dev::cmds::main(&args[1..])), // the devboard's own commands (cmds/)
+        Some("topics") => std::process::exit(prw_dev::topics::main(&args[1..])), // the SessionStart hook with the open topics (topics.rs)
+        _ => {}
     }
-    if args.first().is_some_and(|a| a == "progress") {
-        std::process::exit(prw_dev::progress::Progress::main(&args[1..]));
-    }
-    // `prw-dev settle save|stop`: /settle's hand-over and the clear flag the settle mod reads (settle.rs), no window
-    if args.first().is_some_and(|a| a == "settle") {
-        std::process::exit(prw_dev::settle::main(&args[1..]));
-    }
-    // `prw-dev worker take|next`: a worker tab's task by message, kept over its clear (workertab.rs), no window
-    if args.first().is_some_and(|a| a == "worker") {
-        std::process::exit(prw_dev::workertab::main(&args[1..]));
-    }
-    // `prw-dev run <command> ...`: the devboard's own commands (cmds/), no window
-    if args.first().is_some_and(|a| a == "run") {
-        std::process::exit(prw_dev::cmds::main(&args[1..]));
-    }
-    // `prw-dev tray [--no-boot]`: the menu bar icon (tray/), no window
+    // `prw-dev tray [--no-boot]`: the menu bar icon (tray/), no window of its own; it sets its own Dock policy
     if args.first().is_some_and(|a| a == "tray") {
         std::process::exit(prw_dev::tray::main(&args[1..]));
-    }
-    // `prw-dev topics start <tools>`: the SessionStart hook with the open topics (topics.rs), no window
-    if args.first().is_some_and(|a| a == "topics") {
-        std::process::exit(prw_dev::topics::main(&args[1..]));
     }
     // `prw-dev app|open`: installs or opens the PR Watch (Devboard) app (bundle.rs), no window here
     if args.first().is_some_and(|a| a == "app" || a == "open") {

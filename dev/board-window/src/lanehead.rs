@@ -1,6 +1,6 @@
 // A lane's header row: its icon and name (the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly
 // visually"), its state as a pill, its counts as facts. The same row is drawn again, pinned (pin.rs).
-use crate::cards::Head;
+use crate::cards::{Column, Head};
 use crate::icons::Icon;
 use crate::parts::{fact, Fact};
 use crate::read::{gate_wait, Lane};
@@ -90,7 +90,7 @@ impl LaneHead {
             .pill_tip(tip.unwrap_or_default())
             .facts(Self::counts(Self::lane_counts(l)))
             .icon(Some(Self::icon(l.key)))
-            .tree(true)
+            .column(Column::Full)
             .nested()
     }
 

@@ -140,6 +140,44 @@ fn all_open(mode: &str) -> Harness<'static, Board> {
     h
 }
 
+/// The title of the other-sessions fold in the saved read
+fn away_title() -> String {
+    let n = saved()["sessions"]["away"].as_array().unwrap().len();
+    format!("{n} other Claude session{} on this Mac", if n == 1 { "" } else { "s" })
+}
+
+#[test]
+fn every_folds_line_sits_under_its_chevrons_centre() {
+    let mut h = board(WIDE);
+    let away = away_title();
+    fold(&mut h, "Sessions");
+    fold(&mut h, &away);
+    tall(&mut h);
+    let (_, lines) = painted(&h);
+    for title in ["Lanes", "Tests", away.as_str()] {
+        let gx = h.get_by_label(&format!("fold {title}")).rect().center().x;
+        assert!(
+            lines.iter().any(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - gx).abs() < 0.5 && p[0].y < p[1].y),
+            "no guide line under {title}'s chevron centre at {gx}"
+        );
+    }
+}
+
+#[test]
+fn a_fold_of_only_folds_gets_half_a_column() {
+    let mut h = board(WIDE);
+    let away = away_title();
+    fold(&mut h, "Sessions");
+    fold(&mut h, &away);
+    tall(&mut h);
+    let c = h.get_by_label("fold Lanes").rect();
+    assert!((card(&h, "FEATURES").frame.min.x - (c.min.x + c.width() / 2.0 + 4.0)).abs() < 0.5);
+    let c = h.get_by_label("fold Tests").rect();
+    assert!((card(&h, "TESTS QUEUE").frame.min.x - (c.min.x + c.width() + 4.0)).abs() < 0.5);
+    let c = h.get_by_label(&format!("fold {away}")).rect();
+    assert!((card(&h, "OTHER SESSIONS").content.min.x - (c.min.x + c.width() + 4.0)).abs() < 0.5);
+}
+
 /// No section line touches or crosses a tree's guide line (the maintainer, 2026-11-13: nested content, its lines
 /// included, stays in the content cell): at the Lanes level and at a lane's, each line inside starts right of the guide,
 /// and the line above a nested lane starts at the lane's chevron
@@ -148,7 +186,7 @@ fn no_line_inside_a_tree_touches_its_guide_line() {
     let h = board(WIDE);
     let (_, lines) = painted(&h);
     for title in ["Lanes", "Tests"] {
-        let gx = h.get_by_label(&format!("fold {title}")).rect().min.x + 8.0;
+        let gx = h.get_by_label(&format!("fold {title}")).rect().center().x;
         let guide = lines
             .iter()
             .find(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - gx).abs() < 0.5 && p[0].y < p[1].y)
@@ -199,10 +237,10 @@ fn every_card_is_drawn_in_reading_order() {
             "no {lane} lane"
         );
     }
-    let group = h.get_by_label("fold Lanes").rect().min.x;
+    let group = h.get_by_label("fold Lanes").rect();
     for lane in LANES {
         let x = h.get_by_label(&format!("fold {lane}")).rect().min.x;
-        assert!((x - group - 20.0).abs() < 0.5, "{lane} is not one step in under Lanes: {x} vs {group}");
+        assert!((x - (group.min.x + group.width() / 2.0 + 4.0)).abs() < 0.5, "{lane} is not half a column in under Lanes: {x} vs {group:?}");
     }
     assert!(
         h.query_all_by_label("Waits for room · 17:35").count() > 0,

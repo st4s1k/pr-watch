@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// (file under board-window/, raw colours, raw sizes, hand-built tables): today's counts
 const KEPT: &[(&str, usize, usize, usize)] = &[
     ("src/board.rs", 0, 2, 0),
-    ("src/cards.rs", 0, 6, 0),
+    ("src/cards.rs", 0, 5, 0),
     ("src/cells.rs", 0, 5, 0),
     ("src/confirm.rs", 0, 2, 0),
     ("src/controls.rs", 2, 5, 0),
@@ -31,7 +31,7 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("src/sessionrow.rs", 1, 1, 0),
     ("src/sessionview.rs", 0, 2, 0),
     ("src/settings.rs", 0, 3, 3),
-    ("src/side.rs", 0, 2, 0),
+    ("src/side.rs", 0, 1, 0),
     ("src/status.rs", 0, 3, 0),
     ("src/testruns.rs", 0, 1, 0),
     ("src/topicscard.rs", 0, 5, 0),

@@ -3,6 +3,7 @@
 //! Everything that touches the outside is in prw-core.
 mod acts;
 mod app;
+mod buildwords;
 mod chatwords;
 mod errorwords;
 mod fixwords;

@@ -2,7 +2,7 @@
 name: prw-verify-changes
 description: 'How to check a change builds and its tests pass, and read the result right: the smallest sufficient check, run once, read the log not the exit code (Maven, surefire, cargo nextest). Loaded by your own verify-changes, or by PR Watch''s sessions directly.'
 metadata:
-  skill-docs-version: "9"
+  skill-docs-version: "10"
 ---
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
@@ -54,8 +54,9 @@ LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/build-$(date +%H%M%S).log; mkdir -p "$(dirname "
 - **A repo with no wrapper** (`./mvnw` missing) is run with plain `mvn`. An absent wrapper may write an empty log and
   exit 0, which reads as a pass. An empty log is no result.
 - **Never two test runs at once** on one machine. Test containers, ports and databases are shared, and the second run
-  fails for the first one's sake. To wait for another run, wait for its own end notice. Never write your own
-  `while pgrep` loop. It matches its own shell and waits for nothing.
+  fails for the first one's sake. Before a container test run, run `prw wait-build` in the background
+  (run_in_background), then go on when it ends. It ends at once when no other session's build runs. After 30 minutes,
+  it ends and names the run it still sees. Never write a `while pgrep` loop or a background `sleep`.
 - **Run `clean` after a branch switch or a migration rename.** Old compiled classes give failures that are not real.
 
 ## 3. Read the result right

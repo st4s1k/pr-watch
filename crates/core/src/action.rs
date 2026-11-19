@@ -98,6 +98,7 @@ pub enum Action<'a> {
     SessionStart,
     GuardWords(&'a str),
     MacWaits,
+    WaitBuild,
     Checkout(Parsed<PrKey>),
     CheckoutKeep(Parsed<PrKey>),
     CheckoutThrow(Parsed<PrKey>),
@@ -230,6 +231,7 @@ impl<'a> Action<'a> {
                 _ => None,
             },
             Word::MacWaits => bare(rest, Action::MacWaits),
+            Word::WaitBuild => bare(rest, Action::WaitBuild),
             Word::Checkout => two(rest).map(|(repo, pr)| Action::Checkout(PrKey::said(repo, pr))),
             Word::CheckoutKeep => {
                 two(rest).map(|(repo, pr)| Action::CheckoutKeep(PrKey::said(repo, pr)))

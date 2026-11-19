@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build session can wait for another's build
+
+- **Fixed** A session that builds can now run `prw wait-build` until another session's Maven or cargo run
+  ends, for at most 30 minutes. Before, the guard refused every way to wait.
+
 ### The push note and the rebase comment end with the AI line
 
 - **Fixed** A push note on a PR now ends with `<sub>🤖 Written by AI. It can be wrong.</sub>`, once.

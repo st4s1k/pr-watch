@@ -38,6 +38,7 @@ crate::worded! {
         SessionStart = "session-start",
         Guard = "guard",
         MacWaits = "mac-waits",
+        WaitBuild = "wait-build",
         Checkout = "checkout",
         FixesStaged = "fixes-staged",
         Reply = "reply",

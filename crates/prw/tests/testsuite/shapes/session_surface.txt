@@ -32,6 +32,7 @@ build prw ticket-needed-done --why
 build prw unask
 build prw unwait
 build prw wait
+build prw wait-build
 build prw waiting
 build prw writing check
 chat prw chat
@@ -63,6 +64,7 @@ check prw libfile
 check prw now
 check prw read refs
 check prw report
+check prw wait-build
 check prw writing check
 conflict prw conflicts-call
 conflict prw conflicts-solved
@@ -70,6 +72,7 @@ conflict prw libfile
 conflict prw now
 conflict prw read refs
 conflict prw report
+conflict prw wait-build
 conflict prw writing check
 fix prw ack
 fix prw change
@@ -105,6 +108,7 @@ fix prw unask
 fix prw unclaim
 fix prw unwait
 fix prw wait
+fix prw wait-build
 fix prw waiting
 fix prw writing check
 fix prw your-call

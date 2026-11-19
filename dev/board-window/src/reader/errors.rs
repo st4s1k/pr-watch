@@ -145,7 +145,9 @@ fn re(pattern: &str) -> Regex {
 }
 
 static RELEASED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+released (v\S+)"));
-static NOT_RELEASED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+(nothing to release|release v\S+ failed)"));
+/// The bug runner pushed to main, or its release step did not release: what was shipping now waits for a release
+static PUSHED: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^\s+(pushed \w+ to main|nothing to release|release v\S+ failed)"));
 static PARKED: LazyLock<Regex> = LazyLock::new(|| re(r#"^\s+parked "(.+?)":"#));
 
 /// A field's text, "" when it is missing or no text
@@ -230,7 +232,7 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
             fixed(&mut state, &shipping.union(&unreleased).cloned().collect(), &tag);
             shipping.clear();
             unreleased.clear();
-        } else if NOT_RELEASED.is_match(text) {
+        } else if PUSHED.is_match(text) {
             shipping.iter().for_each(|t| {
                 state.insert(t.clone(), Status::Pushed);
             });

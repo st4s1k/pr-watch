@@ -1,0 +1,31 @@
+# A runnable mockup of PR Watch's future window in egui + egui_tiles (topic dev/topics/ui-stack.md). Fake data, no network.
+# Its own crate, not a member of any workspace, never shipped. Versions as dev/board-window/Cargo.toml pins them.
+[package]
+name = "prw-egui-mockup"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "prw-egui-mockup"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.37"
+egui_extras = { version = "0.37", features = ["svg"] }
+egui_tiles = { version = "0.18", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+fontique = { version = "0.11.1", features = ["system"] }
+
+[dev-dependencies]
+egui_kittest = { version = "0.37", features = ["wgpu", "snapshot", "eframe"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.dev]
+debug = 0

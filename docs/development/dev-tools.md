@@ -403,6 +403,8 @@ starts `prw-dev run session` for the fix session, a process of its own. A replay
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
 A word to the dev chat goes through `board-window/src/session/tell.rs`.
 
+A topic that blocks work can be VIP too: its State line holds ", VIP (<the block>)" after the first word, and it sorts first in the topic lists. An item whose text has a line `Topic: dev/topics/<name>.md` of a VIP topic is marked VIP by queue-add (it says "by topic <name>"). A release whose suite is red marks its new tests-lane fixes VIP (it says "by the release"), and its parked-test topic is VIP.
+
 A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
 The queue is read, and the lift is worked out then. It is never written as marks. Unmark the top item and its needs go

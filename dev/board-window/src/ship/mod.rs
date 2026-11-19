@@ -104,6 +104,8 @@ pub trait World {
     fn keep_freeze(&mut self, folder: &str, ids: &[String]);
     /// The full suite on that sha, in the test checkout (suite.rs)
     fn suite(&mut self, sha: &str) -> suite::Suite;
+    /// Those items of that queue folder marked VIP, made by `who` ("the release")
+    fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str);
     /// The failed tests `failed` of the suite on that sha, queued in the tests lane (`log`: the suite's log)
     fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]);
     /// The parked item `id` of that queue folder: its title and its whole text; none when it is not parked

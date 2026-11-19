@@ -73,13 +73,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
             if !RowState::all_paused(&b.read) {
                 action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, cmd(&["pause"]));
             } else {
-                // under the top Pause one `resume` ends it; else each runner's own pause is ended
-                let calls = if RowState::top_paused(&b.read) {
-                    cmd(&["resume"])
-                } else {
-                    crate::rowstate::LANES.iter().map(|lane| vec!["resume".to_string(), lane.to_string()]).collect()
-                };
-                action(ui, b, Icon::Play, "Resume all", "", Kind::Plain, calls);
+                action(ui, b, Icon::Play, "Resume all", "", Kind::Plain, resume_calls(&b.read));
             }
         },
         |ui, b| {
@@ -96,17 +90,32 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
     );
 }
 
+/// What Resume all calls: under the top Pause one `resume` ends it; else each runner's own pause is ended
+pub fn resume_calls(r: &Value) -> Cmd {
+    if RowState::top_paused(r) {
+        cmd(&["resume"])
+    } else {
+        crate::rowstate::LANES.iter().map(|lane| vec!["resume".to_string(), lane.to_string()]).collect()
+    }
+}
+
 /// The question before Stop now: the runner sessions it ends, named as the Sessions card names them, and what is lost
-fn stop_now(b: &Board, cmd: Cmd) -> Ask {
+pub(crate) fn stop_now(b: &Board, cmd: Cmd) -> Ask {
+    let (title, lines) = stop_now_words(&b.read);
+    Ask::new(&title, lines, "Stop now", Icon::Stop, cmd)
+}
+
+/// The question's title and lines (the window's and the menu bar icon's)
+pub fn stop_now_words(r: &Value) -> (String, Vec<String>) {
     let ending: Vec<String> =
-        sessions(&b.read).runner.iter().map(|x| session_name(&x.lane, &x.label)).collect();
+        sessions(r).runner.iter().map(|x| session_name(&x.lane, &x.label)).collect();
     let ends = if ending.is_empty() {
         "No runner session runs now.".to_string()
     } else {
         format!("It ends {}: {}.", if ending.len() == 1 { "this runner session" } else { "these runner sessions" }, ending.join(", "))
     };
     let lost = "Each item being built starts again from scratch; the time it took is lost. Work already saved is kept. Start all brings the runners back.";
-    Ask::new("Stop all runners now?", vec![ends, lost.into()], "Stop now", Icon::Stop, cmd)
+    ("Stop all runners now?".into(), vec![ends, lost.into()])
 }
 
 /// A runner's share of the week as the Share column says it: its words, the bar's length, and why it is not known when it is

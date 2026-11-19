@@ -330,6 +330,13 @@ impl Board {
                         pin::pinned(ui, self); // last, over the cards
                     });
             });
+        // the menu bar icon's Stop now: once the first read is in, or "No runner session runs now." would be said wrongly
+        if !self.read.is_null() && confirm::take_stop_now(ui.ctx()) {
+            if let Some(tools) = &self.tools {
+                let _ = std::fs::remove_file(tools.join("state").join(crate::once::ASK));
+            }
+            confirm::ask(ui.ctx(), runners::stop_now(self, run::cmd(&["stop-all", "now"])));
+        }
         confirm::show(ui, self); // a question over everything, while one waits
     }
 

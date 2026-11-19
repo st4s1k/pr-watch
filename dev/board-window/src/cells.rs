@@ -83,7 +83,8 @@ impl<'a> Cells<'a> {
     /// A row's grey note after its title (the maintainer, 2026-11-02: "after <item>" by the title)
     fn note(&self, ui: &mut Ui) {
         let r = self.row;
-        let words = RichText::new(&r.note).font(regular(SMALL)).color(Self::fade(TEXT3, self.faded));
+        let ink = if r.warn { Tone::Warn.colour() } else { TEXT3 };
+        let words = RichText::new(&r.note).font(regular(SMALL)).color(Self::fade(ink, self.faded));
         if r.after.is_empty() {
             ui.label(words);
         } else if ui.add(Label::new(words).sense(Sense::click())).on_hover_cursor(CursorIcon::PointingHand).clicked() {

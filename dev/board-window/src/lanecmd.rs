@@ -76,11 +76,12 @@ impl LaneCmd {
         );
     }
 
-    /// What a queue row's Park, VIP and Pause here run (Pause here marks the item the runner stops before; on the paused row it takes the mark away): Park puts the item in parked/ (the tools lane's by queuedir, the others by
-    /// `park`, parkio.ts); VIP marks it, un-VIP takes the mark off
-    pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
+    /// What a queue row's Yes, Park, VIP and Pause here run (Pause here marks the item the runner stops before; on the paused row it takes the mark away): Park puts the item in parked/ (the tools lane's by queuedir, the others by
+    /// `park`, parkio.ts); VIP marks it, un-VIP takes the mark off; Yes confirms a redrawn picture
+    pub fn queue_command(lane: &str, what: &str, row: &Row, drawn: bool) -> Cmd {
         let title = row.title.as_str();
         match what {
+            "Yes" if drawn => cmd(&["queuedir", "picture-yes", folder(lane), &row.name]),
             "Park" if lane == "tools" => cmd(&["queuedir", "park", "tools", title, BY_YOU]),
             // `park` takes the row from the queue (parkio.ts)
             "Park" => cmd(&["park", "-", BY_YOU, title, folder(lane)]),

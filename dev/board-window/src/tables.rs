@@ -70,6 +70,7 @@ pub const fn col(name: &str, cell: Cell) -> Col<'_> {
 pub struct Row {
     pub name: String, // the item's id, the name chat and "after <item>" use; empty: no row to jump to
     pub note: String, // grey words after the title ("after <item>")
+    pub warn: bool,   // the note in amber
     pub after: String, // the id the grey note names: a click on the note jumps to that row
     pub cells: Vec<String>,
     pub title: String,

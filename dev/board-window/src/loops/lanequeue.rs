@@ -1,35 +1,98 @@
 // The lane's queue as a loop reads it (what both real worlds share, with pass.rs): the items it can build now by the queue
-// rule (reader/order.rs, the rule the board shows), the VIP marks, the items added since the last look. The lane is the ship
-// world's (`ship.lane`): its id is its queue folder, its stop and its key in the holds; its state name is the usage gate's, the
-// turn's and the marks file's.
+// rule (reader/order.rs, the rule the board shows), the picture check on a picked item (queue/pictures.rs), the VIP marks,
+// the items added since the last look. The lane is the ship world's (`ship.lane`): its id is its queue folder, its stop and
+// its key in the holds; its state name is the usage gate's, the turn's and the marks file's.
 use super::pick::Pick;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
+use crate::queue::pictures::{drawn, named, Wait, Waits};
 use crate::queue::vip::Vip;
+use crate::queue::Queue;
 use crate::reader::items::{self, Item};
 use crate::reader::order::Order;
 use crate::reader::parts::Parts;
 use crate::reader::queue::{known, text_in, At};
 use crate::reader::{parts, vipneeds, Kept};
+use crate::room::plain;
 use crate::ship::lane::Lane;
 use crate::ship::world::Real as Ship;
 use jiff::Timestamp;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fs;
 
 /// The queue of one lane: the ship world it reads
 pub struct LaneQueue<'a>(pub &'a Ship);
 
 impl LaneQueue<'_> {
-    /// The queued items of the lane that wait for no need, in file order (reader/queue.rs holds back the same rows)
+    /// The queued items of the lane that wait for no need and no missing picture, in file order (reader/queue.rs holds back the same rows;
+    /// an item with the lane's "pause here" mark stays so `Nap::pause_here` stops before it)
     pub fn buildable(&self, kept: &mut Kept) -> Vec<Item> {
         let ship = self.0;
         let queue = &ship.q.pairs.root;
-        let found: Vec<Item> = items::folder(kept, queue, &ship.lane.folder).rows.into_iter().map(|(item, ..)| item).collect();
+        let waits = Waits::read(&ship.q.tools.join("state"));
+        self.ended_without_picture(&waits);
+        let pause = plain(&self.pause_mark());
+        let paused = |title: &str| !pause.is_empty() && plain(title) == pause;
+        let found: Vec<Item> = items::folder(kept, queue, &ship.lane.folder)
+            .rows
+            .into_iter()
+            .map(|(item, ..)| item)
+            .filter(|item| !waits.contains_key(&item.id) || paused(&item.title))
+            .collect();
         let known = found.iter().any(|item| !item.needs.is_empty()).then(|| known(kept, queue)); // a lane with no needs reads nothing more
         let Some(known) = known else { return found };
         let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
         found.into_iter().filter(|item| parts::unmet(&item.needs, done, |id| text_in(kept, queue, &known, id)).is_empty()).collect()
+    }
+
+    /// True when every picture `pick` names is there. When one is missing: writes the wait record, starts the mockup session once,
+    /// says one queue.log line, and returns false. A record not written starts no session
+    pub fn picture_ready(&self, pick: &Pick) -> bool {
+        let ship = self.0;
+        let state = ship.q.tools.join("state");
+        let id = pick.name.strip_suffix(".json").unwrap_or(&pick.name);
+        if Waits::read(&state).contains_key(id) {
+            return false;
+        }
+        let missing: Vec<String> = named(&pick.text, &ship.home)
+            .into_iter()
+            .filter(|(_, full)| !full.is_file())
+            .map(|(written, _)| written)
+            .collect();
+        if missing.is_empty() {
+            return true;
+        }
+        let joined = missing.join(", ");
+        let wait = Wait { title: pick.title.clone(), lane: ship.lane.folder.clone(), missing, at: Queue::now(), agent: false };
+        if let Err(why) = Waits::put(&state, id, wait.clone()) {
+            ship.q.say(&format!("{}: needs a picture, {joined} is missing; the wait could not be written ({why}), no mockup agent started", pick.title));
+            return false; // no record: nothing is started, the next pass tries again
+        }
+        let brief = format!(
+            "Follow `dev/agents/mockup.md`. Draw the picture again at `{joined}`, from this item's text. Report its path.\n\n{}",
+            pick.text
+        );
+        let agent = (ship.draw)(ship, id, &brief);
+        if agent {
+            let _ = Waits::put(&state, id, Wait { agent, ..wait });
+        }
+        let tail = if agent { "the mockup agent draws it again" } else { "the mockup agent did not start" };
+        ship.q.say(&format!("{}: needs a picture, {joined} is missing; {tail}", pick.title));
+        false
+    }
+
+    /// A mockup session that ended with a picture still missing: says so once and marks its wait "no agent" (the board then says to
+    /// start it), so a failed or cut-off session is not silent
+    fn ended_without_picture(&self, waits: &BTreeMap<String, Wait>) {
+        let ship = self.0;
+        let state = ship.q.tools.join("state");
+        for (id, wait) in waits.iter().filter(|(_, w)| w.agent && !drawn(w, &ship.home)) {
+            if Waits::end_file(&state, id).is_file() {
+                let _ = Waits::put(&state, id, Wait { agent: false, ..wait.clone() });
+                ship.q.say(&format!("{}: the mockup agent ended and {} is still missing", wait.title, wait.missing.join(", ")));
+            }
+        }
     }
 
     /// The item as a loop takes it: its file, its title, its whole text and its size
@@ -61,16 +124,23 @@ impl LaneQueue<'_> {
     /// no need of its own left and not one `skip` names by its title (being shipped, or the other builder's). The marks whose item
     /// left the queue are dropped first
     pub fn vip_item(&self, skip: &dyn Fn(&str) -> bool) -> Option<Pick> {
+        self.vip_picks(skip).into_iter().next()
+    }
+
+    fn vip_picks(&self, skip: &dyn Fn(&str) -> bool) -> Vec<Pick> {
         let (q, lane) = (&self.0.q, self.0.lane.folder.as_str());
         let queued: Vec<String> = q.items_in("queued", lane).into_iter().map(|item| item.name).collect();
         Vip(q).live(lane, &queued);
         let mut kept = Kept::default();
         let lifted = vipneeds::lifted(&mut kept, &q.tools);
         if lifted.is_empty() {
-            return None;
+            return vec![];
         }
         let free = self.buildable(&mut kept);
-        lifted.iter().find_map(|id| free.iter().find(|item| item.id == *id && !skip(&item.title))).map(|item| self.pick_of(item))
+        lifted
+            .iter()
+            .filter_map(|id| free.iter().find(|item| item.id == *id && !skip(&item.title)).map(|item| self.pick_of(item)))
+            .collect()
     }
 
     /// That item's build ended: its mark is gone, unless its text says more parts are to build

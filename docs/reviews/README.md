@@ -319,6 +319,8 @@ makes theirs wait, and theirs never make yours wait.
   marked Done or Not relevant. `self-start` says
   "recheck since <head>" whenever the head differs from the last one read. A full review again: **Review now** (an
   asked entry, also at a head reviewed: its findings marked Done or Not relevant stay settled).
+  When a mark took the reviewed head away (the ticket or a reference repo changed) the PR was reviewed here,
+  `self-start` prints `pass: a full review again`, never the first, and lists the earlier findings: the pass checks each one.
   A full review makes the ticket's table again: self-start prints the ticket's fetch, and self-end keeps the new
   table in place of the old one.
 - Each finding's "fix" is the review's best fix, checked to close the problem: `prw review self-end` refuses one

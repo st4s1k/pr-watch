@@ -319,7 +319,8 @@ leave For QA as it is, and run no `prw jira qa` (it refuses). Why: the maintaine
 
 1. **The PR's description made true.** `prw pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
-   PRs of the ticket that merged.
+   PRs of the ticket that merged. Write the file with the Write tool or a quoted heredoc (`<<'EOF'`), never `echo -e`
+   or `printf`: they turn `\u0000` into a real NUL. If PR Watch's answer says the description differs at a line, fix it.
 2. **The QA call** (only when the message says this merge is the story's last). The note covers every subtask the
    message lists, not only your change. Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>", and the why is never "not yet". Else
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the

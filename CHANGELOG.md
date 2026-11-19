@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session searches the code at the PR head
+
+- **Fixed** A review session searches the code at the PR head with `prw read pr <repo> <n> grep <pattern>`, so a name
+  only the PR adds is found.
+
 ### Fixed end-pass approving a PR whose base is not the default branch
 
 - **Fixed** A pass ending with `prw review end-pass --verdict approve` no longer approves a PR whose base is not the

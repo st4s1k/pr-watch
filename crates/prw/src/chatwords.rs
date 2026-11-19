@@ -24,7 +24,7 @@ const READS: [(&str, &str); 10] = [
     ("/api/", "<address>"),
     (
         "pr",
-        "pr <repo> <n> [diff <from-line> | range <old> <new> | file <path>]",
+        "pr <repo> <n> [diff <from-line> | range <old> <new> | file <path> | grep <pattern>]",
     ),
     ("prs", "prs [all|<repo>]"),
     ("ticket", "ticket <KEY>"),
@@ -162,6 +162,11 @@ impl ChatWords<'_> {
                 name: repo,
             }
             .pr_file(n, path),
+            Read::PrGrep { repo, n, pattern } => GitHubRead {
+                state_dir,
+                name: repo,
+            }
+            .pr_grep(n, pattern),
             Read::Prs(which) => GitHubRead::prs(state_dir, which.unwrap_or("all")),
             Read::Ticket(key) => JiraRead { state_dir }.ticket(key),
             Read::Board(words) => JiraRead { state_dir }.board(words),

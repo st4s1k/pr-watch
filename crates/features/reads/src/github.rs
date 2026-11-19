@@ -1,6 +1,8 @@
 //! What a chat reads of GitHub and of a repo's code: `read pr`, `read prs`, `read log`, `read code`, `read job`. Each argument is
 //! checked as a name, a number or a path inside the repo before anything runs; a bad one exits 2.
 
+use std::path::Path;
+
 use prw_core::checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
@@ -338,30 +340,20 @@ impl<'a> GitHubRead<'a> {
 
     /// `read code <repo> <pattern>`: the repo's full name, then a search (an extended regex, `a|b` is either) in its code at main.
     pub fn code(&self, pattern: &str) -> Result<String, Failure> {
-        if pattern.is_empty() || pattern.starts_with('-') {
-            return Err(usage(format!("{pattern:?} is not a pattern")));
-        }
+        let pattern = pattern_of(pattern)?;
         let (git, clone, repo) = self.clone_of()?;
-        let (_, out) = git
-            .read(
-                &clone,
-                &["grep", "-n", "-I", "-E", "-e", pattern, "origin/main"],
-                &[1],
-            )
-            .map_err(|why| usage(said(why)))?;
-        let lines: Vec<&str> = out.lines().collect();
-        let mut shown: String = lines
-            .iter()
-            .take(FOUND)
-            .map(|line| format!("{}\n", line.strip_prefix("origin/main:").unwrap_or(line)))
-            .collect();
-        if lines.len() > FOUND {
-            shown.push_str(&format!("[cut at {FOUND} of {} matches]\n", lines.len()));
-        }
-        if shown.is_empty() {
-            shown.push_str("no match\n");
-        }
-        Ok(format!("gh -R {}\n{shown}", repo.gh_arg()))
+        let lines = self.grep(&git, &clone, "origin/main", pattern)?;
+        Ok(format!("gh -R {}\n{lines}", repo.gh_arg()))
+    }
+
+    /// `read pr <repo> <n> grep <pattern>`: a search in the code at the PR's head, fetched here, so a name only the PR
+    /// adds is found.
+    pub fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
+        let (repo, n, pattern) = (self.repo()?, number(n)?, pattern_of(pattern)?);
+        let git = Git::find().map_err(usage)?;
+        let clone = checkouts::clone_fetch_pr(&git, self.state_dir, &repo, n).map_err(usage)?;
+        let lines = self.grep(&git, &clone, &format!("refs/remotes/pr/{n}"), pattern)?;
+        Ok(format!("gh -R {}\n{lines}", repo.gh_arg()))
     }
 
     /// `read code <repo> show <path>`: one file there.
@@ -373,4 +365,39 @@ impl<'a> GitHubRead<'a> {
             .map_err(|why| usage(said(why)))?;
         Ok(out)
     }
+
+    /// The matching lines of `git grep` at `rev`, without the `rev:` prefix, cut at `FOUND`; "no match" when none.
+    pub(crate) fn grep(
+        &self,
+        git: &Git,
+        clone: &Path,
+        rev: &str,
+        pattern: &str,
+    ) -> Result<String, Failure> {
+        let (_, out) = git
+            .read(clone, &["grep", "-n", "-I", "-E", "-e", pattern, rev], &[1])
+            .map_err(|why| usage(said(why)))?;
+        let prefix = format!("{rev}:");
+        let lines: Vec<&str> = out.lines().collect();
+        let mut shown: String = lines
+            .iter()
+            .take(FOUND)
+            .map(|line| format!("{}\n", line.strip_prefix(prefix.as_str()).unwrap_or(line)))
+            .collect();
+        if lines.len() > FOUND {
+            shown.push_str(&format!("[cut at {FOUND} of {} matches]\n", lines.len()));
+        }
+        if shown.is_empty() {
+            shown.push_str("no match\n");
+        }
+        Ok(shown)
+    }
+}
+
+/// A search pattern: not empty, and not a flag.
+fn pattern_of(text: &str) -> Result<&str, Failure> {
+    if text.is_empty() || text.starts_with('-') {
+        return Err(usage(format!("{text:?} is not a pattern")));
+    }
+    Ok(text)
 }

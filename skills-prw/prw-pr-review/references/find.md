@@ -42,7 +42,7 @@ critical should be a blocker". Your own PR (private mode): unchanged.
 
 A finding may be posted only after a pass whose sole job is to **disprove** it:
 
-- "unused" → `git grep` the whole tree at head, on `main`, and in tests
+- "unused" → `prw read pr <repo> <n> grep <pattern>` for the PR head, `prw read code <repo> <pattern>` for `main`, and in tests
 - "does not exist" → grep for it
 - "behaviour changed" → three-dot diff against `main`
 - "this test cannot fail" → name the production line you could delete with the test still green;

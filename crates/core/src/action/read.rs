@@ -31,6 +31,12 @@ pub enum Read<'a> {
         n: &'a str,
         path: &'a str,
     },
+    /// `pr <repo> <n> grep <pattern>`: a search in the code at the PR's head.
+    PrGrep {
+        repo: &'a str,
+        n: &'a str,
+        pattern: &'a str,
+    },
     /// `prs [all|<repo>]`.
     Prs(Option<&'a str>),
     Ticket(&'a str),
@@ -65,6 +71,7 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
         ["pr", repo, n, "diff", from] => Read::PrDiff { repo, n, from },
         ["pr", repo, n, "range", old, new] => Read::PrRange { repo, n, old, new },
         ["pr", repo, n, "file", path] => Read::PrFile { repo, n, path },
+        ["pr", repo, n, "grep", pattern] => Read::PrGrep { repo, n, pattern },
         ["prs"] => Read::Prs(None),
         ["prs", which] => Read::Prs(Some(which)),
         ["ticket", key] => Read::Ticket(key),

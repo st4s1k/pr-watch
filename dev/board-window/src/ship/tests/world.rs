@@ -27,3 +27,11 @@ fn a_clash_under_the_ship_lock_names_that_lock_to_its_session() {
     assert_eq!(w.clash_flags(true).held.as_deref(), Some("/t/dev/state/.ship.lock"));
     assert_eq!(w.clash_flags(false).held, None); // the build loop's replay: the lock its own caller holds, if any (HELD)
 }
+
+#[test]
+fn the_mockup_part_reads_the_lanes_settings() {
+    let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", ""));
+    let cmd = line_of(&w.mockup_part("id-1", "Draw it."));
+    assert!(!cmd.contains("--model") && !cmd.contains("--effort"), "the lane's settings decide, not fixed flags: {cmd}");
+    assert!(cmd.contains("session mockup"), "{cmd}");
+}

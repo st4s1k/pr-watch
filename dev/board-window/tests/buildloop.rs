@@ -30,6 +30,8 @@ struct Kit {
     titles: Vec<String>,              // the title each ship, park and retry was handed
     pasts: Vec<bool>,                 // each ship's "past Bugs" word
     marks: Vec<usize>,                // what the board is told of Bugs at each look
+    pictures: Vec<bool>,              // whether each picked item's picture is there; none left: true
+    pictured: Vec<String>,            // the titles asked about
     slept: u64,
     drops: usize,                     // how often the part file was dropped
     items: Vec<(String, String)>,     // the first item at each look, its title and body ("": an empty queue); none left: its stop comes
@@ -310,6 +312,10 @@ impl BuildWorld for Kit {
     fn vip_item(&mut self) -> Option<Pick> {
         let shipping = self.flying.is_some().then(|| self.titles.last().cloned()).flatten().filter(|_| self.hide_shipping);
         self.vips.iter().find(|vip| Some(&vip.title) != shipping.as_ref()).cloned() // the item being shipped is taken
+    }
+    fn picture_ready(&mut self, pick: &Pick) -> bool {
+        self.pictured.push(pick.title.clone());
+        next(&mut self.pictures).unwrap_or(true)
     }
     fn vip_done(&mut self, name: &str) {
         self.step("vip done".into());
@@ -945,4 +951,13 @@ fn a_lane_with_no_vip_and_nothing_held_starts_nothing_at_a_shut_gate() {
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("session"), 0, "{:?}", w.steps);
     assert!(w.said[0].starts_with("paused by the usage gate"));
+}
+
+#[test]
+fn an_item_whose_picture_is_missing_is_not_built_and_the_next_one_is() {
+    let mut w = kit("", &["A.", "B.", ""], vec![ready("b", "x")]);
+    w.pictures = vec![false, true];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.pictured, ["A.", "B."]);
+    assert_eq!(w.built(), ["B."]);
 }

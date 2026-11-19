@@ -67,6 +67,8 @@ pub struct Real {
     pub q: Queue,
     pub lane: Lane,
     pub work: PathBuf,
+    pub home: PathBuf,
+    pub draw: fn(&Real, &str, &str) -> bool,
     pub loud: bool,
     pub said: Vec<String>,
     pub answer: String,
@@ -79,7 +81,23 @@ impl Real {
         let named = std::env::var_os("PR_WATCH_WORK").filter(|v| !v.is_empty()).map(PathBuf::from);
         let work = named.unwrap_or_else(|| q.branch.repo.parent().unwrap_or(&q.branch.repo).join("pr-watch-work"));
         let work = fs::canonicalize(&work).unwrap_or(work);
-        Real { q, lane, work, loud: true, said: vec![], answer: String::new() }
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+        Real { q, lane, work, home, draw: Real::draw_again, loud: true, said: vec![], answer: String::new() }
+    }
+
+    /// The process that runs a mockup session in the clone to draw a missing picture again
+    pub(crate) fn mockup_part(&self, id: &str, brief: &str) -> Command {
+        let end = crate::queue::pictures::Waits::end_file(&self.q.tools.join("state"), id);
+        let repo = self.q.branch.repo.display().to_string();
+        let end_path = end.display().to_string();
+        self.own_part(&["session", "mockup", &repo, &end_path, brief])
+    }
+
+    /// Starts a mockup session in the clone to draw a missing picture again, without waiting for it to finish
+    pub fn draw_again(&self, id: &str, brief: &str) -> bool {
+        let _ = fs::remove_file(crate::queue::pictures::Waits::end_file(&self.q.tools.join("state"), id)); // an old end is no answer to this one
+        let mut part = self.mockup_part(id, brief);
+        part.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok()
     }
 
     /// The world of this tools folder: the runner is LANE's (BUILDER its second builder, WHO another name in a lock); `folder`:

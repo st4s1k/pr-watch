@@ -6,6 +6,7 @@
 // or checked, with what its build session spent so far, out of the queue once it waits to merge or go live (tools.rs reads
 // its record).
 use crate::control::builder::LaneBuilder;
+use crate::queue::pictures::{drawn, Waits};
 use crate::Error;
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
@@ -56,6 +57,12 @@ pub struct QueueRow {
     pub after_parked: Vec<String>,
     /// The spec its text names, its full path, when the file is there
     pub spec: String,
+    /// The missing pictures its wait record names (`state/picture-waits.json`)
+    pub picture: Vec<String>,
+    /// Every missing picture in its wait record is a file again, waiting for Yes
+    pub drawn: bool,
+    /// The mockup session did not start when the missing picture was found
+    pub no_agent: bool,
     pub md: String,
     /// Its Parts row (and list) when the item is built in parts (partsrow::queued)
     pub parts: Option<PartsRow>,
@@ -72,6 +79,15 @@ pub struct QueueRow {
 }
 
 impl QueueRow {
+    /// What a row with a missing picture says it waits for (the one place of these words): empty when no picture is missing
+    pub fn picture_words(&self) -> &'static str {
+        match (self.picture.is_empty(), self.no_agent) {
+            (true, _) => "",
+            (false, true) => "needs a picture, start the mockup agent",
+            (false, false) => "needs a picture",
+        }
+    }
+
     /// What the row says of its build: "Its build takes about 26 min and about 0.9 % of the 5-hour window.", either part
     /// alone when only one is known, or that there is no build to go by
     pub fn takes(&self) -> String {
@@ -278,6 +294,8 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
     }
     let plain: Vec<Item> = found.iter().map(|(i, _)| i.clone()).collect();
     let order = Order { items: &plain, turn: Order::saved_turn(kept, &state, ids.0, ids.1), now };
+    let pic_waits = Waits::read(&state);
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     for i in order.picks() {
         let (item, md) = &found[i];
         if building.iter().chain(out).any(|t| same_title(&item.title, t)) {
@@ -298,6 +316,14 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
                 }
                 r.after_parked = after.iter().filter(|a| matches!(known.get(*a), Some((_, At::Parked)))).cloned().collect();
                 ((r.waits, r.waits_short), r.after) =(wait_words(&unmet, known, ids.0, |id| text_in(kept, &queue, known, id)), after);
+            }
+        }
+        if let Some(w) = pic_waits.get(&item.id) {
+            r.picture = w.missing.clone();
+            r.drawn = drawn(w, &home);
+            r.no_agent = !w.agent;
+            if r.waits.is_empty() {
+                r.waits = r.picture_words().to_string();
             }
         }
         rows.push(r);

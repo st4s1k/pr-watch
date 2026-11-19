@@ -84,6 +84,11 @@ pub trait BuildWorld: PassWorld {
     fn vip_item(&mut self) -> Option<Pick>;
     /// Its build ended with no READY: that item's mark is gone (`name`: its file's)
     fn vip_done(&mut self, name: &str);
+    /// True when the picked item's pictures are all there; a missing one gets a wait record and starts the mockup session
+    fn picture_ready(&mut self, pick: &Pick) -> bool {
+        let _ = pick;
+        true
+    }
     /// target-sweep on the build folder: "stamp" before a build, "used" after it deletes what it did not use
     fn sweep(&mut self, verb: &str);
     /// The tests runner's recheck: which of `tests` still fail on `sha` in the build folder; none: no test ran

@@ -66,6 +66,11 @@ pub trait ToolsWorld: PassWorld {
     fn vip_item(&mut self) -> Option<Pick>;
     /// Its build ended: that item's mark is gone (`name`: its file's)
     fn vip_done(&mut self, name: &str);
+    /// True when the picked item's pictures are all there; a missing one gets a wait record and starts the mockup session
+    fn picture_ready(&mut self, pick: &Pick) -> bool {
+        let _ = pick;
+        true
+    }
     /// The first file of the queue it cannot read as an item, "" when none
     fn unread_line(&mut self) -> String;
     /// The titles of the files added since the last look (hand-written ones committed first)
@@ -269,6 +274,10 @@ impl ToolsLoop {
             }
             if w.vip_item().map(|now| now.name) != vip.as_ref().map(|vip| vip.name.clone()) {
                 continue; // a mark came (or went) during the wait: pick again, VIPs first
+            }
+            if !w.picture_ready(&pick) {
+                built.again(); // a missing picture holds it: the mockup session runs, the next pass takes the next item
+                continue;
             }
             let done = Self::build_item(w, &pick);
             if vip.is_some() && done == Built::Built {

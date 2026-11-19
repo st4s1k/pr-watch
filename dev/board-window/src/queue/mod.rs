@@ -9,6 +9,7 @@ pub mod branch;
 pub mod checks;
 pub mod found;
 pub mod pairs;
+pub mod pictures;
 pub mod ran;
 pub mod scrub;
 pub mod specs;

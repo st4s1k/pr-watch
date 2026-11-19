@@ -282,6 +282,10 @@ impl BuildWorld for Real {
         LaneQueue(&self.ship).vip_done(name);
     }
 
+    fn picture_ready(&mut self, pick: &Pick) -> bool {
+        LaneQueue(&self.ship).picture_ready(pick)
+    }
+
     fn sweep(&mut self, verb: &str) {
         let swept = TargetSweep::run(&self.ship.q.tools, &[verb.to_string(), self.dev()]).map_err(|why| format!("target-sweep: {why}"));
         self.refused(swept);

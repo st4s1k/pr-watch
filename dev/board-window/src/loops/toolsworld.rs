@@ -126,6 +126,10 @@ impl ToolsWorld for Real {
         LaneQueue(self.ship()).vip_done(name);
     }
 
+    fn picture_ready(&mut self, pick: &Pick) -> bool {
+        LaneQueue(self.ship()).picture_ready(pick)
+    }
+
     fn unread_line(&mut self) -> String {
         LaneQueue(self.ship()).unread_line()
     }

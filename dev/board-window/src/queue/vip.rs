@@ -112,9 +112,9 @@ impl Vip<'_> {
         Told::failed(2, format!("usage: prw-dev run {name} <queue|bugs|testfix|tools|refactor> <item name or title start>"))
     }
 
-    /// `vip <lane> <item name or title start>`, `at` the time of the mark ("2026-10-27T14:05:09"): 0 marked (or already); 2 a wrong
-    /// call or no such item
-    pub fn on(&self, args: &[String], at: &str) -> Told {
+    /// `vip <lane> <item name or title start>`, `who` made the mark ("you", "topic <name>", "the release"), `at` the time of it
+    /// ("2026-10-27T14:05:09"): 0 marked (or already); 2 a wrong call or no such item
+    pub fn on(&self, args: &[String], who: &str, at: &str) -> Told {
         let ((id, state, label), hit) = match self.find_item("vip", args) {
             Ok(found) => found,
             Err(why) => return why,
@@ -129,11 +129,11 @@ impl Vip<'_> {
             Some(last) => format!("after \"{}\" (VIP {n} of {n})", last["title"].as_str().unwrap_or(""), n = older.len() + 1),
             None => "first".to_string(),
         };
-        list.push(json!({"item": hit.name, "title": hit.title, "who": "you", "at": at}));
+        list.push(json!({"item": hit.name, "title": hit.title, "who": who, "at": at}));
         if let Err(why) = self.save(id, &list) {
             return Told::failed(1, why.to_string()); // nothing is said to be marked that is not
         }
-        files::say(&self.0.tools, &format!("{}VIP: {} (by you)", tag_of(state), hit.title));
+        files::say(&self.0.tools, &format!("{}VIP: {} (by {who})", tag_of(state), hit.title));
         Told::said(format!("{label} builds \"{}\" {place}, past Bugs; the gate and your Pause still hold it\n", hit.title))
     }
 
@@ -160,7 +160,7 @@ impl Vip<'_> {
         let vip = Vip(&q);
         match args.split_first() {
             Some((name, rest)) if name == "unvip" => vip.off(rest),
-            Some((_, rest)) => vip.on(rest, &Queue::iso_now()),
+            Some((_, rest)) => vip.on(rest, "you", &Queue::iso_now()),
             None => Vip::usage("vip"),
         }
     }

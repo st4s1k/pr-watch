@@ -13,12 +13,13 @@ The first two words are the model and the effort. The dev chat passes them to th
 and `effort`. Lane `app` has no lane word, lane `tests` is `testfix`, and any other lane keeps its name. Today every
 lane prints `opus high`.
 
-The brief holds five things.
+The brief holds six things.
 
 - The lane, which is app, bugs, tests, tools, refactor or later.
 - The size, which is S, M, L or XL. No size means M.
 - The maintainer's yes, word for word. In away mode it is "dev chat pick, maintainer away" with the time and topic, and it counts as a yes.
 - The mockup's path, if there is one.
+- The topic's name, if the item comes from a topic.
 - The words of the item.
 
 With no yes and no away pick, end with `FAILED no yes`. The item's id is the first five words of the item's words, in lowercase
@@ -33,7 +34,7 @@ Below, `run` means `dev/board-window/target/release/prw-dev run`.
    lines starting `- **`), then read the files in `decisions/` that your item touches. The first line is
    `**<title>** *(<size> · <kind>)*`, where the kind is bug, parity, behaviour, feature, docs or polish, never the
    lane. Then write Why, What you'll see, What happens by itself and Expected. Add a
-   `Follows: DECISIONS <commit or quoted entry title>` line, which a bug or a refactor does not need. End with the
+   `Follows: DECISIONS <commit or quoted entry title>` line, which a bug or a refactor does not need. When the brief names a topic, add a line `Topic: dev/topics/<name>.md`: queue-add marks the item VIP when that topic is VIP. End with the
    Confirmed line, on one line, holding the maintainer's yes word for word. Put the mockup's path in What you'll see.
 3. Run `prw writing check` on the file and fix what it says.
 4. Run `run queue-add item-<id> dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <id>`.

@@ -349,3 +349,42 @@ fn a_confirmed_time_later_than_the_clock_is_refused() {
     assert_eq!(code, 1, "{err}");
     assert!(err.contains("Confirmed says 2999-01-01 00:00"), "{err}");
 }
+
+/// A topic file in this world's tools folder
+fn topic(w: &World, dir: &str, name: &str, state: &str) {
+    let folder = w.q.tools.join("topics").join(dir);
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join(format!("{name}.md")), format!("# {name}\n\nA line. State: {state}. Opened: 2026-11-19\n")).unwrap();
+}
+
+#[test]
+fn an_item_of_a_vip_topic_is_vip_also_from_done() {
+    let w = ready("add-vip-topic");
+    topic(&w, "", "a", "waiting, VIP (a lane cannot build)");
+    topic(&w, "done", "b", "closed, VIP (a red main)");
+    let one = item("First fix.", "S", "bug", "Topic: dev/topics/a.md\n");
+    let two = item("Second fix.", "S", "bug", "Topic: `dev/topics/b.md`\n");
+    let first = add(&w, "one", &one, &["--lane", "tools"]);
+    assert_eq!(first.0, 0, "{first:?}");
+    assert_eq!(add(&w, "two", &two, &["--lane", "tools"]).0, 0);
+    let text = fs::read_to_string(w.q.tools.join("state/vip-tools.json")).unwrap();
+    let marks: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+    let who: Vec<&str> = marks.iter().map(|m| m["who"].as_str().unwrap()).collect();
+    assert_eq!(who, ["topic a", "topic b"]);
+    assert!(log(&w.q).contains("VIP: First fix. (by topic a)"));
+}
+
+#[test]
+fn an_item_of_a_plain_or_missing_topic_is_not_vip() {
+    let w = ready("add-plain-topic");
+    topic(&w, "", "p", "waiting");
+    let plain = item("Plain fix.", "S", "bug", "Topic: dev/topics/p.md\n");
+    let gone = item("Lost fix.", "S", "bug", "Topic: dev/topics/none.md\n");
+    let (code, out, _) = add(&w, "plain", &plain, &["--lane", "tools"]);
+    assert_eq!(code, 0);
+    assert!(!out.contains("VIP"), "{out}");
+    let (code, out, _) = add(&w, "gone", &gone, &["--lane", "tools"]);
+    assert_eq!(code, 0);
+    assert_eq!(out.matches("not marked VIP").count(), 1, "{out}");
+    assert!(!w.q.tools.join("state/vip-tools.json").exists());
+}

@@ -11,6 +11,7 @@ decisions before clear". This settles the topic, then /handover saves it, the ch
 
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
 its pictures copied as /handover does. Say so in one line and go on with the open topic.
+A topic that names a block is written "State: waiting, VIP (<the block>)" without asking. A block is one of three things. One is an item a runner parked that no runner check brings back. One is a lane that cannot build. One is a red main or a waiting release. The maintainer's word marks one too. A new VIP topic opens at once, and the open topic goes back to waiting. The VIP word stays on the State line when the topic settles.
 Then start its dig at once with the Agent tool: subagent_type `dig`, model `sonnet` (the maintainer, 2026-11-16 16:13: three Fable digs at once ate the week too fast). It writes the facts, cause, queued items, options, pick
 and questions in a "## Dig" section at the end of that file, and nowhere else (2026-11-03). Its questions wait for the
 topic's turn. Before running /handover, wait for the digs still running.
@@ -35,6 +36,6 @@ deleted", with "a bit of a buffer".
 2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a
    test), shown failing on the real past mistake; then `"fix": "check"` and `"by"` its file. Else a DECISIONS or memory
    line: `"fix": "decision"` or `"memory"`, `"by"` that file.
-3. Mark the topic done: its state in `dev/topics/<name>.md` says closed.
+3. Mark the topic done: its state in `dev/topics/<name>.md` says closed (keep ", VIP (…)" after the word).
 4. Run /handover with `"done": true` and the lessons from step 2 in the save, and "Closed: <topic>. Clearing." as the
    last line. It writes the file and the pictures, saves, and the chat clears by itself and resumes.

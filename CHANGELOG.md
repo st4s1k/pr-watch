@@ -9,6 +9,15 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The push note and the rebase comment end with the AI line
+
+- **Fixed** A push note on a PR now ends with `<sub>🤖 Written by AI. It can be wrong.</sub>`, once.
+  It was missing before.
+- **Fixed** The comment a rebase leaves on the PR ends with the same line.
+  A note posted again at the next check still has the line only once.
+
 ## 2026-11
 
 - [v1.384.0](changelog/v1.384.0.md) · 2026-11-19 · My tickets reads Jira again on its own button

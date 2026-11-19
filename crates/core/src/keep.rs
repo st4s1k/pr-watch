@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::clock;
 use crate::keepreply::POSTED;
 pub use crate::keepreply::{Replies, Reply, Standing};
-use crate::store::{self, broken};
+use crate::store::{broken, Store};
 use crate::wire::Failure;
 
 /// Keep `facts` as the latest picture of `key`, replacing the one before.
@@ -17,7 +17,7 @@ pub fn put_picture(
     now: i64,
     facts: &str,
 ) -> Result<(), Failure> {
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     tx.execute(
         "INSERT INTO pictures (tbl, key, at, facts) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT (tbl, key) DO UPDATE SET at = excluded.at, facts = excluded.facts",
@@ -92,7 +92,7 @@ pub fn put_done(
     taken: bool,
     now: i64,
 ) -> Result<(), Failure> {
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     tx.execute(
         "INSERT INTO dones (key, job, outcome, at, taken) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (key, job) DO UPDATE SET taken = excluded.taken",
@@ -115,7 +115,7 @@ pub fn waiting_done(conn: &Connection, key: &str, job: &str) -> Result<Option<St
 
 /// The change you asked for in a chat, open until its owner's done.
 pub fn put_change(conn: &mut Connection, key: &str, why: &str, now: i64) -> Result<(), Failure> {
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     tx.execute(
         "INSERT INTO changes (key, why, at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING",
         params![key, why, now],
@@ -196,7 +196,7 @@ pub fn put_names(
     names: &[(String, String)],
     now: i64,
 ) -> Result<usize, Failure> {
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     for (login, name) in names {
         tx.execute(
             "INSERT INTO names (login, name, at) VALUES (?1, ?2, ?3)
@@ -234,7 +234,7 @@ pub fn serve_get(conn: &Connection, name: &str) -> Result<Option<String>, Failur
 }
 
 pub fn serve_put(conn: &mut Connection, name: &str, value: &str) -> Result<(), Failure> {
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     tx.execute(
         "INSERT INTO serve (name, value) VALUES (?1, ?2)
          ON CONFLICT (name) DO UPDATE SET value = excluded.value",
@@ -260,7 +260,7 @@ pub fn put_staged(
     now: i64,
 ) -> Result<(), Failure> {
     let Staged { folder, head, read } = staged;
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     tx.execute(
         "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
@@ -321,7 +321,7 @@ pub fn switch(conn: &Connection, key: &str, name: &str) -> Result<Option<bool>, 
 }
 
 pub fn put_switch(conn: &mut Connection, key: &str, name: &str, on: bool) -> Result<(), Failure> {
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     tx.execute(
         "INSERT INTO switches (key, name, value) VALUES (?1, ?2, ?3)
          ON CONFLICT (key, name) DO UPDATE SET value = excluded.value",
@@ -355,7 +355,7 @@ pub fn note_claim(
     value: &str,
 ) -> Result<Option<Option<String>>, Failure> {
     let name = note_name(kind, key);
-    let tx = store::write(conn).map_err(broken)?;
+    let tx = Store::write(conn).map_err(broken)?;
     let before = serve_get(&tx, &name)?;
     if before.as_deref() == Some(value) {
         return Ok(None);

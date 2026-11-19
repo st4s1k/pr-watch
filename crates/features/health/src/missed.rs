@@ -77,7 +77,7 @@ impl Missed<'_> {
             return Vec::new();
         };
         let now = clock::now();
-        let all = door::moves(&conn, now - DAY).unwrap_or_default();
+        let all = door::MoveRow::since(&conn, now - DAY).unwrap_or_default();
         let keys: HashSet<&str> = all.iter().map(|one| one.key.as_str()).collect();
         let kept: Vec<&MoveRow> = all.iter().filter(|one| !one.refused).collect();
         let mut found = Vec::new();
@@ -118,7 +118,7 @@ impl Missed<'_> {
                 }
                 // only a key the expected table keeps, in a state whose table can reach the expected one
                 let there = tied.iter().copied().chain([one.key.as_str()]).find(|key| {
-                    let kept = door::read(&conn, expect.table, key).ok().flatten();
+                    let kept = door::Kept::read(&conn, expect.table, key).ok().flatten();
                     let table = registry.table(expect.table);
                     kept.zip(table).is_some_and(|(kept, table)| {
                         table

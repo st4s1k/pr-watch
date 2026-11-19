@@ -179,7 +179,7 @@ impl ItemRow {
         let table = ctx.reg.table(ITEM).ok_or_else(|| usage("no table item"))?;
         let mut rows = Vec::new();
         for (item, kind) in keep::items_of(ctx.conn, pr)? {
-            let Some(kept) = door::read(ctx.conn, ITEM, &key_of(pr, &item))? else {
+            let Some(kept) = door::Kept::read(ctx.conn, ITEM, &key_of(pr, &item))? else {
                 continue;
             };
             rows.push(ItemRow {

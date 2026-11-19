@@ -68,7 +68,7 @@ fn read_after(
         }
         .run(&reg, &mut conn);
     }
-    let kept = door::read(&conn, TABLE, KEY).unwrap().unwrap();
+    let kept = door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap();
     drop(std::fs::remove_dir_all(path));
     (lines, kept.state, kept.why)
 }

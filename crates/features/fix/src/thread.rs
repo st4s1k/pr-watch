@@ -7,12 +7,12 @@ use std::path::Path;
 use prw_core::checkouts::Checkouts;
 use prw_core::clock::stamp;
 use prw_core::git::Git;
+use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::uncounted;
-use prw_core::{checkouts, keep};
 use prw_pr::engine::Beats;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
@@ -202,7 +202,7 @@ impl Lines {
         if live.iter().any(|one| Path::new(&one.folder) == place) {
             return Vec::new();
         }
-        checkouts::leftovers(&git, state_dir, &pr_key, head)
+        Checkouts::new(state_dir).leftovers(&git, &pr_key, head)
     }
 
     /// Your session's word on each failing check, as a finding's thread the page draws under the check (`check:<name>`).

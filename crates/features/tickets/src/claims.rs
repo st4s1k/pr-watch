@@ -40,7 +40,7 @@ pub struct Claims;
 impl Claims {
     /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it.
     pub fn held(conn: &Connection, key: &str) -> Option<String> {
-        claimed::held(conn, key)
+        claimed::Claims(conn).held(key)
     }
 
     /// `key` and the subtasks of it that are yours: what a claim on it reaches.
@@ -106,7 +106,9 @@ impl Claims {
 
     /// The reason of the own task kept on `key` itself; none for a plain claim or no claim.
     pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
-        claimed::kept(conn, key)?["own"].as_str().map(String::from)
+        claimed::Claims(conn).kept(key)?["own"]
+            .as_str()
+            .map(String::from)
     }
 
     fn keep_claim(
@@ -121,7 +123,7 @@ impl Claims {
         if !is_key(key) {
             return Err(Error::NoJiraKey(key.to_string()));
         }
-        if let Some(before) = claimed::kept(conn, key) {
+        if let Some(before) = claimed::Claims(conn).kept(key) {
             return Ok(format!(
                 "{key}: claimed already, by {} since {}.",
                 before["by"].as_str().unwrap_or(""),
@@ -237,7 +239,7 @@ impl GiveBack<'_> {
         if !is_key(key) {
             return Err(Error::NoJiraKey(key.to_string()));
         }
-        if claimed::kept(conn, key).is_none() {
+        if claimed::Claims(conn).kept(key).is_none() {
             return Ok(format!("{key}: nobody claimed it."));
         }
         let data = Read::kept(conn);

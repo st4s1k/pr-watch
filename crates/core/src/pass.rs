@@ -52,7 +52,7 @@ pub const PRIVATE: [(usize, &str); 3] = [
 impl Pass {
     /// The key's review pass as kept, if it has one.
     pub fn kept(conn: &Connection, key: &str) -> Result<Option<Pass>, Failure> {
-        Ok(door::read(conn, Pass::TABLE, key)?.and_then(|kept| Pass::parse(&kept.state)))
+        Ok(door::Kept::read(conn, Pass::TABLE, key)?.and_then(|kept| Pass::parse(&kept.state)))
     }
 
     /// Whether the pass is coming: queued, running, paused or posting its end.

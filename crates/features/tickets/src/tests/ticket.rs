@@ -90,7 +90,7 @@ fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
         call.send(&mut conn, &reg, BEGAN).unwrap();
     }
     finish_late(&dir, &reg, &mut conn, BEGAN + minutes * 60);
-    let kept = door::read(&conn, TABLE, "API-1").unwrap().unwrap();
+    let kept = door::Kept::read(&conn, TABLE, "API-1").unwrap().unwrap();
     drop(std::fs::remove_dir_all(path));
     kept
 }

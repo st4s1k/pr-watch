@@ -90,7 +90,7 @@ impl<'a> ReviewPass<'a> {
 
     /// The keys of the passes in `state`.
     pub fn keys_in(ctx: &Ctx, state: &str) -> Result<Vec<String>, Failure> {
-        Ok(door::list(ctx.conn, ctx.reg, Some(PASS))?
+        Ok(door::KeyState::list(ctx.conn, ctx.reg, Some(PASS))?
             .into_iter()
             .filter(|kept| kept.state == state)
             .map(|kept| kept.key)
@@ -99,7 +99,7 @@ impl<'a> ReviewPass<'a> {
 
     /// The pass's state id, if the PR has one.
     pub fn state(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
-        Ok(door::read(ctx.conn, PASS, self.key)?.map(|kept| kept.state))
+        Ok(door::Kept::read(ctx.conn, PASS, self.key)?.map(|kept| kept.state))
     }
 
     /// One move of the pass through the door: a start names the review job on its row.
@@ -124,7 +124,7 @@ impl<'a> ReviewPass<'a> {
     }
 
     fn queue_pass(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        door::forget(ctx.conn, PASS, self.key)?;
+        door::Kept::forget(ctx.conn, PASS, self.key)?;
         for kind in [PASS_SESSION, BY_HAND, RESUME, NEWS, PASS_SHORT] {
             keep::note_del(ctx.conn, kind, self.key)?;
         }

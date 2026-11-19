@@ -130,7 +130,9 @@ impl Rebase<'_> {
             (None, Some(_)) => None,
         };
         let base = under.as_ref().map_or(&picture.base, |one| &one.default);
-        checkouts::clone_fetch(&git, state_dir, &repo, &[base]).map_err(usage)?;
+        checkouts::Checkouts::new(state_dir)
+            .clone_fetch(&git, &repo, &[base])
+            .map_err(usage)?;
         let upstream = format!("refs/remotes/origin/{base}");
         let since =
             match (&under, &built_on) {

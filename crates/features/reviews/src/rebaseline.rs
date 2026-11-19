@@ -20,8 +20,9 @@ impl RebaseLine {
         old: &str,
     ) -> Option<String> {
         let git = Git::find().ok()?;
-        let clone = match checkouts::clone_fetch(&git, state_dir, repo, &[&facts.base])
-            .and_then(|_| checkouts::clone_fetch_pr(&git, state_dir, repo, number))
+        let clone = match checkouts::Checkouts::new(state_dir)
+            .clone_fetch(&git, repo, &[&facts.base])
+            .and_then(|_| checkouts::Checkouts::new(state_dir).clone_fetch_pr(&git, repo, number))
         {
             Ok(clone) => clone,
             Err(why) => return Some(Self::not_compared(&why.to_string())),

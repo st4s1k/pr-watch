@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared 32 shape strays in the core code
+- **Changed** Nothing changes for you, only the code. In `prw-core`, `Checkouts`, `Claims`, `Kept`, `KeyState`, `MoveRow`, `ParkedLine`, `Store`, `Info`, `Wrong` and `Relay` now own 32 loose functions as methods. The shape guard's `context_first` count for `core` drops from 63 to 31.
+
 ### A PR description edit says when GitHub's text differs from your file
 
 - **Added** `prw pr-edit --body-file` now reads the description back from GitHub. When it differs from the file, the

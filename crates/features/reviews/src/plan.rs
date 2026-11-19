@@ -286,7 +286,7 @@ impl PlanLimit {
     /// The pass ends (no try), and waits in its queue where it was: asked for by hand it stays asked, else in the order its
     /// time and size give.
     fn stop(ctx: &mut Ctx, state_dir: &StateDir, key: &str, reset: i64) -> Result<(), Failure> {
-        let began = door::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
+        let began = door::Kept::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
         let review = ReviewPass::of(key);
         let by_hand = review.by_hand(ctx)?;
         let news = review.news(ctx)?;

@@ -26,7 +26,7 @@ impl<'a> Daily<'a> {
     pub fn run(&self, registry: &Registry) -> Reply {
         let (now, keep) = (clock::now(), Settings::of(self.state).keep_logs_days());
         let mut conn = store::open(&self.state.db()).map_err(usage)?;
-        let forgotten = door::prune(&mut conn, registry, now, keep)?;
+        let forgotten = door::Kept::prune(&mut conn, registry, now, keep)?;
         let rotated = Logs::new(self.state)
             .rotate(keep, now)
             .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;

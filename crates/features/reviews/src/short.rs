@@ -251,7 +251,7 @@ impl Kind {
         let at = format!("{}/{key}", self.key);
         let earlier = keep::note_get(ctx.conn, COMMENT, &at)?.map(|raw| Left::read(&raw));
         // the pass row's `since` names the run: a second post of the same run makes no second comment
-        let run = door::read(ctx.conn, PASS, &key)?.map_or(0, |kept| kept.since);
+        let run = door::Kept::read(ctx.conn, PASS, &key)?.map_or(0, |kept| kept.since);
         if let Some(left) = earlier.as_ref().filter(|left| left.is_of(run)) {
             let said = format!("{key}: the {} is already posted ({})", self.noun, left.id);
             return Ok(format!("{said}\n"));

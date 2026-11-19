@@ -41,7 +41,7 @@ impl Stay<'_> {
         prs.iter()
             .filter(|pr| pr.merged)
             .map(|pr| {
-                door::read(conn, PR, &pr.key())
+                door::Kept::read(conn, PR, &pr.key())
                     .ok()
                     .flatten()
                     .map_or(0, |kept| kept.since)

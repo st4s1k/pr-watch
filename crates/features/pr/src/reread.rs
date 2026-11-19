@@ -108,7 +108,7 @@ impl Reread {
         settings: &Settings,
         now: i64,
     ) -> Result<Option<(Kept, StateDef)>, Failure> {
-        let Some(kept) = door::read(conn, tbl, key)?.filter(|kept| !kept.parked) else {
+        let Some(kept) = door::Kept::read(conn, tbl, key)?.filter(|kept| !kept.parked) else {
             return Ok(None);
         };
         let Some(def) = reg

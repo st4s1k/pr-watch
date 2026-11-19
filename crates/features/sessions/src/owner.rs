@@ -62,8 +62,8 @@ impl<'a> Owner<'a> {
         let repo = PrKey::repo_of(self.key).unwrap_or(self.key);
         let keys: Vec<String> = [
             Some(self.ticket.to_string()),
-            claimed::story_of(conn, self.ticket),
-            claimed::story_label(conn, self.ticket),
+            claimed::Claims(conn).story_of(self.ticket),
+            claimed::Claims(conn).story_label(self.ticket),
         ]
         .into_iter()
         .flatten()
@@ -85,7 +85,7 @@ impl<'a> Owner<'a> {
 
     /// The line saying whose a PR is when a claim or a session of yours holds its ticket, none when nobody does.
     pub fn held(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
-        if let Some(claim) = claimed::held(conn, self.ticket) {
+        if let Some(claim) = claimed::Claims(conn).held(self.ticket) {
             return Some(claim);
         }
         let one = self.found(conn, state_dir)?;

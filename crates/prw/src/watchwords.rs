@@ -66,7 +66,12 @@ impl WatchWords<'_> {
     /// is its Your call.
     fn key_to_your_call(&mut self, table: &str, key: &str, line: &str) -> Reply {
         if table != PR {
-            door::park(&mut self.conn, table, key, line)?;
+            door::ParkedLine {
+                tbl: table,
+                key,
+                line,
+            }
+            .park(&mut self.conn)?;
             return Ok(format!("{key}: Your call\n"));
         }
         let mut ctx = self.app.ctx(&mut self.conn);
@@ -108,9 +113,12 @@ impl WatchWords<'_> {
         if Record::get(&self.conn, id).ok().flatten().is_some() {
             return None;
         }
-        [PR, STEP_TABLE]
-            .into_iter()
-            .find(|table| door::read(&self.conn, table, id).ok().flatten().is_some())
+        [PR, STEP_TABLE].into_iter().find(|table| {
+            door::Kept::read(&self.conn, table, id)
+                .ok()
+                .flatten()
+                .is_some()
+        })
     }
 
     /// A call in a wrong shape says its line once the judge is checked against the session or key it names.
@@ -160,7 +168,7 @@ impl WatchWords<'_> {
 
     /// A note leaves the key as it is: its stay counts as read, so no check reads it again and starts another look.
     fn leave_alone(&mut self, table: &str, key: &str) -> Result<(), Failure> {
-        let Some(kept) = door::read(&self.conn, table, key)? else {
+        let Some(kept) = door::Kept::read(&self.conn, table, key)? else {
             return Ok(());
         };
         let found = Reread::said(&self.conn, table, key, kept.since)

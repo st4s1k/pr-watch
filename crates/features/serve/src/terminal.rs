@@ -13,7 +13,7 @@ use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use prw_core::session::relay::{self, Relay};
+use prw_core::session::relay::Relay;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -108,7 +108,7 @@ async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
         size(&request, "cols", 20, 400, 80),
         size(&request, "rows", 5, 200, 24),
     );
-    let (relay, out) = match relay::open(&shared.state_dir, &session.host, cols, rows).await {
+    let (relay, out) = match Relay::open(&shared.state_dir, &session.host, cols, rows).await {
         Ok(opened) => opened,
         Err(why) => {
             return said(

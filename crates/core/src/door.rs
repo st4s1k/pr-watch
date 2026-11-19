@@ -6,7 +6,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 
-use crate::store::{self, broken};
+use crate::store::{broken, Store};
 use crate::table::{Registry, TableDef, Who};
 use crate::wire::{refused, usage, Failure};
 use crate::{clock, log};
@@ -76,106 +76,98 @@ pub struct MoveRow {
 impl Call<'_> {
     /// The only way in: move the key as the call says, or refuse with one line.
     pub fn send(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
-        move_key(conn, reg, self, now)
-    }
-}
+        let table = reg.table(self.tbl).ok_or_else(|| {
+            usage(format!(
+                "no table {}: the tables are {}",
+                self.tbl,
+                reg.names().join(", ")
+            ))
+        })?;
+        let who =
+            Who::of(self.by).ok_or_else(|| usage("--by is you, app, check or session:<id>"))?;
+        let tx = Store::write(conn).map_err(broken)?;
+        let kept: Option<(String, i64)> = tx
+            .query_row(
+                "SELECT state, version FROM states WHERE tbl = ?1 AND key = ?2",
+                params![self.tbl, self.key],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(broken)?;
+        let (state, version) = kept.unwrap_or_default();
+        let current = (!state.is_empty()).then_some(state.as_str());
+        let shown = |id: &str| {
+            table
+                .state(id)
+                .map_or(id.to_string(), |s| s.word.to_string())
+        };
 
-fn move_key(
-    conn: &mut Connection,
-    reg: &Registry,
-    call: &Call,
-    now: i64,
-) -> Result<Moved, Failure> {
-    let table = reg.table(call.tbl).ok_or_else(|| {
-        usage(format!(
-            "no table {}: the tables are {}",
-            call.tbl,
-            reg.names().join(", ")
-        ))
-    })?;
-    let who = Who::of(call.by).ok_or_else(|| usage("--by is you, app, check or session:<id>"))?;
-    let tx = store::write(conn).map_err(broken)?;
-    let kept: Option<(String, i64)> = tx
-        .query_row(
-            "SELECT state, version FROM states WHERE tbl = ?1 AND key = ?2",
-            params![call.tbl, call.key],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()
-        .map_err(broken)?;
-    let (state, version) = kept.unwrap_or_default();
-    let current = (!state.is_empty()).then_some(state.as_str());
-    let shown = |id: &str| {
-        table
-            .state(id)
-            .map_or(id.to_string(), |s| s.word.to_string())
-    };
-
-    if let Some(read) = call.version.filter(|read| *read != version) {
-        let line = format!(
-            "{} is at version {version}, not {read}: read it again",
-            call.key
-        );
-        refuse(&tx, call, &state, version, &line, now, false).map_err(broken)?;
-        tx.commit().map_err(broken)?;
-        return Err(refused(line));
-    }
-    if let Some(row) = table.row(current, call.event, who) {
-        if let Some((rule, why)) = table.broken_rule(&tx, row.to, call.key) {
+        if let Some(read) = self.version.filter(|read| *read != version) {
             let line = format!(
-                "{} is {}: {} by {} may not go into {}: {rule}: {why}",
-                call.key,
-                current.map_or("without a state".into(), shown),
-                call.event,
-                call.by,
-                shown(row.to)
+                "{} is at version {version}, not {read}: read it again",
+                self.key
             );
-            return park_refused(tx, call, &state, version, &line, now);
+            refuse(&tx, self, &state, version, &line, now, false).map_err(broken)?;
+            tx.commit().map_err(broken)?;
+            return Err(refused(line));
         }
-        let why = call.why.unwrap_or(call.event);
-        let next = version + 1;
-        let job = call
-            .job_kind
-            .map(|kind| format!("{kind}-{}-{next}", call.key))
-            .unwrap_or_default();
-        tx.execute(
-            "INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-             ON CONFLICT (tbl, key) DO UPDATE SET state = excluded.state, version = excluded.version,
-             since = excluded.since, \"by\" = excluded.\"by\", why = excluded.why, owner_job = excluded.owner_job,
-             parked = 0, parked_at = 0",
-            params![call.tbl, call.key, row.to, next, now, call.by, why, job],
-        )
-        .map_err(broken)?;
-        add_move(&tx, call, &state, row.to, next, now, why, false).map_err(broken)?;
-        tx.commit().map_err(broken)?;
-        tracing::info!(
-            target: log::STATE_MACHINE,
-            "{} {}: {} → {} by {} v{next} ({why})",
-            call.tbl,
-            call.key,
-            current.map_or("no state".into(), shown),
-            shown(row.to),
-            call.by
+        if let Some(row) = table.row(current, self.event, who) {
+            if let Some((rule, why)) = table.broken_rule(&tx, row.to, self.key) {
+                let line = format!(
+                    "{} is {}: {} by {} may not go into {}: {rule}: {why}",
+                    self.key,
+                    current.map_or("without a state".into(), shown),
+                    self.event,
+                    self.by,
+                    shown(row.to)
+                );
+                return park_refused(tx, self, &state, version, &line, now);
+            }
+            let why = self.why.unwrap_or(self.event);
+            let next = version + 1;
+            let job = self
+                .job_kind
+                .map(|kind| format!("{kind}-{}-{next}", self.key))
+                .unwrap_or_default();
+            tx.execute(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 ON CONFLICT (tbl, key) DO UPDATE SET state = excluded.state, version = excluded.version,
+                 since = excluded.since, \"by\" = excluded.\"by\", why = excluded.why, owner_job = excluded.owner_job,
+                 parked = 0, parked_at = 0",
+                params![self.tbl, self.key, row.to, next, now, self.by, why, job],
+            )
+            .map_err(broken)?;
+            add_move(&tx, self, &state, row.to, next, now, why, false).map_err(broken)?;
+            tx.commit().map_err(broken)?;
+            tracing::info!(
+                target: log::STATE_MACHINE,
+                "{} {}: {} → {} by {} v{next} ({why})",
+                self.tbl,
+                self.key,
+                current.map_or("no state".into(), shown),
+                shown(row.to),
+                self.by
+            );
+            return Ok(Moved::Moved {
+                from: state,
+                to: row.to.to_string(),
+                version: next,
+                job,
+            });
+        }
+        if current.is_some_and(|now_in| table.leads_to(now_in, self.event, who)) {
+            return Ok(Moved::Same { state, version });
+        }
+        let line = format!(
+            "{} is {}: {} by {} is not a next step from there",
+            self.key,
+            current.map_or("without a state".into(), shown),
+            self.event,
+            self.by
         );
-        return Ok(Moved::Moved {
-            from: state,
-            to: row.to.to_string(),
-            version: next,
-            job,
-        });
+        park_refused(tx, self, &state, version, &line, now)
     }
-    if current.is_some_and(|now_in| table.leads_to(now_in, call.event, who)) {
-        return Ok(Moved::Same { state, version });
-    }
-    let line = format!(
-        "{} is {}: {} by {} is not a next step from there",
-        call.key,
-        current.map_or("without a state".into(), shown),
-        call.event,
-        call.by
-    );
-    park_refused(tx, call, &state, version, &line, now)
 }
 
 /// A move with no row, or one that fails a rule: the key is parked with the line, and the refusal is the answer.
@@ -232,62 +224,65 @@ fn add_move(
     .map(|_| ())
 }
 
-/// The kept states, one table's or all, sorted by table and key.
-pub fn list(
-    conn: &Connection,
-    reg: &Registry,
-    tbl: Option<&str>,
-) -> Result<Vec<KeyState>, Failure> {
-    if let Some(name) = tbl.filter(|name| reg.table(name).is_none()) {
-        return Err(usage(format!(
-            "no table {name}: the tables are {}",
-            reg.names().join(", ")
-        )));
-    }
-    let mut query = conn
-        .prepare(
-            "SELECT tbl, key, state, version, since, \"by\", why, parked, owner_job FROM states
-             WHERE ?1 IS NULL OR tbl = ?1 ORDER BY tbl, key",
-        )
-        .map_err(broken)?;
-    let rows = query
-        .query_map([tbl], |row| {
-            let (tbl, state): (String, String) = (row.get(0)?, row.get(2)?);
-            let known = reg.table(&tbl).and_then(|table| table.state(&state));
-            Ok(KeyState {
-                word: known.map_or(state.clone(), |s| s.word.to_string()),
-                owner: known.map_or("nobody".into(), |s| s.owner.word()),
-                tbl,
-                key: row.get(1)?,
-                state,
-                version: row.get(3)?,
-                since: clock::stamp(row.get(4)?),
-                by: row.get(5)?,
-                why: row.get(6)?,
-                parked: row.get::<_, i64>(7)? != 0,
-                job: row.get(8)?,
-                waiting: String::new(),
+impl KeyState {
+    /// The kept states, one table's or all, sorted by table and key.
+    pub fn list(
+        conn: &Connection,
+        reg: &Registry,
+        tbl: Option<&str>,
+    ) -> Result<Vec<KeyState>, Failure> {
+        if let Some(name) = tbl.filter(|name| reg.table(name).is_none()) {
+            return Err(usage(format!(
+                "no table {name}: the tables are {}",
+                reg.names().join(", ")
+            )));
+        }
+        let mut query = conn
+            .prepare(
+                "SELECT tbl, key, state, version, since, \"by\", why, parked, owner_job FROM states
+                 WHERE ?1 IS NULL OR tbl = ?1 ORDER BY tbl, key",
+            )
+            .map_err(broken)?;
+        let rows = query
+            .query_map([tbl], |row| {
+                let (tbl, state): (String, String) = (row.get(0)?, row.get(2)?);
+                let known = reg.table(&tbl).and_then(|table| table.state(&state));
+                Ok(KeyState {
+                    word: known.map_or(state.clone(), |s| s.word.to_string()),
+                    owner: known.map_or("nobody".into(), |s| s.owner.word()),
+                    tbl,
+                    key: row.get(1)?,
+                    state,
+                    version: row.get(3)?,
+                    since: clock::stamp(row.get(4)?),
+                    by: row.get(5)?,
+                    why: row.get(6)?,
+                    parked: row.get::<_, i64>(7)? != 0,
+                    job: row.get(8)?,
+                    waiting: String::new(),
+                })
             })
-        })
-        .map_err(broken)?;
-    let mut states: Vec<KeyState> = rows.collect::<Result<_, _>>().map_err(broken)?;
-    for state in &mut states {
-        state.waiting = waiting(conn, &state.key).map_err(broken)?;
+            .map_err(broken)?;
+        let mut states: Vec<KeyState> = rows.collect::<Result<_, _>>().map_err(broken)?;
+        for state in &mut states {
+            state.waiting = Self::waiting_of(conn, &state.key).map_err(broken)?;
+        }
+        Ok(states)
     }
-    Ok(states)
-}
 
-fn waiting(conn: &Connection, key: &str) -> rusqlite::Result<String> {
-    let mut query = conn
-        .prepare("SELECT job, outcome FROM dones WHERE key = ?1 AND taken = 0 ORDER BY at, job")?;
-    let lines = query.query_map([key], |row| {
-        Ok(format!(
-            "done {} of {} waits for its turn",
-            row.get::<_, String>(1)?,
-            row.get::<_, String>(0)?
-        ))
-    })?;
-    Ok(lines.collect::<rusqlite::Result<Vec<_>>>()?.join("; "))
+    fn waiting_of(conn: &Connection, key: &str) -> rusqlite::Result<String> {
+        let mut query = conn.prepare(
+            "SELECT job, outcome FROM dones WHERE key = ?1 AND taken = 0 ORDER BY at, job",
+        )?;
+        let lines = query.query_map([key], |row| {
+            Ok(format!(
+                "done {} of {} waits for its turn",
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(0)?
+            ))
+        })?;
+        Ok(lines.collect::<rusqlite::Result<Vec<_>>>()?.join("; "))
+    }
 }
 
 /// A kept key as one row.
@@ -303,6 +298,27 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// The key's row, if it has one.
+    pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
+        conn.query_row(
+            "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
+            params![tbl, key],
+            |row| {
+                Ok(Kept {
+                    state: row.get(0)?,
+                    version: row.get(1)?,
+                    since: row.get(2)?,
+                    job: row.get(3)?,
+                    parked: row.get::<_, i64>(4)? != 0,
+                    why: row.get(5)?,
+                    parked_at: row.get(6)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(broken)
+    }
+
     /// When the key first entered its state, counting a trip out to `via` and straight back as no break: the state's
     /// `since`, moved back to the entry before each such trip.
     pub fn held_since(
@@ -339,44 +355,40 @@ impl Kept {
         }
         Ok(since)
     }
-}
 
-/// The key's row, if it has one.
-pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
-    conn.query_row(
-        "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
-        params![tbl, key],
-        |row| {
-            Ok(Kept {
-                state: row.get(0)?,
-                version: row.get(1)?,
-                since: row.get(2)?,
-                job: row.get(3)?,
-                parked: row.get::<_, i64>(4)? != 0,
-                why: row.get(5)?,
-                parked_at: row.get(6)?,
-            })
-        },
-    )
-    .optional()
-    .map_err(broken)
-}
-
-/// Park a key that has a state, with one line on its row and in state-machine.log; nothing else changes.
-/// Ok(false): it is parked with that line already.
-pub fn park(conn: &mut Connection, tbl: &str, key: &str, line: &str) -> Result<bool, Failure> {
-    let tx = store::write(conn).map_err(broken)?;
-    let changed = tx
-        .execute(
-            "UPDATE states SET parked = 1, parked_at = ?4, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
-            params![tbl, key, line, clock::now()],
-        )
-        .map_err(broken)?;
-    tx.commit().map_err(broken)?;
-    if changed > 0 {
-        tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: parked: {line}");
+    /// Delete everything kept for one key: its state, its moves and its picture. Ok(false): it had nothing.
+    pub fn forget(conn: &mut Connection, tbl: &str, key: &str) -> Result<bool, Failure> {
+        let tx = Store::write(conn).map_err(broken)?;
+        let gone = delete_key(&tx, tbl, key).map_err(broken)?;
+        tx.commit().map_err(broken)?;
+        if gone {
+            tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten");
+        }
+        Ok(gone)
     }
-    Ok(changed > 0)
+
+    /// The daily step: a key's rows go `keep_days` after its end state. Returns how many keys went.
+    pub fn prune(
+        conn: &mut Connection,
+        reg: &Registry,
+        now: i64,
+        keep_days: u32,
+    ) -> Result<usize, Failure> {
+        let cutoff = now - i64::from(keep_days) * clock::DAY;
+        let tx = Store::write(conn).map_err(broken)?;
+        let mut gone = Vec::new();
+        for table in reg.tables() {
+            gone.extend(ended_before(&tx, table, cutoff).map_err(broken)?);
+        }
+        for (tbl, key) in &gone {
+            delete_key(&tx, tbl, key).map_err(broken)?;
+        }
+        tx.commit().map_err(broken)?;
+        for (tbl, key) in &gone {
+            tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten, {keep_days} days after its end");
+        }
+        Ok(gone.len())
+    }
 }
 
 /// The moves of one `event` that the door refused on `tbl`.
@@ -390,7 +402,7 @@ const UNPARK: &str = "UPDATE states SET parked = 0, parked_at = 0, why = COALESC
      (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 0
       ORDER BY id DESC LIMIT 1), '')";
 
-/// One key of `tbl` that is parked with exactly `line`.
+/// One key of `tbl` and the line it is parked with.
 pub struct ParkedLine<'a> {
     pub tbl: &'a str,
     pub key: &'a str,
@@ -398,11 +410,29 @@ pub struct ParkedLine<'a> {
 }
 
 impl ParkedLine<'_> {
+    /// Park a key that has a state, with one line on its row and in state-machine.log; nothing else changes.
+    /// Ok(false): it is parked with that line already.
+    pub fn park(&self, conn: &mut Connection) -> Result<bool, Failure> {
+        let Self { tbl, key, line } = *self;
+        let tx = Store::write(conn).map_err(broken)?;
+        let changed = tx
+            .execute(
+                "UPDATE states SET parked = 1, parked_at = ?4, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
+                params![tbl, key, line, clock::now()],
+            )
+            .map_err(broken)?;
+        tx.commit().map_err(broken)?;
+        if changed > 0 {
+            tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: parked: {line}");
+        }
+        Ok(changed > 0)
+    }
+
     /// When the key is still parked with exactly this line, it loses the park and takes back the why of its last move
     /// that was not refused. Ok(true): it did.
     pub fn unpark(&self, conn: &mut Connection) -> Result<bool, Failure> {
         let Self { tbl, key, line } = *self;
-        let tx = store::write(conn).map_err(broken)?;
+        let tx = Store::write(conn).map_err(broken)?;
         let changed = tx
             .execute(
                 &format!("{UNPARK} WHERE tbl = ?1 AND key = ?2 AND parked = 1 AND why = ?3"),
@@ -423,7 +453,7 @@ impl Refused<'_> {
     /// Returns how many rows changed; run again, none.
     pub fn unpark(&self, conn: &mut Connection) -> Result<usize, Failure> {
         let (tbl, event) = (self.tbl, self.event);
-        let tx = store::write(conn).map_err(broken)?;
+        let tx = Store::write(conn).map_err(broken)?;
         let changed = tx
             .execute(
                 &format!(
@@ -460,18 +490,18 @@ fn move_row(row: &rusqlite::Row) -> rusqlite::Result<MoveRow> {
     })
 }
 
-/// The moves made at or after `since` (seconds), oldest first.
-pub fn moves(conn: &Connection, since: i64) -> Result<Vec<MoveRow>, Failure> {
-    let mut query = conn
-        .prepare(&format!(
-            "SELECT {MOVE_COLUMNS} FROM moves WHERE at >= ?1 ORDER BY id"
-        ))
-        .map_err(broken)?;
-    let rows = query.query_map([since], move_row).map_err(broken)?;
-    rows.collect::<Result<_, _>>().map_err(broken)
-}
-
 impl MoveRow {
+    /// The moves made at or after `since` (seconds), oldest first.
+    pub fn since(conn: &Connection, since: i64) -> Result<Vec<MoveRow>, Failure> {
+        let mut query = conn
+            .prepare(&format!(
+                "SELECT {MOVE_COLUMNS} FROM moves WHERE at >= ?1 ORDER BY id"
+            ))
+            .map_err(broken)?;
+        let rows = query.query_map([since], move_row).map_err(broken)?;
+        rows.collect::<Result<_, _>>().map_err(broken)
+    }
+
     /// The newest move of `key` on `tbl` that the door took (not a refused one), none when it never moved.
     pub fn last(conn: &Connection, tbl: &str, key: &str) -> Result<Option<MoveRow>, Failure> {
         conn.query_row(
@@ -528,17 +558,6 @@ impl MoveRow {
     }
 }
 
-/// Delete everything kept for one key: its state, its moves and its picture. Ok(false): it had nothing.
-pub fn forget(conn: &mut Connection, tbl: &str, key: &str) -> Result<bool, Failure> {
-    let tx = store::write(conn).map_err(broken)?;
-    let gone = delete_key(&tx, tbl, key).map_err(broken)?;
-    tx.commit().map_err(broken)?;
-    if gone {
-        tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten");
-    }
-    Ok(gone)
-}
-
 pub(crate) fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Result<bool> {
     let args = params![tbl, key];
     tx.execute("DELETE FROM moves WHERE tbl = ?1 AND key = ?2", args)?;
@@ -557,29 +576,6 @@ pub(crate) fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Re
         tx.execute("DELETE FROM items WHERE pr = ?1", [key])?;
     }
     Ok(tx.execute("DELETE FROM states WHERE tbl = ?1 AND key = ?2", args)? > 0)
-}
-
-/// The daily step: a key's rows go `keep_days` after its end state. Returns how many keys went.
-pub fn prune(
-    conn: &mut Connection,
-    reg: &Registry,
-    now: i64,
-    keep_days: u32,
-) -> Result<usize, Failure> {
-    let cutoff = now - i64::from(keep_days) * clock::DAY;
-    let tx = store::write(conn).map_err(broken)?;
-    let mut gone = Vec::new();
-    for table in reg.tables() {
-        gone.extend(ended_before(&tx, table, cutoff).map_err(broken)?);
-    }
-    for (tbl, key) in &gone {
-        delete_key(&tx, tbl, key).map_err(broken)?;
-    }
-    tx.commit().map_err(broken)?;
-    for (tbl, key) in &gone {
-        tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten, {keep_days} days after its end");
-    }
-    Ok(gone.len())
 }
 
 fn ended_before(

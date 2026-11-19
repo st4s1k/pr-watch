@@ -9986,8 +9986,18 @@ pub(crate) mod claimed_ticket {
         assert!(w.session(conflict_session()).is_some(), "it starts again");
     }
 
-    /// `check --once` where the messenger's run answers SENT; the texts it was asked to send, oldest first.
-    fn check_sending(w: &World) -> Vec<String> {
+    /// A session file that a message can reach (it has a socket), with the status `status`.
+    fn reachable(file: &Path, status: &str) {
+        let mut one: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        one["messagingSocketPath"] = json!("/run/claude/mine-1.sock");
+        one["status"] = json!(status);
+        std::fs::write(file, one.to_string()).unwrap();
+    }
+
+    /// `check --once` at `now` where the messenger's run answers SENT; every text it was asked to send so far, oldest first.
+    fn check_sending(w: &World, now: &str) -> Vec<String> {
+        *w.now.borrow_mut() = now.into();
         let answer = w.log("messenger-answer");
         std::fs::write(&answer, "SENT\n").unwrap();
         let (args, log) = (w.log("fix-args"), w.log("fix"));
@@ -10009,12 +10019,9 @@ pub(crate) mod claimed_ticket {
         let w = World::new(ON);
         conflicting(&w);
         let file = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
-        let mut one: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        one["messagingSocketPath"] = json!("/run/claude/mine-1.sock");
-        std::fs::write(&file, one.to_string()).unwrap();
-        check_sending(&w);
-        let sent = check_sending(&w);
+        reachable(&file, "idle");
+        check_sending(&w, T0);
+        let sent = check_sending(&w, T10);
         assert_eq!(sent.len(), 1, "told once, not twice: {sent:?}");
         for want in ["orders#167", "main", "prw fixes-staged orders 167"] {
             assert!(sent[0].contains(want), "{want}: {}", sent[0]);
@@ -10022,6 +10029,67 @@ pub(crate) mod claimed_ticket {
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
         assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
         assert!(!actions(&w.s).contains("left alone"), "{}", actions(&w.s));
+    }
+
+    #[test]
+    fn a_held_pr_behind_main_is_told_to_its_session_once_in_a_stay() {
+        let w = World::new(ON);
+        let remote = remote(&w.s);
+        remote.main_moves(&w.s, "c.txt", "from main\n");
+        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+        let file = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        reachable(&file, "idle");
+        check_sending(&w, T0);
+        let sent = check_sending(&w, T10);
+        assert_eq!(sent.len(), 1, "told once, not twice: {sent:?}");
+        for want in ["orders#167", "Behind main", "origin/main"] {
+            assert!(sent[0].contains(want), "{want}: {}", sent[0]);
+        }
+        assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
+        assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+        let sent = check_sending(&w, T20);
+        assert_eq!(sent.len(), 1, "the same stay is never told twice: {sent:?}");
+    }
+
+    #[test]
+    fn a_held_pr_that_falls_behind_main_again_is_told_again() {
+        let w = World::new(ON);
+        let remote = remote(&w.s);
+        remote.main_moves(&w.s, "c.txt", "from main\n");
+        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+        let file = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        reachable(&file, "idle");
+        assert_eq!(check_sending(&w, T0).len(), 1, "told in the first stay");
+        // a new stay: the PR was Behind main again 10 minutes later (a rebase and a fall in between are not worth the harness)
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let moved = db
+            .execute(
+                "UPDATE states SET since = since + 600 WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+            )
+            .unwrap();
+        assert_eq!(moved, 1, "the PR's row");
+        drop(db);
+        let sent = check_sending(&w, T20);
+        assert_eq!(sent.len(), 2, "told again in the second stay: {sent:?}");
+        let sent = check_sending(&w, T30);
+        assert_eq!(sent.len(), 2, "and only once: {sent:?}");
+    }
+
+    #[test]
+    fn a_held_pr_behind_main_is_not_told_while_its_session_waits_at_a_prompt() {
+        let w = World::new(ON);
+        let remote = remote(&w.s);
+        remote.main_moves(&w.s, "c.txt", "from main\n");
+        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+        let file = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        reachable(&file, "waiting");
+        let sent = check_sending(&w, T0);
+        assert!(sent.is_empty(), "{sent:?}");
+        assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+        reachable(&file, "idle");
+        let sent = check_sending(&w, T10);
+        assert_eq!(sent.len(), 1, "{sent:?}");
     }
 
     #[test]

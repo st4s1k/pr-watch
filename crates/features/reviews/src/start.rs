@@ -33,7 +33,7 @@ pub const MINE: &str = "mine";
 
 /// Said in every review's first words: its folder is no checkout, so the plain git and `gh` forms of the skill fail.
 pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `git diff` and `gh pr view` without `-R <repo>` fail there. \
-Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`. \
+Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`; a search there: `prw read pr {repo} {number} grep <pattern>`. \
 Another watched repo's full name is the first line of `prw read log <repo>` (`gh -R <that name>`): never guess it or search for it.";
 
 /// The sessions that work for a PR: a review, fix, conflict or check session that is starting, working or waiting for

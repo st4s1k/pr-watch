@@ -15,8 +15,6 @@ use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
 use serde_json::{json, Value};
 
-const STEP: f32 = 20.0;
-
 fn item(id: &str, n: usize, after: &[&str]) -> QueueRow {
     QueueRow {
         id: id.into(),
@@ -135,12 +133,13 @@ fn on_top(h: &H, w: &str, limit: f32) -> Text {
 fn sections_sit_one_step_in_with_a_guide() {
     let h = board(world(true), 1500.0);
     let (lane, queue) = (card(&h, "TOOLS"), card(&h, "TOOLS QUEUE"));
-    assert_eq!(queue.frame.min.x - lane.frame.min.x, STEP, "a part sits one step in");
-    // a 1 pt line down from under the fold arrow (8 pt in) to the lane's last part
+    let chevron = h.get_by_label("fold Tools").rect();
+    assert_eq!(queue.frame.min.x - lane.frame.min.x, chevron.width() + 4.0, "a part sits one step in");
+    // a 1 pt line down from under the fold arrow to the lane's last part
     let guide = painted(&h)
         .1
         .into_iter()
-        .find(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - (lane.frame.min.x + 8.0)).abs() < 0.5 && p[0].y < p[1].y)
+        .find(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - chevron.center().x).abs() < 0.5 && p[0].y < p[1].y)
         .expect("no guide line")
         .0;
     let last = ["TOOLS IN FLIGHT", "TOOLS QUEUE", "TOOLS PARKED"].iter().map(|k| card(&h, k).frame.max.y).fold(0.0, f32::max);

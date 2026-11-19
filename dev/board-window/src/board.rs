@@ -86,12 +86,13 @@ const CHART: &str = "chart"; // "Week" or "Day"
 const DAY: &str = "day"; // the Day view's day, ms
 
 /// Folded at first, as the terminal board's (it was devboard/hooks/folds.ts), and the Settings parts (the item, 2026-10-29)
-const FOLDED: [&str; 6] = [
+const FOLDED: [&str; 7] = [
     "SETTINGS",
     "JOBSET",
     "NOTIFICATIONS",
     "ERRORS",
     "SESSIONS",
+    "OTHER SESSIONS",
     "TOOLS",
 ];
 

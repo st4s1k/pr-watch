@@ -128,8 +128,9 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   "Releasing v1.270.0" ("Merging", "Going live" on the Tools lane), from the first running stage of its flight
   (`lanehead.rs::step`, `tests/lanehead.rs`). Check runs until the scripts parse, cargo passes and the changed files'
   tests pass, and names its step in the reader (`reader/shipping.rs`, `reader/flight.rs`).
-- **The lanes' look (2026-10-30, "Queue C2"):** a lane's parts sit one step (20 pt) in under its header, a 1 pt guide line
-  down from the header's fold arrow (`tree.rs`), 10 pt more between lanes. A 16 pt icon before each lane's name: Features
+- **The lanes' look (2026-10-30, "Queue C2"):** one fold in `cards.rs` draws the title row and a 1 pt guide line under its
+  chevron's centre. A lane's parts sit one column in, which is the chevron and its gap, with 10 pt more between lanes. The
+  lanes sit half a column in under Lanes, because Lanes holds only folds, and the sessions fold uses the same fold. A 16 pt icon before each lane's name: Features
   a window, Bugs a bug, Tests a flask, Tools a wrench, Refactor a cog; no colour per lane (`lanehead.rs`). While you scroll in
   a lane its header stays at the top, then the part you are in, then the table's column names over their columns; each
   is pushed up by its own end, and the header still folds its lane; a pinned row has no buttons and its column names do

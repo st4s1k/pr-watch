@@ -109,7 +109,6 @@ mod testruns;
 mod tips;
 pub mod topics;
 mod topicscard;
-mod tree;
 pub mod usage;
 mod week;
 pub mod weekchart;

@@ -6,11 +6,11 @@
 // egui's own CollapsingState; the board keeps which are open.
 use crate::icons::Icon;
 use crate::parts::{facts, pill_within, record, Fact};
-use crate::theme::{semibold, Tone, TEXT, TEXT2, TEXT3, TITLE};
+use crate::theme::{semibold, Tone, LINE, TEXT, TEXT2, TEXT3, TITLE};
 use crate::Board;
 use eframe::egui::{
-    self, collapsing_header::CollapsingState, vec2, Align, Id, Label, Layout, Rect, RichText,
-    Sense, Ui, UiBuilder,
+    self, collapsing_header::CollapsingState, vec2, Align, Frame, Id, Label, Layout, Margin, Rect,
+    Response, RichText, Sense, Stroke, Ui, UiBuilder,
 };
 use std::f32::consts::FRAC_PI_2;
 
@@ -21,6 +21,8 @@ pub const SIDE: i8 = 16;
 pub const TOP: i8 = 8;
 /// Every title row's height: a chevron and a title, with a 22 pt control at its end and 2 pt of air above and below it
 pub(crate) const TITLE_HIGH: f32 = 26.0;
+/// The title row's gap between its chevron and its title
+const GAP: f32 = 4.0;
 /// The air a hairline between a card's parts or blocks takes, above and below it together; it is a visible line (LINE)
 const PART_GAP: f32 = 5.0;
 
@@ -29,6 +31,13 @@ const PART_GAP: f32 = 5.0;
 pub enum Level {
     Section,
     Part,
+}
+
+/// How wide a fold's guide column is: the chevron's width, or half of it when the fold holds only folds
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Column {
+    Full,
+    Half,
 }
 
 /// What a header says: the key that names it (in the board's folds and the record), its title, a pill, its facts
@@ -40,10 +49,10 @@ pub struct Head<'a> {
     pub pill: Option<(String, Tone, bool)>,
     pub pill_tip: String, // what the pill's hover says when its words are cut short; none: no hover of its own
     pub facts: Vec<Fact>,
-    pub icon: Option<Icon>, // a mark before the title (a lane's)
-    pub tree: bool,         // the body sits one step in, a guide line down its left (a lane's)
-    pub nested: bool,       // the section sits inside a tree: its line over it stays in the tree's content cell (a lane's)
-    pub pinned: bool,       // this row is the copy kept at the top of the window, not the header itself
+    pub icon: Option<Icon>,     // a mark before the title (a lane's)
+    pub column: Option<Column>, // the body sits one column in, a guide line down its chevron's centre
+    pub nested: bool,           // the section sits inside a tree: its line over it stays in the tree's content cell (a lane's)
+    pub pinned: bool,           // this row is the copy kept at the top of the window, not the header itself
 }
 
 impl<'a> Head<'a> {
@@ -57,7 +66,7 @@ impl<'a> Head<'a> {
             pill_tip: String::new(),
             facts: vec![],
             icon: None,
-            tree: false,
+            column: None,
             nested: false,
             pinned: false,
         }
@@ -78,8 +87,8 @@ impl<'a> Head<'a> {
         self
     }
 
-    pub fn tree(mut self, on: bool) -> Self {
-        self.tree = on;
+    pub fn column(mut self, c: Column) -> Self {
+        self.column = Some(c);
         self
     }
 
@@ -110,7 +119,7 @@ impl<'a> Head<'a> {
 }
 
 /// The fold mark: a chevron that turns from right to down as the part opens
-pub(crate) fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> bool {
+fn chevron_at(ui: &mut Ui, openness: f32, size: f32, title: &str) -> Response {
     let (rect, res) = ui.allocate_exact_size(vec2(size + 4.0, size + 4.0), Sense::click());
     res.widget_info(|| {
         egui::WidgetInfo::labeled(
@@ -124,7 +133,11 @@ pub(crate) fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> boo
         .tint(colour)
         .rotate(openness * FRAC_PI_2, vec2(0.5, 0.5))
         .paint_at(ui, Rect::from_center_size(rect.center(), vec2(size, size)));
-    res.clicked()
+    res
+}
+
+pub(crate) fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> bool {
+    chevron_at(ui, openness, size, title).clicked()
 }
 
 /// A title row, its click anywhere but on its actions folding it; true when it is open
@@ -134,7 +147,7 @@ pub(crate) fn header(
     level: Level,
     head: &Head,
     actions: impl FnOnce(&mut Ui, &mut Board),
-) -> (bool, f32, Rect) {
+) -> (bool, f32, Rect, Rect) {
     let open = !b.folded.contains(head.key);
     let state_id = Id::unique(("fold", head.key));
     let mut state = CollapsingState::load_with_default_open(ui.ctx(), state_id, open);
@@ -154,8 +167,9 @@ pub(crate) fn header(
             .max_rect(rect)
             .layout(Layout::left_to_right(Align::Center)),
     );
-    inner.spacing_mut().item_spacing.x = 4.0;
-    flip |= chevron(&mut inner, openness, size, head.name.unwrap_or(head.title));
+    inner.spacing_mut().item_spacing.x = GAP;
+    let mark = chevron_at(&mut inner, openness, size, head.name.unwrap_or(head.title));
+    flip |= mark.clicked();
     let colour = if level == Level::Part { TEXT2 } else { TEXT };
     if let Some(icon) = head.icon {
         inner.add(icon.image(16.0, colour));
@@ -197,7 +211,57 @@ pub(crate) fn header(
     if flip {
         b.fold(head.key);
     }
-    (open, openness, rect)
+    (open, openness, rect, mark.rect)
+}
+
+/// One fold: its title row, its body while open, and its guide column and line under the chevron's centre when
+/// `head.column` is set
+fn fold(
+    ui: &mut Ui,
+    b: &mut Board,
+    level: Level,
+    head: &Head,
+    actions: impl FnOnce(&mut Ui, &mut Board),
+    body: impl FnOnce(&mut Ui, &mut Board),
+) -> (Rect, Rect) {
+    let (_, openness, title, chevron) = header(ui, b, level, head, actions);
+    let mut content = title;
+    if openness > 0.0 {
+        let mut state =
+            CollapsingState::load_with_default_open(ui.ctx(), Id::unique(("fold", head.key)), true);
+        state.show_body_unindented(ui, |ui| {
+            let before = ui.cursor().top();
+            if let Some(column) = head.column {
+                let wide = match column {
+                    Column::Full => chevron.width(),
+                    Column::Half => chevron.width() / 2.0,
+                };
+                let inside = Frame::new()
+                    .inner_margin(Margin {
+                        left: (wide + GAP) as i8,
+                        ..Margin::ZERO
+                    })
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        body(ui, b);
+                        let r = ui.min_rect();
+                        content = Rect::from_min_max(egui::pos2(r.left(), before), r.max);
+                    })
+                    .response
+                    .rect;
+                ui.painter().vline(
+                    chevron.center().x,
+                    chevron.bottom()..=inside.bottom(),
+                    Stroke::new(1.0, LINE),
+                );
+            } else {
+                body(ui, b);
+                let r = ui.min_rect();
+                content = Rect::from_min_max(egui::pos2(r.left(), before), r.max);
+            }
+        });
+    }
+    (title, content)
 }
 
 /// A hairline across the board, out to the window's edge on both sides: it separates two sections
@@ -233,39 +297,15 @@ pub fn section(
             line(ui);
         }
     }
-    let mut content = Rect::NOTHING;
     let card = ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        let (_, openness, title) = header(ui, b, Level::Section, &head, actions);
-        if openness > 0.0 {
-            let mut state = CollapsingState::load_with_default_open(
-                ui.ctx(),
-                Id::unique(("fold", head.key)),
-                true,
-            );
-            state.show_body_unindented(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                ui.set_width(ui.available_width());
-                if head.tree {
-                    crate::tree::Tree::show(ui, b, title, body);
-                } else {
-                    body(ui, b);
-                }
-                content = ui.min_rect();
-            });
-        }
-        title
+        fold(ui, b, Level::Section, &head, actions, |ui, b| {
+            ui.spacing_mut().item_spacing.y = 3.0;
+            ui.set_width(ui.available_width());
+            body(ui, b);
+        })
     });
-    record(
-        ui,
-        head.key,
-        card.response.rect,
-        if content == Rect::NOTHING {
-            card.inner
-        } else {
-            content
-        },
-    );
+    record(ui, head.key, card.response.rect, card.inner.1);
 }
 
 /// A part inside a card (In flight, Queue, Done, Parked, Settings): a hairline over it unless it comes first, its
@@ -282,19 +322,8 @@ pub fn part(
         split(ui);
     }
     let top_y = ui.cursor().top();
-    let (_, openness, top) = header(ui, b, Level::Part, &head, actions);
     crate::pin::note_part(ui.ctx(), &head);
-    let mut content = top;
-    if openness > 0.0 {
-        let mut state =
-            CollapsingState::load_with_default_open(ui.ctx(), Id::unique(("fold", head.key)), true);
-        state.show_body_unindented(ui, |ui| {
-            let before = ui.cursor().top();
-            body(ui, b);
-            let r = ui.min_rect();
-            content = Rect::from_min_max(egui::pos2(r.left(), before), r.max);
-        });
-    }
+    let (top, content) = fold(ui, b, Level::Part, &head, actions, body);
     let frame = Rect::from_min_max(
         egui::pos2(top.left(), top_y),
         egui::pos2(top.right(), ui.min_rect().bottom().max(top.bottom())),

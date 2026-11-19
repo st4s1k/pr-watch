@@ -70,6 +70,11 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   row left the Runners card, and the red "N not read" is gone: Status's Read row counts it. A narrow window drops, by measured
   room (not by fixed widths), "follows changes", then the subtitle, then the load's "· N cores", then the time (`header.rs`
   `fit`, `status.rs`, `tests/status.rs`, `tests/builds.rs`). The load reads "Load 3.2 · 10 cores" and its cells left to right.
+- **Done N** (the maintainer, 2026-11-13: top bar button, 13 pt green, since Mark all seen, read only): in the header, between
+  Status and the week. N is the five lanes' done added up (`LaneHead::done_total`); "Done" is dim, N green above 0, grey at 0,
+  a red "?" when a lane's Done is not read. A click opens a read-only popup, one striped row per lane: "Features  2 done  since
+  09:30" (a mark of today shows its time, another day its day and time, none "never marked"). It drops after the time and the
+  subtitle (`donebutton.rs`, `tests/donebutton.rs`).
 - **A costly build** (the maintainer, 2026-10-31, "Build as drawn"): Notifications says once per build, amber, when a
   build's own cost is twice its usual: "Tools: <item> has cost 9.0 M, twice a usual build (3.0 M)" (`notes.rs`,
   `tests/costly.rs`). A dismissal is by the lane and the item's part, so a cost that moves on does not bring it back.

@@ -38,6 +38,8 @@ pub type LaneDone = Result<Vec<DoneRow>, String>;
 /// What the read made: each lane's Done (keyed as the read keys its lanes) and why the Sonar words are missing, if so
 pub struct Read {
     pub lanes: Vec<(&'static str, LaneDone)>,
+    /// Each lane's Mark all seen as "2026-11-19 14:05" (this Mac's time): None when never marked or not readable
+    pub marks: Vec<(&'static str, Option<String>)>,
     pub sonar: Option<String>,
 }
 
@@ -143,7 +145,10 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     let live = oldest_app.map(|at| live_on_main(kept, &repo, at - jiff::SignedDuration::from_hours(24)));
     let flight = live_in_flight(kept, &state);
     let mut out = vec![];
+    let mut marks = vec![];
     for (id, key) in &PAUSE_ROWS[..RUNNERS] {
+        let at = mark(kept, &state, moved, id, key).ok().flatten();
+        marks.push((*key, at.map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string())));
         let done = all.as_ref().map_err(Error::again).and_then(|commits| {
             let seen = mark(kept, &state, moved, id, key)?;
             let live = match (*key == TOOLS, &live) {
@@ -174,7 +179,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
         out.push((*key, done.map_err(|why| why.to_string())));
     }
     let sonar = with_sonar(kept, &repo, &mut out);
-    Read { lanes: out, sonar }
+    Read { lanes: out, marks, sonar }
 }
 
 /// Puts each row's Sonar word on it, one git call for all; why it failed when it did

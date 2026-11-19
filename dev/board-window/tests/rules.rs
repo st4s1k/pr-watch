@@ -15,7 +15,7 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("src/dayview.rs", 0, 4, 0),
     ("src/flight.rs", 0, 8, 0),
     ("src/gatebox.rs", 4, 9, 0),
-    ("src/header.rs", 0, 4, 0),
+    ("src/header.rs", 0, 2, 0),
     ("src/icons.rs", 0, 2, 0),
     ("src/jobs.rs", 0, 2, 1),
     ("src/jobset.rs", 0, 3, 2),

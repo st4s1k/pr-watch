@@ -200,6 +200,7 @@ impl Moment {
         let made = done::read(kept, tools);
         let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
         read.insert("done".into(), Value::Object(lanes));
+        read.insert("doneMarks".into(), Value::Object(made.marks.iter().map(|(key, at)| ((*key).to_string(), json!(at))).collect()));
         let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
         let waiting = waiting::read(&parked);
         let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner, &held);

@@ -65,10 +65,15 @@ impl LaneHead {
         (l.queue.rows.iter().filter(|x| !x.building).count(), l.done.as_ref().ok().map(Vec::len), l.parked.rows.len(), l.later.rows.len())
     }
 
+    /// The lanes' done added up, as the Lanes title and the top bar's Done say it; `None` when one lane's Done could not be read
+    pub fn done_total(lanes: &[Lane]) -> Option<usize> {
+        lanes.iter().map(|l| Self::lane_counts(l).1).sum()
+    }
+
     /// The Lanes title's counts: the lanes' added up, in the same look; one Done that could not be read makes the sum a "?"
     pub fn totals(lanes: &[Lane]) -> Vec<Fact> {
         let each: Vec<_> = lanes.iter().map(Self::lane_counts).collect();
-        let done = each.iter().map(|c| c.1).sum::<Option<usize>>();
+        let done = Self::done_total(lanes);
         Self::counts((each.iter().map(|c| c.0).sum(), done, each.iter().map(|c| c.2).sum(), each.iter().map(|c| c.3).sum()))
     }
 

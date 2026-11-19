@@ -7,7 +7,7 @@
 // crate has no lookbehind and no backreference).
 //
 //     echo '{"tool_name": "Bash", "tool_input": {"command": "open a.html"}}' | prw-dev run screenguard
-use crate::nowindow::NO_WINDOW;
+use crate::nowindow::NoWindow;
 use fancy_regex::{Regex, RegexBuilder};
 use serde_json::Value;
 use std::io::Read;
@@ -25,7 +25,7 @@ static COMMENT: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(r"(?m)(^|\s)#
 static RUNS: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?(open|osascript)(?=\s|$)"))); // not "--state open", not a fake's path
 static DOCKER: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?docker\s+(?:-\S+\s+)*(run|create)(?=\s|$)"))); // a container of its own
 static WINDOW: LazyLock<Regex> = LazyLock::new(|| { // the program with no no-window word after it
-    let words = NO_WINDOW.join("|").replace("-", "\\-");
+    let words = NoWindow::WORDS.join("|").replace("-", "\\-");
     ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?prw-dev(?=\s|$)(?!\s+(?:{words})(?=\s|$))"))
 });
 

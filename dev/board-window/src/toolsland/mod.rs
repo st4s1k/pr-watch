@@ -295,7 +295,7 @@ impl ToolsLand {
     pub fn name_part(w: &mut dyn LandWorld, item: &str) {
         let path = w.part_path(item);
         let md = w.read(&path);
-        if let Some(message) = partsubject::part_message(&w.message(), &md) {
+        if let Some(message) = partsubject::PartSubject::part_message(&w.message(), &md) {
             w.reword(&message);
         }
     }

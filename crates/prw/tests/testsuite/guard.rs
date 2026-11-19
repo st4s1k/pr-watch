@@ -1442,6 +1442,81 @@ fn a_refused_cp_is_info_and_names_the_scratchpad() {
     assert!(hint.contains("kept off on purpose"), "{hint}");
 }
 
+#[test]
+fn a_read_refused_in_a_package_cache_names_prw_libfile() {
+    let (s, folder) = world();
+    let pom = s.home().join(".m2/repository/a/b/c.pom");
+    let other = s.home().join("other/c.pom");
+    for file in [&pom, &other] {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "x").unwrap();
+    }
+    // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may read
+    let run = |kind: &str, tool: &str, input: Value| {
+        let call = json!({"tool_name": tool, "tool_input": input, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits(kind, &folder, &[])],
+        )
+    };
+    let cache = run(
+        "review",
+        "Bash",
+        json!({"command": "grep -n x ~/.m2/repository/a/b/c.pom"}),
+    );
+    assert!(refused(&cache), "{} {:?}", cache.code, cache.err);
+    for want in [
+        "is outside your folders",
+        "usage: prw libfile <path> [<entry>]",
+        "--grep",
+    ] {
+        assert!(cache.err.contains(want), "{}", cache.err);
+    }
+    // a search starts at the cache's root
+    let root = run(
+        "review",
+        "Bash",
+        json!({"command": "grep -rn x ~/.m2/repository"}),
+    );
+    assert!(refused(&root), "{}", root.err);
+    assert!(root.err.contains("prw libfile"), "{}", root.err);
+    // a guessed version that is not there still names the word
+    let guess = run(
+        "review",
+        "Bash",
+        json!({"command": "cat ~/.m2/repository/a/b/1.2/b-1.2.pom"}),
+    );
+    assert!(refused(&guess), "{}", guess.err);
+    assert!(guess.err.contains("prw libfile"), "{}", guess.err);
+    let escape = run(
+        "review",
+        "Bash",
+        json!({"command": "cat ~/.m2/repository/../nope/x.pom"}),
+    );
+    assert!(!escape.err.contains("prw libfile"), "{}", escape.err);
+    let tool = run("review", "Read", json!({"file_path": pom}));
+    assert!(refused(&tool), "{}", tool.err);
+    assert!(tool.err.contains("prw libfile"), "{}", tool.err);
+    let elsewhere = run(
+        "review",
+        "Bash",
+        json!({"command": "grep -n x ~/other/c.pom"}),
+    );
+    assert!(refused(&elsewhere), "{}", elsewhere.err);
+    assert!(
+        elsewhere
+            .err
+            .contains("is outside your folders; read only inside them"),
+        "{}",
+        elsewhere.err
+    );
+    assert!(!elsewhere.err.contains("prw libfile"), "{}", elsewhere.err);
+    let watch = run("watch", "Read", json!({"file_path": pom}));
+    assert!(refused(&watch), "{}", watch.err);
+    assert!(!watch.err.contains("prw libfile"), "{}", watch.err);
+}
+
 mod guard_gh_api {
     //! `gh api` for a session is a read. A GET is a read whichever way it is written (`-X GET`, `-XGET`, `--method GET`,
     //! `--method=GET`), with or without `-f` and `-F` fields, because with GET they are query parameters; a search path

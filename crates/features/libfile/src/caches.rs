@@ -2,7 +2,7 @@
 //! row's root, so a link or a `..` out of a cache reads nothing.
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use super::archive::Archive;
 use super::folder::Folder;
@@ -84,9 +84,14 @@ pub struct Caches {
 impl Caches {
     /// The caches for the home folder and the checkout the command runs in.
     pub fn here(home: &str) -> Caches {
+        Caches::at(home, &env::current_dir().unwrap_or_default())
+    }
+
+    /// The caches for the home folder and the checkout that holds the folder `dir`.
+    pub fn at(home: &str, dir: &Path) -> Caches {
         Caches {
             home: PathBuf::from(home),
-            checkout: env::current_dir().ok().and_then(|dir| checkout_of(&dir)),
+            checkout: checkout_of(dir),
         }
     }
 
@@ -174,6 +179,24 @@ impl Caches {
             .collect();
         rows.join("; ")
     }
+}
+
+/// True when `shown` (`~` is `home`, a relative path is from `dir`) is a cache, or a file or folder in one, that `prw libfile` reads: the guard
+/// names `libfile` when it refuses a read of it. A path that is not there (a guessed version) counts when its nearest
+/// folder that is there is in a cache: the session needs the word to look the right one up.
+pub fn in_a_cache(shown: &str, home: &str, dir: &Path) -> bool {
+    let full = dir.join(expand(shown, home));
+    let caches = Caches::at(home, dir);
+    if let Ok(real) = fs::canonicalize(&full) {
+        return caches.check_search(&real, shown).is_ok();
+    }
+    if full.components().any(|part| part == Component::ParentDir) {
+        return false;
+    }
+    full.ancestors()
+        .skip(1)
+        .find_map(|folder| fs::canonicalize(folder).ok())
+        .is_some_and(|real| real.is_dir() && caches.check_search(&real, shown).is_ok())
 }
 
 /// The nearest folder up from `dir` that holds `.git` (a folder, or a file in a worktree).

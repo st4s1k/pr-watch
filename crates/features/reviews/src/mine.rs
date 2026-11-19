@@ -343,7 +343,7 @@ impl PrivateReview {
             Read::Code => Criteria::next(
                 ctx,
                 key,
-                (&ticket, &head),
+                &ticket,
                 (
                     criteria::Draft {
                         acs: written.acs,

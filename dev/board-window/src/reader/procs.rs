@@ -100,6 +100,12 @@ pub fn trees_in(table: &[Proc], panes: &[(String, String)], sessions: &[&str]) -
         .collect()
 }
 
+/// Whether `pid`, a lock's holder, is another's turn: it runs (it is in `table`) and is none of `own`'s processes,
+/// whoever runs it (another runner, the tools runner, the release cut)
+pub fn holds_elsewhere(table: &[Proc], own: &HashSet<String>, pid: &str) -> bool {
+    !pid.is_empty() && !own.contains(pid) && table.iter().any(|p| p.pid == pid)
+}
+
 /// `roots` and every process under them
 pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
     let mut children: HashMap<&str, Vec<&str>> = HashMap::new();

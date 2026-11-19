@@ -15,7 +15,7 @@ use super::lanes::stamp_at;
 use super::laststep::LastStep;
 use super::parts;
 use super::partsrow::{self, PartsRow, Where};
-use super::procs::Proc;
+use super::procs::{self, Proc};
 use super::runner::{self, Runner};
 use super::sessions::{Cost, Sessions};
 use super::shipped::{own_suites, shipped};
@@ -27,7 +27,7 @@ use super::Kept;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 /// Who builds the item in flight: its runner, or you by hand (the Tools lane's)
@@ -142,9 +142,9 @@ pub(super) struct Ctx<'a> {
     pub(super) now: Timestamp,
     /// Its Claude sessions are held (a pause)
     pub(super) held: bool,
-    /// The other runner holds the ship lock
+    /// A process outside this lane's tree holds the ship lock
     pub(super) theirs: bool,
-    /// The other runner holds the cargo tests lock
+    /// A process outside this lane's tree holds the cargo tests lock
     pub(super) cargo: bool,
     pub(super) asleep: Vec<Note>,
     /// The ids the VIP marks lift (vipneeds.rs)
@@ -222,14 +222,15 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
     let cargo_lock = cargo_lock.and_then(|p| kept.read(&p)).unwrap_or_default().trim().to_string();
     let vip = vipneeds::lifted(kept, with.tools);
     let asleep = hang::notes(&kept.read(&with.tools.join("state/.mac-sleep")).unwrap_or_default());
+    let none = HashSet::new();
     let mut out = vec![];
     for row in &rows(with.runners) {
         let Some(runner) = with.runners.iter().find(|(k, _)| *k == row.key).and_then(|(_, r)| r.as_ref().ok()) else { continue };
         let lines = with.apart.iter().find(|(k, _)| *k == row.key).map_or(&[][..], |(_, l)| l.as_slice());
         let held = with.held.pause.is_some() || with.held.lanes.contains_key(LaneBuilder::of_key(row.key).map_or(row.key, |b| b.row.1));
-        let others = |pid: &str| keys.iter().enumerate().any(|(i, k)| *k != row.key && *k != "tools" && trees[i].contains(pid)); // not its own, nor the tools runner's
-        let theirs = !lock.is_empty() && others(&lock);
-        let cargo = !cargo_lock.is_empty() && others(&cargo_lock);
+        let own = keys.iter().position(|k| *k == row.key).map_or(&none, |i| &trees[i]);
+        let theirs = procs::holds_elsewhere(with.table, own, &lock);
+        let cargo = procs::holds_elsewhere(with.table, own, &cargo_lock);
         let c = Ctx { row, with, runner, lines, now, held, theirs, cargo, asleep: asleep.clone(), vip: &vip };
         out.push((row.key, lane(kept, &c)));
     }

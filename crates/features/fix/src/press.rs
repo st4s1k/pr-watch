@@ -119,7 +119,7 @@ impl Press {
         if !Settings::of(state_dir).auto_fix() {
             return (false, format!("{toast}: Auto-fix is off in Settings"));
         }
-        if let Err(why) = keep::put_switch(ctx.conn, &key, prw_pr::autofix::SWITCH, on) {
+        if let Err(why) = keep::Keep::on(ctx.conn).put_switch(&key, prw_pr::autofix::SWITCH, on) {
             return (false, format!("{toast}: not kept: {}", why.line));
         }
         if on {
@@ -150,7 +150,7 @@ impl Press {
                 format!("{toast}: its Auto-fix is off: nothing is pushed by itself"),
             );
         }
-        if let Err(why) = keep::put_switch(ctx.conn, &key, PUSH_SWITCH, on) {
+        if let Err(why) = keep::Keep::on(ctx.conn).put_switch(&key, PUSH_SWITCH, on) {
             return (false, format!("{toast}: not kept: {}", why.line));
         }
         if on {

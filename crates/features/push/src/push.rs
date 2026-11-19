@@ -76,7 +76,7 @@ impl Push {
     pub fn held(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Failure> {
         let pr_key: PrKey = key.parse()?;
         let name = pr_key.repo();
-        let Some(staged) = keep::staged(ctx.conn, key)? else {
+        let Some(staged) = keep::Keep::on(ctx.conn).staged(key)? else {
             return Ok(None);
         };
         let repo = Settings::of(state_dir)
@@ -92,8 +92,8 @@ impl Push {
             [&staged.head, &staged.read],
         );
         match &why {
-            Some(text) => keep::note_put(ctx.conn, HOLD, key, text)?,
-            None => keep::note_del(ctx.conn, HOLD, key)?,
+            Some(text) => keep::Keep::on(ctx.conn).note_put(HOLD, key, text)?,
+            None => keep::Keep::on(ctx.conn).note_del(HOLD, key)?,
         }
         Ok(why)
     }
@@ -110,7 +110,7 @@ impl Push {
         let repo = Settings::of(state_dir)
             .repo(name)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-        let outcome = match keep::staged(ctx.conn, key)? {
+        let outcome = match keep::Keep::on(ctx.conn).staged(key)? {
             Some(staged) => {
                 let branch = ctx.picture(key)?.branch;
                 if branch.is_empty() {
@@ -133,7 +133,7 @@ impl Push {
                     // a rebased branch's push is level with its base: its lease was on another head than the one it grew from
                     Picture::moved(ctx, key, head, staged.read != staged.head)?;
                     Self::record(ctx, key, head, &ids)?;
-                    keep::note_put(ctx.conn, REBASED_FROM, key, &staged.read)?;
+                    keep::Keep::on(ctx.conn).note_put(REBASED_FROM, key, &staged.read)?;
                     if Local::follow(&git, &repo, &branch, &staged.head, head) {
                         log::action(&format!(
                             "{key}: your local branch {branch} moved to the pushed head"
@@ -142,7 +142,7 @@ impl Push {
                 }
                 Self::end(ctx, &repo, key, job, &outcome)?;
                 if outcome == Outcome::LeaseLost {
-                    keep::note_put(ctx.conn, LOST, key, &staged.read)?;
+                    keep::Keep::on(ctx.conn).note_put(LOST, key, &staged.read)?;
                 }
                 if let Some(head) = &pushed {
                     Self::tell_pushed(ctx, state_dir, key, head, &ids);
@@ -185,7 +185,7 @@ impl Push {
         let own =
             prw_sessions::tell::Tell::holder(ctx.conn, key).map_or_else(String::new, |one| one.id);
         let note = serde_json::json!({"sha": head, "ids": ids, "own": own}).to_string();
-        keep::note_put(ctx.conn, "pushed", key, &note)
+        keep::Keep::on(ctx.conn).note_put("pushed", key, &note)
     }
 
     /// The staged fixes become the PR's commit, and go up with a lease on the head that was read.
@@ -229,8 +229,8 @@ impl Push {
                 log::action(&format!("{key}: item {} stays: {}", row.item, why.line));
             }
         }
-        keep::clear_staged(ctx.conn, key)?;
-        keep::note_del(ctx.conn, HOLD, key)?;
+        keep::Keep::on(ctx.conn).clear_staged(key)?;
+        keep::Keep::on(ctx.conn).note_del(HOLD, key)?;
         match outcome {
             Outcome::Pushed => {
                 PushNote::post_kept(ctx, repo, key);

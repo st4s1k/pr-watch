@@ -134,18 +134,18 @@ impl Rebase<'_> {
             .clone_fetch(&git, &repo, &[base])
             .map_err(usage)?;
         let upstream = format!("refs/remotes/origin/{base}");
-        let since =
-            match (&under, &built_on) {
-                (Some(one), _) => Under::shared(&git, &folder, &picture.head, &one.head),
-                (None, Some((base, _))) => keep::note_get(ctx.conn, FROM, base)
-                    .ok()
-                    .flatten()
-                    .filter(|old| {
-                        git.run(&folder, &["merge-base", "--is-ancestor", old, "HEAD"])
-                            .is_ok()
-                    }),
-                (None, None) => None,
-            };
+        let since = match (&under, &built_on) {
+            (Some(one), _) => Under::shared(&git, &folder, &picture.head, &one.head),
+            (None, Some((base, _))) => keep::Keep::on(ctx.conn)
+                .note_get(FROM, base)
+                .ok()
+                .flatten()
+                .filter(|old| {
+                    git.run(&folder, &["merge-base", "--is-ancestor", old, "HEAD"])
+                        .is_ok()
+                }),
+            (None, None) => None,
+        };
         Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;
         let tried = Attempt::start(&git, &folder, &upstream, since.as_deref())
             .map_err(|why| usage(why.to_string()))?;
@@ -255,7 +255,7 @@ impl Rebase<'_> {
                     ));
                 }
             }
-            keep::note_put(ctx.conn, FROM, key, &from.head)?;
+            keep::Keep::on(ctx.conn).note_put(FROM, key, &from.head)?;
             if let Some(told) = told {
                 told.after(ctx, self)?;
             }

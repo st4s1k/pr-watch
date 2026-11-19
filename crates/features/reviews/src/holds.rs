@@ -22,7 +22,8 @@ pub struct Hold {
 
 impl Hold {
     pub fn kept(conn: &Connection, key: &str) -> Result<Vec<Hold>, Failure> {
-        Ok(keep::note_get(conn, KIND, key)?
+        Ok(keep::Keep::on(conn)
+            .note_get(KIND, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
@@ -39,10 +40,9 @@ impl Hold {
             return Ok(());
         }
         if holds.is_empty() {
-            return keep::note_del(conn, KIND, key);
+            return keep::Keep::on(conn).note_del(KIND, key);
         }
-        keep::note_put(
-            conn,
+        keep::Keep::on(conn).note_put(
             KIND,
             key,
             &serde_json::to_string(&holds).unwrap_or_default(),

@@ -82,12 +82,12 @@ impl Items {
     /// The items of the PR `key`, out of `listed` (every kept item of every PR).
     pub(crate) fn of(conn: &Connection, key: &str, listed: &[KeyState]) -> Result<Self, Failure> {
         let prefix = format!("{key}/");
-        let kinds = keep::items_of(conn, key)?;
+        let kinds = keep::Keep::on(conn).items_of(key)?;
         let rows = listed.iter().filter_map(|item| {
             let id = item.key.strip_prefix(&prefix)?;
             let kind = kinds.iter().find(|(name, _)| name == id)?.1.clone();
             let at = format!("{key}/{id}");
-            let note = |kind: &str| keep::note_get(conn, kind, &at).ok().flatten();
+            let note = |kind: &str| keep::Keep::on(conn).note_get(kind, &at).ok().flatten();
             Some(Item {
                 id: id.into(),
                 kind,

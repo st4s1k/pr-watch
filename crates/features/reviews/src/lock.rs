@@ -62,7 +62,8 @@ impl Lock {
     }
 
     pub fn all(conn: &Connection) -> Result<Vec<(String, Lock)>, Failure> {
-        Ok(keep::notes(conn, LOCK)?
+        Ok(keep::Keep::on(conn)
+            .notes(LOCK)?
             .into_iter()
             .filter_map(|(key, value)| Some((key, serde_json::from_str(&value).ok()?)))
             .collect())
@@ -73,7 +74,7 @@ impl Lock {
     }
 
     pub fn del(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-        keep::note_del(conn, LOCK, key)
+        keep::Keep::on(conn).note_del(LOCK, key)
     }
 
     /// The lock while the pass runs, with the questions it has asked so far.

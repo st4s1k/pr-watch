@@ -28,13 +28,16 @@ impl<'a> Address<'a> {
 
     /// The kept token, or a new one (32 random bytes, in hex) kept now.
     pub fn token(&mut self) -> Result<String, Failure> {
-        if let Some(token) = keep::serve_get(self.0, "token")?.filter(|token| token.len() == 64) {
+        if let Some(token) = keep::Keep::on(self.0)
+            .serve_get("token")?
+            .filter(|token| token.len() == 64)
+        {
             return Ok(token);
         }
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes).map_err(|why| usage(format!("no random token: {why}")))?;
         let token: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-        keep::serve_put(self.0, "token", &token)?;
+        keep::Keep::on(self.0).serve_put("token", &token)?;
         Ok(token)
     }
 
@@ -42,8 +45,9 @@ impl<'a> Address<'a> {
     /// free one the first time. A saved port still taken after the wait is one line naming it.
     #[allow(clippy::disallowed_methods)] // stray until app-root
     pub async fn bind(&mut self) -> Result<TcpListener, Failure> {
-        let saved: Option<u16> =
-            keep::serve_get(self.0, "port")?.and_then(|port| port.parse().ok());
+        let saved: Option<u16> = keep::Keep::on(self.0)
+            .serve_get("port")?
+            .and_then(|port| port.parse().ok());
         let ends = Instant::now() + wait();
         loop {
             match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], saved.unwrap_or(0)))).await {
@@ -52,7 +56,7 @@ impl<'a> Address<'a> {
                         .local_addr()
                         .map_err(|why| usage(why.to_string()))?
                         .port();
-                    keep::serve_put(self.0, "port", &port.to_string())?;
+                    keep::Keep::on(self.0).serve_put("port", &port.to_string())?;
                     return Ok(listener);
                 }
                 Err(why) if Instant::now() >= ends => {

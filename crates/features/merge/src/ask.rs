@@ -168,7 +168,7 @@ impl<'a> Ask<'a> {
     fn first(&self, ctx: &mut Ctx, settings: &Settings) -> Result<(), Failure> {
         let (repo, picture) = (self.repo, self.picture);
         let key = picture.key.as_str();
-        if keep::note_get(ctx.conn, ASKED, key)?.is_some() {
+        if keep::Keep::on(ctx.conn).note_get(ASKED, key)?.is_some() {
             return Ok(());
         }
         // a PR you opened yourself asks nobody: only the PR of a ticket PR Watch's session worked on
@@ -184,7 +184,7 @@ impl<'a> Ask<'a> {
             .iter()
             .any(|review| person(&review.by, &repo.me) && !review.mine);
         if !picture.requested.is_empty() || reviewed {
-            return keep::note_put(ctx.conn, ASKED, key, "seen");
+            return keep::Keep::on(ctx.conn).note_put(ASKED, key, "seen");
         }
         if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
             return self.group(ctx, &group, logins);
@@ -197,7 +197,9 @@ impl<'a> Ask<'a> {
                 return Ok(());
             }
         };
-        let last = keep::note_get(ctx.conn, TURN, &repo.name)?.unwrap_or_default();
+        let last = keep::Keep::on(ctx.conn)
+            .note_get(TURN, &repo.name)?
+            .unwrap_or_default();
         for login in in_turn(names, &last) {
             let asked = match self.request(&login) {
                 Ok(asked) => asked,
@@ -207,14 +209,14 @@ impl<'a> Ask<'a> {
                 }
             };
             prw_errors::Record::recovered(ctx.state_dir, &self.source());
-            keep::note_put(ctx.conn, TURN, &repo.name, &login)?;
+            keep::Keep::on(ctx.conn).note_put(TURN, &repo.name, &login)?;
             if asked {
-                keep::note_put(ctx.conn, ASKED, key, &login)?;
+                keep::Keep::on(ctx.conn).note_put(ASKED, key, &login)?;
                 log::action(&format!("{key}: asked {login} to review"));
                 return Ok(());
             }
         }
-        keep::note_put(ctx.conn, ASKED, key, "nobody")
+        keep::Keep::on(ctx.conn).note_put(ASKED, key, "nobody")
     }
 
     /// The whole reviewer group, once: every login in it but you and a bot. A login GitHub refuses counts as asked.
@@ -235,7 +237,7 @@ impl<'a> Ask<'a> {
             }
         }
         prw_errors::Record::recovered(ctx.state_dir, &self.source());
-        keep::note_put(ctx.conn, ASKED, key, group)?;
+        keep::Keep::on(ctx.conn).note_put(ASKED, key, group)?;
         let people = asked.len();
         log::action(&format!(
             "{key}: asked the group {group}, {people} {}",
@@ -271,7 +273,9 @@ impl<'a> Ask<'a> {
     fn again(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let picture = self.picture;
         let key = picture.key.as_str();
-        let kept = keep::note_get(ctx.conn, AGAIN, key)?.unwrap_or_default();
+        let kept = keep::Keep::on(ctx.conn)
+            .note_get(AGAIN, key)?
+            .unwrap_or_default();
         let (head, done) = kept.split_once('|').unwrap_or(("", ""));
         let mut asked: Vec<String> = if head == picture.head {
             done.split(',')
@@ -281,7 +285,8 @@ impl<'a> Ask<'a> {
         } else {
             Vec::new()
         };
-        let same = keep::note_get(ctx.conn, REBASED_SAME, &format!("{key}/{}", picture.head))?
+        let same = keep::Keep::on(ctx.conn)
+            .note_get(REBASED_SAME, &format!("{key}/{}", picture.head))?
             .unwrap_or_default();
         let due: Vec<String> = self
             .lost(&same)
@@ -300,8 +305,7 @@ impl<'a> Ask<'a> {
                 }
             }
             asked.push(login);
-            keep::note_put(
-                ctx.conn,
+            keep::Keep::on(ctx.conn).note_put(
                 AGAIN,
                 key,
                 &format!("{}|{}", picture.head, asked.join(",")),

@@ -15,7 +15,7 @@ pub struct Claim;
 impl Claim {
     /// Who holds the claim of `key`, if anyone.
     pub fn held(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
-        keep::note_get(conn, KIND, key)
+        keep::Keep::on(conn).note_get(KIND, key)
     }
 
     /// `prw claim`: this session (the one that runs the word, else a terminal) takes the PR.
@@ -26,22 +26,22 @@ impl Claim {
         if let Some(other) = Self::held(ctx.conn, &key)?.filter(|other| *other != who) {
             return Err(refused(format!("{key} is claimed by {other}")));
         }
-        keep::note_put(ctx.conn, KIND, &key, &who)?;
+        keep::Keep::on(ctx.conn).note_put(KIND, &key, &who)?;
         Ok(format!("{key}: claimed by {who}\n"))
     }
 
     /// `prw unclaim`
     pub fn give_back(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
         let key = pr.to_string();
-        keep::note_del(ctx.conn, KIND, &key)?;
+        keep::Keep::on(ctx.conn).note_del(KIND, &key)?;
         Ok(format!("{key}: not claimed\n"))
     }
 
     /// Claims of PRs that left Fixing go.
     pub fn clear_left(ctx: &mut Ctx, fixing: &[String]) -> Result<(), Failure> {
-        for (key, _) in keep::notes(ctx.conn, KIND)? {
+        for (key, _) in keep::Keep::on(ctx.conn).notes(KIND)? {
             if !fixing.contains(&key) {
-                keep::note_del(ctx.conn, KIND, &key)?;
+                keep::Keep::on(ctx.conn).note_del(KIND, &key)?;
             }
         }
         Ok(())

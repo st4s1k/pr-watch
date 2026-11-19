@@ -33,7 +33,7 @@ impl Work {
     /// Where `key` works, none until a start kept it.
     pub fn of(conn: &Connection, key: &str) -> Option<Work> {
         let kept: Value =
-            serde_json::from_str(&keep::note_get(conn, NOTE, key).ok().flatten()?).ok()?;
+            serde_json::from_str(&keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?).ok()?;
         Some(Work {
             repo: kept["repo"].as_str()?.into(),
             folder: kept["folder"].as_str()?.into(),
@@ -41,13 +41,13 @@ impl Work {
     }
 
     pub fn keep(&self, conn: &mut Connection, key: &str) -> Result<(), WorkError> {
-        keep::note_put(
-            conn,
-            NOTE,
-            key,
-            &json!({"repo": self.repo, "folder": self.folder}).to_string(),
-        )
-        .map_err(WorkError::from)
+        keep::Keep::on(conn)
+            .note_put(
+                NOTE,
+                key,
+                &json!({"repo": self.repo, "folder": self.folder}).to_string(),
+            )
+            .map_err(WorkError::from)
     }
 
     /// The folder of `repo` for `key`, made: none (and no repo) when none is named.

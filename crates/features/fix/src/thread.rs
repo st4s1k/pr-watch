@@ -56,7 +56,7 @@ impl<'a> Told<'a> {
     /// What the session was told and answered of the PR's work.
     pub fn of(conn: &Connection, key: &str, session: &'a Record) -> Told<'a> {
         let note = format!("{}/{key}", session.id);
-        let get = |kind: &str| keep::note_get(conn, kind, &note).ok().flatten();
+        let get = |kind: &str| keep::Keep::on(conn).note_get(kind, &note).ok().flatten();
         Told {
             session,
             heard: get(TOLD)
@@ -142,7 +142,8 @@ impl Lines {
             .iter()
             .find(|heard| heard.split('@').next() == Some(one.id.as_str()))
             .unwrap_or(&one.id);
-        let read = keep::note_get(conn, "read", &format!("{key}/{heard}"))
+        let read = keep::Keep::on(conn)
+            .note_get("read", &format!("{key}/{heard}"))
             .ok()
             .flatten()
             .and_then(|at| at.parse::<i64>().ok());
@@ -207,14 +208,18 @@ impl Lines {
 
     /// Your session's word on each failing check, as a finding's thread the page draws under the check (`check:<name>`).
     fn check_words(conn: &Connection, key: &str, who: &str) -> Value {
-        let words: BTreeMap<String, Value> = keep::items_of(conn, key)
+        let words: BTreeMap<String, Value> = keep::Keep::on(conn)
+            .items_of(key)
             .unwrap_or_default()
             .into_iter()
             .filter(|(_, kind)| kind == "check")
             .filter_map(|(id, _)| {
                 let note = format!("{key}/{id}");
-                let text = keep::note_get(conn, "said", &note).ok().flatten()?;
-                let at = keep::note_get(conn, SAID_AT, &note).ok().flatten();
+                let text = keep::Keep::on(conn)
+                    .note_get("said", &note)
+                    .ok()
+                    .flatten()?;
+                let at = keep::Keep::on(conn).note_get(SAID_AT, &note).ok().flatten();
                 let said = json!({"who": who, "at": at, "parts": [{"kind": "text", "text": text}]});
                 Some((id, json!([said])))
             })

@@ -75,7 +75,8 @@ pub struct KindRow {
 impl Span {
     /// The units a % costs, for this period; None until a reading of 10 % or more taught it.
     pub fn learned(self, conn: &Connection) -> Result<Option<f64>, Failure> {
-        Ok(keep::note_get(conn, KIND, self.name())?
+        Ok(keep::Keep::on(conn)
+            .note_get(KIND, self.name())?
             .and_then(|text| text.parse().ok())
             .filter(|per_point: &f64| *per_point > 0.0))
     }
@@ -101,7 +102,7 @@ impl Span {
             let here = units::since(&logs, start);
             if here > 0.0 {
                 let per_point = here / used;
-                keep::note_put(conn, KIND, span.name(), &per_point.to_string())?;
+                keep::Keep::on(conn).note_put(KIND, span.name(), &per_point.to_string())?;
             }
         }
         Ok(())

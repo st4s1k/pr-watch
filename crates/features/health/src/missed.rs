@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 
 use prw_core::door::{self, MoveRow};
-use prw_core::keep::{self, picture_keys};
+use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Expect, Registry};
@@ -44,7 +44,7 @@ pub(crate) struct Missed<'a> {
 
 impl Missed<'_> {
     fn picture(conn: &Connection, tbl: &str, key: &str) -> Option<Value> {
-        let facts = keep::picture(conn, tbl, key).ok().flatten()?;
+        let facts = keep::Keep::on(conn).picture(tbl, key).ok().flatten()?;
         serde_json::from_str(&facts).ok()
     }
 
@@ -58,7 +58,8 @@ impl Missed<'_> {
 
     /// True when another key of the table is tied to `ticket` and is still going (neither merged nor closed).
     fn sibling_open(conn: &Connection, tbl: &str, key: &str, ticket: &str) -> bool {
-        picture_keys(conn, tbl)
+        keep::Keep::on(conn)
+            .picture_keys(tbl)
             .unwrap_or_default()
             .iter()
             .any(|other| {

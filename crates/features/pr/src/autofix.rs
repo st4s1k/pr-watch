@@ -33,13 +33,20 @@ impl<'a> FixOwner<'a> {
 
     /// Auto-fix on for `key`: the global switch and the card's own, which is off until its owner flips it.
     pub fn on(&self, key: &str) -> Result<bool, Failure> {
-        Ok(self.global && keep::switch(self.conn, key, SWITCH)?.unwrap_or(false))
+        Ok(self.global
+            && keep::Keep::on(self.conn)
+                .switch(key, SWITCH)?
+                .unwrap_or(false))
     }
 
     /// The time kept under `kind` for `key`, when it is from the stay that began at `since` or later (an older one is
     /// from an earlier stay).
     pub(crate) fn noted(&self, kind: &str, key: &str, since: i64) -> Option<i64> {
-        let at: i64 = keep::note_get(self.conn, kind, key).ok()??.parse().ok()?;
+        let at: i64 = keep::Keep::on(self.conn)
+            .note_get(kind, key)
+            .ok()??
+            .parse()
+            .ok()?;
         (at >= since).then_some(at)
     }
 
@@ -57,7 +64,10 @@ impl<'a> FixOwner<'a> {
         if self.noted(TAKEN, key, since).is_some() {
             return None;
         }
-        keep::note_get(self.conn, HELD_BY, key).ok().flatten()
+        keep::Keep::on(self.conn)
+            .note_get(HELD_BY, key)
+            .ok()
+            .flatten()
     }
 
     /// The state as this one PR lives it: in `tbl`'s Fixing, whoever `waits_on` owns it, and a reminder is all its

@@ -26,7 +26,12 @@ pub struct AutoFix<'a> {
 impl AutoFix<'_> {
     /// The ticket's own choice, None while it follows the top switch.
     fn own(conn: &Connection, key: &str) -> Option<bool> {
-        match keep::note_get(conn, NOTE, key).ok().flatten().as_deref() {
+        match keep::Keep::on(conn)
+            .note_get(NOTE, key)
+            .ok()
+            .flatten()
+            .as_deref()
+        {
             Some("on") => Some(true),
             Some("off") => Some(false),
             _ => None,
@@ -64,7 +69,7 @@ impl AutoFix<'_> {
                 "no session of PR Watch's is on {key}"
             )));
         }
-        keep::note_put(conn, NOTE, key, if on { "on" } else { "off" })?;
+        keep::Keep::on(conn).note_put(NOTE, key, if on { "on" } else { "off" })?;
         let open: Vec<String> = Pr::by_ticket(conn)
             .get(key)
             .into_iter()
@@ -74,7 +79,7 @@ impl AutoFix<'_> {
             .collect();
         for pr in &open {
             for name in NAMES {
-                keep::put_switch(conn, pr, name, on)?;
+                keep::Keep::on(conn).put_switch(pr, name, on)?;
             }
         }
         Ok(format!(
@@ -88,8 +93,10 @@ impl AutoFix<'_> {
     fn top_flipped(&self, conn: &mut Connection) -> Vec<String> {
         let on = self.top();
         let word = if on { "on" } else { "off" };
-        let before = keep::note_get(conn, TOP, "all").ok().flatten();
-        if before.as_deref() == Some(word) || keep::note_put(conn, TOP, "all", word).is_err() {
+        let before = keep::Keep::on(conn).note_get(TOP, "all").ok().flatten();
+        if before.as_deref() == Some(word)
+            || keep::Keep::on(conn).note_put(TOP, "all", word).is_err()
+        {
             return Vec::new();
         }
         let mut lines = Vec::new();
@@ -102,7 +109,7 @@ impl AutoFix<'_> {
             }
             for pr in prs.iter().filter(|pr| pr.open()) {
                 for name in NAMES {
-                    if keep::put_switch(conn, &pr.key(), name, on).is_ok() {
+                    if keep::Keep::on(conn).put_switch(&pr.key(), name, on).is_ok() {
                         lines.push(format!(
                             "{ticket}: {} {name} {word}, as the top switch",
                             pr.key()
@@ -124,8 +131,8 @@ impl AutoFix<'_> {
             let on = self.chosen(conn, &ticket);
             for pr in prs.iter().filter(|pr| pr.open()) {
                 for name in NAMES {
-                    let unset = matches!(keep::switch(conn, &pr.key(), name), Ok(None));
-                    if unset && keep::put_switch(conn, &pr.key(), name, on).is_ok() {
+                    let unset = matches!(keep::Keep::on(conn).switch(&pr.key(), name), Ok(None));
+                    if unset && keep::Keep::on(conn).put_switch(&pr.key(), name, on).is_ok() {
                         lines.push(format!(
                             "{ticket}: {} {name} {}, as PR Watch started it",
                             pr.key(),

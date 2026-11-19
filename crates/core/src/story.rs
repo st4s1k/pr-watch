@@ -42,7 +42,8 @@ impl Story {
 
     /// Its decisions, oldest first.
     pub fn decisions(&self, conn: &Connection) -> Vec<Value> {
-        keep::note_get(conn, DECISIONS, &self.key)
+        keep::Keep::on(conn)
+            .note_get(DECISIONS, &self.key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -77,6 +78,6 @@ impl Story {
             one["settles"] = json!(old);
         }
         all.push(one);
-        keep::note_put(conn, DECISIONS, &self.key, &Value::Array(all).to_string())
+        keep::Keep::on(conn).note_put(DECISIONS, &self.key, &Value::Array(all).to_string())
     }
 }

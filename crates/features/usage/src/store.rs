@@ -12,16 +12,17 @@ pub(crate) struct Note<'a> {
 
 impl Note<'_> {
     pub(crate) fn get(&self, conn: &Connection) -> Result<Value, Failure> {
-        Ok(keep::note_get(conn, self.kind, self.key)?
+        Ok(keep::Keep::on(conn)
+            .note_get(self.kind, self.key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or(Value::Null))
     }
 
     pub(crate) fn put(&self, conn: &mut Connection, value: &Value) -> Result<(), Failure> {
-        keep::note_put(conn, self.kind, self.key, &value.to_string())
+        keep::Keep::on(conn).note_put(self.kind, self.key, &value.to_string())
     }
 
     pub(crate) fn del(&self, conn: &mut Connection) -> Result<(), Failure> {
-        keep::note_del(conn, self.kind, self.key)
+        keep::Keep::on(conn).note_del(self.kind, self.key)
     }
 }

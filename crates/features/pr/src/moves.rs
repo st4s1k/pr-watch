@@ -43,7 +43,7 @@ impl<'a> Moves<'a> {
             if row.kind != "change" || row.state != "open" {
                 continue;
             }
-            let what = keep::note_get(ctx.conn, WHAT, &format!("{key}/{}", row.item))?;
+            let what = keep::Keep::on(ctx.conn).note_get(WHAT, &format!("{key}/{}", row.item))?;
             if let Some(sha) = what.as_deref().and_then(moved_onto) {
                 let sha = sha.to_string();
                 found.push((row, sha));
@@ -59,7 +59,7 @@ impl<'a> Moves<'a> {
             .advance(ItemEvent::Carried, Who::App)
             .why(words)
             .send(ctx.conn, ctx.reg, ctx.now)?;
-        keep::note_put(ctx.conn, CLOSED, &format!("{key}/{id}"), words)
+        keep::Keep::on(ctx.conn).note_put(CLOSED, &format!("{key}/{id}"), words)
     }
 
     /// A change `newer` was handed: the moves before it are replaced.

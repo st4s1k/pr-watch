@@ -85,6 +85,6 @@ impl ReplyDraft {
 
     /// The word a session gave a comment, with its why.
     fn said(ctx: &Ctx, key: &str, thread: &str) -> Result<Option<String>, Failure> {
-        keep::note_get(ctx.conn, "said", &format!("{key}/{thread}"))
+        keep::Keep::on(ctx.conn).note_get("said", &format!("{key}/{thread}"))
     }
 }

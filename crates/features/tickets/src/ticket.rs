@@ -329,7 +329,8 @@ impl Ticket {
     }
 
     fn reported(conn: &Connection, key: &str) -> Option<i64> {
-        keep::note_get(conn, LATE_KIND, key)
+        keep::Keep::on(conn)
+            .note_get(LATE_KIND, key)
             .ok()
             .flatten()?
             .parse()
@@ -354,7 +355,7 @@ impl Ticket {
             limit / 3600
         ));
         error.send(state_dir);
-        let _ = keep::note_put(conn, LATE_KIND, key, &since.to_string());
+        let _ = keep::Keep::on(conn).note_put(LATE_KIND, key, &since.to_string());
         log::action(&what);
         what
     }

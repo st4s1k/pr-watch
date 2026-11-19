@@ -425,7 +425,8 @@ impl Refused {
 
     /// One more check refused `key` for `why`, at `now`: the same reason as before adds one, another starts at 1.
     pub fn count(conn: &mut Connection, key: &str, why: &str, now: i64) {
-        let before = keep::note_get(conn, REFUSED, key)
+        let before = keep::Keep::on(conn)
+            .note_get(REFUSED, key)
             .ok()
             .flatten()
             .and_then(|note| Refused::read(&note))
@@ -435,17 +436,18 @@ impl Refused {
             since: before.map_or(now, |one| one.since),
             why: why.to_string(),
         };
-        let _ = keep::note_put(conn, REFUSED, key, &kept.note());
+        let _ = keep::Keep::on(conn).note_put(REFUSED, key, &kept.note());
     }
 
     /// Nothing refuses `key` now.
     pub fn clear(conn: &mut Connection, key: &str) {
-        let _ = keep::note_del(conn, REFUSED, key);
+        let _ = keep::Keep::on(conn).note_del(REFUSED, key);
     }
 
     /// Each PR a check refused, with what is kept of it: (key, the refusal), by key.
     pub fn listed(conn: &Connection) -> Vec<(String, Refused)> {
-        keep::notes(conn, REFUSED)
+        keep::Keep::on(conn)
+            .notes(REFUSED)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(key, note)| Some((key, Refused::read(&note)?)))

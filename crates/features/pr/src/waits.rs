@@ -32,29 +32,31 @@ impl Mark {
     /// Keep the mark under `key`.
     pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).map_err(|why| usage(why.to_string()))?;
-        keep::note_put(conn, MARK, key, &text)
+        keep::Keep::on(conn).note_put(MARK, key, &text)
     }
 
     /// Take a mark off. True when there was one.
     pub fn clear(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
-        let had = keep::note_get(conn, MARK, key)?.is_some();
-        keep::note_del(conn, MARK, key)?;
+        let had = keep::Keep::on(conn).note_get(MARK, key)?.is_some();
+        keep::Keep::on(conn).note_del(MARK, key)?;
         Ok(had)
     }
 
     fn get(conn: &Connection, key: &str) -> Result<Option<Mark>, Failure> {
-        Ok(keep::note_get(conn, MARK, key)?.and_then(|text| serde_json::from_str(&text).ok()))
+        Ok(keep::Keep::on(conn)
+            .note_get(MARK, key)?
+            .and_then(|text| serde_json::from_str(&text).ok()))
     }
 
     /// Keep that the PR `key` merges only after `other`.
     pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
-        keep::note_put(conn, AFTER, key, other)
+        keep::Keep::on(conn).note_put(AFTER, key, other)
     }
 
     /// Take the "merges after" off. True when there was one.
     pub fn clear_after(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
-        let had = keep::note_get(conn, AFTER, key)?.is_some();
-        keep::note_del(conn, AFTER, key)?;
+        let had = keep::Keep::on(conn).note_get(AFTER, key)?.is_some();
+        keep::Keep::on(conn).note_del(AFTER, key)?;
         Ok(had)
     }
 
@@ -67,7 +69,8 @@ impl Mark {
         if !picture.mine {
             return false;
         }
-        let name = keep::name_of(conn, &picture.author)
+        let name = keep::Keep::on(conn)
+            .name_of(&picture.author)
             .ok()
             .flatten()
             .unwrap_or_default();
@@ -103,7 +106,8 @@ impl Mark {
                 || prw_core::claimed::Claims(conn).story_of(ticket).as_deref()
                     == Some(story.as_str())
         };
-        let still_open = keep::picture_keys(conn, PR)?
+        let still_open = keep::Keep::on(conn)
+            .picture_keys(PR)?
             .into_iter()
             .filter_map(|key| Picture::kept(conn, &key))
             .any(|other| !(other.merged || other.closed) && in_story(&other.ticket));
@@ -137,7 +141,7 @@ impl Held {
                 after: None,
             }));
         }
-        let Some(other) = keep::note_get(conn, AFTER, &picture.key)? else {
+        let Some(other) = keep::Keep::on(conn).note_get(AFTER, &picture.key)? else {
             return Ok(None);
         };
         let name = PrKey::shown_of(&other);
@@ -169,7 +173,8 @@ impl Held {
                     return Ok(Some((key.clone(), mark)));
                 }
             }
-            let base = keep::picture_keys(conn, PR)?
+            let base = keep::Keep::on(conn)
+                .picture_keys(PR)?
                 .into_iter()
                 .filter(|key| PrKey::same_repo(&at.key, key))
                 .filter_map(|key| Picture::kept(conn, &key))

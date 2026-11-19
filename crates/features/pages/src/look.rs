@@ -113,15 +113,15 @@ impl Pages {
     pub fn ui(&self) -> Value {
         let saved = store::open(&self.state_dir.db())
             .ok()
-            .and_then(|db| keep::serve_get(&db, "ui").ok().flatten())
+            .and_then(|db| keep::Keep::on(&db).serve_get("ui").ok().flatten())
             .and_then(|text| serde_json::from_str::<Value>(&text).ok());
         saved.filter(Value::is_object).unwrap_or_else(|| json!({}))
     }
 
     /// Keep the look.
     pub fn keep_ui(&self, ui: &Value) -> Result<(), Error> {
-        let mut db = store::open(&self.state_dir.db())?;
-        Ok(keep::serve_put(&mut db, "ui", &ui.to_string())?)
+        let db = store::open(&self.state_dir.db())?;
+        Ok(keep::Keep::on(&db).serve_put("ui", &ui.to_string())?)
     }
 
     /// The saved theme, as the page's own look keeps it.

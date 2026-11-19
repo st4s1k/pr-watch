@@ -322,7 +322,7 @@ impl<'a> RefRead<'a> {
         if session.is_empty() || repo.is_empty() || paths.is_empty() {
             return;
         }
-        let Ok(mut conn) = store::open(&self.state_dir.db()) else {
+        let Ok(conn) = store::open(&self.state_dir.db()) else {
             return;
         };
         let mut kept = Self::reads_of(&conn, &session);
@@ -332,12 +332,13 @@ impl<'a> RefRead<'a> {
                 .or_insert_with(|| commit.to_string());
         }
         if let Ok(text) = serde_json::to_string(&kept) {
-            let _ = keep::note_put(&mut conn, SESSION_READS, &session, &text);
+            let _ = keep::Keep::on(&conn).note_put(SESSION_READS, &session, &text);
         }
     }
 
     pub fn reads_of(conn: &Connection, session: &str) -> Reads {
-        keep::note_get(conn, SESSION_READS, session)
+        keep::Keep::on(conn)
+            .note_get(SESSION_READS, session)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -345,7 +346,7 @@ impl<'a> RefRead<'a> {
     }
 
     pub fn forget_reads(conn: &mut Connection, session: &str) {
-        let _ = keep::note_del(conn, SESSION_READS, session);
+        let _ = keep::Keep::on(conn).note_del(SESSION_READS, session);
     }
 
     fn match_path(rest: &str) -> Option<&str> {

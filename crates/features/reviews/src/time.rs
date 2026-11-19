@@ -43,7 +43,8 @@ impl Day {
 
     /// How many passes started today (the local day `now` is in): Automatic review's count against its daily limit.
     pub fn started(conn: &Connection, now: i64) -> Result<u32, Failure> {
-        Ok(keep::note_get(conn, STARTED_KIND, &Self::name(now))?
+        Ok(keep::Keep::on(conn)
+            .note_get(STARTED_KIND, &Self::name(now))?
             .and_then(|text| text.parse().ok())
             .unwrap_or(0))
     }
@@ -52,7 +53,7 @@ impl Day {
     pub(crate) fn count_start(conn: &mut Connection, now: i64) -> Result<(), Failure> {
         let day = Self::name(now);
         let was = Self::started(conn, now)?;
-        keep::note_put(conn, STARTED_KIND, &day, &(was + 1).to_string())
+        keep::Keep::on(conn).note_put(STARTED_KIND, &day, &(was + 1).to_string())
     }
 }
 

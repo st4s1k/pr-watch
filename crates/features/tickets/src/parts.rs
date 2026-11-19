@@ -76,7 +76,7 @@ pub struct Parts;
 
 impl Parts {
     fn kept(conn: &Connection, unit: &str) -> Option<Kept> {
-        let text = keep::note_get(conn, NOTE, unit).ok().flatten()?;
+        let text = keep::Keep::on(conn).note_get(NOTE, unit).ok().flatten()?;
         let value: Value = serde_json::from_str(&text).ok()?;
         Some(Kept {
             built: value["built"] == true,
@@ -85,8 +85,7 @@ impl Parts {
     }
 
     fn keep_it(conn: &mut Connection, unit: &str, now: &Kept) {
-        let _ = keep::note_put(
-            conn,
+        let _ = keep::Keep::on(conn).note_put(
             NOTE,
             unit,
             &json!({"built": now.built, "ended": now.ended}).to_string(),
@@ -285,7 +284,8 @@ impl Parts {
         let mut lines = Vec::new();
         for pr in found.iter().filter(|pr| pr.repo != first && pr.open()) {
             let key = pr.key();
-            if keep::note_get(conn, "after", &key)
+            if keep::Keep::on(conn)
+                .note_get("after", &key)
                 .ok()
                 .flatten()
                 .as_deref()
@@ -307,7 +307,8 @@ impl Parts {
         let mut lines = Self::end_parts(state_dir, conn);
         lines.extend(Self::begin_parts(state_dir, conn, data));
         lines.extend(Self::tell_parts(state_dir, conn));
-        let tickets: BTreeSet<String> = keep::notes(conn, NOTE)
+        let tickets: BTreeSet<String> = keep::Keep::on(conn)
+            .notes(NOTE)
             .unwrap_or_default()
             .into_iter()
             .map(|(unit, _)| paths::ticket_of(&unit).to_string())

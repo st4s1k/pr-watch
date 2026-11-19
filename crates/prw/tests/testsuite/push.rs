@@ -1586,14 +1586,9 @@ mod push_moved_mergeable {
             merge_state: "DIRTY".into(),
             ..Picture::default()
         };
-        keep::put_picture(
-            &mut conn,
-            PR,
-            KEY,
-            0,
-            &serde_json::to_string(&before).unwrap(),
-        )
-        .unwrap();
+        keep::Keep::on(&conn)
+            .put_picture(PR, KEY, 0, &serde_json::to_string(&before).unwrap())
+            .unwrap();
         let reg = Registry::default();
         let state_dir = StateDir::new(s.state());
         let mut ctx = Ctx {
@@ -1606,7 +1601,7 @@ mod push_moved_mergeable {
             auto_merge: false,
         };
         Picture::moved(&mut ctx, KEY, "new", level).unwrap();
-        let kept = keep::picture(&conn, PR, KEY).unwrap().unwrap();
+        let kept = keep::Keep::on(&conn).picture(PR, KEY).unwrap().unwrap();
         let after: Picture = serde_json::from_str(&kept).unwrap();
         assert_eq!(after.head, "new");
         Standing(&after).lines()

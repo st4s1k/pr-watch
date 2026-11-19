@@ -32,7 +32,10 @@ fn background(conn: &mut store::Connection, reg: &Registry, dir: &std::path::Pat
         auto_merge: false,
     };
     View::write(&mut ctx, &state_dir).unwrap();
-    let card = keep::note_get(ctx.conn, CARD, PR_KEY).unwrap().unwrap();
+    let card = keep::Keep::on(ctx.conn)
+        .note_get(CARD, PR_KEY)
+        .unwrap()
+        .unwrap();
     serde_json::from_str::<Value>(&card).unwrap()["background"].clone()
 }
 

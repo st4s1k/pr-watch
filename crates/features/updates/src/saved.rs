@@ -15,14 +15,14 @@ impl Saved<'_> {
     pub(crate) fn read(&self) -> Value {
         store::open(&self.0.db())
             .ok()
-            .and_then(|conn| keep::serve_get(&conn, KEY).ok().flatten())
+            .and_then(|conn| keep::Keep::on(&conn).serve_get(KEY).ok().flatten())
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_else(|| json!({}))
     }
 
     pub(crate) fn write(&self, saved: &Value) {
-        if let Ok(mut conn) = store::open(&self.0.db()) {
-            let _ = keep::serve_put(&mut conn, KEY, &saved.to_string());
+        if let Ok(conn) = store::open(&self.0.db()) {
+            let _ = keep::Keep::on(&conn).serve_put(KEY, &saved.to_string());
         }
     }
 

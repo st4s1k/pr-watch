@@ -276,7 +276,7 @@ impl Held {
     /// "Waits: week budget · goes on about Tue 23:30" while a limit holds a pass (the soonest to go on), else "".
     pub fn waits_line(conn: &Connection, now: i64) -> Result<String, Failure> {
         let mut soonest: Option<(String, i64)> = None;
-        for (_, text) in prw_core::keep::notes(conn, WAITS)? {
+        for (_, text) in prw_core::keep::Keep::on(conn).notes(WAITS)? {
             let one: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
             if let (Some(limit), Some(until)) = (one["limit"].as_str(), one["until"].as_i64()) {
                 if until > now && soonest.as_ref().is_none_or(|(_, best)| until < *best) {

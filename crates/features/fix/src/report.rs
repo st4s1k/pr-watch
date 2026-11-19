@@ -57,7 +57,7 @@ impl Report {
         if !STEPS.contains(&step) {
             return Err(refused(format!("{step} is no step: {}", STEPS.join(", "))));
         }
-        keep::note_put(ctx.conn, "net", &format!("{key}/{step}"), error)?;
+        keep::Keep::on(ctx.conn).note_put("net", &format!("{key}/{step}"), error)?;
         Ok(format!(
             "{key}: {step} failed on the network, you are told when GitHub answers again\n"
         ))

@@ -75,7 +75,8 @@ impl Found {
 
     /// What the card shows of a finding; empty fields while nothing was kept.
     pub fn detail(ctx: &Ctx, key: &str, id: &str) -> Result<Self, Failure> {
-        Ok(keep::note_get(ctx.conn, DETAIL, &format!("{key}/{id}"))?
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(DETAIL, &format!("{key}/{id}"))?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
@@ -109,8 +110,9 @@ impl Found {
     );
         for (id, _) in rows {
             let found = Self::detail(ctx, key, &id)?;
-            let said =
-                keep::note_get(ctx.conn, "said", &format!("{key}/{id}"))?.unwrap_or_default();
+            let said = keep::Keep::on(ctx.conn)
+                .note_get("said", &format!("{key}/{id}"))?
+                .unwrap_or_default();
             text.push_str(&format!(
                 "{id} {} {}: your session said: {}\n",
                 found.place(),
@@ -209,7 +211,7 @@ impl Found {
                 }
             };
             let text = serde_json::to_string(one).unwrap_or_default();
-            keep::note_put(ctx.conn, DETAIL, &format!("{key}/{id}"), &text)?;
+            keep::Keep::on(ctx.conn).note_put(DETAIL, &format!("{key}/{id}"), &text)?;
             named.push(id);
         }
         if read == Read::References {
@@ -275,7 +277,8 @@ impl Found {
         let Some(event) = Self::event_of(mark) else {
             return Said::no(format!("{toast}: {mark:?} is not a mark"));
         };
-        if keep::note_get(ctx.conn, DETAIL, &format!("{key}/{id}"))
+        if keep::Keep::on(ctx.conn)
+            .note_get(DETAIL, &format!("{key}/{id}"))
             .is_ok_and(|found| found.is_none())
         {
             return Said::no(format!("{toast}: no finding {id}"));
@@ -284,9 +287,11 @@ impl Found {
             return Said::no(format!("{toast}: {}", why.line));
         }
         let kept = match (mark.strip_prefix("pick:"), why) {
-            (Some(side), _) => keep::note_put(ctx.conn, "picked", &format!("{key}/{id}"), side),
+            (Some(side), _) => {
+                keep::Keep::on(ctx.conn).note_put("picked", &format!("{key}/{id}"), side)
+            }
             (None, "") => Ok(()),
-            (None, why) => keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), why),
+            (None, why) => keep::Keep::on(ctx.conn).note_put("said", &format!("{key}/{id}"), why),
         };
         if let Err(why) = kept {
             return Said::no(format!("{toast}: {}", why.line));

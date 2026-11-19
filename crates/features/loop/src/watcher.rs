@@ -200,8 +200,8 @@ impl Watcher {
         }
         let (state_dir, registry) = (self.state_dir.clone(), self.registry.clone());
         let _ = tokio::task::spawn_blocking(move || {
-            let mut conn = store::open(&state_dir.db()).ok()?;
-            if keep::serve_get(&conn, DAILY).ok()?.as_deref() == Some(today.as_str()) {
+            let conn = store::open(&state_dir.db()).ok()?;
+            if keep::Keep::on(&conn).serve_get(DAILY).ok()?.as_deref() == Some(today.as_str()) {
                 return None;
             }
             Daily::new(&state_dir).run(&registry).ok()?;
@@ -209,7 +209,7 @@ impl Watcher {
                 &state_dir,
                 Settings::of(&state_dir).keep_logs_days(),
             );
-            keep::serve_put(&mut conn, DAILY, &today).ok()
+            keep::Keep::on(&conn).serve_put(DAILY, &today).ok()
         })
         .await;
     }

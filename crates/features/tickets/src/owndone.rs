@@ -53,15 +53,15 @@ impl OwnDone<'_> {
         for key in self.ended(conn) {
             match back.key(conn, &key) {
                 Ok(line) => {
-                    let _ = keep::note_del(conn, REFUSED, &key);
+                    let _ = keep::Keep::on(conn).note_del(REFUSED, &key);
                     log::action(&line);
                     lines.push(line);
                 }
                 Err(why) => {
                     let why = why.to_string();
-                    let said = keep::note_get(conn, REFUSED, &key).ok().flatten();
+                    let said = keep::Keep::on(conn).note_get(REFUSED, &key).ok().flatten();
                     if said.as_deref() != Some(why.as_str()) {
-                        let _ = keep::note_put(conn, REFUSED, &key, &why);
+                        let _ = keep::Keep::on(conn).note_put(REFUSED, &key, &why);
                         log::action(&format!("{key}: stays your own task: {why}"));
                     }
                 }

@@ -140,7 +140,10 @@ impl Kind {
 
     /// The kind and the cause of the short pass queued or running on `key`, if there is one.
     pub fn of(conn: &Connection, key: &str) -> Option<(&'static Self, String)> {
-        let note = keep::note_get(conn, PASS_SHORT, key).ok().flatten()?;
+        let note = keep::Keep::on(conn)
+            .note_get(PASS_SHORT, key)
+            .ok()
+            .flatten()?;
         let (kind, due) = note.split_once('\t')?;
         Some((Self::find(kind)?, due.to_string()))
     }
@@ -164,7 +167,8 @@ impl Kind {
 
     /// Whether this kind was queued for exactly this cause before: it does not go in line again for it.
     pub fn done(&self, conn: &Connection, key: &str, due: &str) -> bool {
-        keep::note_get(conn, DONE, &format!("{}/{key}", self.key))
+        keep::Keep::on(conn)
+            .note_get(DONE, &format!("{}/{key}", self.key))
             .ok()
             .flatten()
             .as_deref()
@@ -172,7 +176,7 @@ impl Kind {
     }
 
     pub fn mark_done(&self, ctx: &mut Ctx, key: &str, due: &str) -> Result<(), Failure> {
-        keep::note_put(ctx.conn, DONE, &format!("{}/{key}", self.key), due)
+        keep::Keep::on(ctx.conn).note_put(DONE, &format!("{}/{key}", self.key), due)
     }
 
     /// The note for `ReviewPass::queue_short`.
@@ -249,7 +253,9 @@ impl Kind {
         }
         let key = pr.to_string();
         let at = format!("{}/{key}", self.key);
-        let earlier = keep::note_get(ctx.conn, COMMENT, &at)?.map(|raw| Left::read(&raw));
+        let earlier = keep::Keep::on(ctx.conn)
+            .note_get(COMMENT, &at)?
+            .map(|raw| Left::read(&raw));
         // the pass row's `since` names the run: a second post of the same run makes no second comment
         let run = door::Kept::read(ctx.conn, PASS, &key)?.map_or(0, |kept| kept.since);
         if let Some(left) = earlier.as_ref().filter(|left| left.is_of(run)) {
@@ -262,8 +268,7 @@ impl Kind {
             .note(body)
             .landed()
             .map_err(|why| refused(format!("not posted: {why}")))?;
-        keep::note_put(
-            ctx.conn,
+        keep::Keep::on(ctx.conn).note_put(
             COMMENT,
             &at,
             &Left {

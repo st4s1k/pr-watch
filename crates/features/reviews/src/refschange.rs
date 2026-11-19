@@ -44,7 +44,8 @@ impl RefsChange {
     }
 
     fn kept_reads(conn: &Connection, key: &str) -> (String, Reads) {
-        let Some(value) = keep::note_get(conn, READ, key)
+        let Some(value) = keep::Keep::on(conn)
+            .note_get(READ, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -57,7 +58,8 @@ impl RefsChange {
     }
 
     fn marked_repos(conn: &Connection, key: &str) -> Tips {
-        keep::note_get(conn, REPOS, key)
+        keep::Keep::on(conn)
+            .note_get(REPOS, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -66,7 +68,7 @@ impl RefsChange {
 
     /// The words of the reference-repo change that marks the review of `key`, if any.
     pub fn marked(conn: &Connection, key: &str) -> Option<String> {
-        keep::note_get(conn, CHANGED, key).ok().flatten()
+        keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 
     fn commands(state_dir: &StateDir, read: &Reads, names: &Tips) -> String {
@@ -109,7 +111,7 @@ impl RefsChange {
         ticket_changed: bool,
     ) -> Result<Option<(bool, String)>, Failure> {
         RefRead::forget_reads(ctx.conn, session);
-        keep::note_del(ctx.conn, START, key)?;
+        keep::Keep::on(ctx.conn).note_del(START, key)?;
         let Some(say) = Self::marked(ctx.conn, key) else {
             return Ok(None);
         };
@@ -119,8 +121,7 @@ impl RefsChange {
         }
         let (old_head, read) = Self::kept_reads(ctx.conn, key);
         let only = !ticket_changed && !old_head.is_empty() && old_head == head;
-        keep::note_put(
-            ctx.conn,
+        keep::Keep::on(ctx.conn).note_put(
             START,
             key,
             &json!({"only": only, "to": repos}).to_string(),
@@ -142,10 +143,11 @@ impl RefsChange {
         session: &str,
         head: &str,
     ) -> Result<bool, Failure> {
-        let start = keep::note_get(ctx.conn, START, key)?
+        let start = keep::Keep::on(ctx.conn)
+            .note_get(START, key)?
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .unwrap_or_default();
-        keep::note_del(ctx.conn, START, key)?;
+        keep::Keep::on(ctx.conn).note_del(START, key)?;
         let only = start["only"].as_bool().unwrap_or(false);
         let checked: Tips = serde_json::from_value(start["to"].clone()).unwrap_or_default();
         let session_reads = RefRead::reads_of(ctx.conn, session);
@@ -170,14 +172,13 @@ impl RefsChange {
                     }
                 }
             }
-            keep::note_del(ctx.conn, CHANGED, key)?;
-            keep::note_del(ctx.conn, REPOS, key)?;
+            keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
+            keep::Keep::on(ctx.conn).note_del(REPOS, key)?;
         }
         if read.is_empty() {
-            keep::note_del(ctx.conn, READ, key)?;
+            keep::Keep::on(ctx.conn).note_del(READ, key)?;
         } else {
-            keep::note_put(
-                ctx.conn,
+            keep::Keep::on(ctx.conn).note_put(
                 READ,
                 key,
                 &json!({"head": head, "reads": read}).to_string(),
@@ -219,12 +220,12 @@ impl RefsChange {
             return Ok(());
         }
         let mut due: Vec<(String, String, Reads)> = Vec::new();
-        for (key, _) in keep::notes(ctx.conn, READ)? {
+        for (key, _) in keep::Keep::on(ctx.conn).notes(READ)? {
             let (head, read) = Self::kept_reads(ctx.conn, &key);
             if head.is_empty() || read.is_empty() {
                 continue;
             }
-            let reviewed = keep::note_get(ctx.conn, PRIVATE, &key)?;
+            let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
             let same_head = ctx.picture(&key).is_ok_and(|p| p.head == head);
             if same_head
                 && (reviewed.as_deref() == Some(head.as_str())
@@ -250,10 +251,10 @@ impl RefsChange {
             let repos = Self::changes(state_dir, &read, &tips);
             if repos.is_empty() {
                 if Self::marked(ctx.conn, &key).is_some() {
-                    keep::note_del(ctx.conn, CHANGED, &key)?;
-                    keep::note_del(ctx.conn, REPOS, &key)?;
+                    keep::Keep::on(ctx.conn).note_del(CHANGED, &key)?;
+                    keep::Keep::on(ctx.conn).note_del(REPOS, &key)?;
                     if crate::ticketprint::TicketPrint::marked(ctx.conn, &key).is_none() {
-                        keep::note_put(ctx.conn, PRIVATE, &key, &head)?;
+                        keep::Keep::on(ctx.conn).note_put(PRIVATE, &key, &head)?;
                     }
                 }
                 continue;
@@ -266,14 +267,13 @@ impl RefsChange {
                 .map(|name| format!("{name} changed"))
                 .collect::<Vec<_>>()
                 .join(", ");
-            keep::note_put(ctx.conn, CHANGED, &key, &say)?;
-            keep::note_put(
-                ctx.conn,
+            keep::Keep::on(ctx.conn).note_put(CHANGED, &key, &say)?;
+            keep::Keep::on(ctx.conn).note_put(
                 REPOS,
                 &key,
                 &serde_json::to_string(&repos).unwrap_or_default(),
             )?;
-            keep::note_del(ctx.conn, PRIVATE, &key)?;
+            keep::Keep::on(ctx.conn).note_del(PRIVATE, &key)?;
             prw_core::log::action(&format!(
             "{key}: {say} since its private review: a short pass goes in line at the next check"
         ));

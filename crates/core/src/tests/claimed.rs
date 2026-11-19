@@ -8,10 +8,12 @@ fn conn() -> Connection {
 
 #[test]
 fn a_subtask_names_its_storys_title_number() {
-    let mut conn = conn();
+    let conn = conn();
     let read = r#"{"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}},
             {"key": "ORD-6", "parent": {"key": "ORD-1", "title": "No number here"}}], "family": []}"#;
-    keep::serve_put(&mut conn, READ, read).expect("the read");
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
     assert_eq!(
         Claims(&conn).story_label("ORD-5").as_deref(),
         Some("UPL-018")
@@ -22,11 +24,15 @@ fn a_subtask_names_its_storys_title_number() {
 
 #[test]
 fn a_subtask_is_held_by_its_storys_claim_and_nobody_else_is() {
-    let mut conn = conn();
+    let conn = conn();
     let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}"#;
-    keep::serve_put(&mut conn, READ, read).expect("the read");
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
     assert!(Claims(&conn).held("ORD-5").is_none(), "no claim, no hold");
-    keep::note_put(&mut conn, NOTE, "ORD-1", r#"{"by": "you", "at": "t"}"#).expect("claim");
+    keep::Keep::on(&conn)
+        .note_put(NOTE, "ORD-1", r#"{"by": "you", "at": "t"}"#)
+        .expect("claim");
     let line = Claims(&conn)
         .held("ORD-5")
         .expect("the story's claim holds its subtask");
@@ -43,10 +49,12 @@ fn a_subtask_is_held_by_its_storys_claim_and_nobody_else_is() {
 
 #[test]
 fn a_task_under_an_epic_is_its_own_story() {
-    let mut conn = conn();
+    let conn = conn();
     let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}},
         {"key": "ORD-7", "subtask": false, "parent": {"key": "EP-1"}}], "family": []}"#;
-    keep::serve_put(&mut conn, READ, read).expect("the read");
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
     assert_eq!(Claims(&conn).story_of("ORD-5").as_deref(), Some("ORD-1"));
     assert_eq!(Claims(&conn).story_of("ORD-7"), None);
     assert_eq!(crate::story::Story::of(&conn, "ORD-7").key, "ORD-7");
@@ -54,18 +62,18 @@ fn a_task_under_an_epic_is_its_own_story() {
 
 #[test]
 fn a_claim_names_who_holds_it() {
-    let mut conn = conn();
+    let conn = conn();
     let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}"#;
-    keep::serve_put(&mut conn, READ, read).expect("the read");
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
     assert_eq!(Claims(&conn).by("ORD-5"), None, "no claim, no name");
-    keep::note_put(
-        &mut conn,
-        NOTE,
-        "ORD-1",
-        r#"{"by": "ORD-034-orders", "at": "t"}"#,
-    )
-    .expect("claim");
+    keep::Keep::on(&conn)
+        .note_put(NOTE, "ORD-1", r#"{"by": "ORD-034-orders", "at": "t"}"#)
+        .expect("claim");
     assert_eq!(Claims(&conn).by("ORD-5").as_deref(), Some("ORD-034-orders"));
-    keep::note_put(&mut conn, NOTE, "ORD-1", r#"{"at": "t"}"#).expect("claim");
+    keep::Keep::on(&conn)
+        .note_put(NOTE, "ORD-1", r#"{"at": "t"}"#)
+        .expect("claim");
     assert_eq!(Claims(&conn).by("ORD-5").as_deref(), Some("a terminal"));
 }

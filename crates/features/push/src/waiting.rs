@@ -36,7 +36,9 @@ impl Tally {
         let mut lines = Vec::new();
         for (reply, standing) in keep::Replies::on(conn).of(key)? {
             let thread = &reply.thread;
-            let unsure = keep::note_get(conn, REPLY_UNSURE, &format!("{key}/{thread}"))?.is_some();
+            let unsure = keep::Keep::on(conn)
+                .note_get(REPLY_UNSURE, &format!("{key}/{thread}"))?
+                .is_some();
             let says = match standing {
                 Standing::Posted => match Self::posted_at(conn, key, thread)? {
                     Some(time) => format!("posted {time}"),
@@ -48,12 +50,12 @@ impl Tally {
             };
             lines.push(format!("reply in {thread}: {says}"));
         }
-        if keep::staged(conn, key)?.is_some() {
+        if keep::Keep::on(conn).staged(key)?.is_some() {
             lines.push("push: staged, pushes when the lease is clear".into());
         }
-        if keep::note_get(conn, PUSH_NOTE, key)?.is_some() {
+        if keep::Keep::on(conn).note_get(PUSH_NOTE, key)?.is_some() {
             lines.push(
-                if keep::note_get(conn, PUSH_NOTE_DUE, key)?.is_some() {
+                if keep::Keep::on(conn).note_get(PUSH_NOTE_DUE, key)?.is_some() {
                     "push note: pushed, the comment did not go, posts at the next check"
                 } else {
                     "push note: kept, posts with the next push"
@@ -66,10 +68,9 @@ impl Tally {
 
     /// When the reply in `thread` went up: the time, or nothing when no time was kept.
     fn posted_at(conn: &Connection, key: &str, thread: &str) -> Result<Option<String>, Failure> {
-        Ok(
-            keep::note_get(conn, REPLY_POSTED_AT, &format!("{key}/{thread}"))?
-                .and_then(|stamp| Self::clock_time(&stamp)),
-        )
+        Ok(keep::Keep::on(conn)
+            .note_get(REPLY_POSTED_AT, &format!("{key}/{thread}"))?
+            .and_then(|stamp| Self::clock_time(&stamp)))
     }
 
     /// The hour and minute of a kept stamp, in the local zone.

@@ -47,7 +47,9 @@ impl World {
 
     fn item(&mut self, event: &str) -> String {
         let key = format!("{PR_KEY}/f1");
-        prw_core::keep::put_item(&mut self.conn, PR_KEY, "f1", "finding").unwrap();
+        prw_core::keep::Keep::on(&self.conn)
+            .put_item(PR_KEY, "f1", "finding")
+            .unwrap();
         self.send("item", &key, "found", "session:review");
         self.send("item", &key, event, "session:review");
         key
@@ -130,7 +132,9 @@ fn a_paused_pass_whose_session_ended_is_named_and_left_to_the_settle() {
     w.send("pass", PR_KEY, "start", "app");
     w.send("pass", PR_KEY, "pause", "you");
     w.session(Kind::Review, true);
-    prw_core::keep::note_put(&mut w.conn, "pass-session", PR_KEY, "review-1").unwrap();
+    prw_core::keep::Keep::on(&w.conn)
+        .note_put("pass-session", PR_KEY, "review-1")
+        .unwrap();
     let said = w.each("pass", PR_KEY, 16);
     assert_eq!(
         said.as_deref(),
@@ -147,7 +151,9 @@ fn a_paused_pass_whose_session_lives_says_why_it_waits() {
     w.send("pass", PR_KEY, "start", "app");
     w.send("pass", PR_KEY, "pause", "you");
     w.session(Kind::Review, false);
-    prw_core::keep::note_put(&mut w.conn, "pass-session", PR_KEY, "review-1").unwrap();
+    prw_core::keep::Keep::on(&w.conn)
+        .note_put("pass-session", PR_KEY, "review-1")
+        .unwrap();
     Hold::put(
         &mut w.conn,
         PR_KEY,

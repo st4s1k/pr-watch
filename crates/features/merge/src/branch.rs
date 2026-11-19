@@ -40,7 +40,7 @@ impl Branch {
         if let Err(answer) = Self::merged(ctx, key) {
             return answer;
         }
-        match keep::note_put(ctx.conn, MERGED_GONE, key, "1") {
+        match keep::Keep::on(ctx.conn).note_put(MERGED_GONE, key, "1") {
             Ok(()) => Self::said(
                 200,
                 true,
@@ -60,7 +60,8 @@ impl Branch {
         let Some(repo) = Settings::of(ctx.state_dir).repo(name) else {
             return Self::said(404, false, format!("{key}: its repo is no longer watched"));
         };
-        if keep::note_get(ctx.conn, BRANCH_DELETED, key)
+        if keep::Keep::on(ctx.conn)
+            .note_get(BRANCH_DELETED, key)
             .ok()
             .flatten()
             .is_some()
@@ -106,12 +107,12 @@ impl Branch {
             Wrote::Already => format!("{branch} was already deleted on GitHub"),
             Wrote::Unsure(why) | Wrote::Unreached(why) | Wrote::Refused(why) => {
                 let why = why.to_string();
-                let _ = keep::note_put(ctx.conn, REFUSED, key, &why);
+                let _ = keep::Keep::on(ctx.conn).note_put(REFUSED, key, &why);
                 return Self::said(502, false, format!("{branch} not deleted: {why}"));
             }
         };
-        let _ = keep::note_del(ctx.conn, REFUSED, key);
-        if let Err(why) = keep::note_put(ctx.conn, BRANCH_DELETED, key, "1") {
+        let _ = keep::Keep::on(ctx.conn).note_del(REFUSED, key);
+        if let Err(why) = keep::Keep::on(ctx.conn).note_put(BRANCH_DELETED, key, "1") {
             return Self::said(500, false, why.line);
         }
         log::action(&format!(

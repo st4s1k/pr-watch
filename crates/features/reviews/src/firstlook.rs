@@ -63,8 +63,8 @@ impl FirstLook {
                 .iter()
                 .filter(|one| PrKey::repo_of(&one.key) == Some(repo.as_str()) && !one.mine)
             {
-                keep::note_put(ctx.conn, HELD, &picture.key, &Self::signature(picture))?;
-                keep::note_put(ctx.conn, NOT_STARTED, &picture.key, NEXT_PUSH)?;
+                keep::Keep::on(ctx.conn).note_put(HELD, &picture.key, &Self::signature(picture))?;
+                keep::Keep::on(ctx.conn).note_put(NOT_STARTED, &picture.key, NEXT_PUSH)?;
             }
         }
         if done.len() != before {
@@ -79,14 +79,14 @@ impl FirstLook {
     /// Whether the PR still waits for its first push or word: its head, words and reviews are as the first look left them.
     /// Any change ends the wait and the rules say what to do.
     pub fn holds(ctx: &mut Ctx, key: &str) -> Result<bool, Failure> {
-        let Some(kept) = keep::note_get(ctx.conn, HELD, key)? else {
+        let Some(kept) = keep::Keep::on(ctx.conn).note_get(HELD, key)? else {
             return Ok(false);
         };
         if kept == Self::signature(&ctx.picture(key)?) {
             return Ok(true);
         }
-        keep::note_del(ctx.conn, HELD, key)?;
-        keep::note_del(ctx.conn, NOT_STARTED, key)?;
+        keep::Keep::on(ctx.conn).note_del(HELD, key)?;
+        keep::Keep::on(ctx.conn).note_del(NOT_STARTED, key)?;
         Ok(false)
     }
 }

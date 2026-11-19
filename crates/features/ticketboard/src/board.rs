@@ -12,25 +12,12 @@ use crate::locate::Story;
 use crate::model::{Group, StepState, Tone};
 use crate::stack::{stack, Chain};
 use crate::status::PrStatus;
-use crate::subtask::{Job, Part, Subtask};
+use crate::subtask::{Job, Part, Pr, Subtask};
 use crate::words::{Words, CLOSED, STEPS};
 use crate::work::TodoBlock;
 
 /// Subtasks are read this many at a time.
 const AT_ONCE: usize = 3;
-
-/// What to do next while planning: the first of the ticket-workflow skill's steps 1–6 not done, the brief left out (it
-/// is only for a ticket that is not obvious).
-fn next_step(name: &str) -> &'static str {
-    match name {
-        "Read" => "Read the ticket with the jira-ticket skill",
-        "Architecture" => "Check the architecture",
-        "Survey" => "Survey the repo",
-        "Order" => "Order the subtasks",
-        "WORK.md" => "Write WORK.md",
-        _ => "",
-    }
-}
 
 #[derive(Debug, PartialEq)]
 pub struct StoryHead {
@@ -282,15 +269,6 @@ fn read_rows(facts: &dyn Facts, at: &Story, jobs: &[Job]) -> Vec<Subtask> {
     rows
 }
 
-fn pick(p: &crate::subtask::Pr, key: &str) -> PrRef {
-    PrRef {
-        number: p.number,
-        url: p.url.clone(),
-        status: p.status.clone(),
-        key: key.into(),
-    }
-}
-
 impl Board {
     /// The board of the story `at`: `planned` is the planning steps a session was seen doing.
     pub fn read(facts: &dyn Facts, at: &Story, planned: &[String]) -> Board {
@@ -307,36 +285,52 @@ impl Board {
             started,
             planned,
         );
-        let total = subs.len() * STEPS.len();
-        let done: usize = subs.iter().map(|s| s.done).sum();
-        let legend = Group::ALL
-            .into_iter()
-            .filter_map(|g| {
-                let count = subs.iter().filter(|s| s.group == g).count();
-                (count > 0).then_some(Legend {
-                    label: g.as_str(),
-                    count,
-                    tone: g.tone(),
-                })
-            })
-            .collect();
-        let segments = [Tone::Green, Tone::Blue, Tone::Red, Tone::Amber]
-            .into_iter()
-            .filter_map(|tone| {
-                let steps: usize = subs.iter().filter(|s| s.tone == tone).map(|s| s.done).sum();
-                (steps > 0).then_some((tone, steps))
-            })
-            .collect();
+        let bar = Bar::read(&subs);
+        Board {
+            service: at.service.clone(),
+            branch: at.head.clone(),
+            pinned: at.pinned,
+            away: at.away,
+            story: StoryHead::read(at),
+            legend: Legend::all(&subs),
+            acceptance: Acceptance::of(facts, work, &subs),
+            stack: stack(facts, &subs),
+            next: Self::next(&planning, &subs),
+            waits: Self::waits(&subs),
+            attention: PrRef::attention(&subs),
+            approved: PrRef::approved(&subs),
+            checks: checks_of(&at.work_text),
+            status: Self::status(at, &bar, &subs),
+            planning,
+            bar,
+            subtasks: subs,
+        }
+    }
+
+    /// What to do next while planning: the first of the ticket-workflow skill's steps 1–6 not done, the brief left out (it
+    /// is only for a ticket that is not obvious).
+    fn next_step(name: &str) -> &'static str {
+        match name {
+            "Read" => "Read the ticket with the jira-ticket skill",
+            "Architecture" => "Check the architecture",
+            "Survey" => "Survey the repo",
+            "Order" => "Order the subtasks",
+            "WORK.md" => "Write WORK.md",
+            _ => "",
+        }
+    }
+
+    fn next(planning: &Planning, subs: &[Subtask]) -> String {
         let cur = subs
             .iter()
             .position(|s| s.current)
             .or_else(|| subs.iter().position(|s| s.active));
-        let next = if !planning.done {
+        if !planning.done {
             let step = planning
                 .steps
                 .iter()
                 .find(|s| s.state != StepState::Done && s.name != "Brief");
-            next_step(step.map_or("", |s| s.name.as_str())).to_string()
+            Self::next_step(step.map_or("", |s| s.name.as_str())).to_string()
         } else if let Some(i) = cur {
             let cur = &subs[i];
             if cur.next.is_empty() {
@@ -354,49 +348,11 @@ impl Board {
             }
         } else {
             String::new()
-        };
-        // Every open PR of the story that needs you (required CI failed, changes asked, comments), and the approved ones
-        let open: Vec<(&crate::subtask::Pr, &str)> = subs
-            .iter()
-            .flat_map(|s| {
-                s.prs
-                    .iter()
-                    .filter(|p| p.state == "OPEN")
-                    .map(|p| (p, s.key.as_str()))
-            })
-            .collect();
-        let mut red: Vec<_> = open
-            .iter()
-            .filter(|(p, _)| p.standing.tone() == Tone::Red)
-            .collect();
-        red.sort_by_key(|(p, _)| (p.standing.rank(), p.number));
-        let attention = red.into_iter().map(|(p, key)| pick(p, key)).collect();
-        let approved = open
-            .iter()
-            .filter(|(p, _)| p.standing == PrStatus::Approved)
-            .map(|(p, key)| pick(p, key))
-            .collect();
-        let sx = &at.sx;
-        let story_code = work
-            .map(|w| w.code.clone())
-            .filter(|c| !c.is_empty())
-            .unwrap_or_else(|| summary_code(&sx.summary));
-        let story_title = work
-            .map(|w| w.title.clone())
-            .filter(|t| !t.is_empty())
-            .unwrap_or_else(|| Words::plain(without_code(&sx.summary)));
-        let story_kind = work
-            .map(|w| w.kind.clone())
-            .filter(|k| !k.is_empty())
-            .unwrap_or_else(|| sx.kind.to_lowercase());
-        let acceptance = match work {
-            Some(w) if !w.acceptance.is_empty() => {
-                Acceptance::from_table(facts, &w.acceptance, &subs)
-            }
-            Some(w) => Acceptance::from_items(&subs, w.ac_total, &w.covers, &w.order),
-            None => Acceptance::from_items(&subs, 0, &Default::default(), &[]),
-        };
-        let status = [at.story_key.clone(), format!("{done}/{total}")]
+        }
+    }
+
+    fn status(at: &Story, bar: &Bar, subs: &[Subtask]) -> String {
+        [at.story_key.clone(), format!("{}/{}", bar.done, bar.total)]
             .into_iter()
             .chain(
                 subs.iter()
@@ -411,47 +367,118 @@ impl Board {
                     }),
             )
             .collect::<Vec<_>>()
-            .join(" · ");
-        Board {
-            service: at.service.clone(),
-            branch: at.head.clone(),
-            pinned: at.pinned,
-            away: at.away,
-            story: StoryHead {
-                key: at.story_key.clone(),
-                code: story_code,
-                title: story_title,
-                kind: story_kind,
-                folder: at.folder.display().to_string(),
-                work: if work.is_some() {
-                    at.work_path.display().to_string()
-                } else {
-                    String::new()
-                },
+            .join(" · ")
+    }
+
+    fn waits(subs: &[Subtask]) -> String {
+        subs.iter()
+            .filter(|s| !s.waits.is_empty())
+            .map(|s| format!("{} waits for {}", s.key, s.waits))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+}
+
+impl StoryHead {
+    fn read(at: &Story) -> StoryHead {
+        let work = at.work.as_ref();
+        let sx = &at.sx;
+        let code = work
+            .map(|w| w.code.clone())
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| summary_code(&sx.summary));
+        let title = work
+            .map(|w| w.title.clone())
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| Words::plain(without_code(&sx.summary)));
+        let kind = work
+            .map(|w| w.kind.clone())
+            .filter(|k| !k.is_empty())
+            .unwrap_or_else(|| sx.kind.to_lowercase());
+        StoryHead {
+            key: at.story_key.clone(),
+            code,
+            title,
+            kind,
+            folder: at.folder.display().to_string(),
+            work: if work.is_some() {
+                at.work_path.display().to_string()
+            } else {
+                String::new()
             },
-            planning,
-            bar: Bar {
-                done,
-                now: subs.iter().map(|s| s.now).sum(),
-                total,
-                segments,
-            },
-            legend,
-            acceptance,
-            stack: stack(facts, &subs),
-            next,
-            waits: subs
-                .iter()
-                .filter(|s| !s.waits.is_empty())
-                .map(|s| format!("{} waits for {}", s.key, s.waits))
-                .collect::<Vec<_>>()
-                .join("; "),
-            attention,
-            approved,
-            checks: checks_of(&at.work_text),
-            status,
-            subtasks: subs,
         }
+    }
+}
+
+impl Bar {
+    fn read(subs: &[Subtask]) -> Bar {
+        let total = subs.len() * STEPS.len();
+        let done: usize = subs.iter().map(|s| s.done).sum();
+        let segments = [Tone::Green, Tone::Blue, Tone::Red, Tone::Amber]
+            .into_iter()
+            .filter_map(|tone| {
+                let steps: usize = subs.iter().filter(|s| s.tone == tone).map(|s| s.done).sum();
+                (steps > 0).then_some((tone, steps))
+            })
+            .collect();
+        Bar {
+            done,
+            now: subs.iter().map(|s| s.now).sum(),
+            total,
+            segments,
+        }
+    }
+}
+
+impl Legend {
+    fn all(subs: &[Subtask]) -> Vec<Legend> {
+        Group::ALL
+            .into_iter()
+            .filter_map(|g| {
+                let count = subs.iter().filter(|s| s.group == g).count();
+                (count > 0).then_some(Legend {
+                    label: g.as_str(),
+                    count,
+                    tone: g.tone(),
+                })
+            })
+            .collect()
+    }
+}
+
+impl PrRef {
+    fn of(p: &Pr, key: &str) -> PrRef {
+        PrRef {
+            number: p.number,
+            url: p.url.clone(),
+            status: p.status.clone(),
+            key: key.into(),
+        }
+    }
+
+    // Every open PR of the story that needs you (required CI failed, changes asked, comments), and the approved ones
+    fn open(subs: &[Subtask]) -> impl Iterator<Item = (&Pr, &str)> {
+        subs.iter().flat_map(|s| {
+            s.prs
+                .iter()
+                .filter(|p| p.state == "OPEN")
+                .map(|p| (p, s.key.as_str()))
+        })
+    }
+
+    fn attention(subs: &[Subtask]) -> Vec<PrRef> {
+        let mut red: Vec<_> = Self::open(subs)
+            .filter(|(p, _)| p.standing.tone() == Tone::Red)
+            .collect();
+        red.sort_by_key(|(p, _)| (p.standing.rank(), p.number));
+        red.into_iter().map(|(p, key)| Self::of(p, key)).collect()
+    }
+
+    fn approved(subs: &[Subtask]) -> Vec<PrRef> {
+        Self::open(subs)
+            .filter(|(p, _)| p.standing == PrStatus::Approved)
+            .map(|(p, key)| Self::of(p, key))
+            .collect()
     }
 }
 

@@ -107,7 +107,15 @@ fn home_rows(subs: &[Subtask]) -> BTreeMap<&str, &Subtask> {
 }
 
 impl Acceptance {
-    pub fn from_table(facts: &dyn Facts, rows: &[AcRow], subs: &[Subtask]) -> Acceptance {
+    pub fn of(facts: &dyn Facts, work: Option<&Work>, subs: &[Subtask]) -> Acceptance {
+        match work {
+            Some(w) if !w.acceptance.is_empty() => Self::from_table(facts, &w.acceptance, subs),
+            Some(w) => Self::from_items(subs, w.ac_total, &w.covers, &w.order),
+            None => Self::from_items(subs, 0, &Default::default(), &[]),
+        }
+    }
+
+    fn from_table(facts: &dyn Facts, rows: &[AcRow], subs: &[Subtask]) -> Acceptance {
         let by_key = home_rows(subs);
         let mut groups = Groups::default();
         let mut met: BTreeSet<u32> = BTreeSet::new();
@@ -217,7 +225,7 @@ impl Acceptance {
 
     /// Older WORK.md files, with no Acceptance table: the AC items in Todo, and the build order's lines (`covers`, in
     /// `order`) for the rest.
-    pub fn from_items(
+    fn from_items(
         subs: &[Subtask],
         total: u32,
         covers: &BTreeMap<String, Vec<u32>>,

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR description edit says when GitHub's text differs from your file
+
+- **Added** `prw pr-edit --body-file` now reads the description back from GitHub. When it differs from the file, the
+  answer names the first line, as in `orders#252 edited, the description on GitHub differs from your file at line 4`.
+- **Fixed** A description with `\u0000`, `\n` or `\t` as typed text stays that text in PR Watch's path. Tests now prove it
+  for `--body-file` and `--title`. Sessions are told to write the file with the Write tool or a quoted heredoc.
+
 ### The story's PR line counts a private review's open finding
 
 - **Fixed** The story's PR line said "#252 nothing open" while the private review still held a finding open. It now counts that finding too, the same number the review's end line names.

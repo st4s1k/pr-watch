@@ -7,6 +7,7 @@
 //! A `release` call with `--hostname` fails as real gh does. `repo clone <repo> <folder> -- <flags>` is answered as real
 //! gh does: a real `git clone` of the address the world's `"git_protocol": {"<host>": "ssh" | "https"}` gives the host
 //! (`GH_HOST`, github.com when unset; https when the world names none), the flags after `--` passed on.
+//! A call with `--body-file` also leaves the file's bytes in `<FAKE_GH_LOG>.body`, as they were.
 //! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
 #![allow(clippy::disallowed_methods)] // the test kit runs the fakes and the real programs
 use std::fs::OpenOptions;
@@ -26,8 +27,17 @@ fn main() -> ExitCode {
         args.extend(flatten(&body));
     }
     if let Some(log) = std::env::var_os("FAKE_GH_LOG") {
-        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&log) {
             let _ = file.write_all(format!("{}\n", Value::from(args.clone())).as_bytes());
+        }
+        if let Some(path) = args
+            .windows(2)
+            .find_map(|pair| (pair[0] == "--body-file").then(|| &pair[1]))
+        {
+            let _ = std::fs::write(
+                format!("{}.body", std::path::Path::new(&log).display()),
+                std::fs::read(path).unwrap_or_default(),
+            );
         }
     }
     if args.first().is_some_and(|word| word == "release")

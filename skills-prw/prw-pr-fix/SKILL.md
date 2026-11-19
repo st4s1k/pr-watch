@@ -180,6 +180,9 @@ another way, or say in your reply why it waits.
    the review read: say so with `prw report "<what>" --pr $REPO $PR`, and do not say `fixes staged`.
 2. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
    with `prw pr-edit $REPO#$PR --body-file <file>`, and the title with `prw pr-edit $REPO#$PR --title "<title>"`.
+   Write the file with the Write tool or a quoted heredoc (`<<'EOF'`), never `echo -e` or `printf`: they turn `\u0000`
+   into a real NUL and `\t` into a tab. *Why:* a description once held `\^@` instead of `\u0000`. PR Watch's answer
+   names the first line where GitHub's description differs from your file: fix that line and edit again.
 3. Write the push note to a file in your session's scratchpad folder (your system prompt names it; `/tmp` itself is
    refused). It lists the problems the push fixes, one numbered line each, then
    what ran, in your user's voice, with no sha. No Claude or AI line, footer or trailer in it, in the description or in

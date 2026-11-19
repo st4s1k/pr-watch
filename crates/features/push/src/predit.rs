@@ -74,6 +74,21 @@ impl Asker {
     }
 }
 
+/// The first line (from 1) where the description on GitHub differs from the file's text; none when they are the same.
+/// Line ends and the blank lines at the end do not count: GitHub may keep `\r\n` and a last newline.
+fn first_difference(file: &str, shown: &str) -> Option<usize> {
+    let lines = |text: &str| -> Vec<String> {
+        text.trim_end()
+            .lines()
+            .map(|line| line.trim_end_matches('\r').to_string())
+            .collect()
+    };
+    let (want, got) = (lines(file), lines(shown));
+    (0..want.len().max(got.len()))
+        .find(|at| want.get(*at) != got.get(*at))
+        .map(|at| at + 1)
+}
+
 /// What the session asked for, as the Activity line says it.
 fn named(edit: &Edit) -> String {
     [
@@ -161,9 +176,9 @@ impl Ask<'_, '_> {
         {
             return Err(refused("--body-file is no file"));
         }
-        Github::find()
-            .map_err(|e| usage(e.to_string()))?
-            .pr(&repo, pr.number())
+        let github = Github::find().map_err(|e| usage(e.to_string()))?;
+        let github_pr = github.pr(&repo, pr.number());
+        github_pr
             .edit(edit)
             .landed()
             .map_err(|e| refused(e.to_string()))?;
@@ -175,6 +190,16 @@ impl Ask<'_, '_> {
             named(edit),
             asker.name()
         ));
-        Ok(format!("{key} edited\n"))
+        let differs = edit
+            .body_file
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .zip(github_pr.view("body").ok())
+            .and_then(|(file, shown)| first_difference(&file, shown["body"].as_str()?));
+        Ok(match differs {
+            Some(line) => format!(
+                "{key} edited, the description on GitHub differs from your file at line {line}\n"
+            ),
+            None => format!("{key} edited\n"),
+        })
     }
 }

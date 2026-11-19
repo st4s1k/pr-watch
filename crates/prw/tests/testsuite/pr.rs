@@ -274,6 +274,7 @@ mod pr_edit {
     use prw_core::session::Kind;
 
     use common::ghworld::{answer, mine, open_prs_with};
+    use serde_json::{json, Value};
     use testkit::{Run, Sandbox};
 
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
@@ -290,8 +291,18 @@ mod pr_edit {
     /// The PR 168 of yours, built on `feature/below`, read by one check; `listed` is the fake gh's list of the PRs from
     /// that branch. The sessions: a build and a fix session on 168, a build session on PR 190.
     fn world(listed: &str) -> Sandbox {
+        world_with(listed, vec![])
+    }
+
+    /// `world`, with more answers of the fake gh (before the ones every world has).
+    fn world_with(listed: &str, more: Vec<Value>) -> Sandbox {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
+        let mut answers = more;
+        answers.extend([
+            answer(&["pr", "list"], &["--head"], listed.into()),
+            answer(&["pr", "edit"], &[], String::new()),
+        ]);
         open_prs_with(
             &s,
             &[mine(
@@ -299,10 +310,7 @@ mod pr_edit {
                 ("h168", "feature/x-168", "feature/below"),
                 "clean",
             )],
-            vec![
-                answer(&["pr", "list"], &["--head"], listed.into()),
-                answer(&["pr", "edit"], &[], String::new()),
-            ],
+            answers,
         );
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -393,6 +401,66 @@ mod pr_edit {
             &format!("pr edit 168 -R acme/orders --body-file {file}"),
             "description",
         );
+    }
+
+    const ESCAPES: &str = "a '\\u0000' b\\n\\tc";
+
+    #[test]
+    fn a_body_file_with_escape_text_reaches_github_as_it_is() {
+        let s = world("[]");
+        let file = s.home().join("body.md");
+        std::fs::write(&file, ESCAPES).unwrap();
+        let run = ask(
+            &s,
+            build_id(),
+            &["--body-file", &file.display().to_string()],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(s.gh_body_file().unwrap(), ESCAPES.as_bytes());
+    }
+
+    #[test]
+    fn a_title_with_escape_text_reaches_github_as_it_is() {
+        let s = world("[]");
+        let run = ask(&s, build_id(), &["--title", "a \\u0000 b"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(
+            edits(&s),
+            ["pr edit 168 -R acme/orders --title a \\u0000 b"]
+        );
+    }
+
+    #[test]
+    fn a_description_that_differs_on_github_is_named_on_the_answer() {
+        let shown = json!({"body": "one\ntwo\u{0}\nthree"}).to_string();
+        let s = world_with("[]", vec![answer(&["pr", "view"], &[], shown)]);
+        let file = s.home().join("body.md");
+        std::fs::write(&file, "one\ntwo\\u0000\nthree").unwrap();
+        let run = ask(
+            &s,
+            build_id(),
+            &["--body-file", &file.display().to_string()],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(
+            run.out.trim(),
+            "orders#168 edited, the description on GitHub differs from your file at line 2"
+        );
+        assert!(!actions(&s).contains("error"), "{}", actions(&s));
+    }
+
+    #[test]
+    fn a_description_that_matches_on_github_says_only_edited() {
+        let shown = json!({"body": "one\ntwo\n"}).to_string();
+        let s = world_with("[]", vec![answer(&["pr", "view"], &[], shown)]);
+        let file = s.home().join("body.md");
+        std::fs::write(&file, "one\ntwo\n").unwrap();
+        let run = ask(
+            &s,
+            build_id(),
+            &["--body-file", &file.display().to_string()],
+        );
+        assert_eq!(run.out.trim(), "orders#168 edited");
     }
 
     #[test]

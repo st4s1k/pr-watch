@@ -144,7 +144,7 @@ fn handover_holds_paths_only() {
     assert_eq!(
         lines,
         [
-            "# Settled: build-rows",
+            "# Closed: build-rows",
             "Read when needed:",
             "- DECISIONS.md:6160",
             "The maintainer's message, answer it first:",
@@ -159,7 +159,7 @@ fn handover_of_an_open_topic_says_still_open() {
     let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
     assert_eq!(lines[0], "# Handed over: build-rows (still open)");
     assert!(lines.iter().any(|l| l.contains("dev/topics/build-rows.md") && l.contains("first")), "{lines:?}");
-    assert!(!text.contains("Settled"));
+    assert!(!text.contains("Closed"));
 }
 
 #[test]

@@ -35,7 +35,7 @@ Write every text you save by the `writing-std` skill, then run `prw writing chec
    one. With no waiting topic, leave both empty. A refusal names what to fix: fix it and save again.
    From /settle: `"done": true` and its lessons (save moves the file to `dev/topics/done/`; then point at the DECISIONS
    line and the items, not at it).
-4. Last line: "Handed over: <topic>. Clearing." (from /settle: "Settled: <topic>. Clearing."). The Stop hook clears the
+4. Last line: "Handed over: <topic>. Clearing." (from /settle: "Closed: <topic>. Clearing."). The Stop hook clears the
    chat and sends resume. The resume goes on with the open topic first (an open topic's hand-over says so), answers the
    carried message, then takes the waiting topics in order. Set the next one's state to open when it starts.
    Before answering it, read `git log --since='<its Opened time>' origin/main`. Work already built makes it settled at

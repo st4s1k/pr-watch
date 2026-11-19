@@ -9609,6 +9609,23 @@ mod act_review_post {
     }
 
     #[test]
+    fn an_approve_pass_into_another_branch_is_refused_and_posts_no_approval() {
+        let s = Sandbox::new(PRW);
+        s.config(FULL_AUTO);
+        world_on(&s, no_threads(), "release\tmain");
+        started(&s);
+        let run = end(&s, "approve");
+        assert_eq!(run.code, 1, "{} {}", run.out, run.err);
+        assert!(
+            run.err
+                .contains("Base is not the default branch: no approval"),
+            "{}",
+            run.err
+        );
+        assert_eq!(count(&posts(&s), "event=APPROVE"), 0);
+    }
+
+    #[test]
     fn full_review_with_approve_by_itself_on_approves_once_at_the_head() {
         let s = Sandbox::new(PRW);
         s.config(FULL_AUTO);

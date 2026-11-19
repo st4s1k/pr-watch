@@ -435,3 +435,10 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **A draft sent from the maintainer's account says "I", never "we".** The colleague reads it as the maintainer's own
   words, so "I tried", "I see two ways". **Why:** 2026-10-16, a Slack question to the architect said "We tried a
   2-second limit"; the maintainer: "you're talking from my account so We is I".
+- **A PR body is scanned, not read: one table row per commit, colored time differences, details in a spoiler.**
+  "What changed" is one table (commit, what it does, before, after, saved), then one short "why it is safe" line per
+  commit. No four-column prose tables and no `1.1` number column, because a narrow column wraps the number over three
+  lines. Per-change numbers go in a closed `<details><summary>Measurements for each change</summary>` block in the body, not in a comment (the maintainer, 2026-11-19: "can we move measurements into a spoiler in description?"). This replaces the older rule of one Measurements comment. GitHub (Enterprise too) colors text through math:
+  `$\color{green}{\textsf{36s}}$` for a saving, with no minus sign under a "Saved" header; use it on time differences only. Write times as `6m 59s` over a minute and `36s` under it, never `419 s` or `7:41` (the maintainer, 2026-11-19: "use [n]m [n]s when over 60s"). **Why:**
+  2026-11-19, on a long PR body: "I don't like the formatting", "I want a more compact description, and more
+  intuitively formatted, for easier eye-scanning", "feel free to use colored text as well, for example time diffs".

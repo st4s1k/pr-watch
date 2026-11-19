@@ -76,7 +76,7 @@ impl Ask {
     }
 
     fn put(&self, conn: &mut Connection) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "INSERT OR REPLACE INTO chat_asks (chat, session, n, at, text, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![self.chat, self.session, self.n, self.at, self.text, self.state],
@@ -86,7 +86,7 @@ impl Ask {
 
     /// The asks of the chat close (its session ended).
     pub fn close_all(conn: &mut Connection, chat: &str) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE chat_asks SET state = 'replied' WHERE chat = ?1",
             [chat],

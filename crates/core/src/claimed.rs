@@ -10,11 +10,6 @@ pub const NOTE: &str = "ticket-claim";
 /// The kept read of your tickets, where a subtask names its story.
 pub const READ: &str = "tickets-read";
 
-/// The claim kept on `key` itself: {by, at}.
-pub fn kept(conn: &Connection, key: &str) -> Option<Value> {
-    serde_json::from_str(&keep::note_get(conn, NOTE, key).ok().flatten()?).ok()
-}
-
 /// Every row of a read, yours then the family's.
 pub fn rows(read: &Value) -> impl Iterator<Item = &Value> {
     ["rows", "family"]
@@ -30,29 +25,6 @@ pub fn story_in(row: &Value) -> Option<&str> {
         .filter(|_| row["subtask"] == true)
 }
 
-/// The story of a real subtask in the kept read of your tickets; none for a Task under an epic.
-pub fn story_of(conn: &Connection, key: &str) -> Option<String> {
-    let read = Claims(conn).read()?;
-    let story = rows(&read)
-        .find(|row| row["key"] == key)
-        .and_then(story_in)
-        .map(String::from);
-    story
-}
-
-/// The title number of a subtask's story ("ORD-028" in "ORD-028: Orders Retention"): the word the ticket board puts in the
-/// name of the session it opens for the story.
-pub fn story_label(conn: &Connection, key: &str) -> Option<String> {
-    let read = Claims(conn).read()?;
-    let label = rows(&read)
-        .find(|row| row["key"] == key)
-        .and_then(|row| row["parent"]["title"].as_str())
-        .and_then(|title| title.split_once(':'))
-        .map(|(label, _)| label.trim().to_string())
-        .filter(|label| !label.is_empty() && !label.contains(' '));
-    label
-}
-
 /// Your claims, read from the kept notes.
 pub struct Claims<'a>(pub &'a Connection);
 
@@ -62,28 +34,56 @@ impl Claims<'_> {
         serde_json::from_str(&keep::serve_get(self.0, READ).ok().flatten()?).ok()
     }
 
+    /// The claim kept on `key` itself: {by, at}.
+    pub fn kept(&self, key: &str) -> Option<Value> {
+        serde_json::from_str(&keep::note_get(self.0, NOTE, key).ok().flatten()?).ok()
+    }
+
+    /// The story of a real subtask in the kept read of your tickets; none for a Task under an epic.
+    pub fn story_of(&self, key: &str) -> Option<String> {
+        let read = self.read()?;
+        let story = rows(&read)
+            .find(|row| row["key"] == key)
+            .and_then(story_in)
+            .map(String::from);
+        story
+    }
+
+    /// The title number of a subtask's story ("ORD-028" in "ORD-028: Orders Retention"): the word the ticket board puts in the
+    /// name of the session it opens for the story.
+    pub fn story_label(&self, key: &str) -> Option<String> {
+        let read = self.read()?;
+        let label = rows(&read)
+            .find(|row| row["key"] == key)
+            .and_then(|row| row["parent"]["title"].as_str())
+            .and_then(|title| title.split_once(':'))
+            .map(|(label, _)| label.trim().to_string())
+            .filter(|label| !label.is_empty() && !label.contains(' '));
+        label
+    }
+
     /// The key whose claim holds `key` (its own, else its story's); none when nobody is on it or `key` is empty.
     pub fn holder(&self, key: &str) -> Option<String> {
         if key.is_empty() {
             return None;
         }
-        [Some(key.to_string()), story_of(self.0, key)]
+        [Some(key.to_string()), self.story_of(key)]
             .into_iter()
             .flatten()
-            .find(|claimed| kept(self.0, claimed).is_some())
+            .find(|claimed| self.kept(claimed).is_some())
     }
-}
 
-/// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it or
-/// `key` is empty. No time limit.
-pub fn held(conn: &Connection, key: &str) -> Option<String> {
-    let claimed = Claims(conn).holder(key)?;
-    let claim = kept(conn, &claimed)?;
-    Some(format!(
-        "{claimed} is claimed by {} since {}: PR Watch's session stops here",
-        claim["by"].as_str().unwrap_or("a terminal"),
-        claim["at"].as_str().unwrap_or("")
-    ))
+    /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it or
+    /// `key` is empty. No time limit.
+    pub fn held(&self, key: &str) -> Option<String> {
+        let claimed = self.holder(key)?;
+        let claim = self.kept(&claimed)?;
+        Some(format!(
+            "{claimed} is claimed by {} since {}: PR Watch's session stops here",
+            claim["by"].as_str().unwrap_or("a terminal"),
+            claim["at"].as_str().unwrap_or("")
+        ))
+    }
 }
 
 #[cfg(test)]

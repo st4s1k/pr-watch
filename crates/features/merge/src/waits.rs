@@ -33,7 +33,9 @@ impl Waits {
                 "{key} has no ticket: a mark on its story has nowhere to go"
             )));
         }
-        Ok(prw_core::claimed::story_of(ctx.conn, &ticket).unwrap_or(ticket))
+        Ok(prw_core::claimed::Claims(ctx.conn)
+            .story_of(&ticket)
+            .unwrap_or(ticket))
     }
 
     /// `repo#pr`, or the number of a PR of the same repo.
@@ -104,7 +106,7 @@ impl Waits {
         let mut had = Mark::clear(ctx.conn, key)?;
         if !ticket.is_empty() {
             had |= Mark::clear(ctx.conn, ticket)?;
-            if let Some(story) = prw_core::claimed::story_of(ctx.conn, ticket) {
+            if let Some(story) = prw_core::claimed::Claims(ctx.conn).story_of(ticket) {
                 had |= Mark::clear(ctx.conn, &story)?;
             }
         }

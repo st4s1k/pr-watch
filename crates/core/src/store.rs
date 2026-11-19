@@ -121,6 +121,28 @@ impl Store {
     pub fn open(&self) -> Result<Connection, StoreError> {
         open(&self.path)
     }
+
+    /// A write: a transaction that takes the write lock at once, so two processes never read, then both write.
+    pub fn write(conn: &mut Connection) -> rusqlite::Result<rusqlite::Transaction<'_>> {
+        conn.transaction_with_behavior(TransactionBehavior::Immediate)
+    }
+
+    fn schema(conn: &Connection) -> rusqlite::Result<u32> {
+        conn.query_row("PRAGMA user_version", [], |row| row.get(0))
+    }
+
+    fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+        if Self::schema(conn)? as usize >= STEPS.len() {
+            return Ok(());
+        }
+        let tx = Self::write(conn)?;
+        let done = Self::schema(&tx)? as usize;
+        for (number, step) in STEPS.iter().enumerate().skip(done) {
+            tx.execute_batch(step)?;
+            tx.execute_batch(&format!("PRAGMA user_version = {}", number + 1))?;
+        }
+        tx.commit()
+    }
 }
 
 /// The db at `path` (its folder made), in WAL and migrated to the latest step.
@@ -139,42 +161,22 @@ pub fn open(path: &Path) -> Result<Connection, StoreError> {
     conn.busy_timeout(Duration::from_secs(5)).map_err(broken)?;
     conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
         .map_err(broken)?;
-    migrate(&mut conn).map_err(broken)?;
+    Store::migrate(&mut conn).map_err(broken)?;
     Ok(conn)
 }
 
-/// A write: a transaction that takes the write lock at once, so two processes never read, then both write.
-pub fn write(conn: &mut Connection) -> rusqlite::Result<rusqlite::Transaction<'_>> {
-    conn.transaction_with_behavior(TransactionBehavior::Immediate)
-}
-
-fn schema(conn: &Connection) -> rusqlite::Result<u32> {
-    conn.query_row("PRAGMA user_version", [], |row| row.get(0))
-}
-
-fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
-    if schema(conn)? as usize >= STEPS.len() {
-        return Ok(());
+impl Info {
+    pub fn of(conn: &Connection, path: &Path) -> Result<Info, StoreError> {
+        let broken = |why| StoreError::NotRead {
+            path: path.to_path_buf(),
+            why,
+        };
+        Ok(Info {
+            journal_mode: conn
+                .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+                .map_err(broken)?,
+            schema: Store::schema(conn).map_err(broken)?,
+            size: fs::metadata(path).map_or(0, |meta| meta.len()),
+        })
     }
-    let tx = write(conn)?;
-    let done = schema(&tx)? as usize;
-    for (number, step) in STEPS.iter().enumerate().skip(done) {
-        tx.execute_batch(step)?;
-        tx.execute_batch(&format!("PRAGMA user_version = {}", number + 1))?;
-    }
-    tx.commit()
-}
-
-pub fn info(conn: &Connection, path: &Path) -> Result<Info, StoreError> {
-    let broken = |why| StoreError::NotRead {
-        path: path.to_path_buf(),
-        why,
-    };
-    Ok(Info {
-        journal_mode: conn
-            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
-            .map_err(broken)?,
-        schema: schema(conn).map_err(broken)?,
-        size: fs::metadata(path).map_or(0, |meta| meta.len()),
-    })
 }

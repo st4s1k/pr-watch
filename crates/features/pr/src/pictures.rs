@@ -54,7 +54,7 @@ impl<'a> Pictures<'a> {
         let mut answers = Vec::new();
         for picture in self.0 {
             if crate::replaced::Replaced::of(&picture.key).read_before_push(ctx, picture)? {
-                let state = door::read(ctx.conn, PR, &picture.key)?.map(|kept| kept.state);
+                let state = door::Kept::read(ctx.conn, PR, &picture.key)?.map(|kept| kept.state);
                 answers.push(Answer::new(&picture.key, &state.unwrap_or_default()));
                 continue;
             }
@@ -69,7 +69,8 @@ impl<'a> Pictures<'a> {
         }
         for key in PullRequest::open_keys(ctx)? {
             if let Some(answer) = answers.iter_mut().find(|answer| answer.key == key) {
-                answer.parked = door::read(ctx.conn, PR, &key)?.is_some_and(|kept| kept.parked);
+                answer.parked =
+                    door::Kept::read(ctx.conn, PR, &key)?.is_some_and(|kept| kept.parked);
             }
         }
         Ok(answers)
@@ -84,7 +85,7 @@ impl<'a> Pictures<'a> {
 
     fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
         let key = picture.key.as_str();
-        let seen_before = door::read(ctx.conn, PR, key)?.is_some();
+        let seen_before = door::Kept::read(ctx.conn, PR, key)?.is_some();
         let mut answer = if seen_before {
             Answer::new(key, "")
         } else {

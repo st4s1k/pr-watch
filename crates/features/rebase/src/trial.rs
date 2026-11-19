@@ -71,8 +71,11 @@ impl Trial {
         repo: &Repo,
         picture: &Picture,
     ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
-        let clone =
-            checkouts::clone_fetch(git, state_dir, repo, &[&picture.base, &picture.branch])?;
+        let clone = checkouts::Checkouts::new(state_dir).clone_fetch(
+            git,
+            repo,
+            &[&picture.base, &picture.branch],
+        )?;
         if picture.base != git.default_branch(&clone) {
             return Ok(None);
         }

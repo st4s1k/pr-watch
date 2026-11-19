@@ -4,7 +4,7 @@
 //! checkout is not unsaved changes: the checkout gives it up (`prw_push::stopped`) and the rebase runs again.
 use std::path::PathBuf;
 
-use prw_core::checkouts::{self, Checkouts, REBASE_STOPPED};
+use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -141,7 +141,9 @@ impl Worktree<'_> {
         !self.stopped()
             && Checkout::session_in(ctx, &self.folder()).is_none()
             && Git::find().is_ok_and(|git| {
-                !checkouts::leftovers(&git, self.state_dir, self.pr, head).is_empty()
+                !Checkouts::new(self.state_dir)
+                    .leftovers(&git, self.pr, head)
+                    .is_empty()
             })
     }
 

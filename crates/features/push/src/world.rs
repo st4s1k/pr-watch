@@ -1,10 +1,10 @@
 //! What a PR's sessions and its folder say, gathered for the read of a PR (`prw_pr::reread::World`): a PR past its
 //! limit is read again, and the app reads once more before it puts a PR in Your call itself (`yourcall`).
+use prw_core::checkouts::Checkouts;
 use prw_core::claimed;
 use prw_core::git::Git;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::{checkouts, checkouts::Checkouts};
 use prw_pr::engine::Ctx;
 use prw_pr::reread::World;
 use prw_sessions::record::Record;
@@ -21,7 +21,7 @@ impl WorldOf<'_> {
             .picture(key)
             .map(|picture| picture.ticket)
             .unwrap_or_default();
-        let story = claimed::story_of(ctx.conn, &ticket);
+        let story = claimed::Claims(ctx.conn).story_of(&ticket);
         [ticket]
             .into_iter()
             .chain(story)
@@ -77,7 +77,9 @@ impl WorldOf<'_> {
                 .filter(|_| folder.join(".git").exists())
                 .and_then(|git| git.run(&folder, &["rev-parse", "HEAD"]).ok()),
             unsaved: git.as_ref().map_or(0, |git| {
-                checkouts::leftovers(git, ctx.state_dir, self.0, &head).len()
+                Checkouts::new(ctx.state_dir)
+                    .leftovers(git, self.0, &head)
+                    .len()
             }),
         }
     }

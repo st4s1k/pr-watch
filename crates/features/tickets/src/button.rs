@@ -92,7 +92,7 @@ impl Button<'_> {
         if row["mine"] != true || read::done(row) {
             return Value::Null;
         }
-        if claimed::kept(conn, key).is_some() && Claims::own_task(conn, key).is_none() {
+        if claimed::Claims(conn).kept(key).is_some() && Claims::own_task(conn, key).is_none() {
             return Self::give_back(&Yours::of(conn, key, prs));
         }
         if head {

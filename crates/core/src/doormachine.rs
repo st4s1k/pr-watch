@@ -1,6 +1,6 @@
 //! One key of a machine as the door keeps it, and `advance(event, who)`, the one way to send it a move. The door
 //! decides and writes; this only says the move in the machine's own types.
-use crate::door::{self, Call, Kept, Moved};
+use crate::door::{Call, Kept, Moved};
 use crate::state::{Event, State};
 use crate::store::Connection;
 use crate::table::{Registry, Who};
@@ -27,7 +27,7 @@ impl<S: State> Machine<S> {
 
     /// The key with its row read from the machine's table.
     pub fn read(conn: &Connection, key: &str) -> Result<Machine<S>, Failure> {
-        Ok(Machine::of(key, door::read(conn, S::TABLE, key)?))
+        Ok(Machine::of(key, Kept::read(conn, S::TABLE, key)?))
     }
 
     pub fn key(&self) -> &str {

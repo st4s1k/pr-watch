@@ -101,7 +101,7 @@ impl Truth<'_> {
             let Some(table) = registry.table(name) else {
                 continue;
             };
-            for kept in door::list(&conn, registry, Some(name)).unwrap_or_default() {
+            for kept in door::KeyState::list(&conn, registry, Some(name)).unwrap_or_default() {
                 let (Some(allowed), Some(since)) =
                     (table.truth_of(&kept.state), clock::parse(&kept.since))
                 else {

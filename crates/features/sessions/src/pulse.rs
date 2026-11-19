@@ -397,7 +397,12 @@ impl<'a> Pulse<'a> {
                 "started again and still unknown",
             );
             if !session.pr.is_empty() {
-                let _ = door::park(self.conn, PR, &session.pr, &line);
+                let _ = door::ParkedLine {
+                    tbl: PR,
+                    key: &session.pr,
+                    line: &line,
+                }
+                .park(self.conn);
             }
             return;
         }

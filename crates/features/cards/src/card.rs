@@ -166,9 +166,9 @@ impl Card {
     /// Every PR prw keeps, by key.
     pub fn all(conn: &Connection, reg: &Registry) -> Result<Vec<Card>, Failure> {
         let table = reg.table(PR);
-        let listed = door::list(conn, reg, Some(ITEM))?;
+        let listed = door::KeyState::list(conn, reg, Some(ITEM))?;
         let mut cards = Vec::new();
-        for kept in door::list(conn, reg, Some(PR))? {
+        for kept in door::KeyState::list(conn, reg, Some(PR))? {
             let (repo, number) = PrKey::parts_of(&kept.key);
             let repo = repo.to_string();
             let mut pic: Picture = keep::picture(conn, PR, &kept.key)?

@@ -45,7 +45,7 @@ impl Reread {
     }
 
     fn each(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<(), Failure> {
-        if let Some(kept) = door::read(ctx.conn, PR, key)? {
+        if let Some(kept) = door::Kept::read(ctx.conn, PR, key)? {
             if kept.parked && kept.why.ends_with(OLD_PARK) {
                 door::ParkedLine {
                     tbl: PR,

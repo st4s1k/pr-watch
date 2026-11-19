@@ -56,7 +56,7 @@ impl<'a> Owed<'a> {
 
     /// The pass of the session's PR when it is this session's own: its row in the pass table.
     pub fn pass(conn: &Connection, session: &Record) -> Option<Kept> {
-        let kept = door::read(conn, PASS, &session.pr).ok().flatten()?;
+        let kept = door::Kept::read(conn, PASS, &session.pr).ok().flatten()?;
         let mine = keep::note_get(conn, PASS_SESSION, &session.pr)
             .ok()
             .flatten()
@@ -90,11 +90,11 @@ impl<'a> Owed<'a> {
     /// for someone else.
     fn by_ticket(&self, conn: &Connection) -> Option<String> {
         let key = &self.session.key;
-        let asked = door::read(conn, "question", key)
+        let asked = door::Kept::read(conn, "question", key)
             .ok()
             .flatten()
             .is_some_and(|kept| kept.state == "asked");
-        let step = door::read(conn, "step", key).ok().flatten()?;
+        let step = door::Kept::read(conn, "step", key).ok().flatten()?;
         Nudges::ticket_items(&step.state)
             .filter(|_| !asked)
             .map(String::from)
@@ -143,7 +143,7 @@ impl<'a> Owed<'a> {
         let table = prw_pr::item::table();
         let mut owed = Vec::new();
         for (item, _) in keep::items_of(conn, pr).unwrap_or_default() {
-            let kept = door::read(conn, ITEM, &format!("{pr}/{item}"));
+            let kept = door::Kept::read(conn, ITEM, &format!("{pr}/{item}"));
             let state = kept
                 .ok()
                 .flatten()

@@ -105,7 +105,7 @@ impl Record {
         let Ok(mut conn) = store::open(&state_dir.db()) else {
             return;
         };
-        let Ok(tx) = store::write(&mut conn) else {
+        let Ok(tx) = store::Store::write(&mut conn) else {
             return;
         };
         let marked = tx.execute(
@@ -122,7 +122,7 @@ impl Record {
             return;
         };
         let now = clock::now();
-        let Ok(tx) = store::write(&mut conn) else {
+        let Ok(tx) = store::Store::write(&mut conn) else {
             return;
         };
         let mut told = Vec::new();
@@ -151,7 +151,7 @@ impl Record {
         ids: Option<&[String]>,
         now: i64,
     ) -> rusqlite::Result<usize> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         let mut done = 0;
         for record in Self::list_in(&tx, true)? {
             if !record.acknowledged() && ids.is_none_or(|ids| ids.contains(&record.id)) {

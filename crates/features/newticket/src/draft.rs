@@ -88,7 +88,7 @@ impl<'a> Draft<'a> {
     }
 
     pub fn remove(&mut self) {
-        if let Ok(tx) = store::write(self.conn) {
+        if let Ok(tx) = store::Store::write(self.conn) {
             let _ = tx.execute("DELETE FROM drafts WHERE chat = ?1", [self.chat]);
             let _ = tx.commit();
         }
@@ -98,7 +98,7 @@ impl<'a> Draft<'a> {
     /// `change` returned.
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {
         let chat = self.chat;
-        let tx = store::write(self.conn)?;
+        let tx = store::Store::write(self.conn)?;
         let kept: Option<String> = tx
             .query_row("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
                 row.get(0)

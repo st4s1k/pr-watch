@@ -100,7 +100,7 @@ impl Remind<'_> {
         let kind =
             |tbl: &str, state: &str| reg.table(tbl).and_then(|table| table.state(state)).copied();
         let mut waiting = Vec::new();
-        for one in door::list(conn, reg, None).unwrap_or_default() {
+        for one in door::KeyState::list(conn, reg, None).unwrap_or_default() {
             let Some(since) = clock::parse(&one.since).filter(|_| !one.parked) else {
                 continue;
             };

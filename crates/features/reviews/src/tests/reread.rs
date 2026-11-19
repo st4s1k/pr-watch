@@ -86,7 +86,10 @@ impl World {
     }
 
     fn state(&self, tbl: &str, key: &str) -> String {
-        door::read(&self.conn, tbl, key).unwrap().unwrap().state
+        door::Kept::read(&self.conn, tbl, key)
+            .unwrap()
+            .unwrap()
+            .state
     }
 }
 

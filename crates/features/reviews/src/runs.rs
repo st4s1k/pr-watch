@@ -211,7 +211,7 @@ impl Runs {
         let kept = Self::moves(conn, key)?;
         let began = kept.last().map_or(0, |&(_, at)| at);
         let ended_at = if ending {
-            let row = door::read(conn, crate::pass::PASS, key)?;
+            let row = door::Kept::read(conn, crate::pass::PASS, key)?;
             Some(row.map_or_else(clock::now, |row| row.since))
         } else {
             None

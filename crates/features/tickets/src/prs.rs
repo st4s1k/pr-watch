@@ -46,7 +46,7 @@ impl Pr {
             };
             // PR Watch's own merge moves the state and leaves the picture as it was read: the kept state counts too
             let state = kept
-                .then(|| door::read(conn, PR, &key).ok().flatten())
+                .then(|| door::Kept::read(conn, PR, &key).ok().flatten())
                 .flatten()
                 .map(|kept| kept.state);
             let ended = |word: &str| state.as_deref() == Some(word);
@@ -76,7 +76,7 @@ impl Pr {
     /// The state word of the PR as a row's line says it: "in review", "waits for GitHub".
     pub(crate) fn word(&self, conn: &Connection) -> String {
         let table = prw_pr::pr::table();
-        door::read(conn, "pr", &self.key())
+        door::Kept::read(conn, "pr", &self.key())
             .ok()
             .flatten()
             .and_then(|kept| {

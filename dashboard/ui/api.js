@@ -26,9 +26,12 @@ const api = {
   async html(path) {                                    // a card as htmx asks for it: the answer's HTML, a 404's card too
     return (await fetch(api.url(path), {headers: {"HX-Request": "true"}, cache: "no-store", ...limit()})).text();
   },
-  async post(path, body) {                              // the answer's JSON; one that is not JSON: {ok: false, message}
+  async post(path, body) {                              // the answer's JSON; a 2xx with no JSON: {ok: true}; any other with none: {ok: false, message: "HTTP <status>"}; a body cut off: thrown
     const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {}), ...limit()});
-    try { return await answer.json(); } catch (e) { return {ok: false, message: "HTTP " + answer.status}; }
+    try { return await answer.json(); } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;          // a timeout or a broken connection while the body came: api.failed sorts it
+      return answer.ok ? {ok: true} : {ok: false, message: "HTTP " + answer.status};
+    }
   },
   failed(failure, answered, what) {                     // a press that threw, by where: {lost, words}
     // answered: thrown after the answer came (render, toast), the page's own; else no answer came and it may have worked

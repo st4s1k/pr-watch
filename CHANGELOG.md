@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A press's answer reads true, part 2: a 2xx answer with no JSON body counts as done
+- **Fixed** A press whose answer comes back with no JSON no longer shows a red "HTTP 200". A 2xx answer now counts as done.
+  Every `POST` under `/api/` that answers 2xx to an empty request already answers JSON, and a new test walks them to keep it so.
+
 ### Self-start names one head for the last private review
 
 - **Fixed** A recheck's `criteria` line in `prw review self-start` no longer names a head, so a session sees one head, the one on the `pass:` line.

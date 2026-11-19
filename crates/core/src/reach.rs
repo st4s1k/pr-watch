@@ -23,7 +23,7 @@ impl Reach {
 }
 
 /// A call that may have reached the host before its answer was lost, or that was cut off part way.
-const LOST: [&str; 8] = [
+const LOST: [&str; 10] = [
     "timed out",
     "i/o timeout",
     "client.timeout",
@@ -32,6 +32,8 @@ const LOST: [&str; 8] = [
     "early eof",
     "hung up",
     "rpc failed",
+    "was cut off",
+    "error decoding response body",
 ];
 
 /// What a call says when the network is gone: its phrases, never a bare word that a URL or a status line may hold.

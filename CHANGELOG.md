@@ -9,6 +9,15 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Fixed a Jira answer cut off part way showing as an error
+
+- **Fixed** My tickets now pauses on the network when Jira's answer breaks off, and records no error. Before, each
+  check added one to Errors.
+- **Fixed** `says_network` knew no words for a cut-off answer. It now reads "was cut off" and "error decoding response
+  body" as a lost answer.
+
 ## 2026-11
 
 - [v1.384.2](changelog/v1.384.2.md) · 2026-11-20 · A held PR Behind main tells its session; A build session may run the team skill's CloudBeaver query; A claim holds its PR in every stage

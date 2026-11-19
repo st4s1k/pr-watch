@@ -69,3 +69,7 @@ A job of a few lines is done at once by a `build` agent and pushed, not queued. 
 - `queuedir replace` with no bold title keeps the item's head. With a title, repeat every Needs and Confirmed line (2026-11-12).
 - queue-add wants `Follows: DECISIONS <commit or quoted entry title>` in a behaviour or feature item, a commit that touched DECISIONS.md or decisions/, or a bold title in DECISIONS.md. It refuses with "name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first"; `--force` passes it (2026-11-09).
 - `dev/topics` is git-ignored: a builder's worktree has none of it. An item names a topic file by its full path or carries the facts, and a commit leaves the topic file out (2026-11-15 cron-settings).
+
+## Which lanes matter
+
+Bugs and app (features) matter. Tools items for the devboard and dev chat come after them: queue them normal, never offer VIP for them. **Why:** 2026-11-19, on the topics tree item: "yeah that's tools, important is bugs and features". **How:** when you report a tools item, don't offer VIP; spend the push on bugs and app.

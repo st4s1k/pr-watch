@@ -95,6 +95,8 @@ pub trait BuildWorld: PassWorld {
     fn recheck(&mut self, sha: &str, tests: &[String]) -> Option<Vec<String>>;
     /// The queue folder takes the item out
     fn drop_item(&mut self, title: &str, why: &str);
+    /// The item `title` names to Later with `why` (the queue goes on)
+    fn later_item(&mut self, title: &str, why: &str);
     /// The items in the Bugs queue now (the feature runner asks)
     fn bugs_queued(&mut self) -> usize;
     /// That count for the board's heading; 0 takes it away

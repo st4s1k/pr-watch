@@ -309,6 +309,12 @@ impl BuildWorld for Real {
         self.refused(dropped);
     }
 
+    fn later_item(&mut self, title: &str, why: &str) {
+        let words = ["later".to_string(), self.folder(), title.to_string(), why.to_string()];
+        let moved = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words));
+        self.refused(moved);
+    }
+
     fn bugs_queued(&mut self) -> usize {
         if self.ship.lane.env.is_empty() { ShipWorld::bugs_queued(&mut self.ship) } else { 0 }
     }

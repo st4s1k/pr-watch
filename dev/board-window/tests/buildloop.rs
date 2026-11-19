@@ -331,6 +331,10 @@ impl BuildWorld for Kit {
     fn drop_item(&mut self, title: &str, why: &str) {
         self.step(format!("drop {title}: {why}"));
     }
+    fn later_item(&mut self, title: &str, why: &str) {
+        self.step(format!("later {title}: {why}"));
+        (self.raw_work, self.stopping) = (Some(vec![]), true); // the queue is empty now
+    }
     fn bugs_queued(&mut self) -> usize {
         if self.bug_counts.len() > 1 { self.bug_counts.remove(0) } else { self.bug_counts.first().copied().unwrap_or(0) }
     }
@@ -629,6 +633,17 @@ fn a_refactor_build_that_ends_on_a_crate_cycle_parks_with_no_second_session() {
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.asks.iter().all(|(_, ask)| !ask.retry));
     assert!(w.has("park -: who must answer: the maintainer; crate cycle prw-pr -> prw"));
+}
+
+#[test]
+fn a_tests_build_that_finds_no_flake_moves_its_run_to_later_and_is_no_park() {
+    let flaky = |title: &str, run: &str| pick(title, &format!("Flaky: it failed in the run of {run} on 2026-11-14 03:00 and passed in the rerun."));
+    let end = || ended("FAILED a. · no flake: the run was killed by a pkill", "sonnet");
+    let mut w = kit("testfix", &[], vec![end(), end()]); // a plan session, then the build
+    w.raw_work = Some(vec![flaky("a.", "1310211"), flaky("b.", "1310211"), flaky("c.", "9999999")]);
+    assert_ne!(run(&mut w), LoopEnd::Stopping);
+    assert!(w.has("later a.: no flake: the run was killed by a pkill") && w.has("later b.: no flake: the run was killed by a pkill"));
+    assert!(!w.has("later c.") && !w.has("park") && !w.says("stopping: two items parked in a row"));
 }
 
 // :650

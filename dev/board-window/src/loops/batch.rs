@@ -59,6 +59,11 @@ impl BatchItem {
         PAGE_FILES.iter().any(|file| test.starts_with(file))
     }
 
+    /// The run a flaky item came from, its sha ("failed in the run of <sha> on"); "" for any other text
+    pub fn run_of(text: &str) -> &str {
+        text.split_once("Flaky: it failed in the run of ").and_then(|(_, rest)| rest.split_whitespace().next()).unwrap_or("")
+    }
+
     /// A flaky item passes in a rerun: a pass proves nothing
     pub fn flaky(text: &str) -> bool {
         text.contains("Flaky:")

@@ -173,19 +173,19 @@ pub fn style(ctx: &Context) {
             };
         let w = &mut v.widgets;
         w.noninteractive = state(SURFACE, SURFACE, LINE, TEXT);
-        // a button has a hairline edge, as IntelliJ's; a quiet icon button has no frame until the pointer is on it
-        w.inactive = state(RAISED, RAISED, Color32::from_rgb(0x45, 0x4d, 0x5d), TEXT);
+        // a button has no fill and no edge at rest, as the dropdowns (the maintainer, 2026-11-14: "I don't like the background"); the pointer gives it a faint fill
+        w.inactive = state(RAISED, Color32::TRANSPARENT, Color32::TRANSPARENT, TEXT);
         // a table row under the pointer takes `bg_fill`: a step above the card, no more
         w.hovered = state(
             Color32::from_rgb(0x30, 0x37, 0x47),
-            Color32::from_rgb(0x3a, 0x41, 0x50),
-            Color32::from_rgb(0x4d, 0x56, 0x68),
+            Color32::from_rgb(0x30, 0x37, 0x47),
+            Color32::TRANSPARENT,
             TEXT,
         );
         w.active = state(
             Color32::from_rgb(0x38, 0x40, 0x52),
             Color32::from_rgb(0x44, 0x4c, 0x5e),
-            Color32::from_rgb(0x58, 0x62, 0x78),
+            Color32::TRANSPARENT,
             Color32::WHITE,
         );
         w.open = state(RAISED, RAISED, LINE, TEXT);

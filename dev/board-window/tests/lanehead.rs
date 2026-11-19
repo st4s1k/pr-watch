@@ -278,12 +278,23 @@ fn add_builder_writes_the_count_and_starts_it() {
 }
 
 #[test]
-fn one_builder_greys_remove_and_tools_has_no_buttons() {
+fn one_builder_greys_remove_and_tools_draws_its_pair_greyed() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let h = builders_board(1, false, &Recorder::new());
     let each = |label: &str| h.query_all_by_label(label).count();
     assert!(h.query_all_by_label("Remove builder").all(|n| n.accesskit_node().is_disabled()), "Remove builder is on at one builder");
-    assert_eq!((each("Add builder"), each("Remove builder")), (4, 4), "one pair for each build lane, none for Tools");
+    assert_eq!((each("Add builder"), each("Remove builder")), (5, 5), "one pair for each build lane, and Tools'");
+    let off = h.query_all_by_label("Add builder").filter(|n| n.accesskit_node().is_disabled()).count();
+    assert_eq!(off, 1, "only the Tools pair is greyed");
+    assert!(h.query_all_by_label("1").count() >= 5, "each row shows its count");
+}
+
+#[test]
+fn a_button_at_rest_has_no_fill_and_no_edge() {
+    let ctx = eframe::egui::Context::default();
+    prw_dev::theme::style(&ctx);
+    let rest = ctx.global_style().visuals.widgets.inactive.clone();
+    assert_eq!((rest.weak_bg_fill, rest.bg_stroke.color), (eframe::egui::Color32::TRANSPARENT, eframe::egui::Color32::TRANSPARENT));
 }
 
 mod grooming {

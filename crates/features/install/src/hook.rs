@@ -3,9 +3,9 @@
 //! git origin, so nothing is written in a repo.
 use std::path::{Path, PathBuf};
 
-use prw_core::claude::ClaudeSettings;
+use prw_core::claude::{self, ClaudeSettings};
+use prw_core::computer::Computer;
 use prw_core::statedir::StateDir;
-use prw_core::{claude, machine};
 
 use crate::HookError;
 use serde_json::{json, Value};
@@ -33,7 +33,7 @@ impl<'a> Hook<'a> {
 
     /// True when `state_dir` is the user's own `~/.pr-watch`.
     fn is_own(&self) -> bool {
-        machine::user_dir()
+        Computer::user_dir()
             .map(|dir| dir.join(StateDir::FOLDER))
             .as_deref()
             == Some(self.state_dir)

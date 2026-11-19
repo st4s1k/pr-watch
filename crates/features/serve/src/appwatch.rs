@@ -93,7 +93,9 @@ impl AppWatch {
     fn take_gone(&self) -> Option<Window> {
         let mut leaving = self.leaving.lock().unwrap_or_else(|p| p.into_inner());
         match *leaving {
-            Some((pid, window)) if !prw_core::machine::alive(pid) => leaving.take().map(|_| window),
+            Some((pid, window)) if !prw_core::computer::Computer::alive(pid) => {
+                leaving.take().map(|_| window)
+            }
             _ => None,
         }
     }

@@ -81,7 +81,7 @@ fn scale() -> f64 {
 
 /// `2026-10-31T09:30:00Z` for `secs`.
 pub fn stamp(secs: i64) -> String {
-    let (year, month, day) = civil(secs.div_euclid(DAY));
+    let Civil { year, month, day } = Civil::of_days(secs.div_euclid(DAY));
     let rest = secs.rem_euclid(DAY);
     format!(
         "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
@@ -134,7 +134,7 @@ pub fn parse(text: &str) -> Option<i64> {
     if !(1..=31).contains(&day) {
         return None;
     }
-    let mut secs = days_from_civil(year, month, day) * DAY;
+    let mut secs = Civil { year, month, day }.days() * DAY;
     if text.len() == 20 {
         if text.get(10..11)? != "T" || text.get(19..20)? != "Z" {
             return None;
@@ -144,26 +144,52 @@ pub fn parse(text: &str) -> Option<i64> {
     Some(secs)
 }
 
-/// The date of day number `days` since 1970 (Howard Hinnant's civil_from_days).
-pub fn civil(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(month <= 2), month, day)
+/// A date of the calendar: month 1 to 12, day 1 to 31.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Civil {
+    pub year: i64,
+    pub month: i64,
+    pub day: i64,
 }
 
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let yoe = year.rem_euclid(400);
-    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
+impl Civil {
+    /// The date of day number `days` since 1970 (Howard Hinnant's civil_from_days).
+    pub fn of_days(days: i64) -> Civil {
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z.rem_euclid(146_097);
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = doy - (153 * mp + 2) / 5 + 1;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 };
+        Civil {
+            year: yoe + era * 400 + i64::from(month <= 2),
+            month,
+            day,
+        }
+    }
+
+    fn days(self) -> i64 {
+        let year = if self.month <= 2 {
+            self.year - 1
+        } else {
+            self.year
+        };
+        let era = year.div_euclid(400);
+        let yoe = year.rem_euclid(400);
+        let doy =
+            (153 * (if self.month > 2 {
+                self.month - 3
+            } else {
+                self.month + 9
+            }) + 2)
+                / 5
+                + self.day
+                - 1;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        era * 146_097 + doe - 719_468
+    }
 }
 
 const MONTHS: [&str; 12] = [
@@ -184,8 +210,12 @@ pub fn when(secs: i64, now: i64) -> String {
         -1 => format!("tomorrow {at}"),
         far if far.abs() < 7 => format!("{} {at}", WEEKDAYS[(day + 3).rem_euclid(7) as usize]),
         _ => {
-            let (year, month, number) = civil(day);
-            let other = civil(then).0 != year;
+            let Civil {
+                year,
+                month,
+                day: number,
+            } = Civil::of_days(day);
+            let other = Civil::of_days(then).year != year;
             let year = if other {
                 format!(" {year}")
             } else {

@@ -207,7 +207,8 @@ pub fn ensure(
     state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
-    (branch, head): (&str, &str),
+    branch: &str,
+    head: &str,
     live: bool,
 ) -> Result<PathBuf, CheckoutsError> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
@@ -277,7 +278,8 @@ fn held(
     state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
-    (branch, head): (&str, &str),
+    branch: &str,
+    head: &str,
 ) -> Result<(PathBuf, String), CheckoutsError> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
     let place = Checkouts::new(state_dir).pr_worktree(pr);
@@ -294,9 +296,10 @@ pub fn keep(
     state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
-    picture: (&str, &str),
+    branch: &str,
+    head: &str,
 ) -> Result<PathBuf, CheckoutsError> {
-    let (place, target) = held(git, state_dir, repo, pr, picture)?;
+    let (place, target) = held(git, state_dir, repo, pr, branch, head)?;
     let broken = |why| repo_said(&repo.name, why);
     let old = git.run(&place, &["rev-parse", "HEAD"]).map_err(broken)?;
     git.run(&place, &["stash", "push", "--quiet", "--include-untracked"])
@@ -330,9 +333,10 @@ pub fn throw_away(
     state_dir: &StateDir,
     repo: &Repo,
     pr: &PrKey,
-    picture: (&str, &str),
+    branch: &str,
+    head: &str,
 ) -> Result<PathBuf, CheckoutsError> {
-    let (place, target) = held(git, state_dir, repo, pr, picture)?;
+    let (place, target) = held(git, state_dir, repo, pr, branch, head)?;
     let broken = |why| repo_said(&repo.name, why);
     let name = format!("{}{}", leftovers_mark(pr), clock::stamp(clock::now()));
     git.run(
@@ -381,13 +385,9 @@ pub fn remove(
     repo: &Repo,
     pr: &PrKey,
 ) -> Result<(), CheckoutsError> {
-    drop_leftovers(git, &Checkouts::new(state_dir).clone_dir(repo), pr)?;
-    drop_worktree(
-        git,
-        state_dir,
-        repo,
-        &Checkouts::new(state_dir).pr_worktree(pr),
-    )
+    let checkouts = Checkouts::new(state_dir);
+    drop_leftovers(git, &checkouts.clone_dir(repo), pr)?;
+    drop_worktree(git, state_dir, repo, &checkouts.pr_worktree(pr))
 }
 
 /// A ticket's own worktree, `checkouts/tickets/<repo>-<KEY>`: detached at the repo's default branch, made once and

@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde_json::Value;
 
-use crate::{machine, PlanError};
+use crate::computer::Computer;
+use crate::PlanError;
 
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";
@@ -171,7 +172,7 @@ fn secret_store_item(_limit: Duration) -> Option<String> {
 fn credentials_file() -> Option<String> {
     let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(std::path::PathBuf::from)
-        .or_else(|| machine::user_dir().map(|home| home.join(".claude")))?;
+        .or_else(|| Computer::user_dir().map(|home| home.join(".claude")))?;
     std::fs::read_to_string(dir.join(".credentials.json")).ok()
 }
 

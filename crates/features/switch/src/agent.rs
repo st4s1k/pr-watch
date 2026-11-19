@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
+use prw_core::computer::Computer;
 use prw_core::process::{self, Failed};
+use prw_core::programs;
 use prw_core::statedir::StateDir;
-use prw_core::{machine, programs};
 
 const LABEL: &str = "local.pr-watch";
 const LIMIT: Duration = Duration::from_secs(90);
@@ -37,7 +38,7 @@ impl<'a> Agent<'a> {
 
     /// The plist of the old LaunchAgent, when this system has a place for it.
     pub(crate) fn plist(&self) -> Option<PathBuf> {
-        machine::user_dir().map(|dir| {
+        Computer::user_dir().map(|dir| {
             dir.join("Library")
                 .join("LaunchAgents")
                 .join(format!("{}.plist", self.label()))
@@ -61,7 +62,7 @@ impl<'a> Agent<'a> {
             let mut command = Command::new(launchctl);
             command.args([
                 "bootout",
-                &format!("gui/{}/{}", machine::user_id(), self.label()),
+                &format!("gui/{}/{}", Computer::user_id(), self.label()),
             ]);
             match process::run(command, "launchctl", LIMIT) {
                 Err(Failed::Said(said)) if !said.contains(NOT_LOADED) => {

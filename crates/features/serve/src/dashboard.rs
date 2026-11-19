@@ -1,7 +1,7 @@
 //! The pages put together: the folder they are read from, a plugin's parts, and each page with its slots filled.
 use std::path::{Path, PathBuf};
 
-use prw_core::html;
+use prw_core::html::Html;
 
 use crate::error::Start;
 use crate::sheet::{Sheet, Slot};
@@ -69,6 +69,6 @@ impl Dashboard {
         html.replace("/*{{UI}}*/null", ui)
             .replace("/*{{SWITCH_HELP}}*/{}", SWITCH_HELP)
             .replace("/*{{RULE_SWITCH_WORDS}}*/{}", RULE_SWITCH_WORDS)
-            .replace("{{TITLE}}", &html::escape(title))
+            .replace("{{TITLE}}", &Html::escape(title))
     }
 }

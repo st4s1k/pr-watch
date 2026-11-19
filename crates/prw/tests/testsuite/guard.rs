@@ -1830,3 +1830,29 @@ fn a_dollar_in_double_quotes_is_refused_only_where_an_expansion_can_start() {
         assert!(refused(&run(command)), "{command}");
     }
 }
+
+#[test]
+fn a_build_kind_may_wait_for_another_build_but_not_sleep() {
+    let (s, folder) = world();
+    for kind in KINDS {
+        let limits = limits(kind, &folder, &[]);
+        let run = bash(&s, &limits, &folder, "prw wait-build");
+        let background = hook(
+            &s,
+            &limits,
+            json!({"tool_name": "Bash", "tool_input": {"command": "prw wait-build", "run_in_background": true}, "cwd": folder}),
+        );
+        if ["fix", "conflict", "check", "build"].contains(&kind) {
+            assert_eq!(run.code, 0, "{kind}: {}", run.err);
+            assert_eq!(background.code, 0, "{kind} background: {}", background.err);
+        } else {
+            assert!(refused(&run), "{kind}: {}", run.err);
+        }
+    }
+    let sleep = hook(
+        &s,
+        &limits("build", &folder, &[]),
+        json!({"tool_name": "Bash", "tool_input": {"command": "sleep 180", "run_in_background": true}, "cwd": folder}),
+    );
+    assert!(refused(&sleep), "{}", sleep.err);
+}

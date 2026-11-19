@@ -107,6 +107,11 @@ const WRITING: Allowed = word(
     &["check"],
     "check a text against the writing rules: the sentences over 25 words and the reading grade",
 );
+const WAIT_BUILD: Allowed = word(
+    Word::WaitBuild,
+    &[""],
+    "wait until no other session's build is running",
+);
 const NOW: Allowed = word(Word::Now, &[""], "set the line the card shows");
 const OWN: Allowed = word(
     Word::Own,
@@ -271,6 +276,7 @@ const FIX: Spec = Spec {
         STEP,
         CONFIG,
         WRITING,
+        WAIT_BUILD,
         JIRA_READS,
         QUESTION,
         DECIDED,
@@ -318,6 +324,7 @@ const CONFLICT: Spec = Spec {
         ),
         NOW,
         WRITING,
+        WAIT_BUILD,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -345,6 +352,7 @@ const CHECK: Spec = Spec {
         ),
         NOW,
         WRITING,
+        WAIT_BUILD,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -443,6 +451,7 @@ const BUILD: Spec = Spec {
         UNWAIT,
         CONFIG,
         WRITING,
+        WAIT_BUILD,
         REPORT,
         LIBFILE,
         READ_REFS,

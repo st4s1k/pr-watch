@@ -26,6 +26,7 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         | Word::Sessions
         | Word::SessionStart
         | Word::MacWaits
+        | Word::WaitBuild
         | Word::Tickets
         | Word::NotifyTest
         | Word::Rules

@@ -17,6 +17,7 @@ const FOLLOWS: &str = "follows changes";
 const SUBTITLE: &str = "What the development flow runs";
 const GAP: f32 = 8.0; // the room one part keeps beside the next
 const SIDES: f32 = 40.0; // the bar's edges, the spacer between the load and Status, the fixed gaps
+const BETWEEN: f32 = 12.0; // the room between the load, the week, Done and Status
 
 /// The bar over the cards
 pub struct Header;
@@ -48,6 +49,7 @@ impl Header {
             + loadmeter::width(&ctx)
             + Widths::text(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
             + status::width(ui, b)
+            + crate::donebutton::width(ui, b) + BETWEEN
             + crate::UiKitButton::WIDTH
             + SIDES;
         let parts = [
@@ -77,9 +79,11 @@ impl Header {
             dot(ui, colour, true);
             restart::button(ui, b); // left of Live
             loadmeter::show(ui, cores); // and left of that: the Mac's load
-            ui.add_space(12.0);
+            ui.add_space(BETWEEN);
             Self::week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
-            ui.add_space(12.0);
+            ui.add_space(BETWEEN);
+            crate::donebutton::show(ui, b); // and Done: the lanes' done since Mark all seen
+            ui.add_space(BETWEEN);
             status::show(ui, b); // and left of that: Status
             crate::UiKitButton::show(ui, b); // and left of that: the UI kit
             // the title takes what is left

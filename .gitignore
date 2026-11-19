@@ -19,4 +19,6 @@ dist/
 # The side-by-side pictures a look build makes (prw-dev run side-by-side): never committed.
 /tests/looks/
 # Mockups and spec pictures live in ~/.pr-watch-dev/mockups/, never in git (the dev chat added this on 2026-11-19).
-/dev/mockups/
+/dev/mockups/*
+# ...except the egui mockup app: it is source code (dev/mockups/egui-app/), the dev chat added this on 2026-11-20
+!/dev/mockups/egui-app/

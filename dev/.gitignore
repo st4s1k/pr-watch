@@ -11,8 +11,9 @@ parked/
 # This Mac's real names, for the mockups' neutral words (board-window/src/pictures/neutral.rs)
 pictures/neutral-words.local.txt
 
-# Generated output (screenshots, mockups)
-mockups/
+# Generated output (screenshots, mockups); the egui mockup app is source, with its own .gitignore
+mockups/*
+!mockups/egui-app/
 shots/
 
 # Backups and local editor files

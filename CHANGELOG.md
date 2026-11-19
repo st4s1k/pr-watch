@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused read names prw read refs
+
+- **Fixed** A session that runs `prw read ls`, `show`, `grep`, `diff` or `permalink` without `refs` now hears the right
+  call: `prw read refs <form> ...`. On its own repo it hears to read its checkout or use `prw read code`.
+
 ### A build session can wait for another's build
 
 - **Fixed** A session that builds can now run `prw wait-build` until another session's Maven or cargo run

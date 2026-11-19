@@ -29,7 +29,7 @@ pub use hours::Hours;
 pub use jira::JiraWord;
 pub use pass::{Pass, PassMove, PlanWord};
 pub use pr::{Conflict, Fix, Merge, Parsed, ReviewQueue};
-pub use read::{Read, Refs, REFS_USAGE};
+pub use read::{GrepWords, Read, Refs, REFS_USAGE};
 pub use state::State;
 pub use ticket::Ticket;
 pub use ticketboard::Ticketboard;

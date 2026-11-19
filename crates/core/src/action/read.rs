@@ -113,6 +113,64 @@ pub enum Refs<'a> {
 /// The refs forms in full, for the usage a session of another kind gets for `prw read`.
 pub const REFS_USAGE: &str = "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]";
 
+/// grep options whose value may be the next word (`-A 3`); `-e` takes the pattern the same way.
+const GREP_VALUED: [&str; 8] = [
+    "-A",
+    "-B",
+    "-C",
+    "-m",
+    "--after-context",
+    "--before-context",
+    "--context",
+    "--max-count",
+];
+
+/// The words of `refs grep [<option>...] <pattern> [<repo>] [-- <path>...]`, split by the one parser both the read
+/// and the guard use.
+pub struct GrepWords<'a> {
+    /// The options, each with its value.
+    pub options: Vec<&'a str>,
+    /// `-e <pattern>` pairs, or the one bare pattern as `-e <pattern>`; empty when there is none.
+    pub patterns: Vec<&'a str>,
+    /// What is left after the options and the pattern: the repos.
+    pub repos: Vec<&'a str>,
+    /// The words after `--`.
+    pub paths: Vec<&'a str>,
+}
+
+impl<'a> GrepWords<'a> {
+    /// Splits the words after `grep`.
+    pub fn of(said: &[&'a str]) -> Self {
+        let (mut args, paths) = match said.iter().position(|a| *a == "--") {
+            Some(at) => (said[..at].to_vec(), said[at + 1..].to_vec()),
+            None => (said.to_vec(), Vec::new()),
+        };
+        let (mut options, mut patterns) = (Vec::new(), Vec::new());
+        while args.first().is_some_and(|a| a.starts_with('-')) {
+            let option = args.remove(0);
+            if (option == "-e" || GREP_VALUED.contains(&option)) && !args.is_empty() {
+                let target = if option == "-e" {
+                    &mut patterns
+                } else {
+                    &mut options
+                };
+                target.extend([option, args.remove(0)]);
+            } else {
+                options.push(option);
+            }
+        }
+        if patterns.is_empty() && !args.is_empty() {
+            patterns = vec!["-e", args.remove(0)];
+        }
+        Self {
+            options,
+            patterns,
+            repos: args,
+            paths,
+        }
+    }
+}
+
 /// The words after `read refs`.
 pub(super) fn refs<'a>(rest: &'a [&'a str]) -> Parsed<Refs<'a>> {
     Ok(match rest {

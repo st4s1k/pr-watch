@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use prw_core::action::Refs;
+use prw_core::action::{GrepWords, Refs};
 use prw_core::git::{said, Git};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -19,18 +19,6 @@ pub type Reads = BTreeMap<String, BTreeMap<String, String>>;
 
 const SESSION_READS: &str = "refs-session";
 const OLD: i64 = 3600;
-/// grep options whose value may be the next word (`-A 3`); `-e` takes the pattern the same way.
-const VALUED: [&str; 8] = [
-    "-A",
-    "-B",
-    "-C",
-    "-m",
-    "--after-context",
-    "--before-context",
-    "--context",
-    "--max-count",
-];
-
 /// grep pathspecs that leave out hidden files and folders of a docs folder.
 const HIDDEN: [&str; 2] = [":(exclude,glob)**/.*", ":(exclude,glob)**/.*/**"];
 
@@ -245,27 +233,12 @@ impl<'a> RefRead<'a> {
     }
 
     fn grep(&self, args: &[&str]) -> Said {
-        let (mut args, paths) = match args.iter().position(|a| *a == "--") {
-            Some(at) => (args[..at].to_vec(), args[at + 1..].to_vec()),
-            None => (args.to_vec(), Vec::new()),
-        };
-        let (mut options, mut patterns): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-        while args.first().is_some_and(|a| a.starts_with('-')) {
-            let option = args.remove(0);
-            if (option == "-e" || VALUED.contains(&option)) && !args.is_empty() {
-                let target = if option == "-e" {
-                    &mut patterns
-                } else {
-                    &mut options
-                };
-                target.extend([option.to_string(), args.remove(0).to_string()]);
-            } else {
-                options.push(option.to_string());
-            }
-        }
-        if patterns.is_empty() && !args.is_empty() {
-            patterns = vec!["-e".into(), args.remove(0).into()];
-        }
+        let GrepWords {
+            options,
+            patterns,
+            repos: args,
+            paths,
+        } = GrepWords::of(args);
         if patterns.is_empty() || args.len() > 1 {
             return Err((
                 2,
@@ -293,12 +266,7 @@ impl<'a> RefRead<'a> {
             };
             let kind = Kind::of(&record);
             let mut git: Vec<&str> = vec!["grep", "-n", "-I"];
-            git.extend(
-                options
-                    .iter()
-                    .map(String::as_str)
-                    .chain(patterns.iter().map(String::as_str)),
-            );
+            git.extend(options.iter().chain(patterns.iter()).copied());
             match kind {
                 Kind::Git => git.extend([commit.as_str(), "--"]),
                 Kind::Docs => git.extend(["--no-index", "--"]),
@@ -395,7 +363,7 @@ impl<'a> RefRead<'a> {
     }
 
     /// The files a grep's rows name; `prefix` is what git puts before each row ("<commit>:"), "" with `--no-index`.
-    fn grepped(found: &str, prefix: &str, options: &[String]) -> Vec<String> {
+    fn grepped(found: &str, prefix: &str, options: &[&str]) -> Vec<String> {
         let short = |flag: char| {
             options
                 .iter()
@@ -403,9 +371,9 @@ impl<'a> RefRead<'a> {
         };
         let names = options
             .iter()
-            .any(|o| o == "--files-with-matches" || o == "--name-only")
+            .any(|o| matches!(*o, "--files-with-matches" | "--name-only"))
             || short('l');
-        let counts = options.iter().any(|o| o == "--count") || short('c');
+        let counts = options.contains(&"--count") || short('c');
         let mut list: Vec<String> = found
             .lines()
             .filter_map(|line| line.strip_prefix(prefix))

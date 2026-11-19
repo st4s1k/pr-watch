@@ -2535,6 +2535,55 @@ mod reviews_out_of_date {
         );
     }
 
+    #[test]
+    fn a_full_review_after_a_ticket_edit_with_earlier_findings_is_not_the_first() {
+        let w = World::new(&config("http://unused.test"));
+        w.s.jira_login();
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        let before = jira("Add the thing", 0);
+        w.s.config(&config(&before.url));
+
+        check(&w, T0);
+        let finding = json!({"file": "a.txt", "line": 1, "title": "Code point", "problem": "p", "fix": "f", "severity": "minor"});
+        let first = review_with(&w, &remote.head, T1, &json!([finding]), None);
+        assert!(first.contains("the first private review"), "{first}");
+
+        // the ticket is edited: the mark takes the reviewed head away
+        let after = jira("Add the thing, with a flag", 0);
+        w.s.config(&config(&after.url));
+        check(&w, T3);
+        assert_eq!(card(&w, T3)["changedSince"], "ORD-5 edited");
+
+        let again = review(&w, &remote.head, T5);
+        assert!(!again.contains("the first private review"), "{again}");
+        assert!(again.contains("pass: a full review again"), "{again}");
+        assert!(again.contains("Code point"), "{again}");
+    }
+
+    #[test]
+    fn a_full_review_after_a_ticket_edit_with_no_earlier_findings_is_not_the_first() {
+        let w = World::new(&config("http://unused.test"));
+        w.s.jira_login();
+        let remote = remote(&w.s);
+        github(&w, &remote.head);
+        let before = jira("Add the thing", 0);
+        w.s.config(&config(&before.url));
+
+        check(&w, T0);
+        let first = review(&w, &remote.head, T1);
+        assert!(first.contains("the first private review"), "{first}");
+
+        let after = jira("Add the thing, with a flag", 0);
+        w.s.config(&config(&after.url));
+        check(&w, T3);
+        assert_eq!(card(&w, T3)["changedSince"], "ORD-5 edited");
+
+        let again = review(&w, &remote.head, T5);
+        assert!(!again.contains("the first private review"), "{again}");
+        assert!(again.contains("pass: a full review again"), "{again}");
+    }
+
     fn git_in(dir: &std::path::Path, args: &[&str]) {
         let out = std::process::Command::new("git")
             .args(args)

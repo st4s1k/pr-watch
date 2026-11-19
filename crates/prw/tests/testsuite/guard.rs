@@ -6,11 +6,12 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
+use prw_core::session::Kind;
 use serde_json::{json, Value};
-use testkit::Sandbox;
+use testkit::{Run, Sandbox};
 
 use crate::common::guardworld::{bash, hook, limits, refused, world, KINDS};
-use crate::common::PRW;
+use crate::common::{session_id, PRW};
 
 fn words(s: &Sandbox, kind: &str) -> Value {
     s.prw(&["guard", "words", kind, "--json"]).json()
@@ -1162,12 +1163,120 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
 
-    let wrong = bash(&s, &review, &folder, "prw read grep x repo");
+    let wrong = bash(&s, &review, &folder, "prw read foo x");
     assert!(refused(&wrong), "{}", wrong.err);
     assert!(wrong.err.contains("prw read takes"), "{}", wrong.err);
-    let hint = nothing_to_add(&s, "prw read grep");
+    let hint = nothing_to_add(&s, "prw read foo");
     assert!(hint.contains("prw read takes"), "{hint}");
     assert_eq!(refusal_records(&s), 1);
+}
+
+/// A live review session on `orders#12`; the hook runs a Bash `command` as that session and answers its stderr.
+fn review_says(s: &Sandbox, folder: &str, command: &str) -> Run {
+    // the first command makes the database
+    let run = s.prw(&["state", "list", "pr", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let id = session_id(Kind::Review, "", "orders", "12");
+    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    db.execute(
+        "INSERT OR IGNORE INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+         VALUES (?1, 'review', '', 'orders#12', '', '', '', 1, 'live')",
+        [id],
+    )
+    .unwrap();
+    let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+    s.prw_with(
+        &[("PR_WATCH_BACKGROUND", id)],
+        &call.to_string(),
+        &["guard", &limits("review", folder, &[])],
+    )
+}
+
+/// `ls`, `show`, `grep`, `diff` and `permalink` live under `prw read refs`: the refusal names that call.
+#[test]
+fn a_refs_form_typed_without_refs_names_prw_read_refs() {
+    let (s, folder) = world();
+    for (form, call) in [
+        ("ls", "prw read ls docs-repo"),
+        ("show", "prw read show docs-repo a.md"),
+        ("grep", "prw read grep -n x docs-repo"),
+        ("diff", "prw read diff docs-repo abc"),
+        ("permalink", "prw read permalink docs-repo a.md 3-4"),
+    ] {
+        let said = review_says(&s, &folder, call);
+        assert!(refused(&said), "{form}: {}", said.err);
+        let line = format!("prw read {form} is under refs: prw read refs {form} ");
+        assert!(said.err.contains(&line), "{form}: {}", said.err);
+    }
+    let bare = review_says(&s, &folder, "prw read grep maxAllowedStake");
+    assert!(refused(&bare), "{}", bare.err);
+    assert!(bare.err.contains("prw read refs grep "), "{}", bare.err);
+    nothing_to_add(&s, "prw read ls");
+}
+
+/// The session's own repo is not a reference repo: the refusal sends it to its checkout.
+#[test]
+fn a_refs_form_on_the_sessions_own_repo_names_its_checkout() {
+    let (s, folder) = world();
+    for (form, call) in [
+        ("ls", "prw read ls orders"),
+        ("show", "prw read show orders a.md"),
+        ("grep", "prw read grep -n x orders"),
+        ("diff", "prw read diff orders abc"),
+        ("permalink", "prw read permalink orders a.md 3-4"),
+    ] {
+        let said = review_says(&s, &folder, call);
+        assert!(refused(&said), "{form}: {}", said.err);
+        for part in [
+            "orders is your own repo. Read it in your checkout",
+            "prw read code orders <pattern>",
+        ] {
+            assert!(said.err.contains(part), "{form}: {}", said.err);
+        }
+        assert!(!said.err.contains("prw read refs"), "{form}: {}", said.err);
+    }
+}
+
+/// A pattern that is the repo's name, or a valued option, is not the repo: grep reads its words as `refs grep` does.
+#[test]
+fn a_grep_pattern_that_looks_like_the_own_repo_is_not_its_repo() {
+    let (s, folder) = world();
+    for call in [
+        "prw read grep -C 3 orders",
+        "prw read grep -e foo -e orders",
+        "prw read grep orders",
+    ] {
+        let said = review_says(&s, &folder, call);
+        assert!(refused(&said), "{call}: {}", said.err);
+        assert!(
+            said.err
+                .contains("prw read grep is under refs: prw read refs grep "),
+            "{call}: {}",
+            said.err
+        );
+        assert!(!said.err.contains("your own repo"), "{call}: {}", said.err);
+    }
+}
+
+/// The row keys the repo by its config name; the session may type the full name or `owner/name` as well.
+#[test]
+fn a_refs_form_on_the_own_repo_by_its_full_name_names_its_checkout() {
+    let (s, folder) = world();
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders-service", "name": "orders"}]}"#);
+    for call in [
+        "prw read ls orders-service",
+        "prw read ls acme/orders-service",
+    ] {
+        let said = review_says(&s, &folder, call);
+        assert!(refused(&said), "{call}: {}", said.err);
+        assert!(
+            said.err
+                .contains("is your own repo. Read it in your checkout"),
+            "{call}: {}",
+            said.err
+        );
+        assert!(!said.err.contains("prw read refs"), "{call}: {}", said.err);
+    }
 }
 
 /// PR Watch edits a PR, so `gh pr edit` is kept off for every kind: its record asks for nothing.

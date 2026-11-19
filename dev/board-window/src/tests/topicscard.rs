@@ -7,7 +7,8 @@ fn topic(state: &str) -> Topic {
 #[test]
 fn heading_counts_each_state_word_in_order() {
     let all = vec![
-        topic("settled. Opened: 2026-11-01"),
+        topic("closed. Opened: 2026-11-01"),
+        topic("settled, item queued"),
         topic("waiting"),
         topic("digging"),
         topic("waiting (for a yes)"),
@@ -19,6 +20,7 @@ fn heading_counts_each_state_word_in_order() {
         ("1".to_string(), "digging".to_string(), Tone::Plain),
         ("2".to_string(), "waiting".to_string(), Tone::Warn),
         ("1".to_string(), "settled".to_string(), Tone::Plain),
+        ("1".to_string(), "closed".to_string(), Tone::Plain),
         ("1".to_string(), "follow-up".to_string(), Tone::Plain),
     ];
     assert_eq!(got, want);

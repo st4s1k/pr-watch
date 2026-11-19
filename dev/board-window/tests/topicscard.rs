@@ -19,7 +19,8 @@ impl World {
         let w = World(dir);
         w.topic("a", "Follow up on the first thing.", "follow-up (dug; next a picture, then a yes)");
         w.topic("b", "The second thing waits for the maintainer.", "waiting");
-        w.topic("c", "The third thing is done.", "settled 2026-11-04");
+        w.topic("c", "The third thing is done.", "closed 2026-11-04");
+        w.topic("d", "The fourth thing is picked and queued.", "settled, item queued");
         w
     }
     fn topic(&self, name: &str, line: &str, state: &str) {
@@ -50,7 +51,7 @@ fn row(h: &H, stem: &str) -> Option<eframe::egui::Rect> {
 }
 
 #[test]
-fn a_row_per_topic_waiting_first_and_the_settled_ones_in_a_closed_fold() {
+fn a_row_per_topic_waiting_first_and_the_closed_ones_in_a_closed_fold() {
     let w = World::new("rows");
     let mut h = board(&w);
     let (b, a) = (row(&h, "b").expect("no row b"), row(&h, "a").expect("no row a"));
@@ -60,10 +61,11 @@ fn a_row_per_topic_waiting_first_and_the_settled_ones_in_a_closed_fold() {
     let in_row = h.query_all_by_label("follow-up").any(|n| a.contains(n.rect().center()));
     assert!(in_row, "a row shows the state word, not its reason");
     assert_eq!(a.height(), 22.0);
-    assert!(row(&h, "c").is_none(), "a settled topic shows with its fold closed");
+    assert!(row(&h, "d").is_some(), "a settled topic (picked, queued) is not closed: its row stays in the list");
+    assert!(row(&h, "c").is_none(), "a closed topic shows with its fold closed");
     assert!(card(&h, "TOPICS").frame.min.y > card(&h, "QUEUES").frame.max.y - 1.0, "Topics is not under Lanes");
-    fold(&mut h, "Settled");
-    assert!(row(&h, "c").is_some(), "no settled row once its fold opens");
+    fold(&mut h, "Closed");
+    assert!(row(&h, "c").is_some(), "no closed row once its fold opens");
     let frame = card(&h, "TOPICS").frame;
     picture(&mut h, "topics-card", Some(frame));
 }
@@ -97,7 +99,7 @@ fn the_folder_is_read_at_the_board_read_and_not_at_each_frame() {
 #[test]
 fn no_topics_says_so_and_no_tools_folder_draws_nothing() {
     let w = World::new("none");
-    for n in ["a", "b", "c"] {
+    for n in ["a", "b", "c", "d"] {
         fs::remove_file(w.0.join(format!("topics/{n}.md"))).unwrap();
     }
     let h = board(&w);

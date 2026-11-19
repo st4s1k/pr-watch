@@ -3760,7 +3760,7 @@ mod tickets_flow {
                 let at = prw_core::clock::parse("2026-11-02T09:01:00Z").unwrap();
                 for (kind, value) in [
                     ("holdsince", at.to_string()),
-                    ("holdname", "API-2 void flag".into()),
+                    ("claim", "a terminal".into()),
                 ] {
                     db.execute(
                         "INSERT INTO serve (name, value) VALUES (?1, ?2)",
@@ -9494,6 +9494,7 @@ pub(crate) mod claimed_ticket {
 
     use common::ghworld::{mine, open_prs};
     use common::gitworld::{kept, remote, BRANCH};
+    use common::server::Server;
     use common::World;
     use serde_json::json;
     use std::path::{Path, PathBuf};
@@ -9501,7 +9502,7 @@ pub(crate) mod claimed_ticket {
 
     use crate::fix::pr_fix::{fix_id, github, prw, T0, T10, T20};
     use crate::merge::pr_merge::{red, CONFIG as MERGE};
-    use crate::rebase::pr_rebase::{conflict_session, conflicting, ON};
+    use crate::rebase::pr_rebase::{conflict_session, conflicting, OFF, ON};
 
     fn check(w: &World) {
         let run = w.s.prw(&["check", "--once"]);
@@ -9658,6 +9659,211 @@ pub(crate) mod claimed_ticket {
         std::fs::remove_file(session).unwrap();
         check(&w);
         assert_ne!(remote.branch_head(&w.s), remote.head, "rebased and pushed");
+    }
+
+    const T30: &str = "2026-11-02T10:30:00Z";
+
+    /// The PR's card as the page reads it at `now`.
+    fn card(w: &World, now: &str) -> serde_json::Value {
+        let server = Server::start(&w.s, &[("PRW_NOW", now)]);
+        let said = server.api("GET", "/api/status", &json!({}));
+        server.stop();
+        said.json()["myPrs"]
+            .as_array()
+            .and_then(|cards| cards.iter().find(|one| one["number"] == 167).cloned())
+            .unwrap()
+    }
+
+    /// A PR Behind main that PR Watch has seen, with Auto-rebase off so that nothing rebases it before it is claimed:
+    /// a claim needs the PR known. Turn Auto-rebase on afterwards with `w.s.config(ON)`.
+    fn seen_behind() -> (World, common::gitworld::Remote) {
+        let w = World::new(OFF);
+        let remote = remote(&w.s);
+        remote.main_moves(&w.s, "c.txt", "from main\n");
+        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+        prw(&w, T0, &["check", "--once"]);
+        (w, remote)
+    }
+
+    #[test]
+    fn a_pr_claim_holds_the_pr_behind_main_until_it_is_unclaimed() {
+        let (w, remote) = seen_behind();
+        assert_eq!(prw(&w, T0, &["claim", "orders", "167"]).code, 0);
+        w.s.config(ON);
+        prw(&w, T0, &["check", "--once"]);
+        prw(&w, T10, &["check", "--once"]);
+        assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+        assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
+        let log = actions(&w.s);
+        assert!(
+            log.contains("orders#167: left alone: orders#167 is claimed by a terminal"),
+            "{log}"
+        );
+        assert_eq!(prw(&w, T20, &["unclaim", "orders", "167"]).code, 0);
+        prw(&w, T20, &["check", "--once"]);
+        assert_ne!(remote.branch_head(&w.s), remote.head, "rebased and pushed");
+    }
+
+    #[test]
+    fn a_claim_by_your_session_names_it_and_goes_when_that_session_ends() {
+        let (w, remote) = seen_behind();
+        let session = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        let said = prw(&w, T0, &["claim", "orders", "167"]);
+        assert!(
+            said.out.contains("claimed by ORD-5 void flag"),
+            "{}",
+            said.out
+        );
+        w.s.config(ON);
+        prw(&w, T0, &["check", "--once"]);
+        assert_eq!(card(&w, T0)["stateName"], "Behind main · ORD-5 void flag");
+        std::fs::remove_file(session).unwrap();
+        prw(&w, T10, &["check", "--once"]);
+        assert_ne!(remote.branch_head(&w.s), remote.head, "rebased and pushed");
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let rows: i64 = db
+            .query_row(
+                "SELECT count(*) FROM serve WHERE name = 'note:claim:orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(rows, 0, "the claim went with the session");
+    }
+
+    #[test]
+    fn a_claim_by_your_session_stays_when_that_session_is_renamed() {
+        let (w, remote) = seen_behind();
+        let folder = w.folder("elsewhere");
+        yours(&w, "ORD-5 void flag", &folder);
+        prw(&w, T0, &["claim", "orders", "167"]);
+        w.s.config(ON);
+        yours(&w, "void flag", &folder);
+        prw(&w, T0, &["check", "--once"]);
+        prw(&w, T10, &["check", "--once"]);
+        assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+        assert_eq!(card(&w, T10)["stateName"], "Behind main · void flag");
+    }
+
+    #[test]
+    fn a_claim_by_a_session_pr_watch_started_keeps_the_fix_session_off_the_pr() {
+        let w = World::new(crate::fix::pr_fix::CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote, json!({}));
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let job = kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let item = [
+            "state",
+            "item",
+            "orders#167",
+            "f1",
+            "found",
+            "--by",
+            "app",
+            "--job",
+            &job,
+            "--kind",
+            "finding",
+        ];
+        assert_eq!(prw(&w, T0, &item).code, 0);
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+             VALUES ('s1', 'mine', 'ORD-5', '', '', '', '', 1, 'starting', 9999999999)",
+            [],
+        )
+        .unwrap();
+        let claimed = w.run(
+            &[("PR_WATCH_BACKGROUND", "s1")],
+            "",
+            &["claim", "orders", "167"],
+        );
+        assert_eq!(claimed.code, 0, "{}", claimed.err);
+        common::auto_on(&w.s, "orders#167");
+        prw(&w, T10, &["check", "--once"]);
+        assert!(w.sessions().is_empty(), "{}", actions(&w.s));
+    }
+
+    #[test]
+    fn a_claim_by_an_unnamed_session_of_yours_stays_while_it_runs() {
+        let (w, remote) = seen_behind();
+        yours(&w, "", &clone_on(&w, BRANCH));
+        let said = prw(&w, T0, &["claim", "orders", "167"]);
+        assert!(
+            said.out.contains("claimed by an unnamed session"),
+            "{}",
+            said.out
+        );
+        w.s.config(ON);
+        prw(&w, T0, &["check", "--once"]);
+        prw(&w, T10, &["check", "--once"]);
+        assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+        let log = actions(&w.s);
+        assert!(
+            log.contains("orders#167: left alone: orders#167 is claimed by an unnamed session"),
+            "{log}"
+        );
+    }
+
+    #[test]
+    fn a_pr_claim_in_fixing_with_no_session_names_the_holder_and_is_not_parked() {
+        const T81: &str = "2026-11-02T11:21:00Z";
+        let w = World::new(crate::fix::pr_fix::CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote, json!({}));
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let job = kept(&w.s, "orders#167")["job"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let item = [
+            "state",
+            "item",
+            "orders#167",
+            "f1",
+            "found",
+            "--by",
+            "app",
+            "--job",
+            &job,
+            "--kind",
+            "finding",
+        ];
+        assert_eq!(prw(&w, T0, &item).code, 0);
+        assert_eq!(prw(&w, T0, &["claim", "orders", "167"]).code, 0);
+        common::auto_on(&w.s, "orders#167");
+        prw(&w, T10, &["check", "--once"]);
+        assert_eq!(card(&w, T10)["stateName"], "Fixing · a terminal");
+        prw(&w, T81, &["check", "--once"]);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        assert!(w.sessions().is_empty(), "{}", actions(&w.s));
+    }
+
+    #[test]
+    fn a_held_pr_behind_main_past_its_limit_is_not_read_again() {
+        let (w, _) = seen_behind();
+        yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        w.s.config(ON);
+        prw(&w, T0, &["check", "--once"]);
+        prw(&w, T30, &["check", "--once"]);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
+        let log = actions(&w.s);
+        assert!(
+            !log.contains("orders#167: read again at its limit"),
+            "{log}"
+        );
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let rows: i64 = db
+            .query_row(
+                "SELECT count(*) FROM serve WHERE name = 'note:reread:pr orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(rows, 0, "the PR was not read again");
     }
 
     #[test]

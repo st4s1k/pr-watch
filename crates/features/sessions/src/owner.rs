@@ -1,4 +1,5 @@
-//! Who holds a PR's ticket: a claim (`prw claim-ticket`), or a session of yours that is on it while it runs. PR Watch
+//! Who holds a PR: a claim on its ticket (`prw claim-ticket`) or on the PR (`prw claim`), or a session of yours that is
+//! on its ticket while it runs. PR Watch
 //! starts no rebase, conflict session, check session or fix session on a held ticket's PRs. A session of yours is on
 //! the ticket when its name carries the ticket's key, its story's key or its story's title number (the ticket board names its
 //! sessions so: "ORD-028-orders"), or when it works in a clone of a watched repo whose checked-out
@@ -6,9 +7,11 @@
 //! to clear.
 
 use prw_core::claimed;
+use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_pr::autofix;
 
 use crate::listed::Listed;
 use crate::record::Record;
@@ -75,7 +78,8 @@ impl<'a> Owner<'a> {
             .find(|one| self.on(state_dir, one, repo, &keys))
     }
 
-    fn called(one: &Listed) -> &str {
+    /// What the session is called: its name, or a word for one with none.
+    pub fn called(one: &Listed) -> &str {
         if one.name.is_empty() {
             "an unnamed session"
         } else {
@@ -83,10 +87,24 @@ impl<'a> Owner<'a> {
         }
     }
 
-    /// The line saying whose a PR is when a claim or a session of yours holds its ticket, none when nobody does.
+    /// Who took the PR with `prw claim`, when it is not a session of PR Watch: that one works the PR by its record.
+    fn claim(&self, conn: &Connection) -> Option<String> {
+        let who = keep::Keep::on(conn)
+            .note_get(autofix::CLAIMED, self.key)
+            .ok()??;
+        Record::get(conn, &who).ok()?.is_none().then_some(who)
+    }
+
+    /// The line saying whose a PR is when a claim or a session of yours holds it, none when nobody does.
     pub fn held(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
         if let Some(claim) = claimed::Claims(conn).held(self.ticket) {
             return Some(claim);
+        }
+        if let Some(who) = self.claim(conn) {
+            return Some(format!(
+                "{} is claimed by {who}: PR Watch's session stops here",
+                self.key
+            ));
         }
         let one = self.found(conn, state_dir)?;
         Some(format!(
@@ -109,10 +127,16 @@ impl<'a> Owner<'a> {
         state_dir: &StateDir,
         what: &str,
     ) -> Option<String> {
-        let name = self
-            .session(conn, state_dir)
-            .or_else(|| claimed::Claims(conn).by(self.ticket))?;
+        let name = self.by(conn, state_dir)?;
         Some(format!("held by {name}, nothing to {what}"))
+    }
+
+    /// The one name of whoever holds the PR, for the card and the refusals: the session of yours, else the PR's claim,
+    /// else the ticket's claim. It holds whenever `held` does.
+    pub fn by(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
+        self.session(conn, state_dir)
+            .or_else(|| self.claim(conn))
+            .or_else(|| claimed::Claims(conn).by(self.ticket))
     }
 
     /// The name of the session of yours that holds the PR's ticket while it runs; none when no session of yours does.
@@ -128,3 +152,7 @@ impl<'a> Owner<'a> {
         self.found(conn, state_dir)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/owner.rs"]
+mod tests;

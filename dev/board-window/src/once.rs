@@ -17,6 +17,8 @@ const WAIT: Duration = Duration::from_secs(30);
 const GRACE: Duration = Duration::from_secs(5);
 const TRY_EVERY: Duration = Duration::from_millis(100);
 const FRONT: &str = "prw-dev.front";
+/// The menu bar icon asks the window for the Stop now question: "stop-now" is written here (the window removes it)
+pub const ASK: &str = "prw-dev.ask";
 
 pub enum Start {
     Open(Option<File>), // this one opens: keep the lock file as long as the window runs (none: it could not be made)
@@ -86,10 +88,35 @@ pub fn ask_front(tools: &Path) {
     let _ = std::fs::write(tools.join("state").join(FRONT), now.to_string());
 }
 
-/// Brings this window to the front whenever the front file is written
+/// Asks the window for the Stop now question; it comes up when the window reads the file
+pub fn ask_stop_now(tools: &Path) {
+    let _ = std::fs::write(tools.join("state").join(ASK), "stop-now");
+}
+
+/// Removes the ask file
+pub fn clear_ask(tools: &Path) {
+    let _ = std::fs::remove_file(tools.join("state").join(ASK));
+}
+
+/// True when the ask file is fresh (under 30 s); an old one, left behind, is removed and not answered
+pub fn fresh_ask(tools: &Path) -> bool {
+    let file = tools.join("state").join(ASK);
+    let fresh = std::fs::metadata(&file).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(30)));
+    if !fresh {
+        clear_ask(tools);
+    }
+    fresh
+}
+
+/// Brings this window to the front whenever the front file is written; the ask file also puts the Stop now question up
 pub fn watch_front(tools: &Path, ctx: Context) {
     let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        let asked = event.is_ok_and(|e| e.paths.iter().any(|p| p.file_name().is_some_and(|n| n == FRONT)));
+        let named = |e: &notify::Event, word: &str| e.paths.iter().any(|p| p.file_name().is_some_and(|n| n == word));
+        let ask = event.as_ref().is_ok_and(|e| named(e, ASK) && e.paths.iter().any(|p| p.exists()));
+        if ask {
+            crate::confirm::want_stop_now(&ctx);
+        }
+        let asked = ask || event.is_ok_and(|e| named(&e, FRONT));
         if asked {
             ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(ViewportCommand::Focus);

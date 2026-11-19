@@ -30,6 +30,21 @@ fn slot() -> egui::Id {
     egui::Id::unique("board-window-ask")
 }
 
+fn want_slot() -> egui::Id {
+    egui::Id::unique("board-window-want-stop-now")
+}
+
+/// Marks that the Stop now question is wanted (the menu bar icon asked); the board asks it once it has read
+pub fn want_stop_now(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(want_slot(), true));
+    ctx.request_repaint();
+}
+
+/// Whether the Stop now question was wanted; takes the mark
+pub fn take_stop_now(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<bool>(want_slot())).unwrap_or(false)
+}
+
 /// Puts the question up; the next frame draws it
 pub fn ask(ctx: &egui::Context, question: Ask) {
     ctx.data_mut(|d| d.insert_temp(slot(), question));

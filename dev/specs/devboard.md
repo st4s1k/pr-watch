@@ -287,3 +287,16 @@ parses it, and a line it cannot read, or an agy that failed, is a red line with 
 Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table. It has a Plan row, a Build row and a Review row, S M L XL across under the runners' columns. Review sets M, L and XL; S has no review (since v1.375.0). It is saved in sessions.json's
 `bySize` as `{plan:{…}, build:{…}, review:{…}}` (`set-setting by-size <plan|build|review> <size> <effort>`). An old flat bySize is read as the Plan row. A runner on
 Antigravity that runs spends none of the week, so its lane has no week line and leaves the gate's room (the filter is `on_agy` in `room.rs`).
+
+## The menu bar icon (2026-11-14)
+
+`prw-dev tray` shows an icon in the menu bar (the maintainer, 2026-11-14: "Yes, queue it"). The menu, top to bottom:
+
+- One grey row for each lane: its name and its state, the words of the lane's header ("Bugs · Not running" when its runner does not run).
+- Open the devboard.
+- Pause all, or Resume all while every runner is paused. Grey while nothing runs.
+- Stop all (Stop now, After the current items), or Start all while nothing runs. Stop now opens the window and asks its question there.
+- Stop all and quit, or Quit while nothing runs. Stop all and quit asks first, with the words of the Stop now question.
+
+The icon has three looks: lit (some runner runs), the pause bars (all are paused by you) and dim (none runs).
+Cmd+Q closes only the window; the icon stays. The window starts a tray when none runs (it does not boot the runners).

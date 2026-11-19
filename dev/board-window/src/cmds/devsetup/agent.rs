@@ -1,4 +1,4 @@
-// The part `agent`: the LaunchAgent that runs `prw-dev run boot` at login, the program itself with no shell above it.
+// The part `agent`: the LaunchAgent that runs `prw-dev tray` at login, the program itself with no shell above it.
 use super::Setup;
 use crate::program::PROGRAM;
 use std::fs;
@@ -23,8 +23,9 @@ impl LaunchAgent {
     <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
     <plist version=\"1.0\">\n<dict>\n\
     \t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>PATH</key>\n\t\t<string>{path}</string>\n\t</dict>\n\
+    \t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n\
     \t<key>Label</key>\n\t<string>{label}</string>\n\
-    \t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>{tools}/{PROGRAM}</string>\n\t\t<string>run</string>\n\t\t<string>boot</string>\n\t</array>\n\
+    \t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>{tools}/{PROGRAM}</string>\n\t\t<string>tray</string>\n\t</array>\n\
     \t<key>RunAtLoad</key>\n\t<true/>\n\
     \t<key>StandardErrorPath</key>\n\t<string>{tools}/state/boot.log</string>\n\
     \t<key>StandardOutPath</key>\n\t<string>{tools}/state/boot.log</string>\n\
@@ -39,7 +40,7 @@ impl LaunchAgent {
         let file = Setup::home().join(format!("Library/LaunchAgents/{LABEL}.plist"));
         let domain = format!("gui/{}", unsafe { libc::getuid() });
         let loaded = Setup::quiet(Command::new("launchctl").args(["print", &format!("{domain}/{LABEL}")]));
-        let boot = format!("{tools}/{PROGRAM} run boot");
+        let boot = format!("{tools}/{PROGRAM} tray");
         if fs::read(&file).is_ok_and(|have| have == want.as_bytes()) && loaded {
             s.say(format!("there, runs {boot}"));
             return;

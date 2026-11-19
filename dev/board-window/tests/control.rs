@@ -731,7 +731,7 @@ fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions()
     assert_eq!(lines.last(), Some(&"ended 2026-10-07T18:02:00"));
     let mut order = vec!["pr-watch-restart"];
     order.extend(LOOPS);
-    order.extend(["pr-watch-health", "pr-watch-refactor-2"]); // the loops, the health loop, then each builder from 2 up
+    order.extend(["pr-watch-health", "pr-watch-refactor-2", "pr-watch-groom-sweep", "pr-watch-docs-sweep"]); // the loops, the health loop, each builder from 2 up, then the sweeps
     assert_eq!(lab.calls(), kills(&order));
     assert!(!lab.state(".restart-pr-watch-bugs").exists() && !lab.state(".restarting").exists());
     assert_eq!(*lab.ended.borrow(), vec![701]);
@@ -885,4 +885,13 @@ fn start_adds_a_builder_to_a_running_lane_and_keeps_its_stop_after() {
     assert_eq!(lab.calls().len(), 1, "{:?}", lab.calls());
     assert!(lab.calls()[0].starts_with("start pr-watch-bugs-2 "), "{:?}", lab.calls());
     assert!(lab.holds()["stopped"].get("bugs").is_some(), "the Stop after stays: {}", lab.holds());
+}
+
+#[test]
+fn the_end_ends_the_sweeps() {
+    let lab = Lab::new("wait-sweeps", &["pr-watch-groom-sweep", "pr-watch-docs-sweep"]);
+    lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
+    let Told { code, .. } = lab.run(&["stop-wait"]);
+    assert_eq!(code, 0);
+    assert!(lab.tmux.alive.borrow().is_empty(), "left: {:?}", lab.tmux.alive.borrow());
 }

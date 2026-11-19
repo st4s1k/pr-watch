@@ -75,7 +75,8 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 ## Layout
 
 - `board-window/target/release/prw-dev run <words>`: the one program. Every tmux session, hook, merge driver and child process names it.
-  The LaunchAgent `local.pr-watch-runner` runs `prw-dev run boot` at login, with no bash above it.
+  The LaunchAgent `local.pr-watch-runner` runs `prw-dev tray` at login, with no bash above it. It boots the runners as
+  `prw-dev run boot` does, then shows the menu bar icon.
   Nothing builds the program before a command now. The post-merge hook builds it on a pull.
   After a hand edit it is `cargo build --release --manifest-path dev/board-window/Cargo.toml`.
 - `prw-dev run setup` (`board-window/src/cmds/devsetup/`) makes a Mac ready to develop from this clone.

@@ -9,35 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A held PR Behind main tells its session
-
-- **Fixed** A PR your session holds that falls Behind main now tells that session once. The message says to rebase and
-  push it. Before, the session heard nothing, and the PR waited.
-
-### A build session may run the team skill's CloudBeaver query
-
-- **Fixed** A ticket's build session can now check a QA query against the dev database, as the team skill tells it to.
-  The guard refused `python3 -I ~/.claude/skills/ticket-workflow/cloudbeaver-query.py` before.
-- **Fixed** Only that one script runs, with `-I`, one connection id and one or more queries. Any other script, flag or
-  `python3 -c` stays refused, and a review session still cannot run it.
-
-### A claim holds its PR in every stage
-
-- **Fixed** `prw claim` lasts until `prw unclaim`, until the PR closes or merges, or until the claiming session ends.
-  Before, it went when the PR left Fixing.
-- **Fixed** A PR held by your session or a claim no longer goes from Behind main to Your call for want of an owner.
-  The same holds in Conflicts with main and Check failing.
-- **Fixed** A PR in Fixing under a claim with no session running now says who holds it and no longer goes to Your call.
-- **Fixed** A claim by an unnamed session of yours no longer goes at the next check while that session runs.
-- **Fixed** A claim by a session of yours stays when you rename that session, and takes its new name.
-- **Fixed** A fix session does not start beside a session PR Watch started that holds the PR with `prw claim`.
-- **Changed** The card names who holds a PR in those states, for example "Behind main · ORD-5 void flag". `prw claim`
-  run by your session names that session, not "a terminal".
-
 ## 2026-11
 
+- [v1.384.2](changelog/v1.384.2.md) · 2026-11-20 · A held PR Behind main tells its session; A build session may run the team skill's CloudBeaver query; A claim holds its PR in every stage
 - [v1.384.1](changelog/v1.384.1.md) · 2026-11-19 · A held PR's session hears again what waits on it; A held PR's session hears again what waits on it; A session's bare `prw help` passes the guard; Cleared 31 shape strays in the core code; A refused merge whose base moved goes back to Behind main; A refused merge whose base moved goes back to Behind main; A fix session's refused word names the session that holds the PR; Cleared 32 shape strays in the core code; A PR description edit says when GitHub's text differs from your file; The story's PR line counts a private review's open finding; A press's answer reads true, part 2: a 2xx answer with no JSON body counts as done; Self-start names one head for the last private review; A finished review pass no longer shows Get ready; A review session searches the code at the PR head; Fixed end-pass approving a PR whose base is not the default branch; A build session may run docker image inspect; A press with no answer says it may have worked; A read refused in a package cache names `prw libfile`; prw read job saves a CI log with colour codes; A refused read names prw read refs; A build session can wait for another's build; The push note and the rebase comment end with the AI line
 - [v1.384.0](changelog/v1.384.0.md) · 2026-11-19 · My tickets reads Jira again on its own button
 - [v1.383.4](changelog/v1.383.4.md) · 2026-11-19 · Cleared 9 shape strays in the core code

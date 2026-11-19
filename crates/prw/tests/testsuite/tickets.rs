@@ -6005,6 +6005,58 @@ mod tickets_last_list {
         server.stop();
     }
 
+    /// The kept read's time as the database holds it, set to `secs` ago when given.
+    fn kept_at(w: &World, ago: Option<i64>) -> String {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let sql = "SELECT value FROM serve WHERE name = 'tickets-read'";
+        let mut read: Value =
+            serde_json::from_str(&db.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap())
+                .unwrap();
+        if let Some(ago) = ago {
+            read["at"] = json!(clock::stamp(clock::now() - ago));
+            db.execute(
+                "UPDATE serve SET value = ?1 WHERE name = 'tickets-read'",
+                [read.to_string()],
+            )
+            .unwrap();
+        }
+        read["at"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn the_round_arrow_reads_jira_at_once_and_the_tabs_opening_skips_a_young_read() {
+        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let (w, server) = kept_world(&jira);
+        let young = kept_at(&w, Some(10));
+        let before = jira.seen().len();
+        post(&server, "/api/tickets/read", &json!({}));
+        assert_eq!(jira.seen().len(), before, "the opening skips a young read");
+        assert_eq!(kept_at(&w, None), young);
+        post(&server, "/api/tickets/read", &json!({"now": true}));
+        assert!(jira.seen().len() > before, "the press reads Jira");
+        assert_ne!(kept_at(&w, None), young, "the kept time moves");
+        server.stop();
+    }
+
+    #[test]
+    fn a_round_arrow_read_that_fails_keeps_the_list_and_says_it_failed() {
+        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let (w, server) = kept_world(&jira);
+        kept_at(&w, Some(10));
+        drop(jira);
+        let got = post(&server, "/api/tickets/read", &json!({"now": true}));
+        assert_eq!(keys(&got), ["API-1"], "{got}");
+        assert_eq!(got["stale"], true, "{got}");
+        assert!(
+            got["lastRead"]
+                .as_str()
+                .unwrap()
+                .starts_with("Jira did not answer"),
+            "{got}"
+        );
+        server.stop();
+    }
+
     #[test]
     fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() {
         let mut routes = base(&[]);

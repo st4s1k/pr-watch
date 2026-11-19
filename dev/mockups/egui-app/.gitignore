@@ -2,3 +2,4 @@
 target/
 pictures/
 !Cargo.lock
+dist/

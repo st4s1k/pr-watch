@@ -35,8 +35,8 @@ both".
 Then (2026-11-20): the egui window has no setup screens, only a Welcome tab, a pane like the others, as in VS Code. It
 opens while the app lacks something it needs. Examples are GitHub's sign-in, git, the GitHub CLI, a repo, or a Jira token once Jira is used.
 Each row says what to do and opens its Settings section, and Add repo is one of them. It closes by itself when
-nothing is missing, and the menu opens it again. GitHub's sign-in, the other credentials and Jira live in Settings, each with its check. The web
+nothing is missing, and the menu opens it again. Every setting has a default, and Settings is only for changing one. A repo with Auto review on is reviewed at once, not at the next check. GitHub's sign-in, the other credentials and Jira live in Settings, each with its check. The web
 setup under `/setup` stays only until the web window goes, and gets no new work. Why: the maintainer, 2026-11-20: "we
 can drop the setup and tour guide shenanigans, it should be intuitive enough, add repo button, config github and
 credentials in settings, jira as well", then "there could be a wellcome screen, that suggests what to do, like login
-in github and get a jira token, etc. whatever is required for the app to run", then "which means tabs".
+in github and get a jira token, etc. whatever is required for the app to run", then "which means tabs", then "user is still in control, configures what they want, but only if they want to change something, there will be defaults of cours, they can start reviewing selected repos for autoreview and get results rightaway, less friction".

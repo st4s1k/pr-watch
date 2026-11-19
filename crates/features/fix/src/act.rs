@@ -89,10 +89,12 @@ impl Act {
             let place = Owner::of(&key, &picture.ticket, &picture.branch);
             let held = place.held(ctx.conn, state_dir);
             let yours = place.holder(ctx.conn, state_dir);
-            Held::hold(ctx, &key, yours.as_ref())?;
+            let stay = Wait::of(ctx.conn, &kept, &key)?.since;
+            Held::hold(ctx, &key, yours.as_ref(), stay)?;
             let unsaid = open.unsaid(ctx, &key);
             if let Some(one) = &yours {
                 Held::tell(ctx, state_dir, &key, (&picture, &unsaid), one);
+                Held::remind(ctx, state_dir, &key, &picture.ticket, &unsaid.marks(), one);
             }
             // your session told and silent for 10 minutes: its round is the fix session's now, unless it waits at a prompt or a
             // claim holds the ticket
@@ -136,7 +138,7 @@ impl Act {
             if !taken && Claim::held(ctx.conn, &key)?.is_none() {
                 let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
                 if takes {
-                    Held::take(ctx, &key, Wait::of(ctx.conn, &kept, &key)?.since)?;
+                    Held::take(ctx, &key, stay)?;
                 }
                 if let Some(claim) = held.filter(|_| !takes) {
                     log::action(&format!("{key}: left alone: {claim}"));

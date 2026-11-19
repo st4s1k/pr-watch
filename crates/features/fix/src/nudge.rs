@@ -13,7 +13,7 @@ use crate::Error;
 /// Seconds a session has to answer before it is reminded.
 const AFTER: i64 = 10 * 60;
 /// The note of a reminder (key: `<pr>/<item id>`): `<when it was told>:<when it was reminded>`.
-const NUDGED: &str = "nudged";
+pub(crate) const NUDGED: &str = "nudged";
 
 /// The reminder of a session's unread items.
 pub(crate) struct Nudge;
@@ -36,7 +36,7 @@ impl Nudge {
             .flatten()
     }
 
-    fn words(ids: &[&str], told: i64) -> String {
+    pub(crate) fn words(ids: &[&str], told: i64) -> String {
         let ids: Vec<&str> = ids
             .iter()
             .map(|id| id.split('@').next().unwrap_or(id))
@@ -47,7 +47,7 @@ impl Nudge {
             [] => (String::new(), "wait"),
         };
         format!(
-            "PR Watch: {items} {verb} for your answer since {} (UTC). Answer now, one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine). At 20 minutes the card turns red.",
+            "PR Watch: {items} {verb} for your answer since {} (UTC). Answer now, one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).",
             &stamp(told)[11..16]
         )
     }
@@ -76,7 +76,8 @@ impl Nudge {
         if due.is_empty() || now - told < AFTER {
             return Ok(());
         }
-        Tell::send(state_dir, session, &Self::words(&due, told))?;
+        let text = Self::words(&due, told) + " At 20 minutes the card turns red.";
+        Tell::send(state_dir, session, &text)?;
         for id in due {
             keep::Keep::on(conn).note_put(
                 NUDGED,

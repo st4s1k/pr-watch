@@ -10024,6 +10024,31 @@ mod leftovers_story {
     }
 
     #[test]
+    fn an_open_private_finding_without_a_thread_is_counted_in_the_line() {
+        let (w, server) = started();
+        github(&w, &[(167, "feature/a", "main", 0, false)]);
+        check_with(&w, &at(1), "story");
+        assert_eq!(file(&w), "#167 nothing open\n");
+
+        // the private review keeps f3 open and posts no thread: self-end counts it, so the line does
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO items (pr, item, kind) VALUES ('orders#167', 'f3', 'finding')",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+             VALUES ('item', 'orders#167/f3', 'open', 1, 0, 'app', '')",
+            [],
+        )
+        .unwrap();
+        check_with(&w, &at(3), "story");
+        assert_eq!(file(&w), "#167 1 finding\n");
+        server.stop();
+    }
+
+    #[test]
     fn a_pr_closed_without_a_merge_reads_closed_and_one_gone_reads_unknown() {
         let (w, server) = started();
         github(

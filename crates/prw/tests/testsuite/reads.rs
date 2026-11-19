@@ -323,12 +323,16 @@ mod read_job {
     use serde_json::json;
 
     #[test]
-    fn a_jobs_log_is_saved_to_the_named_file_with_its_line_count() {
+    fn a_jobs_log_with_colour_codes_is_saved_whole_with_its_line_count() {
         let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "repos/acme/orders/actions/jobs/671598/logs"], &[], "one\ntwo\nthree\n".into()),
+                answer(
+                    &["api", "repos/acme/orders/actions/jobs/671598/logs", "--allow-escape-sequences"],
+                    &[],
+                    "one\n\x1b[31mtwo\x1b[0m\nthree\n".into(),
+                ),
             ]})
             .to_string(),
         );
@@ -338,7 +342,10 @@ mod read_job {
         let saved = w.s.prw(&["read", "job", "orders", "671598", file]);
         assert_eq!(saved.code, 0, "{}", saved.err);
         assert!(saved.out.contains("x.log: 3 lines"), "{}", saved.out);
-        assert_eq!(std::fs::read_to_string(file).unwrap(), "one\ntwo\nthree\n");
+        assert_eq!(
+            std::fs::read_to_string(file).unwrap(),
+            "one\n\x1b[31mtwo\x1b[0m\nthree\n"
+        );
 
         let bad = w.s.prw(&["read", "job", "orders", "67a", file]);
         assert_eq!(bad.code, 2, "{}", bad.err);

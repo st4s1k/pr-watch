@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### prw read job saves a CI log with colour codes
+
+- **Fixed** `prw read job` now saves a CI log that holds colour codes. Before, gh refused it and no log was saved.
+
 ### A refused read names prw read refs
 
 - **Fixed** A session that runs `prw read ls`, `show`, `grep`, `diff` or `permalink` without `refs` now hears the right

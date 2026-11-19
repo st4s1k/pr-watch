@@ -130,13 +130,16 @@ impl Act {
                 {
                     // your hold is no refusal of PR Watch's: Health does not list it
                     Refused::clear(ctx.conn, &key);
-                    let told = conflict
-                        && Told {
-                            state_dir,
-                            key: &key,
-                            picture: &picture,
-                        }
-                        .tell(ctx);
+                    let told = Told {
+                        state_dir,
+                        key: &key,
+                        picture: &picture,
+                    };
+                    let told = if conflict {
+                        told.conflict(ctx)
+                    } else {
+                        told.behind(ctx, pr.kept().since)
+                    };
                     if !told {
                         log::action(&format!("{key}: left alone: {claim}"));
                     }

@@ -97,7 +97,7 @@ tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Co
 tickets."* The check after each read looks for branches with the tickets' keys. `prw claim-ticket <KEY>`
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
 step, and PR Watch starts no rebase, conflict, fix or check session on the ticket's PRs (a story's claim covers its
-subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A claimed row on My tickets has **Give back** (not a claim made by `prw own`): with a PR
+subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets has **Give back** (not a claim made by `prw own`): with a PR
 of yours on the ticket it goes to PR open and PR Watch looks after the PR again; with none, PR Watch plans it again. A teammate's PR or a branch on origin still refuses.
 
 **New ticket**, the button at the right of My tickets' title (with a Jira login), opens its chat in the side column, a full-height

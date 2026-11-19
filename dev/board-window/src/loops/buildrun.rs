@@ -304,6 +304,12 @@ impl<'a> Run<'a> {
             if !self.finish(false) || !self.park_it("-", &cycle, item, &could_not) {
                 return STOPPING; // a crate cycle is the maintainer's to answer: parked with its words, no second session
             }
+        } else if !EndWords(&end.result).no_flake().is_empty() {
+            if !self.finish(false) {
+                return STOPPING;
+            }
+            self.no_flake(item, &from, &EndWords(&end.result).no_flake()); // not a park: no count toward MOST_PARKS
+            self.base.clear();
         } else if EndWords(&end.result).already_built() && self.shipping {
             self.w.say(&format!("  \"{item}\" is already in the base: not a failure")); // it is being shipped: the next pass picks again
             self.start = from;
@@ -329,6 +335,19 @@ impl<'a> Run<'a> {
             return STOPPING;
         }
         Next::Nap
+    }
+
+    /// A tests build found no flake: the item and every other queued flaky item of its run go to Later with the build's proof
+    fn no_flake(&mut self, item: &str, from: &str, proof: &str) {
+        let why = format!("no flake: {}", proof.trim());
+        let queued = self.w.work_at(from);
+        let run = queued.iter().find(|pick| same_title(&pick.title, item)).map_or("", |pick| BatchItem::run_of(&pick.text)).to_string();
+        let same: Vec<String> = queued.into_iter().filter(|pick| !run.is_empty() && BatchItem::run_of(&pick.text) == run && !same_title(&pick.title, item)).map(|pick| pick.title).collect();
+        self.w.later_item(item, &why);
+        for title in &same {
+            self.w.later_item(title, &why);
+        }
+        self.w.say(&format!("  \"{item}\": {why}; {} more of its run to Later", same.len()));
     }
 
     /// A build cut off: nothing is lost, the same item is built again on the same base (its stop: the next pass ends it)

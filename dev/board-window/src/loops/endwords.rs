@@ -41,13 +41,19 @@ impl EndWords<'_> {
         ALREADY.is_match(self.0)
     }
 
-    /// A session that failed: not cut off, and its answer no READY, WAITING, "cannot check here", "crate cycle" or "already built at base" (no
+    /// A tests build that ends "no flake: <proof>": its proof, "" when it does not. Nothing to fix: the item goes to Later, no park
+    pub fn no_flake(&self) -> String {
+        static NO_FLAKE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)no flake:(.*)$").expect("a fixed pattern"));
+        self.after(&NO_FLAKE)
+    }
+
+    /// A session that failed: not cut off, and its answer no READY, WAITING, "cannot check here", "crate cycle", "no flake" or "already built at base" (no
     /// Opus retry for those: it would repeat the same checks, 2026-10-23)
     pub fn failed(end: &End) -> bool {
         let words = EndWords(&end.result);
         let cut = end.stopped || end.limited || end.offline || end.login || end.credit;
         let answered = end.result.starts_with("READY ") || end.result.starts_with("WAITING ");
-        !cut && !answered && words.cannot_check().is_empty() && words.crate_cycle().is_empty() && !words.already_built()
+        !cut && !answered && words.cannot_check().is_empty() && words.crate_cycle().is_empty() && !words.already_built() && words.no_flake().is_empty()
     }
 
     /// The count of finds in a review's answer, `READY <N> finds`; none when it says no such thing

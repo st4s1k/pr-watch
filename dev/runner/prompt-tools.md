@@ -59,8 +59,7 @@ Write ../docs/development/dev-tools.md, specs and follow-up items by the `writin
    write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;
    the runner puts it in the queue after the merge (words with no bold title keep the item's own title and tag). A finished item: write no such file.
    That text keeps one "Built in <N> parts" line and its numbered list "(1) … ; (2) …", on the same line or the next, with a title for each
-   part: a must, the devboard's Parts list reads them. Each part writes "Part N built <date>: <what>"; its commit's subject is
-   "<title before its colon>, part N: <what>" (the whole title when it has no colon).
+   part: a must, the devboard's Parts list reads them. Each part writes "Part N built <date>: <what>"; the runner sets that part's commit subject from it.
 7. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
    do not guess; end with PARKED and the question in one line. The runner puts the item in dev/queue/parked/tools/ with
    your words and keeps your branch.

@@ -53,7 +53,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | PR | Reworking | build session | 1 h |
 | PR | Chat | you and build session | 12 h |
 | PR | Closed | nobody | none |
-| PR | Merge refused | you · reminds after 4 h | none |
+| PR | Merge refused | you · reminds after 4 h; leaves to Behind main or Conflicts with main when the base moved | none |
 | PR | Merging | app · Auto-merge | 10 min |
 | PR | Merged | ticket goes to Finishing | none |
 

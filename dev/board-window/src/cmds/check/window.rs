@@ -39,7 +39,15 @@ impl WindowTests {
         }
     }
 
-    /// The window's tests, then its doctests: whether they passed, and all they said
+    /// Whether the commits since main change the window's code or the code-shape baseline: that test counts them too
+    /// (a tools commit broke main on 2026-11-14 with the count one over). No git, or no main: no
+    fn shape_changed(tools: &Path) -> bool {
+        let listed = Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
+        listed.lines().any(|path| path.starts_with("dev/board-window/src/") || path == "crates/prw/tests/testsuite/code_shape.json")
+    }
+
+    /// The window's tests, then its doctests (then the code-shape test, when the commits change what it counts): whether they
+    /// passed, and all they said
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let cargo = std::env::var_os("CARGO").filter(|path| !path.is_empty()).map_or_else(crate::program::Program::cargo, PathBuf::from);
         let manifest = tools.join("board-window/Cargo.toml");
@@ -67,6 +75,14 @@ impl WindowTests {
         let mut doc = Command::new(&cargo);
         doc.args(["test", "--doc", "--manifest-path"]).arg(&manifest);
         let (passed, docs) = Check::command(&mut doc, tmp);
-        (passed, said + &docs)
+        said += &docs;
+        if !passed || !Self::shape_changed(tools) {
+            return (passed, said);
+        }
+        let mut shape = Command::new(&cargo); // the repo's own test, not the window's
+        shape.args(["nextest", "run", "--manifest-path"]).arg(tools.join("../Cargo.toml"));
+        shape.args(["-p", "prw", "--test", "testsuite", "-E", "test(each_crate_holds_its_baseline)"]);
+        let (passed, shaped) = Check::command(&mut shape, tmp);
+        (passed, said + &shaped)
     }
 }

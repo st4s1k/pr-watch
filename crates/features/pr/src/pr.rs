@@ -111,7 +111,7 @@ pub const fn def(state: Pr) -> StateDef {
 const QUIET_FROM: [Pr; 2] = [Pr::InReview, Pr::WaitsForGitHub];
 
 /// The states the app leaves by what the picture says: those that run a job, and the one that waits for GitHub.
-const WAITS_OR_RUNS: [Pr; 11] = [
+const WAITS_OR_RUNS: [Pr; 12] = [
     Pr::YourCall,
     Pr::InReview,
     Pr::Fixing,
@@ -123,6 +123,7 @@ const WAITS_OR_RUNS: [Pr; 11] = [
     Pr::CheckFailing,
     Pr::Reworking,
     Pr::Merging,
+    Pr::MergeRefused,
 ];
 
 /// The app's picks the picture draws: the ways in and out of Waits for GitHub, and from Pushing, that the old picture
@@ -253,7 +254,14 @@ impl State for Pr {
                     ]
                 }
             }
-            Pr::MergeRefused => const { &[link(PrEvent::Retry, Pr::Merging, YOU_OR_APP)] },
+            Pr::MergeRefused => {
+                const {
+                    &[
+                        link(PrEvent::Retry, Pr::Merging, YOU_OR_APP),
+                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU).quiet(),
+                    ]
+                }
+            }
             Pr::Merged => &[],
             // a PR closed and opened again by hand leaves Closed: Merged stays final, GitHub cannot reopen a merged PR
             Pr::Closed => {
@@ -285,7 +293,8 @@ impl State for Pr {
         let picks = WAITS_OR_RUNS.into_iter().flat_map(|from| {
             Self::PICKS
                 .into_iter()
-                .filter(move |to| *to != from)
+                // Merge refused to Merging is the Retry row above: the lookup finds that one first
+                .filter(move |to| *to != from && (from, *to) != (Pr::MergeRefused, Pr::Merging))
                 .map(move |to| {
                     let pick = link(PrEvent::entering(to), to, APP);
                     (
@@ -427,8 +436,10 @@ impl Pr {
             | Pr::Merged
             | Pr::Closed => None,
             // A refused merge is tried again once per head: it leaves where the picture sends it (ready: Merging).
-            Pr::MergeRefused => picture
-                .retry_merge
+            // When main moved under your PR, whatever the refusals at the head, it leaves to Behind main or
+            // Conflicts with main, where its rebase or conflict session acts.
+            Pr::MergeRefused => (picture.retry_merge
+                || picture.mine && (picture.behind_main || picture.conflicts))
                 .then(|| picture.pick())
                 .filter(|to| *to != self),
         }

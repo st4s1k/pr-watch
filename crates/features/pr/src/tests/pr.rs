@@ -124,6 +124,26 @@ fn a_refused_merge_is_taken_back_to_merging_once_per_head() {
 }
 
 #[test]
+fn a_refused_merge_whose_base_moved_leaves_at_any_refusal_count() {
+    let tried = Picture {
+        approvals: 1,
+        retry_merge: false,
+        ..mine()
+    };
+    assert_eq!(Pr::MergeRefused.takes(&tried), None);
+    let behind = Picture {
+        behind_main: true,
+        ..tried.clone()
+    };
+    assert_eq!(Pr::MergeRefused.takes(&behind), Some(Pr::BehindMain));
+    let clash = Picture {
+        conflicts: true,
+        ..tried
+    };
+    assert_eq!(Pr::MergeRefused.takes(&clash), Some(Pr::ConflictsWithMain));
+}
+
+#[test]
 fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
     let ready = Picture {
         approvals: 1,

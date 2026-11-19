@@ -11,6 +11,22 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused merge whose base moved goes back to Behind main
+
+- **Fixed** A PR of yours in Merge refused now leaves it when main moves. It goes to Behind main, where Auto-rebase
+  rebases it, or to Conflicts with main, where the conflict session starts. Before, a PR refused twice at one head
+  stayed there while main moved on.
+- **Changed** A PR in Merge refused with main unchanged stays there, with "Try the merge again", as before. Rebase now
+  on such a PR moves it to Behind main and rebases it, with no refusal.
+
+### A refused merge whose base moved goes back to Behind main
+
+- **Fixed** A PR of yours in Merge refused now leaves it when main moves. It goes to Behind main, where Auto-rebase
+  rebases it, or to Conflicts with main, where the conflict session starts. Before, a PR refused twice at one head
+  stayed there while main moved on.
+- **Changed** A PR in Merge refused with main unchanged stays there, with "Try the merge again", as before. Rebase now
+  on such a PR moves it to Behind main and rebases it, with no refusal.
+
 ### A fix session's refused word names the session that holds the PR
 
 - **Fixed** `prw settled` and `prw fixes-staged` on a PR your session holds said "it is Behind main", so the session

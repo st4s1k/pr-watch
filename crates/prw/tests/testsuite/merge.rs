@@ -731,7 +731,7 @@ mod act_merge {
     use crate::common;
 
     use common::ghworld::{answer, main_checks, mine, open_prs_with};
-    use common::gitworld::{kept, BRANCH};
+    use common::gitworld::{kept, remote, BRANCH};
     use common::server::Server;
     use common::PRW;
     use serde_json::{json, Value};
@@ -918,6 +918,78 @@ mod act_merge {
         check(&s);
         assert_eq!(merges(&s).len(), 2, "a second refusal at one head is yours");
         assert_eq!(state(&s), "merge_refused");
+    }
+
+    fn behind(node: &mut Value) {
+        node["mergeStateStatus"] = json!("BEHIND");
+    }
+
+    fn clash(node: &mut Value) {
+        node["mergeable"] = json!("CONFLICTING");
+        node["mergeStateStatus"] = json!("DIRTY");
+    }
+
+    /// orders#167 refused twice at its head, so the card is the maintainer's.
+    fn refused_twice(s: &Sandbox, head: &str) {
+        github_at(s, head, quiet, POLICY);
+        check(s);
+        check(s);
+        assert_eq!(state(s), "merge_refused");
+        assert_eq!(merges(s).len(), 2);
+    }
+
+    fn moves(s: &Sandbox, event: &str) -> usize {
+        let run = s.prw(&["state", "moves", "--json"]);
+        run.out.matches(&format!("\"{event}\"")).count()
+    }
+
+    #[test]
+    fn a_twice_refused_pr_whose_base_moved_goes_back_to_behind_main() {
+        let s = start(ON);
+        refused_twice(&s, "h167");
+        check(&s);
+        assert_eq!(state(&s), "merge_refused", "main unchanged: it stays");
+        assert_eq!(moves(&s, "main_moved"), 0);
+        github_at(&s, "h167", behind, POLICY);
+        check(&s);
+        assert_eq!(state(&s), "behind_main");
+        assert_eq!(moves(&s, "main_moved"), 1);
+        assert_eq!(
+            merges(&s).len(),
+            2,
+            "no third merge: the rebase comes first"
+        );
+    }
+
+    #[test]
+    fn a_twice_refused_pr_whose_base_clashed_goes_to_conflicts_with_main() {
+        let s = start(ON);
+        refused_twice(&s, "h167");
+        github_at(&s, "h167", clash, POLICY);
+        check(&s);
+        assert_eq!(state(&s), "conflicts_with_main");
+        assert_eq!(moves(&s, "conflicts"), 1);
+    }
+
+    #[test]
+    fn rebase_now_on_a_refused_pr_behind_main_rebases_it_with_no_refusal() {
+        let s = start(ON);
+        let remote = remote(&s);
+        refused_twice(&s, &remote.head);
+        remote.main_moves(&s, "c.txt", "from main\n");
+        github_at(&s, &remote.head, behind, POLICY);
+        check(&s);
+        assert_eq!(state(&s), "behind_main");
+        let server = Server::start(&s, &[]);
+        let got = server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "rebase-now", "prs": ["orders#167"], "ask": false}),
+        );
+        server.stop();
+        assert_eq!(got.code, 200, "{}", got.body);
+        assert!(!got.body.contains("no rebase can start"), "{}", got.body);
+        assert_ne!(remote.branch_head(&s), remote.head, "rebased and pushed");
     }
 
     #[test]

@@ -134,7 +134,7 @@ impl Pressed<'_> {
             Pr::BehindMain => leftovers(),
             Pr::Staged | Pr::Pushing => Some(staged.into()),
             Pr::YourCall if picture.staged_fixes => Some(staged.into()),
-            Pr::YourCall if picture.behind_main => leftovers(),
+            Pr::YourCall | Pr::MergeRefused if picture.behind_main => leftovers(),
             other if picture.behind_main => Some(format!(
                 "its card is {}, so no rebase can start now: {}",
                 ctx.word(other.id()),
@@ -155,11 +155,11 @@ impl Pressed<'_> {
         }
     }
 
-    /// A PR in Your call goes to Behind main first, as you (`rebase_again`); in any other state nothing moves.
+    /// A PR in Your call or Merge refused goes to Behind main first, as you (`rebase_again`); in any other state nothing moves.
     fn lift(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let key = self.key;
         let pr = PullRequest::load(ctx, key)?;
-        if pr.is_your_call() {
+        if pr.is_your_call() || pr.is_merge_refused() {
             pr.fall_behind(ctx, Who::You, "Rebase now")?;
         }
         Ok(())

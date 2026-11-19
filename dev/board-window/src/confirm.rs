@@ -65,6 +65,7 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
         }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
+            framed(ui.style_mut()); // the two answers keep a frame
             let cancel = ui.button("Cancel");
             if question.fresh {
                 cancel.request_focus();
@@ -83,4 +84,11 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
         question.fresh = false;
         ctx.data_mut(|d| d.insert_temp(slot(), question));
     }
+}
+
+/// The look every button had before the flat one: a fill and an edge at rest (the maintainer, 2026-11-14, look A: the confirm's two buttons keep it)
+fn framed(style: &mut egui::Style) {
+    let w = &mut style.visuals.widgets;
+    w.inactive.weak_bg_fill = crate::theme::RAISED;
+    w.inactive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(0x45, 0x4d, 0x5d));
 }

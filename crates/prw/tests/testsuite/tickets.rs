@@ -3107,6 +3107,13 @@ mod tickets_first_pr {
         session_id(Kind::Build, "API-10", "orders", "")
     }
 
+    /// The check that starts the build, then the fake claude's prompt hook: it lands a moment after the start, so a hook
+    /// the test sends before it would be overwritten and the session would look mid-turn.
+    fn build_started(w: &common::World, tag: &str) {
+        check_with(w, AUTO_AT, tag);
+        assert!(common::wait(|| w.state_of(build_id()) == "working"));
+    }
+
     /// Ten lines in big.txt on main, the build started on it, an edit staged in the folder (line 1, or line 10 when
     /// `mine_on_10`); main then changes line 10. The check that follows is made under `name`.
     fn base_moved_under_an_edit(
@@ -3122,7 +3129,7 @@ mod tickets_first_pr {
         let (w, remote, held) = planned_for_auto(name, "main", |w, remote| {
             remote.main_moves(&w.s, "big.txt", &ten("last"));
         });
-        check_with(&w, AUTO_AT, name);
+        build_started(&w, name);
         assert_eq!(common::ticketworld::kept(&w, KEY)["state"], "build");
         assert_eq!(w.event(name, build_id(), hook, "{}").code, 0);
         let folder = folder_of(&w);
@@ -3174,7 +3181,7 @@ mod tickets_first_pr {
         let (w, remote, _held) = planned_for_auto("running", "main", |w, remote| {
             remote.main_moves(&w.s, "big.txt", "one\n");
         });
-        check_with(&w, AUTO_AT, "running");
+        build_started(&w, "running");
         let claude = w.session(build_id()).unwrap()["claude"]
             .as_str()
             .unwrap()
@@ -3203,7 +3210,7 @@ mod tickets_first_pr {
         let (w, remote, _held) = planned_for_auto("latefollow", branch, |_, _| {});
         let folder = folder_of(&w);
         std::fs::write(folder.join("a.txt"), "changed\n").unwrap();
-        check_with(&w, AUTO_AT, "latefollow");
+        build_started(&w, "latefollow");
         assert!(heard_once(&w, "latefollow", "not committed"));
         assert_eq!(w.event("latefollow", build_id(), "stop", "{}").code, 0);
         check_with(&w, "2026-11-02T09:02:00Z", "latefollow");
@@ -3252,7 +3259,7 @@ mod tickets_first_pr {
     fn a_squash_merged_base_moves_a_clean_folder_to_main() {
         let branch = common::gitworld::BRANCH;
         let (w, remote, _held) = planned_for_auto("squashed", branch, |_, _| {});
-        check_with(&w, AUTO_AT, "squashed");
+        build_started(&w, "squashed");
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
         assert_eq!(w.event("squashed", build_id(), "stop", "{}").code, 0);
         // the base merged as one new commit on main: the branch's head is not behind it

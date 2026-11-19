@@ -27,6 +27,15 @@ extension AppDelegate {
         startServer { self.show(hash: nil, activate: self.window.isKeyWindow) }
     }
 
+    /// The web content process died (memory pressure, a crash): WebKit leaves the window blank and loads nothing.
+    /// The dashboard's page starts again from the server (a second failed start is PageWatch's problem page); the
+    /// panel and the UI kit's page are not the dashboard's to restart: they reload.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        let which = webView === web ? "window" : webView === panelWeb ? "panel" : "UI kit"
+        log?.write(Data("\(Date()): the \(which)'s web process ended: loading its page again\n".utf8))
+        if webView === web { reloadFromServer() } else { webView.reload() }
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { pageWatch.retried = false }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {

@@ -15,6 +15,13 @@ fn a_killed_call_or_a_lost_answer_may_have_landed() {
 }
 
 #[test]
+fn a_jira_answer_cut_off_part_way_is_a_network_drop() {
+    let why = "the answer from https://x.atlassian.net was cut off: error decoding response body for url (https://x.atlassian.net/rest/api/3/search/jql)";
+    assert_eq!(reach(why), Reach::Lost);
+    assert!(says_network(why));
+}
+
+#[test]
 fn a_call_that_never_left_this_mac_is_offline() {
     for words in [
         "dial tcp: no such host",

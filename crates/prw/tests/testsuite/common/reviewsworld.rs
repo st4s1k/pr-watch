@@ -21,6 +21,11 @@ pub const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo":
 
 /// GitHub's world: the PRs of others, as `size` lines each (ann 12, bob 20, cy 500, dee 30).
 pub fn github(w: &World) {
+    github_with(w, json!({"additions": 12, "deletions": 0}));
+}
+
+/// `github`, with PR 201 as `pr_201` says (for example, with a lock review of yours standing on it).
+pub fn github_with(w: &World, pr_201: Value) {
     let pr = |number: u32, by: &str, lines: u32| {
         (
             number,
@@ -33,7 +38,7 @@ pub fn github(w: &World) {
         )
     };
     let prs = [
-        pr(201, "ann", 12),
+        (201, node(201, "ann", "Fix a thing", pr_201)),
         pr(202, "bob", 20),
         pr(203, "cy", 500),
         pr(204, "dee", 30),

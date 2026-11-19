@@ -187,6 +187,9 @@ impl View {
                 if let Some((kind, _)) = Kind::of(ctx.conn, &key) {
                     phase[kind.key] = json!(true);
                 }
+                if state == "ending" {
+                    phase["ending"] = json!(true);
+                }
                 if paused {
                     phase["paused"] = json!(since);
                     phase["resume"] = phase["goesOnNext"].clone();
@@ -262,3 +265,7 @@ impl View {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/view.rs"]
+mod tests;

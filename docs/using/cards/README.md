@@ -37,7 +37,8 @@ row makes it a row again. There is no switch for this.
   and, once done, its action count (*"done · 3 actions"*; the running one says *"working"*). **What it did** opens the same panel as a finished
   review's, titled **What the review is doing**: the running step lit blue, the steps to come grey, and the rows
   so far, which grow while it is open. In the bar a skipped step is grey. When the review ends the card keeps one
-  result line (see below) until the PR's next pass. **What it did ›**, in the card's row of links, opens the panel
+  result line (see below) until the PR's next pass. A pass of this Mac that has ended leaves Reviewing now at once,
+  before the next check. A pass that is ending (posting its verdict) shows **Finish** running, with the verdict written large. **What it did ›**, in the card's row of links, opens the panel
   (**What the review did**) over the page: every step on the left, the picked step's
   every action on the right, in the order they ran, with why under each. PR Watch's own bookkeeping is faint, never
   hidden. Only the right side scrolls. Click a step, or press ↑ ↓, to pick it; Esc closes the panel. The header's dropdown

@@ -1,5 +1,6 @@
 //! What the passes' owner kept for a card's private review: where it stands, what changed since it read, the offer
 //! for your approval, its lock, and the criteria it wrote.
+use prw_core::clock;
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -21,6 +22,7 @@ const LOCK: &str = "review-lock";
 /// The head a pass put its lock over your approval at (Approve again; reviews' claim.rs).
 const DROPPED: &str = "review-dropped";
 
+#[derive(Default)]
 pub struct ReviewNotes {
     /// What its review says (Queued, Reviewing, Paused, not started), written by the passes' owner.
     pub note: Value,
@@ -69,6 +71,12 @@ impl ReviewNotes {
         })
     }
 
+    /// The last pass of this Mac ended at or after `read_at` (seconds), the time the card's GitHub data was read: that
+    /// data may still hold the pass's lock, so the pass's end wins over it. The one rule for it; no caller copies it.
+    pub fn ended_after(&self, read_at: i64) -> bool {
+        clock::parse(&self.reviewed_at).is_some_and(|ended| ended >= read_at)
+    }
+
     /// A pass runs on the PR.
     pub fn running(&self) -> bool {
         self.note["background"]["phase"] == "reviewing"
@@ -108,3 +116,7 @@ impl ReviewNotes {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/review_notes.rs"]
+mod tests;

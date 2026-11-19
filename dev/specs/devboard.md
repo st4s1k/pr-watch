@@ -13,7 +13,7 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 A window of its own, drawn with egui: the Rust program in `board-window/` (DECISIONS "The dev board is a window of
 its own, drawn with egui, not a Claude Code plugin", 2026-10-29). `/devboard` (`prw-dev open`), the PR Watch (Devboard) app (`prw-dev app`, `src/bundle.rs`), or `prw-dev run prw-dev` opens it. Its Dock icon is `board-window/assets/devboard-app-icon.png` (`devboard-icon.png` in `src/window.rs`; the maintainer, 2026-10-30, variant B). The terminal board it replaces
 ran inside the Claude session (17 to 90 % CPU and about 1 GB with it open) and drew its charts as pictures Claude Code
-placed and deleted itself (the leftover chart lines). The layout and every look are in `mockups/board-window/`
+placed and deleted itself (the leftover chart lines). The layout and every look are in `~/.pr-watch-dev/mockups/board-window/`
 (pictures and `ux-check.md`); how it opens, reads and acts is below ("The window").
 
 - **The plugin keeps no command** (the maintainer, 2026-10-29, quiz "Only /devboard"; the command went with the app,
@@ -33,7 +33,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - Reads only; the actions are `prw-dev run` commands: Pause and Resume (every runner, or one on its own card), Stop
   (asks how) and Start, Park and VIP, Unpark, Queue it, Mark all seen, Clear done, End and Clean up, the settings and
   the gate's mode. No secrets on the page (no tokens, no account e-mail).
-- A control has one look per kind (`mockups/board-window/ux-check.md`). A file of the window's Rust holds one type with
+- A control has one look per kind (`~/.pr-watch-dev/mockups/board-window/ux-check.md`). A file of the window's Rust holds one type with
   its impls; over about 800 lines the type splits (DECISIONS "The code is types with methods"). No file of the plugin's
   TypeScript passes 300 lines.
 - Tests: `prw-dev run check` runs them all. The settle mod's tests, the type check, the plugin check (`claude plugin test`: it registers nothing), the Python left, and the

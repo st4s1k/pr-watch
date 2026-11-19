@@ -435,6 +435,27 @@ fn lines_prints_a_records_dev_line_once() {
 }
 
 #[test]
+fn network_drops_come_as_one_message_and_a_later_drop_as_another() {
+    let mut k = Made::new();
+    k.taken(&["a", "b", "c"]);
+    for (i, src) in [("a", "arch"), ("b", "orders"), ("c", "arch")] {
+        k.store.iter_mut().find(|e| e["id"] == i).unwrap()["source"] = json!(src);
+        k.cli(&["--outcome", i, "network", "x"]);
+    }
+    assert_eq!(k.cli(&["--lines", "a", "b", "c"]), "Network drop: 2 reads failed (arch, orders), nothing queued.");
+    k.records = vec![record("d", json!({}))];
+    k.take(3);
+    k.minutes = 3; // the drop goes on: no new message
+    k.cli(&["--outcome", "d", "network", "x"]);
+    assert_eq!(k.cli(&["--lines", "d"]), "");
+    k.records = vec![record("e", json!({}))];
+    k.take(30);
+    k.minutes = 30; // a drop long after: a second message
+    k.cli(&["--outcome", "e", "network", "x"]);
+    assert_eq!(k.cli(&["--lines", "e"]), "Network drop: 1 read failed (background reviews), nothing queued.");
+}
+
+#[test]
 fn a_board_that_cannot_be_read_closes_nothing_and_a_stop_into_the_next_day_is_not_taken_again() {
     let mut k = Made::new();
     k.take(-30);
@@ -553,5 +574,5 @@ fn lines_give_each_queued_item_its_own_count_and_a_record_with_no_item_its_own_l
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines[..2], ["2 records fold into the queued item \"One.\".", "2 records fold into the queued item \"Two.\"."]);
     assert_eq!(lines.len(), 3);
-    assert!(lines[2].ends_with("Network drop, nothing queued."), "{out}");
+    assert_eq!(lines[2], "Network drop: 1 read failed (background reviews), nothing queued.");
 }

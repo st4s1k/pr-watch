@@ -33,6 +33,8 @@ use jiff::Zoned;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
+const DROP_WINDOW: f64 = 5.0; // minutes: drops this close to a told one are the same drop
+
 pub const USAGE: &str = "errorwatch: the installed PR Watch's new error records, for the runner's errors loop to triage (prw-dev run errorwatch --take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown ...)";
 pub const EVERY: f64 = 600.0; // s: at most one batch per 10 min
 const SEVERE: [&str; 3] = ["warning", "error", "critical"];
@@ -303,9 +305,19 @@ impl ErrorWatch {
     pub fn lines(w: &mut dyn WatchWorld, ids: &[String]) -> Vec<String> {
         let (mut kept, now) = (Store::from(w.store()), w.now());
         let mut told: Vec<(Option<String>, Vec<String>)> = vec![]; // per queued item (None: no item), its records' lines
+        let mut drops: Vec<String> = vec![]; // the sources of the network drops, each once
+        let sent_lately = Self::drop_sent_lately(&kept, &now);
         for i in ids {
             let Some(e) = kept.newest_mut(i) else { continue };
             if !truthy(e.get("outcome")) || truthy(e.get("toldDev")) {
+                continue;
+            }
+            if Self::is_drop(e) {
+                let source = Store::said(e.get("source"));
+                if !drops.contains(&source) {
+                    drops.push(source);
+                }
+                e.insert("toldDev".into(), json!(Store::at(&now)));
                 continue;
             }
             let (title, line) = (Self::item_title(e), Store::dev_line(e));
@@ -315,13 +327,30 @@ impl ErrorWatch {
             }
             e.insert("toldDev".into(), json!(Store::at(&now)));
         }
-        if !told.is_empty() {
+        if !told.is_empty() || !drops.is_empty() {
             w.save_store(&kept);
         }
-        told.into_iter().map(|(title, mut lines)| match title.filter(|_| lines.len() > 1) {
+        let mut said: Vec<String> = told.into_iter().map(|(title, mut lines)| match title.filter(|_| lines.len() > 1) {
             Some(t) => format!("{} records fold into the queued item \"{t}\".", lines.len()), // one message per item
             None => lines.remove(0),
-        }).collect()
+        }).collect();
+        if !drops.is_empty() && !sent_lately {
+            said.push(format!("Network drop: {} read{} failed ({}), nothing queued.", drops.len(), if drops.len() > 1 { "s" } else { "" }, drops.join(", ")));
+        }
+        said
+    }
+
+    /// A record the triage called a network drop
+    fn is_drop(e: &Entry) -> bool {
+        e.get("outcome").and_then(|o| o.get("kind")).and_then(Value::as_str) == Some("network")
+    }
+
+    /// A network drop was told in the last `DROP_WINDOW` minutes: the drop goes on, it is not told again
+    fn drop_sent_lately(kept: &Store, now: &Zoned) -> bool {
+        let now = now.datetime();
+        kept.iter().filter(|e| Self::is_drop(e)).filter_map(|e| e.get("toldDev")?.as_str()?.parse::<jiff::civil::DateTime>().ok()).any(|t| {
+            now.since(t).is_ok_and(|d| d.total((jiff::Unit::Minute, t)).is_ok_and(|m| (0.0..DROP_WINDOW).contains(&m)))
+        })
     }
 
 }

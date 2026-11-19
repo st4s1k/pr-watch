@@ -57,7 +57,9 @@ impl Reread {
     /// What the read of the stay that began at `since` found, and whether it led to a look by the watch; none while the
     /// stay was not read.
     fn read(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<(String, bool)> {
-        let kept = keep::note_get(conn, REREAD, &Self::note_key(tbl, key)).ok()??;
+        let kept = keep::Keep::on(conn)
+            .note_get(REREAD, &Self::note_key(tbl, key))
+            .ok()??;
         let (at, words) = kept.split_once('\t')?;
         let looking = words.ends_with(LOOKING);
         let words = words.strip_suffix(LOOKING).unwrap_or(words);
@@ -93,7 +95,7 @@ impl Reread {
     }
 
     fn put(conn: &mut Connection, tbl: &str, key: &str, value: &str) -> Result<(), Failure> {
-        keep::note_put(conn, REREAD, &Self::note_key(tbl, key), value)
+        keep::Keep::on(conn).note_put(REREAD, &Self::note_key(tbl, key), value)
     }
 
     /// The key's row and state when its read is due: it is kept and not parked, its stay was not read yet (or its read

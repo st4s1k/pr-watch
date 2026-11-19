@@ -23,12 +23,13 @@ pub struct Rerun {
 impl Rerun {
     pub fn put(&self, conn: &mut Connection, pr: &str, check: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).unwrap_or_default();
-        keep::note_put(conn, RERUNS, &format!("{pr} {check}"), &text)
+        keep::Keep::on(conn).note_put(RERUNS, &format!("{pr} {check}"), &text)
     }
 
     /// The reruns of `pr`, by check name.
     pub fn of(conn: &Connection, pr: &str) -> Result<Vec<(String, Rerun)>, Failure> {
-        Ok(keep::notes_under(conn, RERUNS, &format!("{pr} "))?
+        Ok(keep::Keep::on(conn)
+            .notes_under(RERUNS, &format!("{pr} "))?
             .into_iter()
             .filter_map(|(key, text)| {
                 let check = key.strip_prefix(&format!("{pr} "))?.to_string();

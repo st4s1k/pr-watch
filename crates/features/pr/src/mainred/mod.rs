@@ -37,7 +37,7 @@ impl<'a> Main<'a> {
     }
 
     fn note(&self, conn: &Connection, kind: &str) -> Option<Value> {
-        let text = keep::note_get(conn, kind, self.repo).ok()??;
+        let text = keep::Keep::on(conn).note_get(kind, self.repo).ok()??;
         serde_json::from_str(&text).ok()
     }
 
@@ -54,7 +54,7 @@ impl<'a> Main<'a> {
     }
 
     fn keep_note(&self, conn: &mut Connection, kind: &str, value: &Value) -> bool {
-        match keep::note_put(conn, kind, self.repo, &value.to_string()) {
+        match keep::Keep::on(conn).note_put(kind, self.repo, &value.to_string()) {
             Ok(()) => true,
             Err(why) => {
                 log::action(&why.line);

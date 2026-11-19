@@ -23,12 +23,14 @@ pub struct Edited<'a>(pub &'a str);
 impl Edited<'_> {
     /// Whether a session had the PR's title or description edited since the last `used`.
     pub fn is_kept(&self, conn: &prw_core::store::Connection) -> bool {
-        keep::note_get(conn, EDITED, self.0).is_ok_and(|note| note.is_some())
+        keep::Keep::on(conn)
+            .note_get(EDITED, self.0)
+            .is_ok_and(|note| note.is_some())
     }
 
     /// The edit is used up: the findings it closed are closed.
     pub fn used(&self, conn: &mut prw_core::store::Connection) {
-        let _ = keep::note_del(conn, EDITED, self.0);
+        let _ = keep::Keep::on(conn).note_del(EDITED, self.0);
     }
 }
 
@@ -183,7 +185,7 @@ impl Ask<'_, '_> {
             .landed()
             .map_err(|e| refused(e.to_string()))?;
         if asker.closes_findings() && (edit.title.is_some() || edit.body_file.is_some()) {
-            keep::note_put(self.ctx.conn, EDITED, &key, &clock::stamp(self.ctx.now))?;
+            keep::Keep::on(self.ctx.conn).note_put(EDITED, &key, &clock::stamp(self.ctx.now))?;
         }
         log::action(&format!(
             "{key}: {} edited, asked by {}",

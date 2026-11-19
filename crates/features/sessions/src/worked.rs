@@ -67,10 +67,11 @@ impl<'a> Worked<'a> {
         }
         let mut keys: Vec<String> = Vec::new();
         if session.kind == Kind::Fix {
-            for (pr, note) in keep::notes(conn, "pushed").unwrap_or_default() {
+            for (pr, note) in keep::Keep::on(conn).notes("pushed").unwrap_or_default() {
                 let own = serde_json::from_str::<Value>(&note)
                     .is_ok_and(|note| note["own"] == session.id);
-                let ticket = keep::picture(conn, PR, &pr)
+                let ticket = keep::Keep::on(conn)
+                    .picture(PR, &pr)
                     .ok()
                     .flatten()
                     .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
@@ -94,7 +95,8 @@ impl<'a> Worked<'a> {
     /// What the session logged on its tickets before: the log time each mark reaches, by ticket.
     fn marks(conn: &Connection, session: &Record) -> Vec<(String, i64)> {
         let under = format!("{}:", session.id);
-        keep::notes_under(conn, NOTE, &under)
+        keep::Keep::on(conn)
+            .notes_under(NOTE, &under)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(name, note)| {
@@ -158,14 +160,17 @@ impl<'a> Worked<'a> {
         share: i64,
         last: i64,
     ) -> Result<(), Error> {
-        let before = keep::note_get(conn, NOTE, &Self::note_key(session, key))
+        let before = keep::Keep::on(conn)
+            .note_get(NOTE, &Self::note_key(session, key))
             .ok()
             .flatten()
             .and_then(|note| serde_json::from_str::<Value>(&note).ok())
             .and_then(|note| note["seconds"].as_i64())
             .unwrap_or(0);
         let note = json!({"seconds": before + share, "upto": last}).to_string();
-        keep::note_put(conn, NOTE, &Self::note_key(session, key), &note).map_err(Error::from)
+        keep::Keep::on(conn)
+            .note_put(NOTE, &Self::note_key(session, key), &note)
+            .map_err(Error::from)
     }
 
     /// Logs the time the session worked since its last mark, with `jira`, on its tickets (or on `only`, one of them, as

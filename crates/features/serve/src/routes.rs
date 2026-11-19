@@ -108,7 +108,7 @@ impl Routes {
     /// The saved look as the JSON the page paints in.
     pub fn look(shared: &Shared) -> Value {
         let kept = shared
-            .with_db(|db| keep::serve_get(db, "ui"))
+            .with_db(|db| keep::Keep::on(db).serve_get("ui"))
             .ok()
             .flatten();
         let saved: Value = kept
@@ -236,7 +236,7 @@ impl Routes {
         }
         let kept = app
             .shared
-            .with_db(|db| keep::serve_put(db, "ui", &ui.to_string()));
+            .with_db(|db| keep::Keep::on(db).serve_put("ui", &ui.to_string()));
         if let Err(why) = kept {
             return (
                 StatusCode::BAD_REQUEST,

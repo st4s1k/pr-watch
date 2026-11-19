@@ -23,13 +23,21 @@ impl PushNotes {
     /// The notes of the PR `key`.
     pub(crate) fn of(conn: &Connection, key: &str) -> Result<Self, Failure> {
         Ok(Self {
-            auto: keep::switch(conn, key, "auto_push")?.unwrap_or(false),
-            pushed: keep::note_get(conn, "pushed", key)?
+            auto: keep::Keep::on(conn)
+                .switch(key, "auto_push")?
+                .unwrap_or(false),
+            pushed: keep::Keep::on(conn)
+                .note_get("pushed", key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
-            hold: keep::note_get(conn, "pushhold", key)?.unwrap_or_default(),
-            lost: keep::note_get(conn, "pushlost", key)?.unwrap_or_default(),
-            rebase: keep::note_get(conn, "rebase-result", key)?
+            hold: keep::Keep::on(conn)
+                .note_get("pushhold", key)?
+                .unwrap_or_default(),
+            lost: keep::Keep::on(conn)
+                .note_get("pushlost", key)?
+                .unwrap_or_default(),
+            rebase: keep::Keep::on(conn)
+                .note_get("rebase-result", key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
         })

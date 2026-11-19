@@ -52,14 +52,16 @@ pub struct PlanLimit;
 impl PlanLimit {
     /// The reset every start waits for, while it is ahead.
     pub fn until(conn: &Connection, now: i64) -> Result<Option<i64>, Failure> {
-        Ok(keep::note_get(conn, HOLD, "all")?
+        Ok(keep::Keep::on(conn)
+            .note_get(HOLD, "all")?
             .and_then(|text| text.parse::<i64>().ok())
             .filter(|until| *until > now))
     }
 
     /// The reset the stopped pass of `key` waits for, if the plan stopped it.
     pub fn stopped_until(conn: &Connection, key: &str) -> Option<i64> {
-        keep::note_get(conn, STOPPED, key)
+        keep::Keep::on(conn)
+            .note_get(STOPPED, key)
             .ok()
             .flatten()
             .and_then(|text| text.parse().ok())
@@ -67,7 +69,7 @@ impl PlanLimit {
 
     /// The pass of `key` runs again: it waits for no reset.
     pub fn forget(conn: &mut Connection, key: &str) -> Result<(), Failure> {
-        keep::note_del(conn, STOPPED, key)
+        keep::Keep::on(conn).note_del(STOPPED, key)
     }
 
     fn says(text: &str) -> bool {
@@ -245,10 +247,10 @@ impl PlanLimit {
     /// Every Running pass that met the limit stops, goes back in its queue at its place and waits for the reset; a reset that
     /// passed lets the starts go and marks its Errors line recovered.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        if keep::note_get(ctx.conn, HOLD, "all")?.is_some()
+        if keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some()
             && Self::until(ctx.conn, ctx.now)?.is_none()
         {
-            keep::note_del(ctx.conn, HOLD, "all")?;
+            keep::Keep::on(ctx.conn).note_del(HOLD, "all")?;
             prw_errors::Record::recovered(state_dir, SOURCE);
         }
         for key in ReviewPass::keys_in(ctx, "running")? {
@@ -269,9 +271,9 @@ impl PlanLimit {
 
     /// No pass starts until `reset`; one Errors line per reset.
     fn hold(ctx: &mut Ctx, state_dir: &StateDir, said: &str, reset: i64) -> Result<(), Failure> {
-        let kept = keep::note_get(ctx.conn, HOLD, "all")?;
+        let kept = keep::Keep::on(ctx.conn).note_get(HOLD, "all")?;
         if reset > ctx.now && kept.as_deref() != Some(reset.to_string().as_str()) {
-            keep::note_put(ctx.conn, HOLD, "all", &reset.to_string())?;
+            keep::Keep::on(ctx.conn).note_put(HOLD, "all", &reset.to_string())?;
             let mut error = Report::new(SOURCE, "warning", "Claude's plan limit is reached");
             error.detail = Some(said.into());
             error.fix_hint = Some(format!(
@@ -291,7 +293,7 @@ impl PlanLimit {
         let by_hand = review.by_hand(ctx)?;
         let news = review.news(ctx)?;
         Hung::end_running(ctx, state_dir, key, (PassEvent::Hung, Who::App))?;
-        keep::note_put(ctx.conn, STOPPED, key, &reset.to_string())?;
+        keep::Keep::on(ctx.conn).note_put(STOPPED, key, &reset.to_string())?;
         review.queue(ctx)?;
         if let Some(since) = &news {
             review.news_put(ctx, since)?;

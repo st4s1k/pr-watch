@@ -158,7 +158,7 @@ impl PushWords<'_> {
                 )),
             };
         key.parse::<PrKey>()?;
-        keep::put_switch(&mut self.app.open()?, key, name, on)?;
+        keep::Keep::on(&self.app.open()?).put_switch(key, name, on)?;
         Ok(format!("{key}: {name} {value}\n"))
     }
 }

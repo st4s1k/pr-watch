@@ -22,7 +22,8 @@ pub struct Once<'a> {
 impl Once<'_> {
     /// When the id was told to the holder of the PR.
     pub fn at(conn: &Connection, key: &str, id: &str) -> Option<i64> {
-        keep::note_get(conn, TOLD, &format!("{key}/{id}"))
+        keep::Keep::on(conn)
+            .note_get(TOLD, &format!("{key}/{id}"))
             .ok()??
             .parse()
             .ok()
@@ -33,7 +34,8 @@ impl Once<'_> {
         let key = self.key;
         let now = ctx.now.to_string();
         for id in self.ids {
-            if let Err(why) = keep::note_put(ctx.conn, TOLD, &format!("{key}/{id}"), &now) {
+            if let Err(why) = keep::Keep::on(ctx.conn).note_put(TOLD, &format!("{key}/{id}"), &now)
+            {
                 log::action(&format!("{key}: {}", why.line));
                 return false;
             }
@@ -41,7 +43,7 @@ impl Once<'_> {
         if let Err(why) = Messenger::of(self.state_dir).send(self.one, text) {
             log::action(&format!("{key}: {} was not told: {why}", self.one.name));
             for id in self.ids {
-                let _ = keep::note_del(ctx.conn, TOLD, &format!("{key}/{id}"));
+                let _ = keep::Keep::on(ctx.conn).note_del(TOLD, &format!("{key}/{id}"));
             }
             return false;
         }

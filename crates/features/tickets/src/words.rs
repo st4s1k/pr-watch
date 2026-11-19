@@ -161,8 +161,8 @@ impl Words<'_> {
             )));
         }
         Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
-        keep::note_put(conn, Question::ASKED, key, text.trim())?;
-        keep::note_del(conn, Question::REPLY, key)?;
+        keep::Keep::on(conn).note_put(Question::ASKED, key, text.trim())?;
+        keep::Keep::on(conn).note_del(Question::REPLY, key)?;
         crate::round::Round::keep(conn, key, text.trim(), questions)?;
         Mirror { key, now }.show(conn, "ask", text.trim(), "session", json!({}));
         Ok(format!(
@@ -205,7 +205,7 @@ impl Words<'_> {
             )));
         }
         Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
-        keep::note_put(conn, Question::REPLY, key, reply)?;
+        keep::Keep::on(conn).note_put(Question::REPLY, key, reply)?;
         Mirror { key, now }.show(conn, "say", reply, "session", json!({}));
         Ok(format!(
             "{key}: answered and asked again; wait for the answer, PR Watch brings it"
@@ -228,7 +228,7 @@ impl Words<'_> {
             return Err(Error::Refused(format!("{key} has no open question")));
         }
         Question::advance(reg, conn, key, QuestionEvent::Answer, self.by(), now)?;
-        keep::note_del(conn, Question::REPLY, key)?;
+        keep::Keep::on(conn).note_del(Question::REPLY, key)?;
         Mirror { key, now }.show(
             conn,
             "status",

@@ -46,7 +46,8 @@ impl Pulled<'_> {
         else {
             return String::new();
         };
-        let pushed: Value = keep::note_get(conn, "pushed", &pr.key)
+        let pushed: Value = keep::Keep::on(conn)
+            .note_get("pushed", &pr.key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -65,8 +66,12 @@ impl Pulled<'_> {
             || sha != pr.head
             || Tell::of(session, &pr.key).stopped(conn)
             || self.has(sha)
-            || keep::serve_get(conn, &told).ok().flatten().is_some()
-            || keep::serve_put(conn, &told, "1").is_err()
+            || keep::Keep::on(conn)
+                .serve_get(&told)
+                .ok()
+                .flatten()
+                .is_some()
+            || keep::Keep::on(conn).serve_put(&told, "1").is_err()
         {
             return String::new();
         }

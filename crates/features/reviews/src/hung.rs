@@ -85,12 +85,15 @@ impl Hung {
 
     /// The first stop at the time limit for this head queues the pass once more, last in line; true when it did.
     fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
-        if keep::note_get(ctx.conn, LIMIT_STOP, key)?.as_deref() == Some(head)
+        if keep::Keep::on(ctx.conn)
+            .note_get(LIMIT_STOP, key)?
+            .as_deref()
+            == Some(head)
             || !Act::reviewable(ctx, key)
         {
             return Ok(false);
         }
-        keep::note_put(ctx.conn, LIMIT_STOP, key, head)?;
+        keep::Keep::on(ctx.conn).note_put(LIMIT_STOP, key, head)?;
         ReviewPass::of(key).queue(ctx)?;
         let lines = ctx.picture(key).map_or(0, |picture| picture.size);
         let entry = Entry {

@@ -63,7 +63,9 @@ fn read_with(
     };
     scene(&mut picture);
     let facts = serde_json::to_string(&picture).unwrap();
-    keep::put_picture(&mut conn, PR, KEY, BEGAN, &facts).unwrap();
+    keep::Keep::on(&conn)
+        .put_picture(PR, KEY, BEGAN, &facts)
+        .unwrap();
     let state_dir = prw_core::statedir::StateDir::new(&path);
     let ctx = Ctx {
         conn: &mut conn,

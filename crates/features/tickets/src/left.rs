@@ -26,10 +26,10 @@ impl Left<'_> {
         let key = row["key"].as_str().unwrap_or("");
         match row["sprint"]["name"].as_str() {
             Some(name) if row["sprint"]["state"] == "active" => {
-                let _ = keep::note_put(conn, SPRINT, key, name);
+                let _ = keep::Keep::on(conn).note_put(SPRINT, key, name);
             }
             _ => {
-                let _ = keep::note_del(conn, SPRINT, key);
+                let _ = keep::Keep::on(conn).note_del(SPRINT, key);
             }
         }
     }
@@ -55,7 +55,7 @@ impl Left<'_> {
         let fields = &issue["fields"];
         let tested =
             Testing::given(self.state_dir).named(fields["status"]["name"].as_str().unwrap_or(""));
-        let kept = keep::note_get(conn, SPRINT, key).ok().flatten();
+        let kept = keep::Keep::on(conn).note_get(SPRINT, key).ok().flatten();
         let why = if fields["assignee"]["accountId"] != me["accountId"] && !tested {
             "it is not yours in Jira any more".to_string()
         } else if fields["status"]["statusCategory"]["key"] == "done" {

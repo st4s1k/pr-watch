@@ -384,7 +384,8 @@ impl Start {
         else {
             return;
         };
-        let reported = keep::note_get(ctx.conn, FAULT_KIND, key)
+        let reported = keep::Keep::on(ctx.conn)
+            .note_get(FAULT_KIND, key)
             .ok()
             .flatten()
             .and_then(|text| text.parse().ok());
@@ -398,7 +399,7 @@ impl Start {
         );
         error.detail = Some(why.to_string());
         error.send(state_dir);
-        let _ = keep::note_put(ctx.conn, FAULT_KIND, key, &since.to_string());
+        let _ = keep::Keep::on(ctx.conn).note_put(FAULT_KIND, key, &since.to_string());
     }
 }
 

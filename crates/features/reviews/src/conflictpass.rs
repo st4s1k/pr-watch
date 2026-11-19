@@ -124,7 +124,7 @@ impl ConflictPass {
         if files.is_empty() {
             return Ok(stop);
         }
-        keep::note_put(ctx.conn, FILES, &key, &files.join("\n"))?;
+        keep::Keep::on(ctx.conn).note_put(FILES, &key, &files.join("\n"))?;
         let file = Kind::file_of(state_dir, session, FILE);
         if let Some(folder) = file.parent() {
             let _ = std::fs::create_dir_all(folder);
@@ -188,7 +188,7 @@ impl ConflictPass {
         if none {
             return Ok("conflict pass ended; nothing posted\n".into());
         }
-        let Some(files) = keep::note_get(ctx.conn, FILES, &key)? else {
+        let Some(files) = keep::Keep::on(ctx.conn).note_get(FILES, &key)? else {
             return Ok("no conflict with main any more: nothing posted\n".into());
         };
         let file = Kind::file_of(state_dir, session, FILE);
@@ -217,7 +217,7 @@ impl ConflictPass {
         "{MARKER}\n**Conflicts with main**: suggestions to resolve them; the author decides.\n\n{text}"
     );
         let said = Self::kind().replace(ctx, state_dir, (repo, pr), &body)?;
-        keep::note_del(ctx.conn, FILES, &key)?;
+        keep::Keep::on(ctx.conn).note_del(FILES, &key)?;
         Ok(said)
     }
 }

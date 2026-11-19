@@ -66,15 +66,15 @@ impl Post {
         match wrote {
             Wrote::Done(_) | Wrote::Already => {}
             Wrote::Unsure(why) => {
-                keep::note_put(ctx.conn, REPLY_UNSURE, &at, "1")?;
+                keep::Keep::on(ctx.conn).note_put(REPLY_UNSURE, &at, "1")?;
                 return Ok(Sent::Failed(why.to_string()));
             }
             Wrote::Unreached(why) | Wrote::Refused(why) => {
                 return Ok(Sent::Failed(why.to_string()))
             }
         }
-        keep::note_del(ctx.conn, REPLY_UNSURE, &at)?;
-        keep::note_put(ctx.conn, REPLY_POSTED_AT, &at, &clock::stamp(ctx.now))?;
+        keep::Keep::on(ctx.conn).note_del(REPLY_UNSURE, &at)?;
+        keep::Keep::on(ctx.conn).note_put(REPLY_POSTED_AT, &at, &clock::stamp(ctx.now))?;
         keep::Replies::on(ctx.conn).posted(reply.id)?;
         Ok(Sent::Posted)
     }
@@ -95,7 +95,8 @@ impl Post {
                 }
                 Sent::Dropped(why) => {
                     let _ = keep::Replies::on(ctx.conn).drop_draft(key, thread);
-                    let _ = keep::note_del(ctx.conn, REPLY_UNSURE, &format!("{key}/{thread}"));
+                    let _ =
+                        keep::Keep::on(ctx.conn).note_del(REPLY_UNSURE, &format!("{key}/{thread}"));
                     log::action(&format!("{key}: reply in {thread} dropped: {why}"));
                 }
                 Sent::Held(why) => log::action(&format!("{key}: a reply waits: {why}")),

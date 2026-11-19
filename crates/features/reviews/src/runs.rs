@@ -47,13 +47,14 @@ pub struct Runs;
 
 impl Runs {
     pub(crate) fn moves(conn: &Connection, key: &str) -> Result<Vec<(usize, i64)>, Failure> {
-        Ok(keep::note_get(conn, REVIEW_MOVES, key)?
+        Ok(keep::Keep::on(conn)
+            .note_get(REVIEW_MOVES, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
     fn put_moves(conn: &mut Connection, key: &str, moves: &[(usize, i64)]) -> Result<(), Failure> {
-        keep::note_put(conn, REVIEW_MOVES, key, &json!(moves).to_string())
+        keep::Keep::on(conn).note_put(REVIEW_MOVES, key, &json!(moves).to_string())
     }
 
     /// A pass begins at step `first`: what the session did before is forgotten.
@@ -61,7 +62,7 @@ impl Runs {
         let now = ctx.now;
         Done::clear(ctx.conn, session).map_err(usage)?;
         Self::put_moves(ctx.conn, key, &[(first, now)])?;
-        keep::note_put(ctx.conn, COMMENTS, key, "0")
+        keep::Keep::on(ctx.conn).note_put(COMMENTS, key, "0")
     }
 
     /// The session says it is at `step` (1 to 6).
@@ -78,7 +79,7 @@ impl Runs {
     /// The pass posted `more` comments.
     pub fn commented(ctx: &mut Ctx, key: &str, more: usize) -> Result<(), Failure> {
         let total = Self::posted(ctx.conn, key)? + more;
-        keep::note_put(ctx.conn, COMMENTS, key, &total.to_string())
+        keep::Keep::on(ctx.conn).note_put(COMMENTS, key, &total.to_string())
     }
 
     /// How many comments the pass posted.
@@ -88,7 +89,9 @@ impl Runs {
 
     /// The same, none when no pass is counting (it ended, or none began here).
     pub(crate) fn counted(conn: &Connection, key: &str) -> Result<Option<usize>, Failure> {
-        Ok(keep::note_get(conn, COMMENTS, key)?.and_then(|text| text.parse().ok()))
+        Ok(keep::Keep::on(conn)
+            .note_get(COMMENTS, key)?
+            .and_then(|text| text.parse().ok()))
     }
 
     fn plural(count: usize) -> String {
@@ -151,7 +154,7 @@ impl Runs {
             return Ok(());
         };
         let at = run["endedAt"].as_str().unwrap_or_default().to_string();
-        keep::note_put(ctx.conn, RUN, &format!("{key}@{at}"), &run.to_string())?;
+        keep::Keep::on(ctx.conn).note_put(RUN, &format!("{key}@{at}"), &run.to_string())?;
         let mut listed = Self::list(ctx.conn, key)?;
         listed.retain(|one| one["at"] != run["endedAt"]);
         listed.insert(0, Self::summary(&run));
@@ -159,12 +162,12 @@ impl Runs {
             let oldest = listed.iter().rposition(|one| one["findings"] == 0);
             let gone = listed.remove(oldest.unwrap_or(listed.len() - 1));
             let name = format!("{key}@{}", gone["at"].as_str().unwrap_or_default());
-            keep::note_del(ctx.conn, RUN, &name)?;
+            keep::Keep::on(ctx.conn).note_del(RUN, &name)?;
         }
-        keep::note_put(ctx.conn, RUNS, key, &json!(listed).to_string())?;
+        keep::Keep::on(ctx.conn).note_put(RUNS, key, &json!(listed).to_string())?;
         Done::clear(ctx.conn, ended.session).map_err(usage)?;
-        keep::note_del(ctx.conn, REVIEW_MOVES, key)?;
-        keep::note_del(ctx.conn, COMMENTS, key)
+        keep::Keep::on(ctx.conn).note_del(REVIEW_MOVES, key)?;
+        keep::Keep::on(ctx.conn).note_del(COMMENTS, key)
     }
 
     /// The pass of `key` was stopped, or its session let it go: its run so far is saved. It is never in the way of what
@@ -184,14 +187,16 @@ impl Runs {
 
     /// A PR's runs, newest first: [{at, head, outcome, tone, findings, kind}].
     pub fn list(conn: &Connection, key: &str) -> Result<Vec<Value>, Failure> {
-        Ok(keep::note_get(conn, RUNS, key)?
+        Ok(keep::Keep::on(conn)
+            .note_get(RUNS, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
     /// The whole run of `key` that ended at `at`.
     pub fn one(conn: &Connection, key: &str, at: &str) -> Result<Option<Value>, Failure> {
-        Ok(keep::note_get(conn, RUN, &format!("{key}@{at}"))?
+        Ok(keep::Keep::on(conn)
+            .note_get(RUN, &format!("{key}@{at}"))?
             .and_then(|text| serde_json::from_str(&text).ok()))
     }
 

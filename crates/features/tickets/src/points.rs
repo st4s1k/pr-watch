@@ -175,10 +175,11 @@ pub(crate) struct Points;
 
 impl Points {
     pub(crate) fn pictures(conn: &Connection) -> Vec<Picture> {
-        keep::picture_keys(conn, PR)
+        keep::Keep::on(conn)
+            .picture_keys(PR)
             .unwrap_or_default()
             .iter()
-            .filter_map(|key| keep::picture(conn, PR, key).ok().flatten())
+            .filter_map(|key| keep::Keep::on(conn).picture(PR, key).ok().flatten())
             .filter_map(|facts| serde_json::from_str(&facts).ok())
             .collect()
     }

@@ -41,7 +41,8 @@ impl FromIterator<Vec<String>> for Columns {
 
 impl Columns {
     fn kept(conn: &Connection) -> Value {
-        keep::serve_get(conn, KEY)
+        keep::Keep::on(conn)
+            .serve_get(KEY)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -98,7 +99,7 @@ impl Columns {
         }
         let columns = Self::read(state_dir, conn, jira, sprint, now)?;
         all[&slot] = json!({"at": now, "columns": columns.0});
-        let _ = keep::serve_put(conn, KEY, &all.to_string());
+        let _ = keep::Keep::on(conn).serve_put(KEY, &all.to_string());
         Some(columns)
     }
 

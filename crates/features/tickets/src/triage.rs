@@ -141,7 +141,8 @@ pub struct Triage;
 impl Triage {
     /// The kept answers: {SUBTASK: {"for", "who", "after", "at", "why"?, "assigned"?}}.
     fn kept(conn: &Connection) -> Value {
-        keep::serve_get(conn, KEY)
+        keep::Keep::on(conn)
+            .serve_get(KEY)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -167,7 +168,7 @@ impl Triage {
     }
 
     fn put(conn: &mut Connection, answers: &Value) {
-        let _ = keep::serve_put(conn, KEY, &answers.to_string());
+        let _ = keep::Keep::on(conn).serve_put(KEY, &answers.to_string());
     }
 
     /// The stories of yours, open, that nobody has worked on: no step, claim, session, PR or branch on the story or one of

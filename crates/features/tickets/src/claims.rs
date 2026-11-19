@@ -134,7 +134,7 @@ impl Claims {
         if let Some(why) = own {
             note["own"] = json!(why);
         }
-        keep::note_put(conn, claimed::NOTE, key, &note.to_string())?;
+        keep::Keep::on(conn).note_put(claimed::NOTE, key, &note.to_string())?;
         let reached = Self::reach(conn, key);
         let rows = Read::kept(conn);
         let rows = read::all(&rows);
@@ -264,7 +264,7 @@ impl GiveBack<'_> {
                 }
             }
         }
-        keep::note_del(conn, claimed::NOTE, key)?;
+        keep::Keep::on(conn).note_del(claimed::NOTE, key)?;
         let mut ctx = Ctx {
             conn,
             reg,

@@ -9,7 +9,9 @@ pub(crate) struct Finding;
 
 impl Finding {
     fn detail(ctx: &Ctx, key: &str, id: &str) -> Option<Value> {
-        let text = keep::note_get(ctx.conn, DETAIL, &format!("{key}/{id}")).ok()??;
+        let text = keep::Keep::on(ctx.conn)
+            .note_get(DETAIL, &format!("{key}/{id}"))
+            .ok()??;
         serde_json::from_str(&text).ok()
     }
 

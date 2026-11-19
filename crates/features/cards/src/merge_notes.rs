@@ -36,13 +36,19 @@ impl MergeNotes {
     pub(crate) fn of(conn: &Connection, key: &str, pic: &Picture) -> Result<Self, Failure> {
         let refusal = Refusal::of(conn, key)?;
         Ok(Self {
-            auto: keep::switch(conn, key, "auto_merge")?.unwrap_or(true),
+            auto: keep::Keep::on(conn)
+                .switch(key, "auto_merge")?
+                .unwrap_or(true),
             held: Held::of(conn, pic)?,
             refused: refusal.as_ref().map(|r| r.why.clone()).unwrap_or_default(),
             refused_yours: refusal.is_some_and(|r| r.yours(&pic.head)),
-            gone: keep::note_get(conn, "merged-gone", key)?.is_some(),
-            branch_deleted: keep::note_get(conn, "branch-deleted", key)?.is_some(),
-            branch_refused: keep::note_get(conn, "branch-refused", key)?.unwrap_or_default(),
+            gone: keep::Keep::on(conn).note_get("merged-gone", key)?.is_some(),
+            branch_deleted: keep::Keep::on(conn)
+                .note_get("branch-deleted", key)?
+                .is_some(),
+            branch_refused: keep::Keep::on(conn)
+                .note_get("branch-refused", key)?
+                .unwrap_or_default(),
             call: Call::of(conn, key)?,
             reruns: Rerun::of(conn, key)?,
         })

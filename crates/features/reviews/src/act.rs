@@ -173,9 +173,9 @@ impl Act {
                 entry.put(ctx.conn, &key)?;
             }
         }
-        for (key, _) in keep::notes(ctx.conn, NOT_STARTED)? {
+        for (key, _) in keep::Keep::on(ctx.conn).notes(NOT_STARTED)? {
             if !Self::reviewable(ctx, &key) {
-                keep::note_del(ctx.conn, NOT_STARTED, &key)?;
+                keep::Keep::on(ctx.conn).note_del(NOT_STARTED, &key)?;
             }
         }
         for key in open {
@@ -245,12 +245,12 @@ impl Act {
         if !Self::by_itself(ctx, state_dir, rules, key) {
             // no review will read the staged fixes or the answers: they go on
             prw_pr::debate::Debate::of(key).forget(ctx.conn)?;
-            return keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key);
+            return keep::Keep::on(ctx.conn).note_del(prw_pr::engine::STAGED_UNREAD, key);
         }
         if let Some(why) = rules.too_big(picture.size) {
-            return keep::note_put(ctx.conn, NOT_STARTED, key, &why);
+            return keep::Keep::on(ctx.conn).note_put(NOT_STARTED, key, &why);
         }
-        keep::note_del(ctx.conn, NOT_STARTED, key)?;
+        keep::Keep::on(ctx.conn).note_del(NOT_STARTED, key)?;
         let pass = ReviewPass::of(key);
         pass.queue(ctx)?;
         if !news.is_empty() {

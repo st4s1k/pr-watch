@@ -184,7 +184,7 @@ impl Repos {
             .found
             .iter()
             .filter_map(|picture| {
-                let facts = keep::picture(ctx.conn, PR, &picture.key).ok()??;
+                let facts = keep::Keep::on(ctx.conn).picture(PR, &picture.key).ok()??;
                 Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
             })
             .collect();

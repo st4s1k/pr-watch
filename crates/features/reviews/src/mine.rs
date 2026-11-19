@@ -155,13 +155,15 @@ impl PrivateReview {
             .iter()
             .filter(|row| matches!(row.state.as_str(), "fixed_locally" | "staged"))
         {
-            found.extend(keep::note_get(
-                ctx.conn,
-                FIXED_AT,
-                &format!("{key}/{}", row.item),
-            )?);
+            found.extend(
+                keep::Keep::on(ctx.conn).note_get(FIXED_AT, &format!("{key}/{}", row.item))?,
+            );
         }
-        found.extend(keep::staged(ctx.conn, key)?.map(|staged| staged.folder));
+        found.extend(
+            keep::Keep::on(ctx.conn)
+                .staged(key)?
+                .map(|staged| staged.folder),
+        );
         found.sort();
         found.dedup();
         Ok(found)
@@ -373,10 +375,10 @@ impl PrivateReview {
         Ok(_) => {}
         Err(why) => prw_core::log::action(&format!("{key}: no question for the architect: {why}")),
     }
-        keep::note_put(ctx.conn, PRIVATE, key, &head)?;
+        keep::Keep::on(ctx.conn).note_put(PRIVATE, key, &head)?;
         ReviewPass::of(key).settle(ctx, session, &head)?;
-        if read == Read::Code || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
-            keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
+        if read == Read::Code || keep::Keep::on(ctx.conn).note_get(SUMMARY, key)?.is_none() {
+            keep::Keep::on(ctx.conn).note_put(SUMMARY, key, &written.summary)?;
         }
         let open = ItemRow::open_findings(ctx, key)?;
         let word = if open.is_empty() {

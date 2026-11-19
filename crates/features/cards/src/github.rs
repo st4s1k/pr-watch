@@ -28,9 +28,12 @@ pub struct Failing {
 impl Failing {
     /// `repo`'s failing read, none when its last read worked.
     pub fn of(conn: &Connection, repo: &str) -> Option<Failing> {
-        let note = keep::note_get(conn, keep::READ_FAILING, repo).ok()??;
+        let note = keep::Keep::on(conn)
+            .note_get(keep::READ_FAILING, repo)
+            .ok()??;
         let why = note.splitn(3, '|').nth(2)?.to_string();
-        let tried = keep::note_get(conn, keep::READ_TRIED, repo)
+        let tried = keep::Keep::on(conn)
+            .note_get(keep::READ_TRIED, repo)
             .ok()
             .flatten()
             .and_then(|text| text.parse().ok())

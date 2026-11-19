@@ -61,30 +61,26 @@ impl Hand {
         }
         let id = format!(
             "h{}",
-            keep::items_of(ctx.conn, &key)?
+            keep::Keep::on(ctx.conn)
+                .items_of(&key)?
                 .iter()
                 .filter(|(_, kind)| kind == "change")
                 .count()
                 + 1
         );
-        keep::put_item(ctx.conn, &key, &id, "change")?;
+        keep::Keep::on(ctx.conn).put_item(&key, &id, "change")?;
         PrItem::of(&key, &id)
             .machine(ctx.conn)?
             .advance(ItemEvent::Found, Who::App)
             .why(what)
             .send(ctx.conn, ctx.reg, ctx.now)?;
-        keep::note_put(ctx.conn, WHAT, &format!("{key}/{id}"), what)?;
+        keep::Keep::on(ctx.conn).note_put(WHAT, &format!("{key}/{id}"), what)?;
         let by = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
         let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));
         let detail = json!({"what": what, "why": why, "by": by, "at": clock::stamp(ctx.now), "finding": finding});
-        keep::note_put(
-            ctx.conn,
-            DETAIL,
-            &format!("{key}/{id}"),
-            &detail.to_string(),
-        )?;
+        keep::Keep::on(ctx.conn).note_put(DETAIL, &format!("{key}/{id}"), &detail.to_string())?;
         if let Some(finding) = finding {
-            keep::note_put(ctx.conn, RIDES, &format!("{key}/{id}"), finding)?;
+            keep::Keep::on(ctx.conn).note_put(RIDES, &format!("{key}/{id}"), finding)?;
         }
         Moves::of(&key).replace_older(ctx, &id)?;
         Self::lend(ctx, state_dir, pr_key)?;
@@ -112,8 +108,9 @@ impl Hand {
             .iter()
             .filter(|row| row.kind == "change" && row.state == "open")
         {
-            let what =
-                keep::note_get(ctx.conn, WHAT, &format!("{key}/{}", row.item))?.unwrap_or_default();
+            let what = keep::Keep::on(ctx.conn)
+                .note_get(WHAT, &format!("{key}/{}", row.item))?
+                .unwrap_or_default();
             for words in lent::wanted(&what) {
                 if !commands.contains(&words) {
                     commands.push(words);

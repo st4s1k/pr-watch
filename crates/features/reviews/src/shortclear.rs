@@ -79,7 +79,7 @@ impl Clear {
     /// Every PR of someone else with a comment of a kind whose cause is gone loses it.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let settings = Settings::of(state_dir);
-        for key in keep::picture_keys(ctx.conn, PR)? {
+        for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
             let picture = ctx.picture(&key)?;
             let Some(repo) = PrKey::repo_of(&key).and_then(|name| settings.repo(name)) else {
                 continue;
@@ -123,7 +123,9 @@ impl Clear {
             return Ok(());
         }
         let at = format!("{}/{}", kind.key, picture.key);
-        let kept = keep::note_get(ctx.conn, COMMENT, &at)?.map(|raw| Left::read(&raw).id);
+        let kept = keep::Keep::on(ctx.conn)
+            .note_get(COMMENT, &at)?
+            .map(|raw| Left::read(&raw).id);
         let mut ids: Vec<String> = kept.iter().cloned().collect();
         for (id, marker) in &picture.kept_comments {
             if marker == kind.marker && !ids.contains(id) {
@@ -141,7 +143,7 @@ impl Clear {
             down &= Stale { kind, id }.take_down(&github, repo, picture, state_dir);
         }
         if down && kept.is_some() {
-            keep::note_del(ctx.conn, COMMENT, &at)?;
+            keep::Keep::on(ctx.conn).note_del(COMMENT, &at)?;
         }
         Ok(())
     }

@@ -150,7 +150,8 @@ impl OldState<'_> {
 /// work again.
 pub(crate) fn look(round: &mut Round) {
     let (state_dir, conn, now) = (round.state_dir, &mut *round.conn, round.now);
-    let last = keep::note_get(conn, "oldstate", "at")
+    let last = keep::Keep::on(conn)
+        .note_get("oldstate", "at")
         .ok()
         .flatten()
         .and_then(|at| at.parse::<i64>().ok());
@@ -165,7 +166,7 @@ pub(crate) fn look(round: &mut Round) {
     if folders.is_empty() {
         Record::recovered(state_dir, SOURCE);
     }
-    let _ = keep::note_put(conn, "oldstate", "at", &now.to_string());
+    let _ = keep::Keep::on(conn).note_put("oldstate", "at", &now.to_string());
 }
 
 /// The old state folders are looked for after each check.

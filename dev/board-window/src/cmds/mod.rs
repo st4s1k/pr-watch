@@ -268,7 +268,7 @@ pub fn main(args: &[String]) -> i32 {
     if name == "screenguard" {
         return ScreenGuard::main(); // a hook on every Bash call: it needs no tools folder
     }
-    crate::nowindow::stay_out_of_the_dock(); // before anything else: no command shows an icon in the Dock
+    crate::nowindow::NoWindow::stay_out_of_the_dock(); // before anything else: no command shows an icon in the Dock
     let Some(tools) = tools_folder() else {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
         return 1;

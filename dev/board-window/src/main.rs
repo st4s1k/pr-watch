@@ -17,7 +17,7 @@ fn main() -> eframe::Result {
     std::env::set_var("PATH", DockPath::fixed(&path, &home));
     let args: Vec<String> = std::env::args().skip(1).collect();
     // the words that open no window (nowindow.rs, which the screen guard reads too), each its own command
-    let word = args.first().map(String::as_str).filter(|w| prw_dev::nowindow::NO_WINDOW.contains(w));
+    let word = args.first().map(String::as_str).filter(|w| prw_dev::nowindow::NoWindow::WORDS.contains(w));
     match word {
         Some("help" | "--help" | "-h") => {
             println!("{USAGE}"); // before any folder is made

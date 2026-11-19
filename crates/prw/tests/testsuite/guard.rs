@@ -261,6 +261,22 @@ fn a_session_may_ask_any_of_its_words_for_help() {
 }
 
 #[test]
+fn a_session_may_ask_prw_for_its_usage_with_no_word() {
+    let (s, folder) = world();
+    for kind in ["build", "review"] {
+        let plan = limits(kind, &folder, &["API-1"]);
+        for call in ["prw help", "prw --help", "prw -h"] {
+            let said = bash(&s, &plan, &folder, call);
+            assert_eq!(said.code, 0, "{kind} {call}: {}", said.err);
+        }
+    }
+    let build = limits("build", &folder, &["API-1"]);
+    let said = bash(&s, &build, &folder, "prw helpx");
+    assert!(refused(&said), "{}", said.err);
+    assert!(said.err.contains("Your words: step, ask"), "{}", said.err);
+}
+
+#[test]
 fn a_jira_refusal_names_each_key_once_the_ticket_first() {
     let (s, folder) = world();
     let keys = s.home().join("build.keys");

@@ -123,7 +123,7 @@ impl App {
     /// One call of `prw`: its words are parsed once into an `Action`, and `act` does it.
     pub fn run(self, args: &Args, command: &[String]) -> Reply {
         let words = args.words();
-        if args.has("--help") {
+        if args.has("--help") || matches!(words.as_slice(), ["help"] | ["-h"]) {
             return Help { words: &words }.answer();
         }
         match (Action::parse(&words, args), words.as_slice()) {

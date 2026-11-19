@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session's bare `prw help` passes the guard
+- **Fixed** A session can run `prw help`, `prw --help` or `prw -h` and gets the list of its own words. Before, the
+  guard refused it and each try left a warning in Errors.
+- **Changed** `prw help` names the words of the session's kind, as `prw guard words <kind>` does.
+
 ### Cleared 31 shape strays in the core code
 
 - **Changed** Nothing changes for you, only the code. In `prw-core`, the new `Keep` type over the connection owns the

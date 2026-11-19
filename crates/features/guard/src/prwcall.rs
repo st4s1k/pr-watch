@@ -34,6 +34,9 @@ impl PrwCall<'_> {
                 self.names()
             )));
         };
+        if self.asks_usage() {
+            return Ok(());
+        }
         let said = Word::parse(name);
         if said == Some(Word::Guard) {
             return self.guard_words();
@@ -96,6 +99,11 @@ impl PrwCall<'_> {
             return self.job();
         }
         Ok(())
+    }
+
+    /// Bare `prw help`, `prw --help` and `prw -h` only print prw's usage, for any kind.
+    fn asks_usage(&self) -> bool {
+        matches!(self.args, [one] if matches!(one.as_str(), "help" | "--help" | "-h"))
     }
 
     /// `prw <word> --help` only reads: prw answers it before any action. Read as prw reads it, so a `--help` after `--`

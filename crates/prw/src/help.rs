@@ -38,8 +38,19 @@ impl Help<'_> {
         self.answer_for(std::env::var(KIND_VAR).ok().as_deref())
     }
 
+    /// Bare `prw help`: a session's own words, as `prw guard words <kind>` prints them; with no kind, the list of prw's.
+    fn usage_for(kind: Option<&str>) -> String {
+        match kind.and_then(prw_guard::parse_kind) {
+            Some(kind) => prw_guard::KindWords(kind).block(),
+            None => format!("{}\n", Help { words: &[] }.unknown().trim_start()),
+        }
+    }
+
     /// The same for a session of `kind` (the launch sets `PRW_SESSION_KIND`): the closing line names that kind.
     fn answer_for(&self, kind: Option<&str>) -> Reply {
+        if matches!(self.words, [] | ["help"] | ["-h"]) {
+            return Ok(Self::usage_for(kind));
+        }
         let Some(first) = self.words.first().filter(|first| Self::known(first)) else {
             return Err(usage(self.unknown()));
         };

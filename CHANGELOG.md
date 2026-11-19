@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A read refused in a package cache names `prw libfile`
+- **Fixed** A session refused a raw read or search in a package cache, such as `~/.m2/repository`, now hears to use
+  `prw libfile <path>` or `prw libfile <cache> --grep <text>`.
+
 ### prw read job saves a CI log with colour codes
 
 - **Fixed** `prw read job` now saves a CI log that holds colour codes. Before, gh refused it and no log was saved.

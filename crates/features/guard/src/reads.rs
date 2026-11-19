@@ -194,9 +194,7 @@ impl ReadCall<'_> {
                 && !limits.is_own_tool_output(arg, cwd, *session)
         });
         match outside {
-            Some(path) => Err(Error::Refused(format!(
-                "{path} is outside your folders; read only inside them"
-            ))),
+            Some(path) => Err(limits.outside_read(path, cwd)),
             None => Ok(()),
         }
     }

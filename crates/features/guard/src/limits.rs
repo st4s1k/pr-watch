@@ -4,6 +4,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 
+use prw_core::action::Word;
 use prw_core::session::Kind;
 
 use crate::kinds::{self, Spec};
@@ -37,6 +38,10 @@ const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
 /// The one file of the team's skill a review may read, never write: the team's repos, reference repos and style skill.
 const TEAM_FILE: &str = "~/.claude/skills/ticket-workflow/TEAM.md";
 
+/// For a path (as written, the home folder, the call's folder): the usage of the word that reads it, when it is in a
+/// package cache.
+pub type CacheUsage = fn(&str, &str, &Path) -> Option<&'static str>;
+
 pub struct Limits {
     pub kind: Kind,
     pub spec: &'static Spec,
@@ -46,10 +51,12 @@ pub struct Limits {
     memory: Option<PathBuf>,
     pub jira_keys: Vec<String>,
     pub prw: String,
+    /// Asks the package caches (`prw` wires it): the usage that reads `path`, when it is in one.
+    in_cache: CacheUsage,
 }
 
 impl Limits {
-    pub fn parse(json: &str) -> Result<Limits, Error> {
+    pub fn parse(json: &str, in_cache: CacheUsage) -> Result<Limits, Error> {
         let raw: Raw = serde_json::from_str(json).map_err(Error::Limits)?;
         let kind = kinds::parse(&raw.kind).ok_or_else(|| Error::NoKind {
             kind: raw.kind.clone(),
@@ -89,6 +96,7 @@ impl Limits {
             readable,
             jira_keys: each_once(raw.jira_keys.into_iter().chain(more_keys(&raw.keys_file))),
             prw: raw.prw,
+            in_cache,
         })
     }
 
@@ -103,6 +111,19 @@ impl Limits {
         self.memory
             .as_ref()
             .is_some_and(|memory| resolve(&expand(path), cwd).starts_with(memory))
+    }
+
+    /// The refusal of a read of `path` outside its folders; a path in a package cache names `prw libfile`, where the
+    /// kind has that word.
+    pub(crate) fn outside_read(&self, path: &str, cwd: &Path) -> Error {
+        let mut line = format!("{path} is outside your folders; read only inside them");
+        let home = dirs_home().map(|home| home.to_string_lossy().into_owned());
+        if kinds::has_word(self.kind, Word::Libfile) {
+            if let Some(usage) = home.and_then(|home| (self.in_cache)(path, &home, cwd)) {
+                line.push_str(&format!("; it is in a package cache: {usage}"));
+            }
+        }
+        Error::Refused(line)
     }
 
     /// True when `path` is inside the folders it may read, or is `/dev/null`, which holds nothing.

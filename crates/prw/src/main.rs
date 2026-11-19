@@ -24,6 +24,7 @@ mod updatewords;
 mod watchwords;
 mod words;
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use prw_core::action::Word;
@@ -46,10 +47,15 @@ fn main() -> ExitCode {
     match rest.first() {
         // the hook answers at once; a refusal keeps one error record
         Some(limits) if first_is(&raw, Word::Guard) && limits.starts_with('{') => {
-            prw_guard::hook(limits)
+            prw_guard::hook(limits, in_cache_usage)
         }
         _ => finish(run(&raw)),
     }
+}
+
+/// The usage of `prw libfile`, when `path` is in a package cache: what the guard names in a refused read.
+fn in_cache_usage(path: &str, home: &str, dir: &Path) -> Option<&'static str> {
+    prw_libfile::in_a_cache(path, home, dir).then_some(prw_libfile::USAGE)
 }
 
 /// Is the first word of the call `word`?

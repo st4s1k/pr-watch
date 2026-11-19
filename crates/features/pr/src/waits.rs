@@ -95,11 +95,13 @@ impl Mark {
         if picture.ticket.is_empty() {
             return Ok(());
         }
-        let story =
-            prw_core::claimed::story_of(conn, &picture.ticket).unwrap_or(picture.ticket.clone());
+        let story = prw_core::claimed::Claims(conn)
+            .story_of(&picture.ticket)
+            .unwrap_or(picture.ticket.clone());
         let in_story = |ticket: &str| {
             ticket == story
-                || prw_core::claimed::story_of(conn, ticket).as_deref() == Some(story.as_str())
+                || prw_core::claimed::Claims(conn).story_of(ticket).as_deref()
+                    == Some(story.as_str())
         };
         let still_open = keep::picture_keys(conn, PR)?
             .into_iter()
@@ -159,7 +161,7 @@ impl Held {
         let mut keys = vec![picture.key.clone()];
         if !picture.ticket.is_empty() {
             keys.push(picture.ticket.clone());
-            keys.extend(prw_core::claimed::story_of(conn, &picture.ticket));
+            keys.extend(prw_core::claimed::Claims(conn).story_of(&picture.ticket));
         }
         for _ in 0..DEPTH {
             for key in &keys {

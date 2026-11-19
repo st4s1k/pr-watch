@@ -92,9 +92,9 @@ impl ConflictPass {
             return Ok(stop);
         }
         let git = Git::find().map_err(refused)?;
-        let clone =
-            checkouts::clone_fetch(&git, state_dir, repo, &[&picture.base, &picture.branch])
-                .map_err(refused)?;
+        let clone = checkouts::Checkouts::new(state_dir)
+            .clone_fetch(&git, repo, &[&picture.base, &picture.branch])
+            .map_err(refused)?;
         let main = format!("refs/remotes/origin/{}", picture.base);
         let head = picture.head.as_str();
         let git_text = |args: &[&str]| git.read(&clone, args, &[]).map(|(_, out)| out);

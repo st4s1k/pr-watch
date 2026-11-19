@@ -58,7 +58,7 @@ struct Timeline;
 impl Timeline {
     /// The last check's moves, newest first.
     fn of(conn: &Connection) -> Result<Vec<Value>, Failure> {
-        let moves = door::moves(conn, 0)?;
+        let moves = door::MoveRow::since(conn, 0)?;
         Ok(moves
             .iter()
             .rev()
@@ -101,7 +101,7 @@ impl<'a> Shown<'a> {
         let (Some(table), false) = (reg.table(STEP), ticket.is_empty()) else {
             return Ok(Vec::new());
         };
-        let Some(kept) = door::read(conn, STEP, ticket)? else {
+        let Some(kept) = door::Kept::read(conn, STEP, ticket)? else {
             return Ok(Vec::new());
         };
         let at = STAGES

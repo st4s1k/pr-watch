@@ -55,7 +55,7 @@ impl Asks {
     }
 
     fn put(conn: &mut Connection, ask: &Value) -> Result<(), AsksError> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "INSERT INTO ticket_asks (id, data) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET data = ?2",
             params![ask["id"].as_str().unwrap_or(""), ask.to_string()],

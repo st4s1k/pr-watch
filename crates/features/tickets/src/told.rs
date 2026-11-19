@@ -51,7 +51,7 @@ impl<'a> Told<'a> {
 
     /// Takes the telling of a created ask's key: true once, for the one that sends it. A second asker finds it taken.
     fn take(&mut self, id: &str) -> bool {
-        let Ok(tx) = store::write(self.conn) else {
+        let Ok(tx) = store::Store::write(self.conn) else {
             return false;
         };
         let Some(mut found) = tx

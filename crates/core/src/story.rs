@@ -29,7 +29,9 @@ impl Story {
     /// The story the decisions of `ticket` belong to: its parent, else the ticket itself.
     pub fn of(conn: &Connection, ticket: &str) -> Self {
         Story {
-            key: claimed::story_of(conn, ticket).unwrap_or_else(|| ticket.to_string()),
+            key: claimed::Claims(conn)
+                .story_of(ticket)
+                .unwrap_or_else(|| ticket.to_string()),
         }
     }
 

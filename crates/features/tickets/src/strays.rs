@@ -42,7 +42,7 @@ fn closed(data: &serde_json::Value, ticket: &str) -> bool {
 
 impl Strays<'_> {
     fn over(conn: &Connection, key: &str) -> bool {
-        door::read(conn, "pr", key)
+        door::Kept::read(conn, "pr", key)
             .ok()
             .flatten()
             .and_then(|kept| prw_pr::pr::Pr::parse(&kept.state))

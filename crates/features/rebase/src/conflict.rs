@@ -4,11 +4,11 @@
 use std::path::PathBuf;
 
 use prw_core::checkouts::Checkouts;
+use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
-use prw_core::{checkouts, log};
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -70,7 +70,7 @@ impl ConflictJob {
         let mut folder = Checkouts::new(state_dir).pr_worktree(&pr);
         if !git.rebasing(&folder) {
             folder = Worktree { state_dir, pr: &pr }.ensure(ctx, &repo, &picture)?;
-            checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
+            Checkouts::new(state_dir).clone_fetch(&git, &repo, &[&picture.base])?;
             let upstream = format!("refs/remotes/origin/{}", picture.base);
             Start::keep_now(ctx, &git, &folder, key, &picture.head, &upstream)?;
             if Attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {
@@ -167,7 +167,9 @@ impl ConflictJob {
                 .strip_prefix("refs/remotes/origin/")
                 .map(String::from)
         }) {
-            checkouts::clone_fetch(&git, state_dir, &repo, &[&base]).map_err(usage)?;
+            Checkouts::new(state_dir)
+                .clone_fetch(&git, &repo, &[&base])
+                .map_err(usage)?;
         }
         let picture = ctx.picture(&key)?;
         let ran = Rebase {

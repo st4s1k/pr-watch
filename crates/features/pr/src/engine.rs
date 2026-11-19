@@ -46,7 +46,7 @@ pub const PASS: &str = <Pass as State>::TABLE;
 
 /// Whether the key's review pass is coming: queued, running or paused.
 pub fn pass_active(conn: &Connection, key: &str) -> Result<bool, Failure> {
-    Ok(door::read(conn, PASS, key)?
+    Ok(door::Kept::read(conn, PASS, key)?
         .and_then(|kept| Pass::parse(&kept.state))
         .is_some_and(Pass::is_coming))
 }
@@ -310,7 +310,7 @@ impl Ctx<'_> {
         picture.main_red =
             keep::note_get(self.conn, MAIN_RED, &main_key(key, &picture.base))?.is_some();
         picture.held = Held::of(self.conn, picture)?.map(|held| held.text);
-        picture.check_called = door::read(self.conn, PR, key)?.is_some_and(|kept| {
+        picture.check_called = door::Kept::read(self.conn, PR, key)?.is_some_and(|kept| {
             Pr::parse(&kept.state) == Some(Pr::YourCall)
                 && Job::of_call(&kept.why) == Some(Job::Check)
         });
@@ -356,7 +356,7 @@ impl Ctx<'_> {
     /// whose branch was there at the last read and is not PR Watch's to delete, is worth a call.
     pub fn merged_to_read_again(&self, keep: i64) -> Result<Vec<String>, Failure> {
         let mut keys = Vec::new();
-        for kept in door::list(self.conn, self.reg, Some(PR))? {
+        for kept in door::KeyState::list(self.conn, self.reg, Some(PR))? {
             let on_the_list = Pr::parse(&kept.state) == Some(Pr::Merged)
                 && self.now - clock::parse(&kept.since).unwrap_or(0) <= keep
                 && keep::note_get(self.conn, MERGED_GONE, &kept.key)?.is_none()
@@ -385,7 +385,7 @@ impl Ctx<'_> {
 
     /// Fold every row under a watched repo's long name into the short-name row.
     pub fn fold_old_rows(&mut self, repos: &[Repo]) -> Result<(), Failure> {
-        let kept = door::list(self.conn, self.reg, Some(PR))?;
+        let kept = door::KeyState::list(self.conn, self.reg, Some(PR))?;
         for repo in repos {
             for prefix in Ctx::old_prefixes(repo) {
                 for row in &kept {

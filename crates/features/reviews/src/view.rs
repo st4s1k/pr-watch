@@ -175,7 +175,7 @@ impl View {
         for (state, paused) in [("running", false), ("ending", false), ("paused", true)] {
             for key in ReviewPass::keys_in(ctx, state)? {
                 let since_secs =
-                    door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);
+                    door::Kept::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);
                 let since = clock::stamp(since_secs);
                 let (held, all) = Hold::card(&Hold::kept(ctx.conn, &key)?);
                 let review = ReviewPass::of(&key);

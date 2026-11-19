@@ -4,7 +4,7 @@
 use rusqlite::{params, OptionalExtension, Row};
 use serde_json::{json, Value};
 
-use crate::store::{self, Connection};
+use crate::store::{Connection, Store};
 use crate::{clock, ChatError};
 
 pub const ENDED: &str = "ended";
@@ -98,7 +98,7 @@ impl Chat {
             return Ok(chat);
         }
         let id = new_id()?;
-        let tx = store::write(conn)?;
+        let tx = Store::write(conn)?;
         tx.execute(
             "INSERT INTO chats (id, spec, args, state, at, last) VALUES (?1, ?2, ?3, 'stopped', ?4, ?4)",
             params![id, spec, args.to_string(), now],
@@ -116,7 +116,7 @@ impl Chat {
         state: &str,
         hold: &str,
     ) -> Result<(), ChatError> {
-        let tx = store::write(conn)?;
+        let tx = Store::write(conn)?;
         tx.execute(
             "UPDATE chats SET session = COALESCE(?2, session), state = ?3, hold = ?4 WHERE id = ?1",
             params![id, session, state, hold],
@@ -127,7 +127,7 @@ impl Chat {
     /// The seen mark raised to message `n`: never past the last message, never lower.
     pub fn see(conn: &mut Connection, id: &str, n: i64) -> Result<i64, ChatError> {
         let last = Self::last_n(conn, id);
-        let tx = store::write(conn)?;
+        let tx = Store::write(conn)?;
         tx.execute(
             "UPDATE chats SET seen = MAX(seen, MIN(?2, ?3)) WHERE id = ?1",
             params![id, n, last],
@@ -179,7 +179,7 @@ impl Chat {
         fields: &Value,
         now: i64,
     ) -> Result<i64, ChatError> {
-        let tx = store::write(conn)?;
+        let tx = Store::write(conn)?;
         if kind == "working" {
             tx.execute(
                 "DELETE FROM chat_messages WHERE chat = ?1 AND kind = 'working'",
@@ -209,7 +209,7 @@ impl Chat {
     /// The undo token of message `n`, taken: the message is marked undone in the same step, so a second press finds
     /// nothing.
     pub fn claim_undo(conn: &mut Connection, id: &str, n: i64) -> Option<String> {
-        let tx = store::write(conn).ok()?;
+        let tx = Store::write(conn).ok()?;
         let fields: String = tx
             .query_row(
                 "SELECT fields FROM chat_messages WHERE chat = ?1 AND n = ?2",
@@ -234,7 +234,7 @@ impl Chat {
 
     /// Field `name` of message `n` set (a send that did not arrive: `sent` false).
     pub fn mark(conn: &mut Connection, id: &str, n: i64, name: &str, value: Value) {
-        let Ok(tx) = store::write(conn) else {
+        let Ok(tx) = Store::write(conn) else {
             return;
         };
         let fields: Option<String> = tx

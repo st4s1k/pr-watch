@@ -64,7 +64,7 @@ impl Ticket {
     /// The ticket `key` with the step row kept for it, if it has one.
     pub fn of(conn: &Connection, key: &str) -> Ticket {
         Ticket {
-            machine: Machine::of(key, door::read(conn, TABLE, key).ok().flatten()),
+            machine: Machine::of(key, door::Kept::read(conn, TABLE, key).ok().flatten()),
         }
     }
 
@@ -153,7 +153,7 @@ impl Ticket {
 
     /// Takes the ticket out of the step table: it has no step and starts over.
     pub fn forget(&self, conn: &mut Connection) -> Result<bool, Error> {
-        door::forget(conn, TABLE, self.key()).map_err(Error::from)
+        door::Kept::forget(conn, TABLE, self.key()).map_err(Error::from)
     }
 
     /// The plan and build sessions of this ticket alive now.
@@ -902,7 +902,7 @@ pub(crate) fn finish_late(
     }
     let settings = Settings::of(state_dir);
     let limit = i64::from(finishing.minutes(&settings).unwrap_or(0)) * 60;
-    for one in door::list(conn, reg, None).unwrap_or_default() {
+    for one in door::KeyState::list(conn, reg, None).unwrap_or_default() {
         let Some(since) = clock::parse(&one.since)
             .filter(|_| one.tbl == "step" && one.state == "finishing" && !one.parked)
         else {

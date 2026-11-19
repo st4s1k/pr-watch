@@ -295,7 +295,7 @@ impl Press {
             .ok()?
             .into_iter()
             .map(|key| {
-                let since = prw_core::door::read(ctx.conn, pass::PASS, &key)
+                let since = prw_core::door::Kept::read(ctx.conn, pass::PASS, &key)
                     .ok()
                     .flatten()
                     .map_or(0, |kept| kept.since);
@@ -615,7 +615,7 @@ impl Press {
         };
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let short = format!("{repo} #{number}");
-        let since = prw_core::door::read(ctx.conn, pass::PASS, &victim)
+        let since = prw_core::door::Kept::read(ctx.conn, pass::PASS, &victim)
             .ok()
             .flatten()
             .map_or(0, |kept| kept.since);

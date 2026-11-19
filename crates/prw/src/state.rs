@@ -39,7 +39,7 @@ impl StateWords<'_> {
                 Ok(self.moved_answer(tbl, key, &moved))
             }
             State::List(tbl) => {
-                let states = door::list(&conn, registry, tbl)?;
+                let states = door::KeyState::list(&conn, registry, tbl)?;
                 Ok(if args.json() {
                     wire::json(json!({"states": states}))
                 } else {
@@ -69,7 +69,7 @@ impl StateWords<'_> {
                         clock::parse(day).ok_or_else(|| usage("--since is a day, YYYY-MM-DD"))?
                     }
                 };
-                let moves = door::moves(&conn, since)?;
+                let moves = door::MoveRow::since(&conn, since)?;
                 Ok(if args.json() {
                     wire::json(json!({"moves": moves}))
                 } else {
@@ -86,7 +86,7 @@ impl StateWords<'_> {
                 })
             }
             State::Forget { tbl, key } => {
-                let gone = door::forget(&mut conn, tbl, key)?;
+                let gone = door::Kept::forget(&mut conn, tbl, key)?;
                 Ok(format!(
                     "{tbl} {key}: {}\n",
                     if gone { "forgotten" } else { "nothing kept" }

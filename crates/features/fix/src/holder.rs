@@ -63,7 +63,7 @@ impl Held<'_> {
 
     /// Whether the fix session may take the PR from your session: never while a claim holds the ticket.
     fn takes(&self) -> bool {
-        claimed::held(self.conn, self.ticket).is_none()
+        claimed::Claims(self.conn).held(self.ticket).is_none()
     }
 
     /// Whether an item told to the holder waited its 10 minutes with no answer at `now`; never under a claim on the

@@ -58,7 +58,12 @@ impl Reply {
                     "a rebase landed while {} owned the branch: look at the push",
                     ctx.word(&kept.state)
                 );
-                door::park(ctx.conn, PR, key, &line)?;
+                door::ParkedLine {
+                    tbl: PR,
+                    key,
+                    line: &line,
+                }
+                .park(ctx.conn)?;
                 return Ok(Reply::Park(line));
             }
             return Ok(Reply::Wait("fixes are staged: the push comes first".into()));

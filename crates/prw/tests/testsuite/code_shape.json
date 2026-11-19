@@ -37,7 +37,7 @@
   },
   "core": {
     "collection_aliases": 0,
-    "context_first": 63,
+    "context_first": 31,
     "fat_libs": 0,
     "files_without_type": 0,
     "impls_outside_type_file": 0,

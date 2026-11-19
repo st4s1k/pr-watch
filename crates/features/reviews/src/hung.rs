@@ -32,7 +32,7 @@ impl Hung {
         // the table's limit for a running pass is the setting's minutes: Health's Late line and this end share it
         let (running, settings) = (pass_def(Pass::Running), Settings::of(state_dir));
         for key in ReviewPass::keys_in(ctx, "running")? {
-            let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
+            let Some(kept) = door::Kept::read(ctx.conn, pass::PASS, &key)? else {
                 continue;
             };
             // an idle session the watch has not yet looked at keeps its pass: a message may still come

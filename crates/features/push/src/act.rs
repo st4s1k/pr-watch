@@ -9,7 +9,7 @@ use std::path::Path;
 use prw_core::check::{Place, Round};
 use prw_core::git::Git;
 use prw_core::table::Registry;
-use prw_core::{checkouts, keep, log};
+use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
@@ -117,7 +117,7 @@ impl Act {
                 continue;
             };
             if ended && !used {
-                match checkouts::remove(&git, state_dir, &repo, &pr_key) {
+                match Checkouts::new(state_dir).remove(&git, &repo, &pr_key) {
                     Ok(()) => log::action(&format!("{key}: its worktree is removed")),
                     Err(why) => log::action(&format!("{key}: {why}")),
                 }

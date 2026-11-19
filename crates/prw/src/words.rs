@@ -27,7 +27,7 @@ impl Words<'_> {
     pub fn db(&self) -> Reply {
         let file = self.app.state_dir().db();
         let conn = self.app.open()?;
-        let info = store::info(&conn, &file).map_err(usage)?;
+        let info = store::Info::of(&conn, &file).map_err(usage)?;
         Ok(if self.args.json() {
             wire::json(json!({
                 "path": file, "journal_mode": info.journal_mode, "schema": info.schema, "size": info.size,

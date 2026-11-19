@@ -72,7 +72,7 @@ impl Cleanup<'_> {
         let watched = Settings::of(self.state_dir)
             .repo(&work.repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.to_string()))?;
-        checkouts::remove_ticket(&git, self.state_dir, &watched, key)?;
+        checkouts::Checkouts::new(self.state_dir).remove_ticket(&git, &watched, key)?;
         Ok(true)
     }
 }

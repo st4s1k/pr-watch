@@ -26,7 +26,7 @@ impl Reread<'_> {
         let Self { state_dir, now } = *self;
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
-        for one in door::list(conn, reg, Some(TABLE)).unwrap_or_default() {
+        for one in door::KeyState::list(conn, reg, Some(TABLE)).unwrap_or_default() {
             if Judge::watching(conn, &one.key) {
                 continue;
             }
@@ -98,7 +98,13 @@ impl Reread<'_> {
             Ok(true) => (", the watch looks at it".into(), true),
             Ok(false) => {
                 let why = format!("the watch looked at it {}", Judge::limit_words());
-                let said = match door::park(conn, look.tbl, look.key, &why) {
+                let said = match (door::ParkedLine {
+                    tbl: look.tbl,
+                    key: look.key,
+                    line: &why,
+                }
+                .park(conn))
+                {
                     Ok(_) => format!(", Your call: {why}"),
                     Err(err) => format!(", not sent to Your call: {}", err.line),
                 };

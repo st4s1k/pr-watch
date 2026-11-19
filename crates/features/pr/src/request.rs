@@ -28,7 +28,7 @@ impl PullRequest {
 
     /// The key's row, if it has one.
     pub fn read(ctx: &Ctx, key: &str) -> Result<Option<PullRequest>, Failure> {
-        door::read(ctx.conn, PR, key)?
+        door::Kept::read(ctx.conn, PR, key)?
             .map(|kept| PullRequest::of(key, kept))
             .transpose()
     }
@@ -364,7 +364,7 @@ impl PullRequest {
         keys.sort();
         keys.dedup();
         for key in keys {
-            let ended = door::read(ctx.conn, PR, &key)?
+            let ended = door::Kept::read(ctx.conn, PR, &key)?
                 .and_then(|kept| table.state(&kept.state).map(|state| state.end))
                 .unwrap_or(false);
             if ended {
@@ -377,7 +377,7 @@ impl PullRequest {
     /// The PR keys with a state that has not ended.
     pub fn open_keys(ctx: &Ctx) -> Result<Vec<String>, Failure> {
         let table = ctx.table()?;
-        Ok(door::list(ctx.conn, ctx.reg, Some(PR))?
+        Ok(door::KeyState::list(ctx.conn, ctx.reg, Some(PR))?
             .into_iter()
             .filter(|kept| table.state(&kept.state).is_some_and(|state| !state.end))
             .map(|kept| kept.key)

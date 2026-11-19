@@ -115,7 +115,7 @@ impl<'a> ReviewMap<'a> {
     pub fn json(&self, conn: &Connection, cards: &[Card]) -> Result<Value, Failure> {
         let (card, key) = (self.card, self.card.key.as_str());
         let now = Turn::new(card).stage();
-        let pass: Vec<MoveRow> = door::moves(conn, 0)?
+        let pass: Vec<MoveRow> = door::MoveRow::since(conn, 0)?
             .into_iter()
             .filter(|row| row.tbl == "pass" && row.key == key && !row.refused)
             .collect();

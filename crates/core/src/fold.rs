@@ -4,7 +4,7 @@
 use rusqlite::{params, Connection, Transaction};
 
 use crate::keep::items_like;
-use crate::store::{self, broken};
+use crate::store::{broken, Store};
 use crate::wire::Failure;
 use crate::{door, log};
 
@@ -16,7 +16,7 @@ impl Fold<'_> {
     /// Fold the PR kept under `from` into `to`. Ok(false): nothing was kept under `from`.
     pub fn run(conn: &mut Connection, from: &str, to: &str) -> Result<bool, Failure> {
         let fold = Fold {
-            tx: store::write(conn).map_err(broken)?,
+            tx: Store::write(conn).map_err(broken)?,
         };
         let kept: i64 = fold
             .tx

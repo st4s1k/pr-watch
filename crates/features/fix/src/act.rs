@@ -274,7 +274,7 @@ impl Act {
 
     /// A comment that came after the PR merged goes to your session, once, marked as merged.
     fn merged(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        for kept in door::list(ctx.conn, ctx.reg, Some(PR))? {
+        for kept in door::KeyState::list(ctx.conn, ctx.reg, Some(PR))? {
             if Pr::parse(&kept.state) != Some(Pr::Merged) {
                 continue;
             }

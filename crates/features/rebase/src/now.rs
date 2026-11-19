@@ -171,8 +171,11 @@ impl Pressed<'_> {
         let key = self.key;
         let picture = ctx.picture(key)?;
         let (repo, git, _) = Rebase::tools(state_dir, key)?;
-        let clone =
-            checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base, &picture.branch])?;
+        let clone = checkouts::Checkouts::new(state_dir).clone_fetch(
+            &git,
+            &repo,
+            &[&picture.base, &picture.branch],
+        )?;
         let base = format!("refs/remotes/origin/{}", picture.base);
         let main = git
             .run(&clone, &["rev-parse", &base])

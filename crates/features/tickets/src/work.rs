@@ -63,7 +63,7 @@ impl Work {
             .repo(repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
         let git = Git::find()?;
-        let folder = checkouts::for_ticket(&git, state_dir, &watched, key)?;
+        let folder = checkouts::Checkouts::new(state_dir).for_ticket(&git, &watched, key)?;
         Ok(Some(folder.display().to_string()))
     }
 

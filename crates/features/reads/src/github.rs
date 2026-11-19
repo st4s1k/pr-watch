@@ -233,7 +233,9 @@ impl<'a> GitHubRead<'a> {
             }
         }
         let git = Git::find().map_err(usage)?;
-        let clone = checkouts::clone_fetch_pr(&git, self.state_dir, &repo, n).map_err(usage)?;
+        let clone = checkouts::Checkouts::new(self.state_dir)
+            .clone_fetch_pr(&git, &repo, n)
+            .map_err(usage)?;
         git.run(&clone, &["diff", &format!("{old}..{new}")])
             .map_err(|why| usage(said(why)))
     }
@@ -242,7 +244,9 @@ impl<'a> GitHubRead<'a> {
     pub fn pr_file(&self, n: &str, path: &str) -> Result<String, Failure> {
         let (repo, n, path) = (self.repo()?, number(n)?, inside(path)?);
         let git = Git::find().map_err(usage)?;
-        let clone = checkouts::clone_fetch_pr(&git, self.state_dir, &repo, n).map_err(usage)?;
+        let clone = checkouts::Checkouts::new(self.state_dir)
+            .clone_fetch_pr(&git, &repo, n)
+            .map_err(usage)?;
         let (_, out) = git
             .read(
                 &clone,
@@ -314,8 +318,9 @@ impl<'a> GitHubRead<'a> {
     fn clone_of(&self) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
         let repo = self.repo()?;
         let git = Git::find().map_err(usage)?;
-        let clone =
-            checkouts::clone_fetch(&git, self.state_dir, &repo, &["main"]).map_err(usage)?;
+        let clone = checkouts::Checkouts::new(self.state_dir)
+            .clone_fetch(&git, &repo, &["main"])
+            .map_err(usage)?;
         Ok((git, clone, repo))
     }
 
@@ -351,7 +356,9 @@ impl<'a> GitHubRead<'a> {
     pub fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
         let (repo, n, pattern) = (self.repo()?, number(n)?, pattern_of(pattern)?);
         let git = Git::find().map_err(usage)?;
-        let clone = checkouts::clone_fetch_pr(&git, self.state_dir, &repo, n).map_err(usage)?;
+        let clone = checkouts::Checkouts::new(self.state_dir)
+            .clone_fetch_pr(&git, &repo, n)
+            .map_err(usage)?;
         let lines = self.grep(&git, &clone, &format!("refs/remotes/pr/{n}"), pattern)?;
         Ok(format!("gh -R {}\n{lines}", repo.gh_arg()))
     }

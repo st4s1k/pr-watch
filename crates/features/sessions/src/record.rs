@@ -173,7 +173,7 @@ impl Record {
     /// Claims a place for `wanted` (its `id` is the name to try; a taken name gets a round: `-2`, `-3`). With `resumes`
     /// the PR's ended session of the kind is taken up again; without, the job gets a new session.
     pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         let held = tx
             .query_row(
                 &format!(
@@ -241,7 +241,7 @@ impl Record {
 
     /// Moves the record to `state`.
     pub fn set_state(conn: &mut Connection, id: &str, state: Session) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET state = ?2 WHERE id = ?1",
             params![id, state.id()],
@@ -327,7 +327,7 @@ impl Record {
 
     /// Keeps `change` on the session `id`, as of `at`.
     pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
                  tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
@@ -367,7 +367,7 @@ impl Record {
         kind: Kind,
         folder: &str,
     ) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
             params![id, kind, folder],
@@ -377,7 +377,7 @@ impl Record {
 
     /// The record's kind (and job) changed and nothing else: a short pass runs as a review session and is named for its own job.
     pub fn relabel(conn: &mut Connection, id: &str, kind: Kind) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",
             params![id, kind],
@@ -387,7 +387,7 @@ impl Record {
 
     /// Whether the session's one start again is spent: set when it is started again, cleared when it is resumed on your word.
     pub fn set_restarted(conn: &mut Connection, id: &str, spent: bool) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
             params![id, spent],
@@ -397,7 +397,7 @@ impl Record {
 
     /// The first prompt of the session's current start, kept until a hook word says it was heard.
     pub fn set_first(conn: &mut Connection, id: &str, text: &str) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1",
             params![id, text],
@@ -407,7 +407,7 @@ impl Record {
 
     /// A session taken up again: a new host begins now.
     pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET state = 'starting', began = ?2 WHERE id = ?1",
             params![id, began],
@@ -431,7 +431,7 @@ impl Record {
 
     /// Keeps `line` as the session's own line (an empty one clears it).
     pub fn set_line(conn: &mut Connection, id: &str, line: &Line) -> Result<(), Error> {
-        let tx = store::write(conn)?;
+        let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET doing = ?2, waits = ?3, waits_on = ?4, line_at = ?5 WHERE id = ?1",
             params![id, line.doing, line.waits, line.on, line.at],

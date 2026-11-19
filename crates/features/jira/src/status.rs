@@ -25,7 +25,9 @@ impl Status<'_> {
     ) -> Reply {
         let (word, jira) = (self.word, self.jira);
         let mut conn = store::open(&word.state_dir().db()).map_err(usage)?;
-        let story = claimed::story_of(&conn, key).unwrap_or_else(|| key.to_string());
+        let story = claimed::Claims(&conn)
+            .story_of(key)
+            .unwrap_or_else(|| key.to_string());
         let found = Issue::of(jira, &story).status_comment().map_err(failure)?;
         let Some(comment) = found else {
             return Err(refused(format!(

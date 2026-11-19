@@ -270,7 +270,7 @@ impl Judge<'_> {
         let (tbl, kept) = [PR, STEP]
             .into_iter()
             .find_map(|tbl| {
-                let kept = door::read(self.conn, tbl, key).ok().flatten()?;
+                let kept = door::Kept::read(self.conn, tbl, key).ok().flatten()?;
                 Some((tbl, kept))
             })
             .ok_or_else(|| Error::NoSession(key.into()))?;

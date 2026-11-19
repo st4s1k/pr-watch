@@ -114,7 +114,7 @@ fn a_machine_advances_through_the_door_as_the_typed_sender() {
     let mut reg = Registry::default();
     reg.add(table_of::<Light>());
     let read = |conn: &Connection| {
-        Machine::<Light>::of("hall", door::read(conn, "light", "hall").unwrap())
+        Machine::<Light>::of("hall", door::Kept::read(conn, "light", "hall").unwrap())
     };
 
     let fresh = read(&conn);

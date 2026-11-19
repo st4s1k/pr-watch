@@ -80,7 +80,7 @@ impl Question {
 
     /// The question of the ticket `key`, as the door keeps it.
     pub fn of(conn: &Connection, key: &str) -> Machine<Question> {
-        Machine::of(key, door::read(conn, Self::TABLE, key).ok().flatten())
+        Machine::of(key, door::Kept::read(conn, Self::TABLE, key).ok().flatten())
     }
 }
 

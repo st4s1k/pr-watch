@@ -29,7 +29,7 @@ impl Reread {
         let ctx = &mut Ctx::of(round);
         let settings = Settings::of(state_dir);
         for tbl in [ITEM, PASS] {
-            let keys: Vec<String> = door::list(ctx.conn, ctx.reg, Some(tbl))
+            let keys: Vec<String> = door::KeyState::list(ctx.conn, ctx.reg, Some(tbl))
                 .unwrap_or_default()
                 .into_iter()
                 .map(|kept| kept.key)
@@ -67,7 +67,7 @@ impl Reread {
         let Some((pr, item)) = split_key(key) else {
             return Ok(Self::said("its PR is not named in its key"));
         };
-        let ended = door::read(ctx.conn, PR, pr)?
+        let ended = door::Kept::read(ctx.conn, PR, pr)?
             .and_then(|kept| ctx.reg.table(PR)?.state(&kept.state).map(|def| def.end))
             .unwrap_or(false);
         if ended {

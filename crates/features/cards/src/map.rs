@@ -70,10 +70,10 @@ pub fn map(
         Which::Pr => (PR, "pr"),
         Which::Ticket => ("step", "step"),
     };
-    let (Some(table), Some(kept)) = (reg.table(tbl), door::read(conn, tbl, key)?) else {
+    let (Some(table), Some(kept)) = (reg.table(tbl), door::Kept::read(conn, tbl, key)?) else {
         return Ok(None);
     };
-    let moves: Vec<_> = door::moves(conn, 0)?
+    let moves: Vec<_> = door::MoveRow::since(conn, 0)?
         .into_iter()
         .filter(|row| row.tbl == tbl && row.key == key && !row.refused)
         .collect();

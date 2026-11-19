@@ -377,7 +377,7 @@ impl Start {
     /// The turn's failure `why` to start the pass of `key`, queued `FAULT_WAIT` ago: the one record in Errors (once per pass,
     /// never at each turn).
     fn note_fault(ctx: &mut Ctx, state_dir: &StateDir, key: &str, why: &str) {
-        let Some(since) = door::read(ctx.conn, PASS, key)
+        let Some(since) = door::Kept::read(ctx.conn, PASS, key)
             .ok()
             .flatten()
             .map(|kept| kept.since)

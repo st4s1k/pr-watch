@@ -101,7 +101,7 @@ pub(crate) struct Flow<'a> {
 impl Flow<'_> {
     /// `, parked 15:00 UTC` for a key whose park flag is set; the time is left out for a park that did not keep it.
     fn parked_words(conn: &store::Connection, table: &str, key: &str) -> String {
-        match door::read(conn, table, key) {
+        match door::Kept::read(conn, table, key) {
             Ok(Some(kept)) if kept.parked && kept.parked_at > 0 => {
                 format!(", parked {}", since_words(kept.parked_at))
             }
@@ -129,7 +129,7 @@ impl Flow<'_> {
             return Vec::new();
         };
         let now = clock::now();
-        let moves = door::moves(&conn, now - DAY).unwrap_or_default();
+        let moves = door::MoveRow::since(&conn, now - DAY).unwrap_or_default();
         let last: HashMap<(&str, &str), _> = moves
             .iter()
             .filter(|one| !one.refused)

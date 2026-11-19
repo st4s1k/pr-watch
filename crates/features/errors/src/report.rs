@@ -134,7 +134,7 @@ impl Report {
             .link
             .as_deref()
             .filter(|link| link.starts_with("http"));
-        let tx = store::write(conn).ok()?;
+        let tx = store::Store::write(conn).ok()?;
         tx.execute(
             "INSERT INTO error_history (at, error_id, source, severity, repo, message, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![now, id, given.source, severity, given.repo, message, detail],

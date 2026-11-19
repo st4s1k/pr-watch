@@ -25,11 +25,14 @@ impl TicketRoutes {
         Router::new()
             .route(
                 "/api/tickets",
-                get(|app: State<App>| app.0.work(|s| (200, Self::tab(s, false)))),
+                get(|app: State<App>| app.0.work(|s| (200, Self::tab(s, None)))),
             )
             .route(
                 "/api/tickets/read",
-                post(|app: State<App>| app.0.work(|s| (200, Self::tab(s, true)))),
+                post(|app: State<App>, body: Option<Json<Value>>| {
+                    let now = body.is_some_and(|Json(body)| body["now"] == true);
+                    app.0.work(move |s| (200, Self::tab(s, Some(now))))
+                }),
             )
             .route("/api/tickets/groups", get(Self::groups))
             .route("/api/tickets/comments", get(Self::comments))
@@ -56,15 +59,19 @@ impl TicketRoutes {
             .route("/api/tickets/decision", post(Self::decision))
     }
 
-    /// The tab's answer; with `fresh`, Jira read first when its read is older than one minute.
-    fn tab(shared: &Shared, fresh: bool) -> Value {
-        if fresh {
+    /// The tab's answer; with `read` set, Jira read first: when its read is older than one minute, or at once for `Some(true)` (the round arrow).
+    fn tab(shared: &Shared, read: Option<bool>) -> Value {
+        if let Some(at_once) = read {
             shared.with_db(|conn| {
-                prw_tickets::Check {
+                let check = prw_tickets::Check {
                     state_dir: &shared.state_dir,
                     now: clock::now(),
+                };
+                if at_once {
+                    check.read_now(conn);
+                } else {
+                    check.opened(conn);
                 }
-                .opened(conn)
             });
         }
         match shared.reader() {
@@ -136,7 +143,7 @@ impl TicketRoutes {
                         request["yes"] == true,
                     )
                 });
-                let mut said = json!({"ok": ok, "answer": Self::tab(shared, false)});
+                let mut said = json!({"ok": ok, "answer": Self::tab(shared, None)});
                 if !message.is_empty() {
                     said["message"] = json!(message);
                 }
@@ -164,7 +171,7 @@ impl TicketRoutes {
         app.0
             .work(move |shared| {
                 let outcome = shared.with_db(|conn| act(shared, &registry, conn, &request));
-                let mut said = json!({"ok": outcome.is_ok(), "answer": Self::tab(shared, false)});
+                let mut said = json!({"ok": outcome.is_ok(), "answer": Self::tab(shared, None)});
                 let line = outcome
                     .as_ref()
                     .map_or_else(ToString::to_string, Clone::clone);

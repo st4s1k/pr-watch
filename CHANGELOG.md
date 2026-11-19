@@ -9,6 +9,16 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### My tickets reads Jira again on its own button
+
+- **Added** A round arrow right after "as of HH:MM" in the My tickets band reads Jira again, apart from the header's
+  Check. It spins while it reads, and a press then does nothing. If Jira does not answer, the band says so in amber
+  and the arrow tries again.
+- **Changed** `POST /api/tickets/read` with `{"now": true}` reads Jira even when the kept read is under a minute old.
+  The tab's opening still skips such a read.
+
 ## 2026-11
 
 - [v1.383.4](changelog/v1.383.4.md) · 2026-11-19 · Cleared 9 shape strays in the core code

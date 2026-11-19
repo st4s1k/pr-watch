@@ -143,12 +143,12 @@ const myTickets = (() => {
     return [g.title && html`<div class="tgroup" key=${g.id}>${titled(g)}</div>`, ...g.rows.flatMap(r => row(r, t))];
   };
 
-  // answer: GET /api/tickets; onSettings: Settings › Jira; onAct(key, act, more): the press ("start",
+  // answer: GET /api/tickets; onSettings: Settings › Jira; onRead: the round arrow, Jira read again; onAct(key, act, more): the press ("start",
   // "build", "answer" with {text}, "question" with {id, text, link}, "decision" with {text, link}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first; lit: the key to light, or ""
   // needed: the asks of GET /api/newticket/needed; onNeeded(what, body): its post ("open" with {id, how}, "dismiss" with {id}), its answer
-  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded, readComments, lit}) {
+  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onRead, onNeeded, readComments, lit}) {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), ref = useRef();
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { flipped.has(id) ? flipped.delete(id) : flipped.add(id); drawAgain(); };
@@ -161,7 +161,10 @@ const myTickets = (() => {
     const cls = "band tickets" + (a.stale ? " stale" : "");
     return html`<section class=${cls} aria-label="My tickets" ref=${ref}>
       <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}${
-        a.lastRead && html` <span class="mtread">· ${a.lastRead}${a.checking ? " · checking now" : ""}</span>`}</span>${
+        a.lastRead && html` <span class="mtread">· ${a.lastRead}${a.checking ? " · checking now" : ""}</span>`}${
+        a.lastRead && html`<button class=${"mtrefresh" + (a.checking ? " spin" : "")} type="button" aria-label="Read Jira again" data-pop="Read Jira again"
+          onClick=${() => { if (!a.checking) onRead(); }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>`}</span>${
         a.login && html`<${newTicket.Button} on=${ticketSide.asked()} onClick=${() => ticketSide.ask(!ticketSide.asked())}/>`}</h2>
       ${a.note && html`<p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>`}
@@ -173,9 +176,9 @@ const myTickets = (() => {
     </section>`;
   }
 
-  const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true}), onFlip = () => {}, onTerm = () => {},
+  const draw = (el, {answer, onSettings = () => {}, onRead = () => {}, onAct = async () => ({ok: true}), onFlip = () => {}, onTerm = () => {},
     local = false, opened = [], needed = [], onNeeded = async () => ({ok: true}), readComments, lit = ""}) => render(html`<${MyTickets} answer=${answer}
-      onSettings=${onSettings} onAct=${onAct} onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened} needed=${needed} onNeeded=${onNeeded}
+      onSettings=${onSettings} onRead=${onRead} onAct=${onAct} onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened} needed=${needed} onNeeded=${onNeeded}
       readComments=${readComments} lit=${lit}/>`, el);
 
   // the UI kit's states: the design's rows and every group, a story with its subtasks and one of someone else's,

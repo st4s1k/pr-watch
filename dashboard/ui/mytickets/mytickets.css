@@ -18,6 +18,11 @@
   .band.tickets > h2 { display: flex; align-items: center; gap: 8px; padding: 0 var(--pad); }
   .band.tickets > h2 .n { font-weight: 400; color: var(--muted); }
   .band.tickets > h2 .mtread { color: var(--muted); font-weight: 400; font-size: var(--size-body); }   /* the read time */
+  .band.tickets > h2 .mtrefresh { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-left: var(--space-s); padding: var(--space-xs);
+    border: 0; border-radius: 50%; background: none; color: var(--muted); font: inherit; }   /* the round arrow: no box, as the words */
+  .band.tickets > h2 .mtrefresh:hover { background: var(--wash); color: var(--text); }
+  .band.tickets > h2 .mtrefresh.spin svg { animation: mtspin 1s linear infinite; }
+  @keyframes mtspin { to { transform: rotate(360deg); } }
   .band.tickets.stale > h2 .mtread { color: var(--amber); }   /* "Jira did not answer 14:46" */
   .band.tickets > .bandnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0;
     padding: 0 var(--pad); }

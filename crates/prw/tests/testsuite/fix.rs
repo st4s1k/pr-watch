@@ -81,7 +81,7 @@ pub(crate) mod pr_fix {
         assert_eq!(run.out.lines().count(), 1, "{}", run.out);
     }
 
-    fn refused(run: &Run) {
+    pub(crate) fn refused(run: &Run) {
         assert_eq!(
             (run.code, run.err.lines().count()),
             (1, 1),
@@ -1194,7 +1194,7 @@ mod fix_beside_ticket {
     use crate::common;
 
     use crate::fix::fix_start_fails::{check, dirty, FIXING};
-    use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10};
+    use crate::fix::pr_fix::{fix_id, github, prw, refused, CONFIG, T0, T10, T20};
     use crate::tickets::claimed_ticket::{clone_on, story_read, yours};
     use common::gitworld::{git, kept, remote};
     use common::server::Server;
@@ -1220,6 +1220,95 @@ mod fix_beside_ticket {
         json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
         "comments": {"nodes": [{"author": {"login": "cy", "name": "CY"}, "body": body,
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
+    }
+
+    /// A PR Behind main with a finding (the item f1) open: the fix job that holds it ended, and main moved on.
+    fn behind() -> World {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote, json!({}));
+        then_check(&w, T0);
+        let at = kept(&w.s, "orders#167");
+        assert_eq!(at["state"], "fixing");
+        let job = at["job"].as_str().unwrap().to_string();
+        let found = prw(
+            &w,
+            T0,
+            &[
+                "state",
+                "item",
+                "orders#167",
+                "f1",
+                "found",
+                "--by",
+                "app",
+                "--job",
+                &job,
+                "--kind",
+                "finding",
+            ],
+        );
+        assert_eq!(found.code, 0, "{}", found.err);
+        let ended = prw(
+            &w,
+            T10,
+            &[
+                "state",
+                "done",
+                "orders#167",
+                "nothing_to_fix",
+                "--job",
+                &job,
+            ],
+        );
+        assert_eq!(ended.code, 0, "{}", ended.err);
+        remote.main_moves(&w.s, "c.txt", "from main\n");
+        github(&w, &remote, json!({"mergeStateStatus": "BEHIND"}));
+        then_check(&w, T20);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
+        w
+    }
+
+    #[test]
+    fn settled_on_a_pr_your_session_holds_names_the_session_not_behind_main() {
+        let w = behind();
+        yours(&w, HELD, &w.folder("elsewhere"));
+        let run = prw(
+            &w,
+            T10,
+            &["settled", "orders", "167", "f1", "fixed", "Fixed."],
+        );
+        refused(&run);
+        assert!(run.err.contains(HELD), "{}", run.err);
+        assert!(run.err.contains("nothing to settle"), "{}", run.err);
+        assert!(!run.err.contains("Behind main"), "{}", run.err);
+    }
+
+    #[test]
+    fn settled_on_a_pr_nobody_holds_still_says_it_is_behind_main() {
+        let w = behind();
+        let run = prw(
+            &w,
+            T10,
+            &["settled", "orders", "167", "f1", "fixed", "Fixed."],
+        );
+        refused(&run);
+        assert!(
+            run.err.contains("no fix job runs on orders#167"),
+            "{}",
+            run.err
+        );
+        assert!(run.err.contains("it is Behind main"), "{}", run.err);
+    }
+
+    #[test]
+    fn fixes_staged_on_a_pr_your_session_holds_names_the_session() {
+        let w = behind();
+        yours(&w, HELD, &w.folder("elsewhere"));
+        let run = prw(&w, T10, &["fixes-staged", "orders", "167"]);
+        refused(&run);
+        assert!(run.err.contains(HELD), "{}", run.err);
+        assert!(run.err.contains("nothing to stage"), "{}", run.err);
     }
 
     #[test]

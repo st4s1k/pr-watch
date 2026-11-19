@@ -15,6 +15,7 @@ use prw_pr::items::{ItemRow, PrItem, FIXED_AT, SAID};
 use prw_pr::request::PullRequest;
 use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
+use prw_sessions::owner::Owner;
 
 use crate::comments::Comments;
 use crate::finding::Finding;
@@ -219,14 +220,22 @@ impl Of<'_, '_> {
     fn fix_job(&self, ctx: &Ctx) -> Result<String, Failure> {
         let kept = PullRequest::load(ctx, self.key)?.into_kept();
         if kept.job.starts_with("fix-") {
-            Ok(kept.job)
-        } else {
-            Err(refused(format!(
+            return Ok(kept.job);
+        }
+        let held = ctx.picture(self.key).ok().and_then(|picture| {
+            Owner::of(self.key, &picture.ticket, &picture.branch).nothing_to(
+                ctx.conn,
+                self.state_dir,
+                "settle",
+            )
+        });
+        Err(refused(held.unwrap_or_else(|| {
+            format!(
                 "no fix job runs on {}: it is {}",
                 self.key,
                 ctx.word(&kept.state)
-            )))
-        }
+            )
+        })))
     }
 
     /// The note of an item: the why, or the outcome's word when none was given (the card needs a said text).

@@ -101,6 +101,20 @@ impl<'a> Owner<'a> {
         ))
     }
 
+    /// The one line a session's word gets when a PR it cannot work on is held, so the two refusals cannot drift: the
+    /// session that holds the PR, else the claim, and what there is "nothing to" do on it. None when nobody holds it.
+    pub fn nothing_to(
+        &self,
+        conn: &Connection,
+        state_dir: &StateDir,
+        what: &str,
+    ) -> Option<String> {
+        let name = self
+            .session(conn, state_dir)
+            .or_else(|| claimed::Claims(conn).by(self.ticket))?;
+        Some(format!("held by {name}, nothing to {what}"))
+    }
+
     /// The name of the session of yours that holds the PR's ticket while it runs; none when no session of yours does.
     /// The card names it as the owner of the PR's open work.
     pub fn session(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {

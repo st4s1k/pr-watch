@@ -100,10 +100,13 @@ impl Staged {
             job: &job,
         };
         let Some(word) = ends.word(ctx) else {
-            return Err(refused(format!(
-                "no fix job runs on {key}: it is {}",
-                ctx.word(&kept.state)
-            )));
+            let held = ctx.picture(&key).ok().and_then(|picture| {
+                Owner::of(&key, &picture.ticket, &picture.branch)
+                    .nothing_to(ctx.conn, state_dir, "stage")
+            });
+            return Err(refused(held.unwrap_or_else(|| {
+                format!("no fix job runs on {key}: it is {}", ctx.word(&kept.state))
+            })));
         };
         let folder: PathBuf =
             folder.map_or_else(|| Checkouts::new(state_dir).pr_worktree(pr), PathBuf::from);

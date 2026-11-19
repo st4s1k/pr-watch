@@ -9,17 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Fixed a Jira answer cut off part way showing as an error
-
-- **Fixed** My tickets now pauses on the network when Jira's answer breaks off, and records no error. Before, each
-  check added one to Errors.
-- **Fixed** `says_network` knew no words for a cut-off answer. It now reads "was cut off" and "error decoding response
-  body" as a lost answer.
-
 ## 2026-11
 
+- [v1.384.3](changelog/v1.384.3.md) · 2026-11-20 · Fixed a Jira answer cut off part way showing as an error
 - [v1.384.2](changelog/v1.384.2.md) · 2026-11-20 · A held PR Behind main tells its session; A build session may run the team skill's CloudBeaver query; A claim holds its PR in every stage
 - [v1.384.1](changelog/v1.384.1.md) · 2026-11-19 · A held PR's session hears again what waits on it; A held PR's session hears again what waits on it; A session's bare `prw help` passes the guard; Cleared 31 shape strays in the core code; A refused merge whose base moved goes back to Behind main; A refused merge whose base moved goes back to Behind main; A fix session's refused word names the session that holds the PR; Cleared 32 shape strays in the core code; A PR description edit says when GitHub's text differs from your file; The story's PR line counts a private review's open finding; A press's answer reads true, part 2: a 2xx answer with no JSON body counts as done; Self-start names one head for the last private review; A finished review pass no longer shows Get ready; A review session searches the code at the PR head; Fixed end-pass approving a PR whose base is not the default branch; A build session may run docker image inspect; A press with no answer says it may have worked; A read refused in a package cache names `prw libfile`; prw read job saves a CI log with colour codes; A refused read names prw read refs; A build session can wait for another's build; The push note and the rebase comment end with the AI line
 - [v1.384.0](changelog/v1.384.0.md) · 2026-11-19 · My tickets reads Jira again on its own button

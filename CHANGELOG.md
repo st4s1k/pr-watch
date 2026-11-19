@@ -11,6 +11,28 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A held PR's session hears again what waits on it
+
+- **Changed** Your session that holds a ticket is told again what waits on its PR in each new Fixing stay. Before, it
+  was told once for good and heard nothing of a later round.
+- **Changed** A session of yours waiting at a prompt is no longer told. It is told at the first check after it is free,
+  and the fix session's 10 minutes start from that telling.
+- **Fixed** Under a claim on the ticket or on the PR (`prw claim`), an item your session left open gets one reminder
+  after 10 minutes. Before, nobody was told again and the item waited with no word.
+- **Fixed** In a later Fixing stay the card names your session as the owner, as it does in the first stay. Before, it
+  said "fix session" while your session still held the PR.
+
+### A held PR's session hears again what waits on it
+
+- **Changed** Your session that holds a ticket is told again what waits on its PR in each new Fixing stay. Before, it
+  was told once for good and heard nothing of a later round.
+- **Changed** A session of yours waiting at a prompt is no longer told. It is told at the first check after it is free,
+  and the fix session's 10 minutes start from that telling.
+- **Fixed** Under a claim on the ticket or on the PR (`prw claim`), an item your session left open gets one reminder
+  after 10 minutes. Before, nobody was told again and the item waited with no word.
+- **Fixed** In a later Fixing stay the card names your session as the owner, as it does in the first stay. Before, it
+  said "fix session" while your session still held the PR.
+
 ### A session's bare `prw help` passes the guard
 - **Fixed** A session can run `prw help`, `prw --help` or `prw -h` and gets the list of its own words. Before, the
   guard refused it and each try left a warning in Errors.

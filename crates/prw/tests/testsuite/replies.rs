@@ -530,18 +530,142 @@ mod held_session_told {
 
     #[test]
     fn the_fix_session_never_takes_the_pr_while_your_session_waits_at_a_prompt() {
-        let (w, _, file) = held("waiting");
+        let (w, _, _) = held("waiting");
         check(&w, T0);
         check(&w, T10);
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
-        std::fs::remove_file(file).unwrap();
         holder(&w, "idle");
+        // the ten minutes run from the telling, which waits for the prompt to be answered
         check(&w, T10);
+        assert_eq!(sent(&w).len(), 1, "told once it is free");
+        assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+        check(&w, T20);
         // the session starts in a host of its own: under load its record shows a moment after the check
         assert!(
             common::wait(|| w.session(fix_id()).is_some()),
-            "it takes the PR once the prompt is answered"
+            "it takes the PR ten minutes after the telling"
         );
+    }
+
+    #[test]
+    fn a_session_at_a_prompt_is_not_told_and_is_told_once_it_is_free() {
+        let (w, _, _) = held("waiting");
+        check(&w, T0);
+        assert!(sent(&w).is_empty(), "{:?}", sent(&w));
+        holder(&w, "idle");
+        check(&w, T9);
+        let told = sent(&w);
+        assert_eq!(told.len(), 1, "{told:?}");
+        for want in ["why?", "prw ack"] {
+            assert!(told[0].contains(want), "{want}: {}", told[0]);
+        }
+    }
+
+    #[test]
+    fn under_a_claim_an_idle_holder_is_reminded_once_ten_minutes_after_the_telling() {
+        let w = claimed();
+        let mut counts = Vec::new();
+        for now in [T0, T9, T10, T11] {
+            check(&w, now);
+            counts.push(sent(&w).len());
+        }
+        assert_eq!(counts, [1, 1, 2, 2]);
+        let again = &sent(&w)[1];
+        for want in ["t-1", "t-2", "prw settled"] {
+            assert!(again.contains(want), "{want}: {again}");
+        }
+        assert!(!again.contains("turns red"), "{again}");
+        assert!(w.sessions().is_empty(), "no fix session under a claim");
+    }
+
+    #[test]
+    fn under_a_claim_on_the_pr_an_idle_holder_is_told_no_takeover_and_reminded_once() {
+        let (w, _, _) = held("idle");
+        let claim = at(&w, T0, &["claim", "orders", "167"]);
+        assert_eq!(claim.code, 0, "{}", claim.err);
+        let mut counts = Vec::new();
+        for now in [T0, T9, T10, T11] {
+            check(&w, now);
+            counts.push(sent(&w).len());
+        }
+        assert_eq!(counts, [1, 1, 2, 2]);
+        assert!(!sent(&w)[0].contains("takes the PR"), "{}", sent(&w)[0]);
+        assert!(w.sessions().is_empty(), "no fix session under a claim");
+    }
+
+    #[test]
+    fn under_a_claim_a_holder_at_a_prompt_is_not_reminded() {
+        let w = claimed();
+        holder(&w, "waiting");
+        check(&w, T0);
+        check(&w, T10);
+        assert!(sent(&w).is_empty(), "{:?}", sent(&w));
+    }
+
+    /// The PR leaves Fixing at `T9` and the check at `back` puts it in Fixing again, with Auto-fix on: a new stay.
+    fn new_stay(w: &World, back: &str) {
+        for (event, by) in [("your_call", "app"), ("review_again", "you")] {
+            let moved = prw(
+                w,
+                T9,
+                &["state", "move", "pr", "orders#167", event, "--by", by],
+            );
+            assert_eq!(moved.code, 0, "{event}: {}", moved.err);
+        }
+        let on = prw(w, back, &["switch", "orders#167", "auto_fix", "on"]);
+        assert_eq!(on.code, 0, "{}", on.err);
+    }
+
+    #[test]
+    fn a_new_fixing_stay_tells_the_holder_again_and_its_card_names_it() {
+        let (w, _, _) = held("idle");
+        check(&w, T0);
+        assert_eq!(sent(&w).len(), 1);
+        new_stay(&w, S0);
+        // the first check reads the PR back into Fixing, the next one acts on it
+        check(&w, S0);
+        check(&w, S0);
+        let told = sent(&w);
+        assert_eq!(told.len(), 2, "{told:?}");
+        assert!(told[1].contains("why?"), "{}", told[1]);
+        // at a prompt it is not taken from: the card keeps naming it
+        holder(&w, "waiting");
+        check(&w, S80);
+        check(&w, S80);
+        assert!(!parked(&w), "no park at 80 minutes");
+        assert!(!late(&w, S80), "no flow alarm at 80 minutes");
+        assert_eq!(name_of(&card(&w, S80)), format!("Fixing · {HELD}"));
+    }
+
+    #[test]
+    fn an_answer_of_an_earlier_stay_does_not_silence_the_item_told_again() {
+        let (w, _, _) = held("idle");
+        check(&w, T0);
+        for id in ["t-1", "t-2"] {
+            let ack = at(&w, T9, &["ack", "orders", "167", id]);
+            assert_eq!(ack.code, 0, "{}", ack.err);
+        }
+        new_stay(&w, S0);
+        check(&w, S0);
+        check(&w, S0);
+        assert_eq!(sent(&w).len(), 2, "told again in the new stay");
+        check(&w, S10);
+        assert!(
+            common::wait(|| w.session(fix_id()).is_some()),
+            "no answer in the new stay: the fix session takes the PR"
+        );
+    }
+
+    #[test]
+    fn when_the_holder_ends_in_a_later_stay_the_fix_session_owns_it_again() {
+        let (w, _, file) = held("idle");
+        check(&w, T0);
+        new_stay(&w, S0);
+        std::fs::remove_file(file).unwrap();
+        check(&w, S0);
+        check(&w, S0);
+        assert_eq!(name_of(&card(&w, S80)), "Fixing · fix session");
+        assert!(late(&w, S80), "the flow alarm");
     }
 
     #[test]
@@ -607,6 +731,10 @@ mod held_session_told {
     }
 
     const T11: &str = "2026-11-02T10:11:00Z";
+    const T20: &str = "2026-11-02T10:20:00Z";
+    const S0: &str = "2026-11-02T11:00:00Z";
+    const S10: &str = "2026-11-02T11:10:00Z";
+    const S80: &str = "2026-11-02T12:20:00Z";
     const T80: &str = "2026-11-02T11:20:00Z";
     const T79: &str = "2026-11-02T11:19:00Z";
     const T81: &str = "2026-11-02T11:21:00Z";
@@ -859,7 +987,7 @@ mod held_session_told {
             )),
             "{log}"
         );
-        assert_eq!(sent(&w).len(), 1, "nothing more was sent");
+        assert_eq!(sent(&w).len(), 2, "only the one reminder was sent");
         assert_eq!(name_of(&card(&w, T11)), format!("Fixing · {BOARD}"));
         let ack = at(&w, T11, &["ack", "orders", "167", "t-1"]);
         assert_eq!(ack.code, 0, "{}", ack.err);

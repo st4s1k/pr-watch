@@ -93,6 +93,11 @@ impl EndPass {
                     "{key}: the note lists an open ask: it holds the approval: end with --verdict comment; another reviewer's question goes under Other reviewers"
                 )));
             }
+            if ask.verdict == "approve" && Self::off_default_base(repo, pr) {
+                return Err(refused(format!(
+                    "{key}: Base is not the default branch: no approval: end with --verdict comment"
+                )));
+            }
             if ask.verdict == "request" && Self::only_existing(pr, repo) {
                 return Err(refused(format!(
                 "{key}: every open finding of yours is Already there and holds no approval: end with --verdict comment, or approve while Approve by itself is on"
@@ -328,6 +333,13 @@ impl EndPass {
             return Some("Base is not the default branch: no approval");
         }
         level.no_approval()
+    }
+
+    /// True when the PR's base is known not to be the default branch (unreadable facts: false, the end reads them again).
+    fn off_default_base(repo: &Repo, pr: &PrKey) -> bool {
+        Github::find()
+            .and_then(|github| github.pr(repo, pr.number()).facts())
+            .is_ok_and(|facts| !facts.to_default())
     }
 
     /// The PR's threads, or none when they cannot be read: the raw note then holds the approval, the safe side.

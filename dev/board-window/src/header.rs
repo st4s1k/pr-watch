@@ -1,5 +1,5 @@
-// The header bar: the board's name and what it shows, and at the right, from the right: that it is live, Restart to
-// update beside it when main has newer program code (restart.rs), the Mac's load (loadmeter.rs) and Status (status.rs:
+// The header bar: the board's name and what it shows, and at the right, from the right: that it is live, Update, always,
+// beside it (restart.rs), the Mac's load (loadmeter.rs) and Status (status.rs:
 // what is stuck, the watchdog, where the builds run, the read). Words as the terminal board's (Header.tsx). A narrow
 // window drops, by measured room, "follows changes", the subtitle, the load's cores and the time, in that order (the
 // maintainer, 2026-10-30: "this could be in the top thingy where Live is").

@@ -7,6 +7,8 @@ pub struct Tips;
 
 impl Tips {
     const BUTTONS: &[(&str, &str, &str)] = &[
+        ("Update", "", "Restarts the devboard on the newest code, at this size and place."),
+        ("Update", "auto-update", "Restarts by itself. Untick Auto-update to restart now."),
         ("Clean up", "", "Ends your pr-watch sessions that sit idle and were not named by hand. It asks first, naming them; never a busy one, one you named, or pr-watch-dev."),
         ("Session", "", "Shows the session's steps under this card."),
         ("Log", "", "Shows the runners' last log lines under this card."),

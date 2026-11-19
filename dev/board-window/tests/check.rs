@@ -306,3 +306,38 @@ fn the_strings_part_fails_on_a_hit_and_with_no_words_file() {
     assert_eq!(r.code, Some(1), "{}", r.out);
     assert!(r.out.contains("make /no/such/words.txt"), "{}", r.out);
 }
+
+/// The made repo with an `origin/main` at its first commit, then one commit of `file`
+fn committed(m: &Made, file: &str) {
+    let top = m.root.join("..");
+    let git = |args: &[&str]| {
+        let out = Command::new("git").arg("-C").arg(&top).args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env_remove("GIT_INDEX_FILE").output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    };
+    write(&top.join("first"), "1\n");
+    git(&["add", "first"]);
+    git(&["commit", "-qm", "first"]);
+    git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    write(&top.join(file), "2\n");
+    git(&["add", file]);
+    git(&["commit", "-qm", "second"]);
+}
+
+#[test]
+fn a_commit_that_changes_the_windows_code_runs_the_code_shape_test() {
+    let m = made("shape");
+    committed(&m, "dev/board-window/src/x.rs");
+    let r = m.run(&["--no-update", "window"], &[]);
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    let shape = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(each_crate_holds_its_baseline)", m.root.display());
+    assert!(r.calls.contains(&shape), "{:?}", r.calls);
+}
+
+#[test]
+fn a_commit_that_changes_only_scripts_does_not() {
+    let m = made("noshape");
+    committed(&m, "dev/scripts/x.sh");
+    let r = m.run(&["--no-update", "window"], &[]);
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    assert!(!r.calls.iter().any(|call| call.contains("each_crate_holds_its_baseline")), "{:?}", r.calls);
+}

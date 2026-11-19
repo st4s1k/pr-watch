@@ -17,7 +17,8 @@ topic's turn. Before running /handover, wait for the digs still running.
 
 Write every text you save (topic files, DECISIONS and memory lines) by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
-A topic's states are open, digging, waiting, settled and closed (the maintainer, 2026-11-19, topics-1). Settled means the
+A topic's states are open, asking, digging, waiting, settled and closed (the maintainer, 2026-11-19, topics-1). Asking means
+the topic waits for the maintainer, for a question, a pick or a yes on a picture (2026-11-19, topics-tree). Settled means the
 fix is picked and the item queued or built. Closed means this skill ran on it.
 
 First, delete every closed topic whose file has not changed for over a day: `dev/topics/<name>.md`, its

@@ -535,3 +535,4 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[(Retired 2026-10-29) The tests job's bugs come after every other bug.](decisions/the-tests-jobs-bugs-come-after-every-other-bug.md)** — 2026-10-09
 - **[(Retired 2026-10-29) The architecture counts follow what shipped (2026-10-19).](decisions/the-architecture-counts-follow-what-shipped.md)** — 2026-10-19
 - **[(Retired 2026-11-08) The Rust lane builds the port first (2026-11-04).](decisions/the-rust-lane-builds-the-port-first.md)** — 2026-11-04
+- **[The devboard's Topics fold by state, and only the folds that need the maintainer start open (2026-11-19).](decisions/the-devboards-topics-fold-by-state-only-asking-starts.md)** — 2026-11-19

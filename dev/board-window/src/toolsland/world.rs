@@ -272,6 +272,14 @@ impl LandWorld for Real {
         self.ship.let_go();
     }
 
+    fn message(&mut self) -> String {
+        self.out(&self.tree(), &["log", "-1", "--format=%B"])
+    }
+
+    fn reword(&mut self, message: &str) {
+        self.logged(&self.tree(), &["commit", "--amend", "-q", "-m", message]);
+    }
+
     fn push(&mut self) -> bool {
         self.ship.q.branch.quiet(&self.tree(), &["push", "-q", "origin", "HEAD:main"], self.ship.loud)
     }

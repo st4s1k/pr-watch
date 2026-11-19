@@ -15,6 +15,7 @@ pub mod checkfailed;
 pub mod checkparts;
 pub mod livewait;
 pub mod noteedit;
+pub mod partsubject;
 pub mod notes;
 pub mod taken;
 pub mod versionclash;
@@ -86,6 +87,10 @@ pub trait LandWorld {
     /// The ship lock, the one every runner pushes under
     fn hold_ship(&mut self);
     fn let_go_ship(&mut self);
+    /// The worktree's last commit message
+    fn message(&mut self) -> String;
+    /// The worktree's last commit amended with this message
+    fn reword(&mut self, message: &str);
     /// The worktree's HEAD pushed to main; false when it could not
     fn push(&mut self) -> bool;
     /// The item's file in the queue folder, "" when it is not there
@@ -286,6 +291,15 @@ impl ToolsLand {
         if Self::push_tools(w) { sha } else { String::new() }
     }
 
+    /// A part built: the last commit's subject and body set from the build's new item text (partsubject.rs); a rerun changes nothing
+    pub fn name_part(w: &mut dyn LandWorld, item: &str) {
+        let path = w.part_path(item);
+        let md = w.read(&path);
+        if let Some(message) = partsubject::part_message(&w.message(), &md) {
+            w.reword(&message);
+        }
+    }
+
     /// The pushed item leaves the queue folder: its file to done/ with its commit, or (a part built: the build wrote the new text
     /// to its part file) replaced by that text. No part file and two or more parts left: it stays queued. A save that fails is
     /// said, never a stop: the item is picked again
@@ -393,6 +407,7 @@ impl ToolsLand {
         loop {
             w.flight(&["check", "--note", "the runner's own check"]);
             let Err(CheckFailed { why, clash }) = Self::verify(w, branch, &log, &passed) else {
+                Self::name_part(w, item);
                 passed = w.head(&wt);
                 w.flight(&["merge", "--note", "onto main, pushed"]);
                 w.hold();

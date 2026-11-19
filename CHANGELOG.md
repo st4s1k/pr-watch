@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A press with no answer says it may have worked
+- **Fixed** A press or Check now with no answer in 30 s, or a lost connection, now says PR Watch may have done it.
+  The card reads the state again at once. Before, it said "the dashboard did not answer" and the card stayed old.
+- **Fixed** An error on the page during a press now shows its own message, and Errors lists it.
+
 ### A read refused in a package cache names `prw libfile`
 - **Fixed** A session refused a raw read or search in a package cache, such as `~/.m2/repository`, now hears to use
   `prw libfile <path>` or `prw libfile <cache> --grep <text>`.

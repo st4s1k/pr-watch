@@ -3,7 +3,7 @@
 //! the queue runner's builds) and a process that is gone are not yours.
 use std::path::PathBuf;
 
-use prw_core::machine;
+use prw_core::computer::Computer;
 use prw_usage::units;
 use serde_json::Value;
 
@@ -71,7 +71,7 @@ impl Listed {
                 .ok()
                 .and_then(|text| serde_json::from_str::<Value>(&text).ok())
                 .and_then(|file| Self::read(&file))
-                .filter(|one| machine::alive(one.pid))
+                .filter(|one| Computer::alive(one.pid))
                 .filter(|one| !ours.iter().any(|record| record.claude == one.session));
             let Some(one) = one else {
                 continue;

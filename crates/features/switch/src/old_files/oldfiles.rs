@@ -1,12 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::computer::Computer;
 use prw_core::here::Here;
 use prw_core::memory::Memory;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::version::Version;
-use prw_core::{clock, log, machine};
+use prw_core::{clock, log};
 
 use super::names::{KINDS, SKILLS_PATH};
 use super::remove::Remove;
@@ -63,7 +64,7 @@ impl<'a> OldFiles<'a> {
             _ => a == b,
         };
         if self.state_dir.parent().is_none()
-            || machine::user_dir().is_some_and(|dir| same(self.state_dir, &dir))
+            || Computer::user_dir().is_some_and(|dir| same(self.state_dir, &dir))
         {
             return Err(Error::TooWide(self.state_dir.to_path_buf()));
         }

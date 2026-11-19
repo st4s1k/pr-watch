@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::computer::Computer;
 use crate::statedir::StateDir;
-use crate::{clock, machine, ClaudeError};
+use crate::{clock, ClaudeError};
 
 /// `~/.claude`.
 pub fn folder() -> Option<PathBuf> {
-    machine::user_dir().map(|dir| dir.join(".claude"))
+    Computer::user_dir().map(|dir| dir.join(".claude"))
 }
 
 /// `~/.claude/settings.json`.

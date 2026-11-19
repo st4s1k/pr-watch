@@ -7,8 +7,9 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::clock;
+use crate::computer::Computer;
 use crate::statedir::StateDir;
-use crate::{clock, machine};
 
 /// How often a waiting guard looks at the load, and how long it waits at most (a hook may run 10 min).
 const POLL_MS: u64 = 10_000;
@@ -68,7 +69,7 @@ impl<'a> Macwait<'a> {
 
     /// Waits while the computer is loaded, with a mark for `prw mac-waits`; goes on when the load drops or at the limit.
     pub fn hold(&self, work: &str) {
-        if !machine::loaded() {
+        if !Computer::loaded() {
             return;
         }
         let mark = Mark {
@@ -85,7 +86,7 @@ impl<'a> Macwait<'a> {
             Duration::from_secs(setting("PRW_MACWAIT_LIMIT_S", LIMIT_S)),
         );
         let start = Instant::now();
-        while machine::loaded() && start.elapsed() < limit {
+        while Computer::loaded() && start.elapsed() < limit {
             std::thread::sleep(poll);
         }
         if kept.is_ok() {
@@ -102,7 +103,7 @@ impl<'a> Macwait<'a> {
             .flatten()
             .filter_map(|entry| fs::read_to_string(entry.path()).ok())
             .filter_map(|text| serde_json::from_str::<Mark>(&text).ok())
-            .filter(|mark| machine::alive(mark.pid) && now - mark.since <= LIMIT_S as i64 + 60)
+            .filter(|mark| Computer::alive(mark.pid) && now - mark.since <= LIMIT_S as i64 + 60)
             .collect();
         marks.sort_by_key(|mark| mark.since);
         marks

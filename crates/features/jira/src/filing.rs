@@ -2,8 +2,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::computer::Computer;
 use prw_core::config::Settings;
-use prw_core::machine;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 
@@ -25,7 +25,7 @@ impl Filing {
             ));
         }
         let dir = match dir.strip_prefix("~/") {
-            Some(rest) => machine::user_dir().unwrap_or_default().join(rest),
+            Some(rest) => Computer::user_dir().unwrap_or_default().join(rest),
             None => PathBuf::from(dir),
         };
         Ok(Self { dir })

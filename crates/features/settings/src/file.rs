@@ -4,8 +4,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use prw_core::computer::Computer;
 use prw_core::log::{self, Logs};
-use prw_core::machine;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -52,7 +52,7 @@ impl<'a> ConfigFile<'a> {
     pub fn expand(path: &str) -> PathBuf {
         match (
             path.strip_prefix("~/").or((path == "~").then_some("")),
-            machine::user_dir(),
+            Computer::user_dir(),
         ) {
             (Some(rest), Some(dir)) => dir.join(rest),
             _ => PathBuf::from(path),
@@ -236,7 +236,7 @@ impl<'a> ConfigFile<'a> {
         );
         json!({
             "config": raw.as_ref().map(Self::moved), "broken": broke, "path": file,
-            "home": machine::user_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default(),
+            "home": Computer::user_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default(),
             "stateDir": self.state_dir, "hasBackup": file.with_extension("json.bak").exists(),
             "defaults": Defaults::page(), "rules": fields::page(), "rowRules": crate::rows::Rows::page(),
             "permissionRules": crate::permissions::Permissions::rules(), "errors": errors,

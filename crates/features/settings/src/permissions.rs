@@ -2,9 +2,9 @@
 //! switches for you, and "Add them for me": into permissions.allow of ~/.claude/settings.json, after a backup.
 use std::path::Path;
 
-use prw_core::claude::ClaudeSettings;
+use prw_core::claude::{self, ClaudeSettings};
+use prw_core::computer::Computer;
 use prw_core::statedir::StateDir;
-use prw_core::{claude, machine};
 use serde_json::{json, Value};
 
 /// The permission rules of Claude Code for prw's words.
@@ -19,7 +19,8 @@ impl Permissions {
     }
 
     fn short(path: &Path) -> String {
-        match machine::user_dir().and_then(|dir| path.strip_prefix(dir).ok().map(Path::to_path_buf))
+        match Computer::user_dir()
+            .and_then(|dir| path.strip_prefix(dir).ok().map(Path::to_path_buf))
         {
             Some(rest) => format!("~/{}", rest.to_string_lossy().replace('\\', "/")),
             None => path.to_string_lossy().into_owned(),

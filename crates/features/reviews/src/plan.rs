@@ -5,13 +5,14 @@
 //! reached your Fable limit") is not the plan's: the pass stops the same, but only Fable is marked limited (`fable`).
 use std::path::Path;
 
+use prw_core::clock::{self, Civil};
 use prw_core::fable::{self, Fable};
 use prw_core::pass::PassEvent;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
-use prw_core::{clock, door, keep};
+use prw_core::{door, keep};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_sessions::record::Record;
@@ -202,11 +203,11 @@ impl PlanLimit {
                 }
             }
             Some((month, day)) => {
-                let year = clock::civil(today).0;
+                let year = Civil::of_days(today).year;
                 let on = |year: i64| -> Option<i64> {
                     let midnight = clock::parse(&format!("{year:04}-{month:02}-{day:02}"))?;
                     // "Feb 30": the date moved to another month, so it does not exist
-                    (clock::civil(midnight / clock::DAY) == (year, month, day))
+                    (Civil::of_days(midnight / clock::DAY) == Civil { year, month, day })
                         .then_some(midnight + from_midnight)
                 };
                 let wall = on(year)?;

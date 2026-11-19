@@ -4,7 +4,7 @@
 
 use std::fmt::Write;
 
-use prw_core::html::escape;
+use prw_core::html::Html;
 use prw_core::table::{Owner, StateDef, TableDef};
 
 use super::geometry::{first_note, num, Pt, Rect};
@@ -48,7 +48,7 @@ impl Place {
         };
         let (x, y, w, h) = self.rect;
         let owner = self.owner_line(state);
-        let name = escape(state.word);
+        let name = Html::escape(state.word);
         let mut classes = format!("b {}", class(state.owner));
         if self.dashed {
             classes.push_str(" dashed");
@@ -83,7 +83,7 @@ impl Place {
                 "<text class=\"s o\" x=\"{}\" y=\"{}\">{}</text>",
                 num(x + 12.0),
                 num(y + 42.0),
-                escape(owner)
+                Html::escape(owner)
             );
         }
         for (number, note) in self.notes.iter().enumerate() {
@@ -93,7 +93,7 @@ impl Place {
                 "<text class=\"s\" x=\"{}\" y=\"{}\">{}</text>",
                 num(x + 12.0),
                 num(at),
-                escape(note)
+                Html::escape(note)
             );
         }
         out.push_str("</g>");

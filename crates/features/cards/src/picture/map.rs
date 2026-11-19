@@ -3,7 +3,7 @@
 //! colour of its own: its class names are coloured by `rules`, under the page's `.smap svg`, with the page's theme.
 use std::fmt::Write;
 
-use prw_core::html::escape;
+use prw_core::html::Html;
 use prw_core::table::TableDef;
 
 use super::arrows::Arrows;
@@ -83,7 +83,7 @@ impl<'a> Map<'a> {
              <defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" \
              orient=\"auto-start-reverse\"><path class=\"ah\" d=\"M0 0 L10 5 L0 10 z\"/></marker></defs>\
              <rect class=\"bg\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>",
-            num(left), num(top), num(width), num(height), num(width), num(height), escape(self.title),
+            num(left), num(top), num(width), num(height), num(width), num(height), Html::escape(self.title),
             num(left), num(top), num(width), num(height)
         );
         for group in self.layout.groups {
@@ -91,7 +91,7 @@ impl<'a> Map<'a> {
             let _ = write!(
                 out,
                 "<rect class=\"grp\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"14\"/><text class=\"gl\" x=\"{}\" y=\"{}\">{}</text>",
-                num(x), num(y), num(w), num(h), num(x), num(y - 8.0), escape(group.name)
+                num(x), num(y), num(w), num(h), num(x), num(y - 8.0), Html::escape(group.name)
             );
         }
         for (_, (x, y)) in self.layout.starts {

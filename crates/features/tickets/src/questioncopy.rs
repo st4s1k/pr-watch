@@ -2,7 +2,7 @@
 //! (`jira`, its plain text Jira's wiki markup), each as rich text (`html`) and `plain`. Each follows the parts' order,
 //! each choice on its own line and "Something else" last. The page's Copy and Copy for Jira put them on the clipboard.
 //! Only the short form marks its code names (`codenames`), so Slack shows them as code.
-use prw_core::html::escape as esc;
+use prw_core::html::Html;
 use serde_json::{json, Value};
 
 use crate::codenames;
@@ -70,8 +70,8 @@ impl<'a> Parts<'a> {
             .map(|rule| {
                 format!(
                     "<li><a href=\"{}\">{}</a>: {}</li>",
-                    esc(rule.link),
-                    esc(rule.name),
+                    Html::escape(rule.link),
+                    Html::escape(rule.name),
                     says(rule.says)
                 )
             })
@@ -102,7 +102,7 @@ fn short(parts: &Parts) -> Value {
         .collect();
     let html = format!(
         "<b>{}: {}</b><br>{}<br>{}<br><ul>{}</ul>Today: {}<br><br>Which one?<br>{choices}<br>My pick is {}",
-        esc(parts.key),
+        Html::escape(parts.key),
         rich(parts.get("title")),
         rich(parts.get("why")),
         rich(parts.get("case")),
@@ -127,20 +127,24 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
     let (link, anchor) = match &url {
         Some(url) => (
             format!("[{}|{url}]", parts.key),
-            format!("<a href=\"{}\">{}</a>", esc(url), esc(parts.key)),
+            format!(
+                "<a href=\"{}\">{}</a>",
+                Html::escape(url),
+                Html::escape(parts.key)
+            ),
         ),
-        None => (parts.key.to_string(), esc(parts.key)),
+        None => (parts.key.to_string(), Html::escape(parts.key)),
     };
     let mut plain = vec![format!("*{head}* ({link})"), parts.get("why").into()];
     let mut html = format!(
         "<b>{}</b> ({anchor})<br>{}<br>",
-        esc(&head),
-        esc(parts.get("why"))
+        Html::escape(&head),
+        Html::escape(parts.get("why"))
     );
     let lines = |lines: &[&str]| -> String {
         lines
             .iter()
-            .map(|line| format!("{}<br>", esc(line)))
+            .map(|line| format!("{}<br>", Html::escape(line)))
             .collect()
     };
     let choices: Vec<&str> = parts.choices.iter().map(String::as_str).collect();
@@ -156,7 +160,7 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
     ];
     for (name, body) in sections {
         plain.extend(["".into(), format!("*{name}*")]);
-        html.push_str(&format!("<br><b>{}</b><br>", esc(name)));
+        html.push_str(&format!("<br><b>{}</b><br>", Html::escape(name)));
         match body {
             Some(body) => {
                 plain.extend(body.iter().map(|line| line.to_string()));
@@ -169,7 +173,7 @@ fn whole(question: &Value, parts: &Parts, site: &str) -> Value {
                         .iter()
                         .map(|rule| format!("* [{}|{}]: {}", rule.name, rule.link, rule.says)),
                 );
-                html.push_str(&format!("<ul>{}</ul>", parts.items(esc)));
+                html.push_str(&format!("<ul>{}</ul>", parts.items(Html::escape)));
             }
         }
     }

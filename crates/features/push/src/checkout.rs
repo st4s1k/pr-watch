@@ -55,7 +55,8 @@ impl Checkout {
             state_dir,
             repo,
             pr,
-            (&picture.branch, &picture.head),
+            &picture.branch,
+            &picture.head,
             live,
         )
         .map_err(|why| match why {
@@ -105,10 +106,23 @@ impl Checkout {
             )));
         }
         let git = Git::find().map_err(usage)?;
-        let at = (picture.branch.as_str(), picture.head.as_str());
         match how {
-            Press::Keep => checkouts::keep(&git, state_dir, &watched, pr, at),
-            Press::Throw => checkouts::throw_away(&git, state_dir, &watched, pr, at),
+            Press::Keep => checkouts::keep(
+                &git,
+                state_dir,
+                &watched,
+                pr,
+                &picture.branch,
+                &picture.head,
+            ),
+            Press::Throw => checkouts::throw_away(
+                &git,
+                state_dir,
+                &watched,
+                pr,
+                &picture.branch,
+                &picture.head,
+            ),
         }
         .map_err(refused)
     }

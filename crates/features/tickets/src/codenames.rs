@@ -1,7 +1,7 @@
 //! The code names in a sentence of a question: a column, a table, a variable, a type. A name its writer put in
 //! backticks comes first; else a word is one by its shape: `order_legs`, `marketType`, `VARCHAR(50)`, `getPrice()`. A
 //! link, a ticket key and a plain word never are. `plain` marks each with backticks, `html` with `<code>`.
-use prw_core::html::escape as esc;
+use prw_core::html::Html;
 
 /// A stretch of a sentence: a code name, or the words between two.
 enum Piece<'a> {
@@ -21,8 +21,8 @@ pub(crate) fn plain(text: &str) -> String {
 /// `text` as rich text, each code name in `<code>`.
 pub(crate) fn html(text: &str) -> String {
     let shown = |piece: &Piece| match piece {
-        Piece::Words(words) => esc(words),
-        Piece::Code(name) => format!("<code>{}</code>", esc(name)),
+        Piece::Words(words) => Html::escape(words),
+        Piece::Code(name) => format!("<code>{}</code>", Html::escape(name)),
     };
     pieces(text).iter().map(shown).collect()
 }

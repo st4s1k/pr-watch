@@ -145,3 +145,7 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | No AI trailer in commits. | dev/memory/git-and-github.md | A commit carried the AI trailer; amended before push. |
 | Name files as file:/// links. | dev/memory/talking-to-the-maintainer.md | A file was named as a relative link. |
 | When the hand-over says a dig started, wait for its notice; never start a second dig on the same topic. | dev/memory/checks.md | On 2026-11-19 a second dig ran on board-prompt-stale beside the one started before the clear, and one overwrote the other's draft. |
+| A resume turn is not away; when the maintainer writes, open topics move | dev/memory/settle-reminder.md | Answered 'nothing to do' to a flow-watch note while 8 topics waited, after reading the resume turn as away |
+| after their decision, queue its work and say so; no one-answer question | memory/initiative.md | asked a yes for an item that only carried out the maintainer's own decision |
+| Settle a topic in the same reply its decision is written. | dev/board-window/src/cmds/devsetup/hooks.rs | dev-workflow, no-default-presets and update-no-reopen stayed decided, not settled, until the settle-due hook caught it at 01:58. Step 2 of this topic drops that hook as a style rule, so check that drop before it lands. |
+| Settle and decide alone; never ask what memory already answers | dev/memory/settle-reminder.md | Asked the maintainer whether to settle and how to pick topics-tree-1, though memory says to run /settle at once and to decide what the findings settle |

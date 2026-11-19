@@ -26,3 +26,6 @@ Clear by topic, not by size. A topic is settled when its decision is in DECISION
 - 2026-11-13 02:45-03:27: I worked six topics in one chat and marked them settled only when the maintainer asked "when should settle happen?". The moment a decision is written and its queue agent is started, run /settle in that same reply; a new message then rides along as `carried`, never worked here.
 - Once the modes are Normal and Away (tools item one-away-mode, DECISIONS 2026-11-14), the dev chat sets Away itself when the maintainer goes to bed, and Normal when they are back (2026-11-14 04:06, "don't forget to set away mode").
 - When the maintainer says "enough topics for the day", they mean topics they raise. Stop offering new ones and close the one in hand. Topics a runner writes (a test red after two fixes) still get their dig (2026-11-17 01:27). Why: the queues were already full, and "we can keep doing it forever and never clear the queues" (2026-11-17 01:26).
+
+- A resume turn is not "away". When the maintainer writes, open topics move. On 2026-11-19 I answered "nothing to do"
+  to a flow-watch note while 8 topics waited.

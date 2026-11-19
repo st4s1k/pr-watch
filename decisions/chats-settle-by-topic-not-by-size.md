@@ -56,3 +56,6 @@ the queue's digs lane. The runner starts it on Sonnet only when the usage gate i
 goes to the front. A topic settled before its dig ran drops that dig. Why: the maintainer, 2026-11-16 17:01, "by
 queueing the topics, to postpone the digs and stuff", with the week 11.9 % ahead of the calendar. Drop on settle:
 dev chat pick, maintainer away (tools item dig-lane).
+Then (2026-11-19, topics-1): the maintainer renamed the topic states. They are now open, digging, waiting, settled
+and closed. Settled is the old "decided". The fix is picked and the item queued or built. Closed is the old
+"settled". /settle ran on it. The devboard's Topics card, /topics and the hand-over say Closed. /settle keeps its name.

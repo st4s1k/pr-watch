@@ -1,6 +1,6 @@
 {
   "name": "settle-mod",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Clears the chat after /settle and sends resume; clears a worker tab and sets its effort by message",
   "author": {
     "name": "pr-watch maintainer"

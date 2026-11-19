@@ -63,9 +63,9 @@ fn three_topics_two_open() {
 #[test]
 fn clear_gives_handover_then_list() {
     let w = World::new("handover");
-    fs::write(w.tools().join("state/settle-handover.md"), "# Settled: x\n").unwrap();
+    fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();
     let text = w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
-    let (hand, topics) = (text.find("# Settled: x").unwrap(), text.find("Open topics:").unwrap());
+    let (hand, topics) = (text.find("# Closed: x").unwrap(), text.find("Open topics:").unwrap());
     assert!(hand < topics, "{text}");
     assert!(text.contains("sends \"resume\""), "{text}");
     assert!(!w.tools().join("state/settle-handover.md").exists());
@@ -88,7 +88,7 @@ fn raw(w: &World, stdin: &str) -> String {
 #[test]
 fn a_clear_in_a_tab_of_another_name_or_none_starts_empty_and_keeps_the_handover() {
     let w = World::new("worker-clear");
-    fs::write(w.tools().join("state/settle-handover.md"), "# Settled: x\n").unwrap();
+    fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();
     assert_eq!(raw(&w, r#"{"source":"clear","session_id":"s1","session_title":"temp-worker-1"}"#), "");
     assert_eq!(raw(&w, r#"{"source":"clear","session_id":"s1"}"#), "");
     assert!(w.tools().join("state/settle-handover.md").exists());
@@ -97,9 +97,9 @@ fn a_clear_in_a_tab_of_another_name_or_none_starts_empty_and_keeps_the_handover(
 #[test]
 fn a_startup_in_a_tab_of_another_name_lists_the_topics_without_the_handover() {
     let w = World::new("worker-startup");
-    fs::write(w.tools().join("state/settle-handover.md"), "# Settled: x\n").unwrap();
+    fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();
     let text = w.start(r#"{"source":"startup","session_id":"s1","session_title":"temp-worker-1"}"#);
-    assert!(text.contains("- a: First thing. (open)") && !text.contains("# Settled: x"), "{text}");
+    assert!(text.contains("- a: First thing. (open)") && !text.contains("# Closed: x"), "{text}");
     assert!(w.tools().join("state/settle-handover.md").exists());
 }
 
@@ -190,21 +190,22 @@ fn listed(w: &World) -> String {
 }
 
 #[test]
-fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_one_settled_line() {
+fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_one_closed_line() {
     let w = World::new("listcmd");
     fs::write(w.tools().join("topics/d.md"), "# d\n\nFourth.\n\nState: waiting. Opened: 2026-11-03\n").unwrap();
     fs::write(w.tools().join("topics/g.md"), "# g\n\nA follow up.\n\nState: follow-up (dug; a mockup is owed). Opened: 2026-11-03\n").unwrap();
-    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: settled 2026-11-04. Opened: 2026-11-01\n").unwrap();
-    fs::write(w.tools().join("topics/f.md"), "# f\n\nSixth.\n\nState: settled (built). Opened: 2026-11-01\n").unwrap();
+    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n").unwrap();
+    fs::write(w.tools().join("topics/f.md"), "# f\n\nSixth.\n\nState: closed (built). Opened: 2026-11-01\n").unwrap();
+    fs::write(w.tools().join("topics/h.md"), "# h\n\nSeventh.\n\nState: settled, item queued. Opened: 2026-11-01\n").unwrap();
     assert_eq!(
         listed(&w),
-        "Open (4)\n\nb \u{b7} waiting\nSecond thing.\n\nd \u{b7} waiting\nFourth.\n\na \u{b7} open\nFirst thing.\n\ng \u{b7} follow-up\nA follow up.\n\nSettled (2): e, f\n"
+        "Open (5)\n\nb \u{b7} waiting\nSecond thing.\n\nd \u{b7} waiting\nFourth.\n\na \u{b7} open\nFirst thing.\n\ng \u{b7} follow-up\nA follow up.\n\nh \u{b7} settled\nSeventh.\n\nClosed (2): e, f\n"
     );
 }
 
 #[test]
-fn the_list_command_with_no_settled_topic_prints_no_settled_line() {
-    let w = World::new("listnosettled");
+fn the_list_command_with_no_closed_topic_prints_no_closed_line() {
+    let w = World::new("listnoclosed");
     assert_eq!(listed(&w), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
 }
 
@@ -219,12 +220,12 @@ fn the_list_command_cuts_a_long_line_near_90_characters_with_an_ellipsis() {
 }
 
 #[test]
-fn the_list_command_with_only_settled_topics_prints_just_the_settled_line() {
-    let w = World::new("listonlysettled");
+fn the_list_command_with_only_closed_topics_prints_just_the_closed_line() {
+    let w = World::new("listonlyclosed");
     fs::remove_file(w.tools().join("topics/a.md")).unwrap();
     fs::remove_file(w.tools().join("topics/b.md")).unwrap();
-    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: settled. Opened: 2026-11-01\n").unwrap();
-    assert_eq!(listed(&w), "Settled (1): e\n");
+    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: closed. Opened: 2026-11-01\n").unwrap();
+    assert_eq!(listed(&w), "Closed (1): e\n");
 }
 
 #[test]
@@ -245,9 +246,9 @@ fn a_waiting_topic_with_a_reason_still_comes_first() {
 }
 
 #[test]
-fn the_list_command_with_open_leaves_out_the_settled_line() {
+fn the_list_command_with_open_leaves_out_the_closed_line() {
     let w = World::new("listopen");
-    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: settled 2026-11-04. Opened: 2026-11-01\n").unwrap();
+    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n").unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).arg(w.tools()).arg("open").output().unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
 }

@@ -136,11 +136,11 @@ fn image_numbers(text: &str) -> Vec<u32> {
     found
 }
 
-/// The hand-over the fresh chat reads after /clear: settled, or handed over with its topic still open; the points,
+/// The hand-over the fresh chat reads after /clear: closed, or handed over with its topic still open; the points,
 /// then the carried message
 pub fn handover(s: &Settle) -> String {
     let mut text = if s.done {
-        format!("# Settled: {}\n\nRead when needed:\n", s.topic)
+        format!("# Closed: {}\n\nRead when needed:\n", s.topic)
     } else {
         format!(
             "# Handed over: {0} (still open)\n\nGo on with dev/topics/{0}.md first. Read when needed:\n",

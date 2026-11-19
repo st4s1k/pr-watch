@@ -22,7 +22,7 @@ export function register(on: On) {
     if (e.isInteractive) {
       try {
         // Last: register throws on a taken name, and a throw would skip the rest of the start
-        await $.command.register({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the settled ones', immediate: true })
+        await $.command.register({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the closed ones', immediate: true })
       } catch {
         // the name is taken: no /topics, the mod still works
       }

@@ -66,17 +66,19 @@ pub fn list(topics: &[Topic]) -> String {
 }
 
 impl Topic {
-    pub fn settled(&self) -> bool {
-        self.state.starts_with("settled")
+    /// /settle ran on it: its decision and item are checked and the topic is handed over. A topic that is only
+    /// "settled" (its fix picked, its item queued or built) is not closed yet.
+    pub fn closed(&self) -> bool {
+        self.state.starts_with("closed")
     }
 }
 
-/// The topics told apart as /topics and the devboard show them: the unsettled ones, waiting first and the rest after
-/// (name order kept inside each group), then the settled ones. `open` gives the name order.
+/// The topics told apart as /topics and the devboard show them: the ones not closed, waiting first and the rest after
+/// (name order kept inside each group), then the closed ones. `open` gives the name order.
 pub fn grouped(topics: Vec<Topic>) -> (Vec<Topic>, Vec<Topic>) {
-    let (settled, mut live): (Vec<Topic>, Vec<Topic>) = topics.into_iter().partition(Topic::settled);
+    let (closed, mut live): (Vec<Topic>, Vec<Topic>) = topics.into_iter().partition(Topic::closed);
     live.sort_by_key(|t| state_word(&t.state) != "waiting"); // stable: name order stays inside each group
-    (live, settled)
+    (live, closed)
 }
 
 /// The most characters of a topic's line /topics shows
@@ -95,22 +97,23 @@ fn cut(line: &str) -> String {
     format!("{}\u{2026}", head.trim_end())
 }
 
-/// `prw-dev topics list`, the text /topics shows as one chat message: "Open (N)", then each unsettled topic as
-/// "name \u{b7} state word" over its line cut to 90 characters, a blank line between topics, then "Settled (N): names".
-/// `only_open`: no Settled line, for `/topics open` (the maintainer, 2026-11-08: "/topics open to filter out settled topics").
+/// `prw-dev topics list`, the text /topics shows as one chat message: "Open (N)", then each topic not closed as
+/// "name \u{b7} state word" over its line cut to 90 characters, a blank line between topics, then "Closed (N): names".
+/// `only_open`: no Closed line, for `/topics open` (the maintainer, 2026-11-08: "/topics open to filter out settled
+/// topics"; that was before 2026-11-19, when the old "settled" became "closed").
 pub fn overview(topics: Vec<Topic>, only_open: bool) -> String {
     if topics.is_empty() {
         return "No open topics.".to_string();
     }
-    let (live, settled) = grouped(topics);
+    let (live, closed) = grouped(topics);
     let mut blocks = Vec::new();
     if !live.is_empty() {
         blocks.push(format!("Open ({})", live.len()));
         blocks.extend(live.iter().map(|t| format!("{} \u{b7} {}\n{}", t.name, state_word(&t.state), cut(&t.line))));
     }
-    if !settled.is_empty() && !only_open {
-        let names: Vec<&str> = settled.iter().map(|t| t.name.as_str()).collect();
-        blocks.push(format!("Settled ({}): {}", settled.len(), names.join(", ")));
+    if !closed.is_empty() && !only_open {
+        let names: Vec<&str> = closed.iter().map(|t| t.name.as_str()).collect();
+        blocks.push(format!("Closed ({}): {}", closed.len(), names.join(", ")));
     }
     blocks.join("\n\n")
 }

@@ -137,7 +137,7 @@ test('an interactive start registers /topics, immediate, after the rest', async 
   const { seen } = world(on, [])
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
   expect(seen.registered).toEqual([
-    JSON.stringify({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the settled ones', immediate: true }),
+    JSON.stringify({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the closed ones', immediate: true }),
   ])
 })
 
@@ -156,7 +156,7 @@ test('not interactive registers no /topics', async ($, on) => {
 })
 
 test('/topics returns the list as one text block, never log lines', async ($, on) => {
-  const list = 'Open (1)\n\nb \u00b7 waiting\nSecond.\n\nSettled (1): c'
+  const list = 'Open (1)\n\nb \u00b7 waiting\nSecond.\n\nClosed (1): c'
   const { seen } = world(on, [list + '\n'])
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
   expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({ text: list })
@@ -174,7 +174,7 @@ test('/topics with no built program says so in its text', async ($, on) => {
   })
 })
 
-test('/topics open asks prw-dev for the unsettled topics only', async ($, on) => {
+test('/topics open asks prw-dev for the topics that are not closed only', async ($, on) => {
   const { seen } = world(on, ['Open (1)\n\nb · waiting\nSecond.\n'])
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
   await $.command.run({ command: 'topics', args: ' open ' } as never)

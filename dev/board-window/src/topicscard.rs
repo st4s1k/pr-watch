@@ -1,6 +1,6 @@
 // The Topics section, right under Lanes: one 22 pt row per topic of dev/topics (its name, its state and its one line, cut
 // to fit), waiting ones first as `prw-dev topics list` orders them; a click opens a row to its whole line and its file.
-// The settled ones sit in a fold at the bottom, closed at first. The folder is read again at each regular read of the
+// The closed ones (/settle ran) sit in a fold at the bottom, folded at first. The folder is read again at each regular read of the
 // board (Board::reading drops the copy), never on every frame.
 use crate::cards::{part, section, Head};
 use crate::parts::{fact, Fact};
@@ -17,11 +17,11 @@ pub struct TopicsCard;
 impl TopicsCard {
     /// The open row's table key in `Board::opened`: one row open across the board
     const KEY: &str = "TOPICS";
-    const SETTLED: &str = "TOPICS SETTLED";
+    const CLOSED: &str = "TOPICS CLOSED";
 
     /// One fact per state word, in a fixed order; a state with no topics is left out
     fn heading_facts(all: &[Topic]) -> Vec<Fact> {
-        const ORDER: [&str; 5] = ["open", "digging", "waiting", "decided", "settled"];
+        const ORDER: [&str; 5] = ["open", "digging", "waiting", "settled", "closed"];
         let mut counts: Vec<(&str, usize)> = Vec::new();
         for word in all.iter().map(|t| state_word(&t.state)) {
             match counts.iter_mut().find(|(w, _)| *w == word) {
@@ -38,22 +38,22 @@ impl TopicsCard {
         let Some(tools) = b.tools.clone() else { return };
         let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
         let head = Head::new(Self::KEY, "Topics").facts(Self::heading_facts(&all));
-        let (live, settled) = grouped(all);
+        let (live, closed) = grouped(all);
         section(ui, b, false, head, |_, _| {}, |ui, b| {
             ui.add_space(6.0);
-            if live.is_empty() && settled.is_empty() {
+            if live.is_empty() && closed.is_empty() {
                 ui.add(Label::new(RichText::new("No open topics.").font(regular(BODY)).color(TEXT3)));
             }
             for t in &live {
                 Self::row(ui, b, t);
             }
-            if !settled.is_empty() {
-                if b.later_seen.insert(Self::SETTLED.into()) && !b.touched.contains_key(Self::SETTLED) {
-                    b.folded.insert(Self::SETTLED.into()); // closed at first
+            if !closed.is_empty() {
+                if b.later_seen.insert(Self::CLOSED.into()) && !b.touched.contains_key(Self::CLOSED) {
+                    b.folded.insert(Self::CLOSED.into()); // folded at first
                 }
-                let head = Head::new(Self::SETTLED, "Settled").facts(vec![fact(settled.len(), "settled", Tone::Plain)]);
+                let head = Head::new(Self::CLOSED, "Closed").facts(vec![fact(closed.len(), "closed", Tone::Plain)]);
                 part(ui, b, live.is_empty(), head, |_, _| {}, |ui, b| {
-                    for t in &settled {
+                    for t in &closed {
                         Self::row(ui, b, t);
                     }
                 });

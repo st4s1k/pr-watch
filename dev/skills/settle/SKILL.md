@@ -17,7 +17,10 @@ topic's turn. Before running /handover, wait for the digs still running.
 
 Write every text you save (topic files, DECISIONS and memory lines) by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
-First, delete every settled or closed topic whose file has not changed for over a day: `dev/topics/<name>.md`, its
+A topic's states are open, digging, waiting, settled and closed (the maintainer, 2026-11-19, topics-1). Settled means the
+fix is picked and the item queued or built. Closed means this skill ran on it.
+
+First, delete every closed topic whose file has not changed for over a day: `dev/topics/<name>.md`, its
 pictures `dev/topics/images/<name>-*`. Follow-up topics stay. Git ignores
 `dev/topics`, so this cannot be undone. The maintainer, 2026-11-07 23:52, "yes" to "more than a day old topics
 deleted", with "a bit of a buffer".
@@ -31,6 +34,6 @@ deleted", with "a bit of a buffer".
 2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a
    test), shown failing on the real past mistake; then `"fix": "check"` and `"by"` its file. Else a DECISIONS or memory
    line: `"fix": "decision"` or `"memory"`, `"by"` that file.
-3. Mark the topic done: its state in `dev/topics/<name>.md` says settled.
-4. Run /handover with `"done": true` and the lessons from step 2 in the save, and "Settled: <topic>. Clearing." as the
+3. Mark the topic done: its state in `dev/topics/<name>.md` says closed.
+4. Run /handover with `"done": true` and the lessons from step 2 in the save, and "Closed: <topic>. Clearing." as the
    last line. It writes the file and the pictures, saves, and the chat clears by itself and resumes.

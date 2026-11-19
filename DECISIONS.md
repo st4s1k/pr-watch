@@ -527,6 +527,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch's own code, queue and releases live on the personal github.com copy, and the job host keeps only the job work (2026-11-17).](decisions/pr-watchs-own-code-queue-and-releases-live-on-the.md)** — 2026-11-17
 - **[A build session waits for another session's build with `prw wait-build`, run in the background.](decisions/a-build-session-waits-with-prw-wait-build.md)** — 2026-11-19
 - **[Mockups and spec pictures live in `~/.pr-watch-dev/mockups/`, not in git.](decisions/mockups-live-outside-git.md)** — 2026-11-19
+- **[A missing picture holds its item until it is drawn again.](decisions/a-missing-picture-holds-its-item-until-it-is-drawn-again.md)** — 2026-11-19
 - **[A teammate's PR with a red Stale main waits for its author, not for your approval (2026-11-19).](decisions/a-teammates-pr-with-red-stale-main-waits-for-its.md)** — 2026-11-19
 
 ## Retired

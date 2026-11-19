@@ -59,6 +59,8 @@ struct Kit {
     wait: String,                  // the lane's wait by a rule
     on_sleep: Option<fn(&mut Kit)>,
     on_ready: Option<fn(&mut Kit) -> bool>, // the wait before a session; none: it may start
+    pictures: Vec<bool>,                    // whether the picked item's picture is there; none left: true
+    pictured: Vec<String>,
 }
 
 fn kit() -> Kit {
@@ -243,6 +245,10 @@ impl ToolsWorld for Kit {
     fn vip_done(&mut self, name: &str) {
         self.step(format!("vip done {name}"));
         self.req = None;
+    }
+    fn picture_ready(&mut self, pick: &Pick) -> bool {
+        self.pictured.push(pick.title.clone());
+        next(&mut self.pictures).unwrap_or(true)
     }
     fn unread_line(&mut self) -> String {
         next(&mut self.unread).unwrap_or_default()
@@ -678,4 +684,24 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
     small.sessions = vec![ready_end()];
     ToolsLoop::build_item(&mut small, &self::small());
     assert_eq!(small.sessions_ran(), ["session build"]);
+}
+
+#[test]
+fn a_picture_is_checked_only_after_the_gate_and_ready() {
+    let mut paused = kit();
+    paused.items = vec![Some(small())];
+    paused.on_ready = Some(|w| {
+        w.stopping = true;
+        false
+    });
+    assert_eq!(ToolsLoop::run(&mut paused), LoopEnd::Stopped);
+    assert!(paused.pictured.is_empty(), "{:?}", paused.pictured);
+
+    let mut held = kit();
+    held.items = vec![Some(small()), Some(asked())];
+    held.pictures = vec![false, true];
+    held.sessions = vec![ended("READY abc Asked.", "opus")];
+    assert_eq!(ToolsLoop::run(&mut held), LoopEnd::Stopped);
+    assert_eq!(held.pictured, [ITEM, "Asked."]);
+    assert!(held.says("start: Asked.") && !held.says(&format!("start: {ITEM}")));
 }

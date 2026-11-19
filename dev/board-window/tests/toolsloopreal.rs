@@ -155,3 +155,181 @@ fn the_stamp_changes_with_the_program() {
     fs::write(&program, "a new build").unwrap();
     assert_ne!(Pass::stamp_of(&program), first);
 }
+
+/// One runner pass: its first item, held (none) when its picture is missing
+fn pass(ship: &Ship) -> Option<Pick> {
+    LaneQueue(ship).first_item().filter(|pick| LaneQueue(ship).picture_ready(pick))
+}
+
+/// The passes until an item is ready to build (a held item is passed over); none when no pass gives one
+fn picked(ship: &Ship) -> Option<Pick> {
+    while let Some(pick) = LaneQueue(ship).first_item() {
+        if LaneQueue(ship).picture_ready(&pick) {
+            return Some(pick);
+        }
+    }
+    None
+}
+
+/// The same for the VIP pick
+fn vip_picked(ship: &Ship) -> Option<Pick> {
+    while let Some(pick) = LaneQueue(ship).vip_item(&|_| false) {
+        if LaneQueue(ship).picture_ready(&pick) {
+            return Some(pick);
+        }
+    }
+    None
+}
+
+fn draw_line(ship: &Ship, id: &str, brief: &str) -> bool {
+    let file = ship.home.join("draws.txt");
+    let mut text = fs::read_to_string(&file).unwrap_or_default();
+    text.push_str(&format!("{id}: {}\n", brief.lines().next().unwrap_or("")));
+    fs::write(&file, text).unwrap();
+    true
+}
+
+fn with_pictures(name: &str) -> (World, Real) {
+    let (w, mut real) = made(name);
+    real.ship.home = w.tmp.join("home");
+    fs::create_dir_all(&real.ship.home).unwrap();
+    real.ship.draw = draw_line;
+    (w, real)
+}
+
+#[test]
+fn a_missing_picture_holds_its_item_and_the_next_builds() {
+    let (w, real) = with_pictures("missing-picture");
+    let ship = &real.ship;
+    queued(&w, "needs-pic", "Needs picture.", json!({"pinned": true}));
+    fs::write(w.q.pairs.root.join("items/needs-pic.md"), "Look at ~/.pr-watch-dev/mockups/card/after.png first.\n").unwrap();
+    queued(&w, "plain-next", "Plain next.", json!({}));
+
+    let first = picked(ship).unwrap();
+    assert_eq!(first.name, "plain-next.json");
+    let waits = prw_dev::queue::pictures::Waits::read(&w.q.tools.join("state"));
+    assert_eq!(waits["needs-pic"].missing, vec!["~/.pr-watch-dev/mockups/card/after.png"]);
+    assert!(waits["needs-pic"].agent);
+    assert!(
+        log(&w.q).contains("Needs picture.: needs a picture, ~/.pr-watch-dev/mockups/card/after.png is missing; the mockup agent draws it again"),
+        "{}",
+        log(&w.q)
+    );
+}
+
+#[test]
+fn an_item_whose_picture_is_there_builds() {
+    let (w, real) = with_pictures("picture-there");
+    let ship = &real.ship;
+    let pic = ship.home.join(".pr-watch-dev/mockups/card/after.png");
+    fs::create_dir_all(pic.parent().unwrap()).unwrap();
+    fs::write(&pic, "png").unwrap();
+    queued(&w, "has-pic", "Has picture.", json!({}));
+    fs::write(w.q.pairs.root.join("items/has-pic.md"), "Look at ~/.pr-watch-dev/mockups/card/after.png and after.png.\n").unwrap();
+
+    assert_eq!(picked(ship).unwrap().name, "has-pic.json");
+    assert!(prw_dev::queue::pictures::Waits::read(&w.q.tools.join("state")).is_empty());
+}
+
+#[test]
+fn a_vip_pick_with_a_missing_picture_is_held() {
+    let (w, real) = with_pictures("vip-missing-picture");
+    let ship = &real.ship;
+    queued(&w, "vip-one", "VIP one.", json!({}));
+    fs::write(w.q.pairs.root.join("items/vip-one.md"), "Missing ~/.pr-watch-dev/mockups/vip/one.png.\n").unwrap();
+    queued(&w, "vip-two", "VIP two.", json!({}));
+    queued(&w, "plain", "Plain.", json!({}));
+    let file = w.q.tools.join("state/vip-tools.json");
+    let mark = |id: &str, title: &str| json!({"item": id, "title": title, "who": "you", "at": ""});
+    fs::write(&file, json!([mark("vip-one", "VIP one."), mark("vip-two", "VIP two.")]).to_string()).unwrap();
+
+    assert_eq!(vip_picked(ship).unwrap().name, "vip-two.json");
+    LaneQueue(ship).vip_done("vip-two.json");
+    assert_eq!(vip_picked(ship), None);
+    assert_eq!(picked(ship).unwrap().name, "plain.json");
+}
+
+#[test]
+fn a_drawn_picture_holds_until_the_yes() {
+    let (w, real) = with_pictures("drawn-until-yes");
+    let ship = &real.ship;
+    queued(&w, "held-pic", "Held picture.", json!({}));
+    fs::write(w.q.pairs.root.join("items/held-pic.md"), "See ~/.pr-watch-dev/mockups/held/pic.png.\n").unwrap();
+
+    assert_eq!(picked(ship), None);
+    let pic = ship.home.join(".pr-watch-dev/mockups/held/pic.png");
+    fs::create_dir_all(pic.parent().unwrap()).unwrap();
+    fs::write(&pic, "png").unwrap();
+    assert_eq!(picked(ship), None, "drawn, still waiting for yes");
+
+    prw_dev::cmds::queuedir::run_on(&w.q, &["picture-yes".into(), "tools".into(), "held-pic".into()]).unwrap();
+    assert!(prw_dev::queue::pictures::Waits::read(&w.q.tools.join("state")).is_empty());
+    let md = fs::read_to_string(w.q.pairs.root.join("items/held-pic.md")).unwrap();
+    assert!(md.contains("Picture: the maintainer, ") && md.contains(", yes to the redrawn ~/.pr-watch-dev/mockups/held/pic.png."), "{md}");
+    assert_eq!(picked(ship).unwrap().name, "held-pic.json");
+}
+
+#[test]
+fn the_mockup_agent_starts_once_per_wait() {
+    let (w, real) = with_pictures("mockup-once");
+    let ship = &real.ship;
+    queued(&w, "once-pic", "Once picture.", json!({}));
+    fs::write(w.q.pairs.root.join("items/once-pic.md"), "See ~/.pr-watch-dev/mockups/once/pic.png.\n").unwrap();
+
+    for _ in 0..3 {
+        assert_eq!(picked(ship), None);
+    }
+    let draws = fs::read_to_string(ship.home.join("draws.txt")).unwrap();
+    assert_eq!(draws.lines().count(), 1, "{draws}");
+}
+
+#[test]
+fn two_missing_pictures_in_a_row_start_one_mockup_per_pass() {
+    let (w, real) = with_pictures("two-missing");
+    let ship = &real.ship;
+    queued(&w, "pic-one", "Pic one.", json!({"pinned": true}));
+    fs::write(w.q.pairs.root.join("items/pic-one.md"), "See ~/.pr-watch-dev/mockups/one/pic.png.\n").unwrap();
+    queued(&w, "pic-two", "Pic two.", json!({"pinned": true}));
+    fs::write(w.q.pairs.root.join("items/pic-two.md"), "See ~/.pr-watch-dev/mockups/two/pic.png.\n").unwrap();
+    queued(&w, "plain", "Plain.", json!({}));
+
+    assert_eq!(pass(ship), None); // pic-one is held, its mockup starts
+    let draws = fs::read_to_string(ship.home.join("draws.txt")).unwrap();
+    assert_eq!(draws.lines().count(), 1, "one mockup per pass: {draws}");
+    assert!(draws.starts_with("pic-one:"), "{draws}");
+
+    assert_eq!(pass(ship), None); // then pic-two
+    assert_eq!(fs::read_to_string(ship.home.join("draws.txt")).unwrap().lines().count(), 2);
+    assert_eq!(pass(ship).unwrap().name, "plain.json");
+}
+
+#[test]
+fn a_mockup_session_that_ended_with_no_picture_is_said_once() {
+    let (w, real) = with_pictures("ended-no-picture");
+    let ship = &real.ship;
+    queued(&w, "lost-pic", "Lost picture.", json!({}));
+    fs::write(w.q.pairs.root.join("items/lost-pic.md"), "See ~/.pr-watch-dev/mockups/lost/pic.png.\n").unwrap();
+    assert_eq!(picked(ship), None);
+    let state = w.q.tools.join("state");
+    assert!(prw_dev::queue::pictures::Waits::read(&state)["lost-pic"].agent);
+
+    fs::write(prw_dev::queue::pictures::Waits::end_file(&state, "lost-pic"), "{}").unwrap(); // the session ended, no file drawn
+    assert_eq!(picked(ship), None);
+    assert!(!prw_dev::queue::pictures::Waits::read(&state)["lost-pic"].agent);
+    assert_eq!(picked(ship), None);
+    let said = log(&w.q).matches("the mockup agent ended and ~/.pr-watch-dev/mockups/lost/pic.png is still missing").count();
+    assert_eq!(said, 1, "{}", log(&w.q));
+}
+
+#[test]
+fn pause_here_on_a_held_item_stops_the_items_under_it() {
+    let (w, real) = with_pictures("pause-held");
+    let ship = &real.ship;
+    queued(&w, "held-pic", "Held picture.", json!({"pinned": true}));
+    fs::write(w.q.pairs.root.join("items/held-pic.md"), "See ~/.pr-watch-dev/mockups/pause/pic.png.\n").unwrap();
+    queued(&w, "under-pause", "Under pause.", json!({}));
+
+    assert_eq!(picked(ship).unwrap().name, "under-pause.json");
+    LaneMark::run(&w.q.tools, &["tools".to_string(), "pause-here".to_string(), "Held picture.".to_string()]).unwrap();
+    assert_eq!(LaneQueue(ship).first_item().unwrap().name, "held-pic.json"); // the runner stops here before it checks the picture
+}

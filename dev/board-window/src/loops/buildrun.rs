@@ -250,6 +250,10 @@ impl<'a> Run<'a> {
             self.built.again(); // the other builder has it: the next pass picks another
             return self.again_on(from);
         }
+        if !self.w.picture_ready(&pick) {
+            self.built.again(); // a missing picture holds it: the mockup session runs, the next pass takes the next item
+            return self.again_on(from);
+        }
         let picked = if self.w.lane() == "testfix" && vip.is_none() { BatchItem::pick(&work) } else { vec![] };
         let (count, head) = (picked.len(), self.w.main_head());
         let batch = BatchItem::recheck(&mut Rechecker(self.w), picked, &head); // the tests runner: items passing on main leave with no session

@@ -175,6 +175,7 @@ headless session builds and commits the first item and ends with `READY <sha>`. 
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item and pushes it; each failed check gets one fix session, then the item
 parks and the queue goes on. A release waits for the full suite.
+- A picked item with a missing `~/.pr-watch-dev/mockups/...png` path waits in `state/picture-waits.json` while a mockup session draws it again, until Yes (`queuedir picture-yes <lane> <id>`).
 - A release is one chain (the maintainer, 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests
   green, release is a go"). The bugs and refactor items queued at the last release finish. Then the full suite runs on
   main's head (`ship/suite.rs`, in the test checkout under the cargo lock). Red: its failures are queued in the tests

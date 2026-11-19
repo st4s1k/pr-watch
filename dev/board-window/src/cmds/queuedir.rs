@@ -4,6 +4,7 @@
 // Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
 // (queue.log says why).
 use super::files::with_lock;
+use crate::queue::pictures::Waits;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
 use crate::error::IoAt;
@@ -11,7 +12,7 @@ use crate::Error;
 use std::path::Path;
 
 /// The verbs this runs
-pub const VERBS: [&str; 16] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "retry", "pin", "unpark", "later", "move", "queue-it"];
+pub const VERBS: [&str; 17] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "retry", "pin", "unpark", "later", "move", "queue-it", "picture-yes"];
 
 /// The wrong-call text, as queuedir.mjs said it
 pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md)
@@ -38,6 +39,7 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queu
   prw-dev run queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
   prw-dev run queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs, confirmed and pins kept
   prw-dev run queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
+  prw-dev run queuedir picture-yes <lane> <name>     the redrawn picture confirmed, its wait record dropped
 <lane>: app, bugs, tests, tools, refactor";
 
 /// How a call ended
@@ -85,7 +87,7 @@ fn edited(q: &Queue, done: Result<(), Error>, message: &str) -> Went {
 fn wanted(how: &str, count: usize) -> bool {
     match how {
         "ensure" | "sync" => count == 1,
-        "unpark" | "queue-it" => count == 3,
+        "unpark" | "queue-it" | "picture-yes" => count == 3,
         "fold" => count >= 6,
         "replace" => count == 4 || count == 5, // replace may name its commit
         "replace-part" | "drop-part" => count == 5,
@@ -176,6 +178,24 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
         "later" => saved(q, ok(q.later(lane, &name, last)), &format!("later: {title}")),
         "move" => saved(q, ok(q.move_lane(lane, &name, last, state, "")), &format!("moved: {title} ({lane} to {last})")),
         "queue-it" => saved(q, ok(q.queue_it(lane, &name)), &format!("queued again: {title}")),
+        "picture-yes" => {
+            let state_dir = q.tools.join("state");
+            let missing = Waits::read(&state_dir).remove(&name).map(|w| w.missing).unwrap_or_default();
+            let now = Queue::now();
+            let done = q.pairs.read(&crate::queue::pairs::Pairs::rel_of(state, lane, &name)).and_then(|item| {
+                let mut md = q.pairs.md(&item);
+                if !md.is_empty() && !md.ends_with('\n') {
+                    md.push('\n');
+                }
+                for path in &missing {
+                    md.push_str(&format!("Picture: the maintainer, {now}, yes to the redrawn {path}.\n"));
+                }
+                q.replace(lane, &name, &md, state)?;
+                let _ = Waits::drop(&state_dir, &name);
+                Ok(())
+            });
+            edited(q, done, &format!("picture: {title}"))
+        }
         "drop" => saved(q, q.drop(lane, &name, last).map(|_| ()), &format!("cut: {title}")),
         _ => {
             let gone = if last == "parked" || state != "queued" { q.remove(lane, &name, "removed") } else { q.drop(lane, &name, last).map(|_| ()) };

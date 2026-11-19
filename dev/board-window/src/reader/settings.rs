@@ -85,6 +85,10 @@ fn one() -> u32 {
     1
 }
 
+fn on() -> bool {
+    true
+}
+
 /// One background job's settings
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct JobSet {
@@ -142,6 +146,9 @@ pub struct Settings {
     pub by_size: BySize,
     pub api_credit: bool,
     pub antigravity_on: bool,
+    /// Whether the window restarts by itself on newer code (sessions.json autoUpdate); a missing key is on
+    #[serde(default = "on")]
+    pub auto_update: bool,
     /// When Antigravity's refusal wait ends (seconds since 1970); None for none
     pub antigravity_until: Result<Option<i64>, String>,
     /// When the API credit ran out ("HH:MM" here); None for never
@@ -162,6 +169,7 @@ impl Default for Settings {
             by_size: BySize::default(),
             api_credit: false,
             antigravity_on: false,
+            auto_update: true,
             antigravity_until: Ok(None),
             used_up: Ok(None),
             models: vec![],
@@ -368,6 +376,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         by_size,
         api_credit: kept.read(&state.join("api-key.on")).is_some(),
         antigravity_on: kept.read(&state.join("antigravity.on")).is_some(),
+        auto_update: kept.json(&state.join("sessions.json")).and_then(|j| j.get("autoUpdate")?.as_bool()).unwrap_or(true),
         antigravity_until: until(kept, state).map_err(|why| why.to_string()),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
         models: models::versions(kept, sessions, home),

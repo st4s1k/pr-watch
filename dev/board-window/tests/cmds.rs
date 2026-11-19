@@ -651,3 +651,17 @@ fn set_setting_builders_writes_a_number_and_refuses_tools_and_zero() {
     }
     assert!(press(&t, &["set-setting", "tools", "builders", "2"]).unwrap_err().contains("one builder"));
 }
+
+#[test]
+fn set_setting_auto_update_is_kept_and_read_back() {
+    let t = tools("autoupdate");
+    let read = |t: &Path| prw_dev::reader::settings::read(&mut prw_dev::reader::Kept::default(), &t.join("state"), &t.join("sessions"), &t.join("home")).auto_update;
+    assert!(read(&t), "no sessions.json: on");
+    press(&t, &["set-setting", "auto-update", "off"]).unwrap();
+    assert_eq!(json_of(&t.join("state/sessions.json"))["autoUpdate"], json!(false));
+    assert!(!read(&t));
+    assert!(log(&t).contains("setting: auto-update: on → off"), "{}", log(&t));
+    press(&t, &["set-setting", "auto-update", "on"]).unwrap();
+    assert!(read(&t));
+    assert!(press(&t, &["set-setting", "auto-update", "maybe"]).unwrap_err().starts_with("usage:"));
+}

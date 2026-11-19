@@ -94,46 +94,80 @@ fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notification
 }
 
 #[test]
-fn restart_to_update_shows_beside_live_only_when_main_is_newer() {
+fn update_is_beside_live_in_every_state() {
     // the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or whatever"
     let mut h = board(WIDE);
-    assert!(h.query_by_label("Update").is_none(), "the button shows with nothing newer");
-    h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
-    settle(&mut h);
-    let (button, live) = (h.get_by_label("Update").rect(), h.get_by_label("Live").rect());
-    assert!(
-        (button.center().y - live.center().y).abs() <= 2.0,
-        "the button is not on Live's row"
-    );
-    assert!(button.max.x <= live.min.x, "the button is not left of Live");
+    for newer in [false, true] {
+        h.state().restart.newer.store(newer, std::sync::atomic::Ordering::Relaxed);
+        settle(&mut h);
+        let (button, live) = (h.get_by_label("Update").rect(), h.get_by_label("Live").rect());
+        assert!((button.center().y - live.center().y).abs() <= 2.0, "newer {newer}: the button is not on Live's row");
+        assert!(button.max.x <= live.min.x, "newer {newer}: the button is not left of Live");
+    }
 }
 
 #[test]
-fn update_is_a_flat_item_with_its_tip_on_hover_and_greys_while_it_builds() {
+fn update_is_a_flat_item_and_greys_while_it_builds() {
     // the maintainer, 2026-11-05: picked "B flat item" from the three looks of the restart button
     let mut h = board(WIDE);
     h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
     settle(&mut h);
     assert!(h.query_by_label("Restart to update").is_none(), "the old words are still on the button");
-    let tip = "Restarts the devboard on the newest code, at this size and place.";
-    assert!(h.query_by_label(tip).is_none(), "the tip shows without a pointer on the item");
     let update = h.get_by_label("Update").rect();
     let status = h.get_by_label("Status").rect();
     assert!((update.height() - status.height()).abs() <= 1.0, "not sized like Status: {update:?} {status:?}");
-    h.hover_at(update.center());
-    for _ in 0..6 {
-        settle(&mut h);
-    }
-    h.get_by_label(tip);
-    // building: the same place, greyed, and its room is the width the header counts on
+    // building: the same place, greyed, and its room is the width the header counts on, the same in both faces
     let ctx = h.ctx.clone();
     let fits = prw_dev::restart::width(&ctx, h.state());
+    assert!(update.width() + 8.0 <= fits + 0.5, "the room {fits} is less than the face {}", update.width() + 8.0);
     h.state_mut().restart.building = true;
-    h.hover_at(egui::pos2(0.0, 400.0));
     settle(&mut h);
     let building = h.get_by_label("Building…");
     assert!(building.accesskit_node().is_disabled(), "the building item is not greyed");
     let room = prw_dev::restart::width(&ctx, h.state());
     assert!((room - fits).abs() <= 1.0, "the room changes with the words: {fits} then {room}");
-    assert!((building.rect().width() + 8.0 - room).abs() <= 1.5, "the header counts {room}, the item takes {}", building.rect().width() + 8.0);
+    assert!(building.rect().width() + 8.0 <= room + 0.5, "the header counts {room}, the item takes {}", building.rect().width() + 8.0);
+}
+
+#[test]
+fn pictures_of_the_update_item() {
+    // (newer, Auto-update ticked, last build failed, builds, popup open, hover the button): the seven states of the mockup
+    let states = [
+        (false, true, false, false, false, false),
+        (true, true, false, false, false, false),
+        (true, true, false, false, true, true),
+        (true, false, false, false, true, false),
+        (true, true, true, false, true, false),
+        (false, true, false, false, true, false),
+        (true, true, false, true, false, false),
+    ];
+    for (n, (newer, auto, failed, building, open, hover)) in states.into_iter().enumerate() {
+        let mut h = board(WIDE);
+        h.state_mut().read = serde_json::json!({}).into();
+        h.state().restart.newer.store(newer, std::sync::atomic::Ordering::Relaxed);
+        h.state_mut().restart.tried = true; // no restart by itself
+        h.state_mut().switches.insert("Auto-update".into(), auto);
+        h.state_mut().restart.failed = failed;
+        settle(&mut h);
+        h.state_mut().restart.building = building;
+        if open {
+            h.get_by_label_contains("Update").click();
+            for _ in 0..4 {
+                settle(&mut h);
+            }
+            let both: Vec<_> = h.query_all_by_label("Update").map(|n| n.rect()).collect();
+            let button = both.into_iter().max_by(|a, b| a.min.y.total_cmp(&b.min.y)).expect("the popup's Update");
+            let tick = h.get_by_label("Auto-update").rect();
+            assert!(button.min.x > tick.max.x, "state {}: the Update button is not at the right: {button:?} {tick:?}", n + 1);
+            assert!(button.max.x - tick.min.x < 260.0, "state {}: the popup is wider than the picture's", n + 1);
+            if hover {
+                h.hover_at(button.center());
+                for _ in 0..6 {
+                    settle(&mut h);
+                }
+            }
+        }
+        let top = h.get_by_label_contains("Live").rect();
+        picture(&mut h, &format!("update-{}", n + 1), Some(Rect::from_min_max(egui::pos2(top.max.x - 330.0, 0.0), egui::pos2(top.max.x + 20.0, top.max.y + 160.0))));
+    }
 }

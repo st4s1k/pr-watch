@@ -242,7 +242,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
 - The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has eight rows. They are Groom, Docs sweep, Doctors,
   Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|docsweep|doctor|errors|finder|release|systems|tests`).
-  Then it has Session, State, Last run, Next run, Run now and Share of the week as a percent
+  Then it has Session, State, Last run, Next run, Run now and Share of use as a percent
   (`reader/shares.rs`). A paused job's State reads "Paused by you · <time>" in amber, and its Next run reads "on Resume".
   The Pause ends no session. The next start waits.
   Next run says the next time of the job's When line, then the line in words, then the job's rule as text. An empty line reads "Off". The Refactor finder has no When line. Its Next run is a day after its last start, then its rule. Its hover names the last weekly model read.

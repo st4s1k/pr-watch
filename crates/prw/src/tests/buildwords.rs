@@ -15,7 +15,13 @@ impl Foreign {
             format!("sh -c 'while :; do sleep 1; done' {LAUNCHER} >/dev/null 2>&1 & echo $!");
         let out = Command::new("sh").args(["-c", &script]).output().unwrap();
         let pid = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
-        Self(pid)
+        let one = Self(pid);
+        // Under load the shell may not have run its `sh -c` yet: wait until the list shows the build.
+        let until = Instant::now() + Duration::from_secs(20);
+        while only(pid).map_or(true, |seen| seen.is_empty()) && Instant::now() < until {
+            thread::sleep(Duration::from_millis(20));
+        }
+        one
     }
 
     fn end(&self) {
@@ -51,7 +57,7 @@ fn build_wait_holds_until_a_foreign_build_ends() {
     });
     assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
     child.end();
-    let said = rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+    let said = rx.recv_timeout(Duration::from_secs(20)).unwrap().unwrap();
     assert!(said.starts_with("waited "), "{said}");
     assert!(said.contains(&format!("pid {pid}")), "{said}");
 }

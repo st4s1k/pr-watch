@@ -4,7 +4,7 @@ description: 'Implement one Jira ticket your user started in PR Watch: plan per 
 when_to_use: Only when PR Watch started this session for a ticket (Start on My tickets), or its message brings an answer, Build it or a finding. Not for a session your user opened.
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
-  skill-docs-version: "9"
+  skill-docs-version: "10"
 ---
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
@@ -239,7 +239,8 @@ too; once your PR is open it ends it as well.
    that is fine. A proof that needs many runs (a race: 12, say) is one command that prints one line per run, its
    number and pass or fail, so you wait once, not 12 times. A "you have not been heard from" reminder while you wait
    gets one line of where you are, then you wait on.
-   Never write your own `while pgrep` loop to wait for another build: it matches its own shell and waits for nothing.
+   To wait for another session's build, run `prw wait-build` in the background. Never write a `while pgrep` loop or a
+   background `sleep`.
    Why: the maintainer, 2026-10-19, after a session waited 40 min for no build.
 5. **Test.** `prw step $KEY test`. Load `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) first, and your user's
    `verify-changes` when it exists, its rules on top. The test command PR Watch's first prompt names; none named, the one the repo's CI

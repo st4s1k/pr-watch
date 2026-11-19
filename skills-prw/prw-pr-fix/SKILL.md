@@ -4,7 +4,7 @@ description: 'Fix your user''s PRs of one story in the worktree PR Watch names: 
 when_to_use: PR Watch started this session (Auto-fix), or its message brings findings, a teammate's comment, a failing check or a pushed fix. Not for a session your user opened.
 allowed-tools: Read Edit Grep Glob
 metadata:
-  skill-docs-version: "9"
+  skill-docs-version: "10"
 ---
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
@@ -166,7 +166,8 @@ another way, or say in your reply why it waits.
    (`../prw-diagnose/SKILL.md`) first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
    Load `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) first, and your user's `verify-changes` when it exists, its rules on top: the smallest
    sufficient check, run once, read from its output, not its exit code.
-   Never your own `while pgrep` loop to wait for another build: it matches its own shell. Why: the maintainer,
+   To wait for another session's build, run `prw wait-build` in the background. Never write a `while pgrep` loop or a
+   background `sleep`. Why: the maintainer,
    2026-10-19, after a session waited 40 min for no build.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
    with `--folder` (the commands are in the table below). `--folder` is refused while nothing is staged. Before a third round with no agreement, settle it by

@@ -4,6 +4,7 @@
 //! checks.
 use std::sync::Arc;
 
+use crate::buildwords::BuildWait;
 use prw_core::action::Action;
 use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
@@ -186,6 +187,7 @@ impl App {
             Action::SessionStart => SessionsWords { app, args }.session_start(),
             Action::GuardWords(kind) => prw_guard::KindWords::kind_words(args, kind),
             Action::MacWaits => prw_guard::mac_waits(state_dir, args),
+            Action::WaitBuild => BuildWait::word().run(),
             Action::Checkout(pr) => PushWords { app, args }.checkout(pr),
             Action::CheckoutKeep(pr) => PushWords { app, args }.checkout_press(pr, Press::Keep),
             Action::CheckoutThrow(pr) => PushWords { app, args }.checkout_press(pr, Press::Throw),

@@ -6,7 +6,7 @@
 // finishes its item and ends by itself, then the same. state/STOPPED: "<time> now|after", a "waits: <what>" line for each wait,
 // "ending" and "ended <time>" at the end. Kept: the queues, the logs, the branches; what a build left uncommitted goes on
 // a new branch stopped/<folder>-<time>. Never touched: the maintainer's own sessions. Every builder of every lane ends too, and
-// its two work folders are kept. The processes, git and origin come in as `Ends` (stopworld.rs).
+// its two work folders are kept. The groom and docs sweeps end too. The processes, git and origin come in as `Ends` (stopworld.rs).
 // Start, the end of the stop, is start.rs.
 use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, Kind};
@@ -15,6 +15,8 @@ use crate::reader::doctors::{LANES, RUNNERS};
 use crate::ship::lane::Lane;
 use super::start::STOPPED;
 use super::{lines, refused, World};
+use crate::cmds::docsweep::sweep::DOCS_SWEEP;
+use crate::cmds::groomcheck::SWEEP;
 use crate::program::Program;
 use crate::cmds::files;
 use crate::cmds::told::Told;
@@ -216,6 +218,10 @@ impl StopAll<'_> {
         }
         for (name, _) in self.more_builders() {
             w.tmux.kill(&name);
+        }
+        // the sweeps end too (the maintainer's tray: Stop all ends all the devboard's sessions)
+        for name in [SWEEP, DOCS_SWEEP] {
+            w.tmux.kill(name);
         }
         self.end_sessions();
         w.ends.free_origin();

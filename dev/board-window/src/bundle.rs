@@ -157,6 +157,18 @@ impl Bundle {
         Ok((app, dmg))
     }
 
+    /// Installs the app when it is missing, then opens it; says what it did
+    pub fn open(tools: &Path) -> Result<String, Error> {
+        let apps = Path::new("/Applications");
+        let made = Self::open_app(tools, apps, |app| {
+            let ok = Command::new("/usr/bin/open").arg(app).status().is_ok_and(|s| s.success());
+            ok.then_some(()).ok_or_else(|| Error::Failed(format!("could not open {}.", app.display())))
+        })?;
+        let app = apps.join(format!("{NAME}.app"));
+        let verb = if made { "Installed and opened" } else { "Opened" };
+        Ok(format!("{verb} {} ({}).", app.display(), tools.display()))
+    }
+
     pub fn main(args: &[String]) -> i32 {
         let word = args.first().map(String::as_str).unwrap_or("app");
         let Some(tools) = std::env::current_exe().ok().and_then(|e| Program::tools_of(&e)) else {
@@ -164,16 +176,7 @@ impl Bundle {
             return 1;
         };
         let done = if word == "open" {
-            let apps = Path::new("/Applications");
-            Self::open_app(&tools, apps, |app| {
-                let ok = Command::new("/usr/bin/open").arg(app).status().is_ok_and(|s| s.success());
-                ok.then_some(()).ok_or_else(|| Error::Failed(format!("could not open {}.", app.display())))
-            })
-            .map(|made| {
-                let app = apps.join(format!("{NAME}.app"));
-                let verb = if made { "Installed and opened" } else { "Opened" };
-                format!("{verb} {} ({}).", app.display(), tools.display())
-            })
+            Self::open(&tools)
         } else {
             Self::make_dmg(&tools).map(|(app, dmg)| format!("Installed {} and wrote {}.", app.display(), dmg.display()))
         };

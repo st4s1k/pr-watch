@@ -161,7 +161,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("stop-errors", "", "end the errors loop (start starts it)."),
     ("unwatch", "", "end the watchdog (start starts it), e.g. before working on a stopped runner by hand."),
     ("start", "[sha]", "every loop that does not run starts: the watchdog, the health, errors and tests loops, the five runners.\nWith a sha, the feature runner tests and ships that built commit first."),
-    ("boot", "", "at login (the LaunchAgent local.pr-watch-runner, prw-dev run setup): start, unless you stopped them (the board's Stop)."),
+    ("boot", "", "at login, run by `prw-dev tray` (the LaunchAgent local.pr-watch-runner): start, unless you stopped them (the board's Stop)."),
     ("restart", "", "each runner that runs stops after its item and starts again (new runner files); one you stopped stays stopped."),
     ("restart-wait", "", "the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again."),
     ("stop", "", "Stop after the current items: every loop finishes its item, then everything ends (the board's Stop after)."),

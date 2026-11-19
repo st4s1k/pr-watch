@@ -9,7 +9,7 @@ use prw_dev::{dockpath::DockPath, live, once, restart, slow, Board, Shell};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const USAGE: &str = "usage: prw-dev <tools folder>  (the commands: prw-dev run help)"; // what a wrong call, help and --help print
+const USAGE: &str = "usage: prw-dev <tools folder> | tray  (the commands: prw-dev run help)"; // what a wrong call, help and --help print
 
 fn main() -> eframe::Result {
     let path = std::env::var("PATH").unwrap_or_default();
@@ -36,6 +36,10 @@ fn main() -> eframe::Result {
     // `prw-dev run <command> ...`: the devboard's own commands (cmds/), no window
     if args.first().is_some_and(|a| a == "run") {
         std::process::exit(prw_dev::cmds::main(&args[1..]));
+    }
+    // `prw-dev tray [--no-boot]`: the menu bar icon (tray/), no window
+    if args.first().is_some_and(|a| a == "tray") {
+        std::process::exit(prw_dev::tray::main(&args[1..]));
     }
     // `prw-dev topics start <tools>`: the SessionStart hook with the open topics (topics.rs), no window
     if args.first().is_some_and(|a| a == "topics") {
@@ -67,6 +71,7 @@ fn main() -> eframe::Result {
             return Ok(());
         }
     };
+    start_tray(&tools); // the menu bar icon, when none runs
     let pid_file = tools.join("state").join("prw-dev.pid");
     let _ = std::fs::create_dir_all(tools.join("state"));
     let _ = std::fs::write(&pid_file, std::process::id().to_string());
@@ -87,6 +92,9 @@ fn main() -> eframe::Result {
                 cc.egui_ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
             }
             once::watch_front(&tools, cc.egui_ctx.clone());
+            if once::fresh_ask(&tools) {
+                prw_dev::confirm::want_stop_now(&cc.egui_ctx); // asked before the window was open
+            }
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             board.tools = Some(tools.clone());
@@ -107,4 +115,18 @@ fn main() -> eframe::Result {
     restart::let_go(&pid_file, std::process::id());
     drop(lock);
     result
+}
+
+/// Starts the menu bar icon beside the window, detached; one that runs already ends at once, and it never boots (a runner
+/// you stopped alone stays stopped)
+fn start_tray(tools: &std::path::Path) {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let _ = Command::new(prw_dev::program::Program::of(tools))
+        .args(["tray", "--no-boot"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn();
 }

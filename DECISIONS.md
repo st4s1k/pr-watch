@@ -247,6 +247,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A card names items in words, never an id alone.](decisions/a-card-names-items-in-words-never-an-id-alone.md)** — 2026-10-22
 - **[Cards are calm: each thing shows once, no label column, one click opens one thing.](decisions/cards-are-calm-each-thing-shows-once-no-label.md)** — 2026-10-08
 - **[The app's look has one page of rules, read before any mockup or build; a button's look follows its weight (2026-11-12).](decisions/the-apps-look-has-one-page-of-rules-read-before.md)** — 2026-11-12
+- **[A known symbol replaces a button's word only with a hover text and an aria-label; the ticket's Expand is a maximize-2 icon in the head's top-right corner.](decisions/a-known-symbol-replaces-a-word-only-with-hover-text.md)** — 2026-11-19
 - **[Sizes, colours and spacing come only from shared tokens.](decisions/sizes-colours-and-spacing-come-only-from-shared.md)** — 2026-10-22
 - **[Every row of a list is shown, never "and N more".](decisions/every-row-of-a-list-is-shown-never-and-n-more.md)** — 2026-10-09
 - **[A Jira comment about a subtask goes on its story, the subtask's key first.](decisions/a-jira-comment-about-a-subtask-goes-on-its-story.md)** — 2026-10-15

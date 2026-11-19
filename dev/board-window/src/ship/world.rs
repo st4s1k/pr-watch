@@ -34,6 +34,7 @@ use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
+use crate::queue::vip::Vip;
 use crate::queue::{Queue, BRANCH};
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
@@ -444,6 +445,12 @@ impl World for Real {
     fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) {
         let tag = format!("main {}", short(sha));
         Failed::queue_bugs(&mut testsjob::world::Real::at(&self.q.tools), &tag, log, failed);
+    }
+
+    fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str) {
+        for id in ids {
+            let _ = Vip(&self.q).on(&[folder.into(), id.clone()], who, &Queue::iso_now()); // not marked: the item builds in its turn
+        }
     }
 
     fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {

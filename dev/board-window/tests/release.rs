@@ -408,7 +408,7 @@ fn a_test_parked_after_two_fixes_holds_the_release_names_the_maintainer_and_writ
     assert_eq!(w.said, ["  release waits on \"prw::a::b fails on main abc1234.\", parked: the maintainer decides (dev/topics/red-prw-a-b.md)"]);
     let (name, topic) = &w.topics[0];
     assert_eq!(name, "red-prw-a-b");
-    for part in ["State: waiting. Opened: ", "Test: `prw::a::b`", "- Retry alone: the fix made no commit", "- Parked: 2026-11-13 04:00", "/t/sessions/a.txt", "/t/sessions/b.txt"] {
+    for part in ["State: waiting, VIP (prw::a::b red after two fixes). Opened: ", "Test: `prw::a::b`", "- Retry alone: the fix made no commit", "- Parked: 2026-11-13 04:00", "/t/sessions/a.txt", "/t/sessions/b.txt"] {
         assert!(topic.contains(part), "{part}: {topic}");
     }
     let first = topic.clone();
@@ -474,4 +474,24 @@ fn the_real_world_reads_a_parked_item_and_never_overwrites_a_topic() {
     assert!(w.write_topic("red-prw-a-b", "first\n"));
     assert!(!w.write_topic("red-prw-a-b", "second\n"));
     assert_eq!(fs::read_to_string(tools.join("topics/red-prw-a-b.md")).unwrap(), "first\n");
+}
+
+#[test]
+fn a_red_suite_marks_its_new_fixes_vip_by_the_release() {
+    let mut w = kit();
+    w.bugs_now.insert("tests".into(), vec!["old".into()]);
+    w.adds = vec!["bug-new".into()];
+    w.suites = vec![Suite::Red { log: "/t/s.log".into(), failed: vec!["prw::a::b".into()] }];
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("vip "), ["vip tests bug-new (the release)"], "{:?}", w.steps);
+}
+
+#[test]
+fn a_red_suite_marks_none_vip_when_the_lane_could_not_be_read_before() {
+    let mut w = kit();
+    w.bugs_now.remove("tests"); // the look fails before the queueing
+    w.adds = vec!["bug-new".into()];
+    w.suites = vec![Suite::Red { log: "/t/s.log".into(), failed: vec!["prw::a::b".into()] }];
+    ReleaseCut::cut(&mut w);
+    assert!(w.steps_of("vip ").is_empty(), "{:?}", w.steps);
 }

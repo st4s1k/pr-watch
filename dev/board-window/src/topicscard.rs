@@ -31,7 +31,9 @@ impl TopicsCard {
         }
         // stable: the other words keep the order they first show in
         counts.sort_by_key(|(w, _)| ORDER.iter().position(|o| o == w).unwrap_or(ORDER.len()));
-        counts.into_iter().map(|(w, n)| fact(n, w, if w == "waiting" { Tone::Warn } else { Tone::Plain })).collect()
+        let vips = all.iter().filter(|t| t.vip() && !t.closed()).count();
+        let vip = (vips > 0).then(|| Fact { lit: true, ..fact(vips, "VIP", Tone::Vip) });
+        vip.into_iter().chain(counts.into_iter().map(|(w, n)| fact(n, w, if w == "waiting" { Tone::Warn } else { Tone::Plain }))).collect()
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board) {
@@ -71,6 +73,9 @@ impl TopicsCard {
         }
         let mut inner = ui.new_child(UiBuilder::new().max_rect(rect.shrink2(vec2(6.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
         inner.spacing_mut().item_spacing.x = 10.0;
+        if t.vip() && !t.closed() {
+            crate::parts::pill(&mut inner, "VIP", Tone::Vip, false);
+        }
         inner.add(Label::new(RichText::new(&t.name).font(semibold(BODY)).color(TEXT)).wrap_mode(TextWrapMode::Extend));
         let word = state_word(&t.state); // the whole state is long ("follow-up (dug; next a picture ...)"): its word, as /topics shows
         let waiting = word == "waiting";

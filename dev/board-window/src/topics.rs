@@ -43,7 +43,7 @@ fn parse(stem: &str, text: &str) -> Topic {
     Topic { stem: stem.to_string(), name: bare(name), line: bare(line), state }
 }
 
-/// The open topics: dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name
+/// The open topics: dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name, a live VIP topic first
 pub fn open(tools: &Path) -> Vec<Topic> {
     let mut files: Vec<PathBuf> = fs::read_dir(tools.join("topics"))
         .map(|d| d.flatten().map(|e| e.path()).collect())
@@ -51,10 +51,18 @@ pub fn open(tools: &Path) -> Vec<Topic> {
     files.retain(|p| p.is_file() && p.extension().is_some_and(|e| e == "md"));
     files.retain(|p| !p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| MODE_NOTES.contains(&s)));
     files.sort();
-    files
+    let mut topics: Vec<Topic> = files
         .iter()
         .filter_map(|p| Some(parse(p.file_stem()?.to_str()?, &fs::read_to_string(p).ok()?)))
-        .collect()
+        .collect();
+    topics.sort_by_key(|t| !(t.vip() && !t.closed())); // stable: a live VIP topic first, name order inside
+    topics
+}
+
+/// One topic by its file name: dev/topics/<name>.md, else dev/topics/done/<name>.md
+pub fn read(tools: &Path, name: &str) -> Option<Topic> {
+    let dirs = [tools.join("topics"), tools.join("topics/done")];
+    dirs.iter().find_map(|d| Some(parse(name, &fs::read_to_string(d.join(format!("{name}.md"))).ok()?)))
 }
 
 pub fn list(topics: &[Topic]) -> String {
@@ -71,13 +79,19 @@ impl Topic {
     pub fn closed(&self) -> bool {
         self.state.starts_with("closed")
     }
+
+    /// The word VIP after the state's first word ("waiting, VIP (the release is red)"): the topic blocks work and goes first
+    pub fn vip(&self) -> bool {
+        let rest = &self.state[state_word(&self.state).len()..];
+        rest.strip_prefix(", VIP").is_some_and(|after| !after.starts_with(|c: char| c.is_alphanumeric()))
+    }
 }
 
 /// The topics told apart as /topics and the devboard show them: the ones not closed, waiting first and the rest after
-/// (name order kept inside each group), then the closed ones. `open` gives the name order.
+/// (name order kept inside each group), then the closed ones. `open` gives a live VIP topic first, then the name order.
 pub fn grouped(topics: Vec<Topic>) -> (Vec<Topic>, Vec<Topic>) {
     let (closed, mut live): (Vec<Topic>, Vec<Topic>) = topics.into_iter().partition(Topic::closed);
-    live.sort_by_key(|t| state_word(&t.state) != "waiting"); // stable: name order stays inside each group
+    live.sort_by_key(|t| (!t.vip(), state_word(&t.state) != "waiting")); // stable: VIP first, then waiting; name order stays inside each group
     (live, closed)
 }
 

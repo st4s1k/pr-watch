@@ -30,7 +30,7 @@ Write every text you save by the `writing-std` skill, then run `prw writing chec
    topic's file goes first (save refuses an empty list), then the waiting topics (`dev/topics/*.md` with "State:
    waiting"), oldest first. When a message came, `carried` is that message word for word; do not answer it here.
    With no new message, set `from` to the oldest waiting topic, but a waiting topic that holds up the maintainer's job
-   PRs goes first (`dev/memory/job-first.md`), and `carried` to its message, so the resume takes it up (the
+   PRs goes first (`dev/memory/job-first.md`), then a VIP topic ("State: waiting, VIP (…)"), and `carried` to its message, so the resume takes it up (the
    maintainer, 2026-11-03). Copy its pictures as `dev/topics/images/<from>-<N>.png`, named for that topic, not this
    one. With no waiting topic, leave both empty. A refusal names what to fix: fix it and save again.
    From /settle: `"done": true` and its lessons (save moves the file to `dev/topics/done/`; then point at the DECISIONS

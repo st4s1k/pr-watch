@@ -14,6 +14,7 @@ use prw_dev::ship::{Commit, ShipWorld, World};
 
 pub struct Kit {
     pub steps: Vec<String>,
+    pub adds: Vec<String>, // the ids a red suite queues in the tests lane
     pub trail: Vec<String>, // every step and every said line ("said: <line>"), in order
     pub said: Vec<String>,
     pub slept: Vec<u64>,
@@ -73,6 +74,7 @@ fn look<T: Clone>(looks: &mut Vec<T>, none: T) -> T {
 pub fn kit() -> Kit {
     Kit {
         steps: vec![],
+        adds: vec![],
         trail: vec![],
         said: vec![],
         slept: vec![],
@@ -265,6 +267,12 @@ impl World for Kit {
     }
     fn queue_failures(&mut self, sha: &str, _log: &str, failed: &[String]) {
         self.step(format!("queue {} failures of {sha} in tests", failed.len()));
+        self.bugs_now.entry("tests".into()).or_default().extend(self.adds.clone());
+    }
+    fn mark_vip(&mut self, folder: &str, ids: &[String], who: &str) {
+        if !ids.is_empty() {
+            self.step(format!("vip {folder} {} ({who})", ids.join(" ")));
+        }
     }
     fn parked_text(&mut self, _folder: &str, id: &str) -> Option<(String, String)> {
         self.parked.get(id).cloned()

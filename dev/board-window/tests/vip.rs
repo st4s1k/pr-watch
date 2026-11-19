@@ -27,7 +27,7 @@ fn words(args: &[&str]) -> Vec<String> {
 }
 
 fn vip(q: &Queue, args: &[&str]) -> Told {
-    Vip(q).on(&words(args), AT)
+    Vip(q).on(&words(args), "you", AT)
 }
 
 fn unvip(q: &Queue, args: &[&str]) -> Told {
@@ -130,4 +130,13 @@ fn unvip_takes_one_mark_and_the_file_goes_with_the_last() {
     assert_eq!(unvip(&w.q, &["queue", "Second item"]).code, 2);
     assert_eq!(unvip(&w.q, &["app", "First item"]).code, 0);
     assert!(!w.q.tools.join("state/vip-queue.json").exists());
+}
+
+#[test]
+fn a_mark_names_who_made_it() {
+    let w = items("vip-who", "app");
+    let told = Vip(&w.q).on(&words(&["queue", "first-item"]), "the release", AT);
+    assert_eq!(told.code, 0);
+    assert_eq!(marks(&w.q, "vip-queue.json")[0]["who"], "the release");
+    assert_eq!(said(&w.q), ["VIP: First item. (by the release)"]);
 }

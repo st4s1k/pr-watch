@@ -3,7 +3,7 @@
 // committed and pushed on the `queue` branch (main never moves). It needs the size tag, gets a Queued line, and an item with its title
 // already there is refused. With no --lane the item's own kind says: a bug goes to bugs, the rest to app; --lane tests: the tests
 // runner's queue; --lane refactor: the Refactor lane's (kind refactor, a Gain: line with a number; --force passes both). A behaviour or feature item names the DECISIONS line it carries out:
-// `Follows: DECISIONS <commit or quoted entry title>`; --force passes it. An item is
+// `Follows: DECISIONS <commit or quoted entry title>`; --force passes it. A line `Topic: dev/topics/<name>.md` of a VIP topic marks the item VIP. An item is
 // about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item (the maintainer,
 // 2026-10-22).
 // After the add is saved, the fold question (queuepropose.rs) asks one short session whether the new item folds with queued items that
@@ -16,13 +16,14 @@ use crate::error::Error;
 use crate::queue::checks::Checks;
 use crate::queue::scrub::Scrub;
 use crate::queue::text::no_dots;
+use crate::queue::vip::Vip;
 use crate::queue::Queue;
 use crate::reader::items::lanes;
 use std::io::Write;
 use std::path::Path;
 
 pub const ARGS: &str = "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
-pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). A line `Topic: dev/topics/<name>.md` of a VIP topic marks the item VIP. A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
 /// What a call said and how it ended; `added`: the lane and id of the pair written
 #[derive(Default)]
@@ -52,6 +53,27 @@ fn lane_of(flag: &str, text: &str) -> String {
         return flag.to_string();
     }
     if Checks::tag_of(text).is_some_and(|(_, kind)| kind == "bug") { "bugs" } else { "app" }.to_string()
+}
+
+/// The topic a line `Topic: dev/topics/<name>.md` names
+fn topic_of(text: &str) -> Option<&str> {
+    let line = text.lines().find_map(|l| l.trim().strip_prefix("Topic:"))?;
+    let name = line.trim().trim_matches('`').strip_prefix("dev/topics/")?.strip_suffix(".md")?;
+    (!name.is_empty()).then_some(name)
+}
+
+/// An item that names a VIP topic is VIP too (by that topic); a topic that is not there is said
+fn mark_by_topic(q: &Queue, text: &str, lane: &str, id: &str, told: &mut Said) {
+    let Some(name) = topic_of(text) else { return };
+    match crate::topics::read(&q.tools, name) {
+        Some(t) if t.vip() => {
+            let marked = Vip(q).on(&[lane.to_string(), id.to_string()], &format!("topic {name}"), &Queue::iso_now());
+            let said = if marked.err.is_empty() { &marked.out } else { &marked.err };
+            told.line(said.lines().next().unwrap_or("VIP mark failed"));
+        }
+        Some(_) => {}
+        None => told.line(&format!("no dev/topics/{name}.md: not marked VIP")),
+    }
 }
 
 /// The add as the command line has it, on the queue `q`
@@ -144,6 +166,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         Err(why) => told.fail(1, &format!("not queued: {why}")),
         Ok(id) => {
             told.line(&format!("wrote dev/queue/{lane}/{id}.json"));
+            mark_by_topic(q, &text, &lane, &id, &mut told);
             told.added = Some((lane, id));
             told
         }

@@ -62,8 +62,13 @@ impl Suite {
                     w.say(&format!("  suite on {sha}: only page tests failed, which are not queued: release goes"));
                     return None;
                 }
+                let before = w.queued_now(LANE); // none: the look failed, so no fix can be told new
                 w.queue_failures(head, &log, &failed);
                 let now = w.queued_now(LANE).unwrap_or_default();
+                if let Some(before) = before {
+                    let new: Vec<String> = now.iter().filter(|id| !before.contains(id)).cloned().collect();
+                    w.mark_vip(LANE, &new, "the release"); // a red main holds the release: its fixes build first
+                }
                 w.keep_freeze(LANE, &now);
                 Some(format!("  release waits: the suite on {sha} is red: {} failure{}, queued in the tests lane", failed.len(), Self::plural(failed.len())))
             }
@@ -80,7 +85,7 @@ impl Suite {
         let logs: Vec<&str> = Self::notes_of(text).flat_map(str::split_whitespace).map(|word| word.trim_end_matches([',', ';', ')', '.'])).filter(|word| word.ends_with(".log") || word.ends_with(".txt")).collect();
         let logs = if logs.is_empty() { "unknown".to_string() } else { logs.join(", ") };
         let body = format!(
-            "**A test stays red after two fixes: {test}**\nState: waiting. Opened: {when}.\n\nTest: `{test}`\n{}\nLogs: {logs}\n\nThe release waits for it. Unpark it once fixed, or drop it.\n",
+            "**A test stays red after two fixes: {test}**\nState: waiting, VIP ({test} red after two fixes). Opened: {when}.\n\nTest: `{test}`\n{}\nLogs: {logs}\n\nThe release waits for it. Unpark it once fixed, or drop it.\n",
             notes.join("\n")
         );
         w.write_topic(&name, &body);

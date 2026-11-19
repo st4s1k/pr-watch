@@ -130,7 +130,7 @@ fn move_key(
                 call.by,
                 shown(row.to)
             );
-            return park_refused(tx, call, (&state, version), &line, now);
+            return park_refused(tx, call, &state, version, &line, now);
         }
         let why = call.why.unwrap_or(call.event);
         let next = version + 1;
@@ -175,14 +175,15 @@ fn move_key(
         call.event,
         call.by
     );
-    park_refused(tx, call, (&state, version), &line, now)
+    park_refused(tx, call, &state, version, &line, now)
 }
 
 /// A move with no row, or one that fails a rule: the key is parked with the line, and the refusal is the answer.
 fn park_refused(
     tx: Transaction,
     call: &Call,
-    (state, version): (&str, i64),
+    state: &str,
+    version: i64,
     line: &str,
     now: i64,
 ) -> Result<Moved, Failure> {

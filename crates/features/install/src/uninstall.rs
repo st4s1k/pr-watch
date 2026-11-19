@@ -92,7 +92,7 @@ impl<'a> Uninstall<'a> {
     /// config.json with its copy, the state folder and the logs.
     fn purge(&self) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let home = prw_core::machine::user_dir();
+        let home = prw_core::computer::Computer::user_dir();
         if state_dir.as_os_str().is_empty()
             || state_dir.parent().is_none()
             || home.as_deref() == Some(state_dir)

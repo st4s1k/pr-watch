@@ -2,7 +2,7 @@
 //! of the group, a move from no state a short arrow from a start dot.
 use std::fmt::Write;
 
-use prw_core::html::escape;
+use prw_core::html::Html;
 use prw_core::table::TableDef;
 
 use super::geometry::{self, num, Label, Pt};
@@ -41,8 +41,8 @@ impl Arrow {
             .map(|(from, to)| {
                 format!(
                     "{}&gt;{}",
-                    from.map(word).map(|w| escape(&w)).unwrap_or_default(),
-                    escape(&word(to))
+                    from.map(word).map(|w| Html::escape(&w)).unwrap_or_default(),
+                    Html::escape(&word(to))
                 )
             })
             .collect();

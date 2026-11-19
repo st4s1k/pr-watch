@@ -795,7 +795,7 @@ mod code_shape {
 
     fn is_tuple(ty: &str) -> bool {
         let (_, rest) = bare(ty);
-        rest.starts_with('(') && !rest[1..].trim_start().starts_with(')')
+        rest.starts_with('(') && top_level_split(parens(rest.as_bytes(), 0).0, b',').len() > 1
     }
 
     fn has_word(text: &str, word: &str) -> bool {
@@ -990,6 +990,7 @@ fn f(
 ) -> Result<Vec<u8>, String> {}
 fn g() -> Result<(), Vec<String>> {}
 fn h() -> io::Result<String> {}
+fn i(from: &mut (impl AsyncRead + Unpin)) {}
 "#;
         let found = shape("x.rs", &code(text));
         assert_eq!(found.context_first, vec!["x.rs:2 a", "x.rs:10 d"]);

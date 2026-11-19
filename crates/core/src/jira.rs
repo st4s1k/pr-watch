@@ -14,7 +14,7 @@ use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
 use crate::clock;
-use crate::machine;
+use crate::computer::Computer;
 use crate::statedir::StateDir;
 
 pub mod adf;
@@ -33,7 +33,7 @@ pub struct Login {
 
 /// Where `prw jira login` keeps the login.
 pub fn credentials_file() -> Option<PathBuf> {
-    machine::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
+    Computer::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
 }
 
 /// The saved login; none while the file, the email or the token is missing.

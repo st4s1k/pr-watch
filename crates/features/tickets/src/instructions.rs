@@ -13,8 +13,8 @@ use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use prw_core::computer::Computer;
 use prw_core::log::{self, Logs};
-use prw_core::machine;
 use prw_core::statedir::StateDir;
 
 use serde_json::{json, Value};
@@ -50,7 +50,7 @@ impl Instructions<'_> {
 
     fn skill_file(name: &str) -> Option<PathBuf> {
         Some(
-            machine::user_dir()?
+            Computer::user_dir()?
                 .join(".claude/skills")
                 .join(name)
                 .join("SKILL.md"),
@@ -66,7 +66,7 @@ impl Instructions<'_> {
 
     /// A file's path as written: `~/` is your home folder.
     fn expanded(value: &str) -> PathBuf {
-        match (value.strip_prefix("~/"), machine::user_dir()) {
+        match (value.strip_prefix("~/"), Computer::user_dir()) {
             (Some(rest), Some(home)) => home.join(rest),
             _ => PathBuf::from(value),
         }

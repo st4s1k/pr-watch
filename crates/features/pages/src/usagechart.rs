@@ -4,7 +4,7 @@
 //! pace dotted, a ring where passes pause and where they go on, the red dashed line where the week runs out and the thin
 //! grey dashed one where the budget line catches up with the use. Each time on top of its line, the later one a row up
 //! when they would touch.
-use prw_core::html::escape;
+use prw_core::html::Html;
 use serde_json::{json, Value};
 
 /// The picture's size, its plot, a row of times, how near two times may be.
@@ -93,7 +93,7 @@ fn svg(view: &Value) -> String {
         let at = x(tick["x"].as_f64().unwrap_or(0.0));
         out += &format!(
             "<line x1=\"{0}\" y1=\"{top}\" x2=\"{0}\" y2=\"{BOTTOM}\" stroke=\"var(--line)\" opacity=\".5\"/><text x=\"{1}\" y=\"{2}\" fill=\"var(--muted)\">{3}</text>",
-            num(at), num(at + 6.0), BOTTOM + 16.0, escape(tick["label"].as_str().unwrap_or(""))
+            num(at), num(at + 6.0), BOTTOM + 16.0, Html::escape(tick["label"].as_str().unwrap_or(""))
         );
     }
     for tick in view["yticks"].as_array().into_iter().flatten() {
@@ -155,7 +155,7 @@ fn svg(view: &Value) -> String {
         out += &format!(
             "<line x1=\"{0}\" y1=\"{top}\" x2=\"{0}\" y2=\"{BOTTOM}\" stroke=\"{1}\" stroke-width=\"1\" stroke-dasharray=\"3 3\"/><text x=\"{0}\" y=\"{2}\" fill=\"{1}\" text-anchor=\"{3}\">{4}</text>",
             num(time.x), time.colour, 12.0 + (count - 1 - time.row) as f64 * ROW - 2.0,
-            if time.x > RIGHT - 34.0 { "end" } else { "middle" }, escape(&time.text)
+            if time.x > RIGHT - 34.0 { "end" } else { "middle" }, Html::escape(&time.text)
         );
     }
     for ring in view["rings"].as_array().into_iter().flatten() {
@@ -170,7 +170,7 @@ fn svg(view: &Value) -> String {
             num(x(nx)), num(y(ny)), num(x(nx) + 8.0), num(y(ny) - 6.0), num(ny)
         );
     }
-    let name = escape(view["name"].as_str().unwrap_or(""));
+    let name = Html::escape(view["name"].as_str().unwrap_or(""));
     format!(
         "<svg class=\"uchart\" width=\"{WIDTH}\" height=\"{0}\" viewBox=\"0 0 {WIDTH} {0}\" role=\"img\" aria-label=\"{name}: PR Watch's use against its budget\">{out}</svg>",
         BOTTOM + 24.0

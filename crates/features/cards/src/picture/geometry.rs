@@ -1,7 +1,7 @@
 //! The arithmetic of a picture: where a straight arrow runs between two boxes, where its words sit.
 use std::fmt::Write;
 
-use prw_core::html::escape;
+use prw_core::html::Html;
 
 pub type Pt = (f64, f64);
 /// x, y, width, height.
@@ -49,7 +49,7 @@ impl Label {
                 "<tspan x=\"{}\" dy=\"{}\">{}</tspan>",
                 num(x),
                 num(dy),
-                escape(line)
+                Html::escape(line)
             );
         }
         out.push_str("</text>");

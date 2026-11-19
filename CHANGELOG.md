@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Mac app's window loads its page again when its web process dies
+
+- **Fixed** A grey, empty PR Watch window now fills in by itself. When the page's web process ends, from memory
+  pressure or a crash, the app loads the page again.
+- **Changed** The menu-bar panel and the UI kit window reload their own page the same way. The app logs one line
+  to `dashboard.log` with the time and which view lost its process.
+
 ### `prw libfile` reads and greps a `.pom` in Maven's cache
 
 - **Fixed** `prw libfile` now shows a `.pom` in `~/.m2` and in Gradle's cache, and `--grep` on a version folder

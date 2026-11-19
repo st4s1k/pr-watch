@@ -14,7 +14,7 @@ const TOKEN = (() => {                                  // on the phone: out of 
   } catch (e) { return given; }                         // storage off: the address keeps it
 })();
 const Q = "?t=" + encodeURIComponent(TOKEN);
-const LIMIT = 30e3;                                     // a request that does not answer in 30 s failed (its caller's catch runs)
+const LIMIT = 30e3;                                     // a request that does not answer in 30 s failed (api.failed says so)
 const limit = () => ({signal: AbortSignal.timeout(LIMIT)});
 const api = {
   url(path, params = {}) {                              // "/api/health", {fresh: 1}: "/api/health?t=…&fresh=1"
@@ -29,6 +29,12 @@ const api = {
   async post(path, body) {                              // the answer's JSON; one that is not JSON: {ok: false, message}
     const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {}), ...limit()});
     try { return await answer.json(); } catch (e) { return {ok: false, message: "HTTP " + answer.status}; }
+  },
+  failed(failure, answered, what) {                     // a press that threw, by where: {lost, words}
+    // answered: thrown after the answer came (render, toast), the page's own; else no answer came and it may have worked
+    if (answered) return {lost: false, words: `${what}: ${failure && failure.message || String(failure)}`};
+    const late = failure && failure.name === "TimeoutError";   // AbortSignal.timeout's, past LIMIT; any other: a broken connection
+    return {lost: true, words: `PR Watch did not answer${late ? ` in ${LIMIT / 1e3} s` : ""}. It may have done it: the card shows.`};
   },
   async form(path, fields) {                            // a form post, as Settings' pages send it: the answer's HTML, "" when refused
     const body = new URLSearchParams(fields).toString();

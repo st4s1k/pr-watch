@@ -1281,12 +1281,14 @@ function render() {
   keepFocus(saved); pageStarted(); });                 // drawn once: the start guard is done
 }
 
+function reportPageError(failure) {                   // the record in Errors: its message and stack
+  api.post("/api/page-error", {message: failure && failure.message || String(failure), stack: failure && failure.stack || "", page: PANEL ? "panel" : "dashboard"}).catch(() => {});
+}
 function pageError(failure) {                         // render() threw with the server up: say so, and leave a record in Errors
   const message = failure && failure.message || String(failure);
   const banner = $("banner");
   banner.className = "banner show"; banner.textContent = "This page hit an error: " + message + ". Errors has it";
-  fetch("/api/page-error" + Q, {method: "POST",
-    headers: {"Content-Type": "application/json"}, body: JSON.stringify({message, stack: failure && failure.stack || "", page: PANEL ? "panel" : "dashboard"})}).catch(() => {});
+  reportPageError(failure);
 }
 
 async function load() {
@@ -1619,9 +1621,10 @@ async function act(action, control, extra = {}, early = null) {
   locks.add(lock); busy++; acted++;
   if (control) control.classList.add("busy");
   if (early && state) { early(state.watcher); render(); }
-  let undo = !!early;
+  let undo = !!early, answered = false, lost = false;   // answered: a failure after it is the page's own
   try {
     const body = await post("/api/action", Object.assign({action}, PANEL ? {panel: true} : {}, extra));   // settings.log names the panel
+    answered = true;
     tellApp(action);
     if (body.status && busy === 1) { state = body.status; render(); undo = false; }
     else if (body.status) { behind = true; undo = false; }
@@ -1629,12 +1632,14 @@ async function act(action, control, extra = {}, early = null) {
     if (body.busy) busyAsk.choose(body.busy, {ask, esc, act, finish, raise: workerUi.raise, when, panel: PANEL});   // every worker busy: how?
     return body;
   } catch (failure) {
-    toast("Action failed: the dashboard did not answer", true);
+    const failed = api.failed(failure, answered, "Action failed"); lost = failed.lost;
+    toast(failed.words, true);
+    if (!lost) reportPageError(failure);
   } finally {
     locks.delete(lock); busy--;
     if (control) control.classList.remove("busy");
-    if (!busy && (undo || behind)) { behind = false; load(); }
-    else if (undo) behind = true;
+    if (!busy && (undo || behind || lost)) { behind = false; load(); }   // no answer: the server may have done it
+    else if (undo || lost) behind = true;
   }
 }
 
@@ -1646,15 +1651,20 @@ async function checkNow() {                            // spinner at once; the t
   b.disabled = true; b.innerHTML = ICON.spinner + "Checking…";
   againAfter = state && state.watcher.checking ? state.watcher.lastEnd || "" : null;   // pressed during a check: one more right after it
   renderChip();                                        // the chip says "checking now" at once, the countdown stops
+  let answered = false, lost = false;
   try {
     const body = await post("/api/action", {action: "run"});
+    answered = true;
     tellApp("run");
     if (body.status) { state = body.status; }
     toast(body.ok ? "Check done: " + body.message : body.message, !body.ok);
   } catch (failure) {
-    toast("Check failed: the dashboard did not answer", true);
+    const failed = api.failed(failure, answered, "Check failed"); lost = failed.lost;
+    toast(failed.words, true);
+    if (!lost) reportPageError(failure);
   } finally {
     runBusy = false; againAfter = null; b.textContent = "Check now"; render();
+    if (lost) load();
   }
 }
 

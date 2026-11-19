@@ -23,7 +23,11 @@ impl<'a> Turn<'a> {
     }
 
     /// The lock of a review pass standing on the PR: a change request of yours whose body is the pass's own line.
+    /// None when a pass of this Mac ended after the card's GitHub data was read: that data's lock is the ended pass's.
     pub(crate) fn lock(&self) -> Option<&'a Lock> {
+        if self.card.review.ended_after(self.card.read_at) {
+            return None;
+        }
         self.card
             .pic
             .reviews
@@ -111,7 +115,7 @@ impl<'a> Turn<'a> {
         let card = self.card;
         if base == "skipped" || card.state.is_set_aside() {
             base
-        } else if card.review.running() || self.lock().is_some() {
+        } else if self.reviewing() {
             "reviewing"
         } else if card.review.queued() {
             "queued"
@@ -120,6 +124,11 @@ impl<'a> Turn<'a> {
         } else {
             base
         }
+    }
+
+    /// A pass runs on the PR: this Mac's, or the lock of another on GitHub.
+    fn reviewing(&self) -> bool {
+        self.card.review.running() || self.lock().is_some()
     }
 
     /// The line of a pass that runs on the PR.
@@ -138,7 +147,7 @@ impl<'a> Turn<'a> {
         };
         match turn {
             "reviewing" => self.reviewing_line(),
-            "skipped" if card.review.running() || self.lock().is_some() => self.reviewing_line(),
+            "skipped" if self.reviewing() => self.reviewing_line(),
             "skipped" => match card.level_why.as_str() {
                 "" => "Not reviewed (global)".into(),
                 why => format!("Not reviewed ({why})"),

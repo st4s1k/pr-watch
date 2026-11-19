@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A finished review pass no longer shows Get ready
+
+- **Fixed** A review card no longer says *Starting the reviewer* after its pass ended. A pass of this Mac that has
+  ended leaves Reviewing now at once, even while the last read of GitHub still shows its lock.
+- **Fixed** A pass that is ending now shows **Finish** running, with the verdict written large, not its last step.
+
 ### Self-start names one head for the last private review
 
 - **Fixed** A recheck's `criteria` line in `prw review self-start` no longer names a head, so a session sees one head, the one on the `pass:` line.

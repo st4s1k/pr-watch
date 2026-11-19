@@ -6,7 +6,7 @@ use prw_core::pass::PRIVATE;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
-use prw_core::{clock, keep};
+use prw_core::{clock, door, keep};
 use prw_pr::engine::{Ctx, REVIEW_MOVES};
 use prw_sessions::did::Done;
 use serde_json::{json, Value};
@@ -195,10 +195,29 @@ impl Runs {
             .and_then(|text| serde_json::from_str(&text).ok()))
     }
 
-    /// What a card says of a pass that runs: its step, the six steps with their counts and every row so far.
-    fn progress(conn: &Connection, key: &str) -> Result<Option<Value>, Failure> {
-        let moves = Self::moves(conn, key)?;
-        let Some(&(step, began)) = moves.last() else {
+    /// The marks a card shows: a pass that is ending (its end word is sent) is at its verdict whatever its last mark, even
+    /// with none; `ending` is when it began to end.
+    fn shown(mut moves: Vec<(usize, i64)>, ending: Option<i64>) -> Vec<(usize, i64)> {
+        let last = moves.last().map_or(0, |&(step, _)| step);
+        if let Some(at) = ending.filter(|_| last < STEPS.len()) {
+            moves.push((STEPS.len(), at));
+        }
+        moves
+    }
+
+    /// What a card says of a pass that runs: its step, the six steps with their counts and every row so far. A pass
+    /// that is ending shows its verdict, the lock's older words left out.
+    fn progress(conn: &Connection, key: &str, ending: bool) -> Result<Option<Value>, Failure> {
+        let kept = Self::moves(conn, key)?;
+        let began = kept.last().map_or(0, |&(_, at)| at);
+        let ended_at = if ending {
+            let row = door::read(conn, crate::pass::PASS, key)?;
+            Some(row.map_or_else(clock::now, |row| row.since))
+        } else {
+            None
+        };
+        let moves = Self::shown(kept, ended_at);
+        let Some(&(step, _)) = moves.last() else {
             return Ok(None);
         };
         let session = ReviewPass::of(key).session_in(conn)?.unwrap_or_default();
@@ -210,8 +229,9 @@ impl Runs {
         let steps = pass.steps(&rows, &Ending::Running);
         let lock = Lock::get(conn, key)?.unwrap_or_default();
         let changed = rows.last().map_or(0, |row| row.at).max(lock.at).max(began);
+        let detail = if ending { String::new() } else { lock.detail };
         Ok(Some(json!({
-            "step": step, "of": STEPS.len(), "name": STEPS[step - 1], "detail": lock.detail, "waiting": null,
+            "step": step, "of": STEPS.len(), "name": STEPS[step - 1], "detail": detail, "waiting": null,
             "actions": steps[step - 1]["actions"], "steps": steps, "did": pass.did(&rows),
             "changedAt": clock::stamp(changed),
         })))
@@ -254,7 +274,7 @@ impl Runs {
         }))
     }
 
-    /// Puts `background.progress` on the card of a pass that runs and `past.reviewed` on one whose session closed.
+    /// Puts `background.progress` on the card of a pass that runs (an ending one shows its verdict) and `past.reviewed` on one whose session closed.
     pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Failure> {
         let put = |card: &mut Value| -> Result<(), Failure> {
             let key = PrKey::new(
@@ -263,7 +283,8 @@ impl Runs {
             )
             .to_string();
             if card["background"]["phase"] == "reviewing" {
-                if let Some(progress) = Self::progress(conn, &key)? {
+                let ending = card["background"]["ending"] == true;
+                if let Some(progress) = Self::progress(conn, &key, ending)? {
                     card["lock"] = Self::lock_of(&progress, clock::now());
                     card["background"]["progress"] = progress;
                 }
@@ -286,3 +307,7 @@ impl Runs {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/runs.rs"]
+mod tests;

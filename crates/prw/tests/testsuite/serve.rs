@@ -1147,7 +1147,7 @@ mod status_reviews {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::reviewsworld::{check, github, map_now, CONFIG, T1, T2};
+    use common::reviewsworld::{check, github, github_with, map_now, CONFIG, T1, T1_10, T1_5, T2};
     use common::server::Server;
     use common::shape::reads;
     use common::{tag_env, World};
@@ -1367,6 +1367,69 @@ mod status_reviews {
             "{offered}"
         );
         server.stop();
+    }
+
+    #[test]
+    fn a_pass_that_ended_after_the_picture_was_read_leaves_reviewing_now() {
+        let w = World::new(&CONFIG.replace(
+            "\"me\": \"me\",",
+            "\"me\": \"me\", \"review_level\": \"full\",",
+        ));
+        github(&w);
+        check(&w, T1);
+        let note = w.s.home().join("note.md");
+        std::fs::write(&note, "Nothing outstanding.").unwrap();
+        *w.now.borrow_mut() = T1.into();
+        let session = [(
+            "PR_WATCH_BACKGROUND",
+            session_id(Kind::Review, "", "orders", "201"),
+        )];
+        let claimed = w.run(&session, "", &["review", "start-pass", "orders", "201"]);
+        assert_eq!(claimed.code, 0, "{}", claimed.err);
+        let lock = json!({"author": {"login": "me"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "h201"},
+            "body": "**Reviewing** · step 2 of 6 · Ticket"});
+        github_with(&w, json!({"reviews": {"nodes": [lock]}}));
+        check(&w, T1_5);
+        let mid = serve(&w, T1_5);
+        let running = pr(&status(&mid), 201);
+        assert_eq!(running["turn"], "reviewing", "{running}");
+        assert_eq!(running["liveLock"], true, "{running}");
+        mid.stop();
+        w.run(
+            &session,
+            "",
+            &["review", "limit", "orders", "201", "checked nothing more"],
+        );
+        *w.now.borrow_mut() = T1_10.into();
+        let ended = w.run(
+            &session,
+            "",
+            &[
+                "review",
+                "end-pass",
+                "orders",
+                "201",
+                "--head",
+                "h201",
+                "--verdict",
+                "comment",
+                "--note",
+                note.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(ended.code, 0, "{}", ended.err);
+        let gone = |at: &str| {
+            let server = serve(&w, at);
+            let card = pr(&status(&server), 201);
+            server.stop();
+            assert_ne!(card["turn"], "reviewing", "{card}");
+            assert!(card["background"].is_null(), "{card}");
+            assert_eq!(card["liveLock"], false, "{card}");
+        };
+        gone(T1_10);
+        github(&w);
+        check(&w, "2026-11-02T10:15:00Z");
+        gone("2026-11-02T10:15:00Z");
     }
 }
 

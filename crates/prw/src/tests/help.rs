@@ -45,3 +45,16 @@ fn a_session_s_help_names_its_own_kind_in_the_words_line() {
     .unwrap();
     assert!(line.contains("`prw guard words <kind>`"), "{line}");
 }
+
+#[test]
+fn bare_help_names_the_words_of_the_session_s_own_kind() {
+    for words in [&[][..], &["help"][..], &["-h"][..]] {
+        let said = Help { words }.answer_for(Some("build")).unwrap();
+        assert!(said.starts_with("Your words:\n- `prw step"), "{said}");
+    }
+    let said = Help { words: &["help"] }.answer_for(None).unwrap();
+    assert!(
+        said.contains("is not a word of prw") || said.contains("version, db"),
+        "{said}"
+    );
+}

@@ -1,7 +1,7 @@
 // The window's Restart to update, the parts that need no window: which built commit is older than main's newest
 // program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
 // over. No window opens.
-use prw_dev::restart::{due, handed, let_go, rebuild, Restart};
+use prw_dev::restart::{can_update, due, handed, let_go, rebuild, Restart};
 use prw_dev::stamp::Stamp;
 use eframe::egui::{pos2, vec2};
 use std::path::Path;
@@ -92,12 +92,13 @@ fn handed_reads_size_and_place() {
 #[test]
 fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
     let fresh = Restart::default();
-    assert!(due(true, &fresh, false));
-    assert!(!due(true, &fresh, true), "a popup is open");
-    assert!(!due(false, &fresh, false), "the code is not newer");
-    assert!(!due(true, &Restart { building: true, ..Default::default() }, false));
-    assert!(!due(true, &Restart { closed: true, ..Default::default() }, false));
-    assert!(!due(true, &Restart { tried: true, ..Default::default() }, false), "once per window");
+    assert!(due(true, true, &fresh, false));
+    assert!(!due(true, true, &fresh, true), "a popup is open");
+    assert!(!due(false, true, &fresh, false), "the code is not newer");
+    assert!(!due(true, false, &fresh, false), "Auto-update is off");
+    assert!(!due(true, true, &Restart { building: true, ..Default::default() }, false));
+    assert!(!due(true, true, &Restart { closed: true, ..Default::default() }, false));
+    assert!(!due(true, true, &Restart { tried: true, ..Default::default() }, false), "once per window");
 }
 
 /// A repo shaped as the real one (the crate in dev/board-window); its crate folder
@@ -200,4 +201,16 @@ fn a_failed_quiet_build_is_told_once_and_not_repeated_for_the_same_commit() {
     assert_eq!(last.as_deref(), Some(built.as_str()));
     assert_eq!(rebuild(&krate, false, &mut last, || panic!("built the same commit again")), None);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_update_button_works_only_when_it_should() {
+    let fresh = Restart::default();
+    let failed = Restart { failed: true, ..Default::default() };
+    assert!(!can_update(true, true, &fresh), "ticked with newer code: it restarts by itself");
+    assert!(can_update(true, true, &failed), "ticked after a failed build");
+    assert!(can_update(true, false, &fresh), "unticked with newer code");
+    assert!(!can_update(false, true, &fresh), "nothing waiting, ticked");
+    assert!(!can_update(false, false, &fresh), "nothing waiting, unticked");
+    assert!(!can_update(true, false, &Restart { building: true, ..Default::default() }), "it builds");
 }

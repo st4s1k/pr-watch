@@ -23,7 +23,7 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <runner|bugs|testfix|refactor> builders <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
 <groom|docsweep|release|tests|systems> when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | \
-by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value>";
+by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value> | auto-update <on|off>";
 
 /// A runner's or a job's setting, as one type
 pub struct SetSetting;
@@ -107,6 +107,21 @@ impl SetSetting {
     fn tell(tools: &Path, board: bool, said: Option<(String, String, String)>) {
         let Some((name, was, now)) = said.filter(|(_, was, now)| was != now) else { return };
         say(tools, &format!("setting: {name}: {was} → {now}, {}", who(board)));
+    }
+
+    /// `auto-update <on|off>`: whether the devboard restarts itself on newer code (a missing key is on)
+    fn auto_update(tools: &Path, value: &str) -> Result<Option<(String, String, String)>, Error> {
+        let on = match value {
+            "on" => true,
+            "off" => false,
+            _ => return Err(Self::wrong()),
+        };
+        Self::edit(tools, |all| {
+            let was = all.get("autoUpdate").and_then(Value::as_bool).unwrap_or(true);
+            all.insert("autoUpdate".into(), json!(on));
+            let word = |b: bool| (if b { "on" } else { "off" }).to_string();
+            Some(("auto-update".into(), word(was), word(on)))
+        })
     }
 
     fn keep_days(tools: &Path, text: &str) -> Result<Option<(String, String, String)>, Error> {
@@ -255,6 +270,7 @@ impl SetSetting {
         let at = |i: usize| args.get(i).map(String::as_str);
         let said = match at(0).unwrap_or("") {
             "keep-logs-days" => Self::keep_days(tools, at(1).unwrap_or(""))?,
+            "auto-update" => Self::auto_update(tools, at(1).unwrap_or(""))?,
             "by-size" if at(1) == Some("review") => Self::by_size_review(tools, at(2).unwrap_or(""), at(3).unwrap_or(""), at(4).unwrap_or(""))?,
             "by-size" => Self::by_size_cell(tools, at(1).unwrap_or(""), at(2).unwrap_or(""), at(3).unwrap_or(""))?,
             job if JOBS.iter().any(|(k, ..)| *k == job) || TIMED.iter().any(|(k, _)| *k == job) => Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?,

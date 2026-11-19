@@ -4,7 +4,9 @@
 //! told and not answered (`prw ack` or `prw settled`) in 10 minutes lets the fix session take the PR, never while your
 //! session waits at a prompt. Under a claim on the ticket or the PR the session is told the same, and the fix session never
 //! takes the PR: the message says nothing of it. There the session is reminded once, 10 minutes after the telling.
+//! `mark` keeps who holds each open PR, in any stage, once a check.
 
+use prw_core::check::Round;
 use prw_core::claimed;
 use prw_core::keep;
 use prw_core::log;
@@ -14,9 +16,11 @@ use prw_core::wire::Failure;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_pr::request::PullRequest;
 use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
 use prw_sessions::once::{self, Once};
+use prw_sessions::owner::Owner;
 
 use crate::claim::Claim;
 use crate::message::Open;
@@ -26,7 +30,7 @@ use crate::nudge::{Nudge, NUDGED};
 const WAIT: i64 = 10 * 60;
 /// When an item was told to the holder (key: `<pr>/<id>`).
 pub const TOLD: &str = once::TOLD;
-/// When the PR was first seen held by a session of yours (key: the PR).
+/// When the PR was first seen held by a session of yours or a claim (key: the PR).
 pub const SINCE: &str = autofix::HELD_SINCE;
 /// The words to answer with, after "Answer" or "Answer within 10 minutes".
 const COMMANDS: &str = ", one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
@@ -59,7 +63,7 @@ impl Held<'_> {
         (at >= Self::since(conn, key)?).then_some(at)
     }
 
-    /// When the PR was first seen held by a session of yours.
+    /// When the PR was first seen held by a session of yours or a claim.
     pub fn since(conn: &Connection, key: &str) -> Option<i64> {
         Self::at(conn, SINCE, key)
     }
@@ -89,27 +93,45 @@ impl Held<'_> {
             })
     }
 
-    /// The PR is held by `one` (none: no longer) in the Fixing stay that began at `stay`: the time it was first seen is
-    /// kept for the card, and starts over in a later stay.
-    pub fn hold(ctx: &mut Ctx, key: &str, one: Option<&Listed>, stay: i64) -> Result<(), Failure> {
-        match (one, Self::since(ctx.conn, key)) {
-            (Some(_), since) if since.is_none_or(|at| at < stay) => {
-                keep::Keep::on(ctx.conn).note_put(SINCE, key, &ctx.now.to_string())?
+    /// The PR is held (`held`) by a session of yours or a claim in the Fixing stay that began at `stay`: the time it was first seen
+    /// is kept for the card, and starts over in a later stay.
+    pub fn hold(ctx: &mut Ctx, key: &str, held: bool, stay: i64) -> Result<(), Failure> {
+        match (held, Self::since(ctx.conn, key)) {
+            (true, since) if since.is_none_or(|at| at < stay) => {
+                keep::Keep::on(ctx.conn).note_put(SINCE, key, &ctx.now.to_string())
             }
-            (None, Some(_)) => keep::Keep::on(ctx.conn).note_del(SINCE, key)?,
-            _ => {}
+            (false, Some(_)) => keep::Keep::on(ctx.conn).note_del(SINCE, key),
+            _ => Ok(()),
         }
-        match one {
-            Some(one) => {
-                let name = if one.name.is_empty() {
-                    "an unnamed session"
-                } else {
-                    &one.name
-                };
-                keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, name)
+    }
+
+    /// Once a check, before the switches: whoever holds each open PR, a session of yours or a claim, is kept under
+    /// `HELD_BY` for the card and the limits, and the claims that are over go. A failure is logged as `fix: <line>`.
+    pub(crate) fn mark(round: &mut Round) {
+        let state_dir = round.state_dir;
+        let ctx = &mut Ctx::of(round);
+        if let Err(why) = Self::marked(ctx, state_dir) {
+            log::action(&format!("fix: {}", why.line));
+        }
+    }
+
+    fn marked(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+        let open = PullRequest::open_keys(ctx)?;
+        Claim::clear_gone(ctx.conn, &open)?;
+        for key in &open {
+            let picture = ctx.picture(key)?;
+            let holder = Owner::of(key, &picture.ticket, &picture.branch).by(ctx.conn, state_dir);
+            match holder {
+                Some(name) => keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, &name)?,
+                None => keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?,
             }
-            None => keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key),
         }
+        for (key, _) in keep::Keep::on(ctx.conn).notes(autofix::HELD_BY)? {
+            if !open.contains(&key) {
+                keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, &key)?;
+            }
+        }
+        Ok(())
     }
 
     /// The fix session takes the PR from its holder at `ctx.now`: the hold ends for the clock (once per stay).

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Self-start names one head for the last private review
+
+- **Fixed** A recheck's `criteria` line in `prw review self-start` no longer names a head, so a session sees one head, the one on the `pass:` line.
+  Before, the line said "at 64b81be" while the pass had moved to `29d8b87` after a rebase that changed no patch.
+  The session then thought changes were skipped.
+- **Changed** The criteria table no longer keeps a `head`. Old tables that hold one still read.
+
 ### A review session searches the code at the PR head
 
 - **Fixed** A review session searches the code at the PR head with `prw read pr <repo> <n> grep <pattern>`, so a name

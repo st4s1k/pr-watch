@@ -122,7 +122,7 @@ impl Criteria {
     pub fn next(
         ctx: &Ctx,
         key: &str,
-        (ticket, head): (&str, &str),
+        ticket: &str,
         (draft, found): (Draft, &mut [Found]),
     ) -> Result<Option<Value>, Failure> {
         if ticket.is_empty() {
@@ -135,7 +135,7 @@ impl Criteria {
             .flatten()
             .map(Row::checked)
             .collect::<Result<_, _>>()?;
-        let mut table = json!({"ticket": ticket, "head": head});
+        let mut table = json!({"ticket": ticket});
         let rows = match (&draft.from, &before) {
             (Some(heading), _) => {
                 let heading = Self::clipped(heading, 80);
@@ -214,16 +214,10 @@ impl Criteria {
         let Some(kept) = Self::earlier(ctx, key, ticket).filter(|_| !again) else {
             return Vec::new();
         };
-        let at: String = kept["head"]
-            .as_str()
-            .unwrap_or_default()
-            .chars()
-            .take(7)
-            .collect();
         if kept["noCriteria"] == true {
             let from = kept["acs_key"].as_str().unwrap_or(ticket);
             return vec![format!(
-                "criteria: none in {from} or its parent, at {at}: review against the description"
+                "criteria: none in {from} or its parent: review against the description"
             )];
         }
         let heading = kept["acs_from"]
@@ -231,7 +225,7 @@ impl Criteria {
             .filter(|heading| !heading.is_empty())
             .map_or(String::new(), |heading| format!(" ({heading})"));
         let mut said = vec![format!(
-        "criteria{heading}, at {at} (ac, verdict, what it asks): write again in \"acs\" only the rows the change touches; the others stay as they are, and so do \"acs_from\", \"acs_key\" and \"acs_numbered\": leave them out"
+        "criteria{heading} (ac, verdict, what it asks): write again in \"acs\" only the rows the change touches; the others stay as they are, and so do \"acs_from\", \"acs_key\" and \"acs_numbered\": leave them out"
     )];
         said.extend(Row::all_of(&kept).iter().map(|row| {
             format!("  AC {} {} {}", row.ac, row.verdict, row.says)
@@ -241,3 +235,7 @@ impl Criteria {
         said
     }
 }
+
+#[cfg(test)]
+#[path = "tests/criteria.rs"]
+mod tests;

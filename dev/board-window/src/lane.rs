@@ -2,7 +2,7 @@
 // pill, its counts as facts): In flight (flight.rs), then its Done, Queue, Parked and Later tables (the maintainer, 2026-11-08: "done section
 // should be above the queue section"); an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
-use crate::cards::{part, section, Head};
+use crate::cards::{part, section, Column, Head};
 use crate::checklog::Open;
 use crate::controls::{action, Kind};
 use crate::run::Then;
@@ -20,9 +20,11 @@ use crate::reader::flight::InFlight;
 use crate::read::{lanes, builders, usage, Lane};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, RED};
-use crate::tree::LANE_GAP;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
+
+/// More air over a lane's line, so a lane is told from a part by its gap as well as its step in
+const LANE_GAP: f32 = 10.0;
 
 /// What a Done row says when its item's file is gone (`md` empty)
 const NO_TEXT: &str = "No text kept for this item.";
@@ -53,7 +55,7 @@ impl Lanes {
         let r = b.read.clone();
         let unit = usage(&r).week_unit; // the week's unit once for the five lanes
         // one fold for the whole group, open at first and kept like the others; each lane keeps its own inside it
-        section(ui, b, false, Head::new("QUEUES", "Lanes").facts(LaneHead::totals(&lanes(&r))).tree(true), |_, _| {}, |ui, b| {
+        section(ui, b, false, Head::new("QUEUES", "Lanes").facts(LaneHead::totals(&lanes(&r))).column(Column::Half), |_, _| {}, |ui, b| {
             for (i, l) in lanes(&r).iter().enumerate() {
                 if i > 0 {
                     ui.add_space(LANE_GAP);

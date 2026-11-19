@@ -41,8 +41,9 @@ session stuck is `look.rs`, by the rule the board reads too (`board-window/src/r
   queue.log: a ship's Check (its build's READY to "parses"), a fix session, Push, Release, a build, the tests job's
   suite, a triage; a health check (`prw-dev run health-check`) running past 10 min. A ship's stage comes from its process
   (`prw-dev run ship <sha>`) and the lines since it started. No hang: a push that waits for GitHub, a fix session cut by the
-  usage limit, a push or release while the other runner holds the ship lock (its turn comes; a holder that is no
-  runner's, a cut or a push by hand, may be stuck itself: its doctor is told who holds it), a Claude session (a build, a
+  usage limit, a push or release while another process holds the ship lock, and a Check in line while
+  another holds the cargo lock (a holder that runs outside the lane's own tree: another runner, the tools runner, the release cut or a
+  push by hand; a holder that is gone is no reason to wait), a Claude session (a build, a
   fix, a rebase, a triage) while the sessions are held (a Pause, the health check red), the tests job after "tests vX:
   no checkout, trying again" (no suite runs: that line ends the run; 2026-10-09 a doctor was sent for one). A runner
   paused by you (the top line's Pause or its own, in `state/holds.json`) gets no doctor at all until Resume; so does

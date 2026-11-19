@@ -6,7 +6,6 @@ use super::lane::Lane;
 use super::seen::Seen;
 use super::stuck::Stuck;
 use super::WatchWorld;
-use crate::control::builder::LaneBuilder;
 use crate::program::PROGRAM;
 use crate::reader::hang::{self, Note, Step};
 use crate::reader::jobs::{suite_minutes, walk};
@@ -33,8 +32,8 @@ static NEW_ERRORS: LazyLock<Regex> = LazyLock::new(|| re(r"^\d+ new: "));
 static START: LazyLock<Regex> = LazyLock::new(|| re(r"^start: "));
 static STEP: LazyLock<Regex> = LazyLock::new(|| re(r"^\d\d:\d\d "));
 
-/// What is seen of one lane. `tree`: its tmux session's processes and all under them; `their_lock`, `their_cargo`: another
-/// runner holds the ship lock, the cargo tests lock (its turn); `steps`: each of its sessions' newest step, by its label;
+/// What is seen of one lane. `tree`: its tmux session's processes and all under them; `their_lock`, `their_cargo`: a process
+/// outside this lane's tree holds the ship lock, the cargo tests lock (its turn); `steps`: each of its sessions' newest step, by its label;
 /// `report`: when a running suite's or ship's files were last written to; `born`: when the newest process of its tree was first seen
 pub struct Look<'a> {
     pub lines: &'a [String],
@@ -62,16 +61,11 @@ impl<'a> Look<'a> {
     }
 
     /// What is seen of one lane: its lines, its processes, its sessions' newest steps (`steps_of`: a session's <answer>.live), the
-    /// newest write to its suite's or ship's files (`mtime_of`: ms since 1970), and whether another runner holds a lock (a holder
-    /// that is no runner's, a cut or a push by hand, may be stuck itself)
+    /// newest write to its suite's or ship's files (`mtime_of`: ms since 1970), and whether a process outside its tree
+    /// holds a lock
     pub fn of(l: &Lane, s: &'a Seen, steps_of: &mut dyn FnMut(&str) -> String, mtime_of: &mut dyn FnMut(&str) -> Option<i64>) -> Look<'a> {
-        let tree_of = |o: &Lane| procs::trees_in(&s.table, &s.panes, &[o.tmux]).remove(0);
-        let tree = tree_of(l);
-        let mut names: Vec<&str> = s.panes.iter().map(|(name, _)| name.as_str()).filter(|name| *name != l.tmux && LaneBuilder::of_tmux(name).is_some_and(|b| b.row.0 != "tools")).collect();
-        names.sort();
-        names.dedup();
-        let others = procs::trees_in(&s.table, &s.panes, &names); // every other runner's, builders too
-        let theirs = |pid: &str| !pid.is_empty() && !tree.contains(pid) && others.iter().any(|t| t.contains(pid));
+        let tree = procs::trees_in(&s.table, &s.panes, &[l.tmux]).remove(0);
+        let (their_lock, their_cargo) = (procs::holds_elsewhere(&s.table, &tree, &s.pid), procs::holds_elsewhere(&s.table, &tree, &s.cargo));
         let mut steps: HashMap<String, Option<Timestamp>> = HashMap::new();
         for (answer, label) in procs::sessions_in(&s.table, &tree) {
             let step = Look::last_step(&steps_of(&answer), s.now); // a session that works is no hang, though its lane is quiet
@@ -85,8 +79,8 @@ impl<'a> Look<'a> {
             log: &s.log,
             now: s.now,
             table: &s.table,
-            their_lock: theirs(&s.pid),
-            their_cargo: theirs(&s.cargo),
+            their_lock,
+            their_cargo,
             tree,
             held: s.held,
             lock: &s.lock,

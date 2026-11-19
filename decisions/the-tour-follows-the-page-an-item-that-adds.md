@@ -56,3 +56,6 @@ Then (2026-10-31, the switch): Settings and the setup are pages of their own (pr
 dialog of this page. So the tour cannot light their parts. The Settings chapter is two stops at the gear
 (`ui/toursettings/`). The dashboard only links to the new pages (the gear, `#settings/<section>`, Re-run setup and My
 tickets' Connect Jira, with the token).
+Then (2026-11-20): there is no tour. The egui window gets none, and from now on an item no longer changes a tour stop.
+The web tour stays only until the web window goes, and gets no new work. Why: the maintainer, 2026-11-20: "we can
+drop the setup and tour guide shenanigans, it should be intuitive enough".

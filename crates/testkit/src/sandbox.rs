@@ -191,6 +191,13 @@ impl Sandbox {
             .collect()
     }
 
+    /// The bytes of the last `--body-file` the fake gh was given, as they were; none when it got no such file.
+    pub fn gh_body_file(&self) -> Option<Vec<u8>> {
+        let mut path = self.gh_log().into_os_string();
+        path.push(".body");
+        fs::read(path).ok()
+    }
+
     /// Every call the fake gh got, as its arguments.
     pub fn gh_calls(&self) -> Vec<Vec<String>> {
         fs::read_to_string(self.gh_log())

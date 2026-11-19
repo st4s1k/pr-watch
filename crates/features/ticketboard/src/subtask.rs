@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use crate::ci::Ci;
 use crate::facts::{Check, Facts, GhPr, PrSay, Review};
 use crate::linked::Deploy;
-use crate::model::{Step, StepState, Tone};
+use crate::model::{Group, Step, StepState, Tone};
 use crate::status::PrStatus;
 use crate::words::{Words, STEPS};
 use crate::work::{Blocker, Bullet, TodoBlock, Work};
@@ -78,7 +78,7 @@ pub struct Subtask {
     pub repo: Option<PathBuf>,
     pub current: bool,
     pub active: bool,
-    pub group: String,
+    pub group: Group,
     pub tone: Tone,
     pub state: String,
     pub brief: String,
@@ -346,7 +346,7 @@ impl Subtask {
         let pr_list = prs.list(facts);
         let row = Row::new(facts, job, work, folder, head, &branches, &prs);
         let steps = row.steps();
-        let (group, tone, state, brief) = row.words(&steps);
+        let (group, state, brief) = row.words(&steps);
         Subtask {
             id: job.part.as_ref().map_or(&job.key, |p| &p.id).clone(),
             part: job.part.as_ref().map_or(String::new(), |p| p.name.clone()),
@@ -357,7 +357,7 @@ impl Subtask {
             current: job.current,
             active: row.active,
             group,
-            tone,
+            tone: group.tone(),
             state,
             brief,
             done: steps.iter().filter(|s| s.state == StepState::Done).count(),
@@ -665,47 +665,33 @@ impl<'a> Row<'a> {
         }
     }
 
-    /// The row's group, tone, state words and brief.
-    fn words(&self, steps: &[Step]) -> (String, Tone, String, String) {
+    /// The row's group, state words and brief.
+    fn words(&self, steps: &[Step]) -> (Group, String, String) {
         let prs = self.prs;
         let waits_on = self.waits.on();
         let label = self.label();
-        let s = |group: &str, tone: Tone, words: &str, brief: &str| {
-            (
-                group.to_string(),
-                tone,
-                words.to_string(),
-                brief.to_string(),
-            )
-        };
+        let s =
+            |group: Group, words: &str, brief: &str| (group, words.to_string(), brief.to_string());
         if let Some(status) = &prs.main_standing {
             let word = status.word();
-            let tone = status.tone();
-            s(tone.group(), tone, &format!("{word} · {label}"), &word)
+            s(status.tone().group(), &format!("{word} · {label}"), &word)
         } else if prs.merged() && !prs.follows.is_empty() {
             s(
-                "waiting",
-                Tone::Amber,
+                Group::Waiting,
                 &format!("follow-ups · {label}"),
                 "follow-ups open",
             )
         } else if let (true, Some(p)) = (prs.merged(), prs.own) {
             s(
-                "merged",
-                Tone::Green,
+                Group::Merged,
                 &format!("merged · PR #{}", p.number),
                 "merged",
             )
         } else if self.closed {
-            s("merged", Tone::Green, "closed in Jira", "closed")
+            s(Group::Merged, "closed in Jira", "closed")
         } else if let Some(b) = self.blocker_of {
             let why = b.why.get(&self.job.key).map_or("", String::as_str);
-            s(
-                "blocked",
-                Tone::Amber,
-                &format!("blocked · {why}"),
-                "blocked",
-            )
+            s(Group::Blocked, &format!("blocked · {why}"), "blocked")
         } else if self.waiting {
             let lead = if self.drafted {
                 "drafted · waits for "
@@ -713,16 +699,15 @@ impl<'a> Row<'a> {
                 "waits for "
             };
             s(
-                "waiting",
-                Tone::Amber,
+                Group::Waiting,
                 &format!("{lead}{waits_on}"),
                 &format!("waits for {waits_on}"),
             )
         } else if self.active {
             let words = self.doing(steps);
-            s("running", Tone::Blue, words, words)
+            s(Group::Running, words, words)
         } else {
-            s("to do", Tone::Dim, "to do", "")
+            s(Group::ToDo, "to do", "")
         }
     }
 

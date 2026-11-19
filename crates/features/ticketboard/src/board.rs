@@ -9,7 +9,7 @@ use crate::acceptance::{Acceptance, Planning};
 use crate::checks::{checks_of, UrlCheck};
 use crate::facts::Facts;
 use crate::locate::Story;
-use crate::model::{StepState, Tone};
+use crate::model::{Group, StepState, Tone};
 use crate::stack::{stack, Chain};
 use crate::status::PrStatus;
 use crate::subtask::{Job, Part, Subtask};
@@ -309,21 +309,17 @@ impl Board {
         );
         let total = subs.len() * STEPS.len();
         let done: usize = subs.iter().map(|s| s.done).sum();
-        let legend = [
-            ("needs you", Tone::Red),
-            ("running", Tone::Blue),
-            ("waiting", Tone::Amber),
-            ("blocked", Tone::Amber),
-            ("approved", Tone::Green),
-            ("merged", Tone::Green),
-            ("to do", Tone::Dim),
-        ]
-        .into_iter()
-        .filter_map(|(label, tone)| {
-            let count = subs.iter().filter(|s| s.group == label).count();
-            (count > 0).then_some(Legend { label, count, tone })
-        })
-        .collect();
+        let legend = Group::ALL
+            .into_iter()
+            .filter_map(|g| {
+                let count = subs.iter().filter(|s| s.group == g).count();
+                (count > 0).then_some(Legend {
+                    label: g.as_str(),
+                    count,
+                    tone: g.tone(),
+                })
+            })
+            .collect();
         let segments = [Tone::Green, Tone::Blue, Tone::Red, Tone::Amber]
             .into_iter()
             .filter_map(|tone| {
@@ -347,7 +343,7 @@ impl Board {
                 let later = subs
                     .iter()
                     .enumerate()
-                    .find(|(j, s)| s.group != "merged" && *j != i);
+                    .find(|(j, s)| s.group != Group::Merged && *j != i);
                 later
                     .filter(|(_, s)| !s.next.is_empty())
                     .map_or(String::new(), |(_, s)| format!("{}: {}", s.key, s.next))
@@ -404,7 +400,7 @@ impl Board {
             .into_iter()
             .chain(
                 subs.iter()
-                    .filter(|s| s.group != "merged" && s.group != "to do")
+                    .filter(|s| s.group != Group::Merged && s.group != Group::ToDo)
                     .map(|s| {
                         let part = if s.id != s.key {
                             format!(" {}", s.part)

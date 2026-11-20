@@ -23,7 +23,8 @@ closed, a criterion is missed or partly met, or a PR is stuck with nobody on it.
 that are not required or rebases that went fine.
 
 After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
-note in the story's one status comment. The moves in Jira are PR Watch's own: see **Jira moves** below.
+note in the story's one status comment. The moves in Jira are PR Watch's own: see **Jira moves** below. PR Watch itself
+takes a merged subtask's lines off the story's Waiting on and Not changed, with Finish in Jira on or off.
 
 A question only someone else can settle, such as the architect, goes to **Questions for others** at the top of My
 tickets ([The dashboard → My tickets](../../using/README.md)), asked in parts and copied from there. Their answer goes

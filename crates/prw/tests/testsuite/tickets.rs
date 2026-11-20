@@ -11699,3 +11699,267 @@ mod tickets_new_comment {
         assert_eq!(chats, 0, "no chat");
     }
 }
+
+mod tickets_merged_lines {
+    //! A subtask's last PR merging takes the lines that name it off its story's Waiting on and Not changed, in one edit
+    //! PR Watch makes itself, once; the table, Status and every other line stay.
+    use crate::common;
+
+    use common::ghworld::{node, open_prs};
+    use common::jiraworld::{base, check, issue, page, start, SEARCH};
+    use common::PRW;
+    use serde_json::{json, Value};
+    use testkit::{FakeJira, Sandbox};
+
+    const COMMENTS: &str =
+        "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created";
+    const PUT: &str = "PUT /rest/api/3/issue/PRJ-1/comment/5";
+
+    fn block(kind: &str, text: &str) -> Value {
+        json!({"type": kind, "content": [{"type": "text", "text": text}]})
+    }
+
+    fn list(items: &[&str]) -> Value {
+        let item = |text: &&str| json!({"type": "listItem", "content": [block("paragraph", text)]});
+        json!({"type": "bulletList", "content": items.iter().map(item).collect::<Vec<_>>()})
+    }
+
+    /// The story's status comment: Waiting on and Not changed hold `waiting` and `kept`.
+    fn content(waiting: &[&str], kept: &[&str]) -> Vec<Value> {
+        let table = json!({"type": "table", "content": [{"type": "tableRow", "content": [
+            {"type": "tableCell", "content": [block("paragraph", "PRJ-2 orders #167")]}]}]});
+        let mut nodes = vec![
+            block("heading", "Status"),
+            block("heading", "Pull requests"),
+            table,
+            block("heading", "Waiting on"),
+        ];
+        nodes.push(if waiting.is_empty() {
+            block("paragraph", "Nothing.")
+        } else {
+            list(waiting)
+        });
+        nodes.push(block("heading", "Not changed"));
+        nodes.push(if kept.is_empty() {
+            block("paragraph", "Nothing.")
+        } else {
+            list(kept)
+        });
+        nodes
+    }
+
+    fn comments(nodes: Vec<Value>) -> String {
+        json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000",
+            "author": {"displayName": "Me"}, "body": {"type": "doc", "version": 1, "content": nodes}}]})
+        .to_string()
+    }
+
+    fn mine() -> Vec<Value> {
+        let mut found = vec![issue(
+            "PRJ-1",
+            "The story",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        )];
+        for key in ["PRJ-2", "PRJ-3"] {
+            let mut one = issue(
+                key,
+                "A part",
+                "Sub-task",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            );
+            one["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
+            found.push(one);
+        }
+        found
+    }
+
+    /// The world: the status comment answers `notes` in turn (the last repeats), the write answers `puts`.
+    fn world(notes: &[String], puts: &[&str], finish: bool) -> (FakeJira, Sandbox) {
+        world_with(notes, puts, finish, &[])
+    }
+
+    /// `family`: the subtasks of someone else that the family search finds.
+    fn world_with(
+        notes: &[String],
+        puts: &[&str],
+        finish: bool,
+        family: &[Value],
+    ) -> (FakeJira, Sandbox) {
+        let mut routes = base(&mine());
+        for _ in 0..6 {
+            routes.extend([
+                (SEARCH.into(), page(&mine())),
+                (SEARCH.into(), page(family)),
+            ]);
+        }
+        routes.extend(
+            notes
+                .iter()
+                .map(|note| (COMMENTS.to_string(), note.clone())),
+        );
+        routes.extend(puts.iter().map(|put| (PUT.to_string(), (*put).to_string())));
+        let jira = start(&routes);
+        let moves = json!({"start": {"status": "—", "how": "auto"}, "pr": {"status": "—", "how": "auto"},
+            "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "auto"}});
+        let s = Sandbox::new(PRW);
+        s.config(
+            &json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],
+                "tickets": {"jira_moves": moves, "auto_full": false, "finish_in_jira": finish}})
+            .to_string(),
+        );
+        s.jira_login();
+        (jira, s)
+    }
+
+    /// GitHub: PRJ-2's PR 167, PRJ-3's PR 168 and PRJ-2's second PR 169, each open or merged.
+    fn prs(s: &Sandbox, states: &[(u32, &str, bool)]) {
+        let nodes: Vec<(u32, Value)> = states
+            .iter()
+            .map(|(number, key, merged)| {
+                let extra = if *merged {
+                    json!({"merged": true, "closed": true, "mergeCommit": {"oid": format!("m{number}")},
+                        "mergedAt": "2026-11-12T10:33:00Z"})
+                } else {
+                    json!({})
+                };
+                (*number, node(*number, "me", &format!("{key} A part"), extra))
+            })
+            .collect();
+        open_prs(s, &nodes);
+    }
+
+    /// Two checks, as the app sees a merge: PRJ-2's PR open (and PRJ-3's), then PRJ-2's merged.
+    fn merge_of_prj_2(s: &Sandbox, others: &[(u32, &str, bool)]) {
+        let mut open = vec![(167, "PRJ-2", false)];
+        open.extend_from_slice(others);
+        prs(s, &open);
+        check(s);
+        let mut merged = vec![(167, "PRJ-2", true)];
+        merged.extend_from_slice(others);
+        prs(s, &merged);
+        check(s);
+    }
+
+    fn written(jira: &FakeJira) -> Vec<Value> {
+        jira.writes()
+            .iter()
+            .filter(|one| one.path.contains("/comment/"))
+            .map(|one| serde_json::from_str::<Value>(&one.body).unwrap()["body"]["content"].clone())
+            .collect()
+    }
+
+    fn errors(s: &Sandbox) -> usize {
+        s.prw(&["errors", "--json"]).json()["errors"]
+            .as_array()
+            .map_or(0, Vec::len)
+    }
+
+    fn original() -> String {
+        comments(content(
+            &["PRJ-2 adds the route, in progress"],
+            &["PRJ-3 adds it", "PRJ-2 leaves the old path"],
+        ))
+    }
+
+    #[test]
+    fn a_subtasks_merge_takes_its_lines_and_leaves_the_others() {
+        let after_first = comments(content(&[], &["PRJ-3 adds it"]));
+        let (jira, s) = world(&[original(), after_first], &[r#"{"id": "5"}"#], true);
+        prs(&s, &[(167, "PRJ-2", false), (168, "PRJ-3", false)]);
+        check(&s);
+        assert!(written(&jira).is_empty(), "nothing merged");
+        prs(&s, &[(167, "PRJ-2", true), (168, "PRJ-3", false)]);
+        check(&s);
+        assert_eq!(
+            written(&jira),
+            [json!(content(&[], &["PRJ-3 adds it"]))],
+            "one edit"
+        );
+        prs(&s, &[(167, "PRJ-2", true), (168, "PRJ-3", true)]);
+        check(&s);
+        assert_eq!(written(&jira).len(), 2);
+        assert_eq!(written(&jira)[1], json!(content(&[], &[])));
+        check(&s);
+        assert_eq!(written(&jira).len(), 2, "a third check sends nothing");
+    }
+
+    #[test]
+    fn a_subtask_with_a_second_pr_open_changes_nothing() {
+        let (jira, s) = world(&[original()], &[r#"{"id": "5"}"#], true);
+        merge_of_prj_2(&s, &[(169, "PRJ-2", false), (168, "PRJ-3", false)]);
+        assert!(written(&jira).is_empty());
+    }
+
+    #[test]
+    fn a_line_naming_two_subtasks_goes_at_the_second_merge() {
+        let both = comments(content(&["PRJ-2 and PRJ-3 need the route"], &[]));
+        let (jira, s) = world(&[both], &[r#"{"id": "5"}"#], true);
+        merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
+        assert!(
+            written(&jira).is_empty(),
+            "PRJ-3 has not merged: the line stays"
+        );
+        prs(&s, &[(167, "PRJ-2", true), (168, "PRJ-3", true)]);
+        check(&s);
+        assert_eq!(written(&jira), [json!(content(&[], &[]))]);
+    }
+
+    #[test]
+    fn a_story_with_no_status_comment_gets_no_write_and_no_error() {
+        let (jira, s) = world(
+            &[r#"{"total":0,"comments":[]}"#.to_string()],
+            &[r#"{"id": "5"}"#],
+            true,
+        );
+        merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
+        assert!(written(&jira).is_empty());
+        assert_eq!(errors(&s), 0);
+    }
+
+    #[test]
+    fn a_failed_write_is_one_error_and_tried_again() {
+        let (jira, s) = world(&[original()], &["500 {}", r#"{"id": "5"}"#], true);
+        merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
+        assert_eq!(errors(&s), 1);
+        check(&s);
+        assert_eq!(written(&jira).len(), 2, "tried again at the next check");
+        assert_eq!(errors(&s), 0);
+    }
+
+    #[test]
+    fn a_failed_write_that_is_no_longer_tried_leaves_errors() {
+        let (_jira, s) = world(&[original()], &["500 {}"], true);
+        merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
+        assert_eq!(errors(&s), 1);
+        prs(&s, &[(167, "PRJ-2", false), (168, "PRJ-3", false)]);
+        check(&s);
+        assert_eq!(errors(&s), 0, "PRJ-2 is open again: nothing is tried");
+    }
+
+    #[test]
+    fn finish_in_jira_off_still_takes_the_lines() {
+        let (jira, s) = world(&[original()], &[r#"{"id": "5"}"#], false);
+        merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
+        assert_eq!(written(&jira).len(), 1);
+    }
+
+    #[test]
+    fn a_line_naming_a_subtask_of_someone_else_still_open_stays() {
+        let mut theirs = issue(
+            "PRJ-4",
+            "A part",
+            "Sub-task",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        );
+        theirs["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
+        theirs["fields"]["assignee"] = json!({"accountId": "other-id", "displayName": "Other"});
+        let note = comments(content(&["PRJ-2 waits for PRJ-4"], &[]));
+        let (jira, s) = world_with(&[note], &[r#"{"id": "5"}"#], true, &[theirs]);
+        merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
+        assert!(written(&jira).is_empty(), "PRJ-4 has not merged");
+    }
+}

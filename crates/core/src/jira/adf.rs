@@ -285,6 +285,9 @@ pub fn plain(node: &Value) -> String {
         Value::Object(_) if node["type"] == "mention" => {
             node["attrs"]["text"].as_str().unwrap_or("").to_string()
         }
+        Value::Object(_) if node["type"] == "inlineCard" => {
+            node["attrs"]["url"].as_str().unwrap_or("").to_string()
+        }
         Value::Object(_) => {
             let inside: String = plain(&node["content"]);
             let ends =

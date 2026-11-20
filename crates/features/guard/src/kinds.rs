@@ -161,7 +161,7 @@ const JIRA: Allowed = word(
         "changes",
         "description",
     ],
-    "comment on your ticket, move it, or read any ticket",
+    "comment on your ticket, change or remove a line of its status comment, move it, or read any ticket",
 );
 
 const REVIEW: Spec = Spec {

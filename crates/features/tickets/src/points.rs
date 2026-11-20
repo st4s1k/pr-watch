@@ -70,7 +70,7 @@ pub fn foreign(read: &Value) -> HashSet<String> {
 }
 
 /// A ticket's PRs are finished: all merged or closed, one at least merged.
-fn finished(prs: &[Pr]) -> bool {
+pub(crate) fn finished(prs: &[Pr]) -> bool {
     prs.iter().all(|one| one.merged || one.closed) && prs.iter().any(|one| one.merged)
 }
 
@@ -126,10 +126,16 @@ impl<'a> Story<'a> {
     /// The first subtask of yours that is neither merged nor done: a subtask of someone else (a DevOps one made from
     /// a ticket-needed ask) has no PR of yours and never holds the story.
     pub(crate) fn open(&self) -> Option<&'a str> {
+        self.unmerged(true).next()
+    }
+
+    /// The subtasks that are neither merged nor done, yours only or all of them (a line naming one stays).
+    pub(crate) fn unmerged(&self, mine_only: bool) -> impl Iterator<Item = &'a str> + '_ {
         self.subtasks
             .iter()
-            .find(|row| row["mine"] == true && !self.finished(row) && !read::done(row))
-            .and_then(|row| row["key"].as_str())
+            .filter(move |row| (!mine_only || row["mine"] == true) && !self.finished(row))
+            .filter(|row| !read::done(row))
+            .filter_map(|row| row["key"].as_str())
     }
 
     /// Every subtask of yours is merged or done, one at least merged: the story point's rule.

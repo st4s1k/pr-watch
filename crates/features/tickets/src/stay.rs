@@ -5,10 +5,9 @@
 //! step went to merged, as the check saw it.
 
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{door, log};
-use prw_pr::engine::PR;
 use prw_sessions::end::End;
 use serde_json::Value;
 
@@ -33,22 +32,6 @@ fn stayed(merged: i64, stay_minutes: i64, now: i64) -> bool {
 }
 
 impl Stay<'_> {
-    /// The time the last of `prs` merged, when every PR is over and one merged; none otherwise.
-    fn merged_at(conn: &Connection, prs: &[Pr]) -> Option<i64> {
-        if prs.is_empty() || prs.iter().any(Pr::open) {
-            return None;
-        }
-        prs.iter()
-            .filter(|pr| pr.merged)
-            .map(|pr| {
-                door::Kept::read(conn, PR, &pr.key())
-                    .ok()
-                    .flatten()
-                    .map_or(0, |kept| kept.since)
-            })
-            .max()
-    }
-
     /// The check's turn: each running session of a merged ticket whose stay-open time passed ends, one line each.
     pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
         let (state_dir, now) = (self.state_dir, self.now);
@@ -61,7 +44,7 @@ impl Stay<'_> {
         for (key, ticket) in Ticket::with_steps(conn, rows) {
             let ended = all
                 .get(&key)
-                .and_then(|found| Self::merged_at(conn, found))
+                .and_then(|found| Pr::merged_at(conn, found))
                 .is_some_and(|merged| stayed(merged, stay, now));
             if !settled(ticket.id(), finish_on) || !ended {
                 continue;

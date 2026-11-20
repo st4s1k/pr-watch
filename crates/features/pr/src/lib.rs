@@ -9,6 +9,7 @@ pub mod debate;
 pub mod engine;
 pub mod error;
 pub mod event;
+pub mod fact;
 pub mod item;
 pub mod items;
 pub mod job;

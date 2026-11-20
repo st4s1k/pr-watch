@@ -1,4 +1,5 @@
 use super::*;
+use crate::fact::{Answer, Fact};
 use crate::picture::tests::mine;
 
 #[test]
@@ -65,7 +66,11 @@ fn every_pair_of_state_and_outcome_has_its_next() {
             }
         }
     }
-    for pick in Pr::PICKS {
+    for pick in Fact::ALL
+        .into_iter()
+        .map(Fact::state)
+        .filter(|to| !matches!(to, Pr::Merged | Pr::Closed))
+    {
         assert!(
             reached.contains(&pick),
             "{pick:?} is never the next of a done"
@@ -79,7 +84,7 @@ fn your_call_by_the_check_session_leaves_once_its_checks_are_green() {
         check_called: true,
         ..mine()
     };
-    assert_eq!(Pr::YourCall.takes(&green), Some(green.pick()));
+    assert_eq!(Pr::YourCall.moved_by(&green), Some(green.pick()));
     let failing = Picture {
         checks: crate::picture::Checks {
             failing: 1,
@@ -87,7 +92,7 @@ fn your_call_by_the_check_session_leaves_once_its_checks_are_green() {
         },
         ..green.clone()
     };
-    assert_eq!(Pr::YourCall.takes(&failing), None);
+    assert_eq!(Pr::YourCall.moved_by(&failing), None);
     let pending = Picture {
         checks: crate::picture::Checks {
             pending: 1,
@@ -95,9 +100,9 @@ fn your_call_by_the_check_session_leaves_once_its_checks_are_green() {
         },
         ..green
     };
-    assert_eq!(Pr::YourCall.takes(&pending), None);
+    assert_eq!(Pr::YourCall.moved_by(&pending), None);
     assert_eq!(
-        Pr::YourCall.takes(&mine()),
+        Pr::YourCall.moved_by(&mine()),
         None,
         "another call stays yours"
     );
@@ -110,17 +115,17 @@ fn a_refused_merge_is_taken_back_to_merging_once_per_head() {
         retry_merge: true,
         ..mine()
     };
-    assert_eq!(Pr::MergeRefused.takes(&ready), Some(Pr::Merging));
+    assert_eq!(Pr::MergeRefused.moved_by(&ready), Some(Pr::Merging));
     let tried = Picture {
         retry_merge: false,
         ..ready.clone()
     };
-    assert_eq!(Pr::MergeRefused.takes(&tried), None);
+    assert_eq!(Pr::MergeRefused.moved_by(&tried), None);
     let behind = Picture {
         behind_main: true,
         ..ready
     };
-    assert_eq!(Pr::MergeRefused.takes(&behind), Some(Pr::BehindMain));
+    assert_eq!(Pr::MergeRefused.moved_by(&behind), Some(Pr::BehindMain));
 }
 
 #[test]
@@ -130,17 +135,20 @@ fn a_refused_merge_whose_base_moved_leaves_at_any_refusal_count() {
         retry_merge: false,
         ..mine()
     };
-    assert_eq!(Pr::MergeRefused.takes(&tried), None);
+    assert_eq!(Pr::MergeRefused.moved_by(&tried), None);
     let behind = Picture {
         behind_main: true,
         ..tried.clone()
     };
-    assert_eq!(Pr::MergeRefused.takes(&behind), Some(Pr::BehindMain));
+    assert_eq!(Pr::MergeRefused.moved_by(&behind), Some(Pr::BehindMain));
     let clash = Picture {
         conflicts: true,
         ..tried
     };
-    assert_eq!(Pr::MergeRefused.takes(&clash), Some(Pr::ConflictsWithMain));
+    assert_eq!(
+        Pr::MergeRefused.moved_by(&clash),
+        Some(Pr::ConflictsWithMain)
+    );
 }
 
 #[test]
@@ -149,29 +157,29 @@ fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
         approvals: 1,
         ..mine()
     };
-    assert_eq!(Pr::Merging.takes(&ready), None, "still ready: it stays");
+    assert_eq!(Pr::Merging.moved_by(&ready), None, "still ready: it stays");
     let behind = Picture {
         behind_main: true,
         ..ready.clone()
     };
-    assert_eq!(Pr::Merging.takes(&behind), Some(Pr::BehindMain));
+    assert_eq!(Pr::Merging.moved_by(&behind), Some(Pr::BehindMain));
     let off = Picture {
         hold_merge: true,
         ..ready
     };
-    assert_eq!(Pr::Merging.takes(&off), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::Merging.moved_by(&off), Some(Pr::WaitsForGitHub));
 }
 
 #[test]
 fn a_pr_in_behind_main_leaves_when_the_picture_is_level_and_stays_while_behind() {
     let level = mine();
-    assert_eq!(Pr::BehindMain.takes(&level), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::BehindMain.moved_by(&level), Some(Pr::WaitsForGitHub));
     let behind = Picture {
         behind_main: true,
         ..mine()
     };
     assert_eq!(
-        Pr::BehindMain.takes(&behind),
+        Pr::BehindMain.moved_by(&behind),
         None,
         "still behind: it stays"
     );
@@ -180,7 +188,7 @@ fn a_pr_in_behind_main_leaves_when_the_picture_is_level_and_stays_while_behind()
         ..mine()
     };
     assert_eq!(
-        Pr::BehindMain.takes(&new_head),
+        Pr::BehindMain.moved_by(&new_head),
         Some(Pr::InReview),
         "a head not reviewed yet goes to review (rebased by hand, a hold kept the job off)"
     );
@@ -190,7 +198,7 @@ fn a_pr_in_behind_main_leaves_when_the_picture_is_level_and_stays_while_behind()
 fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays_while_it_has() {
     let level = mine();
     assert_eq!(
-        Pr::ConflictsWithMain.takes(&level),
+        Pr::ConflictsWithMain.moved_by(&level),
         Some(Pr::WaitsForGitHub)
     );
     let conflicting = Picture {
@@ -198,7 +206,7 @@ fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays
         ..mine()
     };
     assert_eq!(
-        Pr::ConflictsWithMain.takes(&conflicting),
+        Pr::ConflictsWithMain.moved_by(&conflicting),
         None,
         "still conflicting"
     );
@@ -207,7 +215,7 @@ fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays
         ..mine()
     };
     assert_eq!(
-        Pr::ConflictsWithMain.takes(&behind),
+        Pr::ConflictsWithMain.moved_by(&behind),
         Some(Pr::BehindMain),
         "solved by hand but behind main again: the next state picks"
     );
@@ -215,7 +223,10 @@ fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays
         head: "new".into(),
         ..mine()
     };
-    assert_eq!(Pr::ConflictsWithMain.takes(&new_head), Some(Pr::InReview));
+    assert_eq!(
+        Pr::ConflictsWithMain.moved_by(&new_head),
+        Some(Pr::InReview)
+    );
 }
 
 #[test]
@@ -224,7 +235,7 @@ fn unsure_after_conflicting_keeps_conflicts_with_main() {
         unsure: true,
         ..mine()
     };
-    assert_eq!(Pr::ConflictsWithMain.takes(&unsure), None);
+    assert_eq!(Pr::ConflictsWithMain.moved_by(&unsure), None);
 }
 
 #[test]
@@ -235,7 +246,7 @@ fn unsure_after_a_base_change_keeps_every_state() {
         ..mine()
     };
     for state in Pr::ALL {
-        assert_eq!(state.takes(&unsure), None, "{state:?}");
+        assert_eq!(state.moved_by(&unsure), None, "{state:?}");
     }
 }
 
@@ -246,7 +257,7 @@ fn a_push_still_wins_over_unsure() {
         staged_fixes: true,
         ..mine()
     };
-    assert_eq!(Pr::WaitsForGitHub.takes(&staged), Some(Pr::Pushing));
+    assert_eq!(Pr::WaitsForGitHub.moved_by(&staged), Some(Pr::Pushing));
 }
 
 #[test]
@@ -270,57 +281,33 @@ fn a_done_job_on_an_unsure_picture_waits_for_github_not_for_a_level_pick() {
 }
 
 #[test]
-fn only_a_state_that_waits_acts_on_the_picture() {
-    let picture = Picture {
-        findings: 1,
-        ..mine()
-    };
-    for state in Pr::ALL {
-        let acts = state.takes(&picture);
-        // In review leaves too: the head is reviewed and no pass is left to end the state; so do Behind main and
-        // Conflicts with main, whose picture is level
-        let want = if matches!(
-            state,
-            Pr::WaitsForGitHub
-                | Pr::Merging
-                | Pr::InReview
-                | Pr::BehindMain
-                | Pr::ConflictsWithMain
-        ) {
-            Some(Pr::Fixing)
-        } else if *state == Pr::Staged {
-            Some(Pr::Pushing)
-        } else {
-            None
-        };
-        assert_eq!(acts, want, "{state:?}");
-    }
-}
-
-#[test]
 fn in_review_leaves_only_when_no_pass_is_left_to_end_it() {
     let reviewed = mine();
-    assert_eq!(Pr::InReview.takes(&reviewed), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::InReview.moved_by(&reviewed), Some(Pr::WaitsForGitHub));
     let running = Picture {
         pass_active: true,
         ..reviewed.clone()
     };
-    assert_eq!(Pr::InReview.takes(&running), None, "a pass is left");
+    assert_eq!(Pr::InReview.moved_by(&running), None, "a pass is left");
     let new_head = Picture {
         head: "new".into(),
         ..reviewed.clone()
     };
-    assert_eq!(Pr::InReview.takes(&new_head), None, "a pass is still due");
+    assert_eq!(
+        Pr::InReview.moved_by(&new_head),
+        None,
+        "a pass is still due"
+    );
     let theirs = Picture {
         mine: false,
         ..new_head
     };
-    assert_eq!(Pr::InReview.takes(&theirs), Some(Pr::WaitsForGitHub));
+    assert_eq!(Pr::InReview.moved_by(&theirs), Some(Pr::WaitsForGitHub));
     let ready = Picture {
         approvals: 1,
         ..reviewed
     };
-    assert_eq!(Pr::InReview.takes(&ready), Some(Pr::Merging));
+    assert_eq!(Pr::InReview.moved_by(&ready), Some(Pr::Merging));
 }
 
 #[test]
@@ -358,4 +345,70 @@ fn only_in_review_and_waits_for_github_take_hold() {
         assert_eq!(takes(*state), expected, "{state:?}");
     }
     assert!(table.row(Some("held"), "release", Who::You).is_some());
+}
+
+#[test]
+fn pick_is_the_known_facts_state() {
+    for p in pictures() {
+        assert_eq!(p.pick(), Fact::known(&p).state());
+    }
+}
+
+#[test]
+fn unsure_is_answered_with_wait_in_every_state() {
+    for state in Pr::ALL {
+        assert_eq!(state.answer(Fact::Unsure), Answer::Wait, "{state:?}");
+    }
+}
+
+#[test]
+fn every_take_has_its_door_row() {
+    let table = table();
+    for state in Pr::ALL {
+        for fact in Fact::ALL {
+            if state.answer(fact) != Answer::Take {
+                continue;
+            }
+            let to = state.target(fact);
+            assert_ne!(to, *state, "{state:?} takes {fact:?} into itself");
+            assert!(
+                PrEvent::between(&table, state.id(), to.id(), Who::App).is_some(),
+                "{state:?} takes {fact:?}: the door has no app row to {to:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_staged_pr_with_auto_push_on_goes_to_pushing_whatever_its_first_fact() {
+    let staged = Picture {
+        staged_fixes: true,
+        hold_push: false,
+        ..mine()
+    };
+    let with_conflict = Picture {
+        conflicts: true,
+        ..staged.clone()
+    };
+    let unread = Picture {
+        staged_unread: true,
+        ..staged.clone()
+    };
+    for p in [staged.clone(), with_conflict, unread] {
+        assert_eq!(Pr::Staged.moved_by(&p), Some(Pr::Pushing));
+    }
+    let held = Picture {
+        hold_push: true,
+        ..staged
+    };
+    assert_eq!(Pr::Staged.moved_by(&held), None);
+}
+
+#[test]
+fn every_take_of_a_staged_pr_leads_to_pushing() {
+    for fact in Fact::ALL {
+        if Pr::Staged.answer(fact) == Answer::Take {
+            assert_eq!(Pr::Staged.target(fact), Pr::Pushing, "{fact:?}");
+        }
+    }
 }

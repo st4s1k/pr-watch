@@ -38,7 +38,8 @@ every move with no row is refused".
 4. **Each check sends the whole picture.** What the check reads on GitHub and Jira (merged, closed, a new comment,
    new findings, behind main, a red check, a Jira status) is not a move. Each check sends the whole current picture,
    every fact and not only what changed, to the state that owns the PR. The table says, per state, which facts it acts
-   on now; the rest it leaves, and when its owner's job ends the owner reads the picture as it is then. No list of
+   on now (`Pr::answer` gives each state's answer to each fact in one match, and the door's app rows come from it); the
+   rest it leaves, and when its owner's job ends the owner reads the picture as it is then. No list of
    past facts is kept, so one lost message cannot strand a PR (statecharts and Kubernetes controllers work this way;
    DECISIONS "Reuse what time has tested", 2026-10-29). Merged and Closed end the PR from any state.
 5. **A rebase or a push is a job the owner asks for.** Pushing asks for its push; it does not leave Pushing while the

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR's state answers every GitHub fact in one place
+
+- **Changed** Nothing changes for you. Each state's answer to each fact is now one `match` in `Pr::answer`
+  (`crates/features/pr/src/pr.rs`), and the door's app rows come from it.
+
 ### Fixed a card that moved on GitHub's UNKNOWN answer about conflicts
 
 - **Fixed** A PR's card stays in its state while GitHub has not worked out whether it conflicts with main. Before, a check

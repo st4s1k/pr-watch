@@ -131,8 +131,8 @@ impl PullRequest {
     }
 
     /// The state its picture moves it to now, if it acts on it.
-    pub fn takes(&self, picture: &Picture) -> Option<Pr> {
-        self.state.takes(picture)
+    pub fn moved_by(&self, picture: &Picture) -> Option<Pr> {
+        self.state.moved_by(picture)
     }
 
     /// Move the PR into `to` as `who`, at the version just read: the event is the table's for that way, else the one
@@ -253,7 +253,7 @@ impl PullRequest {
         keep::Keep::on(ctx.conn).put_change(key, why, ctx.now)?;
         let picture = pr.picture(ctx)?;
         let mut answer = Answer::new(key, pr.id());
-        match pr.takes(&picture) {
+        match pr.moved_by(&picture) {
             Some(to) => answer = pr.enter(ctx, to, Who::App, "a change was asked")?,
             None if Job::of(pr.state()).is_some() => {
                 answer.why = "waits for the owner's done".into();

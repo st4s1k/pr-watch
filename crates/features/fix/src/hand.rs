@@ -85,7 +85,7 @@ impl Hand {
         Moves::of(&key).replace_older(ctx, &id)?;
         Self::lend(ctx, state_dir, pr_key)?;
         let picture = ctx.picture(&key)?;
-        if let Some(to) = pr.takes(&picture) {
+        if let Some(to) = pr.moved_by(&picture) {
             pr.enter(ctx, to, Who::App, "a change was handed")?;
         }
         if let Some(session) = Tell::holder(ctx.conn, &key) {

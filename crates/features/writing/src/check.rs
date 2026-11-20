@@ -1,4 +1,4 @@
-//! The check of each file: sentences over the limit, AI tells and the reading grade.
+//! The check of each file: sentences over the limit, AI tells, pronouns and the reading grade.
 use prw_core::wire::{refused, usage, Failure, Reply};
 
 use crate::sentences::Sentences;
@@ -15,7 +15,7 @@ pub struct Check<'a> {
 }
 
 impl Check<'_> {
-    /// The lines printed for one file, and whether a sentence is over the limit or an AI tell is left.
+    /// The lines printed for one file, and whether a sentence is over the limit or an AI tell or a pronoun is left.
     pub fn report(&self) -> (Vec<String>, bool) {
         let (path, text) = (self.path, self.text);
         let prose = crate::json::prose(path, text);
@@ -27,6 +27,7 @@ impl Check<'_> {
             .filter(|(_, words)| words.len() > LIMIT)
             .collect();
         let tells = crate::tells::tells(text);
+        let pronouns = crate::tells::pronouns(text);
         let mut lines: Vec<String> = long
             .iter()
             .map(|(line, words)| {
@@ -52,13 +53,28 @@ impl Check<'_> {
                 .iter()
                 .map(|t| format!("{path}:{}: unslop {}: {}", at(t.line), t.id, t.what)),
         );
+        lines.extend(pronouns.iter().map(|p| {
+            format!(
+                "{path}:{}: pronoun \"{}\": name the person or use they",
+                at(p.line),
+                p.word
+            )
+        }));
         let found = match tells.len() {
             0 => String::new(),
             1 => " 1 AI tell.".into(),
             many => format!(" {many} AI tells."),
         };
-        lines.push(format!("{path}: {count}. {level}{found}"));
-        (lines, !long.is_empty() || !tells.is_empty())
+        let named = match pronouns.len() {
+            0 => String::new(),
+            1 => " 1 pronoun.".into(),
+            many => format!(" {many} pronouns."),
+        };
+        lines.push(format!("{path}: {count}. {level}{found}{named}"));
+        (
+            lines,
+            !long.is_empty() || !tells.is_empty() || !pronouns.is_empty(),
+        )
     }
 
     /// The check of each file, in order. What can be read is printed as it goes; the answer is the exit code.
@@ -88,7 +104,7 @@ impl Check<'_> {
         }
         if long {
             return Err(refused(
-                "a sentence is over 25 words or a line has an AI tell: fix the lines listed",
+                "a sentence is over 25 words or a line has an AI tell or a pronoun: fix the lines listed",
             ));
         }
         Ok(String::new())

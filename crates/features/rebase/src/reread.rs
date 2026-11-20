@@ -77,6 +77,9 @@ impl Reread {
             let why = format!("read again at its limit: {}", found.words);
             let mut moved = pr.enter(ctx, to, Who::App, &why)?;
             PullRequest::take_waiting(ctx, key, &mut moved)?;
+            if to == Pr::YourCall {
+                YourCall::note_the_fact(ctx, key)?;
+            }
             line.push_str(&format!(", moved to {}", ctx.word(to.id())));
         } else if !world.owner_alive {
             let (said, again) = Self::look(ctx, state_dir, key, &kept.state, &found.words);

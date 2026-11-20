@@ -3427,6 +3427,7 @@ mod cards_ready {
         use crate::rebase::rebase_unsaved::dirty_and_behind;
         let (s, _) = dirty_and_behind();
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
         let server = Server::start(&s, &[]);
         let status = server.api("GET", "/api/status", &json!({})).json();
         let card = status["myPrs"]

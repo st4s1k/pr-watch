@@ -5544,6 +5544,7 @@ mod reviews_stale_picture_after_pass {
         let w = World::new(CONFIG);
         github(&w);
         prw(&w, &["check", "--once"]);
+        prw(&w, &["check", "--once"]);
         assert_eq!(row(&w)["state"], "behind_main");
 
         // the rebase is done, the head is the same; the kept picture still says behind main

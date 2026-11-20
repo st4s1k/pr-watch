@@ -872,6 +872,7 @@ mod pushes {
             s.config(OFF);
             let (remote, other) = two_behind(&s);
             check(&s);
+            check(&s);
             let server = Server::start(&s, &[]);
 
             // the cards carry what the page's "Rebase all behind (2)" button is built from
@@ -941,6 +942,7 @@ mod pushes {
             remote.main_moves(&s, "c.txt", "from main\n");
             open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
             check(&s);
+            check(&s);
             assert_ne!(remote.branch_head(&s), remote.head, "the rebase ran");
             let server = Server::start(&s, &[]);
             let card = status(&server)["myPrs"][0].clone();
@@ -975,6 +977,7 @@ mod pushes {
                 folder.to_str().unwrap(),
             ];
             assert_eq!(w.start("plan", "plan", &flags)["result"], "started");
+            check(&w.s);
             check(&w.s);
             assert_ne!(remote.branch_head(&w.s), remote.head, "the rebase ran");
             std::thread::sleep(Duration::from_secs(2));
@@ -1072,6 +1075,7 @@ mod pushes {
             // the first conflict is solved by the session's words
             open_prs(s, &[mine(167, (&remote.head, BRANCH, "main"), "conflict")]);
             assert_eq!(s.prw(&["check", "--once"]).code, 0);
+            assert_eq!(s.prw(&["check", "--once"]).code, 0);
             assert_eq!(kept(s, "orders#167")["state"], "conflicts_with_main");
             let folder = s.state().join("checkouts").join("orders-167");
             std::fs::write(folder.join("b.txt"), "both\n").unwrap();
@@ -1082,6 +1086,7 @@ mod pushes {
 
             // the same conflict on the other PR: the resolution seen before is replayed, no session is asked
             open_prs(s, &[mine(169, (&other, OTHER, "main"), "conflict")]);
+            assert_eq!(s.prw(&["check", "--once"]).code, 0);
             assert_eq!(s.prw(&["check", "--once"]).code, 0);
             assert_eq!(
                 remote.file_of(s, OTHER, "b.txt"),

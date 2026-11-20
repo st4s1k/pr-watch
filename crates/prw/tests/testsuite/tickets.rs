@@ -9534,6 +9534,7 @@ pub(crate) mod claimed_ticket {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         ctl(&w.s, "claim-ticket");
         check(&w);
+        check(&w);
         assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
         assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
         let log = actions(&w.s);
@@ -9551,6 +9552,7 @@ pub(crate) mod claimed_ticket {
         let w = World::new(ON);
         conflicting(&w);
         ctl(&w.s, "claim-ticket");
+        check(&w);
         check(&w);
         assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
@@ -9656,6 +9658,7 @@ pub(crate) mod claimed_ticket {
         remote.main_moves(&w.s, "c.txt", "from main\n");
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         let session = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        check(&w);
         check(&w);
         assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
         assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
@@ -9882,6 +9885,7 @@ pub(crate) mod claimed_ticket {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
         check(&w);
+        check(&w);
         assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
         // your session rebased it: the branch has main under it; the job never ran and never ends
         let level = remote.updated_by_hand(&w.s);
@@ -9896,6 +9900,7 @@ pub(crate) mod claimed_ticket {
         let w = World::new(ON);
         let remote = conflicting(&w);
         yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        check(&w);
         check(&w);
         assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
         let level = remote.updated_by_hand(&w.s);
@@ -9915,6 +9920,7 @@ pub(crate) mod claimed_ticket {
         remote.main_moves(&w.s, "c.txt", "from main\n");
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         yours(&w, "", &clone_on(&w, BRANCH));
+        check(&w);
         check(&w);
         let log = actions(&w.s);
         assert!(
@@ -9947,6 +9953,7 @@ pub(crate) mod claimed_ticket {
         story_read(&w);
         let session = yours(&w, "UPL-018-orders", &w.folder("elsewhere"));
         check(&w);
+        check(&w);
         assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
         let log = actions(&w.s);
         assert!(
@@ -9966,6 +9973,7 @@ pub(crate) mod claimed_ticket {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         yours(&w, "a scratch session", &clone_on(&w, "someone/else"));
         check(&w);
+        check(&w);
         assert_ne!(remote.branch_head(&w.s), remote.head, "rebased and pushed");
     }
 
@@ -9977,6 +9985,7 @@ pub(crate) mod claimed_ticket {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         yours(&w, "ORD-50 another ticket", &w.folder("elsewhere"));
         check(&w);
+        check(&w);
         assert_ne!(remote.branch_head(&w.s), remote.head, "ORD-50 is not ORD-5");
     }
 
@@ -9985,6 +9994,7 @@ pub(crate) mod claimed_ticket {
         let w = World::new(ON);
         conflicting(&w);
         let session = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+        check(&w);
         check(&w);
         assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
@@ -10067,6 +10077,7 @@ pub(crate) mod claimed_ticket {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         let file = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
         reachable(&file, "idle");
+        check_sending(&w, T0);
         assert_eq!(check_sending(&w, T0).len(), 1, "told in the first stay");
         // a new stay: the PR was Behind main again 10 minutes later (a rebase and a fall in between are not worth the harness)
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
@@ -10105,6 +10116,7 @@ pub(crate) mod claimed_ticket {
         let w = World::new(ON);
         let remote = conflicting(&w);
         ctl(&w.s, "claim-ticket");
+        check(&w);
         check(&w);
         assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
         common::gitworld::stage(&w.s, "fix.txt", "the fix\n");

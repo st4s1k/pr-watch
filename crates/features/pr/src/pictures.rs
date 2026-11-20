@@ -9,6 +9,7 @@ use prw_core::{door, keep};
 
 use crate::engine::{Answer, Ctx, PR};
 use crate::event::PrEvent;
+use crate::fact::Fact;
 use crate::picture::Picture;
 use crate::pr::Pr;
 use crate::request::PullRequest;
@@ -102,6 +103,9 @@ impl<'a> Pictures<'a> {
         if !seen_before && state == Pr::WaitsForGitHub {
             derived.reviewed_now = Some(true);
         }
+        // This check is the read of the picture: the check before it is the earlier one. The note is of this stay, so a
+        // move below voids it.
+        derived.last_fact = Fact::first(&derived).checked(ctx.conn, key, pr.kept().since)?;
         let step = match CheckMove::of(&derived) {
             Some(end)
                 if !ctx

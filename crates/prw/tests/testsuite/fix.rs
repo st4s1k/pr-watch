@@ -1265,6 +1265,7 @@ mod fix_beside_ticket {
         remote.main_moves(&w.s, "c.txt", "from main\n");
         github(&w, &remote, json!({"mergeStateStatus": "BEHIND"}));
         then_check(&w, T20);
+        then_check(&w, T20);
         assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
         w
     }

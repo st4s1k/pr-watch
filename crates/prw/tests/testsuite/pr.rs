@@ -106,6 +106,7 @@ mod pr_ask {
             ],
         );
         check(&s);
+        check(&s);
         let rebased = remote.branch_head(&s);
         assert_ne!(rebased, remote.head, "PR Watch rebased the branch");
         // GitHub shows the new head, ann's approval is of the old one: the rebase changed no patch, it still stands
@@ -132,6 +133,7 @@ mod pr_ask {
             "{}".into(),
         );
         open_prs_with(&s, &[(number, node)], vec![search(), post(), note]);
+        check(&s);
         check(&s);
         assert_ne!(
             remote.branch_head(&s),
@@ -843,6 +845,12 @@ mod pr_state {
             false
         );
 
+        // Behind main on two checks in a row: the done job may move into it.
+        assert_eq!(
+            of(&send(&s, T0, vec![busy.clone()]), "orders#170")["moved"],
+            false
+        );
+
         // The fix is done: the rebase is named first (the priority), the fix on the rebased head after it (orders#170).
         let end = done(&s, "orders#170", "nothing_to_fix", "fix-orders#170-2");
         assert_eq!(end["state"], "behind_main");
@@ -1031,14 +1039,16 @@ mod pr_state {
 
         let before = items(&s, "orders#176");
         assert_eq!(before.len(), 5);
-        send(
-            &s,
-            T0,
-            vec![pic(
-                "orders#176",
-                json!({"findings": 1, "behind_main": true}),
-            )],
-        );
+        for _ in 0..2 {
+            send(
+                &s,
+                T0,
+                vec![pic(
+                    "orders#176",
+                    json!({"findings": 1, "behind_main": true}),
+                )],
+            );
+        }
         let end = done(&s, "orders#176", "nothing_to_fix", owner);
         assert_eq!(end["state"], "behind_main");
         let end = done(&s, "orders#176", "rebased", "rebase-orders#176-3");
@@ -1210,7 +1220,11 @@ mod pr_state {
         assert_eq!(prs.as_array().unwrap().len(), 3, "three pictures");
         assert_eq!(find("orders#167")["state"], "fixing");
         assert_eq!(find("orders#167")["ticket"], "ORD-5");
-        assert_eq!(find("orders#170")["state"], "behind_main");
+        assert_eq!(
+            find("orders#170")["state"],
+            "waits_for_github",
+            "behind main on the first read only: it moves at the next check"
+        );
         assert_eq!(find("auth#9")["state"], "waits_for_github");
         assert_eq!(find("auth#9")["ticket"], "AUTH-12");
         assert_eq!(graphql_calls(&s), 2);
@@ -1223,7 +1237,20 @@ mod pr_state {
         );
         assert_eq!(checked["names"], 2, "authors' names kept");
 
-        // The same check again changes nothing.
+        // The same check again moves only the PR that is behind main: its second read.
+        let second = s
+            .prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"])
+            .json();
+        let moved: Vec<&str> = second["prs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| p["moved"] == true)
+            .map(|p| p["key"].as_str().unwrap())
+            .collect();
+        assert_eq!(moved, ["orders#170"], "{second}");
+
+        // And once more changes nothing.
         let again = s
             .prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"])
             .json();

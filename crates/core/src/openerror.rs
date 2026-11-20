@@ -8,6 +8,9 @@ pub enum OpenError {
     OpenerNotStarted(#[source] std::io::Error),
     #[error("the system's opener failed for {}", .0.display())]
     OpenerFailed(PathBuf),
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
+    #[error("{step}: {why}")]
+    Io {
+        step: &'static str,
+        why: std::io::Error,
+    },
 }

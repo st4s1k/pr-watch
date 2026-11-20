@@ -205,7 +205,13 @@ impl<'a> Launcher<'a> {
         prompt: &str,
     ) -> Result<(), Error> {
         let state_dir = self.state_dir;
-        let (id, prw) = (&session.id, std::env::current_exe()?);
+        let (id, prw) = (
+            &session.id,
+            std::env::current_exe().map_err(|why| Error::Io {
+                step: "the prw program is not found",
+                why,
+            })?,
+        );
         std::fs::create_dir_all(&options.folder).map_err(|why| Error::NotMade {
             folder: options.folder.clone(),
             why,

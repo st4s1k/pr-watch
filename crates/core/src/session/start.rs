@@ -116,7 +116,12 @@ impl Launch<'_> {
     /// from its own copy (`hosts/<version>/`) and an update never waits for a session.
     fn host_exe(&self) -> Result<PathBuf, StartError> {
         let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
-        let beside = std::env::current_exe()?.with_file_name(&name);
+        let beside = std::env::current_exe()
+            .map_err(|why| StartError::Io {
+                step: "the host program is not found",
+                why,
+            })?
+            .with_file_name(&name);
         if !beside.exists() {
             return Err(StartError::HostMissing(name));
         }
@@ -124,10 +129,16 @@ impl Launch<'_> {
             return Ok(beside);
         }
         let own = self.state.join("hosts").join(env!("CARGO_PKG_VERSION"));
-        std::fs::create_dir_all(&own)?;
+        std::fs::create_dir_all(&own).map_err(|why| StartError::Io {
+            step: "the host copy folder is not made",
+            why,
+        })?;
         let copy = own.join(&name);
         if !copy.exists() {
-            std::fs::copy(&beside, &copy)?;
+            std::fs::copy(&beside, &copy).map_err(|why| StartError::Io {
+                step: "the host is not copied",
+                why,
+            })?;
         }
         Ok(copy)
     }

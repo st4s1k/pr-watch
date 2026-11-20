@@ -193,7 +193,10 @@ impl<'a> Merge<'a> {
         let mut list = Vec::new();
         Merge::files(from, from, &mut list);
         for rel in list {
-            let bytes = fs::read(from.join(&rel))?;
+            let bytes = fs::read(from.join(&rel)).map_err(|why| SkillsError::File {
+                path: from.join(&rel),
+                why,
+            })?;
             Merge::put(&to.join(&rel), &bytes)?;
         }
         Ok(())

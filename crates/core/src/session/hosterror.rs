@@ -11,6 +11,9 @@ pub enum HostError {
     NoReader(String),
     #[error("no writer: {0}")]
     NoWriter(String),
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
+    #[error("{step}: {why}")]
+    Io {
+        step: &'static str,
+        why: std::io::Error,
+    },
 }

@@ -9,8 +9,8 @@ use crate::ReleaseError;
 pub enum SkillsError {
     #[error("your home folder is not known")]
     NoHome,
-    #[error("{0}")]
-    Io(#[from] io::Error),
+    #[error("{step}: {why}")]
+    Io { step: &'static str, why: io::Error },
     #[error("{}: {why}", path.display())]
     File { path: PathBuf, why: io::Error },
     #[error("skill {name}: {step}: {why}")]

@@ -9,10 +9,16 @@ use crate::{FirstPrError, InstructionsError, WorkError};
 pub enum Error {
     #[error("pr-watch.db: {0}")]
     Db(#[from] rusqlite::Error),
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
-    #[error("{0}")]
-    Json(#[from] serde_json::Error),
+    #[error("{step}: {why}")]
+    Io {
+        step: &'static str,
+        why: std::io::Error,
+    },
+    #[error("{step}: {why}")]
+    Json {
+        step: &'static str,
+        why: serde_json::Error,
+    },
     /// What gh or GitHub answered through the core.
     #[error(transparent)]
     Github(#[from] prw_core::GithubError),

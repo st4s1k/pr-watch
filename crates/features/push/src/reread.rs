@@ -32,7 +32,7 @@ fn ask(github: &Github, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
             | Failed::Gh(_)
             | Failed::Garbled { .. }
             | Failed::NotJson
-            | Failed::Json(_)),
+            | Failed::Json { .. }),
         ) => Err(why.into()),
     }
 }

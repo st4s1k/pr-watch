@@ -18,6 +18,9 @@ pub enum StartError {
     HostSilent(Duration),
     #[error("{0} is not next to prw")]
     HostMissing(String),
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
+    #[error("{step}: {why}")]
+    Io {
+        step: &'static str,
+        why: std::io::Error,
+    },
 }

@@ -2870,7 +2870,13 @@ mod sessions_error_words {
             said(Error::from(rusqlite::Error::InvalidQuery)),
             format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
         );
-        assert_eq!(said(Error::from(std::io::Error::other("gone"))), "gone");
+        assert_eq!(
+            said(Error::Io {
+                step: "the prw program is not found",
+                why: std::io::Error::other("gone")
+            }),
+            "the prw program is not found: gone"
+        );
         assert_eq!(
             said(Error::NotMade {
                 folder: "/some/folder".into(),
@@ -2880,10 +2886,11 @@ mod sessions_error_words {
         );
         assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
         assert_eq!(
-            said(Error::Start(prw_core::session::StartError::Io(
-                std::io::Error::other("it said")
-            ))),
-            "it said"
+            said(Error::Start(prw_core::session::StartError::Io {
+                step: "the host is not copied",
+                why: std::io::Error::other("it said")
+            })),
+            "the host is not copied: it said"
         );
         assert_eq!(
             said(Error::NotAnEvent("nap".into())),

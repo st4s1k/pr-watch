@@ -46,7 +46,11 @@ impl<'a> Attach<'a> {
     pub fn run(&self, id: &str) -> Result<Option<i32>, AttachError> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
-            .build()?;
+            .build()
+            .map_err(|why| AttachError::Io {
+                step: "the screen watcher did not start",
+                why,
+            })?;
         let result = runtime.block_on(self.watch(id));
         runtime.shutdown_background();
         result

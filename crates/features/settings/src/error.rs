@@ -24,8 +24,11 @@ pub enum Error {
         #[source]
         why: io::Error,
     },
-    #[error("{0}")]
-    Json(#[from] serde_json::Error),
+    #[error("{step}: {why}")]
+    Json {
+        step: &'static str,
+        why: serde_json::Error,
+    },
     #[error("unknown repo {0}")]
     UnknownRepo(String),
     /// A reference repo no key or path names; `known` is the list, or the hint when there is none.

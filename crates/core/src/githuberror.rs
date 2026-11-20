@@ -29,8 +29,11 @@ pub enum GithubError {
     },
     #[error("GitHub's answer is not JSON")]
     NotJson,
-    #[error("{0}")]
-    Json(#[from] serde_json::Error),
+    #[error("{step}: {why}")]
+    Json {
+        step: &'static str,
+        why: serde_json::Error,
+    },
 }
 
 impl GithubError {

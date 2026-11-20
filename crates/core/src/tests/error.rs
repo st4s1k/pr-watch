@@ -29,7 +29,14 @@ fn errors_keep_their_words() {
     );
     let failed = std::io::Error::other("it failed");
     let gone = || std::io::Error::other("it is gone");
-    assert_eq!(AttachError::from(gone()).to_string(), "it is gone");
+    assert_eq!(
+        AttachError::Io {
+            step: "the screen watcher did not start",
+            why: gone()
+        }
+        .to_string(),
+        "the screen watcher did not start: it is gone"
+    );
     assert_eq!(
         ChatError::from(rusqlite::Error::InvalidQuery).to_string(),
         format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)

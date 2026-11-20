@@ -272,12 +272,20 @@ impl Instructions<'_> {
         how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
     ) -> Result<(), InstructionsError> {
         let _one = LOCK.lock().unwrap_or_else(|held| held.into_inner());
-        std::fs::create_dir_all(self.folder())?;
+        std::fs::create_dir_all(self.folder()).map_err(|why| InstructionsError::Io {
+            step: "your instructions are not saved",
+            why,
+        })?;
         let mut kept = self.items();
         let line = how(&mut kept)?;
         let list = self.folder().join("list.json");
         let temp = list.with_extension("json.tmp");
-        let text = serde_json::to_string_pretty(&json!({"items": kept}))?;
+        let text = serde_json::to_string_pretty(&json!({"items": kept})).map_err(|why| {
+            InstructionsError::Json {
+                step: "your instructions are not saved",
+                why,
+            }
+        })?;
         std::fs::write(&temp, format!("{text}\n"))
             .and_then(|()| std::fs::rename(&temp, &list))
             .map_err(|why| {
@@ -426,3 +434,7 @@ impl Instructions<'_> {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/instructions.rs"]
+mod tests;

@@ -1638,7 +1638,16 @@ mod install_error_words {
             })),
             "/a/b: gone"
         );
-        assert_eq!(said(SkillsError::from(gone()).into()), "gone");
+        assert_eq!(
+            said(
+                SkillsError::Io {
+                    step: "the skill is not read",
+                    why: gone()
+                }
+                .into()
+            ),
+            "the skill is not read: gone"
+        );
         assert_eq!(
             said(Error::NotMade {
                 path: path(),

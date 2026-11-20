@@ -7,8 +7,11 @@ use std::path::PathBuf;
 pub enum Error {
     #[error("pr-watch.db: {0}")]
     Db(#[from] rusqlite::Error),
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
+    #[error("{step}: {why}")]
+    Io {
+        step: &'static str,
+        why: std::io::Error,
+    },
     #[error("{} cannot be made: {why}", folder.display())]
     NotMade {
         folder: PathBuf,

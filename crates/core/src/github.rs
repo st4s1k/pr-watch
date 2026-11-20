@@ -204,7 +204,11 @@ impl Github {
     fn listed(&self, repo: &Repo, args: &[&str]) -> Result<Vec<Value>, Error> {
         let mut all = vec!["pr", "list", "-R", &repo.repo];
         all.extend_from_slice(args);
-        let listed: Value = serde_json::from_str(&self.read(repo, &all)?)?;
+        let listed: Value =
+            serde_json::from_str(&self.read(repo, &all)?).map_err(|why| Error::Json {
+                step: "the PR list is not read",
+                why,
+            })?;
         Ok(listed
             .as_array()
             .into_iter()

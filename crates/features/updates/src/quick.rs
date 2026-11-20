@@ -78,7 +78,7 @@ impl Asked {
                 | prw_core::GithubError::Gh(_)
                 | prw_core::GithubError::Garbled { .. }
                 | prw_core::GithubError::NotJson
-                | prw_core::GithubError::Json(_),
+                | prw_core::GithubError::Json { .. },
             ) => Asked::Unknown,
         }
     }

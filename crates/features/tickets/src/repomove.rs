@@ -32,7 +32,13 @@ impl Restart {
                     .map_err(Error::from)
             }
             Restart::Detached => {
-                let mut command = std::process::Command::new(std::env::current_exe()?);
+                let mut command =
+                    std::process::Command::new(std::env::current_exe().map_err(|why| {
+                        Error::Io {
+                            step: "the prw program is not found",
+                            why,
+                        }
+                    })?);
                 command
                     .args(["sessions", "restart", id, text])
                     .stdin(std::process::Stdio::null())

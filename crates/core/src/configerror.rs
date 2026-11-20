@@ -12,6 +12,9 @@ pub enum ConfigError {
         #[source]
         why: std::io::Error,
     },
-    #[error("{0}")]
-    Json(#[from] serde_json::Error),
+    #[error("{step}: {why}")]
+    Json {
+        step: &'static str,
+        why: serde_json::Error,
+    },
 }

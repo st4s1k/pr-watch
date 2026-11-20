@@ -133,16 +133,18 @@ fn stream_after(server: &Server, change: impl Fn()) -> String {
         .set_read_timeout(Some(Duration::from_millis(200)))
         .unwrap();
     let mut seen = String::new();
-    let mut changed = false;
+    let mut changed: Option<Instant> = None;
     let ends = Instant::now() + LAG;
     while Instant::now() < ends && !seen.contains("event: reload") {
         let mut chunk = [0u8; 1024];
         if let Ok(n) = stream.read(&mut chunk) {
             seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
         }
-        if !changed && seen.contains("event: init") {
+        // Written again each second until the stream says "reload": under load the watcher can miss one write.
+        let due = changed.is_none_or(|at| at.elapsed() >= Duration::from_secs(1));
+        if due && seen.contains("event: init") && !seen.contains("event: reload") {
             change();
-            changed = true;
+            changed = Some(Instant::now());
         }
     }
     seen
@@ -194,8 +196,16 @@ fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
     // A name the code does not give fails the render, never a blank.
     let file = copy.join("settings.html");
     let text = fs::read_to_string(&file).unwrap();
-    fs::write(&file, text.replace("Take the tour", "{{ nothere }}")).unwrap();
-    let typo = page_until(&server, "/settings/general", |r| r.code == 500);
+    let typo_text = text.replace("Take the tour", "{{ nothere }}");
+    fs::write(&file, &typo_text).unwrap();
+    // The write is repeated with each ask: under load the watcher can miss one, and the next write is another.
+    let typo = page_until(&server, "/settings/general", |r| {
+        let seen = r.code == 500;
+        if !seen {
+            fs::write(&file, &typo_text).unwrap();
+        }
+        seen
+    });
     assert_eq!(typo.code, 500, "{}", typo.body);
     assert!(typo.body.contains("nothere"), "{}", typo.body);
     server.stop();

@@ -34,6 +34,10 @@ pub enum Ticket<'a> {
         name: &'a str,
     },
     Needed(&'a str),
+    /// `ticket-reopen <KEY>`: reopens the ticket in Jira, in its own Ticket chat on your ask.
+    Reopen(&'a str),
+    /// `ticket-start <KEY>`: starts the fix session of a done ticket, in its own Ticket chat on your ask.
+    Start(&'a str),
     /// `ticket-needed-done [<KEY>] <id>`: with no key, the ticket of the session that says it.
     NeededDone {
         key: Option<&'a str>,
@@ -47,7 +51,7 @@ pub enum Ticket<'a> {
     },
 }
 
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | own <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";
+const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | own <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";
 
 /// What `shape` read, or the family's usage line.
 pub(super) fn said(shape: Option<Ticket<'_>>) -> Parsed<Ticket<'_>> {

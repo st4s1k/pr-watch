@@ -49,7 +49,8 @@ PR Watch's own code makes every move, along the shortest path of Jira transition
 Blocked, Closed or Reopened status but its target; the session moves nothing. A status no such path reaches moves
 nothing, and the row's owner line says so in amber, such as "You: Jira has no way from Pending to Ready to Test."; its
 hover lists what Jira offers. A start moves only a ticket in To Do, and nothing leaves Jira's done statuses. When Jira does not
-answer, the row and the Errors panel say so and the next check tries again.
+answer, the row and the Errors panel say so and the next check tries again. A ticket Jira reopens after its merge goes
+back to Plan, and its fix PR's merge moves it again.
 
 A ticket already at or past the target, by the order of its board's columns, or done, is not asked and not moved; a
 question it had goes away. A status the board does not list asks as before. Before each move, and at each check of an

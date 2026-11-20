@@ -17,6 +17,8 @@ fn facts<'a>(prs: &'a [Pr], done: bool) -> Facts<'a> {
         blocker: None,
         claimed: false,
         on_it: None,
+        reopened: None,
+        fixing: false,
     }
 }
 
@@ -61,6 +63,19 @@ fn the_prs_decide_the_step_after_pr() {
         StepEvent::AllMerged
     );
     assert_eq!(facts(&[], true).event(Step::Done), None, "done stays");
+}
+
+#[test]
+fn a_done_ticket_reopened_in_jira_goes_back_to_plan() {
+    let mut reopened = facts(&[], false);
+    assert_eq!(reopened.event(Step::Done), None);
+    reopened.reopened = Some("Jira says Reopened: back to Plan".into());
+    assert_eq!(
+        reopened.event(Step::Done),
+        Some((StepEvent::Reopened, "Jira says Reopened: back to Plan"))
+    );
+    reopened.mine = false;
+    assert_eq!(reopened.event(Step::Done), None, "not yours: it stays done");
 }
 
 #[test]

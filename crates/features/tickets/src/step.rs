@@ -177,7 +177,7 @@ impl State for Step {
                     ]
                 }
             }
-            Step::Done => &[],
+            Step::Done => const { &[link(StepEvent::Reopened, Step::Plan, CHECK_OR_YOU)] },
             Step::Over => const { &[link(StepEvent::FinishedLate, Step::Done, SESSION)] },
             Step::NotYours => {
                 const {
@@ -197,6 +197,7 @@ impl State for Step {
                 link(StepEvent::Read, Step::Read, STARTERS),
                 link(StepEvent::Plan, Step::Plan, SESSION),
                 link(StepEvent::Wait, Step::Waits, APP_OR_SESSION),
+                link(StepEvent::Reopened, Step::Plan, YOU),
             ]
         }
     }
@@ -236,7 +237,7 @@ impl State for Step {
 /// Jira's category for a ticket while its step is working: not done yet.
 const WORKING_FACTS: &[&str] = &["new", "indeterminate"];
 /// Jira's category for a ticket whose work is delivered or being delivered.
-const DELIVERED_FACTS: &[&str] = &["indeterminate", "done"];
+pub(crate) const DELIVERED_FACTS: &[&str] = &["indeterminate", "done"];
 
 /// The steps that run a plan session.
 const PLANNING: [Step; 2] = [Step::Read, Step::Plan];
@@ -245,7 +246,11 @@ const PLANNING: [Step; 2] = [Step::Read, Step::Plan];
 /// CLI. It sits on the steps, not on a sender (it missed twice: 2026-11-03 Start and Plan only, 2026-11-05 the wait).
 const NO_PLAN_WHILE_ON_IT: Rule = Rule {
     name: "no plan session while someone is on the ticket",
-    check: |conn, key| Ticket::of(conn, key).on_it_by_pr(conn).map_or(Ok(()), Err),
+    check: |conn, key| {
+        Ticket::of(conn, key)
+            .on_it_before_plan(conn)
+            .map_or(Ok(()), Err)
+    },
 };
 
 pub fn table() -> TableDef {

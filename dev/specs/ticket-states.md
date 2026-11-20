@@ -26,7 +26,7 @@ Nothing here is queued. The maintainer reviews it first.
 | 9 | In review | "PR #201 · waits for Ana" | Ready by itself, or you, marks the PR ready | Pending: the team's step after In Progress (Jira has no In Review) | 1 working day with no review |
 | 10 | Merged | "Merged · finishing in Jira" | Merge, or anyone, merges its last PR | a subtask to Closed; a story or lone ticket to Ready to Test or Closed (T11); a ticket whose plan says `By hand:` to the `hand` row's status (Pending) | 30 min |
 | 11 | In testing | "In Testing · Ola" | Jira shows a testing status (T4) | nothing, because the tester moves it | none: the tester's time |
-| 12 | Done | "Closed" | Jira shows a status of the Done category (api: Closed, Won't Do) | nothing | none |
+| 12 | Done | "Closed" | Jira shows a status of the Done category (api: Closed, Won't Do) | nothing | until Jira reopens it: then Plan |
 | 13 | Left | "Story is Ana's", "For devops", "Reassigned to Ana", "Out of Sprint 42", "You took it", "Your own task · <why>" | T3, T5, T6, triage, your claim, the word `own`, or `By hand:` after `step done` | nothing, ever | none |
 
 Four side states can happen in states 4 to 10:

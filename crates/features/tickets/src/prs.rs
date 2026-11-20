@@ -201,6 +201,15 @@ impl Pr {
             .unwrap_or_default()
     }
 
+    /// The head branch of the ticket's last merged PR, none when no picture of one is kept.
+    pub fn merged_branch(conn: &Connection, key: &str) -> Option<String> {
+        let by_ticket = Self::by_ticket(conn);
+        let last = by_ticket.get(key)?.iter().rev().find(|pr| pr.merged)?;
+        last.picture(conn)
+            .map(|picture| picture.branch)
+            .filter(|branch| !branch.is_empty())
+    }
+
     /// True when a PR of yours that names `key` exists in any state (open, merged or closed), or one merged and is
     /// forgotten: the old app's `who.first`.
     pub fn has_any(conn: &Connection, key: &str) -> bool {

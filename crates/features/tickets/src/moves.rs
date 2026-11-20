@@ -9,7 +9,9 @@
 //! its PR merges, never to Ready to Test; a ticket whose plan says `By hand:` goes to the hand row's status (Pending) instead, and is
 //! your own task after that; that note is read again at each check, an asked move too. A ticket whose
 //! status is at or past a point's target by the board's column order (columns.rs), or done, is neither asked nor moved,
-//! and a question it had is taken back.
+//! and a question it had is taken back. A "done" record lasts until the fix after a reopen goes on: its session
+//! starting forgets the start's (`restarted`), its PR opening forgets the others (`reopened`), so the merge moves the
+//! ticket again.
 use prw_core::config::Settings;
 use prw_core::jira::{Fail, Jira};
 use prw_core::statedir::StateDir;
@@ -36,6 +38,7 @@ const DEFAULT: [(&str, &str, &str); 5] = [
     ("story", "Ready to Test", "ask"),
     ("hand", "Pending", "auto"),
 ];
+const REOPENED: &str = "Reopened";
 const STUCK: &str = "Jira has no way";
 const PAST: &str = "Nothing is left to move:";
 
@@ -170,6 +173,20 @@ impl Mover<'_> {
         if point == "start" && category != read::TODO {
             return Ok(format!("Left in {name}: not To Do"));
         }
+        self.go(slot, &name, fields, status, why)
+    }
+
+    /// The tail of a move: the transition Jira offers to `status` from `name`, else the shortest path, else the
+    /// row's STUCK words. `fields` are the ticket's `status,issuetype,project` fields.
+    fn go(
+        &self,
+        slot: Slot,
+        name: &str,
+        fields: &Value,
+        status: &str,
+        why: &str,
+    ) -> Result<String, Fail> {
+        let (jira, key) = (self.jira, slot.key);
         let moves = jira.get(&format!("{}/transitions", issue(key)))?;
         let offered: Vec<Value> = moves["transitions"].as_array().cloned().unwrap_or_default();
         if let Some(chosen) = transition(&offered, status) {
@@ -191,8 +208,8 @@ impl Mover<'_> {
             project: &project,
             kind,
         };
-        if let Some(route) = transitions.shortest(&name, &offered, status)? {
-            return self.walk(slot, &name, offered, &route, status, why);
+        if let Some(route) = transitions.shortest(name, &offered, status)? {
+            return self.walk(slot, name, offered, &route, status, why);
         }
         let targets: Vec<&str> = offered
             .iter()
@@ -204,6 +221,35 @@ impl Mover<'_> {
             format!("Jira offers {} from {name}.", targets.join(", "))
         };
         Ok(format!("{STUCK} from {name} to {status}.\n{offers}"))
+    }
+
+    /// Reopen ticket `key` on your ask: from Jira's done category to Reopened, by the shortest path. No record is
+    /// kept: a Reopened you ask for is no Jira move point.
+    fn reopen(&self, key: &str) -> Result<String, Fail> {
+        let ticket = self
+            .jira
+            .get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
+        let fields = &ticket["fields"];
+        let name = fields["status"]["name"].as_str().unwrap_or("its status");
+        let category = fields["status"]["statusCategory"]["key"]
+            .as_str()
+            .unwrap_or("");
+        if path::plain(name) == path::plain(REOPENED) {
+            return Ok(format!("Already in {REOPENED}"));
+        }
+        if category != read::DONE {
+            return Ok(format!("{key} is not done in Jira: it is in {name}"));
+        }
+        self.go(
+            Slot {
+                key,
+                point: "reopen",
+            },
+            name,
+            fields,
+            REOPENED,
+            "you asked for it",
+        )
     }
 
     fn send(&self, key: &str, chosen: &Value) -> Result<(), Fail> {
@@ -680,6 +726,37 @@ impl Moves<'_> {
                 let _ = keep::Keep::on(conn).note_del(KIND, &id);
             }
         }
+    }
+
+    /// Forget the "done" records of `key`'s points but the start: a fix PR after a reopen is to close the ticket again
+    /// through the same rows. "declined" and "unreachable" stay.
+    pub fn reopened(conn: &mut Connection, key: &str) {
+        Self::forget_done(conn, key, |point| point != "start");
+    }
+
+    /// Forget the "done" record of `key`'s start: the fix session that starts moves a reopened ticket to In Progress.
+    pub fn restarted(conn: &mut Connection, key: &str) {
+        Self::forget_done(conn, key, |point| point == "start");
+    }
+
+    fn forget_done(conn: &mut Connection, key: &str, forgets: impl Fn(&str) -> bool) {
+        for (id, record) in Self::records(conn) {
+            if record["key"] == key
+                && record["state"] == "done"
+                && forgets(record["point"].as_str().unwrap_or(""))
+            {
+                let _ = keep::Keep::on(conn).note_del(KIND, &id);
+            }
+        }
+    }
+
+    /// Reopen `key` in Jira, on your ask (`prw ticket-reopen`): what it did, in the row's words.
+    pub fn reopen(&self, key: &str) -> Result<String, crate::Error> {
+        let refused = |fail: Fail| crate::Error::Refused(fail.to_string());
+        let jira = Jira::open(self.state_dir).map_err(refused)?;
+        let said = (Mover { jira: &jira }).reopen(key).map_err(refused)?;
+        log::action(&format!("{key}: reopen asked in chat: {}", lowered(&said)));
+        Ok(said)
     }
 
     /// Move (`yes`) or Not now on the question of `key`'s row: (ok, message when not). Move makes the move at once; a failed

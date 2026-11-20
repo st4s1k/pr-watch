@@ -71,6 +71,8 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         | Word::Question
         | Word::TicketNeeded
         | Word::TicketNeededDone
+        | Word::TicketReopen
+        | Word::TicketStart
         | Word::ClaimTicket
         | Word::UnclaimTicket => (&["SHOP-12"], &[]),
         Word::Step | Word::Unask | Word::Repo | Word::Own => (&["SHOP-12", "one"], &[]),

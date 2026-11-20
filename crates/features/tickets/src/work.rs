@@ -22,11 +22,13 @@ use crate::ticket::Ticket;
 
 const NOTE: &str = "ticket-work";
 
-/// Where a ticket works: the watched repo's name (empty until one is picked) and its folder.
+/// Where a ticket works: the watched repo's name (empty until one is picked), its folder and the branch its PR goes on
+/// ("" means the ticket's key; a ticket Jira reopened after its PR merged has a `-fix` branch).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Work {
     pub repo: String,
     pub folder: String,
+    pub branch: String,
 }
 
 impl Work {
@@ -37,7 +39,17 @@ impl Work {
         Some(Work {
             repo: kept["repo"].as_str()?.into(),
             folder: kept["folder"].as_str()?.into(),
+            branch: kept["branch"].as_str().unwrap_or("").into(),
         })
+    }
+
+    /// The branch the ticket's PR goes on: the kept one, else its key.
+    pub fn branch_or<'a>(&'a self, key: &'a str) -> &'a str {
+        if self.branch.is_empty() {
+            key
+        } else {
+            &self.branch
+        }
     }
 
     pub fn keep(&self, conn: &mut Connection, key: &str) -> Result<(), WorkError> {
@@ -45,7 +57,8 @@ impl Work {
             .note_put(
                 NOTE,
                 key,
-                &json!({"repo": self.repo, "folder": self.folder}).to_string(),
+                &json!({"repo": self.repo, "folder": self.folder, "branch": self.branch})
+                    .to_string(),
             )
             .map_err(WorkError::from)
     }
@@ -111,6 +124,7 @@ impl Work {
         Ok(Work {
             repo: picked,
             folder: folder.unwrap_or_default(),
+            branch: String::new(),
         })
     }
 
@@ -139,6 +153,12 @@ impl Work {
         if at_plan {
             text.push_str(&format!(
                 "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey.\n"
+            ));
+        }
+        if !self.branch.is_empty() {
+            text.push_str(&format!(
+                "Jira reopened {key} after its PR merged. Your PR goes on {}. Read its newest Jira comments first.\n",
+                self.branch
             ));
         }
         if Ticket::finishes(state_dir) {

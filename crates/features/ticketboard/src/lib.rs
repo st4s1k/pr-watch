@@ -12,9 +12,7 @@ pub mod facts;
 #[cfg(test)]
 pub mod fake;
 pub mod jira;
-pub mod jirahttp;
 pub mod jirasync;
-pub mod keyprs;
 pub mod linked;
 pub mod locate;
 pub mod model;

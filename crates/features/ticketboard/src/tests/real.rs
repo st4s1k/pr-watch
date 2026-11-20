@@ -84,3 +84,54 @@ fn a_cached_answer_is_read_when_young_asked_again_when_old_or_fresh_and_none_is_
     assert_eq!(cached_in(&temp.0, false, "b", 30, || None), None);
     assert_eq!(cached_in(&temp.0, false, "b", 30, ask(6)), Some(json!(6))); // none was not kept
 }
+
+#[test]
+fn a_search_answer_gives_the_times() {
+    let found = json!({"issues": [{"key": "ABC-1", "fields": {"updated": "t1"}}, {"key": "ABC-2", "fields": {}}]});
+    assert_eq!(
+        stamps_of_search(&found).get("ABC-1").map(String::as_str),
+        Some("t1")
+    );
+    assert_eq!(
+        stamps_of_search(&found).get("ABC-2").map(String::as_str),
+        Some("")
+    );
+}
+
+/// A reader on a fake Jira, its login made by hand.
+fn real_on(jira: &testkit::FakeJira) -> Real {
+    let real = Real::open(&prw_core::statedir::StateDir::new(".")).expect("a reader");
+    let login = prw_core::jira::Login {
+        email: "me@example.com".into(),
+        token: "t".into(),
+    };
+    let opened = Jira::with(&jira.url, login);
+    assert!(real.jira.set(opened).is_ok());
+    real
+}
+
+#[test]
+fn the_probe_never_reads_the_cache_nor_writes_one() {
+    let search = |stamp: &str| {
+        json!({"issues": [{"key": "PROBECACHE-1", "fields": {"updated": stamp}}]}).to_string()
+    };
+    let jira = testkit::FakeJira::start(&[("POST /rest/api/3/search/jql", &search("new"))]);
+    let keys = vec!["PROBECACHE-1".to_string()];
+    let body = json!({"jql": "key in (PROBECACHE-1) OR parent = PROBECACHE-0", "fields": ["updated"], "maxResults": 100});
+    let name = json!(["jira", &body]).to_string();
+    // an old answer kept under the name the cache would use
+    let stale = json!({"issues": [{"key": "PROBECACHE-1", "fields": {"updated": "old"}}]});
+    real_on(&jira).fresh().cached(&name, 120, || Some(stale));
+
+    let real = real_on(&jira);
+    for _ in 0..2 {
+        let stamps = real.jira_probe(&keys, "PROBECACHE-0").expect("stamps");
+        assert_eq!(stamps.get("PROBECACHE-1").map(String::as_str), Some("new"));
+        // not the kept "old"
+    }
+    assert_eq!(jira.seen().len(), 2); // Jira was asked both times
+    let kept = real
+        .cached(&name, 120, || None)
+        .expect("the old one is still there");
+    assert_eq!(kept["issues"][0]["fields"]["updated"], "old"); // the probe wrote nothing
+}

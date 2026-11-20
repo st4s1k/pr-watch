@@ -18,6 +18,7 @@ use crate::linked::{linked_prs, LinkedPr};
 use crate::locate::Story;
 use crate::real::Real;
 use crate::words::CLOSED;
+use crate::Error;
 
 /// A Jira time as milliseconds since 1970; none for any other text.
 fn ms(text: &str) -> Option<i64> {
@@ -75,7 +76,7 @@ pub fn wording(e: &JiraEvent) -> String {
     if e.kind == "comment" {
         return format!("comment: {}", e.what);
     }
-    if WHOLE.contains(&e.field.as_str()) {
+    if WHOLE.iter().any(|whole| e.field == *whole) {
         return format!("{} changed", e.field);
     }
     if e.field == "assignee" {
@@ -120,9 +121,10 @@ fn walk(node: &Value, parts: &mut String) {
 /// A Jira comment body (Atlassian document format, or plain text) as its first line of text.
 pub fn adf_first_line(node: &Value) -> String {
     let mut parts = String::new();
-    match node.as_str() {
-        Some(text) => parts.push_str(text),
-        None => walk(node, &mut parts),
+    if let Some(text) = node.as_str() {
+        parts.push_str(text);
+    } else {
+        walk(node, &mut parts);
     }
     let line = parts.lines().map(str::trim).find(|l| !l.is_empty());
     line.unwrap_or_default().chars().take(160).collect()
@@ -246,14 +248,14 @@ impl Card {
 
     /// The card of the story `at`. `seen` is each ticket's `updated` the person last marked read.
     pub fn read(facts: &dyn Facts, at: &Story, seen: &BTreeMap<String, String>) -> Card {
-        Card::try_read(facts, at, seen).unwrap_or_else(|why| Card::failed(&why))
+        Card::try_read(facts, at, seen).unwrap_or_else(|why| Card::failed(&why.to_string()))
     }
 
     fn try_read(
         facts: &dyn Facts,
         at: &Story,
         seen: &BTreeMap<String, String>,
-    ) -> Result<Card, String> {
+    ) -> Result<Card, Error> {
         let (story, subs) = (&at.story_key, &at.subs_keys);
         let wanted: Vec<String> = std::iter::once(story.clone())
             .chain(subs.iter().cloned())
@@ -406,12 +408,6 @@ impl Ticket {
         }
         said
     }
-}
-
-/// The card's keys with their `updated`, as the change probe compares them with its own answer.
-pub fn stamps_of(card: &Card) -> BTreeMap<String, String> {
-    let ticket = |t: &Ticket| (t.key.clone(), t.updated.clone());
-    card.tickets.iter().map(ticket).collect()
 }
 
 /// Whether the probe's answer differs from the known: a key more or fewer, or an `updated` that moved.

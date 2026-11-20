@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use crate::facts::{text, Facts};
 use crate::jira::{asked, stamps_differ};
 use crate::real::Real;
+use crate::Error;
 
 /// The probe's times without the card's linked tickets: a new subtask (not on the card yet) still counts as the story's.
 pub fn own_stamps(
@@ -90,7 +91,7 @@ fn map_json(map: &BTreeMap<String, String>) -> Value {
 /// One probe: Jira's times now (`seen`), the story's own among them (`own`), and whether the plugin must read the card
 /// again (`changed`). A save is made when due (`sync` is "saved" or "failed"), else `sync` is "none". Err is why Jira did
 /// not answer.
-pub fn probed(facts: &dyn Facts, cwd: &Path, ask: &Ask) -> Result<Value, String> {
+pub fn probed(facts: &dyn Facts, cwd: &Path, ask: &Ask) -> Result<Value, Error> {
     let seen = facts.jira_probe(&ask.keys, &ask.story)?;
     let own = own_stamps(&ask.linked, &seen);
     let own_card = own_stamps(&ask.linked, &ask.card);
@@ -113,7 +114,7 @@ pub(crate) fn word(state_dir: &StateDir, folder: &str, ask: &str) -> Reply {
     let ask = Ask::of(&asked(ask)?).ok_or_else(ticketboard_usage)?;
     let real = Real::open(state_dir).map_err(|why| usage(why.to_string()))?;
     let said = probed(&real, Path::new(folder), &ask)
-        .unwrap_or_else(|why| json!({"ok": false, "why": why}));
+        .unwrap_or_else(|why| json!({"ok": false, "why": why.to_string()}));
     Ok(format!("{said}\n"))
 }
 

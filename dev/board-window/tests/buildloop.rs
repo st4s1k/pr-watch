@@ -57,6 +57,7 @@ struct Kit {
     commit_subjects: Vec<String>,
     refused: String,                  // the title the other builder holds
     stopping: bool,
+    new_code: bool,                   // the program was rebuilt: its stamp reads another
     over: Option<u32>,                // the lane's builders when this one is over them
     idling: bool,
     wait: String,
@@ -170,7 +171,7 @@ impl PassWorld for Kit {
         self.wait = why.into();
     }
     fn code(&mut self) -> String {
-        "a".into()
+        if self.new_code { "b" } else { "a" }.into()
     }
     fn restart_me(&mut self) {}
 }
@@ -412,6 +413,16 @@ fn a_builder_over_the_count_ends_after_its_item() {
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has("ship sha1") && w.has("leave") && !w.has("unstop"), "{:?}", w.steps);
     assert_eq!(w.said.last().unwrap(), "stopped: the lane's builders went down to 1; this one ends");
+    assert!(!w.says("start: Second."));
+}
+
+#[test]
+fn a_busy_queue_ends_after_its_item_when_the_program_is_new() {
+    let mut w = kit("", &["First.", "Second."], vec![ready("sha1", "First.")]);
+    w.on_session = Some(|k| k.new_code = true); // rebuilt while it builds; the queue never empties
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.has("ship sha1"), "{:?}", w.steps);
+    assert_eq!(w.said.last().unwrap(), "its code changed: it starts again on the new files");
     assert!(!w.says("start: Second."));
 }
 

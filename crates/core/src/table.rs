@@ -175,8 +175,9 @@ pub enum Then {
     /// The app sends this move out of the state (a row out of it that the app or the check may send).
     Send(&'static str),
     /// The check reads the key again from the world (its sessions, its folder, GitHub or Jira) and moves it when they
-    /// say another state; nothing parks.
-    Reread,
+    /// say another state; nothing parks. The event is its last stop: the row out the app or the check sends when the
+    /// read moves nothing (for a PR, Your call).
+    Reread(&'static str),
 }
 
 /// A state's limit. Every state but an end says one.
@@ -191,8 +192,8 @@ pub enum Limit {
 }
 
 impl Limit {
-    pub const fn reread(minutes: u32) -> Limit {
-        Limit::after(minutes, Then::Reread)
+    pub const fn reread(minutes: u32, event: &'static str) -> Limit {
+        Limit::after(minutes, Then::Reread(event))
     }
 
     pub const fn send(minutes: u32, event: &'static str) -> Limit {
@@ -224,7 +225,7 @@ impl Limit {
         matches!(
             self,
             Limit::After {
-                then: Then::Reread,
+                then: Then::Reread(_),
                 ..
             }
         )
@@ -485,7 +486,7 @@ impl TableDef {
 
 impl TableDef {
     /// The three rules of a state that is not an end: it says its limit, someone can act in it, and a move its limit
-    /// sends has a row out and a sender.
+    /// sends or ends in has a row out and a sender.
     fn check_time(&self, state: &StateDef) -> Result<(), TableError> {
         let table = self.name.to_string();
         let state_id = state.id.to_string();
@@ -502,7 +503,7 @@ impl TableDef {
             });
         }
         if let Limit::After {
-            then: Then::Send(event),
+            then: Then::Send(event) | Then::Reread(event),
             ..
         } = limit
         {

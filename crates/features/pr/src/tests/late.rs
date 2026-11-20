@@ -59,6 +59,31 @@ fn a_state_past_its_limit_is_late_and_one_inside_it_is_not() {
 }
 
 #[test]
+fn a_wait_of_yours_is_late_past_24_awake_hours() {
+    let none = |_: &mut Connection| {};
+    for (name, state) in [
+        ("yc", Pr::YourCall),
+        ("st", Pr::Staged),
+        ("mr", Pr::MergeRefused),
+    ] {
+        assert!(
+            late_for(name, state, false, none, 24 * 60 + 1).is_some(),
+            "{name}"
+        );
+        assert!(
+            late_for(name, state, false, none, 23 * 60).is_none(),
+            "{name}"
+        );
+    }
+    for (name, state) in [("dr", Pr::Draft), ("he", Pr::Held)] {
+        assert!(
+            late_for(name, state, false, none, 30 * 60).is_none(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn in_review_with_a_beating_owner_is_not_late() {
     let found = late_for("beats", Pr::InReview, false, |conn| beat(conn, 23), 25);
     assert!(found.is_none(), "a beat 2 minutes ago");
@@ -143,7 +168,7 @@ fn a_step_is_late_by_its_tables_overdue() {
         id: "build",
         word: "Building",
         owner: Owner::Session(prw_core::session::Kind::Build),
-        limit: Some(Limit::reread(75)),
+        limit: Some(Limit::reread(75, "again")),
         end: false,
     };
     let late = Late::of(&conn, false);

@@ -2617,19 +2617,64 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "behind_main");
     }
 
-    #[test]
-    fn the_fourth_look_in_12_hours_sends_the_pr_to_your_call() {
-        let w = behind_and_waiting();
+    /// The key's 3 looks of the last 12 hours are used, so the next read at the limit sends the PR to Your call.
+    fn looks_used(w: &World) {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
             "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:watchlooks:orders#167', ?1)",
             [json!([1_893_423_200i64, 1_893_433_200i64, 1_893_443_200i64]).to_string()],
         )
         .unwrap();
-        drop(db);
+    }
+
+    #[test]
+    fn the_fourth_look_in_12_hours_sends_the_pr_to_your_call() {
+        let w = behind_and_waiting();
+        looks_used(&w);
         check_at(&w, LATE);
         assert!(watches(&w).is_empty(), "{:?}", w.sessions());
         assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
+    }
+
+    /// orders#167 clean on GitHub and kept in `state_id`, with its looks used.
+    fn clean_in(state_id: &str) -> World {
+        let w = World::new(OFF);
+        let remote = common::gitworld::remote(&w.s);
+        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+        check(&w.s);
+        set_state(&w, state_id);
+        looks_used(&w);
+        w
+    }
+
+    #[test]
+    fn a_pr_in_review_past_its_limit_that_nobody_moves_goes_to_your_call() {
+        let w = clean_in("in_review");
+        check_at(&w, LATE);
+        assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
+    }
+
+    #[test]
+    fn a_pr_in_review_whose_review_session_began_and_ended_goes_to_your_call_by_the_app_after_the_looks(
+    ) {
+        let w = clean_in("in_review");
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        // a review session that began after the state and ended: the world read finds it began, so only the call is left
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+             VALUES ('r1', 'review', 'orders#167', 'orders#167', '', '', '', 1, 'ended', 9999999999)",
+            [],
+        )
+        .unwrap();
+        drop(db);
+        check_at(&w, LATE);
+        assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
+        let log = actions(&w);
+        assert!(
+            log.contains("read before Your call: no review session lives, GitHub"),
+            "{log}"
+        );
+        assert!(!log.contains("none started"), "{log}");
     }
 }
 

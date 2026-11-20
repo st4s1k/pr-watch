@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every state's limit names its last stop, and Health lists your long waits
+
+- **Fixed** A card In review or Merging that stays past its limit and that nobody moves now goes to Your call. Before, it stayed where it was.
+- **Added** Health lists Your call, Staged or Merge refused once it has waited over 24 hours, with "owner you". Draft and Quiet are never listed.
+- **Changed** A table's limit that reads again now names its last stop, and the build fails when no app row carries it.
+
 ### `prw writing check` flags he, she, him, his, her, hers, himself and herself
 - **Added** `prw writing check` now flags a person's pronoun in prose, with the file, the line and the word. The hint is
   "name the person or use they". A file with one exits 1.

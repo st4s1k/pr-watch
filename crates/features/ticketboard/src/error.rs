@@ -2,7 +2,7 @@
 //! edge"). The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read.
 use prw_core::jira::Fail;
 
-/// What the ticketboard crate could not do.
+/// What the ticketboard crate could not do. The Jira ones are the card's why.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
@@ -17,25 +17,28 @@ pub enum Error {
         service: String,
         here: String,
     },
-    /// No Jira site or login: core's own line says what to do.
+    /// No Jira site or login: core's own line.
     #[error("{0}")]
-    NoJiraLogin(String),
-    /// A Jira call failed; `line` is the first 100 characters of its why.
-    #[error("Jira did not answer ({line}). The board asks again in 2 minutes.")]
-    JiraFailed { line: String },
-    /// A Jira call failed and its why was not kept.
+    JiraLogin(String),
+    /// A Jira call failed: the first 100 characters of its line.
+    #[error("Jira did not answer ({0}). The board asks again in 2 minutes.")]
+    JiraCall(String),
+    /// Jira gave no answer to keep.
     #[error("Jira did not answer. The board asks again in 2 minutes.")]
     JiraSilent,
 }
 
-impl From<&Fail> for Error {
-    /// The card's words for a Jira that did not open or a call that failed.
-    fn from(fail: &Fail) -> Error {
+impl Error {
+    /// A Jira call that failed.
+    pub(crate) fn jira_call(fail: &Fail) -> Error {
+        Error::JiraCall(fail.to_string().chars().take(100).collect())
+    }
+
+    /// A Jira that did not open: no site or no login says core's own line, any other is a call that failed.
+    pub(crate) fn jira_open(fail: &Fail) -> Error {
         match fail {
-            Fail::NoLogin(line) => Error::NoJiraLogin(line.clone()),
-            Fail::Refused(line) | Fail::Failed { line, .. } => Error::JiraFailed {
-                line: line.chars().take(100).collect(),
-            },
+            Fail::NoLogin(line) => Error::JiraLogin(line.clone()),
+            Fail::Refused(_) | Fail::Failed { .. } => Error::jira_call(fail),
         }
     }
 }

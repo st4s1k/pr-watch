@@ -131,7 +131,7 @@ impl Fake {
     fn jira(&self) -> Result<&Value, Error> {
         let jira = &self.facts["jira"];
         match jira.is_null() {
-            true => Err(Error::NoJiraLogin("No Jira credentials.".into())),
+            true => Err(Error::JiraLogin("No Jira credentials.".into())),
             false => Ok(jira),
         }
     }

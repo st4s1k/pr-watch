@@ -45,10 +45,14 @@ fn a_state_with_no_row_to_your_call_for_the_app_is_refused_and_one_with_a_row_is
     let mut reg = prw_core::table::Registry::default();
     prw_pr::pr::register(&mut reg);
     let table = reg.table(prw_pr::engine::PR).unwrap();
-    for state in [Pr::InReview, Pr::Staged, Pr::Merging] {
-        assert!(!YourCall::has_a_row(table, state.id()), "{}", state.id());
-    }
-    for state in [Pr::Fixing, Pr::BehindMain, Pr::CheckFailing] {
+    assert!(!YourCall::has_a_row(table, Pr::Staged.id()));
+    for state in [
+        Pr::InReview,
+        Pr::Merging,
+        Pr::Fixing,
+        Pr::BehindMain,
+        Pr::CheckFailing,
+    ] {
         assert!(YourCall::has_a_row(table, state.id()), "{}", state.id());
     }
 }

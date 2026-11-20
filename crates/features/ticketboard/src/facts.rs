@@ -1,4 +1,4 @@
-//! Everything the reader learns from outside, as one trait: git, GitHub, Jira, the files. Real answers from the machine
+//! Everything the reader learns from outside, as one trait: git, GitHub, the files. Real answers from the machine
 //! (real.rs); the tests answer from the plugin's fixture (fake.rs). Each part of the move adds what it calls.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -62,7 +62,7 @@ impl GhPr {
         }
     }
 
-    /// The PRs of GitHub's search that name `key`: the search finds a key anywhere in a PR, its body too, so only a PR
+    /// The PRs of GitHub's search that name `key`. The search finds a key anywhere in a PR, its body too: only a PR
     /// whose title or branch names it is the ticket's. None when the answer has no `data`.
     pub fn naming(found: &Value, key: &str) -> Option<Vec<GhPr>> {
         let data = found.get("data").filter(|data| !data.is_null())?;
@@ -183,7 +183,7 @@ impl JiraIssue {
     }
 
     /// A ticket from Jira's search answer. `me` is the login's account: its tickets say "you".
-    pub fn of_search(v: &Value, me: &str) -> JiraIssue {
+    pub fn of_jira(v: &Value, me: &str) -> JiraIssue {
         let f = &v["fields"];
         let (mut links, mut how) = (Vec::new(), BTreeMap::new());
         for link in f["issuelinks"].as_array().into_iter().flatten() {
@@ -263,9 +263,9 @@ impl JiraEvent {
         }
     }
 
-    /// A ticket's changes and comments from Jira's answers, oldest first. `pages` are the changelog's pages,
-    /// `comments` the comments' answer.
-    pub fn of_answers(
+    /// A ticket's changes and comments from Jira, oldest first. `pages` are the changelog's pages, `comments` the
+    /// comments' answer.
+    pub fn of_jira(
         pages: &[Value],
         comments: &Value,
         me: &str,
@@ -316,6 +316,14 @@ impl JiraEvent {
         events.sort_by(|a, b| a.at.cmp(&b.at));
         events
     }
+
+    /// Whether the change replaces a whole text, so it says only "<field> changed".
+    pub fn whole(&self) -> bool {
+        matches!(
+            self.field.as_str(),
+            "description" | "summary" | "Acceptance Criteria" | "environment"
+        )
+    }
 }
 
 /// The texts of a JSON list, none for anything else.
@@ -356,7 +364,7 @@ pub trait Facts: Sync {
     /// The PRs in any repo whose title or branch names `key`, found through the host of `repo`'s origin; none when
     /// GitHub does not answer.
     fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>>;
-    /// Jira's site, as the card's links write it. An `Err` is the card's why, in its words, in the three below too.
+    /// Jira's site, as the card's links write it. An `Err` is the card's why, in its words, in the four below too.
     fn jira_site(&self) -> Result<String, Error>;
     /// The tickets of `keys`, with their links.
     fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, Error>;

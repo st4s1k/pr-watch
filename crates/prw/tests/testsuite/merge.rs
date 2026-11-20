@@ -1027,6 +1027,32 @@ mod act_merge {
     }
 
     #[test]
+    fn a_pr_merging_past_its_limit_that_nobody_moves_goes_to_your_call() {
+        let s = start(ON);
+        github(
+            &s,
+            quiet,
+            ("gh was stopped: its check ran past its limit", 1),
+        );
+        check(&s);
+        assert_eq!(state(&s), "merging");
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:watchlooks:orders#167', ?1)",
+            [json!([1_893_423_200i64, 1_893_433_200i64, 1_893_443_200i64]).to_string()],
+        )
+        .unwrap();
+        drop(db);
+        let late = s.prw_with(
+            &[("PRW_NOW", "2030-01-01T00:00:00Z")],
+            "",
+            &["check", "--once"],
+        );
+        assert_eq!(late.code, 0, "{}", late.err);
+        assert_eq!(state(&s), "your_call", "{}", late.out);
+    }
+
+    #[test]
     fn a_refused_merge_with_no_words_says_gh_failed_as_its_reason() {
         let s = start(ON);
         github(&s, quiet, ("", 1));

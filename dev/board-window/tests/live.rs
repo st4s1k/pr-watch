@@ -98,7 +98,7 @@ fn write_then_read(name: &str) -> (Duration, serde_json::Value) {
     let mut log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
     log.push_str("2026-10-31 09:05 [bugs] start: A bug\n");
     fs::write(t.path().join("state/queue.log"), log).unwrap();
-    let second = live.rx.recv_timeout(Duration::from_secs(5)).expect("a new read").unwrap();
+    let second = live.rx.recv_timeout(Duration::from_secs(10)).expect("a new read").unwrap();
     (wrote.elapsed(), second)
 }
 

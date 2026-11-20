@@ -51,6 +51,8 @@ pub enum Tone {
     Warn,
     Bad,
     Vip,
+    /// Not now: the teal of the release tag "Not in the next release"
+    Later,
 }
 
 impl Tone {
@@ -62,6 +64,7 @@ impl Tone {
             Tone::Warn => AMBER,
             Tone::Bad => RED,
             Tone::Vip => VIOLET,
+            Tone::Later => PRWATCH,
         }
     }
 

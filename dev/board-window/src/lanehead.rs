@@ -54,16 +54,16 @@ impl LaneHead {
         }
     }
 
-    /// The later count: violet, the word too, while any is later (the maintainer, 2026-11-20: a colour like done and parked)
+    /// The later count: teal, the word too, while any is later (the maintainer, 2026-11-20: a colour like done and parked; teal, not violet, which is VIP's)
     fn later_fact(count: usize) -> Fact {
         match count {
             0 => fact(0, "later", Tone::Plain),
-            n => Fact { lit: true, ..fact(n, "later", Tone::Vip) },
+            n => Fact { lit: true, ..fact(n, "later", Tone::Later) },
         }
     }
 
     /// The counts of a header, in the order they read: waiting, done (`None`: it could not be read), parked, later. Later is
-    /// violet while any (the maintainer, 2026-11-20)
+    /// teal while any (the maintainer, 2026-11-20)
     fn counts((waiting, done, parked, later): Counts) -> Vec<Fact> {
         vec![fact(waiting, "waiting", Tone::Plain), Self::done_fact(done), Self::parked_fact(parked), Self::later_fact(later)]
     }

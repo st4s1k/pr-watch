@@ -2,11 +2,13 @@
 //! a control does when it is pressed, typed in and tabbed to, not only the markup. Chrome loads the page's own scripts
 //! from the server; the page itself is a local file (its own address would be the server's, which no test script can
 //! enter), so the page's htmx is refused by its origin and a test that wants a part posts or fetches it itself.
+//! The page's streams (live reload, `/api/stream`) do nothing in a page test.
 //! Without Google Chrome (`CHROME=<path>` for another) a test says so and passes (as the Python page tests did).
 #![allow(dead_code)]
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -37,6 +39,10 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
 }
 
 /// `run_at` with the browser the caller names (the UI kit's render test runs in the headless shell).
+/// A page under test opens no stream to the server. Chrome's virtual time waits for an open request, so a stream holds
+/// the page forever.
+const QUIET: &str = "window.EventSource = class { constructor() { this.readyState = 0; } close() { this.readyState = 2; } addEventListener() {} removeEventListener() {} };";
+
 pub fn run_with(chrome: &Path, server: &Server, path: &str, width: u32, script: &str) -> Value {
     // the style inline: a sheet from another origin cannot be read by the test's script
     let look = body_of(server.page("/look.css"));
@@ -46,11 +52,12 @@ pub fn run_with(chrome: &Path, server: &Server, path: &str, width: u32, script: 
         server.token
     );
     let page = page.replacen(&link, &format!("<style>{look}</style>"), 1);
-    // the live reload of a developing server holds a stream open, and Chrome would wait for it
-    let page = drop_live_reload(&page);
     let page = page.replacen(
         "<head>",
-        &format!("<head><base href=\"http://127.0.0.1:{}/\">", server.port),
+        &format!(
+            "<head><base href=\"http://127.0.0.1:{}/\"><script>{QUIET}</script>",
+            server.port
+        ),
         1,
     );
     let shot_js = if std::env::var_os("PRW_BROWSER_SHOT").is_some() {
@@ -84,7 +91,40 @@ pub fn run_with(chrome: &Path, server: &Server, path: &str, width: u32, script: 
     if let Ok(keep) = std::env::var("PRW_BROWSER_KEEP") {
         let _ = std::fs::copy(&file, keep);
     }
-    let out = Command::new(chrome)
+    // Under load Chrome sometimes never prints the page: a page takes a few seconds, so one past the limit is
+    // killed and started again on a fresh profile.
+    let mut dom = String::new();
+    for attempt in 0..3 {
+        let profile = dir.join(format!("profile{attempt}"));
+        match prw_core::process::run(
+            chrome_command(chrome, width, &profile, &file),
+            "chrome",
+            PAGE_LIMIT,
+        ) {
+            Ok(reply) => {
+                dom = reply.out;
+                break;
+            }
+            Err(prw_core::process::Failed::TimedOut) => continue,
+            Err(why) => panic!("Chrome runs: {why:?}"),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    if let (Ok(shot), Some(html)) = (std::env::var("PRW_BROWSER_SHOT"), pre(&dom, "prw-shot")) {
+        let _ = std::fs::write(shot, html);
+    }
+    let said = pre(&dom, "prw-out").unwrap_or_else(|| panic!("the script did not finish: {dom}"));
+    let value: Value = serde_json::from_str(&said).unwrap_or_else(|why| panic!("{why}: {said}"));
+    assert!(value.get("error").is_none(), "the script failed: {value}");
+    value
+}
+
+/// A page takes a few seconds: one past this has hung.
+const PAGE_LIMIT: Duration = Duration::from_secs(60);
+
+fn chrome_command(chrome: &Path, width: u32, profile: &Path, file: &Path) -> Command {
+    let mut command = Command::new(chrome);
+    command
         .arg(format!("--window-size={width},1800"))
         .args([
             "--headless=new",
@@ -96,21 +136,9 @@ pub fn run_with(chrome: &Path, server: &Server, path: &str, width: u32, script: 
             "--virtual-time-budget=20000",
             "--dump-dom",
         ])
-        .arg(format!("--user-data-dir={}", dir.join("profile").display()))
-        .arg(format!("file://{}", file.display()))
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .output()
-        .expect("Chrome runs");
-    let _ = std::fs::remove_dir_all(&dir);
-    let dom = String::from_utf8_lossy(&out.stdout).into_owned();
-    if let (Ok(shot), Some(html)) = (std::env::var("PRW_BROWSER_SHOT"), pre(&dom, "prw-shot")) {
-        let _ = std::fs::write(shot, html);
-    }
-    let said = pre(&dom, "prw-out").unwrap_or_else(|| panic!("the script did not finish: {dom}"));
-    let value: Value = serde_json::from_str(&said).unwrap_or_else(|why| panic!("{why}: {said}"));
-    assert!(value.get("error").is_none(), "the script failed: {value}");
-    value
+        .arg(format!("--user-data-dir={}", profile.display()))
+        .arg(format!("file://{}", file.display()));
+    command
 }
 
 fn pre(dom: &str, id: &str) -> Option<String> {
@@ -124,25 +152,6 @@ fn pre(dom: &str, id: &str) -> Option<String> {
                 .replace("&gt;", ">")
                 .replace("&amp;", "&")
         })
-}
-
-/// The page without the script that listens for the dev server's live reload.
-fn drop_live_reload(page: &str) -> String {
-    let mut out = String::new();
-    let mut rest = page;
-    while let Some(at) = rest.find("<script>") {
-        let end = rest[at..]
-            .find("</script>")
-            .map_or(rest.len(), |e| at + e + "</script>".len());
-        if rest[at..end].contains("eventStream") {
-            out.push_str(&rest[..at]);
-        } else {
-            out.push_str(&rest[..end]);
-        }
-        rest = &rest[end..];
-    }
-    out.push_str(rest);
-    out
 }
 
 /// A reply's body whole: the server may send it in chunks, each led by its size.

@@ -28,7 +28,7 @@ One full test suite at a time, no fifth build beside the runners, heavy jobs und
 
 ## Dev board and mod edits go live
 
-Claude Code reloads the dev board from its folder on every save in dev/devboard, tests or not (2026-10-14 half-built Bar view). Build a layout change in a worktree or keep `./check.sh` green before each save.
+Claude Code reloads a mod from its folder on every save in dev/settle-mod, tests or not (2026-10-14 half-built Bar view, when the dev board was still a mod). Build a change in a worktree or keep `prw-dev run check` green before each save (the dev chat edited this on 2026-11-20: dev/devboard is gone).
 
 The create-mod template's check.sh ends with "ALL CHECKS PASSED", and the ticket board keeps that exact line. Change create-mod and the devboard first, then tell the ticket-board session (2026-10-07).
 

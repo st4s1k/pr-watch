@@ -11,7 +11,6 @@ use super::notes::Notes;
 use super::taken::Taken;
 use super::LandWorld;
 use crate::program::Program;
-use crate::cmds::sonarscan::copy_tree;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
 use crate::queue::ran::Ran;
@@ -108,7 +107,7 @@ impl Real {
     }
 
     /// A new worktree of the repo on the new `branch`, at main as GitHub has it now; false when git cannot make it (why: in
-    /// queue.log). The board's types are copied in from the live folder: git ignores them, tsc needs them
+    /// queue.log).
     pub fn fresh_tree(&mut self, branch: &str) -> bool {
         let (repo, tree) = (self.ship.q.branch.repo.clone(), self.tree());
         self.ship.fetch();
@@ -116,10 +115,6 @@ impl Real {
         let _ = tree.parent().map(fs::create_dir_all);
         if !self.logged(&repo, &["worktree", "add", "-q", "-b", branch, &tree.display().to_string(), MAIN]) {
             return false;
-        }
-        let types = Path::new("devboard/.claude-plugin/types");
-        if copy_tree(&self.ship.q.tools.join(types), &self.in_tree().join(types)).is_err() {
-            self.say("  no devboard/.claude-plugin/types in the live folder: the type check fails until the board is loaded once");
         }
         true
     }

@@ -54,19 +54,14 @@ fn a_fresh_tree_is_at_origin_main_on_its_branch() {
     let tree = real.ship.work.join("tools");
     assert_eq!(git(&tree, &["rev-parse", "HEAD"]), main);
     assert_eq!(real.branch_now(), BRANCH);
-    assert!(log(&w.q).contains("[tools]   no devboard/.claude-plugin/types in the live folder"), "{}", log(&w.q));
 
     assert!(real.branch_exists(BRANCH) && !real.branch_exists("tools/first-item-2"));
     let free = Tree::free_branch("First item.", &mut |branch| real.branch_exists(branch)); // a kept branch is passed
     assert_eq!(free, "tools/first-item-2");
 
-    let types = "devboard/.claude-plugin/types";
-    fs::create_dir_all(w.clone.join("dev").join(types).join("deep")).unwrap();
-    fs::write(w.clone.join("dev").join(types).join("deep/plugin.d.ts"), "export {}\n").unwrap();
-    assert!(real.fresh_tree(&free)); // the worktree made again: the first branch stays, the board's types copied in
+    assert!(real.fresh_tree(&free)); // the worktree made again: the first branch stays
     assert_eq!(real.branch_now(), free);
     assert!(real.branch_exists(BRANCH));
-    assert_eq!(fs::read_to_string(tree.join("dev").join(types).join("deep/plugin.d.ts")).unwrap(), "export {}\n");
 
     assert!(!real.fresh_tree(BRANCH), "a branch that is there is never made again");
     assert!(log(&w.q).contains("already exists"), "git's why is in queue.log: {}", log(&w.q));

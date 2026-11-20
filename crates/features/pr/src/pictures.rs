@@ -114,7 +114,7 @@ impl<'a> Pictures<'a> {
             Some(_) => None,
             None if state == Pr::Draft => ready(&derived).map(|to| (to, Who::Check)),
             None if state == Pr::Closed => Some((reopened(&derived), Who::Check)),
-            None => pr.takes(&derived).map(|to| (to, Who::App)),
+            None => pr.moved_by(&derived).map(|to| (to, Who::App)),
         };
         if let Some((to, who)) = step {
             let why = format!("{} read in the picture", PrEvent::entering(to).as_str());

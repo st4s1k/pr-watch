@@ -2,6 +2,7 @@
 //! Closed as moves, Closed's way out once GitHub shows the PR open again, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
 use crate::engine::PR;
 use crate::event::PrEvent;
+use crate::fact::{Answer, Fact};
 use crate::jobs::Job;
 use crate::outcome::Outcome;
 use crate::picture::Picture;
@@ -109,22 +110,6 @@ pub const fn def(state: Pr) -> StateDef {
 
 /// The states a teammate's PR is in that you can move to Quiet (your own PR's Hold is refused).
 const QUIET_FROM: [Pr; 2] = [Pr::InReview, Pr::WaitsForGitHub];
-
-/// The states the app leaves by what the picture says: those that run a job, and the one that waits for GitHub.
-const WAITS_OR_RUNS: [Pr; 12] = [
-    Pr::YourCall,
-    Pr::InReview,
-    Pr::Fixing,
-    Pr::WaitsForGitHub,
-    Pr::Pushing,
-    Pr::Staged,
-    Pr::BehindMain,
-    Pr::ConflictsWithMain,
-    Pr::CheckFailing,
-    Pr::Reworking,
-    Pr::Merging,
-    Pr::MergeRefused,
-];
 
 /// The app's picks the picture draws: the ways in and out of Waits for GitHub, and from Pushing, that the old picture
 /// drew. Every other pick (66 of them) is left out: the box a PR is in says where it goes next.
@@ -290,23 +275,31 @@ impl State for Pr {
     /// The holds from the states a teammate's PR is in, the app's picks from the picture, and the check's merged and closed.
     fn shared() -> Vec<(Pr, Link<Pr>)> {
         let holds = QUIET_FROM.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
-        // from a state that runs a job (its done) or waits for GitHub, any state the priority can pick
-        let picks = WAITS_OR_RUNS.into_iter().flat_map(|from| {
-            Self::PICKS
-                .into_iter()
+        // from each state, the state of every fact it takes, and of every fact for a state that runs a job (its done picks
+        // by the priority)
+        let picks = Pr::ALL.iter().copied().flat_map(|from| {
+            let mut tos: Vec<Pr> = Vec::new();
+            for fact in Fact::ALL {
+                let to = from.target(fact);
+                let wanted = from.answer(fact) == Answer::Take || Job::of(from).is_some();
                 // Merge refused to Merging is the Retry row above: the lookup finds that one first
-                .filter(move |to| *to != from && (from, *to) != (Pr::MergeRefused, Pr::Merging))
-                .map(move |to| {
-                    let pick = link(PrEvent::entering(to), to, APP);
-                    (
-                        from,
-                        if DRAWN_PICKS.contains(&(from, to)) {
-                            pick
-                        } else {
-                            pick.quiet()
-                        },
-                    )
-                })
+                let allowed =
+                    to != from && !def(to).end && (from, to) != (Pr::MergeRefused, Pr::Merging);
+                if wanted && allowed && !tos.contains(&to) {
+                    tos.push(to);
+                }
+            }
+            tos.into_iter().map(move |to| {
+                let pick = link(PrEvent::entering(to), to, APP);
+                (
+                    from,
+                    if DRAWN_PICKS.contains(&(from, to)) {
+                        pick
+                    } else {
+                        pick.quiet()
+                    },
+                )
+            })
         });
         let ends = Pr::ALL
             .iter()
@@ -322,20 +315,6 @@ impl State for Pr {
 }
 
 impl Pr {
-    /// The states the priority can pick, highest first after merged and closed.
-    pub const PICKS: [Pr; 10] = [
-        Pr::ConflictsWithMain,
-        Pr::Pushing,
-        Pr::Staged,
-        Pr::BehindMain,
-        Pr::Reworking,
-        Pr::CheckFailing,
-        Pr::Fixing,
-        Pr::InReview,
-        Pr::Merging,
-        Pr::WaitsForGitHub,
-    ];
-
     /// The word the db keeps for a state.
     pub const fn id(self) -> &'static str {
         def(self).id
@@ -397,55 +376,218 @@ impl Pr {
         }
     }
 
-    /// What the state acts on now. Draft (the check moves it out) and Held are yours, and Your call is yours but for one made by its check session, which leaves once its check is green; a state that runs a
-    /// job waits for its done (In review also leaves when no pass is left to end it; Behind main and Conflicts with
-    /// main also leave once the picture is level, for a PR rebased by hand or held by your session, whose job never
-    /// ends). A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the next
-    /// check: it moves on when the picture no longer says merge. Merge refused goes back to Merging once per head, when
-    /// the picture says ready. While GitHub has not answered on conflicts, no state moves: the next check reads again.
-    pub fn takes(self, picture: &Picture) -> Option<Pr> {
-        if !picture.sure() {
-            return None;
-        }
+    /// How the state answers a fact the picture shows. Each state is one arm with every fact named, so a new state or
+    /// a new fact does not compile until its pairs are answered. `Take` moves the card to its `target` for the fact; the
+    /// flags that a fact cannot carry are in `holds`.
+    pub fn answer(self, fact: Fact) -> Answer {
+        // Unsure is Wait in every state: GitHub has not answered, so the next check reads again.
         match self {
-            Pr::WaitsForGitHub | Pr::Merging => Some(picture.pick()).filter(|to| *to != self),
-            Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
-            // The rebase's done is not the only way out: a PR rebased by hand, or one your session holds (the job
-            // never runs), is level on the next picture and leaves, as the old app worked the state out again at each
+            // A running step is never interrupted: the session or job ends it (2026-10-29).
+            Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking => match fact {
+                Fact::Unsure => Answer::Wait,
+                Fact::Merged
+                | Fact::Closed
+                | Fact::Conflicts
+                | Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Owner,
+            },
+            Pr::Draft | Pr::Held => match fact {
+                Fact::Unsure => Answer::Wait,
+                Fact::Merged
+                | Fact::Closed
+                | Fact::Conflicts
+                | Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Yours,
+            },
+            // The check's reopen rule (`pictures.rs`) is their only way out.
+            Pr::Merged | Pr::Closed => match fact {
+                Fact::Merged
+                | Fact::Closed
+                | Fact::Conflicts
+                | Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Unsure
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Wait,
+            },
+            // The check's own move (`CheckMove`) takes Merged and Closed first; GitHub's silence waits for the next
             // check.
-            Pr::BehindMain => (!picture.behind_main && !picture.conflicts)
-                .then(|| picture.pick())
-                .filter(|to| *to != self),
-            Pr::ConflictsWithMain => (!picture.conflicts)
-                .then(|| picture.pick())
-                .filter(|to| *to != self),
-            // With no pass queued, running or paused, nothing will end this state: another's PR waits; yours leaves
-            // once its head is reviewed (a pass that ended on it, or a rebase that kept it), where the picture sends
-            // it.
-            Pr::InReview => (!picture.pass_active && (!picture.mine || picture.reviewed()))
-                .then(|| picture.pick())
-                .filter(|to| *to != self),
-            // Your call by its check session's call alone leaves once that check is green at the head.
-            Pr::YourCall => {
-                (picture.check_called && picture.checks.failing == 0 && picture.checks.pending == 0)
-                    .then(|| picture.pick())
-                    .filter(|to| *to != self)
-            }
-            Pr::Draft
+            Pr::WaitsForGitHub => match fact {
+                Fact::Merged | Fact::Closed | Fact::Unsure | Fact::Level => Answer::Wait,
+                Fact::Conflicts
+                | Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge => Answer::Take,
+            },
+            Pr::Merging => match fact {
+                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+                Fact::ReadyToMerge => Answer::Owner,
+                Fact::Conflicts
+                | Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::Level => Answer::Take,
+            },
+            Pr::InReview => match fact {
+                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+                Fact::Unreviewed | Fact::StagedUnread | Fact::Answered => Answer::Owner,
+                Fact::Conflicts
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Findings
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Take,
+            },
+            Pr::BehindMain => match fact {
+                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+                Fact::Conflicts | Fact::Behind => Answer::Owner,
+                Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Take,
+            },
+            Pr::ConflictsWithMain => match fact {
+                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+                Fact::Conflicts => Answer::Owner,
+                Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Take,
+            },
+            Pr::Staged => match fact {
+                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+                Fact::StagedHeld => Answer::Yours,
+                Fact::Conflicts
+                | Fact::StagedUnread
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Take,
+            },
+            Pr::YourCall | Pr::MergeRefused => match fact {
+                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+                Fact::Conflicts
+                | Fact::StagedUnread
+                | Fact::StagedHeld
+                | Fact::StagedPush
+                | Fact::Behind
+                | Fact::ChangeAsked
+                | Fact::ChecksRed
+                | Fact::Answered
+                | Fact::Findings
+                | Fact::Unreviewed
+                | Fact::ReadyToMerge
+                | Fact::Level => Answer::Take,
+            },
+        }
+    }
+
+    /// Whether a flag beside the fact holds the card in the state, as it is today:
+    /// - In review while a pass is queued, running or paused, and for your PR until its head is reviewed;
+    /// - Your call while its check session has not called with the checks green (a call by its check session alone
+    ///   leaves once that check is green at the head);
+    /// - Merge refused unless it may be tried again at this head, or main moved under your PR (then it leaves to Behind
+    ///   main or Conflicts with main, where its rebase or conflict session acts);
+    /// - Staged while the push is held;
+    /// - Behind main and Conflicts with main while main still differs (a PR rebased by hand, or one your session holds,
+    ///   whose job never ends, leaves once the picture is level).
+    fn holds(self, p: &Picture) -> bool {
+        match self {
+            Pr::InReview => p.pass_active || (p.mine && !p.reviewed()),
+            Pr::YourCall => !(p.check_called && p.checks.failing == 0 && p.checks.pending == 0),
+            Pr::MergeRefused => !(p.retry_merge || p.mine && (p.behind_main || p.conflicts)),
+            Pr::Staged => p.hold_push,
+            Pr::BehindMain => p.behind_main || p.conflicts,
+            Pr::ConflictsWithMain => p.conflicts,
+            Pr::WaitsForGitHub
+            | Pr::Draft
             | Pr::Fixing
             | Pr::Pushing
             | Pr::Held
             | Pr::CheckFailing
             | Pr::Reworking
+            | Pr::Merging
             | Pr::Merged
-            | Pr::Closed => None,
-            // A refused merge is tried again once per head: it leaves where the picture sends it (ready: Merging).
-            // When main moved under your PR, whatever the refusals at the head, it leaves to Behind main or
-            // Conflicts with main, where its rebase or conflict session acts.
-            Pr::MergeRefused => (picture.retry_merge
-                || picture.mine && (picture.behind_main || picture.conflicts))
-                .then(|| picture.pick())
-                .filter(|to| *to != self),
+            | Pr::Closed => false,
+        }
+    }
+
+    /// The state the picture moves a PR in this state to now, if it acts on it: its first fact is one the state takes
+    /// and no flag holds it. While GitHub has not answered on conflicts, no state moves: the next check reads again.
+    pub fn moved_by(self, picture: &Picture) -> Option<Pr> {
+        let fact = Fact::first(picture);
+        if self.answer(fact) != Answer::Take || self.holds(picture) {
+            return None;
+        }
+        Some(self.target(fact))
+    }
+
+    /// Where a `Take` of the fact leads from this state: the fact's state, but Staged leaves for its push once the
+    /// hold is off, whatever the first fact says, as it always did.
+    pub fn target(self, fact: Fact) -> Pr {
+        if self == Pr::Staged {
+            Pr::Pushing
+        } else {
+            fact.state()
         }
     }
 

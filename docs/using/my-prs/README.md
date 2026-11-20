@@ -758,6 +758,8 @@ ever rebases your own PRs. Turning it on asks first. Turning it off does not.
   skips and one comment: *"#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."* A PR already on
   main only gets the new base. A PR on someone else's open PR is left alone. A PR stacked on a PR that merged gets main as its
   base, even if the merged PR's branch lives on.
+  A PR on main whose history holds a squash-merged PR of yours (GitHub calls it conflicting) keeps its base:
+  Auto-rebase, or **Rebase now** when you press it, moves only its own commits onto main.
   A session PR Watch started never sets that base, rebases or pushes then: it hears the result in one line.
 - The PR's ticket's Claude session hears each push or skip in one line, so it never rebases the same branch at
   once. A push: *"pr-watch, api #199 (feature/retry): rebased onto main a718468, new head 9f8e7d6, patches

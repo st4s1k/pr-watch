@@ -15,6 +15,8 @@ pub enum Why {
     Main,
     /// The PR under it merged.
     Merged(u64),
+    /// The PR under it squash-merged and the PR was on main already: its base was not changed.
+    Squashed(u64),
     /// The PR under it was rebased: onto that one's new head.
     Moved(u64),
 }
@@ -28,7 +30,7 @@ impl Why {
     pub fn words(&self, base: &str, onto: &str, was: &str, now: &str) -> String {
         let (onto, was, now) = (Self::short(onto), Self::short(was), Self::short(now));
         match self {
-            Why::Merged(number) => {
+            Why::Merged(number) | Why::Squashed(number) => {
                 format!("#{number} merged; rebased on {base} `{onto}`: new head {now} (was {was}).")
             }
             Why::Moved(number) => {
@@ -98,6 +100,7 @@ impl Why {
             Why::Merged(number) => {
                 format!("#{number} merged: base set to {base}, rebased onto {onto}")
             }
+            Why::Squashed(number) => format!("#{number} merged: rebased onto {base} {onto}"),
             Why::Moved(number) => format!("rebased onto #{number} {onto}"),
             Why::Main => format!("rebased onto {base} {onto}"),
         };

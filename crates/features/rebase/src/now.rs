@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Ran, Rebase};
+use crate::retarget::Under;
 use crate::unsaved::Worktree;
 use crate::Error;
 
@@ -38,13 +39,14 @@ impl Pressed<'_> {
         for key in keys.iter().take(MOST) {
             let nice = PrKey::shown_of(key);
             let pressed = Pressed { key, nice: &nice };
-            match pressed.refusal(ctx, state_dir) {
+            let under = pressed.under(ctx, state_dir);
+            match pressed.refusal(ctx, state_dir, &under) {
                 Some(why) => refused.push(format!("{nice}: {why}")),
                 None if ask => match pressed.facts(ctx, state_dir) {
                     Ok(fact) => found.push(fact),
                     Err(why) => refused.push(format!("{nice}: {why}")),
                 },
-                None => match pressed.rebased(ctx, state_dir) {
+                None => match pressed.rebased(ctx, state_dir, under.ok().flatten()) {
                     Ok(line) => said.push(line),
                     Err(line) => refused.push(line.to_string()),
                 },
@@ -77,12 +79,17 @@ impl Pressed<'_> {
 
     /// One pressed PR rebased: what the toast says of it. A clash starts the conflict session, as Solve does; a start
     /// that fails is the refusal, and the PR stays in Conflicts with main.
-    fn rebased(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<String, Error> {
+    fn rebased(
+        &self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        under: Option<Under>,
+    ) -> Result<String, Error> {
         let (key, nice) = (self.key, self.nice);
         Ok(
             match self
-                .lift(ctx)
-                .and_then(|()| Rebase::run(ctx, state_dir, key, By::Press))
+                .lift(ctx, under.is_some())
+                .and_then(|()| Rebase::run_under(ctx, state_dir, key, under, By::Press))
             {
                 Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
                 Ok(Ran::Done(_, "conflict")) => match ConflictJob::start(ctx, state_dir, key) {
@@ -103,7 +110,12 @@ impl Pressed<'_> {
     }
 
     /// Why Rebase now leaves this PR alone, or None.
-    fn refusal(&self, ctx: &Ctx, state_dir: &StateDir) -> Option<String> {
+    fn refusal(
+        &self,
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        under: &Result<Option<Under>, Failure>,
+    ) -> Option<String> {
         let key = self.key;
         let Ok(state) = PullRequest::load(ctx, key).map(|pr| pr.state()) else {
             return Some("not one of your open PRs".into());
@@ -112,6 +124,11 @@ impl Pressed<'_> {
         if !picture.mine || picture.merged || picture.closed {
             return Some("not one of your open PRs".into());
         }
+        let merged_under = match (state, under) {
+            (Pr::ConflictsWithMain, Err(why)) => return Some(why.line.clone()),
+            (Pr::ConflictsWithMain, Ok(found)) => found.is_some(),
+            _ => false,
+        };
         let staged = "fixes are staged: the push comes first";
         // real leftover files: refused here, before `lift`, so the PR never goes to Behind main and back
         let leftovers = || {
@@ -135,6 +152,7 @@ impl Pressed<'_> {
             Pr::Staged | Pr::Pushing => Some(staged.into()),
             Pr::YourCall if picture.staged_fixes => Some(staged.into()),
             Pr::YourCall | Pr::MergeRefused if picture.behind_main => leftovers(),
+            Pr::ConflictsWithMain if merged_under => leftovers(),
             other if picture.behind_main => Some(format!(
                 "its card is {}, so no rebase can start now: {}",
                 ctx.word(other.id()),
@@ -147,6 +165,25 @@ impl Pressed<'_> {
         }
     }
 
+    /// The squash-merged PR of yours in the history of a PR on main in Conflicts with main, when no session holds it.
+    /// None: no such PR. An error: no answer about it (the refusal says so). Nothing is written to GitHub.
+    fn under(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<Option<Under>, Failure> {
+        let Ok(pr) = PullRequest::load(ctx, self.key) else {
+            return Ok(None);
+        };
+        let picture = ctx.picture(self.key)?;
+        if pr.state() != Pr::ConflictsWithMain || !picture.mine || picture.merged || picture.closed
+        {
+            return Ok(None);
+        }
+        let held = prw_sessions::record::Record::of_pr(ctx.conn, self.key)
+            .map_err(prw_core::wire::usage)?;
+        if held.is_some() {
+            return Ok(None);
+        }
+        Under::in_history(ctx, state_dir, self.key)
+    }
+
     /// What to do when a PR behind main sits in a state Rebase now does not take.
     fn what_to_press(state: Pr) -> &'static str {
         match state {
@@ -155,11 +192,13 @@ impl Pressed<'_> {
         }
     }
 
-    /// A PR in Your call or Merge refused goes to Behind main first, as you (`rebase_again`); in any other state nothing moves.
-    fn lift(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+    /// A PR in Your call or Merge refused goes to Behind main first, as you (`rebase_again`); so does one in Conflicts
+    /// with main that has a merged PR of yours in its history (`merged`); in any other state nothing moves.
+    fn lift(&self, ctx: &mut Ctx, merged: bool) -> Result<(), Failure> {
         let key = self.key;
         let pr = PullRequest::load(ctx, key)?;
-        if pr.is_your_call() || pr.is_merge_refused() {
+        let in_conflict = merged && pr.state() == Pr::ConflictsWithMain;
+        if pr.is_your_call() || pr.is_merge_refused() || in_conflict {
             pr.fall_behind(ctx, Who::You, "Rebase now")?;
         }
         Ok(())

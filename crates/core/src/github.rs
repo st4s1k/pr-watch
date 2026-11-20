@@ -145,20 +145,13 @@ impl Github {
         default: &str,
     ) -> Result<Option<(u64, String)>, Error> {
         let fields = "number,state,author,headRefOid,baseRefName,isCrossRepository";
-        let listed = self.read(
+        let own = self.listed(
             repo,
             &[
-                "pr", "list", "-R", &repo.repo, "--head", branch, "--state", "all", "--limit",
-                "10", "--json", fields,
+                "--head", branch, "--state", "all", "--limit", "10", "--json", fields,
             ],
         )?;
-        let listed: Value = serde_json::from_str(&listed)?;
-        let own: Vec<&Value> = listed
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|one| one["isCrossRepository"] != true)
-            .collect();
+        let own: Vec<&Value> = own.iter().collect();
         if own.iter().any(|one| one["state"] == "OPEN") {
             return Ok(None);
         }
@@ -177,6 +170,48 @@ impl Github {
                     .to_string(),
             )
         }))
+    }
+
+    /// Your PRs merged into `default`, newest first: each number and last head. Forks are left out.
+    pub fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(u64, String)>, Error> {
+        let listed = self.listed(
+            repo,
+            &[
+                "--author",
+                &repo.me,
+                "--base",
+                default,
+                "--state",
+                "merged",
+                "--limit",
+                "30",
+                "--json",
+                "number,headRefOid,isCrossRepository",
+            ],
+        )?;
+        Ok(listed
+            .iter()
+            .map(|one| {
+                (
+                    one["number"].as_u64().unwrap_or(0),
+                    one["headRefOid"].as_str().unwrap_or_default().to_string(),
+                )
+            })
+            .collect())
+    }
+
+    /// `gh pr list -R <repo> <args>`: the PRs of this repo, forks left out.
+    fn listed(&self, repo: &Repo, args: &[&str]) -> Result<Vec<Value>, Error> {
+        let mut all = vec!["pr", "list", "-R", &repo.repo];
+        all.extend_from_slice(args);
+        let listed: Value = serde_json::from_str(&self.read(repo, &all)?)?;
+        Ok(listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|one| one["isCrossRepository"] != true)
+            .cloned()
+            .collect())
     }
 
     /// `gh <args>` on `host`: its stdout, or the reason with how far the call got, read before the words are flattened

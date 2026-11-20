@@ -153,3 +153,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Before deleting or moving files as unused, search the queue branch's items too (dev/queue/items), not only main. | dev/memory/checks.md | On 2026-11-19 the mockups move (a1483756a) deleted local pictures that main no longer named. 49 queued items still needed them. No copy is left. |
 | A topic closes as soon as its item is queued, without a nudge | dev/sessions/item-the-settle-mod-runs-settle.item | topics-tree and jira-comment-bug stayed open until the maintainer asked, 2026-11-19 |
 | Never guess the maintainer's pronouns: name them or use they | dev/sessions/item-prw-writing-check-flags-he.item | his words in menu-bar-icons.md and He said in the settle item, 2026-11-19 |
+| change an item only through prw-dev run queuedir | dev/board-window/src/guard.rs | edited a file under dev/queue directly |
+| examples use placeholder keys unless live state is read | the live-state Stop hook | gave an example with real ticket keys and made-up details |
+| Settle every parked item at each queue review: unpark, fold into its owner, or remove | dev/memory/no-long-parking.md | Parked items waited 8 and 18 days and went stale |

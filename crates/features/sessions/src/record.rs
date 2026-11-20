@@ -325,13 +325,14 @@ impl Record {
         rows.collect::<Result<_, _>>().map_err(Error::Db)
     }
 
-    /// Keeps `change` on the session `id`, as of `at`.
+    /// Keeps `change` on the session `id`, as of `at`; never on an ended session, so a late word of a closed session
+    /// changes nothing.
     pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
                  tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
-                 restarted = COALESCE(?7, restarted), first_prompt = IIF(?8, '', first_prompt) WHERE id = ?1",
+                 restarted = COALESCE(?7, restarted), first_prompt = IIF(?8, '', first_prompt) WHERE id = ?1 AND state != 'ended'",
             params![
                 id,
                 change.state.map(Session::id),

@@ -81,7 +81,7 @@ impl<'a> Event<'a> {
                 shown + "\n"
             });
         }
-        // a late word of a session that is closed changes nothing (its prompt still shows the PRs' state)
+        // a late word of a session that is closed changes nothing (its prompt still shows the PRs' state); `Record::change` holds the same rule when the end comes after this read
         if session.state == "ended" {
             return Ok(if word == "prompt" {
                 StoryLine::of(state_dir).block(&session)

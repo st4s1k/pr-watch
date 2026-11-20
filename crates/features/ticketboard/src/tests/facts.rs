@@ -13,7 +13,7 @@ fn an_issue_reads_its_links_in_jiras_words_and_says_you() {
             {"type": {}, "inwardIssue": {"key": "ABC-9"}},
             {"type": {"outward": "relates to"}, "outwardIssue": {"key": "XY-17"}},
             {"type": {"outward": "relates to"}}]}});
-    let issue = JiraIssue::of_search(&v, "me-1");
+    let issue = JiraIssue::of_jira(&v, "me-1");
     assert_eq!(issue.assignee, "you");
     assert_eq!(
         (issue.kind.as_str(), issue.status.as_str()),
@@ -33,7 +33,7 @@ fn an_issue_reads_its_links_in_jiras_words_and_says_you() {
             ("XY-17", "implements")
         ]
     ); // the first words kept
-    assert_eq!(JiraIssue::of_search(&v, "someone").assignee, "Me");
+    assert_eq!(JiraIssue::of_jira(&v, "someone").assignee, "Me");
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn changes_and_comments_come_oldest_first() {
         {"id": "7", "created": "2026-10-06T10:10:00.000+0000", "updated": "2026-10-06T09:05:00.000+0000",
          "author": {"accountId": "me-1", "displayName": "Me"},
          "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "QA passed"}]}]}}]});
-    let events = JiraEvent::of_answers(
+    let events = JiraEvent::of_jira(
         &[page],
         &comments,
         "me-1",

@@ -4,7 +4,7 @@ const STATE: StateDef = StateDef {
     id: "fixing",
     word: "Fixing",
     owner: Owner::Session(Kind::Fix),
-    limit: Some(Limit::reread(70)),
+    limit: Some(Limit::reread(70, "again")),
     end: false,
 };
 
@@ -60,7 +60,7 @@ fn only_a_remind_limit_reminds() {
     };
     assert!(with(Limit::Remind).reminds());
     assert!(!with(Limit::Wait("x")).reminds());
-    assert!(!with(Limit::reread(5)).reminds());
+    assert!(!with(Limit::reread(5, "again")).reminds());
     assert!(!StateDef {
         limit: None,
         ..STATE
@@ -212,8 +212,35 @@ fn a_broken_table_is_caught() {
 }
 
 #[test]
+fn a_reread_limit_whose_last_stop_no_app_sends_fails_check() {
+    let state = StateDef {
+        limit: Some(Limit::reread(5, "again")),
+        ..STATE
+    };
+    let by_you = one_state_table(
+        state,
+        vec![
+            row(None, "go", BY_APP),
+            row(Some("fixing"), "again", BY_YOU),
+        ],
+    );
+    assert!(matches!(
+        by_you.check(),
+        Err(TableError::LimitSendsNothing { .. })
+    ));
+    let by_app = one_state_table(
+        state,
+        vec![
+            row(None, "go", BY_APP),
+            row(Some("fixing"), "again", BY_APP),
+        ],
+    );
+    by_app.check().unwrap();
+}
+
+#[test]
 fn only_a_reread_limit_rereads() {
-    assert!(Limit::reread(5).rereads());
+    assert!(Limit::reread(5, "again").rereads());
     assert!(!Limit::send(5, "hung").rereads());
     assert!(!Limit::Remind.rereads());
     assert!(!Limit::Wait("x").rereads());

@@ -33,12 +33,6 @@ const MOST_LINKED: usize = 12;
 const MOST_NEWS: usize = 30;
 /// Changes of one field by one person this close are one change.
 const CHAIN_MS: i64 = 10 * 60 * 1000;
-const WHOLE: [&str; 4] = [
-    "description",
-    "summary",
-    "Acceptance Criteria",
-    "environment",
-];
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
@@ -76,7 +70,7 @@ pub fn wording(e: &JiraEvent) -> String {
     if e.kind == "comment" {
         return format!("comment: {}", e.what);
     }
-    if WHOLE.iter().any(|whole| e.field == *whole) {
+    if e.whole() {
         return format!("{} changed", e.field);
     }
     if e.field == "assignee" {

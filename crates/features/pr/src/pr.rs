@@ -62,13 +62,13 @@ pub const fn def(state: Pr) -> StateDef {
             "in_review",
             "In review",
             Owner::Session(Kind::Review),
-            Limit::reread(10),
+            Limit::reread(10, "your_call"),
         ),
         Pr::Fixing => waits(
             "fixing",
             "Fixing",
             Owner::Session(Kind::Fix),
-            Limit::reread(70),
+            Limit::reread(70, "your_call"),
         ),
         Pr::WaitsForGitHub => waits(
             "waits_for_github",
@@ -76,31 +76,46 @@ pub const fn def(state: Pr) -> StateDef {
             Owner::Github,
             Limit::Remind,
         ),
-        Pr::Pushing => waits("pushing", "Pushing", Owner::App, Limit::reread(55)),
+        Pr::Pushing => waits(
+            "pushing",
+            "Pushing",
+            Owner::App,
+            Limit::reread(55, "push_refused"),
+        ),
         Pr::Staged => waits("staged", "Staged", Owner::You, Limit::Remind),
         Pr::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
         // the id stays `held`: kept rows, the `moves` history and `prw tables --json` keep their key
         Pr::Held => waits("held", "Quiet", Owner::You, Limit::Wait("you set it aside")),
-        Pr::BehindMain => waits("behind_main", "Behind main", Owner::App, Limit::reread(25)),
+        Pr::BehindMain => waits(
+            "behind_main",
+            "Behind main",
+            Owner::App,
+            Limit::reread(25, "your_call"),
+        ),
         Pr::ConflictsWithMain => waits(
             "conflicts_with_main",
             "Conflicts with main",
             Owner::Session(Kind::Conflict),
-            Limit::reread(200),
+            Limit::reread(200, "your_call"),
         ),
         Pr::CheckFailing => waits(
             "check_failing",
             "Check failing",
             Owner::Session(Kind::Check),
-            Limit::reread(60),
+            Limit::reread(60, "your_call"),
         ),
         Pr::Reworking => waits(
             "reworking",
             "Reworking",
             Owner::Session(Kind::Build),
-            Limit::reread(60),
+            Limit::reread(60, "your_call"),
         ),
-        Pr::Merging => waits("merging", "Merging", Owner::App, Limit::reread(10)),
+        Pr::Merging => waits(
+            "merging",
+            "Merging",
+            Owner::App,
+            Limit::reread(10, "your_call"),
+        ),
         // Yours after a second refusal at one head; the first is tried again at the next check (the card says so)
         Pr::MergeRefused => waits("merge_refused", "Merge refused", Owner::You, Limit::Remind),
         Pr::Merged => over("merged", "Merged"),
@@ -155,6 +170,7 @@ impl State for Pr {
                         link(PrEvent::Findings, Pr::Fixing, APP_OR_SESSION),
                         link(PrEvent::FixesStaged, Pr::Pushing, SESSION),
                         link(PrEvent::NothingOpen, Pr::WaitsForGitHub, APP_OR_SESSION),
+                        link(PrEvent::YourCall, Pr::YourCall, APP).quiet(),
                     ]
                 }
             }
@@ -237,6 +253,7 @@ impl State for Pr {
                     &[
                         link(PrEvent::Squashed, Pr::Merged, APP),
                         link(PrEvent::Refused, Pr::MergeRefused, APP),
+                        link(PrEvent::YourCall, Pr::YourCall, APP).quiet(),
                     ]
                 }
             }

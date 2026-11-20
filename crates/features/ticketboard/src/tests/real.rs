@@ -125,7 +125,7 @@ fn the_probe_never_reads_the_cache_nor_writes_one() {
 
     let real = real_on(&jira);
     for _ in 0..2 {
-        let stamps = real.jira_probe(&keys, "PROBECACHE-0").expect("stamps");
+        let stamps = real.probe(&keys, "PROBECACHE-0").expect("stamps");
         assert_eq!(stamps.get("PROBECACHE-1").map(String::as_str), Some("new"));
         // not the kept "old"
     }

@@ -42,13 +42,13 @@ fn def(state: Step) -> StateDef {
             "read",
             "Reading",
             Owner::Session(Kind::Plan),
-            Limit::reread(60),
+            Limit::reread(60, "stop"),
         ),
         Step::Plan => waits(
             "plan",
             "Planning",
             Owner::Session(Kind::Plan),
-            Limit::reread(60),
+            Limit::reread(60, "stop"),
         ),
         Step::Waits => waits(
             "waits",
@@ -61,13 +61,13 @@ fn def(state: Step) -> StateDef {
             "build",
             "Building",
             Owner::Session(Kind::Build),
-            Limit::reread(75),
+            Limit::reread(75, "stop"),
         ),
         Step::Test => waits(
             "test",
             "Testing",
             Owner::Session(Kind::Build),
-            Limit::reread(60),
+            Limit::reread(60, "stop"),
         ),
         Step::Pr => waits("pr", "PR open", Owner::App, Limit::Wait("its PRs decide")),
         Step::Finishing => waits(

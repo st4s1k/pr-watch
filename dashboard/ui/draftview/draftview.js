@@ -1,5 +1,5 @@
 // ---------- draftview: the draft of a New ticket chat, as one row in the chat and as a view beside it (bin/newticket/) ----------
-// The row sits in the chat's slot above the box (ui/newticket/): "Create in Jira · Task under API-1 · <title…>" with "Open ›" and
+// The row sits in the chat's slot above the box (ui/newticket/): "Create in Jira · Task under PRJ-1 · <title…>" with "Open ›" and
 // "Create it" ("Update SHOP-12" for an edit). "Open ›" shows the view in the main view area, where My tickets' list was (not a
 // sheet: the chat stays beside it and usable): the fields on the left (the title is the one you edit), the body in the middle as
 // Jira will show it (ui/chat/chattext.js), "Create it" at the foot. Nothing is written to Jira before that press. A change the

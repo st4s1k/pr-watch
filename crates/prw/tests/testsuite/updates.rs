@@ -225,7 +225,7 @@ impl Setup {
             "fix121",
             "fix",
             &[
-                "--repo", "orders", "--pr", "121", "--ticket", "API-1", "--folder", at,
+                "--repo", "orders", "--pr", "121", "--ticket", "PRJ-1", "--folder", at,
             ],
         );
     }

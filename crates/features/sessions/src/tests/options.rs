@@ -31,24 +31,24 @@ fn name(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
 #[test]
 fn a_fix_is_named_ticket_repo_pr_stage() {
     assert_eq!(
-        name(Kind::Fix, "API-8091", "accounts", "171"),
-        "API-8091-accounts-171-fix"
+        name(Kind::Fix, "PRJ-1790", "accounts", "171"),
+        "PRJ-1790-accounts-171-fix"
     );
 }
 
 #[test]
 fn a_review_is_named_ticket_repo_pr_stage() {
     assert_eq!(
-        name(Kind::Review, "API-8092", "accounts", "172"),
-        "API-8092-accounts-172-review"
+        name(Kind::Review, "PRJ-1791", "accounts", "172"),
+        "PRJ-1791-accounts-172-review"
     );
 }
 
 #[test]
 fn a_conflict_is_named_ticket_repo_pr_stage() {
     assert_eq!(
-        name(Kind::Conflict, "API-8092", "accounts", "172"),
-        "API-8092-accounts-172-conflict"
+        name(Kind::Conflict, "PRJ-1791", "accounts", "172"),
+        "PRJ-1791-accounts-172-conflict"
     );
 }
 
@@ -63,22 +63,22 @@ fn a_check_is_named_ticket_repo_pr_stage() {
 #[test]
 fn a_plan_has_no_pr_part() {
     assert_eq!(
-        name(Kind::Plan, "API-8109", "storage", ""),
-        "API-8109-storage-plan"
+        name(Kind::Plan, "PRJ-1934", "storage", ""),
+        "PRJ-1934-storage-plan"
     );
 }
 
 #[test]
 fn a_build_is_named_like_its_plan_with_its_own_stage() {
     assert_eq!(
-        name(Kind::Build, "API-8109", "storage", ""),
-        "API-8109-storage-build"
+        name(Kind::Build, "PRJ-1934", "storage", ""),
+        "PRJ-1934-storage-build"
     );
 }
 
 #[test]
 fn a_plan_with_no_repo_yet_has_no_repo_part() {
-    assert_eq!(name(Kind::Plan, "API-8102", "", ""), "API-8102-plan");
+    assert_eq!(name(Kind::Plan, "PRJ-1843", "", ""), "PRJ-1843-plan");
 }
 
 #[test]
@@ -97,8 +97,8 @@ fn a_chat_is_named_by_its_id() {
 #[test]
 fn a_repo_with_a_dot_or_capitals_is_lowered_and_dashed() {
     assert_eq!(
-        name(Kind::Review, "API-8091", "acme.Svc", "171"),
-        "API-8091-acme-svc-171-review"
+        name(Kind::Review, "PRJ-1790", "acme.Svc", "171"),
+        "PRJ-1790-acme-svc-171-review"
     );
 }
 
@@ -110,8 +110,8 @@ fn a_watch_on_a_pr_key_is_named_without_its_hash() {
 #[test]
 fn a_part_of_a_ticket_in_another_repo_names_its_repo_once() {
     assert_eq!(
-        name(Kind::Build, "API-8109@storage", "storage", ""),
-        "API-8109-storage-build"
+        name(Kind::Build, "PRJ-1934@storage", "storage", ""),
+        "PRJ-1934-storage-build"
     );
 }
 

@@ -2070,14 +2070,14 @@ mod run_leftovers {
                 "--pr",
                 "121",
                 "--ticket",
-                "API-1",
+                "PRJ-1",
                 "--folder",
                 folder.to_str().unwrap(),
             ],
         );
         w.launched("fix121"); // its program runs
         let host = w
-            .session(session_id(Kind::Fix, "API-1", "orders", "121"))
+            .session(session_id(Kind::Fix, "PRJ-1", "orders", "121"))
             .expect("a host")["pid"]
             .as_u64()
             .unwrap();

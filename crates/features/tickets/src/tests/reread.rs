@@ -8,7 +8,7 @@ use super::*;
 use crate::step::Step;
 
 const BEGAN: i64 = 1_000_000;
-const KEY: &str = "API-1";
+const KEY: &str = "PRJ-1";
 
 /// A ticket in the step `state` since `BEGAN`, with the session `session` of the kind its owner is: `live` or ended,
 /// none when it is `None`. `run` at `BEGAN + minutes`: the lines it gave, and the step and the why of the last move
@@ -39,9 +39,9 @@ fn read_after(
                 .unwrap();
         }
     }
-    let mut events = vec![("plan", "session:API-1-build")];
+    let mut events = vec![("plan", "session:PRJ-1-build")];
     if state == Step::Build {
-        events.extend([("written", "session:API-1-build"), ("build_it", "you")]);
+        events.extend([("written", "session:PRJ-1-build"), ("build_it", "you")]);
     }
     for (event, by) in events {
         let call = Call {
@@ -90,7 +90,7 @@ fn a_step_whose_session_lives_is_not_moved() {
     let (lines, state, _) = read_after("lives", Step::Build, Some("live"), 80, false);
     assert_eq!(state, "build");
     assert!(
-        lines[0].contains("its build session API-1-build lives, Jira still says yours, not done"),
+        lines[0].contains("its build session PRJ-1-build lives, Jira still says yours, not done"),
         "{lines:?}"
     );
 }

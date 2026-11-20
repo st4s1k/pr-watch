@@ -548,15 +548,15 @@ mod github_owner_repo {
         let github = Github::find().expect("the fake gh");
         let wrote = github.create_pr(
             &repo(),
-            "API-1",
+            "PRJ-1",
             "main",
-            "API-1: title",
+            "PRJ-1: title",
             std::path::Path::new("body.md"),
         );
         assert_eq!(wrote, Wrote::Done("https://x/pull/9".into()));
         assert_eq!(
         seen(&s),
-        ["pr create --repo acme/orders --base main --head API-1 --title API-1: title --body-file body.md"]
+        ["pr create --repo acme/orders --base main --head PRJ-1 --title PRJ-1: title --body-file body.md"]
     );
     }
 
@@ -577,11 +577,11 @@ mod github_owner_repo {
             vec!["one".to_string(), "two".to_string()]
         );
         assert_eq!(seen(&s).len(), 2);
-        let named = json!({"data": {"repository": {"refs": {"nodes": [{"name": "API-1-x"}]}}}});
+        let named = json!({"data": {"repository": {"refs": {"nodes": [{"name": "PRJ-1-x"}]}}}});
         let _s = sandbox(json!([{"args": ["api", "graphql"], "stdout": named.to_string()}]));
         assert_eq!(
-            github.branches_named(&repo(), "API-1").unwrap(),
-            vec!["API-1-x".to_string()]
+            github.branches_named(&repo(), "PRJ-1").unwrap(),
+            vec!["PRJ-1-x".to_string()]
         );
     }
 
@@ -895,14 +895,14 @@ mod github_owner_reviews {
         let github = Github::find().expect("the fake gh");
         assert_eq!(github.open_prs(&repo()).expect("the list").len(), 1);
         assert_eq!(
-            github.open_pr_on(&repo(), "API-1").unwrap(),
+            github.open_pr_on(&repo(), "PRJ-1").unwrap(),
             Some("https://x/pull/6".to_string())
         );
         assert!(github.code_holds(&repo(), "Name").unwrap());
         let calls = seen(&s);
         assert!(calls[0].starts_with("pr list --repo acme/orders --state open --limit 100 --json"));
         assert!(
-            calls[1].starts_with("pr list --repo acme/orders --head API-1 --state open --json url")
+            calls[1].starts_with("pr list --repo acme/orders --head PRJ-1 --state open --json url")
         );
         assert_eq!(
             calls[2],

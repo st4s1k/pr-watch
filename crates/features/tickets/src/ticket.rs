@@ -187,7 +187,7 @@ impl Ticket {
         }
     }
 
-    /// Why Start is refused on a ticket with a PR of yours in any state: the line that names it ("API-1 already has a
+    /// Why Start is refused on a ticket with a PR of yours in any state: the line that names it ("PRJ-1 already has a
     /// PR: orders #167").
     pub fn pr_hold(&self, conn: &Connection) -> Option<String> {
         let key = self.key();

@@ -25,7 +25,7 @@ impl OnTicket<'_> {
     }
 
     /// What the row says in place of Start, none when nobody is on the ticket: "PR #40 by ana" (a link to the PR) or
-    /// "Branch feature/api-2 on origin" (the hover names every repo and branch).
+    /// "Branch feature/prj-2 on origin" (the hover names every repo and branch).
     pub fn line(&self) -> Option<Value> {
         if let Some((pr, author)) = Pr::teammate(self.conn, self.key) {
             return Some(json!({"kind": "teammate", "tone": "",

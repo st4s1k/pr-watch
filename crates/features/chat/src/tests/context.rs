@@ -18,7 +18,7 @@ fn both_chats_first_message_says_you_read_only_the_chat() {
         let chat = Chat {
             id: "0a1b2c3d".into(),
             spec: spec.into(),
-            args: serde_json::json!({"key": "API-1"}),
+            args: serde_json::json!({"key": "PRJ-1"}),
             session: String::new(),
             state: "stopped".into(),
             hold: String::new(),

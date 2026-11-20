@@ -66,20 +66,20 @@ mod health_flow {
     fn a_merged_pr_whose_ticket_step_does_not_finish_in_10_minutes_is_a_missed_move() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        step(&s, T0, "API-5", &TO_PR);
-        pictures(&s, T0, &[open(182, "API-5")]);
-        pictures(&s, T0, &[merged(182, "API-5")]);
+        step(&s, T0, "PRJ-5", &TO_PR);
+        pictures(&s, T0, &[open(182, "PRJ-5")]);
+        pictures(&s, T0, &[merged(182, "PRJ-5")]);
 
         // within the 10 minutes nothing is missed
         assert_eq!(found(&s, "2026-11-02T09:10:00Z", "missed"), None);
         let line = found(&s, "2026-11-02T09:11:00Z", "missed").expect("missed");
         assert_eq!(
             line,
-            "API-5 pr Merged since 09:00 UTC: no step Finishing after 10 min · app · missed"
+            "PRJ-5 pr Merged since 09:00 UTC: no step Finishing after 10 min · app · missed"
         );
 
         // the step finishes (late): the move came, and nothing is missed any more
-        step(&s, "2026-11-02T09:12:00Z", "API-5", &["merged"]);
+        step(&s, "2026-11-02T09:12:00Z", "PRJ-5", &["merged"]);
         assert_eq!(found(&s, "2026-11-02T09:30:00Z", "missed"), None);
         // after a day it is no longer looked at
         assert_eq!(found(&s, "2026-11-03T10:00:00Z", "missed"), None);
@@ -89,16 +89,16 @@ mod health_flow {
     fn a_merged_pr_of_a_ticket_taken_by_someone_else_raises_no_missed_move() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        step(&s, T0, "API-8", &TO_PR);
-        pictures(&s, T0, &[open(187, "API-8")]);
+        step(&s, T0, "PRJ-8", &TO_PR);
+        pictures(&s, T0, &[open(187, "PRJ-8")]);
         // the ticket is claimed (Not yours): its table has no way into Finishing from there
         let run = s.prw_with(
             &[("PRW_NOW", T0)],
             "",
-            &["state", "move", "step", "API-8", "claimed", "--by", "you"],
+            &["state", "move", "step", "PRJ-8", "claimed", "--by", "you"],
         );
         assert_eq!(run.code, 0, "{}{}", run.out, run.err);
-        pictures(&s, T0, &[merged(187, "API-8")]);
+        pictures(&s, T0, &[merged(187, "PRJ-8")]);
         assert_eq!(found(&s, "2026-11-02T09:30:00Z", "missed"), None);
     }
 
@@ -106,15 +106,15 @@ mod health_flow {
     fn a_merged_pr_expects_no_step_while_its_ticket_has_another_pr_open_or_has_no_step() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        // API-6 has a second PR still open; API-7 has no step at all; a PR with no ticket has none to finish
-        step(&s, T0, "API-6", &TO_PR);
+        // PRJ-6 has a second PR still open; PRJ-7 has no step at all; a PR with no ticket has none to finish
+        step(&s, T0, "PRJ-6", &TO_PR);
         pictures(
             &s,
             T0,
             &[
-                open(183, "API-6"),
-                open(184, "API-6"),
-                open(185, "API-7"),
+                open(183, "PRJ-6"),
+                open(184, "PRJ-6"),
+                open(185, "PRJ-7"),
                 open(186, ""),
             ],
         );
@@ -122,9 +122,9 @@ mod health_flow {
             &s,
             T0,
             &[
-                merged(183, "API-6"),
-                open(184, "API-6"),
-                merged(185, "API-7"),
+                merged(183, "PRJ-6"),
+                open(184, "PRJ-6"),
+                merged(185, "PRJ-7"),
                 merged(186, ""),
             ],
         );
@@ -172,21 +172,21 @@ mod health_flow {
     fn a_ticket_step_jira_contradicts_is_a_truth_problem() {
         let tickets = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&tickets);
         let w = world(&jira);
-        // the app keeps API-2 in Finishing; Jira has it in To Do
+        // the app keeps PRJ-2 in Finishing; Jira has it in To Do
         step(
             &w.s,
             T0,
-            "API-2",
+            "PRJ-2",
             &[
                 "read",
                 "plan",
@@ -199,12 +199,12 @@ mod health_flow {
         );
         // a session of PR Watch's is on it: with none the check ends the step as Over (`finish_late` in tickets/ticket.rs)
         let folder = w.folder("plan").display().to_string();
-        w.start("p", "plan", &["--ticket", "API-2", "--folder", &folder]);
+        w.start("p", "plan", &["--ticket", "PRJ-2", "--folder", &folder]);
         check(&w, "2026-11-02T09:20:00Z");
         let line = found(&w.s, "2026-11-02T09:22:00Z", "truth").expect("truth");
         assert_eq!(
             line,
-            "API-2: the app says Finishing since 09:00 UTC: Jira says To Do · app · truth"
+            "PRJ-2: the app says Finishing since 09:00 UTC: Jira says To Do · app · truth"
         );
     }
 

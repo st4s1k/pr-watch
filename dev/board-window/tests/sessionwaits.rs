@@ -27,7 +27,7 @@ fn a_pause_holds_a_start_and_is_said_once() {
     assert!(starts(&mut red, "", false));
     let why = "paused: GitHub not answering since 10:02; goes on by itself when green";
     assert_eq!(red.said, [why, RESUMED]);
-    assert_eq!(red.waits, [why, "API-1 waits for the Mac since 13:17", ""]);
+    assert_eq!(red.waits, [why, "PRJ-1 waits for the Mac since 13:17", ""]);
     assert_eq!(red.slept, [30, 10]); // the Mac is looked at every 10 s
 }
 

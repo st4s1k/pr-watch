@@ -9,18 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Fixed a stacked PR left in conflict after the PR under it squash-merged
-
-- **Fixed** A PR of yours on main whose parent PR of yours squash-merged now gets **Rebase now** and Auto-rebase. Before,
-  it stayed in conflict with no way to rebase it. Only its own commits move onto main and are pushed with a lease.
-  The comment reads "#216 merged; rebased on main `<sha>`".
-- **Fixed** A `mergeable` answer of UNKNOWN from GitHub no longer hides a conflict the last check saw. The conflict stays
-  until GitHub says CONFLICTING or MERGEABLE.
-
 ## 2026-11
 
+- [v1.385.3](changelog/v1.385.3.md) · 2026-11-20 · Fixed a stacked PR left in conflict after the PR under it squash-merged
 - [v1.385.2](changelog/v1.385.2.md) · 2026-11-20 · Fixed a Jira answer cut off part way still showing as an error in My tickets; Fixed a Jira answer cut off part way still showing as an error in My tickets
 - [v1.385.1](changelog/v1.385.1.md) · 2026-11-20 · Made the check loop test faster
 - [v1.385.0](changelog/v1.385.0.md) · 2026-11-20 · A ticket reopened in Jira leaves Done and can be started again

@@ -299,9 +299,8 @@ fn an_add_that_the_code_finds_nothing_about_is_clean() {
     t.item("refactor", "docs", json!({"title": "Words.", "kind": "docs"}));
     t.item("refactor", "big", json!({"title": "Big.", "kind": "bug", "size": "XL"}));
     t.item("refactor", "move", json!({"title": "Move-out: x.", "kind": "bug"}));
-    t.item("refactor", "pin", json!({"title": "Pinned one.", "kind": "bug", "pinned": true}));
     t.item("refactor", "weird", json!({"title": "Odd kind.", "kind": "wobble"}));
-    for title in ["Words.", "Big.", "Move-out: x.", "Pinned one.", "Odd kind."] {
+    for title in ["Words.", "Big.", "Move-out: x.", "Odd kind."] {
         assert!(check(&t, &["add", title], T0).starts_with("not clean: "), "{title}");
     }
     assert!(check(&t, &["add", "Alone.", "Not here."], T0).contains("Not here.: not in a queue folder"), "an item not in a folder wants the model");
@@ -650,14 +649,14 @@ fn a_lane_whose_items_all_wait_names_the_head_of_their_chain() {
 }
 
 #[test]
-fn tend_pins_the_head_first_once() {
+fn tend_marks_the_head_vip_once() {
     let t = chain("gc-stuck-pin");
     fake_queue(&t);
     let why = "refactor: 20 queued, none can build, 7 h 40 min idle";
     let out = tend_at(t.path(), &all_up(), T0).unwrap();
-    assert_eq!(calls(&t), [format!("the groom|queuedir pin tools code-shape-guard {why}")]);
-    assert_eq!(out, format!("groom moved: Guard tests hold the code's shape: pinned first; {why}"));
-    t.item("tools", "code-shape-guard", json!({"title": GUARD, "pinned": true}));
+    assert_eq!(calls(&t), ["the groom|vip tools code-shape-guard"]);
+    assert_eq!(out, format!("groom moved: Guard tests hold the code's shape: VIP; {why}"));
+    t.file("state/vip-tools.json", &json!([{"item": "code-shape-guard", "title": GUARD}]).to_string());
     assert_eq!(tend_at(t.path(), &all_up(), T0).unwrap(), "");
     assert!(calls(&t).is_empty());
     let b = chain("gc-stuck-built");

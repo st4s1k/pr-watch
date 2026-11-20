@@ -258,6 +258,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 
 ## How we build
 
+- **[VIP is the one mark that puts a queue item first (2026-11-21).](decisions/vip-is-the-one-mark-that-puts-an-item-first.md)** — 2026-11-21
 - **[Hooks only stop damage; style rules are no hook.](decisions/hooks-only-stop-damage-style-rules-are-no-hook.md)** — 2026-11-19
 - **[A new yes joins a queued item until it is on main; only then is it a follow-up item.](decisions/a-new-yes-joins-a-queued-item-until-it-is-on.md)** — 2026-11-18
 - **[A fold is several queued items in one item, built one part per session (2026-10-31; parts since 2026-11-14).](decisions/a-fold-is-several-queued-items-in-one-item-built.md)** — 2026-10-31
@@ -290,7 +291,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A private review's report goes to its story's session only.](decisions/a-private-reviews-report-goes-to-its-storys.md)** — 2026-10-16
 - **[Each session knows one level up and one down, from its skill and its first prompt.](decisions/each-session-knows-one-level-up-and-one-down-from.md)** — 2026-10-19
 - **[This repo ships no team preset; only presets a person adds exist.](decisions/this-repo-ships-no-team-preset-only-presets-a-person.md)** — 2026-11-19
-- **[Small words-only items first, then each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature > docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after the pinned ones.](decisions/small-words-only-items-first-then-each-queue-is.md)** — 2026-10-06
+- **[Small words-only items first, then each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature > docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after the small words-only ones.](decisions/small-words-only-items-first-then-each-queue-is.md)** — 2026-10-06
 - **[The queues are folders of item files on the queue branch.](decisions/the-queues-are-folders-of-item-files-on-the-queue.md)** — 2026-10-21
 - **[A foundation item may go ahead of its size](decisions/a-foundation-item-may-go-ahead-of-its-size.md)** — 2026-10-03
 - **[A cut queue item goes to later if valuable, else it is deleted (git keeps it); nothing is archived.](decisions/a-cut-queue-item-goes-to-later-if-valuable-else-it.md)** — 2026-10-23

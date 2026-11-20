@@ -143,7 +143,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   as a grey note after its title, sorts right after that item, and its open text says "Waits for …"; the read gives
   each item `id` and `after` (its unmet needs) for it (`QueueRow::by_needs` in `reader/queue.rs`). The item that builds is under In flight, not in
   Queue (its "Building" row with how long it has built), so the Queue's head counts only the rows that wait. A VIP row
-  has a 2 px violet bar at its left edge and a faint violet tint, also when sorted. The head says "5 VIP" while one is. Kind shows for every kind, a bug too (it was blank for a bug on 2026-11-02, "yes, place 1 to 40"; changed 2026-11-04).
+  has a 2 px violet bar at its left edge and a faint violet tint, also when sorted. The head says "5 VIP" while one is. VIP is the one mark that puts a row first (no pin since 2026-11-21; the maintainer: "having pin and vip is confusing"): the board drew no pin, so a pinned row sat at #2 or #3 with nothing saying why. Kind shows for every kind, a bug too (it was blank for a bug on 2026-11-02, "yes, place 1 to 40"; changed 2026-11-04).
 - **Row menus (2026-10-30):** the maintainer: "what if we keep only right click menu?" and "without the builds pause
   here line". A queue row draws no buttons; a right-click opens Park, VIP and Pause here (`rowmenu.rs`). The paused item
   is tinted amber with a pause mark and the "Builds pause here" line is gone. A lane the usage gate pauses has the grey pill "Waits for room · 18:12" ("Waits for room · gate looks again 18:07" when

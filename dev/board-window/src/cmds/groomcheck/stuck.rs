@@ -1,6 +1,6 @@
 // The lanes that cannot move (the queue-stuck topic, 2026-11-10: "are queues stuck, does groom job analyze that as well?"):
 // a lane whose queued items all wait on needs, and a lane that finished nothing for 3 h while ready items wait and no hold
-// says why. The stuck lane's head (the item at the root of its chain) is what `tend` pins first.
+// says why. The stuck lane's head (the item at the root of its chain) is what `tend` marks VIP.
 use super::checks::Flag;
 use super::world::{Entry, Place, World};
 use crate::control::builder::LaneBuilder;

@@ -51,18 +51,29 @@ fn builds(item: &str, ran: u64, spent: f64) -> Runner {
 }
 
 #[test]
-fn pinned_first_then_a_four_day_old_item() {
-    let t = Tools::new("pinned");
+fn vip_first_then_a_four_day_old_item() {
+    let t = Tools::new("vipfirst");
     t.item("app", "a", json!({"queued": hours_ago(1)}));
-    t.item("app", "b", json!({"queued": hours_ago(2), "pinned": true}));
+    t.item("app", "b", json!({"queued": hours_ago(2)}));
     t.item("app", "c", json!({"queued": hours_ago(96)}));
     t.item("app", "d", json!({"queued": hours_ago(80)}));
     t.item("app", "e", json!({"queued": hours_ago(3), "size": "M"}));
+    t.file("state/vip-queue.json", r#"[{"title": "Title of b."}]"#);
     let rows = lane(&t, "queue", &[], &no_prices());
     assert!(rows.bad.is_empty(), "{:?}", rows.bad);
-    assert_eq!(ids(&rows), ["b", "c", "d", "a", "e"], "pinned, then over 3 days old (the oldest first), then the turns");
-    assert_eq!(rows.rows.iter().map(|r| r.n).collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+    assert_eq!(ids(&rows), ["b", "c", "d", "a", "e"], "VIP, then over 3 days old (the oldest first), then the turns");
+    assert_eq!(rows.rows.iter().map(|r| r.n).collect::<Vec<_>>(), [3, 1, 2, 4, 5], "the place numbers stay the ones the runner's order gives");
     assert_eq!(rows.rows[0].title, "Title of b", "its closing full stop off");
+}
+
+#[test]
+fn an_old_pin_in_an_item_file_changes_no_order() {
+    let t = Tools::new("oldpin");
+    t.item("app", "a", json!({"queued": hours_ago(2)}));
+    t.item("app", "b", json!({"queued": hours_ago(1), "pinned": true}));
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert!(rows.bad.is_empty(), "{:?}", rows.bad);
+    assert_eq!(ids(&rows), ["a", "b"], "read, and not first");
 }
 
 #[test]
@@ -76,14 +87,15 @@ fn a_parity_item_sorts_after_a_bug_and_before_a_behaviour_of_the_same_size() {
 }
 
 #[test]
-fn an_s_docs_item_goes_right_after_the_pinned_ones() {
+fn an_s_docs_item_goes_right_after_the_vip_ones() {
     let t = Tools::new("smalldocs");
     t.item("app", "a", json!({"queued": hours_ago(1)}));
     t.item("app", "m", json!({"queued": hours_ago(2), "size": "M", "kind": "docs"}));
-    t.item("app", "p", json!({"queued": hours_ago(3), "pinned": true}));
+    t.item("app", "p", json!({"queued": hours_ago(3)}));
     t.item("app", "d", json!({"queued": hours_ago(4), "kind": "docs"}));
+    t.file("state/vip-queue.json", r#"[{"title": "Title of p."}]"#);
     let rows = lane(&t, "queue", &[], &no_prices());
-    assert_eq!(ids(&rows), ["p", "d", "a", "m"], "pinned, the S docs item, then the turns; an M docs item keeps its turn");
+    assert_eq!(ids(&rows), ["p", "d", "a", "m"], "VIP, the S docs item, then the turns; an M docs item keeps its turn");
 }
 
 #[test]

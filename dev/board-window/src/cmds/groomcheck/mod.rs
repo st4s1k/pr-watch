@@ -6,9 +6,9 @@
 //   groom-check tick             the watchdog's call: tend at every look, then the checks at most once an hour and when
 //                                the queue changed; the line "sweep due: daily|weekly|refill" when the model should sweep
 //   groom-check tend             later or parked items whose needs are all done go back (under 5, bug first); a down
-//                                runner whose lane holds an item starts; the head of a lane that cannot build is pinned first
+//                                runner whose lane holds an item starts; the head of a lane that cannot build is marked VIP
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
-//                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
+//                                file, no fold rule that wants the model), else "not clean: <why>"; reads only
 //   groom-check sweep on|off    the model sweeps (daily, weekly, refill) off or on again: it writes the groom's When line in
 //                                state/sessions.json (empty for off, the default time for on, as `set-setting groom when`); the
 //                                code check and tend go on, and a press of Run now still runs one
@@ -228,7 +228,6 @@ fn unclean(w: &World, flags: &[Flag], titles: &[String]) -> Vec<String> {
             (Kind::Docs, _) => Some("docs items fold"),
             (Kind::Other(_), _) => Some("its kind is not in the Kinds line"),
             (_, Size::XL) => Some("an XL is split"),
-            _ if e.item.pinned == Some(true) => Some("a pin may need moving"),
             _ => None,
         };
         if let Some(r) = rule {

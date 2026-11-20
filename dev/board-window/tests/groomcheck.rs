@@ -162,6 +162,22 @@ fn a_file_or_folder_git_shows_deleted_is_flagged_and_one_still_there_is_not() {
 }
 
 #[test]
+fn a_tests_lane_flag_is_reported_but_not_given_to_the_sweep() {
+    let t = Tools::new("gc-tests-flag");
+    repo_file(&t, "bin/old.py", "x\n");
+    commit_all(&t, "files");
+    git(&t, &["rm", "-q", "-r", "bin"]);
+    commit_all(&t, "the Python goes");
+    worded(&t, "tests", "tg", json!({"title": "Tests lane names a deleted file."}), "Fix bin/old.py.");
+    worded(&t, "app", "ag", json!({"title": "App lane names a deleted file."}), "Fix bin/old.py.");
+    assert_eq!(why_of(&t, "Tests lane names a deleted file"), ["names a file git deleted: bin/old.py"]);
+    let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0)).unwrap();
+    let prompt = out["prompt"].as_str().unwrap();
+    assert!(prompt.contains("App lane names a deleted file"), "{prompt}");
+    assert!(!prompt.contains("Tests lane names a deleted file"), "{prompt}");
+}
+
+#[test]
 fn a_decisions_quote_that_matches_no_title_is_flagged_and_a_shortened_title_is_not() {
     let t = Tools::new("gc-quotes");
     repo_file(&t, "DECISIONS.md", "- **[Shipping waits for the tests only on main.](decisions/shipping-waits.md)** — 2026-10-27\n- **[Then (2026-10-27) the state machine, step 5.](decisions/then-the-state-machine.md)** — 2026-10-27\n- **[Page tests are parked as a whole.](decisions/page-tests.md)** — 2026-10-27\n");

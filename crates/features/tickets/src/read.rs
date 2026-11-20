@@ -9,7 +9,7 @@ use crate::testing::Testing;
 use serde_json::{json, Value};
 
 pub const KEY: &str = prw_core::claimed::READ;
-const BASE: [&str; 9] = [
+const BASE: [&str; 10] = [
     "summary",
     "status",
     "issuetype",
@@ -19,6 +19,7 @@ const BASE: [&str; 9] = [
     "components",
     "description",
     "assignee",
+    "updated",
 ];
 const PAGES: usize = 50;
 const CHUNK: usize = 100;
@@ -161,7 +162,7 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
         "subtask": fields["issuetype"]["subtask"].as_bool().unwrap_or(false),
         "priority": fields["priority"]["name"].as_str().unwrap_or(""),
         "points": points, "parent": parent, "sprint": sprint(&sprints), "past": past(&sprints),
-        "assignee": assignee["displayName"].as_str().unwrap_or(""),
+        "assignee": assignee["displayName"].as_str().unwrap_or(""), "updated": fields["updated"].as_str().unwrap_or(""),
         "mine": assignee["accountId"].as_str() == Some(me) && !me.is_empty(),
         "blockedBy": blocked_by(fields),
         "descriptionDoc": fields["description"],

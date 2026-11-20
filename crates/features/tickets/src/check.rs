@@ -19,6 +19,7 @@ use crate::branches::Branches;
 use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::moves::Moves;
+use crate::newcomments::NewComments;
 use crate::onbase::OnBase;
 use crate::parts::Parts;
 use crate::read::Read;
@@ -116,6 +117,14 @@ impl Check<'_> {
                 now,
             }
             .end(conn),
+        );
+        lines.extend(
+            NewComments {
+                jira: &jira,
+                data: &data,
+                now,
+            }
+            .follow(reg, conn),
         );
         lines.extend(Remind { state_dir }.run(reg, conn, now));
         let count = data["rows"].as_array().map_or(0, Vec::len);

@@ -754,7 +754,7 @@ mod ground_and_door {
         assert_eq!(tables["version"], 1);
         assert_eq!(
             names(&tables["tables"], "name"),
-            ["pr", "item", "step", "question", "session", "pass"]
+            ["pr", "item", "step", "question", "comment", "session", "pass"]
         );
         let pr = &tables["tables"][0];
         assert_eq!(pr["states"].as_array().unwrap().len(), 16);
@@ -772,7 +772,7 @@ mod ground_and_door {
             "a reminder has no minutes"
         );
         assert_eq!(
-            limit(&tables["tables"][5], "running"),
+            limit(&tables["tables"][6], "running"),
             30,
             "the setting's minutes"
         );
@@ -3014,6 +3014,7 @@ mod json_answers {
         "/api/tickets/answer",
         "/api/tickets/auto",
         "/api/tickets/choose",
+        "/api/tickets/comment-seen",
         "/api/tickets/decision",
         "/api/tickets/instructions/add",
         "/api/tickets/instructions/edit",

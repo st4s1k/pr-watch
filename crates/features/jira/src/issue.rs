@@ -1,5 +1,6 @@
 //! An issue's comments, and the one status comment among them (the pr-implement skill's "The status comment": a
 //! `#### Status` heading first, edited in place by every session of the story), and its moves to another status.
+use chrono::{DateTime, FixedOffset};
 use prw_core::jira::adf::plain;
 use prw_core::jira::{Fail, Jira};
 use serde_json::{json, Value};
@@ -100,4 +101,21 @@ pub fn status_text(comment: &Value) -> Option<String> {
         .to_lowercase()
         .starts_with("status")
         .then_some(text)
+}
+
+/// Jira's own time ("2026-10-28T10:00:00.000+0200", the fraction dropped) or an RFC 2822 one.
+pub(crate) fn moment(text: &str) -> Option<DateTime<FixedOffset>> {
+    let text = text.trim();
+    let plain = match (text.find('.'), text.rfind(['+', '-'])) {
+        (Some(dot), Some(zone)) if zone > dot => format!("{}{}", &text[..dot], &text[zone..]),
+        _ => text.to_string(),
+    };
+    DateTime::parse_from_str(&plain, "%Y-%m-%dT%H:%M:%S%z")
+        .or_else(|_| DateTime::parse_from_rfc2822(text))
+        .ok()
+}
+
+/// Jira's time as epoch seconds.
+pub fn time(text: &str) -> Option<i64> {
+    moment(text).map(|when| when.timestamp())
 }

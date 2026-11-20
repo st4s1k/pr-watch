@@ -18,6 +18,7 @@ use crate::ended::Ended;
 use crate::family::{self, Family};
 use crate::moves::Moves;
 use crate::mysession::MySession;
+use crate::newcomment::NewComment;
 use crate::order::Needs;
 use crate::others::Others;
 use crate::prs::{self, Pr};
@@ -204,6 +205,12 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     }
     if theirs {
         drawn["theirs"] = json!(true);
+    }
+    // a new comment is a line of its own: it turns the row amber and leaves `now` to the session or PR line
+    if !theirs {
+        if let Some(line) = NewComment::line(kept.conn, key) {
+            drawn["comment"] = line;
+        }
     }
     if row["sprint"]["state"] == "future" && row["category"] == read::TODO {
         drawn["later"] = json!(later(&row["sprint"]));

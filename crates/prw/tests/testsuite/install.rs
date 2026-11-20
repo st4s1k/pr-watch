@@ -1470,25 +1470,16 @@ mod first_run {
     #[test]
     fn a_team_preset_ticks_its_repos_and_the_old_setup_addresses_are_gone() {
         let w = First::new(&world(true, true, vec![]));
-        let presets = w.s.root().join("presets");
-        fs::create_dir_all(&presets).unwrap();
         fs::write(
-        presets.join("default-presets.json"),
-        json!({"org": "acme", "host": "github.com", "presets": [{"title": "Core", "jira_team": "CORE", "repos": [{"repo": "acme/extra", "name": "extra", "blocker": true, "auto_review": true, "evidence": "the team owns it"}], "check_interval": 120}]}).to_string(),
-    )
-    .unwrap();
+            w.s.state().join("presets.json"),
+            json!({"presets": [{"title": "Core", "host": "github.com", "jira_team": "CORE", "check_interval": 120,
+                "repos": [{"repo": "acme/extra", "name": "extra", "auto_review": true}]}]})
+            .to_string(),
+        )
+        .unwrap();
         let pages = w.s.root().join("install").join("dashboard");
         fs::create_dir_all(&pages).unwrap();
         fs::write(pages.join("index.html"), "<html></html>").unwrap();
-        fs::create_dir_all(w.s.root().join("install").join("presets")).unwrap();
-        fs::copy(
-            presets.join("default-presets.json"),
-            w.s.root()
-                .join("install")
-                .join("presets")
-                .join("default-presets.json"),
-        )
-        .unwrap();
         let page_dir = pages.to_string_lossy().into_owned();
         let mut env: Vec<(&str, &str)> = w
             .env

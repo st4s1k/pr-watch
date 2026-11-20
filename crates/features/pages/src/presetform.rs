@@ -86,7 +86,7 @@ pub(crate) fn editing_of(preset: &Value, heading: String, was: &str) -> Editing 
         base: if was.is_empty() {
             String::new()
         } else {
-            clean(preset).to_string()
+            preset.to_string()
         },
         carry: if carry.is_empty() {
             String::new()
@@ -111,15 +111,6 @@ pub(crate) fn editing_of(preset: &Value, heading: String, was: &str) -> Editing 
 
 fn text_of(value: &Value) -> String {
     value.as_str().unwrap_or("").to_string()
-}
-
-/// The preset without the mark the list adds, as the file keeps it.
-fn clean(preset: &Value) -> Value {
-    let mut kept = preset.clone();
-    if let Some(map) = kept.as_object_mut() {
-        map.remove("builtIn");
-    }
-    kept
 }
 
 /// What a preset says in one line: its repos, hours, check interval and Jira team.

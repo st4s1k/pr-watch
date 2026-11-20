@@ -531,7 +531,6 @@ mod switch_app {
             "dashboard/index.html",
             "dashboard/ui/api.js",
             "skills-prw/prw-pr-review/SKILL.md",
-            "presets/default-presets.json",
             "support.json",
             "CHANGELOG.md",
         ] {

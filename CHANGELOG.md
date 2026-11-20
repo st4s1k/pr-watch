@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Team presets lists only the presets you add
+
+- **Changed** Team presets lists only the presets you added. The built-in ones, **Hide** and **Restore built-ins** are
+  gone. Your own presets stay, with **New preset**, **New from your config**, **Duplicate**, **Edit** and **Delete**.
+- **Changed** Step 2 of the setup shows **Your team (optional)** only when you have a preset of your own in
+  `~/.pr-watch/presets.json`. PR Watch ships no preset file any more.
+- **Changed** An old `hidden` list in `presets.json` is ignored and dropped on your next change there.
+
 ### A new Jira comment turns your ticket's row amber
 
 - **Added** A comment by someone else on any ticket of yours, done ones too, turns its row amber: "Ana commented", or

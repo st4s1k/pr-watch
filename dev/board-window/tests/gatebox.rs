@@ -35,7 +35,7 @@ fn boxes(h: &H) -> Vec<f64> {
 fn each_choice_shows_its_controls_with_the_reads_numbers() {
     let want: [(&str, &[f64]); 8] = [
         ("auto", &[5.0, 20.0, 1.0]),
-        ("auto-daily", &[]),
+        ("auto-daily", &[25.0]),
         ("whole", &[]),
         ("workdays", &[8.0]),
         ("share", &[1.5]),

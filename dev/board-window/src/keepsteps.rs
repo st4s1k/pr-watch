@@ -45,6 +45,7 @@ pub fn keep_steps(u: &Usage, tz: &TimeZone) -> Option<Vec<Step>> {
     let daily = mode == Mode::AutoDaily;
     let (day, weekend) = if daily { (u.auto_day.unwrap_or(KEEP_DAY), Some(u.auto_weekend.unwrap_or(KEEP_DAY))) } else { (u.gate.keep_day, None) };
     let end = day_end_of(u);
+    let most = if daily { 100.0 - u.gate.floor } else { 100.0 };
     let first = Clock::date_of(start, tz)?;
     let mut breaks = vec![start];
     for d in 0..=7 {
@@ -57,7 +58,7 @@ pub fn keep_steps(u: &Usage, tz: &TimeZone) -> Option<Vec<Step>> {
     let x = |t: i64| (t - start) as f64 / WEEK_MS * 100.0;
     let mut steps: Vec<Step> = vec![];
     for (i, &t) in breaks.iter().enumerate() {
-        let y = 100.0 - Clock::kept_left(t, reset, end, day, weekend, tz)?;
+        let y = 100.0 - Clock::kept_left(t, reset, end, day, weekend, most, tz)?;
         let to = breaks.get(i + 1).map_or(100.0, |&next| x(next));
         match steps.last_mut() {
             Some(last) if last.y == y => last.to = to,

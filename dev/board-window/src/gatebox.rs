@@ -264,7 +264,7 @@ fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'st
     Spec { key, value, lo: 0.0, hi, step: 1.0, unit: Unit::Pct, label, hover, note: String::new(), then: None, bad: None, off: false }
 }
 
-/// The rows of the gate's choice `mode`, from the read's usage `u`; none for the whole week and auto (daily). A row whose number
+/// The rows of the gate's choice `mode`, from the read's usage `u`; none for the whole week. A row whose number
 /// gate.json holds wrongly says why
 pub fn specs(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     let rows = rows(mode, u, tz);
@@ -382,7 +382,14 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
                 )
             },
         ],
-        Mode::Whole | Mode::AutoDaily | Mode::Line => vec![],
+        Mode::AutoDaily => vec![spec(
+            "floor",
+            g.floor,
+            100.0,
+            "Builds keep at least",
+            "The builds always keep this share of the week; your own work can never take more than the rest.",
+        )],
+        Mode::Whole | Mode::Line => vec![],
     }
 }
 

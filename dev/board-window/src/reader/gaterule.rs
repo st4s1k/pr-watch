@@ -76,6 +76,8 @@ pub struct Gate {
     pub budget: f64,
     pub keep: f64,
     pub keep_day: f64,
+    #[serde(default = "floor_default")] // an older file has none: 25
+    pub floor: f64,
     pub rate: f64,
     #[serde(default)] // an older file has none: 0
     pub rate_start: f64,
@@ -91,6 +93,11 @@ pub struct Gate {
     pub bad: BTreeMap<String, String>,
 }
 
+/// The share of the week auto (daily) always leaves to the builds, %: the dev chat's pick (2026-11-16)
+fn floor_default() -> f64 {
+    25.0
+}
+
 impl Default for Gate {
     fn default() -> Gate {
         Gate {
@@ -101,6 +108,7 @@ impl Default for Gate {
             budget: 40.0,
             keep: 20.0,
             keep_day: 8.0,
+            floor: floor_default(),
             rate: 5.0,
             rate_start: 0.0,
             rate_now: 0.0,
@@ -116,7 +124,8 @@ impl Default for Gate {
 }
 
 /// The keys gate-set writes, each with the range it keeps: (key, lowest, highest)
-const NUMBERS: [(&str, f64, f64); 13] = [
+const NUMBERS: [(&str, f64, f64); 14] = [
+    ("floor", 0.0, 100.0),
     ("keep_day", 0.0, 100.0),
     ("keep", 0.0, 100.0),
     ("budget", 0.0, 100.0),
@@ -196,6 +205,7 @@ impl Gate {
         let n = n.clamp(low, top);
         let field = match key {
             "keep_day" => &mut self.keep_day,
+            "floor" => &mut self.floor,
             "keep" => &mut self.keep,
             "budget" => &mut self.budget,
             "rate" => &mut self.rate,
@@ -221,6 +231,7 @@ impl Gate {
         Some(match key {
             "mode" => json!(self.mode.key()),
             "keep_day" => json!(self.keep_day),
+            "floor" => json!(self.floor),
             "keep" => json!(self.keep),
             "budget" => json!(self.budget),
             "rate" => json!(self.rate),
@@ -240,8 +251,8 @@ impl Gate {
 }
 
 /// gate-set's keys, in the order the board lists them
-pub const KEYS: [&str; 15] =
-    ["mode", "keep_day", "keep", "points", "gap", "pause_start", "corner", "budget", "rate_now", "rate_start", "rate", "start", "under", "free_day", "free_hour"];
+pub const KEYS: [&str; 16] =
+    ["mode", "keep_day", "floor", "keep", "points", "gap", "pause_start", "corner", "budget", "rate_now", "rate_start", "rate", "start", "under", "free_day", "free_hour"];
 
 #[cfg(test)]
 #[path = "tests/gaterule.rs"]

@@ -236,7 +236,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         Mode::Workdays | Mode::AutoDaily => {
             let (day, weekend) = if daily { (auto_day.unwrap_or(KEEP_DAY), Some(auto_weekend.unwrap_or(KEEP_DAY))) } else { (gate.keep_day, None) };
             // the days left count from the pace line's end: none without one (not calibrated), and then no share is kept
-            pace.and_then(|(_, to)| Clock::kept_left(now.timestamp().as_millisecond(), to * 1000, day_end.unwrap_or(DAY_END), day, weekend, tz))
+            pace.and_then(|(_, to)| Clock::kept_left(now.timestamp().as_millisecond(), to * 1000, day_end.unwrap_or(DAY_END), day, weekend, if daily { 100.0 - gate.floor } else { 100.0 }, tz))
         }
         _ => None,
     };

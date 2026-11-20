@@ -165,11 +165,11 @@ impl Clock {
     }
 
     /// The share kept for your own work, %: `day` a work day left, `weekend` a weekend day left (none: none kept for them), at
-    /// most 100. The one owner of the kept share
-    pub fn kept_left(now: i64, reset: i64, end: f64, day: f64, weekend: Option<f64>, tz: &TimeZone) -> Option<f64> {
+    /// most `most` (100, or 100 less the builds' floor). The one owner of the kept share
+    pub fn kept_left(now: i64, reset: i64, end: f64, day: f64, weekend: Option<f64>, most: f64, tz: &TimeZone) -> Option<f64> {
         let work = day * Self::workdays_left(now, reset, end, tz)? as f64;
         let rest = weekend.unwrap_or(0.0) * Self::weekend_days_left(now, reset, end, tz)? as f64;
-        Some((work + rest).min(100.0))
+        Some((work + rest).min(most))
     }
 
     /// Their names, "Thu"

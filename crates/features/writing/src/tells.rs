@@ -421,6 +421,36 @@ fn title_case(line: usize, heading: &str, names: &[String], out: &mut Vec<Tell>)
     }
 }
 
+/// A pronoun for a person: the line and the word as written.
+pub struct Pronoun {
+    pub line: usize,
+    pub word: String,
+}
+
+/// A person's pronouns are never guessed: text names the person or says they.
+const PRONOUNS: &[&str] = &[
+    "he", "she", "him", "his", "her", "hers", "himself", "herself",
+];
+
+/// Every pronoun of the list in the prose (not in quotes, backticks, code or block quotes), by line.
+pub fn pronouns(text: &str) -> Vec<Pronoun> {
+    let text = text.trim_start_matches('\u{feff}');
+    let mut out = Vec::new();
+    for (line, block) in &blocks(text) {
+        let (chars, _) = plain(block);
+        let low = lowered(&chars);
+        for word in PRONOUNS {
+            let length = word.chars().count();
+            out.extend(find_all(&low, word).into_iter().map(|at| Pronoun {
+                line: line_at(*line, &chars, at),
+                word: shown(&chars, at, at + length),
+            }));
+        }
+    }
+    out.sort_by_key(|p| p.line);
+    out
+}
+
 /// Every tell in the text, by line.
 pub fn tells(text: &str) -> Vec<Tell> {
     let text = text.trim_start_matches('\u{feff}');

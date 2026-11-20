@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `prw writing check` flags he, she, him, his, her, hers, himself and herself
+- **Added** `prw writing check` now flags a person's pronoun in prose, with the file, the line and the word. The hint is
+  "name the person or use they". A file with one exits 1.
+- **Added** A pronoun in a quote, in backticks, in a code block or in a block quote is not flagged.
+
 ### A conflict or Behind main on one check moves nothing, and Your call leaves by itself
 
 - **Changed** A card moves to Conflicts with main or Behind main one check after GitHub first says so. A conflict that

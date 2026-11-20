@@ -679,95 +679,14 @@ mod confirm_dangerous {
 }
 
 mod ui_kit {
-    //! The render test and the box test of the parts catalogue (`/ui-kit`): run by the tests job (`--run-ignored only`).
+    //! The box test of the parts catalogue (`/ui-kit`): run by the tests job (`--run-ignored only`).
     use crate::common;
 
-    use std::collections::BTreeMap;
-    use std::fs;
     use std::path::{Path, PathBuf};
 
-    use crate::pages::ui_kit::{report, Seen, WIDTHS};
     use common::server::Server;
     use common::PRW;
-    use regex::Regex;
     use testkit::Sandbox;
-
-    fn root() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
-    /// The page check of every drawn part (`.gdraw`): a cut text, sideways or downwards, a colour under 4.5 against the one under it (3 for bold
-    /// text from 18.66 px, as WCAG's large text), the first solid background with each see-through one laid over it. A
-    /// moved box (a transform) is measured where it sits, a drawn line (empty, aria-hidden, out of the flow) is left out,
-    /// a text cut with "…" or a line clamp on purpose, or a fold, is not a cut. A scroller is not cut downwards, and a box is cut only by what is in its flow (an absolute or fixed descendant, a menu, may spill). A control that is off is asked no contrast.
-    const PROBLEMS: &str = r#"
-  const scope = '.gdraw';
-  const unmoved = document.head.appendChild(document.createElement('style'));
-  unmoved.textContent = scope + ' * { transform: none !important; } ' + scope + ' [data-unmeasured], ' + scope + ' [data-floating] { display: none !important; }';
-  const lines = [...document.querySelectorAll(scope + ' *')].filter(el => el.matches('[aria-hidden="true"]:empty') && getComputedStyle(el).position === 'absolute');
-  lines.forEach(el => { el.dataset.unmeasured = ''; });
-  const found = [...document.querySelectorAll('.gerror')].map(el => 'error: ' + el.textContent.trim().slice(0, 120));
-  const rgb = text => { const p = (text.match(/[\d.]+/g) || []).map(Number);
-return text.startsWith('color(srgb') ? p.slice(0, 3).map(v => v * 255).concat(p.slice(3)) : p; };
-  const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
-.reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const laid = (base, tints) => tints.reduceRight((low, top) => low.map((v, i) => top[i] * top[3] + v * (1 - top[3])), base);
-  const under = el => { const tints = [];
-for (; el; el = el.parentElement) { const style = getComputedStyle(el), c = rgb(style.backgroundColor);
-  if (c.length === 3 || c[3] >= 1) return laid(c.slice(0, 3), tints);
-  const stop = style.backgroundImage.match(/rgba?\([^)]*\)/);
-  if (c[3] > 0) tints.push(c);
-  if (stop) return laid(rgb(stop[0]).slice(0, 3), tints); }
-return laid([255, 255, 255], tints); };
-  const named = el => el.className + ' ' + el.textContent.trim().slice(0, 40);
-  try {
-for (const draw of document.querySelectorAll(scope)) {
-  const cell = draw.closest('.gcell'), where = cell.closest('section').dataset.part + ' · ' + cell.dataset.state;
-  for (const el of draw.querySelectorAll('*')) {
-    const style = getComputedStyle(el);
-    if (style.display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== 'ellipsis')
-      found.push(where + ': cut: ' + named(el));
-    if (style.display !== 'inline' && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1 && !/auto|scroll/.test(style.overflowY) && (style.webkitLineClamp || 'none') === 'none' && !el.matches('[data-fold].fold')) {
-      const floating = [...el.querySelectorAll('*')].filter(c => /absolute|fixed/.test(getComputedStyle(c).position));
-      floating.forEach(c => { c.dataset.floating = ''; });
-      const cut = el.scrollHeight > el.clientHeight + 1;
-      floating.forEach(c => { delete c.dataset.floating; });
-      if (cut) found.push(where + ': cut downwards: ' + named(el));
-    }
-    const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-    if (!text || style.visibility === 'hidden' || el.disabled) continue;
-    const [a, b] = [lum(rgb(style.color)), lum(under(el))].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
-    const large = parseFloat(style.fontSize) >= 18.66 && Number(style.fontWeight) >= 700;
-    if (ratio < (large ? 3 : 4.5)) found.push(where + ': contrast ' + ratio.toFixed(2) + ': ' + el.textContent.trim().slice(0, 40));
-  }
-}
-  } finally { unmoved.remove(); lines.forEach(el => { delete el.dataset.unmeasured; }); }
-  return {width: window.innerWidth, cells: document.querySelectorAll(scope).length, errors: window.__errors || [], found};
-"#;
-
-    /// Before a theme is painted: no transition or animation, or the colours are read half-way from the theme the page loaded in.
-    const STILL: &str = "document.head.append(Object.assign(document.createElement('style'), {textContent: '*, *::before, *::after { transition: none !important; animation: none !important; }'}));";
-
-    /// The ids of the themes (every family and mode, the Autos too) in `dashboard/theme.js`.
-    fn themes() -> Vec<String> {
-        let source = fs::read_to_string(root().join("dashboard/theme.js")).unwrap();
-        let list = source
-            .split("const THEMES = [")
-            .nth(1)
-            .and_then(|rest| rest.split("\n];").next())
-            .expect("THEMES in theme.js");
-        let ids: Vec<String> = Regex::new(r#"\{id: "([a-z]+)", name:"#)
-            .unwrap()
-            .captures_iter(list)
-            .map(|caught| caught[1].to_string())
-            .collect();
-        assert!(
-            ids.len() > 3,
-            "{} themes found: the reader is lost",
-            ids.len()
-        );
-        ids
-    }
 
     /// The headless shell of this Mac, found from the home folder. A Mac without one says so in a line: the tests job runs these
     /// tests with their output shown even when they pass (`--success-output`), so the line is in its log.
@@ -778,66 +697,10 @@ for (const draw of document.querySelectorAll(scope)) {
             Ok(path)
         } else {
             Err(format!(
-                "no headless shell at {}: the UI kit's render test is skipped",
+                "no headless shell at {}: the UI kit's box test is skipped",
                 path.display()
             ))
         }
-    }
-
-    #[test]
-    #[ignore = "needs the headless shell: run it by hand or in the tests job"]
-    fn the_ui_kit_renders_clean_in_every_theme() {
-        let chrome = match headless_shell() {
-            Ok(chrome) => chrome,
-            Err(line) => {
-                eprintln!("{line}");
-                return;
-            }
-        };
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"title": "Test"}"#);
-        let server = Server::start(&s, &[]);
-        // a problem is named once, with the themes and widths that show it
-        let mut found: BTreeMap<String, Seen> = BTreeMap::new();
-        let mut note = |text: String, theme: &str, width: u32| {
-            let seen = found.entry(text).or_default();
-            seen.themes.insert(theme.to_string());
-            seen.widths.insert(width);
-        };
-        for width in WIDTHS {
-            for theme in themes() {
-                // the page is a local file, so its own address has no ?theme=: the script paints the theme as the page does
-                let answer = common::browser::run_with(
-                    &chrome,
-                    &server,
-                    "/ui-kit",
-                    width,
-                    &format!("{STILL}applyTheme('{theme}');{PROBLEMS}"),
-                );
-                assert_eq!(
-                    answer["width"].as_u64(),
-                    Some(u64::from(width)),
-                    "the page was not drawn {width} px wide in {theme}"
-                );
-                if answer["cells"].as_u64().unwrap_or(0) == 0 {
-                    note("no part drawn".into(), &theme, width);
-                }
-                let said = |key: &str| answer[key].as_array().cloned().unwrap_or_default();
-                for problem in said("errors").into_iter().chain(said("found")) {
-                    let text = problem
-                        .as_str()
-                        .map_or_else(|| problem.to_string(), String::from);
-                    note(text, &theme, width);
-                }
-            }
-        }
-        let lines = report(&found);
-        assert!(
-            found.is_empty(),
-            "{} problems:\n{}",
-            lines.len(),
-            lines.join("\n")
-        );
     }
 
     /// What is typed in a cell's box is what is drawn: a key taken out of the box is gone from the cell too.

@@ -5,7 +5,7 @@ import { expect, test } from 'claude-code/testing'
 import { checkNews } from '../hooks/checknews.ts'
 import type { BoardData, PrCheck } from '../hooks/model.ts'
 import { prInfo } from '../hooks/reader/ci.ts'
-import { BOARD, FIXTURE, opened, settle, stubs } from './kit.ts'
+import { BOARD, FIXTURE, opened, settle, stubs, turns } from './kit.ts'
 import { board, FAKE, sub } from './readkit.ts'
 
 const HEAD = '1edced6' + 'a'.repeat(33)
@@ -198,4 +198,134 @@ test('with no store the first read tells the red check and learns the green ones
   await clock.advance(5000)
   expect(calls.prompts).toEqual([TOLD])
   expect(store.get('ci:ABC-100:invoices')).toEqual([GREEN, `${PAGE} 1edced6 test red`])
+})
+
+// News built while a turn runs (notices.ts): held for the turn's next step of tools or its end; one message at idle
+const inTurn = async ($: Parameters<typeof opened>[0], on: Parameters<typeof stubs>[0], extra: object = {}) => {
+  const store = new Map<string, unknown>([['comments:s-own', SEEN], ['ci:s-own', [GREEN]]])
+  const s = stubs(on, { store, ...extra })
+  const turn = turns($, on)
+  const ui = await opened($)
+  await s.clock.advance(2000)                                    // the first read only learns what is open
+  await turn.begin()
+  return { ...s, turn, ui, store }
+}
+const MERGED_101 = { 'feature/ABC-101': { ...FIXTURE.f.prs!['feature/ABC-101']!, state: 'MERGED' } }
+
+test('news built in a turn waits for its end, and a turn with no tool call still gets it', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  world.fake = RED
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  expect(calls.prompts).toEqual([])
+  await turn.end()
+  await settle(clock, () => calls.prompts.length > 0)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toContain('test on 1edced6')
+  expect(calls.prompts[0]).toContain('red')
+})
+
+test('two news of one turn come as one message', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  world.fake = FIXTURE.with({ ...RED.f, prs: { ...FIXTURE.f.prs!, ...MERGED_101 } })
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  await turn.end()
+  await settle(clock, () => calls.prompts.length > 0)
+  await clock.advance(2000)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toContain('test on 1edced6')
+  expect(calls.prompts[0]).toContain('is merged into')
+})
+
+test('a red then a green of one check on one head tells only the green', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  world.fake = RED
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  world.fake = FIXTURE.with({ ...RED.f, checks: { ...RED.f.checks, '152': [...FIXTURE.f.checks!['152']!, { name: 'test', bucket: 'pass', required: true, url: JOB }] } })
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  await turn.end()
+  await settle(clock, () => calls.prompts.length > 0)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toContain('green')
+  expect(calls.prompts[0]).not.toContain('red')
+})
+
+test('news about a replaced head is not told', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  world.fake = RED
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  world.fake = FIXTURE.with({ reviews: { ...FIXTURE.f.reviews, '152': { head: HEAD2 } }, checks: FIXTURE.f.checks })
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  await turn.end()
+  await clock.advance(5000)
+  expect(calls.prompts.filter((p) => p.includes('1edced6'))).toEqual([])
+})
+
+test('news told through PostToolBatch is not told again at idle', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  world.fake = RED
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  const got = await turn.batch()
+  expect((got.additionalContext || []).join('\n')).toContain('test on 1edced6')
+  await turn.end()
+  await clock.advance(3000)
+  expect(calls.prompts).toEqual([])
+})
+
+test('a subagent\'s step and turn end get no news', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  world.fake = RED
+  await ui.press({ key: 'refresh' })
+  await clock.advance(3000)
+  expect((await turn.batch('a1')).additionalContext).toBeUndefined()
+  await turn.begin('sub1')
+  await turn.end('a1', 'sub1')
+  await clock.advance(3000)
+  expect(calls.prompts).toEqual([])
+  expect(((await turn.batch()).additionalContext || []).join('\n')).toContain('test on 1edced6')
+})
+
+test('a comment and a CI line built in one turn come as one message', async ($, on) => {
+  const { calls, clock } = stubs(on, { fake: RED, store: new Map<string, unknown>() })
+  const turn = turns($, on)
+  await opened($)
+  await turn.begin()
+  await clock.advance(20000)
+  expect(calls.prompts).toEqual([])
+  await turn.end()
+  await settle(clock, () => calls.prompts.length > 0)
+  await clock.advance(5000)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toContain('CI news')
+  expect(calls.prompts[0]).toContain('QA passed on dev')
+})
+
+test('a subagent turn that starts after the main turn ended does not hold the news', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  await turn.end()
+  await turn.begin('sub1')                                       // a background subagent's turn: turn.start has no agentId
+  await turn.end('a1', 'sub1')
+  world.fake = RED
+  await ui.press({ key: 'refresh' })
+  await settle(clock, () => calls.prompts.length > 0)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toContain('test on 1edced6')
+})
+
+test('news that comes while a background subagent still runs reaches the idle main session', async ($, on) => {
+  const { calls, clock, world, turn, ui } = await inTurn($, on)
+  await turn.end()
+  await turn.begin('sub1')                                       // the subagent's turn.start does not say it is a subagent's
+  await turn.step('sub1', 'a1')                                  // its first step does
+  world.fake = RED
+  await ui.press({ key: 'refresh' })
+  await settle(clock, () => calls.prompts.length > 0)
+  expect(calls.prompts.length).toBe(1)
+  expect(calls.prompts[0]).toContain('test on 1edced6')
 })

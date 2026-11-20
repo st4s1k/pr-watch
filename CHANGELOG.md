@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The ticket board's CI news reaches a busy session fresh
+
+- **Changed** A session in the middle of a long turn no longer gets the board's news as a stale prompt after the turn.
+  While a turn runs, the news reaches Claude as hidden context after its next step of tools. A turn that ends with
+  news untold gets one prompt, with the news as it is then.
+- **Changed** A red then a green of one check on one head, both in one turn, tells only the green. News about a head
+  that a newer head replaced is not told. A comment and a CI line from one read come as one message.
+- **Changed** The ticketboard plugin is 0.46.0. An idle session gets its news at once, as before.
+
 ### A session of yours keeps a decision on the story, and the fix session reads it
 
 - **Added** `prw decision <KEY> "<decision>"` keeps a decision on the story, with no link. It

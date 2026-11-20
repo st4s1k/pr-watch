@@ -598,3 +598,18 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   as 0.26.2 does for a typed key, whatever its source (a command-line prompt has its own). With no read yet it awaits
   one read of the stories (about a second), then returns `sessionTitle`. Prompts in other words name nothing. Test:
   `tests/stories.test.ts` (the start form, with the board's data still null; other words).
+- **0.46.0 The board's news reaches a busy session fresh, in the turn or once at idle** (pr-watch-dev, 2026-11-19: a
+  session got "Stale main on 99a3b7b: green" and "test on 99a3b7b: green" after a 24-minute turn, because Claude Code
+  queues `$.prompt.submit` until idle and the text was frozen when built). The maintainer's yes: 2026-11-19 00:36,
+  "your picks on board prompt, just make it work better" (pick C of `dev/topics/board-prompt-stale.md`, both questions
+  yes). Both steps shipped. Step 1: `turn.start` and `turn.complete` (a subagent's carries `agentId` and does not
+  clear it) keep a busy flag; while a turn runs the news is held (`wire.tell` holds too), and at idle everything held
+  goes as one message. The CI part is built when sent, from the board as it is then (`checkNews` on the current data,
+  the last value wins), and its `ci:<story>:<repo>` key is marked told when sent, so a red then a green of one head
+  tells only the green and a replaced head tells nothing. Step 2: `classic.PostToolBatch` returns the held news once as
+  `additionalContext` (a list of strings, not one string) for the main conversation only (a subagent's `agent_id` gets
+  nothing), and not while a `/rename` waits (`renameWaits` in `rename.ts`). The probe on Claude Code 2.1.329 (the types
+  are from 2.1.296): `turn.start` fired and the batch's `additionalContext` reached the running turn, quoted by the
+  model. Comments, merges and moves are still marked when built. Test: `tests/checknews.test.ts` (held until the turn's
+  end, one message of two news, red then green, a replaced head, told in the turn and not again at idle, a subagent,
+  a comment and a CI line in one message; the idle path is the existing red-check test).

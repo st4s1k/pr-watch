@@ -9,15 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Made the check loop test faster
-
-- **Fixed** Nothing changes for you, only a test. `the_check_loop_runs_by_its_rules_and_reports_what_changed`
-  took 22 s because its six worlds ran one after another. They now run side by side and it takes about 7 s.
-
 ## 2026-11
 
+- [v1.385.1](changelog/v1.385.1.md) · 2026-11-20 · Made the check loop test faster
 - [v1.385.0](changelog/v1.385.0.md) · 2026-11-20 · A ticket reopened in Jira leaves Done and can be started again
 - [v1.384.3](changelog/v1.384.3.md) · 2026-11-20 · Fixed a Jira answer cut off part way showing as an error
 - [v1.384.2](changelog/v1.384.2.md) · 2026-11-20 · A held PR Behind main tells its session; A build session may run the team skill's CloudBeaver query; A claim holds its PR in every stage

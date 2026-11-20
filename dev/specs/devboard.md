@@ -34,9 +34,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   (asks how) and Start, Park and VIP, Unpark, Queue it, Mark all seen, Clear done, End and Clean up, the settings and
   the gate's mode. No secrets on the page (no tokens, no account e-mail).
 - A control has one look per kind (`~/.pr-watch-dev/mockups/board-window/ux-check.md`). A file of the window's Rust holds one type with
-  its impls; over about 800 lines the type splits (DECISIONS "The code is types with methods"). No file of the plugin's
-  TypeScript passes 300 lines.
-- Tests: `prw-dev run check` runs them all. The settle mod's tests, the type check, the plugin check (`claude plugin test`: it registers nothing), the Python left, and the
+  its impls; over about 800 lines the type splits (DECISIONS "The code is types with methods"). The devboard plugin has no TypeScript left; only the settle mod has.
+- Tests: `prw-dev run check` runs them all. The settle mod's tests, the type check, the plugin check (`claude plugin validate` on the settle mod), the Python left, and the
   window's (`cargo nextest run` then `cargo test --doc` in `board-window/`, a failed test rerun once alone: each button gives its command to a recorder, a stand-in script at the program's place
   gives reads, egui_kittest presses hover, fold, sort and resize). Nothing real runs in a test.
 - Its words follow `specs/writing-std.md` (the maintainer, 2026-10-07: "you can apply those standards to the mods as
@@ -192,8 +191,8 @@ titled In flight, Done, Queue and Parked: the maintainer, 2026-11-08: "done sect
 and "N waiting, done, parked, later" (0 too; done green, parked amber, later teal, a 0 dim grey), and a dim rule under it. A click on the heading's words folds the lane to that line,
 as a card's title line does; a folded lane draws none of its cards. The Tools lane is folded at first.
 
-- The Tools heading is as the others: the pill, then waiting, done, parked and later (from the Parked part, as every lane's); it has no + Add builder or −, it has one builder.
-- The last run of the tests job is in Test runs (since v1.265.28), not in the Tests heading. The lane's title row holds the pill, the counts, and + Add builder and − (not on Tools). In flight is the tests runner (Session, Pause runner);
+- The Tools heading is as the others: the pill, then waiting, done, parked and later (from the Parked part, as every lane's); every lane draws − 1 ＋ Add builder with its count; on Tools the pair is greyed: one item at a time.
+- The last run of the tests job is in Test runs (since v1.265.28), not in the Tests heading. The lane's title row holds the pill, the counts, and − 1 ＋ Add builder (greyed on Tools). In flight is the tests runner (Session, Pause runner);
   a part Test runs under it holds Last run, SonarQube, and Start job, Pause job, Resume job and Log in its title row. The running bar and the list of failed test names went with the card; the suite log has
   them.
 - In flight's Check is a link (a flat button, 22 pt high) once it runs: a press opens its Check log under the card (`checklog.rs`), read on a thread of its own, read again every 2 s while the check runs (a "live" pill), with a step dropdown when the check has more than one log, the failures first and the last 30 lines, or "log removed" when the file is gone; Close log shuts it. Push and Live stay plain and say on hover that they open nothing. While the runner waits for the cargo lock, the Check says "waits for the cargo lock", not "cargo runs".

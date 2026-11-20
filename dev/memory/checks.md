@@ -156,3 +156,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | change an item only through prw-dev run queuedir | dev/board-window/src/guard.rs | edited a file under dev/queue directly |
 | examples use placeholder keys unless live state is read | the live-state Stop hook | gave an example with real ticket keys and made-up details |
 | Settle every parked item at each queue review: unpark, fold into its owner, or remove | dev/memory/no-long-parking.md | Parked items waited 8 and 18 days and went stale |
+| A topic settles in the reply that queues its item; the settle mod runs /settle by itself once the topic says settled. | dev/queue/tools/item-the-settle-mod-runs-settle.json | state-fragile stayed open about three hours after its items were queued. The dev chat did not run /settle in the reply that queued them, and never wrote State: settled. |

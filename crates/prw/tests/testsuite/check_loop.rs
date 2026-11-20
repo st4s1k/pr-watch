@@ -98,12 +98,23 @@ fn quiet_for(secs: f64) {
 
 #[test]
 fn the_check_loop_runs_by_its_rules_and_reports_what_changed() {
-    interval_events_steps_and_the_daily_step();
-    manual_and_check_now();
-    after_hours();
-    github_unreachable();
-    claude_unreachable();
-    shut_down_and_power_on();
+    // Each world has its own sandbox and server, so they run side by side; a panic in one fails the test.
+    let worlds: [fn(); 6] = [
+        interval_events_steps_and_the_daily_step,
+        manual_and_check_now,
+        after_hours,
+        github_unreachable,
+        claude_unreachable,
+        shut_down_and_power_on,
+    ];
+    std::thread::scope(|scope| {
+        let running: Vec<_> = worlds.into_iter().map(|world| scope.spawn(world)).collect();
+        for handle in running {
+            if let Err(panic) = handle.join() {
+                std::panic::resume_unwind(panic);
+            }
+        }
+    });
 }
 
 fn interval_events_steps_and_the_daily_step() {

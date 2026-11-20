@@ -1,5 +1,6 @@
 //! Everything the reader learns from outside, as one trait: git, GitHub, the files. Real answers from the machine
 //! (real.rs); the tests answer from the plugin's fixture (fake.rs). Each part of the move adds what it calls.
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -128,6 +129,82 @@ impl Run {
     }
 }
 
+/// A ticket as Jira gives it: where it links, with Jira's words for each link from this side ("blocked by").
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct JiraIssue {
+    pub key: String,
+    pub summary: String,
+    pub kind: String,
+    pub status: String,
+    pub assignee: String,
+    pub updated: String,
+    pub links: Vec<String>,
+    pub how: BTreeMap<String, String>,
+}
+
+impl JiraIssue {
+    /// From the fixture's names (`type` is the kind): key, summary, type, status, assignee, updated, links, how.
+    pub fn from_json(v: &Value) -> JiraIssue {
+        JiraIssue {
+            key: text(v, "key"),
+            summary: text(v, "summary"),
+            kind: text(v, "type"),
+            status: text(v, "status"),
+            assignee: text(v, "assignee"),
+            updated: text(v, "updated"),
+            links: strings(&v["links"]),
+            how: v["how"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, w)| (k.clone(), w.as_str().unwrap_or_default().to_string()))
+                .collect(),
+        }
+    }
+}
+
+/// One change or comment of a ticket. `kind` is "change" or "comment"; `via` the values a run of changes passed
+/// through (set by `chains`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct JiraEvent {
+    pub at: String,
+    pub who: String,
+    pub kind: String,
+    pub field: String,
+    pub from: String,
+    pub to: String,
+    pub what: String,
+    pub url: String,
+    pub via: Vec<String>,
+}
+
+impl JiraEvent {
+    /// From the fixture's names: at, who, kind, field, from, to, what, url.
+    pub fn from_json(v: &Value) -> JiraEvent {
+        JiraEvent {
+            at: text(v, "at"),
+            who: text(v, "who"),
+            kind: text(v, "kind"),
+            field: text(v, "field"),
+            from: text(v, "from"),
+            to: text(v, "to"),
+            what: text(v, "what"),
+            url: text(v, "url"),
+            via: Vec::new(),
+        }
+    }
+}
+
+/// The texts of a JSON list, none for anything else.
+pub fn strings(v: &Value) -> Vec<String> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(String::from)
+        .collect()
+}
+
 pub trait Facts: Sync {
     /// The git repo's top folder that holds `cwd`; none outside git.
     fn root(&self, cwd: &Path) -> Option<PathBuf>;
@@ -153,6 +230,20 @@ pub trait Facts: Sync {
     fn runs(&self, repo: &Path, branch: &str) -> Vec<Run>;
     /// The runs of pushes to `branch` in `host/owner/name`, newest first; none when GitHub does not answer.
     fn push_runs(&self, host_repo: &str, branch: &str) -> Option<Vec<Run>>;
+    /// The PRs in any repo whose title or branch names `key`, found through the host of `repo`'s origin; none when
+    /// GitHub does not answer.
+    fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>>;
+    /// Jira's site, as the card's links write it. An `Err` is the card's why, in its words, in the four below too.
+    fn jira_site(&self) -> Result<String, String>;
+    /// The tickets of `keys`, with their links.
+    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, String>;
+    /// A ticket's changes and comments, oldest first.
+    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, String>;
+    /// The `updated` of `keys` and of the subtasks of `parent`, asked every time, never kept.
+    fn jira_probe(&self, keys: &[String], parent: &str)
+        -> Result<BTreeMap<String, String>, String>;
+    /// One `prw jira sync <story>` for the repo of `cwd`; whether it saved.
+    fn jira_sync(&self, story: &str, cwd: &Path) -> bool;
     /// A file's text; none when it cannot be read.
     fn read(&self, path: &Path) -> Option<String>;
     /// A folder's entries; none when it is no folder.

@@ -1,9 +1,16 @@
 //! Where a merged PR's deploy stands (ABC-4766-pricing, 2026-10-13: a blocker's code merges in another team's repo, then
-//! its deploy run on main puts it in dev; Jira's status says so late or never). Read only; the linked tickets' PRs
-//! come in a later part.
+//! its deploy run on main puts it in dev; Jira's status says so late or never). Read only. A linked ticket's PRs in
+//! any repo hang under it with where each stands.
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::thread;
+
 use prw_core::clock;
 
-use crate::facts::Run;
+use crate::facts::{Facts, Run};
+
+/// How many tickets' PRs are asked at once.
+const AT_ONCE: usize = 4;
 
 /// A merged PR's deploy is followed for 3 days; after that it says merged, and GitHub is not asked.
 pub const DEPLOY_DAYS: i64 = 3;
@@ -71,6 +78,73 @@ pub fn pr_state(state: &str, merged_at: &str, runs: &[Run]) -> Deploy {
         state: state.into(),
         run: last.map_or(String::new(), |r| r.url.clone()),
     }
+}
+
+/// A linked ticket's PR. `state` is open, closed, merged, or a merged one's deploy: deploying, deployed, deploy
+/// failed; `run` that deploy run's page.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LinkedPr {
+    pub number: u64,
+    pub url: String,
+    pub repo: String,
+    pub title: String,
+    pub base: String,
+    pub state: String,
+    pub run: String,
+}
+
+/// One ticket's PRs, newest number first; none when GitHub did not answer for it or for a deploy it follows (a PR is
+/// never "merged" by mistake).
+fn read_key(facts: &dyn Facts, repo: &Path, key: &str, now_ms: i64) -> Option<Vec<LinkedPr>> {
+    let mut read = Vec::new();
+    for pr in facts.key_prs(repo, key)? {
+        let place = host_repo(&pr.url);
+        let runs = match followed(&pr.state, &pr.merged_at, now_ms) && !place.is_empty() {
+            true => facts.push_runs(&place, &pr.base)?,
+            false => Vec::new(),
+        };
+        let deploy = pr_state(&pr.state, &pr.merged_at, &runs);
+        read.push(LinkedPr {
+            number: pr.number,
+            url: pr.url,
+            repo: place.rsplit('/').next().unwrap_or_default().to_string(),
+            title: pr.title,
+            base: pr.base,
+            state: deploy.state,
+            run: deploy.run,
+        });
+    }
+    read.sort_by_key(|pr| std::cmp::Reverse(pr.number));
+    Some(read)
+}
+
+/// Each key's PRs in any repo, `AT_ONCE` keys at a time; a key GitHub did not answer for is left out. `repo` names
+/// the host GitHub is asked on.
+pub fn linked_prs(
+    facts: &dyn Facts,
+    repo: &Path,
+    keys: &[String],
+    now_ms: i64,
+) -> BTreeMap<String, Vec<LinkedPr>> {
+    let mut found = BTreeMap::new();
+    for chunk in keys.chunks(AT_ONCE) {
+        thread::scope(|scope| {
+            let reading: Vec<_> = chunk
+                .iter()
+                .map(|key| {
+                    let read = scope.spawn(move || read_key(facts, repo, key, now_ms));
+                    (key, read)
+                })
+                .collect();
+            for (key, read) in reading {
+                let prs = read.join().unwrap_or_else(|e| std::panic::resume_unwind(e));
+                if let Some(prs) = prs {
+                    found.insert(key.clone(), prs);
+                }
+            }
+        });
+    }
+    found
 }
 
 #[cfg(test)]

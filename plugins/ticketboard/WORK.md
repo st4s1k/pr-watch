@@ -52,7 +52,14 @@ Six parts, one item each:
    functions of `linked.ts` are in `linked.rs` (`host_repo`, `followed`, `pr_state`). Three tests of `comments.test.ts`
    are in `says.rs` (the ones that call only `prInfo`).
 3. Jira: `reader/{jira,jirahttp}.ts`, `linkedPrs` of `linked.ts` and `jirasync.ts`, on `prw_core::jira::Jira`. Tests:
-   `jira-probe`, the Jira tests of `reader-around`.
+   `jira-probe`, the Jira tests of `reader-around`. Built. Two words, and nothing calls them until part 5.
+   `prw ticketboard jira <folder> <ask>` gives the card. The ask is one JSON argument:
+   `{"key":"","seen":{..},"fresh":false}`. `prw ticketboard jira-probe <folder> <ask>` asks Jira the `updated` of the
+   card's keys and the story's subtasks. Its ask is `{"card":..,"stamps":..,"kept":..,"tried":..}`. When a save is due
+   it runs `prw jira sync` in the same process. It says `{ok, seen, own, sync, changed}`. The timer, the backoff and
+   the 4-minute read stay in the hooks (part 6). What differs: the login is core's. It is the config's `jira_site` and
+   what `prw jira login` saved. `JIRA_SITE` in the credentials file and `JIRA_CREDENTIALS` are no longer read. The
+   search is a POST. A linked ticket's PRs are asked on the host of the session repo's origin.
 4. Sessions, stories, Slack and the whole board: `reader/sessions.ts` and the rest of `build.ts`. That is the clock, the
    repo's name, sessions, stories, Jira, Slack, the buttons and the answers with no story. `prw ticketboard board`
    equals `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
@@ -74,8 +81,8 @@ changes only at an app release. Part 1 changes no plugin code, and nothing calls
   then tells this session (agreed 2026-10-07; the board's three writing exceptions are now general rules in
   pr-watch-tools specs/writing-std.md, "Where a rule gives way").
 - A linked ticket's PRs (0.36.0), known limits, left until a real case (the maintainer, 2026-10-13: "skip it"): the
-  search asks gh's default host only, so a repo on another GitHub address shows no PRs; a deploy is only a workflow
-  whose name says deploy; the search is not limited to an org.
+  search asks gh's default host only (prw, part 3, asks the origin's host), so a repo on another GitHub address shows
+  no PRs; a deploy is only a workflow whose name says deploy; the search is not limited to an org.
 - Moved into the pr-watch repo 2026-10-13 22:55 (pushed as d5cbb490), with its history. Keep
   `.claude-plugin/marketplace.json`: the ticket-tools registration uses it, and PR Watch will later install the board
   through its own marketplace (pr-watch-dev). The config is read through `prw config`.

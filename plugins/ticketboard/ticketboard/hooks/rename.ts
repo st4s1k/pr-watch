@@ -59,6 +59,8 @@ export async function remember($: EngineInterface, name: string) {
 // says to the session waits for it (the maintainer, 2026-11-08: "the rename should always be the utmost first operation
 // executed"). One /rename at a time; a second caller waits for the one under way.
 let running: Promise<void> | null = null
+// A /rename is due or under way; it waits for an idle session, so a hook inside a turn must not wait for it
+export const renameWaits = () => Boolean(board.nameDue || running)
 export function renameFirst($: EngineInterface): Promise<void> {
   const d = board.data
   if (d && d.me && d.repo && !board.nameDue && oldNames(d).includes(d.me.name)) {

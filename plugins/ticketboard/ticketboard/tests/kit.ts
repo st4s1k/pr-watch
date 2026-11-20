@@ -93,6 +93,23 @@ export function stubs(on: On, opts: Options = {}) {
   return { calls, clock, world }
 }
 
+// A turn of the model, as the engine raises it: its start, its end (a subagent's with its id) and the end of a step of tools
+// (a subagent's with its id); each answers as Claude Code does when no mod changes anything
+export function turns($: Engine, on: On) {
+  on('turn.start', ($, e) => ({ turnId: e.turnId }) as never)
+  on('turn.complete', () => ({ text: '' }) as never)
+  on('turn.step', async function* ($, e) { return { turnId: e.turnId, index: e.index, answer: '', toolUses: [] } as never })
+  on('classic.PostToolBatch', () => ({}) as never)
+  return {
+    begin: (turnId = 't1') => $.turn.start({ text: '', turnId } as never),
+    end: (agentId?: string, turnId = 't1') => $.turn.complete({ turnId, reason: 'answer', answer: '', durationMs: 1, isAborted: false, agentId } as never),
+    step: async (turnId: string, agentId?: string) => {          // a streaming event: its chunks are read to the end
+      for await (const _ of $.turn.step({ turnId, index: 0, model: 'm', messageCount: 1, agentId } as never) as AsyncIterable<unknown>) void _
+    },
+    batch: (agent_id?: string) => $.classic.PostToolBatch({ tool_calls: [], agent_id } as never) as Promise<{ additionalContext?: string[] }>,
+  }
+}
+
 // The engine's own calls, as a person or Claude makes them
 export const start = ($: Engine, isInteractive = true, cwd = CWD) => $.session.start({ surface: 'terminal', isInteractive, cwd } as never)
 export const command = ($: Engine, args = '') => $.command.run({ command: 'ticketboard', args } as never)

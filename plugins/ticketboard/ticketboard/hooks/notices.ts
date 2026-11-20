@@ -1,4 +1,7 @@
-// What the board tells the session, as the plugin's message, a turn of its own once the session is idle:
+// What the board tells the session, as the plugin's message: one message once the session is idle, or, while a turn runs,
+// the news held until the end of its next step of tools (hidden context, classic.PostToolBatch) or the turn's end
+// (2026-11-19, board-prompt-stale: Claude Code queues a prompt until idle, so a long turn held news that was stale when
+// it arrived). The CI part is built from the board as it is when sent, and a CI key is marked told when it is sent:
 // - a merged PR of the story (the maintainer, 2026-10-07: "ticketboard should notify session when a PR is merged"): a
 //   PR seen open that a later read shows merged;
 // - a linked ticket's new status (2026-10-13: "any change in status of those tickets, even if they're not mine, should
@@ -18,7 +21,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { checkNews } from './checknews.ts'
 import { commentNews } from './comments.ts'
 import type { Data, Jira, LinkedPr } from './model.ts'
-import { renameFirst } from './rename.ts'
+import { renameFirst, renameWaits } from './rename.ts'
 import { board, jira, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
@@ -116,6 +119,29 @@ async function kept($: EngineInterface, what: string, id: string): Promise<strin
 }
 
 export function registerNotices(on: On) {
+  const running = new Set<string>()                  // the turns that run (turn.start .. turn.complete): turn.start does not say whose it is, turn.complete does not need to
+  let held: string[] = []                            // the news built and not sent yet
+  let drain = (): string => ''                         // set by the session's start: the held news plus the CI news as the board is now
+  on('turn.start', async (_, ev, go) => {
+    running.add(ev.turnId)
+    return go(ev)
+  })
+  on('turn.step', async function* (_, ev, go) {
+    if (ev.agentId) running.delete(ev.turnId)        // a step with an agentId shows that turn is a subagent's: it never holds the main session's news
+    return yield* go(ev)
+  })
+  on('turn.complete', async (_, ev, go) => {
+    const r = await go(ev)
+    running.delete(ev.turnId)                        // a subagent's turn leaves only its own id
+    return r
+  })
+  on('classic.PostToolBatch', async (_, ev, go) => {
+    const r = await go(ev)
+    if (ev.agent_id || board.away || board.picking || renameWaits()) return r
+    const text = drain()
+    if (!text) return r
+    return { ...r, additionalContext: [...(r.additionalContext || []), "The ticketboard plugin's news:\n" + text] }
+  })
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     let seen: Data | null = null
     let open = new Set<string>()
@@ -126,22 +152,35 @@ export function registerNotices(on: On) {
     let loaded = ''                                    // the story whose lists those are
     let heard: [Data | null, Jira | null] = [null, null]
     let hearing = false
-    wire.tell = (text) => tell($, text)                // checks.ts tells through it
+    // The held news plus the CI news as the board is now, held emptied; '' when none. Synchronous, so the timer and the
+    // hook cannot both send it
+    drain = (): string => {
+      const id = storeKey(board.data)
+      if (id && loaded === id) {
+        const ci = checkNews(board.data, seenCi)
+        if (ci.told && ci.told.length !== seenCi?.length) void $.store.set('ci:' + id, ci.told).catch(() => {})
+        seenCi = ci.told
+        if (ci.text) held.push(ci.text)
+      }
+      const text = held.join('\n\n')
+      held = []
+      return text
+    }
+    wire.tell = async (text) => { held.push(text) }    // checks.ts tells through it: with the next message
     $.clock.every(TICK_MS, async () => {
       if (board.away) return                           // a session that only looks at the story is not told
       if (board.picking) return                        // a pick under way names the session first
-      const said: string[] = []
       if (board.data !== seen) {
         seen = board.data
         const found = merges(open, seen)
         open = found.open
-        said.push(...found.said)
+        held.push(...found.said)
       }
       if (jira.last !== card) {
         card = jira.last
         const found = moves(known, card)
         known = found.known
-        said.push(...found.said)
+        held.push(...found.said)
       }
       const id = storeKey(board.data)
       if (id && !hearing && (loaded !== id || board.data !== heard[0] || jira.last !== heard[1])) {
@@ -156,16 +195,15 @@ export function registerNotices(on: On) {
           const found = commentNews(board.data, jira.last, told)
           if (found.told && found.told.length !== told?.length) await $.store.set('comments:' + id, found.told).catch(() => {})
           told = found.told
-          if (found.text) said.push(found.text)
-          const ci = checkNews(board.data, seenCi)
-          if (ci.told && ci.told.length !== seenCi?.length) await $.store.set('ci:' + id, ci.told).catch(() => {})
-          seenCi = ci.told
-          if (ci.text) said.push(ci.text)
+          if (found.text) held.push(found.text)
         } finally {
           hearing = false
         }
       }
-      for (const text of said) await tell($, text)
+      if (running.size === 0) {
+        const text = drain()
+        if (text) await tell($, text)
+      }
     })
     return next(e)
   })

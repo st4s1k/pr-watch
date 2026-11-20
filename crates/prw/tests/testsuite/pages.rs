@@ -143,6 +143,19 @@ fn stream_after(server: &Server, change: impl FnOnce()) -> String {
     seen
 }
 
+/// The page, asked again until `done` holds or 10 s pass: the folder's watcher picks an edit up a moment after the
+/// write, longer under load.
+fn page_until(server: &Server, path: &str, done: impl Fn(&Reply) -> bool) -> Reply {
+    let ends = Instant::now() + Duration::from_secs(10);
+    loop {
+        let reply = page(server, path);
+        if done(&reply) || Instant::now() >= ends {
+            return reply;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 #[test]
 fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
     let s = Sandbox::new(PRW);
@@ -161,9 +174,10 @@ fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
         fs::write(&file, text.replace("<h1>", "<h1>Edited ")).unwrap();
     });
     assert!(reload.contains("event: reload"), "{reload}");
-    assert!(page(&server, "/settings/general")
-        .body
-        .contains("<h1>Edited General"));
+    let edited = page_until(&server, "/settings/general", |r| {
+        r.body.contains("<h1>Edited General")
+    });
+    assert!(edited.body.contains("<h1>Edited General"));
     // An htmx answer carries no script; the old page has none either.
     assert!(!toggle(&server, "general", "1")
         .body
@@ -174,8 +188,7 @@ fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
     let file = copy.join("settings.html");
     let text = fs::read_to_string(&file).unwrap();
     fs::write(&file, text.replace("Take the tour", "{{ nothere }}")).unwrap();
-    std::thread::sleep(Duration::from_millis(800));
-    let typo = page(&server, "/settings/general");
+    let typo = page_until(&server, "/settings/general", |r| r.code == 500);
     assert_eq!(typo.code, 500, "{}", typo.body);
     assert!(typo.body.contains("nothere"), "{}", typo.body);
     server.stop();

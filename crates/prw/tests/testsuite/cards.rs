@@ -3908,7 +3908,7 @@ mod maps_look {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::reviewsworld::{check, github, watch_looked, CONFIG, T1, T1_5};
+    use common::reviewsworld::{check, github, prompted, watch_looked, CONFIG, T1, T1_5};
     use common::World;
     use serde_json::{json, Value};
 
@@ -3927,16 +3927,7 @@ mod maps_look {
         let w = World::new(CONFIG);
         github(&w);
         check(&w, T1);
-        // the session's own first prompt word comes from its host a moment after the start: wait for it, or it
-        // lands after the idle below and the session is working again
-        let ends = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while w
-            .session(the_id())
-            .is_none_or(|one| one["event"] != "prompt")
-            && std::time::Instant::now() < ends
-        {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
+        prompted(&w, the_id());
         let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
         // the watch told it and looked: its pass ends

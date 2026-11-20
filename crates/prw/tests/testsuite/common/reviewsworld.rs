@@ -111,6 +111,16 @@ pub fn check(w: &World, now: &str) {
     assert_eq!(run.code, 0, "{}", run.err);
 }
 
+/// The session's own first prompt word comes from its host a moment after the start: wait for it, or it lands after a
+/// later idle and the session is working again.
+pub fn prompted(w: &World, id: &str) {
+    assert!(
+        super::wait(|| w.state_of(id) == "working"),
+        "the session heard its prompt: {}",
+        w.state_of(id)
+    );
+}
+
 /// The session watch (`prw serve` runs it) has told session `id` its open items and looked at it: what it leaves in
 /// `watchsign`. Until then an idle session with work open is held, its pass is not ended idle.
 pub fn watch_looked(w: &World, id: &str) {

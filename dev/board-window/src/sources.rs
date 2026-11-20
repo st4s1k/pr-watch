@@ -1,7 +1,7 @@
 // The runners' sources (specs/session-settings.md): the Source dropdown's list, what a pick really runs on, the card's
-// foot with the master switches of the API credit and Antigravity, and the hover on the Source of a runner
+// Sources card with the master switches of the API credit and Antigravity, and the hover on the Source of a runner
 // whose Antigravity cannot run. It was devboard/hooks/settings.ts (inEffect); the runners' gate reads the same rule here (room.rs).
-use crate::cards::split;
+use crate::cards::{section, Head};
 use crate::controls::{flip, pick, web_link};
 use crate::parts::{fill, grid};
 use crate::read::quota as quota_of;
@@ -25,8 +25,8 @@ impl Sources {
         (Source::Antigravity, "antigravity", "Antigravity"),
     ];
 
-    /// When Antigravity's refusal wait ends, if it is still ahead (the read's `antigravity_until`, seconds since 1970),
-    /// worded for the foot ("back at 18:41") and the hover ("until 18:41"): a time of today's date follows `at`; a time of
+    /// When Antigravity's refusal wait ends, if it is still ahead (the read's `antigravity_until`, seconds since 1970); worded for
+    /// the card ("back at 18:41") and the hover ("until 18:41"): a time of today's date follows `at`; a time of
     /// another date has its date instead ("back Fri 6 Nov 18:41"), as the wait is the week's and a bare 18:41 reads as today's
     pub fn back(s: &Settings, at: &str) -> Option<String> {
         When::back(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
@@ -109,10 +109,26 @@ impl Sources {
         ui.add(Label::new(RichText::new(why).color(RED)).truncate()).on_hover_text(why);
     }
 
-    /// The card's foot: each switch in a row of its own, in a grid with its name before it and its note or link after.
-    /// A hairline splits it from the table over it
-    pub fn foot(ui: &mut Ui, b: &mut Board, s: &Settings) {
-        split(ui);
+    /// The Sources card: each switch in a row of its own, in a grid with its name before it and its note or link after
+    pub fn card(ui: &mut Ui, b: &mut Board) {
+        section(ui, b, false, Head::new("SOURCES", "Sources"), |_, _| {}, |ui, b| {
+            let s = crate::read::settings(&b.read);
+            Self::switches(ui, b, &s);
+        });
+    }
+
+    /// "Used up at 18:21, tries again at 19:21": the second half while the hour's rest is ahead
+    fn used_up_note(at: i64) -> String {
+        let (now, zone) = (Timestamp::now(), TimeZone::system());
+        let said = When::ends(Timestamp::from_second(at).unwrap_or(now), now, &zone, "at ");
+        match When::back(at + 3600, now, &zone, "at ") {
+            Some(again) => format!("Used up {said}, tries again {again}"),
+            None => format!("Used up {said}"),
+        }
+    }
+
+    /// The switch grid
+    fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
         grid(ui, "credit and antigravity", 3, |ui| {
             ui.label(RichText::new("API credit").color(TEXT2));
             flip(ui, b, "API credit", s.api_credit, |on| Self::on_off("api-credit", on));
@@ -120,7 +136,7 @@ impl Sources {
                 fill(ui);
                 match &s.used_up {
                     Ok(Some(at)) => {
-                        ui.label(RichText::new(format!("Used up at {at}")).color(TEXT3));
+                        ui.label(RichText::new(Self::used_up_note(*at)).color(TEXT3));
                     }
                     Ok(None) => {}
                     Err(why) => Self::red_note(ui, why),

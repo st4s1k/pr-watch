@@ -57,7 +57,7 @@ fn world(after: bool) -> Value {
 /// The board in a 700 wide window `high` tall, the top cards and the first three lanes folded, Rust's queue whole
 fn board(read: Value, high: f32) -> H {
     let mut b = Board::new(read);
-    for k in ["RUNNERS", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
+    for k in ["RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
         b.folded.insert(k.to_string());
     }
     b.folded.remove("TOOLS");

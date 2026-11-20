@@ -332,8 +332,9 @@ it works like a radio button"): subscription, API credit or Antigravity, exactly
 gate", "Separate switches"): `prw-dev run api-credit` and `prw-dev run antigravity` (below; both run in Rust). A switch off means no runner uses that
 source; each keeps its pick and runs on the subscription meanwhile.
 
-When the credit runs out (the maintainer, 2026-10-22: "yes, queue the fallback"), the first refused session takes the
-flag away and goes on at once on the subscription: nothing is parked or stopped. The dollars shown are only the sum of
+When the credit runs out (the maintainer, 2026-10-22: "yes, queue the fallback"), the first refused session says
+so and goes on at once on the subscription: nothing is parked or stopped. The switch stays on. The credit is skipped for an
+hour, then tried again; a paid session clears the rest. The Sources card (under Jobs) holds both switches. The dollars shown are only the sum of
 what keyed sessions cost since the switch went on: no balance, no "of $200" (the maintainer, 2026-10-24: "you say left
 of 200, how do you know that it's 200?": nothing here can read a balance). The real balances are on the pages the links
 open. The Usage card draws the credit per hour (2026-10-24: "gotta visualize cloud or api usage in chart somehow",
@@ -346,8 +347,8 @@ antigravity usage doesn't block work, if exhausted, switch"): its sessions start
 approvals and no input, on the Google AI Pro plan. Builds and fixes try agy Claude first, then Gemini 4 Argon, then the subscription; each pool has its own wait file. None of it counts in the Claude week:
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
-- Two master switches (Rust): `prw-dev run api-credit` and `antigravity on|off` (state/antigravity.on). On also
-  takes state/antigravity-until away: pressing it means try now. `prw-dev run source <runner> antigravity` picks it.
+- Two master switches (Rust): `prw-dev run api-credit` and `antigravity on|off` (state/antigravity.on). The waits
+  stay when it goes on. The Sources card holds it. `prw-dev run source <runner> antigravity` picks it.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
   refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session
@@ -372,7 +373,7 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 - `agy -p "/config"` (2026-10-30): `useG1Credits` false, so a refusal stays a refusal and no Google credit is spent.
   `artifactReviewPolicy` is `asks-for-review`: no run has waited on it, but watch the first real build. Nothing in agy's
   settings was changed.
-- The devboard side (the Source list, the foot's switch and its note) is the item's second part.
+- The devboard side (the Source list, the Sources card's switch and its note) is the item's second part.
 
 ## The feature runner waits for Bugs (2026-10-26)
 

@@ -1,13 +1,12 @@
-// The dev side's check (it was two shell scripts): the settle mod's tests (tests: claude plugin test; the
-// plugin folder devboard/ has none, and claude fails a folder with none), the type check (types: tsc -p devboard --noEmit, TypeScript 7), the plugin check of both (plugin: claude
-// plugin validate), the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, then their unittest
-// tests), the board's window (window.rs) and the strings check (strings: the strings command, strings.rs). All six unless some are named,
+// The dev side's check (it was two shell scripts): the settle mod's tests (tests: claude plugin test), the type check (types: tsc -p settle-mod --noEmit, TypeScript 7), the plugin check (plugin: claude
+// plugin validate), the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt),
+// the board's window (window.rs) and the strings check (strings: the strings command, strings.rs). All six unless some are named,
 // in the order named. Before them, once a day and only when online, tsc is updated to TypeScript's latest release
 // (state/.tsc-updated says when it last looked); --no-update never looks. A failed part says so with the end of its
-// output. Each test part (tests, readers, window) runs with a temp folder of its own (TMPDIR): a process or a folder it left
+// output. Each test part (tests, window) runs with a temp folder of its own (TMPDIR): a process or a folder it left
 // there fails the run, is named, and is stopped or deleted (the maintainer, 2026-10-14: "yes" to ending six runner loops a
 // test run had left going for hours, and to this check). A clone has no .claude-plugin/types (Claude Code writes them when
-// it loads the plugin): the type check then uses the repo's copy, devboard/plugin-types/.
+// it loads the plugin): the type check then uses the repo's copy, settle-mod/plugin-types/.
 mod window;
 
 use window::WindowTests;
@@ -27,7 +26,7 @@ pub const ARGS: &str = "[--no-update] [tests] [types] [plugin] [readers] [window
 pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
 
 pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"]; // the landing reads a failed run's parts by them (`CheckParts`)
-const OWN_TEMP: [&str; 3] = ["tests", "readers", "window"]; // the test parts: each gets a temp folder of its own
+const OWN_TEMP: [&str; 2] = ["tests", "window"]; // the test parts: each gets a temp folder of its own
 const NODE_CACHE: &str = "node-compile-cache"; // node's own cache, left by a real claude run
 const DAY: u64 = 86400; // seconds
 const SHOWN: usize = 25; // the lines of a failed part's end
@@ -118,19 +117,6 @@ impl Check {
         (ended.status == 0, ended.log)
     }
 
-    /// Each command in turn, until one fails: whether all passed, and all they said
-    fn each(commands: Vec<Command>, tmp: Option<&Path>) -> (bool, String) {
-        let mut all = String::new();
-        for mut cmd in commands {
-            let (passed, said) = Self::command(&mut cmd, tmp);
-            all += &said;
-            if !passed {
-                return (false, all);
-            }
-        }
-        (true, all)
-    }
-
     /// The TypeScript that tsc is ("" when there is none)
     fn tsc_version() -> String {
         Setup::output(Command::new("tsc").arg("--version")).and_then(|said| said.split_whitespace().last().map(String::from)).unwrap_or_default()
@@ -156,8 +142,8 @@ impl Check {
     }
 
     /// No types from Claude Code here (a clone): the repo's copy, never over what is there
-    fn own_types(board: &Path) {
-        let (types, copy) = (board.join(".claude-plugin/types"), board.join("plugin-types"));
+    fn own_types(settle: &Path) {
+        let (types, copy) = (settle.join(".claude-plugin/types"), settle.join("plugin-types"));
         if types.join("tsconfig.json").is_file() || !copy.join("tsconfig.json").is_file() {
             return;
         }
@@ -169,37 +155,35 @@ impl Check {
         println!("      types: none from Claude Code here; the repo's copy, from Claude Code {version}");
     }
 
-    /// The Python left: no .py under dev/ (the files git sees) but the kept ones; then their tests
-    fn readers(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
+    /// The Python left: no .py under dev/ (the files git sees) but the kept ones
+    fn readers(tools: &Path) -> (bool, String) {
         let listed = Setup::git(tools, &["ls-files", "--cached", "--others", "--exclude-standard", "--full-name", "--", "*.py"]).unwrap_or_default();
         let kept = fs::read_to_string(tools.join("specs/ts-kept.txt")).unwrap_or_default();
         let extra = Self::new_python(&listed, &kept, &|path| tools.join("..").join(path).exists()); // git names them from the repo's top
         if !extra.is_empty() {
             return (false, format!("{NEW_PYTHON}\n{}\n", extra.join("\n")));
         }
-        let mut tests = Command::new("/usr/bin/python3");
-        tests.args(["-m", "unittest", "discover", "-s"]).arg(tools.join("devboard/tests")).args(["-p", "test_*.py"]);
-        Self::command(&mut tests, tmp)
+        (true, String::new())
     }
 
     /// One part, run: whether it passed, and all it said
     fn part(name: &str, tools: &Path, tmp: Option<&Path>) -> (bool, String) {
-        let (board, settle) = (tools.join("devboard"), tools.join("settle-mod"));
+        let settle = tools.join("settle-mod");
         let claude = |verb: &str, folder: &Path| {
             let mut cmd = Command::new("claude");
             cmd.args(["plugin", verb]).arg(folder);
             cmd
         };
         match name {
-            "tests" => Self::command(&mut claude("test", &settle), tmp), // the plugin folder has no test, and claude fails a folder with none
-            "plugin" => Self::each(vec![claude("validate", &board), claude("validate", &settle)], tmp),
+            "tests" => Self::command(&mut claude("test", &settle), tmp),
+            "plugin" => Self::command(&mut claude("validate", &settle), tmp),
             "types" => {
-                Self::own_types(&board);
+                Self::own_types(&settle);
                 let mut tsc = Command::new("tsc");
-                tsc.arg("-p").arg(&board).arg("--noEmit");
+                tsc.arg("-p").arg(&settle).arg("--noEmit");
                 Self::command(&mut tsc, tmp)
             }
-            "readers" => Self::readers(tools, tmp),
+            "readers" => Self::readers(tools),
             "window" => WindowTests::run(tools, tmp),
             _ => Strings::here().check(&tools.join(".."), false), // strings: the words are in ~/.pr-watch-dev/strings.txt
         }

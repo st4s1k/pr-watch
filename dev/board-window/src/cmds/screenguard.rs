@@ -67,8 +67,8 @@ impl ScreenGuard {
         let ran = Self::runs(command);
         if !ran.is_empty() {
             return format!("Refused: {ran} can put a window or an app on the maintainer's screen; a runner session shows \
-    nothing there. Check pages and pictures through PR Watch's tests/browser.py or the tools' \
-    pictures/shoot.py, or write the check down as a note for the maintainer.");
+    nothing there. Check pages and pictures through the tools' \
+    `prw-dev run mock`, or write the check down as a note for the maintainer.");
         }
         if WINDOW.is_match(&Self::commands(command)).unwrap_or(false) {
             return "Refused: a bare prw-dev, a folder, open or app starts the dev board's window and puts an icon in the Dock; a build session shows nothing there (the maintainer, 2026-11-14). Run a command: `prw-dev run <command>`.".to_string();

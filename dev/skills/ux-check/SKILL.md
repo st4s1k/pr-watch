@@ -87,7 +87,6 @@ more. Off a PNG, give the cards' boxes: `- 'box:x,y,w,h;x,y,w,h<>box:…'`. `--s
 
 - A sheet of screenshots (an HTML page of `<img>`) has no elements to measure. Measure on the page the sheet's own
   script shot, or read px off the PNG: the mockup PNGs are 2x, so halve what you read. A ratio needs no halving.
-- Contrast: `/usr/bin/python3 dev/pictures/shoot.py --theme <t> --scan` from the repo folder lists text under 4.5:1.
 
 ## Fits with the house rules
 

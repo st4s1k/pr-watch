@@ -79,7 +79,7 @@ fn alive(pid: i32) -> bool {
 /// run's own TMPDIR
 struct Made {
     root: PathBuf,
-    board: PathBuf,
+    settle: PathBuf,
     bin: PathBuf,
     tmp: PathBuf,
     calls: PathBuf,
@@ -98,7 +98,7 @@ fn made(name: &str) -> Made {
     let _ = fs::remove_dir_all(&top);
     let root = top.join("dev");
     let m = Made {
-        board: root.join("devboard"),
+        settle: root.join("settle-mod"),
         bin: root.join("bin"),
         tmp: top.join("tmp"),
         calls: root.join("calls.log"),
@@ -107,8 +107,8 @@ fn made(name: &str) -> Made {
         root,
     };
     write(&top.join("strings.txt"), "zorblax\n"); // made-up words; the strings check greps the repo made below
-    write(&m.board.join("tests/test_ok.py"), "import unittest\n\n\nclass Ok(unittest.TestCase):\n    def test_ok(self):\n        pass\n");
-    write(&m.root.join("specs/ts-kept.txt"), "dev/devboard/tests/test_ok.py\n"); // the repo below sees it as an untracked Python file
+    write(&m.root.join("kept/kept.py"), "print(1)\n");
+    write(&m.root.join("specs/ts-kept.txt"), "dev/kept/kept.py\n"); // the repo below sees it as an untracked Python file
     let init = Command::new("git").arg("-C").arg(&top).args(["init", "-q"]).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env_remove("GIT_INDEX_FILE").status().unwrap();
     assert!(init.success());
     for (name, text) in [("npm", NPM), ("tsc", TSC), ("claude", CLAUDE), ("cargo", CARGO)] {
@@ -143,15 +143,15 @@ impl Made {
         }
     }
 
-    fn board(&self) -> String {
-        self.board.display().to_string()
+    fn settle(&self) -> String {
+        self.settle.display().to_string()
     }
 }
 
 #[test]
 fn every_part_runs_unless_some_are_named() {
     let m = made("parts");
-    let (board, root) = (m.board(), m.root.display().to_string());
+    let (settle, root) = (m.settle(), m.root.display().to_string());
     let r = m.run(&["--no-update"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     let calls: Vec<&String> = r.calls.iter().filter(|line| !line.starts_with("tsc --version")).collect();
@@ -159,8 +159,7 @@ fn every_part_runs_unless_some_are_named() {
         calls,
         [
             &format!("claude plugin test {root}/settle-mod"),
-            &format!("tsc -p {board} --noEmit"),
-            &format!("claude plugin validate {board}"),
+            &format!("tsc -p {settle} --noEmit"),
             &format!("claude plugin validate {root}/settle-mod"),
             &format!("cargo nextest run --manifest-path {root}/board-window/Cargo.toml"),
             &format!("cargo test --doc --manifest-path {root}/board-window/Cargo.toml"),
@@ -181,7 +180,7 @@ fn every_part_runs_unless_some_are_named() {
 #[test]
 fn tsc_is_updated_once_a_day_and_never_offline() {
     let m = made("tsc");
-    let typed = format!("tsc -p {} --noEmit", m.board());
+    let typed = format!("tsc -p {} --noEmit", m.settle());
     let place = |r: &Ran, call: &str| r.calls.iter().position(|line| line == call);
     let npm = |r: &Ran, start: &str| r.calls.iter().any(|line| line.starts_with(start));
 
@@ -255,9 +254,9 @@ fn a_process_left_fails_the_run_and_is_stopped() {
 #[test]
 fn a_clone_with_no_types_gets_the_repos_copy() {
     let m = made("types");
-    write(&m.board.join("plugin-types/tsconfig.json"), "{}\n");
-    write(&m.board.join("plugin-types/claude-code/index.d.ts"), "// Written by Claude Code 2.1.296.\n");
-    let types = m.board.join(".claude-plugin/types");
+    write(&m.settle.join("plugin-types/tsconfig.json"), "{}\n");
+    write(&m.settle.join("plugin-types/claude-code/index.d.ts"), "// Written by Claude Code 2.1.296.\n");
+    let types = m.settle.join(".claude-plugin/types");
     let r = m.run(&["--no-update", "types"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(types.join("claude-code/index.d.ts").exists());

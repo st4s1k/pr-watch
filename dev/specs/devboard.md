@@ -4,7 +4,7 @@ The maintainer (2026-10-04): "now we need a dashboard for the development flow =
 all the watchers, agents, everything running". Then, on Claude Code's mods: "it might be worth looking into claude
 mods newly introduced, to avoid building a separate app", and "yes on devboard mod".
 
-Tools-side, not pr-watch: it names this Mac's paths and is never shipped. The window is the Rust crate `dev/board-window/`; `dev/devboard/` holds only the plugin: an empty hooks module and tests. The Tools runner builds its items.
+Tools-side, not pr-watch: it names this Mac's paths and is never shipped. The window is the Rust crate `dev/board-window/`; `dev/devboard/` holds only the dev tools' version line (`.claude-plugin/plugin.json`). The Tools runner builds its items.
 Build after the weekly usage reset (Mon 08:00), not on the last points of a week.
 
 

@@ -1477,6 +1477,11 @@ mod reviews_hung_pass {
         prompted(&w, the_id());
         let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
+        assert!(
+            common::wait(|| w.state_of(the_id()) == "idle"),
+            "the session is idle: {}",
+            w.state_of(the_id())
+        );
         check(&w, "2026-11-02T10:03:00Z");
         assert_eq!(
             pass_state(&w),

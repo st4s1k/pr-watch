@@ -1459,6 +1459,11 @@ mod reviews_hung_pass {
         prompted(&w, the_id());
         let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
+        assert!(
+            common::wait(|| w.state_of(the_id()) == "idle"),
+            "the session is idle: {}",
+            w.state_of(the_id())
+        );
         // the watch told it and looked: it is left to the pass's own end
         watch_looked(&w, the_id());
         check(&w, MIN_5);

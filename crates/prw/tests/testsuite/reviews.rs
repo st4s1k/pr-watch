@@ -6752,7 +6752,7 @@ mod reviews_workers {
         // the fix session of one PR, the plan session of a ticket and the review session of another PR: all idle
         let idle = [
             start(&w, "fix", "fix", &["--pr", "202"]),
-            start(&w, "plan", "plan", &["--ticket", "API-4934"]),
+            start(&w, "plan", "plan", &["--ticket", "PRJ-1934"]),
             start(&w, "old", "review", &["--pr", "203"]),
         ];
         for id in &idle {

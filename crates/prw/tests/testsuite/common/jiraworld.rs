@@ -33,7 +33,7 @@ pub fn base(mine: &[Value]) -> Vec<(String, String)> {
     vec![
         ("GET /rest/api/3/myself".into(), r#"{"accountId": "me-id", "displayName": "Me"}"#.into()),
         ("GET /rest/api/3/field".into(), r#"[{"id": "customfield_10020", "name": "Sprint"}, {"id": "customfield_10016", "name": "Story Points"}]"#.into()),
-        ("GET /rest/api/3/project/api/statuses".into(), r#"[{"statuses": [{"id": "1", "name": "To Do", "statusCategory": {"key": "new"}}, {"id": "2", "name": "In Progress", "statusCategory": {"key": "indeterminate"}}, {"id": "3", "name": "Pending", "statusCategory": {"key": "indeterminate"}}, {"id": "4", "name": "Ready to Test", "statusCategory": {"key": "indeterminate"}}, {"id": "5", "name": "Verified on Dev", "statusCategory": {"key": "indeterminate"}}, {"id": "6", "name": "Closed", "statusCategory": {"key": "done"}}, {"id": "9", "name": "Blocked", "statusCategory": {"key": "indeterminate"}}]}]"#.into()),
+        ("GET /rest/api/3/project/PRJ/statuses".into(), r#"[{"statuses": [{"id": "1", "name": "To Do", "statusCategory": {"key": "new"}}, {"id": "2", "name": "In Progress", "statusCategory": {"key": "indeterminate"}}, {"id": "3", "name": "Pending", "statusCategory": {"key": "indeterminate"}}, {"id": "4", "name": "Ready to Test", "statusCategory": {"key": "indeterminate"}}, {"id": "5", "name": "Verified on Dev", "statusCategory": {"key": "indeterminate"}}, {"id": "6", "name": "Closed", "statusCategory": {"key": "done"}}, {"id": "9", "name": "Blocked", "statusCategory": {"key": "indeterminate"}}]}]"#.into()),
         (SEARCH.into(), page(mine)),
         (SEARCH.into(), page(&[])),
     ]

@@ -943,7 +943,7 @@ mod my_prs_band {
   card().querySelector(".top .title").click();
   await until(() => !card().classList.contains("open"));
   const last = seen();
-  mineRowUi.named(card(), {{title: "Mine", lines: 12}}, {{key: "API-7", title: "Ticket name", url: "https://jira.test/API-7"}});
+  mineRowUi.named(card(), {{title: "Mine", lines: 12}}, {{key: "PRJ-7", title: "Ticket name", url: "https://jira.test/PRJ-7"}});
   const named = {{title: card().querySelector(".top .title").textContent, pop: card().querySelector(".top .title").dataset.pop,
     key: card().querySelector(".byline .tglink").textContent}};
   return {{first, asks, asking, linked, opened, sent, last, named}};"#
@@ -975,7 +975,7 @@ mod my_prs_band {
         assert_eq!(got["last"], row_alone, "the press folded it: {got}");
         assert_eq!(
         got["named"],
-        json!({"title": "[API-7] Ticket name", "pop": "[API-7] Ticket name · 12 lines", "key": "API-7 ↗"}),
+        json!({"title": "[PRJ-7] Ticket name", "pop": "[PRJ-7] Ticket name · 12 lines", "key": "PRJ-7 ↗"}),
         "a one-PR ticket's name on the row prw drew, its tip by prrow.js as on every row: {got}"
     );
         assert_eq!(
@@ -1058,7 +1058,7 @@ mod session_row {
     }
 
     fn fix_id() -> &'static str {
-        common::session_id(Kind::Fix, "API-1", "orders", "121")
+        common::session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
 
     fn plan_id() -> &'static str {
@@ -1129,7 +1129,7 @@ mod session_row {
             "fix",
             "2026-11-05T02:00:00Z",
             &fix,
-            &[&pr[..], &["--ticket", "API-1"]].concat(),
+            &[&pr[..], &["--ticket", "PRJ-1"]].concat(),
         );
         let id = start(
             "p",
@@ -2205,7 +2205,7 @@ mod settings_controls {
     fn the_jira_moves_statuses_are_picks_of_the_statuses_read_from_jira() {
         use common::chatworld::{jira_with_create, story};
         use common::ticketworld::{check, world_of, T0};
-        let jira = jira_with_create(&[story("API-5121", "Add the void flag")]);
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         check(&w, T0);
         let server = Server::start(&w.s, &[]);
@@ -3899,7 +3899,7 @@ mod new_ticket_draft {
   const LATER = __LATER__, real0 = window.fetch.bind(window);
   window.fetch = async (url, options = {}) => String(url).split('?')[0].endsWith('/api/later') ? Response.json(LATER) : real0(url, options);
   await later('mytickets');
-  let draft = __DRAFT__, createAnswer = {ok: true, message: 'API-9 created.'};
+  let draft = __DRAFT__, createAnswer = {ok: true, message: 'PRJ-9 created.'};
   const calls = [], real = window.fetch.bind(window);
   const MESSAGES = [
     {n: 1, at: '2026-10-20T01:51:00Z', who: 'you', kind: 'say', text: 'make a ticket', fields: {}},
@@ -3927,9 +3927,9 @@ mod new_ticket_draft {
 
     fn draft(version: i64, body: &str) -> Value {
         json!({"ok": true, "mode": "create", "key": "", "version": version, "type": "Task", "summary": "Tests compute their SHA-256 values",
-            "body": body, "criteria": 1, "lines": ["Task in api, under API-4657", "Copied from API-4953."], "labels": [],
-            "links": ["relates to API-4815"], "assignee": "", "sprint": "", "looksLike": "", "missing": [], "parent": "API-4657",
-            "like": "API-4953", "copied": ["Team", "Labels"], "empty": ["Assignee", "Sprint"], "change": null, "ready": true})
+            "body": body, "criteria": 1, "lines": ["Task in PRJ, under PRJ-1657", "Copied from PRJ-1953."], "labels": [],
+            "links": ["relates to PRJ-1815"], "assignee": "", "sprint": "", "looksLike": "", "missing": [], "parent": "PRJ-1657",
+            "like": "PRJ-1953", "copied": ["Team", "Labels"], "empty": ["Assignee", "Sprint"], "change": null, "ready": true})
     }
 
     fn run(script: &str, draft: &Value) -> Option<Value> {
@@ -3965,7 +3965,7 @@ mod new_ticket_draft {
   await openIt(); press('#draftView .dvfoot button'); await wait(() => !isOpen()); out.foot = !isOpen();
   out.before = calls.filter(c => c.startsWith('/api/newticket/create'));
   await openIt();
-  createAnswer = {ok: false, duplicate: 'API-4512', message: 'API-4512 looks close. Create anyway?'};
+  createAnswer = {ok: false, duplicate: 'PRJ-1512', message: 'PRJ-1512 looks close. Create anyway?'};
   press('#draftView .dvfoot .primary');
   await wait(() => $('.dvrow .primary').textContent === 'Create anyway'); await sleep(50);
   out.creates = calls.filter(c => c.startsWith('/api/newticket/create'));
@@ -3978,7 +3978,7 @@ mod new_ticket_draft {
         assert_eq!(got["row"], json!(["Open ›", "Create it"]), "{got}");
         let text = got["rowText"].as_str().unwrap();
         assert!(
-            text.contains("Task under API-4657")
+            text.contains("Task under PRJ-1657")
                 && text.contains("Tests compute their SHA-256 values"),
             "the row: {got}"
         );
@@ -3999,7 +3999,7 @@ mod new_ticket_draft {
                 "Type",
                 "Epic",
                 "Relates to",
-                "Copied from API-4953",
+                "Copied from PRJ-1953",
                 "Left empty"
             ]),
             "{got}"

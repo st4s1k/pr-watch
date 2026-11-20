@@ -54,7 +54,7 @@ impl<'a> Mine<'a> {
         self.launch(Self::ticket_record(key, repo), key)
     }
 
-    /// The record of your session on a ticket, named as every session is (`Job::name`): `API-4725-orders-mine`.
+    /// The record of your session on a ticket, named as every session is (`Job::name`): `PRJ-1725-orders-mine`.
     fn ticket_record(key: &str, repo: &str) -> Record {
         let job = Job {
             kind: Kind::Mine,

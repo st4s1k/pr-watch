@@ -1010,7 +1010,7 @@ mod status_header {
             "--pr",
             "121",
             "--ticket",
-            "API-1",
+            "PRJ-1",
             "--folder",
             folder.to_str().unwrap(),
         ];
@@ -1090,7 +1090,7 @@ mod status_header {
     #[test]
     fn auto_rebase_running_lists_each_pr_whose_conflict_session_lives() {
         let w = World::new(CONFIG);
-        let one = json!({"key": "orders#172", "mine": true, "head": "h1", "base": "main", "branch": "feature/API-4791",
+        let one = json!({"key": "orders#172", "mine": true, "head": "h1", "base": "main", "branch": "feature/PRJ-1791",
         "title": "Fix the name", "author": "me", "conflicts": true});
         let run = w.run(
             &[],
@@ -1105,7 +1105,7 @@ mod status_header {
             "--pr",
             "172",
             "--ticket",
-            "API-4791",
+            "PRJ-1791",
             "--folder",
             folder.to_str().unwrap(),
         ];
@@ -1542,7 +1542,7 @@ mod status_runs {
         );
         beat(&w, "2026-11-02T10:01:00Z", "2", "reading the ticket");
         let ticket =
-            json!({"file_path": "/work/API-1.xml", "description": "to know what the PR must do"});
+            json!({"file_path": "/work/PRJ-1.xml", "description": "to know what the PR must do"});
         tool(&w, "2026-11-02T10:01:10Z", "Read", ticket);
         beat(&w, "2026-11-02T10:02:00Z", "3", "reading the code");
         tool(
@@ -1716,7 +1716,7 @@ mod status_runs {
                 ],
                 [
                     "Ticket",
-                    "read `/work/API-1.xml`",
+                    "read `/work/PRJ-1.xml`",
                     "to know what the PR must do",
                     1,
                     ""
@@ -1894,7 +1894,7 @@ mod status_sessions {
 
     const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "me": "me", "session_list": true}"#;
     fn fix_id() -> &'static str {
-        session_id(Kind::Fix, "API-1", "orders", "121")
+        session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
     fn review_id() -> &'static str {
         session_id(Kind::Review, "", "orders", "122")
@@ -1978,7 +1978,7 @@ mod status_sessions {
             w.start(tag, kind, &flags)
         };
         assert_eq!(
-            start("fix", "fix", "121", &fix_folder, &["--ticket", "API-1"])["id"],
+            start("fix", "fix", "121", &fix_folder, &["--ticket", "PRJ-1"])["id"],
             fix_id()
         );
         assert_eq!(
@@ -2142,7 +2142,7 @@ mod status_sessions {
             "--folder",
             folder.to_str().unwrap(),
             "--ticket",
-            "API-4791",
+            "PRJ-1791",
         ];
         w.start(kind, kind, &flags)["id"]
             .as_str()
@@ -2163,9 +2163,9 @@ mod status_sessions {
     #[test]
     fn a_conflict_row_names_its_live_session_and_the_base_it_conflicts_with() {
         let w = World::new(CONFIG);
-        conflicting(&w, 172, "feature/API-4791", "main", true);
+        conflicting(&w, 172, "feature/PRJ-1791", "main", true);
         let id = session(&w, "conflict", "172");
-        assert_eq!(id, session_id(Kind::Conflict, "API-4791", "orders", "172"));
+        assert_eq!(id, session_id(Kind::Conflict, "PRJ-1791", "orders", "172"));
         let tool = json!({"tool_name": "Bash", "tool_input": {"description": "running tests"}})
             .to_string();
         assert_eq!(w.event("conflict", &id, "tool", &tool).code, 0);
@@ -2215,7 +2215,7 @@ mod status_sessions {
     #[test]
     fn a_fix_session_alone_does_not_solve_a_conflict() {
         let w = World::new(CONFIG);
-        conflicting(&w, 173, "feature/API-4791", "main", true);
+        conflicting(&w, 173, "feature/PRJ-1791", "main", true);
         session(&w, "fix", "173");
         let server = Server::start(&w.s, &[]);
         let card = pr(&get(&server, "/api/status"), "myPrs", 173);

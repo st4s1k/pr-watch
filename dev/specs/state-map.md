@@ -12,8 +12,8 @@ adversarial-debate); what they changed is at the end.
   `dashboard/ui/minestrip/`). It opens the panel; `#my-prs/<repo>/<n>/map` opens it too (a notification, the phone).
   Esc, a click outside or Close shuts it, as the check's steps panel does (`dashboard/ui/checksteps/`).
 - **The head.** "Where it is"; under it in grey the ticket key · repo, and "PR #109 ⌄", a plain dropdown in the text's
-  style (no border, no pill), only when the ticket has more than one PR. A subtask's PR names it: "API-4665 · subtask
-  of API-4664".
+  style (no border, no pill), only when the ticket has more than one PR. A subtask's PR names it: "PRJ-1665 · subtask
+  of PRJ-1664".
 - **The line under the head.** "9 done · now **Waits for GitHub**: checks run, then an approval · 4 to go". The now
   words are the open points of the pinned bug "A My PRs card names its open points in order" (one function, so the
   card's header, checklist, Merge step and this line never disagree).

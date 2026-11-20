@@ -3754,21 +3754,21 @@ mod maps_done {
     fn a_done_tickets_map_and_a_done_subtasks_row_say_the_word_done() {
         let family = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("Done", "done"), "API-1"),
-            sub("API-3", ("In Progress", "indeterminate"), "API-1"),
+            sub("PRJ-2", ("Done", "done"), "PRJ-1"),
+            sub("PRJ-3", ("In Progress", "indeterminate"), "PRJ-1"),
         ];
         let jira = jira_of(&family);
         let w = world(&jira);
         check(&w, T0);
         for (key, events) in [
             (
-                "API-2",
+                "PRJ-2",
                 &[
                     "plan",
                     "written",
@@ -3779,7 +3779,7 @@ mod maps_done {
                     "delivered",
                 ][..],
             ),
-            ("API-3", &["plan"][..]),
+            ("PRJ-3", &["plan"][..]),
         ] {
             for event in events {
                 let by = if *event == "build_it" {
@@ -3791,10 +3791,10 @@ mod maps_done {
                 assert_eq!(run.code, 0, "{key} {event}: {}", run.err);
             }
         }
-        assert_eq!(kept(&w, "API-2")["state"], "done");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "done");
         let server = serve_at(&w, "t", T0);
-        let story = get(&server, "/api/map?ticket=API-1");
-        let ticket = get(&server, "/api/map?ticket=API-2");
+        let story = get(&server, "/api/map?ticket=PRJ-1");
+        let ticket = get(&server, "/api/map?ticket=PRJ-2");
         server.stop();
         assert_eq!(
             ticket["now"]["state"], "Done",
@@ -3807,23 +3807,23 @@ mod maps_done {
                 .unwrap_or_else(|| panic!("no {key} in {story}"))
                 .clone()
         };
-        assert_eq!(one("API-2")["state"], "Done", "the story's map is {story}");
-        assert_eq!(one("API-3")["state"], "Planning");
+        assert_eq!(one("PRJ-2")["state"], "Done", "the story's map is {story}");
+        assert_eq!(one("PRJ-3")["state"], "Planning");
     }
 
     #[test]
     fn a_subtask_jira_closed_that_never_had_a_step_reads_done_but_an_open_one_reads_not_started() {
         let family = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("In Progress", "indeterminate"), "API-1"),
-            sub("API-3", ("Closed", "done"), "API-1"),
-            sub("API-4", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("In Progress", "indeterminate"), "PRJ-1"),
+            sub("PRJ-3", ("Closed", "done"), "PRJ-1"),
+            sub("PRJ-4", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&family);
         let w = world(&jira);
@@ -3835,7 +3835,7 @@ mod maps_done {
                 "state",
                 "move",
                 "step",
-                "API-2",
+                "PRJ-2",
                 "plan",
                 "--by",
                 "session:t",
@@ -3843,7 +3843,7 @@ mod maps_done {
         );
         assert_eq!(run.code, 0, "plan: {}", run.err);
         let server = serve_at(&w, "t", T0);
-        let story = get(&server, "/api/map?ticket=API-1");
+        let story = get(&server, "/api/map?ticket=PRJ-1");
         server.stop();
         w.start(
             "plan",
@@ -3852,13 +3852,13 @@ mod maps_done {
                 "--repo",
                 "orders",
                 "--ticket",
-                "API-2",
+                "PRJ-2",
                 "--folder",
                 w.folder("job").to_str().unwrap(),
             ],
         );
         let server = serve_at(&w, "t", T0);
-        let alive = get(&server, "/api/map?ticket=API-1");
+        let alive = get(&server, "/api/map?ticket=PRJ-1");
         server.stop();
         let running = |story: &serde_json::Value| {
             story["subtasks"]
@@ -3875,11 +3875,11 @@ mod maps_done {
         };
         assert!(running(&story).iter().all(|(_, on)| on == false), "{story}");
         assert!(
-            running(&alive).contains(&("API-2".to_string(), true.into())),
-            "a live plan session on API-2 runs it: {alive}"
+            running(&alive).contains(&("PRJ-2".to_string(), true.into())),
+            "a live plan session on PRJ-2 runs it: {alive}"
         );
         assert!(
-            running(&alive).contains(&("API-3".to_string(), false.into())),
+            running(&alive).contains(&("PRJ-3".to_string(), false.into())),
             "{alive}"
         );
         let one = |key: &str| {
@@ -3889,15 +3889,15 @@ mod maps_done {
                 .unwrap_or_else(|| panic!("no {key} in {story}"))
                 .clone()
         };
-        assert_eq!(one("API-2")["state"], "Planning", "{story}");
-        assert_eq!(one("API-3")["state"], "Done", "{story}");
-        assert_eq!(one("API-3")["label"], "Done", "{story}");
+        assert_eq!(one("PRJ-2")["state"], "Planning", "{story}");
+        assert_eq!(one("PRJ-3")["state"], "Done", "{story}");
+        assert_eq!(one("PRJ-3")["label"], "Done", "{story}");
         assert!(
-            one("API-3")["since"].is_null(),
+            one("PRJ-3")["since"].is_null(),
             "no step, no since: {story}"
         );
-        assert!(one("API-4")["state"].is_null(), "{story}");
-        assert_eq!(one("API-4")["label"], "not started", "{story}");
+        assert!(one("PRJ-4")["state"].is_null(), "{story}");
+        assert_eq!(one("PRJ-4")["label"], "not started", "{story}");
     }
 }
 

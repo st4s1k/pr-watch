@@ -195,7 +195,7 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    1. Nothing is dropped. A move the table refuses parks the key with one line on its card and in the log. A
       session's done said where it is not the owner is kept as a fact of the picture the owner reads (the latest one,
       not a list), never thrown away. Why:
-      API-4664's "done" from PR open was refused and dropped; it stayed in PR open a week while Jira said Closed.
+      PRJ-1664's "done" from PR open was refused and dropped; it stayed in PR open a week while Jira said Closed.
       Queue item sm-step4-1.
    2. Pushing owns the branch. No rebase starts while fixes are staged or pushing; "behind main" waits for the push.
       A rebase that lands anyway (yours) parks the push with one line, never a silent wait. Why: orders#167 went
@@ -217,7 +217,7 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    Reworking and the merge hold. Its goal (the maintainer, 2026-10-20, "yes"): no orders mid-session. Each session gets
    one job when it starts (its findings and comments, a conflict, a failing check), reports done with its outcome
    ("fixes staged", "conflicts solved"), and PR Watch moves the state, pushes, and starts the next session; no "Push
-   now", no handed command sent into a running session. Why: on 2026-10-20 most stalls of API-4664's five PRs were
+   now", no handed command sent into a running session. Why: on 2026-10-20 most stalls of PRJ-1664's five PRs were
    orders read one way, a command not lent, or an old note. Six parts, each ships alone: the names, the app's push,
    the conflict session (shipped, sm-step5-1 to 5-3), the check session (sm-step5-4), the reminders (sm-step5-5),
    Reworking (sm-step5-6, after step 4 part 4: "change asked" is an event to the PR's owner).

@@ -34,7 +34,7 @@ impl<'a> Owner<'a> {
         }
     }
 
-    /// True when `key` stands in `text` as a word of its own: "API-5121" is in "API-5121 void flag", not in "API-51213".
+    /// True when `key` stands in `text` as a word of its own: "PRJ-2121" is in "PRJ-2121 void flag", not in "PRJ-21213".
     fn names(text: &str, key: &str) -> bool {
         if key.is_empty() {
             return false;

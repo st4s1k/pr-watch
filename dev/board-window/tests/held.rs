@@ -24,7 +24,7 @@ fn world(name: &str) -> Temp {
     // a fake guard: refuses any path with $TMPDIR in it, or a Bash command starting with `prw repo`
     let guard = "grep -q 'TMPDIR\\|prw repo' && { echo 'outside its folders' >&2; exit 2; }; exit 0 # guard ";
     let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
-    let sessions = json!({"sessions": [{"id": "plan-API-4843", "command": ["claude", "--settings", settings]}]}).to_string();
+    let sessions = json!({"sessions": [{"id": "plan-PRJ-1843", "command": ["claude", "--settings", settings]}]}).to_string();
     Temp(World { held_dir: dir.join("held"), sessions }, dir)
 }
 
@@ -33,7 +33,7 @@ fn quiz(q: &str) -> Value {
 }
 
 fn message(m: &str) -> Value {
-    json!({"tool_name": "SendMessage", "tool_input": {"to": "uds:plan-API-4843", "message": m}})
+    json!({"tool_name": "SendMessage", "tool_input": {"to": "uds:plan-PRJ-1843", "message": m}})
 }
 
 #[test]
@@ -47,18 +47,18 @@ fn a_quiz_is_never_held() {
 #[test]
 fn a_message_to_run_prw_repo_is_held_once_with_the_session_guard_s_words() {
     let w = world("repo");
-    let held = w.hold(&message("run `prw repo API-4843 team-repo` now")).expect("held");
+    let held = w.hold(&message("run `prw repo PRJ-1843 team-repo` now")).expect("held");
     assert!(held.contains("session guard: outside its folders"), "{held}");
     assert!(!held.contains("decisions/"), "{held}");
-    assert!(w.hold(&message("run `prw repo API-4843 team-repo` now")).is_none(), "the second send passes");
+    assert!(w.hold(&message("run `prw repo PRJ-1843 team-repo` now")).is_none(), "the second send passes");
 }
 
 #[test]
 fn a_message_naming_a_path_the_session_guard_refuses_is_held_with_its_words() {
     let w = world("path");
-    let held = w.hold(&message("work in $TMPDIR/prw-API-4843 please")).expect("held");
+    let held = w.hold(&message("work in $TMPDIR/prw-PRJ-1843 please")).expect("held");
     assert!(held.contains("session guard: outside its folders"), "{held}");
-    assert!(w.hold(&message("work in $TMPDIR/prw-API-4843 please")).is_none());
+    assert!(w.hold(&message("work in $TMPDIR/prw-PRJ-1843 please")).is_none());
 }
 
 #[test]
@@ -80,10 +80,10 @@ fn a_trial_leaves_no_errors_record_and_a_placeholder_is_not_tried() {
     // a made-up guard that, like the real one, writes a record where PRW_STATE_DIR points before it refuses
     let guard = "in=$(cat); echo r >> \"$PRW_STATE_DIR/errors.log\"; case \"$in\" in *'prw repo'*|*'<path>'*) echo no >&2; exit 2;; esac; exit 0 # guard ";
     let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
-    let sessions = json!({"sessions": [{"id": "plan-API-4843", "command": ["claude", "--settings", settings]}]}).to_string();
+    let sessions = json!({"sessions": [{"id": "plan-PRJ-1843", "command": ["claude", "--settings", settings]}]}).to_string();
     let w = World { held_dir: w.held_dir.clone(), sessions };
     std::env::set_var("PRW_STATE_DIR", &state);
-    assert!(w.hold(&message("run `prw repo API-4843 team-repo` now")).is_some());
+    assert!(w.hold(&message("run `prw repo PRJ-1843 team-repo` now")).is_some());
     assert!(w.hold(&message("read `git show origin/main:<path>` please")).is_none());
     assert!(!state.join("errors.log").exists());
     let _ = std::fs::remove_dir_all(&state);

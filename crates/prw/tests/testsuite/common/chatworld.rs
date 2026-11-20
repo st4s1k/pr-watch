@@ -1,5 +1,5 @@
 //! What the chat tests share: a server whose clock is fixed, chats opened and read as the page does, and a Jira that
-//! answers the create screen of api's Sub-task and Task types.
+//! answers the create screen of PRJ's Sub-task and Task types.
 #![allow(dead_code)]
 use serde_json::{json, Value};
 use testkit::FakeJira;
@@ -64,7 +64,7 @@ pub fn get(server: &Server, path: &str) -> Value {
     server.api("GET", path, &json!({})).json()
 }
 
-/// A story of yours in project api, its create screen, and a sibling that carries the label "iCore". The check reads
+/// A story of yours in project PRJ, its create screen, and a sibling that carries the label "team-alpha". The check reads
 /// it `CHECKS` times; every other route answers once and then repeats.
 pub fn jira_with_create(mine: &[Value]) -> FakeJira {
     jira_with_create_and(mine, &[])
@@ -80,11 +80,11 @@ pub fn jira_with_create_and(mine: &[Value], first: &[(&str, &str)]) -> FakeJira 
     for _ in 0..CHECKS {
         routes.extend([(SEARCH.into(), page(mine)), (SEARCH.into(), page(&[]))]);
     }
-    let sibling = json!({"key": "API-5121", "fields": {"summary": "Add the void flag to orders", "labels": ["iCore"],
+    let sibling = json!({"key": "PRJ-2121", "fields": {"summary": "Add the void flag to orders", "labels": ["team-alpha"],
         "updated": "2026-11-01T10:00:00.000+0000", "assignee": {"accountId": "me-id"},
         "description": {"type": "doc", "version": 1, "content": [{"type": "paragraph",
             "content": [{"type": "text", "text": "The old words."}]}]}}});
-    let other = json!({"key": "API-5122", "fields": {"summary": "Another story", "labels": [],
+    let other = json!({"key": "PRJ-2122", "fields": {"summary": "Another story", "labels": [],
         "updated": "2026-11-01T10:00:00.000+0000", "assignee": {"accountId": "someone-else"}}});
     let types = json!({"issueTypes": [{"id": "10001", "name": "Task", "subtask": false},
         {"id": "10002", "name": "Sub-task", "subtask": true}]});
@@ -97,25 +97,25 @@ pub fn jira_with_create_and(mine: &[Value], first: &[(&str, &str)]) -> FakeJira 
         {"fieldId": "labels", "name": "Labels", "required": false, "schema": {"type": "array", "items": "string"}},
         {"fieldId": "assignee", "name": "Assignee", "required": false, "schema": {"type": "user"}}]});
     let more: Vec<(&str, String)> = vec![
-        ("GET /rest/api/3/issue/API-5121", sibling.to_string()),
-        ("GET /rest/api/3/issue/API-5122", other.to_string()),
+        ("GET /rest/api/3/issue/PRJ-2121", sibling.to_string()),
+        ("GET /rest/api/3/issue/PRJ-2122", other.to_string()),
         (
-            "GET /rest/api/3/issue/createmeta/api/issuetypes",
+            "GET /rest/api/3/issue/createmeta/PRJ/issuetypes",
             types.to_string(),
         ),
         (
-            "GET /rest/api/3/issue/createmeta/api/issuetypes/10002",
+            "GET /rest/api/3/issue/createmeta/PRJ/issuetypes/10002",
             flat.to_string(),
         ),
         (
-            "GET /rest/api/3/issue/createmeta/api/issuetypes/10001",
+            "GET /rest/api/3/issue/createmeta/PRJ/issuetypes/10001",
             screen.to_string(),
         ),
         (
             "POST /rest/api/3/issue",
-            json!({"key": "API-5300"}).to_string(),
+            json!({"key": "PRJ-2300"}).to_string(),
         ),
-        ("PUT /rest/api/3/issue/API-5121", String::new()),
+        ("PUT /rest/api/3/issue/PRJ-2121", String::new()),
         (
             "GET /rest/api/3/issueLinkType",
             json!({"issueLinkTypes": [{"name": "Blocks",

@@ -1,6 +1,6 @@
 // The ticket sessions that wait for the Mac (twin of runner/ts/macwait.ts; the maintainer, 2026-10-21: "ticket flow never waits
 // on the dev pipeline; the dev runners yield"): PR Watch lists them (`prw mac-waits --json`), and while one is listed no release
-// starts. Said in queue.log once per wait: "holds: API-4817 waits for the Mac since 13:17", then "goes on: no ticket waits". A
+// starts. Said in queue.log once per wait: "holds: PRJ-1817 waits for the Mac since 13:17", then "goes on: no ticket waits". A
 // read that fails counts as no wait, its reason said once.
 use super::World;
 use crate::progress::lines::Lines;
@@ -45,13 +45,13 @@ impl MacWait {
         self.key.as_deref().filter(|k| !k.is_empty()).or(folder).unwrap_or("a session")
     }
 
-    /// "API-4817 waits for the Mac"; several: the names joined, "wait"
+    /// "PRJ-1817 waits for the Mac"; several: the names joined, "wait"
     pub fn who_waits(waits: &[MacWait]) -> String {
         let names: Vec<&str> = waits.iter().map(MacWait::who).collect();
         format!("{} {} for the Mac", names.join(", "), if waits.len() > 1 { "wait" } else { "waits" })
     }
 
-    /// "<prefix>holds: API-4817 waits for the Mac since 13:17" (the oldest since)
+    /// "<prefix>holds: PRJ-1817 waits for the Mac since 13:17" (the oldest since)
     pub fn hold_line(waits: &[MacWait], prefix: &str) -> String {
         let oldest = waits.iter().filter_map(|m| m.since).min_by(f64::total_cmp);
         let since = oldest.and_then(|t| jiff::Timestamp::from_millisecond((t * 1000.0) as i64).ok());

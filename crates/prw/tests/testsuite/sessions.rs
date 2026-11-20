@@ -146,7 +146,7 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
             "--job",
             "fix",
             "--ticket",
-            "API-1",
+            "PRJ-1",
             "--pr",
             "121",
             "--",
@@ -162,7 +162,7 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
     let session = &listed["sessions"][0];
     assert_eq!(session["id"], "t1");
     assert_eq!(session["job"], "fix");
-    assert_eq!(session["ticket"], "API-1");
+    assert_eq!(session["ticket"], "PRJ-1");
     assert_eq!(session["pr"], "121");
     assert_eq!(session["attached"], false);
     assert!(session["since"].as_str().unwrap().ends_with('Z'));
@@ -249,7 +249,7 @@ mod sessions_end_and_flow {
     use testkit::Sandbox;
 
     fn session_name() -> &'static str {
-        session_id(Kind::Fix, "API-2", "orders", "121")
+        session_id(Kind::Fix, "PRJ-2", "orders", "121")
     }
 
     fn stray(w: &common::World, now: &str) {
@@ -260,7 +260,7 @@ mod sessions_end_and_flow {
             "--job",
             "fix",
             "--ticket",
-            "API-2",
+            "PRJ-2",
             "--pr",
             "121",
             "--",
@@ -269,17 +269,17 @@ mod sessions_end_and_flow {
         assert_eq!(w.run(&[], "", &args).code, 0);
     }
 
-    /// The story and its subtask API-2 in `status`, both yours.
+    /// The story and its subtask PRJ-2 in `status`, both yours.
     fn family(status: (&str, &str)) -> [Value; 2] {
         [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", status, "API-1"),
+            sub("PRJ-2", status, "PRJ-1"),
         ]
     }
 
@@ -295,17 +295,17 @@ mod sessions_end_and_flow {
     fn a_fix_session_no_record_knows_ends_when_its_work_is_over_and_it_is_an_hour_old() {
         let jira = jira_of(&family(("Done", "done")));
         let w = world(&jira);
-        github(&w, &[(121, "API-2", "open")]);
+        github(&w, &[(121, "PRJ-2", "open")]);
         stray(&w, T0);
         check(&w, T0);
-        github(&w, &[(121, "API-2", "merged")]);
+        github(&w, &[(121, "PRJ-2", "merged")]);
         // Ticket closed and PR merged, but only half an hour old: it stays.
         check(&w, "2026-11-02T09:30:00Z");
         assert!(running(&w), "a young session stays");
         // An hour old: ended, and the check says so.
         let report = check(&w, "2026-11-02T10:05:00Z");
         assert!(
-            report.to_string().contains("the session on API-2 ended"),
+            report.to_string().contains("the session on PRJ-2 ended"),
             "{report}"
         );
         assert!(wait(|| !running(&w)), "ended");
@@ -315,10 +315,10 @@ mod sessions_end_and_flow {
     fn a_fix_session_whose_ticket_is_still_open_is_left_alone() {
         let jira = jira_of(&family(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(121, "API-2", "open")]);
+        github(&w, &[(121, "PRJ-2", "open")]);
         stray(&w, T0);
         check(&w, T0);
-        github(&w, &[(121, "API-2", "merged")]);
+        github(&w, &[(121, "PRJ-2", "merged")]);
         check(&w, "2026-11-02T12:00:00Z");
         assert!(running(&w));
     }
@@ -470,7 +470,7 @@ mod session_docker_images {
     use common::{wait, World, CONFIG, DOCKER};
 
     fn the_id() -> &'static str {
-        session_id(Kind::Fix, "API-1", "orders", "121")
+        session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
 
     /// Starts a session, ends it, and waits until `prw sessions` (run with `env`) has seen it end.
@@ -482,7 +482,7 @@ mod session_docker_images {
         let mut all = common::tag_env(&args, &log).to_vec();
         all.extend_from_slice(env);
         let flags = [
-            "--repo", "orders", "--pr", "121", "--ticket", "API-1", "--folder", at,
+            "--repo", "orders", "--pr", "121", "--ticket", "PRJ-1", "--folder", at,
         ];
         let mut words = vec!["sessions", "start", "fix", "--json"];
         words.extend_from_slice(&flags);
@@ -590,7 +590,7 @@ mod session_events {
     const T2: &str = "2026-11-02T10:00:40Z";
     const LATE: &str = "2026-11-02T10:31:00Z";
     fn the_id() -> &'static str {
-        session_id(Kind::Fix, "API-1", "orders", "121")
+        session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
 
     fn fix(w: &World, tag: &str, input: &str) -> Value {
@@ -601,7 +601,7 @@ mod session_events {
             "--pr",
             "121",
             "--ticket",
-            "API-1",
+            "PRJ-1",
             "--folder",
             folder.to_str().unwrap(),
         ];
@@ -641,7 +641,7 @@ mod session_events {
                 "--pr",
                 "121",
                 "--ticket",
-                "API-1",
+                "PRJ-1",
                 "--folder",
                 folder.to_str().unwrap(),
             ],
@@ -919,10 +919,10 @@ mod session_now {
     const T1: &str = "2026-11-02T10:05:00Z";
     const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me"}"#;
     fn the_id() -> &'static str {
-        session_id(Kind::Fix, "API-1", "orders", "121")
+        session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
 
-    /// A session of `kind` on orders #121 (ticket API-1), in its folder; its id.
+    /// A session of `kind` on orders #121 (ticket PRJ-1), in its folder; its id.
     fn start(w: &World, kind: &str) -> String {
         let folder = w.folder("orders-121");
         let flags = [
@@ -931,7 +931,7 @@ mod session_now {
             "--pr",
             "121",
             "--ticket",
-            "API-1",
+            "PRJ-1",
             "--folder",
             folder.to_str().unwrap(),
         ];
@@ -1017,11 +1017,11 @@ mod session_now {
 
         // A wait names what and who together; no words, or half a wait, is a wrong call.
         assert_eq!(
-            now(&w, &["API-1", "Running the tests", "--waits", "the build"]).code,
+            now(&w, &["PRJ-1", "Running the tests", "--waits", "the build"]).code,
             2
         );
-        assert_eq!(now(&w, &["API-1"]).code, 2);
-        let outside = w.run(&[], "", &["now", "API-1", "x"]);
+        assert_eq!(now(&w, &["PRJ-1"]).code, 2);
+        let outside = w.run(&[], "", &["now", "PRJ-1", "x"]);
         assert_eq!(outside.code, 1, "a call from outside a session of PR Watch");
 
         // The turn began at T0, runs a test in the background and sets no line: sent back, state unchanged.
@@ -1045,7 +1045,7 @@ mod session_now {
         let said = now(
             &w,
             &[
-                "API-1",
+                "PRJ-1",
                 "Running the tests",
                 "--waits",
                 "the build",
@@ -1077,7 +1077,7 @@ mod session_now {
             (line["doing"].clone(), line["waits"].clone()),
             (json!("Back at it"), json!(""))
         );
-        assert_eq!(now(&w, &["API-1", "--clear"]).code, 0);
+        assert_eq!(now(&w, &["PRJ-1", "--clear"]).code, 0);
         assert_eq!(w.session(the_id()).unwrap()["doing"], "");
     }
 
@@ -1095,9 +1095,9 @@ mod session_now {
             let folder = w.folder("orders-121");
             let (folder, limits) = (
                 folder.to_str().unwrap(),
-                limits(kind, folder.to_str().unwrap(), &["api"]),
+                limits(kind, folder.to_str().unwrap(), &["PRJ"]),
             );
-            let call = r#"prw now API-1 "Running the tests" --waits "the build" --on "PR Watch""#;
+            let call = r#"prw now PRJ-1 "Running the tests" --waits "the build" --on "PR Watch""#;
             let run = bash(&w.s, &limits, folder, call);
             assert_eq!(run.code, 0, "{kind}: {}", run.err);
         }
@@ -1137,7 +1137,7 @@ mod session_now {
         now(
             &w,
             &[
-                "API-1",
+                "PRJ-1",
                 "Waiting",
                 "--waits",
                 "an answer",
@@ -1151,7 +1151,7 @@ mod session_now {
         now(
             &w,
             &[
-                "API-1", "Pushing", "--waits", "the push", "--on", "PR Watch",
+                "PRJ-1", "Pushing", "--waits", "the push", "--on", "PR Watch",
             ],
         );
         assert_eq!(
@@ -1221,7 +1221,7 @@ pub(crate) mod session_page {
 
     pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
     fn the_id() -> &'static str {
-        session_id(Kind::Fix, "API-1", "orders", "121")
+        session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
     pub(crate) const CONFIG: &str =
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
@@ -1252,7 +1252,7 @@ pub(crate) mod session_page {
             "--pr",
             "121",
             "--ticket",
-            "API-1",
+            "PRJ-1",
             "--folder",
             folder.to_str().unwrap(),
         ];
@@ -1517,7 +1517,7 @@ pub(crate) mod session_page {
             "--pr",
             "121",
             "--ticket",
-            "API-1",
+            "PRJ-1",
             "--folder",
             folder.to_str().unwrap(),
         ];
@@ -1889,7 +1889,7 @@ mod session_surface {
     /// What a word needs after it for the guard to judge it as a session would call it.
     fn operand(words: &[String]) -> &'static str {
         match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-            ["jira", ..] => " API-1",
+            ["jira", ..] => " PRJ-1",
             ["sessions", ..] => " 0123abcd list",
             ["read", "job"] => " orders 1 /tmp/claude-1/-p/s1/scratchpad/x.log",
             _ => "",
@@ -1914,7 +1914,7 @@ mod session_surface {
             }
             if KINDS.contains(&entry.source.as_str()) {
                 let limits =
-                    json!({"kind": entry.source, "folders": [folder], "jira_keys": ["API-1"]})
+                    json!({"kind": entry.source, "folders": [folder], "jira_keys": ["PRJ-1"]})
                         .to_string();
                 let command = format!("prw {}{}", entry.words.join(" "), operand(&entry.words));
                 let hook = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder, "session_id": "s1"});
@@ -2029,7 +2029,7 @@ mod session_ticket_folder {
         let w = World::new(CONFIG);
         let folder = w.folder("job");
         let at = folder.to_str().unwrap();
-        for (kind, ticket) in [("plan", "API-7"), ("build", "API-8")] {
+        for (kind, ticket) in [("plan", "PRJ-7"), ("build", "PRJ-8")] {
             let work = w.s.state().join("tickets").join(ticket);
             let flags = ["--repo", "orders", "--ticket", ticket, "--folder", at];
             w.start(kind, kind, &flags);
@@ -2076,13 +2076,13 @@ mod session_tool_words {
 
     const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "me": "me"}"#;
     fn the_id() -> &'static str {
-        session_id(Kind::Fix, "API-1", "orders", "121")
+        session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
     const JAVA: &str = "/Users/me/.pr-watch/checkouts/accounts-171/src/OutboxPurgeJob.java";
 
     fn fix(w: &World) {
         let folder = w.folder("orders-121");
-        let flags = ["--repo", "orders", "--pr", "121", "--ticket", "API-1"];
+        let flags = ["--repo", "orders", "--pr", "121", "--ticket", "PRJ-1"];
         let flags = [&flags[..], &["--folder", folder.to_str().unwrap()]].concat();
         assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
     }
@@ -2278,7 +2278,7 @@ mod session_watch {
             &claude,
             &[
                 serde_json::json!({"type": "assistant", "timestamp": hour_before, "message": {"content": [
-                    {"type": "tool_use", "id": "p", "name": "Bash", "input": {"command": "prw step API-1 planned"}}]}}),
+                    {"type": "tool_use", "id": "p", "name": "Bash", "input": {"command": "prw step PRJ-1 planned"}}]}}),
                 serde_json::json!({"type": "user", "timestamp": hour_before, "message": {"content": [
                     {"type": "tool_result", "tool_use_id": "p", "is_error": false, "content": "planned"}]}}),
             ],
@@ -2291,7 +2291,7 @@ mod session_watch {
             "{}",
             log.out
         );
-        assert!(!log.out.contains("prw step API-1 planned"), "{}", log.out);
+        assert!(!log.out.contains("prw step PRJ-1 planned"), "{}", log.out);
     }
 
     #[test]
@@ -2360,19 +2360,19 @@ mod jobs {
             "fix121",
             "fix",
             &[
-                "--repo", "orders", "--pr", "121", "--ticket", "API-1", "--folder", at,
+                "--repo", "orders", "--pr", "121", "--ticket", "PRJ-1", "--folder", at,
             ],
         );
         assert_eq!(fix["version"], 1);
         assert_eq!(fix["result"], "started");
-        assert_eq!(fix["id"], session_id(Kind::Fix, "API-1", "orders", "121"));
+        assert_eq!(fix["id"], session_id(Kind::Fix, "PRJ-1", "orders", "121"));
         let listed = w
-            .session(session_id(Kind::Fix, "API-1", "orders", "121"))
+            .session(session_id(Kind::Fix, "PRJ-1", "orders", "121"))
             .expect("it runs in a host");
         assert_eq!(listed["pr"], "orders#121");
         assert_eq!(listed["job"], "fix");
         assert_eq!(listed["kind"], "fix");
-        assert_eq!(listed["key"], "API-1");
+        assert_eq!(listed["key"], "PRJ-1");
         assert_eq!(listed["state"], "working");
         let claude_id = listed["claude"].as_str().unwrap();
         assert_eq!(claude_id.len(), 36, "Claude's own session id");
@@ -2419,7 +2419,7 @@ mod jobs {
         );
         assert_eq!(
             launched["env"]["PR_WATCH_BACKGROUND"],
-            session_id(Kind::Fix, "API-1", "orders", "121")
+            session_id(Kind::Fix, "PRJ-1", "orders", "121")
         );
 
         // The folder is trusted, so no dialog waits.
@@ -2434,7 +2434,7 @@ mod jobs {
             &["--repo", "orders", "--pr", "121", "--folder", at],
         );
         assert_eq!(again["result"], "has");
-        assert_eq!(again["id"], session_id(Kind::Fix, "API-1", "orders", "121"));
+        assert_eq!(again["id"], session_id(Kind::Fix, "PRJ-1", "orders", "121"));
         assert_eq!(w.sessions().len(), 1);
 
         // A message for #121 reaches the session whose record holds #121, not the one of #120.
@@ -2448,14 +2448,14 @@ mod jobs {
                 "--pr",
                 "120",
                 "--ticket",
-                "API-1",
+                "PRJ-1",
                 "--folder",
                 other.to_str().unwrap(),
             ],
         );
         assert_eq!(
             first["id"],
-            session_id(Kind::Fix, "API-1", "orders", "120"),
+            session_id(Kind::Fix, "PRJ-1", "orders", "120"),
             "the same ticket, another PR: its own session"
         );
         let told = w.s.prw(&["sessions", "tell", "orders#121", "go on"]);
@@ -2476,34 +2476,34 @@ mod jobs {
         let story = w.start(
             "plan10",
             "plan",
-            &["--repo", "orders", "--ticket", "API-10", "--folder", at],
+            &["--repo", "orders", "--ticket", "PRJ-10", "--folder", at],
         );
         assert_eq!(story["result"], "started");
         let before = w
-            .session(session_id(Kind::Plan, "API-10", "orders", ""))
+            .session(session_id(Kind::Plan, "PRJ-10", "orders", ""))
             .unwrap();
         let subtask = w.start(
             "plan11",
             "plan",
-            &["--repo", "orders", "--ticket", "API-11", "--folder", at],
+            &["--repo", "orders", "--ticket", "PRJ-11", "--folder", at],
         );
         assert_eq!(subtask["result"], "started");
         assert_eq!(
             subtask["id"],
-            session_id(Kind::Plan, "API-11", "orders", "")
+            session_id(Kind::Plan, "PRJ-11", "orders", "")
         );
         assert_eq!(
-            w.session(session_id(Kind::Plan, "API-10", "orders", ""))
+            w.session(session_id(Kind::Plan, "PRJ-10", "orders", ""))
                 .unwrap(),
             before
         );
         let twice = w.start(
             "plan10b",
             "plan",
-            &["--repo", "orders", "--ticket", "API-10", "--folder", at],
+            &["--repo", "orders", "--ticket", "PRJ-10", "--folder", at],
         );
         assert_eq!(twice["result"], "has");
-        assert_eq!(twice["id"], session_id(Kind::Plan, "API-10", "orders", ""));
+        assert_eq!(twice["id"], session_id(Kind::Plan, "PRJ-10", "orders", ""));
     }
 
     #[test]
@@ -2787,9 +2787,9 @@ mod word_checks_first {
     fn an_open_chat_says_the_line_of_a_wrong_shape_after_its_own_checks() {
         const ONLY: &str = "the Ticket chat may only edit its own ticket and its subtasks";
         const BODY: &str = "body takes the markdown in one quoted argument, or one file";
-        let (w, _jira) = setup(&[ticket("API-5131", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the void flag to orders")]);
         let server = serve_at(&w, "chatwords", T0);
-        let own = open_started(&server, "Ticket", json!({"key": "API-5131"}));
+        let own = open_started(&server, "Ticket", json!({"key": "PRJ-2131"}));
         assert!(
             wait(|| w.session(session_id(Kind::Chat, &own, "", "")).is_some()),
             "the chat's session"
@@ -2798,7 +2798,7 @@ mod word_checks_first {
         let (mine, drafts, other) = (
             session_id(Kind::Chat, &own, "", ""),
             session_id(Kind::Chat, &new, "", ""),
-            session_id(Kind::Plan, "API-5131", "orders", ""),
+            session_id(Kind::Plan, "PRJ-2131", "orders", ""),
         );
         let refused = |session: &str, words: &[&str], line: &str| {
             let run = say(&w, (session, "chatwords"), words);
@@ -2823,21 +2823,21 @@ mod word_checks_first {
             ),
             // a Ticket chat is asked about the word first: a ticket that is not its own, nothing being edited, a word
             // it never says
-            (mine, &["ticket-draft", &own, "edit", "API-9", "more"], ONLY),
+            (mine, &["ticket-draft", &own, "edit", "PRJ-9", "more"], ONLY),
             (mine, &["ticket-draft", &own, "show", "more"], ONLY),
             (mine, &["ticket-draft", &own, "body"], ONLY),
             (mine, &["ticket-draft", &own, "needs", "more"], ONLY),
             // its own ticket with more words after it is the line of the wrong shape
             (
                 mine,
-                &["ticket-draft", &own, "edit", "API-5131", "more"],
+                &["ticket-draft", &own, "edit", "PRJ-2131", "more"],
                 DRAFT_USAGE,
             ),
             // a New ticket chat says the line of each wrong shape
             (drafts, &["ticket-draft", &new, "show", "more"], DRAFT_USAGE),
             (
                 drafts,
-                &["ticket-draft", &new, "edit", "api-5131"],
+                &["ticket-draft", &new, "edit", "prj-2131"],
                 DRAFT_USAGE,
             ),
             (drafts, &["ticket-draft", &new, "set"], DRAFT_USAGE),
@@ -2949,7 +2949,7 @@ mod session_row {
     }
 
     fn fix_id() -> &'static str {
-        session_id(Kind::Fix, "API-1", "orders", "121")
+        session_id(Kind::Fix, "PRJ-1", "orders", "121")
     }
 
     #[test]
@@ -2975,7 +2975,7 @@ mod session_row {
         assert_eq!(start("r", "review", &review_folder, &[]), review_id());
         *w.now.borrow_mut() = "2026-11-05T02:00:00Z".into();
         assert_eq!(
-            start("f", "fix", &fix_folder, &["--ticket", "API-1"]),
+            start("f", "fix", &fix_folder, &["--ticket", "PRJ-1"]),
             fix_id(),
             "the fix began last"
         );

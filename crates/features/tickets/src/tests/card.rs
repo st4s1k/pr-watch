@@ -34,21 +34,21 @@ fn term_of_card(ended: bool) -> Value {
         folder: "/work/trading".into(),
         branch: String::new(),
     }
-    .keep(&mut conn, "API-1")
+    .keep(&mut conn, "PRJ-1")
     .unwrap();
     let record = Record {
-        id: "API-1-build".into(),
+        id: "PRJ-1-build".into(),
         kind: Kind::Build,
-        key: "API-1".into(),
-        host: "API-1-build".into(),
+        key: "PRJ-1".into(),
+        host: "PRJ-1-build".into(),
         ..Record::default()
     };
     Record::claim(&mut conn, &record, false).unwrap();
     if ended {
-        Record::set_state(&mut conn, "API-1-build", prw_sessions::Session::Ended).unwrap();
+        Record::set_state(&mut conn, "PRJ-1-build", prw_sessions::Session::Ended).unwrap();
     }
     let subtasks: Vec<String> = Vec::new();
-    let family = Family::new("API-1", &subtasks);
+    let family = Family::new("PRJ-1", &subtasks);
     let card = Card {
         state_dir: &dir,
         family: &family,

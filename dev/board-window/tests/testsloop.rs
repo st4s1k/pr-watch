@@ -35,7 +35,7 @@ fn done(status: i32, text: &str) -> Ran {
 }
 
 fn wait() -> MacWait {
-    MacWait { pid: 7, since: None, folder: "/w/API-1".into(), key: Some("API-1".into()) }
+    MacWait { pid: 7, since: None, folder: "/w/PRJ-1".into(), key: Some("PRJ-1".into()) }
 }
 
 /// The release, the marks in state/, the switches (`later`: who waits once the run ended; `stop_at`: Stop comes at that nap), what
@@ -264,8 +264,8 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
 
     let mut w = made();
     w.runs = VecDeque::from([Ran::Yielded(vec![wait()])]);
-    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Stopped("API-1 waits for the Mac".to_string()));
-    assert_eq!(w.said.last().unwrap(), "tests main abc1234: yielded: API-1 waits for the Mac");
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Stopped("PRJ-1 waits for the Mac".to_string()));
+    assert_eq!(w.said.last().unwrap(), "tests main abc1234: yielded: PRJ-1 waits for the Mac");
     assert_eq!(w.calls.last().unwrap(), "state idle");
 
     let mut w = made(); // the rerun slept through: no bugs from it either

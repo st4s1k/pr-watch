@@ -187,20 +187,20 @@ fn the_guard_keeps_a_session_inside_its_kind() {
 #[test]
 fn a_session_writes_to_jira_only_on_its_ticket_family() {
     let (s, folder) = world();
-    let plan = limits("plan", &folder, &["API-1", "API-2"]);
+    let plan = limits("plan", &folder, &["PRJ-1", "PRJ-2"]);
     assert_eq!(
-        bash(&s, &plan, &folder, "prw jira comment API-1 note.md").code,
+        bash(&s, &plan, &folder, "prw jira comment PRJ-1 note.md").code,
         0
     );
     assert_eq!(
-        bash(&s, &plan, &folder, "prw jira transition API-2 31").code,
+        bash(&s, &plan, &folder, "prw jira transition PRJ-2 31").code,
         0
     );
     assert!(refused(&bash(
         &s,
         &plan,
         &folder,
-        "prw jira comment API-9 note.md"
+        "prw jira comment PRJ-9 note.md"
     )));
     assert!(refused(&bash(
         &s,
@@ -212,14 +212,14 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
         &s,
         &plan,
         &folder,
-        "prw jira description API-1 put b.md"
+        "prw jira description PRJ-1 put b.md"
     )));
-    let fix = limits("fix", &folder, &["API-1"]);
+    let fix = limits("fix", &folder, &["PRJ-1"]);
     assert!(refused(&bash(
         &s,
         &fix,
         &folder,
-        "prw jira comment API-1 note.md"
+        "prw jira comment PRJ-1 note.md"
     )));
     let jira = hook(
         &s,
@@ -233,7 +233,7 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
 #[test]
 fn a_session_may_ask_any_of_its_words_for_help() {
     let (s, folder) = world();
-    let build = limits("build", &folder, &["API-1", "API-2"]);
+    let build = limits("build", &folder, &["PRJ-1", "PRJ-2"]);
     for call in [
         "prw jira qa --help",
         "prw jira comment --help",
@@ -249,10 +249,10 @@ fn a_session_may_ask_any_of_its_words_for_help() {
 
     for call in [
         "prw jira qa qa.md",
-        "prw jira qa API-9 qa.md",
-        "prw jira row API-9 orders#1 row.md",
+        "prw jira qa PRJ-9 qa.md",
+        "prw jira row PRJ-9 orders#1 row.md",
         // after `--` it is a path, not the flag: prw would post
-        "prw jira comment API-9 note.md -- --help",
+        "prw jira comment PRJ-9 note.md -- --help",
         "prw nonsense --help",
     ] {
         let said = bash(&s, &build, &folder, call);
@@ -264,13 +264,13 @@ fn a_session_may_ask_any_of_its_words_for_help() {
 fn a_session_may_ask_prw_for_its_usage_with_no_word() {
     let (s, folder) = world();
     for kind in ["build", "review"] {
-        let plan = limits(kind, &folder, &["API-1"]);
+        let plan = limits(kind, &folder, &["PRJ-1"]);
         for call in ["prw help", "prw --help", "prw -h"] {
             let said = bash(&s, &plan, &folder, call);
             assert_eq!(said.code, 0, "{kind} {call}: {}", said.err);
         }
     }
-    let build = limits("build", &folder, &["API-1"]);
+    let build = limits("build", &folder, &["PRJ-1"]);
     let said = bash(&s, &build, &folder, "prw helpx");
     assert!(refused(&said), "{}", said.err);
     assert!(said.err.contains("Your words: step, ask"), "{}", said.err);
@@ -280,16 +280,16 @@ fn a_session_may_ask_prw_for_its_usage_with_no_word() {
 fn a_jira_refusal_names_each_key_once_the_ticket_first() {
     let (s, folder) = world();
     let keys = s.home().join("build.keys");
-    fs::write(&keys, "API-2\nSBK-1\nSBK-3\n").expect("the keys file");
+    fs::write(&keys, "PRJ-2\nPRJ-1\nPRJ-3\n").expect("the keys file");
     let build = json!({
-        "kind": "build", "folders": [folder], "jira_keys": ["API-1"], "keys_file": keys,
+        "kind": "build", "folders": [folder], "jira_keys": ["PRJ-1"], "keys_file": keys,
     })
     .to_string();
-    let said = bash(&s, &build, &folder, "prw jira qa API-9 qa.md");
+    let said = bash(&s, &build, &folder, "prw jira qa PRJ-9 qa.md");
     assert!(refused(&said), "{}", said.err);
     assert!(
         said.err
-            .contains("only on API-1, API-2, API-3, not on API-9"),
+            .contains("only on PRJ-1, PRJ-2, PRJ-3, not on PRJ-9"),
         "{}",
         said.err
     );
@@ -722,9 +722,9 @@ fn a_session_reads_its_own_scratchpad_and_not_a_siblings() {
 #[test]
 fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
     let (s, folder) = world();
-    let command = "prw ask API-1 \"Which flag?\" --recommended \"A nullable one\" --why \"Orders may have none\" \"Where is it stored?\"";
+    let command = "prw ask PRJ-1 \"Which flag?\" --recommended \"A nullable one\" --why \"Orders may have none\" \"Where is it stored?\"";
     for kind in ["plan", "build"] {
-        let run = bash(&s, &limits(kind, &folder, &["API-1"]), &folder, command);
+        let run = bash(&s, &limits(kind, &folder, &["PRJ-1"]), &folder, command);
         assert_eq!(run.code, 0, "{kind}: {}", run.err);
     }
 }
@@ -737,7 +737,7 @@ fn prw_own_is_a_word_of_the_plan_and_build_kinds_only() {
             &s,
             &limits(kind, &folder, &[]),
             &folder,
-            "prw own API-1 \"why\"",
+            "prw own PRJ-1 \"why\"",
         );
         if kind == "plan" || kind == "build" {
             assert_eq!(run.code, 0, "{kind}: {}", run.err);

@@ -19,8 +19,8 @@ const BODY: &str = "# Add the retry flag\n\nOne paragraph.\n\nSecond paragraph.\
 
 fn setup_new() -> (World, FakeJira) {
     let mine = [
-        story("API-5121", "Add the void flag to orders"),
-        story("API-5122", "Another story"),
+        story("PRJ-2121", "Add the void flag to orders"),
+        story("PRJ-2122", "Another story"),
     ];
     let jira = jira_with_create(&mine);
     let w = world_of(&jira, &[("acme/orders", "orders")]);
@@ -52,10 +52,10 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
         &id,
         "set",
         "type=Sub-task",
-        "project=api",
-        "parent=API-5121",
+        "project=PRJ",
+        "parent=PRJ-2121",
         "summary=Add the retry flag",
-        "like=API-5121",
+        "like=PRJ-2121",
         "labels=orders",
     ]);
     assert_eq!(set.code, 0, "{}", set.err);
@@ -140,14 +140,14 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
         &json!({"chat": id, "version": draft["version"]}),
     );
     assert_eq!(made["ok"], true, "{made}");
-    assert_eq!(made["key"], "API-5300");
+    assert_eq!(made["key"], "PRJ-2300");
     assert_eq!(jira.writes().len(), 1, "{:?}", jira.writes());
     assert_eq!(jira.writes()[0].path, "/rest/api/3/issue");
     let fields = sent(&jira, 0)["fields"].clone();
-    assert_eq!(fields["project"]["key"], "api");
+    assert_eq!(fields["project"]["key"], "PRJ");
     assert_eq!(fields["issuetype"]["id"], "10002");
     assert_eq!(fields["summary"], "Add the retry flag");
-    assert_eq!(fields["parent"]["key"], "API-5121");
+    assert_eq!(fields["parent"]["key"], "PRJ-2121");
     assert_eq!(
         fields["assignee"]["accountId"], "me-id",
         "under your story it is yours"
@@ -155,9 +155,9 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     assert_eq!(
         fields["labels"],
         json!(["orders"]),
-        "not the sibling's iCore"
+        "not the sibling's team-alpha"
     );
-    assert!(!fields.to_string().contains("iCore"));
+    assert!(!fields.to_string().contains("team-alpha"));
     assert_eq!(fields["description"]["type"], "doc");
     let kinds: Vec<String> = fields["description"]["content"]
         .as_array()
@@ -175,7 +175,7 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
     assert!(of_kind(&server, &id, "status")
         .iter()
-        .any(|one| one["text"].as_str().unwrap().contains("API-5300 created")));
+        .any(|one| one["text"].as_str().unwrap().contains("PRJ-2300 created")));
     let again = post(&server, "/api/newticket/create", &json!({"chat": id}));
     assert_eq!(again["ok"], false);
     assert_eq!(jira.writes().len(), 1, "never a second create");
@@ -195,7 +195,7 @@ fn a_field_jira_requires_is_asked_never_guessed() {
             &id,
             "set",
             "type=Task",
-            "project=api",
+            "project=PRJ",
             "summary=A task"
         ])
         .code,
@@ -216,12 +216,12 @@ fn a_field_jira_requires_is_asked_never_guessed() {
 fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_on_your_press() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
+    let id = open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
 
     assert_eq!(
-        run(&["ticket-draft", &id, "edit", "API-5122"]).code,
+        run(&["ticket-draft", &id, "edit", "PRJ-2122"]).code,
         2,
         "another story's key"
     );
@@ -230,7 +230,7 @@ fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_o
         2,
         "it never creates"
     );
-    assert_eq!(run(&["ticket-draft", &id, "edit", "API-5121"]).code, 0);
+    assert_eq!(run(&["ticket-draft", &id, "edit", "PRJ-2121"]).code, 0);
     assert_eq!(
         run(&[
             "ticket-draft",
@@ -254,7 +254,7 @@ fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_o
     assert_eq!(updated["ok"], true, "{updated}");
     assert_eq!(jira.writes().len(), 1);
     assert_eq!(jira.writes()[0].method, "PUT");
-    assert_eq!(jira.writes()[0].path, "/rest/api/3/issue/API-5121");
+    assert_eq!(jira.writes()[0].path, "/rest/api/3/issue/PRJ-2121");
     assert!(sent(&jira, 0)["fields"]["description"]
         .to_string()
         .contains("The new words."));
@@ -272,7 +272,7 @@ fn asked(w: &World, session: &str, what: &str) -> String {
         (session, "nt"),
         &[
             "ticket-needed",
-            "API-5121",
+            "PRJ-2121",
             "--what",
             what,
             "--why",
@@ -292,12 +292,12 @@ fn asked(w: &World, session: &str, what: &str) -> String {
 fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let session = session_id(Kind::Plan, "API-5121", "orders", "");
+    let session = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let first = asked(&w, session, "Add the audit line");
     let second = asked(&w, session, "Add the export");
-    assert_eq!(stage(&w, "API-5121")["needed"], "Add the audit line");
+    assert_eq!(stage(&w, "PRJ-2121")["needed"], "Add the audit line");
     let listed = get(&server, "/api/newticket/needed");
     assert_eq!(listed["asks"].as_array().unwrap().len(), 2, "{listed}");
 
@@ -312,14 +312,14 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     let draft = get(&server, &format!("/api/newticket/draft?chat={chat_id}"));
     assert_eq!(draft["type"], "Sub-task");
     assert_eq!(draft["assignee"], "me");
-    assert!(draft["lines"].to_string().contains("API-5121"), "{draft}");
+    assert!(draft["lines"].to_string().contains("PRJ-2121"), "{draft}");
 
     // Not needed
     for id in [&first, &second] {
         let gone = post(&server, "/api/newticket/needed/dismiss", &json!({"id": id}));
         assert_eq!(gone["ok"], true, "{gone}");
     }
-    assert_eq!(stage(&w, "API-5121")["needed"], Value::Null);
+    assert_eq!(stage(&w, "PRJ-2121")["needed"], Value::Null);
 
     // a third ask, taken back by its own story's session: it leaves My tickets at once
     let third = asked(&w, session, "Add the report");
@@ -328,14 +328,14 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
         (session, "nt"),
         &[
             "ticket-needed-done",
-            "API-5122",
+            "PRJ-2122",
             &third,
             "--why",
             "mine now",
         ],
     );
     assert_eq!(refused.code, 2, "another story's ask: {}", refused.out);
-    assert_eq!(stage(&w, "API-5121")["needed"], "Add the report");
+    assert_eq!(stage(&w, "PRJ-2121")["needed"], "Add the report");
     let closed = say(
         &w,
         (session, "nt"),
@@ -347,7 +347,7 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
         ],
     );
     assert_eq!(closed.code, 0, "{}", closed.err);
-    assert_eq!(stage(&w, "API-5121")["needed"], Value::Null);
+    assert_eq!(stage(&w, "PRJ-2121")["needed"], Value::Null);
     let left = get(&server, "/api/newticket/needed");
     assert!(
         !left["asks"].to_string().contains("Add the report"),
@@ -364,11 +364,11 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
 fn a_ticket_chat_that_edits_its_ticket_hears_the_line_of_a_wrong_show_and_a_wrong_body() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
+    let id = open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
 
-    assert_eq!(run(&["ticket-draft", &id, "edit", "API-5121"]).code, 0);
+    assert_eq!(run(&["ticket-draft", &id, "edit", "PRJ-2121"]).code, 0);
     for (words, line) in [
         (
             &["ticket-draft", &id, "show", "more"][..],
@@ -469,7 +469,7 @@ const PEOPLE: [(&str, &str); 3] = [
 ];
 
 fn setup_people(first: &[(&str, &str)]) -> (World, FakeJira) {
-    let mine = [story("API-5121", "Add the void flag to orders")];
+    let mine = [story("PRJ-2121", "Add the void flag to orders")];
     let all: Vec<(&str, &str)> = first.iter().chain(PEOPLE.iter()).copied().collect();
     let jira = common::chatworld::jira_with_create_and(&mine, &all);
     let w = world_of(&jira, &[("acme/orders", "orders")]);
@@ -490,8 +490,8 @@ fn an_assignee_named_once_in_jira_keeps_its_id_and_shows_its_name() {
         &id,
         "set",
         "type=Sub-task",
-        "project=api",
-        "parent=API-5121",
+        "project=PRJ",
+        "parent=PRJ-2121",
         "summary=A subtask",
         "assignee=me",
     ]);
@@ -579,7 +579,7 @@ fn show_prints_each_field_and_what_is_missing() {
             &id,
             "set",
             "type=Task",
-            "project=api",
+            "project=PRJ",
             "summary=A task"
         ])
         .code,
@@ -587,7 +587,7 @@ fn show_prints_each_field_and_what_is_missing() {
     );
     let shown = run(&["ticket-draft", &id, "show"]);
     assert_eq!(shown.code, 0, "{}", shown.err);
-    for line in ["project: api", "summary: A task", "missing: Team"] {
+    for line in ["project: PRJ", "summary: A task", "missing: Team"] {
         assert!(shown.out.contains(line), "{line} in {}", shown.out);
     }
     server.stop();
@@ -601,7 +601,7 @@ fn a_second_show_of_one_version_adds_no_row() {
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
-        run(&["ticket-draft", &id, "set", "project=api", "summary=A task"]).code,
+        run(&["ticket-draft", &id, "set", "project=PRJ", "summary=A task"]).code,
         0
     );
     assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
@@ -633,8 +633,8 @@ fn a_failed_create_ends_in_one_dot() {
             &id,
             "set",
             "type=Sub-task",
-            "project=api",
-            "parent=API-5121",
+            "project=PRJ",
+            "parent=PRJ-2121",
             "summary=A subtask",
             "assignee=Dora Kay"
         ])
@@ -665,8 +665,8 @@ fn a_refused_field_keeps_jiras_words() {
         &id,
         "set",
         "type=Sub-task",
-        "project=api",
-        "parent=API-5121",
+        "project=PRJ",
+        "parent=PRJ-2121",
         "summary=A subtask",
     ]);
     assert_eq!(set.code, 0, "{}", set.err);
@@ -694,8 +694,8 @@ fn an_assignee_refused_with_another_field_keeps_both() {
         &id,
         "set",
         "type=Sub-task",
-        "project=api",
-        "parent=API-5121",
+        "project=PRJ",
+        "parent=PRJ-2121",
         "summary=A subtask",
         "assignee=Dora Kay",
     ]);
@@ -724,8 +724,8 @@ fn a_refused_assignee_without_a_name_keeps_jiras_words() {
         &id,
         "set",
         "type=Sub-task",
-        "project=api",
-        "parent=API-5121",
+        "project=PRJ",
+        "parent=PRJ-2121",
         "summary=A subtask",
         "assignee=me",
     ]);
@@ -751,8 +751,8 @@ fn the_criteria_reach_jira_in_order_with_their_numbers() {
         &id,
         "set",
         "type=Sub-task",
-        "project=api",
-        "parent=API-5121",
+        "project=PRJ",
+        "parent=PRJ-2121",
         "summary=Void orders",
     ]);
     assert_eq!(set.code, 0, "{}", set.err);
@@ -787,7 +787,7 @@ fn a_show_after_your_message_adds_a_row_with_a_button() {
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
-        run(&["ticket-draft", &id, "set", "project=api", "summary=A task"]).code,
+        run(&["ticket-draft", &id, "set", "project=PRJ", "summary=A task"]).code,
         0
     );
     assert_eq!(run(&["ticket-draft", &id, "show"]).code, 0);
@@ -815,7 +815,7 @@ fn a_name_ending_in_a_bracket_is_looked_up_and_me_is_not_printed_as_an_id() {
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
-        run(&["ticket-draft", &id, "set", "project=api", "summary=A task"]).code,
+        run(&["ticket-draft", &id, "set", "project=PRJ", "summary=A task"]).code,
         0
     );
     let named = run(&["ticket-draft", &id, "set", "assignee=Ann Lee (External)"]);
@@ -839,9 +839,9 @@ fn typed_lines(w: &World, needle: &str) -> usize {
 fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let plan = session_id(Kind::Plan, "API-5121", "orders", "");
+    let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let ask = asked(&w, plan, "Add the audit line");
     w.s.prw(&["send", plan, "quit"]);
     assert!(common::wait(|| w
@@ -889,11 +889,11 @@ fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
 fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let plan = session_id(Kind::Plan, "API-5121", "orders", "");
+    let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
     let ask = asked(&w, plan, "Add the audit line");
-    let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+    let stopped = post(&server, "/api/tickets/stop", &json!({"key": "PRJ-2121"}));
     assert_eq!(stopped["ok"], true, "{stopped}");
     let opened = post(
         &server,
@@ -917,7 +917,7 @@ fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
     let needle = "is created for your ask";
     assert_eq!(typed_lines(&w, needle), 0, "no session runs to hear it");
 
-    let again = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    let again = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
     assert_eq!(again["ok"], true, "{again}");
     common::ticketworld::check(&w, T0);
     assert_eq!(typed_lines(&w, needle), 1, "the next check tells it");
@@ -938,16 +938,16 @@ fn the_draft_read_names_its_fields_and_its_newest_change() {
         &id,
         "set",
         "type=Sub-task",
-        "project=api",
-        "parent=API-5121",
+        "project=PRJ",
+        "parent=PRJ-2121",
         "summary=Add the retry flag",
-        "like=API-5121",
+        "like=PRJ-2121",
     ]);
     assert_eq!(set.code, 0, "{}", set.err);
     assert_eq!(run(&["ticket-draft", &id, "body", BODY]).code, 0);
     let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
-    assert_eq!(draft["parent"], "API-5121", "{draft}");
-    assert_eq!(draft["like"], "API-5121", "{draft}");
+    assert_eq!(draft["parent"], "PRJ-2121", "{draft}");
+    assert_eq!(draft["like"], "PRJ-2121", "{draft}");
     assert!(draft["copied"].is_array(), "{draft}");
     assert_eq!(draft["empty"], json!(["Assignee", "Sprint"]), "{draft}");
     assert_eq!(

@@ -155,7 +155,7 @@ Opened:
        the file's name and line only ("RetentionJob.java:117"), blue, and the test's name, muted, cut with "…" at the
        line's end. The full path and the full test name are the tooltip on hover and focus. Its verdict at the
        right: "met" muted, "partly" or "missed" amber;
-     - one muted line "Out of scope: 7 …", then the source line ("From API-4950 · Acceptance Criteria (AC)");
+     - one muted line "Out of scope: 7 …", then the source line ("From PRJ-1950 · Acceptance Criteria (AC)");
      - what the review fixed, when it has one (today's part), under the criteria;
      - last, "Settled · N", a closed blue fold (round 12): today's Settled list, its rows one line each (round 11).
        With nothing settled, no fold.

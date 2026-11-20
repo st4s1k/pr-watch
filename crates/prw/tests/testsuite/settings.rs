@@ -3575,7 +3575,7 @@ mod settings_screens {
     #[test]
     fn jira_moves_list_the_projects_statuses_and_read_again_asks_jira() {
         let jira: FakeJira =
-            jira_with_create(&[common::chatworld::story("API-5121", "Add the void flag")]);
+            jira_with_create(&[common::chatworld::story("PRJ-2121", "Add the void flag")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         check(&w, T0);
         let server = Server::start(&w.s, &[]);
@@ -3600,10 +3600,10 @@ mod settings_screens {
     #[test]
     fn a_read_again_that_fails_says_so_and_the_time_is_the_macs() {
         let mut routes =
-            common::jiraworld::base(&[common::chatworld::story("API-5121", "Add the void flag")]);
+            common::jiraworld::base(&[common::chatworld::story("PRJ-2121", "Add the void flag")]);
         // the first read (the check's) gets the list, each later one is refused
         routes.push((
-            "GET /rest/api/3/project/api/statuses".into(),
+            "GET /rest/api/3/project/PRJ/statuses".into(),
             "500 {}".into(),
         ));
         let jira = common::jiraworld::start(&routes);

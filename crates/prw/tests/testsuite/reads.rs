@@ -13,7 +13,7 @@ mod read_pr_head {
 
     #[test]
     fn a_name_only_the_pr_head_has_is_found_there_and_not_at_main() {
-        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let remote = common::gitworld::remote(&w.s);
         git(
@@ -38,7 +38,7 @@ mod read_pr_head {
 
     #[test]
     fn a_file_only_on_the_pr_head_is_read_there_and_a_long_diff_is_paged_with_its_next_word() {
-        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let remote = common::gitworld::remote(&w.s);
         // GitHub keeps every PR's head at refs/pull/<n>/head, merged or not; b.txt is on the PR only
@@ -111,7 +111,7 @@ mod read_pr_head {
 
     #[test]
     fn a_recheck_reads_only_what_changed_between_the_last_reviewed_head_and_the_new_one() {
-        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let remote = common::gitworld::remote(&w.s);
         let old = git(&w.s, &remote.teammate, &["rev-parse", "HEAD"]);
@@ -349,7 +349,7 @@ mod read_job {
 
     #[test]
     fn a_jobs_log_with_colour_codes_is_saved_whole_with_its_line_count() {
-        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         w.s.world(
             &json!({"answers": [

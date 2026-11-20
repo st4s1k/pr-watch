@@ -55,11 +55,11 @@ context.
 2. Only through `sessions <id> tell`. PR Watch sends it with its messenger, in the receiving session's own mode, with
    a mark (the chat id and the ask number). Never SendMessage: Claude Code holds a message between sessions in
    different modes, and a chat runs in don't-ask while a ticket's session runs in auto.
-3. The word answers at once ("Queued for API-1 · Implementing") and hands the message to PR Watch's server. The chat's
+3. The word answers at once ("Queued for PRJ-1 · Implementing") and hands the message to PR Watch's server. The chat's
    session then ends its turn. It never waits inside a turn.
 4. Busy: a session mid-turn gets the message when its turn ends. Its Stop hook tells PR Watch, and each check looks
    too. An idle session with background runs gets it now. A session held by a prompt in its window gets nothing, and
-   the thread says "API-1 · Implementing waits for your approval in its window", with Open terminal.
+   the thread says "PRJ-1 · Implementing waits for your approval in its window", with Open terminal.
 5. Once: one open ask per session per chat. A second tell before the first went joins it. Before each send, PR Watch
    looks for the mark in the session's log. A send that timed out is "maybe sent": PR Watch looks for its mark, and
    never sends it again blind.
@@ -70,7 +70,7 @@ context.
    ask open: your next answer goes to that session, as `tell` sends. A `say` closes the ask. Both show in the thread
    under the session's name. The chat's session does not repeat them: it gets the replies with your next message
    ("Since your last message: …"). Any other word is refused: "a told session may only ask or say while its ask is open".
-8. No reply 10 minutes after the send: one line, "API-1 · Implementing has not answered yet".
+8. No reply 10 minutes after the send: one line, "PRJ-1 · Implementing has not answered yet".
 9. The card's open question: while the story's session waits on a question, what you type is its answer. PR Watch
    sends it word for word, as My tickets' card does, with one mark whichever page you typed on (Q3). The session's
    ask, plan, PR and ticket-needed still show in the thread, as now.
@@ -113,7 +113,7 @@ A new chat spec is covered the day it joins `USES`.
    (`bin/tickets/start.py` `sweep`) ends a "started" record only when tmux says its pane is dead or its window gone.
    It has three holes. A failed tmux read counts as running (`core/tmux.py` `dead`). A Claude stuck exiting (ps state
    E or Z) keeps the pane up. A window that went keeps its record until the next check. Start then says "PR Watch's
-   session is on API-1 already". Fix: the sweep and Resume use DECISIONS' live rule (one ps call: it runs, its start matches, it
+   session is on PRJ-1 already". Fix: the sweep and Resume use DECISIONS' live rule (one ps call: it runs, its start matches, it
    is not exiting). A "started" record over 2 minutes old with no live process ends ("no process ran"), and Resume
    goes on. Reuse `settle` from 04297ec. Test in `bin/tickets/tests/`: pane up, no live process, Resume starts it.
 2. **One table of words per chat.** *(M · bug)* `Word(name, forms, says)` in `bin/chat/spec.py`; `rules_of`, the

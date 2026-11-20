@@ -400,7 +400,7 @@ impl Press {
                 .advance(ctx, PassEvent::Drop, Who::App)
                 .map(|_| ()),
             "running" | "paused" | "ending" => {
-                Hung::end_running(ctx, state_dir, &key, (PassEvent::Stop, Who::You))
+                Hung::end_running(ctx, state_dir, &key, PassEvent::Stop, Who::You)
             }
             _ => return Self::failed(&toast, "no review to stop"),
         };

@@ -243,7 +243,8 @@ impl Kind {
         &self,
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
+        repo: &Repo,
+        pr: &PrKey,
         body: &str,
     ) -> Result<String, Failure> {
         if !(prw_errors::Login { state_dir, repo }).confirmed() {

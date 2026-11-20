@@ -44,7 +44,7 @@ impl Hung {
                 });
             let late = running.overdue(kept.since, ctx.now, &settings);
             if idle || late {
-                Self::end_running(ctx, state_dir, &key, (PassEvent::Hung, Who::App))?;
+                Self::end_running(ctx, state_dir, &key, PassEvent::Hung, Who::App)?;
                 let head = Self::ended_head(ctx, &key)?;
                 if late
                     && !idle
@@ -74,7 +74,8 @@ impl Hung {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
-        (event, who): (PassEvent, Who),
+        event: PassEvent,
+        who: Who,
     ) -> Result<(), Failure> {
         Self::end_session(ctx, state_dir, key)?;
         ReviewPass::of(key).advance(ctx, event, who)?;

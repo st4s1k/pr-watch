@@ -46,7 +46,8 @@ impl ChecksPass {
     pub fn start(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
+        repo: &Repo,
+        pr: &PrKey,
         session: &str,
     ) -> Result<String, Failure> {
         let key = pr.to_string();
@@ -142,8 +143,10 @@ impl ChecksPass {
     pub fn end(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
-        (session, none): (&str, bool),
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        none: bool,
     ) -> Result<String, Failure> {
         let said = Self::post(ctx, state_dir, repo, pr, session, none)?;
         Kind::finish(ctx, state_dir, &pr.to_string(), session)?;
@@ -197,7 +200,7 @@ impl ChecksPass {
             &head[..head.len().min(7)],
             folds.join("\n\n")
         );
-        let said = Self::kind().replace(ctx, state_dir, (repo, pr), &body)?;
+        let said = Self::kind().replace(ctx, state_dir, repo, pr, &body)?;
         keep::Keep::on(ctx.conn).note_del(NAMES, &key)?;
         Ok(said)
     }

@@ -120,7 +120,9 @@ impl Settle {
         ctx: &mut Ctx,
         key: &str,
         session: &str,
-        (id, word, texts): (&str, &str, &[&str]),
+        id: &str,
+        word: &str,
+        texts: &[&str],
     ) -> Result<String, Failure> {
         let (_, wants) = VERDICTS
             .iter()

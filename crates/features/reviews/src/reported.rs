@@ -68,7 +68,8 @@ impl Reported {
         state_dir: &StateDir,
         conn: &Connection,
         reporter: &str,
-        (id, text): (&str, &str),
+        id: &str,
+        text: &str,
     ) -> Option<String> {
         let review = Reviewed::of(conn, reporter)?;
         let session = Record::story_of(conn, &review.ticket).ok()??;

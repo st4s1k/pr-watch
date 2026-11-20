@@ -272,7 +272,6 @@ impl EndPass {
         ending: &mut Ending,
     ) -> Result<(), Error> {
         let key = pr.to_string();
-        let at = (repo, pr);
         let facts = Github::find()?.pr(repo, pr.number()).facts()?;
         let level = Level::of(state_dir, &repo.name, &claim.author);
         if !ending.has(PassEvent::LockOff) {
@@ -289,7 +288,7 @@ impl EndPass {
                             .flatten(),
                     )
                 };
-                held.take_off(ctx.conn, at, (ctx.now, state_dir), off)?;
+                held.take_off(ctx.conn, repo, pr, ctx.now, state_dir, off)?;
             }
             ending.receipt(ctx, &key, PassEvent::LockOff, "lock off")?;
         }
@@ -298,7 +297,7 @@ impl EndPass {
             let mut why = "none";
             if facts.open {
                 if facts.head == claim.head {
-                    carried = Self::verdict(ctx, at, &level, (claim, ask), facts.to_default())?;
+                    carried = Self::verdict(ctx, repo, pr, &level, claim, ask, facts.to_default())?;
                     why = if carried { CARRIED } else { "posted" };
                 } else {
                     log::action(&format!(
@@ -312,7 +311,7 @@ impl EndPass {
         }
         if !ending.has(PassEvent::Note) {
             if let (true, false, Some(text)) = (facts.open, carried, &ask.note) {
-                Self::triage_note(ctx, at, &claim.head, text)?;
+                Self::triage_note(ctx, repo, pr, &claim.head, text)?;
             }
             ending.receipt(ctx, &key, PassEvent::Note, "note")?;
         }
@@ -374,9 +373,11 @@ impl EndPass {
 
     fn verdict(
         ctx: &mut Ctx,
-        (repo, pr): (&Repo, &PrKey),
+        repo: &Repo,
+        pr: &PrKey,
         level: &Level,
-        (claim, ask): (&Claim, &EndAsk),
+        claim: &Claim,
+        ask: &EndAsk,
         to_default: bool,
     ) -> Result<bool, Error> {
         let key = &pr.to_string();
@@ -548,7 +549,8 @@ impl EndPass {
     /// The triage note is the last thing on the PR; the one before it is deleted.
     fn triage_note(
         ctx: &mut Ctx,
-        (repo, pr): (&Repo, &PrKey),
+        repo: &Repo,
+        pr: &PrKey,
         head: &str,
         text: &str,
     ) -> Result<(), Error> {

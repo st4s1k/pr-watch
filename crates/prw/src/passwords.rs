@@ -56,15 +56,18 @@ impl PassWords<'_> {
                 state_dir,
                 repo,
                 pr,
-                (id, args.flag("--head"), args.has("--full")),
+                id,
+                args.flag("--head"),
+                args.has("--full"),
             ),
             PassMove::StartPass => {
-                SessionWords::start_pass(ctx, state_dir, repo, pr, (id, args.has("--full")))
+                SessionWords::start_pass(ctx, state_dir, repo, pr, id, args.has("--full"))
             }
             PassMove::Heartbeat => SessionWords::heartbeat(
                 ctx,
                 state_dir,
-                (repo, pr),
+                repo,
+                pr,
                 &Beat {
                     session: id,
                     step: args.flag("--step"),
@@ -77,13 +80,13 @@ impl PassWords<'_> {
             PassMove::Threads => SessionWords::threads(repo, pr),
             PassMove::Hide(review) => SessionWords::hide(repo, pr, review),
             PassMove::Post(file) => SessionWords::post(ctx, repo, pr, id, file),
-            PassMove::Release => SessionWords::release(ctx, state_dir, repo, (pr, id)),
+            PassMove::Release => SessionWords::release(ctx, state_dir, repo, pr, id),
             PassMove::EndPass => self.end_pass(ctx, repo, pr, id),
             PassMove::Settle {
                 finding,
                 verdict,
                 texts,
-            } => Settle::verdict(ctx, &pr.to_string(), id, (finding, verdict, texts)),
+            } => Settle::verdict(ctx, &pr.to_string(), id, finding, verdict, texts),
             PassMove::SelfStart => prw_reviews::PrivateReview::start(
                 ctx,
                 state_dir,
@@ -97,18 +100,19 @@ impl PassWords<'_> {
                 ctx,
                 state_dir,
                 &pr.to_string(),
-                (id, args.flag("--file")),
+                id,
+                args.flag("--file"),
                 |conn, ticket, pr, (verdicts, now)| {
                     prw_tickets::ForReview { ticket }.ask_architect(conn, pr, verdicts, now)
                 },
             ),
-            PassMove::ConflictStart => ConflictPass::start(ctx, state_dir, (repo, pr), id),
+            PassMove::ConflictStart => ConflictPass::start(ctx, state_dir, repo, pr, id),
             PassMove::ConflictEnd => {
-                ConflictPass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
+                ConflictPass::end(ctx, state_dir, repo, pr, id, args.has("--none"))
             }
-            PassMove::ChecksStart => ChecksPass::start(ctx, state_dir, (repo, pr), id),
+            PassMove::ChecksStart => ChecksPass::start(ctx, state_dir, repo, pr, id),
             PassMove::ChecksEnd => {
-                ChecksPass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
+                ChecksPass::end(ctx, state_dir, repo, pr, id, args.has("--none"))
             }
             PassMove::Finish => EndPass::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
         }

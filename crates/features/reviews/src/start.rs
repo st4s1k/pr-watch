@@ -60,10 +60,12 @@ impl Start {
     /// `start-pass` does not refuse a Not reviewed PR or a head reviewed before. A pass for news says so, so it is not
     /// taken for a duplicate.
     fn first_words(
-        (repo, gh_repo): (&str, &str),
+        repo: &str,
+        gh_repo: &str,
         number: &str,
         head: &str,
-        (by_hand, news): (bool, &[String]),
+        by_hand: bool,
+        news: &[String],
     ) -> String {
         let since = if news.is_empty() {
             String::new()
@@ -77,12 +79,12 @@ impl Start {
         format!(
         "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.{since} {}",
         if by_hand { " --full" } else { "" },
-        Self::not_a_checkout((repo, gh_repo), number)
+        Self::not_a_checkout(repo, gh_repo, number)
     )
     }
 
     /// `NOT_A_CHECKOUT` for one PR: `repo` is its short name, `gh_repo` what `gh -R` takes.
-    pub fn not_a_checkout((repo, gh_repo): (&str, &str), number: &str) -> String {
+    pub fn not_a_checkout(repo: &str, gh_repo: &str, number: &str) -> String {
         NOT_A_CHECKOUT
             .replace("{gh_repo}", gh_repo)
             .replace("{repo}", repo)
@@ -227,13 +229,13 @@ impl Start {
         let words = if let Some((kind, _)) = short {
             (kind.words)(repo, &number)
         } else if picture.mine {
-            PrivateReview::first_words((repo, &gh_repo), &number)
+            PrivateReview::first_words(repo, &gh_repo, &number)
         } else {
             let news = ReviewPass::of(key)
                 .news(ctx)?
                 .map(|since| picture.told_since(&picture.counted_from(since)).names())
                 .unwrap_or_default();
-            Self::first_words((repo, &gh_repo), &number, &picture.head, (by_hand, &news))
+            Self::first_words(repo, &gh_repo, &number, &picture.head, by_hand, &news)
         };
         let job = Job {
             kind: Kind::Review,

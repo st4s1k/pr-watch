@@ -83,7 +83,9 @@ impl SessionWords {
         state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
-        (session, head, full): (&str, Option<&str>, bool),
+        session: &str,
+        head: Option<&str>,
+        full: bool,
     ) -> Said {
         let key = pr.to_string();
         let facts = Self::reviewable(state_dir, repo, pr, full)?;
@@ -104,7 +106,8 @@ impl SessionWords {
         state_dir: &StateDir,
         repo: &Repo,
         pr: &PrKey,
-        (session, full): (&str, bool),
+        session: &str,
+        full: bool,
     ) -> Said {
         let key = pr.to_string();
         let facts = Self::reviewable(state_dir, repo, pr, full)?;
@@ -126,25 +129,21 @@ impl SessionWords {
             Claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
         }
         Plan::clear(ctx.conn, &key)?;
-        let mut lock = match Lock::put_up(
-            ctx.conn,
-            (repo, pr),
-            (session, &facts.head),
-            (ctx.now, state_dir),
-        ) {
-            Ok(lock) => lock,
-            Err(line) => {
-                Claim::release(ctx.conn, &key, session)?;
-                return Err(refused(format!("{key}: the lock did not go up: {line}")));
-            }
-        };
+        let mut lock =
+            match Lock::put_up(ctx.conn, repo, pr, session, &facts.head, ctx.now, state_dir) {
+                Ok(lock) => lock,
+                Err(line) => {
+                    Claim::release(ctx.conn, &key, session)?;
+                    return Err(refused(format!("{key}: the lock did not go up: {line}")));
+                }
+            };
         if let Err(why) = Github::find()
             .and_then(|github| github.pr(repo, pr.number()).fold_old_reviews(&lock.id))
         {
             prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
         }
         // the old app's status loop pushes the running body at once after the lock goes up: the same two edits
-        if let Err(why) = lock.refresh(ctx.conn, (repo, pr), (ctx.now, state_dir)) {
+        if let Err(why) = lock.refresh(ctx.conn, repo, pr, ctx.now, state_dir) {
             prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
         }
         let _ = Runs::begin(ctx, &key, session, 1);
@@ -184,7 +183,8 @@ impl SessionWords {
     pub fn heartbeat(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
+        repo: &Repo,
+        pr: &PrKey,
         beat: &Beat,
     ) -> Said {
         let session = beat.session;
@@ -209,7 +209,7 @@ impl SessionWords {
         }
         lock.detail = beat.detail.map_or(lock.detail.clone(), str::to_string);
         lock.waiting = beat.waiting.unwrap_or_default().to_string();
-        lock.refresh(ctx.conn, (repo, pr), (ctx.now, state_dir))
+        lock.refresh(ctx.conn, repo, pr, ctx.now, state_dir)
             .map_err(refused)?;
         let _ = Runs::moved(ctx, &key, lock.step as usize);
         Ok(format!(
@@ -336,7 +336,8 @@ impl SessionWords {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repo: &Repo,
-        (pr, session): (&PrKey, &str),
+        pr: &PrKey,
+        session: &str,
     ) -> Said {
         let key = pr.to_string();
         let held = Claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
@@ -344,7 +345,7 @@ impl SessionWords {
             Runs::stopped(ctx, &key, false);
         }
         let off = match Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-            Some(lock) => lock.take_off(ctx.conn, (repo, pr), (ctx.now, state_dir), Off::Early),
+            Some(lock) => lock.take_off(ctx.conn, repo, pr, ctx.now, state_dir, Off::Early),
             None => Ok(()),
         };
         Claim::release(ctx.conn, &key, session)?;
@@ -394,16 +395,15 @@ impl SessionWords {
             if live && !ReviewPass::of(&key).end_pending(ctx) {
                 let mut lock = lock;
                 if ctx.now - lock.at >= lock::REFRESH {
-                    let _ = lock.refresh(ctx.conn, (&repo, &pr), (ctx.now, state_dir));
+                    let _ = lock.refresh(ctx.conn, &repo, &pr, ctx.now, state_dir);
                 }
             } else if !live {
-                let at = (&repo, &pr);
-                match lock.take_off(ctx.conn, at, (ctx.now, state_dir), Off::Early) {
+                match lock.take_off(ctx.conn, &repo, &pr, ctx.now, state_dir, Off::Early) {
                     Ok(()) => {
                         Self::lock_recovered(state_dir, &key);
                         off += 1;
                     }
-                    Err(why) => Self::lock_still_on(state_dir, at, &why.to_string()),
+                    Err(why) => Self::lock_still_on(state_dir, &repo, &pr, &why.to_string()),
                 }
             }
         }
@@ -427,7 +427,7 @@ impl SessionWords {
     }
 
     /// The one more try failed: the lock still blocks the merge.
-    fn lock_still_on(state_dir: &StateDir, (repo, pr): (&Repo, &PrKey), why: &str) {
+    fn lock_still_on(state_dir: &StateDir, repo: &Repo, pr: &PrKey, why: &str) {
         let (key, number) = (&pr.to_string(), pr.number());
         let what = format!("{} PR {number}", repo.name);
         let mut error = Report::new(

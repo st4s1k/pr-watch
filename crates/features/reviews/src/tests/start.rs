@@ -3,10 +3,12 @@ use super::*;
 #[test]
 fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
     let words = Start::first_words(
-        ("api", "ghe.acme.test/acme/api"),
+        "api",
+        "ghe.acme.test/acme/api",
         "7",
         "abcdef0123",
-        (false, &[]),
+        false,
+        &[],
     );
     assert!(words.contains("not a git repo"));
     assert!(words.contains("-R ghe.acme.test/acme/api"));

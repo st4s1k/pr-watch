@@ -77,7 +77,8 @@ impl ConflictPass {
     pub fn start(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
+        repo: &Repo,
+        pr: &PrKey,
         session: &str,
     ) -> Result<String, Failure> {
         let key = pr.to_string();
@@ -169,10 +170,12 @@ impl ConflictPass {
     pub fn end(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
-        (session, none): (&str, bool),
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        none: bool,
     ) -> Result<String, Failure> {
-        let said = Self::post(ctx, state_dir, (repo, pr), (session, none))?;
+        let said = Self::post(ctx, state_dir, repo, pr, session, none)?;
         Kind::finish(ctx, state_dir, &pr.to_string(), session)?;
         Ok(said)
     }
@@ -180,8 +183,10 @@ impl ConflictPass {
     fn post(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (repo, pr): (&Repo, &PrKey),
-        (session, none): (&str, bool),
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        none: bool,
     ) -> Result<String, Failure> {
         let key = pr.to_string();
         Self::kind().running(ctx, &key)?;
@@ -216,7 +221,7 @@ impl ConflictPass {
         let body = format!(
         "{MARKER}\n**Conflicts with main**: suggestions to resolve them; the author decides.\n\n{text}"
     );
-        let said = Self::kind().replace(ctx, state_dir, (repo, pr), &body)?;
+        let said = Self::kind().replace(ctx, state_dir, repo, pr, &body)?;
         keep::Keep::on(ctx.conn).note_del(FILES, &key)?;
         Ok(said)
     }

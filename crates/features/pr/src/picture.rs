@@ -400,6 +400,13 @@ pub struct Picture {
     /// The PR is in Your call by its check session's call alone.
     #[serde(skip)]
     pub check_called: bool,
+    /// The first fact of the check before the one this picture is of (a conflict or Behind main needs it on two checks
+    /// in a row). A read outside a check is of the last check's picture; `settle` sets it for the check itself.
+    #[serde(skip)]
+    pub last_fact: Option<Fact>,
+    /// The fact the app sent the PR to Your call for, by its own read (None: a session's call, or a refused push).
+    #[serde(skip)]
+    pub called_for: Option<Fact>,
     /// A merge GitHub refused is tried again at this head: fewer than two refusals here.
     #[serde(skip)]
     pub retry_merge: bool,

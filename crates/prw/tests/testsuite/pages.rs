@@ -2252,8 +2252,10 @@ mod controls {
             &w.s,
             &[mine(167, (&remote.head, BRANCH, "main"), "conflict")],
         );
-        let run = w.s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = w.s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         let server = Server::start(&w.s, &[]);
         let press = |body: Value| server.api("POST", "/api/action", &body);
         let config = || -> Value {

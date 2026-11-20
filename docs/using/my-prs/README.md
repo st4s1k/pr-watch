@@ -117,6 +117,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   session's reason (a conflict session's call reads the same way). The check session's call row has one act, **Try the
   fix again**: the same session is taken up again and the PR is back in Check failing. When the check turns green at
   the head, the card leaves Your call by itself.
+- A card the app sent to Your call for a conflict, Behind main or a red check leaves by itself too: after two checks
+  in a row without that fact, it goes where the picture sends it.
 - A check GitHub requires that still runs, on a card with nothing else open: the row says **Waits for test** (two or
   more: **Waits for 2 checks**) with a still blue dot, *"running since 17:24"* under it, then *"then Merge merges
   it"* when that is all Merge waits for, or *"approved"*. Opened, each such check has a line in **Checks**: its name,
@@ -686,7 +688,8 @@ quiet when that PR moves and nothing conflicts: grey **Base moved**, folded with
 moved: 1 commit of feature/x (#72) is not in this branch."* Rebasing it on every push of that PR is churn; the
 rebase that counts comes when that PR merges, and Auto-rebase does it. A conflict with it is red **Conflicts**; a
 rebase of it that skipped stays red. A base branch no open PR has is named in red: **Behind release** (a long name
-cut, whole in its hover).
+cut, whole in its hover). A card moves to Behind main or Conflicts with main one check after GitHub first says so:
+GitHub is wrong for about a minute after a push, so one read is not enough.
 
 - **Solve** on the conflict's row starts a conflict session for it: PR Watch rebases the branch in its own clone, replays
   a resolution it has seen before (no session then), or starts `conflict-<ticket>-<repo>-<pr>`, which solves the files

@@ -8,6 +8,7 @@ use prw_core::table::{TableDef, Who};
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::event::PrEvent;
+use prw_pr::fact::{Fact, CALLED_FOR};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 
@@ -55,6 +56,17 @@ impl YourCall<'_> {
         )))
     }
 
+    /// Keeps the fact the app's own read sent the PR to Your call for, when it is one GitHub's answer can take back
+    /// (a conflict, Behind main, a red check): the card then leaves once two checks show it gone.
+    pub fn note_the_fact(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let fact = Fact::first(&ctx.picture(key)?);
+        if matches!(fact, Fact::Conflicts | Fact::Behind | Fact::ChecksRed) {
+            let since = PullRequest::load(ctx, key)?.kept().since;
+            fact.note(ctx.conn, CALLED_FOR, key, since)?;
+        }
+        Ok(())
+    }
+
     pub fn send(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
         let pr = PullRequest::load(ctx, self.key)?;
         let pr_key: PrKey = self.key.parse()?;
@@ -72,6 +84,7 @@ impl YourCall<'_> {
                     self.refused_unless_a_row(ctx, &pr)?;
                     let mut moved = pr.enter(ctx, Pr::YourCall, Who::App, &because)?;
                     PullRequest::take_waiting(ctx, self.key, &mut moved)?;
+                    Self::note_the_fact(ctx, self.key)?;
                     moved
                 } else {
                     PullRequest::done_because(ctx, self.key, self.word, self.job, Some(&because))?

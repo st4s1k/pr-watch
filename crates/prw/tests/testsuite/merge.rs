@@ -952,6 +952,7 @@ mod act_merge {
         assert_eq!(moves(&s, "main_moved"), 0);
         github_at(&s, "h167", behind, POLICY);
         check(&s);
+        check(&s);
         assert_eq!(state(&s), "behind_main");
         assert_eq!(moves(&s, "main_moved"), 1);
         assert_eq!(
@@ -967,6 +968,7 @@ mod act_merge {
         refused_twice(&s, "h167");
         github_at(&s, "h167", clash, POLICY);
         check(&s);
+        check(&s);
         assert_eq!(state(&s), "conflicts_with_main");
         assert_eq!(moves(&s, "conflicts"), 1);
     }
@@ -978,6 +980,7 @@ mod act_merge {
         refused_twice(&s, &remote.head);
         remote.main_moves(&s, "c.txt", "from main\n");
         github_at(&s, &remote.head, behind, POLICY);
+        check(&s);
         check(&s);
         assert_eq!(state(&s), "behind_main");
         let server = Server::start(&s, &[]);

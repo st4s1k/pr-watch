@@ -67,6 +67,7 @@ pub(crate) mod pr_rebase {
 
         // Auto-rebase is off until it is switched on: the PR is Behind main and nothing is pushed
         check(&s);
+        check(&s);
         assert_eq!(state(&s), "behind_main");
         assert_eq!(remote.branch_head(&s), remote.head);
 
@@ -140,6 +141,7 @@ pub(crate) mod pr_rebase {
             0
         );
         check(&s);
+        check(&s);
         assert_eq!(state(&s), "behind_main");
         assert_eq!(kept(&s, "orders#168")["state"], "behind_main");
         assert_eq!(remote.branch_head(&s), remote.head);
@@ -188,8 +190,12 @@ pub(crate) mod pr_rebase {
         assert!(now.json()["message"].as_str().unwrap().contains("staged"));
         server.stop();
 
-        // Auto-push on: the push goes first (one commit with the fix), then the rebase of that push onto main
+        // Auto-push on: the push goes first (one commit with the fix), then the rebase of that push onto main. GitHub shows the new head, still behind main: Behind main takes two checks of it
         assert_eq!(s.prw(&["switch", "orders#167", "auto_push", "on"]).code, 0);
+        check(&s);
+        let pushed = remote.branch_head(&s);
+        open_prs(&s, &[mine(167, (&pushed, BRANCH, "main"), "behind")]);
+        check(&s);
         check(&s);
         assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
         assert_eq!(remote.file(&s, "fix.txt"), "the fix");
@@ -259,6 +265,7 @@ pub(crate) mod pr_rebase {
     fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         let (w, remote, _) = squashed_world(SOLVE_OFF, merged_parent);
         check(&w.s);
+        check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
         let (code, asked) = rebase_now(&w.s, true);
         assert_eq!((code, &asked["ok"]), (200, &json!(true)), "{asked}");
@@ -273,6 +280,7 @@ pub(crate) mod pr_rebase {
     fn auto_rebase_moves_a_pr_whose_parent_squash_merged_onto_main() {
         let (w, remote, _) = squashed_world(ON, merged_parent);
         check(&w.s);
+        check(&w.s);
         assert_only_its_own_moved(&w, &remote);
         assert!(w.session(conflict_session()).is_none());
     }
@@ -280,6 +288,7 @@ pub(crate) mod pr_rebase {
     #[test]
     fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
         let (w, _, _) = squashed_world(SOLVE_OFF, |_| "not json".into());
+        check(&w.s);
         check(&w.s);
         let (_, asked) = rebase_now(&w.s, true);
         let message = asked["message"].as_str().unwrap_or_default();
@@ -291,6 +300,7 @@ pub(crate) mod pr_rebase {
     fn a_conflict_with_no_merged_parent_in_its_history_gets_the_conflict_session() {
         let (w, _, _) = squashed_world(ON, |_| merged_parent(&"0".repeat(40)));
         check(&w.s);
+        check(&w.s);
         assert!(w.session(conflict_session()).is_some());
         assert!(gh_calls_with(&w.s, "pr edit").is_empty());
     }
@@ -299,6 +309,7 @@ pub(crate) mod pr_rebase {
     fn a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase() {
         let w = World::new(ON);
         let remote = conflicting(&w);
+        check(&w.s);
         check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
         let session = w.session(conflict_session()).expect("the conflict session");
@@ -346,6 +357,7 @@ pub(crate) mod pr_rebase {
     fn solved_and_pushed(w: &World) -> (Remote, String) {
         let remote = conflicting(w);
         check(&w.s);
+        check(&w.s);
         assert!(rebasing(&w.s));
         let folder = checkout_dir(&w.s);
         std::fs::write(folder.join("b.txt"), "both\n").unwrap();
@@ -376,6 +388,7 @@ pub(crate) mod pr_rebase {
 
         // the pushed head in conflict is news
         send(&w.s, vec![picture(&pushed, json!({"conflicts": true}))]);
+        send(&w.s, vec![picture(&pushed, json!({"conflicts": true}))]);
         assert_eq!(state(&w.s), "conflicts_with_main");
     }
 
@@ -386,9 +399,11 @@ pub(crate) mod pr_rebase {
         // someone put the branch back: the PR does not wait for ever
         let old = json!({"pictures": [picture(&remote.head, json!({"conflicts": true}))]});
         let later = [("PRW_NOW", "2099-01-01")];
-        let run =
-            w.s.prw_with(&later, &old.to_string(), &["state", "pictures", "--json"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run =
+                w.s.prw_with(&later, &old.to_string(), &["state", "pictures", "--json"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         assert_eq!(state(&w.s), "conflicts_with_main");
     }
 
@@ -396,6 +411,7 @@ pub(crate) mod pr_rebase {
     fn a_conflict_can_be_your_call() {
         let w = World::new(ON);
         let remote = conflicting(&w);
+        check(&w.s);
         check(&w.s);
         assert!(rebasing(&w.s));
         let run =
@@ -407,10 +423,113 @@ pub(crate) mod pr_rebase {
         assert_eq!(remote.branch_head(&w.s), remote.head);
     }
 
+    /// orders#167 on a branch of its own base, new to prw: the check keeps GitHub's word on conflicts (no trial merge).
+    fn on_release(merge: &str, remote: &Remote, w: &World) {
+        open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "release"), merge)]);
+    }
+
+    #[test]
+    fn a_stale_conflict_read_once_and_gone_at_the_next_check_moves_nothing() {
+        let w = World::new(SOLVE_OFF);
+        let remote = remote(&w.s);
+        on_release("conflict", &remote, &w);
+        check(&w.s);
+        assert_eq!(state(&w.s), "waits_for_github", "one read is no move");
+        on_release("clean", &remote, &w);
+        check(&w.s);
+        assert_ne!(state(&w.s), "conflicts_with_main");
+    }
+
+    #[test]
+    fn a_conflict_on_two_checks_in_a_row_moves_to_conflicts_with_main() {
+        let w = World::new(SOLVE_OFF);
+        let remote = remote(&w.s);
+        on_release("conflict", &remote, &w);
+        check(&w.s);
+        assert_eq!(state(&w.s), "waits_for_github");
+        check(&w.s);
+        assert_eq!(state(&w.s), "conflicts_with_main");
+    }
+
+    #[test]
+    fn your_call_sent_by_the_watch_for_a_conflict_leaves_after_two_clean_checks() {
+        let w = World::new(SOLVE_OFF);
+        let remote = remote(&w.s);
+        on_release("conflict", &remote, &w);
+        check(&w.s);
+        check(&w.s);
+        assert_eq!(state(&w.s), "conflicts_with_main");
+        let sent =
+            w.s.prw(&["watch", "your-call", "orders#167", "which side wins?"]);
+        assert_eq!(sent.code, 0, "{}{}", sent.out, sent.err);
+        assert_eq!(state(&w.s), "your_call", "{}", sent.out);
+        on_release("clean", &remote, &w);
+        check(&w.s);
+        assert_eq!(state(&w.s), "your_call", "one clean check is not two");
+        check(&w.s);
+        assert_ne!(state(&w.s), "your_call", "two clean checks free the card");
+    }
+
+    #[test]
+    fn a_change_asked_after_one_stale_conflict_read_is_no_second_check() {
+        let w = World::new(SOLVE_OFF);
+        let remote = remote(&w.s);
+        on_release("conflict", &remote, &w);
+        check(&w.s);
+        assert_eq!(state(&w.s), "waits_for_github");
+        let asked = w.s.prw(&["change", "orders", "167", "use the new name"]);
+        assert_eq!(asked.code, 0, "{}", asked.err);
+        assert_eq!(state(&w.s), "waits_for_github", "one read is no move");
+    }
+
+    #[test]
+    fn a_change_asked_after_one_clean_check_does_not_free_a_card_in_your_call() {
+        let w = World::new(SOLVE_OFF);
+        let remote = remote(&w.s);
+        on_release("conflict", &remote, &w);
+        check(&w.s);
+        check(&w.s);
+        let sent =
+            w.s.prw(&["watch", "your-call", "orders#167", "which side wins?"]);
+        assert_eq!(sent.code, 0, "{}{}", sent.out, sent.err);
+        on_release("clean", &remote, &w);
+        check(&w.s);
+        let asked = w.s.prw(&["change", "orders", "167", "use the new name"]);
+        assert_eq!(asked.code, 0, "{}", asked.err);
+        assert_eq!(state(&w.s), "your_call", "one clean read is not two");
+    }
+
+    #[test]
+    fn your_call_sent_by_a_limit_for_a_conflict_leaves_after_two_clean_checks() {
+        let w = World::new(SOLVE_OFF);
+        let remote = remote(&w.s);
+        on_release("conflict", &remote, &w);
+        check(&w.s);
+        check(&w.s);
+        assert_eq!(state(&w.s), "conflicts_with_main");
+        let late = [("PRW_NOW", "2030-01-01T00:00:00Z")];
+        let at = |w: &World| {
+            let run = w.s.prw_with(&late, "", &["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+        at(&w);
+        assert_eq!(
+            state(&w.s),
+            "your_call",
+            "no session began: the limit sends it"
+        );
+        on_release("clean", &remote, &w);
+        at(&w);
+        assert_eq!(state(&w.s), "your_call", "one clean check is not two");
+        at(&w);
+        assert_ne!(state(&w.s), "your_call", "two clean checks free the card");
+    }
+
     #[test]
     fn a_conflict_call_says_on_the_card_that_the_conflict_session_could_not_settle_it() {
         let w = World::new(ON);
         conflicting(&w);
+        check(&w.s);
         check(&w.s);
         let run =
             w.s.prw(&["conflicts-call", "orders", "167", "Which side wins?"]);
@@ -442,6 +561,7 @@ pub(crate) mod pr_rebase {
         assert_eq!(run.code, 0, "{}", run.err);
         remote.main_moves(&w.s, "b.txt", "main's version\n");
         check(&w.s);
+        check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
         assert!(w.session(conflict_session()).is_some());
     }
@@ -452,6 +572,7 @@ pub(crate) mod pr_rebase {
         let remote = remote(&w.s);
         remote.main_moves(&w.s, "c.txt", "from main\n");
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+        check(&w.s);
         check(&w.s);
         assert_eq!(state(&w.s), "behind_main");
         let call = w.s.prw(&[
@@ -564,6 +685,7 @@ pub(crate) mod pr_rebase {
         remote.main_moves(&w.s, "c.txt", "from main\n");
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         check(&w.s);
+        check(&w.s);
         assert_eq!(state(&w.s), "behind_main");
         remote.main_moves(&w.s, "b.txt", "main's version\n");
         assert!(w.sessions().is_empty());
@@ -664,6 +786,7 @@ pub(crate) mod pr_rebase {
             ],
         );
         check(&s);
+        check(&s);
         assert_eq!(remote.commits_over(&s, BRANCH, STACK), 1);
         assert_eq!(remote.file_of(&s, STACK, "d.txt"), "the other thing");
         assert_eq!(remote.file_of(&s, STACK, "b.txt"), "the fixed thing");
@@ -731,8 +854,10 @@ mod act_base_change {
                 ),
             ],
         );
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         let calls: Vec<String> = s.gh_calls().iter().map(|call| call.join(" ")).collect();
         let with = |word: &str| -> Vec<String> {
             calls
@@ -849,8 +974,10 @@ mod act_base_change {
                 "{}".into(),
             )],
         );
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         let comments: Vec<String> = s
             .gh_calls()
             .iter()
@@ -1106,15 +1233,18 @@ mod act_rebase_first_check {
     }
 
     #[test]
-    fn a_pr_behind_main_that_github_calls_clean_is_rebased_and_pushed_at_the_first_check() {
+    fn a_pr_behind_main_that_github_calls_clean_is_rebased_and_pushed_at_the_second_check() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let remote = remote(&s);
         let main = remote.main_moves(&s, "c.txt", "from main\n");
         open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
 
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        // the trial merge finds main ahead at the first check; Behind main moves the card at the second
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
 
         assert_ne!(remote.branch_head(&s), remote.head);
         assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
@@ -1132,8 +1262,10 @@ mod act_rebase_first_check {
         let theirs = remote.teammate_pushes(&s);
         let before = refs(&s, &remote.dir);
 
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
 
         assert_eq!(
             remote.branch_head(&s),
@@ -1184,16 +1316,19 @@ mod act_rebase_guards {
         (remote, before)
     }
 
+    /// Whether two checks (Behind main moves the card at the second) pushed a rebase.
     fn pushed(s: &Sandbox, remote: &common::gitworld::Remote, before: &str) -> bool {
-        let run = s.prw_with(
-            &[
-                ("PRW_NOW", "2026-11-02T22:00:00Z"),
-                ("PRW_ZONE_OFFSET_MINUTES", "0"),
-            ],
-            "",
-            &["check", "--once"],
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw_with(
+                &[
+                    ("PRW_NOW", "2026-11-02T22:00:00Z"),
+                    ("PRW_ZONE_OFFSET_MINUTES", "0"),
+                ],
+                "",
+                &["check", "--once"],
+            );
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         remote.branch_head(s) != before
     }
 
@@ -1426,6 +1561,7 @@ mod act_rebase_lease {
         let before = refs(&s, &remote.dir);
 
         check(&s);
+        check(&s);
 
         // only the PR's branch moved: one commit over main, which is as it was
         assert_ne!(remote.branch_head(&s), remote.head);
@@ -1452,6 +1588,7 @@ mod act_rebase_lease {
         let before = refs(&s, &remote.dir);
 
         check(&s);
+        check(&s);
 
         assert_eq!(
             remote.branch_head(&s),
@@ -1473,6 +1610,7 @@ mod act_rebase_lease {
             &w.s,
             &[mine(167, (&remote.head, BRANCH, "main"), "conflict")],
         );
+        check(&w.s);
         check(&w.s);
         assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
         let folder = w.s.state().join("checkouts").join("orders-167");
@@ -1601,6 +1739,7 @@ mod act_rebase_lease {
         };
         prs(&remote.head, "conflict");
         check(&w.s);
+        check(&w.s);
         assert_eq!(kept(&w.s, "orders#168")["state"], "conflicts_with_main");
         let folder = w.s.state().join("checkouts").join("orders-168");
         std::fs::write(folder.join("d.txt"), "both\n").unwrap();
@@ -1663,8 +1802,10 @@ mod act_rebase_once {
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
             vec![post()],
         );
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         let row = kept(&s, "orders#167");
         assert_eq!(row["state"], "in_review");
         let job = row["job"].as_str().expect("the review's job").to_string();
@@ -1716,8 +1857,10 @@ mod act_rebase_once {
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
             vec![post()],
         );
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         let note: Vec<String> = s
             .gh_calls()
             .iter()
@@ -1803,8 +1946,10 @@ mod act_rebase_patches {
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
             vec![answer(&["api"], &["issues/167/comments"], "{}".into())],
         );
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         assert_eq!(kept(&s, "orders#167")["state"], "behind_main");
         // the private review read this head and found something at line 8
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
@@ -2073,6 +2218,7 @@ pub(crate) mod rebase_own_session {
         let w = World::new(ON);
         let remote = conflicting(&w);
         check(&w.s);
+        check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
         assert!(rebasing(&w.s));
 
@@ -2171,6 +2317,7 @@ pub(crate) mod rebase_own_session {
         let w = World::new(ON);
         let remote = conflicting(&w);
         check(&w.s);
+        check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
         assert!(rebasing(&w.s));
 
@@ -2178,6 +2325,7 @@ pub(crate) mod rebase_own_session {
         remote.main_moves(&w.s, "b.txt", "the thing\n");
         let theirs = remote.teammate_pushes(&w.s);
         open_prs(&w.s, &[mine(167, (&theirs, BRANCH, "main"), "behind")]);
+        check(&w.s);
         check(&w.s);
         assert_ne!(state(&w.s), "conflicts_with_main", "{}", actions(&w));
     }
@@ -2384,6 +2532,7 @@ pub(crate) mod rebase_own_session {
         remote.main_moves(&w.s, "c.txt", "from main\n");
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         check(&w.s);
+        check(&w.s);
         assert_eq!(state(&w.s), "behind_main");
         w
     }
@@ -2538,8 +2687,10 @@ pub(crate) mod rebase_unsaved {
     #[test]
     fn unsaved_changes_left_in_the_checkout_put_the_rebase_in_your_call_at_once() {
         let (s, _) = dirty_and_behind();
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         let pr = kept(&s, "orders#167");
         assert_eq!(pr["state"], "your_call", "{pr} {}", actions(&s));
         let why = pr["why"].as_str().unwrap();
@@ -2560,6 +2711,7 @@ pub(crate) mod rebase_unsaved {
     #[test]
     fn a_throw_away_and_a_move_on_let_the_next_try_run() {
         let (s, folder) = dirty_and_behind();
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(kept(&s, "orders#167")["state"], "your_call");
         let thrown = s.prw(&["checkout-throw", "orders", "167"]);
@@ -2588,6 +2740,7 @@ pub(crate) mod rebase_unsaved {
     fn throw_away_on_that_your_call_sends_the_pr_back_to_behind_main_and_the_next_check_rebases_it()
     {
         let (s, folder) = dirty_and_behind();
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(kept(&s, "orders#167")["state"], "your_call");
         let stale = git(&s, &folder, &["rev-parse", "HEAD"]);
@@ -2621,6 +2774,7 @@ pub(crate) mod rebase_unsaved {
     #[test]
     fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_moves_nothing() {
         let (s, folder) = dirty_and_behind();
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(kept(&s, "orders#167")["state"], "your_call");
         let server = Server::start(&s, &[]);

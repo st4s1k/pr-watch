@@ -334,8 +334,10 @@ mod sessions_end_and_flow {
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
         let picture = json!({"key": "orders#182", "mine": true, "behind_main": true, "head": "h1", "base": "main", "reviews": []});
         let body = json!({"pictures": [picture]}).to_string();
-        let sent = s.prw_with(&[("PRW_NOW", T0)], &body, &["state", "pictures", "--json"]);
-        assert_eq!(sent.code, 0, "{}", sent.err);
+        for _ in 0..2 {
+            let sent = s.prw_with(&[("PRW_NOW", T0)], &body, &["state", "pictures", "--json"]);
+            assert_eq!(sent.code, 0, "{}", sent.err);
+        }
         let late = |found: &Value| {
             found["problems"]
                 .as_array()

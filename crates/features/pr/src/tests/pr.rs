@@ -27,12 +27,20 @@ fn pictures() -> Vec<Picture> {
     vec![
         mine(),
         with(|p| p.conflicts = true),
+        with(|p| {
+            p.conflicts = true;
+            p.last_fact = Some(Fact::Conflicts);
+        }),
         with(|p| p.staged_fixes = true),
         with(|p| {
             p.staged_fixes = true;
             p.hold_push = true;
         }),
         with(|p| p.behind_main = true),
+        with(|p| {
+            p.behind_main = true;
+            p.last_fact = Some(Fact::Behind);
+        }),
         with(|p| p.change_asked = true),
         with(|p| p.checks.failing = 1),
         with(|p| p.findings = 1),
@@ -123,6 +131,7 @@ fn a_refused_merge_is_taken_back_to_merging_once_per_head() {
     assert_eq!(Pr::MergeRefused.moved_by(&tried), None);
     let behind = Picture {
         behind_main: true,
+        last_fact: Some(Fact::Behind),
         ..ready
     };
     assert_eq!(Pr::MergeRefused.moved_by(&behind), Some(Pr::BehindMain));
@@ -138,11 +147,13 @@ fn a_refused_merge_whose_base_moved_leaves_at_any_refusal_count() {
     assert_eq!(Pr::MergeRefused.moved_by(&tried), None);
     let behind = Picture {
         behind_main: true,
+        last_fact: Some(Fact::Behind),
         ..tried.clone()
     };
     assert_eq!(Pr::MergeRefused.moved_by(&behind), Some(Pr::BehindMain));
     let clash = Picture {
         conflicts: true,
+        last_fact: Some(Fact::Conflicts),
         ..tried
     };
     assert_eq!(
@@ -160,6 +171,7 @@ fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
     assert_eq!(Pr::Merging.moved_by(&ready), None, "still ready: it stays");
     let behind = Picture {
         behind_main: true,
+        last_fact: Some(Fact::Behind),
         ..ready.clone()
     };
     assert_eq!(Pr::Merging.moved_by(&behind), Some(Pr::BehindMain));
@@ -212,12 +224,13 @@ fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays
     );
     let behind = Picture {
         behind_main: true,
+        last_fact: Some(Fact::Behind),
         ..mine()
     };
     assert_eq!(
         Pr::ConflictsWithMain.moved_by(&behind),
         Some(Pr::BehindMain),
-        "solved by hand but behind main again: the next state picks"
+        "solved by hand but behind main on two checks: the next state picks"
     );
     let new_head = Picture {
         head: "new".into(),
@@ -277,6 +290,44 @@ fn a_done_job_on_an_unsure_picture_waits_for_github_not_for_a_level_pick() {
     assert_eq!(
         Pr::InReview.next(Outcome::ReviewNothing, &unsure),
         Some(Pr::WaitsForGitHub)
+    );
+}
+
+#[test]
+fn a_done_job_does_not_move_into_conflicts_or_behind_main_on_one_read() {
+    // acme-orders#401: Fixing, one stale CONFLICTING read, then the fix session ends with nothing to push.
+    let once = Picture {
+        conflicts: true,
+        ..mine()
+    };
+    assert_eq!(
+        Pr::Fixing.next(Outcome::FixNothing, &once),
+        Some(Pr::WaitsForGitHub),
+        "one read of a conflict waits for the next check"
+    );
+    let twice = Picture {
+        last_fact: Some(Fact::Conflicts),
+        ..once
+    };
+    assert_eq!(
+        Pr::Fixing.next(Outcome::FixNothing, &twice),
+        Some(Pr::ConflictsWithMain)
+    );
+    let behind = Picture {
+        behind_main: true,
+        ..mine()
+    };
+    assert_eq!(
+        Pr::Fixing.next(Outcome::FixNothing, &behind),
+        Some(Pr::WaitsForGitHub)
+    );
+    let behind_twice = Picture {
+        last_fact: Some(Fact::Behind),
+        ..behind
+    };
+    assert_eq!(
+        Pr::Fixing.next(Outcome::FixNothing, &behind_twice),
+        Some(Pr::BehindMain)
     );
 }
 
@@ -362,18 +413,18 @@ fn unsure_is_answered_with_wait_in_every_state() {
 }
 
 #[test]
-fn every_take_has_its_door_row() {
+fn every_move_has_its_door_row() {
     let table = table();
     for state in Pr::ALL {
         for fact in Fact::ALL {
-            if state.answer(fact) != Answer::Take {
+            if !state.answer(fact).moves() {
                 continue;
             }
             let to = state.target(fact);
-            assert_ne!(to, *state, "{state:?} takes {fact:?} into itself");
+            assert_ne!(to, *state, "{state:?} moves on {fact:?} into itself");
             assert!(
                 PrEvent::between(&table, state.id(), to.id(), Who::App).is_some(),
-                "{state:?} takes {fact:?}: the door has no app row to {to:?}"
+                "{state:?} moves on {fact:?}: the door has no app row to {to:?}"
             );
         }
     }
@@ -407,8 +458,100 @@ fn a_staged_pr_with_auto_push_on_goes_to_pushing_whatever_its_first_fact() {
 #[test]
 fn every_take_of_a_staged_pr_leads_to_pushing() {
     for fact in Fact::ALL {
-        if Pr::Staged.answer(fact) == Answer::Take {
+        if Pr::Staged.answer(fact).moves() {
             assert_eq!(Pr::Staged.target(fact), Pr::Pushing, "{fact:?}");
+        }
+    }
+}
+
+fn checked_twice(fact: Fact, picture: Picture) -> Picture {
+    Picture {
+        last_fact: Some(fact),
+        ..picture
+    }
+}
+
+#[test]
+fn your_call_noted_conflicts_leaves_after_two_clean_checks() {
+    let noted = Picture {
+        called_for: Some(Fact::Conflicts),
+        ..mine()
+    };
+    assert_eq!(Pr::YourCall.moved_by(&noted), None, "no clean check before");
+    let one_clean = checked_twice(Fact::Conflicts, noted.clone());
+    assert_eq!(
+        Pr::YourCall.moved_by(&one_clean),
+        None,
+        "the last check showed the conflict"
+    );
+    let two_clean = checked_twice(Fact::Level, noted.clone());
+    assert_eq!(Pr::YourCall.moved_by(&two_clean), Some(noted.pick()));
+    let unsure = checked_twice(Fact::Unsure, noted);
+    assert_eq!(
+        Pr::YourCall.moved_by(&unsure),
+        None,
+        "GitHub's silence is no clean check"
+    );
+}
+
+#[test]
+fn your_call_with_no_note_keeps_its_rule() {
+    let level = checked_twice(Fact::Level, mine());
+    assert_eq!(
+        Pr::YourCall.moved_by(&level),
+        None,
+        "two clean checks do not free a call nobody noted"
+    );
+    let called = checked_twice(
+        Fact::Level,
+        Picture {
+            check_called: true,
+            ..mine()
+        },
+    );
+    assert_eq!(Pr::YourCall.moved_by(&called), Some(called.pick()));
+}
+
+#[test]
+fn a_move_into_conflicts_or_behind_needs_two_checks() {
+    let conflicting = Picture {
+        conflicts: true,
+        reviewed_now: Some(true),
+        ..mine()
+    };
+    let behind = Picture {
+        behind_main: true,
+        reviewed_now: Some(true),
+        ..mine()
+    };
+    for from in [
+        Pr::InReview,
+        Pr::WaitsForGitHub,
+        Pr::Merging,
+        Pr::MergeRefused,
+    ] {
+        for (picture, fact, to) in [
+            (&conflicting, Fact::Conflicts, Pr::ConflictsWithMain),
+            (&behind, Fact::Behind, Pr::BehindMain),
+        ] {
+            let held = Picture {
+                pass_active: false,
+                retry_merge: false,
+                ..picture.clone()
+            };
+            assert_eq!(from.moved_by(&held), None, "{from:?} on the first {fact:?}");
+            let twice = checked_twice(fact, held);
+            assert_eq!(
+                from.moved_by(&twice),
+                Some(to),
+                "{from:?} on the second {fact:?}"
+            );
+            let other = checked_twice(Fact::Level, twice);
+            assert_eq!(
+                from.moved_by(&other),
+                None,
+                "{from:?}: a check between starts over"
+            );
         }
     }
 }

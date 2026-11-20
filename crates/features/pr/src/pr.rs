@@ -281,7 +281,7 @@ impl State for Pr {
             let mut tos: Vec<Pr> = Vec::new();
             for fact in Fact::ALL {
                 let to = from.target(fact);
-                let wanted = from.answer(fact) == Answer::Take || Job::of(from).is_some();
+                let wanted = from.answer(fact).moves() || Job::of(from).is_some();
                 // Merge refused to Merging is the Retry row above: the lookup finds that one first
                 let allowed =
                     to != from && !def(to).end && (from, to) != (Pr::MergeRefused, Pr::Merging);
@@ -377,7 +377,9 @@ impl Pr {
     }
 
     /// How the state answers a fact the picture shows. Each state is one arm with every fact named, so a new state or
-    /// a new fact does not compile until its pairs are answered. `Take` moves the card to its `target` for the fact; the
+    /// a new fact does not compile until its pairs are answered. `Take` moves the card to its `target` for the fact at
+    /// once; `Twice` does when the last check showed the same fact too (GitHub is wrong for about a minute after a
+    /// push or a base change), so a move into Conflicts with main or Behind main from a picture needs two checks; the
     /// flags that a fact cannot carry are in `holds`.
     pub fn answer(self, fact: Fact) -> Answer {
         // Unsure is Wait in every state: GitHub has not answered, so the next check reads again.
@@ -439,11 +441,10 @@ impl Pr {
             // check.
             Pr::WaitsForGitHub => match fact {
                 Fact::Merged | Fact::Closed | Fact::Unsure | Fact::Level => Answer::Wait,
-                Fact::Conflicts
-                | Fact::StagedUnread
+                Fact::Conflicts | Fact::Behind => Answer::Twice,
+                Fact::StagedUnread
                 | Fact::StagedHeld
                 | Fact::StagedPush
-                | Fact::Behind
                 | Fact::ChangeAsked
                 | Fact::ChecksRed
                 | Fact::Answered
@@ -454,11 +455,10 @@ impl Pr {
             Pr::Merging => match fact {
                 Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
                 Fact::ReadyToMerge => Answer::Owner,
-                Fact::Conflicts
-                | Fact::StagedUnread
+                Fact::Conflicts | Fact::Behind => Answer::Twice,
+                Fact::StagedUnread
                 | Fact::StagedHeld
                 | Fact::StagedPush
-                | Fact::Behind
                 | Fact::ChangeAsked
                 | Fact::ChecksRed
                 | Fact::Answered
@@ -469,10 +469,9 @@ impl Pr {
             Pr::InReview => match fact {
                 Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
                 Fact::Unreviewed | Fact::StagedUnread | Fact::Answered => Answer::Owner,
-                Fact::Conflicts
-                | Fact::StagedHeld
+                Fact::Conflicts | Fact::Behind => Answer::Twice,
+                Fact::StagedHeld
                 | Fact::StagedPush
-                | Fact::Behind
                 | Fact::ChangeAsked
                 | Fact::ChecksRed
                 | Fact::Findings
@@ -496,10 +495,10 @@ impl Pr {
             Pr::ConflictsWithMain => match fact {
                 Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
                 Fact::Conflicts => Answer::Owner,
+                Fact::Behind => Answer::Twice,
                 Fact::StagedUnread
                 | Fact::StagedHeld
                 | Fact::StagedPush
-                | Fact::Behind
                 | Fact::ChangeAsked
                 | Fact::ChecksRed
                 | Fact::Answered
@@ -525,11 +524,10 @@ impl Pr {
             },
             Pr::YourCall | Pr::MergeRefused => match fact {
                 Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-                Fact::Conflicts
-                | Fact::StagedUnread
+                Fact::Conflicts | Fact::Behind => Answer::Twice,
+                Fact::StagedUnread
                 | Fact::StagedHeld
                 | Fact::StagedPush
-                | Fact::Behind
                 | Fact::ChangeAsked
                 | Fact::ChecksRed
                 | Fact::Answered
@@ -543,8 +541,9 @@ impl Pr {
 
     /// Whether a flag beside the fact holds the card in the state, as it is today:
     /// - In review while a pass is queued, running or paused, and for your PR until its head is reviewed;
-    /// - Your call while its check session has not called with the checks green (a call by its check session alone
-    ///   leaves once that check is green at the head);
+    /// - Your call the app sent for a conflict, Behind main or a red check, until two checks in a row (this one and the
+    ///   last) show another fact; else while its check session has not called with the checks green (a call by its
+    ///   check session alone leaves once that check is green at the head);
     /// - Merge refused unless it may be tried again at this head, or main moved under your PR (then it leaves to Behind
     ///   main or Conflicts with main, where its rebase or conflict session acts);
     /// - Staged while the push is held;
@@ -553,7 +552,13 @@ impl Pr {
     fn holds(self, p: &Picture) -> bool {
         match self {
             Pr::InReview => p.pass_active || (p.mine && !p.reviewed()),
-            Pr::YourCall => !(p.check_called && p.checks.failing == 0 && p.checks.pending == 0),
+            Pr::YourCall => match p.called_for {
+                Some(noted) => {
+                    !(Fact::first(p).is_gone(noted)
+                        && p.last_fact.is_some_and(|last| last.is_gone(noted)))
+                }
+                None => !(p.check_called && p.checks.failing == 0 && p.checks.pending == 0),
+            },
             Pr::MergeRefused => !(p.retry_merge || p.mine && (p.behind_main || p.conflicts)),
             Pr::Staged => p.hold_push,
             Pr::BehindMain => p.behind_main || p.conflicts,
@@ -572,16 +577,22 @@ impl Pr {
     }
 
     /// The state the picture moves a PR in this state to now, if it acts on it: its first fact is one the state takes
-    /// and no flag holds it. While GitHub has not answered on conflicts, no state moves: the next check reads again.
+    /// and no flag holds it; a `Twice` fact only when the last check showed it too. While GitHub has not answered on
+    /// conflicts, no state moves: the next check reads again.
     pub fn moved_by(self, picture: &Picture) -> Option<Pr> {
         let fact = Fact::first(picture);
-        if self.answer(fact) != Answer::Take || self.holds(picture) {
+        let moves = match self.answer(fact) {
+            Answer::Take => true,
+            Answer::Twice => picture.last_fact == Some(fact),
+            Answer::Owner | Answer::Yours | Answer::Wait => false,
+        };
+        if !moves || self.holds(picture) {
             return None;
         }
         Some(self.target(fact))
     }
 
-    /// Where a `Take` of the fact leads from this state: the fact's state, but Staged leaves for its push once the
+    /// Where a move (`Take` or `Twice`) of the fact leads from this state: the fact's state, but Staged leaves for its push once the
     /// hold is off, whatever the first fact says, as it always did.
     pub fn target(self, fact: Fact) -> Pr {
         if self == Pr::Staged {
@@ -622,11 +633,13 @@ impl Pr {
             | Outcome::Rebased
             | Outcome::Solved
             | Outcome::CheckFixStaged
-            | Outcome::BuildStaged => match p.pick() {
-                // GitHub has not answered on conflicts, or the same job again would find the same: wait for GitHub,
-                // the next check reads the picture.
-                again if again == self || !p.sure() => Pr::WaitsForGitHub,
-                to => to,
+            | Outcome::BuildStaged => match Fact::known(&p) {
+                // GitHub has not answered on conflicts, a conflict or Behind main shows on one check only, or the same
+                // job again would find the same: wait for GitHub, the next check reads the picture.
+                fact if fact.state() == self || !p.sure() || fact.awaits_second_check(&p) => {
+                    Pr::WaitsForGitHub
+                }
+                fact => fact.state(),
             },
         })
     }

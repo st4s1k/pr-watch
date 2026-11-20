@@ -25,7 +25,8 @@ row makes it a row again. There is no switch for this.
   the PR last moved (amber after 3 h). Another reviewer's approval with no text and no comments does
   not put a PR here; one with text or comments does. A review that found nothing new takes the card out again.
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
-  **Approve**.
+  **Approve**. A red Stale main keeps it in Author's turn, with *"Author must update the branch"*, until the check
+  is green; then it comes back by itself.
 - **Reviewing now**: a review pass runs. The byline says **Reviewing**; under it one line of facts (the actions so far,
   the model, the session, when it was seen, how long it waited, the head, a check that runs), then **What it did** and
   **Stop**. What it does now is written large (*"Looking for problems in 12 files"*) over one bar of four sections:
@@ -161,7 +162,8 @@ Each fact is a few plain words under the row's sentence. One with ↗ opens what
   says *"Author must update the branch"*. A click opens the PR's page, where GitHub's **Update branch**
   is; its hover is the check's words (*"main moved to 4343fdb: update this branch so the checks run on it"*). Never
   the check's own link: the workflow on main posts it, so it opens a run of main, nothing about this PR. It is the
-  repo's workflow, not pr-watch's: pr-watch holds no PR, and reviews never wait for it.
+  repo's workflow, not pr-watch's: pr-watch holds no PR, and reviews never wait for it, but a
+  teammate's PR waits in Author's turn while it is red.
 - **Changes requested**: a change request on GitHub; a click opens it.
 - **Conflicts**, red: the branch conflicts with main.
 - **Checks running**: its checks still run; a click opens them.

@@ -38,7 +38,8 @@ Two words used in the table:
 - **Settled**: the first that holds: the author owes something (a failing check, a conflict, Stale main red, an open
   change request, an open comment of yours) → Author's turn; GitHub says approved → Approved; the last pass left the
   approval to you at this head (Full review) → Ready for your approval; the last pass at this head was Comments only
-  and left nothing open → Quiet ("Reviewed · comments only · nothing open"); else → Author's turn.
+  and left nothing open → Quiet ("Reviewed · comments only · nothing open"); else → Author's turn. Stale main red wins over Ready, even when the pass left the approval to you (`Turn::word`,
+  2026-11-19).
   Code: `server.py:625-631`. The Comments-only Quiet card answers every event as Approved does, except 8 (→ Approved).
 
 ## The events (28)
@@ -198,7 +199,8 @@ What lands during the pass is applied at its end, before the pass's result (prio
 | 4 | stays | n/a |
 | 5, 6 | Merged, Closed | agrees |
 | 8 | Approved | agrees: turn 627 before 629 |
-| 10, 11, 12 | Author's turn | agrees: turn 625-629 |
+| 10, 11 | Author's turn | **differs**: `Turn::word` keeps Ready at an offered head; only a red Stale main (12) moves it |
+| 12 | Author's turn | agrees: Turn::word (red Stale main is never Ready) |
 | 13 | stays | agrees |
 | 14 | stays | agrees |
 | 15 | Reviewing now if a worker is free, else Queued | **differs**: while it waits in the queue the card stays under Ready (turn_of never reads the queue entry) |
@@ -217,7 +219,7 @@ What lands during the pass is applied at its end, before the pass's result (prio
 | 5, 6 | Merged, Closed | agrees |
 | 8 | Settled (Approved unless the author still owes something) | agrees: turn 625-627 |
 | 10, 11, 12 | stays | agrees |
-| 13 | Settled | agrees |
+| 13 | Settled: Ready again with no new pass when the last one offered this head | agrees |
 | 14 | stays | agrees |
 | 15 | Reviewing now if a worker is free, else Queued | **differs**: stays under Author's turn while queued |
 | 16–21 | stays | agrees |

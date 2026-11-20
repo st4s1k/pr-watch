@@ -54,7 +54,7 @@ fn the_reviewed_prs_layout_gets_nothing_wrong_and_nothing_slants() {
         .map(ToString::to_string)
         .collect();
     assert_eq!(found, Vec::<String>::new());
-    assert_eq!(svg.matches("<path class=\"e\"").count(), 24);
+    assert_eq!(svg.matches("<path class=\"e\"").count(), 25);
     assert_eq!(
         svg.matches("data-from=\"After a review\" data-to=\"Waits for a review\"")
             .count(),

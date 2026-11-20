@@ -52,9 +52,20 @@ fn build_wait_holds_until_a_foreign_build_ends() {
     let child = Foreign::start();
     let pid = child.0;
     let (tx, rx) = mpsc::channel();
+    let (seen_tx, seen_rx) = mpsc::channel();
     thread::spawn(move || {
-        let _ = tx.send(small(50, 10_000).wait(|| only(pid)));
+        let _ = tx.send(small(50, 10_000).wait(|| {
+            let found = only(pid);
+            if matches!(&found, Ok(list) if !list.is_empty()) {
+                let _ = seen_tx.send(());
+            }
+            found
+        }));
     });
+    // under load the first `ps` can take longer than 300 ms: end the build only once the wait has seen it
+    seen_rx
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the wait sees the build");
     assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
     child.end();
     let said = rx.recv_timeout(Duration::from_secs(20)).unwrap().unwrap();

@@ -499,6 +499,16 @@ const CHAT: Spec = Spec {
             &[""],
             "keep the draft of a ticket: `<id> set|body|edit|needs|like|show`",
         ),
+        word(
+            Word::TicketReopen,
+            &[""],
+            "reopen the ticket in Jira, on your user's ask only",
+        ),
+        word(
+            Word::TicketStart,
+            &[""],
+            "start the fix session of the ticket, on your user's ask only",
+        ),
         CONFIG,
         WRITING,
         JIRA_READS,

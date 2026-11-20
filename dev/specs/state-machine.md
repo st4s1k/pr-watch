@@ -57,6 +57,21 @@ every move with no row is refused".
    (`orders#167 is Pushing: Fixing is not a next state from there`). It never skips ahead, and it is never dropped
    without a line.
 
+## A reopened ticket
+
+Done is final but for one link: Done to Plan, message `reopened`, by the check or by you. The check sends it when a Done
+ticket of yours has a Jira status in the To Do category ("Jira says Reopened: back to Plan"); In Progress does not count,
+because Ready to Test and Pending are In Progress. A ticket with no step and a merged PR takes it too, by you. The move keeps the
+branch for the fix PR: the last merged PR's branch plus `-fix`, then `-fix-2`; the "done" records of its Jira moves stay
+until a PR opens on it (the check sees it, by hand or a part's too), then they are forgotten, so its merge closes the
+ticket again; the start's record is forgotten when the fix session starts, so Jira moves Reopened to In Progress. While the fix
+goes on (a session or a PR), "Jira says Done" ends no step before the PR; a fix that waits for Start, with no session and no
+PR, goes back to Done when Jira says Done again. A fix plan takes changes and a stopped fix resumes: only an open PR holds
+them. At Plan with a kept fix branch and no
+open PR the row shows Start; no session starts by itself. Its Ticket chat has two words, each on your ask only: `prw ticket-reopen <KEY>` moves a ticket in
+Jira's done category to Reopened (PR Watch makes the Jira call), `prw ticket-start <KEY>` moves a done ticket to Plan and starts
+its plan session on the `-fix` branch.
+
 ## Sessions (the whole list, fixed in code)
 
 | # | Session | Name | Owns | Starts when | Ends when | Skill | Model row |

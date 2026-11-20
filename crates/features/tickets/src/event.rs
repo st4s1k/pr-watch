@@ -26,6 +26,7 @@ events!(StepEvent {
     Reassigned = "reassigned",
     Claimed = "claimed",
     Stop = "stop",
+    Reopened = "reopened",
 });
 
 #[cfg(test)]

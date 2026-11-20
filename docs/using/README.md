@@ -43,7 +43,8 @@ also has a small line under the owner line: working or idle, what the session wa
 the plan with **Build it** and the steps are there, and so are the **Fully automatic** switch, **Open terminal** and
 **Stop**. A question Claude Code opens in the session's window shows on that card, with a button for each choice. Its short card here is **Subtasks**. **Start** and **Resume** stay on My tickets. A ticket
 whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
-rows it shows. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
+rows it shows. A ticket Jira reopens after its PR merged goes back to Plan and shows **Start**; its Ticket chat reopens a
+ticket in Jira or starts its fix when you ask. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
 sprint as it is: the sprint is never moved.

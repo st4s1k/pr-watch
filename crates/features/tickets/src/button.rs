@@ -1,5 +1,5 @@
 //! A row's one button: Start on a ticket of yours that nothing is on, Resume on one you stopped or whose session ended,
-//! Give back on one you claimed (not an own task, and not one whose PRs all merged or closed), none otherwise. Start and Resume press `start` (a stopped or ended
+//! Start too on a ticket Jira reopened after its PR merged (back at Plan: `reopen.rs`), Give back on one you claimed (not an own task, and not one whose PRs all merged or closed), none otherwise. Start and Resume press `start` (a stopped or ended
 //! ticket's Start is its Resume); Give back presses `unclaim`. A subtask under its story
 //! never has Start: the story row's Start starts it (`storystart`). Nothing is on a ticket when it has no PR in any state, no
 //! kept step, no session of PR Watch's, no teammate's PR and no branch on origin that names it (as the check last saw
@@ -16,6 +16,7 @@ use crate::claims::{Claims, Yours};
 use crate::ended::Ended;
 use crate::prs::Pr;
 use crate::read;
+use crate::reopen::Reopen;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
 
@@ -100,6 +101,7 @@ impl Button<'_> {
         }
         let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
         match step {
+            Some("plan") if (Reopen { state_dir, key }).waits(conn) => Self::labeled("Start"),
             Some(_) if self.stopped(state_dir) => Self::labeled("Resume"),
             None if startable && !nested && self.nobody(!prs.is_empty()) => Self::labeled("Start"),
             _ => Value::Null,

@@ -9,6 +9,17 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### A ticket reopened in Jira leaves Done and can be started again
+
+- **Changed** A ticket you finished that Jira reopens (status Reopened, in the To Do category) leaves Done at the next
+  check. It goes back to Plan and its row shows **Start**. No session starts by itself.
+- **Changed** The ticket's Ticket chat can reopen a ticket in Jira (`prw ticket-reopen <KEY>`) or start its fix session
+  (`prw ticket-start <KEY>`), each only when you ask.
+- **Fixed** A ticket reopened after its PR merged had no way out of Done, and its fix PR's merge could not close it
+  again. The fix PR now goes on the branch `<branch>-fix`, and its merge moves the ticket as before.
+
 ## 2026-11
 
 - [v1.384.3](changelog/v1.384.3.md) · 2026-11-20 · Fixed a Jira answer cut off part way showing as an error

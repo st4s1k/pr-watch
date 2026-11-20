@@ -176,6 +176,7 @@ impl Parts {
         if (Work {
             repo: repo.into(),
             folder: folder.clone(),
+            branch: String::new(),
         })
         .keep(conn, &unit)
         .is_err()

@@ -51,6 +51,7 @@ pub mod question;
 mod questioncopy;
 mod read;
 mod remind;
+mod reopen;
 mod repomove;
 mod reread;
 mod round;
@@ -97,6 +98,7 @@ pub use others::Others;
 pub use points::qa_waits;
 /// The check's Jira read under its first name: the test of the report in prw-loop builds it so.
 pub use prw_pr::check::JiraStep as Step;
+pub use reopen::Reopen;
 pub use repomove::{RepoMove, Restart};
 pub use round::{lines as round_lines, One as Asked, Round};
 pub use statuses::Statuses;

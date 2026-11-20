@@ -704,6 +704,18 @@ static STEP: Layout = Layout {
                 (720.0, 330.0),
             ],
         },
+        Route {
+            from: "done",
+            to: "plan",
+            points: &[
+                (1095.0, 386.0),
+                (1095.0, 455.0),
+                (462.0, 455.0),
+                (462.0, 150.0),
+                (230.0, 150.0),
+                (230.0, 134.0),
+            ],
+        },
     ],
     sides: &[
         Side {
@@ -750,7 +762,7 @@ static STEP: Layout = Layout {
             words: "finished late",
         },
     ],
-    view: (0.0, 0.0, 1290.0, 430.0),
+    view: (0.0, 0.0, 1290.0, 480.0),
 };
 
 #[cfg(test)]

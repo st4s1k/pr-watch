@@ -2265,7 +2265,7 @@ pub(crate) mod rebase_own_session {
     }
 
     /// Past Behind main's 25 minutes, long after the state began.
-    const LATE: &str = "2026-11-20T00:00:00Z";
+    const LATE: &str = "2030-01-01T00:00:00Z";
 
     fn check_at(w: &World, now: &str) {
         let run = w.s.prw_with(&[("PRW_NOW", now)], "", &["check", "--once"]);
@@ -2350,7 +2350,7 @@ pub(crate) mod rebase_own_session {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
             "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:watchlooks:orders#167', ?1)",
-            [json!([1_795_100_000i64, 1_795_110_000i64, 1_795_120_000i64]).to_string()],
+            [json!([1_893_423_200i64, 1_893_433_200i64, 1_893_443_200i64]).to_string()],
         )
         .unwrap();
         drop(db);

@@ -80,6 +80,8 @@ crate::worded! {
         Repo = "repo",
         TicketNeeded = "ticket-needed",
         TicketNeededDone = "ticket-needed-done",
+        TicketReopen = "ticket-reopen",
+        TicketStart = "ticket-start",
         ClaimTicket = "claim-ticket",
         UnclaimTicket = "unclaim-ticket",
         Own = "own",

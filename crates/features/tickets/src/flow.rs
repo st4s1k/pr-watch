@@ -14,10 +14,12 @@ use serde_json::Value;
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
+use crate::moves::Moves;
 use crate::order::Needs;
 use crate::prs::Pr;
 use crate::read;
-use crate::step::Step;
+use crate::reopen::Reopen;
+use crate::step::{Step, DELIVERED_FACTS};
 use crate::ticket::Ticket;
 
 pub const TABLE: &str = "step";
@@ -35,13 +37,26 @@ pub struct Facts<'a> {
     pub claimed: bool,
     /// What shows that someone, not PR Watch, is on the ticket (`Ticket::found`); read only where it decides.
     pub on_it: Option<String>,
+    /// Jira's status is back before its delivered categories ("Jira says Reopened: back to Plan"): a done ticket goes
+    /// back to Plan. None while Jira still says delivered or done.
+    pub reopened: Option<String>,
+    /// A reopen kept a fix branch for the ticket and its fix goes on (a session or a PR, not `Reopen::waits`): "Jira
+    /// says Done" does not end a step before the PR.
+    pub fixing: bool,
 }
 
 impl Facts<'_> {
     /// The move the picture asks of the step table in `step`: (event, why), or none.
     pub fn event(&self, step: Step) -> Option<(StepEvent, &str)> {
+        if step == Step::Done {
+            return self
+                .reopened
+                .as_deref()
+                .filter(|_| self.mine)
+                .map(|why| (StepEvent::Reopened, why));
+        }
         let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
-        if self.done && step != Step::Done && !Step::AFTER_PR.contains(&step) {
+        if self.done && !self.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
             return Some((StepEvent::AllMerged, "Jira says Done"));
         }
         if Step::AFTER_PR.contains(&step) && ended {
@@ -79,6 +94,18 @@ pub struct Flow<'a> {
 }
 
 impl Flow<'_> {
+    /// What a row says of a reopen: Jira's status is in no category a delivered ticket has ("Jira says Reopened: back to
+    /// Plan"); none while Jira says Done or In Progress (Ready to Test and Pending are In Progress).
+    fn reopened(row: &Value) -> Option<String> {
+        let category = row["category"].as_str().filter(|word| !word.is_empty())?;
+        (!DELIVERED_FACTS.contains(&category)).then(|| {
+            format!(
+                "Jira says {}: back to Plan",
+                row["status"].as_str().unwrap_or("it is open again")
+            )
+        })
+    }
+
     /// One pass over the rows: each ticket with a kept step is sent its picture. `siblings` picks the moves of the
     /// waiting subtasks, which read the steps the first pass left.
     fn pass(&self, conn: &mut Connection, rows: &[&Value], siblings: bool) -> Vec<String> {
@@ -103,10 +130,21 @@ impl Flow<'_> {
                 blocker: needs.blocker(rows, &steps, key),
                 claimed: Claims::held(conn, key).is_some(),
                 on_it: None,
+                reopened: Self::reopened(row),
+                fixing: false,
             };
             let Some(step) = ticket.step() else {
                 continue;
             };
+            if step != Step::Done {
+                let fixing = Reopen::fixing(conn, key);
+                // a fix that waits for Start, with no session and no PR, ends when Jira says Done again
+                facts.fixing = fixing && !Reopen { state_dir, key }.waits(conn);
+                if fixing && facts.prs.iter().any(|pr| pr.open()) {
+                    // a fix PR, by hand or a part's: the merge is to close the ticket again
+                    Moves::reopened(conn, key);
+                }
+            }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {
                 match ticket.found(state_dir, conn, true) {
@@ -130,6 +168,12 @@ impl Flow<'_> {
                     lines.push(line);
                     match to.as_str() {
                         "finishing" => lines.extend(Ticket::tell_to_finish(conn, state_dir, key)),
+                        "plan" if event == StepEvent::Reopened => lines.extend(
+                            Reopen { state_dir, key }
+                                .keep_branch(conn)
+                                .err()
+                                .map(|why| format!("{key}: its fix branch was not kept: {why}")),
+                        ),
                         "plan" => {
                             lines.push(ticket.begin_plan(state_dir, conn, row).unwrap_or_else(
                                 |why| format!("{key}: its plan did not start: {why}"),

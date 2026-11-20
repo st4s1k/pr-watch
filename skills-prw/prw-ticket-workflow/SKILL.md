@@ -53,6 +53,11 @@ cleared.
 folder and its `WORK.md`, branches with the key (local and on origin), its PRs (open and merged), and the code (step
 4's survey). Start at the first step that is not done. If everything is done, say so and stop.
 
+**A ticket that is done, and the user wants it reopened or fixed.** Only when the user asks, in the ticket's own PR Watch
+chat: `prw ticket-reopen <KEY>` reopens it in Jira (PR Watch makes the call; a session never writes to Jira), and
+`prw ticket-start <KEY>` starts its fix session on a `-fix` branch. Never run either by yourself. Why: a ticket Jira
+reopened after its PR merged had no way back, and the chat answered "I have no write access to Jira".
+
 **Started from the board.** The board can start a ticket (a Stories row with no branch yet, a typed key, or
 `/ticketboard KEY` for such a story): after the person confirms in the pane, it runs `/ticket-workflow start KEY` and
 already shows KEY. Still call `mcp__ticketboard__open` once the export is in the

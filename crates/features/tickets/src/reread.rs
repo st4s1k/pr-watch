@@ -2,17 +2,19 @@
 //! (`Flow::follow` read Jira's moves earlier in the same check, so a step still here is yours and not done;
 //! `Ticket::reread` decides). It moves when the world says another state; a step whose session never was is Stopped,
 //! which reminds you. A step with no living session that was not moved gets one look by the watch
-//! (`Judge::wake_key`); with the 3 looks of 12 hours used it goes to Your call, which is its park.
+//! (`Judge::wake_key`); with the 3 looks of 12 hours used it goes to Your call, which is its park. A ticket Jira
+//! reopened after its PR merged (`reopen.rs`) waits for Start or its chat: no look.
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
 use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
-use prw_pr::reread::Reread as Said;
+use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::judge::{Judge, KeyLook};
 
 use crate::flow::TABLE;
+use crate::reopen::Reopen;
 use crate::ticket::Ticket;
 
 /// The check's turn: each step past its limit that reads again is read, once a stay, and moved when the read says so.
@@ -43,7 +45,19 @@ impl Reread<'_> {
                 continue;
             };
             let ticket = Ticket::of(conn, &one.key);
-            let found = ticket.reread(conn);
+            let waiting = Reopen {
+                state_dir,
+                key: &one.key,
+            }
+            .waits(conn);
+            let found = if waiting {
+                Found {
+                    words: "Jira reopened it: it waits for Start or its chat".into(),
+                    to: None,
+                }
+            } else {
+                ticket.reread(conn)
+            };
             let mut line = format!("{}: read again at its limit: {}", one.key, found.words);
             let mut looking = false;
             if let Some(event) = found.to {
@@ -53,7 +67,7 @@ impl Reread<'_> {
                     Ok(Moved::Same { .. }) => {}
                     Err(why) => line.push_str(&format!(", not moved: {why}")),
                 }
-            } else if ticket.sessions(conn).is_empty() {
+            } else if !waiting && ticket.sessions(conn).is_empty() {
                 let look = KeyLook {
                     tbl: TABLE,
                     key: &one.key,

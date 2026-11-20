@@ -331,6 +331,8 @@ impl<'a> Action<'a> {
             Word::Repo => ticket(two(rest).map(|(key, name)| Ticket::Repo { key, name })),
             Word::TicketNeeded => ticket(one(rest).map(Ticket::Needed)),
             Word::TicketNeededDone => ticket(ticket::needed_done(rest)),
+            Word::TicketReopen => ticket(one(rest).map(Ticket::Reopen)),
+            Word::TicketStart => ticket(one(rest).map(Ticket::Start)),
             Word::ClaimTicket => ticket(one(rest).map(Ticket::Claim)),
             Word::UnclaimTicket => ticket(one(rest).map(Ticket::Unclaim)),
             Word::Own => ticket(two(rest).map(|(key, why)| Ticket::Own { key, why })),

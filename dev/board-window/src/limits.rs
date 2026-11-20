@@ -71,7 +71,7 @@ impl Limits {
             "points" | "pause_start" => "pause",
             "corner" if mode == Mode::Calendar => "pause",
             "gap" => "go_on",
-            "keep" | "keep_day" => "steps",
+            "keep" | "keep_day" | "floor" => "steps",
             "budget" | "rate_now" | "rate_start" | "rate" | "start" | "under" | "corner" => "builds",
             "free_day" | "free_hour" => "free",
             _ => return None,

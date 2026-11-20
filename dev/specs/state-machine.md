@@ -73,6 +73,17 @@ open PR the row shows Start; no session starts by itself. Its Ticket chat has tw
 Jira's done category to Reopened (PR Watch makes the Jira call), `prw ticket-start <KEY>` moves a done ticket to Plan and starts
 its plan session on the `-fix` branch.
 
+## A new Jira comment
+
+A side table, `comment`, with two states: New (owner you, reminds after `tickets.remind_hours`) and Seen (end). Three
+messages: `comment` (the check: first link, and Seen to New), `answer` (the check: New to Seen, when your own comment
+is newer than theirs) and `see` (you: New to Seen, by the link's press or by opening the ticket's Chat). The check
+reads a ticket's comments only when its Jira `updated` moved since its print (`ticket-comment-print`); the first sight
+only keeps the print. Comments of PR Watch and of you never count. The newest comment of someone else is kept
+(`ticket-comment`) for the row's line, "<name> commented" or "<name> asks you", with its link, as the row's `comment`
+line beside its `now` line (a session question or the PR line stays). It is on every ticket of yours, done ones too. A
+ticket that leaves your read with a comment at New gets `answer` from the check. It starts no session: the ticket's Chat gets the comment as a message from Jira when it opens.
+
 ## Sessions (the whole list, fixed in code)
 
 | # | Session | Name | Owns | Starts when | Ends when | Skill | Model row |

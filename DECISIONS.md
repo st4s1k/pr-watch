@@ -231,6 +231,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A folded row lights up a little under the mouse; an opened card does not.](decisions/a-folded-row-lights-up-a-little-under-the-mouse-an.md)** — 2026-10-09
 - **[One caret for every fold; a PR's row that opens a card is one button, and its link is "#97 ↗".](decisions/one-caret-for-every-fold-a-prs-row-that-opens-a.md)** — 2026-10-12
 - **[My tickets: your Jira tickets, one line each, grouped by where the work is.](decisions/my-tickets-your-jira-tickets-one-line-each-grouped.md)** — 2026-10-09
+- **[A new Jira comment by someone else turns your ticket's row amber, done ones too, until you answer, press its link or open its Chat.](decisions/a-new-jira-comment-by-someone-else-turns-your-tickets.md)** — 2026-11-20
 - **[My tickets colours a status by Jira's kind of status on a subtask line, with a dot, and a priority by Jira's arrow.](decisions/my-tickets-colours-a-status-by-jiras-kind-of.md)** — 2026-10-13
 - **[A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.](decisions/a-ticket-you-start-is-planned-and-built-by-pr.md)** — 2026-10-09
 - **[A session PR Watch restarts for a Claude Code update keeps its record; it is never rogue.](decisions/a-session-pr-watch-restarts-for-a-claude-code.md)** — 2026-10-27

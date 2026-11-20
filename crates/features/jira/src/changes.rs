@@ -10,6 +10,7 @@ use prw_core::jira::Jira;
 use prw_core::wire::{usage, Failure, Reply};
 use serde_json::Value;
 
+use crate::issue::moment;
 use crate::{failure, Filing, IssueXml, Word};
 
 const TEXT_FIELDS: [&str; 4] = [
@@ -26,18 +27,6 @@ pub(crate) struct Changes<'a> {
 }
 
 impl Changes<'_> {
-    fn time(text: &str) -> Option<DateTime<FixedOffset>> {
-        let text = text.trim();
-        // Jira's own: 2026-10-28T10:00:00.000+0200, the fraction dropped
-        let plain = match (text.find('.'), text.rfind(['+', '-'])) {
-            (Some(dot), Some(zone)) if zone > dot => format!("{}{}", &text[..dot], &text[zone..]),
-            _ => text.to_string(),
-        };
-        DateTime::parse_from_str(&plain, "%Y-%m-%dT%H:%M:%S%z")
-            .or_else(|_| DateTime::parse_from_rfc2822(text))
-            .ok()
-    }
-
     fn seen_file(tickets: &Path) -> PathBuf {
         tickets.join(".jira-seen.json")
     }
@@ -56,7 +45,7 @@ impl Changes<'_> {
             {
                 let text = fs::read_to_string(&path).unwrap_or_default();
                 let it = &text[text.find("<item>").unwrap_or(0)..];
-                if let Some(when) = Self::time(IssueXml::of(it).field("updated")) {
+                if let Some(when) = moment(IssueXml::of(it).field("updated")) {
                     return Some((when, format!("export {}", path.display())));
                 }
             }
@@ -126,7 +115,7 @@ impl Changes<'_> {
                 .map_err(failure)?;
             let values = page["values"].as_array().cloned().unwrap_or_default();
             for history in &values {
-                let when = Self::time(history["created"].as_str().unwrap_or(""));
+                let when = moment(history["created"].as_str().unwrap_or(""));
                 if let (Some(since), Some(when)) = (since, when) {
                     if when <= since {
                         continue;
@@ -201,10 +190,10 @@ impl Changes<'_> {
                 out.push_str(&format!("{key}  not found or no access\n"));
                 continue;
             };
-            let updated = Self::time(fields["updated"].as_str().unwrap_or(""));
+            let updated = moment(fields["updated"].as_str().unwrap_or(""));
             let status = fields["status"]["name"].as_str().unwrap_or("");
             let (baseline, source) = match seen.get(key) {
-                Some(mark) => (Self::time(mark), "last --mark".to_string()),
+                Some(mark) => (moment(mark), "last --mark".to_string()),
                 None => Self::export_updated(&tickets, key)
                     .map_or((None, "no baseline".into()), |(when, from)| {
                         (Some(when), from)
@@ -238,7 +227,7 @@ impl Changes<'_> {
                 ))
                 .map_err(failure)?;
             for comment in comments["comments"].as_array().into_iter().flatten() {
-                let when = Self::time(
+                let when = moment(
                     comment["updated"]
                         .as_str()
                         .or(comment["created"].as_str())

@@ -268,6 +268,7 @@ pub fn table() -> TableDef {
 pub fn register(registry: &mut Registry) {
     registry.add(table());
     registry.add(question::table());
+    registry.add(crate::newcomment::table());
     registry.add_step(Place::Before, StoryLine::write);
     registry.add_step(Place::After, told::sweep);
 }

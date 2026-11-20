@@ -13,6 +13,7 @@ use prw_core::chat::{Chat, TICKET};
 use prw_core::clock;
 use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
+use prw_tickets::CommentSeen;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -66,7 +67,22 @@ impl ChatRoutes {
     async fn open(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now()).open(&request, "")
+                let now = clock::now();
+                let opened = Api::new(&shared.state_dir, conn, now).open(&request, "");
+                // a new Jira comment on the ticket is the first message of its chat, and seen
+                if let (TICKET, Some(key), Some(id)) = (
+                    request["spec"].as_str().unwrap_or(""),
+                    request["args"]["key"].as_str(),
+                    opened.1["chat"]["id"].as_str(),
+                ) {
+                    CommentSeen {
+                        reg: &shared.registry,
+                        key,
+                        now,
+                    }
+                    .into_chat(conn, id);
+                }
+                opened
             })
             .await
     }

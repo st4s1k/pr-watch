@@ -2163,8 +2163,9 @@ mod table_senders {
     use prw_pr::pr::Pr;
     use prw_tickets::event::StepEvent;
     use prw_tickets::question::QuestionEvent;
+    use prw_tickets::CommentEvent;
 
-    const TABLES: [&str; 4] = ["pr", "item", "step", "question"];
+    const TABLES: [&str; 5] = ["pr", "item", "step", "question", "comment"];
 
     /// The calls that move a PR through `PullRequest::enter`: it, and the methods that name where it goes.
     const ENTERS: [&str; 4] = [".enter(", ".fall_behind(", ".fix_again(", ".start_review("];
@@ -2235,6 +2236,7 @@ mod table_senders {
             of::<StepEvent>("step", "StepEvent"),
             of::<ItemEvent>("item", "ItemEvent"),
             of::<QuestionEvent>("question", "QuestionEvent"),
+            of::<CommentEvent>("comment", "CommentEvent"),
         ]
         .concat();
         // the longer names first: `PrEvent::FixesStagedPush` before `PrEvent::FixesStaged`
@@ -2307,6 +2309,7 @@ mod table_senders {
             ("TABLE", "step"),
             ("\"step\"", "step"),
             ("\"question\"", "question"),
+            ("\"comment\"", "comment"),
         ];
         let mut sites = Vec::new();
         for (file, code) in files {

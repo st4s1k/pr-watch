@@ -5,13 +5,14 @@
 //! head is no longer reviewed, so the next pass is a recheck, which reads the ticket again and takes a new print.
 //! The print of the story's decisions names its story: a ticket whose story the kept read of your tickets no longer
 //! names has no decisions to compare, so it marks nothing.
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use prw_core::jira::Jira;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::story::Story;
 use prw_core::wire::Failure;
+use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PRIVATE};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -83,38 +84,15 @@ impl TicketPrint {
             .collect()
     }
 
-    /// The opening of a comment says "Status" (Jira's rich text, or a plain text's first line).
-    fn is_status(body: &Value) -> bool {
-        if let Some(text) = body.as_str() {
-            return text.trim().to_lowercase().starts_with("status");
-        }
-        let first = &body["content"][0];
-        let words: String = first["content"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|one| one["text"].as_str())
-            .collect();
-        first["type"] == "heading" && words.trim().eq_ignore_ascii_case("status")
-    }
-
-    /// A comment PR Watch's sessions wrote: a recorded id, or the story's status comment of your account.
-    fn is_own(comment: &Value, me: &str, own: &HashSet<String>) -> bool {
-        let mine = !me.is_empty()
-            && comment["author"]["accountId"].as_str() == Some(me)
-            && Self::is_status(&comment["body"]);
-        mine || comment["id"].as_str().is_some_and(|id| own.contains(id))
-    }
-
     /// One issue's print from its fields.
-    fn print_of(fields: &Value, me: &str, own: &HashSet<String>) -> Value {
+    fn print_of(fields: &Value, own: &OwnComments) -> Value {
         let listed = fields["comment"]["comments"]
             .as_array()
             .cloned()
             .unwrap_or_default();
         let kept: Vec<Value> = listed
             .iter()
-            .filter(|one| !Self::is_own(one, me, own))
+            .filter(|one| !own.is_own(one))
             .map(|one| json!([one["id"], one["updated"]]))
             .collect();
         let total = fields["comment"]["total"]
@@ -132,23 +110,12 @@ impl TicketPrint {
         })
     }
 
-    /// The ids PR Watch's sessions recorded as their own comments (`<KEY> <id>`).
-    fn own_ids(ctx: &Ctx) -> HashSet<String> {
-        keep::Keep::on(ctx.conn)
-            .notes(prw_jira::OWN)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|(key, _)| key.split(' ').next_back().map(String::from))
-            .collect()
-    }
-
     /// `{key: print}` of the issues Jira finds of `keys`, one search per CHUNK keys; a search Jira refuses for a key gone or
     /// hidden asks key by key and leaves that key out. Any other failure is the whole read's.
     fn prints(
         jira: &Jira,
         keys: &[String],
-        me: &str,
-        own: &HashSet<String>,
+        own: &OwnComments,
     ) -> Result<BTreeMap<String, Value>, Error> {
         let mut found = BTreeMap::new();
         for part in keys.chunks(CHUNK) {
@@ -157,13 +124,13 @@ impl TicketPrint {
                 Ok(page) => {
                     for issue in page["issues"].as_array().into_iter().flatten() {
                         if let Some(key) = issue["key"].as_str() {
-                            found.insert(key.into(), Self::print_of(&issue["fields"], me, own));
+                            found.insert(key.into(), Self::print_of(&issue["fields"], own));
                         }
                     }
                 }
                 Err(fail) if fail.status() == Some(GONE) && part.len() > 1 => {
                     for key in part {
-                        found.extend(Self::prints(jira, std::slice::from_ref(key), me, own)?);
+                        found.extend(Self::prints(jira, std::slice::from_ref(key), own)?);
                     }
                 }
                 Err(fail) if fail.status() == Some(GONE) => {}
@@ -188,15 +155,15 @@ impl TicketPrint {
         let Some((jira, me)) = Self::jira_for(state_dir) else {
             return BTreeMap::new();
         };
-        let own = Self::own_ids(ctx);
-        let Ok(mut found) = Self::prints(&jira, &[ticket.into()], &me, &own) else {
+        let own = OwnComments::of(ctx.conn, &me);
+        let Ok(mut found) = Self::prints(&jira, &[ticket.into()], &own) else {
             return BTreeMap::new();
         };
         if let Some(story) = found
             .get(ticket)
             .and_then(|one| one["parent"].as_str().map(String::from))
         {
-            if let Ok(more) = Self::prints(&jira, &[story], &me, &own) {
+            if let Ok(more) = Self::prints(&jira, &[story], &own) {
                 found.extend(more);
             }
         }
@@ -312,7 +279,7 @@ impl TicketPrint {
             .collect();
         keys.sort();
         keys.dedup();
-        let Ok(now) = Self::prints(&jira, &keys, &me, &Self::own_ids(ctx)) else {
+        let Ok(now) = Self::prints(&jira, &keys, &OwnComments::of(ctx.conn, &me)) else {
             return Ok(());
         };
         for (key, read) in by_jira {

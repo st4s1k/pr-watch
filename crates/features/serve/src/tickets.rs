@@ -53,6 +53,7 @@ impl TicketRoutes {
             .route("/api/tickets/resume", post(Self::resume))
             .route("/api/tickets/answer", post(Self::answer))
             .route("/api/tickets/mark", post(Self::mark))
+            .route("/api/tickets/comment-seen", post(Self::comment_seen))
             .route("/api/tickets/auto", post(Self::auto))
             .route("/api/tickets/choose", post(Self::choose))
             .route("/api/tickets/question", post(Self::question))
@@ -322,6 +323,26 @@ impl TicketRoutes {
                 clock::now(),
             )
         })
+        .await
+    }
+
+    /// The press on a new comment's link: {"key"}. The comment is seen and the row is no longer amber.
+    async fn comment_seen(app: State<App>, Json(request): Json<Value>) -> Response {
+        Self::click(
+            app,
+            "comment-seen",
+            request,
+            |_, registry, conn, request| {
+                let key = Self::key_of(request);
+                prw_tickets::CommentSeen {
+                    reg: registry,
+                    key: &key,
+                    now: clock::now(),
+                }
+                .press(conn)
+                .map(|()| String::new())
+            },
+        )
         .await
     }
 

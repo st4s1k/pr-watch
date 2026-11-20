@@ -29,7 +29,7 @@ Nothing here is queued. The maintainer reviews it first.
 | 12 | Done | "Closed" | Jira shows a status of the Done category (api: Closed, Won't Do) | nothing | until Jira reopens it: then Plan |
 | 13 | Left | "Story is Ana's", "For devops", "Reassigned to Ana", "Out of Sprint 42", "You took it", "Your own task · <why>" | T3, T5, T6, triage, your claim, the word `own`, or `By hand:` after `step done` | nothing, ever | none |
 
-Four side states can happen in states 4 to 10:
+Four side states can happen in states 4 to 10. A fifth, New comment, can happen in every state:
 
 | Side state | The row says | It comes in when | Longest, then amber |
 |---|---|---|---|
@@ -37,6 +37,7 @@ Four side states can happen in states 4 to 10:
 | Stopped | "You stopped it" | your Stop | none, because Resume is yours |
 | Ended | "Its session ended" | the session ends without your Stop, on a ticket not in testing, deployed, verified or Done, not Left, and with no merged PR kept | Plan on: started again once (item 50). A second end: amber and one record at once |
 | Could not start | "Could not start: …" | the start fails | Plan tries again in 1 h. A second failure: amber and one record |
+| New comment | "Ana commented" or "Ana asks you" | someone else comments on a ticket of yours, done ones too | your move: amber at once, one reminder after Remind after, no Errors record |
 
 The clock, for every state:
 

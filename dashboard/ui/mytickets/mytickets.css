@@ -53,7 +53,7 @@
   @container (min-width: 621px) {                       /* wide: the ⋯ menu holds no Stages */
     .band.tickets .tkmenu .tknarrow { display: none; }
   }
-  .tkl2, .tklive, .tkjira { grid-column: 3 / -1; }
+  .tkl2, .tkcomment, .tklive, .tkjira { grid-column: 3 / -1; }
   .tkl2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
   .tkrow.done .otitle { color: var(--muted); font-weight: 500; }
   .tkrow.theirs .otitle, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }

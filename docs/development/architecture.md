@@ -23,7 +23,6 @@ crates/
 dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are
 app/             the macOS app shell (Swift): the window and the menu bar; it starts prw
 skills-prw/      the skills PR Watch ships, in prw's words
-presets/         the built-in team presets
 plugins/         the ticket board, a Claude Code plugin
 bin/             build-app.sh (the app and its DMG) and release.sh (the release cut)
 dev/             the development tools (the queue runner, the devboard, specs); never shipped

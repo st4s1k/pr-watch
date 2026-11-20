@@ -190,7 +190,7 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         .as_array()
         .unwrap()
         .iter()
-        .any(|p| p["title"] == "Billing" && p["builtIn"] == false));
+        .any(|p| p["title"] == "Billing"));
     let (file, kept) = (
         config_file(&s),
         fs::read_to_string(s.state().join("presets.json")).unwrap(),
@@ -3152,8 +3152,8 @@ mod settings_rows {
 
 mod settings_screens {
     //! The controls the old Settings dialog had and /settings lacked (the switch, part 7), end to end: `prw serve` runs as a
-    //! program in the sandbox. Team presets get their editor (New, New from your config, Edit, Duplicate, Delete or Hide,
-    //! Restore built-ins), Reference repos show when they were fetched and have Fetch now, Usage shows your plan's numbers
+    //! program in the sandbox. Team presets get their editor (New, New from your config, Edit, Duplicate, Delete),
+    //! Reference repos show when they were fetched and have Fetch now, Usage shows your plan's numbers
     //! and what PR Watch used, and Jira moves list the project's statuses with Read again. Each is a part htmx swaps in.
     use crate::common;
 
@@ -3231,32 +3231,28 @@ mod settings_screens {
     }
 
     #[test]
-    fn team_presets_are_made_edited_copied_hidden_and_restored_on_settings() {
+    fn team_presets_are_made_edited_copied_and_deleted_on_settings() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let install = s.root().join("install");
-        fs::create_dir_all(install.join("presets")).unwrap();
         fs::create_dir_all(install.join("dashboard")).unwrap();
         fs::write(install.join("dashboard/index.html"), "<html></html>").unwrap();
         fs::write(
-        install.join("presets/default-presets.json"),
-        json!({"org": "acme", "host": "github.com", "presets": [{"title": "Core", "jira_team": "CORE", "check_interval": 120,
-            "repos": [{"repo": "acme/extra", "name": "extra", "auto_review": true, "evidence": "the team owns it"}]}]})
-        .to_string(),
-    )
-    .unwrap();
+            s.state().join("presets.json"),
+            json!({"presets": [{"title": "Core", "host": "github.com", "jira_team": "CORE", "check_interval": 120,
+                "repos": [{"repo": "acme/extra", "name": "extra", "auto_review": true}]}]})
+            .to_string(),
+        )
+        .unwrap();
         let dir = install.join("dashboard").to_string_lossy().into_owned();
         let server = Server::start(&s, &[("PRW_PAGE_DIR", &dir)]);
 
-        // the section lists the built-in one with the buttons of the editor
+        // the section lists the preset of yours with the buttons of the editor, and no built-in tag
         let repos = server.page("/settings/repos").body;
         for needed in ["Core", "New preset", "New from your config", "Duplicate"] {
             assert!(repos.contains(needed), "{needed}: {repos}");
         }
-        assert!(
-            !repos.contains("/settings/repos/presets/restore"),
-            "nothing hidden yet: {repos}"
-        );
+        assert!(!repos.contains("built-in · "), "{repos}");
 
         // New: a blank editor; saved, it is a preset of yours on disk and in the list
         let blank = server.page(&format!("{PRESETS}?new=blank")).body;
@@ -3277,7 +3273,7 @@ mod settings_screens {
         ]);
         assert_eq!(made.code, 200, "{}", made.body);
         assert!(made.body.contains("Saved Mine"), "{}", made.body);
-        let mine = saved(&s)["presets"][0].clone();
+        let mine = saved(&s)["presets"][1].clone();
         assert_eq!(mine["title"], "Mine");
         assert_eq!(mine["jira_team"], "MINE");
         assert_eq!(mine["hours"], json!({"from": "09:00", "to": "17:00"}));
@@ -3302,7 +3298,7 @@ mod settings_screens {
         assert!(wrong.body.contains("class=\"err\""), "{}", wrong.body);
         assert_eq!(
             saved(&s)["presets"].as_array().unwrap().len(),
-            1,
+            2,
             "nothing saved"
         );
 
@@ -3326,9 +3322,9 @@ mod settings_screens {
             ("p_repos", &field(&edit, "p_repos")),
         ]);
         assert!(changed.body.contains("Saved Mine"), "{}", changed.body);
-        assert_eq!(saved(&s)["presets"][0]["jira_team"], "NEW");
+        assert_eq!(saved(&s)["presets"][1]["jira_team"], "NEW");
         assert_eq!(
-            saved(&s)["presets"][0]["repos"].as_array().unwrap().len(),
+            saved(&s)["presets"][1]["repos"].as_array().unwrap().len(),
             2
         );
 
@@ -3347,7 +3343,7 @@ mod settings_screens {
             stale.body
         );
         assert_eq!(
-            saved(&s)["presets"][0]["jira_team"],
+            saved(&s)["presets"][1]["jira_team"],
             "NEW",
             "refused: nothing written"
         );
@@ -3360,9 +3356,9 @@ mod settings_screens {
             ("p_repos", "acme/api"),
         ]);
         assert!(over.body.contains("Saved Mine"), "{}", over.body);
-        assert_eq!(saved(&s)["presets"][0]["jira_team"], "LATE");
+        assert_eq!(saved(&s)["presets"][1]["jira_team"], "LATE");
 
-        // Duplicate a built-in one: a new editor titled as a copy; New from your config: your repos, hours and team
+        // Duplicate one of yours: a new editor titled as a copy; New from your config: your repos, hours and team
         let copy = server.page(&format!("{PRESETS}?copy=Core")).body;
         assert_eq!(field(&copy, "p_title"), "Core copy");
         assert_eq!(field(&copy, "p_was"), "");
@@ -3378,25 +3374,17 @@ mod settings_screens {
             "acme/api | api\nacme/web | web | | off"
         );
 
-        // Delete one of yours; Hide a built-in one, then Restore built-ins
+        // Delete: yours go from the file; a title that is not there is told, and nothing offers Hide or Restore
         let gone = server.form(&format!("{PRESETS}/delete"), &[("title", "Mine")]);
         assert!(gone.body.contains("Deleted Mine"), "{}", gone.body);
+        assert_eq!(saved(&s)["presets"].as_array().unwrap().len(), 1);
+        let last = server.form(&format!("{PRESETS}/delete"), &[("title", "Core")]);
+        assert!(last.body.contains("Deleted Core"), "{}", last.body);
         assert_eq!(saved(&s)["presets"], json!([]));
-        let hidden = server.form(&format!("{PRESETS}/delete"), &[("title", "Core")]);
+        let repos = server.page("/settings/repos").body;
         assert!(
-            hidden.body.contains("Restore built-ins (1)"),
-            "{}",
-            hidden.body
-        );
-        assert!(!server
-            .page("/settings/repos")
-            .body
-            .contains("preset\" value=\"Core\""));
-        let back = server.form(&format!("{PRESETS}/restore"), &[]);
-        assert!(
-            back.body.contains("Core") && !back.body.contains("Restore built-ins"),
-            "{}",
-            back.body
+            !repos.contains("Hide") && !repos.contains("/presets/restore"),
+            "{repos}"
         );
         server.stop();
     }
@@ -4001,14 +3989,15 @@ mod settings_tools {
         s.config(CONFIG);
         world(&s);
         let install = s.root().join("install");
-        fs::create_dir_all(install.join("presets")).unwrap();
         fs::create_dir_all(install.join("dashboard")).unwrap();
         fs::write(install.join("dashboard/index.html"), "<html></html>").unwrap();
         fs::write(
-        install.join("presets/default-presets.json"),
-        json!({"org": "acme", "host": "github.com", "presets": [{"title": "Core", "jira_team": "CORE", "repos": [{"repo": "acme/extra", "name": "extra", "blocker": true, "auto_review": true, "evidence": "the team owns it"}], "check_interval": 120}]}).to_string(),
-    )
-    .unwrap();
+            s.state().join("presets.json"),
+            json!({"presets": [{"title": "Core", "host": "github.com", "jira_team": "CORE", "check_interval": 120,
+                "repos": [{"repo": "acme/extra", "name": "extra", "auto_review": true}]}]})
+            .to_string(),
+        )
+        .unwrap();
         let skills = s.home().join(".claude/skills/my-style");
         fs::create_dir_all(&skills).unwrap();
         fs::write(skills.join("SKILL.md"), "---\nname: my-style\n---\n").unwrap();

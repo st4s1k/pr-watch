@@ -72,7 +72,7 @@ fn a_hit_is_printed_as_file_line_text_and_fails_a_clean_repo_passes() {
 #[test]
 fn the_exempt_files_may_hold_the_words_and_the_user_id_only_as_a_number_of_its_own() {
     let w = world("exempt", WORDS);
-    for path in ["support.json", "presets/default-presets.json", "pic.png", "Cargo.lock", "crates/x/Cargo.lock"] {
+    for path in ["support.json", "pic.png", "Cargo.lock", "crates/x/Cargo.lock"] {
         w.put(path, "zorblax\n");
     }
     w.put("dashboard/vendor/min.js", "a=1777;b=7770;c=x777y\n");
@@ -84,6 +84,9 @@ fn the_exempt_files_may_hold_the_words_and_the_user_id_only_as_a_number_of_its_o
     w.put("dev/a.txt", "PID = 777\n");
     w.add();
     assert_eq!(w.run(&[]).0, 1);
+    w.put("presets/default-presets.json", "zorblax\n");
+    w.add();
+    assert!(w.run(&[]).1.contains("presets/default-presets.json:1:zorblax"), "no preset file is exempt any more");
 }
 
 #[test]

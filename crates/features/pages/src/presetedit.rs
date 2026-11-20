@@ -1,10 +1,8 @@
-//! Settings › Repos & rules › Team presets: yours (kept in presets.json) and the built-in ones. New, New from your
-//! config, Edit, Duplicate, Delete (a built-in one is only hidden here), Restore built-ins; each change is saved at
-//! once, never a change for Save. Use is `tools.rs`'. The list and the checks are prw-settings'; an editor opens at
+//! Settings › Repos & rules › Team presets: yours (kept in presets.json). New, New from your config, Edit,
+//! Duplicate, Delete; each change is saved at once, never a change for Save. Use is `tools.rs`'. The list and the checks are prw-settings'; an editor opens at
 //! the top of the box, a wrong field says why under it, and a change made in another tab is told before it is lost.
 use prw_core::config::Settings;
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 use axum::extract::{Query, State};
 use axum::response::Response;
@@ -22,7 +20,6 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/repos/presets", get(show))
         .route("/settings/repos/presets/save", post(save))
         .route("/settings/repos/presets/delete", post(delete))
-        .route("/settings/repos/presets/restore", post(restore))
 }
 
 /// The box: the list, the editor when one is open (with `errors` under its fields) and `note` under the buttons.
@@ -33,23 +30,22 @@ fn data(
     note: &str,
 ) -> Value {
     let presets_of = Presets::new(pages);
-    let listed = TeamPresets::of(&pages.state_dir, &presets_of.builtin()).answer();
+    let listed = TeamPresets::of(&pages.state_dir).answer();
     let host = presets_of.host();
     let items: Vec<Value> = listed["presets"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|preset| json!({"title": preset["title"], "built_in": preset["builtIn"], "facts": facts(preset, &host),
-            "repos": preset["repos"].as_array().map_or(0, Vec::len)}))
+        .map(|preset| {
+            json!({"title": preset["title"], "facts": facts(preset, &host),
+            "repos": preset["repos"].as_array().map_or(0, Vec::len)})
+        })
         .collect();
-    let broken = [
-        ("Your presets are not shown", &listed["local"]["error"]),
-        ("Built-in presets not shown", &listed["error"]),
-    ]
-    .into_iter()
-    .filter_map(|(what, why)| why.as_str().map(|why| format!("{what}: {why}")))
-    .collect::<Vec<_>>();
-    let hidden = listed["hidden"].as_array().map_or(0, Vec::len);
+    let broken = listed["error"]
+        .as_str()
+        .map(|why| format!("Your presets are not shown: {why}"))
+        .into_iter()
+        .collect::<Vec<_>>();
     let editor = editing.map(|e| {
         let said = |key: &str| errors.get(key).and_then(Value::as_str).unwrap_or("");
         json!({"heading": e.heading, "was": e.was, "base": e.base, "carry": e.carry, "host_hint": host,
@@ -65,7 +61,7 @@ fn data(
             "row_errors": errors.iter().filter(|(key, _)| key.starts_with("repos.")).map(|(key, why)| format!("{key}: {}", why.as_str().unwrap_or(""))).collect::<Vec<_>>(),
         })
     });
-    json!({"items": items, "hidden": hidden, "broken": broken, "editor": editor, "note": note})
+    json!({"items": items, "broken": broken, "editor": editor, "note": note})
 }
 
 fn box_of(
@@ -80,7 +76,7 @@ fn box_of(
     )
 }
 
-/// The box; `?edit=<title>` opens one of yours, `?copy=<title>` a new one from any, `?new=blank` or `?new=config`.
+/// The box; `?edit=<title>` opens one of yours, `?copy=<title>` a new one from one of yours, `?new=blank` or `?new=config`.
 async fn show(
     State(pages): State<Pages>,
     Query(query): Query<HashMap<String, String>>,
@@ -88,7 +84,6 @@ async fn show(
     let editing = if let Some(title) = query.get("edit") {
         Presets::new(&pages)
             .find(title)
-            .filter(|preset| preset["builtIn"] != json!(true))
             .map(|preset| editing_of(&preset, format!("Edit {title}"), text(&preset, "title")))
     } else if let Some(title) = query.get("copy") {
         Presets::new(&pages).find(title).map(|preset| {
@@ -116,13 +111,12 @@ async fn show(
 
 async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
     let mut editing = typed(&sent);
-    let (dir, built, host, asked) = (
+    let (dir, host, asked) = (
         pages.state_dir.clone(),
-        Presets::new(&pages).builtin(),
         Presets::new(&pages).host(),
         request(&editing),
     );
-    let done = blocking(move || TeamPresets::of(&dir, &built).save(&host, &asked))
+    let done = blocking(move || TeamPresets::of(&dir).save(&host, &asked))
         .await
         .unwrap_or_else(|| json!({"ok": false, "message": "the save did not finish"}));
     let message = text(&done, "message").to_string();
@@ -151,26 +145,14 @@ async fn save(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Respons
 }
 
 async fn delete(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
-    let (dir, built, asked) = (
-        pages.state_dir.clone(),
-        Presets::new(&pages).builtin(),
-        json!({"title": sent.one("title")}),
-    );
-    let done = blocking(move || TeamPresets::of(&dir, &built).delete(&asked))
+    let (dir, asked) = (pages.state_dir.clone(), json!({"title": sent.one("title")}));
+    let done = blocking(move || TeamPresets::of(&dir).delete(&asked))
         .await
         .unwrap_or_else(|| json!({"message": "the change did not finish"}));
     box_of(&pages, None, &Map::new(), text(&done, "message"))
 }
 
-async fn restore(State(pages): State<Pages>) -> Response {
-    let (dir, built) = (pages.state_dir.clone(), Presets::new(&pages).builtin());
-    let done = blocking(move || TeamPresets::of(&dir, &built).restore())
-        .await
-        .unwrap_or_else(|| json!({"message": "the change did not finish"}));
-    box_of(&pages, None, &Map::new(), text(&done, "message"))
-}
-
-/// The Team presets of the box: yours and the built-in ones.
+/// The Team presets of the box: yours.
 pub(crate) struct Presets<'a> {
     pages: &'a Pages,
 }
@@ -178,10 +160,6 @@ pub(crate) struct Presets<'a> {
 impl<'a> Presets<'a> {
     pub(crate) fn new(pages: &'a Pages) -> Self {
         Self { pages }
-    }
-
-    pub(crate) fn builtin(&self) -> PathBuf {
-        self.pages.setup.presets.clone()
     }
 
     fn host(&self) -> String {
@@ -194,7 +172,7 @@ impl<'a> Presets<'a> {
     }
 
     fn find(&self, title: &str) -> Option<Value> {
-        TeamPresets::of(&self.pages.state_dir, &self.builtin()).answer()["presets"]
+        TeamPresets::of(&self.pages.state_dir).answer()["presets"]
             .as_array()
             .into_iter()
             .flatten()

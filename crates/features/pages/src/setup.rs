@@ -81,8 +81,6 @@ pub struct Setup {
     pub phone_switch: PhoneSwitch,
     pub tickets: Tickets,
     pub cards: Cards,
-    /// `default-presets.json` of the install.
-    pub presets: PathBuf,
     /// `support.json` of the install: the coffee line.
     pub support: PathBuf,
     /// Where the docs are read, no trailing slash (a "?" tooltip's More link); empty: no More link.
@@ -102,7 +100,7 @@ impl Run {
     fn preset_interval(&self, fields: &Form) -> Option<u64> {
         fields
             .first("preset")
-            .and_then(|title| Team::new(&self.pages.state_dir, &self.setup.presets).find(title))
+            .and_then(|title| Team::new(&self.pages.state_dir).find(title))
             .and_then(|preset| preset["check_interval"].as_u64())
     }
 
@@ -222,7 +220,7 @@ impl Run {
         let interval = chosen
             .preset
             .as_deref()
-            .and_then(|title| Team::new(state_dir, &self.setup.presets).find(title))
+            .and_then(|title| Team::new(state_dir).find(title))
             .and_then(|preset| preset["check_interval"].as_u64());
         let mut context = self.summary_context(ticked.len(), interval);
         context["host"] = json!(host);
@@ -232,7 +230,7 @@ impl Run {
         context["rows"] = json!(rows);
         context["empty_note"] = json!(empty_note);
         context["total"] = json!(seen.len());
-        context["presets"] = json!(Team::new(state_dir, &self.setup.presets).titles());
+        context["presets"] = json!(Team::new(state_dir).titles());
         context["preset"] = json!(chosen.preset.unwrap_or_default());
         context["claude"] = json!(claude);
         context["review"] = json!(review);
@@ -533,7 +531,7 @@ async fn use_team(State(run): State<Run>, Posted(form): Posted<Form>) -> Respons
     };
     let again = run.clone();
     let found = blocking(move || {
-        let preset = Team::new(&again.pages.state_dir, &again.setup.presets).find(&title)?;
+        let preset = Team::new(&again.pages.state_dir).find(&title)?;
         let mut ticked = form.all("repo");
         for repo in Team::repos(&preset) {
             if !ticked.contains(&repo) {
@@ -679,8 +677,7 @@ async fn start_watching(State(run): State<Run>, Posted(form): Posted<Form>) -> R
         form.first("preset").map(String::from),
     );
     let saved = blocking(move || {
-        let preset = title
-            .and_then(|title| Team::new(&again.pages.state_dir, &again.setup.presets).find(&title));
+        let preset = title.and_then(|title| Team::new(&again.pages.state_dir).find(&title));
         let ask = Ask {
             host: &asked_host,
             repos: &asked_repos,

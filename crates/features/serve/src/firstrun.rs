@@ -1,5 +1,5 @@
 //! What the htmx pages need from the server: the first check (the check loop checks once and the steps it kept are
-//! read), the status the cards are drawn from, the built-in presets and the coffee line, both beside the page's folder.
+//! read), the status the cards are drawn from, the coffee line, beside the page's folder.
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -67,9 +67,6 @@ impl FirstRun {
                     Ok(json!({"lines": done.lines, "left": done.left}))
                 })
             }),
-            presets: Self::install_dir(app)
-                .join("presets")
-                .join("default-presets.json"),
             support: Self::install_dir(app).join("support.json"),
             docs: prw_updates::Look::docs_base(),
             tickets: Tickets {

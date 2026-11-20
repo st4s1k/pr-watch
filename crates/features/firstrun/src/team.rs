@@ -1,23 +1,21 @@
-//! Team presets on screen 2: the built-in file's and your own, as Settings lists them.
+//! Team presets on screen 2: your own, as Settings lists them.
 use prw_core::statedir::StateDir;
-use std::path::Path;
 
 use prw_settings::presets::Presets;
 use serde_json::Value;
 
-/// The presets of one state folder, and the built-in file beside them.
+/// The presets of one state folder.
 pub struct Team<'a> {
     state_dir: &'a StateDir,
-    builtin: &'a Path,
 }
 
 impl<'a> Team<'a> {
-    pub fn new(state_dir: &'a StateDir, builtin: &'a Path) -> Team<'a> {
-        Team { state_dir, builtin }
+    pub fn new(state_dir: &'a StateDir) -> Team<'a> {
+        Team { state_dir }
     }
 
     fn all(&self) -> Vec<Value> {
-        Presets::of(self.state_dir, self.builtin).answer()["presets"]
+        Presets::of(self.state_dir).answer()["presets"]
             .as_array()
             .cloned()
             .unwrap_or_default()

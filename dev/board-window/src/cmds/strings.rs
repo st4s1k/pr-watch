@@ -2,8 +2,8 @@
 // not in the repo: ~/.pr-watch-dev/strings.txt holds them, one regex per line (PRW_STRINGS_FILE names another file; the tests
 // use it). Run by the tools' check (prw-dev run check strings) and by the pre-commit hook (--staged: the files as staged). It prints
 // file:line:text for each hit and exits 1; exit 0 when there are none. Without the words file it says where to make it and fails.
-// Exempt on purpose, and only these: support.json (the maintainer's donation details, shown in the dashboard), presets/default-presets.json
-// (built-in team presets), the pictures, and Cargo.lock (hex checksums can spell the user id). The user id is a word only as a
+// Exempt on purpose, and only these: support.json (the maintainer's donation details, shown in the dashboard), the
+// pictures, and Cargo.lock (hex checksums can spell the user id). The user id is a word only as a
 // number of its own: minified code (dashboard/vendor/) has it inside longer ones (a line of the file says so with its digit edges).
 use crate::Error;
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ use std::process::Command;
 pub const ARGS: &str = "[--staged]";
 pub const HELP: &str = "no personal or company strings in the repo's tracked files: the regexes in ~/.pr-watch-dev/strings.txt (one per line) searched with git grep, case-insensitive; a hit is printed as file:line:text and exits 1. --staged: the files as staged (the pre-commit hook). No words file: it says where to make it and fails. On another Mac the file is copied by hand.";
 
-const EXEMPT: [&str; 4] = [":!*.png", ":!support.json", ":!presets/default-presets.json", ":!*Cargo.lock"];
+const EXEMPT: [&str; 3] = [":!*.png", ":!support.json", ":!*Cargo.lock"];
 
 /// The words of the strings check, and the check itself
 pub struct Strings {

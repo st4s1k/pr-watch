@@ -110,8 +110,8 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
         return SettingsPage::new(&pages).shown("settings_main.html", &page);
     }
     let asked = json!({"title": title});
-    let (dir, builtin) = (pages.state_dir.clone(), pages.setup.presets.clone());
-    let preview = TeamPresets::of(&dir, &builtin).preview(&asked);
+    let dir = pages.state_dir.clone();
+    let preview = TeamPresets::of(&dir).preview(&asked);
     if preview["ok"] != json!(true) {
         let note = preview["message"]
             .as_str()

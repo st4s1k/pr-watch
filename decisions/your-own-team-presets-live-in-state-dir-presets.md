@@ -5,10 +5,9 @@ section: product
 state: in force
 ---
 
-# Your own team presets live in `<state_dir>/presets.json`; the built-in file is never written.
+# Your own team presets live in `<state_dir>/presets.json`.
 
-Delete on a built-in
-preset only hides it on this Mac (Restore built-ins brings it back); to change one, Duplicate it. Why: a release
-replaces `presets/default-presets.json`, so an edit there would be lost or block the update. The state folder is
+To change one, Edit it; Duplicate makes a new one from it; Delete removes it. Why: the state folder is
 outside the checkout. It survives updates and an uninstall without `--purge`, and already holds the rest of what is
-yours (logs, errors, review state).
+yours (logs, errors, review state). No preset ships with the app (see "This repo ships no team preset; only presets a
+person adds exist.").

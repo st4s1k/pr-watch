@@ -2373,7 +2373,7 @@ mod controls {
 mod controls_own {
     //! The controls the list (`dev/specs/controls-list.md`) once covered only by the check that `prw serve` answers them
     //! (the switch, part 7): Wait for someone, the Jira comments of a story, Stop and End chat session, take a link off a
-    //! new ticket, the rules' check, Restore built-in presets and the Logs folder. `prw` runs as a program in the
+    //! new ticket, the rules' check, the Logs folder. `prw` runs as a program in the
     //! sandbox; each press is made as the page makes it and read back from the page's own addresses. They cover what
     //! the code already did, so none of them could fail first.
     use crate::common;
@@ -2596,40 +2596,6 @@ mod controls_own {
 
         let nothing = server.api("POST", "/api/rules/check", &json!({}));
         assert_eq!(nothing.code, 400, "{}", nothing.body);
-    }
-
-    #[test]
-    fn restore_built_in_presets_brings_back_the_ones_you_hid() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        let install = s.root().join("install");
-        fs::create_dir_all(install.join("presets")).unwrap();
-        fs::create_dir_all(install.join("dashboard")).unwrap();
-        fs::write(install.join("dashboard/index.html"), "<html></html>").unwrap();
-        fs::write(
-        install.join("presets/default-presets.json"),
-        json!({"org": "acme", "host": "github.com", "presets": [{"title": "Core", "jira_team": "CORE", "repos": [{"repo": "acme/extra", "name": "extra", "blocker": true, "auto_review": true, "evidence": "the team owns it"}], "check_interval": 120}]}).to_string(),
-    )
-    .unwrap();
-        let dir = install.join("dashboard").to_string_lossy().into_owned();
-        let server = Server::start(&s, &[("PRW_PAGE_DIR", &dir)]);
-        let titles = || -> Vec<String> {
-            get(&server, "/api/presets")["presets"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|one| one["title"].as_str().unwrap().to_string())
-                .collect()
-        };
-        assert_eq!(titles(), ["Core"]);
-
-        let hidden = post(&server, "/api/presets/delete", &json!({"title": "Core"}));
-        assert_eq!(hidden["ok"], true, "{hidden}");
-        assert!(titles().is_empty());
-        let back = post(&server, "/api/presets/restore", &json!({}));
-        assert_eq!(back["ok"], true, "{back}");
-        assert_eq!(titles(), ["Core"]);
-        server.stop();
     }
 
     #[test]

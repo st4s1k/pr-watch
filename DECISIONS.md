@@ -37,7 +37,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Settings is in sections with a sidebar.](decisions/settings-is-in-sections-with-a-sidebar.md)** — 2026-10-13
 - **[No pill rows: pickers are compact dropdowns.](decisions/no-pill-rows-pickers-are-compact-dropdowns.md)** — 2026-10-01
 - **[A team preset adds; it never removes.](decisions/a-team-preset-adds-it-never-removes.md)** — 2026-09-26
-- **[Your own team presets live in `<state_dir>/presets.json`; the built-in file is never written.](decisions/your-own-team-presets-live-in-state-dir-presets.md)** — 2026-09-26
+- **[Your own team presets live in `<state_dir>/presets.json`.](decisions/your-own-team-presets-live-in-state-dir-presets.md)** — 2026-09-26
 - **[pr-watch writes nothing into your repos.](decisions/pr-watch-writes-nothing-into-your-repos.md)** — 2026-09-28
 - **[Reviews run in the background.](decisions/reviews-run-in-the-background.md)** — 2026-09-25
 - **[pr-watch's tmux sessions run on its own tmux server (`tmux -L pr-watch`), started from your home folder.](decisions/pr-watchs-tmux-sessions-run-on-its-own-tmux-server.md)** — 2026-10-01
@@ -289,7 +289,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A session reports a PR Watch problem with one command, and asks nobody.](decisions/a-session-reports-a-pr-watch-problem-with-one.md)** — 2026-10-07
 - **[A private review's report goes to its story's session only.](decisions/a-private-reviews-report-goes-to-its-storys.md)** — 2026-10-16
 - **[Each session knows one level up and one down, from its skill and its first prompt.](decisions/each-session-knows-one-level-up-and-one-down-from.md)** — 2026-10-19
-- **[The public copy keeps the presets out of it, not changed.](decisions/the-public-copy-keeps-the-presets-out-of-it-not.md)** — 2026-09-25
+- **[This repo ships no team preset; only presets a person adds exist.](decisions/this-repo-ships-no-team-preset-only-presets-a-person.md)** — 2026-11-19
 - **[Small words-only items first, then each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature > docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after the pinned ones.](decisions/small-words-only-items-first-then-each-queue-is.md)** — 2026-10-06
 - **[The queues are folders of item files on the queue branch.](decisions/the-queues-are-folders-of-item-files-on-the-queue.md)** — 2026-10-21
 - **[A foundation item may go ahead of its size](decisions/a-foundation-item-may-go-ahead-of-its-size.md)** — 2026-10-03

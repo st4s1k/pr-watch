@@ -47,9 +47,9 @@ Key `reference_repos`, default `[]`.
 ### Team presets
 
 A team's repos with their switches, and optionally its hours, check interval, Jira team, groups and rules: a quick
-start for someone new on a team. It comes right after Repos. **Team presets** lists each preset with **Use**, **Edit**
-(your own), **Duplicate**, **Hide** or **Delete**, plus **New preset**, **New from your config** and **Restore
-built-ins**. **Use** saves at once. **Undo last save** puts it back.
+start for someone new on a team. It comes right after Repos. **Team presets** lists the presets you added, each with
+**Use**, **Edit**, **Duplicate** and **Delete**, plus **New preset** and **New from your config**. PR Watch ships no
+preset. **Use** saves at once. **Undo last save** puts it back.
 
 See [How team presets work](#how-team-presets-work) below.
 
@@ -135,16 +135,30 @@ Key `groups`, default `{}`. Each group is `{name: [logins]}`.
 
 ## How team presets work
 
-**Where they live:**
+**Where they live:** only in `<state_dir>/presets.json` (`~/.pr-watch/presets.json`). PR Watch ships no preset, so
+there are none until you add one. Each preset names its host; the evidence of a repo is optional. For example:
 
-- The built-in ones are in `presets/default-presets.json`: one per team, each repo with the evidence that it is the
-  team's (CODEOWNERS, the Jira Team field of the tickets in its PRs). The file's `_help` describes the format.
-- Your own are in `<state_dir>/presets.json` (`~/.pr-watch/presets.json`), in the same format. Each preset names its host; the
-  evidence is optional.
+```json
+{
+  "presets": [
+    {
+      "title": "Team Alpha",
+      "host": "git.acme-corp.example",
+      "jira_team": "Team Alpha",
+      "check_interval": 120,
+      "repos": [
+        {"repo": "acme-org/api", "name": "api", "auto_review": true},
+        {"repo": "acme-org/web", "name": "web", "auto_review": true}
+      ]
+    }
+  ]
+}
+```
+
 - An update never touches your file (the app's swaps only the app), and `prw uninstall --keep` keeps it,
   as **Uninstall PR Watch…** does with **Keep my settings** ticked.
 
-**In the setup:** step 2's **Your team (optional)** box lists them, yours first.
+**In the setup:** step 2's **Your team (optional)** box lists them.
 
 - **Use it** ticks the team's repos in the list below, each tagged with the team's name (its evidence on hover), sets
   their switches and fills its hours and interval.
@@ -156,14 +170,13 @@ Key `groups`, default `{}`. Each group is `{name: [logins]}`.
 - **Use** refuses with unsaved changes (*Save your changes first*) and saves only the preset's merge.
 - It is checked with GitHub first.
 
-**Your own:** ⚙ Settings → **Team presets** lists yours and the built-in ones (tagged "built-in").
+**Your own:** ⚙ Settings → **Team presets** lists the ones you added.
 
 - **New preset** starts an empty one. **New from your config** fills it with the repos you watch and their switches,
   your hours, interval and Jira team.
 - **Edit** changes one of yours: its title, host, Jira team, hours, interval, and its repos with their switches and
   evidence. It is checked like Settings; no other preset may have its title.
-- A built-in preset never changes. **Duplicate** makes one of yours from it. **Hide** (on a built-in) only hides it on this Mac, and
-  **Restore built-ins** brings back every one you hid. **Delete** (on one of yours) removes it for good. Both ask first.
+- **Duplicate** makes a new one from one of yours. **Delete** removes it for good, after asking.
 - Each change is saved at once. A preset another tab changed or deleted since you opened it is not saved over without
   asking.
 
@@ -173,7 +186,5 @@ Key `groups`, default `{}`. Each group is `{name: [logins]}`.
 **When there are none, or one is wrong:**
 
 - Without any preset there is no **Your team** box. **Team presets** is always there.
-- A built-in file that is wrong: step 2 of the setup and Settings say what is wrong with it.
-- Your own file that is wrong: **Team presets** says so, and your next change there keeps it as
-  `presets.json.broken` and starts a new one.
-- Both also go to **Errors**.
+- Your file that is wrong: **Team presets** says so, and your next change there keeps it as
+  `presets.json.broken` and starts a new one. It also goes to **Errors**.

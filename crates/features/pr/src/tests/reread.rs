@@ -282,3 +282,20 @@ fn a_read_that_led_to_a_look_says_so_and_says_its_words_alone() {
     );
     drop(std::fs::remove_dir_all(path));
 }
+
+#[test]
+fn behind_main_on_an_unsure_read_takes_no_pick() {
+    let found = read_again(
+        "unsure",
+        Pr::BehindMain,
+        |p| {
+            nothing_open(p);
+            p.unsure = true;
+        },
+        &died(),
+    );
+    assert_eq!(found.to, None);
+    assert!(found
+        .words
+        .contains("GitHub has not answered on conflicts yet"));
+}

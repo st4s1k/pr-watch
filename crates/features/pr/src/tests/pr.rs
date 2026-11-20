@@ -219,6 +219,57 @@ fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays
 }
 
 #[test]
+fn unsure_after_conflicting_keeps_conflicts_with_main() {
+    let unsure = Picture {
+        unsure: true,
+        ..mine()
+    };
+    assert_eq!(Pr::ConflictsWithMain.takes(&unsure), None);
+}
+
+#[test]
+fn unsure_after_a_base_change_keeps_every_state() {
+    let unsure = Picture {
+        unsure: true,
+        approvals: 1,
+        ..mine()
+    };
+    for state in Pr::ALL {
+        assert_eq!(state.takes(&unsure), None, "{state:?}");
+    }
+}
+
+#[test]
+fn a_push_still_wins_over_unsure() {
+    let staged = Picture {
+        unsure: true,
+        staged_fixes: true,
+        ..mine()
+    };
+    assert_eq!(Pr::WaitsForGitHub.takes(&staged), Some(Pr::Pushing));
+}
+
+#[test]
+fn a_done_job_on_an_unsure_picture_waits_for_github_not_for_a_level_pick() {
+    let approved = Picture {
+        approvals: 1,
+        ..mine()
+    };
+    assert_eq!(
+        Pr::InReview.next(Outcome::ReviewNothing, &approved),
+        Some(Pr::Merging)
+    );
+    let unsure = Picture {
+        unsure: true,
+        ..approved
+    };
+    assert_eq!(
+        Pr::InReview.next(Outcome::ReviewNothing, &unsure),
+        Some(Pr::WaitsForGitHub)
+    );
+}
+
+#[test]
 fn only_a_state_that_waits_acts_on_the_picture() {
     let picture = Picture {
         findings: 1,

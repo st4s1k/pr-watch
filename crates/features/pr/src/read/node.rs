@@ -50,9 +50,13 @@ impl<'a> Node<'a> {
         !self.me.is_empty() && login.eq_ignore_ascii_case(self.me)
     }
 
-    /// The picture of the PR `name#number` and the author's (login, name) when GitHub gave one.
-    pub fn picture(&self) -> (Picture, Option<(String, String)>) {
+    /// The picture of the PR `name#number` and the author's (login, name) when GitHub gave one; none when GitHub gave
+    /// no head, so there is nothing to compare.
+    pub fn picture(&self) -> Option<(Picture, Option<(String, String)>)> {
         let (node, name, me) = (self.node, self.name, self.me);
+        if text(node, &["headRefOid"]).is_empty() {
+            return None;
+        }
         let author = text(node, &["author", "login"]);
         let is_me = |login: &str| self.is_me(login);
         let reviews: Vec<Review> = list(node, &["reviews", "nodes"])
@@ -115,7 +119,7 @@ impl<'a> Node<'a> {
             branch_there: node["headRef"].is_object(),
             behind_main: text(node, &["mergeStateStatus"]) == "BEHIND",
             conflicts: text(node, &["mergeable"]) == "CONFLICTING",
-            mergeable_unknown: text(node, &["mergeable"]) == "UNKNOWN",
+            unsure: !matches!(text(node, &["mergeable"]), "MERGEABLE" | "CONFLICTING"),
             checks: self.checks(),
             findings,
             unanswered,
@@ -156,7 +160,7 @@ impl<'a> Node<'a> {
         let name = text(node, &["author", "name"]);
         let who = (!author.is_empty() && !name.is_empty())
             .then(|| (author.to_string(), name.to_string()));
-        (picture, who)
+        Some((picture, who))
     }
 
     /// The last three comments of a thread, oldest first: what GitHub gave as the thread's `last`, else the comments it

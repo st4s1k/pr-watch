@@ -9,8 +9,8 @@ use serde_json::{json, Value};
 use crate::facts::{
     strings, text, Check, Entry, Facts, GhPr, JiraEvent, JiraIssue, PrSay, Review, Run,
 };
-use crate::keyprs::key_prs_of;
 use crate::words::Words;
+use crate::Error;
 
 pub const ROOT: &str = "/fixture";
 pub const TICKETS: &str = "/fixture/tickets";
@@ -128,10 +128,10 @@ impl Fake {
     }
 
     /// The fixture's Jira; the card's why when it has none (`jira: null`).
-    fn jira(&self) -> Result<&Value, String> {
+    fn jira(&self) -> Result<&Value, Error> {
         let jira = &self.facts["jira"];
         match jira.is_null() {
-            true => Err("No Jira credentials.".into()),
+            true => Err(Error::NoJiraLogin("No Jira credentials.".into())),
             false => Ok(jira),
         }
     }
@@ -269,14 +269,14 @@ impl Facts for Fake {
             return None;
         }
         let nodes = self.facts["key_prs"][key].clone();
-        key_prs_of(&json!({"data": {"search": {"nodes": nodes}}}), key)
+        GhPr::naming(&json!({"data": {"search": {"nodes": nodes}}}), key)
     }
 
-    fn jira_site(&self) -> Result<String, String> {
+    fn jira_site(&self) -> Result<String, Error> {
         Ok("https://jira.example".into())
     }
 
-    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, String> {
+    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, Error> {
         let issues = self.jira()?["issues"].as_object();
         Ok(issues
             .into_iter()
@@ -286,7 +286,7 @@ impl Facts for Fake {
             .collect())
     }
 
-    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, String> {
+    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, Error> {
         let events = self.facts["jira"]["events"][key].as_array();
         Ok(events
             .into_iter()
@@ -295,11 +295,7 @@ impl Facts for Fake {
             .collect())
     }
 
-    fn jira_probe(
-        &self,
-        keys: &[String],
-        parent: &str,
-    ) -> Result<BTreeMap<String, String>, String> {
+    fn jira_probe(&self, keys: &[String], parent: &str) -> Result<BTreeMap<String, String>, Error> {
         let jira = self.jira()?;
         let mut wanted = keys.to_vec();
         wanted.extend(strings(&jira["children"][parent]));

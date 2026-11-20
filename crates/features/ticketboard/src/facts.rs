@@ -1,4 +1,4 @@
-//! Everything the reader learns from outside, as one trait: git, GitHub, the files. Real answers from the machine
+//! Everything the reader learns from outside, as one trait: git, GitHub, Jira, the files. Real answers from the machine
 //! (real.rs); the tests answer from the plugin's fixture (fake.rs). Each part of the move adds what it calls.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -6,7 +6,10 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::ci::check_of;
+use crate::jira::adf_first_line;
 use crate::says::Says;
+use crate::words::Words;
+use crate::Error;
 
 /// A name in a folder, and whether it is a folder.
 pub struct Entry {
@@ -57,6 +60,23 @@ impl GhPr {
             head_oid: text(v, "headRefOid"),
             merged_at: text(v, "mergedAt"),
         }
+    }
+
+    /// The PRs of GitHub's search that name `key`: the search finds a key anywhere in a PR, its body too, so only a PR
+    /// whose title or branch names it is the ticket's. None when the answer has no `data`.
+    pub fn naming(found: &Value, key: &str) -> Option<Vec<GhPr>> {
+        let data = found.get("data").filter(|data| !data.is_null())?;
+        Some(
+            data["search"]["nodes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(GhPr::from_json)
+                .filter(|p| {
+                    !p.url.is_empty() && Words::names_key(&format!("{} {}", p.title, p.head), key)
+                })
+                .collect(),
+        )
     }
 }
 
@@ -161,6 +181,55 @@ impl JiraIssue {
                 .collect(),
         }
     }
+
+    /// A ticket from Jira's search answer. `me` is the login's account: its tickets say "you".
+    pub fn of_search(v: &Value, me: &str) -> JiraIssue {
+        let f = &v["fields"];
+        let (mut links, mut how) = (Vec::new(), BTreeMap::new());
+        for link in f["issuelinks"].as_array().into_iter().flatten() {
+            let outward = link["outwardIssue"].is_object();
+            let other = str_of(
+                &link[if outward {
+                    "outwardIssue"
+                } else {
+                    "inwardIssue"
+                }],
+                "key",
+            );
+            if other.is_empty() {
+                continue;
+            }
+            let words = link["type"][if outward { "outward" } else { "inward" }].as_str();
+            links.push(other.to_string());
+            how.entry(other.to_string()).or_insert_with(|| {
+                link_words(words.filter(|w| !w.is_empty()).unwrap_or("linked")).to_string()
+            });
+        }
+        let assignee = &f["assignee"];
+        let mine = !me.is_empty() && str_of(assignee, "accountId") == me;
+        JiraIssue {
+            key: text(v, "key"),
+            summary: text(f, "summary"),
+            kind: text(&f["issuetype"], "name"),
+            status: text(&f["status"], "name"),
+            assignee: if mine {
+                "you".into()
+            } else {
+                text(assignee, "displayName")
+            },
+            updated: text(f, "updated"),
+            links,
+            how,
+        }
+    }
+}
+
+/// Jira's words for a link, read from this side: "implements", "blocked by", "relates to".
+fn link_words(words: &str) -> &str {
+    match words.strip_prefix("is") {
+        Some(rest) if rest.starts_with(char::is_whitespace) => rest.trim_start(),
+        _ => words,
+    }
 }
 
 /// One change or comment of a ticket. `kind` is "change" or "comment"; `via` the values a run of changes passed
@@ -192,6 +261,60 @@ impl JiraEvent {
             url: text(v, "url"),
             via: Vec::new(),
         }
+    }
+
+    /// A ticket's changes and comments from Jira's answers, oldest first. `pages` are the changelog's pages,
+    /// `comments` the comments' answer.
+    pub fn of_answers(
+        pages: &[Value],
+        comments: &Value,
+        me: &str,
+        site: &str,
+        key: &str,
+    ) -> Vec<JiraEvent> {
+        let who = |a: &Value| match !me.is_empty() && str_of(a, "accountId") == me {
+            true => "you".to_string(),
+            false => Some(text(a, "displayName"))
+                .filter(|n| !n.is_empty())
+                .unwrap_or("?".into()),
+        };
+        let page_url = format!("{site}/browse/{key}");
+        let mut events = Vec::new();
+        for entry in pages
+            .iter()
+            .flat_map(|p| p["values"].as_array().into_iter().flatten())
+        {
+            for item in entry["items"].as_array().into_iter().flatten() {
+                let field = text(item, "field");
+                let to = match field == "assignee" && !me.is_empty() && str_of(item, "to") == me {
+                    true => "you".to_string(),
+                    false => text(item, "toString"),
+                };
+                events.push(JiraEvent {
+                    at: text(entry, "created"),
+                    who: who(&entry["author"]),
+                    kind: "change".into(),
+                    field,
+                    from: text(item, "fromString"),
+                    to,
+                    url: page_url.clone(),
+                    ..JiraEvent::default()
+                });
+            }
+        }
+        for c in comments["comments"].as_array().into_iter().flatten() {
+            let at = Some(text(c, "updated")).filter(|u| !u.is_empty());
+            events.push(JiraEvent {
+                at: at.unwrap_or_else(|| text(c, "created")),
+                who: who(&c["author"]),
+                kind: "comment".into(),
+                what: adf_first_line(&c["body"]),
+                url: format!("{page_url}?focusedCommentId={}", str_of(c, "id")),
+                ..JiraEvent::default()
+            });
+        }
+        events.sort_by(|a, b| a.at.cmp(&b.at));
+        events
     }
 }
 
@@ -233,15 +356,14 @@ pub trait Facts: Sync {
     /// The PRs in any repo whose title or branch names `key`, found through the host of `repo`'s origin; none when
     /// GitHub does not answer.
     fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>>;
-    /// Jira's site, as the card's links write it. An `Err` is the card's why, in its words, in the four below too.
-    fn jira_site(&self) -> Result<String, String>;
+    /// Jira's site, as the card's links write it. An `Err` is the card's why, in its words, in the three below too.
+    fn jira_site(&self) -> Result<String, Error>;
     /// The tickets of `keys`, with their links.
-    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, String>;
+    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, Error>;
     /// A ticket's changes and comments, oldest first.
-    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, String>;
+    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, Error>;
     /// The `updated` of `keys` and of the subtasks of `parent`, asked every time, never kept.
-    fn jira_probe(&self, keys: &[String], parent: &str)
-        -> Result<BTreeMap<String, String>, String>;
+    fn jira_probe(&self, keys: &[String], parent: &str) -> Result<BTreeMap<String, String>, Error>;
     /// One `prw jira sync <story>` for the repo of `cwd`; whether it saved.
     fn jira_sync(&self, story: &str, cwd: &Path) -> bool;
     /// A file's text; none when it cannot be read.
@@ -295,3 +417,7 @@ impl Review {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/facts.rs"]
+mod tests;

@@ -132,7 +132,10 @@ fn jira_not_answering_is_its_why_and_a_card_with_no_story_is_no_ask() {
         Path::new(CWD),
         &ask(Value::Null, Value::Null, Value::Null),
     );
-    assert_eq!(why.expect_err("no Jira"), "No Jira credentials.");
+    assert_eq!(
+        why.expect_err("no Jira").to_string(),
+        "No Jira credentials."
+    );
     assert!(Ask::of(&json!({"card": {"tickets": [{"key": "ABC-1", "rel": "linked"}]}})).is_none());
     assert!(Ask::of(&json!({})).is_none());
 }

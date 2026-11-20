@@ -17,7 +17,7 @@
 //                                          tag, needs and Confirmed lines stay
 //   groom summary <queues|tools|all>       what that scope's session did, in one line for queue.log
 //
-//   groom sweep                            the model sweep, when groom-check says one is due (the watchdog starts it)
+//   groom sweep                            the model sweep, when groom-check says one is due (the watchdog starts it); it waits while another groom runs
 //   groom <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]
 //                                          the groom session for what is wanted, with the titles a runner just added to that list
 //                                          (nothing wanted: none)
@@ -27,7 +27,7 @@
 // {"app": 0, "bugs": 0, ...}: each list's next slot of the six (S S S M M L).
 use super::files::{object, update_record, with_lock};
 use super::groomcut;
-use super::groomrun::{groom_on, real, sweep_on};
+use super::groomrun::{groom_on, real, sweep_then};
 use super::told::Told;
 use crate::error::Error;
 use crate::queue::checks::Checks;
@@ -41,7 +41,7 @@ use std::fs;
 use std::path::Path;
 
 pub const ARGS: &str = "turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <queue|bugs|refactor|tools> <title start> <why> | cut <queue|bugs|refactor|tools> <title start> <file> | settle <id> <delete|keep|later> [why] | move <queue|bugs|refactor|tools> <title start> <queued|later|parked|done|pinned|queue|bugs|refactor|tools> <why> | words <queue|bugs|refactor|tools> <title start> <file> | summary <queues|tools|all> | sweep | <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]";
-pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin, <queues|tools>: a groom session starts, or runs (with the titles a runner just added to that list). sweep: the model sweep, when one is due. drop: it drops a fold part, a split or a replaced item. cut: parks an item and opens topics/delete-<id>.md. settle: carries out the maintainer's pick on a delete topic. move: moves an item between states or lanes, or pins it. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log.";
+pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin, <queues|tools>: a groom session starts, or runs (with the titles a runner just added to that list). sweep: the model sweep when one is due. It waits while another groom runs, then grooms what was added meanwhile. drop: it drops a fold part, a split or a replaced item. cut: parks an item and opens topics/delete-<id>.md. settle: carries out the maintainer's pick on a delete topic. move: moves an item between states or lanes, or pins it. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log.";
 
 /// The lists a groom session names, by their state names
 const LISTS: [&str; 4] = ["queue", "bugs", "refactor", "tools"];
@@ -290,7 +290,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["sweep"] => {
-            sweep_on(&mut real(tools, "all"));
+            sweep_then(&mut real(tools, "all"), &mut [&mut real(tools, "queues"), &mut real(tools, "tools")]);
         }
         [scope @ ("queues" | "tools")] => {
             groom_on(&mut real(tools, scope), "", &[]);

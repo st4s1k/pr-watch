@@ -5,8 +5,9 @@
 // runner/ts/tests/groom.test.mjs and groomworld.test.mjs. Dropped with their node: a session that throws (a lock holds its pid, so one
 // whose process died is taken over). Last, a runner's call (`groom <scope> <list> <title>...`) through the command itself.
 use prw_dev::cmds::groom;
-use prw_dev::cmds::groomrun::{acted, groom_on, groom_prompt, real, started_by, sweep_on, GroomWorld};
+use prw_dev::cmds::groomrun::{acted, groom_on, groom_prompt, real, started_by, sweep_on, sweep_then, GroomWorld};
 use prw_dev::session::limitwait::LimitWait;
+use prw_dev::reader::procs::run_of;
 use prw_dev::session::End;
 use regex::Regex;
 use std::fs;
@@ -32,6 +33,7 @@ struct Fake {
     sweep: Option<String>,
     summary: &'static str,
     unreached: Option<&'static str>,
+    waits: usize,
 }
 
 fn world(scope: &'static str) -> Fake {
@@ -50,6 +52,7 @@ fn world(scope: &'static str) -> Fake {
         sweep: None,
         summary: DID,
         unreached: None,
+        waits: 0,
     }
 }
 
@@ -77,6 +80,14 @@ impl GroomWorld for Fake {
     }
     fn unlock(&mut self) {
         self.locked = false;
+    }
+    fn wait(&mut self) {
+        self.steps.push("wait".into());
+        assert!(self.steps.len() < 50, "a test never waits for ever");
+        self.waits = self.waits.saturating_sub(1);
+        if self.waits == 0 {
+            self.locked = false;
+        }
     }
     fn groomed(&mut self) {
         self.steps.push("groomed".into());
@@ -210,7 +221,7 @@ fn a_clean_add_runs_no_session() {
 }
 
 #[test]
-fn a_sweep_runs_the_task_and_a_held_lock_asks_for_none() {
+fn a_sweep_runs_the_task_and_none_due_runs_none() {
     let mut w = world("all");
     w.sweep = Some("Sweep these.".into());
     assert!(sweep_on(&mut w));
@@ -223,11 +234,29 @@ fn a_sweep_runs_the_task_and_a_held_lock_asks_for_none() {
     assert_eq!(none.steps, ["sweepTask"]);
     assert!(!none.locked);
 
-    let mut held = world("all");
-    (held.locked, held.sweep) = (true, Some("x".into()));
-    assert!(!sweep_on(&mut held));
-    assert!(held.steps.is_empty(), "not asked for, so not marked as begun");
-    assert!(held.locked);
+}
+
+#[test]
+fn a_sweep_that_meets_a_held_lock_waits_then_runs() {
+    let mut w = world("all");
+    (w.locked, w.waits, w.sweep) = (true, 2, Some("Sweep these.".into()));
+    assert!(sweep_on(&mut w));
+    assert_eq!(
+        w.steps,
+        ["say groom: the sweep waits for the groom that runs", "wait", "wait", "sweepTask", "groomed", "begin", "session groom", &format!("say groom: {DID}")]
+    );
+}
+
+#[test]
+fn wants_added_during_a_sweep_run_after_it() {
+    let mut sweep = world("all");
+    sweep.sweep = Some("Sweep these.".into());
+    let mut queues = world("queues");
+    queues.wants = titles(&["Queue\tAdded meanwhile."]);
+    let mut tools = world("tools");
+    assert_eq!(sweep_then(&mut sweep, &mut [&mut queues, &mut tools]), 2);
+    assert!(queues.tasks[0].contains("New: \"Added meanwhile.\""));
+    assert_eq!(sessions(&tools), 0);
 }
 
 #[test]
@@ -434,7 +463,12 @@ fn a_dead_holders_lock_is_taken_over_and_a_live_ones_is_not() {
     assert!(!t.state(".groom.lock.takeover").exists());
 
     ago(&lock, 3 * 3600);
-    assert!(w.lock(), "a live pid, but too long: a pid a reboot gave away");
+    assert!(w.lock(), "a live pid younger than its lock: a pid a reboot gave away");
+    w.unlock();
+    fs::write(&lock, "1").unwrap(); // launchd, up since boot
+    let (up, _) = run_of("1").unwrap();
+    ago(&lock, up.saturating_sub(60));
+    assert!(!w.lock(), "an older live holder keeps its lock however long it waited");
     w.unlock();
     fs::write(&lock, "").unwrap();
     assert!(!w.lock(), "no pid yet: its holder is still writing");
@@ -476,7 +510,6 @@ fn a_runners_call_wants_its_titles_and_a_wrong_call_exits_2() {
     fs::write(t.state(".groom-tools.lock"), me()).unwrap();
     assert_eq!(call(&["tools", "tools", "A tool."]), 0);
     assert_eq!(fs::read_to_string(t.state(".groom-wanted-tools")).unwrap(), "tools\tA tool.\n");
-    assert_eq!(call(&["sweep"]), 0, "both locks held: no sweep asked for");
 
     for wrong in [&["queues", "Queue"][..], &["queues", "Bogus", "A."], &["tools", "--help"], &["all"], &["sweep", "now"]] {
         assert_eq!(call(wrong), 2, "{wrong:?}");

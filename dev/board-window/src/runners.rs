@@ -40,7 +40,7 @@ pub const RUNNERS: [(&str, &str); 5] = [
 /// ("Features build"); a builder 2 or more is its lane
 pub fn session_name(lane: &str, label: &str) -> String {
     if let Some((_, name, _)) = crate::reader::settings::JOBS.iter().find(|(key, ..)| *key == label) {
-        return name.to_string();
+        return if lane == crate::reader::sessions::SWEEP_LANE { format!("{name} sweep") } else { name.to_string() };
     }
     let lane = crate::control::builder::LaneBuilder::of_key(lane).map_or(lane, |b| if b.row.1 == "queue" { "" } else { b.row.1 }); // Features is the empty key
     let lane = RUNNERS.iter().find(|(key, _)| *key == lane).map_or("", |(_, name)| *name);

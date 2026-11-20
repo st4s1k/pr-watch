@@ -101,13 +101,16 @@ impl Cost {
     }
 }
 
+/// The lane of the groom sweep's session
+pub const SWEEP_LANE: &str = "sweep";
+
 /// One runner session: a `claude -p` or `agy -p` process whose parent has a label (build, plan, fix, rebase, triage ...)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct RunnerSession {
     pub label: String,
     pub pid: String,
     pub minutes: u64,
-    /// bugs, testfix, tools or refactor by the runner's tmux tree, errors for triage, "" for the feature runner's
+    /// bugs, testfix, tools or refactor by the runner's tmux tree, errors for triage, "" for the feature runner's, sweep for the groom sweep
     pub lane: String,
     pub cost: Result<Cost, String>,
     pub runs_on: Result<RunsOn, String>,
@@ -209,7 +212,7 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
     if found.is_empty() {
         return vec![];
     }
-    let mut lanes = vec![("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("refactor", "pr-watch-refactor")];
+    let mut lanes = vec![("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("refactor", "pr-watch-refactor"), (SWEEP_LANE, crate::cmds::groomcheck::SWEEP)];
     for (tmux, _) in panes {
         if let Some(b) = LaneBuilder::of_tmux(tmux).filter(|b| b.n >= 2) {
             let key = b.key();

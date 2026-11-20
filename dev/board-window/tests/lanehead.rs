@@ -309,6 +309,13 @@ mod grooming {
     #[test]
     fn a_sweep_lights_every_lane() {
         for lane in ["queue", "bugs", "tools", "testfix", "refactor"] {
+            assert!(LaneHead::grooming(&read("sweep"), lane), "{lane}");
+        }
+    }
+
+    #[test]
+    fn a_features_groom_lights_every_lane() {
+        for lane in ["queue", "bugs", "tools", "testfix", "refactor"] {
             assert!(LaneHead::grooming(&read(""), lane), "{lane}");
         }
     }

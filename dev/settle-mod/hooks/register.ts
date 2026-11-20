@@ -1,6 +1,7 @@
 // After /settle the chat clears and sends "resume", inside Claude Code: no key is typed into a terminal, so a half
 // typed message stays in the box (the maintainer, 2026-11-05: "Now, in tools"; dev/topics/done/settle-types-into-draft.md).
-// `prw-dev settle stop` decides (it takes /settle's flag once and prints clear) and `settle resume` decides (it prints
+// `prw-dev settle stop` decides (it takes /settle's flag once and prints clear; it also prints settle for a settled
+// topic, once per topic and in the dev chat only, and the mod then runs /settle (a command: the host refuses a prompt that starts with /): it adds no rule of its own) and `settle resume` decides (it prints
 // resume once per clear of the dev chat, by the grant its start hook leaves, however many handlers ask:
 // dev/topics/double-resume.md, resume-missing.md); this mod only does what they say.
 // The one TypeScript file outside the board: DECISIONS "Rust for everything but UI" (2026-11-05 line) lets a mod be it.
@@ -13,6 +14,7 @@ const WAIT_MS = 500 // /clear is refused inside the hook itself; a moment later 
 
 export function register(on: On) {
   let tools = '' // the clone's dev/ folder; empty: not an interactive chat, the mod does nothing
+  let start = '' // the session's title and transcript from its start: settle stop tells the dev chat by them
   let newest = '' // the session id of the latest start after a clear: an older start's wait gives way to it
   const waiting: string[] = [] // the worker tasks not yet sent, by the name prw-dev keeps each under
   let clearing = false // a /clear for the first of them is on its way, or its task is being sent
@@ -62,8 +64,12 @@ export function register(on: On) {
   on('turn.complete', async ($, e, next) => {
     if (!tools || e.agentId || e.isAborted) return next(e) // a subagent's turn or an Esc is no reply's end
     try {
-      const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'settle', 'stop', tools])
-      if (out.stdout.trim() === 'clear') $.clock.after(WAIT_MS, () => $.command.run({ command: 'clear' }).catch(() => {}))
+      // after a reload of the mod no start was seen: the session id then finds the chat's transcript
+      const stdin = start || JSON.stringify({ session_id: await $.session.id().catch(() => '') })
+      const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'settle', 'stop', tools], { stdin })
+      const word = out.stdout.trim()
+      if (word === 'clear') $.clock.after(WAIT_MS, () => $.command.run({ command: 'clear' }).catch(() => {}))
+      if (word === 'settle') $.clock.after(WAIT_MS, () => $.command.run({ command: 'settle' }).catch(() => {})) // the host refuses a prompt that starts with /
     } catch {
       // no program, no clear
     }
@@ -75,6 +81,7 @@ export function register(on: On) {
   })
 
   on('classic.SessionStart', ($, e, next) => {
+    if (tools) start = JSON.stringify({ session_title: e.session_title, transcript_path: e.transcript_path })
     if (tools && e.source === 'clear') {
       const id = e.session_id
       newest = id

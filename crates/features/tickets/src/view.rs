@@ -291,164 +291,210 @@ fn count(units: &[&Unit], lines: &HashMap<String, Value>, done: bool) -> usize {
         .count()
 }
 
+/// One unit drawn as a story row, with its subtasks under it.
+fn drawn(unit: &Unit, lines: &HashMap<String, Value>) -> Value {
+    let mut story = lines[unit.head["key"].as_str().unwrap_or("")].clone();
+    if !unit.subtasks.is_empty() {
+        let subs: Vec<Value> = unit
+            .subtasks
+            .iter()
+            .map(|row| lines[row["key"].as_str().unwrap_or("")].clone())
+            .collect();
+        story["subtasks"] = json!(subs);
+    }
+    story
+}
+
+fn drawn_all(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
+    units.iter().map(|unit| drawn(unit, lines)).collect()
+}
+
+/// A project without sprints: the open units, then the Done ones folded.
+fn flat_groups(units: &[Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
+    let (left, done): (Vec<&Unit>, Vec<&Unit>) =
+        units.iter().partition(|unit| !read::done(unit.head));
+    let mut out = Vec::new();
+    if !left.is_empty() {
+        out.push(group(
+            "open",
+            "",
+            String::new(),
+            drawn_all(&left, lines),
+            false,
+        ));
+    }
+    if !done.is_empty() {
+        out.push(group(
+            "done",
+            "Done",
+            done.len().to_string(),
+            drawn_all(&done, lines),
+            true,
+        ));
+    }
+    out
+}
+
+/// The sprints of one kind, in the order they show: by start, the past ones latest end first.
+fn sprints_of(
+    found: &[(&str, String, Option<Value>, &Unit)],
+    kind: &str,
+) -> Vec<(String, Option<Value>)> {
+    let mut ids: Vec<(String, Option<Value>)> = Vec::new();
+    for (k, id, sprint, _) in found {
+        if *k == kind && !ids.iter().any(|(seen, _)| seen == id) {
+            ids.push((id.clone(), sprint.clone()));
+        }
+    }
+    ids.sort_by_key(|(_, sprint)| {
+        let by = if kind == "past" { "end" } else { "start" };
+        sprint
+            .as_ref()
+            .and_then(|one| one[by].as_str())
+            .unwrap_or("9999")
+            .to_string()
+    });
+    if kind == "past" {
+        ids.reverse();
+    }
+    ids
+}
+
+/// The active sprint: its header, then one fold per status.
+fn active_groups(
+    id: &str,
+    sprint: &Option<Value>,
+    held: &[&Unit],
+    lines: &HashMap<String, Value>,
+    folds: &Folds,
+) -> Vec<Value> {
+    let name = sprint
+        .as_ref()
+        .and_then(|one| one["name"].as_str())
+        .unwrap_or("");
+    let open: Vec<&Unit> = held
+        .iter()
+        .copied()
+        .filter(|unit| !read::done(unit.head))
+        .collect();
+    let when = sprint
+        .as_ref()
+        .and_then(|one| day(&one["end"]))
+        .map_or(String::new(), |d| format!("ends {d} · "));
+    let mut out = vec![group(
+        &format!("active:{id}"),
+        name,
+        format!("{when}{}", count(&open, lines, false)),
+        Vec::new(),
+        false,
+    )];
+    let status = |unit: &Unit| unit.head["status"].as_str().unwrap_or("").to_string();
+    let seen: Vec<(String, String)> = held
+        .iter()
+        .map(|unit| {
+            let category = unit.head["category"].as_str().unwrap_or("");
+            (status(unit), category.to_string())
+        })
+        .collect();
+    for (name, open) in folds.order(id, &seen) {
+        let same: Vec<&Unit> = held
+            .iter()
+            .copied()
+            .filter(|unit| path::plain(&status(unit)) == path::plain(&name))
+            .collect();
+        let mut fold = group(
+            &format!("status:{id}:{}", path::plain(&name)),
+            &name,
+            same.len().to_string(),
+            drawn_all(&same, lines),
+            true,
+        );
+        fold["open"] = json!(open);
+        out.push(fold);
+    }
+    out
+}
+
+/// A future or past sprint: one fold with its start or end day.
+fn dated_group(
+    kind: &str,
+    id: &str,
+    sprint: &Option<Value>,
+    held: &[&Unit],
+    lines: &HashMap<String, Value>,
+) -> Value {
+    let name = sprint
+        .as_ref()
+        .and_then(|one| one["name"].as_str())
+        .unwrap_or("");
+    let (word, by) = if kind == "future" {
+        ("starts", "start")
+    } else {
+        ("ended", "end")
+    };
+    let when = sprint
+        .as_ref()
+        .and_then(|one| day(&one[by]))
+        .map_or(String::new(), |d| format!("{word} {d} · "));
+    group(
+        &format!("{kind}:{id}"),
+        name,
+        format!("{when}{}", count(held, lines, kind == "past")),
+        drawn_all(held, lines),
+        true,
+    )
+}
+
+/// The units outside any listed sprint: started, backlog, done.
+fn unsprinted_group(kind: &str, held: &[&Unit], lines: &HashMap<String, Value>) -> Value {
+    let (title, fold) = match kind {
+        "started" => ("Started, outside this sprint", false),
+        "backlog" => ("Backlog", true),
+        _ => ("Done, no sprint", true),
+    };
+    group(
+        kind,
+        title,
+        count(held, lines, kind == "done").to_string(),
+        drawn_all(held, lines),
+        fold,
+    )
+}
+
 fn groups(
     units: &[Unit],
     lines: &HashMap<String, Value>,
     read: &Value,
     folds: &Folds,
 ) -> Vec<Value> {
+    if read["sprints"] != true {
+        return flat_groups(units, lines);
+    }
     let began = |unit: &Unit| {
         std::iter::once(unit.head)
             .chain(unit.subtasks.iter().copied())
             .any(|row| row["category"] == read::PROGRESS && row["mine"] == true)
     };
-    let mut found: Vec<(&str, String, Option<Value>, &Unit)> = Vec::new();
-    for unit in units {
-        let (kind, sprint) = place(unit.head, began(unit));
-        let id = sprint.as_ref().map(ident).unwrap_or_default();
-        found.push((kind, id, sprint, unit));
-    }
-    let drawn = |unit: &Unit| {
-        let mut story = lines[unit.head["key"].as_str().unwrap_or("")].clone();
-        if !unit.subtasks.is_empty() {
-            let subs: Vec<Value> = unit
-                .subtasks
-                .iter()
-                .map(|row| lines[row["key"].as_str().unwrap_or("")].clone())
-                .collect();
-            story["subtasks"] = json!(subs);
-        }
-        story
-    };
-    if read["sprints"] != true {
-        let (left, done): (Vec<&Unit>, Vec<&Unit>) =
-            units.iter().partition(|unit| !read::done(unit.head));
-        let mut out = Vec::new();
-        if !left.is_empty() {
-            out.push(group(
-                "open",
-                "",
-                String::new(),
-                left.iter().map(|u| drawn(u)).collect(),
-                false,
-            ));
-        }
-        if !done.is_empty() {
-            out.push(group(
-                "done",
-                "Done",
-                done.len().to_string(),
-                done.iter().map(|u| drawn(u)).collect(),
-                true,
-            ));
-        }
-        return out;
-    }
+    let found: Vec<(&str, String, Option<Value>, &Unit)> = units
+        .iter()
+        .map(|unit| {
+            let (kind, sprint) = place(unit.head, began(unit));
+            let id = sprint.as_ref().map(ident).unwrap_or_default();
+            (kind, id, sprint, unit)
+        })
+        .collect();
     let mut out = Vec::new();
     for kind in ["active", "started", "future", "backlog", "past", "done"] {
-        let mut ids: Vec<(String, Option<Value>)> = Vec::new();
-        for (k, id, sprint, _) in &found {
-            if *k == kind && !ids.iter().any(|(seen, _)| seen == id) {
-                ids.push((id.clone(), sprint.clone()));
-            }
-        }
-        ids.sort_by_key(|(_, sprint)| {
-            let by = if kind == "past" { "end" } else { "start" };
-            sprint
-                .as_ref()
-                .and_then(|one| one[by].as_str())
-                .unwrap_or("9999")
-                .to_string()
-        });
-        if kind == "past" {
-            ids.reverse();
-        }
-        for (id, sprint) in ids {
+        for (id, sprint) in sprints_of(&found, kind) {
             let held: Vec<&Unit> = found
                 .iter()
                 .filter(|(k, i, ..)| *k == kind && *i == id)
                 .map(|(.., unit)| *unit)
                 .collect();
-            let name = sprint
-                .as_ref()
-                .and_then(|one| one["name"].as_str())
-                .unwrap_or("");
             match kind {
-                "active" => {
-                    let open: Vec<&Unit> = held
-                        .iter()
-                        .copied()
-                        .filter(|unit| !read::done(unit.head))
-                        .collect();
-                    let when = sprint
-                        .as_ref()
-                        .and_then(|one| day(&one["end"]))
-                        .map_or(String::new(), |d| format!("ends {d} · "));
-                    out.push(group(
-                        &format!("active:{id}"),
-                        name,
-                        format!("{when}{}", count(&open, lines, false)),
-                        Vec::new(),
-                        false,
-                    ));
-                    let status =
-                        |unit: &Unit| unit.head["status"].as_str().unwrap_or("").to_string();
-                    let seen: Vec<(String, String)> = held
-                        .iter()
-                        .map(|unit| {
-                            let category = unit.head["category"].as_str().unwrap_or("");
-                            (status(unit), category.to_string())
-                        })
-                        .collect();
-                    for (name, open) in folds.order(&id, &seen) {
-                        let same: Vec<&Unit> = held
-                            .iter()
-                            .copied()
-                            .filter(|unit| path::plain(&status(unit)) == path::plain(&name))
-                            .collect();
-                        let mut fold = group(
-                            &format!("status:{id}:{}", path::plain(&name)),
-                            &name,
-                            same.len().to_string(),
-                            same.iter().map(|u| drawn(u)).collect(),
-                            true,
-                        );
-                        fold["open"] = json!(open);
-                        out.push(fold);
-                    }
-                }
-                "future" | "past" => {
-                    let (word, by) = if kind == "future" {
-                        ("starts", "start")
-                    } else {
-                        ("ended", "end")
-                    };
-                    let when = sprint
-                        .as_ref()
-                        .and_then(|one| day(&one[by]))
-                        .map_or(String::new(), |d| format!("{word} {d} · "));
-                    out.push(group(
-                        &format!("{kind}:{id}"),
-                        name,
-                        format!("{when}{}", count(&held, lines, kind == "past")),
-                        held.iter().map(|u| drawn(u)).collect(),
-                        true,
-                    ));
-                }
-                _ => {
-                    let (title, fold) = match kind {
-                        "started" => ("Started, outside this sprint", false),
-                        "backlog" => ("Backlog", true),
-                        _ => ("Done, no sprint", true),
-                    };
-                    out.push(group(
-                        kind,
-                        title,
-                        count(&held, lines, kind == "done").to_string(),
-                        held.iter().map(|u| drawn(u)).collect(),
-                        fold,
-                    ));
-                }
+                "active" => out.extend(active_groups(&id, &sprint, &held, lines, folds)),
+                "future" | "past" => out.push(dated_group(kind, &id, &sprint, &held, lines)),
+                _ => out.push(unsprinted_group(kind, &held, lines)),
             }
         }
     }

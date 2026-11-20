@@ -84,17 +84,43 @@ impl Others<'_> {
         found
     }
 
-    fn checked(text: &str, link: &str) -> Result<(String, String), Error> {
-        let (text, link) = (text.trim(), link.trim());
+    fn text_of(text: &str) -> Result<String, Error> {
+        let text = text.trim();
         if text.is_empty() || text.chars().count() > Self::LONGEST {
             return Err(Error::AnswerLength);
         }
+        Ok(text.into())
+    }
+
+    fn link_of(link: &str) -> Result<String, Error> {
+        let link = link.trim();
         let linked = (link.starts_with("http://") || link.starts_with("https://"))
             && !link.contains(char::is_whitespace);
         if !linked {
             return Err(Error::Refused(NO_LINK.into()));
         }
-        Ok((text.into(), link.into()))
+        Ok(link.into())
+    }
+
+    fn checked(text: &str, link: &str) -> Result<(String, String), Error> {
+        Ok((Self::text_of(text)?, Self::link_of(link)?))
+    }
+
+    /// Keep a decision a session of yours was told; the link is optional.
+    pub fn noted(
+        &self,
+        conn: &mut Connection,
+        text: &str,
+        link: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        let text = Self::text_of(text)?;
+        let link = if link.is_empty() {
+            String::new()
+        } else {
+            Self::link_of(link)?
+        };
+        self.keep(conn, &text, &link, now)
     }
 
     /// Add a decision: an agreement you reached, with its link.
@@ -105,11 +131,21 @@ impl Others<'_> {
         link: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let key = self.key;
         let (text, link) = Self::checked(text, link)?;
+        self.keep(conn, &text, &link, now)
+    }
+
+    fn keep(
+        &self,
+        conn: &mut Connection,
+        text: &str,
+        link: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        let key = self.key;
         let said = Decision {
-            text: &text,
-            link: &link,
+            text,
+            link,
             question: None,
             settles: None,
         };

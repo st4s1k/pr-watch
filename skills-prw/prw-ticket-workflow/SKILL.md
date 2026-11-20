@@ -886,6 +886,10 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   measured before a later commit must be re-measured or removed, not left standing.
 - Update `WORK.md`: tick what is done, move what is left, record decisions taken, each with the link to where it
   was taken.
+- When your user decides something about the story in this chat, keep it on the story at once with
+  `prw decision <KEY> "<decision>"`, with `--link <url>` when it was decided somewhere else. PR Watch's fix and review
+  sessions read the story's decisions, but never see this chat. Why: on 2026-11-12 a story's pick ("no jq, the
+  integrity test in LocalStack") lived only in its chat, and the fix session pushed a PR against it.
 - **A decision someone took is cited with a link to it, never with a name and a date alone.** In a PR description,
   a PR or Jira comment, a ticket text: "the architect decided in [this Slack thread](…)", not "the architect decided on <date>".
   Link the thread, or the one message when the thread is long. When the notes have no link for it, ask the user

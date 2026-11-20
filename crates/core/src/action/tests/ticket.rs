@@ -39,6 +39,13 @@ fn a_ticket_word_parses_into_its_ticket_and_its_own_fields() {
         }))
     );
     assert_eq!(
+        parsed(&["decision", "SHOP-12", "no jq"]),
+        Action::Ticket(Ok(Ticket::Decision {
+            key: "SHOP-12",
+            text: "no jq"
+        }))
+    );
+    assert_eq!(
         parsed(&["ticket-needed-done", "SHOP-12", "3"]),
         Action::Ticket(Ok(Ticket::NeededDone {
             key: Some("SHOP-12"),

@@ -330,6 +330,7 @@ impl<'a> Action<'a> {
             Word::Unask => ticket(ticket::unask(rest)),
             Word::Question => on_ticket(rest, |key, rest| bare(rest, Ticket::Question(key))),
             Word::Decided => ticket(ticket::decided(rest)),
+            Word::Decision => ticket(two(rest).map(|(key, text)| Ticket::Decision { key, text })),
             Word::Repo => ticket(two(rest).map(|(key, name)| Ticket::Repo { key, name })),
             Word::TicketNeeded => ticket(one(rest).map(Ticket::Needed)),
             Word::TicketNeededDone => ticket(ticket::needed_done(rest)),

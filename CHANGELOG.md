@@ -9,6 +9,15 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### A session of yours keeps a decision on the story, and the fix session reads it
+
+- **Added** `prw decision <KEY> "<decision>"` keeps a decision on the story, with no link. It
+  shows under the story's Decisions, with no link icon.
+- **Changed** A fix session's first prompt lists the story's decisions. It also names the session it answers to. That is
+  your session on the ticket, else PR Watch's plan or build session.
+
 ## 2026-11
 
 - [v1.387.0](changelog/v1.387.0.md) · 2026-11-21 · prw claims lists every ticket claim; prw own is now prw yield; Fixed a promise the comment link left unhandled; A teammate's PR with a red Stale main waits for its author

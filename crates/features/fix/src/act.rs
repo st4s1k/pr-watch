@@ -260,7 +260,7 @@ impl Act {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let folder = prw_push::checkout::Checkout::run(ctx, state_dir, &pr_key)?;
-        let text = open.work(ctx, key, picture, Some(&folder.display().to_string()));
+        let text = open.first_prompt(ctx, key, picture, Some(&folder.display().to_string()));
         let number = number.to_string();
         let job = Job {
             kind: Kind::Fix,

@@ -63,6 +63,46 @@ impl Story {
             .collect()
     }
 
+    /// The first line of a text, cut at its first sentence and at `words` words, its end stop gone.
+    pub fn first(text: &str, words: usize) -> String {
+        let line = text
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or("");
+        let end = line
+            .char_indices()
+            .zip(line.chars().skip(1))
+            .find(|((_, one), next)| ".!?".contains(*one) && next.is_whitespace())
+            .map_or(line.len(), |((at, one), _)| at + one.len_utf8());
+        let cut: Vec<&str> = line[..end].split_whitespace().take(words).collect();
+        cut.join(" ").trim_end_matches(['.', '!', '?']).to_string()
+    }
+
+    /// One line per standing decision (its id, day, link when it has one and first words), each followed by its whole
+    /// text indented by two spaces. Empty without a decision.
+    pub fn lines(&self, conn: &Connection) -> Vec<String> {
+        let mut said = Vec::new();
+        for one in &self.standing(conn) {
+            let text = one["text"].as_str().unwrap_or("");
+            let at = one["at"].as_str().unwrap_or("");
+            let link = one["link"].as_str().unwrap_or("");
+            let linked = if link.is_empty() {
+                String::new()
+            } else {
+                format!(" ({link})")
+            };
+            said.push(format!(
+                "decision {} of {}{linked}: {}.",
+                one["id"].as_str().unwrap_or(""),
+                &at[..at.len().min(10)],
+                Self::first(text, 20),
+            ));
+            said.extend(text.lines().map(|line| format!("  {line}")));
+        }
+        said
+    }
+
     /// Keep one more decision, made at `now`.
     pub fn decide(
         &self,

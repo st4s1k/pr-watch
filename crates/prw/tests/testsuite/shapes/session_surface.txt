@@ -162,6 +162,7 @@ prompts-and-skills prw config services
 prompts-and-skills prw conflicts-call
 prompts-and-skills prw conflicts-solved
 prompts-and-skills prw decided
+prompts-and-skills prw decision
 prompts-and-skills prw fixes-staged
 prompts-and-skills prw fixes-staged --folder
 prompts-and-skills prw fixes-staged --folder --note

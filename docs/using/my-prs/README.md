@@ -528,7 +528,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   *"Waits for a session"*, and the Not ready row offers **Start a fix session**, or says *"<name> holds it"* while your own session
   holds the ticket. With nothing open, the row is gone. The note under the sentence gives the claim command. With the PR's Auto-fix on and no session on the ticket, PR Watch starts one itself at once, named by its job,
   ticket, repo and PR (`UPL-018-api-199-fix`; started again, `-2`). It follows PR Watch's own fix skill, `pr-fix`, never your own
-  skills or workflow; without that skill installed it does not start, and the card says why. Told about another PR
+  skills or workflow. Without that skill installed it does not start, and the card says why. Its first prompt carries the story's decisions and names the session it answers to. Told about another PR
   of the story, it gets a worktree of that PR's branch first (`<state_dir>/checkouts/.dev/<repo>-<PR>`), and the
   message names it; that worktree goes when the PR is merged or closed. With the PR's Auto-fix off the row shows
   only once something was sent, and there is no note.

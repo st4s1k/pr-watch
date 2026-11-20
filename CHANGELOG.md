@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a promise the comment link left unhandled
+- **Fixed** Nothing changes for you, only code. The new-comment link in My tickets now marks its press as ignored with `void`, which SonarQube rule `javascript:S9383` asked for.
+
 ### A teammate's PR with a red Stale main waits for its author
 
 - **Changed** A teammate's PR with a red Stale main waits in Author's turn with "Author must update the branch", not

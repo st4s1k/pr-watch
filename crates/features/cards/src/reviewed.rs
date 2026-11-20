@@ -138,9 +138,10 @@ impl Reviewed {
             (ReviewingNow, "something_open", AuthorsTurn, CHECK),
             (ReviewingNow, "approved", Approved, CHECK),
             (ReviewingNow, "comments_only", Quiet, CHECK),
-            (Ready, "a_check_fails", AuthorsTurn, CHECK),
+            (Ready, "Stale_main_red", AuthorsTurn, CHECK),
             (Approved, "a_check_fails", AuthorsTurn, CHECK),
             (AuthorsTurn, "approved", Approved, CHECK),
+            (AuthorsTurn, "Stale_main_green", Ready, CHECK),
             (Quiet, "teammate_approves", Approved, CHECK),
             (Ready, "you_approve", Approved, CHECK),
         ];

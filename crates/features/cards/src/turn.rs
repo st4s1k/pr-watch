@@ -1,5 +1,5 @@
 //! Whose turn a PR of someone else is, as the page's bands read it: `reviewing` (a pass runs or is paused), `queued`
-//! (it waits for a worker), `ready` (a pass found nothing outstanding and left the approval to you), `me` (it waits for
+//! (it waits for a worker), `ready` (a pass found nothing outstanding and left the approval to you, and Stale main is not red), `me` (it waits for
 //! your review), `author`, `done` (a draft, held, or settled: approved on GitHub, or a Comments-only pass left nothing open) or `skipped`
 //! (a rule leaves the author out: Not reviewed). The state says the last four; the review's note the rest.
 //! A teammate's PR moves to Quiet by hand (Quiet by you) and stays there until you bring it back (`quiet_by_hand`).
@@ -73,16 +73,12 @@ impl<'a> Turn<'a> {
     fn settled(&self) -> Option<&'static str> {
         let card = self.card;
         let pic = &card.pic;
-        let red = pic
-            .stale_main
-            .as_ref()
-            .is_some_and(|stale| stale.state == "red");
         if pic.mine
             || pic.checks.failing > 0
             || pic.conflicts
             || !pic.changes_url.is_empty()
             || pic.findings > 0
-            || red
+            || pic.stale_main_red()
         {
             None
         } else if pic.approvals > 0 {
@@ -120,7 +116,12 @@ impl<'a> Turn<'a> {
         } else if card.review.queued() {
             "queued"
         } else if base != "done" && card.review.offered_on(&card.pic.head) {
-            "ready"
+            // The branch must change first, so approving now is wasted (DECISIONS, 2026-11-19).
+            if card.pic.stale_main_red() {
+                "author"
+            } else {
+                "ready"
+            }
         } else {
             base
         }
@@ -170,6 +171,13 @@ impl<'a> Turn<'a> {
             "done" => self
                 .settled()
                 .map_or_else(|| card.word.clone(), str::to_string),
+            "author"
+                if card.pic.stale_main_red()
+                    && card.pic.checks.failing == 0
+                    && !card.pic.conflicts =>
+            {
+                "Author must update the branch".into()
+            }
             _ => card.say(),
         }
     }

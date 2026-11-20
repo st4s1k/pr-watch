@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### A teammate's PR with a red Stale main waits for its author
+
+- **Changed** A teammate's PR with a red Stale main waits in Author's turn with "Author must update the branch", not
+  in Ready for your approval. It comes back to Ready by itself once the check is green, with no new review.
+
 ## 2026-11
 
 - [v1.386.0](changelog/v1.386.0.md) · 2026-11-20 · Every state's limit names its last stop, and Health lists your long waits; `prw writing check` flags he, she, him, his, her, hers, himself and herself; A conflict or Behind main on one check moves nothing, and Your call leaves by itself; Errors that print only a bare cause name the step that failed; Team presets lists only the presets you add; A new Jira comment turns your ticket's row amber; A PR's state answers every GitHub fact in one place; Fixed a card that moved on GitHub's UNKNOWN answer about conflicts

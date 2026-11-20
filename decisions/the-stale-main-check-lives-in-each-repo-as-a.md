@@ -19,4 +19,5 @@ in the app ... after the branches are merged" (the "Stale main" workflow is in t
 Nothing would release a review's own rebase request any more. Red, not amber: "why not red? dev ops made this check
 merge blocking". Main moving: "do we still need this check after I've added the github workflow?" (an approved PR sat
 in Your turn with a Review now that refused). Then (2026-10-27): the auth repo still lacks the required "test" check;
-ask DevOps if it matters.
+ask DevOps if it matters. Then (2026-11-19): a teammate's PR with a red Stale main waits in Author's turn, not Ready: see
+[A teammate's PR with a red Stale main waits for its author](a-teammates-pr-with-red-stale-main-waits-for-its.md).

@@ -7026,7 +7026,7 @@ mod review_bands {
     use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
-    use common::reviewsworld::{map_of, pass_answers, prw, T1, T1_5};
+    use common::reviewsworld::{map_of, pass_answers, prw, T1, T1_10, T1_5};
     use common::World;
     use serde_json::{json, Value};
 
@@ -7135,6 +7135,98 @@ mod review_bands {
 
     fn approved() -> Value {
         json!({"reviews": {"nodes": [review("erin", "APPROVED", "h171")]}})
+    }
+
+    /// The config with the Full level, so a comment-verdict pass offers the head for your approval.
+    fn full() -> String {
+        CONFIG.replace(
+            "\"me\": \"me\",",
+            "\"me\": \"me\", \"review_level\": \"full\",",
+        )
+    }
+
+    fn stale_context(state: &str) -> Value {
+        json!({"__typename": "StatusContext", "context": "Stale main", "state": state,
+        "description": "Base moved: update the branch", "createdAt": "2026-11-02T08:00:00Z", "isRequired": true})
+    }
+
+    fn contexts(nodes: Vec<Value>) -> Value {
+        json!({"commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}})
+    }
+
+    /// The head's checks: only Stale main, in `state`.
+    fn stale(state: &str) -> Value {
+        contexts(vec![stale_context(state)])
+    }
+
+    /// A red Stale main with a failing required check beside it.
+    fn stale_red_and_failing() -> Value {
+        contexts(vec![
+            stale_context("FAILURE"),
+            json!({"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
+            "isRequired": true, "detailsUrl": "https://example.test/test", "completedAt": "2026-11-02T08:00:00Z"}),
+        ])
+    }
+
+    /// The pass offered h171 to you, then the world answers with `checks`; the card as the page reads it.
+    fn offered_then(checks: Value) -> (World, Value) {
+        let w = World::new(&full());
+        reviewed(&w, json!({}));
+        world(&w, "h171", checks);
+        let one = read(&w, T1_5);
+        (w, one)
+    }
+
+    #[test]
+    fn a_red_stale_main_puts_a_ready_pr_in_authors_turn() {
+        let w = World::new(&full());
+        reviewed(&w, json!({}));
+        world(&w, "h171", stale("FAILURE"));
+        let (one, map) = read_with_map(&w, T1_5);
+        assert_eq!(one["turn"], "author", "{one}");
+        assert_eq!(one["reason"], "Author must update the branch", "{one}");
+        assert_eq!(one["staleMain"]["state"], "red", "{one}");
+        assert_eq!(map["now"]["state"], "Author's turn", "{map}");
+    }
+
+    #[test]
+    fn a_green_stale_main_leaves_it_ready() {
+        let (_w, one) = offered_then(stale("SUCCESS"));
+        assert_eq!(one["turn"], "ready", "{one}");
+        assert_eq!(
+            one["reason"], "Reviewed at h171: nothing outstanding, ready for your approval",
+            "{one}"
+        );
+    }
+
+    #[test]
+    fn red_then_green_goes_author_then_ready_with_no_new_pass() {
+        let (w, one) = offered_then(stale("FAILURE"));
+        assert_eq!(one["turn"], "author", "{one}");
+        world(&w, "h171", stale("SUCCESS"));
+        let one = read(&w, T1_10);
+        assert_eq!(one["turn"], "ready", "{one}");
+        assert!(one["queued"].is_null(), "{one}");
+        assert_eq!(one["waitingForReview"], false, "{one}");
+    }
+
+    #[test]
+    fn a_pending_stale_main_stays_ready() {
+        let (_w, one) = offered_then(stale("PENDING"));
+        assert_eq!(one["turn"], "ready", "{one}");
+    }
+
+    #[test]
+    fn a_failing_check_says_its_own_words_over_the_branch_line() {
+        // Auto review is off after the pass: a failing check would start its own review session
+        let w = World::new(&full());
+        reviewed(&w, json!({}));
+        w.s.config(&full().replace("\"on\": true", "\"on\": false"));
+        world(&w, "h171", stale_red_and_failing());
+        let one = read(&w, T1_5);
+        assert_eq!(one["turn"], "author", "{one}");
+        assert_eq!(one["reason"], one["stateName"], "{one}");
+        assert_ne!(one["reason"], "Author must update the branch", "{one}");
     }
 
     #[test]

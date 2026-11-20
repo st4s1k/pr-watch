@@ -22,7 +22,7 @@ pub(super) fn brief_error(error: GithubError) -> GithubError {
         | GithubError::GhTimedOut
         | GithubError::Garbled { .. }
         | GithubError::NotJson
-        | GithubError::Json(_)) => other,
+        | GithubError::Json { .. }) => other,
     }
 }
 

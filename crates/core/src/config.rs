@@ -52,7 +52,10 @@ impl Settings {
             at = &mut at[*name];
         }
         at[*last] = value;
-        let text = serde_json::to_string_pretty(&config)?;
+        let text = serde_json::to_string_pretty(&config).map_err(|why| ConfigError::Json {
+            step: "config is not saved",
+            why,
+        })?;
         let temp = file.with_extension("json.tmp");
         fs::write(&temp, format!("{text}\n"))
             .and_then(|()| fs::rename(&temp, &file))

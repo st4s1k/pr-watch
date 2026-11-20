@@ -14,10 +14,16 @@ pub enum InstructionsError {
         #[source]
         why: std::io::Error,
     },
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
-    #[error("{0}")]
-    Json(#[from] serde_json::Error),
+    #[error("{step}: {why}")]
+    Io {
+        step: &'static str,
+        why: std::io::Error,
+    },
+    #[error("{step}: {why}")]
+    Json {
+        step: &'static str,
+        why: serde_json::Error,
+    },
     /// A sentence said in one place, that no caller acts on.
     #[error("{0}")]
     Refused(String),

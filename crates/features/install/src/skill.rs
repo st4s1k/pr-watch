@@ -75,7 +75,10 @@ impl<'a> Skill<'a> {
         if !meta.file_type().is_symlink() {
             return Ok(Link::Folder);
         }
-        let to = fs::read_link(&target)?;
+        let to = fs::read_link(&target).map_err(|why| SkillsError::File {
+            path: target.clone(),
+            why,
+        })?;
         Ok(if to == self.copy_dir() {
             Link::Copy
         } else {

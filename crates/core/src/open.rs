@@ -58,8 +58,19 @@ pub fn app(bundle: &Path, window: Window) -> Result<(), OpenError> {
 fn logged(line: Value) -> Option<Result<(), OpenError>> {
     let log = std::env::var_os("PRW_OPEN_LOG")?;
     let write = || -> Result<(), OpenError> {
-        let mut file = OpenOptions::new().create(true).append(true).open(log)?;
-        Ok(file.write_all(format!("{line}\n").as_bytes())?)
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
+            .map_err(|why| OpenError::Io {
+                step: "the open log is not opened",
+                why,
+            })?;
+        file.write_all(format!("{line}\n").as_bytes())
+            .map_err(|why| OpenError::Io {
+                step: "the open log is not written",
+                why,
+            })
     };
     Some(write())
 }

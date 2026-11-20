@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Errors that print only a bare cause name the step that failed
+
+- **Changed** A failed file or JSON step now names itself. Adding an instruction when its folder cannot be made
+  shows `your instructions are not saved: Permission denied (os error 13)`, not only the cause.
+- **Changed** Exit codes and every other error line keep their words.
+
 ### Team presets lists only the presets you add
 
 - **Changed** Team presets lists only the presets you added. The built-in ones, **Hide** and **Restore built-ins** are

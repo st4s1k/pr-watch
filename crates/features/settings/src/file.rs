@@ -142,7 +142,10 @@ impl<'a> ConfigFile<'a> {
         if let Some(map) = written.as_object_mut() {
             map.remove("state_dir");
         }
-        let text = serde_json::to_string_pretty(&written)?;
+        let text = serde_json::to_string_pretty(&written).map_err(|why| Error::Json {
+            step: "settings are not saved",
+            why,
+        })?;
         let temp = file.with_extension("json.tmp");
         fs::create_dir_all(self.state_dir)
             .and_then(|()| fs::write(&temp, format!("{text}\n")))

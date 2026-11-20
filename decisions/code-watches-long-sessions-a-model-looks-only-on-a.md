@@ -56,3 +56,9 @@ whether a message may still come. One note counts the 2 messages a start. Why: t
 list and their own count. With the Opus test gone they would hold one rule at the same 2 idle minutes. The
 maintainer, 11:39: "workflow-duplications - your picks", on [workflow-duplications-3]. Built 2026-11-16, part 7 of
 the app item `state-limits-watch` (topic workflow-duplications): the one list is `owed.rs` in the sessions crate.
+
+Then (2026-11-20): every state's limit names its last stop, and the build fails when no app row carries it. In review
+and Merging get an app row to Your call. Health lists a wait for you (Your call, Staged, Merge refused) once it passes
+24 awake hours. Draft and Quiet are never listed. Why: In review and Merging had no way to Your call, so a card past its
+limit that nobody moved would stay. Health skipped your waits, so the 4 hour reminder was the only sign. The maintainer,
+2026-11-20, "your picks" on [state-fragile-5] and [state-fragile-7] (topic state-fragile).

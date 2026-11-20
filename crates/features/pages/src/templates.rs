@@ -1,12 +1,14 @@
 //! The pages' minijinja templates: read from their folder while developing (a debug build, or `PRW_TEMPLATES=<folder>`),
-//! built again when a file changes, with the open page reloaded; the packed copy in a release (or
+//! the folder is read every 300 ms and the templates are built again when a file changes, with the open page reloaded; the packed copy in a release (or
 //! `PRW_TEMPLATES=embedded`). A name a template uses that the code does not give is an error, never a blank.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use minijinja::{path_loader, Environment, UndefinedBehavior};
-use minijinja_autoreload::AutoReloader;
+use minijinja_autoreload::{AutoReloader, Notifier};
+use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use serde_json::Value;
-use tower_livereload::LiveReloadLayer;
+use tower_livereload::{LiveReloadLayer, Reloader};
 
 use crate::Error;
 
@@ -34,12 +36,17 @@ impl Source {
 pub struct Templates {
     reloader: AutoReloader,
     live: Option<LiveReloadLayer>,
+    /// Stops reading the folder when it is dropped.
+    _watch: Option<PollWatcher>,
 }
 
 impl Templates {
     pub fn new(source: Source) -> Templates {
-        let live = matches!(source, Source::Folder(_)).then(LiveReloadLayer::new);
-        let tell = live.as_ref().map(LiveReloadLayer::reloader);
+        let source_folder = match &source {
+            Source::Folder(folder) => Some(folder.clone()),
+            Source::Embedded => None,
+        };
+        let live = source_folder.as_ref().map(|_| LiveReloadLayer::new());
         let reloader = AutoReloader::new(move |notifier| {
             let mut env = Environment::new();
             env.set_undefined_behavior(UndefinedBehavior::Strict);
@@ -49,10 +56,6 @@ impl Templates {
                 Source::Folder(folder) => {
                     env.set_loader(path_loader(folder));
                     notifier.set_fast_reload(true);
-                    notifier.watch_path(folder, true);
-                    if let Some(tell) = tell.clone() {
-                        notifier.set_on_should_reload_callback(move || tell.reload());
-                    }
                 }
                 Source::Embedded => {
                     minijinja_embed::load_templates!(env);
@@ -60,7 +63,19 @@ impl Templates {
             }
             Ok(env)
         });
-        Templates { reloader, live }
+        let watch = match &source_folder {
+            Some(folder) => watch(
+                folder,
+                reloader.notifier(),
+                live.as_ref().map(LiveReloadLayer::reloader),
+            ),
+            None => None,
+        };
+        Templates {
+            reloader,
+            live,
+            _watch: watch,
+        }
     }
 
     /// The layer that reloads the open page: only while a folder is read.
@@ -109,6 +124,26 @@ impl Templates {
             .replace('>', "&gt;")
             .replace('"', "&quot;")
     }
+}
+
+/// Reads the folder's file times every 300 ms (never FSEvents, which comes late or drops events under load). Any
+/// change asks the templates to build again and the open page to reload.
+fn watch(folder: &Path, notifier: Notifier, tell: Option<Reloader>) -> Option<PollWatcher> {
+    let config = Config::default().with_poll_interval(Duration::from_millis(300));
+    let mut watcher = PollWatcher::new(
+        move |event: notify::Result<notify::Event>| {
+            if event.is_ok() {
+                notifier.request_reload();
+                if let Some(tell) = &tell {
+                    tell.reload();
+                }
+            }
+        },
+        config,
+    )
+    .ok()?;
+    watcher.watch(folder, RecursiveMode::Recursive).ok()?;
+    Some(watcher)
 }
 
 /// `drawn(text)`: markup our own code drew (a QR code, a chart), shown as it is. Only for text no one else wrote.

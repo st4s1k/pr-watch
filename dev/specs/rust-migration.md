@@ -164,7 +164,8 @@ the item that needs it.
 | qrcode (new) | pinned at its item | the phone's QR code | rust-serve |
 | sha2 (new) | pinned at its item | an update's SHA-256 | rust-install |
 | minijinja (feature `loader`) | 2.24.0 | the HTML of the setup screens and Settings: Jinja templates read at run time, every value escaped in `.html`, an undefined name fails (strict undefined) | rust-install |
-| minijinja-autoreload, minijinja-embed | 2.24.0, 2.24.0 | a debug build reads the templates from their files and builds again when one changes; a release packs them into the binary (embed also runs in build.rs) | rust-install |
+| minijinja-autoreload (without `watch-fs`), minijinja-embed | 2.24.0, 2.24.0 | a debug build reads the templates from their files and builds again when one changes; a release packs them into the binary (embed also runs in build.rs) | rust-install |
+| notify (`PollWatcher` only) | 8.2.1 | the pages crate reads the templates folder every 300 ms in development; FSEvents dropped events under load |
 | tower-livereload | 0.10.3 | in development the open page reloads by itself when a template or a style file changes; a tower layer, as axum's are | rust-install |
 | htmx (a vendored file) | 2.0.11, 16.9 KB gzip | those pages swap their parts in and set the page's small memory (a fold's toggle) with their requests; no build step | rust-install |
 
@@ -172,8 +173,7 @@ After the switch: tauri 2.12.5 with its autostart, notification, updater, single
 plugins for the window, and the page's cards on minijinja and htmx, which rust-install brought in. Not taken:
 hyper-util (no passthrough any more), tracing-appender ("Logs"), clap (the words take few flags; one hand-written
 parser), interprocess (tokio has the sockets and pipes), askama (it compiles the templates into prw, so each HTML
-change would need a rebuild and a restart), notify as a crate of ours (the stream reads SQLite's data_version, no file
-is watched; minijinja-autoreload brings its own copy, to watch the templates in development), Vite and TSX (the page
+change would need a rebuild and a restart), Vite and TSX (the page
 moves to htmx).
 
 **Why 2.24.0 and not 3.0.5.** minijinja's 2.x line is from 2024-04-28 and 2.24.0 (2026-08-12) is its last release, with

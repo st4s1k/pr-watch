@@ -1422,7 +1422,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea5abcb21b3e6059f228897446ad9fa0ec6ad3d559c0bd1923075945c287bf65"
 dependencies = [
  "minijinja",
- "notify",
 ]
 
 [[package]]
@@ -1991,6 +1990,7 @@ dependencies = [
  "minijinja",
  "minijinja-autoreload",
  "minijinja-embed",
+ "notify",
  "prw-core",
  "prw-firstrun",
  "prw-install",

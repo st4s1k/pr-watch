@@ -7,6 +7,7 @@ use prw_core::wire::Failure;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{Ctx, PR};
+use crate::fact::Fact;
 use crate::outcome::Outcome;
 use crate::pr::Pr;
 use crate::replaced::Replaced;
@@ -642,52 +643,9 @@ impl Picture {
         !self.unsure || self.merged || self.closed || !self.mine || self.staged_fixes
     }
 
-    /// The highest thing to do: merged or closed; a conflict with main; staged fixes, pushed; behind main, rebased; a
-    /// change you asked for, reworked; a failing check; findings and teammates' comments, fixed; a head not reviewed,
-    /// reviewed; approved and green, merged. Another's PR is In review only while a pass of it is queued, running or
-    /// paused; with none it waits.
+    /// The state of the highest thing to do, with GitHub's answer on conflicts taken as known (`Fact::known`).
     pub fn pick(&self) -> Pr {
-        if self.merged {
-            return Pr::Merged;
-        }
-        if self.closed {
-            return Pr::Closed;
-        }
-        if !self.mine {
-            return if self.pass_active && !self.reviewed() {
-                Pr::InReview
-            } else {
-                Pr::WaitsForGitHub
-            };
-        }
-        if self.conflicts {
-            Pr::ConflictsWithMain
-        } else if self.staged_fixes {
-            if self.staged_unread {
-                Pr::InReview
-            } else if self.hold_push {
-                Pr::Staged
-            } else {
-                Pr::Pushing
-            }
-        } else if self.behind_main {
-            Pr::BehindMain
-        } else if self.change_asked {
-            Pr::Reworking
-        } else if self.checks.failing > 0 && !self.rerun_due && !self.main_red {
-            Pr::CheckFailing
-        } else if self.debate_unread {
-            // your session answered a finding: the review reads the answer before the fix session hears more
-            Pr::InReview
-        } else if self.findings > 0 || self.teammate_comments > 0 || self.handed > 0 {
-            Pr::Fixing
-        } else if !self.reviewed() {
-            Pr::InReview
-        } else if self.ready_to_merge() && !self.hold_merge {
-            Pr::Merging
-        } else {
-            Pr::WaitsForGitHub
-        }
+        Fact::known(self).state()
     }
 
     /// The picture as the job that just ended leaves it: a rebase leaves the PR level with main, a push leaves a new

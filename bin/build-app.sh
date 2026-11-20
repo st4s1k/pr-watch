@@ -2,7 +2,7 @@
 # Builds the desktop app (app/*.swift, compiled with swiftc; no Xcode project) and, for a release, its DMG.
 #   bin/build-app.sh [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
 #       the app of a release: <out>/PR Watch.app (out: dist/ by default) with prw and the session host (bin/prw and
-#       bin/pr-watch-session) and the files prw reads (dashboard, skills-prw, presets, ...; no Python and no shell
+#       bin/pr-watch-session) and the files prw reads (dashboard, skills-prw, ...; no Python and no shell
 #       script) in Contents/Resources/pr-watch, its version in the VERSION file there and the repo it takes updates
 #       from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
 #       Applications link: drag one onto the other), checked to open (hdiutil verify; a broken one stops the build)
@@ -47,7 +47,7 @@ fail() { echo "✗ $*" >&2; exit 1; }
 # What a release app carries from this copy (tracked or new, as they are here; never config.json or state): the files
 # prw reads. No script (the shell scripts and the Python of the old app stay in the repo), no test of a plugin (the tests skill, skills-prw/prw-tests/, ships).
 release_files() {
-  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- dashboard skills-prw presets .claude-plugin \
+  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- dashboard skills-prw .claude-plugin \
       plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md changelog) |
     while IFS= read -r -d '' file; do
       case "$file" in skills-prw/prw-tests/*) ;; */tests/*|*.sh) continue ;; esac

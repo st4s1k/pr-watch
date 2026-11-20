@@ -24,8 +24,8 @@ impl Preset<'_> {
         }
     }
 
-    /// What is wrong with one preset, as (field, text) pairs. A preset of yours (`local`) needs no evidence.
-    pub fn checks(&self, local: bool) -> Vec<(String, String)> {
+    /// What is wrong with one preset, as (field, text) pairs. A repo's evidence is optional.
+    pub fn checks(&self) -> Vec<(String, String)> {
         let preset = self.0;
         let mut found = Vec::new();
         let mut add = |field: &str, said: &str| found.push((field.to_string(), said.to_string()));
@@ -44,11 +44,7 @@ impl Preset<'_> {
         if repos.is_none() {
             add("repos", "no repos");
         }
-        let needed: &[&str] = if local {
-            &Self::REPO_KEYS[..3]
-        } else {
-            &Self::REPO_KEYS
-        };
+        let needed = &Self::REPO_KEYS[..3];
         let (mut seen, mut names): (Vec<(String, String)>, Vec<String>) = (Vec::new(), Vec::new());
         for (index, entry) in repos.into_iter().flatten().enumerate() {
             let field = format!("repos.{index}");
@@ -83,9 +79,6 @@ impl Preset<'_> {
             }
             if !entry["auto_review"].is_boolean() {
                 add(&field, "auto_review is true or false");
-            }
-            if !local && Preset::text(&entry["evidence"]).is_empty() {
-                add(&field, "no evidence");
             }
             seen.push(place);
             names.push(name);

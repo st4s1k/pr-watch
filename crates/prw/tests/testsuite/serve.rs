@@ -3000,7 +3000,6 @@ mod json_answers {
         "/api/phone",
         "/api/presets/delete",
         "/api/presets/preview",
-        "/api/presets/restore",
         "/api/presets/save",
         "/api/refs/fetch",
         "/api/rules/check",

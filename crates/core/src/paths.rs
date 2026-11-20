@@ -120,7 +120,7 @@ pub const ENTRIES: [Entry; 29] = [
     },
     Entry {
         path: "presets.json",
-        owner: "prw-settings: your team presets and the built-in ones you hid",
+        owner: "prw-settings: your team presets",
         lifetime: "kept; the old app's file, the same format",
     },
     Entry {

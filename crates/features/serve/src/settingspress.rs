@@ -2,7 +2,6 @@
 //! presets, the reference repos and "Add them for me". The page's buttons of Settings that go through `/api/action` are
 //! `button` and `switch`. What each does is in prw-settings; a save from the phone may not change a risky key.
 use prw_core::config::Settings;
-use std::path::{Path, PathBuf};
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -23,17 +22,14 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 
-type Change = fn(&StateDir, &Path, &Value) -> Value;
+type Change = fn(&StateDir, &Value) -> Value;
 
-const CHANGES: [(&str, Change); 3] = [
-    ("/api/presets/save", |dir, built, request| {
-        Presets::of(dir, built).save(&Settings::of(dir).github_host(), request)
+const CHANGES: [(&str, Change); 2] = [
+    ("/api/presets/save", |dir, request| {
+        Presets::of(dir).save(&Settings::of(dir).github_host(), request)
     }),
-    ("/api/presets/delete", |dir, built, request| {
-        Presets::of(dir, built).delete(request)
-    }),
-    ("/api/presets/restore", |dir, built, _| {
-        Presets::of(dir, built).restore()
+    ("/api/presets/delete", |dir, request| {
+        Presets::of(dir).delete(request)
     }),
 ];
 
@@ -58,18 +54,6 @@ impl SettingsPress {
             },
             body,
         )
-    }
-
-    /// `presets/default-presets.json` of the install, beside the page's folder.
-    fn built_in(app: &App) -> PathBuf {
-        app.shared
-            .pages
-            .parent()
-            .map_or_else(
-                || PathBuf::from("presets"),
-                |install| install.join("presets"),
-            )
-            .join("default-presets.json")
     }
 
     /// Work that asks gh or git runs off the server's own threads.
@@ -122,14 +106,11 @@ impl SettingsPress {
     }
 
     async fn presets_list(State(app): State<App>) -> Json<Value> {
-        Json(Presets::of(&app.shared.state_dir, &Self::built_in(&app)).answer())
+        Json(Presets::of(&app.shared.state_dir).answer())
     }
 
     async fn preset_preview(State(app): State<App>, Json(request): Json<Value>) -> Response {
-        Self::ok_or(
-            Presets::of(&app.shared.state_dir, &Self::built_in(&app)).preview(&request),
-            400,
-        )
+        Self::ok_or(Presets::of(&app.shared.state_dir).preview(&request), 400)
     }
 
     async fn refs_list(State(app): State<App>) -> Json<Value> {
@@ -163,8 +144,7 @@ impl SettingsPress {
                     path,
                     post(
                         move |State(app): State<App>, Json(request): Json<Value>| async move {
-                            let result =
-                                change(&app.shared.state_dir, &Self::built_in(&app), &request);
+                            let result = change(&app.shared.state_dir, &request);
                             Self::ok_or(
                                 result.clone(),
                                 if result["conflict"].is_string() {

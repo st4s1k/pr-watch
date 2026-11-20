@@ -23,6 +23,8 @@ pub const LINE: Color32 = Color32::from_rgb(0x40, 0x48, 0x57);
 pub const TEXT: Color32 = Color32::from_rgb(0xe7, 0xe9, 0xee);
 pub const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
 pub const TEXT3: Color32 = Color32::from_rgb(0x92, 0x99, 0xa9);
+/// A count of 0 and its word: meant to recede, dimmer than TEXT3 (about 3 to 1 on SURFACE, on purpose below AA)
+pub const DIM: Color32 = Color32::from_rgb(0x63, 0x6a, 0x78);
 
 // State, the terminal board's hues (it was devboard/hooks/palette.ts) set to one lightness
 /// The space between two widgets, and the box a part's mark stands in (a table sets the gap for its cells)

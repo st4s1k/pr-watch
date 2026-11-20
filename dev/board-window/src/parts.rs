@@ -3,7 +3,7 @@
 // are in cards.rs. The record of where each card was drawn is for the tests.
 use crate::icons::Icon;
 use crate::theme::{
-    regular, semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL, TEXT, TEXT2, TEXT3,
+    regular, semibold, Tone, BODY, CONTROL_HIGH, DIM, PILL_CORNER, SMALL, TEXT, TEXT2, TEXT3,
 };
 use crate::widths::Widths;
 use eframe::egui::{
@@ -70,14 +70,17 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
         if i > 0 {
             ui.add_space(4.0);
         }
-        let colour = if f.tone == Tone::Plain {
+        let zero = f.value == "0";
+        let colour = if zero {
+            DIM
+        } else if f.tone == Tone::Plain {
             TEXT
         } else {
             f.tone.colour()
         };
         ui.add(Label::new(RichText::new(&f.value).font(semibold(BODY)).color(colour)).extend());
         if !f.what.is_empty() {
-            cut(ui, &f.what, regular(BODY), if f.lit { colour } else { TEXT3 });
+            cut(ui, &f.what, regular(BODY), if zero { DIM } else if f.lit { colour } else { TEXT3 });
         }
     }
 }

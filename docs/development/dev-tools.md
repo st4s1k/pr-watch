@@ -344,11 +344,11 @@ mockup B); % and $ are never on one axis.
 
 A runner can pick Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work", "make sure
 antigravity usage doesn't block work, if exhausted, switch"): its sessions start `agy -p` in the same folder, with no
-approvals and no input, on the Google AI Pro plan. Builds and fixes try agy Claude first, then Gemini 4 Argon, then the subscription; each pool has its own wait file. None of it counts in the Claude week:
+approvals and no input, on the Google AI Pro plan. A session follows one chain of steps (the Sources card's Plan and Build orders in state/sources.json, the row's pick, the switches; session/chain.rs). Order is the default pick and is stored as no key. Today's Build order is API credit, agy Claude, agy Argon, subscription; Plan is API credit, agy Claude, subscription. A resting or used-up step is skipped, never switched off. A switch that is off drops its steps. The subscription is always last. Each pool has its own wait file. None of it counts in the Claude week:
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
 - Two master switches (Rust): `prw-dev run api-credit` and `antigravity on|off` (state/antigravity.on). The waits
-  stay when it goes on. The Sources card holds it. `prw-dev run source <runner> antigravity` picks it.
+  stay when it goes on. The Sources card holds it, and under it the two orders (read only for now; editing them is part 3). `prw-dev run source <runner> antigravity` picks it, `order` follows the table.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
   refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session

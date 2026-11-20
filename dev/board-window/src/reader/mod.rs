@@ -77,6 +77,7 @@ pub mod moment;
 pub mod quota;
 pub mod sessions;
 pub mod settings;
+pub mod sources;
 pub mod ship;
 mod shipped;
 pub mod shipping;

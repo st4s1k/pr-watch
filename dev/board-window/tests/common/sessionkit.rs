@@ -3,6 +3,10 @@
 #![allow(dead_code)] // each test file uses some of these
 
 use jiff::Timestamp;
+use prw_dev::reader::settings::Source;
+use prw_dev::reader::sources::{Orders, Step};
+use prw_dev::session::chain::Chain;
+use prw_dev::session::masters::Masters;
 use prw_dev::session::pool::Pool;
 use prw_dev::session::quota::Quota;
 use prw_dev::session::{Settings, World};
@@ -47,7 +51,9 @@ pub struct Fake {
     pub charter: &'static str,
     pub looks: VecDeque<bool>, // the Pause at each look, then `paused`
     pub paused: bool,
-    pub source: fn(Pool) -> &'static str,
+    pub source: fn(Pool) -> &'static str, // what each Antigravity pool runs on: its step is ready when it says "antigravity"
+    pub pick: Option<Source>, // the row's pick; none: Antigravity when a pool is on, else the subscription
+    pub api_ready: bool, // the API credit can run
     pub quota: fn(Pool) -> Option<Quota>,
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
@@ -78,6 +84,8 @@ pub fn world(runs: &[Run]) -> Fake {
         looks: VecDeque::new(),
         paused: false,
         source: |_| "subscription",
+        pick: None,
+        api_ready: false,
         quota: |_| None,
         commit: |sha| sha.to_string(),
         came: |_, _| false,
@@ -211,8 +219,21 @@ impl World for Fake {
             self.write(&format!("{answer}.tokens"), &format!("{}\n", run.tokens)); // live: an agy session's total tokens
         }
     }
-    fn source(&mut self, pool: Pool, _: &str) -> String {
-        (self.source)(pool).to_string()
+    fn order(&mut self, stage: &str) -> Vec<Step> {
+        Orders::defaults().of(Chain::stage(stage)).to_vec()
+    }
+    fn pick(&mut self, _: &str) -> Source {
+        self.pick.unwrap_or_else(|| if Pool::ALL.iter().any(|pool| (self.source)(*pool) == "antigravity") { Source::Antigravity } else { Source::Subscription })
+    }
+    fn masters(&mut self) -> Masters {
+        Masters { api: true, agy: true }
+    }
+    fn ready(&mut self, step: &Step) -> bool {
+        match step {
+            Step::Api => self.api_ready,
+            Step::Agy(_) => step.pool().is_some_and(|pool| (self.source)(pool) == "antigravity"),
+            Step::Subscription => true,
+        }
     }
     fn agy_note(&mut self) -> String {
         "AGY NOTE".into()

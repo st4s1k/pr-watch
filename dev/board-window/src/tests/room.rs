@@ -10,7 +10,7 @@ fn runner() -> Result<Runner, String> {
 /// The features runner (key "queue", settings key "") builds `a` and waits with `b`; the bug runner builds `x`
 fn world(features_on_agy: bool, switch: bool) -> Value {
     let item = |t: &str, building: bool| QueueRow { title: t.into(), building, cost: Some(30.0), spent: Some(10.0), ..QueueRow::default() };
-    let mut set = Settings { antigravity_on: switch, ..Settings::default() };
+    let mut set = Settings { antigravity_on: switch, api_credit: true, ..Settings::default() }; // the other lanes read Order: the credit first
     set.lanes.get_mut("").unwrap().source = Ok(if features_on_agy { Source::Antigravity } else { Source::Subscription });
     json!({
         "runners": {"queue": runner(), "bugs": runner()},

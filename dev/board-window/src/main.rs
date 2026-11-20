@@ -84,6 +84,7 @@ fn main() -> eframe::Result {
             if once::fresh_ask(&tools) {
                 prw_dev::confirm::want_stop_now(&cc.egui_ctx); // asked before the window was open
             }
+            prw_dev::reader::sources::first_start(&tools.join("state")); // no Sources table yet: today's orders, and the old Antigravity picks go to Order
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             board.tools = Some(tools.clone());

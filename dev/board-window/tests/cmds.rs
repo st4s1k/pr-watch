@@ -116,10 +116,10 @@ fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() 
     press(&t, &["set-setting", "doctor", "source", "subscription"]).unwrap();
     press(&t, &["set-setting", "triage", "effort", "max"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["groom"], json!({"model": "sonnet", "effort": "high", "source": "api"}));
-    assert_eq!(file["docsweep"], json!({"model": "sonnet", "effort": "low", "source": "api"}));
+    assert_eq!(file["groom"], json!({"model": "sonnet", "effort": "high"})); // Order is no key
+    assert_eq!(file["docsweep"], json!({"model": "sonnet", "effort": "low"}));
     assert_eq!(file["doctor"], json!({"model": "opus", "effort": "high", "source": "subscription"}));
-    assert_eq!(file["triage"], json!({"model": "opus", "effort": "max", "source": "api"}));
+    assert_eq!(file["triage"], json!({"model": "opus", "effort": "max"}));
     let said = log(&t);
     assert!(said.contains("setting: groom model: fable → sonnet, by you, on the board"), "{said}");
     assert!(said.contains("setting: docsweep effort: medium → low, by you, on the board"), "{said}");

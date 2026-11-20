@@ -11,6 +11,19 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A new Jira comment turns your ticket's row amber
+
+- **Added** A comment by someone else on any ticket of yours, done ones too, turns its row amber: "Ana commented", or
+  "Ana asks you" when it mentions you. The line links to the comment.
+- **Changed** Answering on Jira, pressing the link or opening the ticket's Chat clears it. A newer comment brings it back.
+  It reminds once after **Remind after**.
+- **Changed** The ticket's Chat names the new comment as a message from Jira. It says whether the comment needs an action
+  and suggests one. Nothing starts a session by itself.
+- **Added** The check reads a ticket's comments only when its Jira `updated` moved. The first read after this update
+  turns nothing amber.
+- **Fixed** The comment line no longer hides a waiting question or the open PR's link on the row. A comment on a
+  ticket that is no longer yours is cleared at the next check.
+
 ### A PR's state answers every GitHub fact in one place
 
 - **Changed** Nothing changes for you. Each state's answer to each fact is now one `match` in `Pr::answer`

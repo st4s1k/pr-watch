@@ -11223,3 +11223,415 @@ mod tickets_reopen {
         assert!(run.err.contains("on it by hand"), "{}", run.err);
     }
 }
+
+mod tickets_new_comment {
+    //! A new Jira comment by someone else on a ticket of yours, end to end: the row turns amber with the comment's link
+    //! (open and done tickets alike) until you answer, press the link or open the ticket's Chat; a ticket's comments are
+    //! read only when its `updated` moved; the row reminds once after the hours; no check starts a session for it.
+    use crate::common;
+    use common::chatworld::{open, serve_at, thread};
+    use common::jiraworld::{base, issue, page, start, SEARCH};
+    use common::ticketworld::{check, github, post, row, world_of, CHECKS, T0};
+    use common::World;
+    use serde_json::{json, Value};
+    use testkit::FakeJira;
+
+    const KEY: &str = "API-2";
+    const DONE: &str = "API-3";
+    const T1: &str = "2026-11-02T09:10:00Z";
+    const T2: &str = "2026-11-02T10:00:00Z";
+    const T3: &str = "2026-11-02T10:30:00Z";
+    const AT_0905: &str = "2026-11-02T09:05:00.000+0000";
+    const AT_0930: &str = "2026-11-02T09:30:00.000+0000";
+    const AT_1015: &str = "2026-11-02T10:15:00.000+0000";
+
+    /// `key` of yours, open (or Closed), whose Jira `updated` is `updated`.
+    fn ticket(key: &str, closed: bool, updated: &str) -> Value {
+        let status = if closed {
+            ("Closed", "done")
+        } else {
+            ("In Progress", "indeterminate")
+        };
+        let mut one = issue(key, "Add the thing", "Story", status, Some("active"));
+        one["fields"]["updated"] = json!(updated);
+        one
+    }
+
+    fn doc(text: &str) -> Value {
+        json!({"type": "doc", "version": 1, "content": [{"type": "paragraph",
+            "content": [{"type": "text", "text": text}]}]})
+    }
+
+    fn comment(id: &str, (account, name): (&str, &str), at: &str, body: Value) -> Value {
+        json!({"id": id, "created": at, "author": {"accountId": account, "displayName": name}, "body": body})
+    }
+
+    fn ana(id: &str, at: &str) -> Value {
+        comment(
+            id,
+            ("ana-id", "Ana Lopes"),
+            at,
+            doc("Please look at the null case"),
+        )
+    }
+
+    fn mine(id: &str, at: &str) -> Value {
+        comment(id, ("me-id", "Me"), at, doc("Fixed, thanks"))
+    }
+
+    /// A Jira that shows `pages` at the checks in turn (the last one at every check after), and answers each key's
+    /// comments with the lists in turn.
+    fn jira(pages: &[Vec<Value>], comments: &[(&str, Vec<Value>)]) -> FakeJira {
+        let mut routes = base(&[]);
+        routes.retain(|(route, _)| route != SEARCH);
+        let last = pages.last().expect("a page");
+        for one in pages.iter().chain(std::iter::repeat_n(last, CHECKS)) {
+            routes.extend([(SEARCH.into(), page(one)), (SEARCH.into(), page(&[]))]);
+        }
+        for (key, found) in comments {
+            routes.push((
+                format!("GET /rest/api/3/issue/{key}/comment"),
+                json!({"comments": found, "total": found.len()}).to_string(),
+            ));
+        }
+        start(&routes)
+    }
+
+    fn world(jira: &FakeJira) -> World {
+        let w = world_of(jira, &[("acme/orders", "orders")]);
+        github(&w, &[]);
+        w
+    }
+
+    /// The Jira world of one open ticket whose `updated` moves with each of `updates` and whose comments are `lists`.
+    fn one_ticket(updates: &[&str], lists: Vec<Vec<Value>>) -> FakeJira {
+        let pages: Vec<Vec<Value>> = updates
+            .iter()
+            .map(|at| vec![ticket(KEY, false, at)])
+            .collect();
+        let routes: Vec<(&str, Vec<Value>)> = lists.into_iter().map(|list| (KEY, list)).collect();
+        jira(&pages, &routes)
+    }
+
+    fn comment_reads(jira: &FakeJira) -> usize {
+        jira.seen()
+            .iter()
+            .filter(|one| one.method == "GET" && one.path.contains("/comment"))
+            .count()
+    }
+
+    /// The row's comment line, apart from its `now` line.
+    fn now_of(w: &World, key: &str) -> Value {
+        row(w, key)["comment"].clone()
+    }
+
+    fn amber(w: &World, key: &str) -> bool {
+        now_of(w, key)["kind"] == "comment"
+    }
+
+    fn put_note(w: &World, name: &str, key: &str) {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, '1')",
+            [format!("note:{name}:{key}")],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn someone_elses_comment_turns_the_row_amber_done_ones_too() {
+        let pages = [
+            vec![ticket(KEY, false, "u1"), ticket(DONE, true, "u1")],
+            vec![ticket(KEY, false, "u2"), ticket(DONE, true, "u2")],
+        ];
+        let jira = jira(
+            &pages,
+            &[
+                (KEY, vec![ana("11", AT_0905)]),
+                (DONE, vec![ana("21", AT_0905)]),
+            ],
+        );
+        let w = world(&jira);
+        check(&w, T0);
+        assert!(
+            !amber(&w, KEY) && !amber(&w, DONE),
+            "the first sight keeps a print only"
+        );
+        assert_eq!(
+            comment_reads(&jira),
+            0,
+            "nothing was read at the first sight"
+        );
+        check(&w, T1);
+        for (key, id) in [(KEY, "11"), (DONE, "21")] {
+            let now = now_of(&w, key);
+            assert_eq!(now["kind"], "comment", "{key}: {now}");
+            assert_eq!(now["text"], "Ana Lopes commented");
+            let href = now["href"].as_str().unwrap_or("");
+            assert!(
+                href.ends_with(&format!("/browse/{key}?focusedCommentId={id}")),
+                "{href}"
+            );
+        }
+        let reads = comment_reads(&jira);
+        check(&w, T2);
+        assert!(amber(&w, KEY));
+        assert_eq!(
+            comment_reads(&jira),
+            reads,
+            "the same `updated` reads nothing"
+        );
+    }
+
+    #[test]
+    fn a_mention_says_asks_you() {
+        let ask = comment(
+            "12",
+            ("ana-id", "Ana Lopes"),
+            AT_0905,
+            json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [
+                {"type": "mention", "attrs": {"id": "me-id", "text": "@Me"}},
+                {"type": "text", "text": " can you take this?"}]}]}),
+        );
+        let jira = one_ticket(&["u1", "u2"], vec![vec![ask]]);
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert_eq!(now_of(&w, KEY)["text"], "Ana Lopes asks you");
+    }
+
+    #[test]
+    fn your_own_and_pr_watchs_comments_never_count() {
+        let status = comment(
+            "31",
+            ("me-id", "Me"),
+            AT_0905,
+            json!({"type": "doc", "version": 1, "content": [{"type": "heading", "attrs": {"level": 4},
+                "content": [{"type": "text", "text": "Status"}]}]}),
+        );
+        let recorded = ana("33", AT_0905);
+        let jira = one_ticket(
+            &["u1", "u2"],
+            vec![vec![mine("32", AT_0905), status, recorded]],
+        );
+        let w = world(&jira);
+        check(&w, T0);
+        put_note(&w, "jira-own", &format!("{KEY} 33"));
+        check(&w, T1);
+        assert!(comment_reads(&jira) > 0, "the comments were read");
+        assert!(!amber(&w, KEY), "{}", now_of(&w, KEY));
+    }
+
+    #[test]
+    fn a_comment_before_first_sight_never_counts() {
+        let jira = one_ticket(
+            &["u1", "u2"],
+            vec![vec![ana("11", "2026-11-02T08:00:00.000+0000")]],
+        );
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert!(comment_reads(&jira) > 0);
+        assert!(!amber(&w, KEY));
+    }
+
+    #[test]
+    fn your_newer_comment_clears_it_and_a_status_move_does_not() {
+        let theirs = vec![ana("11", AT_0905)];
+        let answered = vec![ana("11", AT_0905), mine("12", AT_0930)];
+        let jira = one_ticket(
+            &["u1", "u2", "u3", "u4"],
+            vec![theirs.clone(), theirs, answered],
+        );
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert!(amber(&w, KEY));
+        check(&w, T2);
+        assert!(
+            amber(&w, KEY),
+            "a move of the ticket with no new comment keeps it"
+        );
+        check(&w, T3);
+        assert!(!amber(&w, KEY), "your newer comment answers it");
+        let states = w
+            .run(&[], "", &["state", "list", "comment", "--json"])
+            .json();
+        assert_eq!(states["states"][0]["state"], "seen", "{states}");
+    }
+
+    #[test]
+    fn only_a_changed_updated_reads_comments() {
+        let all = |moved: Option<usize>| -> Vec<Value> {
+            (0..20)
+                .map(|n| {
+                    let at = if Some(n) == moved { "moved" } else { "same" };
+                    ticket(&format!("API-{}", 100 + n), false, at)
+                })
+                .collect()
+        };
+        let pages = [all(None), all(Some(7)), all(Some(7))];
+        let jira = jira(&pages, &[("API-107", vec![ana("11", AT_0905)])]);
+        let w = world(&jira);
+        check(&w, T0);
+        assert_eq!(comment_reads(&jira), 0, "no ticket changed");
+        check(&w, T1);
+        assert_eq!(comment_reads(&jira), 1, "one ticket's `updated` moved");
+        check(&w, T2);
+        assert_eq!(comment_reads(&jira), 1, "none moved since");
+    }
+
+    #[test]
+    fn the_link_press_clears_it_and_a_newer_comment_brings_it_back() {
+        let first = vec![ana("11", AT_0905)];
+        let newer = vec![ana("11", AT_0905), ana("13", AT_1015)];
+        let jira = one_ticket(&["u1", "u2", "u3", "u4"], vec![first.clone(), first, newer]);
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert!(amber(&w, KEY));
+        let server = serve_at(&w, "seen", T1);
+        let pressed = post(&server, "/api/tickets/comment-seen", &json!({"key": KEY}));
+        assert_eq!(pressed["ok"], true, "{pressed}");
+        server.stop();
+        assert!(!amber(&w, KEY), "the press clears it");
+        check(&w, T2);
+        assert!(!amber(&w, KEY), "the same comment does not come back");
+        check(&w, T3);
+        assert!(amber(&w, KEY), "a newer comment does");
+    }
+
+    #[test]
+    fn a_new_comment_leaves_the_rows_own_line_as_it_is() {
+        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
+        let w = world(&jira);
+        github(&w, &[(167, KEY, "open")]);
+        check(&w, T0);
+        let before = row(&w, KEY)["now"].clone();
+        assert_eq!(before["kind"], "pr", "{before}");
+        check(&w, T1);
+        assert!(amber(&w, KEY));
+        let after = row(&w, KEY)["now"].clone();
+        assert_eq!(after["kind"], "pr", "the PR line stays: {after}");
+        assert_eq!(after["href"], before["href"]);
+    }
+
+    #[test]
+    fn a_new_comment_of_a_ticket_that_left_your_read_is_cleared() {
+        let pages = [
+            vec![ticket(KEY, false, "u1")],
+            vec![ticket(KEY, false, "u2")],
+            vec![ticket("API-9", false, "u1")],
+        ];
+        let jira = jira(&pages, &[(KEY, vec![ana("11", AT_0905)])]);
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert!(amber(&w, KEY));
+        check(&w, T2);
+        let states = w
+            .run(&[], "", &["state", "list", "comment", "--json"])
+            .json();
+        assert_eq!(states["states"][0]["state"], "seen", "{states}");
+    }
+
+    /// A check at `now` whose notices go to `notes`.
+    fn check_noting(w: &World, now: &str, notes: &str) {
+        *w.now.borrow_mut() = now.into();
+        let run = w.run(&[("PRW_NOTIFY_LOG", notes)], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn told(notes: &str) -> usize {
+        std::fs::read_to_string(notes)
+            .unwrap_or_default()
+            .lines()
+            .count()
+    }
+
+    #[test]
+    fn it_reminds_once_after_the_hours() {
+        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
+        let w = world(&jira);
+        let notes = w.s.home().join("notices.log");
+        let notes = notes.to_str().unwrap();
+        check_noting(&w, T0, notes);
+        check_noting(&w, T1, notes);
+        check_noting(&w, "2026-11-02T12:30:00Z", notes);
+        assert_eq!(told(notes), 0, "waited 3 h 20 min of 4 h");
+        check_noting(&w, "2026-11-02T13:30:00Z", notes);
+        assert_eq!(told(notes), 1);
+        assert!(std::fs::read_to_string(notes).unwrap().contains(KEY));
+        check_noting(&w, "2026-11-02T14:30:00Z", notes);
+        assert_eq!(told(notes), 1, "once");
+        assert!(now_of(&w, KEY)["reminded"]
+            .as_str()
+            .is_some_and(|at| at.starts_with("reminded ")));
+    }
+
+    #[test]
+    fn a_comment_cleared_sooner_never_reminds() {
+        let first = vec![ana("11", AT_0905)];
+        let answered = vec![ana("11", AT_0905), mine("12", AT_0930)];
+        let jira = one_ticket(&["u1", "u2", "u3"], vec![first, answered]);
+        let w = world(&jira);
+        let notes = w.s.home().join("notices.log");
+        let notes = notes.to_str().unwrap();
+        check_noting(&w, T0, notes);
+        check_noting(&w, T1, notes);
+        check_noting(&w, T2, notes);
+        assert!(!amber(&w, KEY), "answered");
+        check_noting(&w, "2026-11-02T14:30:00Z", notes);
+        assert_eq!(told(notes), 0);
+    }
+
+    #[test]
+    fn the_ticket_chat_names_the_comment_and_sees_it() {
+        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert!(amber(&w, KEY));
+        let server = serve_at(&w, "chat", T1);
+        let id = open(&server, "Ticket", json!({"key": KEY}));
+        let told: Vec<Value> = thread(&server, &id)
+            .into_iter()
+            .filter(|one| one["fields"]["from"] == "Jira")
+            .collect();
+        assert_eq!(told.len(), 1, "{told:?}");
+        let text = told[0]["text"].as_str().unwrap_or("");
+        assert!(
+            text.contains(&format!("Ana Lopes commented on {KEY} at ")),
+            "{text}"
+        );
+        assert!(text.contains("Please look at the null case"), "{text}");
+        assert!(
+            text.contains(&format!("{KEY}?focusedCommentId=11")),
+            "{text}"
+        );
+        assert_eq!(told[0]["fields"]["comment"], "11");
+        assert_eq!(open(&server, "Ticket", json!({"key": KEY})), id);
+        let again = thread(&server, &id)
+            .iter()
+            .filter(|one| one["fields"]["from"] == "Jira")
+            .count();
+        assert_eq!(again, 1, "seen once");
+        server.stop();
+        assert!(!amber(&w, KEY), "opening the chat clears it");
+    }
+
+    #[test]
+    fn no_check_starts_a_session_for_a_comment() {
+        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert!(amber(&w, KEY));
+        assert!(w.sessions().is_empty(), "no session");
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let chats: i64 = db
+            .query_row("SELECT COUNT(*) FROM chats", [], |one| one.get(0))
+            .unwrap();
+        assert_eq!(chats, 0, "no chat");
+    }
+}

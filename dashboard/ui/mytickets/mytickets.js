@@ -60,6 +60,11 @@ const myTickets = (() => {
     return html`<div class=${"tkown " + tone(n)}><div class="why"><i class="mk"></i>${
       n.href ? html`<a href=${n.href} title=${n.title || undefined}>${words}</a>` : html`<span title=${n.title || undefined}>${words}</span>`}</div></div>`;
   };
+  // a new Jira comment by someone else (view.rs's `comment`): an amber line of its own, its link to the comment; pressing the link
+  // clears it (POST /api/tickets/comment-seen), and so does the ticket's Chat
+  const commentLine = (r, onAct) => r.comment && html`<div class="tkown pstate m-you tkcomment"><div class="why"><i class="mk"></i>
+    <a href=${r.comment.href} target="_blank" rel="noopener" title=${r.comment.reminded || undefined}
+      onClick=${() => { press(r.key, "comment-seen", onAct)(); }}>${r.comment.text}</a></div></div>`;
   const choose = (key, onAct) => (d, n) => press(key, "choose", onAct, {id: d.id, question: d.n, choice: n})();
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
     textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket
@@ -128,6 +133,7 @@ const myTickets = (() => {
         <span class="tkcol tkwork">${button(r, t)}${r.onPrs && prsLink(r)}${asked(r, t.onAct)}</span>
         <span class="tkcol tkstages">${r.map && stateMap.link(r.key)}</span><span class="tkcol tkmore">${menu(r, t)}</span></div></div>
     <div class="tkl2">${said(r)}</div>
+    ${commentLine(r, t.onAct)}
     ${ticketStage.line(r.stage)}
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
     ${failed(r)}

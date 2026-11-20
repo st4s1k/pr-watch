@@ -230,7 +230,7 @@ Sort them by what each one needs to already exist:
   in the package registry and registered in the schema registry (the dev environment part of `TEAM.md` names both). A
   merged PR is not enough: check both at the source before you pin it or tell anyone it is released.
 - **A subtask with no code is your user's own task** (a walk or a check by hand): PR Watch's session hands it back with
-  `prw own <KEY> "<why>"`, last, and builds nothing. A subtask with code and a part by hand is planned with the line
+  `prw yield <KEY> "<why>"`, last, and builds nothing. A subtask with code and a part by hand is planned with the line
   `By hand: <what>`: it is built as always, goes to Pending after its merge and is then your user's own task.
 - **A blocked subtask does not stop the others.** Look for the parts that are unblocked whatever the
   answer turns out to be, and do those now.

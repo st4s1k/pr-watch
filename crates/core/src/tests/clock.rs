@@ -48,3 +48,10 @@ fn a_span_is_rounded_as_the_pages_do() {
     assert_eq!(span(18 * 604_800), "18 w");
     assert_eq!(span(-5), "0 s");
 }
+
+#[test]
+fn a_long_time_names_its_weekday_day_and_month() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    assert_eq!(long(at("2026-11-19T14:02:00Z")), "Thu 19 Nov 14:02");
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A subtask with nothing to code is your own task: `prw own <KEY> "<why>"` hands it back (2026-11-09).
+# A subtask with nothing to code is your own task: `prw yield <KEY> "<why>"` hands it back (2026-11-09).
 
 A plan or
 build session says it last, after plan.md and `prw now`. It takes a subtask or a lone ticket, never a story. It is
@@ -22,3 +22,5 @@ A plain claim stays until you let it go. Why: API-5109 was an own task with "no 
 wrote code and opened orders #206. The old claim stopped the fix session on the review's two findings. The
 maintainer, 17:19: "shouldn't there be a software condition/trigger, if problems found start fix session or
 something?". The dev chat decided, the maintainer remote. Built by the item `own-task-ends-at-pr`.
+
+Renamed from `prw own` to `prw yield` on 2026-11-20: the maintainer chose the word. The old word is not kept.

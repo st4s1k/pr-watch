@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Fixed a card that moved on GitHub's UNKNOWN answer about conflicts
+
+- **Fixed** A PR's card stays in its state while GitHub has not worked out whether it conflicts with main. Before, a check
+  just after a base change read that as no conflict and moved the card.
+
 ## 2026-11
 
 - [v1.385.3](changelog/v1.385.3.md) · 2026-11-20 · Fixed a stacked PR left in conflict after the PR under it squash-merged

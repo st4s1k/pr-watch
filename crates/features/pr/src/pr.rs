@@ -402,8 +402,11 @@ impl Pr {
     /// main also leave once the picture is level, for a PR rebased by hand or held by your session, whose job never
     /// ends). A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the next
     /// check: it moves on when the picture no longer says merge. Merge refused goes back to Merging once per head, when
-    /// the picture says ready.
+    /// the picture says ready. While GitHub has not answered on conflicts, no state moves: the next check reads again.
     pub fn takes(self, picture: &Picture) -> Option<Pr> {
+        if !picture.sure() {
+            return None;
+        }
         match self {
             Pr::WaitsForGitHub | Pr::Merging => Some(picture.pick()).filter(|to| *to != self),
             Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
@@ -478,8 +481,9 @@ impl Pr {
             | Outcome::Solved
             | Outcome::CheckFixStaged
             | Outcome::BuildStaged => match p.pick() {
-                // The same job again would find the same: wait for GitHub, the next check reads the picture.
-                again if again == self => Pr::WaitsForGitHub,
+                // GitHub has not answered on conflicts, or the same job again would find the same: wait for GitHub,
+                // the next check reads the picture.
+                again if again == self || !p.sure() => Pr::WaitsForGitHub,
                 to => to,
             },
         })

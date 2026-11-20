@@ -205,9 +205,10 @@ impl Repos {
     }
 
     /// GitHub answers UNKNOWN for a few minutes after a base change: that is no answer, so each such PR keeps the
-    /// conflict it had at the last read until GitHub says CONFLICTING or MERGEABLE.
+    /// conflict it had at the last read for what shows it (Rebase now, the conflict comment, the notice) until GitHub
+    /// says CONFLICTING or MERGEABLE. The PR's state does not move on it: `Picture::sure` holds it.
     fn keep_conflicts(&mut self) {
-        for picture in self.found.iter_mut().filter(|one| one.mergeable_unknown) {
+        for picture in self.found.iter_mut().filter(|one| one.unsure) {
             if let Some(before) = self.before.get(&picture.key) {
                 picture.conflicts = before.conflicts;
             }

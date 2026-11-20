@@ -145,7 +145,14 @@ impl<'a> Repo<'a> {
             for number in batch {
                 let node = &body["data"]["repository"][format!("pr{number}")];
                 if node.is_object() {
-                    let (mut picture, who) = Node::of(&repo.name, &repo.me, node).picture();
+                    let Some((mut picture, who)) = Node::of(&repo.name, &repo.me, node).picture()
+                    else {
+                        log::action(&format!(
+                            "{}#{number}: GitHub's read has no head: it waits for the next check",
+                            repo.name
+                        ));
+                        continue;
+                    };
                     picture.main = main.into();
                     if picture.mine {
                         picture.hide_refused = hide_old_notes(github, repo, node, picture.merged);

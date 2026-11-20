@@ -180,7 +180,9 @@ impl World {
             ));
         }
         let word = |state: Pr| table.state(state.id()).map_or(state.id(), |def| def.word);
-        if pick != pr.state() {
+        if !picture.sure() {
+            facts.push("GitHub has not answered on conflicts yet".into());
+        } else if pick != pr.state() {
             facts.push(format!("GitHub says {}", word(pick)));
         } else if kind.is_some() && !self.owner_alive {
             facts.push(format!("GitHub still says {}", word(pick)));
@@ -193,7 +195,7 @@ impl World {
         let app_may = |to: Pr| PrEvent::between(table, pr.id(), to.id(), Who::App).is_some();
         let to = if self.owner_alive {
             None
-        } else if pick != pr.state() && app_may(pick) {
+        } else if picture.sure() && pick != pr.state() && app_may(pick) {
             Some(pick)
         } else if kind.is_some() && !self.owner_began && app_may(Pr::YourCall) {
             Some(Pr::YourCall)

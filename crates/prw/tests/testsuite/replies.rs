@@ -841,6 +841,23 @@ mod held_session_told {
     }
 
     #[test]
+    fn a_read_at_the_limit_while_github_has_not_answered_on_conflicts_still_reads_the_world_and_takes_no_pick(
+    ) {
+        let (w, remote, file) = held("waiting");
+        check(&w, T0);
+        std::fs::remove_file(file).unwrap();
+        github(&w, &remote, json!({"mergeable": "UNKNOWN"}));
+        check(&w, T80);
+        check(&w, T80);
+        assert!(
+            reread(&w)
+                .is_some_and(|found| found.contains("GitHub has not answered on conflicts yet")),
+            "the world is read at the limit"
+        );
+        assert_eq!(state_of(&w), "fixing", "and GitHub's guess moves nothing");
+    }
+
+    #[test]
     fn two_checks_past_the_limit_read_once_and_move_once() {
         let (w, _, file) = held("waiting");
         check(&w, T0);

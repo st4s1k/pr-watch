@@ -373,9 +373,8 @@ pub struct Picture {
     pub base_pr: u64,
     /// The ticket's status in Jira.
     pub ticket_status: String,
-    /// GitHub has not worked out yet whether the PR conflicts with its base (`mergeable` UNKNOWN): `conflicts` is no answer.
-    #[serde(skip)]
-    pub mergeable_unknown: bool,
+    /// GitHub has not worked out yet whether the PR conflicts with its base (`mergeable` UNKNOWN or missing).
+    pub unsure: bool,
     /// A change you asked for in a chat is open (kept by prw until its owner's done).
     #[serde(skip)]
     pub change_asked: bool,
@@ -634,6 +633,13 @@ impl Picture {
     /// Whether the priority picks Fixing: findings, teammates' comments or a handed change are left to fix.
     pub fn needs_fix(&self) -> bool {
         self.pick() == Pr::Fixing
+    }
+
+    /// Whether the pick rests on GitHub's answer: false while GitHub has not answered on conflicts, unless a fact above
+    /// that answer decides (merged, closed, another's PR, staged fixes). `conflicts` is not one: while `unsure` it is
+    /// the last read's, kept for what shows it, so it is no answer.
+    pub fn sure(&self) -> bool {
+        !self.unsure || self.merged || self.closed || !self.mine || self.staged_fixes
     }
 
     /// The highest thing to do: merged or closed; a conflict with main; staged fixes, pushed; behind main, rebased; a

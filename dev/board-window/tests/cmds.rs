@@ -217,23 +217,44 @@ fn api_credit_on_drops_used_up_and_off_keeps_the_record() {
 }
 
 #[test]
-fn the_credit_used_up_takes_the_flag_off_once_and_says_when() {
+fn the_credit_used_up_keeps_its_switch_and_says_when_once() {
     let t = tools("usedup");
     let state = t.join("state");
     let now: jiff::Timestamp = "2026-10-24T17:00:00Z".parse().unwrap();
-    assert!(!cmds::switches::Switches::used_up(&state, now)); // the switch was off: another runner took it off, nothing is written
+    assert!(!cmds::switches::Switches::used_up(&state, now)); // the switch was off: nothing is written
     assert!(!state.join("api-credit.json").exists());
     fs::write(state.join("api-credit.json"), r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[{"at":"a","usd":1.5}]}"#).unwrap();
     fs::write(state.join("api-key.on"), "x").unwrap();
     assert!(cmds::switches::Switches::used_up(&state, now));
-    assert!(!state.join("api-key.on").exists());
+    assert!(state.join("api-key.on").exists());
     let kept = json!({"since": "2026-10-01T00:00:00.000Z", "spent": 2.5, "sessions": [{"at": "a", "usd": 1.5}], "used_up_at": "2026-10-24T17:00:00.000Z"});
     assert_eq!(json_of(&state.join("api-credit.json")), kept);
-    assert!(!cmds::switches::Switches::used_up(&state, now)); // said once
+    let later = now + jiff::SignedDuration::from_hours(2);
+    assert!(!cmds::switches::Switches::used_up(&state, later)); // said once
+    assert_eq!(json_of(&state.join("api-credit.json"))["used_up_at"], "2026-10-24T19:00:00.000Z");
 }
 
 #[test]
-fn antigravity_on_ends_the_waits() {
+fn a_used_up_credit_rests_an_hour_and_a_paid_session_ends_it() {
+    let t = tools("rests");
+    let state = t.join("state");
+    let now: jiff::Timestamp = "2026-10-24T17:00:00Z".parse().unwrap();
+    let after = |s: i64| now + jiff::SignedDuration::from_secs(s);
+    fs::write(state.join("api-key.on"), "x").unwrap();
+    assert!(!cmds::switches::Switches::credit_rests(&state, now));
+    cmds::switches::Switches::used_up(&state, now);
+    assert!(cmds::switches::Switches::credit_rests(&state, after(59 * 60 + 59)));
+    assert!(!cmds::switches::Switches::credit_rests(&state, after(3601)));
+    cmds::switches::Switches::spend(&state, 0.0, after(60));
+    assert!(cmds::switches::Switches::credit_rests(&state, after(60)));
+    cmds::switches::Switches::spend(&state, 0.5, after(120)); // a session that began before: the rest stays
+    assert!(cmds::switches::Switches::credit_rests(&state, after(120)));
+    cmds::switches::Switches::spend(&state, 0.5, after(3700));
+    assert!(json_of(&state.join("api-credit.json")).get("used_up_at").is_none());
+}
+
+#[test]
+fn antigravity_on_keeps_the_waits() {
     let t = tools("agy");
     let waits = ["antigravity-until", "antigravity-gemini-until", "antigravity-misses", "antigravity-gemini-misses"];
     for w in waits {
@@ -241,7 +262,7 @@ fn antigravity_on_ends_the_waits() {
     }
     press(&t, &["antigravity", "on"]).unwrap();
     assert!(t.join("state/antigravity.on").exists());
-    assert!(waits.iter().all(|w| !t.join("state").join(w).exists()));
+    assert!(waits.iter().all(|w| t.join("state").join(w).exists()));
     press(&t, &["antigravity", "off"]).unwrap();
     assert!(!t.join("state/antigravity.on").exists());
 }

@@ -21,13 +21,14 @@ use std::time::Duration;
 /// The cards in reading order, with the first folds (Settings, Jobs settings, Notifications, Errors and Sessions folded to
 /// their header, the Tools lane too): Usage first, then Runners, Jobs, Notifications and Errors; a lane's
 /// header comes before its parts, and an empty Done, Parked or Later is not drawn (the day case has rows in all of them)
-const CARDS: [&str; 37] = [
+const CARDS: [&str; 38] = [
     "USAGE",
     "WEEK CHART",
     "RUNNERS",
     "SETTINGS",
     "JOBS",
     "JOBSET",
+    "SOURCES",
     "NOTIFICATIONS",
     "ERRORS",
     "SESSIONS",

@@ -15,11 +15,12 @@
 //              gives the item's size, the Plan or Build row for the stage, M's when --size is not said
 //   workflows  on or off: on, the build prompt allows one workflow, for its review step only
 //   source     subscription, api or antigravity (--source prints it alone): the runner's pick while that source's master
-//              switch is on (state/api-key.on; state/antigravity.on and no refusal wait ahead), else the subscription (the
+//              switch is on and resting no more (state/api-key.on and no used-up hour; state/antigravity.on and no refusal wait ahead), else the subscription (the
 //              maintainer, 2026-10-25: "global is a master gate")
 //
 // A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source api.
 use super::masters::Masters;
+use crate::cmds::switches::Switches;
 use super::pool::Pool;
 use crate::reader::record;
 use crate::reader::settings::{by_size, job, lane, BySize, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, LANES};
@@ -127,7 +128,8 @@ impl SettingsLine {
     pub fn at(tools: &Path, args: &[String], pool: Pool) -> String {
         let state = tools.join("state");
         let json: Option<Value> = std::fs::read_to_string(state.join("sessions.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
-        let masters = Masters { api: state.join("api-key.on").exists(), agy: pool.ready(&state, jiff::Timestamp::now()) };
+        let now = jiff::Timestamp::now();
+        let masters = Masters { api: state.join("api-key.on").exists() && !Switches::credit_rests(&state, now), agy: pool.ready(&state, now) };
         Self::line(args, json.as_ref(), masters)
     }
 }

@@ -35,16 +35,18 @@ fn the_ticketboard_errors_keep_their_words() {
 
 #[test]
 fn a_jira_failure_says_the_cards_words() {
+    use prw_core::jira::Fail;
     let failed = |line: &str| Fail::Failed {
         status: Some(500),
         line: line.into(),
     };
     assert_eq!(
-        Error::from(&failed("HTTP 500")).to_string(),
+        Error::jira_call(&failed("HTTP 500")).to_string(),
         "Jira did not answer (HTTP 500). The board asks again in 2 minutes."
     );
+    let long = Error::jira_call(&failed(&"x".repeat(300))).to_string();
     assert_eq!(
-        Error::from(&failed(&"x".repeat(300))).to_string(),
+        long,
         format!(
             "Jira did not answer ({}). The board asks again in 2 minutes.",
             "x".repeat(100)
@@ -52,10 +54,10 @@ fn a_jira_failure_says_the_cards_words() {
     );
     let no_site = Fail::NoLogin("no Jira site: set jira_site, then run prw jira login".into());
     assert_eq!(
-        Error::from(&no_site).to_string(),
+        Error::jira_open(&no_site).to_string(),
         "no Jira site: set jira_site, then run prw jira login"
     );
-    assert!(Error::from(&Fail::Refused("HTTP 401".into()))
+    assert!(Error::jira_open(&Fail::Refused("HTTP 401".into()))
         .to_string()
         .starts_with("Jira did not answer (HTTP 401)"));
 }

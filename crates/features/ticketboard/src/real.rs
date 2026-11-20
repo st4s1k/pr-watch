@@ -1,6 +1,7 @@
 //! The reader's facts from the machine: git by its program (through core's `Git`), GitHub by its (core's `Github`),
-//! Jira by core's (the config's site, the email and token `prw jira login` saved), the files by `std::fs`. GitHub's
-//! answers are kept 30 seconds in the temp folder, Jira's 2 minutes but the change probe's, shared by every session.
+//! the files by `std::fs`, Jira by core's `Jira` (the site of the config, the email and token `prw jira login` saved).
+//! GitHub's answers are kept 30 seconds in the temp folder and Jira's 2 minutes, but the change probe's never; shared by
+//! every session.
 use crate::Error;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -26,6 +27,10 @@ use crate::words::Words;
 
 /// How long a GitHub answer is kept.
 const GH_KEEP_S: i64 = 30;
+/// Whether a test is in a commit never changes: a day, to stay small.
+const TEST_KEEP_S: i64 = 24 * 3600;
+/// The limit of one `gh` call.
+const GH_LIMIT: Duration = Duration::from_secs(60);
 /// How long a Jira answer is kept.
 const JIRA_KEEP_S: i64 = 120;
 const FIELDS: [&str; 6] = [
@@ -37,10 +42,6 @@ const FIELDS: [&str; 6] = [
     "issuelinks",
 ];
 const KEY_PRS: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 20) { nodes { ... on PullRequest { number url title state headRefName baseRefName mergedAt } } } }";
-/// Whether a test is in a commit never changes: a day, to stay small.
-const TEST_KEEP_S: i64 = 24 * 3600;
-/// The limit of one `gh` call.
-const GH_LIMIT: Duration = Duration::from_secs(60);
 
 pub struct Real {
     git: Git,
@@ -50,16 +51,8 @@ pub struct Real {
     fresh: bool,
     /// The pr-watch state folder: Jira's site and the saved exports are its.
     pub(crate) state_dir: StateDir,
-    /// Jira, opened at the first ask; an `Err` is why it did not open.
+    /// Jira, opened at the first ask.
     pub(crate) jira: OnceLock<Result<Jira, Fail>>,
-}
-
-/// The `updated` of each ticket of a search answer.
-fn stamps_of_search(found: &Value) -> BTreeMap<String, String> {
-    let issues = found["issues"].as_array().into_iter().flatten();
-    issues
-        .map(|i| (text(i, "key"), text(&i["fields"], "updated")))
-        .collect()
 }
 
 /// A cached answer: the file of `name` in `dir`, read when it is younger than `max_s` seconds and `fresh` is not set,
@@ -161,10 +154,25 @@ impl Real {
             .unwrap_or_default()
     }
 
+    /// The PRs that name `key`, on the host of `repo`'s origin; none when GitHub does not answer.
+    fn prs_naming(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>> {
+        let (host, _) = self.origin(repo)?;
+        let args = [
+            "api",
+            "graphql",
+            "-f",
+            &format!("query={KEY_PRS}"),
+            "-f",
+            &format!("q=\"{key}\" type:pr"),
+        ];
+        let found = self.gh(&host, args.map(String::from).to_vec())?;
+        GhPr::naming(&found, key)
+    }
+
     /// Jira, opened at the first ask.
     fn opened(&self) -> Result<&Jira, Error> {
         let opened = self.jira.get_or_init(|| Jira::open(&self.state_dir));
-        opened.as_ref().map_err(Error::from)
+        opened.as_ref().map_err(Error::jira_open)
     }
 
     /// One Jira answer kept 2 minutes under `name`; a failure is not kept.
@@ -176,7 +184,9 @@ impl Real {
         let jira = self.opened()?;
         let mut why = Error::JiraSilent;
         let kept = self.cached(&name.to_string(), JIRA_KEEP_S, || {
-            call(jira).map_err(|fail| why = Error::from(&fail)).ok()
+            call(jira)
+                .map_err(|fail| why = Error::jira_call(&fail))
+                .ok()
         });
         kept.ok_or(why)
     }
@@ -189,6 +199,29 @@ impl Real {
     fn account(&self) -> Result<String, Error> {
         Ok(text(&self.jira_get("/rest/api/3/myself")?, "accountId"))
     }
+
+    /// The change probe: one search, only `updated`, asked every time, never read from the cache or written to it.
+    pub(crate) fn probe(
+        &self,
+        keys: &[String],
+        parent: &str,
+    ) -> Result<BTreeMap<String, String>, Error> {
+        let jql = format!("key in ({}) OR parent = {parent}", keys.join(","));
+        let body = json!({"jql": jql, "fields": ["updated"], "maxResults": 100});
+        let found = self
+            .opened()?
+            .search(&body)
+            .map_err(|fail| Error::jira_call(&fail))?;
+        Ok(stamps_of_search(&found))
+    }
+}
+
+/// The `updated` of each ticket of a search answer.
+fn stamps_of_search(found: &Value) -> BTreeMap<String, String> {
+    let issues = found["issues"].as_array().into_iter().flatten();
+    issues
+        .map(|i| (text(i, "key"), text(&i["fields"], "updated")))
+        .collect()
 }
 
 /// Every file under `dir`, by its path below `dir`, "/" between the parts (a branch name such as feature/ABC-1).
@@ -449,19 +482,8 @@ impl Facts for Real {
         Some(runs.as_array()?.iter().map(Run::from_json).collect())
     }
 
-    /// GitHub's search on the host of `repo`'s origin.
     fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>> {
-        let (host, _) = self.origin(repo)?;
-        let args = [
-            "api",
-            "graphql",
-            "-f",
-            &format!("query={KEY_PRS}"),
-            "-f",
-            &format!("q=\"{key}\" type:pr"),
-        ];
-        let found = self.gh(&host, args.map(String::from).to_vec())?;
-        GhPr::naming(&found, key)
+        self.prs_naming(repo, key)
     }
 
     fn jira_site(&self) -> Result<String, Error> {
@@ -478,7 +500,7 @@ impl Facts for Real {
         let body = json!({"jql": format!("key in ({})", sorted.join(",")), "fields": FIELDS, "maxResults": keys.len()});
         let found = self.kept_ask(&json!(["jira", &body]), |jira| jira.search(&body))?;
         let issues = found["issues"].as_array().into_iter().flatten();
-        Ok(issues.map(|i| JiraIssue::of_search(i, &me)).collect())
+        Ok(issues.map(|i| JiraIssue::of_jira(i, &me)).collect())
     }
 
     fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, Error> {
@@ -499,18 +521,11 @@ impl Facts for Real {
         let comments = self.jira_get(&format!(
             "/rest/api/3/issue/{key}/comment?orderBy=-created&maxResults=30"
         ))?;
-        Ok(JiraEvent::of_answers(&pages, &comments, &me, &site, key))
+        Ok(JiraEvent::of_jira(&pages, &comments, &me, &site, key))
     }
 
-    /// One search, only `updated`, asked every time, never read from the cache or written to it.
     fn jira_probe(&self, keys: &[String], parent: &str) -> Result<BTreeMap<String, String>, Error> {
-        let jql = format!("key in ({}) OR parent = {parent}", keys.join(","));
-        let body = json!({"jql": jql, "fields": ["updated"], "maxResults": 100});
-        let found = self
-            .opened()?
-            .search(&body)
-            .map_err(|fail| Error::from(&fail))?;
-        Ok(stamps_of_search(&found))
+        self.probe(keys, parent)
     }
 
     /// One `prw jira sync <story>` for the repo of `cwd`, in this process: no child.

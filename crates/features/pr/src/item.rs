@@ -78,13 +78,13 @@ fn def(state: Item) -> StateDef {
             "asked",
             "Asked",
             Owner::Session(Kind::Review),
-            Limit::reread(10),
+            Limit::reread(10, "pr_ended"),
         ),
         Item::Debating => waits(
             "debating",
             "Debating",
             Owner::Session(Kind::Review),
-            Limit::reread(30),
+            Limit::reread(30, "pr_ended"),
         ),
         Item::Agreed => waits(
             "agreed",

@@ -203,7 +203,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
         return Ok(String::new()); // a day with nothing to read: marked, no session
     }
     let new: Vec<&String> = if kind == Sweep::Daily { gained } else { vec![] };
-    let prompt = sweep::prompt(tools, &w, now, kind, &list, &new, &flags);
+    let prompt = sweep::prompt(tools, &w, now, kind, &list, &new, &sweep::actionable(&flags));
     say(tools, &format!("groom: {} sweep of {} items", kind.word(), list.len()));
     Ok(json!({"kind": kind.word(), "count": list.len(), "prompt": prompt}).to_string())
 }

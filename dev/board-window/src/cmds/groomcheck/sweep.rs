@@ -190,6 +190,12 @@ pub fn all_live(w: &World) -> Vec<&Entry> {
     w.live.iter().filter(|e| e.folder != "tests").collect()
 }
 
+/// The flags a sweep can act on: none of the tests lane's, by the same rule as `all_live`
+pub fn actionable(flags: &[Flag]) -> Vec<Flag> {
+    let tests: Vec<&str> = lanes().filter(|(f, _)| *f == "tests").map(|(_, state)| state).collect();
+    flags.iter().filter(|f| !tests.contains(&f.state.as_str())).cloned().collect()
+}
+
 /// The later and parked items of every lane but tests: what a refill reads, and what a daily sweep adds to its list
 pub fn parked_later(w: &World) -> Vec<&Entry> {
     w.live.iter().filter(|e| e.folder != "tests" && e.place != Place::Queued).collect()

@@ -25,7 +25,7 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("src/notes.rs", 0, 1, 0),
     ("src/parts.rs", 0, 4, 0),
     ("src/quota.rs", 0, 1, 0),
-    ("src/restart.rs", 0, 3, 0),
+    ("src/restart.rs", 0, 2, 0),
     ("src/rowmenu.rs", 0, 2, 0),
     ("src/runners.rs", 0, 8, 1),
     ("src/sessionrow.rs", 1, 1, 0),

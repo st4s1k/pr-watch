@@ -309,12 +309,12 @@ fn the_share_column_says_reading_unknown_or_a_number() {
         let frame = card(&h, "RUNNERS").frame;
         common::texts_and_dots(&h).0.into_iter().filter(|x| frame.contains(x.rect.center())).collect::<Vec<_>>()
     };
-    // every session read once: a number each ("< 1 %" is a runner that used under half a percent)
+    // every session read once: a number each, its part of all the use counted ("< 1 %" is a runner under half a percent)
     let mut r = saved();
     let one = common::usage_of(&r).week_unit.expect("a week unit"); // M units in 1 % of the week
     r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner { runner: one, bugs: 2.0 * one, ..ByRunner::default() })));
     let words = col(r.clone());
-    assert!(words.iter().any(|x| x.words == "1 %") && words.iter().any(|x| x.words == "2 %") && words.iter().any(|x| x.words == "< 1 %"), "{:?}", words.iter().map(|x| &x.words).collect::<Vec<_>>());
+    assert!(words.iter().any(|x| x.words == "33 %") && words.iter().any(|x| x.words == "67 %") && words.iter().any(|x| x.words == "< 1 %"), "{:?}", words.iter().map(|x| &x.words).collect::<Vec<_>>());
     // a session not read yet: "reading", not "< 1 %"
     r["shares"] = serde_json::json!(Ok::<_, String>(None::<ByRunner>));
     let words = col(r.clone());
@@ -325,9 +325,12 @@ fn the_share_column_says_reading_unknown_or_a_number() {
     let words = col(r.clone());
     let unknown = words.iter().find(|x| x.words == "unknown").expect("unknown");
     assert_eq!(unknown.colour, prw_dev::theme::RED);
+    // a share is its part of the use counted, so no unit of the week leaves the number as it is
     let mut r = saved();
+    r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner { runner: one, bugs: 2.0 * one, ..ByRunner::default() })));
     common::usage(&mut r, |u| u.week_unit = None);
-    assert!(col(r).iter().any(|x| x.words == "unknown" && x.colour == prw_dev::theme::RED), "no unit: unknown");
+    let words = col(r);
+    assert!(words.iter().any(|x| x.words == "33 %") && !words.iter().any(|x| x.words == "unknown"), "no unit: still the numbers");
 }
 
 #[test]

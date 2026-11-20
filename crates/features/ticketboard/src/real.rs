@@ -1,5 +1,6 @@
 //! The reader's facts from the machine: git by its program (through core's `Git`), GitHub by its (core's `Github`),
-//! the files by `std::fs`. GitHub's answers are kept 30 seconds in the temp folder, shared by every session.
+//! Jira by core's (the config's site, the email and token `prw jira login` saved), the files by `std::fs`. GitHub's
+//! answers are kept 30 seconds in the temp folder, Jira's 2 minutes but the change probe's, shared by every session.
 use crate::Error;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -12,19 +13,30 @@ use prw_core::clock;
 use prw_core::git::Git;
 use prw_core::github::Github;
 use prw_core::here::place;
-use prw_core::jira::Jira;
+use prw_core::jira::{Fail, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::wire::Args;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::ci::PR_QUERY;
-use crate::facts::{Entry, Facts, GhPr, JiraEvent, JiraIssue, Review, Run};
+use crate::facts::{text, Entry, Facts, GhPr, JiraEvent, JiraIssue, Review, Run};
 use crate::linked::host_repo;
 use crate::words::Words;
 
 /// How long a GitHub answer is kept.
 const GH_KEEP_S: i64 = 30;
+/// How long a Jira answer is kept.
+const JIRA_KEEP_S: i64 = 120;
+const FIELDS: [&str; 6] = [
+    "summary",
+    "issuetype",
+    "status",
+    "assignee",
+    "updated",
+    "issuelinks",
+];
+const KEY_PRS: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 20) { nodes { ... on PullRequest { number url title state headRefName baseRefName mergedAt } } } }";
 /// Whether a test is in a commit never changes: a day, to stay small.
 const TEST_KEEP_S: i64 = 24 * 3600;
 /// The limit of one `gh` call.
@@ -38,8 +50,16 @@ pub struct Real {
     fresh: bool,
     /// The pr-watch state folder: Jira's site and the saved exports are its.
     pub(crate) state_dir: StateDir,
-    /// Jira, opened at the first ask (jirahttp.rs); an `Err` is the card's why.
-    pub(crate) jira: OnceLock<Result<Jira, String>>,
+    /// Jira, opened at the first ask; an `Err` is why it did not open.
+    pub(crate) jira: OnceLock<Result<Jira, Fail>>,
+}
+
+/// The `updated` of each ticket of a search answer.
+fn stamps_of_search(found: &Value) -> BTreeMap<String, String> {
+    let issues = found["issues"].as_array().into_iter().flatten();
+    issues
+        .map(|i| (text(i, "key"), text(&i["fields"], "updated")))
+        .collect()
 }
 
 /// A cached answer: the file of `name` in `dir`, read when it is younger than `max_s` seconds and `fresh` is not set,
@@ -139,6 +159,35 @@ impl Real {
         self.gh(&host, all)
             .and_then(|v| v.as_array().cloned())
             .unwrap_or_default()
+    }
+
+    /// Jira, opened at the first ask.
+    fn opened(&self) -> Result<&Jira, Error> {
+        let opened = self.jira.get_or_init(|| Jira::open(&self.state_dir));
+        opened.as_ref().map_err(Error::from)
+    }
+
+    /// One Jira answer kept 2 minutes under `name`; a failure is not kept.
+    fn kept_ask(
+        &self,
+        name: &Value,
+        call: impl FnOnce(&Jira) -> Result<Value, Fail>,
+    ) -> Result<Value, Error> {
+        let jira = self.opened()?;
+        let mut why = Error::JiraSilent;
+        let kept = self.cached(&name.to_string(), JIRA_KEEP_S, || {
+            call(jira).map_err(|fail| why = Error::from(&fail)).ok()
+        });
+        kept.ok_or(why)
+    }
+
+    fn jira_get(&self, path: &str) -> Result<Value, Error> {
+        self.kept_ask(&json!(["jira", path]), |jira| jira.get(path))
+    }
+
+    /// The login's account id.
+    fn account(&self) -> Result<String, Error> {
+        Ok(text(&self.jira_get("/rest/api/3/myself")?, "accountId"))
     }
 }
 
@@ -400,28 +449,68 @@ impl Facts for Real {
         Some(runs.as_array()?.iter().map(Run::from_json).collect())
     }
 
+    /// GitHub's search on the host of `repo`'s origin.
     fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>> {
-        self.prs_naming(repo, key)
+        let (host, _) = self.origin(repo)?;
+        let args = [
+            "api",
+            "graphql",
+            "-f",
+            &format!("query={KEY_PRS}"),
+            "-f",
+            &format!("q=\"{key}\" type:pr"),
+        ];
+        let found = self.gh(&host, args.map(String::from).to_vec())?;
+        GhPr::naming(&found, key)
     }
 
-    fn jira_site(&self) -> Result<String, String> {
-        self.site()
+    fn jira_site(&self) -> Result<String, Error> {
+        Ok(self.opened()?.site().to_string())
     }
 
-    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, String> {
-        self.issues(keys)
+    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, Error> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let me = self.account()?;
+        let mut sorted = keys.to_vec();
+        sorted.sort();
+        let body = json!({"jql": format!("key in ({})", sorted.join(",")), "fields": FIELDS, "maxResults": keys.len()});
+        let found = self.kept_ask(&json!(["jira", &body]), |jira| jira.search(&body))?;
+        let issues = found["issues"].as_array().into_iter().flatten();
+        Ok(issues.map(|i| JiraIssue::of_search(i, &me)).collect())
     }
 
-    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, String> {
-        self.events(key)
+    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, Error> {
+        let (me, site) = (self.account()?, self.jira_site()?);
+        let (mut pages, mut start) = (Vec::new(), 0);
+        loop {
+            let page = self.jira_get(&format!(
+                "/rest/api/3/issue/{key}/changelog?startAt={start}&maxResults=100"
+            ))?;
+            let count = page["values"].as_array().map_or(0, Vec::len);
+            let last = page["isLast"].as_bool().unwrap_or(true);
+            pages.push(page);
+            if last || count == 0 {
+                break;
+            }
+            start += count;
+        }
+        let comments = self.jira_get(&format!(
+            "/rest/api/3/issue/{key}/comment?orderBy=-created&maxResults=30"
+        ))?;
+        Ok(JiraEvent::of_answers(&pages, &comments, &me, &site, key))
     }
 
-    fn jira_probe(
-        &self,
-        keys: &[String],
-        parent: &str,
-    ) -> Result<BTreeMap<String, String>, String> {
-        self.probe(keys, parent)
+    /// One search, only `updated`, asked every time, never read from the cache or written to it.
+    fn jira_probe(&self, keys: &[String], parent: &str) -> Result<BTreeMap<String, String>, Error> {
+        let jql = format!("key in ({}) OR parent = {parent}", keys.join(","));
+        let body = json!({"jql": jql, "fields": ["updated"], "maxResults": 100});
+        let found = self
+            .opened()?
+            .search(&body)
+            .map_err(|fail| Error::from(&fail))?;
+        Ok(stamps_of_search(&found))
     }
 
     /// One `prw jira sync <story>` for the repo of `cwd`, in this process: no child.

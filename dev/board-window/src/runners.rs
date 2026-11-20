@@ -52,7 +52,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         ui,
         b,
         true,
-        Head::new("RUNNERS", "Runners"),
+        Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.read)),
         |ui, b| {
             // Stop asks how, and Start takes its place once stopped; Pause is Resume while every runner is paused by you
             // (switches.ts). The words say "all": the buttons act on every runner

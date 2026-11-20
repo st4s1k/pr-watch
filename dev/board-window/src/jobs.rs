@@ -10,6 +10,8 @@
 use crate::cards::{part, section, Head};
 use crate::controls::{dot, quiet, quiet_tip, quiet_why};
 use crate::icons::Icon;
+use crate::parts::Fact;
+use crate::rowstate::RowState;
 use crate::reader::holds::pause_id;
 use crate::reader::jobrows::Job;
 use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job};
@@ -34,7 +36,7 @@ impl Jobs {
             ui,
             b,
             false,
-            Head::new("JOBS", "Jobs"),
+            Head::new("JOBS", "Jobs").facts(Self::counts(&jobs_of(&b.read))),
             |_, _| {},
             |ui, b| {
                 Self::table(ui, b);
@@ -42,6 +44,12 @@ impl Jobs {
                 part(ui, b, false, Head::new("JOBSET", "Settings").named("Jobs settings"), |_, _| {}, crate::jobset::settings);
             },
         );
+    }
+
+    /// The Jobs title's counts: "N running" always, then "N paused" in amber above 0 (the maintainer, 2026-11-14)
+    pub fn counts(rows: &[Job]) -> Vec<Fact> {
+        let running = rows.iter().filter(|j| j.running).count();
+        RowState::tally((running, "running"), rows.iter().filter(|j| j.paused).count(), 0)
     }
 
     fn col_width(ctx: &egui::Context, head: &str, cells: impl Iterator<Item = String>, extra: f32) -> f32 {

@@ -226,6 +226,7 @@ impl Moment {
         unread.extend(items::unread("Parked", &parked));
         unread.extend(items::unread("Later", &later));
         unread.extend(waiting.unread());
+        unread.extend(job_rows.iter().filter_map(|j| j.why.as_ref().map(|why| format!("{}: {why}", j.name)))); // a clock it could not read
         unread.extend(lock.as_ref().err().map(|why| format!("Builds: {why}")));
         read.insert("runners".into(), Self::by_key(&runners));
         read.insert("flights".into(), Self::by_key(&flights));

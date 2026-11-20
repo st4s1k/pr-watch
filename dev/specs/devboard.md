@@ -239,6 +239,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Either way the row moves at once (`board-window/src/lanecmd.rs`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
+- The Runners title counts its rows (`RowState::counts`): "N working" always, green above 0, then "N paused" and "N not running" in amber, each only above 0. The Jobs title (`Jobs::counts`) reads "N running" and "N paused" the same way (the maintainer, 2026-11-14). A job clock it cannot read counts in Status's Read row.
 - The Jobs card under Runners (`jobs.rs`, `reader/jobrows.rs`) has eight rows. They are Groom, Docs sweep, Doctors,
   Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause, or Resume while the job is paused (`pause|resume groom|docsweep|doctor|errors|finder|release|systems|tests`).
   Then it has Session, State, Last run, Next run, Run now and Share of use as a percent

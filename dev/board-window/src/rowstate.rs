@@ -2,9 +2,10 @@
 // first (the maintainer, 2026-10-30, quiz "Queue all three (Recommended)"): the Pause stops the session now, so a
 // paused runner is not finishing its item. One colour per meaning: green builds, amber is paused or stopping, grey waits.
 use crate::gatewords::GateWords;
-use crate::read::holds;
+use crate::read::{holds, runner as runner_of};
 use crate::reader::holds::{At, By, Holds};
 use crate::reader::runner::{Runner, State};
+use crate::parts::{fact, Fact};
 use crate::theme::Tone;
 use crate::Error;
 use serde_json::Value;
@@ -40,6 +41,29 @@ impl RowState {
     /// The words for a planned restart: the stop file is put while the item still builds, and the runner restarts after it
     pub fn restart(runner: &Runner) -> Option<&'static str> {
         (runner.state == State::Restarting).then(|| if runner.building.is_some() { "Restarts after this item" } else { "Restarting" })
+    }
+
+    /// The Runners title's counts: "N working" always (green above 0), then "N paused" and "N not running" in amber, each only
+    /// above 0 (the maintainer, 2026-11-14, mockup section-stats). Stopping, Restarting and the grey rows are not counted
+    pub fn counts(r: &Value) -> Vec<Fact> {
+        let rows: Vec<(String, Tone, bool)> = LANES.iter().map(|lane| Self::of(r, lane, &runner_of(r, lane))).collect();
+        let working = rows.iter().filter(|(_, tone, _)| *tone == Tone::Good).count();
+        let paused = rows.iter().filter(|(words, ..)| words.starts_with("Paused by you")).count();
+        let stopped = rows.iter().filter(|(words, ..)| words == "Not running").count();
+        Self::tally((working, "working"), paused, stopped)
+    }
+
+    /// A title's counts: the first always, green above 0; the paused and the stopped one in amber, only above 0
+    pub fn tally((first, word): (usize, &str), paused: usize, stopped: usize) -> Vec<Fact> {
+        let lit = |n: usize, what: &str, tone: Tone| Fact { lit: true, ..fact(n, what, tone) };
+        let mut all = vec![if first > 0 { lit(first, word, Tone::Good) } else { fact(first, word, Tone::Plain) }];
+        if paused > 0 {
+            all.push(lit(paused, "paused", Tone::Warn));
+        }
+        if stopped > 0 {
+            all.push(lit(stopped, "not running", Tone::Warn));
+        }
+        all
     }
 
     /// A runner's state word, its tone, and whether a session of its own runs. `lane` is the runner's lane key in the read

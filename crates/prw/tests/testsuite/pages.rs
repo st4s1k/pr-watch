@@ -118,8 +118,10 @@ fn phone_sees_it_open(s: &Sandbox) {
     server.stop();
 }
 
-/// The live reload's stream, read without the token: its first line, then what comes after `change` ran.
-fn stream_after(server: &Server, change: impl FnOnce()) -> String {
+/// The live reload's stream, read without the token: its first line, then what comes after `change` ran. The folder's
+/// watcher starts a moment after the first page, longer under load, and misses a write made before it is up: `change`
+/// is written again every second until the stream says "reload".
+fn stream_after(server: &Server, change: impl Fn()) -> String {
     let mut stream = TcpStream::connect(format!("127.0.0.1:{}", server.port)).unwrap();
     let host = format!("127.0.0.1:{}", server.port);
     write!(stream, "GET {LIVE} HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
@@ -127,17 +129,17 @@ fn stream_after(server: &Server, change: impl FnOnce()) -> String {
         .set_read_timeout(Some(Duration::from_millis(200)))
         .unwrap();
     let mut seen = String::new();
-    let mut changed = Some(change);
+    let mut last_change: Option<Instant> = None;
     let ends = Instant::now() + Duration::from_secs(8);
     while Instant::now() < ends && !seen.contains("event: reload") {
         let mut chunk = [0u8; 1024];
         if let Ok(n) = stream.read(&mut chunk) {
             seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
         }
-        if seen.contains("event: init") {
-            if let Some(change) = changed.take() {
-                change();
-            }
+        let due = last_change.is_none_or(|at| at.elapsed() >= Duration::from_secs(1));
+        if seen.contains("event: init") && due {
+            change();
+            last_change = Some(Instant::now());
         }
     }
     seen
@@ -168,10 +170,12 @@ fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
     let before = page(&server, "/settings/general").body;
     assert!(before.contains("data-event-stream"), "a folder is watched");
     assert!(!before.contains("<h1>Edited"));
+    let file = copy.join("settings_main.html");
+    let edited_text = fs::read_to_string(&file)
+        .unwrap()
+        .replace("<h1>", "<h1>Edited ");
     let reload = stream_after(&server, || {
-        let file = copy.join("settings_main.html");
-        let text = fs::read_to_string(&file).unwrap();
-        fs::write(&file, text.replace("<h1>", "<h1>Edited ")).unwrap();
+        fs::write(&file, &edited_text).unwrap();
     });
     assert!(reload.contains("event: reload"), "{reload}");
     let edited = page_until(&server, "/settings/general", |r| {

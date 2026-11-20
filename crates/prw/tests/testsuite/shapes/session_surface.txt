@@ -56,6 +56,8 @@ chat prw read refs
 chat prw read ticket
 chat prw sessions --last
 chat prw ticket-draft
+chat prw ticket-reopen
+chat prw ticket-start
 chat prw waiting
 chat prw writing check
 check prw check-call
@@ -244,6 +246,8 @@ prompts-and-skills prw ticket-draft
 prompts-and-skills prw ticket-needed
 prompts-and-skills prw ticket-needed --what --why
 prompts-and-skills prw ticket-needed-done --why
+prompts-and-skills prw ticket-reopen
+prompts-and-skills prw ticket-start
 prompts-and-skills prw unask
 prompts-and-skills prw unclaim
 prompts-and-skills prw unclaim-ticket

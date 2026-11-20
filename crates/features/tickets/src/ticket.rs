@@ -33,6 +33,7 @@ use crate::flow::TABLE;
 use crate::left::Left;
 use crate::onbase::OnBase;
 use crate::points::Story as StoryRows;
+use crate::reopen::Reopen;
 use crate::step::Step;
 use crate::who::OnTicket;
 use crate::work::Work;
@@ -390,6 +391,29 @@ impl Ticket {
         OnTicket { conn, key }.teammate_pr()
     }
 
+    /// The guard of a move into the planning steps: `on_it_by_pr`, except for a delivered ticket (done, or a merged PR
+    /// and no step) and a fix of one that Jira reopened: only an open PR holds those (`on_it_now`).
+    pub fn on_it_before_plan(&self, conn: &Connection) -> Option<String> {
+        if Reopen::delivered(conn, self) || Reopen::fixing(conn, self.key()) {
+            self.on_it_now(conn)
+        } else {
+            self.on_it_by_pr(conn)
+        }
+    }
+
+    /// Someone on the ticket now: your open PR (it is on it by hand), else a teammate's open PR. A merged PR is no one
+    /// on the ticket.
+    pub fn on_it_now(&self, conn: &Connection) -> Option<String> {
+        let key = self.key();
+        if let Some(pr) = Pr::by_ticket(conn)
+            .get(key)
+            .and_then(|list| prs::open(list))
+        {
+            return Some(format!("{key}: on it by hand: {} #{}", pr.repo, pr.number));
+        }
+        OnTicket { conn, key }.teammate_pr()
+    }
+
     /// The one check of "someone is already on it" (dev/specs/ticket-states.md, decision 3), minus the claims: a PR
     /// (`on_it_by_pr`), else a branch on origin that names it. A ticket PR Watch's own session worked on has its own
     /// branch, so with a session of PR Watch's on it only a PR counts. A line names what was found; none when nobody
@@ -454,6 +478,9 @@ impl Ticket {
             None => {}
             Some("stopped") if who == Who::You => {
                 return self.resume(state_dir, reg, conn, version, now)
+            }
+            Some("plan") if (Reopen { state_dir, key }).waits(conn) => {
+                return (Reopen { state_dir, key }).start(conn)
             }
             Some(_) if who == Who::You && Ended { state_dir }.of(conn, key).is_some() => {
                 return Ended { state_dir }.resume(conn, key)

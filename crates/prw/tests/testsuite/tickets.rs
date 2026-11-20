@@ -497,7 +497,15 @@ mod start {
 
     /// API-2 with its PR open and its build session running; `settings` are the Tickets settings.
     fn running_at_pr(settings: Value) -> (World, FakeJira, String) {
-        let (w, jira) = setup_with(&[ticket("API-2", "Add the thing")], settings, None);
+        // Jira shows it In Progress, as the start left it: a To Do status on a done ticket is a reopen
+        let moving = issue(
+            "API-2",
+            "Add the thing",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        );
+        let (w, jira) = setup_with(&[moving], settings, None);
         github(&w, &[(167, "API-2", "open")]);
         walk(
             &w,
@@ -10818,5 +10826,400 @@ mod tickets_error_words {
         assert_eq!(said(Error::Usage("usage: prw ask")), "usage: prw ask");
         assert_eq!(said(Error::Refused("a sentence".into())), "a sentence");
         assert_eq!(String::from(Error::Stale), prw_tickets::STALE);
+    }
+}
+
+mod tickets_reopen {
+    //! A ticket Jira reopened after its PR merged, end to end: the check moves a done ticket whose Jira status left the
+    //! delivered categories back to Plan, where its row shows Start and no session starts by itself. Its fix PR opens on
+    //! the `-fix` branch and forgets the "done" records of its Jira moves. In its own Ticket chat, on your ask,
+    //! `prw ticket-reopen` moves a done ticket to Reopened in Jira and `prw ticket-start` starts its fix session.
+    use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
+
+    use common::chatworld::{open_started, serve_at};
+    use common::ghworld::answer;
+    use common::gitworld::git;
+    use common::jiraworld::{base, issue, page, start, SEARCH};
+    use common::ticketworld::{check, github, kept, post, row, say, serve, world_of, CHECKS, T0};
+    use common::{gitworld, wait, World};
+    use serde_json::{json, Value};
+    use testkit::FakeJira;
+
+    const KEY: &str = "API-2";
+    const CLOSED: (&str, &str) = ("Closed", "done");
+    const REOPENED: (&str, &str) = ("Reopened", "new");
+    const MORE: &str = "2026-11-02T09:02:00Z";
+    /// The fake GitHub gives PR #167, the one that merged, the head branch `feature/x-167`.
+    const FIX_BRANCH: &str = "feature/x-167-fix";
+
+    fn story(status: (&str, &str)) -> Value {
+        issue(KEY, "Add the thing", "Story", status, Some("active"))
+    }
+
+    fn plan_id() -> &'static str {
+        session_id(Kind::Plan, KEY, "orders", "")
+    }
+
+    /// A Jira that shows API-2 as `first` at the first check and as `then` at every check after it; it answers the ticket's
+    /// status and offers Closed to Reopened.
+    fn jira_going(first: (&str, &str), then: (&str, &str)) -> FakeJira {
+        jira_steps(&[first], then)
+    }
+
+    /// A Jira that shows API-2 as each of `firsts` at the checks in turn, then as `then` at every check after them.
+    fn jira_steps(firsts: &[(&str, &str)], then: (&str, &str)) -> FakeJira {
+        let (first, after) = (firsts[0], story(then));
+        let mut routes = base(&[]);
+        routes.retain(|(route, _)| route != SEARCH);
+        for one in firsts {
+            routes.push((SEARCH.into(), page(&[story(*one)])));
+        }
+        for _ in 0..CHECKS {
+            routes.push((SEARCH.into(), page(std::slice::from_ref(&after))));
+        }
+        routes.extend([
+            (
+                format!("GET /rest/api/3/issue/{KEY}?fields=status,issuetype,project"),
+                json!({"fields": {"status": {"name": first.0, "statusCategory": {"key": first.1}},
+                    "issuetype": {"name": "Story"}, "project": {"key": "api"}}})
+                .to_string(),
+            ),
+            (
+                format!("GET /rest/api/3/issue/{KEY}/transitions"),
+                json!({"transitions": [{"id": "31", "name": "Reopen",
+                    "to": {"name": "Reopened", "statusCategory": {"key": "new"}}}]})
+                .to_string(),
+            ),
+            (
+                format!("POST /rest/api/3/issue/{KEY}/transitions"),
+                String::new(),
+            ),
+        ]);
+        start(&routes)
+    }
+
+    /// API-2 with a merged PR #167 at the step PR, its merge point seeded "done", and a "declined" story point.
+    fn merged(jira: &FakeJira) -> (World, gitworld::Remote) {
+        let w = world_of(jira, &[("acme/orders", "orders")]);
+        let remote = gitworld::remote(&w.s);
+        github(&w, &[(167, KEY, "merged")]);
+        for event in ["plan", "written", "build_it", "test", "pr_opened"] {
+            let by = if event == "build_it" {
+                "you"
+            } else {
+                "session:t"
+            };
+            let run = w.run(&[], "", &["state", "move", "step", KEY, event, "--by", by]);
+            assert_eq!(run.code, 0, "{event}: {}", run.err);
+        }
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        for (point, state) in [("start", "done"), ("merge", "done"), ("story", "declined")] {
+            let note = json!({"key": KEY, "point": point, "status": "Closed", "state": state, "said": "",
+                "why": "", "at": 1_762_000_000});
+            db.execute(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
+                rusqlite::params![format!("note:jira-move:{KEY}:{point}"), note.to_string()],
+            )
+            .unwrap();
+        }
+        (w, remote)
+    }
+
+    fn record(w: &World, point: &str) -> Option<Value> {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let text: Option<String> = db
+            .query_row(
+                "SELECT value FROM serve WHERE name = ?1",
+                [format!("note:jira-move:{KEY}:{point}")],
+                |one| one.get(0),
+            )
+            .ok();
+        text.map(|text| serde_json::from_str(&text).unwrap())
+    }
+
+    fn work_branch(w: &World) -> String {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let text: String = db
+            .query_row(
+                "SELECT value FROM serve WHERE name = ?1",
+                [format!("note:ticket-work:{KEY}")],
+                |one| one.get(0),
+            )
+            .unwrap();
+        serde_json::from_str::<Value>(&text).unwrap()["branch"]
+            .as_str()
+            .unwrap_or("")
+            .to_string()
+    }
+
+    fn plan_sessions(w: &World) -> usize {
+        w.sessions()
+            .iter()
+            .filter(|one| one["kind"] == "plan")
+            .count()
+    }
+
+    #[test]
+    fn a_done_ticket_reopened_in_jira_goes_back_to_plan_with_start() {
+        let jira = jira_going(CLOSED, REOPENED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        assert_eq!(kept(&w, KEY)["state"], "done");
+        check(&w, MORE);
+        let plan = kept(&w, KEY);
+        assert_eq!(plan["state"], "plan");
+        assert!(
+            plan["why"]
+                .as_str()
+                .unwrap_or("")
+                .contains("Jira says Reopened: back to Plan"),
+            "{plan}"
+        );
+        assert_eq!(row(&w, KEY)["button"]["label"], "Start");
+        assert_eq!(plan_sessions(&w), 0, "no session starts by itself");
+        assert_eq!(record(&w, "merge").unwrap()["state"], "done");
+        assert_eq!(record(&w, "start").unwrap()["state"], "done");
+        assert_eq!(work_branch(&w), FIX_BRANCH);
+    }
+
+    #[test]
+    fn a_reopened_ticket_that_jira_closes_again_before_start_goes_back_to_done() {
+        let jira = jira_steps(&[CLOSED, REOPENED], CLOSED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        check(&w, MORE);
+        assert_eq!(kept(&w, KEY)["state"], "plan");
+        check(&w, "2026-11-02T09:03:00Z");
+        assert_eq!(kept(&w, KEY)["state"], "done");
+    }
+
+    #[test]
+    fn a_done_ticket_still_closed_in_jira_stays_done() {
+        let jira = jira_going(CLOSED, CLOSED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        check(&w, MORE);
+        assert_eq!(kept(&w, KEY)["state"], "done");
+        assert_eq!(row(&w, KEY)["button"], Value::Null);
+    }
+
+    #[test]
+    fn start_on_a_reopened_ticket_opens_its_pr_on_the_fix_branch() {
+        let jira = jira_going(CLOSED, REOPENED);
+        let (w, remote) = merged(&jira);
+        check(&w, T0);
+        check(&w, MORE);
+        let server = serve(&w, "fix");
+        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        assert_eq!(started["ok"], true, "{started}");
+        assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
+        server.stop();
+        assert!(record(&w, "start").is_none(), "Jira moves to In Progress");
+        assert_eq!(record(&w, "merge").unwrap()["state"], "done");
+        let me = (plan_id(), "fix");
+        assert_eq!(say(&w, me, &["step", KEY, "planned"]).code, 0);
+        let built = w.run(
+            &[],
+            "",
+            &["state", "move", "step", KEY, "build_it", "--by", "you"],
+        );
+        assert_eq!(built.code, 0, "{}", built.err);
+        assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
+
+        let work = w.s.state().join("tickets").join(KEY);
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(
+            work.join("plan.md"),
+            "# API-2\n\nRepo: orders\nBase: main, nothing\n",
+        )
+        .unwrap();
+        let folder = w.s.state().join("checkouts/tickets/orders-API-2");
+        std::fs::write(folder.join("fix.txt"), "the fix\n").unwrap();
+        git(&w.s, &folder, &["add", "fix.txt"]);
+        let (message, body) = (work.join("commit.md"), work.join("description.md"));
+        std::fs::write(&message, "Fix the thing\n\nWhy: reopened.\n").unwrap();
+        std::fs::write(&body, "What: the fix.\nWhy: API-2.\n").unwrap();
+        let url = "https://github.com/acme/orders/pull/168";
+        w.s.world(
+            &json!({"answers": [answer(&["pr", "create"], &[], format!("{url}\n"))]}).to_string(),
+        );
+        let opened = say(
+            &w,
+            me,
+            &[
+                "pr-staged",
+                KEY,
+                "--title",
+                "Fix the thing",
+                "--message-file",
+                message.to_str().unwrap(),
+                "--body-file",
+                body.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(remote.commits_over(&w.s, "main", FIX_BRANCH), 1);
+        let made: Vec<Vec<String>> =
+            w.s.gh_calls()
+                .into_iter()
+                .filter(|call| call.starts_with(&["pr".to_string(), "create".to_string()]))
+                .collect();
+        let head = made[0].iter().position(|arg| arg == "--head").unwrap();
+        assert_eq!(made[0][head + 1], FIX_BRANCH);
+        assert!(
+            record(&w, "merge").is_none(),
+            "the merge closes the ticket again"
+        );
+        assert_eq!(record(&w, "story").unwrap()["state"], "declined");
+    }
+
+    #[test]
+    fn a_fix_plan_takes_changes_and_a_stopped_fix_resumes() {
+        let jira = jira_going(CLOSED, REOPENED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        check(&w, MORE);
+        let server = serve(&w, "fix");
+        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        assert_eq!(started["ok"], true, "{started}");
+        assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
+        server.stop();
+        let step = |event: &str, by: &str| {
+            w.run(&[], "", &["state", "move", "step", KEY, event, "--by", by])
+        };
+        assert_eq!(step("written", "session:t").code, 0);
+        // the merged PR is no one on the ticket: the plan takes changes, a stopped fix resumes
+        let changes = step("changes", "session:t");
+        assert_eq!(changes.code, 0, "{}", changes.err);
+        assert_eq!(step("stop", "you").code, 0);
+        let resumed = step("resume", "you");
+        assert_eq!(resumed.code, 0, "{}", resumed.err);
+    }
+
+    #[test]
+    fn ticket_reopen_moves_a_closed_ticket_to_reopened() {
+        let jira = jira_going(CLOSED, CLOSED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        let server = serve_at(&w, "chat", MORE);
+        let id = open_started(&server, "Ticket", json!({"key": KEY}));
+        let other = open_started(&server, "Ticket", json!({"key": "API-9"}));
+        let (mine, theirs) = (
+            session_id(Kind::Chat, &id, "", ""),
+            session_id(Kind::Chat, &other, "", ""),
+        );
+        assert!(wait(
+            || w.session(mine).is_some() && w.session(theirs).is_some()
+        ));
+        server.stop();
+
+        let refused = say(&w, (theirs, "chat"), &["ticket-reopen", KEY]);
+        assert_ne!(refused.code, 0, "{}", refused.out);
+        assert!(refused.err.contains("Ticket chat"), "{}", refused.err);
+        assert!(jira.writes().is_empty());
+
+        let said = say(&w, (mine, "chat"), &["ticket-reopen", KEY]);
+        assert_eq!(said.code, 0, "{}", said.err);
+        assert!(said.out.contains("Moved to Reopened"), "{}", said.out);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1, "{writes:?}");
+        assert!(
+            writes[0].path.ends_with("/API-2/transitions"),
+            "{:?}",
+            writes[0].path
+        );
+        assert!(writes[0].body.contains("31"), "{}", writes[0].body);
+    }
+
+    #[test]
+    fn ticket_start_starts_the_fix_on_a_done_ticket() {
+        let jira = jira_going(CLOSED, CLOSED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        assert_eq!(kept(&w, KEY)["state"], "done");
+        let server = serve_at(&w, "chat", MORE);
+        let id = open_started(&server, "Ticket", json!({"key": KEY}));
+        let mine = session_id(Kind::Chat, &id, "", "");
+        assert!(wait(|| w.session(mine).is_some()));
+        server.stop();
+
+        // an open PR of yours is on it: refused, and the ticket stays done
+        github(&w, &[(167, KEY, "merged"), (168, KEY, "open")]);
+        check(&w, "2026-11-02T09:03:00Z");
+        let refused = say(&w, (mine, "chat"), &["ticket-start", KEY]);
+        assert_ne!(refused.code, 0, "{}", refused.out);
+        assert_eq!(kept(&w, KEY)["state"], "done");
+
+        github(&w, &[(167, KEY, "merged"), (168, KEY, "closed")]);
+        check(&w, "2026-11-02T09:04:00Z");
+        let said = say(&w, (mine, "chat"), &["ticket-start", KEY]);
+        assert_eq!(said.code, 0, "{}", said.err);
+        assert_eq!(kept(&w, KEY)["state"], "plan");
+        assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
+        assert_eq!(work_branch(&w), FIX_BRANCH);
+        // Jira still says Closed: the next check leaves the fix at Plan
+        check(&w, "2026-11-02T09:05:00Z");
+        assert_eq!(kept(&w, KEY)["state"], "plan");
+    }
+
+    /// API-2 in Plan with no PR of yours at all, as a ticket Jira closed (Won't Do) leaves it.
+    fn bare(jira: &FakeJira) -> (World, gitworld::Remote) {
+        let w = world_of(jira, &[("acme/orders", "orders")]);
+        let remote = gitworld::remote(&w.s);
+        github(&w, &[]);
+        let run = w.run(
+            &[],
+            "",
+            &["state", "move", "step", KEY, "plan", "--by", "session:t"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        (w, remote)
+    }
+
+    #[test]
+    fn a_done_ticket_with_no_pr_reopened_in_jira_waits_for_start() {
+        let jira = jira_going(CLOSED, REOPENED);
+        let (w, _remote) = bare(&jira);
+        check(&w, T0);
+        assert_eq!(kept(&w, KEY)["state"], "done");
+        check(&w, MORE);
+        assert_eq!(kept(&w, KEY)["state"], "plan");
+        assert_eq!(row(&w, KEY)["button"]["label"], "Start");
+        assert_eq!(work_branch(&w), "API-2-fix");
+        let server = serve(&w, "start");
+        let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+        assert_eq!(started["ok"], true, "{started}");
+        assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
+        server.stop();
+    }
+
+    #[test]
+    fn a_fix_pr_opened_by_hand_forgets_the_merge_record() {
+        let jira = jira_going(CLOSED, REOPENED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        check(&w, MORE);
+        assert_eq!(record(&w, "merge").unwrap()["state"], "done");
+        github(&w, &[(167, KEY, "merged"), (168, KEY, "open")]);
+        check(&w, "2026-11-02T09:03:00Z");
+        assert!(record(&w, "merge").is_none(), "the merge closes it again");
+        assert_eq!(record(&w, "story").unwrap()["state"], "declined");
+    }
+
+    #[test]
+    fn a_closed_unmerged_pr_still_holds_a_plan_session() {
+        let jira = jira_going(CLOSED, CLOSED);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        github(&w, &[(170, KEY, "closed")]);
+        check(&w, T0);
+        let run = w.run(
+            &[],
+            "",
+            &["state", "move", "step", KEY, "plan", "--by", "session:t"],
+        );
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(run.err.contains("on it by hand"), "{}", run.err);
     }
 }

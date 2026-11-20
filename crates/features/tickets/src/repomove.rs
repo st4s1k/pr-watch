@@ -70,6 +70,9 @@ impl RepoMove {
         Work {
             repo: name.into(),
             folder: folder.clone(),
+            branch: Work::of(conn, key)
+                .map(|old| old.branch)
+                .unwrap_or_default(),
         }
         .keep(conn, key)?;
         Record::retarget(conn, &session.id, session.kind, &folder)?;

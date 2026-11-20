@@ -45,6 +45,7 @@ impl Cleanup<'_> {
                     let _ = Work {
                         repo: work.repo.clone(),
                         folder: String::new(),
+                        branch: work.branch.clone(),
                     }
                     .keep(conn, key);
                     let line = format!("{key}: its checkout in {} is removed", work.repo);

@@ -32,6 +32,7 @@ fn term_of_card(ended: bool) -> Value {
     Work {
         repo: "trading".into(),
         folder: "/work/trading".into(),
+        branch: String::new(),
     }
     .keep(&mut conn, "API-1")
     .unwrap();

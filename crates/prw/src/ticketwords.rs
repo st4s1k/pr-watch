@@ -1,8 +1,11 @@
 //! The words of a ticket's own session: `prw claim-ticket | unclaim-ticket | own | step | pr-staged | ask | unask |
-//! question | decided | repo | ticket-needed | ticket-needed-done`. The call is parsed in prw-core (`Ticket`); here
+//! question | decided | repo | ticket-needed | ticket-needed-done | ticket-reopen | ticket-start`. The last two run only in
+//! the ticket's own Ticket chat, on your ask. The call is parsed in prw-core (`Ticket`); here
 //! they print the answer; what they do is in prw-tickets. The session is the one named in `PR_WATCH_BACKGROUND`, which
 //! PR Watch sets in every session it starts.
 use prw_core::action::{Parsed, Ticket};
+use prw_core::chat::{Chat, TICKET};
+use prw_core::session::Kind;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, store};
 use prw_sessions::record::Record;
@@ -149,9 +152,31 @@ impl TicketWords<'_> {
                     now,
                 )
             }
+            Ticket::Reopen(key) => {
+                Self::own_chat(&conn, &me, key)?;
+                prw_tickets::Moves { state_dir }.reopen(key)
+            }
+            Ticket::Start(key) => {
+                Self::own_chat(&conn, &me, key)?;
+                prw_tickets::Reopen { state_dir, key }.asked(&mut conn, registry, now)
+            }
             Ticket::Wrong { how, .. } => return Err(how),
         };
         line.map(|line| format!("{line}\n")).map_err(usage)
+    }
+
+    /// `ticket-reopen` and `ticket-start` run only in the Ticket chat of their own ticket: the session is that chat's.
+    fn own_chat(conn: &store::Connection, me: &str, key: &str) -> Result<(), Failure> {
+        let chat = Record::get(conn, me)
+            .ok()
+            .flatten()
+            .filter(|record| record.kind == Kind::Chat)
+            .and_then(|record| Chat::get(conn, &record.key))
+            .filter(|chat| chat.spec == TICKET && chat.args["key"] == key);
+        chat.map(drop).ok_or_else(|| Failure {
+            code: 3,
+            line: format!("ticket-reopen and ticket-start run only in {key}'s Ticket chat"),
+        })
     }
 
     /// The ticket whose hold stops `said`: `step`, `ask` and `question` name one.
@@ -169,7 +194,9 @@ impl TicketWords<'_> {
             | Ticket::Decided { .. }
             | Ticket::Repo { .. }
             | Ticket::Needed(_)
-            | Ticket::NeededDone { .. } => None,
+            | Ticket::NeededDone { .. }
+            | Ticket::Reopen(_)
+            | Ticket::Start(_) => None,
         }
     }
 

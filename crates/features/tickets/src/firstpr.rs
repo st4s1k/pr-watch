@@ -15,6 +15,7 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
 
+use crate::moves::Moves;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::words::Words;
@@ -247,7 +248,7 @@ impl FirstPr<'_> {
             .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.to_string()))?;
         // on pr with no PR in the table: the PR of an earlier word may be there before the check shows it
         if step.as_deref() == Some("pr") {
-            if let Some(url) = Self::listed(&watched, paths::ticket_of(key))? {
+            if let Some(url) = Self::listed(&watched, here.branch_or(ticket))? {
                 return Ok(format!("{key}: {url} is open, no second PR"));
             }
         }
@@ -259,15 +260,20 @@ impl FirstPr<'_> {
                 here.repo
             )));
         }
+        let branch = here.branch_or(ticket);
         let (git, base) =
-            Self::pushed(&folder, Self::base_named(state_dir, key), ticket, &message)?;
+            Self::pushed(&folder, Self::base_named(state_dir, key), branch, &message)?;
         let address = Self::create(
             &watched,
-            ticket,
+            branch,
             &base,
             &Self::titled(ticket, self.title),
             &body,
         )?;
+        if !part && !here.branch.is_empty() {
+            // a fix PR after a reopen: the merge is to close the ticket again
+            Moves::reopened(conn, ticket);
+        }
         // the PR's own fix session works in a worktree of its own: this one lets go of the branch
         let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
         if !part && step.as_deref() != Some("pr") {

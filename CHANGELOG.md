@@ -9,6 +9,20 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Fixed a Jira answer cut off part way still showing as an error in My tickets
+
+- **Fixed** A Jira answer that breaks off no longer adds a line to Errors for My tickets. The band says
+  `Jira did not answer` and the next check reads again.
+- **Fixed** v1.384.3 taught the network check these words, but My tickets' read never asked it. It now does.
+
+### Fixed a Jira answer cut off part way still showing as an error in My tickets
+
+- **Fixed** A Jira answer that breaks off no longer adds a line to Errors for My tickets. The band says
+  `Jira did not answer` and the next check reads again.
+- **Fixed** v1.384.3 taught the network check these words, but My tickets' read never asked it. It now does.
+
 ## 2026-11
 
 - [v1.385.1](changelog/v1.385.1.md) · 2026-11-20 · Made the check loop test faster

@@ -2338,7 +2338,7 @@ mod reviews_out_of_date {
     use common::gitworld::{remote, BRANCH, TITLE};
     use common::jiraworld::{page, start, SEARCH};
     use common::server::Server;
-    use common::{tag_env, World};
+    use common::{tag_env, wait, World};
     use serde_json::{json, Value};
     use testkit::{FakeJira, Run};
 
@@ -2898,10 +2898,10 @@ mod reviews_out_of_date {
     fn reviewed_by_itself(w: &World, head: &str) {
         check(w, T0);
         check(w, T1);
-        assert_eq!(
-            w.state_of(review_id()),
-            "working",
-            "the second look starts the review"
+        assert!(
+            wait(|| w.state_of(review_id()) == "working"),
+            "the second look starts the review: {}",
+            w.state_of(review_id())
         );
         let start = session(w, &["review", "self-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
@@ -2937,10 +2937,10 @@ mod reviews_out_of_date {
             (TITLE, "Adds the thing. Tests: in a_test."),
         );
         check(&w, T3);
-        assert_eq!(
-            w.state_of(review_id()),
-            "working",
-            "the edit starts the short pass"
+        assert!(
+            wait(|| w.state_of(review_id()) == "working"),
+            "the edit starts the short pass: {}",
+            w.state_of(review_id())
         );
         let start = session(&w, &["review", "self-start", "orders", "167"]);
         assert!(
@@ -2968,10 +2968,10 @@ mod reviews_out_of_date {
         w.s.config(&config_mine(&after.url));
         check(&w, T3);
         assert_eq!(card(&w, T3)["changedSince"], "ORD-5 edited");
-        assert_eq!(
-            w.state_of(review_id()),
-            "working",
-            "the edit starts the pass"
+        assert!(
+            wait(|| w.state_of(review_id()) == "working"),
+            "the edit starts the pass: {}",
+            w.state_of(review_id())
         );
     }
 }

@@ -2839,49 +2839,6 @@ pub mod ui_kit {
         found
     }
 
-    /// The widths each theme is drawn at: a desktop and a phone.
-    pub const WIDTHS: [u32; 2] = [1240, 390];
-
-    /// The themes and the widths that show one problem.
-    #[derive(Default)]
-    pub struct Seen {
-        pub themes: BTreeSet<String>,
-        pub widths: BTreeSet<u32>,
-    }
-
-    /// One line per problem: its themes, and its width when only one of the two shows it.
-    pub fn report(found: &BTreeMap<String, Seen>) -> Vec<String> {
-        found
-            .iter()
-            .map(|(problem, seen)| {
-                let n = seen.themes.len();
-                match seen.widths.iter().collect::<Vec<_>>().as_slice() {
-                    [w] if WIDTHS.len() > 1 => format!("{problem} [{n} themes, {w} px]"),
-                    _ => format!("{problem} [{n} themes]"),
-                }
-            })
-            .collect()
-    }
-
-    #[test]
-    fn a_problem_seen_at_one_width_names_its_width() {
-        let both = |w: &[u32]| Seen {
-            themes: ["x".to_string(), "y".to_string()].into(),
-            widths: w.iter().copied().collect(),
-        };
-        let found = BTreeMap::from([
-            ("a".to_string(), both(&[1240, 390])),
-            (
-                "b".to_string(),
-                Seen {
-                    themes: ["x".to_string()].into(),
-                    widths: [390].into(),
-                },
-            ),
-        ]);
-        assert_eq!(report(&found), ["a [2 themes]", "b [1 themes, 390 px]"]);
-    }
-
     fn shared_classes() -> BTreeMap<String, String> {
         let file = root().join("crates/prw/tests/testsuite/css_shared_classes.json");
         serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()

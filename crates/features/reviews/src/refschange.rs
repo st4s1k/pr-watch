@@ -26,8 +26,6 @@ const START: &str = "refs-start";
 const LINE: &str = "pass: a short pass: only {say} since the last review, at this same head. Read only that change: {commands}. Ask one thing: does it contradict this PR? A finding for each contradiction, with a permalink at the new commit; else none. No \"earlier\", no \"fixed\", no \"acs\": the code's findings and the criteria stay as they are.";
 const ALSO: &str = "reference repos: {say} since the last review: also read that change: {commands}. Ask one thing of it: does it contradict this PR? A finding for each contradiction, with a permalink at the new commit.";
 
-type Tips = BTreeMap<String, String>;
-
 /// A private review's read of the reference repos, and what changed in them.
 pub struct RefsChange;
 
@@ -57,7 +55,7 @@ impl RefsChange {
         (head, reads)
     }
 
-    fn marked_repos(conn: &Connection, key: &str) -> Tips {
+    fn marked_repos(conn: &Connection, key: &str) -> BTreeMap<String, String> {
         keep::Keep::on(conn)
             .note_get(REPOS, key)
             .ok()
@@ -71,7 +69,7 @@ impl RefsChange {
         keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 
-    fn commands(state_dir: &StateDir, read: &Reads, names: &Tips) -> String {
+    fn commands(state_dir: &StateDir, read: &Reads, names: &BTreeMap<String, String>) -> String {
         let mut found = Vec::new();
         for name in names.keys() {
             let Some(paths) = read.get(name) else {
@@ -149,7 +147,8 @@ impl RefsChange {
             .unwrap_or_default();
         keep::Keep::on(ctx.conn).note_del(START, key)?;
         let only = start["only"].as_bool().unwrap_or(false);
-        let checked: Tips = serde_json::from_value(start["to"].clone()).unwrap_or_default();
+        let checked: BTreeMap<String, String> =
+            serde_json::from_value(start["to"].clone()).unwrap_or_default();
         let session_reads = RefRead::reads_of(ctx.conn, session);
         RefRead::forget_reads(ctx.conn, session);
         let (_, mut read) = Self::kept_reads(ctx.conn, key);
@@ -187,8 +186,12 @@ impl RefsChange {
         Ok(only)
     }
 
-    fn changes(state_dir: &StateDir, read: &Reads, tips: &Tips) -> Tips {
-        let mut found = Tips::new();
+    fn changes(
+        state_dir: &StateDir,
+        read: &Reads,
+        tips: &BTreeMap<String, String>,
+    ) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
         for (name, paths) in read {
             let Some(tip) = tips.get(name) else {
                 continue;
@@ -237,7 +240,7 @@ impl RefsChange {
         if due.is_empty() {
             return Ok(());
         }
-        let tips: Tips = RefRepos::of(state_dir)
+        let tips: BTreeMap<String, String> = RefRepos::of(state_dir)
             .sync()
             .into_iter()
             .filter_map(|r| {

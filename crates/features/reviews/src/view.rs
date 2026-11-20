@@ -32,6 +32,19 @@ const PROMPT: &str = "Use the prw-pr-review skill on {repo} PR {number}";
 const PRIVATE_PROMPT: &str =
     "Use the prw-pr-review skill in private mode on my own PR {repo} PR {number}";
 
+/// What a queued entry's card is made of.
+struct Queued<'a> {
+    key: &'a str,
+    entry: &'a Entry,
+    held: &'a [Hold],
+    mine: bool,
+    place: Option<usize>,
+    order: Option<usize>,
+    waits: bool,
+    late: bool,
+    blocker: Option<Value>,
+}
+
 /// The review card notes the owner of the passes writes.
 pub struct View;
 
@@ -39,15 +52,18 @@ impl View {
     /// A queued entry as the page reads it: `place` only while nothing holds it (it counts in its own queue), `why` hours
     /// while the working hours do, `usageWait` while a limit of Settings › Usage does, `blockedBy` while a live session of
     /// the PR that the review cannot close holds it (`Close::blocker`).
-    fn queued(
-        key: &str,
-        entry: &Entry,
-        held: &[Hold],
-        mine: bool,
-        (place, order): (Option<usize>, Option<usize>),
-        (waits, late): (bool, bool),
-        blocker: Option<Value>,
-    ) -> Value {
+    fn queued(card: Queued) -> Value {
+        let Queued {
+            key,
+            entry,
+            held,
+            mine,
+            place,
+            order,
+            waits,
+            late,
+            blocker,
+        } = card;
         let (winner, all) = Hold::card(held);
         let by_hours = entry.asked.is_none() && held.iter().any(|hold| hold.reason == "hours");
         let mut card = json!({
@@ -156,15 +172,17 @@ impl View {
             } else {
                 None
             };
-            let note = Self::queued(
+            let note = Self::queued(Queued {
                 key,
                 entry,
-                &held,
-                queue == MINE,
-                (place, ordered.then_some(index)),
-                (waits, entry.late(ctx.now, rules.max_wait)),
+                held: &held,
+                mine: queue == MINE,
+                place,
+                order: ordered.then_some(index),
+                waits,
+                late: entry.late(ctx.now, rules.max_wait),
                 blocker,
-            );
+            });
             cards.push((
                 key.clone(),
                 json!({"queued": Self::with_short(ctx, key, note)}),

@@ -45,7 +45,7 @@ impl ErrorWords<'_> {
             .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
         // a private review's report also reaches its story's session
         if let (Some(session), Ok(conn)) = (prw_errors::Report::session(), self.app.open()) {
-            prw_reviews::Reported::told(state_dir, &conn, &session, (&record.id, text));
+            prw_reviews::Reported::told(state_dir, &conn, &session, &record.id, text);
         }
         Ok(if args.json() {
             let mut one = record.json();

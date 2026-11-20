@@ -131,7 +131,8 @@ impl Lock {
         conn: &Connection,
         key: &str,
         now: i64,
-        (state_dir, off): (&StateDir, Off),
+        state_dir: &StateDir,
+        off: Off,
     ) -> Result<String, Error> {
         let plan = Plan::load(conn, key)?;
         let comments = Runs::counted(conn, key)?;
@@ -165,9 +166,12 @@ impl Lock {
     /// Put the lock up for `session`. Err: why GitHub did not take it.
     pub fn put_up(
         conn: &mut Connection,
-        (repo, pr): (&Repo, &PrKey),
-        (session, head): (&str, &str),
-        (now, state_dir): (i64, &StateDir),
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+        head: &str,
+        now: i64,
+        state_dir: &StateDir,
     ) -> Result<Lock, Error> {
         let key = &pr.to_string();
         let mut lock = Lock {
@@ -227,8 +231,10 @@ impl Lock {
     pub fn refresh(
         &mut self,
         conn: &mut Connection,
-        (repo, pr): (&Repo, &PrKey),
-        (now, state_dir): (i64, &StateDir),
+        repo: &Repo,
+        pr: &PrKey,
+        now: i64,
+        state_dir: &StateDir,
     ) -> Result<(), Error> {
         let key = &pr.to_string();
         // a lock with no id is a post still on its way: nothing on GitHub to write yet
@@ -254,8 +260,10 @@ impl Lock {
     pub fn take_off(
         &self,
         conn: &mut Connection,
-        (repo, pr): (&Repo, &PrKey),
-        (now, state_dir): (i64, &StateDir),
+        repo: &Repo,
+        pr: &PrKey,
+        now: i64,
+        state_dir: &StateDir,
         off: Off,
     ) -> Result<(), Error> {
         let key = &pr.to_string();
@@ -276,7 +284,7 @@ impl Lock {
             prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
             return Ok(Self::del(conn, key)?);
         }
-        let body = lock.finished(conn, key, now, (state_dir, off))?;
+        let body = lock.finished(conn, key, now, state_dir, off)?;
         let github = Github::find()?;
         let on_github = github.pr(repo, pr.number());
         on_github.edit_review(&lock.id, &body).landed()?;

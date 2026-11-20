@@ -156,3 +156,39 @@ fn the_repos_beside_this_one_that_carry_a_subtasks_key() {
         Some(PathBuf::from("/work/acme-platform"))
     );
 }
+
+#[test]
+fn the_jira_form_gives_the_card_or_why_there_is_none() {
+    let ask = json!({"key": "", "seen": {"ABC-102": "2026-10-06T09:05:00+0000"}});
+    let said = crate::jira::card(&Fake::new(), CWD, Path::new(TICKETS), &ask);
+    assert_eq!(
+        (said["ok"].clone(), said["story"].clone()),
+        (json!(true), json!("ABC-100"))
+    );
+    assert_eq!(said["new"], 3); // ABC-102 was marked read
+    let mut outside = Fake::new();
+    outside.outside_git = true;
+    let said = crate::jira::card(&outside, CWD, Path::new(TICKETS), &ask);
+    assert_eq!(said["ok"], false);
+    assert!(said["why"]
+        .as_str()
+        .is_some_and(|why| why.contains("not a git repository")));
+    assert_eq!(
+        (said["tickets"].clone(), said["new"].clone()),
+        (json!([]), json!(0))
+    );
+}
+
+#[test]
+fn an_ask_that_is_not_json_or_a_probe_without_a_card_gives_the_usage_line() {
+    let state = StateDir::new(".");
+    let usage = prw_core::action::ticketboard_usage().line;
+    let said = [
+        crate::jira::word(&state, ".", "not json"),
+        crate::jirasync::word(&state, ".", "not json"),
+        crate::jirasync::word(&state, ".", "{\"card\": {\"tickets\": []}}"),
+    ];
+    for reply in said {
+        assert_eq!(reply.expect_err("a bad ask").line, usage);
+    }
+}

@@ -47,7 +47,7 @@ fn loose_and_packed_refs_give_the_branches_that_carry_a_key() {
     let keys: Vec<String> = ["ABC-1", "ABC-2", "ABC-3", "ABC-4"]
         .map(String::from)
         .to_vec();
-    let real = Real::open().expect("git is installed");
+    let real = Real::open(&StateDir::new(".")).expect("git is installed");
     let found = real.key_branches(&temp.0.join("acme-platform"), &keys);
     assert_eq!(found, ["feature/ABC-1", "feature/ABC-3-x", "fix/ABC-2"]);
     assert!(real.key_branches(&temp.0.join("none"), &keys).is_empty());
@@ -62,7 +62,7 @@ fn files_leave_out_dot_folders_and_never_follow_a_link() {
     temp.put("a/.hidden", "h");
     #[cfg(unix)]
     std::os::unix::fs::symlink(&temp.0, temp.0.join("a/up")).expect("a link");
-    let real = Real::open().expect("git is installed");
+    let real = Real::open(&StateDir::new(".")).expect("git is installed");
     let found: Vec<PathBuf> = real
         .files(&temp.0)
         .iter()

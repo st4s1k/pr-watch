@@ -18,6 +18,7 @@ use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 
 use crate::autofix::{FixOwner, TAKEN};
+use crate::fact::{Fact, BEFORE_FACT, CALLED_FOR};
 use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
 use crate::picture::{Mark, Picture, Thread};
@@ -322,10 +323,15 @@ impl Ctx<'_> {
             .note_get(MAIN_RED, &main_key(key, &picture.base))?
             .is_some();
         picture.held = Held::of(self.conn, picture)?.map(|held| held.text);
-        picture.check_called = door::Kept::read(self.conn, PR, key)?.is_some_and(|kept| {
+        let kept = door::Kept::read(self.conn, PR, key)?;
+        picture.check_called = kept.as_ref().is_some_and(|kept| {
             Pr::parse(&kept.state) == Some(Pr::YourCall)
                 && Job::of_call(&kept.why) == Some(Job::Check)
         });
+        if let Some(kept) = kept {
+            picture.last_fact = Fact::noted(self.conn, BEFORE_FACT, key, kept.since)?;
+            picture.called_for = Fact::noted(self.conn, CALLED_FOR, key, kept.since)?;
+        }
         let off = !(self.auto_merge
             && keep::Keep::on(self.conn)
                 .switch(key, "auto_merge")?

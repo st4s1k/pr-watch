@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A conflict or Behind main on one check moves nothing, and Your call leaves by itself
+
+- **Changed** A card moves to Conflicts with main or Behind main one check after GitHub first says so. A conflict that
+  GitHub shows on one check only, such as one from before a push, no longer moves it.
+- **Added** A card in Your call for a conflict, Behind main or a red check, put there by PR Watch's own read, leaves
+  by itself. It goes where the picture sends it once two checks in a row show that fact gone.
+- **Fixed** A conflict solved by hand, or a check gone green, no longer leaves the card waiting in Your call. A call
+  from a session's own word or from a refused push keeps its rule.
+
 ### Errors that print only a bare cause name the step that failed
 
 - **Changed** A failed file or JSON step now names itself. Adding an instruction when its folder cannot be made

@@ -328,8 +328,11 @@ fn prw_serve_gives_the_cards() {
         assert_eq!(moved.code, 0, "{}", moved.err);
     }
     world(&s);
-    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
-    assert_eq!(run.code, 0, "{}", run.err);
+    // Behind main moves the card at the second check
+    for _ in 0..2 {
+        let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
     let server = Server::start(&s, &[("PRW_NOW", T0)]);
     let get = |path: &str| server.api("GET", path, &json!({}));
 
@@ -466,8 +469,10 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
     ]}).to_string());
     let claimed = s.prw(&["claim-ticket", "ABC-123"]);
     assert_eq!(claimed.code, 0, "{}{}", claimed.out, claimed.err);
-    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
-    assert_eq!(run.code, 0, "{}", run.err);
+    for _ in 0..2 {
+        let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
     let server = Server::start(&s, &[("PRW_NOW", T0)]);
     let status = server.api("GET", "/api/status", &json!({})).json();
     let behind_row = |key: &str| {

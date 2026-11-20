@@ -1,13 +1,12 @@
 // The order a runner picks the items of a queue folder in (the maintainer, 2026-10-21: "I want a weighted round robin on
 // the queues, to avoid item starvation"). It was devboard/hooks/reader/order.ts (the board's list, and the pick of the runner's
 // queuedir.ts too). The groom's turn (cmds/groom.rs) reads this one.
-// An item Pinned goes first, in file order. An S item of kind docs goes next, the oldest first (the maintainer,
+// An S item of kind docs goes first, the oldest first (the maintainer,
 // 2026-11-03: "small change, no tests, should be quick, those kind of items should be prioritized"). One queued over 3 days ago goes next, the oldest first (the maintainer,
 // 2026-10-22: "if it stays too long our priority algo saves it from starvation"). The rest take turns over size, S S S M M L
 // round and round, from the lane's saved turn; a size with no item passes its turn on (S, M, L, S); an XL takes an L's turn,
 // after the L's. Inside a size: bug, parity, behaviour, feature, docs, polish, a "Move-out:" title last, then the oldest queued
-// first (none first), then file order. A pin named in an item's text ("Pinned: after", "Placed: last") is not read: the
-// item files hold only `pinned`, and no queued item has another.
+// first (none first), then file order. A VIP mark is no part of it: the VIP marks lift items over this order (vip.rs, vipneeds.rs).
 use super::items::{Item, Kind, Size};
 use super::{record, Kept};
 use jiff::Timestamp;
@@ -27,14 +26,13 @@ pub struct Order<'a> {
 }
 
 impl Order<'_> {
-    /// The indexes of the items in three runs: the pinned, the ones that jump (an S docs item, one over 3 days old), and the rest by the turns over
+    /// The indexes of the items in two runs: the ones that jump (an S docs item, one over 3 days old), and the rest by the turns over
     /// size from slot `turn`
-    fn laid(&self) -> [Vec<usize>; 3] {
+    fn laid(&self) -> [Vec<usize>; 2] {
         let items = self.items;
-        let first: Vec<usize> = (0..items.len()).filter(|i| items[*i].pinned == Some(true)).collect();
-        let free: Vec<usize> = (0..items.len()).filter(|i| !first.contains(i)).collect();
+        let free: Vec<usize> = (0..items.len()).collect();
         let overdue = |i: usize| items[i].queued_at().is_some_and(|at| at < self.now.as_second() - JUMP);
-        let small = |i: usize| items[i].size == Size::S && items[i].kind == Kind::Docs; // words only: right after the pinned
+        let small = |i: usize| items[i].size == Size::S && items[i].kind == Kind::Docs; // words only: first
         let mut jumped: Vec<usize> = free.iter().copied().filter(|i| small(*i) || overdue(*i)).collect();
         jumped.sort_by_key(|i| (!small(*i), items[*i].queued_at(), *i));
         let mut sizes: [Vec<usize>; 3] = Default::default();
@@ -54,7 +52,7 @@ impl Order<'_> {
             }
             turned.push(sizes[size].remove(0));
         }
-        [first, jumped, turned]
+        [jumped, turned]
     }
 
     /// The indexes of the items in the order the runner picks them; `turn` is the lane's slot of the six
@@ -63,10 +61,10 @@ impl Order<'_> {
     }
 
     /// The lane's turn moved on past the item titled `title` (its end dots or not), which a runner started: each item the turns place before
-    /// it took a slot too. None (no change) for a pinned item, one that jumps, or one not in the list
+    /// it took a slot too. None (no change) for an item that jumps, or one not in the list
     pub fn turn_past(&self, title: &str) -> Option<usize> {
         let want = title.trim_end_matches('.');
-        let [_, _, turned] = self.laid();
+        let [_, turned] = self.laid();
         let k = turned.iter().position(|i| self.items[*i].title.trim_end_matches('.') == want)?;
         Some((self.turn + k + 1) % CYCLE.len())
     }

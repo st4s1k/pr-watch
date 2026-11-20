@@ -53,9 +53,6 @@ pub fn text_of(item: &Item, md: &str) -> String {
     if let Some(q) = &item.queued {
         add(format!("Queued: {q}"));
     }
-    if item.pinned == Some(true) {
-        add("Pinned: first".to_string());
-    }
     if let Some(r) = &item.retry {
         add(format!("Retry alone: {r}"));
     }
@@ -100,7 +97,6 @@ static TAG: LazyLock<Regex> = LazyLock::new(|| re(r"\*\((S|M|L|XL) · ([a-z-]+)\
 static TAG_FIRST: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
 static NAME: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(Queued|Pinned|Placed|Confirmed|Parked|Done|Shipped|Needs|Waits|Valuable|Retry alone):"));
 static QUEUED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^Queued:\s*({WHEN})")));
-static PINNED: LazyLock<Regex> = LazyLock::new(|| re(r"^Pinned:\s*first\b"));
 static RETRY: LazyLock<Regex> = LazyLock::new(|| re(r"^Retry alone:\s*(\S.*)$"));
 static LAST: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:Pinned|Placed):\s*last\b"));
 static AFTER: LazyLock<Regex> = LazyLock::new(|| re(r#"^Pinned:\s*(?:right )?after\s+"(.*)$"#));
@@ -137,9 +133,6 @@ impl Fields {
         if let Some(m) = QUEUED.captures(line) {
             self.queued_again = self.rec.contains_key("queued");
             return self.set("queued", json!(&m[1]));
-        }
-        if PINNED.is_match(line) {
-            return self.set("pinned", json!(true));
         }
         if let Some(m) = RETRY.captures(line) {
             return self.set("retry", json!(m[1].trim()));

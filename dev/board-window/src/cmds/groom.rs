@@ -1,7 +1,7 @@
 // `prw-dev run groom <verb> ...`: the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"). The
 // twin of what runner/ts/tools/groom.mjs and groomsort.ts were; the order itself is reader/order.rs, the session groomrun.rs.
 //
-//   groom turn <folder> <queue|bugs> <title>   a runner started that item: its list's turn moves on past it (not for a pinned, an S docs
+//   groom turn <folder> <queue|bugs> <title>   a runner started that item: its list's turn moves on past it (not for an S docs
 //                                          or a 3-day item); the queue folder's items are the list, its name the turn's key
 //   groom begin <queues|tools|all>         a groom session starts: that scope's part of state/groom.json afresh, the other scope's kept.
 //                                          queues: queue, bugs and refactor; tools: tools; all: every lane (the model sweep's)
@@ -10,8 +10,8 @@
 //   groom cut <list> <title start> <file>  a real cut: parks the item and opens topics/delete-<id>.md from the four lines in <file>
 //   groom settle <id> delete|keep|later [<why>]
 //                                          carries out the maintainer's pick on topics/delete-<id>.md and marks the topic settled
-//   groom move <list> <title start> <queued|later|parked|done|pinned|queue|bugs|refactor|tools> <why>
-//                                          moves an item between states or lanes, or pins it first in its lane, with <why> in queue.log
+//   groom move <list> <title start> <queued|later|parked|done|queue|bugs|refactor|tools> <why>
+//                                          moves an item between states or lanes, with <why> in queue.log
 //   groom words <list> <title start> <file>
 //                                          that item's words replaced by the file's, no bold title line (a deleted path fixed); its title,
 //                                          tag, needs and Confirmed lines stay
@@ -23,7 +23,7 @@
 //                                          (nothing wanted: none)
 //
 // state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "changed": [{list, title, why, to}]}; to of a drop: "later", "deleted"
-// or "left"; of a change: "queued", "later", "parked", "done", "pinned", a lane word, "reworded" or "topic". state/queue-turns.json:
+// or "left"; of a change: "queued", "later", "parked", "done", a lane word, "reworded" or "topic". state/queue-turns.json:
 // {"app": 0, "bugs": 0, ...}: each list's next slot of the six (S S S M M L).
 use super::files::{object, update_record, with_lock};
 use super::groomcut;
@@ -40,8 +40,8 @@ use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
 
-pub const ARGS: &str = "turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <queue|bugs|refactor|tools> <title start> <why> | cut <queue|bugs|refactor|tools> <title start> <file> | settle <id> <delete|keep|later> [why] | move <queue|bugs|refactor|tools> <title start> <queued|later|parked|done|pinned|queue|bugs|refactor|tools> <why> | words <queue|bugs|refactor|tools> <title start> <file> | summary <queues|tools|all> | sweep | <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]";
-pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin, <queues|tools>: a groom session starts, or runs (with the titles a runner just added to that list). sweep: the model sweep when one is due. It waits while another groom runs, then grooms what was added meanwhile. drop: it drops a fold part, a split or a replaced item. cut: parks an item and opens topics/delete-<id>.md. settle: carries out the maintainer's pick on a delete topic. move: moves an item between states or lanes, or pins it. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log.";
+pub const ARGS: &str = "turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <queue|bugs|refactor|tools> <title start> <why> | cut <queue|bugs|refactor|tools> <title start> <file> | settle <id> <delete|keep|later> [why] | move <queue|bugs|refactor|tools> <title start> <queued|later|parked|done|queue|bugs|refactor|tools> <why> | words <queue|bugs|refactor|tools> <title start> <file> | summary <queues|tools|all> | sweep | <queues|tools> [<Queue|Bugs|Refactor|tools> <title>...]";
+pub const HELP: &str = "the queues kept in order by themselves (the maintainer, 2026-10-07: \"you can even groom the queue\"). turn: a runner started that item, its list's turn moves on. begin, <queues|tools>: a groom session starts, or runs (with the titles a runner just added to that list). sweep: the model sweep when one is due. It waits while another groom runs, then grooms what was added meanwhile. drop: it drops a fold part, a split or a replaced item. cut: parks an item and opens topics/delete-<id>.md. settle: carries out the maintainer's pick on a delete topic. move: moves an item between states or lanes. words: an item's text rewritten from a file. summary: what the session did, in one line for state/queue.log.";
 
 /// The lists a groom session names, by their state names
 const LISTS: [&str; 4] = ["queue", "bugs", "refactor", "tools"];
@@ -176,11 +176,11 @@ fn dropped(q: &Queue, list: &str, start: &str, why: &str) -> Told {
     })
 }
 
-/// Moves an item to `queued`, `later`, `parked`, `done`, `pinned`, or another list's lane, with `why` in queue.log
+/// Moves an item to `queued`, `later`, `parked`, `done`, or another list's lane, with `why` in queue.log
 fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
     let to_lane = lanes().find(|(_, state)| *state == to).map(|(l, _)| l);
-    if !matches!(to, "queued" | "later" | "parked" | "done" | "pinned") && to_lane.is_none() {
-        return Told::failed(1, format!("groom move: to queued, later, parked, done, pinned or a list, not {}", Checks::py_repr(to)));
+    if !matches!(to, "queued" | "later" | "parked" | "done") && to_lane.is_none() {
+        return Told::failed(1, format!("groom move: to queued, later, parked, done or a list, not {}", Checks::py_repr(to)));
     }
     let done = changing(q, "move", list, start, |hit| {
         if matches!(to, "queued" | "later") && hit.state == to {
@@ -197,12 +197,6 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
                     return Err(Error::Refused(format!("done needs a commit sha first, not {}", Checks::py_repr(why))));
                 }
                 q.done(hit.lane, &hit.name, mark)
-            }
-            ("pinned", _) => {
-                if q.is_building(hit.lane, &hit.title) {
-                    return Err(Error::Refused(format!("'{}' is building now", hit.title)));
-                }
-                q.pin(hit.lane, &hit.name, why)
             }
             _ => q.move_lane(hit.lane, &hit.name, to_lane.unwrap_or(to), hit.state, why),
         }?;
@@ -233,7 +227,7 @@ fn reworded(q: &Queue, list: &str, start: &str, file: &str) -> Told {
 }
 
 /// What a scope's groom session did, in one line for queue.log: the cuts and moves that went to later/, those moved to the queue,
-/// parked, done, pinned or another lane, those deleted (one that left outright counts as deleted), those folded into another (their
+/// parked, done or another lane, those deleted (one that left outright counts as deleted), those folded into another (their
 /// why starts "folded into"), those cut outright (no `to`), those reworded or sent to a delete topic. Only "to later" and "deleted"
 /// show at 0
 pub fn summary(record: &Map<String, Value>, lists: &[&str]) -> String {
@@ -257,7 +251,6 @@ pub fn summary(record: &Map<String, Value>, lists: &[&str]) -> String {
         part(changed.iter().filter(to("queued")).collect(), "to queued", false),
         part(changed.iter().filter(to("parked")).collect(), "parked", false),
         part(changed.iter().filter(to("done")).collect(), "done", false),
-        part(changed.iter().filter(to("pinned")).collect(), "pinned", false),
         part(changed.iter().filter(|n| n["to"].as_str().is_some_and(|t| LISTS.contains(&t))).collect(), "to another lane", false),
         part(deleted, "deleted", true),
         part(dropped.iter().filter(is_fold).collect(), "folded", false),

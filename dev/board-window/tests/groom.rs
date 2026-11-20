@@ -56,8 +56,7 @@ fn turn_moves_past_a_started_item() {
         fresh(&w, "app", id, title, size);
     }
     put(&w.q, "queued", "app", "old-l", "Old L.", json!({"size": "L", "kind": "feature", "queued": ago(73)}), false);
-    put(&w.q, "queued", "app", "pin", "Pin.", json!({"size": "M", "kind": "feature", "queued": ago(1), "pinned": true}), false);
-    for title in ["Pin", "Old L", "Not there"] {
+    for title in ["Old L", "Not there"] {
         assert_eq!(turn(&w, "app", "queue", title).0, 0, "{title}");
         assert_eq!(state(&w, "queue-turns.json")["queue"], json!(3), "{title}");
     }
@@ -180,9 +179,9 @@ fn move_reaches_every_place_with_its_why() {
     assert!(log(&w.q).contains("tools: Parked one.: parked → done (done abc1234) by the groom"), "{}", log(&w.q));
 
     put(&w.q, "queued", "tools", "pin-me", "Pin me.", json!({}), true);
-    assert_eq!(run(&w, &["move", "tools", "Pin me", "pinned", "unblocks the lane"]).0, 0);
-    assert_eq!(json_of(&w.q, "tools/pin-me.json")["pinned"], json!(true));
-    assert!(log(&w.q).contains("tools: Pin me.: queued → queued (pinned first: unblocks the lane) by the groom"), "{}", log(&w.q));
+    let pinned = run(&w, &["move", "tools", "Pin me", "pinned", "unblocks the lane"]);
+    assert!(pinned.0 == 1 && pinned.2.contains("or a list"), "pinned is no target any more: {pinned:?}");
+    assert!(json_of(&w.q, "tools/pin-me.json").get("pinned").is_none());
 
     assert_eq!(run(&w, &["move", "tools", "Pin me", "bugs", "a bug by kind"]).0, 0);
     assert_eq!(json_of(&w.q, "bugs/pin-me.json")["lane"], json!("bugs"));
@@ -307,11 +306,11 @@ fn summary_counts_each_kind() {
             {"list": "queue", "title": "G", "why": "in abc1234", "to": "left"}],
         "changed": [{"list": "tools", "title": "Now one", "why": "y", "to": "later"}, {"list": "tools", "title": "Later one", "why": "x", "to": "queued"},
             {"list": "tools", "title": "Hold", "why": "w", "to": "parked"}, {"list": "tools", "title": "Shipped", "why": "abc1234", "to": "done"},
-            {"list": "tools", "title": "Top", "why": "first", "to": "pinned"}, {"list": "tools", "title": "Moved", "why": "bug", "to": "bugs"},
+            {"list": "tools", "title": "Moved", "why": "bug", "to": "bugs"},
             {"list": "tools", "title": "Parked one", "why": "words rewritten", "to": "reworded"}, {"list": "tools", "title": "Cut one", "why": "gone", "to": "topic"}]});
     fs::write(w.q.tools.join("state/groom.json"), record.to_string()).unwrap();
     assert_eq!(run(&w, &["summary", "all"]).1, "2 to later: L (tools: valuable); Now one (tools: y) · 1 to queued: Later one (tools: x) · \
-1 parked: Hold (tools: w) · 1 done: Shipped (tools: abc1234) · 1 pinned: Top (tools: first) · 1 to another lane: Moved (tools: bug) · \
+1 parked: Hold (tools: w) · 1 done: Shipped (tools: abc1234) · 1 to another lane: Moved (tools: bug) · \
 2 deleted: D (bugs: dup); G (queue: in abc1234) · 1 folded: P (bugs: folded into M) · 1 cut: B (bugs: dup) · \
 1 reworded: Parked one (tools: words rewritten) · 1 to a delete topic: Cut one (tools: gone)\n");
     assert_eq!(run(&w, &["summary", "queues"]).1, "0 to later · 2 deleted: D (bugs: dup); G (queue: in abc1234) · 1 folded: P (bugs: folded into M) · 1 cut: B (bugs: dup)\n"); // a scope sees only its lists

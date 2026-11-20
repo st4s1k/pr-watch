@@ -118,12 +118,12 @@ fn phone_sees_it_open(s: &Sandbox) {
     server.stop();
 }
 
-/// How long a wait for the folder's watcher lasts. Its events come late on macOS (5.3 s on a quiet Mac, 2026-11-20,
-/// longer under the full run); the bound only ends a broken run. Three waits stay under nextest's 180 s limit.
+/// How long a wait for the folder's watcher lasts. The folder is read every 300 ms, so the bound only ends a
+/// broken run. Three waits stay under nextest's 180 s limit.
 const LAG: Duration = Duration::from_secs(45);
 
 /// The live reload's stream, read without the token: its first line, then what comes after `change` ran. The folder's
-/// watcher starts inside the first page's request, so it is up before `change` is written once, on the stream's first
+/// watcher starts with the server, so it is up before `change` is written once, on the stream's first
 /// line; the read lasts until the stream says "reload" or `LAG` passes.
 fn stream_after(server: &Server, change: impl Fn()) -> String {
     let mut stream = TcpStream::connect(format!("127.0.0.1:{}", server.port)).unwrap();

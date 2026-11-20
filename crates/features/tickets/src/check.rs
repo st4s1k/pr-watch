@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use prw_core::jira::{Fail, Jira};
+use prw_core::reach::says_network;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -43,10 +44,13 @@ impl Check<'_> {
         data["failedAt"] = Value::String(clock::stamp(now));
         data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
         Read::keep(conn, &data);
-        let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
-        error.detail = Some(fail.to_string());
-        error.fix_hint = Some("It is tried again at the next check.".into());
-        error.send(state_dir);
+        // the network is a pause, not an error: the band says Jira did not answer, the next check reads again
+        if !says_network(&fail.to_string()) {
+            let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
+            error.detail = Some(fail.to_string());
+            error.fix_hint = Some("It is tried again at the next check.".into());
+            error.send(state_dir);
+        }
         JiraStep {
             state: "failed",
             summary: "Jira did not answer".into(),
@@ -157,3 +161,7 @@ impl Check<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/check.rs"]
+mod tests;

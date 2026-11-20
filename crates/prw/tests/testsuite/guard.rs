@@ -730,14 +730,14 @@ fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
 }
 
 #[test]
-fn prw_own_is_a_word_of_the_plan_and_build_kinds_only() {
+fn prw_yield_is_a_word_of_the_plan_and_build_kinds_only() {
     let (s, folder) = world();
     for kind in KINDS {
         let run = bash(
             &s,
             &limits(kind, &folder, &[]),
             &folder,
-            "prw own PRJ-1 \"why\"",
+            "prw yield PRJ-1 \"why\"",
         );
         if kind == "plan" || kind == "build" {
             assert_eq!(run.code, 0, "{kind}: {}", run.err);

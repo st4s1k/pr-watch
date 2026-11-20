@@ -55,7 +55,7 @@ after its merge, before any QA note. The maintainer, 13:42: "why am I being aske
 automatic moves too", "Re-read it" and "Closed" for API-5380 (topic auto-move-ask).
 Then (2026-11-11 16:49): a fifth row, "A part by hand is left", Pending by itself for a new install. The plan session
 writes `By hand: <what>` when a part of the ticket cannot be done in code. A merged ticket with that line goes to
-Pending, not Closed, and becomes your own task. `prw own` on a ticket with no code moves it there too. Pending is the
+Pending, not Closed, and becomes your own task. `prw yield` on a ticket with no code moves it there too. Pending is the
 Jira status, no new step in the app. "Close it" from the ticket's chat comes with the card chat's steps; until then
 you close it in Jira. Why: API-5110 has a walk in staging no session can run, and its session asked and waited over an
 hour. The maintainer, 14:23: "put it in pending after code is merged, and I'll resolve it in chats, some tickets may

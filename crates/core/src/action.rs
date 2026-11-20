@@ -129,6 +129,7 @@ pub enum Action<'a> {
     Jira(Parsed<JiraWord<'a>>),
     Ticketboard(Parsed<Ticketboard<'a>>),
     Tickets,
+    Claims,
     Ticket(Parsed<Ticket<'a>>),
     NotifyTest,
     AutoReviewHours(Parsed<Hours<'a>>),
@@ -320,6 +321,7 @@ impl<'a> Action<'a> {
             Word::Jira => Some(Action::Jira(jira::parse(rest))),
             Word::Ticketboard => Some(Action::Ticketboard(ticketboard::parse(rest))),
             Word::Tickets => bare(rest, Action::Tickets),
+            Word::Claims => bare(rest, Action::Claims),
             Word::Step => on_ticket(rest, |key, rest| {
                 one(rest).map(|step| Ticket::Step { key, step })
             }),
@@ -335,7 +337,7 @@ impl<'a> Action<'a> {
             Word::TicketStart => ticket(one(rest).map(Ticket::Start)),
             Word::ClaimTicket => ticket(one(rest).map(Ticket::Claim)),
             Word::UnclaimTicket => ticket(one(rest).map(Ticket::Unclaim)),
-            Word::Own => ticket(two(rest).map(|(key, why)| Ticket::Own { key, why })),
+            Word::Yield => ticket(two(rest).map(|(key, why)| Ticket::Own { key, why })),
             other => Self::app_words(other, rest, args),
         }
     }

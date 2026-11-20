@@ -1,4 +1,4 @@
-//! The words of a ticket's own session: `prw claim-ticket | unclaim-ticket | own | step | pr-staged | ask | unask |
+//! The words of a ticket's own session: `prw claim-ticket | unclaim-ticket | claims | yield | step | pr-staged | ask | unask |
 //! question | decided | repo | ticket-needed | ticket-needed-done | ticket-reopen | ticket-start`. The last two run only in
 //! the ticket's own Ticket chat, on your ask. The call is parsed in prw-core (`Ticket`); here
 //! they print the answer; what they do is in prw-tickets. The session is the one named in `PR_WATCH_BACKGROUND`, which
@@ -32,6 +32,19 @@ impl TicketWords<'_> {
             .into_iter()
             .find(|who| !who.is_empty() && who != "pr-watch-ctl")
             .unwrap_or_else(|| "a terminal".into())
+    }
+
+    /// `prw claims`: every ticket claim, who holds it, since when and whether that session runs.
+    pub fn claims(&self) -> Reply {
+        let conn = self.app.open()?;
+        let records = Record::all(&conn).map_err(usage)?;
+        let running: Vec<String> = prw_sessions::listed::Listed::yours(&records)
+            .into_iter()
+            .map(|one| one.name)
+            .filter(|name| !name.is_empty())
+            .collect();
+        let claims = prw_core::claimed::Claims(&conn).all()?;
+        Ok(prw_tickets::Claims::list(&claims, &records, &running))
     }
 
     /// Do one word of a ticket's own session. A call in a wrong shape says its line once the db is open, and a `step`

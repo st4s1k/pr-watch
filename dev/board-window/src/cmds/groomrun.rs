@@ -7,7 +7,7 @@
 // `sweep_on` and the prompts take the world as a `GroomWorld`; the real one is below: the scope's wants file (state/.groom-wanted, the
 // tools': .groom-wanted-tools) and lock (state/.groom.lock, .groom-tools.lock; its pid, the same text node wrote, so a runner on the
 // old code and one on the new keep out of each other), state/.groomed (when the last groom began), the record (groom.rs) and a Claude
-// session in the clone.
+// session in the clone. One groom runs at a time on the queue: a sweep waits for the lock, and what was added meanwhile is groomed after it.
 use super::files::{age_of, alive};
 use super::survived::Survived;
 use super::{groom, groomcheck};
@@ -23,7 +23,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const LONGEST: u64 = 2 * 3600; // seconds a groom lock may be held: a longer one is stale
+const WAIT: u64 = 30; // seconds a sweep waits between looks at a lock another groom holds
 const NO_PID: u64 = 10; // seconds a lock may stand with no pid in it: its holder is still writing
 const GUARD: u64 = 60; // seconds a takeover guard may stand: an older one was left by a runner that died inside
 
@@ -42,6 +42,8 @@ pub trait GroomWorld {
     fn take(&mut self) -> Vec<String>;
     /// The scope's groom lock taken; one held by a dead pid is taken over
     fn lock(&mut self) -> bool;
+    /// One look later: a lock another groom holds
+    fn wait(&mut self);
     fn unlock(&mut self);
     /// state/.groomed: the last groom began now
     fn groomed(&mut self);
@@ -258,11 +260,14 @@ pub fn groom_on(w: &mut dyn GroomWorld, list: &str, added: &[String]) -> usize {
 }
 
 /// The model sweep (the maintainer, 2026-11-06 10:37): when the code check says one is due (a short list once a day, every live item
-/// once a week; groomcheck/), one session reads the list it built. The scope's lock keeps it from an add's groom; a held lock asks for
-/// nothing, so nothing is marked as begun. A sweep cut by the usage limit waits for the next day's. Whether a session ran
+/// once a week; groomcheck/), one session reads the list it built. The scope's lock keeps it from an add's groom: a held lock makes it wait, and it asks
+/// for nothing meanwhile, so nothing is marked as begun. A sweep cut by the usage limit waits for the next day's. Whether a session ran
 pub fn sweep_on(w: &mut dyn GroomWorld) -> bool {
     if !w.lock() {
-        return false;
+        w.say("groom: the sweep waits for the groom that runs");
+        while !w.lock() {
+            w.wait();
+        }
     }
     let task = w.sweep_task();
     if let Some(task) = &task {
@@ -273,6 +278,15 @@ pub fn sweep_on(w: &mut dyn GroomWorld) -> bool {
     }
     w.unlock();
     task.is_some()
+}
+
+/// A sweep, then the grooms of what was added while it ran (they wait in the wants files). How many sessions ran
+pub fn sweep_then(w: &mut dyn GroomWorld, after: &mut [&mut dyn GroomWorld]) -> usize {
+    let mut ran = usize::from(sweep_on(w));
+    for a in after.iter_mut() {
+        ran += groom_on(&mut **a, "", &[]);
+    }
+    ran
 }
 
 /// The real world of one scope's groom in a tools folder
@@ -305,14 +319,14 @@ fn rid(path: &Path) {
     let _ = fs::remove_file(path); // gone already
 }
 
-/// The lock's holder runs: its pid is alive, and the lock is not older than a groom can take (a reboot may give the pid to another
-/// process); no pid yet: a holder a moment old
+/// The lock's holder runs: its pid is alive and that process did not begin after the lock was written (a younger one got the pid from a
+/// reboot; a process `ps` cannot tell about still holds); however long it holds. No pid yet: a holder a moment old
 fn held(lock: &Path) -> bool {
     let Some(age) = age_of(lock) else { return false };
     let text = fs::read_to_string(lock).unwrap_or_default();
     let pid = text.trim();
-    let runs = if !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) { pid.parse::<i32>().is_ok_and(alive) } else { age < NO_PID };
-    age < LONGEST && runs
+    let runs = if !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) { pid.parse().is_ok_and(alive) && crate::reader::procs::run_of(pid).is_none_or(|(ran, _)| ran + 1 >= age) } else { age < NO_PID };
+    runs
 }
 
 /// One lock taken; a dead holder's taken over, by only one runner at a time
@@ -393,6 +407,10 @@ impl GroomWorld for Real {
             }
         }
         true
+    }
+
+    fn wait(&mut self) {
+        std::thread::sleep(std::time::Duration::from_secs(WAIT));
     }
 
     fn unlock(&mut self) {

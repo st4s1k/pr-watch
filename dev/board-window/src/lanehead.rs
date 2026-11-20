@@ -40,10 +40,10 @@ impl LaneHead {
         }
     }
 
-    /// Whether a groom session runs for the lane now: the Sessions card's groom session whose tmux tree is the runner's, or a sweep's
-    /// (no tree: lane ""), which grooms every lane (the maintainer, 2026-11-13: "I see Grooming only on the Features queue")
+    /// Whether a groom session runs for the lane now: the Sessions card's groom session whose tmux tree is the runner's, or one that grooms
+    /// every lane: a sweep's (lane "sweep") or the Features runner's own (lane "", scope queues) (the maintainer, 2026-11-13: "I see Grooming only on the Features queue")
     pub fn grooming(r: &serde_json::Value, lane: &str) -> bool {
-        crate::read::sessions(r).runner.iter().any(|s| s.label == "groom" && (s.lane.is_empty() || s.lane == lane))
+        crate::read::sessions(r).runner.iter().any(|s| s.label == "groom" && (s.lane.is_empty() || s.lane == crate::reader::sessions::SWEEP_LANE || s.lane == lane))
     }
 
     /// The parked count: amber, the word too, while any is parked (the maintainer, 2026-11-08: like done, but amber)

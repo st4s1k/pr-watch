@@ -208,6 +208,8 @@ fn a_runner_session_is_named_by_its_lane_or_job() {
     assert_eq!(session_name("tools", "plan"), "Tools plan");
     assert_eq!(session_name("errors", "triage"), "Errors triage");
     assert_eq!(session_name("", "docsweep"), "Docs sweep");
+    assert_eq!(session_name("sweep", "groom"), "Groom sweep");
+    assert_eq!(session_name("", "groom"), "Groom");
 }
 
 #[test]
@@ -494,6 +496,17 @@ fn a_session_under_the_second_refactor_builder_is_its_own() {
     let got = sessions::read_in(&mut Kept::default(), &w.dirs(), &Ok(ps_lines(&table)), &panes, &rows(), at("2026-10-31T00:55:00+02:00"));
     assert_eq!(got.runner.len(), 1, "{:?}", got.runner);
     assert_eq!(got.runner[0].lane, "refactor2", "not the feature runner's (the empty lane)");
+}
+
+#[test]
+fn a_session_under_the_groom_sweep_is_the_sweep() {
+    let w = World::new("sessions-sweep");
+    let table = runner_table(&w.t.path().join("sessions/x-groom.txt").to_string_lossy(), "claude -p # Who does what");
+    w.answer("x-groom.txt", "103", &[]);
+    let panes = [("pr-watch-groom-sweep".to_string(), "101".to_string())];
+    let got = sessions::read_in(&mut Kept::default(), &w.dirs(), &Ok(ps_lines(&table)), &panes, &rows(), at("2026-10-31T00:55:00+02:00"));
+    assert_eq!(got.runner.len(), 1, "{:?}", got.runner);
+    assert_eq!(got.runner[0].lane, "sweep");
 }
 
 #[test]

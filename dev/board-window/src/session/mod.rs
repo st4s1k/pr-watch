@@ -1,6 +1,6 @@
 // One headless Claude session, in Rust (part 6 of the dev tools' move, the sixth slice: `prw-dev run session`, cmd.rs; it was
 // runner/ts/session.ts): it starts once ready (waits.rs); one the network or a Pause cut off goes on in the same session when
-// it is green again, and so does one that ended while its background task still ran (claude -p stops it 10 min after the last
+// it is green again, and so does one th(from..steps.len() - 1).find(|at| Self::ready(w, &steps[*at])) ended while its background task still ran (claude -p stops it 10 min after the last
 // turn; 2026-10-09: a build's review agent so, no READY line, the runner stopped), told to run it again in the foreground (at
 // most 6 times in all). Its model, effort and workflows: the dev board's for the runner's lane and the session's stage
 // (settingsline.rs, read once: a session keeps them to its end; "default": no --model, no --effort, Claude Code's own); the
@@ -11,6 +11,7 @@
 // what would (texts.rs). Pure: the runner's world comes in as a `World`, the real one is world.rs.
 pub mod agy;
 mod asked;
+pub mod chain;
 pub mod cmd;
 mod end;
 pub mod flags;
@@ -36,9 +37,13 @@ pub use settings::Settings;
 pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
 
 use crate::reader::agy::AgyCatalog;
+use crate::reader::settings::Source;
+use crate::reader::sources::Step;
 use crate::reader::settings::JOBS;
 use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON, TOO_LOW};
+use chain::Chain;
+use masters::Masters;
 use ends::Ends;
 use goeson::GoesOn;
 use jiff::Timestamp;
@@ -105,8 +110,14 @@ pub trait World {
     /// claude <args> (`bin`: claude or agy) in its folder, until it ends; its stream through `live` (the tmux pane, live.log,
     /// <answer> and its .sid, a conversation id for agy), its pid in <answer>.pid
     fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str);
-    /// What this lane's or job's sessions run on now, read each run
-    fn source(&mut self, pool: Pool, stage: &str) -> String;
+    /// The order (the Sources table's Plan or Build) the stage or job key follows, read each run
+    fn order(&mut self, stage: &str) -> Vec<Step>;
+    /// What the lane or job of that stage picked: Order, or one source
+    fn pick(&mut self, stage: &str) -> Source;
+    /// The master switches: the API credit (no used-up hour ahead) and Antigravity (no refusal wait ahead)
+    fn masters(&mut self) -> Masters;
+    /// Whether a step can run now: the credit's hour, the pool's wait, its switch
+    fn ready(&mut self, step: &Step) -> bool;
     /// runner/prompt-agy.md: what an Antigravity session is told more
     fn agy_note(&mut self) -> String;
     /// Antigravity's models and efforts, as the devboard last read them (state/agy-models.json); the fallback list when none
@@ -124,7 +135,7 @@ pub trait World {
     /// A session on it answered
     fn agy_ok(&mut self, pool: Pool);
     /// The API credit ran out: it rests an hour, said once
-    fn credit_used_up(&mut self, label: &str);
+    fn credit_used_up(&mut self, next: &str);
     /// The full sha of that commit in the session's folder: itself when it is one, the folder's HEAD when only that starts
     /// with it, "" when it is no commit
     fn commit_of(&mut self, sha: &str) -> String;
@@ -152,7 +163,7 @@ impl Session {
         let ran = ran_of(&s.model, &s.effort);
         let review = (label == "build" && Self::reviewed(&opts.size)).then(|| w.settings("review", &opts.size)); // what the review after this build runs on, for the board's row
         let listed = w.agy_catalog(); // Antigravity's models and efforts
-        let mut cs = if Agy::not_claudes(&s.model, &listed) { Settings { model: String::new(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini and no GPT-OSS: its own default model
+        let mut cs = if Agy::not_claudes(&s.model, &listed) { Settings { model: Chain::claude_model(stage).to_string(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini and no GPT-OSS: the stage's Claude model
         let how = format!("{stage} · {ran}"); // the .how file; queue.log's line has the stage when label is not it
         let costs = if opts.plans.is_empty() && opts.before.is_empty() { String::new() } else { format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" ")) }; // the dev board adds these sessions to this one's cost
         let mut parts = vec![w.charter().trim().to_string(), task.to_string(), SCREEN_RULE.to_string()];
@@ -175,12 +186,13 @@ impl Session {
         let mut sids: Vec<String> = vec![]; // every Claude session id of this one (a cut one goes on as another)
         let mut answer = String::new();
         let mut result;
-        let mut on_credit = true; // the one go on after the API credit ran out
         let mut cuts = 0;
         let mut on_agy;
         let mut out_till = 0; // when Antigravity's refusal ends, once it has refused here
-        let pools = if Settings::is_fable(&s.model) { vec![] } else { Pool::of_label(label, Some(&s)) }; // the Antigravity pools to try in turn, then the subscription; it has no Fable
-        let mut at = 0; // the pool tried now
+        let steps = Chain::of(&w.order(stage), w.pick(stage), w.masters(), &s.model, label); // the steps to try in turn, the subscription last
+        let mut at = 0; // the step tried now
+        let mut step;
+        let mut agy_model;
         let mut pool;
         loop {
             if !Waits::ready(w, &opts.ends, &held, true, &mut *over) {
@@ -189,11 +201,13 @@ impl Session {
                 w.say(&format!("  {label} session: {why}"));
                 return End { result: String::new(), answer, limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: String::new(), stopped: true };
             }
-            while at < pools.len() && (w.source(pools[at], stage) != "antigravity" || Self::low_pool(w, pools[at])) {
-                at += 1; // a pool resting, off or nearly spent is passed over
+            while at + 1 < steps.len() && !Self::ready(w, &steps[at]) {
+                at += 1; // a step resting, off or nearly spent is passed over; the last always runs
             }
-            pool = pools.get(at.min(pools.len().saturating_sub(1))).copied().unwrap_or(Pool::Claude);
-            on_agy = at < pools.len();
+            step = steps[at].clone();
+            pool = step.pool().unwrap_or(Pool::Claude);
+            on_agy = matches!(step, Step::Agy(_));
+            agy_model = if let Step::Agy(model) = &step { Agy::name(model, &cs) } else { String::new() };
             if !sid.is_empty() && sid_agy != on_agy {
                 sid.clear(); // the other source cannot go on in that one: the task again
                 prompt = format!("{AGY_GOES_ON}\n\n{base}");
@@ -201,13 +215,13 @@ impl Session {
             answer = w.answer_file(label);
             w.write(&format!("{answer}.how"), &format!("{how}\n{}\n{pauses}\n{costs}", if lane.is_empty() { "runner" } else { lane.as_str() })); // the dev board's Watch names it; a runner's own Pause finds its sessions by the third line
             w.started(&answer);
-            w.write(&format!("{answer}.source"), &SourceFile::of(on_agy, if on_agy { &s } else { &cs }, pool, out_till, review.as_ref())); // where it runs, for the board's row
-            if on_agy {
+            w.write(&format!("{answer}.source"), &SourceFile::of(on_agy, &cs, &agy_model, out_till, review.as_ref())); // where it runs, for the board's row
+            if let Step::Agy(model) = &step {
                 let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
-                w.claude(&answer, label, &Agy::args(&told, &sid, &s, pool, &listed), "agy");
+                w.claude(&answer, label, &Agy::args(&told, &sid, model, &cs, &listed), "agy");
             } else {
                 let (guard, mcp) = (w.guard(), w.mcp());
-                w.claude(&answer, label, &Self::claude_args(&prompt, &sid, &cs, &guard, &Self::name(&lane, label), &mcp), "claude");
+                w.claude(&answer, label, &Self::claude_args(&prompt, &sid, &cs, &guard, &Self::name(&lane, label), &mcp), if step == Step::Api { "api" } else { "claude" });
             }
             let sid_text = w.read(&format!("{answer}.sid"));
             let own = sid_text.split('\n').next().unwrap_or("").to_string();
@@ -222,10 +236,11 @@ impl Session {
                 }
                 break;
             }
-            if !on_agy && on_credit && Ends::credit_gone(&text, &err) {
-                on_credit = false; // on the subscription from now: the same session goes on at once (a new one when none started), no cut
-                w.credit_used_up(label);
-                w.say(&format!("  {label} session: the API credit ran out: it goes on at once on the subscription"));
+            if step == Step::Api && Ends::credit_gone(&text, &err) {
+                at += 1; // the next step from now: the same session goes on at once (a new one when none started), no cut
+                let next = Self::where_next(&steps[Self::next_ready(w, &steps, at)]); // the step that runs, a resting pool skipped
+                w.credit_used_up(&next);
+                w.say(&format!("  {label} session: the API credit ran out: it goes on at once {next}"));
                 if !sid_text.is_empty() {
                     prompt = Texts::cut_off(false);
                     sid = own;
@@ -264,23 +279,18 @@ impl Session {
                 let left = w.agy_quota(pool).map(|q| q.percent);
                 w.agy_refused(&line, out_till, pool, left);
             }
-            at += 1; // the next pool, else Claude Code: this pool's rest holds only itself
-            let mut next = at; // what runs next, as the top of the loop will pick it
-            while next < pools.len() && w.source(pools[next], stage) != "antigravity" {
-                next += 1;
-            }
-            let goes = pools.get(next).map_or("as a Claude Code session".to_string(), |pool| format!("on {}", pool.name()));
-            w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {goes}"));
+            at += 1; // the next step, else Claude Code: this pool's rest holds only itself
+            let next = Self::next_ready(w, &steps, at);
+            w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {}", Self::goes(&steps[next])));
             prompt = format!("{AGY_GOES_ON}\n\n{base}");
             sid.clear();
             sid_agy = false;
             cuts = 0; // Claude's cut-offs are counted from none
         }
         let used = if on_agy { Agy::tokens_line(w.read(&format!("{answer}.tokens")).trim().parse().unwrap_or(0)) } else { w.usage(&sids) };
-        let shown = match (on_agy, pool) {
-            (true, Pool::Claude) => ran.clone(),
-            (true, _) => ran.replacen(Settings::shown(&s.model), &Agy::name(&s, pool), 1), // the log names the model that ran
-            (false, _) => ran_of(&cs.model, &cs.effort),
+        let shown = match &step {
+            Step::Agy(model) if model != "claude" => ran.replacen(Settings::shown(&s.model), &agy_model, 1), // the log names the model that ran
+            _ => ran_of(&cs.model, &cs.effort),
         };
         let said = if result.is_empty() { format!("no result line (see {answer})") } else { result.clone() };
         w.say(&format!("  {label} session: {said} · {used} · {}", if stage == label { shown } else { format!("{stage} · {shown}") }));
@@ -385,6 +395,30 @@ impl Session {
         let kept: serde_json::Map<String, Value> =
             servers.and_then(Value::as_object).into_iter().flatten().filter(|(name, _)| !name.to_lowercase().contains("sonar")).map(|(name, server)| (name.clone(), server.clone())).collect();
         serde_json::json!({ "mcpServers": kept }).to_string()
+    }
+
+    /// A step that can run now: the world says so and, for an Antigravity step, its pool has TOO_LOW % left or more
+    fn ready(w: &mut dyn World, step: &Step) -> bool {
+        w.ready(step) && !step.pool().is_some_and(|pool| Self::low_pool(w, pool))
+    }
+
+    /// The first step from `from` that runs by Self::ready, the loop's own rule (to say where it goes on); the last always
+    fn next_ready(w: &mut dyn World, steps: &[Step], from: usize) -> usize {
+        (from..steps.len() - 1).find(|at| Self::ready(w, &steps[*at])).unwrap_or(steps.len() - 1)
+    }
+
+    /// Where a session goes on, in words for the log
+    fn goes(step: &Step) -> String {
+        match step {
+            Step::Api => "on the API credit".to_string(),
+            Step::Agy(_) => format!("on {}", step.pool().unwrap_or(Pool::Claude).name()),
+            Step::Subscription => "as a Claude Code session".to_string(),
+        }
+    }
+
+    /// Where the next session runs, for the log and the dev chat
+    fn where_next(step: &Step) -> String {
+        if *step == Step::Subscription { "on the subscription".to_string() } else { Self::goes(step) }
     }
 
     /// A pool with under TOO_LOW % left rests (the next look finds it resting)

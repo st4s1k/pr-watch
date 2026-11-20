@@ -1,7 +1,7 @@
 use super::*;
 
 fn read(on: bool, until: i64) -> Settings {
-    let mut s = Settings { antigravity_on: on, antigravity_until: Ok(Some(until).filter(|u| *u != 0)), ..Settings::default() };
+    let mut s = Settings { antigravity_on: on, api_credit: true, antigravity_until: Ok(Some(until).filter(|u| *u != 0)), ..Settings::default() };
     s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
     s
 }
@@ -43,10 +43,32 @@ fn a_lane_is_on_antigravity_only_when_it_runs() {
 }
 
 #[test]
-fn a_low_claude_pool_does_not_stop_antigravity_running() {
+fn a_low_claude_pool_is_skipped_but_antigravity_still_runs() {
     let mut s = read(true, 0);
     s.agy_low_until = Some(Timestamp::now().as_second() + 3600);
-    assert!(Sources::agy_runs(&s) && Sources::on_agy(&s, "tools"), "the gate keeps counting it");
+    assert!(Sources::agy_runs(&s), "Antigravity itself still runs");
+    assert!(!Sources::on_agy(&s, "tools"), "its Claude pool is skipped, so the session runs on the subscription");
     assert_eq!(Sources::hover(&s, "tools"), None);
     assert_eq!(Sources::back(&s, ""), None, "the card does not say Antigravity is out of quota");
+}
+
+#[test]
+fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
+    let mut s = Settings { antigravity_on: true, api_credit: true, ..Settings::default() };
+    assert!(!Sources::on_agy(&s, "bugs"), "the credit is the first step of the Build order");
+    s.api_credit = false;
+    assert!(Sources::on_agy(&s, "bugs"), "no credit: Antigravity's Claude is next");
+    s.used_up = Ok(Some(Timestamp::now().as_second()));
+    s.api_credit = true;
+    assert!(Sources::on_agy(&s, "bugs"), "the credit rests an hour");
+    s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
+    assert!(!Sources::on_agy(&s, "bugs"), "both rest: the subscription");
+}
+
+#[test]
+fn a_claude_pool_under_ten_percent_is_skipped_like_the_session_does() {
+    let mut s = Settings { antigravity_on: true, ..Settings::default() };
+    assert!(Sources::on_agy(&s, "bugs"));
+    s.agy_low_until = Some(Timestamp::now().as_second() + 3600); // the Plan order has only the Claude pool: its first ready step is the subscription
+    assert!(!Sources::on_agy(&s, "bugs"));
 }

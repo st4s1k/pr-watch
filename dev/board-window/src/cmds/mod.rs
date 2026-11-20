@@ -126,7 +126,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("mock", "<folder> [--theme T] [--width W] [--height H] [--no-open] [--plain]", "shoots a mockup folder (body.html, extra.css) with the dashboard's real styles and prints the PNG's path (-h lists every option)."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone: the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
-    ("source", "<runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
+    ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks Claude to save progress and run /handover, again after 5 MB more. Never blocks."),
     ("chat-room", "", "the dev chat's UserPromptSubmit hook: the week used, the week's line and the room it climbs to the next 07:00, as context on each prompt. Never blocks."),
     ("buildcost", "[since]", "each runner build session's own time and cost since that answer-file stamp (like 20261007-0148): its stamp, model, how, minutes, main and subagent M units, agent logs, result."),
@@ -232,7 +232,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
     Some(done)
 }
 
-const SOURCE_USAGE: &str = "usage: prw-dev run source <runner|bugs|testfix|tools|refactor> <subscription|api|antigravity>";
+const SOURCE_USAGE: &str = "usage: prw-dev run source <runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>";
 
 /// `source <runner> <source>`: what a runner's sessions run on (set-setting's `source` part, its two words checked first)
 fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, Error> {

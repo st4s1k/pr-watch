@@ -14,7 +14,7 @@ use std::path::Path;
 
 pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"]; // a runner's name here, its row in LANES by place
 const PARTS: [&str; 7] = ["plan.model", "plan.effort", "build.model", "build.effort", "workflows", "source", "builders"];
-pub const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
+pub const SOURCES: [&str; 4] = ["subscription", "api", "antigravity", "order"];
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
@@ -39,19 +39,27 @@ impl SetSetting {
         json!(got.as_deref().unwrap_or(default))
     }
 
-    /// A lane as the file holds it whole: each part checked, a part that is not right its default
+    /// The text of a pick in the file; Order is no key at all
+    fn source_text(source: &Result<Source, String>) -> Option<&'static str> {
+        match source {
+            Ok(Source::Subscription) => Some("subscription"),
+            Ok(Source::Antigravity) => Some("antigravity"),
+            Ok(Source::Api) => Some("api"),
+            _ => None,
+        }
+    }
+
+    /// A lane as the file holds it whole: each part checked, a part that is not right its default, Order with no `source` key
     fn lane_json(set: &LaneSet) -> Value {
-        let source = match set.source {
-            Ok(Source::Subscription) => "subscription",
-            Ok(Source::Antigravity) => "antigravity",
-            _ => "api",
-        };
-        json!({
+        let mut lane = json!({
             "plan": {"model": Self::known(&set.plan.model, "opus"), "effort": Self::known(&set.plan.effort, "by-size")},
             "build": {"model": Self::known(&set.build.model, "sonnet"), "effort": Self::known(&set.build.effort, "by-size")},
             "workflows": set.workflows,
-            "source": source,
-        })
+        });
+        if let Some(source) = Self::source_text(&set.source) {
+            lane["source"] = json!(source);
+        }
+        lane
     }
 
     /// The lane `part` set to `value`, by the rules that were changed() in devboard/hooks/settings.ts
@@ -66,11 +74,13 @@ impl SetSetting {
                     lane["builders"] = json!(n);
                 }
             }
-            "source" => {
-                if let Some(v) = value.filter(|v| SOURCES.contains(v)) {
-                    lane["source"] = json!(v);
+            "source" => match value {
+                Some("order") => {
+                    lane.as_object_mut().map(|l| l.remove("source")); // Order is no key
                 }
-            }
+                Some(v) if SOURCES.contains(&v) => lane["source"] = json!(v),
+                _ => {}
+            },
             _ => {
                 let (stage, key) = part.split_once('.').unwrap_or((part, ""));
                 if let Some(v) = value.filter(|v| !v.is_empty()) {
@@ -88,6 +98,7 @@ impl SetSetting {
             Some(Value::String(s)) => s.clone(),
             Some(other) => other.to_string(),
             None if part == "builders" => "1".into(),
+            None if part == "source" => "order".into(),
             None => "undefined".into(),
         }
     }
@@ -195,8 +206,12 @@ impl SetSetting {
         Self::edit(tools, |all| {
             let got = all.get(id).or_else(|| all.get(key)).and_then(Value::as_object).cloned().unwrap_or_default();
             let mut now = Value::Object(got.clone()); // every key stays (refactor.builders too); the checked parts go over it
-            for (part, value) in Self::lane_json(&lane(&got, id)).as_object().into_iter().flatten() {
+            let checked = Self::lane_json(&lane(&got, id));
+            for (part, value) in checked.as_object().into_iter().flatten() {
                 now[part] = value.clone();
+            }
+            if checked.get("source").is_none() {
+                now.as_object_mut().map(|l| l.remove("source")); // Order, or a pick that was no source
             }
             let was = Self::shown(&now, part);
             Self::changed(&mut now, part, value);
@@ -233,19 +248,21 @@ impl SetSetting {
             without.remove(key);
             let fallback = job(&without, key);
             let current = job(all, key);
-            let source = match current.source.as_ref().or(fallback.source.as_ref()) {
-                Ok(Source::Subscription) => "subscription",
-                Ok(Source::Antigravity) => "antigravity",
-                _ => "api",
-            };
             let mut now = all.get(key).and_then(Value::as_object).cloned().unwrap_or_default(); // its `when` stays
             now.extend(json!({
                 "model": current.model.as_deref().or(fallback.model.as_deref()).unwrap_or("opus"),
                 "effort": current.effort.as_deref().or(fallback.effort.as_deref()).unwrap_or("high"),
-                "source": source,
             }).as_object().cloned().unwrap_or_default());
+            match Self::source_text(&current.source) {
+                Some(source) => now.insert("source".into(), json!(source)),
+                None => now.remove("source"), // Order is no key
+            };
             let was = Self::shown(&Value::Object(now.clone()), part);
-            now.insert(part.into(), json!(value));
+            if (part, value) == ("source", "order") {
+                now.remove("source");
+            } else {
+                now.insert(part.into(), json!(value));
+            }
             all.insert(key.into(), Value::Object(now));
             Some((format!("{key} {part}"), was, value.into()))
         })

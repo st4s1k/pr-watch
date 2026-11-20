@@ -1,19 +1,14 @@
 // Antigravity's quota pools and their files in state/: the master switch antigravity.on, antigravity-until (the seconds since 1970 a
 // pool rests until after a refusal) and antigravity-misses (the sessions in a row that ended with no result and no refusal: two
 // count as a refusal).
-use super::agy::Agy;
 use super::quota::Quota;
-use super::Settings;
 use jiff::Timestamp;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-/// Antigravity's quota pools, each with its own refusal wait. A build or fix session tries Antigravity's Claude first, then
-/// Gemini 4 Argon, then the Claude Code subscription (the maintainer, 2026-11-04: "agy claude -> agy argon -> claude code
-/// subscription"); the docs sweep and the errors triage go to the Flash pool alone, then the subscription, when the model in
-/// their settings is a Gemini one (2026-11-08); every other session only the Claude pool, then the subscription
+/// Antigravity's quota pools, each with its own refusal wait. Which pool a step draws on: reader/sources.rs `Step::pool`
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Pool {
     Claude,
@@ -39,15 +34,6 @@ impl Pool {
             Pool::Claude => "Claude and GPT models",
             Pool::Gemini => "Gemini 4 Argon",
             Pool::Flash => "Gemini Models",
-        }
-    }
-
-    /// The pools a session of that label tries in turn; `s`: its settings (a Gemini model there picks the Flash pool)
-    pub fn of_label(label: &str, s: Option<&Settings>) -> Vec<Pool> {
-        match label {
-            "build" | "fix" => vec![Pool::Claude, Pool::Gemini],
-            "docsweep" | "triage" if s.is_some_and(|s| Agy::is_gemini(&s.model)) => vec![Pool::Flash],
-            _ => vec![Pool::Claude],
         }
     }
 
@@ -88,6 +74,12 @@ impl Pool {
             return false;
         }
         fs::remove_file(wait).is_ok()
+    }
+
+    /// The devboard's last quota read (under 15 minutes old) shows this pool under TOO_LOW % left: a session skips it
+    pub fn low(self, state: &Path, now: Timestamp) -> bool {
+        let Ok(text) = fs::read_to_string(state.join(".progress-quota.json")) else { return false };
+        Quota::of(&text, self, now).is_some_and(|q| q.percent < super::agy::TOO_LOW)
     }
 
     /// The switch is on and no wait of this pool runs at `now`

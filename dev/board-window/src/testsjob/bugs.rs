@@ -183,7 +183,9 @@ impl Failed {
             w.flaky(&format!("{at} {} {}\n", short(sha), f.test));
             let item = f.flaky_item(sha, &at, &before);
             let name = JobWords::short_test(&f.test);
-            if Self::in_queue(&w.queue(), &format!("**{}**", item.title)) {
+            let queue = w.queue();
+            let same_test = !f.test.contains("::") || Self::in_queue(&queue, &Self::alone(&f.test)); // a last part shared by two files
+            if same_test && Self::in_queue(&queue, &format!("**{}**", item.title)) {
                 w.say(&format!("  flaky {name}: already queued"));
             } else {
                 let (_, said) = w.add(&item, LANE);

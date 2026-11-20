@@ -182,7 +182,7 @@ fn right_to_left_the_header_reads_live_the_load_then_status() {
 fn the_header_drops_its_parts_in_order() {
     // keep order: time, cores, subtitle, follows changes; the last goes first
     let mut before = [true; 4];
-    for w in [1100.0, 700.0, 520.0, 460.0] {
+    for w in [1100.0, 700.0, 580.0, 550.0] {
         let mut r = saved();
         three(&mut r);
         let h = drawn(r, w);
@@ -211,7 +211,8 @@ fn the_header_drops_its_parts_in_order() {
             assert!(!now[i] || before[i], "part {i} is back at {w}");
         }
         if w == 1100.0 {
-            assert!(now[..3].iter().all(|k| *k), "1100 pt drops more than follows changes"); // the UI kit button leaves no room for it (the maintainer, 2026-11-15, 12:39)
+            // the Done N and Update items take room (2026-11-19, 2026-11-20): the subtitle goes with follows changes, the time and cores stay
+            assert!(now[..2].iter().all(|k| *k), "1100 pt drops more than the subtitle and follows changes: {now:?}");
         }
         before = now;
     }

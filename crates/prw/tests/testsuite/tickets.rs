@@ -17,18 +17,18 @@ mod chat {
     use testkit::FakeJira;
 
     fn session_name() -> &'static str {
-        session_id(Kind::Plan, "API-5121", "orders", "")
+        session_id(Kind::Plan, "PRJ-2121", "orders", "")
     }
 
     fn screen(w: &World, id: &str) -> String {
         w.s.prw(&["screen", id]).out
     }
 
-    /// API-5121 started: its plan session runs and has asked a question.
+    /// PRJ-2121 started: its plan session runs and has asked a question.
     fn asking() -> (World, Server, FakeJira) {
-        let (w, jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "t", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
         assert!(
             wait(|| w.session(session_name()).is_some()),
@@ -37,7 +37,7 @@ mod chat {
         let asked = say(
             &w,
             (session_name(), "t"),
-            &["ask", "API-5121", "Which flag name?"],
+            &["ask", "PRJ-2121", "Which flag name?"],
         );
         assert_eq!(asked.code, 0, "{}", asked.err);
         (w, server, jira)
@@ -47,14 +47,14 @@ mod chat {
     fn a_long_answer_on_the_card_goes_in_a_file_of_the_tickets_folder() {
         let (w, server, _jira) = asking();
         let long = "a long answer ".repeat(200);
-        let version = stage(&w, "API-5121")["version"].clone();
+        let version = stage(&w, "PRJ-2121")["version"].clone();
         let sent = post(
             &server,
             "/api/tickets/answer",
-            &json!({"key": "API-5121", "text": long, "version": version}),
+            &json!({"key": "PRJ-2121", "text": long, "version": version}),
         );
         assert_eq!(sent["ok"], true, "{sent}");
-        let file = w.s.state().join("tickets/API-5121/answer.md");
+        let file = w.s.state().join("tickets/PRJ-2121/answer.md");
         assert!(
             file.is_file(),
             "{} is not kept: a 2800-character answer goes into the message itself",
@@ -70,32 +70,32 @@ mod chat {
         server.stop();
     }
 
-    /// Your answer to the open question of API-5121, as the card sends it.
+    /// Your answer to the open question of PRJ-2121, as the card sends it.
     fn answer_card(w: &World, server: &Server, text: &str) {
-        let version = stage(w, "API-5121")["version"].clone();
+        let version = stage(w, "PRJ-2121")["version"].clone();
         let sent = post(
             server,
             "/api/tickets/answer",
-            &json!({"key": "API-5121", "text": text, "version": version}),
+            &json!({"key": "PRJ-2121", "text": text, "version": version}),
         );
         assert_eq!(sent["ok"], true, "{sent}");
     }
 
-    /// The groups' read of API-5121: what My PRs draws its card from.
+    /// The groups' read of PRJ-2121: what My PRs draws its card from.
     fn groups(server: &Server) -> serde_json::Value {
         server
-            .api("GET", "/api/tickets/groups?keys=API-5121", &json!({}))
+            .api("GET", "/api/tickets/groups?keys=PRJ-2121", &json!({}))
             .json()
     }
 
     #[test]
     fn a_running_tickets_question_is_on_its_my_prs_card_with_its_version() {
         let (w, server, _jira) = asking();
-        let card = groups(&server)["tickets"]["API-5121"]["card"].clone();
+        let card = groups(&server)["tickets"]["PRJ-2121"]["card"].clone();
         assert_eq!(card["questions"][0]["text"], "Which flag name?", "{card}");
         assert_eq!(
             card["questions"][0]["version"],
-            stage(&w, "API-5121")["version"],
+            stage(&w, "PRJ-2121")["version"],
             "{card}"
         );
         server.stop();
@@ -106,14 +106,14 @@ mod chat {
     fn an_answer_through_the_cards_address_closes_its_question() {
         let (_w, server, _jira) = asking();
         let version =
-            groups(&server)["tickets"]["API-5121"]["card"]["questions"][0]["version"].clone();
+            groups(&server)["tickets"]["PRJ-2121"]["card"]["questions"][0]["version"].clone();
         let sent = post(
             &server,
             "/api/tickets/answer",
-            &json!({"key": "API-5121", "text": "Both", "version": version}),
+            &json!({"key": "PRJ-2121", "text": "Both", "version": version}),
         );
         assert_eq!(sent["ok"], true, "{sent}");
-        let card = groups(&server)["tickets"]["API-5121"]["card"].clone();
+        let card = groups(&server)["tickets"]["PRJ-2121"]["card"].clone();
         assert_eq!(card["questions"], json!([]), "{card}");
         server.stop();
     }
@@ -121,7 +121,7 @@ mod chat {
     #[test]
     fn a_running_tickets_row_says_answer_its_question() {
         let (w, server, _jira) = asking();
-        let line = row(&w, "API-5121");
+        let line = row(&w, "PRJ-2121");
         assert_eq!(line["now"]["label"], "You:", "{line}");
         assert_eq!(line["now"]["tone"], "you", "{line}");
         assert!(
@@ -131,23 +131,23 @@ mod chat {
                 .starts_with("answer its question"),
             "{line}"
         );
-        assert_eq!(line["onPrs"], "#my-prs/ticket/API-5121", "{line}");
+        assert_eq!(line["onPrs"], "#my-prs/ticket/PRJ-2121", "{line}");
         server.stop();
     }
 
     #[test]
     fn a_question_taken_back_leaves_the_card_and_the_row() {
         let (w, server, _jira) = asking();
-        assert_eq!(row(&w, "API-5121")["now"]["label"], "You:");
+        assert_eq!(row(&w, "PRJ-2121")["now"]["label"], "You:");
         let run = say(
             &w,
             (session_name(), "t"),
-            &["unask", "API-5121", "answered in its window"],
+            &["unask", "PRJ-2121", "answered in its window"],
         );
         assert_eq!(run.code, 0, "{}", run.err);
-        let card = groups(&server)["tickets"]["API-5121"]["card"].clone();
+        let card = groups(&server)["tickets"]["PRJ-2121"]["card"].clone();
         assert_eq!(card["questions"], json!([]), "{card}");
-        assert_eq!(row(&w, "API-5121")["now"], serde_json::Value::Null);
+        assert_eq!(row(&w, "PRJ-2121")["now"], serde_json::Value::Null);
         server.stop();
     }
 
@@ -155,38 +155,38 @@ mod chat {
         say(
             w,
             (session_name(), "t"),
-            &["ask", "API-5121", "--again", reply],
+            &["ask", "PRJ-2121", "--again", reply],
         )
     }
 
     #[test]
     fn an_answer_that_is_a_question_gets_a_reply_and_the_same_question_opens_again() {
         let (w, server, _jira) = asking();
-        answer_card(&w, &server, "Does API-5108 add it?");
-        let reply = "Yes, API-5108 adds it; this one reads it";
+        answer_card(&w, &server, "Does PRJ-2108 add it?");
+        let reply = "Yes, PRJ-2108 adds it; this one reads it";
         let run = again(&w, reply);
         assert_eq!(run.code, 0, "{}", run.err);
-        let card = row(&w, "API-5121")["card"].clone();
+        let card = row(&w, "PRJ-2121")["card"].clone();
         assert_eq!(card["questions"][0]["text"], "Which flag name?", "{card}");
         assert_eq!(card["questions"][0]["reply"], reply, "{card}");
         assert!(
             card["owner"].as_str().unwrap_or("").starts_with("You"),
             "the row waits for you again: {card}"
         );
-        let id = common::chatworld::open(&server, "Ticket", json!({"key": "API-5121"}));
+        let id = common::chatworld::open(&server, "Ticket", json!({"key": "PRJ-2121"}));
         let said = common::chatworld::of_kind(&server, &id, "say");
         assert_eq!(said.len(), 1, "{said:?}");
         assert_eq!(said[0]["text"], reply);
         assert_eq!(said[0]["who"], "session");
         answer_card(&w, &server, "Fine, flag it is");
-        assert_eq!(row(&w, "API-5121")["card"]["questions"], json!([]));
+        assert_eq!(row(&w, "PRJ-2121")["card"]["questions"], json!([]));
         let plain = say(
             &w,
             (session_name(), "t"),
-            &["ask", "API-5121", "Which name?"],
+            &["ask", "PRJ-2121", "Which name?"],
         );
         assert_eq!(plain.code, 0, "{}", plain.err);
-        let card = row(&w, "API-5121")["card"].clone();
+        let card = row(&w, "PRJ-2121")["card"].clone();
         assert!(card["questions"][0]["reply"].is_null(), "{card}");
         server.stop();
     }
@@ -194,20 +194,20 @@ mod chat {
     #[test]
     fn ask_again_is_refused_unless_it_comes_right_after_your_answer() {
         let (w, server, _jira) = asking();
-        let before = row(&w, "API-5121")["card"].clone();
+        let before = row(&w, "PRJ-2121")["card"].clone();
         let open = again(&w, "x");
         assert_ne!(open.code, 0);
         assert!(open.err.contains("has a question open"), "{}", open.err);
         let never = say(
             &w,
             (session_name(), "t"),
-            &["ask", "API-4444", "--again", "x"],
+            &["ask", "PRJ-1444", "--again", "x"],
         );
         assert_ne!(never.code, 0);
         assert!(never.err.contains("never asked"), "{}", never.err);
-        assert_eq!(row(&w, "API-5121")["card"], before);
-        answer_card(&w, &server, "Does API-5108 add it?");
-        let stepped = say(&w, (session_name(), "t"), &["step", "API-5121", "plan"]);
+        assert_eq!(row(&w, "PRJ-2121")["card"], before);
+        answer_card(&w, &server, "Does PRJ-2108 add it?");
+        let stepped = say(&w, (session_name(), "t"), &["step", "PRJ-2121", "plan"]);
         assert_eq!(stepped.code, 0, "{}", stepped.err);
         let late = again(&w, "x");
         assert_ne!(late.code, 0);
@@ -219,7 +219,7 @@ mod chat {
     #[test]
     fn ask_again_refuses_an_empty_reply_and_one_over_2000_characters() {
         let (w, server, _jira) = asking();
-        answer_card(&w, &server, "Does API-5108 add it?");
+        answer_card(&w, &server, "Does PRJ-2108 add it?");
         assert_ne!(again(&w, " ").code, 0);
         let long = again(&w, &"a".repeat(2001));
         assert_ne!(long.code, 0);
@@ -229,32 +229,32 @@ mod chat {
         server.stop();
     }
 
-    /// A story started (its first subtask's session runs), that session (named) asking under its subtask API-2's key.
+    /// A story started (its first subtask's session runs), that session (named) asking under its subtask PRJ-2's key.
     fn story_asking() -> (World, Server, String) {
         let mine = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("To Do", "new"),
                 Some("active"),
             ),
-            sub("API-2", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&mine);
         let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
         let _remote = gitworld::remote(&w.s);
         check(&w, T0);
         let server = serve_at(&w, "t", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-1"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-1"}));
         assert_eq!(started["ok"], true, "{started}");
         let session = w
             .sessions()
             .into_iter()
-            .find(|one| one["key"] == "API-2")
+            .find(|one| one["key"] == "PRJ-2")
             .unwrap_or_else(|| panic!("a session on the first subtask: {started}"));
         let name = session["id"].as_str().unwrap().to_string();
-        let asked = say(&w, (&name, "t"), &["ask", "API-2", "Which flag name?"]);
+        let asked = say(&w, (&name, "t"), &["ask", "PRJ-2", "Which flag name?"]);
         assert_eq!(asked.code, 0, "{}", asked.err);
         (w, server, name)
     }
@@ -263,7 +263,7 @@ mod chat {
     fn a_story_session_asks_under_a_subtasks_key_and_the_story_row_shows_it() {
         let (w, server, _session) = story_asking();
         assert_eq!(
-            row(&w, "API-1")["stage"]["asks"],
+            row(&w, "PRJ-1")["stage"]["asks"],
             "Which flag name?",
             "the story's card shows the question its session asked under the subtask's key"
         );
@@ -273,7 +273,7 @@ mod chat {
     #[test]
     fn a_story_whose_subtask_asks_has_a_row_that_says_so() {
         let (w, server, _session) = story_asking();
-        let now = &row(&w, "API-1")["now"];
+        let now = &row(&w, "PRJ-1")["now"];
         assert_eq!(now["label"], "You:", "{now}");
         assert_eq!(now["tone"], "you", "{now}");
         assert!(
@@ -287,12 +287,12 @@ mod chat {
     fn the_story_card_lists_that_question_under_the_subtasks_key_and_the_answer_reaches_the_story_session(
     ) {
         let (w, server, session) = story_asking();
-        let asked = &row(&w, "API-1")["subtasks"][0]["card"]["questions"][0];
-        assert_eq!(asked["key"], "API-2", "the card lists {asked}");
+        let asked = &row(&w, "PRJ-1")["subtasks"][0]["card"]["questions"][0];
+        assert_eq!(asked["key"], "PRJ-2", "the card lists {asked}");
         let sent = post(
             &server,
             "/api/tickets/answer",
-            &json!({"key": "API-2", "text": "Call it voidFlag"}),
+            &json!({"key": "PRJ-2", "text": "Call it voidFlag"}),
         );
         assert_eq!(sent["ok"], true, "{sent}");
         assert!(
@@ -330,15 +330,15 @@ mod start {
         work.join("skills.md").display().to_string()
     }
 
-    /// The first prompt of API-5121's plan session, started with these `tickets` settings.
+    /// The first prompt of PRJ-2121's plan session, started with these `tickets` settings.
     fn first_prompt(settings: Value) -> String {
         let (w, _jira) = setup_with(
-            &[ticket("API-5121", "Add the void flag to orders")],
+            &[ticket("PRJ-2121", "Add the void flag to orders")],
             settings,
             None,
         );
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
         prompt(&w, "t", 0)
     }
@@ -353,7 +353,7 @@ mod start {
 
     #[test]
     fn a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads_the_skills() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         skill(&w, "prw-pr-implement");
         skill(&w, "my-style");
         let rules = w.s.state().join("instructions");
@@ -368,9 +368,9 @@ mod start {
         std::fs::write(rules.join("assertj.md"), "Use AssertJ\n").unwrap();
         std::fs::write(rules.join("story-only.md"), "Ask the story first\n").unwrap();
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let work = w.s.state().join("tickets/API-5121");
+        let work = w.s.state().join("tickets/PRJ-2121");
         let args = w.launched("t")["args"].to_string();
         let missing: Vec<&str> = [
             (work.join("instructions.md").is_file(), "instructions.md"),
@@ -414,7 +414,7 @@ mod start {
 
     #[test]
     fn an_instruction_whose_file_is_gone_stops_the_start_and_the_row_says_which() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let rules = w.s.state().join("instructions");
         std::fs::create_dir_all(&rules).unwrap();
         std::fs::write(
@@ -423,7 +423,7 @@ mod start {
         )
         .unwrap();
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert!(
             started["ok"] == false,
             "the start went on and left the gone file out: {}",
@@ -442,7 +442,7 @@ mod start {
     /// One in-sprint task; Jira's answer for the issue itself has these `fields`.
     fn jira_with_issue(fields: Value) -> FakeJira {
         let mine = [issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Task",
             ("In Progress", "indeterminate"),
@@ -453,8 +453,8 @@ mod start {
             routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
         }
         routes.push((
-            "GET /rest/api/3/issue/API-2".into(),
-            json!({"key": "API-2", "fields": fields}).to_string(),
+            "GET /rest/api/3/issue/PRJ-2".into(),
+            json!({"key": "PRJ-2", "fields": fields}).to_string(),
         ));
         start(&routes)
     }
@@ -466,7 +466,7 @@ mod start {
             } else {
                 "session:t"
             };
-            let words = ["state", "move", "step", "API-2", event, "--by", by];
+            let words = ["state", "move", "step", "PRJ-2", event, "--by", by];
             let run = w.run(&[], "", &words);
             assert_eq!(run.code, 0, "{event}: {}", run.err);
         }
@@ -482,10 +482,10 @@ mod start {
         github(&w, &[]); // no PR, no branch on origin names the ticket
         check(&w, T0);
         let server = serve(&w, "t");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-2"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
         assert_eq!(started["ok"], true, "{started}");
         walk(&w, &["plan", "written", "build_it", "test"]);
-        let refused = say(&w, ("s", "word"), &["step", "API-2", "pr"]);
+        let refused = say(&w, ("s", "word"), &["step", "PRJ-2", "pr"]);
         assert_eq!(
             refused.code, 3,
             "the ticket is out of Sprint 42 and the session goes on: {} {}",
@@ -495,29 +495,29 @@ mod start {
         server.stop();
     }
 
-    /// API-2 with its PR open and its build session running; `settings` are the Tickets settings.
+    /// PRJ-2 with its PR open and its build session running; `settings` are the Tickets settings.
     fn running_at_pr(settings: Value) -> (World, FakeJira, String) {
         // Jira shows it In Progress, as the start left it: a To Do status on a done ticket is a reopen
         let moving = issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Story",
             ("In Progress", "indeterminate"),
             Some("active"),
         );
         let (w, jira) = setup_with(&[moving], settings, None);
-        github(&w, &[(167, "API-2", "open")]);
+        github(&w, &[(167, "PRJ-2", "open")]);
         walk(
             &w,
             &["read", "plan", "written", "build_it", "test", "pr_opened"],
         );
         let folder = w.folder("build").display().to_string();
-        let id = w.start("b", "build", &["--ticket", "API-2", "--folder", &folder])["id"]
+        let id = w.start("b", "build", &["--ticket", "PRJ-2", "--folder", &folder])["id"]
             .as_str()
             .unwrap()
             .to_string();
         check(&w, "2026-11-02T09:01:00Z");
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         check(&w, "2026-11-02T09:02:00Z");
         (w, jira, id)
     }
@@ -558,7 +558,7 @@ mod stories {
     use testkit::FakeJira;
 
     fn needed_world() -> (World, FakeJira) {
-        let mine = [story("API-5121", "Add the void flag to orders")];
+        let mine = [story("PRJ-2121", "Add the void flag to orders")];
         let jira = jira_with_create(&mine);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let _remote = common::gitworld::remote(&w.s);
@@ -570,15 +570,15 @@ mod stories {
     fn a_created_ticket_is_told_to_its_session_with_where_to_put_it_in_the_status_comment() {
         let (w, _jira) = needed_world();
         let server = serve_at(&w, "nt", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let session = session_id(Kind::Plan, "API-5121", "orders", "");
+        let session = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let asked = say(
             &w,
             (session, "nt"),
             &[
                 "ticket-needed",
-                "API-5121",
+                "PRJ-2121",
                 "--what",
                 "Add the audit line",
                 "--why",
@@ -611,8 +611,8 @@ mod stories {
         draft(&[
             "set",
             "type=Sub-task",
-            "project=api",
-            "parent=API-5121",
+            "project=PRJ",
+            "parent=PRJ-2121",
             "summary=Add the audit line",
         ]);
         draft(&["body", "# Add the audit line\n\nOne paragraph.\n"]);
@@ -625,7 +625,7 @@ mod stories {
         assert_eq!(made["ok"], true, "{made}");
         let screen = || w.s.prw(&["screen", session]).out;
         assert!(
-            wait(|| screen().contains("API-5300")),
+            wait(|| screen().contains("PRJ-2300")),
             "the session is told the key: {}",
             screen()
         );
@@ -663,7 +663,7 @@ mod subtasks {
 
     fn story() -> Value {
         issue(
-            "API-1",
+            "PRJ-1",
             "The story",
             "Story",
             ("In Progress", "indeterminate"),
@@ -685,21 +685,21 @@ mod subtasks {
     fn the_next_subtask_starts_once_the_one_before_has_its_pr_open() {
         let mine = [
             story(),
-            sub("API-2", ("In Progress", "indeterminate"), "API-1"),
-            sub("API-3", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("In Progress", "indeterminate"), "PRJ-1"),
+            sub("PRJ-3", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open")]);
+        github(&w, &[(167, "PRJ-2", "open")]);
         for event in ["plan", "written", "build_it", "test", "pr_opened"] {
-            step(&w, "API-2", event);
+            step(&w, "PRJ-2", event);
         }
-        step(&w, "API-3", "wait");
+        step(&w, "PRJ-3", "wait");
         check(&w, "2026-11-02T09:01:00Z");
         assert_eq!(
-            state_of(&w, "API-3"),
+            state_of(&w, "PRJ-3"),
             "plan",
-            "API-2's PR is open and API-3 still waits for it to merge"
+            "PRJ-2's PR is open and PRJ-3 still waits for it to merge"
         );
     }
 
@@ -707,20 +707,20 @@ mod subtasks {
     fn a_waiting_subtask_that_another_needs_goes_before_the_one_that_needs_it() {
         let mine = [
             story(),
-            blocked_by(sub("API-3", ("To Do", "new"), "API-1"), "API-4"),
-            sub("API-4", ("To Do", "new"), "API-1"),
+            blocked_by(sub("PRJ-3", ("To Do", "new"), "PRJ-1"), "PRJ-4"),
+            sub("PRJ-4", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
         github(&w, &[]);
-        step(&w, "API-3", "wait");
-        step(&w, "API-4", "wait");
+        step(&w, "PRJ-3", "wait");
+        step(&w, "PRJ-4", "wait");
         check(&w, "2026-11-02T09:01:00Z");
-        let (first, second) = (state_of(&w, "API-3"), state_of(&w, "API-4"));
+        let (first, second) = (state_of(&w, "PRJ-3"), state_of(&w, "PRJ-4"));
         assert_eq!(
             (first.as_str(), second.as_str()),
             ("waits", "plan"),
-            "API-3 is blocked by API-4, which takes the turn first: API-3 {first}, API-4 {second}"
+            "PRJ-3 is blocked by PRJ-4, which takes the turn first: PRJ-3 {first}, PRJ-4 {second}"
         );
     }
 
@@ -732,24 +732,24 @@ mod subtasks {
 
     /// A subtask of the story whose title names the repo, so Plan by itself can start it.
     fn part(key: &str) -> Value {
-        let mut one = sub(key, ("To Do", "new"), "API-1");
+        let mut one = sub(key, ("To Do", "new"), "PRJ-1");
         one["fields"]["summary"] = json!(format!("Part {key} of orders"));
         one
     }
 
-    /// Plan by itself on, API-3 linked to its sibling API-4 by `link`: the states of API-3 and API-4 after the first
-    /// check, then API-3's once API-4's PR is open.
+    /// Plan by itself on, PRJ-3 linked to its sibling PRJ-4 by `link`: the states of PRJ-3 and PRJ-4 after the first
+    /// check, then PRJ-3's once PRJ-4's PR is open.
     fn planned_with(link: fn(Value, &str) -> Value) -> ((String, String), String) {
-        let mine = [story(), link(part("API-3"), "API-4"), part("API-4")];
+        let mine = [story(), link(part("PRJ-3"), "PRJ-4"), part("PRJ-4")];
         let (w, _jira) = setup_with(&mine, json!({"auto_plan": true, "at_once": 1}), None);
         check_with(&w, "2026-11-02T09:01:00Z", "auto");
-        let first = (state_of(&w, "API-3"), state_of(&w, "API-4"));
-        github(&w, &[(167, "API-4", "open")]);
+        let first = (state_of(&w, "PRJ-3"), state_of(&w, "PRJ-4"));
+        github(&w, &[(167, "PRJ-4", "open")]);
         for event in ["plan", "written", "build_it", "test", "pr_opened"] {
-            step(&w, "API-4", event);
+            step(&w, "PRJ-4", event);
         }
         check_with(&w, "2026-11-02T09:02:00Z", "auto");
-        (first, state_of(&w, "API-3"))
+        (first, state_of(&w, "PRJ-3"))
     }
 
     #[test]
@@ -758,9 +758,9 @@ mod subtasks {
         assert_eq!(
             (blocked.as_str(), sibling.as_str()),
             ("waits", "read"),
-            "API-4 starts and API-3, blocked by it, waits"
+            "PRJ-4 starts and PRJ-3, blocked by it, waits"
         );
-        assert_eq!(then, "plan", "API-4's PR is open: API-3 starts");
+        assert_eq!(then, "plan", "PRJ-4's PR is open: PRJ-3 starts");
     }
 
     #[test]
@@ -769,9 +769,9 @@ mod subtasks {
         assert_eq!(
             (needing.as_str(), sibling.as_str()),
             ("waits", "read"),
-            "API-4 starts and API-3, which depends on it, waits"
+            "PRJ-4 starts and PRJ-3, which depends on it, waits"
         );
-        assert_eq!(then, "plan", "API-4's PR is open: API-3 starts");
+        assert_eq!(then, "plan", "PRJ-4's PR is open: PRJ-3 starts");
     }
 
     /// A ticket started, its plan session asking a question for the architect, in the old parts.
@@ -788,7 +788,7 @@ mod subtasks {
     fn asked_about_code() -> (World, Server, FakeJira) {
         asked_with(
             json!({"title": "How long is market_type_code?", "why": "The ticket does not say.",
-        "case": "Ticket API-77 keeps `order_legs` rows, see https://docs.example.test/a_b first.",
+        "case": "Ticket PRJ-77 keeps `order_legs` rows, see https://docs.example.test/a_b first.",
         "rules": [{"name": "Orders rule", "link": "https://docs.example.test/r1", "says": "A code column is VARCHAR(50)."}],
         "today": "The order_legs table has market_type_code as VARCHAR(20).",
         "choices": ["Keep VARCHAR(20)", "Widen market_type_code to VARCHAR(50)"],
@@ -798,18 +798,18 @@ mod subtasks {
 
     /// A ticket started, its plan session asking the architect the question `one`.
     fn asked_with(one: Value) -> (World, Server, FakeJira) {
-        let (w, jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "t", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
         let parts = w.s.home().join("q.json");
         std::fs::write(&parts, one.to_string()).unwrap();
         let said = say(
             &w,
-            (session_id(Kind::Plan, "API-5121", "orders", ""), "t"),
+            (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "t"),
             &[
                 "question",
-                "API-5121",
+                "PRJ-2121",
                 "--for",
                 "architect",
                 "--blocks",
@@ -833,7 +833,7 @@ mod subtasks {
     fn a_question_for_others_has_its_short_copy_for_pasting_anywhere() {
         let (_w, server, _jira) = asked();
         let plain = listed(&server)["copies"]["text"]["plain"].clone();
-        let want = "API-5121: Nullable flag\nThe ticket does not say.\nAn old order has no flag.\n\
+        let want = "PRJ-2121: Nullable flag\nThe ticket does not say.\nAn old order has no flag.\n\
 - Orders rule (https://docs.example.test/r1): Flags default to false.\nToday: The flag is a plain boolean.\n\n\
 Which one?\na) Nullable\nb) Default false\nc) Something else\n\nMy pick is b, it matches the rule.";
         assert_eq!(
@@ -851,7 +851,7 @@ Which one?\na) Nullable\nb) Default false\nc) Something else\n\nMy pick is b, it
         let plain = listed(&server)["copies"]["jira"]["plain"].clone();
         let text = plain.as_str().unwrap_or("");
         assert!(
-        text.starts_with("*Question for the architect: Nullable flag* ([API-5121|")
+        text.starts_with("*Question for the architect: Nullable flag* ([PRJ-2121|")
             && text.contains("*What the rules say*\n* [Orders rule|https://docs.example.test/r1]: Flags default to false.")
             && text.contains("*Waits on this*\nthe build"),
         "the Jira copy is {plain}"
@@ -863,8 +863,8 @@ Which one?\na) Nullable\nb) Default false\nc) Something else\n\nMy pick is b, it
     fn the_short_copy_marks_each_code_name_with_backticks_in_plain_text() {
         let (_w, server, _jira) = asked_about_code();
         let plain = listed(&server)["copies"]["text"]["plain"].clone();
-        let want = "API-5121: How long is `market_type_code`?\nThe ticket does not say.\n\
-Ticket API-77 keeps `order_legs` rows, see https://docs.example.test/a_b first.\n\
+        let want = "PRJ-2121: How long is `market_type_code`?\nThe ticket does not say.\n\
+Ticket PRJ-77 keeps `order_legs` rows, see https://docs.example.test/a_b first.\n\
 - Orders rule (https://docs.example.test/r1): A code column is `VARCHAR(50)`.\n\
 Today: The `order_legs` table has `market_type_code` as `VARCHAR(20)`.\n\n\
 Which one?\na) Keep `VARCHAR(20)`\nb) Widen `market_type_code` to `VARCHAR(50)`\nc) Something else\n\n\
@@ -935,14 +935,14 @@ My pick is b, it matches `order_legs`.";
     #[test]
     fn a_question_the_session_has_read_the_answer_of_leaves_the_list() {
         let (w, server, _jira) = asked();
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "t");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "t");
         let answered = post(
             &server,
             "/api/tickets/question",
-            &json!({"key": "API-5121", "id": "q1", "text": "Default false", "link": "https://chat.example.test/t/1"}),
+            &json!({"key": "PRJ-2121", "id": "q1", "text": "Default false", "link": "https://chat.example.test/t/1"}),
         );
         assert_eq!(answered["ok"], true, "{answered}");
-        let read = say(&w, id, &["decided", "API-5121", "q1", "read it"]);
+        let read = say(&w, id, &["decided", "PRJ-2121", "q1", "read it"]);
         assert_eq!(read.code, 0, "{}", read.err);
         let tab = server
             .get(&format!("/api/tickets?t={}", server.token))
@@ -959,7 +959,7 @@ My pick is b, it matches `order_legs`.";
     #[test]
     fn a_prs_card_says_it_waits_for_a_decision_while_a_question_blocks_its_ticket() {
         let (w, server, _jira) = asked();
-        github(&w, &[(167, "API-5121", "open")]);
+        github(&w, &[(167, "PRJ-2121", "open")]);
         check(&w, "2026-11-02T09:01:00Z");
         let status = server.api("GET", "/api/status", &json!({})).json();
         let card = status["myPrs"]
@@ -996,9 +996,9 @@ mod tickets_assignee {
     #[test]
     fn the_search_asks_for_the_assignee_and_each_row_is_yours_theirs_or_nobodys() {
         let jira = jira_of(&[
-            assigned("API-1", Some(("me-id", "Me"))),
-            assigned("API-2", Some(("ann-id", "Ann"))),
-            assigned("API-3", None),
+            assigned("PRJ-1", Some(("me-id", "Me"))),
+            assigned("PRJ-2", Some(("ann-id", "Ann"))),
+            assigned("PRJ-3", None),
         ]);
         let w = world(&jira);
         check(&w, T0);
@@ -1020,13 +1020,13 @@ mod tickets_assignee {
             );
         }
 
-        assert_ne!(row(&w, "API-1")["now"]["kind"], "theirs", "yours");
-        let ann = row(&w, "API-2");
+        assert_ne!(row(&w, "PRJ-1")["now"]["kind"], "theirs", "yours");
+        let ann = row(&w, "PRJ-2");
         assert_eq!(
             (&ann["now"]["kind"], &ann["now"]["text"]),
             (&json!("theirs"), &json!("Ann"))
         );
-        assert_eq!(row(&w, "API-3")["now"]["text"], "Nobody");
+        assert_eq!(row(&w, "PRJ-3")["now"]["text"], "Nobody");
     }
 }
 
@@ -1059,11 +1059,11 @@ mod tickets_auto {
 
     fn tickets() -> Vec<Value> {
         vec![
-            ticket("API-10", "Add the void flag to orders"),
-            ticket("API-11", "Add the audit line to orders"),
-            blocked("API-12", "Add the export to orders", "API-9"),
+            ticket("PRJ-10", "Add the void flag to orders"),
+            ticket("PRJ-11", "Add the audit line to orders"),
+            blocked("PRJ-12", "Add the export to orders", "PRJ-9"),
             issue(
-                "API-13",
+                "PRJ-13",
                 "Already moving, orders",
                 "Story",
                 ("In Progress", "indeterminate"),
@@ -1086,27 +1086,27 @@ mod tickets_auto {
 
         // outside the working hours nothing starts
         check_with(&w, NIGHT, "auto");
-        assert_eq!(state_of(&w, "API-10"), "");
+        assert_eq!(state_of(&w, "PRJ-10"), "");
 
         // inside: the first To Do ticket in Jira's rank starts; the second waits for room; the blocked one and the one
         // already in progress are left alone
         check_with(&w, IN, "auto");
-        assert_eq!(state_of(&w, "API-10"), "read");
+        assert_eq!(state_of(&w, "PRJ-10"), "read");
         assert!(
-            w.session(session_id(Kind::Plan, "API-10", "orders", ""))
+            w.session(session_id(Kind::Plan, "PRJ-10", "orders", ""))
                 .is_some(),
             "its plan session"
         );
-        for key in ["API-11", "API-12", "API-13"] {
+        for key in ["PRJ-11", "PRJ-12", "PRJ-13"] {
             assert_eq!(state_of(&w, key), "", "{key}");
         }
         check_with(&w, "2026-11-02T09:02:00Z", "auto");
-        assert_eq!(state_of(&w, "API-11"), "", "no room: Sessions at once is 1");
+        assert_eq!(state_of(&w, "PRJ-11"), "", "no room: Sessions at once is 1");
 
         // its PR is open: the session no longer counts, the next one starts
-        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "auto");
+        let id = (session_id(Kind::Plan, "PRJ-10", "orders", ""), "auto");
         for word in ["plan", "planned", "build", "test", "pr"] {
-            let words = ["step", "API-10", word];
+            let words = ["step", "PRJ-10", word];
             if word == "build" {
                 let _ = post_build(&w);
                 continue;
@@ -1120,7 +1120,7 @@ mod tickets_auto {
                         "state",
                         "move",
                         "step",
-                        "API-10",
+                        "PRJ-10",
                         "pr_opened",
                         "--by",
                         "session:auto",
@@ -1132,8 +1132,8 @@ mod tickets_auto {
             assert_eq!(say(&w, id, &words).code, 0, "{word}");
         }
         check_with(&w, "2026-11-02T09:03:00Z", "auto");
-        assert_eq!(state_of(&w, "API-11"), "read");
-        assert_eq!(state_of(&w, "API-12"), "", "an open link still blocks it");
+        assert_eq!(state_of(&w, "PRJ-11"), "read");
+        assert_eq!(state_of(&w, "PRJ-12"), "", "an open link still blocks it");
     }
 
     /// Build it as you press it, for the walk above.
@@ -1141,7 +1141,7 @@ mod tickets_auto {
         let run = w.run(
             &[],
             "",
-            &["state", "move", "step", "API-10", "build_it", "--by", "you"],
+            &["state", "move", "step", "PRJ-10", "build_it", "--by", "you"],
         );
         assert_eq!(run.code, 0, "{}", run.err);
         Value::Null
@@ -1150,26 +1150,26 @@ mod tickets_auto {
     #[test]
     fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
         let (w, _jira) = setup_with(
-            &[ticket("API-10", "Add the void flag to orders")],
+            &[ticket("PRJ-10", "Add the void flag to orders")],
             json!({"auto_build": true}),
             Some(json!({"on": true, "from": "08:00", "to": "19:00"})),
         );
         let server = serve(&w, "build");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-10"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "build");
+        let id = (session_id(Kind::Plan, "PRJ-10", "orders", ""), "build");
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, id, &["step", "API-10", word]).code, 0);
+            assert_eq!(say(&w, id, &["step", "PRJ-10", word]).code, 0);
         }
         check_with(&w, NIGHT, "later");
         assert_eq!(
-            state_of(&w, "API-10"),
+            state_of(&w, "PRJ-10"),
             "plan_ready",
             "it waits for the hours"
         );
 
         check_with(&w, IN, "later");
-        assert_eq!(state_of(&w, "API-10"), "build");
+        assert_eq!(state_of(&w, "PRJ-10"), "build");
         assert!(
             common::wait(|| common::ticketworld::sent(&w, "later", "Build it").len() == 1),
             "the same conversation goes on"
@@ -1187,8 +1187,8 @@ mod tickets_auto {
     fn the_cards_fully_automatic_switch_sets_auto_fix_and_auto_push_of_its_prs() {
         let (w, _jira) = setup_with(
             &[
-                ticket("API-10", "Add the void flag to orders"),
-                ticket("API-11", "Add the audit line to orders"),
+                ticket("PRJ-10", "Add the void flag to orders"),
+                ticket("PRJ-11", "Add the audit line to orders"),
             ],
             json!({}),
             None,
@@ -1206,7 +1206,7 @@ mod tickets_auto {
         let refused = post(
             &server,
             "/api/tickets/auto",
-            &json!({"key": "API-10", "on": false}),
+            &json!({"key": "PRJ-10", "on": false}),
         );
         assert_eq!(
             refused["ok"], false,
@@ -1217,10 +1217,10 @@ mod tickets_auto {
         let started = post(
             &server,
             "/api/tickets/start",
-            &json!({"key": "API-10", "full": false}),
+            &json!({"key": "PRJ-10", "full": false}),
         );
         assert_eq!(started["ok"], true, "{started}");
-        github(&w, &[(167, "API-10", "open")]);
+        github(&w, &[(167, "PRJ-10", "open")]);
         check_with(&w, IN, "switch");
         assert_eq!(on("orders#167", "auto_fix"), Some(0));
         assert_eq!(on("orders#167", "auto_push"), Some(0));
@@ -1229,7 +1229,7 @@ mod tickets_auto {
         let flipped = post(
             &server,
             "/api/tickets/auto",
-            &json!({"key": "API-10", "on": true}),
+            &json!({"key": "PRJ-10", "on": true}),
         );
         assert_eq!(flipped["ok"], true, "{flipped}");
         assert_eq!(on("orders#167", "auto_fix"), Some(1));
@@ -1237,7 +1237,7 @@ mod tickets_auto {
         post(
             &server,
             "/api/tickets/auto",
-            &json!({"key": "API-10", "on": false}),
+            &json!({"key": "PRJ-10", "on": false}),
         );
         check_with(&w, "2026-11-02T09:02:00Z", "switch");
         assert_eq!(
@@ -1262,19 +1262,19 @@ mod tickets_auto {
     fn a_ticket_follows_the_top_fully_automatic_switch_until_its_own_choice_is_set() {
         let (w, jira) = setup_with(
             &[
-                ticket("API-10", "Add the void flag to orders"),
-                ticket("API-11", "Add the audit line to orders"),
-                ticket("API-12", "Add the export to orders"),
+                ticket("PRJ-10", "Add the void flag to orders"),
+                ticket("PRJ-11", "Add the audit line to orders"),
+                ticket("PRJ-12", "Add the export to orders"),
             ],
             json!({"auto_full": true}),
             None,
         );
         let server = serve(&w, "top");
-        // API-10 follows the switch (on); API-11 is set off by hand in Start's dialog; API-12 follows too
+        // PRJ-10 follows the switch (on); PRJ-11 is set off by hand in Start's dialog; PRJ-12 follows too
         for body in [
-            json!({"key": "API-10"}),
-            json!({"key": "API-11", "full": false}),
-            json!({"key": "API-12", "full": true}), // like the switch: it follows
+            json!({"key": "PRJ-10"}),
+            json!({"key": "PRJ-11", "full": false}),
+            json!({"key": "PRJ-12", "full": true}), // like the switch: it follows
         ] {
             let started = post(&server, "/api/tickets/start", &body);
             assert_eq!(started["ok"], true, "{started}");
@@ -1282,9 +1282,9 @@ mod tickets_auto {
         github(
             &w,
             &[
-                (10, "API-10", "open"),
-                (11, "API-11", "open"),
-                (12, "API-12", "open"),
+                (10, "PRJ-10", "open"),
+                (11, "PRJ-11", "open"),
+                (12, "PRJ-12", "open"),
             ],
         );
         check_with(&w, IN, "top");
@@ -1294,7 +1294,7 @@ mod tickets_auto {
             }
         }
 
-        // the top switch off, then on: only the tickets that follow it (API-10, API-12) and their open PRs change
+        // the top switch off, then on: only the tickets that follow it (PRJ-10, PRJ-12) and their open PRs change
         for (top, at, want) in [
             (false, "2026-11-02T09:02:00Z", 0),
             (true, "2026-11-02T09:03:00Z", 1),
@@ -1315,13 +1315,13 @@ mod tickets_auto {
     #[test]
     fn a_ticket_follows_the_top_switch_when_it_is_off_too() {
         let (w, _jira) = setup_with(
-            &[ticket("API-10", "Add the void flag to orders")],
+            &[ticket("PRJ-10", "Add the void flag to orders")],
             json!({"auto_full": false}),
             None,
         );
         let server = serve(&w, "topoff");
-        post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
-        github(&w, &[(10, "API-10", "open")]);
+        post(&server, "/api/tickets/start", &json!({"key": "PRJ-10"}));
+        github(&w, &[(10, "PRJ-10", "open")]);
         check_with(&w, IN, "topoff");
         assert_eq!(switch_of(&w, "orders#10", "auto_fix"), Some(0));
         assert_eq!(switch_of(&w, "orders#10", "auto_push"), Some(0));
@@ -1352,39 +1352,39 @@ mod tickets_auto {
     fn plan_by_itself_also_starts_an_in_progress_ticket_with_nothing_on_it() {
         let (w, jira) = setup_with(
             &[
-                progressing("API-20"),
-                progressing("API-21"),
-                progressing("API-22"),
-                progressing("API-23"),
+                progressing("PRJ-20"),
+                progressing("PRJ-21"),
+                progressing("PRJ-22"),
+                progressing("PRJ-23"),
             ],
             json!({}),
             None,
         );
-        // API-22 has a PR of yours; API-21 a branch on origin that names it (API-23's is "API-230": another ticket's)
+        // PRJ-22 has a PR of yours; PRJ-21 a branch on origin that names it (PRJ-23's is "PRJ-230": another ticket's)
         open_prs_with(
             &w.s,
-            &[(22, node(22, "me", "API-22 Do the thing", json!({})))],
+            &[(22, node(22, "me", "PRJ-22 Do the thing", json!({})))],
             vec![
-                branches("API-21", &["feature/api-21-void"]),
-                branches("API-23", &["API-230-other"]),
-                branches("API-20", &[]),
+                branches("PRJ-21", &["feature/prj-21-void"]),
+                branches("PRJ-23", &["PRJ-230-other"]),
+                branches("PRJ-20", &[]),
             ],
         );
         check_with(&w, IN, "idle");
         save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 4}), None);
         check_with(&w, "2026-11-02T09:02:00Z", "idle");
-        assert_eq!(state_of(&w, "API-20"), "read", "nothing on it");
-        assert_eq!(state_of(&w, "API-23"), "read", "a branch of another ticket");
-        assert_eq!(state_of(&w, "API-21"), "", "a branch on origin names it");
-        assert_eq!(state_of(&w, "API-22"), "", "a PR of yours");
+        assert_eq!(state_of(&w, "PRJ-20"), "read", "nothing on it");
+        assert_eq!(state_of(&w, "PRJ-23"), "read", "a branch of another ticket");
+        assert_eq!(state_of(&w, "PRJ-21"), "", "a branch on origin names it");
+        assert_eq!(state_of(&w, "PRJ-22"), "", "a PR of yours");
         assert!(
-            common::wait(|| common::ticketworld::sent(&w, "idle", "Ticket API-20").len() == 1),
+            common::wait(|| common::ticketworld::sent(&w, "idle", "Ticket PRJ-20").len() == 1),
             "its plan session heard the ticket"
         );
         // a second check starts nothing twice
         check_with(&w, "2026-11-02T09:03:00Z", "idle");
         assert_eq!(
-            common::ticketworld::sent(&w, "idle", "Ticket API-20").len(),
+            common::ticketworld::sent(&w, "idle", "Ticket PRJ-20").len(),
             1
         );
     }
@@ -1394,10 +1394,10 @@ mod tickets_auto {
     ) {
         let (w, jira) = setup_with(
             &[
-                ticket("API-30", "Merged one"),
-                ticket("API-31", "Closed one"),
-                ticket("API-32", "Open one"),
-                ticket("API-33", "Free one"),
+                ticket("PRJ-30", "Merged one"),
+                ticket("PRJ-31", "Closed one"),
+                ticket("PRJ-32", "Open one"),
+                ticket("PRJ-33", "Free one"),
             ],
             json!({}),
             None,
@@ -1405,21 +1405,21 @@ mod tickets_auto {
         github(
             &w,
             &[
-                (30, "API-30", "merged"),
-                (31, "API-31", "closed"),
-                (32, "API-32", "open"),
+                (30, "PRJ-30", "merged"),
+                (31, "PRJ-31", "closed"),
+                (32, "PRJ-32", "open"),
             ],
         );
         check_with(&w, IN, "anystate");
         save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 4}), None);
         check_with(&w, "2026-11-02T09:02:00Z", "anystate");
-        for key in ["API-30", "API-31", "API-32"] {
+        for key in ["PRJ-30", "PRJ-31", "PRJ-32"] {
             assert_eq!(state_of(&w, key), "", "{key}: Plan by itself leaves it");
         }
-        assert_eq!(state_of(&w, "API-33"), "read", "no PR: started");
+        assert_eq!(state_of(&w, "PRJ-33"), "read", "no PR: started");
 
         let server = serve(&w, "anystate");
-        for key in ["API-30", "API-31", "API-32"] {
+        for key in ["PRJ-30", "PRJ-31", "PRJ-32"] {
             let refused = post(&server, "/api/tickets/start", &json!({"key": key}));
             assert_eq!(refused["ok"], false, "{key}: {refused}");
             let message = refused["message"].as_str().unwrap_or("");
@@ -1456,7 +1456,7 @@ mod tickets_branch_errors {
                 answer(
                     &["api", "graphql"],
                     &["name=orders", "refPrefix"],
-                    refs(&["feature/api-2-void"]),
+                    refs(&["feature/prj-2-void"]),
                 ),
                 ops,
             ],
@@ -1472,7 +1472,7 @@ mod tickets_branch_errors {
 
     #[test]
     fn a_repo_whose_branches_cannot_be_read_is_in_errors_until_a_check_reads_it() {
-        let (w, _jira) = setup(&[ticket("API-2", "Working on orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2", "Working on orders")]);
         let broken = json!({"args": ["api", "graphql"], "has": ["name=ops", "refPrefix"], "stdout": "",
         "stderr": "HTTP 502", "code": 1});
         world(&w, broken);
@@ -1489,8 +1489,8 @@ mod tickets_branch_errors {
         assert_eq!(ours.len(), 1, "{errors:?}");
         assert!(ours[0]["recovered_at"].is_null(), "{ours:?}");
         assert_eq!(
-            row(&w, "API-2")["now"]["text"],
-            "Branch feature/api-2-void on origin",
+            row(&w, "PRJ-2")["now"]["text"],
+            "Branch feature/prj-2-void on origin",
             "orders was read"
         );
 
@@ -1520,9 +1520,9 @@ mod tickets_choose {
     use common::ticketworld::{post, row, say, serve, setup, ticket};
     use serde_json::{json, Value};
 
-    const KEY: &str = "API-5121";
+    const KEY: &str = "PRJ-2121";
     fn the_id() -> &'static str {
-        session_id(Kind::Plan, "API-5121", "orders", "")
+        session_id(Kind::Plan, "PRJ-2121", "orders", "")
     }
 
     fn asking(id: &str, multi: bool) -> String {
@@ -1634,7 +1634,7 @@ mod tickets_choose {
         let folder = w.s.state().join("tickets").join(KEY);
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("notes.md"), "my notes\n").unwrap();
-        let path = folder.join("jira-comment-API-5121.md");
+        let path = folder.join("jira-comment-PRJ-2121.md");
         let text = format!(
             "I wrote {} for the other team and read notes.md and README.md: post it?",
             path.display()
@@ -1647,12 +1647,12 @@ mod tickets_choose {
         assert_eq!(question["answer"], json!(null));
         assert_eq!(
         question["text"],
-        "I wrote jira-comment-API-5121.md for the other team and read notes.md and README.md: post it?"
+        "I wrote jira-comment-PRJ-2121.md for the other team and read notes.md and README.md: post it?"
     );
         // the comment's draft and the ticket's own notes; a README of a repo is none
         assert_eq!(
             question["drafts"],
-            json!([{"key": KEY, "name": "jira-comment-API-5121.md"}, {"key": KEY, "name": "notes.md"}])
+            json!([{"key": KEY, "name": "jira-comment-PRJ-2121.md"}, {"key": KEY, "name": "notes.md"}])
         );
 
         // a question with no draft has no list
@@ -1764,23 +1764,23 @@ mod tickets_done_from_any_step {
     #[test]
     fn jira_done_ends_a_ticket_at_every_kind_of_step() {
         let mine = [
-            story("API-1", DONE),
-            story("API-2", DONE),
-            story("API-3", DONE),
-            story("API-4", DONE),
-            story("API-5", DONE),
-            story("API-6", OPEN),
+            story("PRJ-1", DONE),
+            story("PRJ-2", DONE),
+            story("PRJ-3", DONE),
+            story("PRJ-4", DONE),
+            story("PRJ-5", DONE),
+            story("PRJ-6", OPEN),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
         walk(
             &w,
-            "API-1",
+            "PRJ-1",
             &["read", "plan", "written", "build_it", "test"],
         );
-        walk(&w, "API-2", &["wait"]);
-        walk(&w, "API-3", &["plan", "claimed"]);
-        walk(&w, "API-4", &["plan"]);
+        walk(&w, "PRJ-2", &["wait"]);
+        walk(&w, "PRJ-3", &["plan", "claimed"]);
+        walk(&w, "PRJ-4", &["plan"]);
         let refused = w.run(
             &[],
             "",
@@ -1788,17 +1788,17 @@ mod tickets_done_from_any_step {
                 "state",
                 "move",
                 "step",
-                "API-4",
+                "PRJ-4",
                 "pr_opened",
                 "--by",
                 "session:t",
             ],
         );
         assert_eq!(refused.code, 1, "the bad move parks the row");
-        assert_eq!(kept(&w, "API-4")["parked"], true);
+        assert_eq!(kept(&w, "PRJ-4")["parked"], true);
         walk(
             &w,
-            "API-5",
+            "PRJ-5",
             &[
                 "plan",
                 "written",
@@ -1809,15 +1809,15 @@ mod tickets_done_from_any_step {
                 "delivered",
             ],
         );
-        walk(&w, "API-6", &["plan"]);
+        walk(&w, "PRJ-6", &["plan"]);
         let before = jira.writes().len();
         check(&w, "2026-11-06T09:00:00Z");
-        for key in ["API-1", "API-2", "API-3", "API-4", "API-5"] {
+        for key in ["PRJ-1", "PRJ-2", "PRJ-3", "PRJ-4", "PRJ-5"] {
             assert_eq!(step_of(&w, key), "done", "{key}");
         }
-        assert_eq!(kept(&w, "API-4")["parked"], false, "a move clears the mark");
+        assert_eq!(kept(&w, "PRJ-4")["parked"], false, "a move clears the mark");
         // Jira is not Done: it does not end. Its plan step has no session, so the read at its limit stops it.
-        assert_eq!(step_of(&w, "API-6"), "stopped", "Jira is not Done");
+        assert_eq!(step_of(&w, "PRJ-6"), "stopped", "Jira is not Done");
         assert_eq!(jira.writes().len(), before, "nothing is written to Jira");
     }
 }
@@ -1835,9 +1835,9 @@ mod tickets_ended {
     use serde_json::{json, Value};
     use testkit::FakeJira;
 
-    const KEY: &str = "API-4849";
+    const KEY: &str = "PRJ-1849";
     fn the_id() -> (&'static str, &'static str) {
-        (session_id(Kind::Plan, "API-4849", "orders", ""), "ended")
+        (session_id(Kind::Plan, "PRJ-1849", "orders", ""), "ended")
     }
     const AT: &str = "2026-11-02T09:01:00Z";
     const LATER: &str = "2026-11-02T09:06:00Z";
@@ -2039,7 +2039,7 @@ mod tickets_ended {
 
     #[test]
     fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
-        // the end word started it again (the hook, once); the second left it ended, as API-4849 on 2026-11-05
+        // the end word started it again (the hook, once); the second left it ended, as PRJ-1849 on 2026-11-05
         let (w, server, _jira) = planning();
         for _ in 0..2 {
             vanishes(&w);
@@ -2053,7 +2053,7 @@ mod tickets_ended {
         server.stop();
     }
 
-    /// PR Watch's own idle close is no end "without your Stop" (API-5110 on 2026-11-11): the closed program says its end
+    /// PR Watch's own idle close is no end "without your Stop" (PRJ-2110 on 2026-11-11): the closed program says its end
     /// word, as claude's hook does, and that spends no start; the ticket goes on asking you, with no record.
     #[cfg(unix)]
     #[test]
@@ -2109,14 +2109,14 @@ mod tickets_ended {
         use common::jiraworld::issue;
         let jira = common::ticketworld::jira_of(&[
             issue(
-                "API-4850",
+                "PRJ-1850",
                 "Add the void flag to orders",
                 "Story",
                 ("In Testing", "indeterminate"),
                 Some("active"),
             ),
             issue(
-                "API-4934",
+                "PRJ-1934",
                 "Add the audit line to orders",
                 "Story",
                 ("Verified on Dev", "indeterminate"),
@@ -2129,7 +2129,7 @@ mod tickets_ended {
         common::ticketworld::save_tickets(&w, &jira, json!({"auto_plan": true}), None);
         common::ticketworld::github(&w, &[]);
         let server = serve(&w, the_id().1);
-        let keys = ["API-4850", "API-4934"];
+        let keys = ["PRJ-1850", "PRJ-1934"];
         for key in keys {
             let said = post(&server, "/api/tickets/start", &json!({"key": key}));
             assert_eq!(said["ok"], true, "{key}: {said}");
@@ -2141,7 +2141,7 @@ mod tickets_ended {
             w.s.prw(&["send", id, "quit"]);
         }
         assert!(wait(|| w.sessions().is_empty()));
-        common::ticketworld::github(&w, &[(167, "API-4934", "merged")]);
+        common::ticketworld::github(&w, &[(167, "PRJ-1934", "merged")]);
         check_with(&w, LATER, the_id().1);
         check_with(&w, "2026-11-02T09:11:00Z", the_id().1);
         std::thread::sleep(std::time::Duration::from_millis(300));
@@ -2159,28 +2159,28 @@ mod tickets_ended {
         assert!(w.sessions().is_empty(), "none started again");
         let all = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
         assert!(
-            !all.contains("API-4850") && !all.contains("API-4934"),
+            !all.contains("PRJ-1850") && !all.contains("PRJ-1934"),
             "{all}"
         );
         server.stop();
     }
 
-    /// API-4934 on 2026-11-06: its PR merged on 2026-10-27, before this store began, so no picture of it is kept and
+    /// PRJ-1934 on 2026-11-06: its PR merged on 2026-10-27, before this store began, so no picture of it is kept and
     /// `Pr::by_ticket` knows none. Jira's "Verified on Dev" is all the row has: delivered, so no words and no button. A
-    /// ticket in Pending, as API-4849, whose session ended, still gets both.
+    /// ticket in Pending, as PRJ-1849, whose session ended, still gets both.
     #[test]
     fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
         use common::jiraworld::issue;
         let jira = common::ticketworld::jira_of(&[
             issue(
-                "API-4849",
+                "PRJ-1849",
                 "Add the void flag to orders",
                 "Story",
                 ("Pending", "indeterminate"),
                 Some("active"),
             ),
             issue(
-                "API-4934",
+                "PRJ-1934",
                 "Add the audit line to orders",
                 "Story",
                 ("Verified on Dev", "indeterminate"),
@@ -2193,7 +2193,7 @@ mod tickets_ended {
         common::ticketworld::save_tickets(&w, &jira, json!({}), None);
         common::ticketworld::github(&w, &[]);
         let server = serve(&w, the_id().1);
-        let keys = ["API-4849", "API-4934"];
+        let keys = ["PRJ-1849", "PRJ-1934"];
         for key in keys {
             let said = post(&server, "/api/tickets/start", &json!({"key": key}));
             assert_eq!(said["ok"], true, "{key}: {said}");
@@ -2207,18 +2207,18 @@ mod tickets_ended {
         assert!(wait(|| w.sessions().is_empty()));
         check_with(&w, LATER, the_id().1);
 
-        let quiet = row(&w, "API-4934");
+        let quiet = row(&w, "PRJ-1934");
         assert_ne!(quiet["now"]["text"], "Its session ended", "{quiet}");
         assert_eq!(quiet["button"], Value::Null, "{quiet}");
-        let owed = row(&w, "API-4849");
+        let owed = row(&w, "PRJ-1849");
         assert_eq!(owed["now"]["text"], "Its session ended", "{owed}");
         assert_eq!(owed["button"], resume(), "{owed}");
         let all = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
-        assert!(!all.contains("API-4934"), "{all}");
+        assert!(!all.contains("PRJ-1934"), "{all}");
         server.stop();
     }
 
-    /// API-4934 on 2026-11-06: its PR merged days ago and its picture is gone, so the ticket looked undelivered.
+    /// PRJ-1934 on 2026-11-06: its PR merged days ago and its picture is gone, so the ticket looked undelivered.
     #[test]
     fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() {
         let (w, server, _jira) = planning();
@@ -2309,7 +2309,7 @@ mod tickets_finish {
 
     fn one_task() -> Vec<Value> {
         vec![issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Task",
             ("In Progress", "indeterminate"),
@@ -2342,7 +2342,7 @@ mod tickets_finish {
             let run = w.run(
                 &[],
                 "",
-                &["state", "move", "step", "API-2", event, "--by", by],
+                &["state", "move", "step", "PRJ-2", event, "--by", by],
             );
             assert_eq!(run.code, 0, "{event}: {}", run.err);
         }
@@ -2350,10 +2350,10 @@ mod tickets_finish {
 
     /// A ticket at pr with its build session ended, as the check leaves it.
     fn at_pr(w: &World) -> String {
-        github(w, &[(167, "API-2", "open")]);
+        github(w, &[(167, "PRJ-2", "open")]);
         walk(w, &["plan", "written", "build_it", "test", "pr_opened"]);
         let folder = w.folder("build").display().to_string();
-        let id = w.start("b", "build", &["--ticket", "API-2", "--folder", &folder])["id"]
+        let id = w.start("b", "build", &["--ticket", "PRJ-2", "--folder", &folder])["id"]
             .as_str()
             .unwrap()
             .to_string();
@@ -2386,17 +2386,17 @@ mod tickets_finish {
         let jira = jira_with(&[]);
         let w = world(&jira);
         at_pr(&w);
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         check_with(&w, "2026-11-02T09:02:00Z", "fin");
-        assert_eq!(kept(&w, "API-2")["state"], "finishing");
-        assert!(common::wait(|| heard(&w, "API-2's PR #167 merged") == 1));
-        assert!(heard(&w, "After the merge") == 1 && heard(&w, "step API-2 done") == 1);
+        assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
+        assert!(common::wait(|| heard(&w, "PRJ-2's PR #167 merged") == 1));
+        assert!(heard(&w, "After the merge") == 1 && heard(&w, "step PRJ-2 done") == 1);
 
         // the same picture again tells nothing more, and the session's word ends it
         check_with(&w, "2026-11-02T09:03:00Z", "fin");
-        assert_eq!(heard(&w, "API-2's PR #167 merged"), 1);
-        assert_eq!(say(&w, ("x", "fin"), &["step", "API-2", "done"]).code, 0);
-        assert_eq!(kept(&w, "API-2")["state"], "done");
+        assert_eq!(heard(&w, "PRJ-2's PR #167 merged"), 1);
+        assert_eq!(say(&w, ("x", "fin"), &["step", "PRJ-2", "done"]).code, 0);
+        assert_eq!(kept(&w, "PRJ-2")["state"], "done");
     }
 
     #[test]
@@ -2404,21 +2404,21 @@ mod tickets_finish {
         let jira = jira_with(&[]);
         let w = world(&jira);
         at_pr(&w);
-        let folder = w.s.state().join("tickets").join("API-2");
+        let folder = w.s.state().join("tickets").join("PRJ-2");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(
             folder.join("plan.md"),
             "Repo: orders\nBy hand: walk the void flow in staging\n",
         )
         .unwrap();
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         check_with(&w, "2026-11-02T09:02:00Z", "hand");
-        assert_eq!(kept(&w, "API-2")["state"], "finishing");
-        let done = say(&w, ("x", "hand"), &["step", "API-2", "done"]);
+        assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
+        let done = say(&w, ("x", "hand"), &["step", "PRJ-2", "done"]);
         assert_eq!(done.code, 0, "{}", done.err);
         assert!(done.out.contains("your own task"), "{}", done.out);
-        assert_eq!(kept(&w, "API-2")["state"], "done");
-        let row = row(&w, "API-2");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "done");
+        let row = row(&w, "PRJ-2");
         assert!(row["button"].is_null(), "{row}");
         assert_eq!(
             row["stage"]["text"],
@@ -2432,7 +2432,7 @@ mod tickets_finish {
         assert_eq!(run.code, 0, "{}", run.err);
         let told = std::fs::read_to_string(&notes).unwrap_or_default();
         assert_eq!(
-            told.lines().filter(|l| l.contains("API-2")).count(),
+            told.lines().filter(|l| l.contains("PRJ-2")).count(),
             1,
             "{told}"
         );
@@ -2450,9 +2450,9 @@ mod tickets_finish {
             .to_string(),
         );
         at_pr(&w);
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         check_with(&w, "2026-11-02T09:02:00Z", "fin");
-        assert_eq!(kept(&w, "API-2")["state"], "finishing");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
         assert!(heard(&w, "merged") == 0, "no word to the session");
     }
 
@@ -2461,7 +2461,7 @@ mod tickets_finish {
         let jira = jira_with(&[]);
         let w = world(&jira);
         let id = at_pr(&w);
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         check_with(&w, "2026-11-02T09:02:00Z", "late");
         assert!(common::wait(|| heard(&w, "merged") >= 1));
         assert!(
@@ -2475,7 +2475,7 @@ mod tickets_finish {
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|e| e["message"].as_str().unwrap().contains("API-2:"))
+                .filter(|e| e["message"].as_str().unwrap().contains("PRJ-2:"))
                 .cloned()
                 .collect();
             Value::Array(ours)
@@ -2491,14 +2491,14 @@ mod tickets_finish {
         assert_eq!(list.len(), 1, "{list:?}");
         let message = list[0]["message"].as_str().unwrap();
         assert!(
-            message.contains("API-2: its session did not finish the delivery after PR #167 merged"),
+            message.contains("PRJ-2: its session did not finish the delivery after PR #167 merged"),
             "{message}"
         );
         assert!(
             common::wait(|| w.state_of(&id) == "ended"),
             "the session ends"
         );
-        assert_eq!(kept(&w, "API-2")["state"], "over", "the step is over");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "over", "the step is over");
 
         check_with(&w, "2026-11-02T11:04:00Z", "late");
         assert_eq!(
@@ -2506,7 +2506,7 @@ mod tickets_finish {
             1,
             "once, not at each check"
         );
-        assert_eq!(heard(&w, "API-2's PR #167 merged"), 1, "no second word");
+        assert_eq!(heard(&w, "PRJ-2's PR #167 merged"), 1, "no second word");
     }
 
     #[test]
@@ -2514,12 +2514,12 @@ mod tickets_finish {
     {
         let jira = jira_with(&[]);
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open")]);
+        github(&w, &[(167, "PRJ-2", "open")]);
         walk(&w, &["plan", "written", "build_it", "test", "pr_opened"]);
         check(&w, "2026-11-02T09:01:00Z");
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         check_with(&w, "2026-11-02T09:02:00Z", "late");
-        assert_eq!(kept(&w, "API-2")["state"], "over", "nobody finishes it");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "over", "nobody finishes it");
 
         check_with(&w, "2026-11-02T11:04:00Z", "late");
         let errors = w.run(&[], "", &["errors", "--json"]).json()["errors"].clone();
@@ -2530,7 +2530,7 @@ mod tickets_finish {
             .filter(|e| e["message"].as_str().unwrap().contains("did not finish"))
             .collect();
         assert!(late.is_empty(), "nobody was told: {late:?}");
-        assert_eq!(kept(&w, "API-2")["state"], "over");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "over");
     }
 
     fn comment(id: &str, who: &str, text: &str) -> Value {
@@ -2545,7 +2545,7 @@ mod tickets_finish {
         let theirs = json!({"comments": [comment("9", "Ana", "Please check the null case"),
         comment("8", "Me", "The status comment")], "total": 2})
         .to_string();
-        let route = "GET /rest/api/3/issue/API-2/comment";
+        let route = "GET /rest/api/3/issue/PRJ-2/comment";
         jira_with(&[(route, none), (route, theirs)])
     }
 
@@ -2591,32 +2591,32 @@ mod tickets_finish {
 
     #[test]
     fn step_pr_asks_jira_first_and_stops_a_session_whose_ticket_left_you() {
-        let theirs = json!({"key": "API-2", "fields": {"assignee": {"accountId": "other"},
+        let theirs = json!({"key": "PRJ-2", "fields": {"assignee": {"accountId": "other"},
         "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}}})
         .to_string();
-        let yours = json!({"key": "API-2", "fields": {"assignee": {"accountId": "me-id"},
+        let yours = json!({"key": "PRJ-2", "fields": {"assignee": {"accountId": "me-id"},
         "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}}})
         .to_string();
-        let done = json!({"key": "API-2", "fields": {"assignee": {"accountId": "me-id"},
+        let done = json!({"key": "PRJ-2", "fields": {"assignee": {"accountId": "me-id"},
         "status": {"name": "Closed", "statusCategory": {"key": "done"}}}})
         .to_string();
-        let route = "GET /rest/api/3/issue/API-2";
+        let route = "GET /rest/api/3/issue/PRJ-2";
         let jira = jira_with(&[(route, theirs), (route, done), (route, yours)]);
         let w = world(&jira);
         check(&w, T0);
         walk(&w, &TO_TEST);
         // its PR is open, so only Jira can stop the word
-        github(&w, &[(167, "API-2", "open")]);
+        github(&w, &[(167, "PRJ-2", "open")]);
         check(&w, "2026-11-02T09:01:00Z");
         let session = ("s", "word");
         for why in ["not yours", "done"] {
-            let refused = say(&w, session, &["step", "API-2", "pr"]);
+            let refused = say(&w, session, &["step", "PRJ-2", "pr"]);
             assert_eq!(refused.code, 3, "{why}: {}", refused.out);
             assert!(refused.err.contains("Stop"), "{why}: {}", refused.err);
-            assert_eq!(kept(&w, "API-2")["state"], "test", "{why}: nothing moved");
+            assert_eq!(kept(&w, "PRJ-2")["state"], "test", "{why}: nothing moved");
         }
-        assert_eq!(say(&w, session, &["step", "API-2", "pr"]).code, 0);
-        assert_eq!(kept(&w, "API-2")["state"], "pr");
+        assert_eq!(say(&w, session, &["step", "PRJ-2", "pr"]).code, 0);
+        assert_eq!(kept(&w, "PRJ-2")["state"], "pr");
     }
 }
 
@@ -2636,9 +2636,9 @@ mod tickets_first_pr {
     };
     use serde_json::{json, Value};
 
-    const KEY: &str = "API-10";
+    const KEY: &str = "PRJ-10";
     fn the_id() -> &'static str {
-        session_id(Kind::Plan, "API-10", "orders", "")
+        session_id(Kind::Plan, "PRJ-10", "orders", "")
     }
     const URL: &str = "https://github.com/acme/orders/pull/167";
 
@@ -2674,10 +2674,10 @@ mod tickets_first_pr {
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(
             work.join("plan.md"),
-            "# API-10\n\nRepo: orders\nBase: main, nothing it needs is only in an open PR\n",
+            "# PRJ-10\n\nRepo: orders\nBase: main, nothing it needs is only in an open PR\n",
         )
         .unwrap();
-        let folder = w.s.state().join("checkouts/tickets/orders-API-10");
+        let folder = w.s.state().join("checkouts/tickets/orders-PRJ-10");
         std::fs::write(folder.join("void.txt"), "the void flag\n").unwrap();
         git(&w.s, &folder, &["add", "void.txt"]);
         let (message, body) = (work.join("commit.md"), work.join("description.md"));
@@ -2686,7 +2686,7 @@ mod tickets_first_pr {
             "Add the void flag to orders\n\nWhy: it was missing.\n",
         )
         .unwrap();
-        std::fs::write(&body, "What: the void flag.\nWhy: API-10.\n").unwrap();
+        std::fs::write(&body, "What: the void flag.\nWhy: PRJ-10.\n").unwrap();
         let words = |title: &'static str| {
             [
                 "pr-staged",
@@ -2738,7 +2738,7 @@ mod tickets_first_pr {
             (
                 "main".into(),
                 KEY.into(),
-                "[API-10] Add the void flag".into()
+                "[PRJ-10] Add the void flag".into()
             )
         );
         assert_eq!(at("--body-file"), body.to_str().unwrap());
@@ -2767,7 +2767,7 @@ mod tickets_first_pr {
         let pr: Value = node(
             167,
             "me",
-            "[API-10] Add the void flag",
+            "[PRJ-10] Add the void flag",
             json!({"headRefName": KEY}),
         );
         open_prs_with(&w.s, &[(167, pr)], vec![]);
@@ -2868,15 +2868,15 @@ mod tickets_first_pr {
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(
             work.join("plan.md"),
-            format!("# API-10\n\nRepo: orders\nBase: {base}\n"),
+            format!("# PRJ-10\n\nRepo: orders\nBase: {base}\n"),
         )
         .unwrap();
-        let folder = w.s.state().join("checkouts/tickets/orders-API-10");
+        let folder = w.s.state().join("checkouts/tickets/orders-PRJ-10");
         std::fs::write(folder.join("void.txt"), "the void flag\n").unwrap();
         git(&w.s, &folder, &["add", "void.txt"]);
         let (message, body) = (work.join("commit.md"), work.join("description.md"));
         std::fs::write(&message, "Add the void flag\n\nWhy: it was missing.\n").unwrap();
-        std::fs::write(&body, "What: the void flag.\nWhy: API-10.\n").unwrap();
+        std::fs::write(&body, "What: the void flag.\nWhy: PRJ-10.\n").unwrap();
         (w, remote, (message, body))
     }
 
@@ -2940,7 +2940,7 @@ mod tickets_first_pr {
         assert!(
             early
                 .err
-                .contains("API-10: no PR is open; `prw pr-staged` opens it and moves the step"),
+                .contains("PRJ-10: no PR is open; `prw pr-staged` opens it and moves the step"),
             "{}",
             early.err
         );
@@ -2948,7 +2948,7 @@ mod tickets_first_pr {
     }
 
     fn folder_of(w: &common::World) -> std::path::PathBuf {
-        w.s.state().join("checkouts/tickets/orders-API-10")
+        w.s.state().join("checkouts/tickets/orders-PRJ-10")
     }
 
     /// A started ticket at Plan ready whose plan names `base`; `before` changes the folder, then Build it is clicked.
@@ -2971,7 +2971,7 @@ mod tickets_first_pr {
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(
             work.join("plan.md"),
-            format!("# API-10\n\nRepo: orders\nBase: {base}\n"),
+            format!("# PRJ-10\n\nRepo: orders\nBase: {base}\n"),
         )
         .unwrap();
         before(&folder_of(&w));
@@ -3054,7 +3054,7 @@ mod tickets_first_pr {
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(
             work.join("plan.md"),
-            format!("# API-10\n\nRepo: orders\nBase: {base}\n"),
+            format!("# PRJ-10\n\nRepo: orders\nBase: {base}\n"),
         )
         .unwrap();
         (w, remote, (server, jira))
@@ -3112,7 +3112,7 @@ mod tickets_first_pr {
     }
 
     fn build_id() -> &'static str {
-        session_id(Kind::Build, "API-10", "orders", "")
+        session_id(Kind::Build, "PRJ-10", "orders", "")
     }
 
     /// The check that starts the build, then the fake claude's prompt hook: it lands a moment after the start, so a hook
@@ -3274,7 +3274,7 @@ mod tickets_first_pr {
         remote.main_moves(&w.s, "squash.txt", "the branch, squashed\n");
         std::fs::write(
             w.s.state().join("tickets").join(KEY).join("plan.md"),
-            "# API-10\n\nRepo: orders\nBase: main\n",
+            "# PRJ-10\n\nRepo: orders\nBase: main\n",
         )
         .unwrap();
         check_with(&w, "2026-11-02T09:02:00Z", "squashed");
@@ -3406,7 +3406,7 @@ mod tickets_flow {
 
     fn one_task(status: (&str, &str)) -> Vec<Value> {
         vec![issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Task",
             status,
@@ -3418,66 +3418,66 @@ mod tickets_flow {
     fn the_last_pr_merged_moves_the_ticket_to_finishing_and_tells_its_build_session() {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open")]);
-        walk(&w, "API-2", &TO_PR);
+        github(&w, &[(167, "PRJ-2", "open")]);
+        walk(&w, "PRJ-2", &TO_PR);
         let folder = w.folder("build").display().to_string();
-        let started = w.start("b", "build", &["--ticket", "API-2", "--folder", &folder]);
+        let started = w.start("b", "build", &["--ticket", "PRJ-2", "--folder", &folder]);
         let id = started["id"].as_str().unwrap().to_string();
         let claude = w.session(&id).unwrap()["claude"].clone();
 
         // moving to pr leaves the build session running
         check(&w, "2026-11-02T09:01:00Z");
         assert_ne!(w.state_of(&id), "ended", "its PR is open: it runs on");
-        assert_eq!(kept(&w, "API-2")["state"], "pr");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "pr");
 
         // the PR merged: finishing, and the same conversation is told
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         check(&w, "2026-11-02T09:02:00Z");
-        assert_eq!(kept(&w, "API-2")["state"], "finishing");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "finishing");
         assert_ne!(w.state_of(&id), "ended");
         assert_eq!(w.session(&id).unwrap()["claude"], claude);
         assert_eq!(
-            w.sheet().iter().filter(|one| one["key"] == "API-2").count(),
+            w.sheet().iter().filter(|one| one["key"] == "PRJ-2").count(),
             1
         );
 
         // the same picture again changes nothing
-        let version = kept(&w, "API-2")["version"].clone();
+        let version = kept(&w, "PRJ-2")["version"].clone();
         check(&w, "2026-11-02T09:03:00Z");
-        assert_eq!(kept(&w, "API-2")["version"], version);
+        assert_eq!(kept(&w, "PRJ-2")["version"], version);
     }
 
     #[test]
     fn a_jira_done_in_pr_with_every_pr_closed_moves_the_ticket_to_done() {
         let jira = jira_of(&one_task(("Done", "done")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "closed")]);
-        walk(&w, "API-2", &TO_PR);
+        github(&w, &[(167, "PRJ-2", "closed")]);
+        walk(&w, "PRJ-2", &TO_PR);
         check(&w, "2026-11-02T09:01:00Z");
-        assert_eq!(kept(&w, "API-2")["state"], "done");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "done");
     }
 
     #[test]
     fn a_closed_unmerged_last_pr_is_over_and_a_jira_done_with_a_pr_still_open_waits() {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "closed")]);
-        walk(&w, "API-2", &TO_PR);
+        github(&w, &[(167, "PRJ-2", "closed")]);
+        walk(&w, "PRJ-2", &TO_PR);
         check(&w, "2026-11-02T09:01:00Z");
-        assert_eq!(kept(&w, "API-2")["state"], "over");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "over");
 
         let jira = jira_of(&one_task(("Done", "done")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open")]);
-        walk(&w, "API-2", &TO_PR);
+        github(&w, &[(167, "PRJ-2", "open")]);
+        walk(&w, "PRJ-2", &TO_PR);
         check(&w, "2026-11-02T09:01:00Z");
-        assert_eq!(kept(&w, "API-2")["state"], "pr", "an open PR is not over");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "pr", "an open PR is not over");
     }
 
     #[test]
     fn a_subtasks_end_starts_its_sibling_once_and_a_waiting_subtask_is_not_in_plan() {
         let story = issue(
-            "API-1",
+            "PRJ-1",
             "The story",
             "Story",
             ("In Progress", "indeterminate"),
@@ -3485,23 +3485,23 @@ mod tickets_flow {
         );
         let mine = [
             story,
-            sub("API-2", ("Done", "done"), "API-1"),
-            sub("API-3", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("Done", "done"), "PRJ-1"),
+            sub("PRJ-3", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "merged")]);
-        walk(&w, "API-2", &TO_PR);
-        step(&w, "API-3", "wait");
+        github(&w, &[(167, "PRJ-2", "merged")]);
+        walk(&w, "PRJ-2", &TO_PR);
+        step(&w, "PRJ-3", "wait");
         check(&w, "2026-11-02T09:01:00Z");
         // the sibling's turn has come: it is in plan, once
-        assert_eq!(kept(&w, "API-3")["state"], "plan");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "plan");
         let waits = |w: &World| {
             w.run(&[], "", &["state", "moves", "--json"]).json()["moves"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|one| one["key"] == "API-3" && one["event"] == "sibling_done")
+                .filter(|one| one["key"] == "PRJ-3" && one["event"] == "sibling_done")
                 .count()
         };
         assert_eq!(waits(&w), 1);
@@ -3513,25 +3513,25 @@ mod tickets_flow {
     fn a_subtask_that_waits_for_a_sibling_says_so_and_is_not_in_plan() {
         let mine = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("In Progress", "indeterminate"), "API-1"),
-            sub("API-3", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("In Progress", "indeterminate"), "PRJ-1"),
+            sub("PRJ-3", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
-        // API-2 builds and has no PR yet: its sibling's turn comes once that PR is open (tickets/subtasks.rs)
-        walk(&w, "API-2", &TO_PR[..3]);
-        step(&w, "API-3", "wait");
+        // PRJ-2 builds and has no PR yet: its sibling's turn comes once that PR is open (tickets/subtasks.rs)
+        walk(&w, "PRJ-2", &TO_PR[..3]);
+        step(&w, "PRJ-3", "wait");
         check(&w, "2026-11-02T09:01:00Z");
-        assert_eq!(kept(&w, "API-3")["state"], "waits");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "waits");
         assert_eq!(
-            row(&w, "API-3")["stage"]["text"],
-            "Waits for a subtask · waits for API-2"
+            row(&w, "PRJ-3")["stage"]["text"],
+            "Waits for a subtask · waits for PRJ-2"
         );
     }
 
@@ -3539,64 +3539,64 @@ mod tickets_flow {
     fn a_task_and_a_story_under_one_epic_never_wait_for_each_other() {
         let under = |key: &str, kind: &str| {
             let mut one = issue(key, "Part", kind, ("To Do", "new"), Some("active"));
-            one["fields"]["parent"] = json!({"key": "API-1", "fields": {"summary": "The epic"}});
+            one["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The epic"}});
             one
         };
         let mine = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The epic",
                 "Epic",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            under("API-2", "Story"),
-            under("API-3", "Task"),
+            under("PRJ-2", "Story"),
+            under("PRJ-3", "Task"),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
-        github(&w, &[(167, "API-9", "merged")]);
-        step(&w, "API-3", "wait");
+        github(&w, &[(167, "PRJ-9", "merged")]);
+        step(&w, "PRJ-3", "wait");
         check(&w, "2026-11-02T09:01:00Z");
-        assert_eq!(kept(&w, "API-3")["state"], "plan", "no sibling to wait for");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "plan", "no sibling to wait for");
     }
 
     #[test]
     fn the_row_reads_the_open_pr_while_any_pr_is_open_and_the_steps_word_for_a_build() {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(169, "API-2", "merged"), (172, "API-2", "open")]);
-        walk(&w, "API-2", &TO_PR);
+        github(&w, &[(169, "PRJ-2", "merged"), (172, "PRJ-2", "open")]);
+        walk(&w, "PRJ-2", &TO_PR);
         check(&w, "2026-11-02T09:01:00Z");
-        let text = row(&w, "API-2")["now"]["text"]
+        let text = row(&w, "PRJ-2")["now"]["text"]
             .as_str()
             .unwrap()
             .to_string();
         assert!(text.starts_with("#172 open · "), "{text}");
         assert!(!text.contains("after-merge waits"), "{text}");
-        assert_eq!(kept(&w, "API-2")["state"], "pr", "one PR is still open");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "pr", "one PR is still open");
 
         // a plan session on a ticket whose step is build: the row says Building
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open")]);
-        walk(&w, "API-2", &["plan", "written", "build_it"]);
+        github(&w, &[(167, "PRJ-2", "open")]);
+        walk(&w, "PRJ-2", &["plan", "written", "build_it"]);
         let folder = w.folder("plan").display().to_string();
-        w.start("p", "plan", &["--ticket", "API-2", "--folder", &folder]);
+        w.start("p", "plan", &["--ticket", "PRJ-2", "--folder", &folder]);
         check(&w, "2026-11-02T09:01:00Z");
-        assert_eq!(row(&w, "API-2")["stage"]["text"], "Building · working");
+        assert_eq!(row(&w, "PRJ-2")["stage"]["text"], "Building · working");
 
         // every PR merged or closed: only now the after-merge line
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(169, "API-2", "merged"), (172, "API-2", "closed")]);
-        walk(&w, "API-2", &TO_PR);
+        github(&w, &[(169, "PRJ-2", "merged"), (172, "PRJ-2", "closed")]);
+        walk(&w, "PRJ-2", &TO_PR);
         // its session is on it: with none the check ends the step as Over (`finish_late` in tickets/ticket.rs)
         let folder = w.folder("plan").display().to_string();
-        w.start("p", "plan", &["--ticket", "API-2", "--folder", &folder]);
+        w.start("p", "plan", &["--ticket", "PRJ-2", "--folder", &folder]);
         check(&w, "2026-11-02T09:01:00Z");
         assert_eq!(
-            row(&w, "API-2")["now"]["text"],
+            row(&w, "PRJ-2")["now"]["text"],
             "#169 merged · after-merge waits"
         );
     }
@@ -3606,29 +3606,29 @@ mod tickets_flow {
     {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open")]);
-        walk(&w, "API-2", &["plan", "written"]);
+        github(&w, &[(167, "PRJ-2", "open")]);
+        walk(&w, "PRJ-2", &["plan", "written"]);
         check(&w, "2026-11-02T09:01:00Z");
-        let shown = row(&w, "API-2");
+        let shown = row(&w, "PRJ-2");
         let version = shown["stage"]["version"].clone();
         assert_eq!(shown["stage"]["state"], "plan_ready");
         let server = Server::start(&w.s, &[]);
         let old = server.api(
             "POST",
             "/api/tickets/build",
-            &json!({"key": "API-2", "version": "0"}),
+            &json!({"key": "PRJ-2", "version": "0"}),
         );
         assert_eq!(old.code, 409, "a stale click is a conflict");
         assert_eq!(old.json()["ok"], false);
         assert_eq!(old.json()["message"], "This ticket changed: reload");
-        assert_eq!(kept(&w, "API-2")["state"], "plan_ready");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "plan_ready");
         let right = server.api(
             "POST",
             "/api/tickets/build",
-            &json!({"key": "API-2", "version": version}),
+            &json!({"key": "PRJ-2", "version": version}),
         );
         assert_eq!(right.json()["ok"], true, "{}", right.json());
-        assert_eq!(kept(&w, "API-2")["state"], "build");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "build");
         server.stop();
     }
 
@@ -3636,7 +3636,7 @@ mod tickets_flow {
     fn a_state_that_waits_for_you_reminds_once_after_its_hours() {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open")]);
+        github(&w, &[(167, "PRJ-2", "open")]);
         let notes = w.s.home().join("notices.log");
         let notes = notes.to_str().unwrap().to_string();
         let run = |now: &str| {
@@ -3644,7 +3644,7 @@ mod tickets_flow {
             let run = w.run(&[("PRW_NOTIFY_LOG", &notes)], "", &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
         };
-        walk(&w, "API-2", &["plan", "written"]);
+        walk(&w, "PRJ-2", &["plan", "written"]);
         let told = || {
             std::fs::read_to_string(&notes)
                 .unwrap_or_default()
@@ -3655,10 +3655,10 @@ mod tickets_flow {
         assert_eq!(told(), 0, "waited 3 h 30 min of 4 h");
         run("2026-11-02T13:01:00Z");
         assert_eq!(told(), 1);
-        assert!(std::fs::read_to_string(&notes).unwrap().contains("API-2"));
+        assert!(std::fs::read_to_string(&notes).unwrap().contains("PRJ-2"));
         run("2026-11-02T14:00:00Z");
         assert_eq!(told(), 1, "once");
-        assert!(row(&w, "API-2")["stage"]["reminded"]
+        assert!(row(&w, "PRJ-2")["stage"]["reminded"]
             .as_str()
             .is_some_and(|at| !at.is_empty()));
     }
@@ -3672,7 +3672,7 @@ mod tickets_flow {
         "comments": {"nodes": [{"author": {"login": "me"}, "body": "rename it", "url": "https://x/t1",
             "createdAt": "2026-11-02T08:00:00Z"}]}});
         let more = json!({"reviewThreads": {"nodes": [finding]}});
-        github_with(&w, &[(167, "API-2", "open")], &more);
+        github_with(&w, &[(167, "PRJ-2", "open")], &more);
         let notes = w.s.home().join("notices.log");
         let notes = notes.to_str().unwrap().to_string();
         let run = |now: &str| {
@@ -3710,7 +3710,7 @@ mod tickets_flow {
                 json!({}),
                 |login| json!({"author": {"login": login, "name": "Dana"}}),
             );
-            github_with(&w, &[(167, "API-2", "open")], &more);
+            github_with(&w, &[(167, "PRJ-2", "open")], &more);
             let notes = w.s.home().join("notices.log");
             let notes = notes.to_str().unwrap().to_string();
             let run = |now: &str| {
@@ -3750,7 +3750,7 @@ mod tickets_flow {
             "comments": {"nodes": [{"author": {"login": "me"}, "body": "rename it",
                 "url": "https://x/t1", "createdAt": "2026-11-02T08:00:00Z"}]}});
             let more = json!({"reviewThreads": {"nodes": [finding]}});
-            github_with(&w, &[(167, "API-2", "open")], &more);
+            github_with(&w, &[(167, "PRJ-2", "open")], &more);
             let notes = w.s.home().join("notices.log");
             let notes = notes.to_str().unwrap().to_string();
             let run = |now: &str| {
@@ -3792,8 +3792,8 @@ mod tickets_flow {
     fn nothing_is_written_to_jira_by_the_flow() {
         let jira = jira_of(&one_task(("In Progress", "indeterminate")));
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "merged")]);
-        walk(&w, "API-2", &TO_PR);
+        github(&w, &[(167, "PRJ-2", "merged")]);
+        walk(&w, "PRJ-2", &TO_PR);
         check(&w, "2026-11-02T09:01:00Z");
         assert!(jira.writes().is_empty(), "{:?}", jira.writes());
     }
@@ -3854,7 +3854,7 @@ mod tickets_folders {
 
     #[test]
     fn a_plan_session_writes_its_ticket_folder_and_reads_the_skills_and_nothing_else() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         // a skill linked from PR Watch's own folder, as the installed ones are
         let skill = w.s.home().join(".pr-watch/skills/code-style-rules");
         std::fs::create_dir_all(skill.join("tests")).unwrap();
@@ -3864,17 +3864,17 @@ mod tickets_folders {
         std::os::unix::fs::symlink(&skill, skills.join("code-style-rules")).unwrap();
         std::fs::write(w.s.home().join(".claude/settings.json"), "{}").unwrap();
         let server = serve(&w, "work");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
 
-        let work = w.s.state().join("tickets/API-5121");
+        let work = w.s.state().join("tickets/PRJ-2121");
         let first = prompt(&w, "work", 0);
         assert!(
             first.contains(&format!("($WORK): {}", work.display())),
             "{first}"
         );
         let folder = w
-            .session(session_id(Kind::Plan, "API-5121", "orders", ""))
+            .session(session_id(Kind::Plan, "PRJ-2121", "orders", ""))
             .unwrap()["folder"]
             .as_str()
             .unwrap()
@@ -3884,8 +3884,8 @@ mod tickets_folders {
 
         // $WORK is writable, the user's own tickets folder and the state folder beside it are not
         assert!(ok("Write", &work.join("plan.md")));
-        assert!(!ok("Write", &w.s.home().join("tickets/API-5121/plan.md")));
-        assert!(!ok("Write", &w.s.state().join("tickets/API-5122/plan.md")));
+        assert!(!ok("Write", &w.s.home().join("tickets/PRJ-2121/plan.md")));
+        assert!(!ok("Write", &w.s.state().join("tickets/PRJ-2122/plan.md")));
         assert!(!ok("Write", &w.s.state().join("config.json")));
 
         // the skills are readable through their links, never writable; the rest of ~/.claude is not readable
@@ -3922,7 +3922,7 @@ mod tickets_instructions {
 
     #[test]
     fn you_add_edit_and_remove_instructions_and_pick_your_session_skill() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let state = w.s.state();
         skill(&w.s.home(), "my-style");
         skill(&w.s.home(), "prw-pr-implement");
@@ -4067,10 +4067,10 @@ mod tickets_instructions {
 
     #[test]
     fn a_draft_is_read_from_its_tickets_folder_alone() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
-        let folder = w.s.state().join("tickets/API-5121");
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let folder = w.s.state().join("tickets/PRJ-2121");
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("jira-comment-API-5121.md"), "Done in #172\n").unwrap();
+        std::fs::write(folder.join("jira-comment-PRJ-2121.md"), "Done in #172\n").unwrap();
         std::fs::write(w.s.state().join("tickets/secret.md"), "not yours\n").unwrap();
         let server = serve(&w, "drafts");
         let read = |query: &str| {
@@ -4078,19 +4078,19 @@ mod tickets_instructions {
             (reply.code, reply.json())
         };
 
-        let (code, said) = read("key=API-5121&name=jira-comment-API-5121.md");
+        let (code, said) = read("key=PRJ-2121&name=jira-comment-PRJ-2121.md");
         assert_eq!(code, 200, "{said}");
         assert_eq!(said["text"], "Done in #172\n");
-        assert_eq!(said["name"], "jira-comment-API-5121.md");
-        let (code, said) = read("key=API-5121&name=gone.md");
+        assert_eq!(said["name"], "jira-comment-PRJ-2121.md");
+        let (code, said) = read("key=PRJ-2121&name=gone.md");
         assert_eq!(
             (code, said["message"].as_str()),
             (404, Some("Draft not found: gone.md"))
         );
         for query in [
-            "key=API-5121&name=..%2Fsecret.md",
+            "key=PRJ-2121&name=..%2Fsecret.md",
             "key=..&name=secret.md",
-            "key=API-5121&name=a.txt",
+            "key=PRJ-2121&name=a.txt",
         ] {
             let (code, said) = read(query);
             assert_eq!(code, 400, "{query}: {said}");
@@ -4131,7 +4131,7 @@ mod tickets_jira {
 
     fn ticket_status(name: &str, category: &str) -> String {
         json!({"fields": {"status": {"name": name, "statusCategory": {"key": category}},
-        "issuetype": {"name": "Task"}, "project": {"key": "api"}}})
+        "issuetype": {"name": "Task"}, "project": {"key": "PRJ"}}})
         .to_string()
     }
 
@@ -4158,7 +4158,7 @@ mod tickets_jira {
         json!({"start": {"status": "—", "how": "auto"}, "pr": one(pr), "merge": one(merge), "story": one(story)})
     }
 
-    /// GitHub: your PR 167 for API-2, open or merged.
+    /// GitHub: your PR 167 for PRJ-2, open or merged.
     fn pr(s: &Sandbox, merged: bool) {
         open_prs(
             s,
@@ -4167,29 +4167,29 @@ mod tickets_jira {
                 node(
                     167,
                     "me",
-                    "API-2 Add the thing",
+                    "PRJ-2 Add the thing",
                     json!({"merged": merged, "closed": merged}),
                 ),
             )],
         );
     }
 
-    /// API-2's session plans before anyone has a PR on it: the rule keeps a plan session off a ticket someone is on.
+    /// PRJ-2's session plans before anyone has a PR on it: the rule keeps a plan session off a ticket someone is on.
     fn session_planned(s: &Sandbox) {
         for (event, by) in [("plan", "session:t"), ("written", "session:t")] {
-            let run = s.prw(&["state", "move", "step", "API-2", event, "--by", by]);
+            let run = s.prw(&["state", "move", "step", "PRJ-2", event, "--by", by]);
             assert_eq!(run.code, 0, "{event}: {}", run.err);
         }
     }
 
-    /// API-2's session reports its PR: the step walks to "pr", as the session's own `step` words do.
+    /// PRJ-2's session reports its PR: the step walks to "pr", as the session's own `step` words do.
     fn session_opened_pr(s: &Sandbox) {
         for (event, by) in [
             ("build_it", "you"),
             ("test", "session:t"),
             ("pr_opened", "session:t"),
         ] {
-            let run = s.prw(&["state", "move", "step", "API-2", event, "--by", by]);
+            let run = s.prw(&["state", "move", "step", "PRJ-2", event, "--by", by]);
             assert_eq!(run.code, 0, "{event}: {}", run.err);
         }
     }
@@ -4225,7 +4225,7 @@ mod tickets_jira {
     #[test]
     fn an_open_pr_moves_a_ticket_to_pending_only_once_a_session_reported_it() {
         let mine = [issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Task",
             ("In Progress", "indeterminate"),
@@ -4236,15 +4236,15 @@ mod tickets_jira {
             (SEARCH.into(), page(&mine)),
             (SEARCH.into(), page(&[])),
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("In Progress", "indeterminate"),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[("21", "Pend", "Pending", "indeterminate")]),
             ),
             (
-                "POST /rest/api/3/issue/API-2/transitions".into(),
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
         ]);
@@ -4266,7 +4266,7 @@ mod tickets_jira {
         assert_eq!(
             sent(&jira),
             [(
-                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                 "21".to_string()
             )],
             "the session's PR is one transition"
@@ -4277,21 +4277,21 @@ mod tickets_jira {
     fn my_tickets_list_the_sprint_and_its_pr_opens_moves_a_ticket_by_two_transitions() {
         let mine = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
             issue(
-                "API-2",
+                "PRJ-2",
                 "Add the thing",
                 "Task",
                 ("To Do", "new"),
                 Some("active"),
             ),
             issue(
-                "API-3",
+                "PRJ-3",
                 "Done thing",
                 "Task",
                 ("Done", "done"),
@@ -4302,29 +4302,29 @@ mod tickets_jira {
         routes.extend([
             (
                 SEARCH.into(),
-                page(&[json!({"key": "API-9", "fields": {"status": {"name": "In Progress"}}})]),
+                page(&[json!({"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}})]),
             ),
             // the next check reads the same two pages again
             (SEARCH.into(), page(&mine)),
             (SEARCH.into(), page(&[])),
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("To Do", "new"),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[("11", "Start", "In Progress", "indeterminate")]),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[("21", "Pend", "Pending", "indeterminate")]),
             ),
             (
-                "GET /rest/api/3/issue/API-9/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-9/transitions".into(),
                 transitions(&[("21", "Pend", "Pending", "indeterminate")]),
             ),
             (
-                "POST /rest/api/3/issue/API-2/transitions".into(),
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
         ]);
@@ -4348,11 +4348,11 @@ mod tickets_jira {
             sent(&jira),
             [
                 (
-                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                     "11".to_string()
                 ),
                 (
-                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                     "21".to_string()
                 ),
             ]
@@ -4361,13 +4361,13 @@ mod tickets_jira {
         let shown = tab(&s);
         reads(&shown, "tickets");
         assert_eq!(shown["groups"][0]["title"], "Sprint 42");
-        assert_eq!(row(&shown, "API-1")["status"], "In Progress");
+        assert_eq!(row(&shown, "PRJ-1")["status"], "In Progress");
         assert_eq!(
-            row(&shown, "API-2")["now"]["text"],
+            row(&shown, "PRJ-2")["now"]["text"],
             "#167 open · waits for GitHub"
         );
-        assert_eq!(row(&shown, "API-3")["status"], "Done");
-        assert_eq!(row(&shown, "API-2")["points"], "3 pts");
+        assert_eq!(row(&shown, "PRJ-3")["status"], "Done");
+        assert_eq!(row(&shown, "PRJ-2")["points"], "3 pts");
         // the point is final: the next check moves nothing more
         check(&s);
         assert_eq!(jira.writes().len(), 2);
@@ -4379,15 +4379,15 @@ mod tickets_jira {
         );
         reads(
             &server
-                .api("GET", "/api/tickets/groups?keys=API-2,API-7", &json!({}))
+                .api("GET", "/api/tickets/groups?keys=PRJ-2,PRJ-7", &json!({}))
                 .json(),
             "ticketgroups",
         );
         let groups = server
-            .api("GET", "/api/tickets/groups?keys=API-2,API-7", &json!({}))
+            .api("GET", "/api/tickets/groups?keys=PRJ-2,PRJ-7", &json!({}))
             .json();
-        assert_eq!(groups["tickets"]["API-2"]["listed"], true);
-        assert_eq!(groups["tickets"]["API-7"]["listed"], false);
+        assert_eq!(groups["tickets"]["PRJ-2"]["listed"], true);
+        assert_eq!(groups["tickets"]["PRJ-7"]["listed"], false);
         reads(
             &server
                 .api("GET", "/api/tickets/jiramoves", &json!({}))
@@ -4419,7 +4419,7 @@ mod tickets_jira {
     #[test]
     fn a_status_no_path_reaches_moves_nothing_and_the_row_says_why() {
         let mut routes = base(&[issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Task",
             ("To Do", "new"),
@@ -4428,18 +4428,18 @@ mod tickets_jira {
         routes.extend([
             (
                 SEARCH.into(),
-                page(&[json!({"key": "API-9", "fields": {"status": {"name": "In Progress"}}})]),
+                page(&[json!({"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}})]),
             ),
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("To Do", "new"),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[("11", "Start", "In Progress", "indeterminate")]),
             ),
             (
-                "GET /rest/api/3/issue/API-9/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-9/transitions".into(),
                 transitions(&[("12", "Block", "Blocked", "indeterminate")]),
             ),
         ]);
@@ -4462,7 +4462,7 @@ mod tickets_jira {
             jira.writes()
         );
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(said["stuck"], true, "{shown:#}");
         assert_eq!(said["text"], "Jira has no way from To Do to Pending.");
         assert!(said["hover"]
@@ -4475,7 +4475,7 @@ mod tickets_jira {
     fn can_qa_test_it_no_goes_to_closed_at_the_merge_never_ready_to_test() {
         for (says, moved) in [("No", "31"), ("Yes", "41")] {
             let mut routes = base(&[issue(
-                "API-2",
+                "PRJ-2",
                 "Add the thing",
                 "Task",
                 ("Pending", "indeterminate"),
@@ -4483,23 +4483,23 @@ mod tickets_jira {
             )]);
             routes.extend([
                 (
-                    "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                    "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                     ticket_status("Pending", "indeterminate"),
                 ),
                 (
-                    "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                    "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
                         .into(),
                     status_comment(says),
                 ),
                 (
-                    "GET /rest/api/3/issue/API-2/transitions".into(),
+                    "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                     transitions(&[
                         ("31", "Close", "Closed", "done"),
                         ("41", "Test", "Ready to Test", "indeterminate"),
                     ]),
                 ),
                 (
-                    "POST /rest/api/3/issue/API-2/transitions".into(),
+                    "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                     String::new(),
                 ),
             ]);
@@ -4514,7 +4514,7 @@ mod tickets_jira {
             assert_eq!(
                 sent(&jira),
                 [(
-                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                     moved.to_string()
                 )],
                 "QA says {says}"
@@ -4530,7 +4530,7 @@ mod tickets_jira {
             (&steps[..], "41"),
         ] {
             let mut routes = base(&[issue(
-                "API-2",
+                "PRJ-2",
                 "Add the thing",
                 "Task",
                 ("Pending", "indeterminate"),
@@ -4538,23 +4538,23 @@ mod tickets_jira {
             )]);
             routes.extend([
                 (
-                    "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                    "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                     ticket_status("Pending", "indeterminate"),
                 ),
                 (
-                    "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                    "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
                         .into(),
                     skill_status_comment(under),
                 ),
                 (
-                    "GET /rest/api/3/issue/API-2/transitions".into(),
+                    "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                     transitions(&[
                         ("31", "Close", "Closed", "done"),
                         ("41", "Test", "Ready to Test", "indeterminate"),
                     ]),
                 ),
                 (
-                    "POST /rest/api/3/issue/API-2/transitions".into(),
+                    "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                     String::new(),
                 ),
             ]);
@@ -4568,7 +4568,7 @@ mod tickets_jira {
             assert_eq!(
                 sent(&jira),
                 [(
-                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                     moved.to_string()
                 )],
                 "under the heading: {under:?}"
@@ -4581,34 +4581,34 @@ mod tickets_jira {
     fn a_task_under_an_epic_is_a_lone_ticket_and_can_qa_test_it_no_closes_it() {
         for how in ["auto", "ask"] {
             let mut task = issue(
-                "API-2",
+                "PRJ-2",
                 "Add the thing",
                 "Task",
                 ("Pending", "indeterminate"),
                 Some("active"),
             );
             task["fields"]["parent"] =
-                json!({"key": "API-4199", "fields": {"summary": "The epic"}});
+                json!({"key": "PRJ-1199", "fields": {"summary": "The epic"}});
             let mut routes = base(&[task]);
             routes.extend([
                 (
-                    "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                    "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                     ticket_status("Pending", "indeterminate"),
                 ),
                 (
-                    "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                    "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
                         .into(),
                     status_comment("No"),
                 ),
                 (
-                    "GET /rest/api/3/issue/API-2/transitions".into(),
+                    "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                     transitions(&[
                         ("31", "Close", "Closed", "done"),
                         ("41", "Test", "Ready to Test", "indeterminate"),
                     ]),
                 ),
                 (
-                    "POST /rest/api/3/issue/API-2/transitions".into(),
+                    "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                     String::new(),
                 ),
             ]);
@@ -4623,14 +4623,14 @@ mod tickets_jira {
                 assert_eq!(
                     sent(&jira),
                     [(
-                        "/rest/api/3/issue/API-2/transitions".to_string(),
+                        "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                         "31".to_string()
                     )]
                 );
             } else {
                 assert!(jira.writes().is_empty(), "Ask me sends nothing yet");
                 let shown = tab(&s);
-                let asked = &row(&shown, "API-2")["jira"];
+                let asked = &row(&shown, "PRJ-2")["jira"];
                 assert!(
                     asked["text"]
                         .as_str()
@@ -4647,22 +4647,22 @@ mod tickets_jira {
         let build = |routes: &mut Vec<(String, String)>| {
             routes.extend([
                 (
-                    "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                    "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                     ticket_status("To Do", "new"),
                 ),
                 (
-                    "GET /rest/api/3/issue/API-2/transitions".into(),
+                    "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                     transitions(&[("21", "Pend", "Pending", "indeterminate")]),
                 ),
                 (
-                    "POST /rest/api/3/issue/API-2/transitions".into(),
+                    "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                     String::new(),
                 ),
             ]);
         };
         for yes in [false, true] {
             let mine = [issue(
-                "API-2",
+                "PRJ-2",
                 "Add the thing",
                 "Task",
                 ("To Do", "new"),
@@ -4682,7 +4682,7 @@ mod tickets_jira {
             check(&s);
             // Ask me: a question on the row, and nothing sent until you press
             let shown = tab(&s);
-            let asked = &row(&shown, "API-2")["jira"];
+            let asked = &row(&shown, "PRJ-2")["jira"];
             assert_eq!(asked["ask"]["point"], "pr", "{shown:#}");
             assert!(asked["text"]
                 .as_str()
@@ -4694,7 +4694,7 @@ mod tickets_jira {
                 .api(
                     "POST",
                     "/api/tickets/jiramove",
-                    &json!({"key": "API-2", "point": "pr", "yes": yes}),
+                    &json!({"key": "PRJ-2", "point": "pr", "yes": yes}),
                 )
                 .json();
             assert_eq!(said["ok"], true, "{said}");
@@ -4703,7 +4703,7 @@ mod tickets_jira {
                 assert_eq!(
                     sent(&jira),
                     [(
-                        "/rest/api/3/issue/API-2/transitions".to_string(),
+                        "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                         "21".to_string()
                     )]
                 );
@@ -4718,7 +4718,7 @@ mod tickets_jira {
     #[test]
     fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
         let mine = [issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Task",
             ("To Do", "new"),
@@ -4729,11 +4729,11 @@ mod tickets_jira {
             (SEARCH.into(), page(&mine)),
             (SEARCH.into(), page(&[])),
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("To Do", "new"),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[("21", "Pend", "Pending", "indeterminate")]),
             ),
             // no route for the POST: Jira answers 404
@@ -4751,7 +4751,7 @@ mod tickets_jira {
         let errors = move_lines(&s);
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(
-            errors[0].contains("API-2: its move to Pending in Jira failed"),
+            errors[0].contains("PRJ-2: its move to Pending in Jira failed"),
             "{errors:?}"
         );
         check(&s);
@@ -4764,7 +4764,7 @@ mod tickets_jira {
         assert_eq!(again.len(), 1, "still one line: {again:?}");
     }
 
-    /// The open lines in Errors about API-2's move. Another line (a slow machine can make a check report its own) is not
+    /// The open lines in Errors about PRJ-2's move. Another line (a slow machine can make a check report its own) is not
     /// this test's to count.
     fn move_lines(s: &Sandbox) -> Vec<String> {
         s.prw(&["errors", "--json"]).json()["errors"]
@@ -4772,7 +4772,7 @@ mod tickets_jira {
             .unwrap()
             .iter()
             .filter_map(|one| one["message"].as_str())
-            .filter(|message| message.starts_with("API-2:"))
+            .filter(|message| message.starts_with("PRJ-2:"))
             .map(String::from)
             .collect()
     }
@@ -4791,7 +4791,7 @@ mod tickets_jira {
         assert!(jira.seen().is_empty());
     }
 
-    /// API-2, a Task in sprint 42 at `status`, with a merged PR and the story point asked; the read says `read` (a status).
+    /// PRJ-2, a Task in sprint 42 at `status`, with a merged PR and the story point asked; the read says `read` (a status).
     fn story_world(
         read: &[(&str, &str)],
         live: (&str, &str),
@@ -4799,7 +4799,7 @@ mod tickets_jira {
         with_board: bool,
     ) -> (FakeJira, Sandbox) {
         let mut routes = base(&[issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Task",
             read[0],
@@ -4810,7 +4810,7 @@ mod tickets_jira {
                 (
                     SEARCH.into(),
                     page(&[issue(
-                        "API-2",
+                        "PRJ-2",
                         "Add the thing",
                         "Task",
                         *later,
@@ -4821,7 +4821,7 @@ mod tickets_jira {
             ]);
         }
         routes.push((
-            "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+            "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
             ticket_status(live.0, live.1),
         ));
         for says in qa {
@@ -4831,21 +4831,21 @@ mod tickets_jira {
                 status_comment(says)
             };
             routes.push((
-                "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
                     .into(),
                 body,
             ));
         }
         routes.extend([
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[
                     ("41", "Test", "Ready to Test", "indeterminate"),
                     ("31", "Close", "Closed", "done"),
                 ]),
             ),
             (
-                "POST /rest/api/3/issue/API-2/transitions".into(),
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
         ]);
@@ -4861,22 +4861,22 @@ mod tickets_jira {
         (jira, s)
     }
 
-    /// The lone API-2 at Pending, its story row `how` ("ask" or "auto") and QA's note saying Yes, its PR 167 open.
+    /// The lone PRJ-2 at Pending, its story row `how` ("ask" or "auto") and QA's note saying Yes, its PR 167 open.
     fn held_world(how: &str) -> (FakeJira, Sandbox) {
         held_world_of(how, false)
     }
 
-    /// `held_world`, the Task API-2 a subtask of the story API-1 (also yours) when `subtask`: the story point is then API-1's.
+    /// `held_world`, the Task PRJ-2 a subtask of the story PRJ-1 (also yours) when `subtask`: the story point is then PRJ-1's.
     fn held_world_of(how: &str, subtask: bool) -> (FakeJira, Sandbox) {
         held_world_noted(how, subtask, &[status_comment("Yes")])
     }
 
     /// `held_world_of` with the story's status comments `notes`: each check reads the next (the last repeats).
     fn held_world_noted(how: &str, subtask: bool, notes: &[String]) -> (FakeJira, Sandbox) {
-        let target = if subtask { "API-1" } else { "API-2" };
+        let target = if subtask { "PRJ-1" } else { "PRJ-2" };
         let mine = || {
             let mut mine = vec![issue(
-                "API-2",
+                "PRJ-2",
                 "Add the thing",
                 if subtask { "Sub-task" } else { "Task" },
                 ("Pending", "indeterminate"),
@@ -4884,9 +4884,9 @@ mod tickets_jira {
             )];
             if subtask {
                 mine[0]["fields"]["parent"] =
-                    json!({"key": "API-1", "fields": {"summary": "The story"}});
+                    json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
                 mine.push(issue(
-                    "API-1",
+                    "PRJ-1",
                     "The story",
                     "Story",
                     ("Pending", "indeterminate"),
@@ -4948,7 +4948,7 @@ mod tickets_jira {
         let merged = node(
             167,
             "me",
-            "API-2 Add the thing",
+            "PRJ-2 Add the thing",
             json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
@@ -4967,7 +4967,7 @@ mod tickets_jira {
             merged_with_run(&s, "");
             check(&s);
             let shown = tab(&s);
-            let said = &row(&shown, "API-2")["jira"];
+            let said = &row(&shown, "PRJ-2")["jira"];
             assert!(said["ask"].is_null(), "{how}: {shown:#}");
             assert_eq!(
                 said["text"], "Waits for main's run of m167abc.",
@@ -4985,7 +4985,7 @@ mod tickets_jira {
         assert_eq!(
             sent(&jira),
             [(
-                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                 "41".to_string()
             )]
         );
@@ -4993,7 +4993,7 @@ mod tickets_jira {
         merged_with_run(&s, "success");
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(said["ask"]["point"], "story", "{shown:#}");
         assert!(said["text"]
             .as_str()
@@ -5015,10 +5015,10 @@ mod tickets_jira {
         json!({"total": 0, "comments": []}).to_string()
     }
 
-    /// The row of API-2 asks for the QA note: the words, the note mark and the link, and nothing was sent.
+    /// The row of PRJ-2 asks for the QA note: the words, the note mark and the link, and nothing was sent.
     fn asks_for_the_note(jira: &FakeJira, s: &Sandbox, link: &str, why: &str) {
         let shown = tab(s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(said["text"], NO_NOTE, "{why}: {shown:#}");
         assert_eq!(said["ask"]["note"], true, "{why}: {shown:#}");
         assert_eq!(said["ask"]["point"], "story", "{why}: {shown:#}");
@@ -5028,7 +5028,7 @@ mod tickets_jira {
 
     #[test]
     fn a_story_with_no_qa_note_asks_on_its_row_and_nothing_moves() {
-        let page = format!("{}/browse/API-2", "SITE");
+        let page = format!("{}/browse/PRJ-2", "SITE");
         let cases = [
             ("no status comment", no_comment(), false),
             ("no For QA heading", comment_without_for_qa(), true),
@@ -5063,7 +5063,7 @@ mod tickets_jira {
     fn fully_automatic_does_not_answer_the_empty_note_question() {
         let (jira, s) = full_world_with(false, ASK, &skill_status_comment(&[]), true);
         check(&s);
-        let link = format!("{}/browse/API-2?focusedCommentId=5", jira.url);
+        let link = format!("{}/browse/PRJ-2?focusedCommentId=5", jira.url);
         asks_for_the_note(&jira, &s, &link, "fully automatic");
     }
 
@@ -5072,7 +5072,7 @@ mod tickets_jira {
         let (jira, s) = full_world_open(false, ASK, &skill_status_comment(&[]), false, Sub::Open);
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_ne!(said["text"], NO_NOTE, "{shown:#}");
         assert!(said["ask"].is_null(), "{shown:#}");
         assert!(jira.writes().is_empty());
@@ -5082,11 +5082,11 @@ mod tickets_jira {
     fn a_qa_note_question_asked_before_a_subtask_appeared_goes_at_the_next_check() {
         let (jira, s) = full_world_open(false, ASK, &skill_status_comment(&[]), false, Sub::Later);
         check(&s);
-        let link = format!("{}/browse/API-2?focusedCommentId=5", jira.url);
+        let link = format!("{}/browse/PRJ-2?focusedCommentId=5", jira.url);
         asks_for_the_note(&jira, &s, &link, "before the subtask");
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_ne!(said["text"], NO_NOTE, "{shown:#}");
         assert!(said["ask"].is_null(), "{shown:#}");
     }
@@ -5095,7 +5095,7 @@ mod tickets_jira {
     fn a_ticket_with_no_subtasks_still_asks_its_qa_note_question() {
         let (jira, s) = full_world_open(false, ASK, &skill_status_comment(&[]), false, Sub::None);
         check(&s);
-        let link = format!("{}/browse/API-2?focusedCommentId=5", jira.url);
+        let link = format!("{}/browse/PRJ-2?focusedCommentId=5", jira.url);
         asks_for_the_note(&jira, &s, &link, "no subtask");
     }
 
@@ -5109,7 +5109,7 @@ mod tickets_jira {
             .api(
                 "POST",
                 "/api/tickets/jiramove",
-                &json!({"key": "API-2", "point": "story", "yes": true}),
+                &json!({"key": "PRJ-2", "point": "story", "yes": true}),
             )
             .json();
         server.stop();
@@ -5117,13 +5117,13 @@ mod tickets_jira {
         assert_eq!(
             sent(&jira),
             [(
-                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                 "41".to_string()
             )]
         );
         let shown = tab(&s);
         assert_eq!(
-            row(&shown, "API-2")["jira"]["text"],
+            row(&shown, "PRJ-2")["jira"]["text"],
             "Moved to Ready to Test",
             "{shown:#}"
         );
@@ -5141,7 +5141,7 @@ mod tickets_jira {
         assert_eq!(
             sent(&jira),
             [(
-                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                 "41".to_string()
             )]
         );
@@ -5150,7 +5150,7 @@ mod tickets_jira {
         check(&s);
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(said["ask"]["note"], false, "{shown:#}");
         assert!(said["text"]
             .as_str()
@@ -5170,7 +5170,7 @@ mod tickets_jira {
             merged_with_run(&s, "success");
             check(&s);
             let shown = tab(&s);
-            let said = &row(&shown, "API-2")["jira"];
+            let said = &row(&shown, "PRJ-2")["jira"];
             assert_ne!(said["ask"]["note"], true, "{under:?}: {shown:#}");
             assert!(jira.writes().is_empty());
         }
@@ -5181,7 +5181,7 @@ mod tickets_jira {
         let (jira, s) = held_world("ask");
         merged_with_run(&s, "none");
         check(&s);
-        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+        assert_eq!(row(&tab(&s), "PRJ-2")["jira"]["ask"]["point"], "story");
         assert!(jira.writes().is_empty());
     }
 
@@ -5199,7 +5199,7 @@ mod tickets_jira {
         merged_with_run(&s, "");
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert!(said["ask"].is_null(), "{shown:#}");
         assert_eq!(
             said["text"], "Waits for main's run of m167abc.",
@@ -5218,13 +5218,13 @@ mod tickets_jira {
         merged_with_run(&s, "");
         check(&s);
         assert_eq!(
-            row(&tab(&s), "API-2")["jira"]["text"],
+            row(&tab(&s), "PRJ-2")["jira"]["text"],
             "Waits for main's run of m167abc."
         );
         merged_with_run(&s, "success");
         check(&s);
         let shown = tab(&s);
-        let text = row(&shown, "API-2")["jira"]["text"].as_str().unwrap_or("");
+        let text = row(&shown, "PRJ-2")["jira"]["text"].as_str().unwrap_or("");
         assert!(!text.starts_with("Waits"), "{shown:#}");
     }
 
@@ -5235,7 +5235,7 @@ mod tickets_jira {
             merged_with_run(&s, "failure");
             check(&s);
             let shown = tab(&s);
-            let said = &row(&shown, "API-2")["jira"];
+            let said = &row(&shown, "PRJ-2")["jira"];
             assert!(said["ask"].is_null(), "{how}: {shown:#}");
             assert_eq!(said["text"], "Main's run build is red on m167abc.", "{how}");
             assert_eq!(said["href"], "https://ci.test/run/9", "{how}");
@@ -5251,13 +5251,13 @@ mod tickets_jira {
         merged_with_run(&s, "success");
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert!(said["ask"].is_null(), "{shown:#}");
-        assert_eq!(said["text"], "Waits for API-2 to finish.");
+        assert_eq!(said["text"], "Waits for PRJ-2 to finish.");
         assert!(jira.writes().is_empty());
         // that same check ended its finishing (no session of PR Watch's is on it): the next one asks
         check(&s);
-        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+        assert_eq!(row(&tab(&s), "PRJ-2")["jira"]["ask"]["point"], "story");
     }
 
     #[test]
@@ -5268,13 +5268,13 @@ mod tickets_jira {
         merged_with_run(&s, "success");
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-1")["jira"];
+        let said = &row(&shown, "PRJ-1")["jira"];
         assert!(said["ask"].is_null(), "{shown:#}");
-        assert_eq!(said["text"], "Waits for API-2 to finish.");
+        assert_eq!(said["text"], "Waits for PRJ-2 to finish.");
         assert!(jira.writes().is_empty());
         // that same check ended its finishing: the next one asks
         check(&s);
-        assert_eq!(row(&tab(&s), "API-1")["jira"]["ask"]["point"], "story");
+        assert_eq!(row(&tab(&s), "PRJ-1")["jira"]["ask"]["point"], "story");
     }
 
     #[test]
@@ -5291,13 +5291,13 @@ mod tickets_jira {
         merged_with_run(&s, "failure");
         check(&s);
         assert_eq!(
-            row(&tab(&s), "API-2")["jira"]["text"],
+            row(&tab(&s), "PRJ-2")["jira"]["text"],
             "Main's run build is red on m167abc."
         );
         // the maintainer moved it by hand: the next read finds it there
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert!(said["text"].is_null() || said["text"] == "", "{shown:#}");
         assert!(said["ask"].is_null(), "{shown:#}");
         assert!(jira.writes().is_empty());
@@ -5309,7 +5309,7 @@ mod tickets_jira {
         let node = node(
             167,
             "me",
-            "API-2 Add the thing",
+            "PRJ-2 Add the thing",
             json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
@@ -5318,7 +5318,7 @@ mod tickets_jira {
         assert!(!move_lines(&s).is_empty(), "the unread run is in Errors");
         merged_with_run(&s, "success");
         check(&s);
-        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+        assert_eq!(row(&tab(&s), "PRJ-2")["jira"]["ask"]["point"], "story");
         assert_eq!(move_lines(&s), Vec::<String>::new());
     }
 
@@ -5327,10 +5327,10 @@ mod tickets_jira {
         let (_jira, s) = held_world("ask");
         merged_with_run(&s, "failure");
         check(&s);
-        assert!(row(&tab(&s), "API-2")["jira"]["ask"].is_null());
+        assert!(row(&tab(&s), "PRJ-2")["jira"]["ask"].is_null());
         merged_with_run(&s, "success");
         check(&s);
-        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+        assert_eq!(row(&tab(&s), "PRJ-2")["jira"]["ask"]["point"], "story");
     }
 
     #[test]
@@ -5345,7 +5345,7 @@ mod tickets_jira {
             let (jira, s) = story_world(&[(at, category)], (at, category), &["Yes"], board);
             check(&s);
             let shown = tab(&s);
-            let said = &row(&shown, "API-2")["jira"];
+            let said = &row(&shown, "PRJ-2")["jira"];
             assert_eq!(
                 said["ask"]["point"] == "story",
                 asks,
@@ -5375,10 +5375,10 @@ mod tickets_jira {
             true,
         );
         check(&s);
-        assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+        assert_eq!(row(&tab(&s), "PRJ-2")["jira"]["ask"]["point"], "story");
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "API-2")["jira"];
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert!(
             said.is_null()
                 || (said["ask"].is_null() && said["text"].as_str().unwrap_or("").is_empty()),
@@ -5401,13 +5401,13 @@ mod tickets_jira {
             .api(
                 "POST",
                 "/api/tickets/jiramove",
-                &json!({"key": "API-2", "point": "story", "yes": true}),
+                &json!({"key": "PRJ-2", "point": "story", "yes": true}),
             )
             .json();
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         assert!(jira.writes().is_empty(), "nothing sent");
-        assert!(row(&tab(&s), "API-2")["jira"]["ask"].is_null());
+        assert!(row(&tab(&s), "PRJ-2")["jira"]["ask"].is_null());
     }
 
     #[test]
@@ -5415,7 +5415,7 @@ mod tickets_jira {
         let at = ("Pending", "indeterminate");
         let (_jira, s) = story_world(&[at, at], at, &["Yes", "No"], true);
         check(&s);
-        assert!(row(&tab(&s), "API-2")["jira"]["text"]
+        assert!(row(&tab(&s), "PRJ-2")["jira"]["text"]
             .as_str()
             .unwrap()
             .ends_with("Move it to Ready to Test?"));
@@ -5426,7 +5426,7 @@ mod tickets_jira {
         );
         let shown = tab(&s);
         assert!(
-            row(&shown, "API-2")["jira"]["text"]
+            row(&shown, "PRJ-2")["jira"]["text"]
                 .as_str()
                 .unwrap()
                 .ends_with("Move it to Closed?"),
@@ -5451,7 +5451,7 @@ mod tickets_jira {
             );
             let shown = tab(&s);
             assert!(
-                row(&shown, "API-2")["jira"]["text"]
+                row(&shown, "PRJ-2")["jira"]["text"]
                     .as_str()
                     .unwrap()
                     .ends_with("Move it to Ready to Test?"),
@@ -5462,7 +5462,7 @@ mod tickets_jira {
 
     const ASK: (&str, &str) = ("Ready to Test", "ask");
 
-    /// A merged PR on API-2, a lone Task (story row) or a subtask of API-1 (merge row), whose rows say `how`; the QA note
+    /// A merged PR on PRJ-2, a lone Task (story row) or a subtask of PRJ-1 (merge row), whose rows say `how`; the QA note
     /// of the Task, or of its story, says `qa`; `full` is the top Fully automatic switch.
     fn full_world(subtask: bool, row: (&str, &str), qa: &str, full: bool) -> (FakeJira, Sandbox) {
         full_world_with(subtask, row, &status_comment(qa), full)
@@ -5478,7 +5478,7 @@ mod tickets_jira {
         full_world_open(subtask, row, note, full, Sub::None)
     }
 
-    /// Whether the Task API-2 has a subtask API-3 still open (no PR yet): never, from the first check, or from the second.
+    /// Whether the Task PRJ-2 has a subtask PRJ-3 still open (no PR yet): never, from the first check, or from the second.
     #[derive(Clone, Copy, PartialEq)]
     enum Sub {
         None,
@@ -5486,7 +5486,7 @@ mod tickets_jira {
         Later,
     }
 
-    /// `full_world_with`, and `sub` says when the Task API-2 gets its open subtask.
+    /// `full_world_with`, and `sub` says when the Task PRJ-2 gets its open subtask.
     fn full_world_open(
         subtask: bool,
         row: (&str, &str),
@@ -5495,7 +5495,7 @@ mod tickets_jira {
         sub: Sub,
     ) -> (FakeJira, Sandbox) {
         let mut mine = vec![issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             if subtask { "Sub-task" } else { "Task" },
             ("Pending", "indeterminate"),
@@ -5503,54 +5503,54 @@ mod tickets_jira {
         )];
         let comments = if subtask {
             mine[0]["fields"]["parent"] =
-                json!({"key": "API-1", "fields": {"summary": "The story"}});
+                json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
             mine.push(issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ));
-            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created"
+            "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created"
         } else {
-            "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+            "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
         };
         let before = mine.clone();
         if sub != Sub::None {
             let mut later = issue(
-                "API-3",
+                "PRJ-3",
                 "The follow-up",
                 "Sub-task",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             );
             later["fields"]["parent"] =
-                json!({"key": "API-2", "fields": {"summary": "Add the thing"}});
+                json!({"key": "PRJ-2", "fields": {"summary": "Add the thing"}});
             mine.push(later);
         }
         let mut routes = base(if sub == Sub::Later { &before } else { &mine });
         routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
         routes.extend([
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("Pending", "indeterminate"),
             ),
             (comments.into(), note.to_string()),
             // a second check reads the same again
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("Pending", "indeterminate"),
             ),
             (comments.into(), note.to_string()),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[
                     ("41", "Test", "Ready to Test", "indeterminate"),
                     ("31", "Close", "Closed", "done"),
                 ]),
             ),
             (
-                "POST /rest/api/3/issue/API-2/transitions".into(),
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
         ]);
@@ -5566,7 +5566,7 @@ mod tickets_jira {
         (jira, s)
     }
 
-    /// A merged PR on API-2 (a subtask of API-1, or a lone Task) at In Progress, its QA note `qa`, its merge and story rows
+    /// A merged PR on PRJ-2 (a subtask of PRJ-1, or a lone Task) at In Progress, its QA note `qa`, its merge and story rows
     /// at Closed and Ready to Test by itself, the hand row `hand`, and `plan_line` (when it is some) written in its plan.
     fn hand_world(
         subtask: bool,
@@ -5575,7 +5575,7 @@ mod tickets_jira {
         qa: &str,
     ) -> (FakeJira, Sandbox) {
         let mut mine = vec![issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             if subtask { "Sub-task" } else { "Task" },
             ("In Progress", "indeterminate"),
@@ -5583,28 +5583,28 @@ mod tickets_jira {
         )];
         let comments = if subtask {
             mine[0]["fields"]["parent"] =
-                json!({"key": "API-1", "fields": {"summary": "The story"}});
+                json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
             mine.push(issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ));
-            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created"
+            "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created"
         } else {
-            "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+            "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
         };
         let mut routes = base(&mine);
         routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
         routes.extend([
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 ticket_status("In Progress", "indeterminate"),
             ),
             (comments.into(), status_comment(qa)),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions(&[
                     ("41", "Test", "Ready to Test", "indeterminate"),
                     ("31", "Close", "Closed", "done"),
@@ -5612,7 +5612,7 @@ mod tickets_jira {
                 ]),
             ),
             (
-                "POST /rest/api/3/issue/API-2/transitions".into(),
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
         ]);
@@ -5629,7 +5629,7 @@ mod tickets_jira {
         }
         let s = sandbox_full(&jira, rows, false);
         if let Some(line) = plan_line {
-            let work = s.state().join("tickets").join("API-2");
+            let work = s.state().join("tickets").join("PRJ-2");
             std::fs::create_dir_all(&work).unwrap();
             std::fs::write(work.join("plan.md"), format!("Repo: orders\n{line}\n")).unwrap();
         }
@@ -5691,7 +5691,7 @@ mod tickets_jira {
             assert_eq!(
                 sent(&jira),
                 [(
-                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                     moved.to_string()
                 )],
                 "subtask {subtask}, QA says {qa}"
@@ -5730,7 +5730,7 @@ mod tickets_jira {
         assert_eq!(
             sent(&jira),
             [(
-                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "/rest/api/3/issue/PRJ-2/transitions".to_string(),
                 "41".to_string()
             )]
         );
@@ -5753,18 +5753,18 @@ mod tickets_jira {
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_secs();
-            let note = json!({"key": "API-2", "point": "story", "status": "Ready to Test", "state": "unreachable",
+            let note = json!({"key": "PRJ-2", "point": "story", "status": "Ready to Test", "state": "unreachable",
             "said": "Jira has no way from Verified on Dev to Ready to Test.", "why": "", "at": now});
             let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
             db.execute(
-            "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:jira-move:API-2:story', ?1)",
+            "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:jira-move:PRJ-2:story', ?1)",
             rusqlite::params![note.to_string()],
         )
         .unwrap();
             check(&s);
             let state: String = db
                 .query_row(
-                    "SELECT value FROM serve WHERE name = 'note:jira-move:API-2:story'",
+                    "SELECT value FROM serve WHERE name = 'note:jira-move:PRJ-2:story'",
                     [],
                     |one| one.get(0),
                 )
@@ -5776,24 +5776,24 @@ mod tickets_jira {
         }
     }
 
-    /// API-2, a subtask in To Do, under API-1 at `story`, whose session planned; the start row says `start`. Two checks read
+    /// PRJ-2, a subtask in To Do, under PRJ-1 at `story`, whose session planned; the start row says `start`. Two checks read
     /// the same sprint.
     fn start_world(story: (&str, &str), to: &str) -> (FakeJira, Sandbox) {
         let mut mine = vec![
             issue(
-                "API-2",
+                "PRJ-2",
                 "Add the thing",
                 "Sub-task",
                 ("To Do", "new"),
                 Some("active"),
             ),
-            issue("API-1", "The story", "Story", story, Some("active")),
+            issue("PRJ-1", "The story", "Story", story, Some("active")),
         ];
-        mine[0]["fields"]["parent"] = json!({"key": "API-1", "fields": {"summary": "The story"}});
+        mine[0]["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
         let mut routes = base(&mine);
         routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
-        for key in ["API-1", "API-2"] {
-            let (name, category) = if key == "API-2" {
+        for key in ["PRJ-1", "PRJ-2"] {
+            let (name, category) = if key == "PRJ-2" {
                 ("To Do", "new")
             } else {
                 story
@@ -5833,8 +5833,8 @@ mod tickets_jira {
         let (jira, s) = start_world(("To Do", "new"), "In Progress");
         check(&s);
         let both = [
-            "/rest/api/3/issue/API-1/transitions",
-            "/rest/api/3/issue/API-2/transitions",
+            "/rest/api/3/issue/PRJ-1/transitions",
+            "/rest/api/3/issue/PRJ-2/transitions",
         ];
         assert_eq!(started(&jira), both);
         check(&s);
@@ -5845,7 +5845,7 @@ mod tickets_jira {
     fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
         let (jira, s) = start_world(("In Progress", "indeterminate"), "In Progress");
         check(&s);
-        assert_eq!(started(&jira), ["/rest/api/3/issue/API-2/transitions"]);
+        assert_eq!(started(&jira), ["/rest/api/3/issue/PRJ-2/transitions"]);
     }
 
     #[test]
@@ -5931,11 +5931,11 @@ mod tickets_last_list {
 
     #[test]
     fn a_kept_read_and_a_check_running_answer_with_the_list_and_its_time_at_once() {
-        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (w, server) = kept_world(&jira);
         check_steps(&w, false);
         let got = tab(&server);
-        assert_eq!(keys(&got), ["API-1"], "{got}");
+        assert_eq!(keys(&got), ["PRJ-1"], "{got}");
         assert_eq!(got["kept"], true, "{got}");
         assert_eq!(got["checking"], true, "{got}");
         assert_eq!(
@@ -5949,15 +5949,15 @@ mod tickets_last_list {
     #[test]
     fn when_the_check_ends_the_list_and_its_time_are_the_new_ones() {
         let jira = jira_of(
-            &[ticket("API-1", "One")],
-            &[ticket("API-1", "One"), ticket("API-2", "Two")],
+            &[ticket("PRJ-1", "One")],
+            &[ticket("PRJ-1", "One"), ticket("PRJ-2", "Two")],
         );
         let (w, server) = kept_world(&jira);
         check_steps(&w, false);
-        assert_eq!(keys(&tab(&server)), ["API-1"]);
+        assert_eq!(keys(&tab(&server)), ["PRJ-1"]);
         check_steps(&w, true);
         let (before, got) = (clock::now(), post(&server, "/api/tickets/read", &json!({})));
-        assert_eq!(keys(&got), ["API-1", "API-2"], "{got}");
+        assert_eq!(keys(&got), ["PRJ-1", "PRJ-2"], "{got}");
         assert_eq!(got["checking"], false, "{got}");
         let lasted = [as_of(before), as_of(clock::now())];
         assert!(
@@ -5969,7 +5969,7 @@ mod tickets_last_list {
 
     #[test]
     fn a_check_that_never_ended_is_not_checking_for_ever() {
-        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (w, server) = kept_world(&jira);
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let round = json!({"startedAt": clock::stamp(clock::now() - 3 * 3600), "endedAt": null, "prs": [], "steps": []});
@@ -5984,7 +5984,7 @@ mod tickets_last_list {
 
     #[test]
     fn with_no_kept_read_the_answer_says_none_was_kept() {
-        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let w = world(&jira);
         let server = Server::start(&w.s, &[]);
         let got = tab(&server);
@@ -5996,11 +5996,11 @@ mod tickets_last_list {
 
     #[test]
     fn a_failed_check_keeps_the_list_and_says_it_failed_with_its_time() {
-        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (_w, server) = kept_world(&jira);
         drop(jira);
         let (before, got) = (clock::now(), post(&server, "/api/tickets/read", &json!({})));
-        assert_eq!(keys(&got), ["API-1"], "{got}");
+        assert_eq!(keys(&got), ["PRJ-1"], "{got}");
         assert_eq!(got["kept"], true, "{got}");
         assert_eq!(got["stale"], true, "{got}");
         let said = got["lastRead"].as_str().unwrap();
@@ -6040,7 +6040,7 @@ mod tickets_last_list {
 
     #[test]
     fn the_round_arrow_reads_jira_at_once_and_the_tabs_opening_skips_a_young_read() {
-        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (w, server) = kept_world(&jira);
         let young = kept_at(&w, Some(10));
         let before = jira.seen().len();
@@ -6055,12 +6055,12 @@ mod tickets_last_list {
 
     #[test]
     fn a_round_arrow_read_that_fails_keeps_the_list_and_says_it_failed() {
-        let jira = jira_of(&[ticket("API-1", "One")], &[ticket("API-1", "One")]);
+        let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (w, server) = kept_world(&jira);
         kept_at(&w, Some(10));
         drop(jira);
         let got = post(&server, "/api/tickets/read", &json!({"now": true}));
-        assert_eq!(keys(&got), ["API-1"], "{got}");
+        assert_eq!(keys(&got), ["PRJ-1"], "{got}");
         assert_eq!(got["stale"], true, "{got}");
         assert!(
             got["lastRead"]
@@ -6110,13 +6110,13 @@ mod tickets_my_session {
 
     #[test]
     fn a_picked_skill_gives_a_row_start_in_my_session_and_the_press_opens_your_session_on_it() {
-        let mut done = ticket("API-6", "Finished orders work");
+        let mut done = ticket("PRJ-6", "Finished orders work");
         done["fields"]["status"] = json!({"name": "Done", "statusCategory": {"key": "done"}});
         let (w, _jira) = setup(&[
-            ticket("API-1", "Add the void flag to orders"),
-            ticket("API-2", "Plan this one orders"),
-            ticket("API-5", "A story with subtasks orders"),
-            sub("API-51", ("To Do", "new"), "API-5"),
+            ticket("PRJ-1", "Add the void flag to orders"),
+            ticket("PRJ-2", "Plan this one orders"),
+            ticket("PRJ-5", "A story with subtasks orders"),
+            sub("PRJ-51", ("To Do", "new"), "PRJ-5"),
             done,
         ]);
         skill(&w.s.home(), "my-style");
@@ -6124,8 +6124,8 @@ mod tickets_my_session {
         let server = serve(&w, "mine");
 
         // no skill picked: no menu, and the press says where to pick
-        assert_eq!(row(&w, "API-1")["menu"], json!([]));
-        let refused = post(&server, "/api/tickets/mine", &json!({"key": "API-1"}));
+        assert_eq!(row(&w, "PRJ-1")["menu"], json!([]));
+        let refused = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
         assert_eq!(refused["ok"], false, "{refused}");
         assert_eq!(
             refused["message"],
@@ -6139,30 +6139,30 @@ mod tickets_my_session {
         );
         assert_eq!(picked["ok"], true, "{picked}");
         let start = menu("Start in my session", "mine");
-        assert_eq!(row(&w, "API-1")["menu"], start);
-        assert_eq!(row(&w, "API-5")["menu"], start, "a story");
-        assert_eq!(row(&w, "API-51")["menu"], json!([]), "never a subtask");
-        assert_eq!(row(&w, "API-6")["menu"], json!([]), "never a Done ticket");
+        assert_eq!(row(&w, "PRJ-1")["menu"], start);
+        assert_eq!(row(&w, "PRJ-5")["menu"], start, "a story");
+        assert_eq!(row(&w, "PRJ-51")["menu"], json!([]), "never a subtask");
+        assert_eq!(row(&w, "PRJ-6")["menu"], json!([]), "never a Done ticket");
 
         // a ticket PR Watch's own session is on: Stop it first
-        let begun = post(&server, "/api/tickets/start", &json!({"key": "API-2"}));
+        let begun = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
         assert_eq!(begun["ok"], true, "{begun}");
         w.launches("mine", 1); // its plan session is up before the next one opens
-        assert_eq!(row(&w, "API-2")["menu"], json!([]));
-        let refused = post(&server, "/api/tickets/mine", &json!({"key": "API-2"}));
+        assert_eq!(row(&w, "PRJ-2")["menu"], json!([]));
+        let refused = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-2"}));
         assert_eq!(
             refused["message"],
-            "PR Watch's session is on API-2: Stop it on its card first"
+            "PR Watch's session is on PRJ-2: Stop it on its card first"
         );
 
         // the press: your session opens in your folder, with the skill's prompt, and the ticket is claimed
-        let opened = post(&server, "/api/tickets/mine", &json!({"key": "API-1"}));
+        let opened = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
         assert_eq!(opened["ok"], true, "{opened}");
         let prompt =
             |launched: &Value| launched["args"].as_array().unwrap().last().unwrap().clone();
         let said: Vec<Value> = w.launches("mine", 2).iter().map(prompt).collect();
         assert!(
-            said.contains(&json!("Use the my-style skill: let's work on API-1")),
+            said.contains(&json!("Use the my-style skill: let's work on PRJ-1")),
             "{said:?}"
         );
         let yours = w
@@ -6170,20 +6170,20 @@ mod tickets_my_session {
             .into_iter()
             .find(|one| one["kind"] == "mine")
             .expect("your session is listed");
-        assert_eq!(yours["key"], "API-1", "{yours}");
-        assert_eq!(kept(&w, "API-1"), Value::Null, "PR Watch started no step");
+        assert_eq!(yours["key"], "PRJ-1", "{yours}");
+        assert_eq!(kept(&w, "PRJ-1"), Value::Null, "PR Watch started no step");
         assert_eq!(
-            row(&w, "API-1")["menu"],
+            row(&w, "PRJ-1")["menu"],
             menu("Open terminal", "term"),
             "its session runs"
         );
         assert_eq!(
-            row(&w, "API-1")["button"],
+            row(&w, "PRJ-1")["button"],
             json!({"act": "unclaim", "label": "Give back", "primary": false, "title": "PR Watch plans it again."}),
             "the claim can be given back"
         );
         // Open terminal on the row reaches that session
-        let open = json!({"ticket": "API-1", "mine": true, "cols": 100, "rows": 30});
+        let open = json!({"ticket": "PRJ-1", "mine": true, "cols": 100, "rows": 30});
         let term = server.stream("/api/terminal/open", &open);
         assert!(term.head.starts_with("HTTP/1.1 200"), "{}", term.head);
         assert_eq!(
@@ -6191,7 +6191,7 @@ mod tickets_my_session {
             yours["id"].as_str()
         );
         drop(term);
-        let again = post(&server, "/api/tickets/mine", &json!({"key": "API-1"}));
+        let again = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
         assert_eq!(again["ok"], false, "{again}");
         assert!(
             again["message"]
@@ -6206,23 +6206,23 @@ mod tickets_my_session {
     #[test]
     fn a_teammates_pr_or_a_branch_on_origin_hides_start_says_who_and_refuses_the_press() {
         let progressing = issue(
-            "API-2",
-            "Working on orders API-2",
+            "PRJ-2",
+            "Working on orders PRJ-2",
             "Story",
             ("In Progress", "indeterminate"),
             Some("active"),
         );
         let (w, _jira) = setup(&[
-            ticket("API-1", "Add the void flag to orders"),
+            ticket("PRJ-1", "Add the void flag to orders"),
             progressing,
-            ticket("API-3", "A teammate has orders"),
+            ticket("PRJ-3", "A teammate has orders"),
         ]);
         let refs = |names: &[&str]| {
             json!({"data": {"repository": {"refs": {"nodes": names.iter().map(|name| json!({"name": name})).collect::<Vec<_>>(),
             "pageInfo": {"hasNextPage": false, "endCursor": null}}}}})
         .to_string()
         };
-        let by_ana = (40, node(40, "ana", "API-3 Do the thing", json!({})));
+        let by_ana = (40, node(40, "ana", "PRJ-3 Do the thing", json!({})));
         open_prs_with(
             &w.s,
             &[by_ana],
@@ -6230,7 +6230,7 @@ mod tickets_my_session {
                 answer(
                     &["api", "graphql"],
                     &["name=orders", "refPrefix"],
-                    refs(&["feature/api-2-void", "feature/api-20-other"]),
+                    refs(&["feature/prj-2-void", "feature/prj-20-other"]),
                 ),
                 answer(&["api", "graphql"], &["name=ops", "refPrefix"], refs(&[])),
             ],
@@ -6238,19 +6238,19 @@ mod tickets_my_session {
         check(&w, "2026-11-02T09:10:00Z");
 
         let start = json!({"label": "Start", "act": "start", "primary": false});
-        assert_eq!(row(&w, "API-1")["button"], start, "nobody is on it");
-        let branch = row(&w, "API-2");
+        assert_eq!(row(&w, "PRJ-1")["button"], start, "nobody is on it");
+        let branch = row(&w, "PRJ-2");
         assert_eq!(branch["button"], Value::Null, "{branch}");
         assert_eq!(branch["now"]["kind"], "branch", "{branch}");
-        assert_eq!(branch["now"]["text"], "Branch feature/api-2-void on origin");
-        let mate = row(&w, "API-3");
+        assert_eq!(branch["now"]["text"], "Branch feature/prj-2-void on origin");
+        let mate = row(&w, "PRJ-3");
         assert_eq!(mate["button"], Value::Null, "{mate}");
         assert_eq!(mate["now"]["kind"], "teammate", "{mate}");
         assert_eq!(mate["now"]["text"], "PR #40 by ana");
         assert_eq!(mate["now"]["href"], "#orders/40");
 
         let server = serve(&w, "who");
-        let refused = post(&server, "/api/tickets/start", &json!({"key": "API-3"}));
+        let refused = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3"}));
         assert_eq!(refused["ok"], false, "{refused}");
         assert!(
             refused["message"]
@@ -6259,7 +6259,7 @@ mod tickets_my_session {
                 .contains("PR #40 by ana"),
             "{refused}"
         );
-        assert_eq!(kept(&w, "API-3"), Value::Null, "nothing moved");
+        assert_eq!(kept(&w, "PRJ-3"), Value::Null, "nothing moved");
         server.stop();
     }
 }
@@ -6307,18 +6307,18 @@ mod tickets_on_it {
             .collect()
     }
 
-    /// API-2 is done, API-3 waits for it, and these PRs exist.
+    /// PRJ-2 is done, PRJ-3 waits for it, and these PRs exist.
     fn siblings(prs: &[(u32, &str, &str)]) -> (World, FakeJira, gitworld::Remote) {
         let mine = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("Done", "done"), "API-1"),
-            sub("API-3", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("Done", "done"), "PRJ-1"),
+            sub("PRJ-3", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
@@ -6333,7 +6333,7 @@ mod tickets_on_it {
             w.run(
                 &[],
                 "",
-                &["state", "move", "step", "API-2", event, "--by", by],
+                &["state", "move", "step", "PRJ-2", event, "--by", by],
             );
         }
         w.run(
@@ -6343,7 +6343,7 @@ mod tickets_on_it {
                 "state",
                 "move",
                 "step",
-                "API-3",
+                "PRJ-3",
                 "wait",
                 "--by",
                 "session:t",
@@ -6354,10 +6354,10 @@ mod tickets_on_it {
 
     #[test]
     fn a_sibling_done_with_an_open_pr_of_the_subtask_goes_to_not_yours_and_starts_no_session() {
-        let (w, _jira, _remote) = siblings(&[(167, "API-2", "merged"), (138, "API-3", "open")]);
+        let (w, _jira, _remote) = siblings(&[(167, "PRJ-2", "merged"), (138, "PRJ-3", "open")]);
         check_with(&w, "2026-11-02T09:01:00Z", "sib");
-        assert_eq!(kept(&w, "API-3")["state"], "not_yours");
-        let found = moves_of(&w, "API-3", "on_it");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "not_yours");
+        let found = moves_of(&w, "PRJ-3", "on_it");
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
             found[0]["why"]
@@ -6368,36 +6368,36 @@ mod tickets_on_it {
         );
         assert_eq!(plans(&w, "sib"), 0, "no plan session");
         check_with(&w, LATER, "sib");
-        assert_eq!(kept(&w, "API-3")["state"], "not_yours", "it stays");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "not_yours", "it stays");
         assert_eq!(plans(&w, "sib"), 0);
     }
 
     #[test]
     fn a_sibling_done_with_no_pr_goes_to_planning_and_the_brief_says_it_is_there() {
-        let (w, _jira, _remote) = siblings(&[(167, "API-2", "merged")]);
+        let (w, _jira, _remote) = siblings(&[(167, "PRJ-2", "merged")]);
         let said = check_with(&w, "2026-11-02T09:01:00Z", "sib");
-        assert_eq!(kept(&w, "API-3")["state"], "plan", "{said:#}");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "plan", "{said:#}");
         let first = prompt(&w, "sib", 0);
         assert!(
-            first.contains("already at Planning: skip `prw step API-3 read`"),
+            first.contains("already at Planning: skip `prw step PRJ-3 read`"),
             "{first}"
         );
     }
 
     #[test]
     fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "res");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         w.launches("res", 1);
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "PRJ-2121"}));
         assert_eq!(stopped["ok"], true, "{stopped}");
-        github(&w, &[(138, "API-5121", "open")]);
+        github(&w, &[(138, "PRJ-2121", "open")]);
         check(&w, LATER);
-        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "API-5121"}));
+        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "PRJ-2121"}));
         assert_eq!(resumed["ok"], false, "{resumed}");
         assert!(
             resumed["message"]
@@ -6406,7 +6406,7 @@ mod tickets_on_it {
                 .contains("on it by hand: orders #138"),
             "{resumed}"
         );
-        assert_eq!(kept(&w, "API-5121")["state"], "stopped");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "stopped");
         assert_eq!(starts(&w, "res"), 1, "only the first start");
         server.stop();
     }
@@ -6415,58 +6415,58 @@ mod tickets_on_it {
     /// a plan session of its own.
     #[test]
     fn resume_on_a_stopped_ticket_no_session_was_ever_on_starts_a_plan_session() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "res");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         w.launches("res", 1);
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "PRJ-2121"}));
         assert_eq!(stopped["ok"], true, "{stopped}");
         let conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         conn.execute("DELETE FROM sessions", []).unwrap();
         drop(conn);
         github(&w, &[]);
-        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "API-5121"}));
+        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "PRJ-2121"}));
         assert_eq!(resumed["ok"], true, "{resumed}");
         let second = w.launches("res", 2)[1].to_string();
         assert!(!second.contains("--resume"), "a fresh session: {second}");
         assert!(
-            second.contains(session_id(Kind::Plan, "API-5121", "orders", "")),
+            second.contains(session_id(Kind::Plan, "PRJ-2121", "orders", "")),
             "a plan session: {second}"
         );
-        assert_ne!(kept(&w, "API-5121")["state"], "stopped");
+        assert_ne!(kept(&w, "PRJ-2121")["state"], "stopped");
         server.stop();
     }
 
     #[test]
     fn resume_on_a_stopped_ticket_whose_session_wrote_no_conversation_starts_it_fresh_on_the_same_record(
     ) {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "res");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         w.launches("res", 1);
         let claude = w
-            .session(session_id(Kind::Plan, "API-5121", "orders", ""))
+            .session(session_id(Kind::Plan, "PRJ-2121", "orders", ""))
             .unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "PRJ-2121"}));
         assert_eq!(stopped["ok"], true, "{stopped}");
         github(&w, &[]);
-        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "API-5121"}));
+        let resumed = post(&server, "/api/tickets/resume", &json!({"key": "PRJ-2121"}));
         assert_eq!(resumed["ok"], true, "{resumed}");
         let second = w.launches("res", 2).remove(1);
         let args = second["args"].as_array().unwrap();
         assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
         assert_eq!(common::flag(args, "--session-id"), claude);
         assert!(
-            args.last().unwrap().as_str().unwrap().contains("API-5121"),
+            args.last().unwrap().as_str().unwrap().contains("PRJ-2121"),
             "the brief: {args:?}"
         );
         let plans: Vec<_> = w
@@ -6477,15 +6477,15 @@ mod tickets_on_it {
         assert_eq!(plans.len(), 1, "{plans:?}");
         assert_eq!(
             plans[0]["id"],
-            session_id(Kind::Plan, "API-5121", "orders", "")
+            session_id(Kind::Plan, "PRJ-2121", "orders", "")
         );
         server.stop();
     }
 
-    /// API-5121 read at 09:00 with a plan session of its own that `sql` changes in its record (none: no session ever
+    /// PRJ-2121 read at 09:00 with a plan session of its own that `sql` changes in its record (none: no session ever
     /// was), and the check two hours on, past every limit of a step.
     fn late_after(sql: Option<&str>) -> World {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let moved = w.run(
             &[],
             "",
@@ -6493,7 +6493,7 @@ mod tickets_on_it {
                 "state",
                 "move",
                 "step",
-                "API-5121",
+                "PRJ-2121",
                 "plan",
                 "--by",
                 "session:t",
@@ -6505,7 +6505,7 @@ mod tickets_on_it {
             w.start(
                 "late",
                 "plan",
-                &["--ticket", "API-5121", "--folder", &folder],
+                &["--ticket", "PRJ-2121", "--folder", &folder],
             );
             let conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
             conn.execute(sql, []).unwrap();
@@ -6515,11 +6515,11 @@ mod tickets_on_it {
         w
     }
 
-    /// The watch sessions that look at API-5121.
+    /// The watch sessions that look at PRJ-2121.
     fn watches(w: &World) -> Vec<Value> {
         w.sessions()
             .into_iter()
-            .filter(|one| one["kind"] == "watch" && one["key"] == "API-5121")
+            .filter(|one| one["kind"] == "watch" && one["key"] == "PRJ-2121")
             .collect()
     }
 
@@ -6529,22 +6529,22 @@ mod tickets_on_it {
         assert_eq!(watches(&w).len(), 1, "{:?}", w.sessions());
         check(&w, "2026-11-02T11:40:00Z");
         assert_eq!(watches(&w).len(), 1, "one look a stay");
-        assert_ne!(kept(&w, "API-5121")["state"], "stopped");
+        assert_ne!(kept(&w, "PRJ-2121")["state"], "stopped");
     }
 
     #[test]
     fn a_step_no_session_was_ever_on_is_stopped_and_the_watch_is_not_asked() {
         let w = late_after(None);
-        assert_eq!(kept(&w, "API-5121")["state"], "stopped");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "stopped");
         assert!(watches(&w).is_empty(), "{:?}", w.sessions());
     }
 
     #[test]
     fn an_unclaim_with_a_teammates_pr_refuses_and_the_claim_stays() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "unc");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         let (args, log) = (w.log("unc-args"), w.log("unc"));
@@ -6553,12 +6553,12 @@ mod tickets_on_it {
             w.run(
                 &[("PR_WATCH_BY", "the board"), a, b, c],
                 "",
-                &[word, "API-5121"],
+                &[word, "PRJ-2121"],
             )
         };
         assert_eq!(ctl("claim-ticket").code, 0);
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
-        let by_ana = (40, node(40, "ana", "API-5121 Do the thing", json!({})));
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
+        let by_ana = (40, node(40, "ana", "PRJ-2121 Do the thing", json!({})));
         open_prs_with(&w.s, &[by_ana], vec![]);
         check(&w, LATER);
         let refused = ctl("unclaim-ticket");
@@ -6569,16 +6569,16 @@ mod tickets_on_it {
             ctl("claim-ticket").out.contains("claimed already"),
             "the claim stays"
         );
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
         server.stop();
     }
 
     #[test]
     fn giving_back_a_ticket_with_your_own_pr_goes_to_pr_open_and_starts_no_plan() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "giv");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         let (args, log) = (w.log("giv-args"), w.log("giv"));
@@ -6586,30 +6586,30 @@ mod tickets_on_it {
         let claimed = w.run(
             &[("PR_WATCH_BY", "the board"), a, b, c],
             "",
-            &["claim-ticket", "API-5121"],
+            &["claim-ticket", "PRJ-2121"],
         );
         assert_eq!(claimed.code, 0);
-        github(&w, &[(138, "API-5121", "open")]);
+        github(&w, &[(138, "PRJ-2121", "open")]);
         check(&w, LATER);
         let before = plans(&w, "giv");
-        let gave = post(&server, "/api/tickets/unclaim", &json!({"key": "API-5121"}));
+        let gave = post(&server, "/api/tickets/unclaim", &json!({"key": "PRJ-2121"}));
         assert_eq!(gave["ok"], true, "{gave}");
-        assert_eq!(kept(&w, "API-5121")["state"], "pr");
-        let moved = moves_of(&w, "API-5121", "pr_opened");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "pr");
+        let moved = moves_of(&w, "PRJ-2121", "pr_opened");
         assert_eq!(moved.len(), 1, "{moved:?}");
         assert_eq!(moved.last().unwrap()["by"], "you");
         assert_eq!(plans(&w, "giv"), before, "no plan session starts");
-        let again = w.run(&[], "", &["unclaim-ticket", "API-5121"]);
+        let again = w.run(&[], "", &["unclaim-ticket", "PRJ-2121"]);
         assert!(again.out.contains("nobody claimed it"), "{}", again.out);
         server.stop();
     }
 
     #[test]
     fn a_claimed_ticket_whose_only_pr_merged_gets_no_give_back_and_stays_not_yours() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "gim");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         let (args, log) = (w.log("gim-args"), w.log("gim"));
@@ -6618,13 +6618,13 @@ mod tickets_on_it {
             w.run(
                 &[("PR_WATCH_BY", "the board"), a, b, c],
                 "",
-                &[word, "API-5121"],
+                &[word, "PRJ-2121"],
             )
         };
         assert_eq!(ctl("claim-ticket").code, 0);
-        github(&w, &[(138, "API-5121", "merged")]);
+        github(&w, &[(138, "PRJ-2121", "merged")]);
         check(&w, LATER);
-        assert_eq!(row(&w, "API-5121")["button"], Value::Null);
+        assert_eq!(row(&w, "PRJ-2121")["button"], Value::Null);
         let refused = ctl("unclaim-ticket");
         assert_ne!(refused.code, 0, "{}", refused.out);
         assert!(
@@ -6632,8 +6632,8 @@ mod tickets_on_it {
             "{}",
             refused.err
         );
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
-        assert!(moves_of(&w, "API-5121", "pr_opened").is_empty());
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
+        assert!(moves_of(&w, "PRJ-2121", "pr_opened").is_empty());
         assert!(
             ctl("claim-ticket").out.contains("claimed already"),
             "the claim stays"
@@ -6643,10 +6643,10 @@ mod tickets_on_it {
 
     #[test]
     fn giving_back_a_ticket_with_no_pr_goes_to_plan() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "gnp");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         let (args, log) = (w.log("gnp-args"), w.log("gnp"));
@@ -6655,14 +6655,14 @@ mod tickets_on_it {
             w.run(
                 &[("PR_WATCH_BY", "the board"), a, b, c],
                 "",
-                &[word, "API-5121"],
+                &[word, "PRJ-2121"],
             )
         };
         assert_eq!(ctl("claim-ticket").code, 0);
         let gave = ctl("unclaim-ticket");
         assert_eq!(gave.code, 0, "{}{}", gave.out, gave.err);
-        assert_eq!(kept(&w, "API-5121")["state"], "plan");
-        assert_eq!(moves_of(&w, "API-5121", "back_on_it").len(), 1);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "plan");
+        assert_eq!(moves_of(&w, "PRJ-2121", "back_on_it").len(), 1);
         server.stop();
     }
 
@@ -6675,27 +6675,27 @@ mod tickets_on_it {
     fn claimed_ticket(w: &World, tag: &str) {
         let server = serve(w, tag);
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         server.stop();
-        assert_eq!(step_move(w, "API-5121", "claimed", "you").code, 0);
+        assert_eq!(step_move(w, "PRJ-2121", "claimed", "you").code, 0);
     }
 
     #[test]
     fn a_ticket_with_a_pr_is_not_moved_into_plan_by_any_sender_and_the_same_ticket_with_none_is() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         claimed_ticket(&w, "door");
         // no PR names it: back on it goes to Planning, and a claim takes it out again
-        assert_eq!(step_move(&w, "API-5121", "back_on_it", "you").code, 0);
-        assert_eq!(kept(&w, "API-5121")["state"], "plan");
-        assert_eq!(step_move(&w, "API-5121", "claimed", "you").code, 0);
-        github(&w, &[(138, "API-5121", "open")]);
+        assert_eq!(step_move(&w, "PRJ-2121", "back_on_it", "you").code, 0);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "plan");
+        assert_eq!(step_move(&w, "PRJ-2121", "claimed", "you").code, 0);
+        github(&w, &[(138, "PRJ-2121", "open")]);
         check(&w, LATER);
         for (event, by) in [("back_on_it", "you"), ("back_on_it", "check")] {
-            let run = step_move(&w, "API-5121", event, by);
+            let run = step_move(&w, "PRJ-2121", event, by);
             assert_eq!(run.code, 1, "{event} by {by}: {}", run.out);
-            let state = kept(&w, "API-5121");
+            let state = kept(&w, "PRJ-2121");
             assert_eq!(state["state"], "not_yours", "it stays");
             assert_eq!(state["parked"], true);
         }
@@ -6703,43 +6703,43 @@ mod tickets_on_it {
 
     #[test]
     fn a_move_into_the_session_steps_with_a_pr_on_the_ticket_is_parked_whoever_sends_it() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "door2");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
         server.stop();
-        assert_eq!(kept(&w, "API-5121")["state"], "read");
-        github(&w, &[(138, "API-5121", "open")]);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "read");
+        github(&w, &[(138, "PRJ-2121", "open")]);
         check(&w, LATER);
-        let run = step_move(&w, "API-5121", "plan", "session:t");
+        let run = step_move(&w, "PRJ-2121", "plan", "session:t");
         assert_eq!(run.code, 1, "{}", run.out);
-        assert_eq!(kept(&w, "API-5121")["state"], "read", "it stays");
-        assert_eq!(kept(&w, "API-5121")["parked"], true);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "read", "it stays");
+        assert_eq!(kept(&w, "PRJ-2121")["parked"], true);
     }
 
     #[test]
     fn a_move_that_fails_a_rule_and_a_move_with_no_row_both_park_and_the_lines_tell_them_apart() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         claimed_ticket(&w, "door3");
-        github(&w, &[(138, "API-5121", "open")]);
+        github(&w, &[(138, "PRJ-2121", "open")]);
         check(&w, LATER);
-        let ruled = step_move(&w, "API-5121", "back_on_it", "you");
+        let ruled = step_move(&w, "PRJ-2121", "back_on_it", "you");
         let said = ruled.err.clone();
         assert!(
             said.contains("Planning")
                 && said.contains("no plan session while someone is on the ticket"),
             "{said}"
         );
-        assert_eq!(kept(&w, "API-5121")["parked"], true);
+        assert_eq!(kept(&w, "PRJ-2121")["parked"], true);
         // park by hand: lifted by any move that works
-        assert_eq!(step_move(&w, "API-5121", "stop", "you").code, 1);
-        let norow = step_move(&w, "API-5121", "build_it", "you");
+        assert_eq!(step_move(&w, "PRJ-2121", "stop", "you").code, 1);
+        let norow = step_move(&w, "PRJ-2121", "build_it", "you");
         assert!(norow.err.contains("not a next step"), "{}", norow.err);
         assert!(!norow.err.contains("no plan session"), "{}", norow.err);
         assert!(!said.contains("not a next step"), "{said}");
-        assert_eq!(kept(&w, "API-5121")["parked"], true);
+        assert_eq!(kept(&w, "PRJ-2121")["parked"], true);
     }
 }
 
@@ -6753,19 +6753,19 @@ mod tickets_on_prs {
     #[test]
     fn a_row_whose_session_runs_links_to_its_card_on_my_prs() {
         let (w, _jira) = setup(&[
-            ticket("API-6003", "Add the void flag"),
-            ticket("API-6004", "Fix the rounding"),
+            ticket("PRJ-3003", "Add the void flag"),
+            ticket("PRJ-3004", "Fix the rounding"),
         ]);
         let server = serve(&w, "onprs");
-        assert_eq!(row(&w, "API-6003")["onPrs"], Value::Null);
+        assert_eq!(row(&w, "PRJ-3003")["onPrs"], Value::Null);
 
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-6003"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3003"}));
         assert_eq!(started["ok"], true, "{started}");
-        let running = row(&w, "API-6003");
-        assert_eq!(running["onPrs"], "#my-prs/ticket/API-6003", "{running}");
+        let running = row(&w, "PRJ-3003");
+        assert_eq!(running["onPrs"], "#my-prs/ticket/PRJ-3003", "{running}");
         assert_eq!(running["button"], Value::Null, "{running}");
         assert_eq!(
-            row(&w, "API-6004")["onPrs"],
+            row(&w, "PRJ-3004")["onPrs"],
             Value::Null,
             "nothing runs on the other"
         );
@@ -6805,56 +6805,56 @@ mod tickets_on_prs {
 
     #[test]
     fn a_lone_ticket_under_an_epic_that_is_no_row_links_to_its_own_key() {
-        let task = under(ticket("API-6010", "Fix it"), "Task", "API-4688");
-        agrees(&[task], "API-6010", "API-6010");
+        let task = under(ticket("PRJ-3010", "Fix it"), "Task", "PRJ-1688");
+        agrees(&[task], "PRJ-3010", "PRJ-3010");
     }
 
     #[test]
     fn a_story_under_its_epic_links_to_its_own_key() {
-        let story = under(ticket("API-6011", "Add it"), "Story", "API-4688");
-        agrees(&[story], "API-6011", "API-6011");
+        let story = under(ticket("PRJ-3011", "Add it"), "Story", "PRJ-1688");
+        agrees(&[story], "PRJ-3011", "PRJ-3011");
     }
 
     #[test]
     fn a_subtask_drawn_under_its_story_links_to_the_story() {
-        let story = under(ticket("API-6012", "Add it"), "Story", "API-4688");
-        let part = sub("API-6013", ("To Do", "new"), "API-6012");
-        agrees(&[story, part], "API-6013", "API-6012");
+        let story = under(ticket("PRJ-3012", "Add it"), "Story", "PRJ-1688");
+        let part = sub("PRJ-3013", ("To Do", "new"), "PRJ-3012");
+        agrees(&[story, part], "PRJ-3013", "PRJ-3012");
     }
 
     #[test]
     fn a_subtask_shown_as_a_top_row_for_want_of_its_story_links_to_its_own_key() {
-        let part = sub("API-5095", ("To Do", "new"), "API-4719");
-        agrees(&[part], "API-5095", "API-5095");
+        let part = sub("PRJ-2095", ("To Do", "new"), "PRJ-1719");
+        agrees(&[part], "PRJ-2095", "PRJ-2095");
     }
 
     #[test]
     fn a_ticket_with_no_parent_links_to_its_own_key() {
-        agrees(&[ticket("API-6014", "Alone")], "API-6014", "API-6014");
+        agrees(&[ticket("PRJ-3014", "Alone")], "PRJ-3014", "PRJ-3014");
     }
 
     #[test]
     fn the_hover_of_a_row_names_its_parent_and_a_row_with_no_parent_shows_only_its_type() {
-        let task = under(ticket("API-6015", "Fix it"), "Task", "API-4688");
-        let (w, _jira) = setup(&[task, ticket("API-6016", "Alone")]);
+        let task = under(ticket("PRJ-3015", "Fix it"), "Task", "PRJ-1688");
+        let (w, _jira) = setup(&[task, ticket("PRJ-3016", "Alone")]);
         assert_eq!(
-            row(&w, "API-6015")["hover"],
-            "Parent API-4688: The epic · Task"
+            row(&w, "PRJ-3015")["hover"],
+            "Parent PRJ-1688: The epic · Task"
         );
-        assert_eq!(row(&w, "API-6016")["hover"], "Story");
+        assert_eq!(row(&w, "PRJ-3016")["hover"], "Story");
     }
 
     #[test]
     fn a_start_refused_for_a_pr_on_the_ticket_names_the_pr_and_leaves_one_line_in_the_log() {
-        let (w, _jira) = setup(&[ticket("API-6003", "Add the void flag")]);
-        github(&w, &[(167, "API-6003", "open")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3003", "Add the void flag")]);
+        github(&w, &[(167, "PRJ-3003", "open")]);
         check(&w, "2026-11-02T09:00:00Z");
         // The server runs on the real clock: its daily step would archive the check's log of that earlier day, and
         // under load that could land after the refusal's line. Archive it first, so the step finds nothing to move.
         assert_eq!(w.s.prw_with(&[], "", &["logs", "rotate"]).code, 0);
         let server = serve(&w, "refused");
 
-        let refused = post(&server, "/api/tickets/start", &json!({"key": "API-6003"}));
+        let refused = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3003"}));
         assert_eq!(refused["ok"], false, "{refused}");
         let message = refused["message"].as_str().unwrap_or("");
         assert!(message.contains("#167"), "the PR is named: {refused}");
@@ -6863,7 +6863,7 @@ mod tickets_on_prs {
         let log = std::fs::read_to_string(w.s.state().join("logs/actions.log")).unwrap_or_default();
         let lines: Vec<&str> = log
             .lines()
-            .filter(|line| line.contains("tickets: API-6003 start refused: "))
+            .filter(|line| line.contains("tickets: PRJ-3003 start refused: "))
             .collect();
         assert_eq!(lines.len(), 1, "{log}");
         assert!(lines[0].ends_with(message), "{log}");
@@ -6886,11 +6886,11 @@ mod tickets_others {
 
     #[test]
     fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "others");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "others");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "others");
         let parts = w.s.home().join("q.json");
         std::fs::write(
             &parts,
@@ -6902,7 +6902,7 @@ mod tickets_others {
             &w,
             id,
             &[
-                "question", "API-5121", "--for", "ann", "--blocks", "none", "--file", file,
+                "question", "PRJ-2121", "--for", "ann", "--blocks", "none", "--file", file,
             ],
         );
         assert_eq!(asked.code, 0, "{}", asked.err);
@@ -6912,15 +6912,15 @@ mod tickets_others {
             .get(&format!("/api/tickets?t={}", server.token))
             .json();
         assert_eq!(tab["questions"][0]["id"], "q1", "{tab}");
-        assert_eq!(tab["questions"][0]["key"], "API-5121");
+        assert_eq!(tab["questions"][0]["key"], "PRJ-2121");
         assert_eq!(tab["questions"][0]["for"], "ann");
         assert_eq!(tab["questions"][0]["answer"], json!(null));
 
         // refused: no link, no text, no such question, and nothing is told
         for body in [
-            json!({"key": "API-5121", "id": "q1", "text": "No, it is not", "link": ""}),
-            json!({"key": "API-5121", "id": "q1", "text": "  ", "link": LINK}),
-            json!({"key": "API-5121", "id": "q9", "text": "No", "link": LINK}),
+            json!({"key": "PRJ-2121", "id": "q1", "text": "No, it is not", "link": ""}),
+            json!({"key": "PRJ-2121", "id": "q1", "text": "  ", "link": LINK}),
+            json!({"key": "PRJ-2121", "id": "q9", "text": "No", "link": LINK}),
         ] {
             let refused = post(&server, "/api/tickets/question", &body);
             assert_eq!(refused["ok"], false, "{body}: {refused}");
@@ -6932,39 +6932,39 @@ mod tickets_others {
         let sent_ok = post(
             &server,
             "/api/tickets/question",
-            &json!({"key": "API-5121", "id": "q1", "text": "No, it is not nullable", "link": LINK}),
+            &json!({"key": "PRJ-2121", "id": "q1", "text": "No, it is not nullable", "link": LINK}),
         );
         assert_eq!(sent_ok["ok"], true, "{sent_ok}");
-        assert!(common::wait(|| typed().contains("prw decided API-5121 q1")));
+        assert!(common::wait(|| typed().contains("prw decided PRJ-2121 q1")));
         let told = typed();
         assert!(
             told.contains("No, it is not nullable") && told.contains(LINK),
             "{told}"
         );
-        assert!(told.contains("prw decided API-5121 q1"), "{told}");
+        assert!(told.contains("prw decided PRJ-2121 q1"), "{told}");
         let tab = sent_ok["answer"].clone();
         assert_eq!(
             tab["questions"][0]["answer"]["text"],
             "No, it is not nullable"
         );
-        let decided = row_in(&tab, "API-5121")["side"]["decisions"].clone();
+        let decided = row_in(&tab, "PRJ-2121")["side"]["decisions"].clone();
         assert_eq!(decided[0]["link"], LINK);
-        assert_eq!(decided[0]["question"], "API-5121/q1");
+        assert_eq!(decided[0]["question"], "PRJ-2121/q1");
 
         // an agreement of your own: text and link, newest first
         let added = post(
             &server,
             "/api/tickets/decision",
-            &json!({"key": "API-5121", "text": "Ship it behind the flag", "link": LINK}),
+            &json!({"key": "PRJ-2121", "text": "Ship it behind the flag", "link": LINK}),
         );
         assert_eq!(added["ok"], true, "{added}");
-        let decided = row_in(&added["answer"], "API-5121")["side"]["decisions"].clone();
+        let decided = row_in(&added["answer"], "PRJ-2121")["side"]["decisions"].clone();
         assert_eq!(decided[0]["text"], "Ship it behind the flag");
         assert_eq!(decided.as_array().unwrap().len(), 2);
         let bad = post(
             &server,
             "/api/tickets/decision",
-            &json!({"key": "API-5121", "text": "x", "link": "no"}),
+            &json!({"key": "PRJ-2121", "text": "x", "link": "no"}),
         );
         assert_eq!(bad["ok"], false);
         server.stop();
@@ -6992,23 +6992,23 @@ mod tickets_own {
 
     #[test]
     fn own_hands_a_ticket_back_ends_its_session_and_keeps_it_from_plan() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "own");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "own");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "own");
         w.launches("own", 1);
-        assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
 
-        let owned = say(&w, id, &["own", "API-5121", "staging walk, by hand"]);
+        let owned = say(&w, id, &["own", "PRJ-2121", "staging walk, by hand"]);
         assert_eq!(owned.code, 0, "{}", owned.err);
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
         assert!(wait(|| w.state_of(id.0) == "ended"));
         assert_eq!(
-            stage(&w, "API-5121")["text"],
+            stage(&w, "PRJ-2121")["text"],
             "Your own task · staging walk, by hand"
         );
-        let row = row(&w, "API-5121");
+        let row = row(&w, "PRJ-2121");
         assert!(
             row["card"]["say"]
                 .as_str()
@@ -7017,20 +7017,20 @@ mod tickets_own {
             "{row}"
         );
         assert!(row["button"].is_null(), "{row}");
-        let again = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let again = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(again["ok"], false, "{again}");
         check(&w, LATER);
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
         server.stop();
     }
 
     #[test]
     fn own_moves_a_ticket_with_no_code_to_pending() {
-        let key = "API-5121";
+        let key = "PRJ-2121";
         let mine = [ticket(key, "Add the void flag to orders")];
         let status =
             json!({"fields": {"status": {"name": "To Do", "statusCategory": {"key": "new"}},
-            "issuetype": {"name": "Story"}, "project": {"key": "api"}}})
+            "issuetype": {"name": "Story"}, "project": {"key": "PRJ"}}})
             .to_string();
         let offered = json!({"transitions": [{"id": "51", "name": "Hold",
             "to": {"name": "Pending", "statusCategory": {"key": "indeterminate"}}}]})
@@ -7039,11 +7039,11 @@ mod tickets_own {
             &mine,
             &[
                 (
-                    "GET /rest/api/3/issue/API-5121?fields=status,issuetype,project",
+                    "GET /rest/api/3/issue/PRJ-2121?fields=status,issuetype,project",
                     &status,
                 ),
-                ("GET /rest/api/3/issue/API-5121/transitions", &offered),
-                ("POST /rest/api/3/issue/API-5121/transitions", ""),
+                ("GET /rest/api/3/issue/PRJ-2121/transitions", &offered),
+                ("POST /rest/api/3/issue/PRJ-2121/transitions", ""),
             ],
         );
         let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
@@ -7060,7 +7060,7 @@ mod tickets_own {
         let server = serve(&w, "own4");
         let started = post(&server, "/api/tickets/start", &json!({"key": key}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "own4");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "own4");
         assert_eq!(say(&w, id, &["step", key, "plan"]).code, 0);
         assert_eq!(
             say(&w, id, &["own", key, "a walk by hand, no code"]).code,
@@ -7077,41 +7077,41 @@ mod tickets_own {
     #[test]
     fn own_on_a_subtask_works_and_on_a_story_is_refused() {
         let story = issue(
-            "API-1",
+            "PRJ-1",
             "The story",
             "Story",
             ("In Progress", "indeterminate"),
             Some("active"),
         );
-        let (w, _jira) = setup(&[story, sub("API-3", ("To Do", "new"), "API-1")]);
+        let (w, _jira) = setup(&[story, sub("PRJ-3", ("To Do", "new"), "PRJ-1")]);
         let server = serve(&w, "own2");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-3"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-3", "orders", ""), "own2");
-        assert_eq!(say(&w, id, &["step", "API-3", "plan"]).code, 0);
+        let id = (session_id(Kind::Plan, "PRJ-3", "orders", ""), "own2");
+        assert_eq!(say(&w, id, &["step", "PRJ-3", "plan"]).code, 0);
 
-        let refused = say(&w, id, &["own", "API-1", "x"]);
+        let refused = say(&w, id, &["own", "PRJ-1", "x"]);
         assert_eq!(refused.code, 2, "{}", refused.out);
         assert!(
             refused.err.contains("own takes a subtask or a lone ticket"),
             "{}",
             refused.err
         );
-        assert_ne!(stage(&w, "API-3")["text"], "Your own task · x");
-        assert_eq!(say(&w, id, &["own", "API-3", "x"]).code, 0);
-        assert_eq!(stage(&w, "API-3")["text"], "Your own task · x");
+        assert_ne!(stage(&w, "PRJ-3")["text"], "Your own task · x");
+        assert_eq!(say(&w, id, &["own", "PRJ-3", "x"]).code, 0);
+        assert_eq!(stage(&w, "PRJ-3")["text"], "Your own task · x");
         server.stop();
     }
 
     #[test]
     fn an_own_task_still_reminds_after_four_hours() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "own3");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "own3");
-        assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
-        assert_eq!(say(&w, id, &["own", "API-5121", "walk"]).code, 0);
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "own3");
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
+        assert_eq!(say(&w, id, &["own", "PRJ-2121", "walk"]).code, 0);
         let notes = w.s.home().join("notices.log");
         let notes = notes.to_str().unwrap().to_string();
         *w.now.borrow_mut() = "2026-11-02T14:00:00Z".into();
@@ -7119,7 +7119,7 @@ mod tickets_own {
         assert_eq!(run.code, 0, "{}", run.err);
         let told = std::fs::read_to_string(&notes).unwrap_or_default();
         assert_eq!(told.lines().count(), 1, "{told}");
-        assert!(told.contains("API-5121"), "{told}");
+        assert!(told.contains("PRJ-2121"), "{told}");
         server.stop();
     }
 
@@ -7134,25 +7134,25 @@ mod tickets_own {
         .ok()
     }
 
-    /// API-5121 started and at Not yours under a claim (an own task with `own`, else a plain claim), then PR 138 of
+    /// PRJ-2121 started and at Not yours under a claim (an own task with `own`, else a plain claim), then PR 138 of
     /// yours opens on it. The fake Jira lives as long as it is held.
     fn claimed_with_a_pr(tag: &str, own: bool) -> (World, FakeJira) {
-        let (w, jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, tag);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), tag);
-        assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), tag);
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
         let words: &[&str] = if own {
-            &["own", "API-5121", "a walk by hand, no code"]
+            &["own", "PRJ-2121", "a walk by hand, no code"]
         } else {
-            &["claim-ticket", "API-5121"]
+            &["claim-ticket", "PRJ-2121"]
         };
         let claimed = say(&w, id, words);
         assert_eq!(claimed.code, 0, "{}", claimed.err);
         server.stop();
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
-        github(&w, &[(138, "API-5121", "open")]);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
+        github(&w, &[(138, "PRJ-2121", "open")]);
         (w, jira)
     }
 
@@ -7161,7 +7161,7 @@ mod tickets_own {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|one| one["key"] == "API-5121" && one["event"] == "pr_opened")
+            .filter(|one| one["key"] == "PRJ-2121" && one["event"] == "pr_opened")
             .cloned()
             .collect()
     }
@@ -7170,8 +7170,8 @@ mod tickets_own {
     fn an_own_task_ends_at_the_check_when_a_pr_of_yours_is_open_on_it() {
         let (w, _jira) = claimed_with_a_pr("ownpr", true);
         check(&w, LATER);
-        assert_eq!(claim_note(&w, "API-5121"), None, "the claim is gone");
-        let state = kept(&w, "API-5121");
+        assert_eq!(claim_note(&w, "PRJ-2121"), None, "the claim is gone");
+        let state = kept(&w, "PRJ-2121");
         assert_eq!(state["state"], "pr", "{state}");
         assert_eq!(state["why"], "a PR of yours opened: #138", "{state}");
         let moved = pr_opened_moves(&w);
@@ -7179,7 +7179,7 @@ mod tickets_own {
         assert_eq!(moved[0]["by"], "check");
         check(&w, LATER);
         assert_eq!(pr_opened_moves(&w).len(), 1, "a second check moves nothing");
-        assert_eq!(kept(&w, "API-5121")["state"], "pr");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "pr");
     }
 
     #[test]
@@ -7187,8 +7187,8 @@ mod tickets_own {
         let (w, _jira) = claimed_with_a_pr("plainpr", false);
         check(&w, LATER);
         check(&w, LATER);
-        assert!(claim_note(&w, "API-5121").is_some(), "the claim stays");
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+        assert!(claim_note(&w, "PRJ-2121").is_some(), "the claim stays");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
         assert!(pr_opened_moves(&w).is_empty());
     }
 }
@@ -7207,7 +7207,7 @@ mod tickets_page_answers {
 
     const YOU: &str = "You:";
     const NOT_YOU: &str = "Nothing for you now:";
-    const KEY: &str = "API-5121";
+    const KEY: &str = "PRJ-2121";
 
     fn groups(server: &Server, keys: &str) -> Value {
         server
@@ -7346,7 +7346,7 @@ mod tickets_page_answers {
             true
         );
         // what groupsKeep.next does: Object.assign({}, got.tickets), then a PR looks its group up by key
-        let got = groups(&server, &format!("{KEY},API-9999"));
+        let got = groups(&server, &format!("{KEY},PRJ-6999"));
         let found = got["tickets"].as_object().expect("a map by key");
         let group = &found[KEY];
         assert_eq!(group["key"], KEY);
@@ -7355,9 +7355,9 @@ mod tickets_page_answers {
         assert_eq!(group["card"]["owner"], NOT_YOU);
         assert_eq!(group["listed"], true);
         // a key the read does not have keeps its key and link alone
-        assert_eq!(found["API-9999"]["listed"], false);
-        assert_eq!(found["API-9999"]["running"], false);
-        assert_eq!(found["API-9999"]["story"], "API-9999");
+        assert_eq!(found["PRJ-6999"]["listed"], false);
+        assert_eq!(found["PRJ-6999"]["running"], false);
+        assert_eq!(found["PRJ-6999"]["story"], "PRJ-6999");
 
         let stopped = post(&server, "/api/tickets/stop", &json!({"key": KEY}));
         assert_eq!(stopped["ok"], true, "{stopped}");
@@ -7383,12 +7383,12 @@ mod tickets_parts {
     use common::wait;
     use serde_json::{json, Value};
 
-    const KEY: &str = "API-10";
+    const KEY: &str = "PRJ-10";
     fn story_id() -> &'static str {
-        session_id(Kind::Plan, "API-10", "orders", "")
+        session_id(Kind::Plan, "PRJ-10", "orders", "")
     }
     fn part_id() -> &'static str {
-        session_id(Kind::Build, "API-10", "ops", "")
+        session_id(Kind::Build, "PRJ-10", "ops", "")
     }
     const URL: &str = "https://github.com/acme/ops/pull/168";
 
@@ -7402,7 +7402,7 @@ mod tickets_parts {
     fn parts(w: &common::World) -> Vec<Value> {
         w.sheet()
             .into_iter()
-            .filter(|one| one["key"] == "API-10@ops")
+            .filter(|one| one["key"] == "PRJ-10@ops")
             .collect()
     }
 
@@ -7441,13 +7441,13 @@ mod tickets_parts {
         assert_eq!(mine[0]["id"], part_id());
         assert_eq!(mine[0]["kind"], "build");
         assert!(
-            mine[0]["folder"].as_str().unwrap().ends_with("ops-API-10"),
+            mine[0]["folder"].as_str().unwrap().ends_with("ops-PRJ-10"),
             "{}",
             mine[0]
         );
         let first = prompt(&w, "part", 0);
         assert!(first.contains("the ops side of the void flag"), "{first}");
-        assert!(first.contains("API-10@ops"), "{first}");
+        assert!(first.contains("PRJ-10@ops"), "{first}");
         assert!(
             first.contains(work.to_str().unwrap()) || first.contains("$WORK"),
             "{first}"
@@ -7476,18 +7476,18 @@ mod tickets_parts {
         assert!(!log("part").contains("Your folder"), "{}", log("part"));
 
         // the part stages its change in ops and says its word: one branch, one commit, one PR, ready for review
-        let folder = w.s.state().join("checkouts/tickets/ops-API-10");
+        let folder = w.s.state().join("checkouts/tickets/ops-PRJ-10");
         std::fs::write(folder.join("ops.txt"), "the ops side\n").unwrap();
         git(&w.s, &folder, &["add", "ops.txt"]);
         let (message, body) = (work.join("commit-ops.md"), work.join("description-ops.md"));
         std::fs::write(&message, "Add the ops side of the void flag\n").unwrap();
-        std::fs::write(&body, "What: the ops side.\nWhy: API-10.\n").unwrap();
+        std::fs::write(&body, "What: the ops side.\nWhy: PRJ-10.\n").unwrap();
         w.s.world(
             &json!({"answers": [answer(&["pr", "create"], &[], format!("{URL}\n"))]}).to_string(),
         );
         let words = [
             "pr-staged",
-            "API-10@ops",
+            "PRJ-10@ops",
             "--title",
             "Add the ops side",
             "--message-file",
@@ -7510,7 +7510,7 @@ mod tickets_parts {
                 "acme/ops".into(),
                 KEY.into(),
                 "main".into(),
-                "[API-10] Add the ops side".into()
+                "[PRJ-10] Add the ops side".into()
             )
         );
         assert!(!made[0].iter().any(|arg| arg.contains("draft")), "{made:?}");
@@ -7519,8 +7519,8 @@ mod tickets_parts {
 
         // both PRs are known at the next check: the part's session ends, and the ops PR waits for the orders PR
         let (theirs, ours) = (
-            node(167, "me", "API-10 The orders side", json!({})),
-            node(168, "me", "[API-10] Add the ops side", json!({})),
+            node(167, "me", "PRJ-10 The orders side", json!({})),
+            node(168, "me", "[PRJ-10] Add the ops side", json!({})),
         );
         let ops = vec![
             answer(
@@ -7647,20 +7647,20 @@ mod tickets_plan_card {
 
     #[test]
     fn the_card_shows_the_repo_lines_the_untested_tests_and_the_criteria_of_the_plan() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "card");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
 
         // no plan yet: the repo the start picked, and the reason for the empty list
-        let card = row(&w, "API-5121")["card"].clone();
+        let card = row(&w, "PRJ-2121")["card"].clone();
         assert_eq!(card["repo"]["name"], "orders");
         assert_eq!(card["criteria"], json!([]));
         assert_eq!(card["empty"], "No plan yet.");
 
-        let work = w.s.state().join("tickets").join("API-5121");
+        let work = w.s.state().join("tickets").join("PRJ-2121");
         std::fs::write(
         work.join("plan.md"),
         "Repo: orders\nWhy this repo: it owns the order flag\nAlso needs: a queue topic in ops\n\
@@ -7668,7 +7668,7 @@ mod tickets_plan_card {
          - [test written] A cancelled order is not flagged\n- [done] The flag is in the export\n",
     )
     .unwrap();
-        let card = row(&w, "API-5121")["card"].clone();
+        let card = row(&w, "PRJ-2121")["card"].clone();
         assert_eq!(card["repo"]["why"], "it owns the order flag");
         assert_eq!(card["repo"]["needs"], "Also needs: a queue topic in ops");
         assert_eq!(card["untested"], "Tests not run here: needs Kafka");
@@ -7698,13 +7698,13 @@ mod tickets_round {
     use serde_json::{json, Value};
 
     fn the_id() -> (&'static str, &'static str) {
-        (session_id(Kind::Plan, "API-6001", "orders", ""), "round")
+        (session_id(Kind::Plan, "PRJ-3001", "orders", ""), "round")
     }
 
     fn round(w: &common::World, extra: &[&str]) -> Vec<String> {
         let mut words = vec![
             "ask",
-            "API-6001",
+            "PRJ-3001",
             "Which flag?",
             "--recommended",
             "A nullable one",
@@ -7719,22 +7719,22 @@ mod tickets_round {
     }
 
     fn card(w: &common::World) -> Value {
-        row(w, "API-6001")["card"]["questions"][0].clone()
+        row(w, "PRJ-3001")["card"]["questions"][0].clone()
     }
 
     fn mark(server: &common::server::Server, marks: Value) -> Value {
         post(
             server,
             "/api/tickets/mark",
-            &json!({"key": "API-6001", "marks": marks}),
+            &json!({"key": "PRJ-3001", "marks": marks}),
         )
     }
 
     #[test]
     fn a_round_shows_as_questions_and_goes_to_the_session_as_one_message() {
-        let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         let server = serve(&w, "round");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-6001"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3001"}));
         assert_eq!(started["ok"], true, "{started}");
         w.launches("round", 1);
         round(&w, &[]);
@@ -7809,9 +7809,9 @@ mod tickets_round {
 
     #[test]
     fn a_round_asked_again_keeps_your_answers_and_goes_again_at_your_next_press() {
-        let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         let server = serve(&w, "round");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-6001"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3001"}));
         assert_eq!(started["ok"], true, "{started}");
         w.launches("round", 1);
         round(&w, &[]);
@@ -7825,7 +7825,7 @@ mod tickets_round {
         let again = say(
             &w,
             the_id(),
-            &["ask", "API-6001", "--again", "Orders holds it"],
+            &["ask", "PRJ-3001", "--again", "Orders holds it"],
         );
         assert_eq!(again.code, 0, "{}", again.err);
         let shown = card(&w);
@@ -7849,9 +7849,9 @@ mod tickets_round {
 
     #[test]
     fn accept_all_keeps_a_written_answer_and_unask_clears_the_round() {
-        let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         let server = serve(&w, "round");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-6001"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3001"}));
         assert_eq!(started["ok"], true, "{started}");
         w.launches("round", 1);
         let said = say(
@@ -7859,7 +7859,7 @@ mod tickets_round {
             the_id(),
             &[
                 "ask",
-                "API-6001",
+                "PRJ-3001",
                 "One?",
                 "--recommended",
                 "r1",
@@ -7892,7 +7892,7 @@ mod tickets_round {
         let gone = say(
             &w,
             the_id(),
-            &["unask", "API-6001", "answered", "elsewhere"],
+            &["unask", "PRJ-3001", "answered", "elsewhere"],
         );
         assert_eq!(gone.code, 0, "{}", gone.err);
         assert_eq!(card(&w), json!(null));
@@ -7900,7 +7900,7 @@ mod tickets_round {
         assert_eq!(late["ok"], false, "{late}");
 
         // one plain question has no round
-        assert_eq!(say(&w, the_id(), &["ask", "API-6001", "Plain?"]).code, 0);
+        assert_eq!(say(&w, the_id(), &["ask", "PRJ-3001", "Plain?"]).code, 0);
         let plain = card(&w);
         assert_eq!(plain["text"], "Plain?");
         assert_eq!(plain["round"], json!(null), "{plain}");
@@ -7909,11 +7909,11 @@ mod tickets_round {
 
     #[test]
     fn a_flag_with_no_question_or_no_value_is_refused_with_the_usage_line() {
-        let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         for words in [
-            vec!["ask", "API-6001", "--recommended", "An answer"],
-            vec!["ask", "API-6001", "A question?", "--why"],
-            vec!["ask", "API-6001", "A question?", "--recommended"],
+            vec!["ask", "PRJ-3001", "--recommended", "An answer"],
+            vec!["ask", "PRJ-3001", "A question?", "--why"],
+            vec!["ask", "PRJ-3001", "A question?", "--recommended"],
         ] {
             let refused = say(&w, the_id(), &words);
             assert_eq!(refused.code, 2, "{words:?}: {}", refused.out);
@@ -7928,7 +7928,7 @@ mod tickets_round {
     #[test]
     fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
         // no session runs on the ticket: the round cannot be told
-        let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         let server = serve(&w, "round");
         round(&w, &[]);
         let first = mark(&server, json!([{"n": 0, "accept": true}]));
@@ -7952,7 +7952,7 @@ mod tickets_round {
 
     #[test]
     fn my_tickets_loads_the_part_that_draws_a_round() {
-        let (w, _jira) = setup(&[ticket("API-6001", "Add the void flag")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         let server = serve(&w, "roundpart");
         let later = server
             .api("GET", "/api/later?name=mytickets", &json!({}))
@@ -8001,50 +8001,50 @@ mod tickets_start_button {
 
     #[test]
     fn a_ticket_nothing_is_on_shows_start_and_one_with_a_pr_or_a_step_shows_none() {
-        let mut done = ticket("API-6", "Finished orders work");
+        let mut done = ticket("PRJ-6", "Finished orders work");
         done["fields"]["status"] = json!({"name": "Done", "statusCategory": {"key": "done"}});
         let (w, _jira) = setup(&[
-            ticket("API-1", "Add the void flag to orders"),
-            progressing("API-2"),
-            ticket("API-3", "Open PR orders"),
-            ticket("API-4", "Merged PR orders"),
-            ticket("API-5", "A story with subtasks orders"),
-            sub("API-51", ("To Do", "new"), "API-5"),
+            ticket("PRJ-1", "Add the void flag to orders"),
+            progressing("PRJ-2"),
+            ticket("PRJ-3", "Open PR orders"),
+            ticket("PRJ-4", "Merged PR orders"),
+            ticket("PRJ-5", "A story with subtasks orders"),
+            sub("PRJ-51", ("To Do", "new"), "PRJ-5"),
             done,
         ]);
-        github(&w, &[(3, "API-3", "open"), (4, "API-4", "merged")]);
+        github(&w, &[(3, "PRJ-3", "open"), (4, "PRJ-4", "merged")]);
         common::ticketworld::check(&w, "2026-11-02T09:01:00Z");
 
-        assert_eq!(row(&w, "API-1")["button"], start(), "To Do");
-        assert_eq!(row(&w, "API-2")["button"], start(), "In Progress");
-        assert_eq!(row(&w, "API-3")["button"], Value::Null, "an open PR");
-        assert_eq!(row(&w, "API-4")["button"], Value::Null, "a merged PR");
+        assert_eq!(row(&w, "PRJ-1")["button"], start(), "To Do");
+        assert_eq!(row(&w, "PRJ-2")["button"], start(), "In Progress");
+        assert_eq!(row(&w, "PRJ-3")["button"], Value::Null, "an open PR");
+        assert_eq!(row(&w, "PRJ-4")["button"], Value::Null, "a merged PR");
         assert_eq!(
-            row(&w, "API-5")["button"],
+            row(&w, "PRJ-5")["button"],
             start(),
             "a story with subtasks has the one Start (2026-11-10)"
         );
         assert_eq!(
-            row(&w, "API-51")["button"],
+            row(&w, "PRJ-51")["button"],
             Value::Null,
             "a subtask has no Start: its story starts it"
         );
-        assert_eq!(row(&w, "API-6")["button"], Value::Null, "Done");
+        assert_eq!(row(&w, "PRJ-6")["button"], Value::Null, "Done");
 
         // started: no button while it runs; stopped: Resume
         let server = serve(&w, "button");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-1"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-1"}));
         assert_eq!(started["ok"], true, "{started}");
-        assert_eq!(row(&w, "API-1")["button"], Value::Null, "it runs");
-        let version = stage(&w, "API-1")["version"].clone();
+        assert_eq!(row(&w, "PRJ-1")["button"], Value::Null, "it runs");
+        let version = stage(&w, "PRJ-1")["version"].clone();
         let stopped = post(
             &server,
             "/api/tickets/stop",
-            &json!({"key": "API-1", "version": version}),
+            &json!({"key": "PRJ-1", "version": version}),
         );
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(
-            row(&w, "API-1")["button"],
+            row(&w, "PRJ-1")["button"],
             json!({"label": "Resume", "act": "start", "primary": false})
         );
         server.stop();
@@ -8053,7 +8053,7 @@ mod tickets_start_button {
     #[test]
     fn start_on_an_in_progress_ticket_with_a_branch_on_origin_that_names_it_is_refused_and_moves_nothing(
     ) {
-        let (w, _jira) = setup(&[progressing("API-7"), progressing("API-8")]);
+        let (w, _jira) = setup(&[progressing("PRJ-7"), progressing("PRJ-8")]);
         let nodes = |names: &[&str]| {
             json!({"data": {"repository": {"refs": {"nodes": names.iter().map(|name| json!({"name": name})).collect::<Vec<_>>()}}}})
             .to_string()
@@ -8064,55 +8064,55 @@ mod tickets_start_button {
             vec![
                 answer(
                     &["api", "graphql"],
-                    &["key=API-7"],
-                    nodes(&["feature/api-7-void"]),
+                    &["key=PRJ-7"],
+                    nodes(&["feature/prj-7-void"]),
                 ),
-                answer(&["api", "graphql"], &["key=API-8"], nodes(&[])),
+                answer(&["api", "graphql"], &["key=PRJ-8"], nodes(&[])),
             ],
         );
         common::ticketworld::check(&w, "2026-11-02T09:01:00Z");
         let server = serve(&w, "origin");
-        let refused = post(&server, "/api/tickets/start", &json!({"key": "API-7"}));
+        let refused = post(&server, "/api/tickets/start", &json!({"key": "PRJ-7"}));
         assert_eq!(refused["ok"], false, "{refused}");
         assert!(
             refused["message"]
                 .as_str()
                 .unwrap()
-                .contains("feature/api-7-void"),
+                .contains("feature/prj-7-void"),
             "{refused}"
         );
-        assert_eq!(kept(&w, "API-7"), Value::Null, "nothing moved");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-8"}));
+        assert_eq!(kept(&w, "PRJ-7"), Value::Null, "nothing moved");
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-8"}));
         assert_eq!(started["ok"], true, "{started}");
-        assert_eq!(kept(&w, "API-8")["state"], "read");
+        assert_eq!(kept(&w, "PRJ-8")["state"], "read");
         server.stop();
     }
 
     #[test]
     fn a_claimed_ticket_shows_give_back_and_an_own_task_or_a_free_row_does_not() {
         let (w, _jira) = setup(&[
-            ticket("API-1", "Claimed orders"),
-            ticket("API-2", "Own task orders"),
-            ticket("API-3", "Free orders"),
+            ticket("PRJ-1", "Claimed orders"),
+            ticket("PRJ-2", "Own task orders"),
+            ticket("PRJ-3", "Free orders"),
         ]);
         let ctl = |args: &[&str]| w.run(&[("PR_WATCH_BY", "the board")], "", args);
-        assert_eq!(ctl(&["claim-ticket", "API-1"]).code, 0);
+        assert_eq!(ctl(&["claim-ticket", "PRJ-1"]).code, 0);
         let server = serve(&w, "giveback");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-2"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-2", "orders", ""), "giveback");
-        assert_eq!(say(&w, id, &["step", "API-2", "plan"]).code, 0);
-        let owned = say(&w, id, &["own", "API-2", "by hand"]);
+        let id = (session_id(Kind::Plan, "PRJ-2", "orders", ""), "giveback");
+        assert_eq!(say(&w, id, &["step", "PRJ-2", "plan"]).code, 0);
+        let owned = say(&w, id, &["own", "PRJ-2", "by hand"]);
         assert_eq!(owned.code, 0, "{}{}", owned.out, owned.err);
         server.stop();
         common::ticketworld::check(&w, "2026-11-02T09:01:00Z");
 
-        let give = row(&w, "API-1")["button"].clone();
+        let give = row(&w, "PRJ-1")["button"].clone();
         assert_eq!(give["label"], "Give back");
         assert_eq!(give["act"], "unclaim");
         assert!(give["title"].as_str().is_some_and(|t| !t.is_empty()));
-        assert_eq!(row(&w, "API-2")["button"], Value::Null, "an own task");
-        assert_eq!(row(&w, "API-3")["button"], start(), "a free row");
+        assert_eq!(row(&w, "PRJ-2")["button"], Value::Null, "an own task");
+        assert_eq!(row(&w, "PRJ-3")["button"], start(), "a free row");
 
         // the page shows the hover and sends the press
         let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui");
@@ -8139,11 +8139,11 @@ mod tickets_story_card {
     use common::{wait, World};
     use serde_json::{json, Value};
 
-    const STORY: &str = "API-1";
-    const SUB: &str = "API-24";
+    const STORY: &str = "PRJ-1";
+    const SUB: &str = "PRJ-24";
     const TAG: &str = "storycard";
     fn the_id() -> &'static str {
-        session_id(Kind::Plan, "API-24", "", "")
+        session_id(Kind::Plan, "PRJ-24", "", "")
     }
 
     /// A story with one subtask whose plan session ended twice with no Stop of yours: the subtask's row says "Its session
@@ -8201,24 +8201,24 @@ mod tickets_story_card {
         server.stop();
     }
 
-    /// The PRs of API-2 and API-3 open; then the kept state of a PR is moved to merged as PR Watch's own merge leaves it:
+    /// The PRs of PRJ-2 and PRJ-3 open; then the kept state of a PR is moved to merged as PR Watch's own merge leaves it:
     /// the picture still says open (a stored row: picture merged false, state merged by check).
     #[test]
     fn a_pr_whose_kept_state_is_merged_counts_as_merged_in_the_storys_line() {
         let family = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("Done", "done"), "API-1"),
-            sub("API-3", ("In Progress", "indeterminate"), "API-1"),
+            sub("PRJ-2", ("Done", "done"), "PRJ-1"),
+            sub("PRJ-3", ("In Progress", "indeterminate"), "PRJ-1"),
         ];
         let jira = jira_of(&family);
         let w = world(&jira);
-        github(&w, &[(167, "API-2", "open"), (168, "API-3", "open")]);
+        github(&w, &[(167, "PRJ-2", "open"), (168, "PRJ-3", "open")]);
         check(&w, "2026-11-02T09:01:00Z");
         let merge = |pr: &str| {
             let run = w.run(
@@ -8229,13 +8229,13 @@ mod tickets_story_card {
             assert_eq!(run.code, 0, "{}", run.err);
         };
         merge("orders#167");
-        let line = row(&w, "API-1")["stage"]["text"]
+        let line = row(&w, "PRJ-1")["stage"]["text"]
             .as_str()
             .unwrap_or("")
             .to_string();
         assert!(line.starts_with("PRs open · 1 of 2 merged"), "{line}");
         merge("orders#168");
-        let line = row(&w, "API-1")["stage"]["text"]
+        let line = row(&w, "PRJ-1")["stage"]["text"]
             .as_str()
             .unwrap_or("")
             .to_string();
@@ -8269,10 +8269,10 @@ mod tickets_story_start {
         ("POST /rest/agile/1.0/sprint/43/issue", ""),
     ];
 
-    /// The story API-11 of a future sprint with the subtasks API-12 and API-13, read.
+    /// The story PRJ-11 of a future sprint with the subtasks PRJ-12 and PRJ-13, read.
     fn world() -> (World, testkit::FakeJira) {
         let story = issue(
-            "API-11",
+            "PRJ-11",
             "Add the void flag to orders",
             "Story",
             ("To Do", "new"),
@@ -8281,8 +8281,8 @@ mod tickets_story_start {
         let jira = jira_with(
             &[
                 story,
-                sub("API-12", ("To Do", "new"), "API-11"),
-                sub("API-13", ("To Do", "new"), "API-11"),
+                sub("PRJ-12", ("To Do", "new"), "PRJ-11"),
+                sub("PRJ-13", ("To Do", "new"), "PRJ-11"),
             ],
             &AGILE,
         );
@@ -8293,15 +8293,15 @@ mod tickets_story_start {
     }
 
     fn start_the_story(server: &common::server::Server) {
-        let started = post(server, "/api/tickets/start", &json!({"key": "API-11"}));
+        let started = post(server, "/api/tickets/start", &json!({"key": "PRJ-11"}));
         assert_eq!(started["ok"], true, "{started}");
     }
 
     #[test]
     fn start_on_a_future_sprint_story_moves_no_sprint_and_starts_its_first_subtask() {
         let (w, jira) = world();
-        assert_eq!(row(&w, "API-12")["turn"]["place"], "1st");
-        assert_eq!(row(&w, "API-13")["turn"]["place"], "2nd");
+        assert_eq!(row(&w, "PRJ-12")["turn"]["place"], "1st");
+        assert_eq!(row(&w, "PRJ-13")["turn"]["place"], "2nd");
         let server = serve(&w, "story");
         start_the_story(&server);
         assert!(
@@ -8311,14 +8311,14 @@ mod tickets_story_start {
             "the sprint is left as it is: {:?}",
             jira.writes()
         );
-        assert_eq!(kept(&w, "API-12")["state"], "read");
-        assert_eq!(kept(&w, "API-13")["state"], "waits");
+        assert_eq!(kept(&w, "PRJ-12")["state"], "read");
+        assert_eq!(kept(&w, "PRJ-13")["state"], "waits");
         assert_eq!(
-            kept(&w, "API-11"),
+            kept(&w, "PRJ-11"),
             Value::Null,
             "the story has no step of its own"
         );
-        assert_eq!(row(&w, "API-13")["turn"]["place"], "next");
+        assert_eq!(row(&w, "PRJ-13")["turn"]["place"], "next");
         server.stop();
     }
 
@@ -8327,14 +8327,14 @@ mod tickets_story_start {
         let (w, _jira) = world();
         let server = serve(&w, "chain");
         start_the_story(&server);
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-11"}));
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "PRJ-11"}));
         assert_eq!(stopped["ok"], true, "{stopped}");
-        assert_eq!(kept(&w, "API-12")["state"], "stopped");
-        assert_eq!(kept(&w, "API-13"), Value::Null);
-        github(&w, &[(7, "API-12", "open")]);
+        assert_eq!(kept(&w, "PRJ-12")["state"], "stopped");
+        assert_eq!(kept(&w, "PRJ-13"), Value::Null);
+        github(&w, &[(7, "PRJ-12", "open")]);
         check(&w, "2026-11-02T09:05:00Z");
         assert_eq!(
-            kept(&w, "API-13"),
+            kept(&w, "PRJ-13"),
             Value::Null,
             "the next subtask does not start from a stopped story"
         );
@@ -8344,26 +8344,26 @@ mod tickets_story_start {
     #[test]
     fn a_story_under_an_epic_of_yours_keeps_its_own_start() {
         let epic = issue(
-            "API-20",
+            "PRJ-20",
             "The epic",
             "Epic",
             ("In Progress", "indeterminate"),
             Some("active"),
         );
         let mut story = issue(
-            "API-21",
+            "PRJ-21",
             "A story under it",
             "Story",
             ("To Do", "new"),
             Some("active"),
         );
-        story["fields"]["parent"] = json!({"key": "API-20", "fields": {"summary": "The epic"}});
+        story["fields"]["parent"] = json!({"key": "PRJ-20", "fields": {"summary": "The epic"}});
         let jira = jira_with(&[epic, story], &[]);
         let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
         let _remote = gitworld::remote(&w.s);
         check(&w, T0);
         assert_eq!(
-            row(&w, "API-21")["button"],
+            row(&w, "PRJ-21")["button"],
             json!({"label": "Start", "act": "start", "primary": false})
         );
     }
@@ -8373,15 +8373,15 @@ mod tickets_story_start {
         let (w, _jira) = world();
         let server = serve(&w, "resume");
         start_the_story(&server);
-        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-11"}));
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": "PRJ-11"}));
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(
-            row(&w, "API-12")["button"]["label"],
+            row(&w, "PRJ-12")["button"]["label"],
             "Resume",
             "the stopped subtask keeps its own"
         );
-        assert_eq!(row(&w, "API-11")["button"], Value::Null);
-        assert_eq!(row(&w, "API-11")["stop"], Value::Null, "nothing runs");
+        assert_eq!(row(&w, "PRJ-11")["button"], Value::Null);
+        assert_eq!(row(&w, "PRJ-11")["stop"], Value::Null, "nothing runs");
         server.stop();
     }
 }
@@ -8423,8 +8423,8 @@ mod tickets_testing {
     fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_for_it() {
         let jira = jira_with(
             &[
-                tester_has("API-1", "Verify"),
-                tester_has("API-2", "In Review"),
+                tester_has("PRJ-1", "Verify"),
+                tester_has("PRJ-2", "In Review"),
             ],
             &[("GET /rest/api/3/status", STATUSES)],
         );
@@ -8445,12 +8445,12 @@ mod tickets_testing {
         "words and Settings' names, a name Jira has no status of left out: {asked}"
     );
         assert_ne!(
-            row(&w, "API-1")["now"]["kind"],
+            row(&w, "PRJ-1")["now"]["kind"],
             "theirs",
             "in testing: still yours"
         );
         assert_eq!(
-            row(&w, "API-2")["now"]["kind"],
+            row(&w, "PRJ-2")["now"]["kind"],
             "theirs",
             "a tester has it, not in testing"
         );
@@ -8458,7 +8458,7 @@ mod tickets_testing {
 
     #[test]
     fn without_a_testing_status_the_search_is_plain() {
-        let jira = jira_with(&[ticket("API-3", "Add the void flag to orders")], &[]);
+        let jira = jira_with(&[ticket("PRJ-3", "Add the void flag to orders")], &[]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         check(&w, common::ticketworld::T0);
         assert_eq!(
@@ -8479,30 +8479,30 @@ mod tickets_unsent {
     use serde_json::{json, Value};
 
     fn the_id() -> (&'static str, &'static str) {
-        (session_id(Kind::Plan, "API-6002", "", ""), "unsent")
+        (session_id(Kind::Plan, "PRJ-3002", "", ""), "unsent")
     }
 
     fn question(w: &common::World) -> Value {
-        row(w, "API-6002")["card"]["questions"][0].clone()
+        row(w, "PRJ-3002")["card"]["questions"][0].clone()
     }
 
     fn answer(server: &common::server::Server, w: &common::World, text: &str) -> Value {
         post(
             server,
             "/api/tickets/answer",
-            &json!({"key": "API-6002", "text": text, "version": stage(w, "API-6002")["version"]}),
+            &json!({"key": "PRJ-3002", "text": text, "version": stage(w, "PRJ-3002")["version"]}),
         )
     }
 
     #[test]
     fn an_answer_the_session_did_not_get_stays_in_the_box_and_the_question_stays_open() {
-        let (w, _jira) = setup(&[ticket("API-6002", "Add the void flag")]);
+        let (w, _jira) = setup(&[ticket("PRJ-3002", "Add the void flag")]);
         let server = serve(&w, "unsent");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-6002"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-3002"}));
         assert_eq!(started["ok"], true, "{started}");
         w.launches("unsent", 1);
         assert_eq!(
-            say(&w, the_id(), &["ask", "API-6002", "Which flag?"]).code,
+            say(&w, the_id(), &["ask", "PRJ-3002", "Which flag?"]).code,
             0
         );
         assert_eq!(question(&w)["unsent"], Value::Null);
@@ -8563,31 +8563,31 @@ mod tickets_waiting {
     #[test]
     fn a_ticket_plan_by_itself_starts_next_says_queued_with_its_place() {
         let tickets = [
-            ticket("API-10", "Add the void flag to orders"),
-            ticket("API-11", "Add the audit line to orders"),
-            blocked("API-12", "API-9"),
-            ticket("API-13", "Add the totals to orders"),
+            ticket("PRJ-10", "Add the void flag to orders"),
+            ticket("PRJ-11", "Add the audit line to orders"),
+            blocked("PRJ-12", "PRJ-9"),
+            ticket("PRJ-13", "Add the totals to orders"),
         ];
         let (w, jira) = setup_with(&tickets, json!({"auto_plan": false}), hours());
 
         // Plan by itself off: no row is queued
         check_with(&w, IN, "queue");
-        assert_eq!(row(&w, "API-11")["now"], Value::Null);
+        assert_eq!(row(&w, "PRJ-11")["now"], Value::Null);
 
         // on, one session at a time: the first starts, the others stand in line; the blocked one is not in it
         save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 1}), hours());
         check_with(&w, IN, "queue");
-        assert_eq!(row(&w, "API-10")["stage"]["state"], "read", "it started");
+        assert_eq!(row(&w, "PRJ-10")["stage"]["state"], "read", "it started");
         let said = |key: &str| row(&w, key)["now"]["text"].clone();
-        assert_eq!(said("API-11"), "Queued · 1st");
-        assert_eq!(said("API-13"), "Queued · 2nd");
+        assert_eq!(said("PRJ-11"), "Queued · 1st");
+        assert_eq!(said("PRJ-13"), "Queued · 2nd");
         assert_eq!(
-            row(&w, "API-12")["now"],
+            row(&w, "PRJ-12")["now"],
             Value::Null,
             "an open link blocks it"
         );
-        assert_eq!(row(&w, "API-11")["now"]["kind"], "queued");
-        assert!(row(&w, "API-11")["now"]["title"]
+        assert_eq!(row(&w, "PRJ-11")["now"]["kind"], "queued");
+        assert!(row(&w, "PRJ-11")["now"]["title"]
             .as_str()
             .unwrap()
             .contains("Sessions at once: 1"));
@@ -8596,21 +8596,21 @@ mod tickets_waiting {
     #[test]
     fn a_ready_plan_says_it_builds_by_itself_since_when_and_with_the_switch_off_it_waits_for_you() {
         let (w, jira) = setup_with(
-            &[ticket("API-10", "Add the void flag to orders")],
+            &[ticket("PRJ-10", "Add the void flag to orders")],
             json!({"auto_build": true}),
             hours(),
         );
         let server = serve(&w, "waiting");
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-10"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-10"}))["ok"],
             true
         );
-        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "waiting");
+        let id = (session_id(Kind::Plan, "PRJ-10", "orders", ""), "waiting");
         for word in ["plan", "planned"] {
-            assert_eq!(say(&w, id, &["step", "API-10", word]).code, 0);
+            assert_eq!(say(&w, id, &["step", "PRJ-10", word]).code, 0);
         }
         check_with(&w, NIGHT, "waiting"); // outside the hours: the plan waits
-        let text = stage(&w, "API-10")["text"].as_str().unwrap().to_string();
+        let text = stage(&w, "PRJ-10")["text"].as_str().unwrap().to_string();
         let since = text
             .strip_prefix("Builds by itself · waiting since ")
             .unwrap_or_else(|| panic!("{text}"));
@@ -8622,7 +8622,7 @@ mod tickets_waiting {
         );
 
         save_tickets(&w, &jira, json!({"auto_build": false}), hours());
-        assert_eq!(stage(&w, "API-10")["text"], "Plan ready · yours");
+        assert_eq!(stage(&w, "PRJ-10")["text"], "Plan ready · yours");
         server.stop();
     }
 }
@@ -8646,13 +8646,13 @@ mod tickets_work {
     use serde_json::{json, Value};
 
     fn build_id() -> &'static str {
-        session_id(Kind::Build, "API-5121", "orders", "")
+        session_id(Kind::Build, "PRJ-2121", "orders", "")
     }
 
     #[test]
     fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_and_back_from_a_stop(
     ) {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let rules = w.s.state().join("instructions");
         std::fs::create_dir_all(&rules).unwrap();
         std::fs::write(
@@ -8673,24 +8673,24 @@ mod tickets_work {
         assert_eq!(listed["repos"], json!(["ops", "orders"]));
 
         // Start: orders, not ops; a checkout of its own; the plan session hears the ticket and your rules for that repo
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "work");
-        assert_eq!(kept(&w, "API-5121")["state"], "read");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "work");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "read");
         let session = w.session(id.0).expect("the plan session");
         let folder = session["folder"].as_str().unwrap().to_string();
-        assert!(folder.contains("orders-API-5121"), "{folder}");
+        assert!(folder.contains("orders-PRJ-2121"), "{folder}");
         assert!(
             std::path::Path::new(&folder).join("a.txt").is_file(),
             "a checkout of main"
         );
         let first = prompt(&w, "work", 0);
         assert!(
-            first.contains("Ticket API-5121: Add the void flag to orders"),
+            first.contains("Ticket PRJ-2121: Add the void flag to orders"),
             "{first}"
         );
         assert!(first.contains("Repo: orders"), "{first}");
-        let page = w.s.state().join("tickets/API-5121/instructions.md");
+        let page = w.s.state().join("tickets/PRJ-2121/instructions.md");
         assert!(
             first.contains(&page.display().to_string()),
             "the prompt names the page: {first}"
@@ -8702,7 +8702,7 @@ mod tickets_work {
         w.plant_log(claude.as_str().unwrap(), &[]);
 
         // a second Start is refused
-        let again = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let again = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(again["ok"], false);
         assert!(
             again["message"].as_str().unwrap().contains("already"),
@@ -8710,19 +8710,19 @@ mod tickets_work {
         );
 
         // the session's words show on its row
-        assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
-        assert_eq!(stage(&w, "API-5121")["text"], "Planning · working");
-        let wrong = say(&w, id, &["step", "API-5121", "build"]);
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
+        assert_eq!(stage(&w, "PRJ-2121")["text"], "Planning · working");
+        let wrong = say(&w, id, &["step", "PRJ-2121", "build"]);
         assert_eq!(wrong.code, 2, "{}", wrong.out);
-        assert_eq!(kept(&w, "API-5121")["state"], "plan", "nothing moved");
-        assert_eq!(say(&w, id, &["step", "API-5121", "nonsense"]).code, 2);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "plan", "nothing moved");
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "nonsense"]).code, 2);
         assert_eq!(
-            say(&w, id, &["ask", "API-5121", "Which flag name?"]).code,
+            say(&w, id, &["ask", "PRJ-2121", "Which flag name?"]).code,
             0
         );
-        assert_eq!(stage(&w, "API-5121")["asks"], "Which flag name?");
+        assert_eq!(stage(&w, "PRJ-2121")["asks"], "Which flag name?");
         assert_eq!(
-            say(&w, id, &["ask", "API-5121", "again?"]).code,
+            say(&w, id, &["ask", "PRJ-2121", "again?"]).code,
             2,
             "one question at a time"
         );
@@ -8730,14 +8730,14 @@ mod tickets_work {
             say(
                 &w,
                 id,
-                &["unask", "API-5121", "answered", "in", "the", "chat"]
+                &["unask", "PRJ-2121", "answered", "in", "the", "chat"]
             )
             .code,
             0
         );
-        assert_eq!(stage(&w, "API-5121")["asks"], Value::Null);
+        assert_eq!(stage(&w, "PRJ-2121")["asks"], Value::Null);
         assert_eq!(
-            say(&w, id, &["unask", "API-5121", "nothing"]).code,
+            say(&w, id, &["unask", "PRJ-2121", "nothing"]).code,
             2,
             "no question is open"
         );
@@ -8748,7 +8748,7 @@ mod tickets_work {
             id,
             &[
                 "question",
-                "API-5121",
+                "PRJ-2121",
                 "--for",
                 "ann",
                 "--blocks",
@@ -8760,32 +8760,32 @@ mod tickets_work {
         assert_eq!(asked.code, 0, "{}", asked.err);
         assert!(asked.out.contains("question q1 for ann"), "{}", asked.out);
         assert!(
-            say(&w, id, &["decided", "API-5121", "q1", "ann", "said", "no"])
+            say(&w, id, &["decided", "PRJ-2121", "q1", "ann", "said", "no"])
                 .out
                 .contains("kept what you read of q1")
         );
-        assert_eq!(say(&w, id, &["decided", "API-5121", "q9", "x"]).code, 2);
+        assert_eq!(say(&w, id, &["decided", "PRJ-2121", "q9", "x"]).code, 2);
 
         // Build it with an old version is refused; with the right one the same conversation builds
-        assert_eq!(say(&w, id, &["step", "API-5121", "planned"]).code, 0);
-        let version = stage(&w, "API-5121")["version"].clone();
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "planned"]).code, 0);
+        let version = stage(&w, "PRJ-2121")["version"].clone();
         let old = post(
             &server,
             "/api/tickets/build",
-            &json!({"key": "API-5121", "version": "0"}),
+            &json!({"key": "PRJ-2121", "version": "0"}),
         );
         assert_eq!(old["message"], "This ticket changed: reload");
         let built = post(
             &server,
             "/api/tickets/build",
-            &json!({"key": "API-5121", "version": version}),
+            &json!({"key": "PRJ-2121", "version": version}),
         );
         assert_eq!(built["ok"], true, "{built}");
-        assert_eq!(kept(&w, "API-5121")["state"], "build");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "build");
         let sheet = w.sheet();
         let mine: Vec<&Value> = sheet
             .iter()
-            .filter(|one| one["key"] == "API-5121")
+            .filter(|one| one["key"] == "PRJ-2121")
             .collect();
         assert_eq!(
             mine.len(),
@@ -8806,23 +8806,23 @@ mod tickets_work {
         assert!(args.last().unwrap().as_str().unwrap().contains("Build it"));
 
         // Stop ends the session; Resume brings it back with the same id and memory
-        let version = stage(&w, "API-5121")["version"].clone();
+        let version = stage(&w, "PRJ-2121")["version"].clone();
         let stopped = post(
             &server,
             "/api/tickets/stop",
-            &json!({"key": "API-5121", "version": version}),
+            &json!({"key": "PRJ-2121", "version": version}),
         );
         assert_eq!(stopped["ok"], true, "{stopped}");
-        assert_eq!(kept(&w, "API-5121")["state"], "stopped");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "stopped");
         assert!(wait(|| w.state_of(build_id()) == "ended"));
-        let version = stage(&w, "API-5121")["version"].clone();
+        let version = stage(&w, "PRJ-2121")["version"].clone();
         let resumed = post(
             &server,
             "/api/tickets/resume",
-            &json!({"key": "API-5121", "version": version}),
+            &json!({"key": "PRJ-2121", "version": version}),
         );
         assert_eq!(resumed["ok"], true, "{resumed}");
-        assert_eq!(kept(&w, "API-5121")["state"], "read");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "read");
         assert!(wait(|| w.state_of(build_id()) == "working"));
         let third = w.launches("work", 3).remove(2);
         assert_eq!(
@@ -8834,29 +8834,29 @@ mod tickets_work {
 
     #[test]
     fn a_reply_that_is_a_question_to_move_to_orders_moves_nothing_and_a_yes_moves_it() {
-        let (w, _jira) = setup(&[ticket("API-7", "Fix the thing")]);
+        let (w, _jira) = setup(&[ticket("PRJ-7", "Fix the thing")]);
         let server = serve(&w, "move");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-7"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-7"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-7", "", ""), "move");
+        let id = (session_id(Kind::Plan, "PRJ-7", "", ""), "move");
         assert_eq!(
-            stage(&w, "API-7")["repo"],
+            stage(&w, "PRJ-7")["repo"],
             "",
             "no repo named: the session picks"
         );
         assert!(prompt(&w, "move", 0).contains("No repo is picked yet"));
 
-        let version = || stage(&w, "API-7")["version"].clone();
-        assert_eq!(say(&w, id, &["ask", "API-7", "Move to orders?"]).code, 0);
+        let version = || stage(&w, "PRJ-7")["version"].clone();
+        assert_eq!(say(&w, id, &["ask", "PRJ-7", "Move to orders?"]).code, 0);
         let why = post(
             &server,
             "/api/tickets/answer",
-            &json!({"key": "API-7", "text": "why orders?", "version": version()}),
+            &json!({"key": "PRJ-7", "text": "why orders?", "version": version()}),
         );
         assert_eq!(why["ok"], true, "{why}");
-        assert_eq!(stage(&w, "API-7")["repo"], "", "a question moves nothing");
+        assert_eq!(stage(&w, "PRJ-7")["repo"], "", "a question moves nothing");
         assert_eq!(
-            stage(&w, "API-7")["asks"],
+            stage(&w, "PRJ-7")["asks"],
             Value::Null,
             "it is answered, and the session asks again"
         );
@@ -8870,44 +8870,44 @@ mod tickets_work {
         let again = say(
             &w,
             id,
-            &["ask", "API-7", "--again", "Orders holds the void flag"],
+            &["ask", "PRJ-7", "--again", "Orders holds the void flag"],
         );
         assert_eq!(again.code, 0, "{}", again.err);
-        assert_eq!(stage(&w, "API-7")["asks"], "Move to orders?");
+        assert_eq!(stage(&w, "PRJ-7")["asks"], "Move to orders?");
         let yes = post(
             &server,
             "/api/tickets/answer",
-            &json!({"key": "API-7", "text": "yes", "version": version()}),
+            &json!({"key": "PRJ-7", "text": "yes", "version": version()}),
         );
         assert_eq!(
             yes["message"], "Moved to orders: its session starts there.",
             "{yes}"
         );
-        assert_eq!(stage(&w, "API-7")["repo"], "orders");
+        assert_eq!(stage(&w, "PRJ-7")["repo"], "orders");
         assert!(w.session(id.0).unwrap()["folder"]
             .as_str()
             .unwrap()
-            .contains("orders-API-7"));
+            .contains("orders-PRJ-7"));
         w.launches("move", 2); // the session starts again there
         server.stop();
     }
 
     #[test]
     fn the_session_moves_its_own_work_with_prw_repo_only_to_a_watched_other_repo() {
-        let (w, _jira) = setup(&[ticket("API-8", "Fix the thing")]);
+        let (w, _jira) = setup(&[ticket("PRJ-8", "Fix the thing")]);
         let server = serve(&w, "repo");
-        let said = post(&server, "/api/tickets/start", &json!({"key": "API-8"}));
+        let said = post(&server, "/api/tickets/start", &json!({"key": "PRJ-8"}));
         assert_eq!(said["ok"], true, "{said}");
         w.launches("repo", 1);
-        let id = (session_id(Kind::Plan, "API-8", "", ""), "repo");
-        let nowhere = say(&w, id, &["repo", "API-8", "nowhere"]);
+        let id = (session_id(Kind::Plan, "PRJ-8", "", ""), "repo");
+        let nowhere = say(&w, id, &["repo", "PRJ-8", "nowhere"]);
         assert_eq!(nowhere.code, 2);
         assert!(
             nowhere.err.contains("not one of your repos"),
             "{}",
             nowhere.err
         );
-        let moved = say(&w, id, &["repo", "API-8", "orders"]);
+        let moved = say(&w, id, &["repo", "PRJ-8", "orders"]);
         assert_eq!(moved.code, 0, "{}", moved.err);
         assert_eq!(
             moved.out.trim(),
@@ -8915,8 +8915,8 @@ mod tickets_work {
         );
         // a helper outlives the session: it closes the host and starts the conversation again in the new folder
         w.launches("repo", 2);
-        assert_eq!(stage(&w, "API-8")["repo"], "orders");
-        assert!(say(&w, id, &["repo", "API-8", "orders"])
+        assert_eq!(stage(&w, "PRJ-8")["repo"], "orders");
+        assert!(say(&w, id, &["repo", "PRJ-8", "orders"])
             .err
             .contains("already"));
         server.stop();
@@ -8926,16 +8926,16 @@ mod tickets_work {
     fn the_prs_of_a_ticket_pr_watch_started_get_auto_fix_and_auto_push_but_other_tickets_do_not() {
         let (w, _jira) = setup_with(
             &[
-                ticket("API-5121", "Add the void flag to orders"),
-                ticket("API-9", "Another orders thing"),
+                ticket("PRJ-2121", "Add the void flag to orders"),
+                ticket("PRJ-9", "Another orders thing"),
             ],
             json!({"auto_full": true}),
             None,
         );
         let server = serve(&w, "switch");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        github(&w, &[(167, "API-5121", "open"), (168, "API-9", "open")]);
+        github(&w, &[(167, "PRJ-2121", "open"), (168, "PRJ-9", "open")]);
         check(&w, "2026-11-02T09:01:00Z");
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let on = |pr: &str, name: &str| -> Option<i64> {
@@ -8961,8 +8961,8 @@ mod tickets_work {
     #[test]
     fn a_claim_stops_the_ticket_and_its_session_is_refused_with_exit_3_until_you_let_go() {
         let (w, _jira) = setup(&[
-            ticket("API-5121", "Add the void flag to orders"),
-            ticket("API-8", "Fix orders"),
+            ticket("PRJ-2121", "Add the void flag to orders"),
+            ticket("PRJ-8", "Fix orders"),
         ]);
         let server = serve(&w, "claim");
         let (args, log) = (w.log("claim-args"), w.log("claim"));
@@ -8972,48 +8972,48 @@ mod tickets_work {
         };
 
         // a claim before any start: Start keeps off it; the first claim stays
-        let claimed = ctl("claim-ticket", "API-8");
+        let claimed = ctl("claim-ticket", "PRJ-8");
         assert_eq!(claimed.code, 0, "{}", claimed.err);
-        assert!(claimed.out.contains("API-8: claimed."), "{}", claimed.out);
-        assert!(ctl("claim-ticket", "API-8")
+        assert!(claimed.out.contains("PRJ-8: claimed."), "{}", claimed.out);
+        assert!(ctl("claim-ticket", "PRJ-8")
             .out
             .contains("claimed already, by the board"));
-        let refused = post(&server, "/api/tickets/start", &json!({"key": "API-8"}));
+        let refused = post(&server, "/api/tickets/start", &json!({"key": "PRJ-8"}));
         assert_eq!(refused["ok"], false);
         assert!(refused["message"].as_str().unwrap().contains("claimed"));
-        assert!(ctl("unclaim-ticket", "API-8").out.contains("let go"));
-        assert!(ctl("unclaim-ticket", "API-8")
+        assert!(ctl("unclaim-ticket", "PRJ-8").out.contains("let go"));
+        assert!(ctl("unclaim-ticket", "PRJ-8")
             .out
             .contains("nobody claimed it"));
         assert_eq!(ctl("claim-ticket", "nonsense").code, 2, "no Jira key");
 
         // a claim on a ticket at work: Not yours, its session ends, its words are refused with exit 3
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "claim");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "claim");
         let claude = w.session(id.0).unwrap()["claude"].clone();
         w.plant_log(claude.as_str().unwrap(), &[]);
         w.launches("claim", 1);
-        assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
-        assert_eq!(ctl("claim-ticket", "API-5121").code, 0);
-        assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
+        assert_eq!(ctl("claim-ticket", "PRJ-2121").code, 0);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
         assert!(wait(|| w.state_of(id.0) == "ended"));
-        assert_eq!(stage(&w, "API-5121")["text"], "Not yours · you claimed it");
-        for words in [["step", "API-5121", "build"], ["ask", "API-5121", "Which?"]] {
+        assert_eq!(stage(&w, "PRJ-2121")["text"], "Not yours · you claimed it");
+        for words in [["step", "PRJ-2121", "build"], ["ask", "PRJ-2121", "Which?"]] {
             let run = say(&w, id, &words);
             assert_eq!(run.code, 3, "{words:?}: {}", run.err);
             assert!(run.err.contains("claimed"), "{}", run.err);
         }
         check(&w, LATER);
         assert_eq!(
-            kept(&w, "API-5121")["state"],
+            kept(&w, "PRJ-2121")["state"],
             "not_yours",
             "it is yours in Jira, but you are on it"
         );
 
         // let go: the plan, and the same conversation goes on
-        assert!(ctl("unclaim-ticket", "API-5121").out.contains("let go"));
-        assert_eq!(kept(&w, "API-5121")["state"], "plan");
+        assert!(ctl("unclaim-ticket", "PRJ-2121").out.contains("let go"));
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "plan");
         assert!(wait(|| w.state_of(id.0) == "working"));
         let again = w.launches("claim", 2).remove(1);
         assert_eq!(
@@ -9025,7 +9025,7 @@ mod tickets_work {
 
     #[test]
     fn letting_go_of_a_ticket_whose_session_wrote_no_conversation_starts_its_plan_fresh() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "claim");
         let (args, log) = (w.log("claim-args"), w.log("claim"));
         let [a, b, c] = tag_env(&args, &log);
@@ -9033,22 +9033,22 @@ mod tickets_work {
             w.run(
                 &[("PR_WATCH_BY", "the board"), a, b, c],
                 "",
-                &[word, "API-5121"],
+                &[word, "PRJ-2121"],
             )
         };
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "claim");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "claim");
         let claude = w.session(id.0).unwrap()["claude"]
             .as_str()
             .unwrap()
             .to_string();
         w.launches("claim", 1);
-        assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
+        assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
         assert_eq!(ctl("claim-ticket").code, 0);
         assert!(wait(|| w.state_of(id.0) == "ended"));
         assert!(ctl("unclaim-ticket").out.contains("let go"));
-        assert_eq!(kept(&w, "API-5121")["state"], "plan");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "plan");
         assert!(wait(|| w.state_of(id.0) == "working"));
         let again = w.launches("claim", 2).remove(1);
         let args = again["args"].as_array().unwrap();
@@ -9068,7 +9068,7 @@ mod tickets_work {
     #[test]
     fn a_subtask_that_goes_to_plan_when_its_sibling_ends_starts_its_plan_session_once() {
         let story = issue(
-            "API-1",
+            "PRJ-1",
             "The story",
             "Story",
             ("In Progress", "indeterminate"),
@@ -9076,13 +9076,13 @@ mod tickets_work {
         );
         let mine = [
             story,
-            sub("API-2", ("Done", "done"), "API-1"),
-            sub("API-3", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("Done", "done"), "PRJ-1"),
+            sub("PRJ-3", ("To Do", "new"), "PRJ-1"),
         ];
         let jira = jira_of(&mine);
         let w = world(&jira);
         let _remote = gitworld::remote(&w.s);
-        github(&w, &[(167, "API-2", "merged")]);
+        github(&w, &[(167, "PRJ-2", "merged")]);
         let wait_for = w.run(
             &[],
             "",
@@ -9090,7 +9090,7 @@ mod tickets_work {
                 "state",
                 "move",
                 "step",
-                "API-3",
+                "PRJ-3",
                 "wait",
                 "--by",
                 "session:t",
@@ -9099,22 +9099,22 @@ mod tickets_work {
         assert_eq!(wait_for.code, 0, "{}", wait_for.err);
 
         check(&w, LATER);
-        assert_eq!(kept(&w, "API-3")["state"], "plan");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "plan");
         assert!(wait(|| w.state_of(session_id(
             Kind::Plan,
-            "API-3",
+            "PRJ-3",
             "orders",
             ""
         )) == "working"));
         let session = w
-            .session(session_id(Kind::Plan, "API-3", "orders", ""))
+            .session(session_id(Kind::Plan, "PRJ-3", "orders", ""))
             .unwrap();
-        assert!(session["folder"].as_str().unwrap().contains("orders-API-3"));
+        assert!(session["folder"].as_str().unwrap().contains("orders-PRJ-3"));
         check(&w, "2026-11-02T09:06:00Z");
         let of_it = |w: &common::World| {
             w.sheet()
                 .into_iter()
-                .filter(|one| one["key"] == "API-3")
+                .filter(|one| one["key"] == "PRJ-3")
                 .count()
         };
         assert_eq!(of_it(&w), 1, "once");
@@ -9130,34 +9130,34 @@ mod tickets_work {
         assert_eq!(w.state_of(id.0), "ended");
     }
 
-    /// API-5121 started in orders and walked to a PR that is open: (its session's id, its checkout), the session ended.
+    /// PRJ-2121 started in orders and walked to a PR that is open: (its session's id, its checkout), the session ended.
     fn to_pr(
         w: &common::World,
         server: &common::server::Server,
     ) -> ((&'static str, &'static str), std::path::PathBuf) {
-        let started = post(server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-5121", "orders", ""), "gone");
+        let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "gone");
         let folder = std::path::PathBuf::from(w.session(id.0).unwrap()["folder"].as_str().unwrap());
-        assert_eq!(say(w, id, &["step", "API-5121", "plan"]).code, 0);
-        assert_eq!(say(w, id, &["step", "API-5121", "planned"]).code, 0);
+        assert_eq!(say(w, id, &["step", "PRJ-2121", "plan"]).code, 0);
+        assert_eq!(say(w, id, &["step", "PRJ-2121", "planned"]).code, 0);
         let build = (build_id(), "gone");
         // the ticket's version can move while the stage settles: a refused build is asked again with the new one
         assert!(wait(|| {
-            let version = stage(w, "API-5121")["version"].clone();
+            let version = stage(w, "PRJ-2121")["version"].clone();
             let asked = post(
                 server,
                 "/api/tickets/build",
-                &json!({"key": "API-5121", "version": version}),
+                &json!({"key": "PRJ-2121", "version": version}),
             );
             asked["ok"] == true
         }));
         assert!(wait(|| w.state_of(build.0) == "working"));
-        assert_eq!(say(w, build, &["step", "API-5121", "test"]).code, 0);
+        assert_eq!(say(w, build, &["step", "PRJ-2121", "test"]).code, 0);
         // `step pr` is said once the PR is open, as the session does after `pr-staged`
-        github(w, &[(167, "API-5121", "open")]);
+        github(w, &[(167, "PRJ-2121", "open")]);
         check(w, LATER);
-        assert_eq!(say(w, build, &["step", "API-5121", "pr"]).code, 0);
+        assert_eq!(say(w, build, &["step", "PRJ-2121", "pr"]).code, 0);
         assert_ne!(w.state_of(build.0), "ended", "its PR is open: it runs on");
         quit(w, build);
         (build, folder)
@@ -9165,16 +9165,16 @@ mod tickets_work {
 
     #[test]
     fn a_tickets_checkout_goes_once_its_prs_closed_and_nothing_unsaved_is_in_it() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "gone");
         let (_id, folder) = to_pr(&w, &server);
         assert!(folder.join(".git").exists(), "a PR is open: it stays");
 
         // closed: the ticket is over, but a change of yours is in the folder: it stays
-        github(&w, &[(167, "API-5121", "closed")]);
+        github(&w, &[(167, "PRJ-2121", "closed")]);
         std::fs::write(folder.join("mine.txt"), "not pushed\n").unwrap();
         check(&w, "2026-11-02T09:06:00Z");
-        assert_eq!(kept(&w, "API-5121")["state"], "over");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "over");
         check(&w, "2026-11-02T09:07:00Z");
         assert!(folder.join("mine.txt").is_file(), "a change is in it");
 
@@ -9182,18 +9182,18 @@ mod tickets_work {
         std::fs::remove_file(folder.join("mine.txt")).unwrap();
         check(&w, "2026-11-02T09:08:00Z");
         assert!(!folder.exists(), "removed");
-        assert_eq!(stage(&w, "API-5121")["repo"], "orders");
+        assert_eq!(stage(&w, "PRJ-2121")["repo"], "orders");
         server.stop();
     }
 
     #[test]
     fn a_tickets_checkout_stays_while_its_resumed_session_works_in_it() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "gone");
         let (id, folder) = to_pr(&w, &server);
-        github(&w, &[(167, "API-5121", "merged")]);
+        github(&w, &[(167, "PRJ-2121", "merged")]);
         check(&w, "2026-11-02T09:06:00Z");
-        assert_eq!(kept(&w, "API-5121")["state"], "finishing");
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "finishing");
         assert!(wait(|| w.state_of(id.0) == "working"));
         check(&w, "2026-11-02T09:07:00Z");
         assert!(folder.join(".git").exists(), "a session runs there");
@@ -9216,8 +9216,8 @@ mod tickets_work {
     #[test]
     fn start_picks_the_repo_whose_code_holds_the_names_the_ticket_uses_and_no_repo_when_two_do() {
         let (w, _jira) = setup(&[
-            naming("API-31", "OrderService and void_flag"),
-            naming("API-32", "PaymentGateway and LedgerEntry"),
+            naming("PRJ-31", "OrderService and void_flag"),
+            naming("PRJ-32", "PaymentGateway and LedgerEntry"),
         ]);
         w.s.world(
             &json!({"answers": [
@@ -9232,20 +9232,20 @@ mod tickets_work {
         let server = serve(&w, "code");
 
         // two names of orders, none of ops: orders
-        let one = post(&server, "/api/tickets/start", &json!({"key": "API-31"}));
+        let one = post(&server, "/api/tickets/start", &json!({"key": "PRJ-31"}));
         assert_eq!(one["ok"], true, "{one}");
         let first = prompt(&w, "code", 0);
         assert!(first.contains("Repo: orders"), "{first}");
         assert!(
             first.contains(&format!(
                 "($WORK): {}",
-                w.s.state().join("tickets/API-31").display()
+                w.s.state().join("tickets/PRJ-31").display()
             )),
             "{first}"
         );
 
         // one name in each repo: a tie is no pick, the session names the repo
-        let two = post(&server, "/api/tickets/start", &json!({"key": "API-32"}));
+        let two = post(&server, "/api/tickets/start", &json!({"key": "PRJ-32"}));
         assert_eq!(two["ok"], true, "{two}");
         let second = prompt(&w, "code", 1);
         assert!(second.contains("No repo is picked yet"), "{second}");
@@ -9257,32 +9257,32 @@ mod tickets_work {
     #[test]
     fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         let (w, _jira, remote) =
-            setup_with_remote(&[ticket("API-5121", "Add the void flag to orders")]);
+            setup_with_remote(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "fresh");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
         let claude = w
-            .session(session_id(Kind::Plan, "API-5121", "orders", ""))
+            .session(session_id(Kind::Plan, "PRJ-2121", "orders", ""))
             .unwrap()["claude"]
             .clone();
         w.plant_log(claude.as_str().unwrap(), &[]);
-        let plan = session_id(Kind::Plan, "API-5121", "orders", "");
+        let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let folder = std::path::PathBuf::from(w.session(plan).unwrap()["folder"].as_str().unwrap());
-        let version = stage(&w, "API-5121")["version"].clone();
+        let version = stage(&w, "PRJ-2121")["version"].clone();
         let stopped = post(
             &server,
             "/api/tickets/stop",
-            &json!({"key": "API-5121", "version": version}),
+            &json!({"key": "PRJ-2121", "version": version}),
         );
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert!(wait(|| w.state_of(plan) == "ended"));
 
         let moved = remote.main_moves(&w.s, "later.txt", "main moved while it was stopped\n");
-        let version = stage(&w, "API-5121")["version"].clone();
+        let version = stage(&w, "PRJ-2121")["version"].clone();
         let resumed = post(
             &server,
             "/api/tickets/resume",
-            &json!({"key": "API-5121", "version": version}),
+            &json!({"key": "PRJ-2121", "version": version}),
         );
         assert_eq!(resumed["ok"], true, "{resumed}");
         assert_eq!(
@@ -9445,21 +9445,21 @@ mod claim_leaves_done {
     fn a_claim_on_a_story_moves_its_build_subtask_and_leaves_its_done_subtask_as_it_is() {
         let family = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("Done", "done"), "API-1"),
-            sub("API-3", ("In Progress", "indeterminate"), "API-1"),
+            sub("PRJ-2", ("Done", "done"), "PRJ-1"),
+            sub("PRJ-3", ("In Progress", "indeterminate"), "PRJ-1"),
         ];
         let jira = jira_of(&family);
         let w = world(&jira);
         check(&w, T0);
         let to_build = ["plan", "written", "build_it"];
         let to_done = [&to_build[..], &["test", "pr_opened", "merged", "delivered"]].concat();
-        for (key, events) in [("API-2", &to_done[..]), ("API-3", &to_build[..])] {
+        for (key, events) in [("PRJ-2", &to_done[..]), ("PRJ-3", &to_build[..])] {
             for event in events {
                 let by = if *event == "build_it" {
                     "you"
@@ -9470,15 +9470,15 @@ mod claim_leaves_done {
                 assert_eq!(run.code, 0, "{key} {event}: {}", run.err);
             }
         }
-        let done = kept(&w, "API-2");
+        let done = kept(&w, "PRJ-2");
         assert_eq!(done["state"], "done");
-        assert_eq!(kept(&w, "API-3")["state"], "build");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "build");
 
-        let claim = w.run(&[], "", &["claim-ticket", "API-1"]);
+        let claim = w.run(&[], "", &["claim-ticket", "PRJ-1"]);
         assert_eq!(claim.code, 0, "{}", claim.err);
 
-        assert_eq!(kept(&w, "API-3")["state"], "not_yours");
-        let after = kept(&w, "API-2");
+        assert_eq!(kept(&w, "PRJ-3")["state"], "not_yours");
+        let after = kept(&w, "PRJ-2");
         assert_eq!(after, done, "the Done subtask's row is unchanged");
         assert_eq!(after["parked"], false);
         let moves = w.run(&[], "", &["state", "moves", "--json"]).json();
@@ -10236,9 +10236,9 @@ mod leftovers_story {
     use prw_core::session::Kind;
     use serde_json::{json, Value};
 
-    const KEY: &str = "API-6004";
+    const KEY: &str = "PRJ-3004";
     fn the_id() -> (&'static str, &'static str) {
-        (session_id(Kind::Plan, "API-6004", "", ""), "story")
+        (session_id(Kind::Plan, "PRJ-3004", "", ""), "story")
     }
     const HEAD: &str = "Your story's PRs now:";
 
@@ -10519,23 +10519,23 @@ mod act_triage_assign {
     use serde_json::{json, Value};
     use testkit::FakeJira;
 
-    const ASSIGN: &str = "PUT /rest/api/3/issue/API-11/assignee";
+    const ASSIGN: &str = "PUT /rest/api/3/issue/PRJ-11/assignee";
 
     fn unassigned(key: &str) -> Value {
-        let mut one = sub(key, ("To Do", "new"), "API-1");
+        let mut one = sub(key, ("To Do", "new"), "PRJ-1");
         one["fields"]["assignee"] = Value::Null;
         one
     }
 
     fn ana(key: &str) -> Value {
-        let mut one = sub(key, ("To Do", "new"), "API-1");
+        let mut one = sub(key, ("To Do", "new"), "PRJ-1");
         one["fields"]["assignee"] = json!({"accountId": "ana-id", "displayName": "Ana"});
         one
     }
 
     fn story() -> Value {
         issue(
-            "API-1",
+            "PRJ-1",
             "Add the void flag to orders",
             "Story",
             ("To Do", "new"),
@@ -10557,12 +10557,12 @@ mod act_triage_assign {
     fn routes() -> [(&'static str, &'static str); 3] {
         [
             (
-                "GET /rest/api/3/issue/API-11",
+                "GET /rest/api/3/issue/PRJ-11",
                 r#"{"fields": {"assignee": null}}"#,
             ),
             (ASSIGN, ""),
             (
-                "GET /rest/api/3/issue/API-12",
+                "GET /rest/api/3/issue/PRJ-12",
                 r#"{"fields": {"assignee": null}}"#,
             ),
         ]
@@ -10627,14 +10627,14 @@ mod act_triage_assign {
             .collect()
     }
 
-    const SAID: &str = r#"Sorted: {"API-11": {"for": "you", "who": "", "after": []},
-    "API-12": {"for": "other", "who": "devops", "after": ["API-11", "API-99"]}}"#;
+    const SAID: &str = r#"Sorted: {"PRJ-11": {"for": "you", "who": "", "after": []},
+    "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11", "PRJ-99"]}}"#;
 
     #[test]
     fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned_with_one_put()
     {
         let jira = jira(
-            &[unassigned("API-11"), unassigned("API-12"), ana("API-13")],
+            &[unassigned("PRJ-11"), unassigned("PRJ-12"), ana("PRJ-13")],
             &routes(),
         );
         let w = world(&jira);
@@ -10650,7 +10650,7 @@ mod act_triage_assign {
         assert_eq!(
             puts(&jira),
             [(
-                "/rest/api/3/issue/API-11/assignee".to_string(),
+                "/rest/api/3/issue/PRJ-11/assignee".to_string(),
                 json!({"accountId": "me-id"})
             )],
             "one PUT, for the one subtask that is yours"
@@ -10663,13 +10663,13 @@ mod act_triage_assign {
             asked[0]
         );
         assert_eq!(
-            asked[0].matches("- API-13:").count(),
+            asked[0].matches("- PRJ-13:").count(),
             1,
             "Ana's subtask is only in the list of all subtasks: {}",
             asked[0]
         );
         assert_eq!(
-            row(&w, "API-12")["now"]["text"],
+            row(&w, "PRJ-12")["now"]["text"],
             "For devops",
             "the other one says whose it is"
         );
@@ -10683,18 +10683,18 @@ mod act_triage_assign {
     {
         let taken = r#"{"fields": {"assignee": {"accountId": "ana-id"}}}"#;
         let jira = jira(
-            &[unassigned("API-11")],
-            &[("GET /rest/api/3/issue/API-11", taken), (ASSIGN, "")],
+            &[unassigned("PRJ-11")],
+            &[("GET /rest/api/3/issue/PRJ-11", taken), (ASSIGN, "")],
         );
         let w = world(&jira);
-        let said = check(&w, r#"{"API-11": {"for": "you"}}"#);
+        let said = check(&w, r#"{"PRJ-11": {"for": "you"}}"#);
         assert_eq!(turns(&w).len(), 1, "{}", saw(&w, &jira, &said));
         assert!(puts(&jira).is_empty(), "Jira has someone on it: no write");
 
-        let jira = self::jira(&[unassigned("API-11")], &routes());
+        let jira = self::jira(&[unassigned("PRJ-11")], &routes());
         let w = world(&jira);
-        github(&w, &[(40, "API-1", "open")]);
-        check(&w, r#"{"API-11": {"for": "you"}}"#);
+        github(&w, &[(40, "PRJ-1", "open")]);
+        check(&w, r#"{"PRJ-11": {"for": "you"}}"#);
         assert!(turns(&w).is_empty(), "a PR names the story: no turn");
         assert!(puts(&jira).is_empty());
     }
@@ -10702,19 +10702,19 @@ mod act_triage_assign {
     #[test]
     fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tried_again() {
         let jira = jira(
-            &[unassigned("API-11"), unassigned("API-12")],
+            &[unassigned("PRJ-11"), unassigned("PRJ-12")],
             &[(
-                "GET /rest/api/3/issue/API-11",
+                "GET /rest/api/3/issue/PRJ-11",
                 r#"{"fields": {"assignee": null}}"#,
             )],
         );
         let w = world(&jira);
         check(
             &w,
-            r#"{"API-11": {"for": "you"}, "API-12": {"for": "maybe"}}"#,
+            r#"{"PRJ-11": {"for": "you"}, "PRJ-12": {"for": "maybe"}}"#,
         );
         assert_eq!(
-            row(&w, "API-12")["now"]["text"],
+            row(&w, "PRJ-12")["now"]["text"],
             "Unsure if yours: assign it in Jira if it is"
         );
         let errors = errors(&w);
@@ -10733,7 +10733,7 @@ mod act_triage_assign {
 
     #[test]
     fn the_sorting_turn_starts_claude_with_telemetry_off() {
-        let jira = jira(&[unassigned("API-11")], &routes());
+        let jira = jira(&[unassigned("PRJ-11")], &routes());
         let w = world(&jira);
         check(&w, SAID);
         assert!(!turns(&w).is_empty(), "a turn was asked");
@@ -10869,7 +10869,7 @@ mod tickets_reopen {
     use serde_json::{json, Value};
     use testkit::FakeJira;
 
-    const KEY: &str = "API-2";
+    const KEY: &str = "PRJ-2";
     const CLOSED: (&str, &str) = ("Closed", "done");
     const REOPENED: (&str, &str) = ("Reopened", "new");
     const MORE: &str = "2026-11-02T09:02:00Z";
@@ -10884,13 +10884,13 @@ mod tickets_reopen {
         session_id(Kind::Plan, KEY, "orders", "")
     }
 
-    /// A Jira that shows API-2 as `first` at the first check and as `then` at every check after it; it answers the ticket's
+    /// A Jira that shows PRJ-2 as `first` at the first check and as `then` at every check after it; it answers the ticket's
     /// status and offers Closed to Reopened.
     fn jira_going(first: (&str, &str), then: (&str, &str)) -> FakeJira {
         jira_steps(&[first], then)
     }
 
-    /// A Jira that shows API-2 as each of `firsts` at the checks in turn, then as `then` at every check after them.
+    /// A Jira that shows PRJ-2 as each of `firsts` at the checks in turn, then as `then` at every check after them.
     fn jira_steps(firsts: &[(&str, &str)], then: (&str, &str)) -> FakeJira {
         let (first, after) = (firsts[0], story(then));
         let mut routes = base(&[]);
@@ -10905,7 +10905,7 @@ mod tickets_reopen {
             (
                 format!("GET /rest/api/3/issue/{KEY}?fields=status,issuetype,project"),
                 json!({"fields": {"status": {"name": first.0, "statusCategory": {"key": first.1}},
-                    "issuetype": {"name": "Story"}, "project": {"key": "api"}}})
+                    "issuetype": {"name": "Story"}, "project": {"key": "PRJ"}}})
                 .to_string(),
             ),
             (
@@ -10922,7 +10922,7 @@ mod tickets_reopen {
         start(&routes)
     }
 
-    /// API-2 with a merged PR #167 at the step PR, its merge point seeded "done", and a "declined" story point.
+    /// PRJ-2 with a merged PR #167 at the step PR, its merge point seeded "done", and a "declined" story point.
     fn merged(jira: &FakeJira) -> (World, gitworld::Remote) {
         let w = world_of(jira, &[("acme/orders", "orders")]);
         let remote = gitworld::remote(&w.s);
@@ -11054,15 +11054,15 @@ mod tickets_reopen {
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(
             work.join("plan.md"),
-            "# API-2\n\nRepo: orders\nBase: main, nothing\n",
+            "# PRJ-2\n\nRepo: orders\nBase: main, nothing\n",
         )
         .unwrap();
-        let folder = w.s.state().join("checkouts/tickets/orders-API-2");
+        let folder = w.s.state().join("checkouts/tickets/orders-PRJ-2");
         std::fs::write(folder.join("fix.txt"), "the fix\n").unwrap();
         git(&w.s, &folder, &["add", "fix.txt"]);
         let (message, body) = (work.join("commit.md"), work.join("description.md"));
         std::fs::write(&message, "Fix the thing\n\nWhy: reopened.\n").unwrap();
-        std::fs::write(&body, "What: the fix.\nWhy: API-2.\n").unwrap();
+        std::fs::write(&body, "What: the fix.\nWhy: PRJ-2.\n").unwrap();
         let url = "https://github.com/acme/orders/pull/168";
         w.s.world(
             &json!({"answers": [answer(&["pr", "create"], &[], format!("{url}\n"))]}).to_string(),
@@ -11127,7 +11127,7 @@ mod tickets_reopen {
         check(&w, T0);
         let server = serve_at(&w, "chat", MORE);
         let id = open_started(&server, "Ticket", json!({"key": KEY}));
-        let other = open_started(&server, "Ticket", json!({"key": "API-9"}));
+        let other = open_started(&server, "Ticket", json!({"key": "PRJ-9"}));
         let (mine, theirs) = (
             session_id(Kind::Chat, &id, "", ""),
             session_id(Kind::Chat, &other, "", ""),
@@ -11148,7 +11148,7 @@ mod tickets_reopen {
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "{writes:?}");
         assert!(
-            writes[0].path.ends_with("/API-2/transitions"),
+            writes[0].path.ends_with("/PRJ-2/transitions"),
             "{:?}",
             writes[0].path
         );
@@ -11186,7 +11186,7 @@ mod tickets_reopen {
         assert_eq!(kept(&w, KEY)["state"], "plan");
     }
 
-    /// API-2 in Plan with no PR of yours at all, as a ticket Jira closed (Won't Do) leaves it.
+    /// PRJ-2 in Plan with no PR of yours at all, as a ticket Jira closed (Won't Do) leaves it.
     fn bare(jira: &FakeJira) -> (World, gitworld::Remote) {
         let w = world_of(jira, &[("acme/orders", "orders")]);
         let remote = gitworld::remote(&w.s);
@@ -11209,7 +11209,7 @@ mod tickets_reopen {
         check(&w, MORE);
         assert_eq!(kept(&w, KEY)["state"], "plan");
         assert_eq!(row(&w, KEY)["button"]["label"], "Start");
-        assert_eq!(work_branch(&w), "API-2-fix");
+        assert_eq!(work_branch(&w), "PRJ-2-fix");
         let server = serve(&w, "start");
         let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
         assert_eq!(started["ok"], true, "{started}");
@@ -11258,8 +11258,8 @@ mod tickets_new_comment {
     use serde_json::{json, Value};
     use testkit::FakeJira;
 
-    const KEY: &str = "API-2";
-    const DONE: &str = "API-3";
+    const KEY: &str = "PRJ-2";
+    const DONE: &str = "PRJ-3";
     const T1: &str = "2026-11-02T09:10:00Z";
     const T2: &str = "2026-11-02T10:00:00Z";
     const T3: &str = "2026-11-02T10:30:00Z";
@@ -11488,12 +11488,12 @@ mod tickets_new_comment {
             (0..20)
                 .map(|n| {
                     let at = if Some(n) == moved { "moved" } else { "same" };
-                    ticket(&format!("API-{}", 100 + n), false, at)
+                    ticket(&format!("PRJ-{}", 100 + n), false, at)
                 })
                 .collect()
         };
         let pages = [all(None), all(Some(7)), all(Some(7))];
-        let jira = jira(&pages, &[("API-107", vec![ana("11", AT_0905)])]);
+        let jira = jira(&pages, &[("PRJ-107", vec![ana("11", AT_0905)])]);
         let w = world(&jira);
         check(&w, T0);
         assert_eq!(comment_reads(&jira), 0, "no ticket changed");
@@ -11543,7 +11543,7 @@ mod tickets_new_comment {
         let pages = [
             vec![ticket(KEY, false, "u1")],
             vec![ticket(KEY, false, "u2")],
-            vec![ticket("API-9", false, "u1")],
+            vec![ticket("PRJ-9", false, "u1")],
         ];
         let jira = jira(&pages, &[(KEY, vec![ana("11", AT_0905)])]);
         let w = world(&jira);

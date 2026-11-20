@@ -115,7 +115,7 @@ mod tables {
     #[test]
     fn step_over_reminds_after_four_hours() {
         let mut world = World::new("step-over");
-        world.keep("step", "API-2", "over");
+        world.keep("step", "PRJ-2", "over");
         world.reminds_at_four_hours_and_not_before();
         assert_eq!(world.card(), "", "a step is no PR's card");
     }

@@ -60,27 +60,27 @@ fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
     let mut reg = Registry::default();
     reg.add(table);
     let record = Record {
-        id: "API-1-build".into(),
+        id: "PRJ-1-build".into(),
         kind: Kind::Build,
-        key: "API-1".into(),
-        host: "API-1-build".into(),
+        key: "PRJ-1".into(),
+        host: "PRJ-1-build".into(),
         ..Record::default()
     };
     if session {
         Record::claim(&mut conn, &record, false).unwrap();
     }
     let steps = [
-        ("plan", "session:API-1-build"),
-        ("written", "session:API-1-build"),
+        ("plan", "session:PRJ-1-build"),
+        ("written", "session:PRJ-1-build"),
         ("build_it", "you"),
-        ("test", "session:API-1-build"),
-        ("pr_opened", "session:API-1-build"),
+        ("test", "session:PRJ-1-build"),
+        ("pr_opened", "session:PRJ-1-build"),
         ("merged", "check"),
     ];
     for (event, by) in steps {
         let call = Call {
             tbl: TABLE,
-            key: "API-1",
+            key: "PRJ-1",
             event,
             by,
             version: None,
@@ -90,7 +90,7 @@ fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
         call.send(&mut conn, &reg, BEGAN).unwrap();
     }
     finish_late(&dir, &reg, &mut conn, BEGAN + minutes * 60);
-    let kept = door::Kept::read(&conn, TABLE, "API-1").unwrap().unwrap();
+    let kept = door::Kept::read(&conn, TABLE, "PRJ-1").unwrap().unwrap();
     drop(std::fs::remove_dir_all(path));
     kept
 }
@@ -114,10 +114,10 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
     use crate::prs::Pr;
     use serde_json::json;
     let rows = |third: &str| {
-        let row = |key: &str, title: &str, category: &str| json!({"key": key, "title": title, "category": category, "mine": true, "subtask": true, "parent": {"key": "API-1"}});
+        let row = |key: &str, title: &str, category: &str| json!({"key": key, "title": title, "category": category, "mine": true, "subtask": true, "parent": {"key": "PRJ-1"}});
         vec![
-            row("API-2", "Two columns", "In Progress"),
-            row("API-3", "Tests only", third),
+            row("PRJ-2", "Two columns", "In Progress"),
+            row("PRJ-3", "Tests only", third),
         ]
     };
     let pr = |number: &str, merged: bool| Pr {
@@ -127,30 +127,30 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
         closed: false,
     };
     let prs: HashMap<String, Vec<Pr>> = HashMap::from([
-        ("API-2".into(), vec![pr("167", true)]),
-        ("API-3".into(), vec![pr("168", false)]),
+        ("PRJ-2".into(), vec![pr("167", true)]),
+        ("PRJ-3".into(), vec![pr("168", false)]),
     ]);
 
     let open_rows = rows("In Progress");
     let refs: Vec<&Value> = open_rows.iter().collect();
-    let word = merged_word("API-2", "167", &StoryRows::of(&refs, "API-1", &prs));
+    let word = merged_word("PRJ-2", "167", &StoryRows::of(&refs, "PRJ-1", &prs));
     assert!(
         word.contains("not yours") && word.contains("skip"),
         "{word}"
     );
-    assert!(word.contains("API-3"), "names the open subtask: {word}");
+    assert!(word.contains("PRJ-3"), "names the open subtask: {word}");
     assert!(!word.contains("Two columns"), "no list: {word}");
 
     let prs: HashMap<String, Vec<Pr>> = HashMap::from([
-        ("API-2".into(), vec![pr("167", true)]),
-        ("API-3".into(), vec![pr("168", true)]),
+        ("PRJ-2".into(), vec![pr("167", true)]),
+        ("PRJ-3".into(), vec![pr("168", true)]),
     ]);
-    let word = merged_word("API-3", "168", &StoryRows::of(&refs, "API-1", &prs));
-    assert!(word.contains("- API-2 Two columns (orders#167)"), "{word}");
-    assert!(word.contains("- API-3 Tests only (orders#168)"), "{word}");
+    let word = merged_word("PRJ-3", "168", &StoryRows::of(&refs, "PRJ-1", &prs));
+    assert!(word.contains("- PRJ-2 Two columns (orders#167)"), "{word}");
+    assert!(word.contains("- PRJ-3 Tests only (orders#168)"), "{word}");
     assert!(!word.contains("not yours"), "{word}");
 
-    let lone = merged_word("API-9", "5", &StoryRows::of(&refs, "API-9", &prs));
+    let lone = merged_word("PRJ-9", "5", &StoryRows::of(&refs, "PRJ-9", &prs));
     assert!(
         lone.contains("last merge of the story")
             && !lone.contains("not yours")
@@ -171,26 +171,26 @@ fn hearer_of(sessions: &[(&str, Kind)]) -> Option<Hearer> {
         let record = Record {
             id: (*id).into(),
             kind: *kind,
-            key: "API-1".into(),
+            key: "PRJ-1".into(),
             host: (*id).into(),
             ..Record::default()
         };
         Record::claim(&mut conn, &record, false).unwrap();
         Record::set_state(&mut conn, id, prw_sessions::Session::Ended).unwrap();
     }
-    let hearer = Ticket::of(&conn, "API-1").merged_hearer(&conn);
+    let hearer = Ticket::of(&conn, "PRJ-1").merged_hearer(&conn);
     drop(std::fs::remove_dir_all(path));
     hearer
 }
 
 #[test]
 fn the_merged_word_goes_to_the_build_session_and_never_to_the_plan() {
-    match hearer_of(&[("API-1-plan", Kind::Plan)]) {
-        Some(Hearer::Plan(plan)) => assert_eq!(plan.id, "API-1-plan", "a build goes on from it"),
+    match hearer_of(&[("PRJ-1-plan", Kind::Plan)]) {
+        Some(Hearer::Plan(plan)) => assert_eq!(plan.id, "PRJ-1-plan", "a build goes on from it"),
         _ => panic!("a plan alone must start a build session"),
     }
-    match hearer_of(&[("API-1-plan", Kind::Plan), ("API-1-build", Kind::Build)]) {
-        Some(Hearer::Build(build)) => assert_eq!(build.id, "API-1-build"),
+    match hearer_of(&[("PRJ-1-plan", Kind::Plan), ("PRJ-1-build", Kind::Build)]) {
+        Some(Hearer::Build(build)) => assert_eq!(build.id, "PRJ-1-build"),
         _ => panic!("the build session hears it"),
     }
     assert!(hearer_of(&[]).is_none());

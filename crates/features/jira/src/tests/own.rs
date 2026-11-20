@@ -21,7 +21,7 @@ fn conn(name: &str) -> Connection {
 fn a_status_comment_of_yours_and_a_recorded_id_are_own_and_nothing_else_is() {
     let conn = conn("rule");
     keep::Keep::on(&conn)
-        .note_put(OWN, "API-1 77", "1")
+        .note_put(OWN, "PRJ-1 77", "1")
         .unwrap();
     let own = OwnComments::of(&conn, "me-id");
     let by = |who: &str, body: Value, id: &str| json!({"id": id, "author": {"accountId": who}, "body": body});

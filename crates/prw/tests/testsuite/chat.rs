@@ -31,7 +31,7 @@ mod chats {
 
     #[test]
     fn a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_thread_stays() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "chat", T0);
         let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
         let session = session_id(Kind::Chat, &id, "", "");
@@ -92,9 +92,9 @@ mod chats {
 
     #[test]
     fn a_message_that_starts_a_session_is_in_its_first_prompt_and_typed_never() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tm", T0);
-        let id = open(&server, "Ticket", json!({"key": "API-5121"}));
+        let id = open(&server, "Ticket", json!({"key": "PRJ-2121"}));
         let send = |text: &str| post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
         assert_eq!(send("move this ticket")["ok"], true);
         let first = common::ticketworld::prompt(&w, "tm", 0);
@@ -123,9 +123,9 @@ mod chats {
     // Page side: `ticketside.js` has Chat for every ticket and `ticketchat.js` leaves its box on until the chat ends.
     #[test]
     fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tm", T0);
-        let id = open(&server, "Ticket", json!({"key": "API-5121"}));
+        let id = open(&server, "Ticket", json!({"key": "PRJ-2121"}));
         let session = session_id(Kind::Chat, &id, "", "");
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert!(w.session(session).is_none(), "opening starts nothing");
@@ -158,7 +158,7 @@ mod chats {
     }
 
     fn pr_view() -> String {
-        json!({"title": "API-5121 Add the void flag", "state": "MERGED", "author": {"login": "ann"},
+        json!({"title": "PRJ-2121 Add the void flag", "state": "MERGED", "author": {"login": "ann"},
         "headRefName": "feature/void", "baseRefName": "main", "body": "Adds the flag.",
         "files": [{"path": "a.java", "additions": 3, "deletions": 1}],
         "comments": [{"author": {"login": "bo"}, "body": "looks fine"}],
@@ -169,7 +169,7 @@ mod chats {
 
     #[test]
     fn the_read_list_answers_every_address_and_github_and_jira_with_secrets_cut() {
-        let mine = [story("API-5121", "Add the void flag to orders")];
+        let mine = [story("PRJ-2121", "Add the void flag to orders")];
         let jira = jira_with_create(&mine);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let remote = common::gitworld::remote(&w.s);
@@ -181,7 +181,7 @@ mod chats {
             answer(&["api", "repos/acme/orders/pulls/169/comments"], &[],
                 json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]).to_string()),
             answer(&["pr", "list"], &["acme/orders"],
-                json!([{"number": 170, "title": "API-5122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]).to_string()),
+                json!([{"number": 170, "title": "PRJ-2122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]).to_string()),
         ]})
         .to_string(),
     );
@@ -224,7 +224,7 @@ mod chats {
         let pr = w.s.prw(&["read", "pr", "orders", "169"]);
         assert_eq!(pr.code, 0, "{}", pr.err);
         for text in [
-            "API-5121 Add the void flag",
+            "PRJ-2121 Add the void flag",
             "MERGED",
             "ann",
             "feature/void",
@@ -271,7 +271,7 @@ mod chats {
         // the board and the PRs
         let board = w.s.prw(&["read", "board", "open"]);
         assert_eq!(board.code, 0, "{}", board.err);
-        assert!(board.out.contains("API-5121"), "{}", board.out);
+        assert!(board.out.contains("PRJ-2121"), "{}", board.out);
         assert!(
             board.out.contains("Add the void flag to orders"),
             "{}",
@@ -300,20 +300,20 @@ mod chats {
         let prs = w.s.prw(&["read", "prs", "all"]);
         assert_eq!(prs.code, 0, "{}", prs.err);
         assert!(prs.out.contains("170"), "{}", prs.out);
-        assert!(prs.out.contains("API-5122 Another"), "{}", prs.out);
+        assert!(prs.out.contains("PRJ-2122 Another"), "{}", prs.out);
         server.stop();
     }
 
     #[test]
     fn tell_reaches_the_story_session_once_waits_for_a_working_one_and_sends_nothing_to_one_held_by_a_prompt(
     ) {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tell", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let story_id = session_id(Kind::Plan, "API-5121", "orders", "");
+        let story_id = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let plan_name = story_id;
-        let id = open_started(&server, "Ticket", json!({"key": "API-5121"}));
+        let id = open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
         let mine = session_id(Kind::Chat, &id, "", "");
         assert!(
             wait(|| w.session(mine).is_some()),
@@ -338,7 +338,7 @@ mod chats {
             say(
                 &w,
                 (story_id, "tell"),
-                &["ask", "API-5121", "Which", "flag?"]
+                &["ask", "PRJ-2121", "Which", "flag?"]
             )
             .code,
             0
@@ -488,22 +488,22 @@ mod chats {
     #[test]
     fn the_plan_card_loses_build_it_when_the_build_starts_by_itself() {
         let (w, _jira) = setup_with(
-            &[ticket("API-10", "Add the void flag to orders")],
+            &[ticket("PRJ-10", "Add the void flag to orders")],
             json!({"auto_build": true}),
             Some(json!({"on": true, "from": "08:00", "to": "19:00"})),
         );
         let server = serve_at(&w, "build", T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-10"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "API-10", "orders", ""), "build");
-        assert_eq!(say(&w, id, &["step", "API-10", "plan"]).code, 0);
-        assert_eq!(say(&w, id, &["ask", "API-10", "Which", "flag?"]).code, 0);
-        assert_eq!(say(&w, id, &["unask", "API-10", "answered"]).code, 0);
-        assert_eq!(say(&w, id, &["step", "API-10", "planned"]).code, 0);
+        let id = (session_id(Kind::Plan, "PRJ-10", "orders", ""), "build");
+        assert_eq!(say(&w, id, &["step", "PRJ-10", "plan"]).code, 0);
+        assert_eq!(say(&w, id, &["ask", "PRJ-10", "Which", "flag?"]).code, 0);
+        assert_eq!(say(&w, id, &["unask", "PRJ-10", "answered"]).code, 0);
+        assert_eq!(say(&w, id, &["step", "PRJ-10", "planned"]).code, 0);
 
         // the session's ask and its plan show in the story's Ticket chat, which opened by itself
-        let listed = get(&server, "/api/ticketchat?keys=API-10");
-        let chat_id = listed["chats"]["API-10"]["id"]
+        let listed = get(&server, "/api/ticketchat?keys=PRJ-10");
+        let chat_id = listed["chats"]["PRJ-10"]["id"]
             .as_str()
             .expect("a Ticket chat")
             .to_string();
@@ -513,7 +513,7 @@ mod chats {
             .collect();
         assert_eq!(kinds, ["ask", "status", "plan"].map(Value::from).to_vec());
         assert_eq!(
-            listed["chats"]["API-10"]["waits"], true,
+            listed["chats"]["PRJ-10"]["waits"], true,
             "the plan waits for you"
         );
 
@@ -523,8 +523,8 @@ mod chats {
         let last = after.last().expect("a message");
         assert_eq!(last["kind"], "status");
         assert_eq!(last["text"], "PR Watch builds it by itself.");
-        let listed = get(&server, "/api/ticketchat?keys=API-10");
-        assert_eq!(listed["chats"]["API-10"]["waits"], false);
+        let listed = get(&server, "/api/ticketchat?keys=PRJ-10");
+        assert_eq!(listed["chats"]["PRJ-10"]["waits"], false);
         server.stop();
     }
 }
@@ -542,7 +542,7 @@ mod chat_ask_back {
     use serde_json::json;
 
     fn story_id() -> &'static str {
-        session_id(Kind::Plan, "API-5131", "orders", "")
+        session_id(Kind::Plan, "PRJ-2131", "orders", "")
     }
     const RULE: &str = "a told session may only ask or say while its ask is open";
 
@@ -558,11 +558,11 @@ mod chat_ask_back {
 
     /// The world, its server and the Ticket chat's id; with `tell` the story's session holds an open ask from the chat.
     fn told(tag: &str, tell: bool) -> (World, common::server::Server, String) {
-        let (w, _jira) = setup(&[ticket("API-5131", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the void flag to orders")]);
         let server = serve_at(&w, tag, T0);
-        let started = post(&server, "/api/tickets/start", &json!({"key": "API-5131"}));
+        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2131"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = open_started(&server, "Ticket", json!({"key": "API-5131"}));
+        let id = open_started(&server, "Ticket", json!({"key": "PRJ-2131"}));
         let mine = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(mine).is_some()), "the chat's session");
         if tell {

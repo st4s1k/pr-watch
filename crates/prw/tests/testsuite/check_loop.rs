@@ -1089,13 +1089,13 @@ mod refs {
     fn every_path_prw_leaves_in_the_state_folder_is_in_the_table() {
         use common::chatworld::{open_started, serve_at};
         use common::ticketworld::{post, setup, ticket, T0};
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tab", T0);
         assert_eq!(
-            post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
-        open_started(&server, "Ticket", json!({"key": "API-5121"}));
+        open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
         assert!(wait(|| w.sessions().len() >= 2));
         server.stop();
         let table = w.s.prw(&["paths", "--json"]).json();
@@ -1276,7 +1276,7 @@ mod sessions {
             "--pr",
             "121",
             "--ticket",
-            "API-1",
+            "PRJ-1",
             "--folder",
             folder.to_str().unwrap(),
         ];
@@ -1417,7 +1417,7 @@ mod sessions {
     fn a_message_keeps_the_files_sent_with_it_where_the_session_can_read_them() {
         use common::chatworld::{open, serve_at};
         use common::ticketworld::{post, setup, ticket, T0};
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "att", T0);
         let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
         // base64 of "hello log", of "start\nTOKEN=Zx81QpLm92Ab\nend" and of a PNG header with a secret-looking word
@@ -1524,7 +1524,7 @@ mod sessions {
             )
             .unwrap();
         };
-        file(pid, "abc-1", "API-5121 void flag", json!({}));
+        file(pid, "abc-1", "PRJ-2121 void flag", json!({}));
         file(
             pid,
             "abc-2",
@@ -1541,7 +1541,7 @@ mod sessions {
                 "--pr",
                 "121",
                 "--ticket",
-                "API-1",
+                "PRJ-1",
                 "--folder",
                 folder.to_str().unwrap(),
             ],
@@ -1567,7 +1567,7 @@ mod sessions {
         assert_eq!(row["session"], "abc-1", "{row}");
         let shown = row["own"].as_str().unwrap();
         assert!(
-            shown.contains("API-5121 void flag") && shown.contains("orders-121"),
+            shown.contains("PRJ-2121 void flag") && shown.contains("orders-121"),
             "{shown}"
         );
         assert_eq!(row["state"], "open", "idle: it waits for you");
@@ -1587,7 +1587,7 @@ mod sessions {
             &id,
             "set",
             "type=Task",
-            "project=api",
+            "project=PRJ",
             "summary=Add the retry flag",
             "customfield_10300=1 (Orders)",
         ];
@@ -1608,7 +1608,7 @@ mod sessions {
     fn presses_of_create_at_the_same_moment_send_one_create() {
         use common::chatworld::{jira_with_create, serve_at, story};
         use common::ticketworld::{post, world_of, T0};
-        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         common::ticketworld::check(&w, T0);
         let before = jira.writes().len();
@@ -1629,8 +1629,8 @@ mod sessions {
         use common::chatworld::{jira_with_create, serve_at, story};
         use common::ticketworld::{check, check_with, post, save_tickets, world_of, T0};
         let jira = jira_with_create(&[
-            story("API-5121", "Add the void flag to orders"),
-            story("API-5300", "Add the retry flag"),
+            story("PRJ-2121", "Add the void flag to orders"),
+            story("PRJ-2300", "Add the retry flag"),
         ]);
         let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
         let _remote = common::gitworld::remote(&w.s);
@@ -1647,12 +1647,12 @@ mod sessions {
         save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 2}), None);
         check_with(&w, "2026-11-02T09:01:00Z", "auto");
         assert!(
-            w.session(session_id(Kind::Plan, "API-5121", "orders", ""))
+            w.session(session_id(Kind::Plan, "PRJ-2121", "orders", ""))
                 .is_some(),
             "the other story is planned by itself"
         );
         assert!(
-            w.session(session_id(Kind::Plan, "API-5300", "orders", ""))
+            w.session(session_id(Kind::Plan, "PRJ-2300", "orders", ""))
                 .is_none(),
             "the ticket the chat made is not"
         );

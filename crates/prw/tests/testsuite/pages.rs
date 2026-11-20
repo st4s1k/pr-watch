@@ -2439,9 +2439,9 @@ mod controls_own {
 
     #[test]
     fn a_stories_comments_are_listed_oldest_first_with_their_link() {
-        let mut routes = common::jiraworld::base(&[ticket("API-1", "Add the thing")]);
+        let mut routes = common::jiraworld::base(&[ticket("PRJ-1", "Add the thing")]);
         routes.push((
-        "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created".into(),
+        "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created".into(),
         json!({"total": 2, "comments": [
             {"id": "8", "created": "2026-10-28T10:00:00.000+0000", "author": {"displayName": "Lena"}, "body": "second"},
             {"id": "7", "created": "2026-10-28T09:00:00.000+0000", "author": {"displayName": "Bo"}, "body": "first"}]})
@@ -2451,7 +2451,7 @@ mod controls_own {
             routes.extend([
                 (
                     common::jiraworld::SEARCH.into(),
-                    common::jiraworld::page(&[ticket("API-1", "Add the thing")]),
+                    common::jiraworld::page(&[ticket("PRJ-1", "Add the thing")]),
                 ),
                 (
                     common::jiraworld::SEARCH.into(),
@@ -2465,7 +2465,7 @@ mod controls_own {
         check(&w, T0);
         let server = Server::start(&w.s, &[]);
 
-        let listed = get(&server, "/api/tickets/comments?key=API-1");
+        let listed = get(&server, "/api/tickets/comments?key=PRJ-1");
         assert_eq!(listed["ok"], true, "{listed}");
         let rows = listed["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 2, "{listed}");
@@ -2478,7 +2478,7 @@ mod controls_own {
             rows[0]["url"]
                 .as_str()
                 .unwrap()
-                .ends_with("/browse/API-1?focusedCommentId=7"),
+                .ends_with("/browse/PRJ-1?focusedCommentId=7"),
             "{listed}"
         );
         let bad = server.api("GET", "/api/tickets/comments?key=nope", &json!({}));
@@ -2487,7 +2487,7 @@ mod controls_own {
 
     #[test]
     fn stop_ends_a_chats_session_and_end_chat_session_ends_the_chat_with_its_thread_kept() {
-        let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "chat", T0);
         let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
         let session = session_id(Kind::Chat, &id, "", "");
@@ -2526,7 +2526,7 @@ mod controls_own {
 
     #[test]
     fn a_link_on_the_new_ticket_can_be_taken_off() {
-        let mine = [story("API-5121", "Add the void flag to orders")];
+        let mine = [story("PRJ-2121", "Add the void flag to orders")];
         let jira = jira_with_create(&mine);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         let _remote = remote(&w.s);
@@ -2537,7 +2537,7 @@ mod controls_own {
         let linked = say(
             &w,
             (session, "nt"),
-            &["ticket-draft", &id, "set", "link=blocks API-5121"],
+            &["ticket-draft", &id, "set", "link=blocks PRJ-2121"],
         );
         assert_eq!(linked.code, 0, "{}{}", linked.out, linked.err);
         let links = |server: &Server| {
@@ -2553,14 +2553,14 @@ mod controls_own {
         let off = post(
             &server,
             "/api/newticket/unlink",
-            &json!({"chat": id, "key": "API-5121"}),
+            &json!({"chat": id, "key": "PRJ-2121"}),
         );
         assert_eq!(off["ok"], true, "{off}");
         assert_eq!(links(&server), json!([]));
         let gone = server.api(
             "POST",
             "/api/newticket/unlink",
-            &json!({"chat": id, "key": "API-5121"}),
+            &json!({"chat": id, "key": "PRJ-2121"}),
         );
         assert_eq!(
             gone.json()["ok"],

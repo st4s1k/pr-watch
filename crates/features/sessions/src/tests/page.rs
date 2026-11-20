@@ -73,7 +73,7 @@ fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
 
 #[test]
 fn a_row_with_no_repo_to_find_stays_without_one_and_a_chat_gets_no_links() {
-    let plan = record("plan-API-4849", Kind::Plan, "API-4849", "", "");
+    let plan = record("plan-PRJ-1849", Kind::Plan, "PRJ-1849", "", "");
     let row = Page::of_record(&plan, true, &settings());
     assert_eq!(
         (&row["repo"], row["can"]["term"].as_bool()),

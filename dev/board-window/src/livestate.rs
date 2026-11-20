@@ -1,5 +1,5 @@
 // The dev chat's Stop hook (`dev-live-state`): a reply that tells the maintainer what to press on a job PR or a ticket,
-// in a turn that read no live state, goes back once (2026-11-11, twice: the API-5110 recap from plan.md, "Set aside" on
+// in a turn that read no live state, goes back once (2026-11-11, twice: the PRJ-2110 recap from plan.md, "Set aside" on
 // orders #195 from the code; "Lessons become checks", the maintainer 2026-11-01). Code and a session's notes are not
 // the state. Runs in mode remote too: a wrong press costs the same when the maintainer is away. A second stop in the
 // same turn (stop_hook_active) passes, so it never loops.
@@ -30,7 +30,7 @@ fn tells_to_press(text: &str) -> bool {
     low.split(|c: char| !c.is_alphanumeric()).any(|w| ["press", "click", "tap"].contains(&w))
 }
 
-/// The first job PR (`orders #195`, `orders#195`) or ticket (`API-5443`) the text names
+/// The first job PR (`orders #195`, `orders#195`) or ticket (`PRJ-2443`) the text names
 fn first_key(text: &str) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
     (0..chars.len()).find_map(|i| pr_at(&chars, i).or_else(|| ticket_at(&chars, i)))

@@ -150,7 +150,7 @@ fn a_step_is_late_by_its_tables_overdue() {
     let at = |minutes: i64| {
         late.state(
             "step",
-            "API-1",
+            "PRJ-1",
             BEGAN,
             building,
             &settings(),

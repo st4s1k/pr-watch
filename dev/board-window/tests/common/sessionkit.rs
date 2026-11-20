@@ -160,7 +160,7 @@ impl World for Fake {
     }
     fn mac_holds(&mut self, h: &mut Hold) -> bool {
         let waits = self.macs.pop_front().unwrap_or(false);
-        h.said = if waits { "  holds: API-1 waits for the Mac since 13:17".to_string() } else { String::new() };
+        h.said = if waits { "  holds: PRJ-1 waits for the Mac since 13:17".to_string() } else { String::new() };
         waits
     }
     fn say(&mut self, line: &str) {

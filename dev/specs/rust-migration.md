@@ -520,13 +520,13 @@ state machine and rust-* items among them).
 | # | Item | Size | Needs | Why here |
 |---|---|---|---|---|
 | 1 | rust-core: the layered workspace, prw-core, the testkit; the state tables and the door in pr-watch.db; refused parks | L | | everything builds on it and writes through the door: the riskiest change first |
-| 2 | rust-pr-flow: one check's read from GitHub; a PR's state kept and owned, done picks the next by the priority; a PR's items as rows | L | 1 | why we move: orders#167, orders#170, API-4664 |
+| 2 | rust-pr-flow: one check's read from GitHub; a PR's state kept and owned, done picks the next by the priority; a PR's items as rows | L | 1 | why we move: orders#167, orders#170, PRJ-1664 |
 | 3 | rust-serve: the unchanged page, its token, stream and phone listener; the cards from the kept states | L | 1, 2 | every route lives behind it; you can look at prw from here on |
 | 4 | rust-sessions: prw host, prw attach, prw sessions; the guard; sessions by job; hooks, done, resume, the page's terminal; `prw session-start` | L | 1, 2, 3 | the one way to run a session on all three systems |
 | 5 | rust-check-loop: the loop in prw serve, its events and notifications; Errors, Health, Activity, Logs | L | 3, 4 | the LaunchAgent can go |
 | 6 | rust-pr-actions: the git adapter and Pushing; Auto-fix; Behind main, Rebase now, conflicts; reviewers, checks, Auto-merge | L | 2, 4 | GitHub writes; the job orders#167 lost; the most used session |
 | 7 | rust-reviews: when passes start and the queue; the review session's words; the private review | L | 2, 3, 4, 5 | the most sessions at once |
-| 8 | rust-tickets: Jira's adapter, My tickets' reads and moves; a ticket's step kept; Start, plan and build sessions; `prw jira`, the skill's scripts included | L | 2, 4, 5 | API-4664 |
+| 8 | rust-tickets: Jira's adapter, My tickets' reads and moves; a ticket's step kept; Start, plan and build sessions; `prw jira`, the skill's scripts included | L | 2, 4, 5 | PRJ-1664 |
 | 9 | rust-chat: the chat part and its read list; the Ticket chat; the New ticket chat | L | 8 | |
 | 10 | rust-settings: config.json, Undo, presets, rules, switches, refs, `prw config`; Usage | L | 3, 6, 7 | |
 | 11 | rust-install: the lighter first run; Settings' folds; `prw install`, Uninstall; updates; the shipped skills in prw's words, `prw writing` | L | 4, 6, 7, 8, 9, 10 | the switch's install; after the switch prw brings its own next release |

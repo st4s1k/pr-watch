@@ -51,7 +51,7 @@ impl Job<'_> {
 }
 
 /// Last line of a plan or build prompt: one refused command (a path outside its folders, say) ended a plan session that
-/// took it for a shut shell (API-4849, 2026-11-05).
+/// took it for a shut shell (PRJ-1849, 2026-11-05).
 const REFUSED: &str = "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop.";
 
 /// The model and the effort of a session; "" is Claude Code's own (no flag).

@@ -2863,7 +2863,7 @@ mod checkout_dirty {
                 "--pr",
                 "167",
                 "--ticket",
-                "API-1",
+                "PRJ-1",
                 "--folder",
                 folder.to_str().unwrap(),
             ],

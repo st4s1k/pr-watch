@@ -17,7 +17,7 @@ Nothing here is queued. The maintainer reviews it first.
 |---|---|---|---|---|---|
 | 1 | Yours | "To Do" | Jira assigns it to you, or triage says "for you" | nothing | Plan on: 15 min once a session is free. Plan off: none, Start is yours |
 | 2 | Triage (a subtask only) | "Sorting · yours or someone else's" | its story is yours and nobody has worked on it (no claim, PR, branch or subtask in progress) | a "for you" subtask is assigned to you, its status left as it is | 10 min |
-| 3 | Queued | "Queued · 1st", "Waits for API-4814's PR" | Plan's sessions are all busy, or a subtask before it holds the story | nothing | none while what it waits for moves; 15 min after that ends |
+| 3 | Queued | "Queued · 1st", "Waits for PRJ-1814's PR" | Plan's sessions are all busy, or a subtask before it holds the story | nothing | none while what it waits for moves; 15 min after that ends |
 | 4 | Starting | "Starting its session" | Start, Resume, Plan, or the subtask before it is over | nothing | 5 min. At 20 min it is "Could not start", as today |
 | 5 | Planning | "Planning · reading the ticket" | its session runs | To Do to In Progress at the next check (T1), and its story (T12) | 60 min |
 | 6 | Plan ready | "Plan ready · 4 criteria" | the session says `planned` | nothing | Build by itself on: 10 min. Off: your move |
@@ -26,7 +26,7 @@ Nothing here is queued. The maintainer reviews it first.
 | 9 | In review | "PR #201 · waits for Ana" | Ready by itself, or you, marks the PR ready | Pending: the team's step after In Progress (Jira has no In Review) | 1 working day with no review |
 | 10 | Merged | "Merged · finishing in Jira" | Merge, or anyone, merges its last PR | a subtask to Closed; a story or lone ticket to Ready to Test or Closed (T11); a ticket whose plan says `By hand:` to the `hand` row's status (Pending) | 30 min |
 | 11 | In testing | "In Testing · Ola" | Jira shows a testing status (T4) | nothing, because the tester moves it | none: the tester's time |
-| 12 | Done | "Closed" | Jira shows a status of the Done category (api: Closed, Won't Do) | nothing | until Jira reopens it: then Plan |
+| 12 | Done | "Closed" | Jira shows a status of the Done category (PRJ: Closed, Won't Do) | nothing | until Jira reopens it: then Plan |
 | 13 | Left | "Story is Ana's", "For devops", "Reassigned to Ana", "Out of Sprint 42", "You took it", "Your own task · <why>" | T3, T5, T6, triage, your claim, the word `own`, or `By hand:` after `step done` | nothing, ever | none |
 
 Four side states can happen in states 4 to 10. A fifth, New comment, can happen in every state:
@@ -173,7 +173,7 @@ ticket in To Do for good, with no Errors record. Fix: T13.
 
 **3. No rule moves a story, and item 55 gives Jira writes to the session.** No code moves a story's status. Item 55
 lets the session move tickets through the jira-ticket scripts under a wider guard, and ask you when a status is
-missing. On API-4664 the first subtask goes In Progress, but the story stays Reopened, so the team's board says
+missing. On PRJ-1664 the first subtask goes In Progress, but the story stays Reopened, so the team's board says
 nobody works on it. Fix: T11 and T12, all in code. The guard keeps "no Jira write".
 
 **4. The team's statuses are names in code.** `move.py` looks for "In Progress" by name, item 55 for "Ready to Test"

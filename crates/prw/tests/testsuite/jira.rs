@@ -15,9 +15,9 @@ mod jira_time {
     use serde_json::{json, Value};
     use testkit::FakeJira;
 
-    const WORKLOG: &str = "POST /rest/api/3/issue/API-2/worklog";
+    const WORKLOG: &str = "POST /rest/api/3/issue/PRJ-2/worklog";
     fn build_id() -> &'static str {
-        session_id(Kind::Build, "API-2", "orders", "")
+        session_id(Kind::Build, "PRJ-2", "orders", "")
     }
 
     fn entry(at: &str) -> Value {
@@ -63,21 +63,21 @@ mod jira_time {
     fn parent(key: &str) -> (String, String) {
         (
             format!("GET /rest/api/3/issue/{key}?fields=parent"),
-            r#"{"fields": {"parent": {"key": "API-1"}}}"#.into(),
+            r#"{"fields": {"parent": {"key": "PRJ-1"}}}"#.into(),
         )
     }
 
-    /// A world with a subtask API-2 of yours; `more` are its extra Jira routes.
+    /// A world with a subtask PRJ-2 of yours; `more` are its extra Jira routes.
     fn world(more: &[(String, String)], pending: bool) -> (World, FakeJira) {
         let mine = [
             issue(
-                "API-1",
+                "PRJ-1",
                 "The story",
                 "Story",
                 ("In Progress", "indeterminate"),
                 Some("active"),
             ),
-            sub("API-2", ("To Do", "new"), "API-1"),
+            sub("PRJ-2", ("To Do", "new"), "PRJ-1"),
         ];
         // every ticket that takes a worklog also lists its worklogs (empty unless the test says so): the post reads first
         let lists: Vec<(String, String)> = more
@@ -130,7 +130,7 @@ mod jira_time {
             .to_string()
     }
 
-    /// The session reports its PR: API-2's step walks to "pr", as its own `step` words do.
+    /// The session reports its PR: PRJ-2's step walks to "pr", as its own `step` words do.
     fn reported_pr(w: &World) {
         for (event, by) in [
             ("plan", "session:b"),
@@ -142,7 +142,7 @@ mod jira_time {
             let run = w.run(
                 &[],
                 "",
-                &["state", "move", "step", "API-2", event, "--by", by],
+                &["state", "move", "step", "PRJ-2", event, "--by", by],
             );
             assert_eq!(run.code, 0, "{event}: {}", run.err);
         }
@@ -178,10 +178,10 @@ mod jira_time {
     #[test]
     fn a_session_that_ends_logs_its_worked_time_on_its_subtask_once() {
         let (w, jira) = world(
-            &[parent("API-2"), (WORKLOG.into(), r#"{"id": "1"}"#.into())],
+            &[parent("PRJ-2"), (WORKLOG.into(), r#"{"id": "1"}"#.into())],
             false,
         );
-        let id = start(&w, "b", "build", "API-2", None);
+        let id = start(&w, "b", "build", "PRJ-2", None);
         assert_eq!(id, build_id());
         // 10:00 to 10:05 and 10:30 to 10:40 count; the 25 minutes between are a wait
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
@@ -189,7 +189,7 @@ mod jira_time {
         assert_eq!(
             logged(&jira),
             [(
-                "API-2".to_string(),
+                "PRJ-2".to_string(),
                 900,
                 "2026-11-04T10:00:00.000+0000".to_string()
             )]
@@ -201,10 +201,10 @@ mod jira_time {
     #[test]
     fn a_session_with_one_entry_or_under_a_minute_logs_nothing() {
         let (w, jira) = world(
-            &[parent("API-2"), (WORKLOG.into(), r#"{"id": "1"}"#.into())],
+            &[parent("PRJ-2"), (WORKLOG.into(), r#"{"id": "1"}"#.into())],
             false,
         );
-        let id = start(&w, "b", "build", "API-2", None);
+        let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00"]);
         ends(&w, &id);
         w.sheet();
@@ -216,52 +216,52 @@ mod jira_time {
         let (w, jira) = world(
             &[
                 (
-                    "GET /rest/api/3/issue/API-2?fields=parent".into(),
+                    "GET /rest/api/3/issue/PRJ-2?fields=parent".into(),
                     r#"{"fields": {}}"#.into(),
                 ),
                 (WORKLOG.into(), r#"{"id": "1"}"#.into()),
             ],
             false,
         );
-        let id = start(&w, "b", "build", "API-2", None);
+        let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05"]);
         ends(&w, &id);
         assert!(logged(&jira).is_empty(), "no parent: a story");
     }
 
-    /// The routes of API-2's move to Pending (two transitions), and a world that makes it; `worklogs` are the answers to
+    /// The routes of PRJ-2's move to Pending (two transitions), and a world that makes it; `worklogs` are the answers to
     /// its worklog posts.
     fn pending_world(worklogs: &[&str]) -> (World, FakeJira, common::gitworld::Remote) {
         let transitions = |id: &str, name: &str, to: &str| {
             json!({"transitions": [{"id": id, "name": name, "to": {"name": to, "statusCategory": {"key": "indeterminate"}}}]}).to_string()
         };
         let mut routes = vec![
-            parent("API-2"),
+            parent("PRJ-2"),
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 json!({"fields": {"status": {"name": "To Do", "statusCategory": {"key": "new"}},
-                "issuetype": {"name": "Sub-task"}, "project": {"key": "api"}}})
+                "issuetype": {"name": "Sub-task"}, "project": {"key": "PRJ"}}})
                 .to_string(),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions("11", "Start", "In Progress"),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 transitions("21", "Pend", "Pending"),
             ),
             (
-                "POST /rest/api/3/issue/API-2/transitions".into(),
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
             // how the path to Pending is learned: another ticket of the project that stands in progress
             (
                 SEARCH.into(),
-                page(&[json!({"key": "API-9", "fields": {"status": {"name": "In Progress"}}})]),
+                page(&[json!({"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}})]),
             ),
             (
-                "GET /rest/api/3/issue/API-9/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-9/transitions".into(),
                 transitions("21", "Pend", "Pending"),
             ),
         ];
@@ -278,10 +278,10 @@ mod jira_time {
     #[test]
     fn the_move_to_pending_logs_the_time_so_far_first_and_the_end_logs_only_the_rest() {
         let (w, jira, _remote) = pending_world(&[r#"{"id": "1"}"#]);
-        let id = start(&w, "b", "build", "API-2", None);
+        let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         reported_pr(&w);
-        github(&w, &[(167, "API-2")]);
+        github(&w, &[(167, "PRJ-2")]);
         let done = check(&w, "2026-11-04T10:41:00Z");
         assert_eq!(done["jira"]["state"], "done", "{done}");
         let order: Vec<String> = jira
@@ -303,12 +303,12 @@ mod jira_time {
             logged(&jira),
             [
                 (
-                    "API-2".to_string(),
+                    "PRJ-2".to_string(),
                     900,
                     "2026-11-04T10:00:00.000+0000".to_string()
                 ),
                 (
-                    "API-2".to_string(),
+                    "PRJ-2".to_string(),
                     360,
                     "2026-11-04T10:40:00.000+0000".to_string()
                 ),
@@ -320,22 +320,22 @@ mod jira_time {
     fn a_fix_session_splits_its_time_over_the_tickets_of_the_prs_it_pushed_to() {
         let (w, jira) = world(
             &[
-                parent("API-4843"),
-                parent("API-4844"),
+                parent("PRJ-1843"),
+                parent("PRJ-1844"),
                 (
-                    "POST /rest/api/3/issue/API-4843/worklog".into(),
+                    "POST /rest/api/3/issue/PRJ-1843/worklog".into(),
                     r#"{"id": "1"}"#.into(),
                 ),
                 (
-                    "POST /rest/api/3/issue/API-4844/worklog".into(),
+                    "POST /rest/api/3/issue/PRJ-1844/worklog".into(),
                     r#"{"id": "2"}"#.into(),
                 ),
             ],
             false,
         );
-        let id = start(&w, "f", "fix", "API-4843", Some("167"));
+        let id = start(&w, "f", "fix", "PRJ-1843", Some("167"));
         let conn = db(&w);
-        for (pr, ticket) in [("orders#167", "API-4843"), ("orders#168", "API-4844")] {
+        for (pr, ticket) in [("orders#167", "PRJ-1843"), ("orders#168", "PRJ-1844")] {
             conn.execute(
                 "INSERT INTO pictures (tbl, key, at, facts) VALUES ('pr', ?1, 0, ?2)",
                 rusqlite::params![pr, json!({"key": pr, "ticket": ticket}).to_string()],
@@ -356,8 +356,8 @@ mod jira_time {
         assert_eq!(
             logged(&jira),
             [
-                ("API-4843".to_string(), 450, started.clone()),
-                ("API-4844".to_string(), 450, started)
+                ("PRJ-1843".to_string(), 450, started.clone()),
+                ("PRJ-1844".to_string(), 450, started)
             ]
         );
     }
@@ -366,15 +366,15 @@ mod jira_time {
     fn a_fix_session_that_pushed_nowhere_logs_all_its_time_on_its_own_ticket() {
         let (w, jira) = world(
             &[
-                parent("API-4843"),
+                parent("PRJ-1843"),
                 (
-                    "POST /rest/api/3/issue/API-4843/worklog".into(),
+                    "POST /rest/api/3/issue/PRJ-1843/worklog".into(),
                     r#"{"id": "1"}"#.into(),
                 ),
             ],
             false,
         );
-        let id = start(&w, "f", "fix", "API-4843", Some("167"));
+        let id = start(&w, "f", "fix", "PRJ-1843", Some("167"));
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
         assert_eq!(
@@ -382,7 +382,7 @@ mod jira_time {
                 .iter()
                 .map(|one| (one.0.as_str(), one.1))
                 .collect::<Vec<_>>(),
-            [("API-4843", 900)]
+            [("PRJ-1843", 900)]
         );
     }
 
@@ -390,15 +390,15 @@ mod jira_time {
     fn a_failed_worklog_is_one_line_in_errors_and_the_next_try_posts_the_time() {
         let (w, jira, _remote) =
             pending_world(&[r#"500 {"errorMessages": ["down"]}"#, r#"{"id": "1"}"#]);
-        let id = start(&w, "b", "build", "API-2", None);
+        let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         reported_pr(&w);
-        github(&w, &[(167, "API-2")]);
+        github(&w, &[(167, "PRJ-2")]);
         // the check's worklog fails: one line in Errors, and the move still goes
         let done = check(&w, "2026-11-04T10:41:00Z");
         assert_eq!(done["jira"]["state"], "done", "{done}");
         assert!(
-            errors(&w).contains("API-2: its time in Jira failed"),
+            errors(&w).contains("PRJ-2: its time in Jira failed"),
             "{}",
             errors(&w)
         );
@@ -417,26 +417,26 @@ mod jira_time {
         .to_string();
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-1?fields=status",
+                "GET /rest/api/3/issue/PRJ-1?fields=status",
                 r#"{"fields": {"status": {"name": "In Progress"}}}"#,
             ),
             (
-                "GET /rest/api/3/issue/API-1/transitions",
+                "GET /rest/api/3/issue/PRJ-1/transitions",
                 r#"{"transitions": [{"id": "21", "name": "Pend", "to": {"name": "Pending"}}]}"#,
             ),
             (
-                "POST /rest/api/3/issue/API-1/transitions",
+                "POST /rest/api/3/issue/PRJ-1/transitions",
                 r#"400 {"errorMessages": [], "errors": {"timetracking": "Time spent is required"}}"#,
             ),
             (
-                "GET /rest/api/3/issue/API-1/transitions?transitionId=21&expand=transitions.fields",
+                "GET /rest/api/3/issue/PRJ-1/transitions?transitionId=21&expand=transitions.fields",
                 &needs,
             ),
         ]);
         let s = testkit::Sandbox::new(common::PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
         s.jira_login();
-        let run = s.prw(&["jira", "transition", "API-1", "21"]);
+        let run = s.prw(&["jira", "transition", "PRJ-1", "21"]);
         assert_ne!(run.code, 0);
         assert!(run.err.contains("needs: Time spent"), "{}", run.err);
         assert!(
@@ -454,16 +454,16 @@ mod jira_time {
             "content": [{"type": "text", "text": format!("Worked by {} (build)", build_id())}]}]}}]});
         let (w, jira) = world(
             &[
-                parent("API-2"),
+                parent("PRJ-2"),
                 (
-                    "GET /rest/api/3/issue/API-2/worklog".into(),
+                    "GET /rest/api/3/issue/PRJ-2/worklog".into(),
                     there.to_string(),
                 ),
                 (WORKLOG.into(), r#"{"id": "6"}"#.into()),
             ],
             false,
         );
-        let id = start(&w, "b", "build", "API-2", None);
+        let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
         assert!(
@@ -490,16 +490,16 @@ mod jira_time {
             "content": [{"type": "text", "text": format!("Worked by {} (build)", build_id())}]}]}}]});
         let (w, jira) = world(
             &[
-                parent("API-2"),
+                parent("PRJ-2"),
                 (
-                    "GET /rest/api/3/issue/API-2/worklog".into(),
+                    "GET /rest/api/3/issue/PRJ-2/worklog".into(),
                     other.to_string(),
                 ),
                 (WORKLOG.into(), r#"{"id": "6"}"#.into()),
             ],
             false,
         );
-        let id = start(&w, "b", "build", "API-2", None);
+        let id = start(&w, "b", "build", "PRJ-2", None);
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
         ends(&w, &id);
         assert_eq!(logged(&jira).len(), 1);
@@ -560,27 +560,27 @@ mod jira_words {
     }
 
     fn story_world() -> Vec<(String, String)> {
-        let epic = export("API-100", "Epic", "Open", "", &[], "<customfield><customfieldname>Team</customfieldname><customfieldvalues>Other</customfieldvalues></customfield>");
+        let epic = export("PRJ-100", "Epic", "Open", "", &[], "<customfield><customfieldname>Team</customfieldname><customfieldvalues>Other</customfieldvalues></customfield>");
         vec![
-            (xml_route("API-100"), epic),
+            (xml_route("PRJ-100"), epic),
             (
-                xml_route("API-1"),
+                xml_route("PRJ-1"),
                 export(
-                    "API-1",
+                    "PRJ-1",
                     "Story",
                     "In Progress",
-                    "API-100",
-                    &["API-2", "API-3"],
+                    "PRJ-100",
+                    &["PRJ-2", "PRJ-3"],
                     "",
                 ),
             ),
             (
-                xml_route("API-2"),
-                export("API-2", "Sub-task", "To Do", "API-1", &[], ""),
+                xml_route("PRJ-2"),
+                export("PRJ-2", "Sub-task", "To Do", "PRJ-1", &[], ""),
             ),
             (
-                xml_route("API-3"),
-                export("API-3", "Sub-task", "Done", "API-1", &[], ""),
+                xml_route("PRJ-3"),
+                export("PRJ-3", "Sub-task", "Done", "PRJ-1", &[], ""),
             ),
         ]
     }
@@ -599,12 +599,12 @@ mod jira_words {
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url, "tickets_dir": "/tmp/none"}).to_string());
         for words in [
-            vec!["jira", "fetch", "API-1"],
-            vec!["jira", "root", "API-1"],
-            vec!["jira", "sync", "API-1", "orders"],
-            vec!["jira", "text", "API-1"],
-            vec!["jira", "transition", "API-1"],
-            vec!["jira", "attachments", "API-1", "/tmp/none"],
+            vec!["jira", "fetch", "PRJ-1"],
+            vec!["jira", "root", "PRJ-1"],
+            vec!["jira", "sync", "PRJ-1", "orders"],
+            vec!["jira", "text", "PRJ-1"],
+            vec!["jira", "transition", "PRJ-1"],
+            vec!["jira", "attachments", "PRJ-1", "/tmp/none"],
         ] {
             let run = s.prw(&words);
             assert_eq!(run.code, 1, "{words:?}: {}", run.err);
@@ -642,29 +642,29 @@ mod jira_words {
         let s = sandbox(&jira);
         let file = s.home().join("one.xml");
         assert_eq!(
-            s.prw(&["jira", "fetch", "API-2", file.to_str().unwrap()])
+            s.prw(&["jira", "fetch", "PRJ-2", file.to_str().unwrap()])
                 .code,
             0
         );
         assert!(std::fs::read_to_string(&file)
             .unwrap()
-            .contains("<key id=\"1\">API-2</key>"));
+            .contains("<key id=\"1\">PRJ-2</key>"));
         // a sub-task's root is its story; a story's is itself (its epic is no work root)
-        let roots = s.prw(&["jira", "root", "API-2", "API-1"]).out;
+        let roots = s.prw(&["jira", "root", "PRJ-2", "PRJ-1"]).out;
         let lines: Vec<&str> = roots.lines().collect();
         assert!(
-            lines[0].contains("API-2") && lines[0].contains("-> API-1"),
+            lines[0].contains("PRJ-2") && lines[0].contains("-> PRJ-1"),
             "{roots}"
         );
         assert!(
-            lines[1].contains("API-1") && lines[1].contains("-> API-1"),
+            lines[1].contains("PRJ-1") && lines[1].contains("-> PRJ-1"),
             "{roots}"
         );
         // sync files the story and its subtasks under <service>/<EPIC>/<ROOT>/
-        let said = s.prw(&["jira", "sync", "API-2", "orders"]);
+        let said = s.prw(&["jira", "sync", "PRJ-2", "orders"]);
         assert_eq!(said.code, 0, "{}", said.err);
-        let dir = s.home().join("tickets/orders/API-100/API-1");
-        for key in ["API-1", "API-2", "API-3"] {
+        let dir = s.home().join("tickets/orders/PRJ-100/PRJ-1");
+        for key in ["PRJ-1", "PRJ-2", "PRJ-3"] {
             assert!(
                 dir.join(format!("{key}.xml")).is_file(),
                 "{key} is filed: {}",
@@ -673,21 +673,21 @@ mod jira_words {
         }
         assert!(s
             .home()
-            .join("tickets/orders/API-100/API-100.xml")
+            .join("tickets/orders/PRJ-100/PRJ-100.xml")
             .is_file());
         // render prints an export as plain text
         let shown = s
             .prw(&[
                 "jira",
                 "render",
-                dir.join("API-1.xml").to_str().unwrap(),
+                dir.join("PRJ-1.xml").to_str().unwrap(),
                 "--comments",
             ])
             .out;
         assert!(
             shown.contains("Story")
-                && shown.contains("subtasks: API-2, API-3")
-                && shown.contains("Text of API-1"),
+                && shown.contains("subtasks: PRJ-2, PRJ-3")
+                && shown.contains("Text of PRJ-1"),
             "{shown}"
         );
         assert!(
@@ -696,17 +696,17 @@ mod jira_words {
         );
         // an outside team's service goes under _external/ (on a fresh tickets folder: a folder that exists is reused)
         std::fs::remove_dir_all(s.home().join("tickets")).unwrap();
-        assert_eq!(s.prw(&["jira", "sync", "API-2", "billing"]).code, 0);
+        assert_eq!(s.prw(&["jira", "sync", "PRJ-2", "billing"]).code, 0);
         assert!(s
             .home()
-            .join("tickets/_external/billing/API-100/API-1/API-2.xml")
+            .join("tickets/_external/billing/PRJ-100/PRJ-1/PRJ-2.xml")
             .is_file());
         assert!(jira.writes().is_empty());
     }
 
     #[test]
     fn text_prints_the_description_and_comments() {
-        let issue = json!({"key": "API-1", "fields": {"summary": "A story", "status": {"name": "To Do"},
+        let issue = json!({"key": "PRJ-1", "fields": {"summary": "A story", "status": {"name": "To Do"},
         "description": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Plain words"}]}]},
         "comment": {"total": 2, "comments": [{"id": "7", "author": {"displayName": "Ann"}, "created": "2026-10-27",
             "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hello"}]}]}},
@@ -714,13 +714,13 @@ mod jira_words {
             "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hi back"}]}]}}]}}})
     .to_string();
         let jira = FakeJira::start(&[(
-            "GET /rest/api/3/issue/API-1?fields=summary,description,comment,status",
+            "GET /rest/api/3/issue/PRJ-1?fields=summary,description,comment,status",
             &issue,
         )]);
         let s = sandbox(&jira);
-        let out = s.prw(&["jira", "text", "API-1"]).out;
+        let out = s.prw(&["jira", "text", "PRJ-1"]).out;
         assert!(
-            out.contains("===== API-1 | To Do | A story") && out.contains("Plain words"),
+            out.contains("===== PRJ-1 | To Do | A story") && out.contains("Plain words"),
             "{out}"
         );
         assert!(
@@ -745,8 +745,8 @@ mod jira_words {
             json!({"fields": {"description": serde_json::from_str::<Value>(&doc).unwrap()}})
                 .to_string();
         let jira = FakeJira::start(&[
-            ("GET /rest/api/3/issue/API-1?fields=description", &issue),
-            ("PUT /rest/api/3/issue/API-1", ""),
+            ("GET /rest/api/3/issue/PRJ-1?fields=description", &issue),
+            ("PUT /rest/api/3/issue/PRJ-1", ""),
         ]);
         let s = sandbox(&jira);
         let file = s.home().join("d.json");
@@ -754,7 +754,7 @@ mod jira_words {
             s.prw(&[
                 "jira",
                 "description",
-                "API-1",
+                "PRJ-1",
                 "get",
                 file.to_str().unwrap()
             ])
@@ -767,7 +767,7 @@ mod jira_words {
             s.prw(&[
                 "jira",
                 "description",
-                "API-1",
+                "PRJ-1",
                 "put",
                 file.to_str().unwrap(),
                 "--dry-run"
@@ -780,7 +780,7 @@ mod jira_words {
             s.prw(&[
                 "jira",
                 "description",
-                "API-1",
+                "PRJ-1",
                 "put",
                 file.to_str().unwrap()
             ])
@@ -798,23 +798,23 @@ mod jira_words {
     fn transition_lists_the_moves_and_applies_one() {
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-1?fields=status",
+                "GET /rest/api/3/issue/PRJ-1?fields=status",
                 r#"{"fields": {"status": {"name": "To Do"}}}"#,
             ),
             (
-                "GET /rest/api/3/issue/API-1/transitions",
+                "GET /rest/api/3/issue/PRJ-1/transitions",
                 r#"{"transitions": [{"id": "31", "name": "Start", "to": {"name": "In Progress"}}]}"#,
             ),
-            ("POST /rest/api/3/issue/API-1/transitions", ""),
+            ("POST /rest/api/3/issue/PRJ-1/transitions", ""),
         ]);
         let s = sandbox(&jira);
-        let listed = s.prw(&["jira", "transition", "API-1"]).out;
+        let listed = s.prw(&["jira", "transition", "PRJ-1"]).out;
         assert!(
-            listed.contains("API-1 status: To Do") && listed.contains("31: Start -> In Progress"),
+            listed.contains("PRJ-1 status: To Do") && listed.contains("31: Start -> In Progress"),
             "{listed}"
         );
         assert!(jira.writes().is_empty());
-        assert_eq!(s.prw(&["jira", "transition", "API-1", "31"]).code, 0);
+        assert_eq!(s.prw(&["jira", "transition", "PRJ-1", "31"]).code, 0);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1);
         assert_eq!(
@@ -826,9 +826,9 @@ mod jira_words {
     #[test]
     fn changes_names_what_moved_since_mark_and_attachments_saves_the_files() {
         let found = |updated: &str| {
-            json!({"issues": [{"key": "API-1", "fields": {"updated": updated, "summary": "A story", "status": {"name": "In Progress"}}}]}).to_string()
+            json!({"issues": [{"key": "PRJ-1", "fields": {"updated": updated, "summary": "A story", "status": {"name": "In Progress"}}}]}).to_string()
         };
-        let search = "GET /rest/api/3/search/jql?jql=key%20in%20(API-1)&fields=updated,summary,status&maxResults=1";
+        let search = "GET /rest/api/3/search/jql?jql=key%20in%20(PRJ-1)&fields=updated,summary,status&maxResults=1";
         let (first, second) = (
             found("2026-10-28T10:00:00.000+0000"),
             found("2026-10-29T10:00:00.000+0000"),
@@ -843,18 +843,18 @@ mod jira_words {
             (search, &first),
             (search, &second),
             (
-                "GET /rest/api/3/issue/API-1/changelog?startAt=0&maxResults=100",
+                "GET /rest/api/3/issue/PRJ-1/changelog?startAt=0&maxResults=100",
                 &log,
             ),
             (
-                "GET /rest/api/3/issue/API-1/comment?orderBy=-created&maxResults=50",
+                "GET /rest/api/3/issue/PRJ-1/comment?orderBy=-created&maxResults=50",
                 r#"{"comments": []}"#,
             ),
-            ("GET /rest/api/3/issue/API-1?fields=attachment", &attached),
+            ("GET /rest/api/3/issue/PRJ-1?fields=attachment", &attached),
             ("GET /rest/api/3/attachment/content/5", "abc"),
         ]);
         let s = sandbox(&jira);
-        let run = s.prw(&["jira", "changes", "--mark", "API-1"]);
+        let run = s.prw(&["jira", "changes", "--mark", "PRJ-1"]);
         let marked = run.out;
         assert!(
             marked.contains("CHANGED since ever (no baseline)"),
@@ -866,7 +866,7 @@ mod jira_words {
         assert!(std::fs::read_to_string(tickets.join(".jira-seen.json"))
             .unwrap()
             .contains("2026-10-28"));
-        let later = s.prw(&["jira", "changes", "API-1"]).out;
+        let later = s.prw(&["jira", "changes", "PRJ-1"]).out;
         assert!(
             later.contains("CHANGED since 2026-10-28 10:00Z (last --mark)"),
             "{later}"
@@ -879,7 +879,7 @@ mod jira_words {
         );
         let out = s.home().join("files");
         let said = s
-            .prw(&["jira", "attachments", "API-1", out.to_str().unwrap()])
+            .prw(&["jira", "attachments", "PRJ-1", out.to_str().unwrap()])
             .out;
         assert!(
             said.contains("shot_one.png") && said.contains("Ann"),
@@ -919,7 +919,7 @@ mod jira_words {
         );
     }
 
-    const STATUS: &str = "#### Status\n\nIt does **a thing**, see [the page](https://example.test/x) and https://example.test/y.\n\n- first point\n- second `code`\n\n1. one\n2. two\n\n```sh\nls -l\n```\n\n| Subtask | What | Pull request | State |\n|---|---|---|---|\n| API-2 | platform | [platform #369](https://github.com/acme/platform/pull/369) | Open |\n| API-3 | orders | [orders #167](https://github.com/acme/orders/pull/167) | Open |\n| API-4 | tried | [orders #12](https://github.com/acme/orders/pull/12) | Open |\n";
+    const STATUS: &str = "#### Status\n\nIt does **a thing**, see [the page](https://example.test/x) and https://example.test/y.\n\n- first point\n- second `code`\n\n1. one\n2. two\n\n```sh\nls -l\n```\n\n| Subtask | What | Pull request | State |\n|---|---|---|---|\n| PRJ-2 | platform | [platform #369](https://github.com/acme/platform/pull/369) | Open |\n| PRJ-3 | orders | [orders #167](https://github.com/acme/orders/pull/167) | Open |\n| PRJ-4 | tried | [orders #12](https://github.com/acme/orders/pull/12) | Open |\n";
 
     fn texts(node: &Value, out: &mut Vec<String>) {
         if let Some(text) = node["text"].as_str() {
@@ -935,17 +935,17 @@ mod jira_words {
         let jira = FakeJira::start(&[
             ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
             (
-                "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
                 r#"{"comments": [], "total": 0}"#,
             ),
-            ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
-            ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+            ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "77"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
             (
-                "GET /rest/api/3/issue/API-1/comment/77",
+                "GET /rest/api/3/issue/PRJ-1/comment/77",
                 r#"{"id": "77", "parentId": "70"}"#,
             ),
             (
-                "POST /rest/api/3/issue/API-1/comment",
+                "POST /rest/api/3/issue/PRJ-1/comment",
                 r#"{"id": "78", "parentId": "70"}"#,
             ),
         ]);
@@ -955,7 +955,7 @@ mod jira_words {
         std::fs::write(&file, STATUS).unwrap();
         let path = file.to_str().unwrap();
         // a dry run prints the document and posts nothing
-        let dry = s.prw(&["jira", "comment", "API-1", path, "--dry-run"]);
+        let dry = s.prw(&["jira", "comment", "PRJ-1", path, "--dry-run"]);
         assert_eq!(dry.code, 0, "{}", dry.err);
         assert_eq!(
             serde_json::from_str::<Value>(&dry.out).unwrap()["type"],
@@ -963,7 +963,7 @@ mod jira_words {
         );
         assert!(jira.seen().is_empty(), "a dry run asks Jira nothing");
         // a post: the document in Atlassian format, every State cell from GitHub
-        let posted = s.prw(&["jira", "comment", "API-1", path]);
+        let posted = s.prw(&["jira", "comment", "PRJ-1", path]);
         assert_eq!(posted.code, 0, "{}", posted.err);
         assert!(
             posted.out.contains("77") && posted.out.contains("focusedCommentId=77"),
@@ -1003,7 +1003,7 @@ mod jira_words {
         );
         // an update edits that comment and sends no second post
         assert_eq!(
-            s.prw(&["jira", "comment", "API-1", path, "--update", "77"])
+            s.prw(&["jira", "comment", "PRJ-1", path, "--update", "77"])
                 .code,
             0
         );
@@ -1011,11 +1011,11 @@ mod jira_words {
         assert_eq!(writes.len(), 2);
         assert_eq!(
             (writes[1].method.as_str(), writes[1].path.as_str()),
-            ("PUT", "/rest/api/3/issue/API-1/comment/77")
+            ("PUT", "/rest/api/3/issue/PRJ-1/comment/77")
         );
         // a reply threads under the first comment of the target's thread
         assert_eq!(
-            s.prw(&["jira", "comment", "API-1", path, "--reply-to", "77"])
+            s.prw(&["jira", "comment", "PRJ-1", path, "--reply-to", "77"])
                 .code,
             0
         );
@@ -1028,7 +1028,7 @@ mod jira_words {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         let kept: i64 = db
             .query_row(
-                "SELECT count(*) FROM serve WHERE name = 'note:jira-own:API-1 77'",
+                "SELECT count(*) FROM serve WHERE name = 'note:jira-own:PRJ-1 77'",
                 [],
                 |row| row.get(0),
             )
@@ -1046,15 +1046,15 @@ mod jira_words {
         {"fieldId": "assignee", "name": "Assignee", "schema": {"type": "user"}},
     ]}).to_string();
         let like = json!({"fields": {"labels": ["backend"], "customfield_1": {"id": "team-9", "name": "Mine"},
-        "customfield_2": [{"id": 4}], "assignee": {"accountId": "x"}, "parent": {"key": "API-100"}}}).to_string();
+        "customfield_2": [{"id": 4}], "assignee": {"accountId": "x"}, "parent": {"key": "PRJ-100"}}}).to_string();
         let jira = FakeJira::start(&[
-            ("GET /rest/api/3/issue/createmeta/api/issuetypes", &types),
+            ("GET /rest/api/3/issue/createmeta/PRJ/issuetypes", &types),
             (
-                "GET /rest/api/3/issue/createmeta/api/issuetypes/10?maxResults=200",
+                "GET /rest/api/3/issue/createmeta/PRJ/issuetypes/10?maxResults=200",
                 &meta,
             ),
-            ("GET /rest/api/3/issue/API-5", &like),
-            ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
+            ("GET /rest/api/3/issue/PRJ-5", &like),
+            ("POST /rest/api/3/issue", r#"{"key": "PRJ-9"}"#),
             ("POST /rest/api/3/search/jql", r#"{"issues": []}"#),
             ("POST /rest/api/3/issueLink", ""),
         ]);
@@ -1070,21 +1070,21 @@ mod jira_words {
             "create",
             body.to_str().unwrap(),
             "--project",
-            "api",
+            "PRJ",
             "--type",
             "Task",
             "--like",
-            "API-5",
+            "PRJ-5",
         ];
         let mut dry = args.to_vec();
         dry.push("--dry-run");
         assert_eq!(s.prw(&dry).code, 0);
         assert!(jira.writes().is_empty(), "a dry run sends nothing");
         let mut more = args.to_vec();
-        more.extend(["--relates", "API-6"]);
+        more.extend(["--relates", "PRJ-6"]);
         let made = s.prw(&more);
         assert_eq!(made.code, 0, "{}", made.err);
-        assert!(made.out.contains("created API-9"), "{}", made.out);
+        assert!(made.out.contains("created PRJ-9"), "{}", made.out);
         let writes = jira.writes();
         assert_eq!(writes.len(), 2, "the issue, then its link");
         let fields = serde_json::from_str::<Value>(&writes[0].body).unwrap()["fields"].clone();
@@ -1094,7 +1094,7 @@ mod jira_words {
             "a label the text does not name is not copied"
         );
         assert_eq!(fields["customfield_1"], "team-9");
-        assert_eq!(fields["parent"], json!({"key": "API-100"}));
+        assert_eq!(fields["parent"], json!({"key": "PRJ-100"}));
         assert!(
             fields.get("customfield_2").is_none() && fields.get("assignee").is_none(),
             "no sprint, no assignee"
@@ -1114,19 +1114,19 @@ mod jira_words {
         ]})
         .to_string();
         let like =
-            json!({"fields": {"labels": sibling_labels, "parent": {"key": "API-100"}}}).to_string();
+            json!({"fields": {"labels": sibling_labels, "parent": {"key": "PRJ-100"}}}).to_string();
         let story = json!({"fields": {"assignee": {"accountId": parent_assignee}}}).to_string();
         let jira = FakeJira::start(&[
-            ("GET /rest/api/3/issue/createmeta/api/issuetypes", &types),
+            ("GET /rest/api/3/issue/createmeta/PRJ/issuetypes", &types),
             (
-                "GET /rest/api/3/issue/createmeta/api/issuetypes/10?maxResults=200",
+                "GET /rest/api/3/issue/createmeta/PRJ/issuetypes/10?maxResults=200",
                 &meta,
             ),
-            ("GET /rest/api/3/issue/API-5", &like),
-            ("GET /rest/api/3/issue/API-100?fields=assignee", &story),
+            ("GET /rest/api/3/issue/PRJ-5", &like),
+            ("GET /rest/api/3/issue/PRJ-100?fields=assignee", &story),
             ("GET /rest/api/3/myself", r#"{"accountId": "me-1"}"#),
             ("POST /rest/api/3/search/jql", r#"{"issues": []}"#),
-            ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
+            ("POST /rest/api/3/issue", r#"{"key": "PRJ-9"}"#),
         ]);
         let s = sandbox(&jira);
         let body = s.home().join("body.md");
@@ -1136,11 +1136,11 @@ mod jira_words {
             "create",
             body.to_str().unwrap(),
             "--project",
-            "api",
+            "PRJ",
             "--type",
             "Task",
             "--like",
-            "API-5",
+            "PRJ-5",
         ];
         args.extend(extra);
         let made = s.prw(&args);
@@ -1174,19 +1174,23 @@ mod jira_words {
     fn create_keeps_a_sibling_label_only_when_the_text_names_it_and_lists_the_rest() {
         let (out, fields) = create_under_a_story(
             "me-1",
-            &["BE", "iCore"],
+            &["BE", "team-alpha"],
             "Pin the version in the BE of team-repo-orders.",
             &[],
         );
         assert_eq!(fields["labels"], json!(["BE"]));
         assert!(out.contains("labels kept: BE"), "{out}");
-        assert!(out.contains("labels left out: iCore"), "{out}");
+        assert!(out.contains("labels left out: team-alpha"), "{out}");
     }
 
     #[test]
     fn create_takes_the_labels_the_caller_names_over_the_siblings() {
-        let (_, fields) =
-            create_under_a_story("me-1", &["BE", "iCore"], "Pin it.", &["--labels", "BE"]);
+        let (_, fields) = create_under_a_story(
+            "me-1",
+            &["BE", "team-alpha"],
+            "Pin it.",
+            &["--labels", "BE"],
+        );
         assert_eq!(fields["labels"], json!(["BE"]));
     }
 
@@ -1198,16 +1202,16 @@ mod jira_words {
     fn filing_world(story_team: &str, epic_team: &str) -> (FakeJira, Sandbox) {
         let world = vec![
             (
-                xml_route("API-100"),
-                export("API-100", "Epic", "Open", "", &[], &team_field(epic_team)),
+                xml_route("PRJ-100"),
+                export("PRJ-100", "Epic", "Open", "", &[], &team_field(epic_team)),
             ),
             (
-                xml_route("API-1"),
+                xml_route("PRJ-1"),
                 export(
-                    "API-1",
+                    "PRJ-1",
                     "Story",
                     "To Do",
-                    "API-100",
+                    "PRJ-100",
                     &[],
                     &team_field(story_team),
                 ),
@@ -1227,22 +1231,22 @@ mod jira_words {
     #[test]
     fn sync_compares_the_folder_part_of_the_repo_not_its_short_name() {
         let (jira, s) = filing_world("", "Other");
-        let named = s.prw(&["jira", "sync", "API-1", "acme-orders"]);
+        let named = s.prw(&["jira", "sync", "PRJ-1", "acme-orders"]);
         assert_eq!(named.code, 0, "{}", named.err);
         assert!(s
             .home()
-            .join("tickets/acme-orders/API-100/API-1/API-1.xml")
+            .join("tickets/acme-orders/PRJ-100/PRJ-1/PRJ-1.xml")
             .is_file());
         assert!(!named.err.contains("_external"), "{}", named.err);
         std::fs::remove_dir_all(s.home().join("tickets")).unwrap();
-        let short = s.prw(&["jira", "sync", "API-1", "orders"]);
+        let short = s.prw(&["jira", "sync", "PRJ-1", "orders"]);
         assert_eq!(short.code, 0, "{}", short.err);
         assert!(s
             .home()
-            .join("tickets/_external/orders/API-100/API-1/API-1.xml")
+            .join("tickets/_external/orders/PRJ-100/PRJ-1/PRJ-1.xml")
             .is_file());
         assert!(
-        short.err.contains("Service orders is not ours and the Team of API-1 is '<absent>', not Mine, so it goes under _external/"),
+        short.err.contains("Service orders is not ours and the Team of PRJ-1 is '<absent>', not Mine, so it goes under _external/"),
         "{}",
         short.err
     );
@@ -1252,31 +1256,31 @@ mod jira_words {
     #[test]
     fn the_story_own_team_decides_and_the_epic_team_never_does() {
         let (jira, s) = filing_world("Mine", "Other");
-        let run = s.prw(&["jira", "sync", "API-1", "billing"]);
+        let run = s.prw(&["jira", "sync", "PRJ-1", "billing"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert!(s
             .home()
-            .join("tickets/billing/API-100/API-1/API-1.xml")
+            .join("tickets/billing/PRJ-100/PRJ-1/PRJ-1.xml")
             .is_file());
         assert!(s
             .home()
-            .join("tickets/billing/API-100/API-100.xml")
+            .join("tickets/billing/PRJ-100/PRJ-100.xml")
             .is_file());
         assert!(!run.err.contains("_external"), "{}", run.err);
         assert!(jira.writes().is_empty());
         let (jira, s) = filing_world("Other", "Mine");
-        let run = s.prw(&["jira", "sync", "API-1", "billing"]);
+        let run = s.prw(&["jira", "sync", "PRJ-1", "billing"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert!(s
             .home()
-            .join("tickets/_external/billing/API-100/API-1/API-1.xml")
+            .join("tickets/_external/billing/PRJ-100/PRJ-1/PRJ-1.xml")
             .is_file());
         assert!(s
             .home()
-            .join("tickets/_external/billing/API-100/API-100.xml")
+            .join("tickets/_external/billing/PRJ-100/PRJ-100.xml")
             .is_file());
         assert!(
-            run.err.contains("the Team of API-1 is 'Other', not Mine"),
+            run.err.contains("the Team of PRJ-1 is 'Other', not Mine"),
             "{}",
             run.err
         );
@@ -1286,12 +1290,12 @@ mod jira_words {
     #[test]
     fn a_story_folder_that_exists_is_written_into_whatever_service_is_named() {
         let (jira, s) = filing_world("Other", "Other");
-        let there = s.home().join("tickets/acme-orders/API-100/API-1");
+        let there = s.home().join("tickets/acme-orders/PRJ-100/PRJ-1");
         std::fs::create_dir_all(&there).unwrap();
-        let run = s.prw(&["jira", "sync", "API-1", "billing"]);
+        let run = s.prw(&["jira", "sync", "PRJ-1", "billing"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        assert!(there.join("API-1.xml").is_file());
-        assert!(there.parent().unwrap().join("API-100.xml").is_file());
+        assert!(there.join("PRJ-1.xml").is_file());
+        assert!(there.parent().unwrap().join("PRJ-100.xml").is_file());
         assert!(!s.home().join("tickets/_external").exists());
         assert!(!s.home().join("tickets/billing").exists());
         assert!(!run.err.contains("_external"), "{}", run.err);
@@ -1301,21 +1305,21 @@ mod jira_words {
     #[test]
     fn of_two_story_folders_the_one_with_work_md_wins_else_the_one_outside_external() {
         let (jira, s) = filing_world("Other", "Other");
-        let outside = s.home().join("tickets/acme-orders/API-100/API-1");
-        let external = s.home().join("tickets/_external/billing/API-1");
+        let outside = s.home().join("tickets/acme-orders/PRJ-100/PRJ-1");
+        let external = s.home().join("tickets/_external/billing/PRJ-1");
         std::fs::create_dir_all(&outside).unwrap();
         std::fs::create_dir_all(&external).unwrap();
         std::fs::write(outside.join("WORK.md"), "w").unwrap();
-        assert_eq!(s.prw(&["jira", "sync", "API-1", "x"]).code, 0);
-        assert!(outside.join("API-1.xml").is_file() && !external.join("API-1.xml").exists());
+        assert_eq!(s.prw(&["jira", "sync", "PRJ-1", "x"]).code, 0);
+        assert!(outside.join("PRJ-1.xml").is_file() && !external.join("PRJ-1.xml").exists());
         std::fs::remove_file(outside.join("WORK.md")).unwrap();
-        std::fs::remove_file(outside.join("API-1.xml")).unwrap();
-        assert_eq!(s.prw(&["jira", "sync", "API-1", "x"]).code, 0);
-        assert!(outside.join("API-1.xml").is_file() && !external.join("API-1.xml").exists());
+        std::fs::remove_file(outside.join("PRJ-1.xml")).unwrap();
+        assert_eq!(s.prw(&["jira", "sync", "PRJ-1", "x"]).code, 0);
+        assert!(outside.join("PRJ-1.xml").is_file() && !external.join("PRJ-1.xml").exists());
         std::fs::write(external.join("WORK.md"), "w").unwrap();
-        std::fs::remove_file(outside.join("API-1.xml")).unwrap();
-        let run = s.prw(&["jira", "sync", "API-1", "x"]);
-        assert!(external.join("API-1.xml").is_file() && !outside.join("API-1.xml").exists());
+        std::fs::remove_file(outside.join("PRJ-1.xml")).unwrap();
+        let run = s.prw(&["jira", "sync", "PRJ-1", "x"]);
+        assert!(external.join("PRJ-1.xml").is_file() && !outside.join("PRJ-1.xml").exists());
         assert!(
             run.err.contains("so it goes under _external/"),
             "{}",
@@ -1349,7 +1353,7 @@ mod act_jira_comment {
         )
         .unwrap();
         let path = file.to_str().unwrap();
-        let first = s.prw(&["jira", "comment", "API-1", path, "--dry-run"]);
+        let first = s.prw(&["jira", "comment", "PRJ-1", path, "--dry-run"]);
         assert_eq!(first.code, 0, "{}", first.err);
         assert!(first.out.contains("No: not yet"), "{}", first.out);
         assert!(!first.out.contains("until deploy"), "{}", first.out);
@@ -1357,7 +1361,7 @@ mod act_jira_comment {
         let edit = s.prw(&[
             "jira",
             "comment",
-            "API-1",
+            "PRJ-1",
             path,
             "--update",
             "5",
@@ -1376,11 +1380,11 @@ mod act_jira_comment {
         let jira = FakeJira::start(&[
             ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
             (
-                "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
                 r#"{"comments": [], "total": 0}"#,
             ),
-            ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
-            ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+            ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "77"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -1390,7 +1394,7 @@ mod act_jira_comment {
         let path = file.to_str().unwrap();
 
         assert_eq!(
-            s.prw(&["jira", "comment", "API-1", path, "--dry-run"]).code,
+            s.prw(&["jira", "comment", "PRJ-1", path, "--dry-run"]).code,
             0
         );
         assert!(
@@ -1398,7 +1402,7 @@ mod act_jira_comment {
             "a dry run sends nothing and asks nothing"
         );
 
-        assert_eq!(s.prw(&["jira", "comment", "API-1", path]).code, 0);
+        assert_eq!(s.prw(&["jira", "comment", "PRJ-1", path]).code, 0);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "one comment, one POST");
         assert_eq!(writes[0].method, "POST");
@@ -1407,7 +1411,7 @@ mod act_jira_comment {
         assert_eq!(sent["body"]["content"][0]["type"], "heading");
 
         assert_eq!(
-            s.prw(&["jira", "comment", "API-1", path, "--update", "77"])
+            s.prw(&["jira", "comment", "PRJ-1", path, "--update", "77"])
                 .code,
             0
         );
@@ -1418,20 +1422,20 @@ mod act_jira_comment {
             1,
             "the update sends no second post"
         );
-        assert_eq!(writes[1].path, "/rest/api/3/issue/API-1/comment/77");
+        assert_eq!(writes[1].path, "/rest/api/3/issue/PRJ-1/comment/77");
 
-        // a plan session on API-1 may comment there, and the guard refuses API-9 before anything is sent
+        // a plan session on PRJ-1 may comment there, and the guard refuses PRJ-9 before anything is sent
         let limits =
-            json!({"kind": "plan", "folders": [s.home()], "jira_keys": ["API-1"]}).to_string();
+            json!({"kind": "plan", "folders": [s.home()], "jira_keys": ["PRJ-1"]}).to_string();
         let ask = |command: &str| {
             let call =
                 json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
             s.prw_with(&[], &call.to_string(), &["guard", &limits])
         };
-        assert_eq!(ask("prw jira comment API-1 note.md").code, 0);
-        let other = ask("prw jira comment API-9 note.md");
+        assert_eq!(ask("prw jira comment PRJ-1 note.md").code, 0);
+        let other = ask("prw jira comment PRJ-9 note.md");
         assert_eq!(other.code, 2, "{}", other.err);
-        assert!(other.err.contains("API-9"), "{}", other.err);
+        assert!(other.err.contains("PRJ-9"), "{}", other.err);
         assert_eq!(
             jira.writes().len(),
             2,
@@ -1443,17 +1447,17 @@ mod act_jira_comment {
         let jira = FakeJira::start(&[
         ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
         (
-            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
             r#"{"comments": [], "total": 0}"#,
         ),
         (
-            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
             &json!({"comments": [
                 {"id": "5", "author": {"accountId": "other-id"}, "body": body_of("A note")},
                 {"id": "77", "author": {"accountId": "me-id"}, "body": body_of(there)}], "total": 2})
             .to_string(),
         ),
-        ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
+        ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "77"}"#),
     ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -1471,8 +1475,8 @@ mod act_jira_comment {
     #[test]
     fn a_comment_run_twice_is_posted_once_and_the_repeat_names_the_comment() {
         let (jira, s, path) = comment_world("A note");
-        assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
-        let again = s.prw(&["jira", "comment", "API-1", &path]);
+        assert_eq!(s.prw(&["jira", "comment", "PRJ-1", &path]).code, 0);
+        let again = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(again.code, 0, "{}", again.err);
         assert!(again.out.starts_with("Already there 77 "), "{}", again.out);
         assert_eq!(jira.writes().len(), 1, "the repeat posts nothing");
@@ -1481,25 +1485,25 @@ mod act_jira_comment {
     #[test]
     fn a_comment_with_changed_text_is_posted() {
         let (jira, s, path) = comment_world("A note");
-        assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
+        assert_eq!(s.prw(&["jira", "comment", "PRJ-1", &path]).code, 0);
         std::fs::write(&path, "A changed note\n").unwrap();
-        assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
+        assert_eq!(s.prw(&["jira", "comment", "PRJ-1", &path]).code, 0);
         assert_eq!(jira.writes().len(), 2, "other words are a new comment");
     }
 
     const ANN: &str = r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#;
 
-    /// A fake Jira with no comment on API-1 yet, plus `routes` (the people Jira's user search answers), and a note file
+    /// A fake Jira with no comment on PRJ-1 yet, plus `routes` (the people Jira's user search answers), and a note file
     /// holding `text`.
     fn mention_world(text: &str, routes: &[(&str, &str)]) -> (FakeJira, Sandbox, String) {
         let mut all = vec![
             ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
             (
-                "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
                 r#"{"comments": [], "total": 0}"#,
             ),
-            ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
-            ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+            ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "77"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
         ];
         all.extend_from_slice(routes);
         let jira = FakeJira::start(&all);
@@ -1533,7 +1537,7 @@ mod act_jira_comment {
             "Ask @AnnLee today\n",
             &[("GET /rest/api/3/user/search?query=AnnLee", ANN)],
         );
-        let run = s.prw(&["jira", "comment", "API-1", &path]);
+        let run = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(
             sent_parts(&jira),
@@ -1552,7 +1556,7 @@ mod act_jira_comment {
             &[("GET /rest/api/3/user/search?query=Ann", ANN)],
         );
         for extra in [&[][..], &["--update", "77"][..]] {
-            let mut words = vec!["jira", "comment", "API-1", path.as_str()];
+            let mut words = vec!["jira", "comment", "PRJ-1", path.as_str()];
             words.extend_from_slice(extra);
             let run = s.prw(&words);
             assert_eq!(run.code, 1, "{}", run.err);
@@ -1572,7 +1576,7 @@ mod act_jira_comment {
                 {"accountId":"d-2","displayName":"Dora Stone","active":true}]"#,
             )],
         );
-        let run = s.prw(&["jira", "comment", "API-1", &path]);
+        let run = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(
             sent_parts(&jira),
@@ -1589,7 +1593,7 @@ mod act_jira_comment {
             "Ask @Zed\n",
             &[("GET /rest/api/3/user/search?query=Zed", "[]")],
         );
-        let run = s.prw(&["jira", "comment", "API-1", &path]);
+        let run = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(run.code, 1, "{}", run.err);
         assert!(run.err.contains("'@Zed'"), "{}", run.err);
         assert!(!run.err.contains("Nearest"), "{}", run.err);
@@ -1606,7 +1610,7 @@ mod act_jira_comment {
                 {"accountId":"a-2","displayName":"Ann Lee","active":true}]"#,
             )],
         );
-        let run = s.prw(&["jira", "comment", "API-1", &path]);
+        let run = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(run.code, 1, "{}", run.err);
         for word in ["Ann Lee", "a-1", "a-2"] {
             assert!(run.err.contains(word), "{word}: {}", run.err);
@@ -1620,7 +1624,7 @@ mod act_jira_comment {
             "Mail ann@acme.test and run `@Test`\n\n```java\n@Override\n```\n",
             &[],
         );
-        let run = s.prw(&["jira", "comment", "API-1", &path]);
+        let run = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert!(
             jira.seen()
@@ -1640,7 +1644,7 @@ mod act_jira_comment {
             "Ask @AnnLee today\n",
             &[("GET /rest/api/3/user/search?query=AnnLee", ANN)],
         );
-        let run = s.prw(&["jira", "comment", "API-1", &path, "--dry-run"]);
+        let run = s.prw(&["jira", "comment", "PRJ-1", &path, "--dry-run"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert!(run.out.contains(r#""type": "mention""#), "{}", run.out);
         assert!(run.out.contains(r#""a-1""#), "{}", run.out);
@@ -1660,13 +1664,13 @@ mod act_jira_comment {
             &[
                 ("GET /rest/api/3/user/search?query=AnnLee", ANN),
                 (
-                    "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                    "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
                     &listed,
                 ),
             ],
         );
-        assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
-        let again = s.prw(&["jira", "comment", "API-1", &path]);
+        assert_eq!(s.prw(&["jira", "comment", "PRJ-1", &path]).code, 0);
+        let again = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(again.code, 0, "{}", again.err);
         assert!(again.out.starts_with("Already there 77 "), "{}", again.out);
         assert_eq!(jira.writes().len(), 1, "the repeat posts nothing");
@@ -1685,7 +1689,7 @@ mod act_jira_comment {
                 ),
             ],
         );
-        let run = s.prw(&["jira", "comment", "API-1", &path]);
+        let run = s.prw(&["jira", "comment", "PRJ-1", &path]);
         assert_eq!(run.code, 0, "{}", run.err);
         let parts = sent_parts(&jira);
         assert_eq!(parts[0], mention("a-1", "@AnnLee"));
@@ -1715,7 +1719,7 @@ mod act_jira_create {
 
     #[test]
     fn a_ticket_is_created_once_on_your_press_and_a_likely_duplicate_waits_for_your_answer() {
-        let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);
         common::ticketworld::check(&w, T0);
         let before = jira.writes().len();
@@ -1731,7 +1735,7 @@ mod act_jira_create {
                 &id,
                 "set",
                 "type=Task",
-                "project=api",
+                "project=PRJ",
                 "summary=Add the retry flag",
             ],
             vec![
@@ -1739,7 +1743,7 @@ mod act_jira_create {
                 &id,
                 "set",
                 "customfield_10300=1 (Orders)",
-                "looks-like=API-5121",
+                "looks-like=PRJ-2121",
             ],
             vec![
                 "ticket-draft",
@@ -1754,7 +1758,7 @@ mod act_jira_create {
             assert_eq!(said.code, 0, "{words:?}: {}", said.err);
         }
         let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
-        assert_eq!(draft["looksLike"], "API-5121", "{draft}");
+        assert_eq!(draft["looksLike"], "PRJ-2121", "{draft}");
         assert_eq!(jira.writes().len(), before, "{:?}", jira.writes());
 
         // a ticket that looks the same: nothing is sent until you answer
@@ -1769,7 +1773,7 @@ mod act_jira_create {
             held["message"].as_str().unwrap().contains("Create anyway?"),
             "{held}"
         );
-        assert_eq!(held["duplicate"], "API-5121");
+        assert_eq!(held["duplicate"], "PRJ-2121");
         assert_eq!(
             jira.writes().len(),
             before,
@@ -1814,17 +1818,17 @@ mod act_jira_create_once {
     fn world(found: &str) -> (FakeJira, Sandbox, String) {
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/createmeta/api/issuetypes",
+                "GET /rest/api/3/issue/createmeta/PRJ/issuetypes",
                 r#"{"issueTypes": [{"id": "10", "name": "Task"}]}"#,
             ),
             (
-                "GET /rest/api/3/issue/createmeta/api/issuetypes/10?maxResults=200",
+                "GET /rest/api/3/issue/createmeta/PRJ/issuetypes/10?maxResults=200",
                 r#"{"fields": []}"#,
             ),
-            ("GET /rest/api/3/issue/API-5", r#"{"fields": {}}"#),
+            ("GET /rest/api/3/issue/PRJ-5", r#"{"fields": {}}"#),
             ("POST /rest/api/3/search/jql", r#"{"issues": []}"#),
             ("POST /rest/api/3/search/jql", found),
-            ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
+            ("POST /rest/api/3/issue", r#"{"key": "PRJ-9"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -1841,11 +1845,11 @@ mod act_jira_create_once {
             "create",
             path,
             "--project",
-            "api",
+            "PRJ",
             "--type",
             "Task",
             "--like",
-            "API-5",
+            "PRJ-5",
             "--parent",
             parent,
         ])
@@ -1853,12 +1857,12 @@ mod act_jira_create_once {
 
     #[test]
     fn a_ticket_created_twice_with_the_same_summary_is_created_once() {
-        let found = json!({"issues": [{"key": "API-9", "fields": {"summary": "A task", "parent": {"key": "API-7"}}}]});
+        let found = json!({"issues": [{"key": "PRJ-9", "fields": {"summary": "A task", "parent": {"key": "PRJ-7"}}}]});
         let (jira, s, path) = world(&found.to_string());
-        assert_eq!(create(&s, &path, "API-7").code, 0);
-        let again = create(&s, &path, "API-7");
+        assert_eq!(create(&s, &path, "PRJ-7").code, 0);
+        let again = create(&s, &path, "PRJ-7");
         assert_eq!(again.code, 0, "{}", again.err);
-        assert!(again.out.contains("Already there API-9"), "{}", again.out);
+        assert!(again.out.contains("Already there PRJ-9"), "{}", again.out);
         assert_eq!(jira.writes().len(), 1, "the repeat creates nothing");
         let asked = jira
             .seen()
@@ -1866,7 +1870,7 @@ mod act_jira_create_once {
             .find(|one| one.path.ends_with("/search/jql"))
             .unwrap();
         assert!(
-            asked.body.contains("parent = API-7") && asked.body.contains("currentUser()"),
+            asked.body.contains("parent = PRJ-7") && asked.body.contains("currentUser()"),
             "{}",
             asked.body
         );
@@ -1874,12 +1878,12 @@ mod act_jira_create_once {
 
     #[test]
     fn the_same_summary_under_another_parent_is_created() {
-        let found = json!({"issues": [{"key": "API-9", "fields": {"summary": "A task", "parent": {"key": "API-7"}}}]});
+        let found = json!({"issues": [{"key": "PRJ-9", "fields": {"summary": "A task", "parent": {"key": "PRJ-7"}}}]});
         let (jira, s, path) = world(&found.to_string());
-        assert_eq!(create(&s, &path, "API-7").code, 0);
-        let other = create(&s, &path, "API-8");
+        assert_eq!(create(&s, &path, "PRJ-7").code, 0);
+        let other = create(&s, &path, "PRJ-8");
         assert_eq!(other.code, 0, "{}", other.err);
-        assert!(other.out.contains("created API-9"), "{}", other.out);
+        assert!(other.out.contains("created PRJ-9"), "{}", other.out);
         assert_eq!(jira.writes().len(), 2);
     }
 }
@@ -1897,7 +1901,7 @@ mod act_jira_foreign {
 
     fn story_of_ann() -> Value {
         let mut story = issue(
-            "API-1",
+            "PRJ-1",
             "The story",
             "Story",
             ("In Progress", "indeterminate"),
@@ -1909,13 +1913,13 @@ mod act_jira_foreign {
 
     fn subtask_of_mine() -> Value {
         let mut sub = issue(
-            "API-2",
+            "PRJ-2",
             "Add the thing",
             "Sub-task",
             ("To Do", "new"),
             Some("active"),
         );
-        sub["fields"]["parent"] = json!({"key": "API-1", "fields": {"summary": "The story"}});
+        sub["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
         sub
     }
 
@@ -1924,19 +1928,19 @@ mod act_jira_foreign {
         let mut routes = base(&[story_of_ann(), subtask_of_mine()]);
         routes.extend([
             (
-                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
                 json!({"fields": {"status": {"name": "To Do", "statusCategory": {"key": "new"}},
-                "issuetype": {"name": "Sub-task"}, "project": {"key": "api"}}})
+                "issuetype": {"name": "Sub-task"}, "project": {"key": "PRJ"}}})
                 .to_string(),
             ),
             (
-                "GET /rest/api/3/issue/API-2/transitions".into(),
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
                 json!({"transitions": [{"id": "11", "name": "Start", "to": {"name": "In Progress",
                 "statusCategory": {"key": "indeterminate"}}}]})
                 .to_string(),
             ),
             (
-                "POST /rest/api/3/issue/API-2/transitions".into(),
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
                 String::new(),
             ),
         ]);
@@ -1948,7 +1952,7 @@ mod act_jira_foreign {
         );
         open_prs(
             &s,
-            &[(167, node(167, "me", "API-2 Add the thing", json!({})))],
+            &[(167, node(167, "me", "PRJ-2 Add the thing", json!({})))],
         );
         check(&s);
         assert!(jira.writes().is_empty(), "{:?}", jira.writes());
@@ -1970,21 +1974,21 @@ mod act_jira_move {
     fn a_transition_sends_that_one_move_and_listing_sends_none() {
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-1?fields=status",
+                "GET /rest/api/3/issue/PRJ-1?fields=status",
                 r#"{"fields": {"status": {"name": "In Progress"}}}"#,
             ),
             (
-                "GET /rest/api/3/issue/API-1/transitions",
+                "GET /rest/api/3/issue/PRJ-1/transitions",
                 r#"{"transitions": [{"id": "31", "name": "Done", "to": {"name": "Done"}}]}"#,
             ),
-            ("POST /rest/api/3/issue/API-1/transitions", ""),
+            ("POST /rest/api/3/issue/PRJ-1/transitions", ""),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
         s.jira_login();
-        assert_eq!(s.prw(&["jira", "transition", "API-1"]).code, 0);
+        assert_eq!(s.prw(&["jira", "transition", "PRJ-1"]).code, 0);
         assert!(jira.writes().is_empty(), "listing the moves sends none");
-        assert_eq!(s.prw(&["jira", "transition", "API-1", "31"]).code, 0);
+        assert_eq!(s.prw(&["jira", "transition", "PRJ-1", "31"]).code, 0);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "that one transition and nothing else");
         assert_eq!(
@@ -1994,19 +1998,19 @@ mod act_jira_move {
 
         // the guard: a move with an id only on the session's family; listing any ticket is a read
         let limits =
-            json!({"kind": "build", "folders": [s.home()], "jira_keys": ["API-1"]}).to_string();
+            json!({"kind": "build", "folders": [s.home()], "jira_keys": ["PRJ-1"]}).to_string();
         let ask = |command: &str| {
             let call =
                 json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
             s.prw_with(&[], &call.to_string(), &["guard", &limits])
         };
-        assert_eq!(ask("prw jira transition API-1 31").code, 0);
+        assert_eq!(ask("prw jira transition PRJ-1 31").code, 0);
         assert_eq!(
-            ask("prw jira transition API-9").code,
+            ask("prw jira transition PRJ-9").code,
             0,
             "listing is a read"
         );
-        assert_eq!(ask("prw jira transition API-9 31").code, 2);
+        assert_eq!(ask("prw jira transition PRJ-9 31").code, 2);
     }
 }
 
@@ -2038,7 +2042,7 @@ mod act_jira_qa {
     }
 
     const LIST: &str =
-        "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created";
+        "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created";
 
     #[test]
     fn the_qa_note_edits_the_status_comments_for_qa_part_once_and_nothing_else() {
@@ -2054,17 +2058,17 @@ mod act_jira_qa {
         let chatter = comment("78", &[paragraph("a teammate's words")]);
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-2?fields=parent",
-                r#"{"fields": {"parent": {"key": "API-1"}}}"#,
+                "GET /rest/api/3/issue/PRJ-2?fields=parent",
+                r#"{"fields": {"parent": {"key": "PRJ-1"}}}"#,
             ),
             (LIST, &comments(&[chatter.clone(), status])),
-            ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
             (
-                "GET /rest/api/3/issue/API-5?fields=parent",
+                "GET /rest/api/3/issue/PRJ-5?fields=parent",
                 r#"{"fields": {}}"#,
             ),
             (
-                "GET /rest/api/3/issue/API-5/comment?startAt=0&maxResults=100&orderBy=-created",
+                "GET /rest/api/3/issue/PRJ-5/comment?startAt=0&maxResults=100&orderBy=-created",
                 &comments(&[chatter]),
             ),
         ]);
@@ -2080,17 +2084,17 @@ mod act_jira_qa {
         .unwrap();
         let path = file.to_str().unwrap();
 
-        let dry = s.prw(&["jira", "qa", "API-2", path, "--dry-run"]);
+        let dry = s.prw(&["jira", "qa", "PRJ-2", path, "--dry-run"]);
         assert_eq!(dry.code, 0, "{}", dry.err);
         assert!(jira.writes().is_empty(), "a dry run sends nothing");
 
-        let done = s.prw(&["jira", "qa", "API-2", path]);
+        let done = s.prw(&["jira", "qa", "PRJ-2", path]);
         assert_eq!(done.code, 0, "{}", done.err);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "one edit, no second comment");
         assert_eq!(writes[0].method, "PUT");
         assert_eq!(
-            writes[0].path, "/rest/api/3/issue/API-1/comment/77",
+            writes[0].path, "/rest/api/3/issue/PRJ-1/comment/77",
             "the story's comment"
         );
         let sent: Value = serde_json::from_str(&writes[0].body).unwrap();
@@ -2107,7 +2111,7 @@ mod act_jira_qa {
         );
         assert_eq!(content.len(), 4);
 
-        let none = s.prw(&["jira", "qa", "API-5", path]);
+        let none = s.prw(&["jira", "qa", "PRJ-5", path]);
         assert_eq!(none.code, 1, "no status comment is refused: {}", none.err);
         assert!(none.err.contains("status comment"), "{}", none.err);
         assert_eq!(
@@ -2117,17 +2121,17 @@ mod act_jira_qa {
         );
 
         let limits =
-            json!({"kind": "build", "folders": [s.home()], "jira_keys": ["API-1", "API-2"]})
+            json!({"kind": "build", "folders": [s.home()], "jira_keys": ["PRJ-1", "PRJ-2"]})
                 .to_string();
         let ask = |command: &str| {
             let call =
                 json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
             s.prw_with(&[], &call.to_string(), &["guard", &limits])
         };
-        assert_eq!(ask("prw jira qa API-2 qa.md").code, 0);
-        let other = ask("prw jira qa API-9 qa.md");
+        assert_eq!(ask("prw jira qa PRJ-2 qa.md").code, 0);
+        let other = ask("prw jira qa PRJ-9 qa.md");
         assert_eq!(other.code, 2, "{}", other.err);
-        assert!(other.err.contains("API-9"), "{}", other.err);
+        assert!(other.err.contains("PRJ-9"), "{}", other.err);
         assert_eq!(
             jira.writes().len(),
             1,
@@ -2143,14 +2147,14 @@ mod act_jira_qa {
         );
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-6?fields=parent",
-                r#"{"fields": {"parent": {"key": "API-4"}}}"#,
+                "GET /rest/api/3/issue/PRJ-6?fields=parent",
+                r#"{"fields": {"parent": {"key": "PRJ-4"}}}"#,
             ),
             (
-                "GET /rest/api/3/issue/API-6/comment?startAt=0&maxResults=100&orderBy=-created",
+                "GET /rest/api/3/issue/PRJ-6/comment?startAt=0&maxResults=100&orderBy=-created",
                 &comments(&[own]),
             ),
-            ("PUT /rest/api/3/issue/API-6/comment/91", r#"{"id": "91"}"#),
+            ("PUT /rest/api/3/issue/PRJ-6/comment/91", r#"{"id": "91"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -2158,17 +2162,17 @@ mod act_jira_qa {
         keep_read(
             &s,
             &[
-                json!({"key": "API-6", "title": "A task", "category": "In Progress", "mine": true,
-                "subtask": false, "parent": {"key": "API-4", "title": "An epic"}}),
+                json!({"key": "PRJ-6", "title": "A task", "category": "In Progress", "mine": true,
+                "subtask": false, "parent": {"key": "PRJ-4", "title": "An epic"}}),
             ],
         );
         let file = s.home().join("qa.md");
         std::fs::write(&file, "1. Open the page.\n").unwrap();
-        let done = s.prw(&["jira", "qa", "API-6", file.to_str().unwrap()]);
+        let done = s.prw(&["jira", "qa", "PRJ-6", file.to_str().unwrap()]);
         assert_eq!(done.code, 0, "{}", done.err);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1);
-        assert_eq!(writes[0].path, "/rest/api/3/issue/API-6/comment/91");
+        assert_eq!(writes[0].path, "/rest/api/3/issue/PRJ-6/comment/91");
     }
 
     /// Keeps the tickets' read with `rows`.
@@ -2183,23 +2187,23 @@ mod act_jira_qa {
         .unwrap();
     }
 
-    /// A story API-1 with subtasks API-2 (merged) and API-3 (merged only when `third_merged`): its kept read and PRs.
+    /// A story PRJ-1 with subtasks PRJ-2 (merged) and PRJ-3 (merged only when `third_merged`): its kept read and PRs.
     fn story_of_two(s: &Sandbox, third_merged: bool) {
         let row = |key: &str, title: &str, sub: bool| {
             let mut one =
                 json!({"key": key, "title": title, "category": "In Progress", "mine": true});
             if sub {
                 one["subtask"] = json!(true);
-                one["parent"] = json!({"key": "API-1", "title": "The story"});
+                one["parent"] = json!({"key": "PRJ-1", "title": "The story"});
             }
             one
         };
         keep_read(
             s,
             &[
-                row("API-1", "The story", false),
-                row("API-2", "Two columns", true),
-                row("API-3", "Tests only", true),
+                row("PRJ-1", "The story", false),
+                row("PRJ-2", "Two columns", true),
+                row("PRJ-3", "Tests only", true),
             ],
         );
         let picture = |number: u32, ticket: &str, merged: bool| {
@@ -2207,8 +2211,8 @@ mod act_jira_qa {
                 "mine": true, "ticket": ticket, "merged": merged, "reviews": []})
         };
         let all = [
-            picture(167, "API-2", true),
-            picture(168, "API-3", third_merged),
+            picture(167, "PRJ-2", true),
+            picture(168, "PRJ-3", third_merged),
         ];
         let body = json!({"pictures": all}).to_string();
         let sent = s.prw_with(&[], &body, &["state", "pictures", "--json"]);
@@ -2225,19 +2229,19 @@ mod act_jira_qa {
                 paragraph("The two new columns show."),
             ],
         );
-        let parent = r#"{"fields": {"parent": {"key": "API-1"}}}"#;
+        let parent = r#"{"fields": {"parent": {"key": "PRJ-1"}}}"#;
         let jira = FakeJira::start(&[
-            ("GET /rest/api/3/issue/API-2?fields=parent", parent),
-            ("GET /rest/api/3/issue/API-3?fields=parent", parent),
+            ("GET /rest/api/3/issue/PRJ-2?fields=parent", parent),
+            ("GET /rest/api/3/issue/PRJ-3?fields=parent", parent),
             (LIST, &comments(&[status])),
-            ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
         s.jira_login();
         story_of_two(&s, third_merged);
         let file = s.home().join("qa.md");
-        std::fs::write(&file, "1. Open the API-2 and API-3 pages.\n").unwrap();
+        std::fs::write(&file, "1. Open the PRJ-2 and PRJ-3 pages.\n").unwrap();
         let path = file.to_str().unwrap().to_string();
         (jira, s, path)
     }
@@ -2246,12 +2250,12 @@ mod act_jira_qa {
     fn the_qa_note_waits_while_a_subtask_of_the_story_is_open_and_the_old_note_stays() {
         let (jira, s, path) = qa_world(false);
         for extra in [&[][..], &["--dry-run"][..]] {
-            let mut call = vec!["jira", "qa", "API-2", &path];
+            let mut call = vec!["jira", "qa", "PRJ-2", &path];
             call.extend(extra);
             let run = s.prw(&call);
             assert_eq!(run.code, 1, "{}", run.err);
             assert!(
-                run.err.contains("API-3"),
+                run.err.contains("PRJ-3"),
                 "names the open subtask: {}",
                 run.err
             );
@@ -2268,18 +2272,18 @@ mod act_jira_qa {
         let (jira, s, path) = qa_world(true);
         let row = |key: &str, mine: bool| {
             json!({"key": key, "title": "t", "category": "In Progress", "mine": mine, "subtask": true,
-                "parent": {"key": "API-1", "title": "The story"}})
+                "parent": {"key": "PRJ-1", "title": "The story"}})
         };
         keep_read(
             &s,
             &[
-                json!({"key": "API-1", "title": "The story", "category": "In Progress", "mine": true}),
-                row("API-2", true),
-                row("API-3", true),
-                row("API-4", false), // a DevOps subtask: no PR, never merges
+                json!({"key": "PRJ-1", "title": "The story", "category": "In Progress", "mine": true}),
+                row("PRJ-2", true),
+                row("PRJ-3", true),
+                row("PRJ-4", false), // a DevOps subtask: no PR, never merges
             ],
         );
-        let run = s.prw(&["jira", "qa", "API-3", &path]);
+        let run = s.prw(&["jira", "qa", "PRJ-3", &path]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(jira.writes().len(), 1, "one note, one PUT");
     }
@@ -2287,13 +2291,13 @@ mod act_jira_qa {
     #[test]
     fn the_qa_note_of_the_last_merge_is_one_put_that_covers_the_story() {
         let (jira, s, path) = qa_world(true);
-        let run = s.prw(&["jira", "qa", "API-3", &path]);
+        let run = s.prw(&["jira", "qa", "PRJ-3", &path]);
         assert_eq!(run.code, 0, "{}", run.err);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "one note, one PUT");
-        assert_eq!(writes[0].path, "/rest/api/3/issue/API-1/comment/77");
+        assert_eq!(writes[0].path, "/rest/api/3/issue/PRJ-1/comment/77");
         let body = &writes[0].body;
-        assert!(body.contains("API-2") && body.contains("API-3"), "{body}");
+        assert!(body.contains("PRJ-2") && body.contains("PRJ-3"), "{body}");
     }
 
     #[test]
@@ -2301,11 +2305,11 @@ mod act_jira_qa {
         let status = comment("77", &[heading("Status"), paragraph("built")]);
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-2?fields=parent",
-                r#"{"fields": {"parent": {"key": "API-1"}}}"#,
+                "GET /rest/api/3/issue/PRJ-2?fields=parent",
+                r#"{"fields": {"parent": {"key": "PRJ-1"}}}"#,
             ),
             (LIST, &comments(&[status])),
-            ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
             (
                 "GET /rest/api/3/user/search?query=AnnLee",
                 r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#,
@@ -2323,13 +2327,13 @@ mod act_jira_qa {
         let path = file.to_str().unwrap();
 
         std::fs::write(&file, "1. Ask @Ann Lee.\n").unwrap();
-        let wrong = s.prw(&["jira", "qa", "API-2", path]);
+        let wrong = s.prw(&["jira", "qa", "PRJ-2", path]);
         assert_eq!(wrong.code, 1, "{}", wrong.err);
         assert!(wrong.err.contains("AnnLee"), "{}", wrong.err);
         assert!(jira.writes().is_empty(), "a wrong name edits nothing");
 
         std::fs::write(&file, "1. Ask @AnnLee for the test user.\n").unwrap();
-        let done = s.prw(&["jira", "qa", "API-2", path]);
+        let done = s.prw(&["jira", "qa", "PRJ-2", path]);
         assert_eq!(done.code, 0, "{}", done.err);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "one PUT");
@@ -2356,8 +2360,8 @@ mod act_jira_worklog {
 
     fn world() -> (FakeJira, Sandbox) {
         let jira = FakeJira::start(&[
-            ("GET /rest/api/3/issue/API-1/worklog", r#"{"worklogs": []}"#),
-            ("POST /rest/api/3/issue/API-1/worklog", r#"{"id": "900"}"#),
+            ("GET /rest/api/3/issue/PRJ-1/worklog", r#"{"worklogs": []}"#),
+            ("POST /rest/api/3/issue/PRJ-1/worklog", r#"{"id": "900"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -2368,7 +2372,7 @@ mod act_jira_worklog {
     #[test]
     fn a_dry_run_prints_the_request_and_sends_nothing() {
         let (jira, s) = world();
-        let run = s.prw(&["jira", "worklog", "API-1", "1h 30m", "--dry-run"]);
+        let run = s.prw(&["jira", "worklog", "PRJ-1", "1h 30m", "--dry-run"]);
         assert_eq!(run.code, 0, "{}", run.err);
         assert!(run.out.contains("timeSpentSeconds: 5400"), "{}", run.out);
         assert!(jira.writes().is_empty(), "a dry run sends no write");
@@ -2383,7 +2387,7 @@ mod act_jira_worklog {
             ("5400", 5400),
             ("2h", 7200),
         ] {
-            let run = s.prw(&["jira", "worklog", "API-1", said, "--dry-run"]);
+            let run = s.prw(&["jira", "worklog", "PRJ-1", said, "--dry-run"]);
             assert!(
                 run.out.contains(&format!("timeSpentSeconds: {seconds}")),
                 "{said}: {}",
@@ -2396,7 +2400,7 @@ mod act_jira_worklog {
     fn a_time_in_the_wrong_shape_is_refused_in_plain_words_and_nothing_is_sent() {
         let (jira, s) = world();
         for bad in ["soon", "1.5h", "0", "-5m", ""] {
-            let run = s.prw(&["jira", "worklog", "API-1", bad]);
+            let run = s.prw(&["jira", "worklog", "PRJ-1", bad]);
             assert_ne!(run.code, 0, "{bad:?}");
             assert!(run.err.contains("time"), "{bad:?}: {}", run.err);
         }
@@ -2409,7 +2413,7 @@ mod act_jira_worklog {
         let run = s.prw(&[
             "jira",
             "worklog",
-            "API-1",
+            "PRJ-1",
             "90m",
             "--comment",
             "Corrected by hand",
@@ -2419,7 +2423,7 @@ mod act_jira_worklog {
         assert_eq!(run.code, 0, "{}", run.err);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "one worklog and nothing else");
-        assert_eq!(writes[0].path, "/rest/api/3/issue/API-1/worklog");
+        assert_eq!(writes[0].path, "/rest/api/3/issue/PRJ-1/worklog");
         let body: Value = serde_json::from_str(&writes[0].body).unwrap();
         assert_eq!(body["timeSpentSeconds"], 5400);
         assert_eq!(body["started"], "2026-11-04T09:00:00.000+0000");
@@ -2432,8 +2436,8 @@ mod act_jira_worklog {
         let (_, s) = world();
         for kind in ["plan", "build", "fix", "check", "conflict", "review"] {
             let limits =
-                json!({"kind": kind, "folders": [s.home()], "jira_keys": ["API-1"]}).to_string();
-            let call = json!({"tool_name": "Bash", "tool_input": {"command": "prw jira worklog API-1 1h"}, "cwd": s.home()});
+                json!({"kind": kind, "folders": [s.home()], "jira_keys": ["PRJ-1"]}).to_string();
+            let call = json!({"tool_name": "Bash", "tool_input": {"command": "prw jira worklog PRJ-1 1h"}, "cwd": s.home()});
             let run = s.prw_with(&[], &call.to_string(), &["guard", &limits]);
             assert_eq!(run.code, 2, "{kind}: {}", run.err);
         }
@@ -2451,9 +2455,9 @@ mod act_jira_worklog {
         let listed =
             json!({"worklogs": [{"id": "900", "started": started, "comment": said(words)}]});
         let jira = FakeJira::start(&[
-            ("GET /rest/api/3/issue/API-1/worklog", r#"{"worklogs": []}"#),
-            ("GET /rest/api/3/issue/API-1/worklog", &listed.to_string()),
-            ("POST /rest/api/3/issue/API-1/worklog", r#"{"id": "900"}"#),
+            ("GET /rest/api/3/issue/PRJ-1/worklog", r#"{"worklogs": []}"#),
+            ("GET /rest/api/3/issue/PRJ-1/worklog", &listed.to_string()),
+            ("POST /rest/api/3/issue/PRJ-1/worklog", r#"{"id": "900"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -2465,7 +2469,7 @@ mod act_jira_worklog {
         s.prw(&[
             "jira",
             "worklog",
-            "API-1",
+            "PRJ-1",
             "90m",
             "--comment",
             "Corrected by hand",
@@ -2502,9 +2506,9 @@ mod act_jira_worklog {
     #[test]
     fn a_worklog_comment_names_a_person_with_a_mention() {
         let jira = FakeJira::start(&[
-            ("GET /rest/api/3/issue/API-1/worklog", r#"{"worklogs": []}"#),
+            ("GET /rest/api/3/issue/PRJ-1/worklog", r#"{"worklogs": []}"#),
             ("GET /rest/api/3/user/search?query=Zed", "[]"),
-            ("POST /rest/api/3/issue/API-1/worklog", r#"{"id": "900"}"#),
+            ("POST /rest/api/3/issue/PRJ-1/worklog", r#"{"id": "900"}"#),
             (
                 "GET /rest/api/3/user/search?query=AnnLee",
                 r#"[{"accountId":"a-1","displayName":"AnnLee","active":true}]"#,
@@ -2514,7 +2518,7 @@ mod act_jira_worklog {
         s.config(&json!({"jira_site": jira.url}).to_string());
         s.jira_login();
 
-        let plain = s.prw(&["jira", "worklog", "API-1", "30m"]);
+        let plain = s.prw(&["jira", "worklog", "PRJ-1", "30m"]);
         assert_eq!(plain.code, 0, "{}", plain.err);
         let first: Value = serde_json::from_str(&jira.writes()[0].body).unwrap();
         assert!(first.get("comment").is_none(), "no comment key: {first}");
@@ -2525,14 +2529,14 @@ mod act_jira_worklog {
             "no lookup without a name"
         );
 
-        let wrong = s.prw(&["jira", "worklog", "API-1", "90m", "--comment", "with @Zed"]);
+        let wrong = s.prw(&["jira", "worklog", "PRJ-1", "90m", "--comment", "with @Zed"]);
         assert_eq!(wrong.code, 1, "{}", wrong.err);
         assert_eq!(jira.writes().len(), 1, "a wrong name logs nothing");
 
         let run = s.prw(&[
             "jira",
             "worklog",
-            "API-1",
+            "PRJ-1",
             "90m",
             "--comment",
             "with @AnnLee",
@@ -2564,17 +2568,17 @@ mod act_jira_writes {
     fn create_and_description_put_each_send_one_write_and_none_from_any_session() {
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/createmeta/api/issuetypes",
+                "GET /rest/api/3/issue/createmeta/PRJ/issuetypes",
                 r#"{"issueTypes": [{"id": "10", "name": "Task"}]}"#,
             ),
             (
-                "GET /rest/api/3/issue/createmeta/api/issuetypes/10?maxResults=200",
+                "GET /rest/api/3/issue/createmeta/PRJ/issuetypes/10?maxResults=200",
                 r#"{"fields": []}"#,
             ),
-            ("GET /rest/api/3/issue/API-5", r#"{"fields": {}}"#),
+            ("GET /rest/api/3/issue/PRJ-5", r#"{"fields": {}}"#),
             ("POST /rest/api/3/search/jql", r#"{"issues": []}"#),
-            ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
-            ("PUT /rest/api/3/issue/API-1", ""),
+            ("POST /rest/api/3/issue", r#"{"key": "PRJ-9"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1", ""),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -2592,13 +2596,13 @@ mod act_jira_writes {
             "create",
             body.to_str().unwrap(),
             "--project",
-            "api",
+            "PRJ",
             "--type",
             "Task",
             "--like",
-            "API-5",
+            "PRJ-5",
         ];
-        let put = ["jira", "description", "API-1", "put", doc.to_str().unwrap()];
+        let put = ["jira", "description", "PRJ-1", "put", doc.to_str().unwrap()];
 
         for words in [&create[..], &put[..]] {
             let mut dry = words.to_vec();
@@ -2620,13 +2624,13 @@ mod act_jira_writes {
         // no session of any kind may run either
         for kind in KINDS {
             let limits =
-                json!({"kind": kind, "folders": [s.home()], "jira_keys": ["API-1", "API-5"]})
+                json!({"kind": kind, "folders": [s.home()], "jira_keys": ["PRJ-1", "PRJ-5"]})
                     .to_string();
             for command in [
-                "prw jira create body.md --project api --type Task --like API-5",
-                "prw jira description API-1 put d.json",
-                "prw jira sync API-1 orders",
-                "prw jira changes --mark API-1",
+                "prw jira create body.md --project PRJ --type Task --like PRJ-5",
+                "prw jira description PRJ-1 put d.json",
+                "prw jira sync PRJ-1 orders",
+                "prw jira changes --mark PRJ-1",
                 "prw jira login",
             ] {
                 let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
@@ -2657,7 +2661,7 @@ mod act_jira_row {
 
     fn row(pr: &str, state: &str) -> Value {
         json!({"type": "tableRow", "content": [
-            cell("tableCell", text("API-1")),
+            cell("tableCell", text("PRJ-1")),
             cell("tableCell", text("the change")),
             cell("tableCell", text(pr)),
             cell("tableCell", text(state)),
@@ -2665,7 +2669,7 @@ mod act_jira_row {
     }
 
     fn smart_link() -> Value {
-        json!({"type": "inlineCard", "attrs": {"url": "https://jira.example/browse/API-9"}})
+        json!({"type": "inlineCard", "attrs": {"url": "https://jira.example/browse/PRJ-9"}})
     }
 
     fn status() -> Value {
@@ -2685,16 +2689,16 @@ mod act_jira_row {
     }
 
     const LIST: &str =
-        "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created";
+        "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created";
 
     fn world(list: &str) -> (FakeJira, Sandbox) {
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-1?fields=parent",
+                "GET /rest/api/3/issue/PRJ-1?fields=parent",
                 r#"{"fields": {}}"#,
             ),
             (LIST, list),
-            ("PUT /rest/api/3/issue/API-1/comment/63", r#"{"id": "63"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/63", r#"{"id": "63"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -2705,7 +2709,7 @@ mod act_jira_row {
     fn put(s: &Sandbox, jira: &FakeJira, line: &str, pr: &str) -> Vec<Value> {
         let file = s.home().join("row.md");
         std::fs::write(&file, line).unwrap();
-        let done = s.prw(&["jira", "row", "API-1", pr, file.to_str().unwrap()]);
+        let done = s.prw(&["jira", "row", "PRJ-1", pr, file.to_str().unwrap()]);
         assert_eq!(done.code, 0, "{}", done.err);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "one edit");
@@ -2726,7 +2730,7 @@ mod act_jira_row {
         let rows = put(
             &s,
             &jira,
-            "| API-1 | the change | orders #207 | Merged (abc1234) |\n",
+            "| PRJ-1 | the change | orders #207 | Merged (abc1234) |\n",
             "orders#207",
         );
         let before = status()["body"]["content"][2]["content"].clone();
@@ -2745,7 +2749,7 @@ mod act_jira_row {
     #[test]
     fn a_pr_with_no_row_gets_one_at_the_end() {
         let (jira, s) = world(&list());
-        let rows = put(&s, &jira, "| API-2 | more | web #5 | Open |\n", "web#5");
+        let rows = put(&s, &jira, "| PRJ-2 | more | web #5 | Open |\n", "web#5");
         assert_eq!(rows.len(), 5);
         assert!(adf_text(&rows[4]).contains("web #5"), "{}", rows[4]);
         assert_eq!(
@@ -2761,7 +2765,7 @@ mod act_jira_row {
         let (jira, s) = world(&json!({"comments": [], "total": 0}).to_string());
         let file = s.home().join("row.md");
         std::fs::write(&file, "| a | b | c | d |\n").unwrap();
-        let none = s.prw(&["jira", "row", "API-1", "orders#207", file.to_str().unwrap()]);
+        let none = s.prw(&["jira", "row", "PRJ-1", "orders#207", file.to_str().unwrap()]);
         assert_eq!(none.code, 1, "{}", none.err);
         assert!(none.err.contains("status comment"), "{}", none.err);
         assert!(jira.writes().is_empty());
@@ -2816,14 +2820,14 @@ mod act_jira_line {
         let list = json!({"comments": [status()], "total": 1}).to_string();
         let jira = FakeJira::start(&[
             (
-                "GET /rest/api/3/issue/API-1?fields=parent",
+                "GET /rest/api/3/issue/PRJ-1?fields=parent",
                 r#"{"fields": {}}"#,
             ),
             (
-                "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
                 &list,
             ),
-            ("PUT /rest/api/3/issue/API-1/comment/63", r#"{"id": "63"}"#),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/63", r#"{"id": "63"}"#),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());
@@ -2837,7 +2841,7 @@ mod act_jira_line {
         s.prw(&[
             "jira",
             "line",
-            "API-1",
+            "PRJ-1",
             "Waiting on",
             old,
             file.to_str().unwrap(),

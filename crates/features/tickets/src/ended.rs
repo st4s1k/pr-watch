@@ -44,7 +44,7 @@ fn source(key: &str) -> String {
 impl Ended<'_> {
     /// True when Jira shows `key` in a testing status (T4), a deployed or verified one, or Done, it is not yours, or a PR of
     /// it merged: states 11 to 13 and the delivery, where no session is owed. A merged PR is known only while its picture
-    /// is kept: one that merged before the store began has none, so the status carries it (API-4934, Verified on Dev).
+    /// is kept: one that merged before the store began has none, so the status carries it (PRJ-1934, Verified on Dev).
     fn over(&self, conn: &Connection, key: &str) -> bool {
         let data = Read::kept(conn);
         let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {

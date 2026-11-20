@@ -202,12 +202,12 @@ fn a_waiting_ticket_ends_the_whole_group_of_the_run() {
     let mut asked = 0;
     let mut waits = || {
         asked += 1;
-        if asked < 3 { vec![] } else { vec![MacWait { pid: 1, since: None, folder: "/w/API-1".into(), key: Some("API-1".into()) }] }
+        if asked < 3 { vec![] } else { vec![MacWait { pid: 1, since: None, folder: "/w/PRJ-1".into(), key: Some("PRJ-1".into()) }] }
     };
     let began = Instant::now();
     let script = "sleep 60 & echo $! > child.pid; wait";
     let ran = Yielding::run(&log, &tmp, &words(&["/bin/sh", "-c", script]), &mut waits, every, false);
-    assert!(matches!(&ran, Ran::Yielded(list) if list.len() == 1 && list[0].key.as_deref() == Some("API-1")));
+    assert!(matches!(&ran, Ran::Yielded(list) if list.len() == 1 && list[0].key.as_deref() == Some("PRJ-1")));
     assert!(began.elapsed() < Duration::from_secs(9), "ended by the wait, before the kill");
     let child: i32 = fs::read_to_string(tmp.join("child.pid")).unwrap().trim().parse().unwrap();
     let gone = (0..50).any(|_| {

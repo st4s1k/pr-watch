@@ -66,7 +66,7 @@ fn the_deployable_line_and_the_components_count_as_the_tickets_own() {
 
 #[test]
 fn code_names_are_found_in_a_text() {
-    let text = "Fix OrderService when void_flag is set, see /orders/{id}/void. Not API-12 or Fix.";
+    let text = "Fix OrderService when void_flag is set, see /orders/{id}/void. Not PRJ-12 or Fix.";
     assert_eq!(
         RepoPick::names_in(text),
         ["OrderService", "void_flag", "/orders/{id}/void"]

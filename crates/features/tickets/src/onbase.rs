@@ -1,4 +1,4 @@
-//! The ticket's folder follows the plan's base (`Base: API-5443`): the session's tests need the base PR's code, and its
+//! The ticket's folder follows the plan's base (`Base: PRJ-2443`): the session's tests need the base PR's code, and its
 //! own `git checkout` is refused. The folder is put on `origin/<base>` at each build start, and again while the build
 //! runs when the base moves (a merge, a push, a new `Base:` line). A folder that cannot move tells its session why.
 use std::path::Path;

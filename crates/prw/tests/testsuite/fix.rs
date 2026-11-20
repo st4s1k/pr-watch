@@ -1456,14 +1456,14 @@ mod fix_beside_ticket {
             check(&w);
         }
         story_read(&w);
-        let clone = clone_on(&w, "feature/API-9");
+        let clone = clone_on(&w, "feature/PRJ-9");
         let held = yours(&w, "UPL-018-orders", &clone);
         let server = Server::start(&w.s, &[("PRW_NOW", T10)]);
         let said = press(&server, "throw");
         server.stop();
         assert_eq!(said["ok"], true, "{said}");
         assert!(w.sessions().is_empty(), "{:?}", w.sessions());
-        git(&w.s, &clone, &["checkout", "-q", "-b", "feature/API-10"]);
+        git(&w.s, &clone, &["checkout", "-q", "-b", "feature/PRJ-10"]);
         then_check(&w, SOON);
         then_check(&w, LATER);
         assert!(

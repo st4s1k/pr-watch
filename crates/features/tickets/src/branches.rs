@@ -1,8 +1,8 @@
 //! The branches on origin that name a ticket's key: someone is on the ticket (a teammate, or you before your PR). Start
 //! asks for the one key it starts (`naming`, one call per watched repo); the check lists every branch of every watched
 //! repo (`look`, paged) and keeps the ones that name a ticket not done, so a row can say who is on it without a press.
-//! A branch names a key when the key stands in it on its own, in any case: "API-12-void" and "feature/api-12" do;
-//! "API-120" and "XSBK-12" do not.
+//! A branch names a key when the key stands in it on its own, in any case: "PRJ-12-void" and "feature/prj-12" do;
+//! "PRJ-120" and "XPRJ-12" do not.
 
 use crate::Error;
 use prw_core::config::Settings;

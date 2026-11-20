@@ -14,9 +14,9 @@ fn user() -> String {
 
 #[test]
 fn the_two_past_cases_go_back() {
-    let recap = [user(), ran("cat plan.md"), said("Press Approve on API-5110.")].join("\n");
+    let recap = [user(), ran("cat plan.md"), said("Press Approve on PRJ-2110.")].join("\n");
     let r = LiveState::block(&json!({}), &recap).unwrap();
-    assert!(r.contains("on API-5110 and read no live state"));
+    assert!(r.contains("on PRJ-2110 and read no live state"));
     let code = [user(), ran("grep -rn aside src"), said("Press Set aside on orders #195.")].join("\n");
     assert!(LiveState::block(&json!({}), &code).unwrap().contains("orders #195"));
     assert!(LiveState::block(&json!({}), &[user(), said("Press Set aside on orders#195.")].join("\n")).unwrap().contains("orders #195"));

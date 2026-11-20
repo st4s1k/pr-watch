@@ -104,8 +104,8 @@ fn the_judge_of_a_key_is_told_its_state_the_read_and_its_moves() {
         assert!(pr.contains(part), "{part}: {pr}");
     }
     assert_eq!(look(PR, KEY).moves().len(), 5);
-    let step = Judge::prompt_key(&look(STEP, "API-1"));
-    assert_eq!(look(STEP, "API-1").moves().len(), 2);
+    let step = Judge::prompt_key(&look(STEP, "PRJ-1"));
+    assert_eq!(look(STEP, "PRJ-1").moves().len(), 2);
     assert!(
         step.contains("your-call") && !step.contains("unblock"),
         "{step}"

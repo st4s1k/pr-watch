@@ -121,6 +121,16 @@ fn a_test_queued_already_is_said_and_not_queued_again() {
     assert_eq!(w.steps, ["failed prw::testsuite::status::the_x", "failed prw::testsuite::status::the_y", "failed prw::testsuite::status::the_z", "queued prw::testsuite::status::the_z"]);
 }
 
+#[test]
+fn two_flaky_tests_with_one_last_part_in_two_files_are_both_queued() {
+    let mut w = Made::default();
+    Failed::queue_flakes(&mut w, "abc1234def", &[fail("prw::a::the_x")]);
+    Failed::queue_flakes(&mut w, "abc1234def", &[fail("prw::b::the_x")]);
+    assert_eq!(w.added.len(), 2);
+    Failed::queue_flakes(&mut w, "abc1234def", &[fail("prw::b::the_x")]);
+    assert_eq!(w.added.len(), 2); // the same test again: already queued
+}
+
 // bugitems.test.mjs: flaky.log's line, the item once, the days it was flaky before
 #[test]
 fn a_flake_is_logged_and_queued_once() {
@@ -129,13 +139,13 @@ fn a_flake_is_logged_and_queued_once() {
     Failed::queue_flakes(&mut w, "abc1234def", &failed);
     assert!(w.flaky_log.ends_with("2026-10-07 14:41 abc1234 prw::testsuite::status::the_x\n"));
     assert_eq!(w.added.len(), 1); // "cargo" names no test: no line, no item
-    assert_eq!((w.added[0].0.as_str(), w.added[0].1.as_str()), ("flaky-prw-testsuite-status-the-x", "tests"));
+    assert_eq!((w.added[0].0.as_str(), w.added[0].1.as_str()), ("flaky-the-x", "tests"));
     assert!(w.added[0].2.contains("Flaky before (2026-10-01): rewrite it or delete it, never retry around it."));
-    assert_eq!(w.said, ["  flaky prw::testsuite::status::the_x: tests place 1 of 1"]);
+    assert_eq!(w.said, ["  flaky the_x: tests place 1 of 1"]);
 
     Failed::queue_flakes(&mut w, "abc1234def", &failed[..1]);
     assert_eq!(w.added.len(), 1);
-    assert_eq!(w.said[1], "  flaky prw::testsuite::status::the_x: already queued");
+    assert_eq!(w.said[1], "  flaky the_x: already queued");
     assert_eq!(w.flaky_log.lines().count(), 3); // logged each time
     assert_eq!(Failed::flaky_days(&w.flaky_log, "prw::testsuite::status::the_x"), ["2026-10-01", "2026-10-07"]);
 }
@@ -159,8 +169,9 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
     assert!(Failed::file_item("prw::m", &four, "v1.2.3", AT).text.contains("*(M · bug)*")); // M past 3 tests
 
     let flaky = two[0].flaky_item("abc1234def", AT, &["2026-10-01".to_string()]);
-    assert_eq!(flaky.name, "flaky-prw-testsuite-status-the-x");
-    assert_eq!(flaky.text, format!("**prw::testsuite::status::the_x passes every time.** *(S · bug)* Flaky: it failed in the run of abc1234 on 2026-10-07 14:41 and passed in the rerun. First error: e1. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: {ALONE_X}. Flaky before (2026-10-01): rewrite it or delete it, never retry around it.\n"));
+    assert_eq!(flaky.name, "flaky-the-x");
+    assert_eq!(flaky.title, "the_x passes every time.");
+    assert_eq!(flaky.text, format!("**the_x passes every time.** *(S · bug)* Flaky: it failed in the run of abc1234 on 2026-10-07 14:41 and passed in the rerun. First error: e1. DECISIONS \"A flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its assertions stay. Alone: {ALONE_X}. Flaky before (2026-10-01): rewrite it or delete it, never retry around it.\n"));
     assert_eq!(BatchItem::names_of(&flaky.text), ["prw::testsuite::status::the_x"]);
     let old = Failed { test: "a.B.test_x".into(), error: "e1".into() }.flaky_item("abc1234def", AT, &[]);
     assert_eq!((old.name.as_str(), old.title.as_str()), ("flaky-test-x", "test_x passes every time."));
@@ -168,6 +179,16 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
 
     assert_eq!(Failed::of("FAIL prw::m::t: left: 1: right"), Failed { test: "prw::m::t".into(), error: "left: 1: right".into() });
     assert!(Failed::names_a_test("prw::testsuite::status::the_x") && Failed::names_a_test("prw-core::a/b") && !Failed::names_a_test("cargo") && !Failed::names_a_test("a.B.test_x"));
+}
+
+#[test]
+fn a_long_name_stops_at_40_characters_and_a_title_keeps_the_whole_test() {
+    let long = "prw::testsuite::newticket::the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks";
+    let x = Failed { test: long.into(), error: "e".into() };
+    let (bug, flaky) = (x.bug_item("v1", AT), x.flaky_item("abc1234def", AT, &[]));
+    assert_eq!(flaky.name, "flaky-the-ticket-chat-edits-only-its-own");
+    assert!(flaky.title.starts_with("the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks passes"));
+    assert!(bug.name.len() <= 40 && !bug.name.ends_with('-') && bug.title.starts_with(long));
 }
 
 // testsjob.test.mjs: running clears the lists, an end sets minutes and lastDone, idle shows the last tag

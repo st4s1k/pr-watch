@@ -22,9 +22,9 @@ impl JobWords<'_> {
         }
     }
 
-    /// The last component of a test's dotted name
+    /// The last part of a test's name: after the last dot or the last `::`
     pub(crate) fn short_test(test: &str) -> &str {
-        test.rsplit('.').next().filter(|s| !s.is_empty()).unwrap_or(test)
+        test.rsplit(['.', ':']).next().filter(|s| !s.is_empty()).unwrap_or(test)
     }
 
     /// The shown run's result in a few words: "v1.77.0 passed (nightly: full suite, 38 min, 14:05)", or failed with its tests

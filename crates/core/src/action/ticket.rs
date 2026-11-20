@@ -29,6 +29,11 @@ pub enum Ticket<'a> {
         id: &'a str,
         read: &'a [&'a str],
     },
+    /// `decision <KEY> "<decision>"`: keeps a decision on the story; `--link <url>` is optional.
+    Decision {
+        key: &'a str,
+        text: &'a str,
+    },
     Repo {
         key: &'a str,
         name: &'a str,
@@ -51,7 +56,7 @@ pub enum Ticket<'a> {
     },
 }
 
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | yield <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";
+const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | yield <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | decision <KEY> \"<decision>\" [--link <url>] | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";
 
 /// What `shape` read, or the family's usage line.
 pub(super) fn said(shape: Option<Ticket<'_>>) -> Parsed<Ticket<'_>> {

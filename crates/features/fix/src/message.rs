@@ -1,12 +1,16 @@
 //! What a session hears about a PR, in one line: its open findings, the changes handed to it and the teammates'
 //! comments. A session of PR Watch hears only about its own PR.
 use prw_core::keep;
+use prw_core::story::Story;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
 
 use prw_pr::items::ItemRow;
+
+use prw_sessions::owner::Owner;
+use prw_sessions::record::Record;
 
 use crate::finding::Finding;
 
@@ -179,6 +183,45 @@ impl Open {
             text.push_str(&format!(" Teammates' comments: {}.", comments.join("; ")));
         }
         text
+    }
+
+    /// The fix session's first words: the work, then the story's kept decisions and the session it answers to, each only
+    /// when there is one.
+    pub fn first_prompt(
+        &self,
+        ctx: &Ctx,
+        key: &str,
+        picture: &Picture,
+        folder: Option<&str>,
+    ) -> String {
+        let mut text = self.work(ctx, key, picture, folder);
+        let decisions = Story::of(ctx.conn, &picture.ticket).lines(ctx.conn);
+        if !decisions.is_empty() {
+            text.push_str("\nThe story's decisions: work by each, never against one:\n");
+            text.push_str(&decisions.join("\n"));
+        }
+        if let Some(name) = Self::answers_to(ctx, key, picture) {
+            text.push_str(&format!("\nYou answer to {name}."));
+        }
+        text
+    }
+
+    /// The story's session the fix session answers to: your session on the ticket, else PR Watch's plan or build session
+    /// of the story, else of the ticket. None for a PR with no ticket or no such session.
+    fn answers_to(ctx: &Ctx, key: &str, picture: &Picture) -> Option<String> {
+        if picture.ticket.is_empty() {
+            return None;
+        }
+        let yours =
+            Owner::of(key, &picture.ticket, &picture.branch).session(ctx.conn, ctx.state_dir);
+        yours.or_else(|| {
+            let story = Story::of(ctx.conn, &picture.ticket).key;
+            let own = picture.ticket.clone();
+            [story, own]
+                .iter()
+                .find_map(|ticket| Record::story_of(ctx.conn, ticket).ok().flatten())
+                .map(|record| record.id)
+        })
     }
 
     /// What a session is told of comments that came after the PR merged.

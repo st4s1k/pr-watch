@@ -81,7 +81,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
 
 ## Who you work with
 
-You answer to the story's session: the one your first prompt names ("You answer to <KEY>-<repo>-plan" or "<KEY>-<repo>-build"). It builds
+You answer to the story's session: the one your first prompt names after "You answer to": a session of yours on the ticket, or PR Watch's `<KEY>-<repo>-plan` or `-build`. With no such line you answer to your user, through your replies on the PR. Read the story's decisions in your first prompt, and never work against one. It builds
 the rest of the story and hands you this PR's rebase and test run. PR Watch pushes. Your problems and questions are for it: say them in your replies on the PR, which PR Watch shows on the PR's card,
 and ask no session above it. A problem with PR Watch itself still goes to `prw report`, as the table
 below says.

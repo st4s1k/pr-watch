@@ -69,39 +69,10 @@ impl ForReview<'_> {
             && !link.contains(char::is_whitespace)
     }
 
-    /// The first line of a text, cut at its first sentence and at `words` words, its end stop gone.
-    fn first(text: &str, words: usize) -> String {
-        let line = text
-            .lines()
-            .map(str::trim)
-            .find(|line| !line.is_empty())
-            .unwrap_or("");
-        let end = line
-            .char_indices()
-            .zip(line.chars().skip(1))
-            .find(|((_, one), next)| ".!?".contains(*one) && next.is_whitespace())
-            .map_or(line.len(), |((at, one), _)| at + one.len_utf8());
-        let cut: Vec<&str> = line[..end].split_whitespace().take(words).collect();
-        cut.join(" ").trim_end_matches(['.', '!', '?']).to_string()
-    }
-
     /// The private review's start lines for the story's decisions: the head, then each decision with its whole text; none
     /// without a decision.
     pub fn decision_lines(&self, conn: &Connection) -> Vec<String> {
-        let found = Story::of(conn, self.ticket).standing(conn);
-        let mut said = Vec::new();
-        for one in &found {
-            let text = one["text"].as_str().unwrap_or("");
-            let at = one["at"].as_str().unwrap_or("");
-            said.push(format!(
-                "decision {} of {} ({}): {}.",
-                one["id"].as_str().unwrap_or(""),
-                &at[..at.len().min(10)],
-                one["link"].as_str().unwrap_or(""),
-                Self::first(text, 20),
-            ));
-            said.extend(text.lines().map(|line| format!("  {line}")));
-        }
+        let mut said = Story::of(conn, self.ticket).lines(conn);
         if !said.is_empty() {
             said.insert(0, HEAD.into());
         }
@@ -110,8 +81,8 @@ impl ForReview<'_> {
 
     /// The architect's question about one decision: what the architecture says now against what the thread agreed.
     fn parts(verdict: &Value, decision: &Value, pr: &PrKey) -> Value {
-        let says = Self::first(verdict["says"].as_str().unwrap_or(""), 20);
-        let agreed = Self::first(decision["text"].as_str().unwrap_or(""), 20);
+        let says = Story::first(verdict["says"].as_str().unwrap_or(""), 20);
+        let agreed = Story::first(decision["text"].as_str().unwrap_or(""), 20);
         let link = verdict["link"]
             .as_str()
             .map(str::trim)
@@ -120,7 +91,7 @@ impl ForReview<'_> {
         let at = decision["at"].as_str().unwrap_or("");
         json!({
             "title": format!("Architecture now says {}, the thread agreed {}: which holds?",
-                Self::first(&says, SHORT), Self::first(&agreed, SHORT)),
+                Story::first(&says, SHORT), Story::first(&agreed, SHORT)),
             "why": "The architecture changed after the decision, and the two disagree.",
             "case": format!("PR #{} in {} follows the decision of {}.", pr.number(), pr.repo(), &at[..at.len().min(10)]),
             "rules": [

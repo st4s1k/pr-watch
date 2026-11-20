@@ -6874,7 +6874,8 @@ mod tickets_others {
     //! A ticket's questions for others and its decisions, end to end over the server: a question its session left with
     //! `prw question` is listed on the tab, your answer (a text and the link to where it was decided) goes to the session,
     //! is kept with the question and becomes a decision of the story; an agreement you add yourself is a decision too.
-    //! An answer with no link, or none, or a question that is not there, is refused and tells nothing.
+    //! An answer with no link, or none, or a question that is not there, is refused and tells nothing. A session of yours
+    //! keeps a decision with `prw decision`, with no link; `ticketside.js` then draws it with no ↗.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -6967,6 +6968,45 @@ mod tickets_others {
             &json!({"key": "PRJ-2121", "text": "x", "link": "no"}),
         );
         assert_eq!(bad["ok"], false);
+        server.stop();
+    }
+
+    #[test]
+    fn a_session_of_yours_keeps_a_decision_the_ticket_side_shows() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let server = serve(&w, "noted");
+        let said = "no jq, the integrity test runs in LocalStack";
+        let kept = w.s.prw(&["decision", "PRJ-2121", said]);
+        assert_eq!(kept.code, 0, "{}", kept.err);
+        let tab = server
+            .get(&format!("/api/tickets?t={}", server.token))
+            .json();
+        let decided = row_in(&tab, "PRJ-2121")["side"]["decisions"].clone();
+        assert_eq!(decided[0]["text"], said, "{decided}");
+        assert_eq!(decided[0]["link"], "");
+        assert_eq!(decided.as_array().unwrap().len(), 1);
+
+        // a link that is given is kept with the decision, and a bad one is refused
+        let link = "https://example.test/thread/1";
+        let linked = w.s.prw(&["decision", "PRJ-2121", "second", "--link", link]);
+        assert_eq!(linked.code, 0, "{}", linked.err);
+        let tab = server
+            .get(&format!("/api/tickets?t={}", server.token))
+            .json();
+        let decided = row_in(&tab, "PRJ-2121")["side"]["decisions"].clone();
+        assert!(decided.to_string().contains(link), "{decided}");
+        assert_ne!(
+            w.s.prw(&["decision", "PRJ-2121", "x", "--link", "no"]).code,
+            0
+        );
+
+        // a text must say something
+        assert_ne!(w.s.prw(&["decision", "PRJ-2121", "  "]).code, 0);
+        let tab = server
+            .get(&format!("/api/tickets?t={}", server.token))
+            .json();
+        let decided = row_in(&tab, "PRJ-2121")["side"]["decisions"].clone();
+        assert_eq!(decided.as_array().unwrap().len(), 2);
         server.stop();
     }
 }

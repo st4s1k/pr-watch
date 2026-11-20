@@ -151,6 +151,33 @@ pub(crate) mod pr_fix {
     }
 
     #[test]
+    fn the_fix_session_answers_to_the_plan_session_of_the_story() {
+        let (w, _) = auto_world();
+        let plan = common::session_id(Kind::Plan, "ORD-5", "orders", "");
+        let mut conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        let record = prw_sessions::record::Record {
+            id: plan.into(),
+            kind: Kind::Plan,
+            key: "ORD-5".into(),
+            host: plan.into(),
+            since: prw_core::clock::parse(T0).unwrap(),
+            ..Default::default()
+        };
+        prw_sessions::record::Record::claim(&mut conn, &record, false).unwrap();
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let prompt = w.launched("fix")["args"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .to_string();
+        assert!(
+            prompt.contains(&format!("You answer to {plan}")),
+            "{prompt}"
+        );
+    }
+
+    #[test]
     fn a_claim_on_the_ticket_made_before_the_check_stops_the_start() {
         let (w, _) = auto_world();
         let run = w.s.prw(&["claim-ticket", "ORD-5"]);
@@ -223,6 +250,9 @@ pub(crate) mod pr_fix {
             .to_string();
         for told in ["f1", "f2", "t-1", "why?", "t-2", "and this?", &checkout(&w)] {
             assert!(prompt.contains(told), "{told}: {prompt}");
+        }
+        for absent in ["The story's decisions", "You answer to"] {
+            assert!(!prompt.contains(absent), "{absent}: {prompt}");
         }
         check(T20);
         assert_eq!(w.sessions().len(), 1, "one fix session, not one per check");

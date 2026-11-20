@@ -37,7 +37,7 @@ const ticketSide = (() => {
   const decisions = (r, adding) => {                    // the story's decisions, newest first, then Add a decision
     const list = r.side.decisions;
     return html`<div class="tsdecs">${list.length > 0 && html`<b>Decisions · ${list.length}</b>`}${list.map(one => html`<div class="tsdec" key=${one.id}>
-      <time>${day(one.at)}</time><span>${one.says}</span><a href=${one.link} target="_blank" rel="noopener">${questionsUi.host(one.link)} ↗</a></div>`)}
+      <time>${day(one.at)}</time><span>${one.says}</span>${one.link && html`<a href=${one.link} target="_blank" rel="noopener">${questionsUi.host(one.link)} ↗</a>`}</div>`)}
       <${questionsUi.AddDecision} key=${r.key} story=${r.key} onDecide=${(story, text, url) => decide(story, text, url)} adding=${adding}/></div>`;
   };
 

@@ -548,6 +548,36 @@ mod held_session_told {
     }
 
     #[test]
+    fn the_fix_session_that_takes_the_pr_reads_the_story_s_decisions_and_answers_to_your_session() {
+        let (w, _, _) = held("idle");
+        let said = "no jq, the integrity test runs in LocalStack";
+        let kept = at(&w, T0, &["decision", "ORD-5", said]);
+        assert_eq!(kept.code, 0, "{}", kept.err);
+        check(&w, T0);
+        check(&w, T10);
+        check(&w, T20);
+        assert!(common::wait(|| w.session(fix_id()).is_some()));
+        // the log holds the messenger's runs (`-p`) too: the session's start is the other one
+        let starts: Vec<Value> = std::fs::read_to_string(w.log("fix-args"))
+            .unwrap()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|run| run["args"][0] != "-p")
+            .collect();
+        let prompt = starts[0]["args"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .to_string();
+        assert!(prompt.contains(said), "{prompt}");
+        assert!(
+            prompt.contains(&format!("You answer to {HELD}")),
+            "{prompt}"
+        );
+    }
+
+    #[test]
     fn a_session_at_a_prompt_is_not_told_and_is_told_once_it_is_free() {
         let (w, _, _) = held("waiting");
         check(&w, T0);

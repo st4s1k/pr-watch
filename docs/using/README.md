@@ -148,6 +148,8 @@ and a decision disagree, the newest wins. A decision newer than the architecture
 on its Ready line: *"architecture not yet updated for …"*. An architecture change newer than a decision and against
 it makes the PR not ready, and asks the architect here which holds.
 
+A session of yours keeps a decision with `prw decision <KEY> "<decision>" [--link <url>]`; one with no link shows without ↗.
+
 **Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
 for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first

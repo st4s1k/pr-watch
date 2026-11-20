@@ -77,6 +77,7 @@ crate::worded! {
         Unask = "unask",
         Question = "question",
         Decided = "decided",
+        Decision = "decision",
         Repo = "repo",
         TicketNeeded = "ticket-needed",
         TicketNeededDone = "ticket-needed-done",

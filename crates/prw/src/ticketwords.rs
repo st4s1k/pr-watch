@@ -1,5 +1,5 @@
 //! The words of a ticket's own session: `prw claim-ticket | unclaim-ticket | claims | yield | step | pr-staged | ask | unask |
-//! question | decided | repo | ticket-needed | ticket-needed-done | ticket-reopen | ticket-start`. The last two run only in
+//! question | decided | decision | repo | ticket-needed | ticket-needed-done | ticket-reopen | ticket-start`. The last two run only in
 //! the ticket's own Ticket chat, on your ask. The call is parsed in prw-core (`Ticket`); here
 //! they print the answer; what they do is in prw-tickets. The session is the one named in `PR_WATCH_BACKGROUND`, which
 //! PR Watch sets in every session it starts.
@@ -138,6 +138,12 @@ impl TicketWords<'_> {
             Ticket::Decided { key, id, read } => {
                 prw_tickets::Words { session: &me, key }.decided(&mut conn, id, &read.join(" "))
             }
+            Ticket::Decision { key, text } => prw_tickets::Others { key }.noted(
+                &mut conn,
+                text,
+                args.flag("--link").unwrap_or(""),
+                now,
+            ),
             Ticket::Repo { key, name } => {
                 prw_tickets::RepoMove::run(state_dir, &mut conn, key, name, &Restart::Detached)
             }
@@ -205,6 +211,7 @@ impl TicketWords<'_> {
             | Ticket::PrStaged(_)
             | Ticket::Unask { .. }
             | Ticket::Decided { .. }
+            | Ticket::Decision { .. }
             | Ticket::Repo { .. }
             | Ticket::Needed(_)
             | Ticket::NeededDone { .. }

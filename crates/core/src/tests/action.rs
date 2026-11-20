@@ -77,6 +77,7 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         | Word::ClaimTicket
         | Word::UnclaimTicket => (&["SHOP-12"], &[]),
         Word::Step | Word::Unask | Word::Repo | Word::Yield => (&["SHOP-12", "one"], &[]),
+        Word::Decision => (&["SHOP-12", "the decision"], &[]),
         Word::Decided => (&["SHOP-12", "3", "the note"], &[]),
         Word::Review => (&["claim", "orders", "7"], &[]),
         Word::Watch => (&["log", "0a1b2c3d"], &[]),

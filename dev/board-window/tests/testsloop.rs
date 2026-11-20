@@ -336,7 +336,7 @@ fn a_rerun_that_passes_queues_flakes() {
     w.runs = VecDeque::from([done(100, FAILS), done(0, "     Summary [ 1.0s] 1 test run: 1 passed")]);
     assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Green);
     assert_eq!(w.did("flaky"), ["flaky 2026-10-07 14:41 abc1234 prw::testsuite::status::the_x"]);
-    assert_eq!(w.did("add"), ["add flaky-prw-testsuite-status-the-x tests"]);
+    assert_eq!(w.did("add"), ["add flaky-the-x tests"]);
     assert!(w.said.contains(&"  rerun passed: flakes under load".to_string()) && w.said.contains(&"tests main abc1234: passed".to_string()));
     assert_eq!(w.did("state"), ["state running main abc1234 nightly", "state passed main abc1234"]);
 

@@ -27,6 +27,22 @@ pub struct Pr {
 }
 
 impl Pr {
+    /// The time the last of `prs` merged, when every PR is over and one merged; none otherwise.
+    pub(crate) fn merged_at(conn: &Connection, prs: &[Pr]) -> Option<i64> {
+        if prs.is_empty() || prs.iter().any(Pr::open) {
+            return None;
+        }
+        prs.iter()
+            .filter(|pr| pr.merged)
+            .map(|pr| {
+                door::Kept::read(conn, PR, &pr.key())
+                    .ok()
+                    .flatten()
+                    .map_or(0, |kept| kept.since)
+            })
+            .max()
+    }
+
     /// {ticket: its PRs}; `kept` counts the kept state of a PR too, `false` reads the pictures only.
     pub(crate) fn by_ticket_as(conn: &Connection, kept: bool) -> HashMap<String, Vec<Pr>> {
         let mut found: HashMap<String, Vec<Pr>> = HashMap::new();

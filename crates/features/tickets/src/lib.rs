@@ -35,6 +35,7 @@ mod instructions;
 mod instructionserror;
 pub use instructionserror::InstructionsError;
 mod left;
+mod mergedlines;
 mod mirror;
 mod moves;
 mod mysession;

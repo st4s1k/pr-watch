@@ -175,6 +175,7 @@ prompts-and-skills prw jira create
 prompts-and-skills prw jira description
 prompts-and-skills prw jira fetch
 prompts-and-skills prw jira line
+prompts-and-skills prw jira line --remove
 prompts-and-skills prw jira login
 prompts-and-skills prw jira qa
 prompts-and-skills prw jira render

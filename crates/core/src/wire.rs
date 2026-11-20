@@ -67,7 +67,7 @@ const VALUED: [&str; 54] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 33] = [
+const PLAIN: [&str; 34] = [
     "--app",
     "--none",
     "--drop",
@@ -79,6 +79,7 @@ const PLAIN: [&str; 33] = [
     "--clear",
     "--comments",
     "--dry-run",
+    "--remove",
     "--mark",
     "--no-desc",
     "--full",

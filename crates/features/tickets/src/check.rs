@@ -18,6 +18,7 @@ use crate::back::Back;
 use crate::branches::Branches;
 use crate::columns::Columns;
 use crate::ended::Ended;
+use crate::mergedlines::MergedLines;
 use crate::moves::Moves;
 use crate::newcomments::NewComments;
 use crate::onbase::OnBase;
@@ -87,6 +88,7 @@ impl Check<'_> {
         prw_errors::Record::recovered(state_dir, SOURCE);
         let mut lines = Branches { state_dir }.look(conn, &data);
         lines.extend(Moves { state_dir }.follow(conn, &jira, &data, now));
+        lines.extend(MergedLines { state_dir, now }.follow(conn, &jira, &data));
         lines.extend(
             flow::Flow {
                 state_dir,

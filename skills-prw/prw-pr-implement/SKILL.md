@@ -296,7 +296,7 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
   the Jira comment), never a name and a date alone. "Nothing" when it does not differ.
 - **Not changed**: what the ticket names and you left alone, and why.
 - **Waiting on**: what must happen first: another repo's PR (your plan's "Merges first:" or "Also needs:"), a review.
-  "Nothing".
+  "Nothing.".
 - **For QA**: always there. At the first PR it is exactly "No: not yet": PR Watch reads that line as "not written yet"
   and asks your user, so the session of the story's last merge replaces it ("After the merge"); an earlier session leaves it as it is. Then the steps once something can be tested.
 
@@ -305,7 +305,10 @@ the lines about your change, and leave another session's row as it is. Your row:
 `$WORK/row.md` and run `prw jira row <story> <repo#number> $WORK/row.md`: PR Watch changes only that PR's row in
 place (smart links, mentions and other rows stay; no row for the PR adds one). A line about your change: write the new line to
 `$WORK/line.md` and run `prw jira line <story> "<heading>" "<words of the old line>" $WORK/line.md`: PR Watch changes the one
-line under that heading that holds the words (none or several: it refuses, give more of the line). Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
+line under that heading that holds the words (none or several: it refuses, give more of the line); a line that is no
+longer true goes with `prw jira line <story> "<heading>" "<words of the old line>" --remove` (a section left with no line
+reads "Nothing."). The lines of a merged subtask under Waiting on and Not changed are PR Watch's: it takes them off when
+the subtask's last PR merges, so leave them. Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
 in it is a link, at each mention. With Finish in Jira off, post and edit nothing.
 
 When PR Watch tells you "<NEW> is created" for your ask, put it in the status comment's Waiting on, and go on.
@@ -315,7 +318,8 @@ When PR Watch tells you "<NEW> is created" for your ask, put it in the status co
 PR Watch's message "<KEY>'s PR #<n> merged" starts this, only with Finish in Jira on. Do the steps in order, then say
 done. A story has one QA note, and only the session of its last merge writes it: steps 2 and 3's QA parts run only
 when the message says "the last merge of the story". Any other merge says the note is not yours: edit only your row,
-leave For QA as it is, and run no `prw jira qa` (it refuses). Why: the maintainer, 2026-11-12: "No, one note".
+leave For QA as it is, and run no `prw jira qa` (it refuses). Leave the Waiting on and Not changed lines that name your
+subtask: PR Watch takes them off. Why: the maintainer, 2026-11-12: "No, one note".
 
 1. **The PR's description made true.** `prw pr-edit <repo#number> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your

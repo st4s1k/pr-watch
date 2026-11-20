@@ -862,7 +862,9 @@ pub(crate) enum Hearer {
 // The end of a ticket's work: after the last PR merged, the build session finishes the delivery (the pr-implement
 // skill's "After the merge": the PR's description made true, the QA note in the story's status comment) and says
 // `step <KEY> done`. Settings › Tickets › Finish in Jira (`tickets.finish_in_jira`, on by default) lets it; off, no
-// session is told and Jira's own Done ends the step. Jira's move after the merge is moves.rs's, not the session's.
+// session is told and Jira's own Done ends the step. Jira's move after the merge is moves.rs's, not the session's,
+// and so are a merged subtask's Waiting on and Not changed lines of the story's status comment (mergedlines.rs), with
+// Finish in Jira on or off.
 /// What the session is told when its last PR merged. A subtask whose story has another subtask open is told the
 /// story's QA note is not its own. The story's last merge (or a ticket with no story) writes the one note, about every
 /// merged subtask, listed one per line.

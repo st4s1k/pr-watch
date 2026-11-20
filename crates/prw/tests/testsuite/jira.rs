@@ -2891,4 +2891,110 @@ mod act_jira_line {
         assert!(done.err.contains("Give more of the line."), "{}", done.err);
         assert!(jira.writes().is_empty());
     }
+
+    fn remove(s: &Sandbox, section: &str, old: &str) -> testkit::Run {
+        s.prw(&["jira", "line", "PRJ-1", section, old, "--remove"])
+    }
+
+    fn sent(jira: &FakeJira) -> Value {
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1, "one edit");
+        let body: Value = serde_json::from_str(&writes[0].body).unwrap();
+        body["body"].clone()
+    }
+
+    #[test]
+    fn remove_takes_one_list_item_and_leaves_the_rest() {
+        let (jira, s) = world();
+        let done = remove(&s, "Waiting on", "review of billing");
+        assert_eq!(done.code, 0, "{}", done.err);
+        let mut want = status()["body"].clone();
+        want["content"][2]["content"]
+            .as_array_mut()
+            .unwrap()
+            .remove(1);
+        assert_eq!(sent(&jira), want);
+    }
+
+    #[test]
+    fn removing_the_last_item_of_waiting_on_leaves_nothing_and_no_empty_list() {
+        let list =
+            json!({"comments": [{"id": "63", "body": {"type": "doc", "version": 1, "content": [
+            heading("Status"),
+            heading("Waiting on"),
+            {"type": "bulletList", "content": [item("Only one.")]},
+            heading("Not changed"),
+            para("Same."),
+        ]}}], "total": 1})
+            .to_string();
+        let jira = FakeJira::start(&[
+            (
+                "GET /rest/api/3/issue/PRJ-1?fields=parent",
+                r#"{"fields": {}}"#,
+            ),
+            (
+                "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
+                &list,
+            ),
+            ("PUT /rest/api/3/issue/PRJ-1/comment/63", r#"{"id": "63"}"#),
+        ]);
+        let s = Sandbox::new(PRW);
+        s.config(&json!({"jira_site": jira.url}).to_string());
+        s.jira_login();
+        let done = remove(&s, "Waiting on", "Only one");
+        assert_eq!(done.code, 0, "{}", done.err);
+        assert_eq!(
+            sent(&jira)["content"],
+            json!([
+                heading("Status"),
+                heading("Waiting on"),
+                para("Nothing."),
+                heading("Not changed"),
+                para("Same."),
+            ])
+        );
+    }
+
+    #[test]
+    fn remove_takes_a_paragraph_line() {
+        let (jira, s) = world();
+        let done = remove(&s, "Not changed", "does not yet return");
+        assert_eq!(done.code, 0, "{}", done.err);
+        let mut want = status()["body"].clone();
+        want["content"].as_array_mut().unwrap().pop();
+        want["content"]
+            .as_array_mut()
+            .unwrap()
+            .push(para("Nothing."));
+        assert_eq!(sent(&jira), want);
+    }
+
+    #[test]
+    fn remove_with_no_or_two_matches_refuses_and_sends_nothing() {
+        let (jira, s) = world();
+        let none = remove(&s, "Waiting on", "never written");
+        assert_eq!(none.code, 1, "{}", none.err);
+        assert!(
+            none.err.contains("No line under Waiting on holds"),
+            "{}",
+            none.err
+        );
+        let two = remove(&s, "Waiting on", "same words");
+        assert_eq!(two.code, 1, "{}", two.err);
+        assert!(
+            two.err.contains("2 lines under Waiting on hold"),
+            "{}",
+            two.err
+        );
+        assert!(jira.writes().is_empty());
+    }
+
+    #[test]
+    fn remove_under_a_missing_heading_refuses() {
+        let (jira, s) = world();
+        let done = remove(&s, "Nowhere", "x");
+        assert_eq!(done.code, 1, "{}", done.err);
+        assert!(done.err.contains("no Nowhere heading"), "{}", done.err);
+        assert!(jira.writes().is_empty());
+    }
 }

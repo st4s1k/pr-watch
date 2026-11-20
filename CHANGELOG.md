@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A subtask's merge takes its lines off its story's status comment
+
+- **Fixed** A subtask's last PR merging now takes its lines off its story's status comment. PR Watch removes the
+  lines that name it under Waiting on and Not changed. A section left empty reads "Nothing.". The Pull requests
+  table, Status and For QA stay as they were. A line that also names a subtask not yet merged stays.
+- **Added** `prw jira line <story> "<section>" <match> --remove` deletes the one line that holds the match.
+
 ### The ticket board's CI news reaches a busy session fresh
 
 - **Changed** A session in the middle of a long turn no longer gets the board's news as a stale prompt after the turn.

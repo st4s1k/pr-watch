@@ -118,9 +118,13 @@ fn phone_sees_it_open(s: &Sandbox) {
     server.stop();
 }
 
+/// How long a wait for the folder's watcher lasts. Its events come late on macOS (5.3 s on a quiet Mac, 2026-11-20,
+/// longer under the full run); the bound only ends a broken run. Three waits stay under nextest's 180 s limit.
+const LAG: Duration = Duration::from_secs(45);
+
 /// The live reload's stream, read without the token: its first line, then what comes after `change` ran. The folder's
-/// watcher starts a moment after the first page, longer under load, and misses a write made before it is up: `change`
-/// is written again every second until the stream says "reload".
+/// watcher starts inside the first page's request, so it is up before `change` is written once, on the stream's first
+/// line; the read lasts until the stream says "reload" or `LAG` passes.
 fn stream_after(server: &Server, change: impl Fn()) -> String {
     let mut stream = TcpStream::connect(format!("127.0.0.1:{}", server.port)).unwrap();
     let host = format!("127.0.0.1:{}", server.port);
@@ -129,26 +133,25 @@ fn stream_after(server: &Server, change: impl Fn()) -> String {
         .set_read_timeout(Some(Duration::from_millis(200)))
         .unwrap();
     let mut seen = String::new();
-    let mut last_change: Option<Instant> = None;
-    let ends = Instant::now() + Duration::from_secs(8);
+    let mut changed = false;
+    let ends = Instant::now() + LAG;
     while Instant::now() < ends && !seen.contains("event: reload") {
         let mut chunk = [0u8; 1024];
         if let Ok(n) = stream.read(&mut chunk) {
             seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
         }
-        let due = last_change.is_none_or(|at| at.elapsed() >= Duration::from_secs(1));
-        if seen.contains("event: init") && due {
+        if !changed && seen.contains("event: init") {
             change();
-            last_change = Some(Instant::now());
+            changed = true;
         }
     }
     seen
 }
 
-/// The page, asked again until `done` holds or 10 s pass: the folder's watcher picks an edit up a moment after the
+/// The page, asked again until `done` holds or `LAG` passes: the folder's watcher picks an edit up a moment after the
 /// write, longer under load.
 fn page_until(server: &Server, path: &str, done: impl Fn(&Reply) -> bool) -> Reply {
-    let ends = Instant::now() + Duration::from_secs(10);
+    let ends = Instant::now() + LAG;
     loop {
         let reply = page(server, path);
         if done(&reply) || Instant::now() >= ends {

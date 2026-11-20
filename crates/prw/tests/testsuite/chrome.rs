@@ -106,15 +106,16 @@ mod confirm_dangerous {
   const acts = [];
   ticketCard.draw(el, {{c: ticketCard.samples.building, r: {{key: 'API-191', url: '#', button: null}},
     readComments: () => Promise.resolve({{ok: true, rows: []}}), onAct: (act) => acts.push(act)}});
-  await sleep(100);
+  const until = async (f) => {{ for (let i = 0; i < 100 && !f(); i++) await sleep(50); }};
+  await until(() => [...el.querySelectorAll('button')].some(b => b.textContent === 'Stop'));
   const stop = () => [...el.querySelectorAll('button')].find(b => b.textContent === 'Stop');
   const out = {{}};
-  stop().click(); await sleep(50);
+  stop().click(); await until(() => document.getElementById('dialog').classList.contains('open'));
   out.asked = asked(); out.actsWhileAsking = acts.length;
-  document.getElementById('dlgB0').click(); await sleep(50);
+  document.getElementById('dlgB0').click(); await until(() => !document.getElementById('dialog').classList.contains('open'));
   out.afterCancel = acts.length;
-  stop().click(); await sleep(50);
-  document.getElementById('dlgB1').click(); await sleep(50);
+  stop().click(); await until(() => document.getElementById('dialog').classList.contains('open'));
+  document.getElementById('dlgB1').click(); await until(() => acts.length > 0);
   out.afterYes = acts;
   return out;"#
         );

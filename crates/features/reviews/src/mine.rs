@@ -71,14 +71,14 @@ pub struct PrivateReview;
 
 impl PrivateReview {
     /// The first words of a private review's prompt, after the skill's.
-    pub fn first_words((repo, gh_repo): (&str, &str), number: &str) -> String {
+    pub fn first_words(repo: &str, gh_repo: &str, number: &str) -> String {
         format!(
         "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
          write the findings file it names, then end with `prw review self-end {repo} {number}`. \
          {} \
          The PR's diff is read 400 lines at a time: \
          `prw read pr {repo} {number}` shows the first, and its cut line names the next, `prw read pr {repo} {number} diff <line>`.",
-        Start::not_a_checkout((repo, gh_repo), number)
+        Start::not_a_checkout(repo, gh_repo, number)
     )
     }
 
@@ -247,11 +247,10 @@ impl PrivateReview {
                     &watched,
                     &pr_key,
                     &picture.base,
-                    (since, &picture.head),
-                    (
-                        decided_at.is_some(),
-                        !earlier.is_empty() || changed.is_some() || refs_marked || text_edited,
-                    ),
+                    since,
+                    &picture.head,
+                    decided_at.is_some(),
+                    !earlier.is_empty() || changed.is_some() || refs_marked || text_edited,
                 ) {
                     said.push_str(&format!("{line}\n"));
                 }
@@ -314,7 +313,8 @@ impl PrivateReview {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
-        (session, file): (&str, Option<&str>),
+        session: &str,
+        file: Option<&str>,
         ask_architect: impl FnOnce(
             &mut Connection,
             &str,
@@ -349,15 +349,13 @@ impl PrivateReview {
                 ctx,
                 key,
                 &ticket,
-                (
-                    criteria::Draft {
-                        acs: written.acs,
-                        from: written.acs_from,
-                        key: written.acs_key,
-                        numbered: written.acs_numbered,
-                    },
-                    &mut found,
-                ),
+                criteria::Draft {
+                    acs: written.acs,
+                    from: written.acs_from,
+                    key: written.acs_key,
+                    numbered: written.acs_numbered,
+                },
+                &mut found,
             )?,
             Read::References | Read::Text => None,
         };
@@ -439,8 +437,10 @@ impl PrivateReview {
         repo: &Repo,
         pr: &PrKey,
         base: &str,
-        (since, head): (&str, &str),
-        (decided, found): (bool, bool),
+        since: &str,
+        head: &str,
+        decided: bool,
+        found: bool,
     ) -> Vec<String> {
         let number = pr.number();
         if since.is_empty() && found {

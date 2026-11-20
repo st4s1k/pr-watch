@@ -123,7 +123,8 @@ impl Criteria {
         ctx: &Ctx,
         key: &str,
         ticket: &str,
-        (draft, found): (Draft, &mut [Found]),
+        draft: Draft,
+        found: &mut [Found],
     ) -> Result<Option<Value>, Failure> {
         if ticket.is_empty() {
             return Ok(None);

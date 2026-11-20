@@ -29,7 +29,6 @@ const CHUNK: usize = 100;
 /// Jira's answer to a search naming a key that is gone or not yours to see.
 const GONE: u16 = 400;
 
-type Prints = BTreeMap<String, Value>;
 /// The decisions a review read: their story and their print.
 pub struct Decided {
     story: String,
@@ -70,7 +69,7 @@ impl Decided {
 }
 
 /// What the review of `key` read, as its note holds it: the Jira prints and the decisions.
-type Read = (Prints, Option<Decided>);
+type Read = (BTreeMap<String, Value>, Option<Decided>);
 
 /// The prints of the tickets a private review read, and what changed in them.
 pub struct TicketPrint;
@@ -150,8 +149,8 @@ impl TicketPrint {
         keys: &[String],
         me: &str,
         own: &HashSet<String>,
-    ) -> Result<Prints, Error> {
-        let mut found = Prints::new();
+    ) -> Result<BTreeMap<String, Value>, Error> {
+        let mut found = BTreeMap::new();
         for part in keys.chunks(CHUNK) {
             let body = json!({"jql": format!("key in ({})", part.join(", ")), "fields": FIELDS, "maxResults": 100});
             match jira.search(&body) {
@@ -185,13 +184,13 @@ impl TicketPrint {
     }
 
     /// The prints of `ticket` and of its story when it is a subtask; none with no Jira login or a Jira that fails.
-    fn read_tickets(ctx: &Ctx, state_dir: &StateDir, ticket: &str) -> Prints {
+    fn read_tickets(ctx: &Ctx, state_dir: &StateDir, ticket: &str) -> BTreeMap<String, Value> {
         let Some((jira, me)) = Self::jira_for(state_dir) else {
-            return Prints::new();
+            return BTreeMap::new();
         };
         let own = Self::own_ids(ctx);
         let Ok(mut found) = Self::prints(&jira, &[ticket.into()], &me, &own) else {
-            return Prints::new();
+            return BTreeMap::new();
         };
         if let Some(story) = found
             .get(ticket)
@@ -244,7 +243,7 @@ impl TicketPrint {
     }
 
     /// What changed in `now` since the prints `read` were taken, per key ("ABC-123 edited, ABC-100 new comment"), or "".
-    fn changes(read: &Prints, now: &Prints) -> String {
+    fn changes(read: &BTreeMap<String, Value>, now: &BTreeMap<String, Value>) -> String {
         let mut said = Vec::new();
         for (key, was) in read {
             let Some(found) = now.get(key) else { continue };
@@ -281,9 +280,9 @@ impl TicketPrint {
             let current = picture
                 .is_ok_and(|p| !p.head.is_empty() && reviewed.as_deref() == Some(p.head.as_str()));
             let one = serde_json::from_str::<Value>(&text).ok();
-            let read = one
-                .as_ref()
-                .and_then(|one| serde_json::from_value::<Prints>(one["keys"].clone()).ok());
+            let read = one.as_ref().and_then(|one| {
+                serde_json::from_value::<BTreeMap<String, Value>>(one["keys"].clone()).ok()
+            });
             let decisions = one.as_ref().and_then(Decided::kept);
             match read {
                 Some(read) if current && Self::marked(ctx.conn, &key).is_none() => {
@@ -292,7 +291,7 @@ impl TicketPrint {
                 _ => {}
             }
         }
-        let mut by_jira: Vec<(String, Prints)> = Vec::new();
+        let mut by_jira: Vec<(String, BTreeMap<String, Value>)> = Vec::new();
         for (key, (read, decisions)) in due {
             let ticket = ctx.picture(&key).map(|p| p.ticket).unwrap_or_default();
             let story = Story::of(ctx.conn, &ticket);

@@ -4052,12 +4052,13 @@ mod new_ticket_draft {
   await openIt();
   const out = {{noteBefore: !!$('.dvupd')}};
   draft = {newer};
-  await wait(() => $('.dvupd')); await sleep(30);
+  await wait(() => $('.dvupd') && $('#draftView .dvdoc').textContent.includes('Shorter now.'));
   out.body = $('#draftView .dvdoc').textContent;
   out.note = $('.dvupd').textContent.replace(/\s+/g, ' ').trim();
-  $('.dvupd button').click(); await sleep(100);
-  document.querySelector('.cht-chg .cht-link').click(); await sleep(100);
-  out.undos = calls.filter(c => c.startsWith('/api/chat/undo'));
+  const undoCalls = () => calls.filter(c => c.startsWith('/api/chat/undo'));
+  $('.dvupd button').click(); await wait(() => undoCalls().length >= 1);
+  document.querySelector('.cht-chg .cht-link').click(); await wait(() => undoCalls().length >= 2);
+  out.undos = undoCalls();
   return out;"#
             ),
             &draft(1, "## Context\n\nA long text."),

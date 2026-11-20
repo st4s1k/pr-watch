@@ -55,8 +55,6 @@ pub struct Item {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queued: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub pinned: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub retry: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub confirmed: Vec<String>,
@@ -196,7 +194,6 @@ fn fault(item: &Item) -> Option<String> {
     line("title", &item.title)
         .or_else(|| paths("content", &item.content))
         .or_else(|| item.queued.as_deref().and_then(|q| at("queued", q)))
-        .or_else(|| (item.pinned == Some(false)).then(|| "pinned is not only true".into()))
         .or_else(|| item.retry.as_deref().and_then(|v| line("retry", v)))
         .or_else(|| lines("confirmed", &item.confirmed))
         .or_else(|| lines("waits", &item.waits))
@@ -221,7 +218,10 @@ fn done_fault(d: &Done) -> Option<String> {
 /// the file's folder (`folder`) is the lane and its name the id
 pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
     let at = |why: String| Error::Item { rel: rel.into(), why };
-    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| at(e.to_string()))?;
+    let mut json: serde_json::Value = serde_json::from_str(text).map_err(|e| at(e.to_string()))?;
+    if let Some(o) = json.as_object_mut() {
+        o.remove("pinned"); // the old pin (gone since 2026-11-21, VIP is the one mark): read, never kept; a rewrite drops it
+    }
     if let Some((key, _)) = json.as_object().and_then(|o| o.iter().find(|(_, v)| v.is_null())) {
         return Err(at(format!("{key} is null, leave it out"))); // item.ts took a missing field, never a null one
     }

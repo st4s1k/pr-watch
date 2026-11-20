@@ -276,7 +276,7 @@ impl Queue {
     }
 
     /// The queued items `ids` of `lane` folded into one new item titled `title`, of size `size`: their text files in order, the kind of
-    /// the first, the earliest queued time, pinned when any is, their Confirmed and Waits lines joined, their needs joined (but not
+    /// the first, the earliest queued time, their Confirmed and Waits lines joined, their needs joined (but not
     /// those on one another). Each part's JSON goes, its .md stays; every need on a part now names the fold. The new id, or why not
     /// (nothing written) when a part is missing or building
     pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, Error> {
@@ -306,8 +306,7 @@ impl Queue {
         let size = serde_json::from_value(serde_json::json!(size)).map_err(|e| Error::Unread(format!("{}: {e}", Pairs::rel_of("queued", lane, &id))))?;
         let made = Item {
             id: id.clone(), title: title.to_string(), size, kind: parts[0].kind.clone(), lane: lane.to_string(),
-            content: joined(|p| p.content.clone()), queued: parts.iter().filter_map(|p| p.queued.clone()).min(),
-            pinned: parts.iter().any(|p| p.pinned == Some(true)).then_some(true), retry: None,
+            content: joined(|p| p.content.clone()), queued: parts.iter().filter_map(|p| p.queued.clone()).min(), retry: None,
             confirmed: joined(|p| p.confirmed.clone()), waits: joined(|p| p.waits.clone()), needs, group: None,
             steps: parts.iter().flat_map(|p| p.steps.clone()).collect(), valuable: None, parked: None, cut: None, done: None, vip: None,
         };
@@ -453,14 +452,14 @@ impl Queue {
         self.mv(lane, name, "parked", "queued", |i| Item { queued: Some(Queue::now()), ..Queue::unmarked(i) }, why).map(|_| name.to_string())
     }
 
-    /// The item kept queued, pinned to the top and marked "Retry alone: <why>": the tests runner builds it alone next
+    /// The item kept queued, marked VIP (the same mark `vip` makes) and "Retry alone: <why>": the tests runner builds it alone next
     pub fn retry(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
-        self.mv(lane, name, "queued", "queued", |i| Item { pinned: Some(true), retry: Some(why.to_string()), ..i }, &format!("retry alone: {why}"))
-    }
-
-    /// The item kept queued and pinned to the top of its lane (the groom pins the head of a lane that cannot build)
-    pub fn pin(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
-        self.mv(lane, name, "queued", "queued", |i| Item { pinned: Some(true), ..i }, &format!("pinned first: {why}"))
+        let went = self.mv(lane, name, "queued", "queued", |i| Item { retry: Some(why.to_string()), ..i }, &format!("retry alone: {why}"))?;
+        let marked = Vip(self).on(&[lane.to_string(), name.to_string()], &Queue::by(), &Queue::iso_now());
+        if marked.code != 0 {
+            return Err(Error::Refused(marked.err.trim_end().to_string())); // the item stays marked to retry, and the VIP mark is said not made
+        }
+        Ok(went)
     }
 
     /// The item (queued or parked) kept in later/<lane>/ with "Valuable: <why>", its parked and cut fields off
@@ -474,7 +473,7 @@ impl Queue {
         self.mv(lane, name, "later", "queued", |i| Item { queued: Some(Queue::now()), ..i }, "queued again")
     }
 
-    /// The item moved to the lane `to`, every field kept: queued time, needs, confirmed, pins. Its words stay where they are
+    /// The item moved to the lane `to`, every field kept: queued time, needs, confirmed. Its words stay where they are
     /// (items/ holds no lane)
     pub fn move_lane(&self, lane: &str, name: &str, to: &str, state: &str, why: &str) -> Result<String, Error> {
         let pair = self.pair_at(state, lane, name)?;

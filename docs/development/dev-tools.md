@@ -276,13 +276,12 @@ A code step moves what it can prove. A model session decides the rest. It asks n
 decision settles stays as it is. It runs on an add. Tend runs at every watchdog look, and the code check at most once an hour or when the queue changes.
 A model sweep is a refill, a daily or a weekly one. No sweep starts while a Pause or a red health check holds the sessions
 (the devboard's Run now press still starts one). The parts, in the order they came (2026-10-07, the maintainer: "you can even groom the queue"): `board-window/src/reader/order.rs` is the
-one order of a list (pinned first, then S docs items, oldest first, then items over 3 days old, then the turns S S S M M L). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
+one order of a list (S docs items first, oldest first, then items over 3 days old, then the turns S S S M M L; VIP marks lift items over it). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
 together, tools are another thing, groom it only when a tool item is added to the queue") one short groom session
-starts. On an add it also drops what it proves shipped or duplicated. It carries out three
+starts. On an add it also drops what it proves shipped or duplicated. It carries out two
 rules itself (2026-10-20: "make sure what we did now with the queue becomes part of the grooming session"): two or more
-S · docs items fold into one; small refactor items fold into a wave of at most 6 parts; a pin that puts a refactor ahead
-of a fix is moved. The Refactor lane is groomed with the app and bugs lanes (2026-11-06). An add whose items the code check
-finds nothing about (`prw-dev run groom-check add`: no flag, no shared file, no fold or pin rule) starts no session.
+S · docs items fold into one; small refactor items fold into a wave of at most 6 parts. The Refactor lane is groomed with the app and bugs lanes (2026-11-06). An add whose items the code check
+finds nothing about (`prw-dev run groom-check add`: no flag, no shared file, no fold rule) starts no session.
 
 The groom's code check (2026-11-06, the maintainer: "I need a scheduled or conditional grooming sweep of all queue items,
 in all quques, for consistency and relevance, it should be in rust in the devboard app"): `prw-dev run groom-check`
@@ -292,14 +291,14 @@ parked reason that names a done item, a named file git shows deleted, a `DECISIO
 twin by title or files, a later item with no Valuable line, a lane whose queued items all wait on needs (it names the head of their chain), and a lane that finished nothing for 3 h while ready items wait and no hold, no gate pause and no build says why. The report adds one line, "idle: app 6 h 10 min, bugs 5 min ..." ("unknown" with no done line in `queue.log`). It drops nothing. The watchdog runs `groom-check tick` at
 each look (the checks at most hourly and when the queue changed, `Daily::groom_look` in `board-window/src/watchdog/daily.rs`). `groom-check tend` runs first
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
-down runner whose lane holds an item unless you stopped, paused or switched it off. It also pins the head of a stuck lane's chain first in its own lane (`queuedir pin`, once: not when it is pinned, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
+down runner whose lane holds an item unless you stopped, paused or switched it off. It also marks the head of a stuck lane's chain VIP in its own lane (`vip`, once: not when it is VIP, alone in its lane or building), with one `queue.log` line and one `pr-watch-dev` message. It tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `prw-dev run
 groom sweep` starts in a tmux session of its own. One groom runs at a time. A due sweep waits for a new-items groom to end. An add made during a sweep waits in the wants file, and the sweep's process grooms it when the sweep ends. A lock holds while its process runs and began before the lock was written. Runners names the sweep's row "Groom sweep". The groom session runs in Rust (`board-window/src/cmds/groomrun.rs`): the sweep,
 and the groom after an add, which a runner's loop starts as `groom <queues|tools> <list> <title>...`. `prw-dev run groom-check sweep off` writes an empty When line for the groom (Off) and `sweep on` writes its default time back; the Run now press still runs one. One Fable session at high (Opus at high on Fable's limit) reads the list the Rust command built. A short one runs once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
 Every sweep carries one line for each later or parked item and a count of queued items per lane. A line gives size, kind, age,
 each need and whether it is done, and why the item waits. The session moves items itself with `prw-dev run groom`.
-`move <list> "<title start>" <queued|later|parked|done|pinned|queue|bugs|refactor|tools> "<why>"` moves an item between states or lanes and pins it.
+`move <list> "<title start>" <queued|later|parked|done|queue|bugs|refactor|tools> "<why>"` moves an item between states or lanes. To put an item first it runs `vip <lane> "<title start>"`.
 `words <list> "<title start>" <file>` rewrites an item's text. `drop` takes only replaced or shipped items; a real cut runs `cut <list> "<title start>" <file>`, which parks the item and opens `topics/delete-<id>.md`, and `settle <id> delete|keep|later ["<why>"]` carries out your pick.
 It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
@@ -413,6 +412,10 @@ back to their places (`board-window/src/reader/vipneeds.rs`).
 The mark stays until the item ships. Then `queuedir done` drops it and writes `"vip": true` into the done file, so Done keeps a VIP tag
 (the maintainer, 2026-11-08: "a VIP tag everywhere").
 A need may be `<id>#<N>`: it is met once part N of that item is built, and the lift stops then (2026-11-09).
+VIP is the one mark that puts an item first (the maintainer, 2026-11-21: "having pin and vip is confusing", "it's deletion
+mostly"). There is no pin: no `pinned` field, no `queuedir pin`, no `move ... pinned`. What pinned an item now marks it VIP
+through the same `vip` code: the groom (`run vip <lane> "<title start>"`), the watchdog's tend for the head of a stuck lane's chain, and
+`queuedir retry`. An old `"pinned": true` in an item file is read and ignored, and a rewrite of the file drops it.
 
 ## The tests runner (2026-10-22)
 

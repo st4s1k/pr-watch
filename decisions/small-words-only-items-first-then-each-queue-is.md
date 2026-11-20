@@ -5,7 +5,9 @@ section: how-we-build
 state: in force
 ---
 
-# Small words-only items first, then each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature > docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after the pinned ones.
+# Small words-only items first, then each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature > docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after the small words-only ones.
+
+Then (2026-11-21, the maintainer: "having pin and vip is confusing"): no item is pinned, so nothing goes before the small words-only items but a VIP one (the VIP marks lift items over this order). Was: "right after the pinned ones", pinned first, then the S docs, then the 72 h.
 
 Then (2026-11-03): an S item of kind docs (words only, a
 skill's text included) goes right after the pinned and VIP ones (item small-docs-items-first). Was: it waited for

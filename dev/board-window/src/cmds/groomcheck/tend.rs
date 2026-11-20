@@ -1,7 +1,7 @@
 // The groom's code step (`prw-dev run groom-check tend`, and the start of `tick`): a later or parked item whose needs are
 // all done goes back to its lane while the lane holds under 5 items, bug first, then in the runner's order. A runner that is
 // down while its lane holds an item starts again, unless you stopped, paused or switched it off. The head of a lane that
-// cannot build (every queued item waits on needs) is pinned first in its own lane, once.
+// cannot build (every queued item waits on needs) is marked VIP in its own lane, once.
 use super::stuck;
 use super::world::{load, Entry, Place, World};
 use crate::program::Program;
@@ -11,6 +11,7 @@ use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, dots_off, Item, Kind};
 use crate::reader::order::Order;
+use crate::reader::vipneeds;
 use crate::reader::{runner, runners, Kept};
 use jiff::Timestamp;
 use std::collections::HashSet;
@@ -32,7 +33,7 @@ pub enum Move {
         tmux: &'static str,
         count: usize,
     },
-    Pin {
+    Vip {
         folder: &'static str,
         id: String,
         title: String,
@@ -47,7 +48,7 @@ fn freed(w: &World, e: &Entry) -> bool {
         && w.unmet(&e.item.needs).is_empty()
 }
 
-fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -> bool, now: Timestamp) -> Vec<Move> {
+fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -> bool, now: Timestamp, vip: &[String]) -> Vec<Move> {
     let mut out = Vec::new();
     for (folder, state) in items::lanes() {
         let mut count = w.live.iter().filter(|e| e.folder == folder && e.place == Place::Queued).count();
@@ -80,17 +81,18 @@ fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -
             }
         }
     }
-    out.extend(pins(w, now.as_second()));
+    out.extend(vips(w, now.as_second(), vip));
     out
 }
 
-/// The head of each lane that cannot build goes first in its own lane, unless it is pinned, alone in its lane or started
-fn pins(w: &World, now: i64) -> Vec<Move> {
+/// The head of each lane that cannot build is marked VIP in its own lane, unless `vip` (the ids the marks lift) holds it, it is alone in
+/// its lane or started
+fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
     let (mut out, mut seen) = (vec![], HashSet::new());
     for l in stuck::looks(w, now) {
-        let Some((h, _)) = l.head.filter(|(h, _)| h.place == Place::Queued && h.item.pinned != Some(true)) else { continue };
+        let Some((h, _)) = l.head.filter(|(h, _)| h.place == Place::Queued && !vip.contains(&h.item.id)) else { continue };
         if !seen.insert(h.item.id.as_str()) {
-            continue; // two stuck lanes with one head: one pin
+            continue; // two stuck lanes with one head: one mark
         }
         let alone = w.live.iter().filter(|e| e.folder == h.folder && e.place == Place::Queued).count() == 1;
         let title = dots_off(&h.item.title);
@@ -99,7 +101,7 @@ fn pins(w: &World, now: i64) -> Vec<Move> {
             continue;
         }
         let idle = l.idle.map_or("idle unknown".into(), |i| format!("{} idle", hours_minutes(i as f64 / 60.0)));
-        out.push(Move::Pin { folder: h.folder, id: h.item.id.clone(), title, why: format!("{}: {} queued, none can build, {idle}", l.folder, l.queued) });
+        out.push(Move::Vip { folder: h.folder, id: h.item.id.clone(), title, why: format!("{}: {} queued, none can build, {idle}", l.folder, l.queued) });
     }
     out
 }
@@ -122,8 +124,8 @@ fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<
                     Err(why) => lines.push(failed(tools, &title, &why.to_string())),
                 }
             }
-            Move::Pin { folder, id, title, why } => match run(&["queuedir", "pin", folder, &id, &why]) {
-                Ok(()) => lines.push(format!("groom moved: {title}: pinned first; {why}")),
+            Move::Vip { folder, id, title, why } => match run(&["vip", folder, &id]) {
+                Ok(()) => lines.push(format!("groom moved: {title}: VIP; {why}")),
                 Err(e) => lines.push(failed(tools, &title, &e.to_string())),
             },
             Move::Start { state, tmux, count } => {
@@ -156,6 +158,7 @@ pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
     let w = load(tools);
     let holds = holds::read(&mut Kept::default(), &state);
     let ts = Timestamp::from_second(now).unwrap_or_else(|_| Timestamp::now());
-    let moves = plan(&w, &holds, up, |tmux| runners::planned(&state, tmux, SystemTime::now()), ts);
+    let vip = vipneeds::lifted(&mut Kept::default(), tools);
+    let moves = plan(&w, &holds, up, |tmux| runners::planned(&state, tmux, SystemTime::now()), ts, &vip);
     Ok(apply(tools, moves, |args| run_queue(tools, args)).join("\n"))
 }

@@ -44,7 +44,6 @@ fn to_json_writes_what_node_wrote() {
     "items/x-2.md"
   ],
   "queued": "2026-11-08 10:00",
-  "pinned": true,
   "retry": "no commit",
   "confirmed": [
     "yes"
@@ -87,6 +86,8 @@ fn to_json_writes_what_node_wrote() {
     assert_eq!(Pairs::to_json(&item), text);
     let bare = check(r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"tools","content":["items/y.md"],"needs":[]}"#, "tools/y.json", "tools").unwrap();
     assert!(!Pairs::to_json(&bare).contains("needs"), "an empty list is left out");
+    let old = check(r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"tools","content":["items/y.md"],"pinned":true}"#, "tools/y.json", "tools").unwrap();
+    assert!(!Pairs::to_json(&old).contains("pinned"), "an old pin is read and not written back");
 }
 
 #[test]
@@ -234,28 +235,23 @@ fn park_and_unpark() {
 }
 
 #[test]
-fn retry_and_pin() {
-    let w = ready("retry-pin");
+fn retry_marks_the_item_vip() {
+    let w = ready("retry-vip");
     add(&w.q, "one", "One thing.");
     assert!(call(&w.q, &["retry", "tools", "One thing.", "no commit"]).is_ok());
     assert_eq!(files(&w.q, "tools"), vec!["one.json"]);
     let item = json_of(&w.q, "tools/one.json");
-    assert_eq!((item["pinned"].clone(), item["retry"].clone()), (json!(true), json!("no commit")));
+    assert_eq!((item.get("pinned"), item["retry"].clone()), (None, json!("no commit")));
     assert_eq!(last(&w), "retry alone: One thing.");
+    let marks: Value = serde_json::from_str(&fs::read_to_string(w.q.tools.join("state/vip-tools.json")).unwrap()).unwrap();
+    assert_eq!((marks[0]["item"].clone(), marks[0]["title"].clone()), (json!("one"), json!("One thing.")));
+    assert!(log(&w.q).contains("VIP: One thing."), "{}", log(&w.q));
+    assert!(call(&w.q, &["retry", "tools", "One thing.", "again"]).is_ok(), "a second retry marks nothing twice");
+    assert_eq!(fs::read_to_string(w.q.tools.join("state/vip-tools.json")).unwrap().matches("\"item\"").count(), 1);
+    assert!(call(&w.q, &["pin", "tools", "One thing.", "gone"]).is_err(), "queuedir pin is gone");
     assert!(call(&w.q, &["park", "tools", "One thing.", "again"]).is_ok());
     assert!(call(&w.q, &["unpark", "tools", "One thing."]).is_ok());
     assert!(json_of(&w.q, "tools/one.json").get("retry").is_none());
-    add(&w.q, "two", "Two things.");
-    assert!(call(&w.q, &["pin", "tools", "Two things.", "refactor: 20 queued, none can build"]).is_ok());
-    assert_eq!(json_of(&w.q, "tools/two.json")["pinned"], json!(true));
-    assert!(json_of(&w.q, "tools/two.json").get("retry").is_none());
-    assert_eq!(last(&w), "pinned: Two things.");
-    assert!(log(&w.q).contains("queued → queued (pinned first: refactor: 20 queued, none can build) by hand"));
-    let mut said = log(&w.q);
-    said.push_str("2026-11-10 09:00 [tools] start: Two things.\n");
-    fs::write(w.q.tools.join("state/queue.log"), said).unwrap();
-    let why = call(&w.q, &["pin", "tools", "Two things.", "again"]).unwrap_err();
-    assert!(why.contains("building now"), "{why}");
 }
 
 #[test]
@@ -744,7 +740,7 @@ fn text_verbs_refuse_a_building_item() {
 fn fold_makes_one_item_and_moves_the_needs() {
     let w = ready("fold");
     put(&w.q, "queued", "tools", "p1", "Part one.", json!({"confirmed": ["yes one"], "queued": "2026-11-08 12:00"}), false);
-    put(&w.q, "queued", "tools", "p2", "Part two.", json!({"confirmed": ["yes two"], "needs": ["p1", "out"], "queued": "2026-11-08 09:00", "pinned": true}), false);
+    put(&w.q, "queued", "tools", "p2", "Part two.", json!({"confirmed": ["yes two"], "needs": ["p1", "out"], "queued": "2026-11-08 09:00"}), false);
     put(&w.q, "queued", "tools", "q", "Q.", json!({"needs": ["p1#2"]}), false);
     put(&w.q, "queued", "tools", "r", "R.", json!({"needs": ["out"]}), false);
     assert!(call(&w.q, &["sync"]).is_ok());
@@ -762,7 +758,7 @@ fn fold_makes_one_item_and_moves_the_needs() {
     let got = json_of(&w.q, "tools/the-fold.json");
     assert_eq!(got["content"], json!(["items/p1.md", "items/p2.md"]));
     assert_eq!(got["confirmed"], json!(["yes one", "yes two"]));
-    assert_eq!((got["queued"].clone(), got["pinned"].clone(), got["size"].clone()), (json!("2026-11-08 09:00"), json!(true), json!("M")));
+    assert_eq!((got["queued"].clone(), got["size"].clone()), (json!("2026-11-08 09:00"), json!("M")));
     assert_eq!(got["needs"], json!(["out"]), "the need on a part goes, the outside need stays");
     assert!(!w.q.pairs.root.join("tools/p1.json").exists() && !w.q.pairs.root.join("tools/p2.json").exists());
     assert_eq!(md(&w.q, "p2.md"), "Words of Part two.\n");
@@ -812,17 +808,17 @@ fn from_text_maps_each_line() {
     let got = from_text("a-b", "tools", "**A title with \"quotes\" and a stop.** *(S · docs)* First words.\nMore words.\n", &titles()).unwrap();
     assert_eq!((got.item.title.as_str(), got.item.size.word(), got.item.kind.word(), got.md.as_str(), got.later), ("A title with \"quotes\" and a stop.", "S", "docs", "First words.\nMore words.\n", false));
     assert_eq!(from_text("a", "tools", "**A title that\nruns on** *(L · feature)*\nBody.\n", &titles()).unwrap().item.title, "A title that runs on");
-    let q = conv("Queued: 2026-10-27 12:34\nPinned: first (the maintainer, 2026-10-27: \"now\")\nConfirmed: the maintainer, 2026-10-26, \"yes\".\n  Confirmed: the maintainer, 2026-10-27, \"ok\"\nBody line.\n");
-    assert_eq!((q.item.queued.as_deref(), q.item.pinned, q.item.confirmed.len(), q.md.as_str(), q.notes.len()), (Some("2026-10-27 12:34"), Some(true), 2, "First words.\nBody line.\n", 0));
+    let q = conv("Queued: 2026-10-27 12:34\nConfirmed: the maintainer, 2026-10-26, \"yes\".\n  Confirmed: the maintainer, 2026-10-27, \"ok\"\nBody line.\n");
+    assert_eq!((q.item.queued.as_deref(), q.item.confirmed.len(), q.md.as_str(), q.notes.len()), (Some("2026-10-27 12:34"), 2, "First words.\nBody line.\n", 0));
     assert_eq!(q.item.confirmed[0], "the maintainer, 2026-10-26, \"yes\".");
     let right = conv("Pinned: right after \"Other one\" (why)\n");
-    assert_eq!((right.item.needs, right.item.pinned, right.md.as_str()), (vec!["other-one".to_string()], None, "First words.\n"));
+    assert_eq!((right.item.needs, right.md.as_str()), (vec!["other-one".to_string()], "First words.\n"));
     assert_eq!(conv("Pinned: right after \"A \"quoted\" title.\" and \"more\" (why)\n").item.needs, ["quoted"]);
     let unknown = conv("Pinned: right after \"Nobody\"\n");
     assert!(unknown.item.needs.is_empty() && unknown.notes.len() == 1 && unknown.notes[0].contains("Nobody") && unknown.md.contains("Pinned: right after \"Nobody\""));
     for line in ["Pinned: last", "Placed: last (the maintainer, 2026-10-22: \"later\")"] {
         let got = conv(&format!("{line}\n"));
-        assert!(got.later && got.item.pinned.is_none() && got.md == "First words.\n", "{line}");
+        assert!(got.later && got.md == "First words.\n", "{line}");
     }
     let cut = conv("Parked: 2026-10-22 23:24 · cut: dropped in a groom\n");
     assert_eq!((cut.item.cut.as_ref().map(|c| c.why.as_str()), cut.item.parked.is_none()), (Some("dropped in a groom"), true));
@@ -855,7 +851,7 @@ fn from_text_maps_each_line() {
     assert!(from_text("A bad id", "tools", "**T** *(S · bug)*\n", &titles()).is_err());
     assert_eq!(conv("Pinned: last\nDone: v1.2.3\n").later, false);
     // text_of and from_text give the same item back
-    let full = check(r#"{"id":"a-b","title":"A title","size":"S","kind":"bug","lane":"tools","content":["items/a-b.md"],"queued":"2026-10-27 12:00","pinned":true,"retry":"no commit","confirmed":["yes"],"waits":["a release"],"needs":["other-one"],"valuable":"saves","parked":{"at":"2026-10-27 13:00","why":"a question"},"done":{"sha":"abc1234","version":"v1.2.3"}}"#, "tools/a-b.json", "tools").unwrap();
+    let full = check(r#"{"id":"a-b","title":"A title","size":"S","kind":"bug","lane":"tools","content":["items/a-b.md"],"queued":"2026-10-27 12:00","retry":"no commit","confirmed":["yes"],"waits":["a release"],"needs":["other-one"],"valuable":"saves","parked":{"at":"2026-10-27 13:00","why":"a question"},"done":{"sha":"abc1234","version":"v1.2.3"}}"#, "tools/a-b.json", "tools").unwrap();
     let back = from_text("a-b", "tools", &text_of(&full, "Body.\n"), &titles()).unwrap();
     assert_eq!(Pairs::to_json(&back.item), Pairs::to_json(&full));
     assert_eq!((back.md.as_str(), back.notes.len()), ("Body.\n", 0));

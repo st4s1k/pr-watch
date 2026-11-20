@@ -74,13 +74,13 @@ fn the_first_item_follows_the_queue_rule() {
     assert_eq!(LaneQueue(ship).first_item(), None);
     assert_eq!(LaneQueue(ship).unread_line(), "");
 
-    queued(&w, "a-waits", "A waits.", json!({"pinned": true, "needs": ["never-built"]}));
+    queued(&w, "a-waits", "A waits.", json!({"needs": ["never-built"]}));
     queued(&w, "b-plain", "B plain.", json!({"size": "M"}));
-    let first = LaneQueue(ship).first_item().unwrap(); // an item with a need not done is passed over, pinned or not
+    let first = LaneQueue(ship).first_item().unwrap(); // an item with a need not done is passed over
     assert_eq!(first, Pick { name: "b-plain.json".into(), title: "B plain.".into(), text: first.text.clone(), size: "M".into() });
     assert!(first.text.starts_with("**B plain.** *(M · bug)*") && first.text.contains("Words of B plain."), "{}", first.text);
 
-    queued(&w, "a-waits", "A waits.", json!({"pinned": true})); // its need gone: pinned, it goes first
+    queued(&w, "a-waits", "A waits.", json!({})); // its need gone: S before M, it goes first
     assert_eq!(LaneQueue(ship).first_item().unwrap().name, "a-waits.json");
 
     fs::write(w.q.pairs.root.join("tools/broken.json"), "{").unwrap(); // a broken pair: named, passed over
@@ -105,14 +105,14 @@ fn new_items_are_the_files_added_since_the_last_look() {
 fn a_vip_mark_whose_item_left_is_dropped() {
     let (w, real) = made("vip-left");
     let ship = &real.ship;
-    queued(&w, "pinned", "Pinned.", json!({"pinned": true}));
+    queued(&w, "other", "Other.", json!({}));
     queued(&w, "here", "Here.", json!({}));
     assert_eq!(vip_item(ship), None);
 
     let file = w.q.tools.join("state/vip-tools.json");
     let mark = |id: &str, title: &str| json!({"item": id, "title": title, "who": "you", "at": ""});
     fs::write(&file, json!([mark("gone", "Gone."), mark("here", "Here.")]).to_string()).unwrap();
-    assert_eq!(vip_item(ship).unwrap().name, "here.json"); // before the pinned one
+    assert_eq!(vip_item(ship).unwrap().name, "here.json"); // before the other one
     let left: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(left, json!([mark("here", "Here.")]));
 
@@ -196,7 +196,7 @@ fn with_pictures(name: &str) -> (World, Real) {
 fn a_missing_picture_holds_its_item_and_the_next_builds() {
     let (w, real) = with_pictures("missing-picture");
     let ship = &real.ship;
-    queued(&w, "needs-pic", "Needs picture.", json!({"pinned": true}));
+    queued(&w, "needs-pic", "Needs picture.", json!({}));
     fs::write(w.q.pairs.root.join("items/needs-pic.md"), "Look at ~/.pr-watch-dev/mockups/card/after.png first.\n").unwrap();
     queued(&w, "plain-next", "Plain next.", json!({}));
 
@@ -282,9 +282,9 @@ fn the_mockup_agent_starts_once_per_wait() {
 fn two_missing_pictures_in_a_row_start_one_mockup_per_pass() {
     let (w, real) = with_pictures("two-missing");
     let ship = &real.ship;
-    queued(&w, "pic-one", "Pic one.", json!({"pinned": true}));
+    queued(&w, "pic-one", "Pic one.", json!({}));
     fs::write(w.q.pairs.root.join("items/pic-one.md"), "See ~/.pr-watch-dev/mockups/one/pic.png.\n").unwrap();
-    queued(&w, "pic-two", "Pic two.", json!({"pinned": true}));
+    queued(&w, "pic-two", "Pic two.", json!({}));
     fs::write(w.q.pairs.root.join("items/pic-two.md"), "See ~/.pr-watch-dev/mockups/two/pic.png.\n").unwrap();
     queued(&w, "plain", "Plain.", json!({}));
 
@@ -320,7 +320,7 @@ fn a_mockup_session_that_ended_with_no_picture_is_said_once() {
 fn pause_here_on_a_held_item_stops_the_items_under_it() {
     let (w, real) = with_pictures("pause-held");
     let ship = &real.ship;
-    queued(&w, "held-pic", "Held picture.", json!({"pinned": true}));
+    queued(&w, "held-pic", "Held picture.", json!({}));
     fs::write(w.q.pairs.root.join("items/held-pic.md"), "See ~/.pr-watch-dev/mockups/pause/pic.png.\n").unwrap();
     queued(&w, "under-pause", "Under pause.", json!({}));
 

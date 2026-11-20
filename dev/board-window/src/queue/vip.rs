@@ -160,7 +160,7 @@ impl Vip<'_> {
         let vip = Vip(&q);
         match args.split_first() {
             Some((name, rest)) if name == "unvip" => vip.off(rest),
-            Some((_, rest)) => vip.on(rest, "you", &Queue::iso_now()),
+            Some((_, rest)) => vip.on(rest, &std::env::var("QUEUE_BY").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "you".into()), &Queue::iso_now()), // the groom's mark says "the groom"
             None => Vip::usage("vip"),
         }
     }

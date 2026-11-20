@@ -453,7 +453,7 @@ fn the_pointer_on_a_row_s_words_lights_the_row() {
     // itself follows the pointer anywhere on the row (tables.rs), as Park and VIP do
     let mut h = board(WIDE);
     let read = saved();
-    let title: String = next(&read, "queue", 1)["title"]
+    let title: String = next(&read, "queue", 2)["title"]
         .as_str()
         .unwrap()
         .chars()
@@ -510,7 +510,7 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     // not expand the row on click?", then quiz "Expand in place": its whole text under its title, one row open at a
     // time, no window
     let mut read = saved();
-    common::queue(&mut read, "queue", |q| q.rows[2].md.clear()); // the row with no text says where it is
+    common::queue(&mut read, "queue", |q| q.rows[0].md.clear()); // the row with no text says where it is
     let next = read["queues"]["queue"]["rows"].as_array().unwrap();
     let start = |i: usize| -> String {
         next[i]["title"]
@@ -520,7 +520,7 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
             .take(30)
             .collect()
     };
-    let (long, below) = (start(2), start(3)); // the first page's longest title, cut on its row, and the row under it
+    let (long, below) = (start(0), start(1)); // the first page's longest title, cut on its row, and the row under it
     let mut h = common::drawn_from(prw_dev::Board::new(read.clone()), WIDE);
     let windows = |h: &Harness<'static, Board>| h.query_all(By::new().role(Role::Window)).count();
     // an open row's title shows twice, cut on its first line and whole under it: the lower one

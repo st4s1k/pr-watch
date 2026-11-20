@@ -306,7 +306,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "later",
             "parked",
             "done",
-            "pinned (pins a queued item first in its lane)",
+            "To put a queued item first in its lane, mark it VIP: /t/board-window/target/release/prw-dev run vip <queue|bugs|testfix|tools|refactor> \"<title start>\"",
             "queue",
             "bugs",
             "refactor",
@@ -316,7 +316,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
             "Proof:",
             "Lost if deleted:",
             "kept, not cut",
-            "Order only with a need, a pin or \"Placed: last\"",
+            "Order only with a need, VIP or \"Placed: last\"",
             "Fold by feature, in every lane: all the items for one feature, such as the gallery items or the New ticket chat items, become one item shipped in parts. Items linked by Needs become its parts, in the order of their Needs.",
             "A file both only name is no reason to fold: README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list",
             "Built in <N> parts: 1 <what part 1 does>; 2 <what part 2 does>",
@@ -327,6 +327,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
         assert!(!task.contains("never change an item's words") && !task.contains("Leave everything else as it is"), "{scope}");
         assert!(!has(&task, "(?i)groom ask|asks? about|ask the maintainer"), "{scope}: the groom never asks (the maintainer, 2026-11-08)");
         assert!(!task.contains("remove-<name>") && !task.contains("Once a day"), "{scope}");
+        assert!(!has(&task, "(?i)\\bpin(s|ned)?\\b"), "{scope}: one mark puts an item first, VIP");
         assert!(task.ends_with("End with exactly one last line: READY groom, or FAILED groom · <why>."), "{scope}");
     }
     for scope in ["queues", "tools"] {
@@ -334,9 +335,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
         for words in [
             "(a) two or more S · docs items fold into one docs item",
             "(b) two or more small refactor items (title starting \"Move-out:\", S or M) fold into an open wave of at most 6 parts, or a new wave; L and XL stay alone",
-            "(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved",
-            "pin the chain's head right after the last such item (Pinned: right after \"<title>\"). ",
-            "(d) an item's kind follows the Kinds line in /r/BUILDING.md's Rules for building",
+            "(c) an item's kind follows the Kinds line in /r/BUILDING.md's Rules for building",
             "code a queued spec's later step rewrites anyway is left as it is",
             "the newer decision wins",
             "a Needs loop is broken by the DECISIONS order",

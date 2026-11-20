@@ -239,7 +239,7 @@ fn a_retry_alone_puts_the_item_back_at_the_top_under_the_ship_lock() {
     put(&w.q, "queued", "tests", "b-test", "B test.", json!({}), true);
     assert!(real.retry_alone("B test.", "its batch build made no commit for it"));
     assert_eq!(json_of(&w.q, "tests/b-test.json")["retry"], "its batch build made no commit for it");
-    assert_eq!(real.work_at(&git(&w.clone, &["rev-parse", "origin/main"]))[0].title, "B test.");
+    assert_eq!(real.vip_item().unwrap().title, "B test.", "the retried item is VIP: the loop takes it first");
     assert!(log(&w.q).contains("[testfix]   retry alone \"B test.\": its batch build made no commit for it (top of the queue, built alone next)\n"), "{}", log(&w.q));
     assert!(git(&w.origin, &["log", "-1", "--format=%s %an", "queue"]).contains("retry alone: B test."), "the queue's own commit is on origin");
     assert_eq!(real.last_shipped(), git(&w.clone, &["rev-parse", "origin/main"])); // the next item moves onto main's head

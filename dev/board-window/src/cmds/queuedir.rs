@@ -12,7 +12,7 @@ use crate::Error;
 use std::path::Path;
 
 /// The verbs this runs
-pub const VERBS: [&str; 17] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "retry", "pin", "unpark", "later", "move", "queue-it", "picture-yes"];
+pub const VERBS: [&str; 16] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "retry", "unpark", "later", "move", "queue-it", "picture-yes"];
 
 /// The wrong-call text, as queuedir.mjs said it
 pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md)
@@ -33,11 +33,10 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queu
   prw-dev run queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
                                                       (replace, replace-part and drop-part are refused on an item being built)
   prw-dev run queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
-  prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
-  prw-dev run queuedir pin <lane> <name> <why>        the queued item first in its lane, pinned (refused while it builds)
+  prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, marked VIP and 'Retry alone: <why>'
   prw-dev run queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
   prw-dev run queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
-  prw-dev run queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs, confirmed and pins kept
+  prw-dev run queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs and confirmed kept
   prw-dev run queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
   prw-dev run queuedir picture-yes <lane> <name>     the redrawn picture confirmed, its wait record dropped
 <lane>: app, bugs, tests, tools, refactor";
@@ -173,8 +172,6 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
         }
         "park" => saved(q, ok(q.park(lane, &name, last)), &format!("parked: {title}")),
         "retry" => saved(q, ok(q.retry(lane, &name, last)), &format!("retry alone: {title}")),
-        "pin" if q.is_building(lane, &title) => Went::Refused(format!("queuedir pin: '{title}' is building now")),
-        "pin" => saved(q, ok(q.pin(lane, &name, last)), &format!("pinned: {title}")),
         "later" => saved(q, ok(q.later(lane, &name, last)), &format!("later: {title}")),
         "move" => saved(q, ok(q.move_lane(lane, &name, last, state, "")), &format!("moved: {title} ({lane} to {last})")),
         "queue-it" => saved(q, ok(q.queue_it(lane, &name)), &format!("queued again: {title}")),

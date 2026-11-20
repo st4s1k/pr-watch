@@ -106,7 +106,7 @@ and holds each part's own text, part 1 first.";
 const END: &str = "Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>.";
 
 /// The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what we did now
-/// with the queue becomes part of the grooming session"): three folds, a pin that is moved. How a fold is done the same in both
+/// with the queue becomes part of the grooming session"): the folds and the kind. How a fold is done the same in both
 /// scopes: queue-add for the merged item, groom drop for each part (their queues are the folders dev/queue/<lane>/)
 pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
     let tools = scope == "tools";
@@ -121,11 +121,9 @@ pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
 (a) two or more S · docs items fold into one docs item. \
 (b) two or more small refactor items (title starting \"Move-out:\", S or M) fold into an open wave of at most 6 \
 parts, or a new wave; L and XL stay alone. \
-(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain's head \
-right after the last such item (Pinned: right after \"<title>\"). \
-(d) an item's kind follows the Kinds line in {repo}/BUILDING.md's Rules for building; a wrong kind you fix yourself \
+(c) an item's kind follows the Kinds line in {repo}/BUILDING.md's Rules for building; a wrong kind you fix yourself \
 ({t}/{PROGRAM} run groom words: the item's text with the right kind). \
-{how} {FOLD_PARTS} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and \
+{how} {FOLD_PARTS} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Placed) and \
 the oldest \
 part's Queued: line. \
 An item whose code a queued spec's later step rewrites anyway is left as it is, never dropped. \
@@ -139,15 +137,15 @@ An item is about 10 lines: what you'll see first, then the smallest build; an XL
 pub fn freedom(t: &str, list: &str) -> String {
     let g = format!("{t}/{PROGRAM} run groom");
     format!(
-        "You may change the queues any way you see fit (order, pins, folds, words, lanes, parks, later, done). \
+        "You may change the queues any way you see fit (order, VIP, folds, words, lanes, parks, later, done). \
          Move items with {g} move {list} \"<title start>\" <to> \"<why>\", where <to> is: \
          queued (a later or parked item whose reason is gone), \
          later (a queued item that disagrees with a decision and is still valuable; the why becomes its Valuable line), \
          parked (waits on the maintainer; name what it waits for), \
          done (shipped on main; the commit sha first, then the proof), \
-         pinned (pins a queued item first in its lane), \
          or a lane word, queue, bugs, refactor or tools (moves the item to that lane). \
-         Order only with a need, a pin or \"Placed: last\". \
+         To put a queued item first in its lane, mark it VIP: {t}/{PROGRAM} run vip <queue|bugs|testfix|tools|refactor> \"<title start>\". \
+         Order only with a need, VIP or \"Placed: last\". \
          Rewrite an item's words with {g} words {list} \"<title start>\" <file> (the file has no bold title line; title, tag, needs and Confirmed stay). \
          The one exception: a real cut (an item gone with nothing left holding its words) never deletes. \
          Write the four lines Why:, Replaced by:, Proof: and Lost if deleted: to a file in your scratchpad and run {g} cut {list} \"<title start>\" <file>. \

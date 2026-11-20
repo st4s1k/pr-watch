@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::keep;
 use crate::store::Connection;
+use crate::wire::Failure;
 
 /// The note a claim is kept as (key: the ticket).
 pub const NOTE: &str = "ticket-claim";
@@ -37,6 +38,17 @@ impl Claims<'_> {
     /// The claim kept on `key` itself: {by, at}.
     pub fn kept(&self, key: &str) -> Option<Value> {
         serde_json::from_str(&keep::Keep::on(self.0).note_get(NOTE, key).ok().flatten()?).ok()
+    }
+
+    /// Every claim: (ticket, {by, at, ...}), oldest `at` first; a note that does not read is left out.
+    pub fn all(&self) -> Result<Vec<(String, Value)>, Failure> {
+        let mut found: Vec<(String, Value)> = keep::Keep::on(self.0)
+            .notes(NOTE)?
+            .into_iter()
+            .filter_map(|(key, text)| Some((key, serde_json::from_str(&text).ok()?)))
+            .collect();
+        found.sort_by(|one, other| one.1["at"].as_str().cmp(&other.1["at"].as_str()));
+        Ok(found)
     }
 
     /// The story of a real subtask in the kept read of your tickets; none for a Task under an epic.

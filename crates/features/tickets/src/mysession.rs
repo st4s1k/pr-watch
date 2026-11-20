@@ -22,7 +22,7 @@ use crate::read;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-const BY: &str = "Start in my session";
+pub(crate) const BY: &str = "Start in my session";
 const PRESS: &str = "mine";
 const TERM: &str = "term";
 

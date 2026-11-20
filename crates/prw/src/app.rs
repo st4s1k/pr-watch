@@ -206,6 +206,7 @@ impl App {
             Action::Jira(said) => self.jira(args, said),
             Action::Ticketboard(said) => prw_ticketboard::run(state_dir, said),
             Action::Tickets => Words { app, args }.tickets(),
+            Action::Claims => TicketWords { app, args }.claims(),
             Action::Ticket(said) => TicketWords { app, args }.run(said),
             Action::NotifyTest => SettingsWords::notify_test(),
             Action::AutoReviewHours(said) => SettingsWords {

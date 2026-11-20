@@ -202,8 +202,7 @@ const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 pub fn when(secs: i64, now: i64) -> String {
     let (moment, today) = (secs + local_offset(secs), now + local_offset(now));
     let (day, then) = (moment.div_euclid(DAY), today.div_euclid(DAY));
-    let rest = moment.rem_euclid(DAY);
-    let at = format!("{:02}:{:02}", rest / 3600, rest % 3600 / 60);
+    let at = clock_of(moment);
     match then - day {
         0 => at,
         1 => format!("yesterday {at}"),
@@ -224,6 +223,27 @@ pub fn when(secs: i64, now: i64) -> String {
             format!("{number} {}{year} {at}", MONTHS[month as usize - 1])
         }
     }
+}
+
+/// A time in local time, always with its weekday, day and month: "Thu 19 Nov 14:02".
+pub fn long(secs: i64) -> String {
+    let moment = secs + local_offset(secs);
+    let day = moment.div_euclid(DAY);
+    let Civil {
+        day: number, month, ..
+    } = Civil::of_days(day);
+    format!(
+        "{} {number} {} {}",
+        WEEKDAYS[(day + 3).rem_euclid(7) as usize],
+        MONTHS[month as usize - 1],
+        clock_of(moment)
+    )
+}
+
+/// The time of day of a local moment, as `14:02`.
+fn clock_of(moment: i64) -> String {
+    let rest = moment.rem_euclid(DAY);
+    format!("{:02}:{:02}", rest / 3600, rest % 3600 / 60)
 }
 
 /// A span as every page says it: "42 s", "25 min", "3 h", "2 d", then whole weeks, never months. Rounded half up, never

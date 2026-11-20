@@ -55,11 +55,11 @@ folder.
 4. **Say where you are.** `prw step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `done`. PR Watch's row and card show it. `pr-staged` (step 6) opens the PR and moves the step to `pr`
    itself: `step $KEY pr` is refused while no PR is open, so never say it before.
-   A ticket with nothing to code (a walk or a check by hand): write plan.md, `prw now`, then `prw own $KEY "<why>"`
+   A ticket with nothing to code (a walk or a check by hand): write plan.md, `prw now`, then `prw yield $KEY "<why>"`
    last; it ends this session.
    A ticket with code and a part by hand (a walk in staging no session can run): write `By hand: <what>` in plan.md,
    build the code as always, and ask your user nothing about the hand part. After the merge PR Watch moves the
-   ticket to Pending, and it is your user's own task once you say `step $KEY done`. No code at all stays `prw own`.
+   ticket to Pending, and it is your user's own task once you say `step $KEY done`. No code at all stays `prw yield`.
    Why: the maintainer, 2026-11-11: "put it in pending after code is merged, and I'll resolve it in chats".
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push

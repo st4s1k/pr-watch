@@ -113,10 +113,10 @@ const WAIT_BUILD: Allowed = word(
     "wait until no other session's build is running",
 );
 const NOW: Allowed = word(Word::Now, &[""], "set the line the card shows");
-const OWN: Allowed = word(
-    Word::Own,
+const YIELD: Allowed = word(
+    Word::Yield,
     &[""],
-    "hand back a ticket with nothing to code as your own task: `<KEY> \"<why>\"`, last, after plan.md and `prw now`; it ends this session",
+    "hand back a ticket with nothing to code as your own task, with `prw yield`: `<KEY> \"<why>\"`, last, after plan.md and `prw now`; it ends this session",
 );
 const OPEN: Allowed = word(Word::Open, &[""], "list the open items of the PR");
 const WAITING: Allowed = word(
@@ -382,7 +382,7 @@ const PLAN: Spec = Spec {
         QUESTION,
         DECIDED,
         NOW,
-        OWN,
+        YIELD,
         CHAT_SAY,
         CONFIG,
         WRITING,
@@ -443,7 +443,7 @@ const BUILD: Spec = Spec {
         ),
         JIRA,
         NOW,
-        OWN,
+        YIELD,
         CHAT_SAY,
         OPEN,
         WAITING,

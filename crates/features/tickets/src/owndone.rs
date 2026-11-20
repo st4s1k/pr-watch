@@ -1,4 +1,4 @@
-//! An own task ends by itself. A session handed the ticket back with `prw own` because it had nothing to code; an
+//! An own task ends by itself. A session handed the ticket back with `prw yield` because it had nothing to code; an
 //! open PR of yours on it says code was written after all. At a check the app gives such a ticket back, the move of
 //! `prw unclaim-ticket`: its own claim goes and its step goes from Not yours to PR open, so the PR runs as any PR of
 //! yours. A plain claim, an own task with no open PR of yours, and a claim on its story stay.

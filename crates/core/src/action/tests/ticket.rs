@@ -55,7 +55,7 @@ fn a_ticket_word_parses_into_its_ticket_and_its_own_fields() {
 fn a_ticket_word_in_a_wrong_shape_parses_into_the_usage_line_and_keeps_a_ticket_to_check() {
     for words in [
         &["claim-ticket"][..],
-        &["own", "SHOP-12"],
+        &["yield", "SHOP-12"],
         &["pr-staged", "SHOP-12", "more"],
         &["step"],
         &["ask"],
@@ -87,4 +87,20 @@ fn a_ticket_word_in_a_wrong_shape_parses_into_the_usage_line_and_keeps_a_ticket_
             "{words:?}"
         );
     }
+}
+
+#[test]
+fn yield_hands_a_ticket_back_and_the_old_word_own_is_gone() {
+    assert_eq!(
+        parsed(&["yield", "SHOP-12", "a walk by hand"]),
+        Action::Ticket(Ok(Ticket::Own {
+            key: "SHOP-12",
+            why: "a walk by hand"
+        }))
+    );
+    assert!(Action::parse(
+        &["own", "SHOP-12", "why"],
+        &Args::parse(&[]).expect("no flags")
+    )
+    .is_none());
 }

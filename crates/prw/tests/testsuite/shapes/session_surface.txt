@@ -19,7 +19,6 @@ build prw jira transition
 build prw libfile
 build prw now
 build prw open
-build prw own
 build prw pr-edit --base --body-file --title
 build prw pr-staged --body-file --message-file --title
 build prw question
@@ -35,6 +34,7 @@ build prw wait
 build prw wait-build
 build prw waiting
 build prw writing check
+build prw yield
 chat prw chat
 chat prw config
 chat prw jira attachments
@@ -132,7 +132,6 @@ plan prw jira text
 plan prw jira transition
 plan prw libfile
 plan prw now
-plan prw own
 plan prw question
 plan prw read refs
 plan prw repo
@@ -142,6 +141,7 @@ plan prw ticket-needed
 plan prw ticket-needed-done --why
 plan prw unask
 plan prw writing check
+plan prw yield
 prompts-and-skills prw ack
 prompts-and-skills prw ask
 prompts-and-skills prw ask --again
@@ -189,7 +189,6 @@ prompts-and-skills prw now
 prompts-and-skills prw now --clear
 prompts-and-skills prw now --on --waits
 prompts-and-skills prw open
-prompts-and-skills prw own
 prompts-and-skills prw post-replies
 prompts-and-skills prw pr-edit
 prompts-and-skills prw pr-edit --base
@@ -265,6 +264,7 @@ prompts-and-skills prw watch tell
 prompts-and-skills prw watch unblock
 prompts-and-skills prw watch your-call
 prompts-and-skills prw writing check
+prompts-and-skills prw yield
 prompts-and-skills prw your-call
 review prw config
 review prw jira attachments

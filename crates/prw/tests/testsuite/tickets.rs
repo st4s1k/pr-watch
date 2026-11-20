@@ -6972,7 +6972,7 @@ mod tickets_others {
 }
 
 mod tickets_own {
-    //! A plan or build session hands a ticket with nothing to code back with `prw own <KEY> "<why>"`: the claim is marked
+    //! A plan or build session hands a ticket with nothing to code back with `prw yield <KEY> "<why>"`: the claim is marked
     //! as an own task, the step is Not yours, the session ends, Start and the check leave it, and a story is refused.
     use crate::common;
     use crate::common::session_id;
@@ -7000,7 +7000,7 @@ mod tickets_own {
         w.launches("own", 1);
         assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
 
-        let owned = say(&w, id, &["own", "PRJ-2121", "staging walk, by hand"]);
+        let owned = say(&w, id, &["yield", "PRJ-2121", "staging walk, by hand"]);
         assert_eq!(owned.code, 0, "{}", owned.err);
         assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
         assert!(wait(|| w.state_of(id.0) == "ended"));
@@ -7063,7 +7063,7 @@ mod tickets_own {
         let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "own4");
         assert_eq!(say(&w, id, &["step", key, "plan"]).code, 0);
         assert_eq!(
-            say(&w, id, &["own", key, "a walk by hand, no code"]).code,
+            say(&w, id, &["yield", key, "a walk by hand, no code"]).code,
             0
         );
         assert!(jira.writes().is_empty(), "nothing moves before the check");
@@ -7090,15 +7090,17 @@ mod tickets_own {
         let id = (session_id(Kind::Plan, "PRJ-3", "orders", ""), "own2");
         assert_eq!(say(&w, id, &["step", "PRJ-3", "plan"]).code, 0);
 
-        let refused = say(&w, id, &["own", "PRJ-1", "x"]);
+        let refused = say(&w, id, &["yield", "PRJ-1", "x"]);
         assert_eq!(refused.code, 2, "{}", refused.out);
         assert!(
-            refused.err.contains("own takes a subtask or a lone ticket"),
+            refused
+                .err
+                .contains("yield takes a subtask or a lone ticket"),
             "{}",
             refused.err
         );
         assert_ne!(stage(&w, "PRJ-3")["text"], "Your own task · x");
-        assert_eq!(say(&w, id, &["own", "PRJ-3", "x"]).code, 0);
+        assert_eq!(say(&w, id, &["yield", "PRJ-3", "x"]).code, 0);
         assert_eq!(stage(&w, "PRJ-3")["text"], "Your own task · x");
         server.stop();
     }
@@ -7111,7 +7113,7 @@ mod tickets_own {
         assert_eq!(started["ok"], true, "{started}");
         let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), "own3");
         assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
-        assert_eq!(say(&w, id, &["own", "PRJ-2121", "walk"]).code, 0);
+        assert_eq!(say(&w, id, &["yield", "PRJ-2121", "walk"]).code, 0);
         let notes = w.s.home().join("notices.log");
         let notes = notes.to_str().unwrap().to_string();
         *w.now.borrow_mut() = "2026-11-02T14:00:00Z".into();
@@ -7144,7 +7146,7 @@ mod tickets_own {
         let id = (session_id(Kind::Plan, "PRJ-2121", "orders", ""), tag);
         assert_eq!(say(&w, id, &["step", "PRJ-2121", "plan"]).code, 0);
         let words: &[&str] = if own {
-            &["own", "PRJ-2121", "a walk by hand, no code"]
+            &["yield", "PRJ-2121", "a walk by hand, no code"]
         } else {
             &["claim-ticket", "PRJ-2121"]
         };
@@ -8102,7 +8104,7 @@ mod tickets_start_button {
         assert_eq!(started["ok"], true, "{started}");
         let id = (session_id(Kind::Plan, "PRJ-2", "orders", ""), "giveback");
         assert_eq!(say(&w, id, &["step", "PRJ-2", "plan"]).code, 0);
-        let owned = say(&w, id, &["own", "PRJ-2", "by hand"]);
+        let owned = say(&w, id, &["yield", "PRJ-2", "by hand"]);
         assert_eq!(owned.code, 0, "{}{}", owned.out, owned.err);
         server.stop();
         common::ticketworld::check(&w, "2026-11-02T09:01:00Z");

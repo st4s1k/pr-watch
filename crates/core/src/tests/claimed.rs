@@ -77,3 +77,28 @@ fn a_claim_names_who_holds_it() {
         .expect("claim");
     assert_eq!(Claims(&conn).by("ORD-5").as_deref(), Some("a terminal"));
 }
+
+#[test]
+fn every_claim_is_listed_oldest_first() {
+    let conn = conn();
+    let keep = keep::Keep::on(&conn);
+    keep.note_put(
+        NOTE,
+        "ABC-1",
+        r#"{"by": "a", "at": "2026-11-19T14:02:00Z"}"#,
+    )
+    .expect("a claim");
+    keep.note_put(
+        NOTE,
+        "ABC-2",
+        r#"{"by": "b", "at": "2026-11-16T11:42:00Z"}"#,
+    )
+    .expect("a claim");
+    let keys: Vec<String> = Claims(&conn)
+        .all()
+        .expect("claims")
+        .into_iter()
+        .map(|one| one.0)
+        .collect();
+    assert_eq!(keys, ["ABC-2", "ABC-1"]);
+}

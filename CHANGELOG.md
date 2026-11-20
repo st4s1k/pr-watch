@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### prw claims lists every ticket claim; prw own is now prw yield
+
+- **Added** `prw claims` prints one line for every ticket claim. It shows the ticket, the session that holds it,
+  since when, and `live` or `ended`. A claim made by `prw yield` also shows `yielded: <why>`.
+- **Changed** `prw own <KEY> "<why>"` is now `prw yield <KEY> "<why>"`. The old word is gone; sessions use the new one.
+
 ### Fixed a promise the comment link left unhandled
 - **Fixed** Nothing changes for you, only code. The new-comment link in My tickets now marks its press as ignored with `void`, which SonarQube rule `javascript:S9383` asked for.
 

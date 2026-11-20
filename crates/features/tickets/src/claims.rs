@@ -1,19 +1,22 @@
 //! Your claims on tickets: you are on a ticket, so PR Watch keeps off it. A claim is kept as a note (`ticket-claim`,
-//! {by, at}, plus `own`: the reason, when a session handed the ticket back as your own task with `prw own`, or said `step done` on a ticket whose plan says `By hand:`); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
+//! {by, at}, plus `own`: the reason, when a session handed the ticket back as your own task with `prw yield`, or said `step done` on a ticket whose plan says `By hand:`); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
 //! session's `step`, `ask` and `question` exit 3, and holds the check back from taking the ticket on again. Letting go
 //! brings the tickets back to plan, in the conversation they had, or, with an open PR of yours on them, to PR open, where
 //! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it
 //! stays Not yours until Jira shows Done. An own task with an open PR of yours is given back by the check (`owndone`).
 
+use crate::mysession;
 use crate::read::Read;
 use crate::Error;
 use prw_core::door::Moved;
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{claimed, clock, keep};
 use prw_pr::engine::Ctx;
-use serde_json::json;
+use prw_sessions::record::Record;
+use serde_json::{json, Value};
 
 use crate::event::StepEvent;
 use crate::prs::{self, Pr};
@@ -84,7 +87,7 @@ impl Claims {
         }
         if why.trim().is_empty() {
             return Err(Error::Refused(
-                "own needs the reason: prw own <KEY> \"<why>\"".into(),
+                "yield needs the reason: prw yield <KEY> \"<why>\"".into(),
             ));
         }
         let data = Read::kept(conn);
@@ -93,7 +96,7 @@ impl Claims {
             .any(|row| row["parent"]["key"] == key)
         {
             return Err(Error::Refused(
-                "own takes a subtask or a lone ticket".into(),
+                "yield takes a subtask or a lone ticket".into(),
             ));
         }
         let said = Self::keep_claim(state_dir, reg, conn, key, by, Some(why), now)?;
@@ -106,9 +109,56 @@ impl Claims {
 
     /// The reason of the own task kept on `key` itself; none for a plain claim or no claim.
     pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
-        claimed::Claims(conn).kept(key)?["own"]
-            .as_str()
-            .map(String::from)
+        Self::own_of(&claimed::Claims(conn).kept(key)?)
+    }
+
+    /// The reason in one claim note; the one reader of the note's `own` field.
+    fn own_of(claim: &Value) -> Option<String> {
+        claim["own"].as_str().map(String::from)
+    }
+
+    /// The claims as the lines of `prw claims`: the ticket, the session that holds it, since when, live or ended, and the
+    /// reason of a yielded one. `records` are PR Watch's sessions, `running` the names of sessions of yours that run.
+    pub fn list(claims: &[(String, Value)], records: &[Record], running: &[String]) -> String {
+        if claims.is_empty() {
+            return "Nothing is claimed. PR Watch may work on every ticket of yours.\n".into();
+        }
+        claims
+            .iter()
+            .map(|(key, claim)| Self::line(key, claim, records, running))
+            .collect()
+    }
+
+    fn line(key: &str, claim: &Value, records: &[Record], running: &[String]) -> String {
+        let by = claim["by"].as_str().unwrap_or("a terminal");
+        let named = if by == mysession::BY {
+            records
+                .iter()
+                .filter(|one| one.kind == Kind::Mine && one.key == key)
+                .max_by_key(|one| one.began)
+                .map_or(by, |one| one.id.as_str())
+        } else {
+            by
+        };
+        let at = claim["at"].as_str().unwrap_or("");
+        let since = clock::parse(at).map_or_else(|| at.to_string(), clock::long);
+        let mut mine = records.iter().filter(|one| one.id == named).peekable();
+        // only a PR Watch record proves a session once was: a name with none that runs nowhere is a tool or a terminal
+        let state = if mine.clone().any(|one| one.state != "ended")
+            || running.iter().any(|one| one == named)
+        {
+            "live"
+        } else if mine.peek().is_some() {
+            "ended"
+        } else {
+            "no session"
+        };
+        let mut line = format!("{key}  {named}  since {since}  {state}");
+        if let Some(why) = Self::own_of(claim) {
+            line.push_str(&format!("  yielded: {why}"));
+        }
+        line.push('\n');
+        line
     }
 
     fn keep_claim(

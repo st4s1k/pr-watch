@@ -4,7 +4,7 @@
 //! all merged. story: a ticket that is no subtask (a Task under an epic too) whose PRs all merged, and a story each
 //! of whose subtasks is done or merged, one at least merged (`Story`: the one rule of "the story's last merge", also
 //! the gate of `qa_waits` and the words of the merged message). hand: a ticket whose plan says `By hand:` takes this point in place of merge or story when its
-//! PRs merged, and a ticket handed back with `prw own` and no PR takes it too. Nothing under a story that is not yours.
+//! PRs merged, and a ticket handed back with `prw yield` and no PR takes it too. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
 
 use prw_core::claimed::story_in;

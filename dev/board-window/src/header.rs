@@ -49,9 +49,12 @@ impl Header {
             + loadmeter::width(&ctx)
             + Widths::text(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
             + status::width(ui, b)
-            + crate::donebutton::width(ui, b) + BETWEEN
             + crate::UiKitButton::WIDTH
             + SIDES;
+        // Done N drops after the time (devboard.md: it goes last of all the droppable parts)
+        let done = crate::donebutton::width(ui, b) + BETWEEN;
+        let show_done = fixed + done <= ui.available_width();
+        let fixed = if show_done { fixed + done } else { fixed };
         let parts = [
             Widths::text(&ctx, &now, semibold(BODY)),
             loadmeter::cores_width(&ctx),
@@ -82,8 +85,10 @@ impl Header {
             ui.add_space(BETWEEN);
             Self::week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
             ui.add_space(BETWEEN);
-            crate::donebutton::show(ui, b); // and Done: the lanes' done since Mark all seen
-            ui.add_space(BETWEEN);
+            if show_done {
+                crate::donebutton::show(ui, b); // and Done: the lanes' done since Mark all seen
+                ui.add_space(BETWEEN);
+            }
             status::show(ui, b); // and left of that: Status
             crate::UiKitButton::show(ui, b); // and left of that: the UI kit
             // the title takes what is left

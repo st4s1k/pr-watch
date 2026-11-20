@@ -9,7 +9,7 @@
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
 use crate::stamp::Stamp;
-use crate::theme::{regular, ACCENT, BODY, RED, SMALL, TEXT2, TEXT3};
+use crate::theme::{regular, ACCENT, BODY, ICON_BOX, RED, SMALL, TEXT2, TEXT3};
 use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
@@ -97,7 +97,7 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
     }
     ui.label(RichText::new("Restarts this window by itself when newer code is ready.").font(regular(SMALL)).color(TEXT3));
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let button = egui::Button::image_and_text(Icon::Restart.image(16.0, TEXT2), "Update").image_tint_follows_text_color(true);
+        let button = egui::Button::image_and_text(Icon::Restart.image(ICON_BOX, TEXT2), "Update").image_tint_follows_text_color(true);
         let mut r = ui.add_enabled(can_update(newer, on, &b.restart), button).on_hover_text(Tips::tip("Update", ""));
         if newer && on && !failed {
             r = r.on_disabled_hover_text(Tips::tip("Update", "auto-update"));
@@ -114,7 +114,7 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
 fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
     ui.add_space(4.0);
     let r = ui.add(
-        egui::Button::image_and_text(Icon::Restart.image(16.0, colour), RichText::new(words).color(colour))
+        egui::Button::image_and_text(Icon::Restart.image(ICON_BOX, colour), RichText::new(words).color(colour))
             .image_tint_follows_text_color(true)
             .frame_when_inactive(false),
     );
@@ -135,7 +135,7 @@ fn begin(ui: &Ui, b: &mut Board) {
 /// How wide the item is drawn: the wider of its faces ("Update · manual", "Building…"), so the room holds when the press turns one into the other
 pub fn width(ctx: &egui::Context, _b: &Board) -> f32 {
     let s = ctx.global_style().spacing.clone();
-    Widths::text(ctx, "Update · manual", regular(BODY)).max(Widths::text(ctx, "Building…", regular(BODY))) + 16.0 + s.icon_spacing + 2.0 * s.button_padding.x + 8.0
+    Widths::text(ctx, "Update · manual", regular(BODY)).max(Widths::text(ctx, "Building…", regular(BODY))) + ICON_BOX + s.icon_spacing + 2.0 * s.button_padding.x + 8.0
 }
 
 /// This window's place and size as "x,y,w,h", rounded; none while egui does not know them

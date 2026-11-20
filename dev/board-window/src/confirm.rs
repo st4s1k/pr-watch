@@ -90,5 +90,5 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
 fn framed(style: &mut egui::Style) {
     let w = &mut style.visuals.widgets;
     w.inactive.weak_bg_fill = crate::theme::RAISED;
-    w.inactive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(0x45, 0x4d, 0x5d));
+    w.inactive.bg_stroke = egui::Stroke::new(1.0, crate::theme::RAISED_EDGE);
 }

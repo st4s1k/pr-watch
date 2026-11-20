@@ -584,9 +584,16 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
 fn offered(rec: &Recorder) -> common::H {
     let mut h = running(read(), rec, WIDE);
     h.state_mut().restart.tried = true; // it already ran by itself once: the button is the retry
+    h.state_mut().restart.failed = true; // with Auto-update on, the popup's Update works only after a failed build
     h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
     settle(&mut h);
     h
+}
+
+/// The press: the item opens its popup, whose Update button runs the restart
+fn press_update(h: &mut common::H) {
+    click(h, "Update", 0);
+    click(h, "Update", 1);
 }
 
 #[test]
@@ -595,7 +602,7 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     let rec = Recorder::new();
     rec.takes(Duration::from_millis(1500)); // slower than a loaded machine's few frames, or the build ends mid-press
     let mut h = offered(&rec);
-    click(&mut h, "Update", 0);
+    press_update(&mut h);
     assert!(h.query_by_label("Building…").is_some(), "the button does not say it builds");
     assert!(h.query_by_label("Update").is_none());
     h.get_by_label("Building…").click(); // a second press runs nothing
@@ -616,7 +623,7 @@ fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
     let rec = Recorder::new();
     rec.answers(Err("warning: x\nerror: could not compile"));
     let mut h = offered(&rec);
-    click(&mut h, "Update", 0);
+    press_update(&mut h);
     wait_for(&mut h, &rec, 1);
     assert!(h.state().failed.iter().any(|f| f.words == "Restart to update failed: error: could not compile"));
     assert!(h.query_by_label("Update").is_some(), "the button does not come back");

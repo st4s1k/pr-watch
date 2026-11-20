@@ -17,6 +17,7 @@ pub const COLUMNS: Color32 = Color32::from_rgb(0x24, 0x29, 0x33);
 pub const STRIPE: Color32 = Color32::from_rgb(0x21, 0x25, 0x2e);
 pub const RAISED: Color32 = Color32::from_rgb(0x2f, 0x35, 0x41);
 pub const LINE: Color32 = Color32::from_rgb(0x40, 0x48, 0x57);
+pub const RAISED_EDGE: Color32 = Color32::from_rgb(0x45, 0x4d, 0x5d); // the edge of a framed button at rest
 
 // Text: the words, what explains them, what only places them. On the board's surface they read at 13.7, 7.1 and 5.8
 // to 1, more than the least small text may have (4.5 to 1, WCAG AA)
@@ -30,6 +31,7 @@ pub const DIM: Color32 = Color32::from_rgb(0x63, 0x6a, 0x78);
 /// The space between two widgets, and the box a part's mark stands in (a table sets the gap for its cells)
 pub const GAP: egui::Vec2 = egui::vec2(6.0, 3.0);
 pub const MARK_BOX: f32 = 16.0;
+pub const ICON_BOX: f32 = 16.0; // the size of a button's icon
 
 pub const ACCENT: Color32 = Color32::from_rgb(0x93, 0xa5, 0xff); // what you can act on, and what runs
 pub const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);

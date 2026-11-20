@@ -131,9 +131,9 @@ impl Workday {
             Mode::Auto => 0.0,
             Mode::AutoDaily => {
                 let (day, weekend) = work.map_or((g.keep_day, g.keep_day), |k| (k.day, k.weekend));
-                Clock::kept_left(now, reset, end, day, Some(weekend), tz).unwrap_or(0.0)
+                Clock::kept_left(now, reset, end, day, Some(weekend), 100.0 - g.floor, tz).unwrap_or(0.0)
             }
-            Mode::Workdays => Clock::kept_left(now, reset, end, g.keep_day, None, tz).unwrap_or(0.0),
+            Mode::Workdays => Clock::kept_left(now, reset, end, g.keep_day, None, 100.0, tz).unwrap_or(0.0),
             _ => g.keep,
         }
     }

@@ -1422,7 +1422,7 @@ mod reviews_hung_pass {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::reviewsworld::{check, github, prw, watch_looked, CONFIG, T1};
+    use common::reviewsworld::{check, github, prompted, prw, watch_looked, CONFIG, T1};
     use common::World;
     use serde_json::Value;
 
@@ -1456,6 +1456,7 @@ mod reviews_hung_pass {
         check(&w, T1);
         assert_eq!(running(&w), [the_id()]);
         assert_eq!(pass_state(&w), "running");
+        prompted(&w, the_id());
         let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
         // the watch told it and looked: it is left to the pass's own end
@@ -1473,6 +1474,7 @@ mod reviews_hung_pass {
         let w = World::new(&config());
         github(&w);
         check(&w, T1);
+        prompted(&w, the_id());
         let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
         check(&w, "2026-11-02T10:03:00Z");

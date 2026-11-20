@@ -50,6 +50,8 @@ subtask change; that writes the tickets folder.
 The reader is moving to `prw ticketboard`, in Rust, part by part (WORK.md, "Now"); part 1 is `prw ticketboard probe
 <folder>`, which answers `{service, key, branch, away}` as the board's session start does today; part 2 reads the
 story's subtask rows, acceptance, planning and branch chains from git and GitHub (no word calls it yet).
+Part 3 reads the Jira card (`prw ticketboard jira <folder> <ask>`). It also runs the change probe with its save
+(`jira-probe <folder> <ask>`). Each ask is one JSON argument. The plugin calls neither yet.
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`prw config tickets_dir`, else `$HOME/tickets`),

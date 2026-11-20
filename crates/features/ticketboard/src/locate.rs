@@ -10,6 +10,8 @@ use prw_core::wire::{usage, Reply};
 use serde_json::{json, Value};
 
 use crate::facts::Facts;
+use crate::jira;
+use crate::jirasync;
 use crate::real::Real;
 use crate::tickets::{Tickets, Xml};
 use crate::words::Words;
@@ -351,7 +353,7 @@ impl Probe {
 fn probe(state_dir: &StateDir, folder: &str) -> Reply {
     let tickets = prw_jira::Filing::of(state_dir)?;
     let tickets = tickets.dir();
-    let real = Real::open().map_err(|why| usage(why.to_string()))?;
+    let real = Real::open(state_dir).map_err(|why| usage(why.to_string()))?;
     Ok(format!(
         "{}\n",
         Probe::of(&real, Path::new(folder), tickets).to_json()
@@ -362,6 +364,8 @@ fn probe(state_dir: &StateDir, folder: &str) -> Reply {
 pub fn run(state_dir: &StateDir, said: Parsed<Ticketboard>) -> Reply {
     match said? {
         Ticketboard::Probe(folder) => probe(state_dir, folder),
+        Ticketboard::Jira { folder, ask } => jira::word(state_dir, folder, ask),
+        Ticketboard::JiraProbe { folder, ask } => jirasync::word(state_dir, folder, ask),
     }
 }
 

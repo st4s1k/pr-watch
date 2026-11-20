@@ -4,9 +4,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
-use crate::facts::{text, Check, Entry, Facts, GhPr, PrSay, Review, Run};
+use crate::facts::{
+    strings, text, Check, Entry, Facts, GhPr, JiraEvent, JiraIssue, PrSay, Review, Run,
+};
+use crate::keyprs::key_prs_of;
 use crate::words::Words;
 
 pub const ROOT: &str = "/fixture";
@@ -122,6 +125,15 @@ impl Fake {
             .flatten()
             .map(Run::from_json)
             .collect()
+    }
+
+    /// The fixture's Jira; the card's why when it has none (`jira: null`).
+    fn jira(&self) -> Result<&Value, String> {
+        let jira = &self.facts["jira"];
+        match jira.is_null() {
+            true => Err("No Jira credentials.".into()),
+            false => Ok(jira),
+        }
     }
 
     fn names(&self, key: &str) -> Vec<String> {
@@ -250,6 +262,58 @@ impl Facts for Fake {
     fn push_runs(&self, host_repo: &str, _branch: &str) -> Option<Vec<Run>> {
         let none = self.facts.get("key_prs") == Some(&Value::Null);
         (!none).then(|| self.runs_of(&self.facts["push_runs"][host_repo]))
+    }
+
+    fn key_prs(&self, _repo: &Path, key: &str) -> Option<Vec<GhPr>> {
+        if self.facts.get("key_prs") == Some(&Value::Null) {
+            return None;
+        }
+        let nodes = self.facts["key_prs"][key].clone();
+        key_prs_of(&json!({"data": {"search": {"nodes": nodes}}}), key)
+    }
+
+    fn jira_site(&self) -> Result<String, String> {
+        Ok("https://jira.example".into())
+    }
+
+    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, String> {
+        let issues = self.jira()?["issues"].as_object();
+        Ok(issues
+            .into_iter()
+            .flatten()
+            .filter(|(key, _)| keys.contains(key))
+            .map(|(_, issue)| JiraIssue::from_json(issue))
+            .collect())
+    }
+
+    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, String> {
+        let events = self.facts["jira"]["events"][key].as_array();
+        Ok(events
+            .into_iter()
+            .flatten()
+            .map(JiraEvent::from_json)
+            .collect())
+    }
+
+    fn jira_probe(
+        &self,
+        keys: &[String],
+        parent: &str,
+    ) -> Result<BTreeMap<String, String>, String> {
+        let jira = self.jira()?;
+        let mut wanted = keys.to_vec();
+        wanted.extend(strings(&jira["children"][parent]));
+        Ok(jira["issues"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(key, _)| wanted.contains(key))
+            .map(|(key, issue)| (key.clone(), text(issue, "updated")))
+            .collect())
+    }
+
+    fn jira_sync(&self, _story: &str, _cwd: &Path) -> bool {
+        self.facts["sync_fails"].as_bool() != Some(true)
     }
 
     fn siblings(&self, root: &Path) -> Vec<PathBuf> {

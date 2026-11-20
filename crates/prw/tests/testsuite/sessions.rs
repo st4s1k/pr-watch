@@ -2734,7 +2734,7 @@ mod word_checks_first {
             ),
             (
                 &["ticketboard", "probe"],
-                "that is not how prw ticketboard is written: prw ticketboard probe <folder>",
+                "that is not how prw ticketboard is written: prw ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask>",
             ),
         ] {
             let run = s.prw(words);

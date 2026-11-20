@@ -32,7 +32,7 @@ pub use pr::{Conflict, Fix, Merge, Parsed, ReviewQueue};
 pub use read::{GrepWords, Read, Refs, REFS_USAGE};
 pub use state::State;
 pub use ticket::Ticket;
-pub use ticketboard::Ticketboard;
+pub use ticketboard::{ticketboard_usage, Ticketboard};
 pub use update::Update;
 pub use watch::{Watch, WatchMove};
 pub use word::Word;

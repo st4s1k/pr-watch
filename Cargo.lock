@@ -2146,6 +2146,7 @@ dependencies = [
  "prw-jira",
  "serde_json",
  "sha2",
+ "testkit",
  "thiserror 2.0.21",
 ]
 

@@ -1,20 +1,25 @@
 //! The reader's facts from the machine: git by its program (through core's `Git`), GitHub by its (core's `Github`),
 //! the files by `std::fs`. GitHub's answers are kept 30 seconds in the temp folder, shared by every session.
 use crate::Error;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Duration, UNIX_EPOCH};
 
+use prw_core::action::JiraWord;
 use prw_core::clock;
 use prw_core::git::Git;
 use prw_core::github::Github;
 use prw_core::here::place;
+use prw_core::jira::Jira;
+use prw_core::statedir::StateDir;
+use prw_core::wire::Args;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::ci::PR_QUERY;
-use crate::facts::{Entry, Facts, GhPr, Review, Run};
+use crate::facts::{Entry, Facts, GhPr, JiraEvent, JiraIssue, Review, Run};
 use crate::linked::host_repo;
 use crate::words::Words;
 
@@ -31,6 +36,10 @@ pub struct Real {
     github: Option<Github>,
     /// Ask again whatever the cache holds.
     fresh: bool,
+    /// The pr-watch state folder: Jira's site and the saved exports are its.
+    pub(crate) state_dir: StateDir,
+    /// Jira, opened at the first ask (jirahttp.rs); an `Err` is the card's why.
+    pub(crate) jira: OnceLock<Result<Jira, String>>,
 }
 
 /// A cached answer: the file of `name` in `dir`, read when it is younger than `max_s` seconds and `fresh` is not set,
@@ -70,12 +79,22 @@ fn cached_in(
 }
 
 impl Real {
-    pub fn open() -> Result<Real, Error> {
+    pub fn open(state_dir: &StateDir) -> Result<Real, Error> {
         Ok(Real {
             git: Git::find()?,
             github: Github::find().ok(),
             fresh: false,
+            state_dir: state_dir.clone(),
+            jira: OnceLock::new(),
         })
+    }
+
+    /// The same, asking again whatever the cache holds.
+    pub fn fresh(self) -> Real {
+        Real {
+            fresh: true,
+            ..self
+        }
     }
 
     /// One git call in `repo`: its answer, "" when it fails.
@@ -83,14 +102,19 @@ impl Real {
         self.git.run(repo, args).unwrap_or_default()
     }
 
-    fn cached(&self, name: &str, max_s: i64, ask: impl FnOnce() -> Option<Value>) -> Option<Value> {
+    pub(crate) fn cached(
+        &self,
+        name: &str,
+        max_s: i64,
+        ask: impl FnOnce() -> Option<Value>,
+    ) -> Option<Value> {
         let dir = std::env::temp_dir().join("ticketboard-cache");
         cached_in(&dir, self.fresh, name, max_s, ask)
     }
 
     /// `gh <args>` on `host` as JSON, kept 30 s; none when gh is not there or does not answer. gh never runs in a
     /// repo's folder: the repo is named in the arguments.
-    fn gh(&self, host: &str, args: Vec<String>) -> Option<Value> {
+    pub(crate) fn gh(&self, host: &str, args: Vec<String>) -> Option<Value> {
         let github = self.github.as_ref()?;
         let name = json!([host, args]).to_string();
         self.cached(&name, GH_KEEP_S, || {
@@ -100,7 +124,7 @@ impl Real {
     }
 
     /// The host and `owner/name` of a repo's origin.
-    fn origin(&self, repo: &Path) -> Option<(String, String)> {
+    pub(crate) fn origin(&self, repo: &Path) -> Option<(String, String)> {
         place(&self.ask(repo, &["remote", "get-url", "origin"]))
     }
 
@@ -374,6 +398,47 @@ impl Facts for Real {
         ];
         let runs = self.gh(host, args.map(String::from).to_vec())?;
         Some(runs.as_array()?.iter().map(Run::from_json).collect())
+    }
+
+    fn key_prs(&self, repo: &Path, key: &str) -> Option<Vec<GhPr>> {
+        self.prs_naming(repo, key)
+    }
+
+    fn jira_site(&self) -> Result<String, String> {
+        self.site()
+    }
+
+    fn jira_issues(&self, keys: &[String]) -> Result<Vec<JiraIssue>, String> {
+        self.issues(keys)
+    }
+
+    fn jira_events(&self, key: &str) -> Result<Vec<JiraEvent>, String> {
+        self.events(key)
+    }
+
+    fn jira_probe(
+        &self,
+        keys: &[String],
+        parent: &str,
+    ) -> Result<BTreeMap<String, String>, String> {
+        self.probe(keys, parent)
+    }
+
+    /// One `prw jira sync <story>` for the repo of `cwd`, in this process: no child.
+    fn jira_sync(&self, story: &str, cwd: &Path) -> bool {
+        let Some(root) = self.root(cwd) else {
+            return false;
+        };
+        let service = Words::basename(&root);
+        let Ok(args) = Args::parse(&[]) else {
+            return false;
+        };
+        prw_jira::Word::new(&self.state_dir, &args)
+            .run(Ok(JiraWord::Sync {
+                key: story,
+                service: Some(&service),
+            }))
+            .is_ok()
     }
 
     fn read(&self, path: &Path) -> Option<String> {

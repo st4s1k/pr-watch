@@ -1,4 +1,5 @@
 use super::*;
+use prw_core::session::Kind;
 
 fn record(pr: &str, key: &str, folder: &str) -> Record {
     Record {
@@ -25,4 +26,28 @@ fn a_session_knows_its_repo_from_its_ticket_folder() {
     assert_eq!(record("", "ABC-7", folder).repo(), "orders");
     assert_eq!(record("", "ABC-7", "/s/other").repo(), "");
     assert_eq!(record("", "ABC-7", "").repo(), "");
+}
+
+#[test]
+fn a_late_word_leaves_an_ended_session_ended() {
+    let dir =
+        StateDir::new(std::env::temp_dir().join(format!("prw-record-{}-late", std::process::id())));
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let wanted = Record {
+        id: "late".into(),
+        pr: "orders#5".into(),
+        kind: Kind::Plan,
+        state: "starting".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &wanted, false).unwrap();
+    Record::set_state(&mut conn, "late", Session::Ended).unwrap();
+    let late = Change {
+        state: Some(Session::Working),
+        event: "prompt",
+        heard: true,
+        ..Change::default()
+    };
+    Record::change(&mut conn, "late", &late, 100).unwrap();
+    assert_eq!(Record::get(&conn, "late").unwrap().unwrap().state, "ended");
 }

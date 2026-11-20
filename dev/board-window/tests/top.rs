@@ -171,3 +171,44 @@ fn pictures_of_the_update_item() {
         picture(&mut h, &format!("update-{}", n + 1), Some(Rect::from_min_max(egui::pos2(top.max.x - 330.0, 0.0), egui::pos2(top.max.x + 20.0, top.max.y + 160.0))));
     }
 }
+
+/// The Auto-update checkbox's box in the open Update popup, as painted: its fill and its edge
+fn auto_update_box(auto: bool) -> (egui::Color32, egui::Stroke) {
+    use eframe::egui::epaint::Shape;
+    let mut h = board(WIDE);
+    h.state_mut().read = serde_json::json!({}).into();
+    h.state_mut().restart.tried = true; // no restart by itself
+    h.state_mut().switches.insert("Auto-update".into(), auto);
+    settle(&mut h);
+    h.get_by_label_contains("Update").click();
+    for _ in 0..4 {
+        settle(&mut h);
+    }
+    let tick = h.get_by_label("Auto-update").rect();
+    fn walk(shape: &Shape, tick: Rect, out: &mut Vec<(egui::Color32, egui::Stroke)>) {
+        match shape {
+            // the box is the small square at the left end of the checkbox
+            Shape::Rect(r) if tick.contains_rect(r.rect) && r.rect.width() < 20.0 && (r.rect.width() - r.rect.height()).abs() < 0.5 => {
+                out.push((r.fill, r.stroke))
+            }
+            Shape::Vec(all) => all.iter().for_each(|s| walk(s, tick, out)),
+            _ => {}
+        }
+    }
+    let mut found = vec![];
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, tick, &mut found);
+    }
+    assert_eq!(found.len(), 1, "one box on the checkbox, got {found:?}");
+    found[0]
+}
+
+#[test]
+fn the_auto_update_box_is_drawn_with_an_edge_when_off() {
+    // the maintainer, 2026-11-20: "auto update checkbox is not visible, has no frame or background"
+    for auto in [false, true] {
+        let (fill, edge) = auto_update_box(auto);
+        assert_eq!(edge, egui::Stroke::new(1.0, prw_dev::theme::LINE), "the box's edge, Auto-update {auto}");
+        assert_eq!(fill, prw_dev::theme::SURFACE, "the box's fill, Auto-update {auto}");
+    }
+}

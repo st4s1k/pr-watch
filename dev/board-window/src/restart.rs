@@ -6,6 +6,7 @@
 // Auto-update switch (sessions.json autoUpdate, on by default) and the Update button. With the switch on the restart also
 // runs by itself, once per window, when no popup is open (due); the button is the retry, so a broken build never loops
 // (the item, 2026-11-01: the app restarts itself on new code).
+use crate::controls;
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
 use crate::stamp::Stamp;
@@ -90,7 +91,7 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
         ui.label(if newer { "A newer devboard is ready." } else { "Up to date" });
     }
     let mut on = auto;
-    if ui.checkbox(&mut on, AUTO).changed() {
+    if controls::checkbox(ui, &mut on, AUTO).changed() {
         let value = if on { "on" } else { "off" };
         b.press(format!("{AUTO}: {value}"), cmd(&["set-setting", "auto-update", value]));
         b.switches.insert(AUTO.into(), on);

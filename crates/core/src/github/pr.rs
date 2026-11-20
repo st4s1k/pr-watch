@@ -56,7 +56,11 @@ impl GithubPr<'_> {
             "repos/{}/pulls/{}/commits?per_page=100",
             self.repo.repo, self.number
         );
-        let listed: Value = serde_json::from_str(&self.github.read(self.repo, &["api", &path])?)?;
+        let listed: Value = serde_json::from_str(&self.github.read(self.repo, &["api", &path])?)
+            .map_err(|why| Error::Json {
+                step: "the commit list is not read",
+                why,
+            })?;
         let text = |commit: &Value, at: &[&str]| {
             at.iter()
                 .fold(commit, |here, name| &here[*name])
@@ -337,7 +341,7 @@ impl GithubPr<'_> {
                 | Error::Gh(_)
                 | Error::Garbled { .. }
                 | Error::NotJson
-                | Error::Json(_)),
+                | Error::Json { .. }),
             ) => Err(why),
         }
     }

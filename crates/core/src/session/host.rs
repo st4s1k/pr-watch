@@ -185,7 +185,10 @@ impl<'a> Host<'a> {
             watchers: Vec::new(),
             count: 0,
         }));
-        let mut listener = Listener::bind(self.state, &meta.id)?;
+        let mut listener = Listener::bind(self.state, &meta.id).map_err(|why| HostError::Io {
+            step: "the session socket is not made",
+            why,
+        })?;
 
         let (ended, mut ends) = unbounded_channel::<()>();
         let drawn = terminal.clone();

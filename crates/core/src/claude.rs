@@ -78,7 +78,10 @@ impl<'a> ClaudeSettings<'a> {
     pub fn write(&self, path: &Path, settings: &Value) -> Result<Option<PathBuf>, ClaudeError> {
         let copy = self.backup(path)?;
         let real = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let text = serde_json::to_string_pretty(settings)?;
+        let text = serde_json::to_string_pretty(settings).map_err(|why| ClaudeError::Json {
+            step: "settings are not written",
+            why,
+        })?;
         let temp = real.with_extension("json.tmp");
         let written = real
             .parent()

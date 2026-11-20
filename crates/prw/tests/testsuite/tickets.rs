@@ -10738,13 +10738,23 @@ mod tickets_error_words {
             said(Error::from(rusqlite::Error::InvalidQuery)),
             format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
         );
-        assert_eq!(said(Error::from(std::io::Error::other("gone"))), "gone");
+        assert_eq!(
+            said(Error::Io {
+                step: "the prw program is not found",
+                why: std::io::Error::other("gone")
+            }),
+            "the prw program is not found: gone"
+        );
         let broken_json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
         assert_eq!(
-            said(Error::from(broken_json)),
-            serde_json::from_str::<serde_json::Value>("{")
-                .unwrap_err()
-                .to_string()
+            said(Error::Json {
+                step: "the list is not read",
+                why: broken_json
+            }),
+            format!(
+                "the list is not read: {}",
+                serde_json::from_str::<serde_json::Value>("{").unwrap_err()
+            )
         );
         assert_eq!(
             said(Error::from(prw_core::GithubError::NoGh)),

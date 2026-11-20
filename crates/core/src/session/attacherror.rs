@@ -6,8 +6,11 @@ use super::ClientError;
 pub enum AttachError {
     #[error("prw attach needs a terminal")]
     NoTerminal,
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
+    #[error("{step}: {why}")]
+    Io {
+        step: &'static str,
+        why: std::io::Error,
+    },
     #[error(transparent)]
     Client(#[from] ClientError),
 }

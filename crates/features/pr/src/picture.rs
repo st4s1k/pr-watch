@@ -440,6 +440,13 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// The repo's Stale main check is red on the head; pending, green or none is not.
+    pub fn stale_main_red(&self) -> bool {
+        self.stale_main
+            .as_ref()
+            .is_some_and(|stale| stale.state == "red")
+    }
+
     /// Whether a fix of this PR is staged for the push: the one rule, read by the engine and the card.
     pub fn fix_staged(conn: &Connection, key: &str) -> Result<bool, Failure> {
         Ok(keep::Keep::on(conn).items_in(key, "staged")? > 0

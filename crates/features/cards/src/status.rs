@@ -23,11 +23,7 @@ use crate::turn::Turn;
 /// The red line of a PR that lacks its base: the base, its short head (main's, not another PR's branch), where the
 /// branch left it, how many commits it lacks and the PR whose branch the base is.
 fn behind_main(pic: &Picture) -> Value {
-    let red = pic
-        .stale_main
-        .as_ref()
-        .is_some_and(|stale| stale.state == "red");
-    if !(pic.behind_main || pic.conflicts || red || pic.behind_by > 0) {
+    if !(pic.behind_main || pic.conflicts || pic.stale_main_red() || pic.behind_by > 0) {
         return Value::Null;
     }
     let some = |text: &str| (!text.is_empty()).then_some(text.to_string());

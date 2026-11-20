@@ -8,7 +8,7 @@
 use crate::icons::Icon;
 use crate::run::Cmd;
 use crate::tips::Tips;
-use crate::theme::{regular, ACCENT, BODY, CONTROL_HIGH, RAISED, RED, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, ACCENT, BODY, CONTROL_HIGH, LINE, RAISED, RED, SMALL, SURFACE, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
     self, accesskit::Role, pos2, vec2, Color32, Rect, Response, RichText, Sense, Stroke, Ui,
@@ -244,6 +244,21 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
 fn lerp_colour(a: Color32, b: Color32, t: f32) -> Color32 {
     let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
     Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
+}
+
+/// egui's checkbox with its box visible: a 1 px `LINE` edge on the `SURFACE`, at rest and under the pointer. The theme's
+/// widgets have no edge and a `RAISED` fill, which blends into a popup (the maintainer, 2026-11-20: "auto update
+/// checkbox is not visible, has no frame or background"); only this box is changed, buttons stay flat
+pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
+    ui.scope(|ui| {
+        let w = &mut ui.style_mut().visuals.widgets;
+        for state in [&mut w.inactive, &mut w.hovered, &mut w.active] {
+            state.bg_fill = SURFACE;
+            state.bg_stroke = Stroke::new(1.0, LINE);
+        }
+        ui.checkbox(on, words)
+    })
+    .inner
 }
 
 /// A switch kept in the board's switches under its name, `read` at first; each flip recorded ("workflows bugs: on")

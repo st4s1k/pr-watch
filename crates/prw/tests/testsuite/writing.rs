@@ -110,6 +110,38 @@ mod writing_tells {
     }
 
     #[test]
+    fn writing_check_flags_a_pronoun_for_a_person_and_passes_they() {
+        let s = Sandbox::new(PRW);
+        let (code, out) = run(
+            &s,
+            "p.md",
+            "# Title\n\nHe said at 22:12, \"why do I need to nudge you?\"\n",
+        );
+        assert_eq!(code, 1, "{out}");
+        assert!(
+            out.contains("p.md:3: pronoun \"He\": name the person or use they"),
+            "{out}"
+        );
+        assert_eq!(out.matches("pronoun \"").count(), 1, "{out}");
+        let (code, out) = run(
+            &s,
+            "p.md",
+            "# Title\n\nThey said at 22:12, \"why do I need to nudge you?\"\n",
+        );
+        assert_eq!(code, 0, "{out}");
+        assert!(!out.contains("pronoun"), "{out}");
+    }
+
+    #[test]
+    fn writing_check_does_not_flag_a_pronoun_in_backticks_or_a_quote() {
+        let s = Sandbox::new(PRW);
+        let text = "# Title\n\nThe word `he` is flagged. They wrote \"he said so\" in the note.\n";
+        let (code, out) = run(&s, "q.md", text);
+        assert_eq!(code, 0, "{out}");
+        assert!(!out.contains("pronoun"), "{out}");
+    }
+
+    #[test]
     fn writing_check_skips_code_quotes_and_names_and_leaves_plain_text_alone() {
         let s = Sandbox::new(PRW);
         for text in PLAIN {

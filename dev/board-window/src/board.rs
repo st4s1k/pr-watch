@@ -8,6 +8,7 @@ use crate::lane::Lanes;
 use crate::reader::suitelog::{self, SuiteLog};
 use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
 use crate::jobs::Jobs;
+use crate::sources::Sources;
 use crate::now::Press;
 use crate::sessionview::{self, Target};
 use crate::tablesort::Sorts;
@@ -292,6 +293,7 @@ impl Board {
                 runners::runners(ui, self);
                 runners::band(ui, self);
                 Jobs::card(ui, self);
+                Sources::card(ui, self);
                 notes::notifications(ui, self);
                 notes::errors(ui, self);
                 side::Side::sessions(ui, self);

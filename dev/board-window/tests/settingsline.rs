@@ -64,6 +64,20 @@ fn no_file_gives_the_defaults() {
 }
 
 #[test]
+fn a_used_up_credit_runs_on_the_subscription_for_an_hour() {
+    let t = tools("usedup-hour");
+    fs::write(t.join("state/api-key.on"), "x").unwrap();
+    fs::write(t.join("state/sessions.json"), r#"{"tools":{"source":"api"}}"#).unwrap();
+    let used = |minutes: u64| {
+        let at = Timestamp::now() - Duration::from_secs(minutes * 60);
+        fs::write(t.join("state/api-credit.json"), json!({"used_up_at": at.to_string()}).to_string()).unwrap();
+        SettingsLine::at(&t, &words(&["tools", "--source"]), Pool::Claude)
+    };
+    assert_eq!(used(10), "subscription");
+    assert_eq!(used(61), "api");
+}
+
+#[test]
 fn by_size_takes_the_stages_row_and_the_items_size() {
     let by = |sizes: Value| json!({"tools": {"plan": {"model": "opus", "effort": "by-size"}, "build": {"model": "sonnet", "effort": "by-size"}}, "bySize": sizes});
     let line_of = |stage: &str, size: &str, sizes: Value| {

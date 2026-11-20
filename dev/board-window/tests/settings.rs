@@ -186,7 +186,7 @@ fn the_switches_until_and_used_up_read() {
     t.file("state/api-credit.json", r#"{"spent": 1, "used_up_at": "2026-10-25T09:23:28.286Z"}"#);
     let s = read_in(&t);
     assert_eq!((s.api_credit, s.antigravity_on, s.antigravity_until), (true, true, Ok(Some(1793386606))));
-    assert!(s.used_up.as_ref().unwrap().as_ref().is_some_and(|hm| hm.len() == 5 && hm.as_bytes()[2] == b':'));
+    assert_eq!(s.used_up, Ok(Some(1792920208)));
     t.file("state/antigravity-until", "0\n");
     assert_eq!(read_in(&t).antigravity_until, Ok(None));
     t.file("state/antigravity-until", "x\n");
@@ -194,6 +194,20 @@ fn the_switches_until_and_used_up_read() {
     assert!(s.antigravity_until.unwrap_err().contains("\"x\""));
     t.file("state/api-credit.json", r#"{"used_up_at": "tuesday"}"#);
     assert!(read_in(&t).used_up.unwrap_err().contains("\"tuesday\""));
+}
+
+#[test]
+fn the_claude_pool_low_is_read_with_its_refill() {
+    let t = Tools::new("set-low");
+    let now = jiff::Timestamp::now().as_second();
+    let quota = |at: i64, left: u8| {
+        let out = format!("Claude and GPT models\tWeekly Limit Remaining\t{left}%\t2026-11-13T16:41:42Z\n");
+        t.file("state/.progress-quota.json", &serde_json::json!({"at": at, "ok": true, "out": out}).to_string());
+        read_in(&t).agy_low_until
+    };
+    assert_eq!(quota(now, 0), Some(1794588102)); // Claude at 0 %: the refill
+    assert_eq!(quota(now - 20 * 60, 0), None); // a read 20 minutes old
+    assert_eq!(quota(now, 50), None);
 }
 
 /// A session's three files: its answer's .how (the stage first), and the .model the init event kept

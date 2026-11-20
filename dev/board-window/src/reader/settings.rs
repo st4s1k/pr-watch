@@ -8,6 +8,9 @@ use super::agy::{self, AgyCatalog};
 use super::jobclock::{JobClock, TIMED};
 use super::models::{self, ModelRow};
 use super::{record, Kept};
+use crate::session::agy::TOO_LOW;
+use crate::session::pool::Pool;
+use crate::session::quota::Quota;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -151,8 +154,11 @@ pub struct Settings {
     pub auto_update: bool,
     /// When Antigravity's refusal wait ends (seconds since 1970); None for none
     pub antigravity_until: Result<Option<i64>, String>,
-    /// When the API credit ran out ("HH:MM" here); None for never
-    pub used_up: Result<Option<String>, String>,
+    /// When the API credit ran out (seconds since 1970); None for never
+    pub used_up: Result<Option<i64>, String>,
+    /// When the Claude pool of Antigravity is back, while its last quota read is under TOO_LOW % (the runner skips it till then)
+    #[serde(default)]
+    pub agy_low_until: Option<i64>,
     pub models: Vec<ModelRow>,
     /// Antigravity's models and efforts, as last read from agy (state/agy-models.json), else the fallback list
     #[serde(default)]
@@ -172,6 +178,7 @@ impl Default for Settings {
             auto_update: true,
             antigravity_until: Ok(None),
             used_up: Ok(None),
+            agy_low_until: None,
             models: vec![],
             agy: AgyCatalog::default(),
         }
@@ -355,14 +362,20 @@ fn until(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     }
 }
 
-/// When the API credit ran out, as "HH:MM" on this Mac's clock; Ok(None) when it did not
-fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<String>, Error> {
+/// When the API credit ran out (seconds since 1970); Ok(None) when it did not
+fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     let Some(json) = kept.json(&state.join("api-credit.json")) else { return Ok(None) };
     let Some(at) = json.get("used_up_at").filter(|v| !v.is_null()) else { return Ok(None) };
     match at.as_str().and_then(|t| t.parse::<jiff::Timestamp>().ok()) {
-        Some(t) => Ok(Some(t.to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string())),
+        Some(t) => Ok(Some(t.as_second())),
         None => Err(Error::Unread(format!("state/api-credit.json: used_up_at \"{}\" is not a time", shown(at)))),
     }
+}
+
+/// When the Claude pool is back while the last quota read shows it under TOO_LOW %: the runner's own skip rule (Session::low_pool)
+fn low_until(kept: &mut Kept, state: &Path) -> Option<i64> {
+    let json = kept.read(&state.join(".progress-quota.json"))?;
+    Quota::of(&json, Pool::Claude, jiff::Timestamp::now()).filter(|q| q.percent < TOO_LOW).map(|q| q.until)
 }
 
 /// Everything Settings shows, from the files in `state`; `sessions` holds the answers (for the model rows), `home`
@@ -379,6 +392,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         auto_update: kept.json(&state.join("sessions.json")).and_then(|j| j.get("autoUpdate")?.as_bool()).unwrap_or(true),
         antigravity_until: until(kept, state).map_err(|why| why.to_string()),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
+        agy_low_until: low_until(kept, state),
         models: models::versions(kept, sessions, home),
         agy: agy::cached(kept.read(&state.join(agy::FILE)).as_deref()),
     }

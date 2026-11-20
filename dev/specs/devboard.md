@@ -276,7 +276,7 @@ holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS is one table: a row per runner named by lane (Features, Bugs, Tests, Tools, Refactor), then Groom, Docs sweep, Doctors and Errors triage, with model, effort and source (`set-setting <job> <model|effort|source>
 <value>`).
-SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov
+The Sources card has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov
 18:41" on another date), then a Quota link (`quota.rs`): amber when the Claude models have under 25 % left of the 5 hours
 or the week, red at 0 %, plain otherwise. A click opens a popup, "Antigravity quota" and "read HH:MM", with a row for the
 Claude models, one for Gemini and one for each model with a limit of its own (Gemini 4 Argon), each with its 5 hours and

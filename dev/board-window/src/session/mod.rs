@@ -123,7 +123,7 @@ pub trait World {
     fn agy_missed(&mut self, pool: Pool) -> u32;
     /// A session on it answered
     fn agy_ok(&mut self, pool: Pool);
-    /// The API credit ran out: the flag off, said once
+    /// The API credit ran out: it rests an hour, said once
     fn credit_used_up(&mut self, label: &str);
     /// The full sha of that commit in the session's folder: itself when it is one, the folder's HEAD when only that starts
     /// with it, "" when it is no commit

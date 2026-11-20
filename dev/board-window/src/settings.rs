@@ -6,8 +6,8 @@
 // first column values need to stand out somehow"). Every dropdown face of a column is one width, each column its own,
 // the text at the left and the chevron at the right edge (the maintainer, 2026-11-07: "chevrons should be all aligned
 // in settings"). Under the table, after a gap, By size: the effort each item size takes, in a small table of its own, a
-// Plan row and a Build row, its sizes under the runners' columns. Then the API credit and Antigravity, as a grid of
-// facts (sources.rs). The four jobs have a Settings part of their own under the Jobs table (jobset.rs). Words as the
+// Plan row and a Build row, its sizes under the runners' columns. The API credit and Antigravity switches are the Sources
+// card's (sources.rs). The four jobs have a Settings part of their own under the Jobs table (jobset.rs). Words as the
 // terminal board's SessionSettings.tsx. What is drawn is the typed Settings the reader made (reader/settings.rs): a
 // value it does not know is shown red as it is stored, the reason on hover, never as a default.
 use crate::controls::{flip, pick, pick_barred, sized, widest_face, Barred};
@@ -53,7 +53,6 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 }
             })
         });
-    Sources::foot(ui, b, &set);
 }
 
 /// The foot line that says why a runner takes two lines: what one line needs and what the card has; none when one fits

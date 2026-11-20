@@ -22,7 +22,7 @@ fn board(high: f32) -> H {
         .collect();
     common::queue(&mut r, "refactor", |q| q.rows = rows);
     let mut b = Board::new(r);
-    for k in ["RUNNERS", "JOBS", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
+    for k in ["RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
         b.folded.insert(k.to_string());
     }
     let mut h = Harness::builder()
@@ -201,7 +201,7 @@ fn a_table_stays_inside_its_card() {
     common::flight(&mut r, "refactor", |f| *f = prw_dev::reader::flight::InFlight::Nothing);
     r["later"]["refactor"] = serde_json::json!({"rows": (1..=6).map(|n| serde_json::json!({"id": format!("l{n}"), "day": "11-04 01:22", "title": format!("A later item number {n} with a long title to cut"), "valuable": long.replace("\\n", "\n")})).collect::<Vec<_>>()});
     let mut b = Board::new(r);
-    for k in ["RUNNERS", "JOBS", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS"] {
+    for k in ["RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS"] {
         b.folded.insert(k.to_string());
     }
     b.later_seen.insert("REFACTOR LATER".into());
@@ -233,7 +233,7 @@ fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
         .collect();
     common::queue(&mut r, "refactor", |q| q.rows = rows);
     let mut b = Board::new(r);
-    for k in ["RUNNERS", "JOBS", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
+    for k in ["RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
         b.folded.insert(k.to_string());
     }
     b.rows.insert(KEY.into(), size);

@@ -1,7 +1,6 @@
-// The two switches of the devboard's Settings: `api-credit on|off` (the flag state/api-key.on and the dollar count in
-// state/api-credit.json) and `antigravity on|off` (the flag state/antigravity.on and the end of a refusal wait). Twins of
-// setSwitch in runner/ts/apicredit.mjs and setAntigravity in antigravity.mjs, as they were. `used_up`: a session found the credit gone
-// (session/world.rs).
+// The two switches of the Sources card: `api-credit on|off` (the flag state/api-key.on and the dollar count in
+// state/api-credit.json) and `antigravity on|off` (the flag state/antigravity.on). `used_up`: a session found the credit gone
+// (session/world.rs); the switch stays on, the credit rests an hour (`credit_rests`) and a paid session ending after the rest clears it.
 use super::files::{object, pretty, put_beside};
 use crate::error::Error;
 use serde_json::{json, Map, Value};
@@ -65,27 +64,31 @@ impl Switches {
         let oldest = now - jiff::SignedDuration::from_hours(8 * 24);
         sessions.retain(|e| e["at"].as_str().and_then(|a| a.parse::<jiff::Timestamp>().ok()).is_some_and(|at| at >= oldest));
         let mut credit = json!({"since": words.get("since").cloned().unwrap_or(json!("")), "spent": ((spent + usd) * 1e6).round() / 1e6, "sessions": sessions});
-        if let Some(used) = words.get("used_up_at") {
-            credit["used_up_at"] = used.clone();
+        if let Some(used) = words.get("used_up_at").filter(|_| usd == 0.0 || Self::credit_rests(state, now)) {
+            credit["used_up_at"] = used.clone(); // only a paid session ending after the rest says the credit is back
         }
         let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
     }
 
-    /// The API credit ran out at `now`: the flag goes, so the next session runs on the subscription, and the record says when (the
-    /// board's line). True for the one that took the flag off (it says so), false when it was off already (another runner did)
+    /// The API credit ran out at `now`: the switch stays on, the record says when (the board's line) and the credit rests an hour
+    /// (`credit_rests`). True for the first to find it (it says so), false when the switch is off or the record has a time already
     pub fn used_up(state: &Path, now: jiff::Timestamp) -> bool {
-        let flag = state.join("api-key.on");
-        if !flag.exists() {
+        if !state.join("api-key.on").exists() {
             return false;
         }
-        let _ = fs::remove_file(&flag);
         let (spent, sessions, words) = Self::old_credit(state);
         let credit = json!({"since": words.get("since").cloned().unwrap_or(json!("")), "spent": spent, "sessions": sessions, "used_up_at": Self::stamp(now)});
         let _ = put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"));
-        true
+        !words.contains_key("used_up_at")
     }
 
-    /// The Antigravity master switch: on puts the flag and ends the waits (a press means try now), off takes the flag away
+    /// The credit ran out less than an hour before `now`: it is skipped till then, then tried again
+    pub fn credit_rests(state: &Path, now: jiff::Timestamp) -> bool {
+        let used = Self::old_credit(state).2.get("used_up_at").and_then(Value::as_str).and_then(|t| t.parse::<jiff::Timestamp>().ok());
+        used.is_some_and(|at| now < at + jiff::SignedDuration::from_hours(1))
+    }
+
+    /// The Antigravity master switch: on puts the flag, off takes it away; the waits stay
     pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, Error> {
         let on = Self::on_off(args).ok_or_else(|| Error::Usage("usage: antigravity on|off".into()))?;
         let state = tools.join("state");
@@ -94,9 +97,6 @@ impl Switches {
             return Ok(String::new());
         }
         fs::write(state.join("antigravity.on"), "x")?;
-        for wait in ["antigravity-until", "antigravity-misses", "antigravity-gemini-until", "antigravity-gemini-misses", "antigravity-flash-until", "antigravity-flash-misses"] {
-            let _ = fs::remove_file(state.join(wait));
-        }
         Ok(String::new())
     }
 }

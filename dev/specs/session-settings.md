@@ -28,7 +28,7 @@ running session runs on.
 ## What happens by itself
 
 - Since 2026-10-25 a lane holds its "source" (subscription, API credit or, since 2026-10-30, Antigravity: a radio;
-  each but the subscription has a master switch at the card's foot; README "The API credit" and "Antigravity"). The
+  each but the subscription has a master switch in the Sources card; README "The API credit" and "Antigravity"). The
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the
   subscription.
 - On Antigravity the grooms and the docs sweep run on Gemini 3.8 Flash at their effort, everything else on the Claude

@@ -8,7 +8,7 @@
 // The API credit (the maintainer, 2026-10-21: "yes, do it now"): a session of a runner whose source is the API credit gets
 // ANTHROPIC_API_KEY from the macOS keychain (item pr-watch-api-key) and runs on the Console credit, not on the subscription.
 // A keychain read that fails or comes back empty: the session starts on the subscription and one line says so. The key is
-// never logged, never written. An Antigravity session gets no input and no key.
+// never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input and no key.
 use super::ends::Ends;
 use super::flags::Flags;
 use super::pool::Pool;
@@ -406,12 +406,12 @@ impl World for Real {
         pool.no_miss(&self.state());
     }
 
-    /// Said once: only the runner that took the flag off tells it; a runner not on the credit leaves it on
+    /// Said once: only the first runner to find the credit gone tells it; a runner not on the credit leaves it alone
     fn credit_used_up(&mut self, label: &str) {
         if SettingsLine::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" || !Switches::used_up(&self.state(), Timestamp::now()) {
             return;
         }
-        let line = "API credit used up: back on the subscription";
+        let line = &format!("API credit used up: the subscription runs {}", Self::back_at(Timestamp::now().as_second() + 3600));
         files::say(self.tools(), &format!("{}{line}", self.ship.lane.tag));
         self.tell(line);
     }

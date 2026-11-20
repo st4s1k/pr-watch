@@ -41,3 +41,12 @@ fn a_lane_is_on_antigravity_only_when_it_runs() {
     assert!(!Sources::on_agy(&read(false, 0), "tools"));
     assert!(!Sources::on_agy(&read(true, 0), "bugs"));
 }
+
+#[test]
+fn a_low_claude_pool_does_not_stop_antigravity_running() {
+    let mut s = read(true, 0);
+    s.agy_low_until = Some(Timestamp::now().as_second() + 3600);
+    assert!(Sources::agy_runs(&s) && Sources::on_agy(&s, "tools"), "the gate keeps counting it");
+    assert_eq!(Sources::hover(&s, "tools"), None);
+    assert_eq!(Sources::back(&s, ""), None, "the card does not say Antigravity is out of quota");
+}

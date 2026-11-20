@@ -33,3 +33,10 @@ Two tests hold the counts and only let them fall: `code.rs` block `code_shape` a
 Why: the rules stood in ARCHITECTURE.md beside the map, and a rule that changes with the code's shape was kept with the
 shape. The dev chat moved them here on 2026-11-17, so one place holds what we decided and another holds what the code is
 today. No rule changed.
+
+Then (2026-11-20), rule 3: every PR state answers every GitHub fact in one `match` with no `_` arm (`Fact` and
+`Pr::answer` in `crates/features/pr`). "Ignore, the session owns it" counts as an answer, so a running step is still never
+interrupted. A new state or a new fact does not compile until every pair is answered. Why: the rows were added one by
+one, and a missing row was found by a stuck card, not a test. Merge refused had no row for behind main until 2026-11-19,
+and four cards lost about 28 hours. The maintainer, 2026-11-20, "ok your pic, but seems like we're patching a sinking
+ship", then "your picks" on [state-fragile-7] (topic state-fragile).

@@ -50,3 +50,13 @@ that ends says what it leaves. A push or a rebase leaves a head that is not revi
 level with main. The next state is picked on the picture as it is then. When the pick is the state the job just ended,
 the PR waits for GitHub, so a fix that found nothing is not started again. A job's id is `<kind>-<key>-<version>` and
 is kept on the row. An item's id belongs to one PR, and another PR's id is refused.
+
+Then (2026-11-20): GitHub's word moves a card only when it holds, and your waits stay yours. A card leaves Your call by
+itself once two checks in a row show that the GitHub fact that sent it there is gone. That fact is a conflict, behind
+main or a red check. A Your call from a session's own call or a refused push keeps its old way out. A move into
+Conflicts with main or Behind main needs the fact on two checks in a row, about a minute. Merged and Closed move at
+once. Your call, Staged and Merge refused stay past their deadline. A reminder comes at 4 hours, and a Health row naming
+the PR at 24 hours. Why: GitHub is wrong for a minute after a push or a base change. Orders #196 went back to Conflicts
+10 seconds after its solve. Trading #219's first two checks read UNKNOWN as no conflict. A forced move out of your wait
+would be the app guessing your choice. The maintainer, 2026-11-20, "your pick" on [state-fragile-4], then "your picks"
+on [state-fragile-5] and [state-fragile-6] (topic state-fragile).

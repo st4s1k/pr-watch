@@ -154,11 +154,11 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The devboard's tsconfig extends the plugin types: the folder is git-excluded, so the copy lacks it (the dev side's
+/// The settle mod's tsconfig extends the plugin types: the folder is git-excluded, so the copy lacks it (the dev side's
 /// check copies it too, cmds/check/); the ticket board's tsconfig extends them too
 fn plugin_types(copy: &Path) {
-    let types = copy.join("dev/devboard/plugin-types");
-    for plugin in ["dev/devboard", "plugins/ticketboard/ticketboard"] {
+    let types = copy.join("dev/settle-mod/plugin-types");
+    for plugin in ["dev/settle-mod", "plugins/ticketboard/ticketboard"] {
         if types.is_dir() && copy.join(plugin).is_dir() {
             let _ = copy_tree(&types, &copy.join(plugin).join(".claude-plugin/types"));
         }

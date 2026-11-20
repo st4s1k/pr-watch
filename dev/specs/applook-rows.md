@@ -76,7 +76,6 @@ muted mixed into the panel), so a light theme gets a light off-track. The mainta
 other themes"; the look in Light, Ocean Breeze, Spring, Dark, Cosmic and Steampunk:
 `~/.pr-watch-dev/mockups/applook-themes/sheet/sheet.png` (one folder per theme beside it). Steampunk's
 "blue" is its brass, so its review step glows brass. The GitHub themes, when built, take the look the same way.
-Every theme is shot and checked for contrast (`shoot.py --scan`).
 
 ## Unchanged
 

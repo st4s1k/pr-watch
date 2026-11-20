@@ -206,7 +206,7 @@ https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
 Check: do the most frequent controls reach it? https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html
 
 **Text contrast** (1.4.3, AA). 4.5:1, or 3:1 for large text (18 pt, or 14 pt bold: about 24 px and 18.5 px).
-Not rounded: 4.499 fails. Check: `shoot.py --scan` in every theme. PR Watch: muted grey labels that read as disabled.
+Not rounded: 4.499 fails. PR Watch: muted grey labels that read as disabled.
 https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
 
 **Non-text contrast** (1.4.11, AA). Controls, their states and focus rings 3:1 against what is next to them.

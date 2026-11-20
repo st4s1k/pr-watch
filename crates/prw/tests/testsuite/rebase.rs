@@ -8,7 +8,7 @@ pub(crate) mod pr_rebase {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{mine, open_prs};
+    use common::ghworld::{answer, mine, open_prs, open_prs_with};
     use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, STACK};
     use common::server::Server;
     use common::{World, PRW};
@@ -206,6 +206,93 @@ pub(crate) mod pr_rebase {
             &[mine(167, (&remote.head, BRANCH, "main"), "conflict")],
         );
         remote
+    }
+
+    /// orders#167 on main with `parent`, a PR of yours, squash-merged under it: GitHub says CONFLICTING. The fake gh lists
+    /// `merged` as the PRs of yours merged into main and takes the comment.
+    fn squashed_world(config: &str, merged: impl Fn(&str) -> String) -> (World, Remote, String) {
+        let w = World::new(config);
+        let remote = remote(&w.s);
+        let (parent, head) = remote.squashed_under(&w.s);
+        open_prs_with(
+            &w.s,
+            &[mine(167, (&head, BRANCH, "main"), "conflict")],
+            vec![
+                answer(&["pr", "list"], &["--state", "merged"], merged(&parent)),
+                answer(
+                    &["api", "-X", "POST"],
+                    &["issues/167/comments"],
+                    "{}".into(),
+                ),
+            ],
+        );
+        (w, remote, head)
+    }
+
+    fn merged_parent(parent: &str) -> String {
+        format!(r#"[{{"number": 166, "headRefOid": "{parent}", "isCrossRepository": false}}]"#)
+    }
+
+    /// The gh calls that contain `word`.
+    fn gh_calls_with(s: &Sandbox, word: &str) -> Vec<String> {
+        s.gh_calls()
+            .iter()
+            .map(|call| call.join(" "))
+            .filter(|call| call.contains(word))
+            .collect()
+    }
+
+    /// Only the PR's own commit moved onto main, one comment says so, and its base was not written.
+    fn assert_only_its_own_moved(w: &World, remote: &Remote) {
+        assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
+        assert_eq!(remote.file(&w.s, "b.txt"), "the thing");
+        let comments = gh_calls_with(&w.s, "issues/167/comments");
+        assert_eq!(comments.len(), 1, "{comments:?}");
+        assert!(
+            comments[0].contains("#166 merged; rebased on main"),
+            "{comments:?}"
+        );
+        assert!(gh_calls_with(&w.s, "pr edit").is_empty());
+    }
+
+    #[test]
+    fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
+        let (w, remote, _) = squashed_world(SOLVE_OFF, merged_parent);
+        check(&w.s);
+        assert_eq!(state(&w.s), "conflicts_with_main");
+        let (code, asked) = rebase_now(&w.s, true);
+        assert_eq!((code, &asked["ok"]), (200, &json!(true)), "{asked}");
+        assert_eq!(asked["prs"][0]["key"], "orders#167");
+        let (code, done) = rebase_now(&w.s, false);
+        assert_eq!(code, 200, "{done}");
+        assert_eq!(done["message"], "Rebased orders #167", "{done}");
+        assert_only_its_own_moved(&w, &remote);
+    }
+
+    #[test]
+    fn auto_rebase_moves_a_pr_whose_parent_squash_merged_onto_main() {
+        let (w, remote, _) = squashed_world(ON, merged_parent);
+        check(&w.s);
+        assert_only_its_own_moved(&w, &remote);
+        assert!(w.session(conflict_session()).is_none());
+    }
+
+    #[test]
+    fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
+        let (w, _, _) = squashed_world(SOLVE_OFF, |_| "not json".into());
+        check(&w.s);
+        let (_, asked) = rebase_now(&w.s, true);
+        let message = asked["message"].as_str().unwrap_or_default();
+        assert!(message.contains("no answer about merged PRs"), "{asked}");
+        assert!(!message.contains("not behind main"), "{asked}");
+    }
+
+    #[test]
+    fn a_conflict_with_no_merged_parent_in_its_history_gets_the_conflict_session() {
+        let (w, _, _) = squashed_world(ON, |_| merged_parent(&"0".repeat(40)));
+        check(&w.s);
+        assert!(w.session(conflict_session()).is_some());
+        assert!(gh_calls_with(&w.s, "pr edit").is_empty());
     }
 
     #[test]
@@ -593,6 +680,7 @@ mod act_base_change {
 
     use common::ghworld::{answer, mine, open_prs_with};
     use common::gitworld::{git, remote, BRANCH, STACK};
+    use common::server::Server;
     use common::PRW;
     use testkit::Sandbox;
 
@@ -659,6 +747,42 @@ mod act_base_change {
             &["rev-list", "--count", &format!("main..{STACK}")],
         );
         (with("pr edit"), with("issues/168/comments"), over)
+    }
+
+    #[test]
+    fn rebase_now_asking_about_a_pr_on_a_merged_branch_writes_no_base() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+        let remote = remote(&s);
+        let stack = remote.stacked(&s);
+        remote.main_moves(&s, "c.txt", "from main\n");
+        git(&s, &remote.dir, &["branch", "-D", BRANCH]);
+        open_prs_with(
+            &s,
+            &[mine(168, (&stack, STACK, BRANCH), "conflict")],
+            vec![
+                answer(
+                    &["pr", "list"],
+                    &["--head", BRANCH],
+                    under("me", "MERGED", &remote.head),
+                ),
+                answer(&["pr", "edit"], &[], String::new()),
+            ],
+        );
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        let server = Server::start(&s, &[]);
+        server.api(
+            "POST",
+            "/api/action",
+            &serde_json::json!({"action": "rebase-now", "prs": ["orders#168"], "ask": true}),
+        );
+        server.stop();
+        let edits = s
+            .gh_calls()
+            .iter()
+            .filter(|call| call.join(" ").contains("pr edit"))
+            .count();
+        assert_eq!(edits, 0);
     }
 
     #[test]

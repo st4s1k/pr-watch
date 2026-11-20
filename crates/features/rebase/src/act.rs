@@ -6,7 +6,7 @@ use prw_core::checkouts::{Checkouts, Refused};
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::table::{Registry, Who};
-use prw_core::wire::{refused, Failure};
+use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
@@ -19,7 +19,6 @@ use crate::result::Last;
 use crate::retarget::Under;
 use crate::told::Told;
 use crate::trial::Trial;
-use crate::unsaved::Worktree;
 use crate::Error;
 
 /// What the app does to each PR after a check.
@@ -64,8 +63,9 @@ impl Act {
     }
 
     /// A PR in Conflicts with main whose base is the branch of a merged PR of yours (GitHub says DIRTY once that branch is
-    /// gone, and no trial merge or conflict session can fetch it): its base is set to main, it moves to Behind main and
-    /// the rebase takes only its own commits. True when it did.
+    /// gone, and no trial merge or conflict session can fetch it), or whose base is main and has the squash-merged PR of
+    /// yours in its history: its base is set to main (for the first), it moves to Behind main and the rebase
+    /// takes only its own commits. True when it did.
     fn move_off_merged(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -75,7 +75,7 @@ impl Act {
         let picture = ctx.picture(key)?;
         let held =
             prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
-        let (repo, git, pr_key) = Rebase::tools(state_dir, key)?;
+        let (_, git, pr_key) = Rebase::tools(state_dir, key)?;
         if !picture.mine
             || held.is_some()
             || !Last::due(ctx, &picture)
@@ -83,26 +83,12 @@ impl Act {
         {
             return Ok(false);
         }
-        let folder = Worktree {
-            state_dir,
-            pr: &pr_key,
-        }
-        .ensure(ctx, &repo, &picture)
-        .map_err(|why| refused(why.to_string()))?;
-        let rebase = Rebase {
-            state_dir,
-            repo: &repo,
-            git: &git,
-            pr: &pr_key,
-            folder: &folder,
-            picture: &picture,
-        };
-        let Some(under) = Under::stranded(ctx, &rebase)? else {
+        let Some(under) = Under::find(ctx, state_dir, key)? else {
             return Ok(false);
         };
         let why = format!(
-            "base set to {} after #{} merged",
-            under.default, under.number
+            "#{} merged: its own commits move onto {}",
+            under.number, under.default
         );
         pr.fall_behind(ctx, Who::App, &why)?;
         Rebase::run_under(ctx, state_dir, key, Some(under), By::Check)?;

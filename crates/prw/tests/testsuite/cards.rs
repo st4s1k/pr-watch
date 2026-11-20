@@ -3254,7 +3254,7 @@ mod cards_pills {
         assert_eq!(behind["ticket"], "ORD-77");
         assert_eq!(
             behind["behindMain"],
-            json!({"branch": "main", "main": "mainsha", "forked": "abcdef1", "behind": 3, "pr": null, "conflicts": false})
+            json!({"branch": "main", "main": "mainsha", "forked": "abcdef1", "behind": 3, "pr": null, "conflicts": false, "onMain": true})
         );
         assert_eq!(blocked["behindMain"], Value::Null);
         assert_eq!(blocked["mergeState"], "BLOCKED");

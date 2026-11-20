@@ -26,3 +26,5 @@ the PR would be left half done. The maintainer picked "PR Watch" at 18:53. Items
 sets a base only for one the plan got wrong. That is while the PR below is open or the base is a plain branch. After
 the PR below merged it never does.
 "session-never-retargets", app "session-github-words".
+Then (2026-11-20) a PR already on main, with the squash-merged PR of yours in its history, gets the same move of its own commits, found by history. Rebase now takes it too.
+Why: GitHub moved the base to main and called the PR conflicting, and nothing took it: the base was never the merged branch.

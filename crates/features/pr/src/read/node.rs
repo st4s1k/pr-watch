@@ -115,6 +115,7 @@ impl<'a> Node<'a> {
             branch_there: node["headRef"].is_object(),
             behind_main: text(node, &["mergeStateStatus"]) == "BEHIND",
             conflicts: text(node, &["mergeable"]) == "CONFLICTING",
+            mergeable_unknown: text(node, &["mergeable"]) == "UNKNOWN",
             checks: self.checks(),
             findings,
             unanswered,

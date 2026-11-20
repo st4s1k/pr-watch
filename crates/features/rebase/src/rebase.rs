@@ -126,6 +126,14 @@ impl Rebase<'_> {
         }
         let under = match (under, &built_on) {
             (Some(one), _) => Some(one),
+            (None, None) if picture.base == git.default_branch(&folder) => {
+                // a plain conflict of its own finds none; a lifted PR whose first run did not finish finds its parent
+                if picture.conflicts {
+                    Under::squashed(&rebase)?
+                } else {
+                    None
+                }
+            }
             (None, None) => Under::stranded(ctx, &rebase)?,
             (None, Some(_)) => None,
         };
@@ -152,7 +160,8 @@ impl Rebase<'_> {
         match tried {
             Attempt::Clean => {
                 let why = match (&under, &built_on) {
-                    (Some(one), _) => Why::Merged(one.number),
+                    (Some(one), _) if one.base_set => Why::Merged(one.number),
+                    (Some(one), _) => Why::Squashed(one.number),
                     (None, Some((other, _))) => {
                         Why::Moved(other.parse::<PrKey>().map_or(0, |one| one.number()))
                     }

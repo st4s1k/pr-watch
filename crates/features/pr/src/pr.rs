@@ -226,6 +226,7 @@ impl State for Pr {
                 const {
                     &[
                         link(PrEvent::Solved, Pr::InReview, SESSION),
+                        link(PrEvent::RebaseAgain, Pr::BehindMain, YOU),
                         link(PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
                     ]
                 }

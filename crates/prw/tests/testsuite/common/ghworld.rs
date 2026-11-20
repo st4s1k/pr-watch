@@ -67,6 +67,8 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
         &prs.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
     ));
     answers.extend([
+        // no PR of yours merged into main, unless a test says so
+        answer(&["pr", "list"], &["--state", "merged"], "[]".into()),
         thread_quiet(),
         answer(
             &["api", "graphql"],

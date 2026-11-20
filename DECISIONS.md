@@ -308,6 +308,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Speed and weight are budgets, measured by tests.](decisions/speed-and-weight-are-budgets-measured-by-tests.md)** — 2026-10-22
 - **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
 - **[A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
+- **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
 - **[The queue runner builds the queue, one fresh session per item](decisions/the-queue-runner-builds-the-queue-one-fresh.md)** — 2026-10-04
 - **[The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).](decisions/the-mac-stays-cool-one-full-suite-at-a-time-test.md)** — 2026-09-26
 - **[Claude Code is logged out only when it says so.](decisions/claude-code-is-logged-out-only-when-it-says-so.md)** — 2026-10-06
@@ -367,6 +368,8 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[You talk to a part of the app through its chat; the app gives that chat's session tools to do what you ask there. Every chat is the one chat part, with a spec per use (2026-10-21).](decisions/you-talk-to-a-part-of-the-app-through-its-chat-the.md)** — 2026-10-21
 - **[A part of the app with a chat gives its session the app's tools for that part; the session changes values with them, never the screen's controls alone (2026-10-21).](decisions/a-part-of-the-app-with-a-chat-gives-its-session.md)** — 2026-10-21
 - **[PR Watch creates or edits a Jira ticket only on your press, after its preview (2026-10-21).](decisions/pr-watch-creates-or-edits-a-jira-ticket-only-on.md)** — 2026-10-21
+- **[The Ticket chat moves its ticket's Jira status and edits its story's status comment when you ask (2026-11-21).](decisions/the-ticket-chat-moves-its-tickets-jira-status-and.md)** — 2026-11-21
+- **[A subtask's merge takes its lines off its story's Waiting on and Not changed, by PR Watch's own code (2026-11-21).](decisions/a-subtasks-merge-takes-its-lines-off-its-storys.md)** — 2026-11-21
 - **[Only the New ticket session drafts a ticket; a ticket's session only says one is needed (2026-10-21; any chat drafts what you ask 2026-11-19).](decisions/only-the-new-ticket-session-drafts-a-ticket-a.md)** — 2026-10-21
 - **[A teammate's comment that comes after your PR merged, inside its ticket: the session asks you first, a new PR on the same ticket or a new ticket (2026-10-29).](decisions/a-teammates-comment-that-comes-after-your-pr.md)** — 2026-10-29
 - **[A ticket that needs a second watched repo gets PR Watch's own session there; its PRs keep their order by themselves (2026-10-22).](decisions/a-ticket-that-needs-a-second-watched-repo-gets-pr.md)** — 2026-10-22
@@ -464,6 +467,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[By size has a Plan row and a Build row (2026-11-01).](decisions/by-size-has-a-plan-row-and-a-build-row.md)** — 2026-11-01
 - **[Chats settle by topic, not by size (2026-11-01).](decisions/chats-settle-by-topic-not-by-size.md)** — 2026-11-01
 - **[The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-06).](decisions/the-devboard-is-an-app-a-developer-installs-by.md)** — 2026-11-01
+- **[The developer edition: the app built with a `dev` feature docks the devboard's cards as panes, and runs from the last good release (2026-11-21).](decisions/the-developer-edition-the-app-built-with-a-dev.md)** — 2026-11-21
 - **[Status in the devboard's header (2026-10-31).](decisions/status-in-the-devboards-header.md)** — 2026-10-31
 - **[The dev tools' loops leave tmux with their move to Rust; PR Watch's sessions keep it for now (2026-10-31).](decisions/the-dev-tools-loops-leave-tmux-with-their-move-to.md)** — 2026-10-31
 - **[One away mode for the dev chat, and no quiz while away (2026-11-14).](decisions/one-away-mode-for-the-dev-chat-and-no-quiz-while.md)** — 2026-11-14

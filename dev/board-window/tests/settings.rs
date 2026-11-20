@@ -82,7 +82,7 @@ fn a_missing_value_is_the_runners_default() {
     for lane in s.lanes.values() {
         assert_eq!((lane.plan.model.as_deref(), lane.plan.effort.as_deref()), (Ok("opus"), Ok("by-size")));
         assert_eq!((lane.build.model.as_deref(), lane.build.effort.as_deref()), (Ok("sonnet"), Ok("by-size")));
-        assert_eq!((lane.workflows, lane.source.clone()), (false, Ok(Source::Api)));
+        assert_eq!((lane.workflows, lane.source.clone()), (false, Ok(Source::Order)));
     }
     assert_eq!((s.by_size.plan.len(), s.by_size.build.len()), (4, 4));
     assert_eq!(s.by_size.plan["XL"], Ok("high".to_string()));
@@ -101,9 +101,9 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     let groom = &s.jobs["groom"];
     assert_eq!((groom.model.as_deref(), groom.effort.as_deref(), &groom.source), (Ok("sonnet"), Ok("low"), &Ok(Source::Subscription)));
     let doctor = &s.jobs["doctor"];
-    assert_eq!((doctor.model.as_deref(), doctor.effort.as_deref(), &doctor.source), (Ok("opus"), Ok("high"), &Ok(Source::Api)));
+    assert_eq!((doctor.model.as_deref(), doctor.effort.as_deref(), &doctor.source), (Ok("opus"), Ok("high"), &Ok(Source::Order)));
     let docsweep = &s.jobs["docsweep"];
-    assert_eq!((docsweep.model.as_deref(), docsweep.effort.as_deref(), &docsweep.source), (Ok("sonnet"), Ok("medium"), &Ok(Source::Api)));
+    assert_eq!((docsweep.model.as_deref(), docsweep.effort.as_deref(), &docsweep.source), (Ok("sonnet"), Ok("medium"), &Ok(Source::Order)));
     put(&t, json!({
         "app": {"plan": {"model": "fable", "effort": "by-size"}, "source": "antigravity"},
         "bySize": {"plan": {"M": "max"}},
@@ -111,7 +111,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     }));
     let s = read_in(&t);
     let triage = &s.jobs["triage"];
-    assert_eq!((triage.model.as_deref(), &triage.source), (Ok("fable"), &Ok(Source::Antigravity)));
+    assert_eq!((triage.model.as_deref(), &triage.source), (Ok("fable"), &Ok(Source::Order))); // no key reads Order, not the runner's pick
     assert!(triage.effort.as_ref().unwrap_err().contains("triage effort \"by-size\""));
     let rec = prw_dev::Recorder::new();
     let mut h = common::running(saved(), &rec, WIDE);
@@ -281,4 +281,68 @@ fn a_saved_sonnet_review_reads_as_unknown() {
     assert!(s.by_size.review["L"].model.is_err() && s.by_size.review["XL"].effort.is_err());
     assert_eq!(s.by_size.review["M"].effort, Ok("high".to_string()));
     assert_eq!(s.unread().len(), 3); // each counted in the header
+}
+
+#[test]
+fn no_source_key_reads_order() {
+    let t = Tools::new("set-order");
+    put(&t, json!({"tools": {"source": "antigravity"}, "groom": {"model": "sonnet"}, "app": {"source": "api"}}));
+    let s = read_in(&t);
+    assert_eq!(s.lanes["bugs"].source, Ok(Source::Order)); // a lane with no key
+    assert_eq!((s.lanes["tools"].source.clone(), s.lanes[""].source.clone()), (Ok(Source::Antigravity), Ok(Source::Api)));
+    assert_eq!(s.jobs["groom"].source, Ok(Source::Order)); // a job with no key, though the app runner picks Api
+    assert_eq!(s.jobs["doctor"].source, Ok(Source::Order));
+}
+
+#[test]
+fn set_setting_order_removes_the_key() {
+    use prw_dev::cmds::setsetting::SetSetting;
+    let t = Tools::new("set-order-set");
+    put(&t, json!({"tools": {"source": "antigravity", "workflows": true}, "docsweep": {"model": "sonnet", "source": "api"}}));
+    let args = |list: &[&str]| list.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+    SetSetting::run(t.path(), &args(&["tools", "source", "order"]), false).unwrap();
+    SetSetting::run(t.path(), &args(&["docsweep", "source", "order"]), false).unwrap();
+    let all: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(t.path().join("state/sessions.json")).unwrap()).unwrap();
+    assert!(all["tools"].get("source").is_none() && all["docsweep"].get("source").is_none(), "{all}");
+    assert_eq!((all["tools"]["workflows"].clone(), all["docsweep"]["model"].clone()), (json!(true), json!("sonnet")));
+    assert_eq!(read_in(&t).lanes["tools"].source, Ok(Source::Order));
+    // another part set later leaves Order as no key
+    SetSetting::run(t.path(), &args(&["tools", "build.model", "opus"]), false).unwrap();
+    SetSetting::run(t.path(), &args(&["docsweep", "effort", "low"]), false).unwrap();
+    let all: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(t.path().join("state/sessions.json")).unwrap()).unwrap();
+    assert!(all["tools"].get("source").is_none() && all["docsweep"].get("source").is_none(), "{all}");
+    SetSetting::run(t.path(), &args(&["tools", "source", "api"]), false).unwrap();
+    assert_eq!(read_in(&t).lanes["tools"].source, Ok(Source::Api));
+}
+
+#[test]
+fn settings_source_of_an_order_row_is_its_first_ready_step() {
+    use prw_dev::session::settingsline::SettingsLine;
+    let t = Tools::new("set-order-first");
+    let asked = |lane: &str| vec![lane.to_string(), "--source".to_string()];
+    let first = || SettingsLine::at(t.path(), &asked("tools"));
+    assert_eq!(first(), "subscription"); // both switches off
+    t.file("state/api-key.on", "x");
+    t.file("state/antigravity.on", "x");
+    assert_eq!(first(), "api");
+    // the credit rests an hour: Antigravity's Claude is next
+    t.file("state/api-credit.json", &json!({"used_up_at": jiff::Timestamp::now().to_string()}).to_string());
+    assert_eq!(first(), "antigravity");
+    // both switches off: the subscription
+    std::fs::remove_file(t.path().join("state/api-key.on")).unwrap();
+    std::fs::remove_file(t.path().join("state/antigravity.on")).unwrap();
+    assert_eq!(first(), "subscription");
+}
+
+#[test]
+fn settings_source_skips_a_pool_under_ten_percent_like_the_session() {
+    use prw_dev::session::settingsline::SettingsLine;
+    let t = Tools::new("set-order-low");
+    t.file("state/antigravity.on", "x");
+    let asked = vec!["tools".to_string(), "--stage".to_string(), "plan".to_string(), "--source".to_string()];
+    assert_eq!(SettingsLine::at(t.path(), &asked), "antigravity");
+    // Claude's pool at 5 % in a fresh read: the session skips it, so the line says subscription (the plan order has no other pool)
+    let out = "Claude and GPT models\tWeekly Limit Remaining\t5%\t2026-11-30T16:41:42Z\n";
+    t.file("state/.progress-quota.json", &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string());
+    assert_eq!(SettingsLine::at(t.path(), &asked), "subscription");
 }

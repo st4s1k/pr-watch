@@ -27,7 +27,7 @@ running session runs on.
 
 ## What happens by itself
 
-- Since 2026-10-25 a lane holds its "source" (subscription, API credit or, since 2026-10-30, Antigravity: a radio;
+- Since 2026-10-25 a lane holds its "source" (Order, subscription, API credit or, since 2026-10-30, Antigravity; Order is the default and is stored as no key, since 2026-11-20, and follows the Sources table's order for the stage;
   each but the subscription has a master switch in the Sources card; README "The API credit" and "Antigravity"). The
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the
   subscription.

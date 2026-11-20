@@ -1,6 +1,6 @@
 // The runners' session settings as the settings tool says them (src/session/settingsline.rs): the stage and the size pick the
 // line, "by size" from the Plan or Build row of the By size table, "default" said only to a caller that passes none, a job's
-// own line, a source only while its master switch is on (Antigravity's with no refusal wait ahead, each pool its own), a
+// own line, a source only while its master switch is on (Antigravity's with no refusal wait ahead), the chain's first ready step for `--source`, a
 // lane from before the split and a file keyed by ids or old names. Made-up file contents only. Ported from
 // runner/ts/tests/settings.test.mjs and the state files' part of agy.test.mjs.
 use jiff::Timestamp;
@@ -52,15 +52,29 @@ fn no_file_gives_the_defaults() {
     assert_eq!(SettingsLine::line(&words(&["--job", "doctor", "--source"]), None, ON), "api");
     // the file is read in its tools folder: none there, or no JSON, is the defaults; the API credit only while its switch is on
     let t = tools("defaults");
-    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "plan"]), Pool::Claude), "opus high off");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "plan"])), "opus high off");
     fs::write(t.join("state/sessions.json"), "not json").unwrap();
-    assert_eq!(SettingsLine::at(&t, &words(&["tools"]), Pool::Claude), "sonnet medium off");
-    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"]), Pool::Claude), "subscription");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools"])), "sonnet medium off");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"])), "subscription");
     fs::write(t.join("state/api-key.on"), "x").unwrap();
-    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"]), Pool::Claude), "api");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"])), "api");
     // a value that cannot be read is its default
     let odd = json!({"tools": {"plan": {"model": "a b", "effort": 7}, "build": {"model": 3, "effort": "huge"}, "workflows": "yes", "source": "moon"}});
     assert_eq!([said(&["tools", "--stage", "plan"], &odd), said(&["tools"], &odd), source("tools", &odd, ON)], ["opus high off", "sonnet medium off", "api"]);
+}
+
+#[test]
+fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravity() {
+    let t = tools("lane-on-agy");
+    let state = t.join("state");
+    fs::write(state.join("antigravity.on"), "x").unwrap();
+    assert!(SettingsLine::lane_on_agy(&t, "tools")); // api off: agy Claude first in every order
+    let now = Timestamp::now();
+    Pool::Claude.rest(&state, now.as_second() + 3600, now);
+    // Build lands on Argon, Plan has none: the plan session runs on the subscription, so the gate stays
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "build", "--source"])), "antigravity");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "plan", "--source"])), "subscription");
+    assert!(!SettingsLine::lane_on_agy(&t, "tools"));
 }
 
 #[test]
@@ -71,7 +85,7 @@ fn a_used_up_credit_runs_on_the_subscription_for_an_hour() {
     let used = |minutes: u64| {
         let at = Timestamp::now() - Duration::from_secs(minutes * 60);
         fs::write(t.join("state/api-credit.json"), json!({"used_up_at": at.to_string()}).to_string()).unwrap();
-        SettingsLine::at(&t, &words(&["tools", "--source"]), Pool::Claude)
+        SettingsLine::at(&t, &words(&["tools", "--source"]))
     };
     assert_eq!(used(10), "subscription");
     assert_eq!(used(61), "api");
@@ -116,10 +130,10 @@ fn a_job_has_its_own_line() {
     let app = json!({"": {"plan": {"model": "haiku", "effort": "by-size"}, "build": {"model": "opus", "effort": "low"}, "source": "antigravity"}, "bySize": {"plan": {"M": "max"}}});
     assert_eq!(job(&["--job", "doctor"], &app, ON), "haiku max off");
     assert_eq!(job(&["--job", "docsweep"], &app, ON), "opus low off");
-    assert_eq!(job(&["--job", "triage", "--source"], &app, ON), "antigravity");
+    assert_eq!(job(&["--job", "triage", "--source"], &app, ON), "api"); // a job with no key reads Order, not the lane's pick
     assert_eq!(job(&["--job", "nobody"], &app, ON), "opus low off"); // no job of that name: the lane's build line
     let cloud = json!({"": {"source": "moon", "cloud": true}, "groom": {"source": "cloud"}});
-    assert_eq!([job(&["--job", "doctor", "--source"], &cloud, ON), job(&["--job", "groom", "--source"], &cloud, ON)], ["subscription", "subscription"]); // the lane's, as the lane reads it
+    assert_eq!([job(&["--job", "doctor", "--source"], &cloud, ON), job(&["--job", "groom", "--source"], &cloud, ON)], ["api", "subscription"]); // no key reads Order, not the lane's old cloud
 }
 
 #[test]
@@ -146,15 +160,15 @@ fn a_source_counts_only_while_its_switch_is_on() {
     let state = t.join("state");
     fs::write(state.join("sessions.json"), picks.to_string()).unwrap();
     let asked = words(&["tools", "--source"]);
-    assert_eq!(SettingsLine::at(&t, &asked, Pool::Claude), "subscription");
+    assert_eq!(SettingsLine::at(&t, &asked), "subscription");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    assert_eq!(SettingsLine::at(&t, &asked, Pool::Claude), "antigravity");
+    assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
     let now = Timestamp::now();
     assert!(Pool::Gemini.rest(&state, now.as_second() + 3600, now)); // the first to say it
     assert!(!Pool::Gemini.rest(&state, now.as_second() + 60, now)); // a wait was ahead: the later one stays
     assert_eq!(fs::read_to_string(state.join("antigravity-gemini-until")).unwrap(), format!("{}\n", now.as_second() + 3600));
     assert_eq!([Pool::Gemini, Pool::Flash, Pool::Claude].map(|pool| pool.ready(&state, now)), [false, true, true]);
-    assert_eq!([SettingsLine::at(&t, &asked, Pool::Gemini), SettingsLine::at(&t, &asked, Pool::Claude)], ["subscription", "antigravity"]);
+    assert_eq!(SettingsLine::at(&t, &asked), "antigravity"); // the Claude pool is first and ready: Argon's rest changes nothing
     Pool::Flash.rest(&state, now.as_second() + 3600, now);
     assert!(!Pool::Flash.ready(&state, now) && state.join("antigravity-flash-until").exists());
     // the misses in a row are counted for each pool, and an answer or a rest ends the run

@@ -663,8 +663,8 @@ fn settings_show_the_read_s_source() {
     };
     assert_eq!(
         sources(&h),
-        vec!["API credit"; 5], // the five runners; the jobs have a Settings part of their own
-        "API credit is not each runner's source"
+        vec!["Order"; 5], // the five runners; the jobs have a Settings part of their own
+        "Order is not each runner's source"
     );
     h.get_by_label("source tools").click();
     settle(&mut h);

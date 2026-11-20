@@ -1,7 +1,6 @@
 // What both loops' real worlds start alike (toolsworld.rs and buildworld.rs): whether the lane runs on Antigravity, the plan
 // session's prompt and a new plan file, and one session. The lane is the ship world's (`ship.lane`).
 use super::plan::Ask;
-use crate::session::pool::Pool;
 use crate::session::settingsline::SettingsLine;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
@@ -16,7 +15,7 @@ impl LaneStart<'_> {
     /// The lane runs on Antigravity (its pick, the switch on, no refusal wait ahead): no usage gate
     pub fn agy_on(&self) -> bool {
         let ship = self.0;
-        SettingsLine::at(&ship.q.tools, &[ship.lane.env.clone(), "--source".to_string()], Pool::Claude) == "antigravity"
+        SettingsLine::lane_on_agy(&ship.q.tools, &ship.lane.env)
     }
 
     /// runner/prompt-plan.md
@@ -33,7 +32,7 @@ impl LaneStart<'_> {
     pub fn review_on(&self, size: &str) -> String {
         let ship = self.0;
         let args = [ship.lane.env.clone(), "--stage".to_string(), "review".to_string(), "--size".to_string(), size.to_string()];
-        SettingsLine::at(&ship.q.tools, &args, Pool::Claude)
+        SettingsLine::at(&ship.q.tools, &args)
     }
 
     /// A new plan file, state/plans/<lane>-<slug>.md (its folder made): an earlier plan of the item is not read as this one

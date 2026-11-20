@@ -4,7 +4,6 @@
 // to try again. Its state files (the master switch antigravity.on, antigravity-until and antigravity-misses) are in pool.rs.
 // The words of a real refusal (2026-10-30): board-window/fixtures/agy-refused-stderr.txt.
 use super::ends::Ends;
-use super::pool::Pool;
 use super::reset::Reset;
 use super::Settings;
 use crate::reader::agy::AgyCatalog;
@@ -16,8 +15,6 @@ const REST: i64 = 5 * 3600; // seconds of rest when the refusal names no time
 
 /// A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
 pub const AGY_GOES_ON: &str = "A first session stopped partway: look at the folder's state, then go on.";
-
-pub const ARGON: &str = "gemini-4-argon";
 
 /// Under this % left a pool is skipped (the maintainer, 2026-11-04: "ok" to skipping Argon under 10 % left and showing the percent)
 pub const TOO_LOW: u8 = 10;
@@ -39,14 +36,13 @@ impl Agy {
         Self::is_gemini(model) || (cat.name_of(model).is_some() && !model.starts_with("claude-"))
     }
 
-    /// agy's model: Argon for the Gemini pool, the settings' Gemini model for the Flash pool; else "fable" in the lane's model is
-    /// Fable 5.2 (agy has none: a Fable stage never goes there, the id stays honest), "opus" Opus 5.5, any other Sonnet 5.5
-    pub fn name(s: &Settings, pool: Pool) -> String {
-        match pool {
-            Pool::Gemini => ARGON.to_string(),
-            Pool::Flash => s.model.clone(),
-            Pool::Claude if s.model.contains("fable") => "claude-fable-5-2".to_string(),
-            Pool::Claude => format!("claude-{}-5-5", if s.model.contains("opus") { "opus" } else { "sonnet" }),
+    /// agy's model for a step's `model`: "claude" is the Claude model of `claude`'s settings ("fable" is Fable 5.2, agy has none: a Fable stage never
+    /// goes there, the id stays honest; "opus" Opus 5.5, any other Sonnet 5.5), any other value is agy's own id as it is
+    pub fn name(model: &str, claude: &Settings) -> String {
+        match model {
+            "claude" if claude.model.contains("fable") => "claude-fable-5-2".to_string(),
+            "claude" => format!("claude-{}-5-5", if claude.model.contains("opus") { "opus" } else { "sonnet" }),
+            id => id.to_string(),
         }
     }
 
@@ -58,13 +54,13 @@ impl Agy {
     /// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model by its
     /// whole name and its effort apart (checked 2026-11-08: `--model gemini-3.8-flash --effort low` ran). No `--effort` for a
     /// model `cat` lists with no efforts
-    pub fn args(prompt: &str, conversation: &str, s: &Settings, pool: Pool, cat: &AgyCatalog) -> Vec<String> {
+    pub fn args(prompt: &str, conversation: &str, model: &str, s: &Settings, cat: &AgyCatalog) -> Vec<String> {
         let mut args = vec!["-p".to_string(), prompt.to_string()];
         if !conversation.is_empty() {
             args.extend(["--conversation".to_string(), conversation.to_string()]);
         }
         args.extend(["--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--model"].map(String::from));
-        let name = Self::name(s, pool);
+        let name = Self::name(model, s);
         let takes_effort = cat.efforts_of(&name).is_none_or(|efforts| !efforts.is_empty());
         args.push(name);
         if takes_effort {

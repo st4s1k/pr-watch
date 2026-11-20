@@ -14,14 +14,14 @@
 //   effort     default, low, medium, high, xhigh or max; by-size in the file is the effort the Settings card's By size table
 //              gives the item's size, the Plan or Build row for the stage, M's when --size is not said
 //   workflows  on or off: on, the build prompt allows one workflow, for its review step only
-//   source     subscription, api or antigravity (--source prints it alone): the runner's pick while that source's master
-//              switch is on and resting no more (state/api-key.on and no used-up hour; state/antigravity.on and no refusal wait ahead), else the subscription (the
-//              maintainer, 2026-10-25: "global is a master gate")
+//   source     api, antigravity or subscription (--source prints it alone): the first ready step of the row's chain (session/chain.rs: the
+//              row's pick, Order when no key says one, over the Sources table's order for the stage, state/sources.json). A switch that is
+//              off drops its steps, a resting credit or pool is passed over, the subscription is last (the maintainer, 2026-10-25: "global is a master gate")
 //
-// A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source api.
+// A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source Order.
+use super::chain::Chain;
 use super::masters::Masters;
-use crate::cmds::switches::Switches;
-use super::pool::Pool;
+use crate::reader::sources::{Orders, Step};
 use crate::reader::record;
 use crate::reader::settings::{by_size, job, lane, BySize, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, LANES};
 use serde_json::{Map, Value};
@@ -63,47 +63,57 @@ impl SettingsLine {
         format!("{model} {effort} {flows}")
     }
 
-    /// A lane's pick of source; one that cannot be read is the API credit, or the subscription for an old `cloud: true`
-    fn source_of(got: &Map<String, Value>, id: &str) -> Source {
-        let unread = if got.get("cloud") == Some(&Value::Bool(true)) { Source::Subscription } else { Source::Api };
-        lane(got, id).source.unwrap_or(unread)
+    /// What `--source` prints: the first ready step of the chain of that pick, as a source word
+    fn first_ready(chains: &Chains, pick: Source, stage: &str, model: &str, label: &str) -> String {
+        let steps = Chain::of(chains.orders.of(stage), pick, chains.masters, model, label);
+        match Chain::first(&steps, chains.ready) {
+            Step::Api => "api",
+            Step::Agy(_) => "antigravity",
+            Step::Subscription => "subscription",
+        }
+        .to_string()
     }
 
     /// A job's line or source: its own key, else the feature runner's line for the stage it borrowed
-    fn job_line(args: &[String], all: &Map<String, Value>, key: &str, masters: Masters) -> String {
+    fn job_line(args: &[String], all: &Map<String, Value>, key: &str, chains: &Chains) -> String {
         let own = job(all, key);
         let mut without = all.clone();
         without.remove(key);
         let base = job(&without, key); // what it falls back to
-        if args.iter().any(|a| a == "--source") {
-            let picked = match record(all.get(key)).get("source").and_then(Value::as_str) {
-                Some("subscription") => Source::Subscription,
-                Some("api") => Source::Api,
-                Some("antigravity") => Source::Antigravity,
-                _ => Self::source_of(&record(all.get("app").or_else(|| all.get(""))), "app"),
-            };
-            return masters.in_effect(picked).to_string();
-        }
         let model = own.model.or(base.model).unwrap_or_else(|_| "opus".to_string());
+        if args.iter().any(|a| a == "--source") {
+            return Self::first_ready(chains, own.source.unwrap_or_default(), Chain::stage(key), &model, key);
+        }
         let effort = own.effort.or(base.effort).unwrap_or_else(|_| "high".to_string());
         Self::said(&model, effort, "off", args)
     }
 
-    /// What the tool prints for `args`; `json`: the file's (none: no file, or no JSON)
+    /// What the tool prints for `args`; `json`: the file's (none: no file, or no JSON); the default orders, a step ready while its switch is on
     pub fn line(args: &[String], json: Option<&Value>, masters: Masters) -> String {
+        let ready = |step: &Step| match step {
+            Step::Api => masters.api,
+            Step::Agy(_) => masters.agy,
+            Step::Subscription => true,
+        };
+        Self::line_in(args, json, &Chains { masters, orders: &Orders::defaults(), ready: &ready })
+    }
+
+    /// What the tool prints for `args` over the file `json` and `chains`
+    pub fn line_in(args: &[String], json: Option<&Value>, chains: &Chains) -> String {
         let all = record(json);
         let job_keys: Vec<&str> = JOBS.iter().map(|(key, ..)| *key).collect();
         let key = Self::option(args, "--job", &job_keys, "");
         if !key.is_empty() {
-            return Self::job_line(args, &all, key, masters);
+            return Self::job_line(args, &all, key, chains);
         }
         let (name, id) = args.iter().find_map(|a| LANES.iter().find(|(name, _)| a == name)).copied().unwrap_or(LANES[0]);
         let got = record(all.get(id).or_else(|| all.get(name))); // the id key, or the old name from before the move
         let s = lane(&got, id);
-        if args.iter().any(|a| a == "--source") {
-            return masters.in_effect(Self::source_of(&got, id)).to_string();
-        }
         let stage = Self::option(args, "--stage", &STAGES, "build");
+        if args.iter().any(|a| a == "--source") {
+            let model = if stage == "plan" { s.plan.model.as_deref() } else { s.build.model.as_deref() }.unwrap_or_default();
+            return Self::first_ready(chains, s.source.clone().unwrap_or_default(), Chain::stage(stage), model, stage);
+        }
         if stage == "review" {
             return format!("{} off", Self::review_pick(&by_size(&all), Self::option(args, "--size", &SIZES, "")));
         }
@@ -120,16 +130,29 @@ impl SettingsLine {
 
     /// `settings [lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source`: one line
     pub fn main(tools: &Path, args: &[String]) -> i32 {
-        println!("{}", Self::at(tools, args, Pool::Claude));
+        println!("{}", Self::at(tools, args));
         0
     }
 
-    /// What the tool prints for `args` in that tools folder; `pool`: the Antigravity pool whose refusal wait counts
-    pub fn at(tools: &Path, args: &[String], pool: Pool) -> String {
+    /// What the tool prints for `args` in that tools folder: the real orders, the real switches, waits and credit
+    pub fn at(tools: &Path, args: &[String]) -> String {
         let state = tools.join("state");
         let json: Option<Value> = std::fs::read_to_string(state.join("sessions.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
         let now = jiff::Timestamp::now();
-        let masters = Masters { api: state.join("api-key.on").exists() && !Switches::credit_rests(&state, now), agy: pool.ready(&state, now) };
-        Self::line(args, json.as_ref(), masters)
+        let masters = Masters::of(&state);
+        let ready = |step: &Step| Chain::can_run(step, &state, now); // the session's own rule
+        Self::line_in(args, json.as_ref(), &Chains { masters, orders: &Orders::read(&state).0, ready: &ready })
     }
+
+    /// The lane's sessions all start on Antigravity: its plan, build and review stages (they follow different orders), so none spends the week
+    pub fn lane_on_agy(tools: &Path, lane: &str) -> bool {
+        ["plan", "build", "review"].iter().all(|stage| Self::at(tools, &[lane.to_string(), "--stage".to_string(), stage.to_string(), "--source".to_string()]) == "antigravity")
+    }
+}
+
+/// What `--source` reads besides the file: the orders and which step can run now
+pub struct Chains<'a> {
+    pub masters: Masters,
+    pub orders: &'a Orders,
+    pub ready: &'a dyn Fn(&Step) -> bool,
 }

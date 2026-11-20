@@ -7,6 +7,7 @@ use crate::Error;
 use super::agy::{self, AgyCatalog};
 use super::jobclock::{JobClock, TIMED};
 use super::models::{self, ModelRow};
+use super::sources::Orders;
 use super::{record, Kept};
 use crate::session::agy::TOO_LOW;
 use crate::session::pool::Pool;
@@ -60,8 +61,10 @@ pub type Known = Result<String, String>;
 /// What a runner's sessions run on
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
 pub enum Source {
-    Subscription,
+    /// Follows the Sources table (no `source` key in the file)
     #[default]
+    Order,
+    Subscription,
     Api,
     Antigravity,
 }
@@ -100,11 +103,11 @@ pub struct JobSet {
     pub source: Result<Source, String>,
 }
 
-/// The runner's own defaults: a plan on Opus and a build on Sonnet, both by size, on the API credit
+/// The runner's own defaults: a plan on Opus and a build on Sonnet, both by size, on the Sources table's order
 impl Default for LaneSet {
     fn default() -> Self {
         let stage = |model: &str| Stage { model: Ok(model.into()), effort: Ok("by-size".into()) };
-        LaneSet { plan: stage("opus"), build: stage("sonnet"), workflows: false, source: Ok(Source::Api), builders: 1 }
+        LaneSet { plan: stage("opus"), build: stage("sonnet"), workflows: false, source: Ok(Source::Order), builders: 1 }
     }
 }
 
@@ -163,6 +166,12 @@ pub struct Settings {
     /// Antigravity's models and efforts, as last read from agy (state/agy-models.json), else the fallback list
     #[serde(default)]
     pub agy: AgyCatalog,
+    /// The Plan and Build orders of the Sources table (state/sources.json), today's when it is missing or bad
+    #[serde(default)]
+    pub orders: Orders,
+    /// Why that file was not read (the defaults then)
+    #[serde(default)]
+    pub orders_unread: Option<String>,
 }
 
 impl Default for Settings {
@@ -181,6 +190,8 @@ impl Default for Settings {
             agy_low_until: None,
             models: vec![],
             agy: AgyCatalog::default(),
+            orders: Orders::defaults(),
+            orders_unread: None,
         }
     }
 }
@@ -226,7 +237,7 @@ fn source(got: &Map<String, Value>, id: &str) -> Result<Source, Error> {
         Some(Value::String(s)) if s == "antigravity" => Ok(Source::Antigravity),
         Some(v) => Err(Error::Unread(format!("{FILE}: {id} source \"{}\" is not a source", shown(v)))),
         None if field(got, "cloud") == Some(&Value::Bool(true)) => Ok(Source::Subscription), // cloud: true from before the sources
-        None => Ok(Source::Api),
+        None => Ok(Source::Order),
     }
 }
 
@@ -298,9 +309,8 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
         _ => m_effort,
     };
     let (default_model, default_effort) = if matches!(key, "groom" | "finder") { FABLE_HIGH } else { (stage_model, stage_effort) };
-    let default_source = app.source.unwrap_or(Source::Api);
     let got = record(all.get(key));
-    let src = if field(&got, "source").is_some() { source(&got, key).map_err(|why| why.to_string()) } else { Ok(default_source) };
+    let src = if field(&got, "source").is_some() { source(&got, key).map_err(|why| why.to_string()) } else { Ok(Source::Order) };
     JobSet {
         model: known(&got, "model", &format!("{key} model"), model_ok, default_model).map_err(|why| why.to_string()),
         effort: known(&got, "effort", &format!("{key} effort"), |e| JOB_EFFORTS.contains(&e), default_effort).map_err(|why| why.to_string()),
@@ -382,6 +392,7 @@ fn low_until(kept: &mut Kept, state: &Path) -> Option<i64> {
 /// Claude Code's config folder
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
     let (lanes, jobs, when, by_size) = sessions_json(kept, state);
+    let (orders, orders_unread) = Orders::of_text(kept.read(&state.join(super::sources::FILE)).as_deref());
     Settings {
         lanes,
         jobs,
@@ -395,6 +406,8 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         agy_low_until: low_until(kept, state),
         models: models::versions(kept, sessions, home),
         agy: agy::cached(kept.read(&state.join(agy::FILE)).as_deref()),
+        orders,
+        orders_unread,
     }
 }
 
@@ -420,6 +433,7 @@ impl Settings {
         }
         bad.extend(self.antigravity_until.as_ref().err());
         bad.extend(self.used_up.as_ref().err());
+        bad.extend(self.orders_unread.as_ref());
         let mut lines: Vec<String> = vec![];
         for why in bad {
             let line = format!("Settings: {why}");

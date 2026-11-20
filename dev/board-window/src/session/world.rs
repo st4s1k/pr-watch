@@ -11,6 +11,8 @@
 // never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input and no key.
 use super::ends::Ends;
 use super::flags::Flags;
+use super::chain::Chain;
+use super::masters::Masters;
 use super::pool::Pool;
 use super::quota::Quota;
 use super::settingsline::SettingsLine;
@@ -23,7 +25,10 @@ use crate::control::{builder::LaneBuilder, holds::{Holds, ALL}, id_of, start::ST
 use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
-use crate::reader::settings::JOBS;
+use crate::reader::settings::{job, lane, Source, JOBS, LANES as LANES_OF};
+use crate::reader::sources::{Orders, Step};
+use crate::reader::record;
+use crate::cmds::files::object;
 use crate::reader::when::When;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::process::Process;
@@ -151,11 +156,8 @@ impl Real {
         }
     }
 
-    /// The key for a session on the API credit, and the queue.log line that says where it runs (none on another source)
+    /// The key for a session on the API credit, and the queue.log line that says where it runs
     fn api_key(&self, label: &str) -> Option<String> {
-        if SettingsLine::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" {
-            return None;
-        }
         let key = Self::from_keychain();
         let line = if key.is_empty() { "api key on, but the keychain gave none: session starts on the subscription" } else { "session on the API credit" };
         files::say(self.tools(), &format!("{}{line} ({label})", self.ship.lane.tag));
@@ -297,7 +299,7 @@ impl World for Real {
             }
         }
         more.push("--says-default");
-        Settings::of(&SettingsLine::at(self.tools(), &self.asked(stage, &more), Pool::Claude))
+        Settings::of(&SettingsLine::at(self.tools(), &self.asked(stage, &more)))
     }
 
     fn answer_file(&mut self, label: &str) -> String {
@@ -334,13 +336,13 @@ impl World for Real {
             Ok(live) => live,
             Err(why) => return Self::append(&err, &format!("live: {why}\n")),
         };
-        let mut run = Command::new(bin);
+        let mut run = Command::new(if bin == "api" { "claude" } else { bin }); // the API credit is claude with a key
         run.args(args).current_dir(&self.dir).stdin(if bin == "agy" { Stdio::null() } else { Stdio::inherit() });
         run.stdout(live.stdin.take().map_or_else(Stdio::null, Stdio::from));
         run.stderr(fs::OpenOptions::new().create(true).append(true).open(&err).map_or_else(|_| Stdio::null(), Stdio::from));
         run.env("CARGO_INCREMENTAL", "0").env("WHO", &self.ship.lane.who).env("QUEUE_NO_FOLD", "1"); // a runner's session adds with no fold question
         run.env_remove("PR_WATCH_TOOLS").env_remove("HELD").env_remove("PRW_SESSION_LOOP");
-        if let Some(key) = Some(bin).filter(|bin| *bin != "agy").and_then(|_| self.api_key(label)) {
+        if let Some(key) = Some(bin).filter(|bin| *bin == "api").and_then(|_| self.api_key(label)) {
             run.env("ANTHROPIC_API_KEY", key);
         }
         let started = run.spawn();
@@ -362,8 +364,27 @@ impl World for Real {
         let _ = TestSweep::run(self.tools(), &[self.dir.display().to_string()]); // and what its killed tests left in the temp folder
     }
 
-    fn source(&mut self, pool: Pool, stage: &str) -> String {
-        SettingsLine::at(self.tools(), &self.asked(stage, &["--source"]), pool)
+    fn order(&mut self, stage: &str) -> Vec<Step> {
+        Orders::read(&self.state()).0.of(Chain::stage(stage)).to_vec()
+    }
+
+    /// The pick of the job, or of this lane; one that cannot be read is Order
+    fn pick(&mut self, stage: &str) -> Source {
+        let all = object(&self.state().join("sessions.json"));
+        if JOBS.iter().any(|(key, ..)| *key == stage) {
+            return job(&all, stage).source.unwrap_or_default();
+        }
+        let (key, id) = LANES_OF.iter().find(|(key, _)| *key == self.ship.lane.env).copied().unwrap_or(LANES_OF[0]);
+        lane(&record(all.get(id).or_else(|| all.get(key))), id).source.unwrap_or_default()
+    }
+
+    fn masters(&mut self) -> Masters {
+        Masters::of(&self.state())
+    }
+
+    /// The credit when its switch is on and its hour has passed, a pool when its switch is on and its wait is over
+    fn ready(&mut self, step: &Step) -> bool {
+        Chain::ready(step, &self.state(), Timestamp::now())
     }
 
     fn agy_note(&mut self) -> String {
@@ -407,11 +428,11 @@ impl World for Real {
     }
 
     /// Said once: only the first runner to find the credit gone tells it; a runner not on the credit leaves it alone
-    fn credit_used_up(&mut self, label: &str) {
-        if SettingsLine::at(self.tools(), &self.asked(label, &["--source"]), Pool::Claude) != "api" || !Switches::used_up(&self.state(), Timestamp::now()) {
+    fn credit_used_up(&mut self, next: &str) {
+        if !Switches::used_up(&self.state(), Timestamp::now()) {
             return;
         }
-        let line = &format!("API credit used up: the subscription runs {}", Self::back_at(Timestamp::now().as_second() + 3600));
+        let line = &format!("API credit used up: sessions run {next} until {}", Self::back_at(Timestamp::now().as_second() + 3600));
         files::say(self.tools(), &format!("{}{line}", self.ship.lane.tag));
         self.tell(line);
     }

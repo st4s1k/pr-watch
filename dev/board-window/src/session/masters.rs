@@ -1,5 +1,4 @@
-// Which master switches are on, and what a lane's pick counts as while they are.
-use crate::reader::settings::Source;
+// Which master switches are on: the API credit's and Antigravity's (a resting credit or pool is `World::ready`'s, not a switch).
 
 /// Which master switches are on
 #[derive(Clone, Copy, Default)]
@@ -9,12 +8,8 @@ pub struct Masters {
 }
 
 impl Masters {
-    /// A pick as it counts now: the subscription while its master switch is off
-    pub fn in_effect(self, pick: Source) -> &'static str {
-        match pick {
-            Source::Api if self.api => "api",
-            Source::Antigravity if self.agy => "antigravity",
-            _ => "subscription",
-        }
+    /// The switches in `state`: the flags api-key.on and antigravity.on
+    pub fn of(state: &std::path::Path) -> Masters {
+        Masters { api: state.join("api-key.on").exists(), agy: state.join("antigravity.on").exists() }
     }
 }

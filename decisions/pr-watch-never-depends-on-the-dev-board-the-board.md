@@ -17,3 +17,6 @@ it's important that PR Watch doesn't depend on devboard, devboard is for develop
 then? for the error ack", "yes".
 Then (2026-10-29): the board and every dev tool depend only on PR Watch's public interface ("PR Watch's public
 interface is `prw <word> --json`").
+Then (2026-11-21): the developer edition is the one exception, a build with the cargo feature `dev` that docks the
+devboard's cards as panes. A release leaves the feature out, so it still never depends on the devboard ("The developer
+edition"). The shared toolkit crate `prw-ui` holds no PR Watch state, so the devboard importing it breaks nothing here.

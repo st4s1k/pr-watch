@@ -500,3 +500,19 @@ fn runner_rows_read_the_lane_header_words() {
         assert_eq!(name, head.name, "the Runners row of {lane}");
     }
 }
+
+/// A fact of 0 draws its number and its word in the dim grey, so it recedes (the maintainer, 2026-11-20: "zeroes should be dimmer")
+#[test]
+fn a_zero_count_and_its_word_draw_in_the_dim_grey() {
+    let mut r = world(true);
+    for key in ["queue", "bugs", "testfix", "tools", "refactor"] {
+        r["parked"][key] = json!({"rows": []});
+        r["later"][key] = json!({"rows": []});
+    }
+    let h = board(r, 2200.0);
+    for word in ["parked", "later"] {
+        let found = words(&h, word);
+        assert!(!found.is_empty(), "a lane head says {word}");
+        assert!(found.iter().all(|t| t.colour == prw_dev::theme::DIM), "a 0 {word}: its word is dim");
+    }
+}

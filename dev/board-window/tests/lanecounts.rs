@@ -14,7 +14,7 @@ fn later_items(n: usize) -> serde_json::Value {
 }
 
 #[test]
-fn a_lane_header_counts_its_later_items_after_parked_in_plain_grey() {
+fn a_lane_header_counts_its_later_items_after_parked_in_violet_while_any() {
     let mut read = saved();
     read["later"] = json!({"queue": later_items(2), "bugs": later_items(0)});
     let all = lanes(&read);
@@ -23,11 +23,11 @@ fn a_lane_header_counts_its_later_items_after_parked_in_plain_grey() {
     assert_eq!(words, ["waiting", "done", "parked", "later"]);
     let later = &head.facts[3];
     assert_eq!(later.value, "2");
-    assert!(!later.lit, "the words of the later count stay grey");
-    assert_eq!(format!("{:?}", later.tone), "Plain");
+    assert!(later.lit, "the words of the later count are violet too");
+    assert_eq!(format!("{:?}", later.tone), "Vip");
     let none = LaneHead::of(&all[1], &read);
     assert_eq!((none.facts[3].value.as_str(), none.facts[3].what.as_str()), ("0", "later"));
-    assert_eq!(format!("{:?}", none.facts[3].tone), "Plain", "a lane with no later item is grey too");
+    assert_eq!(format!("{:?}", none.facts[3].tone), "Plain", "a lane with no later item is plain (and so dim)");
 }
 
 #[test]

@@ -64,7 +64,7 @@ const myTickets = (() => {
   // clears it (POST /api/tickets/comment-seen), and so does the ticket's Chat
   const commentLine = (r, onAct) => r.comment && html`<div class="tkown pstate m-you tkcomment"><div class="why"><i class="mk"></i>
     <a href=${r.comment.href} target="_blank" rel="noopener" title=${r.comment.reminded || undefined}
-      onClick=${() => { press(r.key, "comment-seen", onAct)(); }}>${r.comment.text}</a></div></div>`;
+      onClick=${() => { void press(r.key, "comment-seen", onAct)(); }}>${r.comment.text}</a></div></div>`;
   const choose = (key, onAct) => (d, n) => press(key, "choose", onAct, {id: d.id, question: d.n, choice: n})();
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
     textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket

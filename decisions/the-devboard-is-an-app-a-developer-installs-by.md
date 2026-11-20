@@ -23,3 +23,5 @@ restarted the window.
 Why: the maintainer's pick, 12:04, after the note "Devboard updated: 1 change" for a commit that changed only the
 topics hook command.
 Then (2026-11-14): the tools runner writes a part's commit subject itself, so the note and the Parts list name the part. Prompt step 6 stops telling the session how to write it. Why: "Part 1 of 4:" made the note print "×2", and the Parts list found no commit for parts 1 and 2. The maintainer's pick through the dev chat in night mode, 09:24, the recommended pick of [add-builder-missing-3]. The note keeps printing subjects.
+Then (2026-11-21): the devboard's cards also come as panes of the developer edition of PR Watch ("The developer
+edition"). The devboard's own app stays and installs as above.

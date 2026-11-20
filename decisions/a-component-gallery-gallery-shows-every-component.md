@@ -61,3 +61,9 @@ their global names, so no `uses` list is written. A button shows its class recip
 components" where you click one and "see what it consists of, what are its input values, how it looks". The render
 checks that found 154 faults stay, so the screens stay on the page, folded. Drawn in
 `~/.pr-watch-dev/mockups/ui-kit-wiki/sheet.png`, panel 2, insets 4 and 5, picked 2026-11-19 00:27 (the dev chat's record, no quoted words).
+Then (2026-11-21). The kit moves to a pane of the egui window, drawn from one shared toolkit ("The window and the devboard
+share one egui toolkit"). The pane gives every part's five states, its settings fields and the wiki's four blocks. The rule
+"a new part is not done without its states shown" moves to it, with a test that every part gives its states. `/ui-kit`
+and `dashboard/ui/` stay until part 9 of the queue item "The window moves to egui" deletes them, and the title is
+rewritten then. The wiki item of 2026-11-19 folded into that item. Why: the web kit lives in `dashboard/`, which part 9
+deletes. The maintainer, 2026-11-21: "your picks on every question".

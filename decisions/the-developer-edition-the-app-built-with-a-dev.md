@@ -1,0 +1,23 @@
+---
+name: the-developer-edition-the-app-built-with-a-dev
+date: 2026-11-21
+section: how-we-build
+state: in force
+---
+
+# The developer edition: the app built with a `dev` feature docks the devboard's cards as panes, and runs from the last good release (2026-11-21).
+
+The app built with the cargo feature `dev` docks the devboard's cards as panes beside PR Watch's own. A release build
+leaves the feature out, so the dev tools still never ship. The developer edition is built on the developer's Mac from the
+last good release, never from main. The devboard watches and fixes the app's builds, and a red main must not take it
+down. It is installed by choice, as the devboard's app is (DECISIONS "The devboard is an app a developer installs by
+choice").
+Two Usage panes exist. The app's own Usage pane shows the app's usage and its controls, in both editions. The developer
+edition adds a second one for the builds. It is the devboard's Usage card, with the gate modes in `state/gate.json`, the
+week chart and each runner's share. Both draw with the toolkit's Usage parts (DECISIONS "The window and the devboard share
+one egui toolkit").
+The `dev` feature is the one place PR Watch's code reaches the devboard's, and only in this build. A release never
+depends on the devboard (DECISIONS "PR Watch never depends on the dev board").
+Why: the maintainer, 2026-11-21: "a usage view/tab, same usage we have now, or at least similar, but with the new
+style, one for the app itself, usage control, another appears when running the dev edition". It waits for the egui window
+item, in the later lane.

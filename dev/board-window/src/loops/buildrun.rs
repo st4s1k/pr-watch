@@ -154,6 +154,14 @@ impl<'a> Run<'a> {
                 STOPPING
             });
         }
+        if self.w.code() != code {
+            if !self.finish(false) {
+                return Err(STOPPING); // the item in flight ships first
+            }
+            if Nap::new_code(self.w, code) {
+                return Err(Next::End(LoopEnd::Stopped)); // a busy queue (VIP parts) never reaches the idle look
+            }
+        }
         let vip = self.w.vip_item(); // a VIP mark: past the Bugs wait (your Pause and the usage gate still hold it)
         let shut = !agy && !self.w.gate(); // an Antigravity build spends none of the week
         if shut && self.shipping && !self.finish(false) {

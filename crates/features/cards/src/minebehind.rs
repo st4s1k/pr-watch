@@ -42,10 +42,12 @@ impl<'a> BehindBody<'a> {
         )
     }
 
-    /// On its base branch, and not a fork's.
+    /// On its base branch, and not a fork's: behind main, or in conflict with it on main with no tip read (a merged PR of
+    /// yours may be in its history; Rebase now says when it is not).
     fn behind_main(&self) -> bool {
         let behind = &self.pr["behindMain"];
-        truthy(behind) && truthy(&behind["main"]) && !truthy(&self.pr["fork"])
+        let conflicts = truthy(&behind["conflicts"]) && truthy(&behind["onMain"]);
+        truthy(behind) && (truthy(&behind["main"]) || conflicts) && !truthy(&self.pr["fork"])
     }
 
     /// Behind main, or left behind by a rebase of its base PR.
@@ -236,3 +238,7 @@ fn lacking(behind: &Value, branch: &str) -> String {
         None => format!("{of} has commits that are not in this branch"),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/minebehind.rs"]
+mod tests;

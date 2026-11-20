@@ -188,6 +188,7 @@ impl Repos {
                 Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
             })
             .collect();
+        self.keep_conflicts();
         ctx.mute_settled(&mut self.found);
         self.found
             .iter_mut()
@@ -201,6 +202,16 @@ impl Repos {
             .unwrap_or_default();
         ctx.round(repos, &self.failed, &mut self.found)
             .run(Place::Base);
+    }
+
+    /// GitHub answers UNKNOWN for a few minutes after a base change: that is no answer, so each such PR keeps the
+    /// conflict it had at the last read until GitHub says CONFLICTING or MERGEABLE.
+    fn keep_conflicts(&mut self) {
+        for picture in self.found.iter_mut().filter(|one| one.mergeable_unknown) {
+            if let Some(before) = self.before.get(&picture.key) {
+                picture.conflicts = before.conflicts;
+            }
+        }
     }
 
     /// What the check of `repos` watched repos did, once the cards are written and Jira is read: `names` kept, each
@@ -245,3 +256,7 @@ impl Repos {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/unknown.rs"]
+mod tests;

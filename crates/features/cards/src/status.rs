@@ -34,6 +34,7 @@ fn behind_main(pic: &Picture) -> Value {
     json!({
         "branch": pic.base, "main": some(&pic.tip).filter(|_| pic.base_pr == 0), "forked": some(&pic.forked),
         "behind": pic.behind_by, "pr": (pic.base_pr > 0).then_some(pic.base_pr), "conflicts": pic.conflicts,
+        "onMain": !pic.base.is_empty() && pic.base == pic.main,
     })
 }
 

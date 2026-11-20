@@ -118,6 +118,36 @@ impl Remote {
         head
     }
 
+    /// The PR's branch was built on `feature/w-166` (two commits writing b.txt "draft", then "the base"): that branch
+    /// squash-merged into main as one commit and was deleted, and the PR's branch now has one commit of its own on top
+    /// of it (b.txt "the thing"), force-pushed. A plain rebase onto main clashes on "draft"; only the own commit applies.
+    /// The parent's last head and the PR's new head.
+    pub fn squashed_under(&self, s: &Sandbox) -> (String, String) {
+        let t = &self.teammate;
+        let write = |text: &str, message: &str| {
+            std::fs::write(t.join("b.txt"), text).unwrap();
+            git(s, t, &["add", "b.txt"]);
+            git(s, t, &["commit", "-q", "-m", message]);
+        };
+        git(s, t, &["checkout", "-q", "-B", "feature/w-166", "main"]);
+        write("draft\n", "draft");
+        write("the base\n", "the base");
+        git(s, t, &["push", "-q", "origin", "feature/w-166"]);
+        let parent = git(s, t, &["rev-parse", "HEAD"]);
+        git(s, t, &["checkout", "-q", BRANCH]);
+        git(s, t, &["reset", "-q", "--hard", &parent]);
+        write("the thing\n", TITLE);
+        git(s, t, &["push", "-q", "--force", "origin", BRANCH]);
+        let head = git(s, t, &["rev-parse", "HEAD"]);
+        git(s, t, &["checkout", "-q", "main"]);
+        git(s, t, &["merge", "-q", "--squash", "feature/w-166"]);
+        git(s, t, &["commit", "-q", "-m", "w-166 squashed"]);
+        git(s, t, &["push", "-q", "origin", "main"]);
+        git(s, t, &["push", "-q", "origin", "--delete", "feature/w-166"]);
+        git(s, t, &["checkout", "-q", BRANCH]);
+        (parent, head)
+    }
+
     /// You put main under the PR's branch by hand and push it (a merge, so a conflict is solved too); its new head.
     pub fn updated_by_hand(&self, s: &Sandbox) -> String {
         git(s, &self.teammate, &["checkout", "-q", BRANCH]);

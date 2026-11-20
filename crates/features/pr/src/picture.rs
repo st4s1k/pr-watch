@@ -373,6 +373,9 @@ pub struct Picture {
     pub base_pr: u64,
     /// The ticket's status in Jira.
     pub ticket_status: String,
+    /// GitHub has not worked out yet whether the PR conflicts with its base (`mergeable` UNKNOWN): `conflicts` is no answer.
+    #[serde(skip)]
+    pub mergeable_unknown: bool,
     /// A change you asked for in a chat is open (kept by prw until its owner's done).
     #[serde(skip)]
     pub change_asked: bool,

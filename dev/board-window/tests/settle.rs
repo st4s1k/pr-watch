@@ -33,6 +33,7 @@ impl Repo {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["settle", cmd])
             .arg(self.tools())
+            .env("HOME", self.0.join("home")) // a made-up home: the chat's transcript is found there
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -411,4 +412,87 @@ fn save_passes_when_the_other_topic_waits_and_mode_notes_are_no_topics() {
     let s = saving("a");
     assert!(refusals(&s, &repo.0).is_empty(), "{:?}", refusals(&s, &repo.0));
     assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap()).status.code(), Some(0));
+}
+
+/// `settle stop` as the mod runs it, the hook's JSON on stdin (`title` none: no name); what it printed
+fn stop_in(repo: &Repo, title: Option<&str>) -> String {
+    let hook = title.map_or(String::new(), |t| serde_json::json!({ "session_title": t }).to_string());
+    String::from_utf8_lossy(&repo.run("stop", &hook).stdout).into_owned()
+}
+
+fn asked(repo: &Repo) -> String {
+    fs::read_to_string(repo.tools().join("state/.settle-asked")).unwrap_or_default()
+}
+
+const CHAT: Option<&str> = Some("pr-watch-dev");
+
+#[test]
+fn a_settled_topic_is_asked_once() {
+    let repo = Repo::new("ask-once");
+    topic_file(&repo, "a", "settled");
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+    assert_eq!(stop_in(&repo, CHAT), "");
+}
+
+#[test]
+fn other_states_ask_nothing() {
+    let repo = Repo::new("ask-states");
+    for state in ["asking", "waiting", "open", "digging", "closed"] {
+        topic_file(&repo, state, state);
+    }
+    assert_eq!(stop_in(&repo, CHAT), "");
+}
+
+#[test]
+fn the_flag_wins_and_the_topic_waits_a_stop() {
+    let repo = Repo::new("ask-flag");
+    topic_file(&repo, "a", "settled");
+    fs::write(repo.flag(), "").unwrap();
+    assert_eq!(stop_in(&repo, CHAT), "clear\n");
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+}
+
+#[test]
+fn two_settled_topics_one_per_stop_in_name_order() {
+    let repo = Repo::new("ask-two");
+    topic_file(&repo, "a", "settled");
+    topic_file(&repo, "b", "settled, VIP (a block)");
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+    assert_eq!(asked(&repo), "a\n");
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+    assert_eq!(asked(&repo), "a\nb\n");
+    assert_eq!(stop_in(&repo, CHAT), "");
+}
+
+#[test]
+fn a_topic_settled_again_is_asked_again() {
+    let repo = Repo::new("ask-again");
+    topic_file(&repo, "a", "settled");
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+    topic_file(&repo, "a", "open");
+    assert_eq!(stop_in(&repo, CHAT), "");
+    topic_file(&repo, "a", "settled");
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+}
+
+#[test]
+fn a_tab_of_another_name_or_none_is_never_asked() {
+    let repo = Repo::new("ask-tab");
+    topic_file(&repo, "a", "settled");
+    assert_eq!(stop_in(&repo, Some("temp-worker-1")), "");
+    assert_eq!(stop_in(&repo, None), "");
+    assert_eq!(asked(&repo), "");
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+}
+
+#[test]
+fn a_chat_with_only_a_session_id_is_found_by_its_transcript() {
+    let repo = Repo::new("by-id");
+    topic_file(&repo, "a", "settled");
+    let dir = repo.0.join("home/.claude/projects/p");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("sid1.jsonl"), "{\"type\":\"custom-title\",\"customTitle\":\"pr-watch-dev\"}\n").unwrap();
+    let by_id = |id: &str| String::from_utf8_lossy(&repo.run("stop", &serde_json::json!({ "session_id": id }).to_string()).stdout).into_owned();
+    assert_eq!(by_id("other"), "");
+    assert_eq!(by_id("sid1"), "settle\n");
 }

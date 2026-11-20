@@ -20,3 +20,6 @@ the same call; it never saved work.
 Then (2026-11-19 01:09, dev-workflow): step 2 of the rollout. The dev chat added this line. It reverses "mechanical rules become checks" of 2026-11-02 for style rules; a rule that stops damage stays a check. Gone:
 the topic check line, the quiz holds (decisions, words, picture, picture open, absolute path, picture read), the quiz
 refusal in away mode, the open-question and settle-due Stop hooks and the relative-link check.
+
+Then (2026-11-19, settle-auto): a settled topic still gets no hook. The settle mod runs /settle for it, with no refusal and no reply sent back (the
+maintainer, 2026-11-19, "yes queue the mod change").

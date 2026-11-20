@@ -7,18 +7,23 @@
 //                           no check, another topic still says "State: open" (one is open at a time), a point
 //                           is no path, or a carried "[Image #N]" has no saved copy (named for `from`, the waiting
 //                           topic it came from, when set); else the hand-over, the lessons' table, the done topic, the flag
-//     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod): only when the flag is there, it
-//                           drops it and prints clear; the mod then runs /clear (no key is typed)
+//     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod), the hook's JSON on stdin
+//                           (session_title, transcript_path): with the flag there, it drops it and prints clear; the
+//                           mod then runs /clear (no key is typed). With no flag it reads the topic files and prints
+//                           settle for the first settled topic not yet asked (kept in state/.settle-asked), in the dev
+//                           chat only; the mod then submits /settle
 //     settle resume <tools> <session id>
 //                           run by the mod at each start after a clear: prints resume only when it takes the grant
 //                           `topics start` left for that session id (the dev chat's clear only), waiting up to 2 s
 //                           for it; of handlers asking at once one takes it; the mod then sends "resume". A word
 //                           after the id (a mod loaded before 2026-11-10 passes the chat's name) is ignored
 //     state/settle-resume.log  one line per grant and per ask
+use crate::devchat::DevChat;
 use crate::error::IoAt;
 use crate::topics;
 use crate::Error;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -61,6 +66,7 @@ pub enum Fix {
 }
 
 const FLAG: &str = "state/.settle-clear";
+const ASKED: &str = "state/.settle-asked"; // the settled topics /settle was asked for, one stem a line
 const STALE_SECS: u64 = 300; // a flag older than this (its reply never ended) clears nothing
 const GRANTS: &str = "state/.settle-grant"; // one empty file per session id whose clear may have its resume
 const LOG: &str = "state/settle-resume.log"; // each grant and each ask, so a missed resume is read, not dug
@@ -200,13 +206,34 @@ fn save(tools: &Path) -> Result<(), Error> {
     write(&tools.join(FLAG), "")
 }
 
-/// Run at each reply's end: the flag, set by `save`, is taken once and clear is printed; the mod runs /clear
-fn stop(tools: &Path) {
+/// Run at each reply's end: the flag, set by `save`, is taken once and clear is printed; else a settled topic, once
+fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
     let flag = tools.join(FLAG);
     let age = fs::metadata(&flag).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
     if fs::remove_file(&flag).is_ok() && age.is_some_and(|a| a.as_secs() <= STALE_SECS) {
-        println!("clear");
+        return Some("clear");
     }
+    ask(tools, hook)
+}
+
+/// settle for the first settled topic not yet asked, in the dev chat only; the asked list drops topics that are no
+/// longer settled, so a reopened one is asked again
+fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
+    let mut settled: Vec<String> =
+        topics::open(tools).into_iter().filter(|t| topics::state_word(&t.state) == "settled").map(|t| t.stem).collect();
+    settled.sort(); // `open` puts a VIP topic first
+    let file = tools.join(ASKED);
+    let before = fs::read_to_string(&file).unwrap_or_default();
+    let mut asked: Vec<&str> = before.lines().filter(|l| settled.iter().any(|s| s == l)).collect();
+    let next = if DevChat::is(hook) { settled.iter().find(|s| !asked.contains(&s.as_str())) } else { None };
+    if let Some(next) = next {
+        asked.push(next);
+    }
+    let text: String = asked.iter().map(|a| format!("{a}\n")).collect();
+    if text != before {
+        let _ = fs::write(&file, text); // a list that cannot be written asks again next time, nothing worse
+    }
+    next.map(|_| "settle")
 }
 
 /// The grant's file of a session id; the id's letters, digits and dashes only, as it names a file
@@ -264,7 +291,12 @@ pub fn main(args: &[String]) -> i32 {
             }
         },
         (Some("stop"), Some(tools)) => {
-            stop(tools);
+            let mut input = String::new();
+            let _ = std::io::stdin().read_to_string(&mut input);
+            let hook = serde_json::from_str(&input).unwrap_or(Value::Null);
+            if let Some(word) = stop(tools, &hook) {
+                println!("{word}");
+            }
             0
         }
         (Some("resume"), Some(tools)) => {

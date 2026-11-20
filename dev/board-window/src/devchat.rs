@@ -11,12 +11,12 @@ pub struct DevChat;
 
 impl DevChat {
     /// The session's name: the hook's own word for it (SessionStart and UserPromptSubmit carry one), else the last
-    /// custom-title record of its transcript; none for a chat nobody named
+    /// custom-title record of its transcript (named by the hook, else found by its session id); none for a chat nobody named
     pub fn name(hook: &Value) -> Option<String> {
         if let Some(title) = hook["session_title"].as_str() {
             return Some(title.to_string());
         }
-        let log = std::fs::read_to_string(hook["transcript_path"].as_str()?).ok()?;
+        let log = std::fs::read_to_string(transcript_of(hook)?).ok()?;
         log.lines().rev().filter(|l| l.contains("\"custom-title\"")).find_map(|l| {
             let record: Value = serde_json::from_str(l).ok()?;
             (record["type"] == "custom-title").then(|| record["customTitle"].as_str().map(String::from))?
@@ -27,4 +27,14 @@ impl DevChat {
     pub fn is(hook: &Value) -> bool {
         Self::name(hook).as_deref() == Some(NAME)
     }
+}
+
+/// The transcript file: the hook's own path, else `~/.claude/projects/*/<session id>.jsonl` (a mod that was reloaded has no start)
+fn transcript_of(hook: &Value) -> Option<std::path::PathBuf> {
+    if let Some(path) = hook["transcript_path"].as_str() {
+        return Some(path.into());
+    }
+    let id = hook["session_id"].as_str().filter(|i| !i.is_empty() && !i.contains(['/', '.']))?;
+    let projects = std::path::Path::new(&std::env::var_os("HOME")?).join(".claude/projects");
+    std::fs::read_dir(projects).ok()?.flatten().map(|d| d.path().join(format!("{id}.jsonl"))).find(|p| p.exists())
 }

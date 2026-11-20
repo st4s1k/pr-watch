@@ -30,7 +30,8 @@ deleted", with "a bit of a buffer".
 0. Settle as soon as the decision is written, before the item is queued. A topic with nothing to queue settles on
    its decision alone. A queueable topic writes its item with the `item` agent and settles in the same reply; the queue
    tracks the build. The hand-over names the agent still running (the maintainer, 2026-11-13 03:30: "maybe you should
-   settle a topic before queueing it as well, if it is queueable, some are not").
+   settle a topic before queueing it as well, if it is queueable, some are not"). The settle mod runs /settle for a
+   settled topic at the dev chat's next reply end; the chat still runs it at once when it can.
 1. The topic's decision is a line in DECISIONS.md (or, below the bar at its top, its item's Confirmed line) and its
    item is in `dev/queue/<lane>/` (grep both). One missing: say which in one line and stop.
 2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a

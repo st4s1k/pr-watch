@@ -17,7 +17,7 @@ const started = (source: string, id = 's') => ({ session_id: id, source }) as ne
 function world(on: On, prints: string[], granted?: string[]) {
   const seen = {
     argv: [] as string[][], process: 0, clears: [] as string[], submits: [] as string[],
-    logs: [] as string[], registered: [] as string[], refuse: false, noProgram: false,
+    logs: [] as string[], stdin: [] as unknown[], registered: [] as string[], refuse: false, noProgram: false,
   }
   const resumed = new Set<string>()
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
@@ -26,6 +26,7 @@ function world(on: On, prints: string[], granted?: string[]) {
   on('process.run', (_$, e) => {
     seen.argv.push([...e.argv])
     seen.process++
+    if (e.argv[2] === 'stop') seen.stdin.push(e.init?.stdin)
     if (seen.noProgram) throw new Error('spawn failed')
     if (e.argv[2] !== 'resume') return ran(prints.shift() ?? '')
     const id = e.argv[4] ?? ''
@@ -179,4 +180,56 @@ test('/topics open asks prw-dev for the topics that are not closed only', async 
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
   await $.command.run({ command: 'topics', args: ' open ' } as never)
   expect(seen.argv).toEqual([['/clone/dev/board-window/target/release/prw-dev', 'topics', 'list', '/clone/dev', 'open']])
+})
+
+test('a printed settle runs /settle once', async ($, on) => {
+  const { seen, clock } = world(on, ['settle\n'])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  expect(seen.clears).toEqual([])
+  await clock.advance(500)
+  expect(seen.clears).toEqual(['settle'])
+  expect(seen.submits).toEqual([])
+})
+
+test('a printed clear submits nothing', async ($, on) => {
+  const { seen, clock } = world(on, ['clear\n'])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(seen.clears).toEqual(['clear'])
+  expect(seen.submits).toEqual([])
+})
+
+test('no print or no program submits nothing', async ($, on) => {
+  const { seen, clock } = world(on, [''])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(seen.submits).toEqual([])
+  expect(seen.clears).toEqual([])
+  seen.noProgram = true
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(seen.submits).toEqual([])
+  expect(seen.clears).toEqual([])
+})
+
+test("the start's title reaches settle stop", async ($, on) => {
+  const { seen, clock } = world(on, [''])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart({ session_id: 's', source: 'startup', session_title: 'pr-watch-dev', transcript_path: '/t' } as never)
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(seen.stdin).toEqual([JSON.stringify({ session_title: 'pr-watch-dev', transcript_path: '/t' })])
+})
+
+test('a turn with no start seen (a reload) sends the session id to settle stop', async ($, on) => {
+  const { seen, clock } = world(on, [''])
+  on('session.id', () => ({ value: 'sid' }))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(seen.stdin).toEqual([JSON.stringify({ session_id: 'sid' })])
 })

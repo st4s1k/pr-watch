@@ -41,6 +41,11 @@ impl StateDir {
         self.join("config.json")
     }
 
+    /// The layout of the egui window's panes, kept at each change (`prw window`).
+    pub fn window_layout(&self) -> PathBuf {
+        self.join("window-layout.json")
+    }
+
     pub fn serve_lock(&self) -> PathBuf {
         self.join("serve.lock")
     }

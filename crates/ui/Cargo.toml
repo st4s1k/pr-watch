@@ -1,0 +1,11 @@
+[package]
+name = "prw-ui"
+description = "The shared egui toolkit: one theme, the dense row, the buttons and the other parts every window draws"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+egui.workspace = true
+egui_extras.workspace = true

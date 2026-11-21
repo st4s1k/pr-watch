@@ -22,6 +22,7 @@ mod state;
 mod ticketwords;
 mod updatewords;
 mod watchwords;
+mod windowwords;
 mod words;
 
 use std::path::Path;

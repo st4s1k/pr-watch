@@ -274,6 +274,21 @@ are no cards: the page says **No cards yet** (in Manual: **press Check now**).
 Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within a week, then
 **26 Sept 14:41**. Spans read **42 s**, **25 min**, **3 h**, **2 d**, then weeks (**18 w**).
 
+## The new window (preview)
+
+PR Watch is moving to a native window, screen by screen. Open it with **View › Open the new window** in the app's menu,
+or run `prw window` in a terminal. The dashboard stays as it is beside it, until every screen has moved.
+
+- Drag a pane's tab to dock it beside another pane, under it, or as one of its tabs. Drag the line between two panes to
+  resize them. The window opens next time as you left it.
+- Close a pane with its **×**. **View** in the top bar brings it back, and **View › Reset layout** gives the first layout
+  back.
+- **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
+  does the same. The status bar says "Checking…", then the answer.
+- **Ctrl+Tab** shows the next tab of the group whose tab you used last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
+
+The panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.
+
 ## The same in a terminal
 
 | To | Run |

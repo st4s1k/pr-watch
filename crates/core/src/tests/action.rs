@@ -35,6 +35,7 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         | Word::Uninstall
         | Word::Setup
         | Word::UiKit
+        | Word::Window
         | Word::Libfile => (&[], &[]),
         Word::Events => (&[], &["--follow"]),
         Word::Logs => (&["rotate"], &[]),

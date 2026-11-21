@@ -1,0 +1,318 @@
+// The window's frame: its kept layout, its key table, Check now and the keys that switch tabs. Drawn headless by
+// egui_kittest; nothing opens a window.
+use eframe::egui::{Key, Modifiers};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
+use egui_tiles::Tree;
+use prw_window::app::App;
+use prw_window::keys::{Act, KEYS};
+use prw_window::layout::Layout;
+use prw_window::pane::Pane;
+use prw_window::prw::Prw;
+use prw_window::window::Window;
+use serde_json::Value;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc};
+
+/// A layout file of this test's own, under the target folder, with nothing on it
+fn fresh(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("frame");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(name);
+    let _ = std::fs::remove_file(&file);
+    file
+}
+
+/// The tree as a value: the same layout is the same value, whatever order its tiles are held in
+fn value(tree: &Tree<Pane>) -> Value {
+    serde_json::to_value(tree).unwrap()
+}
+
+/// The tree a layout file holds
+fn on_file(file: &Path) -> Tree<Pane> {
+    serde_json::from_str(&std::fs::read_to_string(file).unwrap()).expect("the file holds a layout")
+}
+
+/// A `prw` that counts the checks it is asked for, and answers each at once
+struct Counting(Arc<AtomicUsize>);
+
+impl Prw for Counting {
+    fn check_now(&self) -> mpsc::Receiver<String> {
+        let asked = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+        let (send, receive) = mpsc::channel();
+        send.send(format!("Check {asked} done")).unwrap();
+        receive
+    }
+}
+
+fn app_at(file: &Path) -> (App, Arc<AtomicUsize>) {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let app = App::new(file.to_path_buf(), Box::new(Counting(asked.clone())));
+    (app, asked)
+}
+
+fn harness(app: App) -> Harness<'static, App> {
+    Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(|_cc| app)
+}
+
+/// A few frames: a press is read in one, the answer in the next
+fn settle(harness: &mut Harness<'static, App>) {
+    for _ in 0..3 {
+        harness.step();
+    }
+}
+
+/// Takes a pane out of the tree, as its tab's × does
+fn close(app: &mut App, pane: Pane) {
+    let id = app.tree.tiles.find_pane(&pane).unwrap();
+    app.tree.remove_recursively(id);
+}
+
+fn shown(app: &App, pane: Pane) -> bool {
+    app.tree
+        .active_tiles()
+        .into_iter()
+        .any(|id| app.tree.tiles.find_pane(&pane) == Some(id))
+}
+
+#[test]
+fn a_kept_layout_read_back_gives_the_same_tree() {
+    let file = fresh("kept.json");
+    let (mut app, _) = app_at(&file);
+    close(&mut app, Pane::Logs);
+    app.keep_layout();
+
+    let (again, _) = app_at(&file);
+    assert_eq!(value(&again.tree), value(&app.tree));
+    assert!(again.tree.tiles.find_pane(&Pane::Logs).is_none());
+}
+
+#[test]
+fn the_layout_is_kept_at_each_change_without_a_call_of_the_window() {
+    let file = fresh("each-change.json");
+    let (app, _) = app_at(&file);
+    let mut harness = harness(app);
+    harness.run();
+    close(harness.state_mut(), Pane::Logs);
+    settle(&mut harness);
+    assert!(
+        on_file(&file).tiles.find_pane(&Pane::Logs).is_none(),
+        "the file holds the tree without Logs"
+    );
+}
+
+#[test]
+fn a_broken_layout_file_gives_the_default_and_is_replaced() {
+    let file = fresh("broken.json");
+    std::fs::write(&file, "{oops").unwrap();
+    let (app, _) = app_at(&file);
+    assert_eq!(value(&app.tree), value(&Layout::default_tree()));
+    assert_eq!(
+        value(&on_file(&file)),
+        value(&Layout::default_tree()),
+        "the file now holds the default"
+    );
+}
+
+#[test]
+fn a_change_replaces_the_layout_file_and_never_rewrites_it_in_place() {
+    // A second hard link to the file keeps what the file held: a rewrite in place would show on it half done, a replaced
+    // file leaves it whole, so a window that reads while another writes never reads a torn layout.
+    let file = fresh("replace.json");
+    let (mut app, _) = app_at(&file);
+    let before = std::fs::read_to_string(&file).unwrap();
+    let held = file.with_extension("held");
+    let _ = std::fs::remove_file(&held);
+    std::fs::hard_link(&file, &held).unwrap();
+
+    close(&mut app, Pane::Logs);
+    app.keep_layout();
+
+    assert_eq!(
+        std::fs::read_to_string(&held).unwrap(),
+        before,
+        "the old file was left whole"
+    );
+    assert!(
+        on_file(&file).tiles.find_pane(&Pane::Logs).is_none(),
+        "the path holds the new tree"
+    );
+}
+
+#[test]
+fn a_kept_layout_leaves_no_file_but_its_own() {
+    let file = fresh("alone.json");
+    let (mut app, _) = app_at(&file);
+    close(&mut app, Pane::Logs);
+    app.keep_layout();
+
+    let name = file.file_name().unwrap().to_string_lossy().to_string();
+    let others: Vec<String> = std::fs::read_dir(file.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with(&name) && *n != name)
+        .collect();
+    assert!(others.is_empty(), "left over: {others:?}");
+}
+
+#[test]
+fn each_action_has_one_key_and_no_key_two_actions() {
+    let acts: Vec<Act> = KEYS.iter().map(|(act, _)| *act).collect();
+    let mut wanted = vec![Act::CheckNow, Act::NextTab];
+    wanted.extend((1..=9).map(Act::Tab));
+    for act in &wanted {
+        assert_eq!(
+            acts.iter().filter(|a| *a == act).count(),
+            1,
+            "{act:?} has one key"
+        );
+    }
+    assert_eq!(acts.len(), wanted.len(), "no action but the table's");
+    let keys: BTreeSet<String> = KEYS.iter().map(|(_, key)| format!("{key:?}")).collect();
+    assert_eq!(keys.len(), KEYS.len(), "no key is held by two actions");
+}
+
+#[test]
+fn check_now_and_cmd_r_ask_prw_once_each() {
+    let (app, asked) = app_at(&fresh("check.json"));
+    let mut harness = harness(app);
+    harness.run();
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        0,
+        "nothing is asked before a press"
+    );
+
+    harness.get_by_label("Check now").click();
+    settle(&mut harness);
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "the button asks once");
+    assert_eq!(
+        harness.state().said,
+        "Check 1 done",
+        "the status bar says the answer"
+    );
+
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::R);
+    settle(&mut harness);
+    assert_eq!(asked.load(Ordering::SeqCst), 2, "the key asks once");
+    assert_eq!(harness.state().said, "Check 2 done");
+}
+
+#[test]
+fn a_press_while_a_check_runs_asks_nothing() {
+    let (mut app, asked) = app_at(&fresh("while.json"));
+    app.act(Act::CheckNow);
+    app.act(Act::CheckNow);
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        1,
+        "the second press waits for the first answer"
+    );
+    assert_eq!(app.said, "Checking…");
+}
+
+#[test]
+fn keys_show_the_nth_pane_and_the_next_one() {
+    let (app, _) = app_at(&fresh("tabs.json"));
+    let mut harness = harness(app);
+    harness.run();
+    assert!(
+        !shown(harness.state(), Pane::Logs),
+        "Logs is behind Recent at the start"
+    );
+
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num5);
+    settle(&mut harness);
+    assert!(
+        shown(harness.state(), Pane::Logs),
+        "Cmd/Ctrl+5 shows the fifth pane"
+    );
+
+    harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
+    settle(&mut harness);
+    assert!(
+        shown(harness.state(), Pane::Sessions),
+        "Ctrl+Tab shows the next one"
+    );
+}
+
+#[test]
+fn ctrl_tab_steps_from_the_tab_clicked_with_the_mouse() {
+    let (app, _) = app_at(&fresh("tab-clicked.json"));
+    let mut harness = harness(app);
+    harness.run();
+
+    // the tab, not the status bar's Logs item: only a tab says whether it is selected
+    harness
+        .query_all_by_label("Logs")
+        .find(|node| node.accesskit_node().toggled().is_some())
+        .expect("a tab named Logs")
+        .click();
+    settle(&mut harness);
+    assert!(shown(harness.state(), Pane::Logs), "the click shows Logs");
+
+    harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
+    settle(&mut harness);
+    assert!(
+        shown(harness.state(), Pane::Sessions),
+        "Ctrl+Tab goes on from the clicked tab, to Sessions"
+    );
+}
+
+#[test]
+fn ctrl_tab_steps_through_the_tabs_of_a_group_and_wraps() {
+    let (app, _) = app_at(&fresh("tab-group.json"));
+    let mut harness = harness(app);
+    harness.run();
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
+        settle(&mut harness);
+        seen.push(
+            [Pane::Recent, Pane::Logs, Pane::Sessions]
+                .into_iter()
+                .find(|pane| shown(harness.state(), *pane)),
+        );
+    }
+    assert_eq!(
+        seen,
+        [Some(Pane::Logs), Some(Pane::Sessions), Some(Pane::Recent)],
+        "each press shows a tab not shown before, round the one group that has tabs"
+    );
+}
+
+#[test]
+fn the_view_menu_brings_a_closed_pane_back_and_resets_the_layout() {
+    let (app, _) = app_at(&fresh("view.json"));
+    let mut harness = harness(app);
+    harness.run();
+    close(harness.state_mut(), Pane::Logs);
+    harness.run();
+
+    harness.get_by_label("View").click();
+    harness.run();
+    harness.get_by_label("Show Logs").click();
+    harness.run();
+    assert!(
+        harness.state().tree.tiles.find_pane(&Pane::Logs).is_some(),
+        "Show Logs brings it back"
+    );
+
+    harness.get_by_label("View").click();
+    harness.run();
+    harness.get_by_label("Reset layout").click();
+    harness.run();
+    assert_eq!(
+        value(&harness.state().tree),
+        value(&Layout::default_tree()),
+        "Reset layout gives the default"
+    );
+}

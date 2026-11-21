@@ -8,7 +8,7 @@ use crate::parts::{fill, grid};
 use crate::read::quota as quota_of;
 use crate::reader::settings::{Settings, Source, JOBS};
 use crate::reader::sources::Step;
-use crate::session::chain::Chain;
+use crate::session::chain::{Chain, ChainSources};
 use crate::session::masters::Masters;
 use crate::reader::when::When;
 use crate::run::{cmd, Cmd};
@@ -37,30 +37,41 @@ impl Sources {
         When::back(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
     }
 
-    /// The model a runner or job runs on for `stage` ("plan" or "build"); "" when unreadable
-    fn stage_model<'a>(s: &'a Settings, key: &str, stage: &str) -> &'a str {
+    /// The model and effort a runner or job runs on for `stage` ("plan" or "build"); empty when unreadable
+    fn stage_settings(s: &Settings, key: &str, stage: &str) -> crate::session::Settings {
         if JOBS.iter().any(|(k, ..)| *k == key) {
-            return s.jobs.get(key).and_then(|j| j.model.as_deref().ok()).unwrap_or("");
+            return match s.jobs.get(key) {
+                Some(j) => crate::session::Settings {
+                    model: j.model.as_deref().unwrap_or("").to_string(),
+                    effort: j.effort.as_deref().unwrap_or("").to_string(),
+                    flows: String::new(),
+                },
+                None => crate::session::Settings::default(),
+            };
         }
-        let Some(lane) = s.lanes.get(key) else { return "" };
-        let cell = if stage == "plan" { &lane.plan.model } else { &lane.build.model };
-        cell.as_deref().unwrap_or("")
+        let Some(lane) = s.lanes.get(key) else { return crate::session::Settings::default() };
+        let cell = if stage == "plan" { &lane.plan } else { &lane.build };
+        crate::session::Settings {
+            model: cell.model.as_deref().unwrap_or("").to_string(),
+            effort: cell.effort.as_deref().unwrap_or("").to_string(),
+            flows: String::new(),
+        }
     }
 
     /// A runner (its key in the settings, "" for the features runner) runs on Antigravity now: its pick, Order over the Plan and
     /// Build orders or the single source, comes to an Antigravity step that is ready
     pub fn on_agy(s: &Settings, settings_key: &str) -> bool {
-        let on = |orders: &[Step], pick: Source, model: &str, label: &str| {
-            Self::runs_on(s, orders, pick, model, label) == Source::Antigravity
+        let on = |orders: &[Step], pick: Source, row: &crate::session::Settings, label: &str| {
+            Self::runs_on(s, orders, pick, row, label) == Source::Antigravity
         };
         let Some(pick) = Self::picked(s, settings_key) else { return false };
         if JOBS.iter().any(|(k, ..)| *k == settings_key) {
             let stage = Chain::stage(settings_key);
-            return on(s.orders.of(stage), pick, Self::stage_model(s, settings_key, stage), settings_key);
+            return on(s.orders.of(stage), pick, &Self::stage_settings(s, settings_key, stage), settings_key);
         }
         // the plan (and review) sessions follow the Plan order, the build the Build order: the gate is off only when both start on Antigravity
-        on(&s.orders.plan, pick, Self::stage_model(s, settings_key, "plan"), "plan")
-            && on(&s.orders.build, pick, Self::stage_model(s, settings_key, "build"), "build")
+        on(&s.orders.plan, pick, &Self::stage_settings(s, settings_key, "plan"), "plan")
+            && on(&s.orders.build, pick, &Self::stage_settings(s, settings_key, "build"), "build")
     }
 
     /// The credit can run: its switch is on and no used-up hour is ahead
@@ -77,9 +88,10 @@ impl Sources {
     }
 
     /// What a runner's or job's pick runs on now: the first ready step of its chain over `orders`
-    fn runs_on(s: &Settings, orders: &[Step], pick: Source, model: &str, label: &str) -> Source {
+    fn runs_on(s: &Settings, orders: &[Step], pick: Source, row: &crate::session::Settings, label: &str) -> Source {
         let masters = Masters { api: s.api_credit, agy: s.antigravity_on };
-        let steps = Chain::of(orders, pick, masters, model, label, &s.agy, &s.orders.excluded);
+        let src = ChainSources { order: orders, cat: &s.agy, excluded: &s.orders.excluded, equal: &s.orders.equal };
+        let steps = Chain::of(&src, pick, masters, row, label);
         match Chain::first_ready(&steps, |step| match step {
             Step::Api => Self::api_runs(s),
             Step::Agy(_) => s.antigravity_on && step.pool().is_none_or(|pool| s.pools_open.contains(&pool)), // each step by its own pool, or ready while on if poolless
@@ -130,7 +142,7 @@ impl Sources {
                 let shown = if source == Source::Order {
                     source
                 } else {
-                    Self::runs_on(s, s.orders.of(stage), source, Self::stage_model(s, key, stage), label)
+                    Self::runs_on(s, s.orders.of(stage), source, &Self::stage_settings(s, key, stage), label)
                 }; // an Order pick says Order
                 let read = Self::ALL.iter().find(|(v, ..)| *v == shown).map_or("", |(.., words)| *words);
                 Controls::pick(ui, b, &id, read, &words, &[], Self::hover(s, key).as_deref(), run);

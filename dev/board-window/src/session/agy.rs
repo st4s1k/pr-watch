@@ -1,5 +1,5 @@
 // A runner session on Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work"; they were
-// runner/ts/agy.ts and antigravity.mjs): agy -p, the Claude models and Gemini 4 Argon of the Google AI Pro plan, on a quota of
+// runner/ts/agy.ts and antigravity.mjs): agy -p, the Claude and Gemini models of the Google AI Pro plan, on a quota of
 // its own that never counts in the Claude week. What it starts with (its model id, its arguments), how a refusal reads, when
 // to try again. Its state files (the master switch antigravity.on, antigravity-until and antigravity-misses) are in pool.rs.
 // The words of a real refusal (2026-10-30): board-window/fixtures/agy-refused-stderr.txt.
@@ -46,9 +46,13 @@ impl Agy {
         }
     }
 
-    /// Its effort: low, medium or high (agy has no id above high)
-    pub fn effort(s: &Settings) -> &str {
-        if matches!(s.effort.as_str(), "low" | "medium" | "high") { &s.effort } else { "high" }
+    /// Its effort: the setting's own when `cat` lists it for `agy_model`, else low, medium or high, else high
+    pub fn effort<'a>(agy_model: &str, s: &'a Settings, cat: &AgyCatalog) -> &'a str {
+        if cat.has_effort(agy_model, &s.effort) || matches!(s.effort.as_str(), "low" | "medium" | "high") {
+            &s.effort
+        } else {
+            "high"
+        }
     }
 
     /// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model by its
@@ -62,9 +66,10 @@ impl Agy {
         args.extend(["--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--model"].map(String::from));
         let name = Self::name(model, s);
         let takes_effort = cat.efforts_of(&name).is_none_or(|efforts| !efforts.is_empty());
+        let effort = Self::effort(&name, s, cat);
         args.push(name);
         if takes_effort {
-            args.extend(["--effort", Self::effort(s)].map(String::from));
+            args.extend(["--effort", effort].map(String::from));
         }
         args
     }

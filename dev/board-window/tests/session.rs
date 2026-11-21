@@ -328,8 +328,8 @@ fn a_build_goes_agy_claude_then_neon_then_claude_code() {
     let mut neon_answers = Fake { source: both, ..world(&[failed(QUOTA, ""), Run { answer: READY, tokens: 5, ..Run::default() }]) };
     run(&mut neon_answers, "Do it.", "build");
     assert_eq!((bins(&neon_answers), neon_answers.oks), (vec!["agy", "agy"], 1));
-    assert_eq!(neon_answers.said.last().unwrap(), "  build session: READY abc1234 build · Antigravity 5 tokens · gemini-4-neon · max · workflows off");
-    assert_eq!(file(&neon_answers, &format!("{ANSWER}.source")), r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#); // max: agy has none above high
+    assert_eq!(neon_answers.said.last().unwrap(), "  build session: READY abc1234 build · Antigravity 5 tokens · gemini-4-neon · high · workflows off");
+    assert_eq!(file(&neon_answers, &format!("{ANSWER}.source")), r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#); // Opus max maps to Neon high
 
     // a session on Antigravity's Claude models says its tokens; a resting Claude pool is passed over; a plan never uses Neon
     let mut agy = Fake { source: claude_pool, ..world(&[Run { answer: READY, sid: "conv-1\n", tokens: 8562, ..Run::default() }]) };
@@ -853,4 +853,139 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
     assert_eq!(w.slept.len(), 2, "it waited until Neon refilled");
     assert_eq!(w.room_waits, [Some(1793000000)], "waited for room with Neon's refill");
     assert_eq!(w.said.iter().filter(|line| *line == "credit flag off").count(), 1);
+}
+
+#[test]
+fn equal_levels_and_listed_agy_efforts_reach_agy() {
+    // Sonnet high falls from Antigravity Claude to Neon low
+    let mut sonnet = Fake {
+        source: both,
+        settings: "sonnet high off",
+        ..world(&[failed(QUOTA, ""), Run { answer: READY, tokens: 4, ..Run::default() }])
+    };
+    run(&mut sonnet, "Do it.", "build");
+    assert_eq!([agy_ran(&sonnet.calls[0]), agy_ran(&sonnet.calls[1])], ["claude-sonnet-5-5 high", "gemini-4-neon low"]);
+    assert_eq!(file(&sonnet, &format!("{ANSWER}.source")), r#"{"source":"antigravity","model":"gemini-4-neon","effort":"low","out_till":0}"#);
+    assert!(sonnet.said.last().unwrap().ends_with("gemini-4-neon · low · workflows off"), "{:?}", sonnet.said);
+
+    // Opus xhigh falls to Neon high
+    let mut opus = Fake {
+        source: both,
+        settings: "opus xhigh off",
+        ..world(&[failed(QUOTA, ""), Run { answer: READY, tokens: 4, ..Run::default() }])
+    };
+    run(&mut opus, "Do it.", "build");
+    assert_eq!([agy_ran(&opus.calls[0]), agy_ran(&opus.calls[1])], ["claude-opus-5-5 high", "gemini-4-neon high"]);
+    assert!(opus.said.last().unwrap().ends_with("gemini-4-neon · high · workflows off"), "{:?}", opus.said);
+
+    // Unmapped Opus low runs Neon low
+    let mut unmapped = Fake {
+        source: gemini,
+        settings: "opus low off",
+        ..world(&[Run { answer: READY, tokens: 2, ..Run::default() }])
+    };
+    run(&mut unmapped, "Do it.", "build");
+    assert_eq!(agy_ran(&unmapped.calls[0]), "gemini-4-neon low");
+    assert!(unmapped.said.last().unwrap().ends_with("gemini-4-neon · low · workflows off"), "{:?}", unmapped.said);
+
+    // Fable high passes --effort xhigh when agy's catalog lists xhigh for Neon, else --effort high
+    let with_xhigh = prw_dev::reader::agy::cached(Some(
+        r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
+    ));
+    let mut listed = Fake {
+        source: both,
+        settings: "fable high off",
+        catalog: Some(with_xhigh),
+        ..world(&[Run { answer: READY, tokens: 6, ..Run::default() }])
+    };
+    run(&mut listed, "Do it.", "build");
+    assert_eq!(bins(&listed), ["agy"]);
+    assert_eq!(agy_ran(&listed.calls[0]), "gemini-4-neon xhigh");
+    assert_eq!(file(&listed, &format!("{ANSWER}.source")), r#"{"source":"antigravity","model":"gemini-4-neon","effort":"xhigh","out_till":0}"#);
+    assert!(listed.said.last().unwrap().ends_with("gemini-4-neon · xhigh · workflows off"), "{:?}", listed.said);
+
+    let without_xhigh = prw_dev::reader::agy::cached(Some(
+        r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#,
+    ));
+    let mut capped = Fake {
+        source: both,
+        settings: "fable high off",
+        catalog: Some(without_xhigh),
+        ..world(&[Run { answer: READY, tokens: 6, ..Run::default() }])
+    };
+    run(&mut capped, "Do it.", "build");
+    assert_eq!(agy_ran(&capped.calls[0]), "gemini-4-neon high");
+    assert_eq!(file(&capped, &format!("{ANSWER}.source")), r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#);
+}
+
+#[test]
+fn a_gemini_base_never_falls_to_fable() {
+    // triage on gemini-4-neon xhigh: a row pairs it with fable high, but the plan's own Claude model is opus, so Antigravity Claude runs opus
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        source: both,
+        settings: "gemini-4-neon xhigh off",
+        ..world(&[failed(QUOTA, ""), answered("READY triage\n")])
+    };
+    let end = run(&mut w, "Triage.", "triage");
+    assert_eq!(end.result, "READY triage");
+    assert_eq!(bins(&w), ["agy", "agy"]);
+    assert!(agy_ran(&w.calls[1]).starts_with("claude-opus-5-5"), "{}", agy_ran(&w.calls[1]));
+}
+
+#[test]
+fn equal_mapped_claude_model_respects_exclusions() {
+    // triage on gemini-4-neon high maps to opus xhigh: excluding opus (or claude-opus-5-5) on Subscription drops Subscription
+    for excluded_name in ["opus", "claude-opus-5-5"] {
+        let sub_ex = std::collections::BTreeMap::from([("subscription".to_string(), vec![excluded_name.to_string()])]);
+        let mut w = Fake {
+            pick: Some(Source::Order),
+            order: Some(vec![Step::Subscription]),
+            source: gemini,
+            settings: "gemini-4-neon high off",
+            excluded: Some(sub_ex),
+            ..world(&[failed(QUOTA, ""), answered("READY x\n")])
+        };
+        let end = run(&mut w, "Sweep.", "triage");
+        assert_eq!(bins(&w), ["agy"], "Subscription running mapped opus must be dropped when {excluded_name} is excluded");
+        assert!(end.result.is_empty());
+        assert!(w.said.iter().any(|l| l.contains("skipped Subscription opus, it is excluded")), "{:?}", w.said);
+    }
+
+    // excluding claude-opus-5-5 on Antigravity drops Antigravity Claude and falls through to Subscription opus xhigh
+    let agy_ex = std::collections::BTreeMap::from([("antigravity".to_string(), vec!["claude-opus-5-5".to_string()])]);
+    let mut agy_skip = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::claude(), Step::Subscription]),
+        source: both,
+        settings: "gemini-4-neon high off",
+        excluded: Some(agy_ex),
+        ..world(&[failed(QUOTA, ""), answered("READY x\n")])
+    };
+    let end = run(&mut agy_skip, "Sweep.", "triage");
+    assert_eq!(end.result, "READY x");
+    assert_eq!(bins(&agy_skip), ["agy", "claude"], "Antigravity Claude must be skipped when claude-opus-5-5 is excluded");
+    assert_eq!((after(&agy_skip.calls[1], "--model"), after(&agy_skip.calls[1], "--effort")), (Some("opus"), Some("xhigh")));
+    assert!(agy_skip.said.iter().any(|l| l.contains("skipped Antigravity claude-opus-5-5, it is excluded")), "{:?}", agy_skip.said);
+
+    // excluding sonnet must NOT drop triage on gemini-4-neon high (which maps to opus, not sonnet)
+    let sonnet_ex = std::collections::BTreeMap::from([
+        ("api".to_string(), vec!["sonnet".to_string()]),
+        ("antigravity".to_string(), vec!["claude-sonnet-5-5".to_string()]),
+        ("subscription".to_string(), vec!["sonnet".to_string()]),
+    ]);
+    let mut kept = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::claude(), Step::Subscription]),
+        source: both,
+        settings: "gemini-4-neon high off",
+        excluded: Some(sonnet_ex),
+        ..world(&[failed(QUOTA, ""), failed(QUOTA, ""), answered("READY x\n")])
+    };
+    let end = run(&mut kept, "Sweep.", "triage");
+    assert_eq!(end.result, "READY x");
+    assert_eq!(bins(&kept), ["agy", "agy", "claude"]);
+    assert_eq!(agy_ran(&kept.calls[1]), "claude-opus-5-5 high");
+    assert_eq!((after(&kept.calls[2], "--model"), after(&kept.calls[2], "--effort")), (Some("opus"), Some("xhigh")));
+    assert!(kept.said.iter().all(|l| !l.contains("is excluded")), "{:?}", kept.said);
 }

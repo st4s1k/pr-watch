@@ -1538,6 +1538,8 @@ mod reviews_hung_pass {
         let w = World::new(&twenty);
         github(&w);
         check(&w, T1);
+        // wait for the session to leave Starting, or End::reap closes it after 10 minutes at 10:19
+        prompted(&w, the_id());
         let late = |now: &str| {
             let found = prw(&w, now, &["health", "--json"]).json();
             found["checks"]

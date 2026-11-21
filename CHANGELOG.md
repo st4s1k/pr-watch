@@ -9,39 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### The Ticket chat moves its ticket and edits its status comment when you ask
-
-- **Changed** Ask the Ticket chat to move its ticket in Jira or to edit its story's status comment, and it does it.
-  Before, it said it may not write to Jira. It still writes nothing unasked, and a ticket's body changes only on your
-  press of Update.
-
-### A subtask's merge takes its lines off its story's status comment
-
-- **Fixed** A subtask's last PR merging now takes its lines off its story's status comment. PR Watch removes the
-  lines that name it under Waiting on and Not changed. A section left empty reads "Nothing.". The Pull requests
-  table, Status and For QA stay as they were. A line that also names a subtask not yet merged stays.
-- **Added** `prw jira line <story> "<section>" <match> --remove` deletes the one line that holds the match.
-
-### The ticket board's CI news reaches a busy session fresh
-
-- **Changed** A session in the middle of a long turn no longer gets the board's news as a stale prompt after the turn.
-  While a turn runs, the news reaches Claude as hidden context after its next step of tools. A turn that ends with
-  news untold gets one prompt, with the news as it is then.
-- **Changed** A red then a green of one check on one head, both in one turn, tells only the green. News about a head
-  that a newer head replaced is not told. A comment and a CI line from one read come as one message.
-- **Changed** The ticketboard plugin is 0.46.0. An idle session gets its news at once, as before.
-
-### A session of yours keeps a decision on the story, and the fix session reads it
-
-- **Added** `prw decision <KEY> "<decision>"` keeps a decision on the story, with no link. It
-  shows under the story's Decisions, with no link icon.
-- **Changed** A fix session's first prompt lists the story's decisions. It also names the session it answers to. That is
-  your session on the ticket, else PR Watch's plan or build session.
-
 ## 2026-11
 
+- [v1.388.0](changelog/v1.388.0.md) · 2026-11-21 · The Ticket chat moves its ticket and edits its status comment when you ask; A subtask's merge takes its lines off its story's status comment; The ticket board's CI news reaches a busy session fresh; A session of yours keeps a decision on the story, and the fix session reads it
 - [v1.387.0](changelog/v1.387.0.md) · 2026-11-21 · prw claims lists every ticket claim; prw own is now prw yield; Fixed a promise the comment link left unhandled; A teammate's PR with a red Stale main waits for its author
 - [v1.386.0](changelog/v1.386.0.md) · 2026-11-20 · Every state's limit names its last stop, and Health lists your long waits; `prw writing check` flags he, she, him, his, her, hers, himself and herself; A conflict or Behind main on one check moves nothing, and Your call leaves by itself; Errors that print only a bare cause name the step that failed; Team presets lists only the presets you add; A new Jira comment turns your ticket's row amber; A PR's state answers every GitHub fact in one place; Fixed a card that moved on GitHub's UNKNOWN answer about conflicts
 - [v1.385.3](changelog/v1.385.3.md) · 2026-11-20 · Fixed a stacked PR left in conflict after the PR under it squash-merged

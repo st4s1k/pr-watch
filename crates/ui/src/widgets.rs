@@ -92,7 +92,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
         response.mark_changed();
     }
     let on_now = *on;
-    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, on_now, label));
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), on_now, label));
     let slide = ui.ctx().animate_bool_with_time(response.id, on_now, 0.1);
     let track = t.raised.lerp_to_gamma(t.green, slide);
     ui.painter().rect_filled(rect, 8.0, track);
@@ -106,8 +106,9 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
 pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
     let t = theme::tokens(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(egui::vec2(28.0, 24.0), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
-    if on || response.hovered() {
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
+    if on || hovered {
         ui.painter()
             .rect_filled(rect, theme::corner(), if on { t.raised } else { t.hover });
     }
@@ -127,12 +128,9 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     let id = ui.next_auto_id();
     ui.skip_ahead_auto_ids(1);
     let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, text));
-    let fill = if response.hovered() {
-        t.blue_edge
-    } else {
-        t.blue_wash
-    };
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
+    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
+    let fill = if hovered { t.blue_edge } else { t.blue_wash };
     ui.painter().rect(
         rect,
         theme::corner(),
@@ -160,8 +158,9 @@ pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
         egui::vec2(galley.size().x + icon_w, theme::ROW),
         Sense::click(),
     );
-    response.widget_info(|| WidgetInfo::labeled(Role::Link, true, text));
-    let colour = if response.hovered() { t.text } else { t.blue };
+    response.widget_info(|| WidgetInfo::labeled(Role::Link, ui.is_enabled(), text));
+    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
+    let colour = if hovered { t.text } else { t.blue };
     ui.painter().galley(
         Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0),
         galley,
@@ -184,12 +183,13 @@ pub fn fold_header(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut
         egui::vec2(ui.available_width(), theme::HEAD_ROW),
         Sense::click(),
     );
-    response.widget_info(|| WidgetInfo::selected(Role::Button, true, *open, title));
+    response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), *open, title));
     if response.clicked() {
         *open = !*open;
     }
+    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
     let p = ui.painter();
-    p.rect_filled(rect, 0.0, if response.hovered() { t.hover } else { t.head });
+    p.rect_filled(rect, 0.0, if hovered { t.hover } else { t.head });
     p.hline(rect.x_range(), rect.top(), Stroke::new(1.0, t.edge));
     caret(
         ui,

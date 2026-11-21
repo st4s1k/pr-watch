@@ -1,0 +1,400 @@
+// The UI kit catalog: every toolkit part lists its five states or a valid reason,
+// a part with no states is rejected, every shown state renders cleanly, and forced hover changes pixels.
+use egui::{vec2, Context, FontDefinitions, FontFamily, Ui};
+use egui_kittest::Harness;
+use prw_ui::kit::{
+    Catalog, CatalogError, Fixture, Part, PartKind, PartState, PartStates, StateEntry,
+};
+use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+
+fn set_up(ctx: &Context) {
+    theme::install(ctx, &SPRING_NIGHT);
+    let mut defs = FontDefinitions::default();
+    let regular = defs.families[&FontFamily::Proportional].clone();
+    defs.families
+        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
+    ctx.set_fonts(defs);
+    egui_extras::install_image_loaders(ctx);
+}
+
+/// Every `pub fn` in `crates/ui/src/` (outside `lib.rs`, `theme.rs`, `kit.rs`, and `kitparts/`)
+/// mapped to the toolkit part id that documents and draws it.
+const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
+    ("area.rs::under", "area-under"),
+    ("controls.rs::button_face", "plain-button"),
+    ("controls.rs::plain_button", "plain-button"),
+    ("controls.rs::walk", "walk-button"),
+    ("controls.rs::switch", "board-switch"),
+    ("controls.rs::checkbox", "checkbox"),
+    ("controls.rs::dropdown_with", "dropdown"),
+    ("controls.rs::web_link", "web-link"),
+    ("controls.rs::dot", "status-dot"),
+    ("icons.rs::paint", "icon"),
+    ("icons.rs::image", "icon"),
+    ("parts.rs::facts", "facts"),
+    ("parts.rs::pill", "pill"),
+    ("parts.rs::pill_within", "pill"),
+    ("parts.rs::callout", "callout"),
+    ("parts.rs::quiet", "quiet-text"),
+    ("parts.rs::cut", "cut-text"),
+    ("parts.rs::grid", "facts-grid"),
+    ("parts.rs::grid_least", "facts-grid"),
+    ("parts.rs::row", "facts-grid"),
+    ("spin.rs::spinner", "spinner"),
+    ("spin.rs::paint", "spinner"),
+    ("tables.rs::inset", "table-parts"),
+    ("tables.rs::head_cell", "table-parts"),
+    ("tables.rs::builder", "table-parts"),
+    ("tables.rs::row_tint", "table-parts"),
+    ("tables.rs::row_bar", "table-parts"),
+    ("usage.rs::figures", "figures"),
+    ("usage.rs::swatch", "swatch"),
+    ("usage.rs::legend", "legend"),
+    ("weekchart.rs::dashed_line", "week-chart"),
+    ("weekchart.rs::day_limits", "week-chart"),
+    ("weekchart.rs::show", "week-chart"),
+    ("weekchart.rs::on_axis", "week-chart"),
+    ("weekchart.rs::axis_tags", "week-chart"),
+    ("widgets.rs::caret", "caret"),
+    ("widgets.rs::mark", "row-mark"),
+    ("widgets.rs::dot", "dot"),
+    ("widgets.rs::badge", "badge"),
+    ("widgets.rs::switch", "switch"),
+    ("widgets.rs::icon_button", "icon-button"),
+    ("widgets.rs::chip", "chip"),
+    ("widgets.rs::link", "link"),
+    ("widgets.rs::fold_header", "fold-header"),
+    ("widgets.rs::selectable", "selectable-text"),
+];
+
+/// Non-visual helpers in `crates/ui/src/` that compute values, measure widths, or build data structs.
+const NON_VISUAL_HELPERS: &[&str] = &[
+    "controls.rs::colour",
+    "controls.rs::face_width",
+    "controls.rs::widest_face",
+    "controls.rs::sized",
+    "parts.rs::fact",
+    "parts.rs::text_width",
+    "parts.rs::time_tail",
+    "parts.rs::code_job",
+    "parts.rs::fill",
+    "tables.rs::hovered_row",
+    "tables.rs::set_hovered_row",
+    "usage.rs::line",
+    "usage.rs::dashed",
+    "usage.rs::dotted",
+    "usage.rs::ring",
+    "usage.rs::band",
+    "widgets.rs::truncated",
+];
+
+fn public_fns_in_ui() -> BTreeSet<String> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let skip = ["lib.rs", "theme.rs", "kit.rs", "kitparts.rs"];
+    let mut found = BTreeSet::new();
+    for entry in fs::read_dir(&dir).unwrap().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.ends_with(".rs") || skip.contains(&name.as_str()) {
+            continue;
+        }
+        let text = fs::read_to_string(entry.path()).unwrap();
+        for line in text.lines() {
+            let trimmed = line.trim_start();
+            if let Some(rest) = trimmed.strip_prefix("pub fn ") {
+                let fn_name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !fn_name.is_empty() {
+                    found.insert(format!("{name}::{fn_name}"));
+                }
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn every_toolkit_part_gives_five_states_or_valid_reasons() {
+    let catalog = Catalog::toolkit();
+    assert!(!catalog.parts().is_empty(), "toolkit catalog has parts");
+
+    for part in catalog.parts() {
+        let id = part.id();
+        assert!(!id.is_empty(), "part has non-empty id");
+        assert!(!part.title().is_empty(), "{id} has a title");
+        assert!(!part.note().is_empty(), "{id} has a note");
+        assert!(
+            part.states().has_any_shown(),
+            "{id} shows at least one state"
+        );
+        for (state, entry) in part.states().entries() {
+            if let StateEntry::Lacks(reason) = entry {
+                assert!(
+                    reason.starts_with("None. ") && reason.len() > "None. ".len(),
+                    "{id} state {state:?} has invalid lacks reason: {reason:?}"
+                );
+            }
+        }
+        for dep in part.made_of() {
+            assert!(
+                catalog.by_id(dep).is_some(),
+                "{id} made_of target `{dep}` is not registered"
+            );
+            let users: Vec<&str> = catalog.used_in(dep).iter().map(|u| u.id()).collect();
+            assert!(
+                users.contains(&id),
+                "used_in({dep}) must contain {id}, got {users:?}"
+            );
+        }
+    }
+
+    let registered: BTreeMap<&str, &str> = REGISTERED_DRAWING_ITEMS.iter().copied().collect();
+    let helpers: BTreeSet<&str> = NON_VISUAL_HELPERS.iter().copied().collect();
+    for (item, part_id) in &registered {
+        assert!(
+            catalog.by_id(part_id).is_some(),
+            "registered item `{item}` points at missing part `{part_id}`"
+        );
+    }
+
+    let actual = public_fns_in_ui();
+    for item in &actual {
+        assert!(
+            registered.contains_key(item.as_str()) || helpers.contains(item.as_str()),
+            "public drawing item `{item}` is not registered in the UI kit catalog or helper list"
+        );
+    }
+}
+
+struct EmptyPart;
+
+impl Part for EmptyPart {
+    fn id(&self) -> &'static str {
+        "empty-part"
+    }
+
+    fn title(&self) -> &'static str {
+        "Empty part"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Has no shown states."
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Lacks("None. Test."),
+            hover: StateEntry::Lacks("None. Test."),
+            disabled: StateEntry::Lacks("None. Test."),
+            busy: StateEntry::Lacks("None. Test."),
+            error: StateEntry::Lacks("None. Test."),
+        }
+    }
+
+    fn draw(&self, _ui: &mut Ui, _state: PartState, _fixture: &mut Fixture) {}
+}
+
+struct BadReasonPart;
+
+impl Part for BadReasonPart {
+    fn id(&self) -> &'static str {
+        "bad-reason"
+    }
+
+    fn title(&self) -> &'static str {
+        "Bad reason"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Missing None prefix."
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("No hover."),
+            disabled: StateEntry::Lacks("None. Static."),
+            busy: StateEntry::Lacks("None. Static."),
+            error: StateEntry::Lacks("None. Static."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, _fixture: &mut Fixture) {
+        ui.label("ok");
+    }
+}
+
+#[test]
+fn a_part_with_no_states_cannot_be_listed() {
+    let mut catalog = Catalog::new();
+    let err = catalog.try_register(Box::new(EmptyPart)).unwrap_err();
+    assert_eq!(err, CatalogError::NoShownStates("empty-part"));
+    assert!(
+        catalog.parts().is_empty(),
+        "rejected part is not listed in catalog"
+    );
+
+    let err = catalog.try_register(Box::new(BadReasonPart)).unwrap_err();
+    assert_eq!(
+        err,
+        CatalogError::InvalidLacksReason {
+            id: "bad-reason",
+            state: PartState::Hover,
+            reason: "No hover.",
+        }
+    );
+    assert!(catalog.parts().is_empty());
+}
+
+fn render_part_state(part_id: &'static str, state: PartState) -> Vec<u8> {
+    let catalog = Catalog::toolkit();
+    let part = catalog.by_id(part_id).expect("part exists");
+    let fixture = Fixture::from_settings(&part.settings());
+    let mut harness = Harness::builder()
+        .with_size(vec2(460.0, 260.0))
+        .with_context_setup(set_up)
+        .with_render_cursor(false)
+        .with_accessibility_check(true)
+        .build_ui_state(
+            move |ui, (cat, fix): &mut (Catalog, Fixture)| {
+                let p = cat.by_id(part_id).unwrap();
+                egui::CentralPanel::default().show(ui, |ui| {
+                    Catalog::draw_state(p, ui, state, fix);
+                });
+            },
+            (catalog, fixture),
+        );
+    harness.run_steps(2);
+    let unnamed = harness.unnamed_widgets();
+    assert!(
+        unnamed.is_empty(),
+        "{part_id} ({state:?}) has unnamed widgets: {unnamed:?}"
+    );
+    harness
+        .render()
+        .unwrap_or_else(|e| panic!("render {part_id} ({state:?}): {e}"))
+        .into_raw()
+}
+
+#[test]
+fn every_shown_state_renders_and_forced_hover_changes_pixels() {
+    let catalog = Catalog::toolkit();
+    let mut unchanged_hover = Vec::new();
+    for part in catalog.parts() {
+        let id = part.id();
+        let mut normal = None;
+        let mut hover = None;
+        for (state, entry) in part.states().entries() {
+            if entry == StateEntry::Shown {
+                let pixels = render_part_state(id, state);
+                match state {
+                    PartState::Normal => normal = Some(pixels),
+                    PartState::Hover => hover = Some(pixels),
+                    PartState::Disabled | PartState::Busy | PartState::Error => {}
+                }
+            }
+        }
+        if let (Some(normal_pixels), Some(hover_pixels)) = (normal, hover) {
+            if normal_pixels == hover_pixels {
+                unchanged_hover.push(id);
+            }
+        }
+    }
+    assert!(
+        unchanged_hover.is_empty(),
+        "forced hover must change rendered pixels for every part with Hover shown; unchanged: {unchanged_hover:?}"
+    );
+}
+
+fn has_rgba(pixels: &[u8], colour: egui::Color32) -> bool {
+    pixels.as_chunks::<4>().0.contains(&colour.to_array())
+}
+
+#[test]
+fn table_parts_hover_uses_forced_hover_and_keeps_accent_bar() {
+    let hover_pixels = render_part_state("table-parts", PartState::Hover);
+    assert!(
+        has_rgba(&hover_pixels, SPRING_NIGHT.hovered_fill),
+        "TableParts Hover must paint hovered_fill via TableRow::set_hovered"
+    );
+    assert!(
+        has_rgba(&hover_pixels, SPRING_NIGHT.green),
+        "TableParts Hover must keep its green left accent bar"
+    );
+
+    // Drawing PartState::Normal inside with_forced_hover proves the part honours theme::forced_hover
+    // rather than branching on state == PartState::Hover.
+    let catalog = Catalog::toolkit();
+    let part = catalog.by_id("table-parts").expect("table-parts exists");
+    let fixture = Fixture::from_settings(&part.settings());
+    let mut harness = Harness::builder()
+        .with_size(vec2(460.0, 260.0))
+        .with_context_setup(set_up)
+        .with_render_cursor(false)
+        .with_accessibility_check(true)
+        .build_ui_state(
+            move |ui, (cat, fix): &mut (Catalog, Fixture)| {
+                let p = cat.by_id("table-parts").unwrap();
+                egui::CentralPanel::default().show(ui, |ui| {
+                    theme::with_forced_hover(ui, |ui| p.draw(ui, PartState::Normal, fix));
+                });
+            },
+            (catalog, fixture),
+        );
+    harness.run_steps(2);
+    let forced_pixels = harness.render().expect("render forced hover").into_raw();
+    assert!(
+        has_rgba(&forced_pixels, SPRING_NIGHT.hovered_fill),
+        "TableParts must react to theme::forced_hover(ctx) even when state is Normal"
+    );
+    assert!(
+        has_rgba(&forced_pixels, SPRING_NIGHT.green),
+        "TableParts under forced hover must keep its green left accent bar"
+    );
+}
+
+#[test]
+fn plot_parts_clamp_width_to_available_width() {
+    let cap = 240.0_f32;
+    for part_id in ["week-chart", "area-under"] {
+        let catalog = Catalog::toolkit();
+        let part = catalog.by_id(part_id).expect("part exists");
+        let fixture = Fixture::from_settings(&part.settings());
+        let mut measured = 0.0_f32;
+        let mut harness = Harness::builder()
+            .with_size(vec2(500.0, 320.0))
+            .with_context_setup(set_up)
+            .with_render_cursor(false)
+            .build_ui_state(
+                move |ui, (cat, fix, out): &mut (Catalog, Fixture, f32)| {
+                    let p = cat.by_id(part_id).unwrap();
+                    egui::CentralPanel::default().show(ui, |ui| {
+                        let used = ui.vertical(|ui| {
+                            ui.set_max_width(cap);
+                            Catalog::draw_state(p, ui, PartState::Normal, fix);
+                        });
+                        *out = used.response.rect.width();
+                    });
+                },
+                (catalog, fixture, measured),
+            );
+        harness.run_steps(2);
+        measured = harness.state().2;
+        assert!(
+            measured <= cap + 1.0,
+            "{part_id} expanded past available width cap ({measured} > {cap})"
+        );
+    }
+}

@@ -73,6 +73,12 @@ impl Icon {
         }
     }
 
+    /// The icon as a sized `Image`, ready for buttons, step controls and callouts
+    pub fn image(self, size: f32) -> Image<'static> {
+        let uri = format!("bytes://icon-{self:?}.svg");
+        Image::from_bytes(uri, self.svg().as_bytes()).fit_to_exact_size(egui::Vec2::splat(size))
+    }
+
     /// Draws the icon in `rect`, in one colour
     pub fn paint(self, ui: &Ui, rect: Rect, colour: Color32) {
         let uri = format!("bytes://icon-{self:?}.svg");

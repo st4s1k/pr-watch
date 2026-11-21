@@ -5,6 +5,8 @@
 pub mod area;
 pub mod controls;
 pub mod icons;
+pub mod kit;
+pub mod kitparts;
 pub mod parts;
 pub mod spin;
 pub mod tables;

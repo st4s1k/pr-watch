@@ -16,4 +16,5 @@ pub mod pane;
 pub mod prw;
 pub mod sidebar;
 pub mod state;
+pub mod uikit;
 pub mod window;

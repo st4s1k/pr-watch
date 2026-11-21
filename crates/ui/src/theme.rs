@@ -203,6 +203,30 @@ pub const CONTROL_CORNER: u8 = 3;
 pub const PILL_CORNER: u8 = 3;
 pub const CONTROL_HIGH: f32 = 22.0;
 
+// UI kit pane sizes (points)
+pub const KIT_INDEX_WIDTH: f32 = 180.0;
+pub const KIT_INDEX_MIN: f32 = 140.0;
+pub const KIT_INDEX_MAX: f32 = 280.0;
+pub const KIT_INDEX_MAX_SHARE: f32 = 0.4;
+pub const KIT_MARGIN: i8 = 12;
+pub const KIT_CARD_PAD: i8 = 10;
+pub const KIT_SECTION_GAP: f32 = 14.0;
+pub const KIT_GROUP_GAP: f32 = 8.0;
+pub const KIT_ROW_GAP: f32 = 4.0;
+pub const KIT_PREVIEW_MIN: f32 = 220.0;
+pub const KIT_FIELD_WIDTH: f32 = 160.0;
+pub const KIT_FIELDS_MIN: f32 = 260.0;
+pub const KIT_ICON_SAMPLE: egui::Vec2 = egui::vec2(24.0, 24.0);
+pub const KIT_CHIP_SIZE: egui::Vec2 = egui::vec2(72.0, 22.0);
+pub const KIT_BADGE_SIZE: egui::Vec2 = egui::vec2(28.0, 18.0);
+pub const KIT_MARK_SIZE: egui::Vec2 = egui::vec2(24.0, 22.0);
+pub const KIT_SPINNER: f32 = 14.0;
+pub const KIT_TABLE_COL: f32 = 110.0;
+pub const KIT_PLOT_WIDTH: f32 = 340.0;
+pub const KIT_PLOT_HEIGHT: f32 = 110.0;
+pub const KIT_CUT_WIDTH: f32 = 160.0;
+pub const KIT_STROKE: f32 = 1.0;
+
 /// The font family of the semibold cut; the window registers it with its fonts.
 pub const SEMIBOLD: &str = "semibold";
 
@@ -245,6 +269,34 @@ pub fn corner() -> CornerRadius {
 /// Where the installed palette is kept in the context
 fn palette_id() -> Id {
     Id::unique("prw palette")
+}
+
+/// Where the forced-hover flag is kept in the context for the UI kit's Hover state
+fn forced_hover_id() -> Id {
+    Id::unique("prw forced hover")
+}
+
+/// Whether the UI kit is currently drawing a part in its forced Hover state
+pub fn forced_hover(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(forced_hover_id()))
+        .unwrap_or(false)
+}
+
+/// Draws `draw` with forced hover on: sets the temp flag and points `widgets.inactive` at `widgets.hovered`
+pub fn with_forced_hover<R>(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let prev = forced_hover(ui.ctx());
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(forced_hover_id(), true));
+    let out = ui
+        .scope(|ui| {
+            let hovered = ui.style().visuals.widgets.hovered;
+            ui.style_mut().visuals.widgets.inactive = hovered;
+            draw(ui)
+        })
+        .inner;
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(forced_hover_id(), prev));
+    out
 }
 
 /// The installed palette: what every widget reads its colours from. Spring Night until one is installed.

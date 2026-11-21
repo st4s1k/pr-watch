@@ -150,7 +150,8 @@ impl Held<'_> {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
-        (picture, open): (&Picture, &Open),
+        picture: &Picture,
+        open: &Open,
         one: &Listed,
     ) {
         if one.waiting {

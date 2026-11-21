@@ -55,9 +55,11 @@ impl Nudge {
     /// Remind `session` of the open items (`open`: their ids) it was told and has not read, once per telling.
     pub fn run(
         conn: &mut Connection,
-        (state_dir, now): (&StateDir, i64),
+        state_dir: &StateDir,
+        now: i64,
         key: &str,
-        (session, open): (&Record, &str),
+        session: &Record,
+        open: &str,
     ) -> Result<(), Error> {
         if session.event == "approval" || Tell::of(&session.id, key).stopped(conn) {
             return Ok(());

@@ -31,7 +31,9 @@ impl Hand {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         pr_key: &PrKey,
-        (what, why, finding): (&str, Option<&str>, Option<&str>),
+        what: &str,
+        why: Option<&str>,
+        finding: Option<&str>,
     ) -> Result<String, Failure> {
         let key = pr_key.to_string();
         let pr = PullRequest::load(ctx, &key)?;

@@ -91,7 +91,7 @@ impl Act {
             Held::hold(ctx, &key, held.is_some(), stay)?;
             let unsaid = open.unsaid(ctx, &key);
             if let Some(one) = &yours {
-                Held::tell(ctx, state_dir, &key, (&picture, &unsaid), one);
+                Held::tell(ctx, state_dir, &key, &picture, &unsaid, one);
                 Held::remind(ctx, state_dir, &key, &picture.ticket, &unsaid.marks(), one);
             }
             // your session told and silent for 10 minutes: its round is the fix session's now, unless it waits at a prompt or a
@@ -121,12 +121,8 @@ impl Act {
                 if let Err(why) = told {
                     log::action(&format!("{key}: {} was not told: {why}", session.id));
                 }
-                let reminded = Nudge::run(
-                    ctx.conn,
-                    (state_dir, ctx.now),
-                    &key,
-                    (&session, &open.heard()),
-                );
+                let reminded =
+                    Nudge::run(ctx.conn, state_dir, ctx.now, &key, &session, &open.heard());
                 if let Err(why) = reminded {
                     log::action(&format!("{key}: {} was not reminded: {why}", session.id));
                 }
@@ -144,7 +140,7 @@ impl Act {
                     log::action(&format!("{key}: left alone: {claim}"));
                     continue;
                 }
-                Self::start_or_ask(ctx, state_dir, (&key, &kept), (&picture, &open))?;
+                Self::start_or_ask(ctx, state_dir, &key, &kept, &picture, &open)?;
             }
         }
         Ok(())
@@ -166,8 +162,10 @@ impl Act {
     fn start_or_ask(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (key, kept): (&str, &Kept),
-        (picture, open): (&Picture, &Open),
+        key: &str,
+        kept: &Kept,
+        picture: &Picture,
+        open: &Open,
     ) -> Result<(), Failure> {
         let started: u32 = keep::Keep::on(ctx.conn)
             .note_get(STARTED, &kept.job)?

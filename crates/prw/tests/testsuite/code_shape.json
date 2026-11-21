@@ -73,7 +73,7 @@
     "impls_outside_type_file": 0,
     "inline_tests": 0,
     "string_errors": 0,
-    "tuple_args": 10
+    "tuple_args": 0
   },
   "guard": {
     "collection_aliases": 0,

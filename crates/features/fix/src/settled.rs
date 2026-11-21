@@ -276,7 +276,7 @@ impl Of<'_, '_> {
                 )))
             }
         };
-        let posted = Comments::say(ctx, self.key, thread, (word, why), reply)?;
+        let posted = Comments::say(ctx, self.key, thread, word, why, reply)?;
         prw_core::log::action(&format!(
             "{}: {} settled {} by session:{} ({})",
             self.key,

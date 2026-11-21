@@ -517,6 +517,25 @@ impl Picture {
         keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
     }
 
+    /// Marks the kept picture as no longer a draft until the next check reads GitHub.
+    pub fn clear_draft(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let Some(facts) = keep::Keep::on(ctx.conn).picture(PR, key)? else {
+            return Ok(());
+        };
+        let Ok(mut picture) = serde_json::from_str::<Picture>(&facts) else {
+            return Ok(());
+        };
+        if !picture.draft {
+            return Ok(());
+        }
+        picture.draft = false;
+        let at = keep::Keep::on(ctx.conn)
+            .picture_at(PR, key)?
+            .unwrap_or(ctx.now);
+        let kept = serde_json::to_string(&picture).unwrap_or(facts);
+        keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
+    }
+
     /// The card's own label of a teammate's thread: c1, c2, … in the order they are listed (what the page calls it).
     pub fn label(&self, thread_id: &str) -> String {
         let at = self

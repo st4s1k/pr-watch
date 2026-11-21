@@ -6,9 +6,9 @@ use crate::keys::{Act, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
 use crate::look::Look;
-use crate::myprs::MyPrs;
+use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
-use crate::prw::Prw;
+use crate::prw::{CardAction, Prw};
 use crate::state::State;
 use eframe::egui::{self, Context, Frame, Ui};
 use egui_tiles::{Container, Tile, TileId, Tree};
@@ -33,6 +33,7 @@ pub struct App {
     prw: Box<dyn Prw>,
     checking: Option<Receiver<String>>,
     reading: Option<Receiver<Result<MyPrs, String>>>,
+    acting: Vec<(CardAction, Receiver<Result<String, String>>)>,
     /// A post-check read waiting for an overlapping earlier read to finish.
     reread: bool,
 }
@@ -50,6 +51,7 @@ impl App {
             prw,
             checking: None,
             reading: None,
+            acting: Vec::new(),
             reread: false,
         };
         app.read_my_prs();
@@ -60,6 +62,7 @@ impl App {
     pub fn show(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         self.poll_check();
+        self.poll_actions();
         self.poll_read(ui.ctx());
         for act in Keys::pressed(ui.ctx()) {
             self.act(act);
@@ -171,7 +174,7 @@ impl App {
 
     /// Schedules the next frame while a check or read is in flight, or when the next 10 s refresh is due.
     fn schedule_repaint(&self, ctx: &Context) {
-        if self.checking.is_some() || self.reading.is_some() {
+        if self.checking.is_some() || self.reading.is_some() || !self.acting.is_empty() {
             ctx.request_repaint_after(POLL_EVERY);
             return;
         }
@@ -179,6 +182,136 @@ impl App {
             let now = ctx.input(|i| i.time);
             let left = (REFRESH_EVERY - (now - at)).max(0.0);
             ctx.request_repaint_after(Duration::from_secs_f64(left));
+        }
+    }
+
+    /// Sends a card press to `prw`: a switch or a fold shows at once until the fresh read lands, a press `prw` offered
+    /// (or Start a fix session) waits for what `prw` says next. The same press twice in flight is sent once.
+    fn send_card_action(&mut self, action: CardAction) {
+        let in_flight = || {
+            self.acting
+                .iter()
+                .any(|(pending, _)| Self::same_control(pending, &action))
+        };
+        if matches!(action, CardAction::Press { .. } | CardAction::Start { .. }) && in_flight() {
+            return;
+        }
+        match &action {
+            CardAction::AutoFix { key, on, .. } => {
+                if let Some(card) = self.card_mut(key) {
+                    card.auto_fix = *on;
+                }
+            }
+            CardAction::AutoPush { key, on, .. } => {
+                if let Some(card) = self.card_mut(key) {
+                    card.auto_push = *on;
+                }
+            }
+            CardAction::Fold { key, part, open } => {
+                if let Some(shown) = self.card_mut(key).and_then(|card| card.open_mut(part)) {
+                    *shown = *open;
+                }
+            }
+            CardAction::Press { .. } | CardAction::Start { .. } => {}
+        }
+        let receiver = self.prw.card_action(action.clone());
+        self.acting.push((action, receiver));
+    }
+
+    fn card_mut(&mut self, key: &str) -> Option<&mut Card> {
+        self.state
+            .my_prs
+            .as_mut()
+            .and_then(|data| data.band.cards.iter_mut().find(|card| card.key == key))
+    }
+
+    /// Polls in-flight card bar actions, updates status text, reverts failed presses, and refreshes My PRs.
+    fn poll_actions(&mut self) {
+        let mut remaining = Vec::with_capacity(self.acting.len());
+        let mut failed = Vec::new();
+        let mut refresh = false;
+        for (action, rx) in std::mem::take(&mut self.acting) {
+            match rx.try_recv() {
+                Ok(Ok(words)) => {
+                    if !words.is_empty() {
+                        self.said = words;
+                    }
+                    refresh = true;
+                }
+                Ok(Err(why)) => {
+                    self.said = why;
+                    failed.push(action);
+                    refresh = true;
+                }
+                Err(TryRecvError::Empty) => remaining.push((action, rx)),
+                Err(TryRecvError::Disconnected) => {
+                    self.said = "Card action ended without an answer".into();
+                    failed.push(action);
+                    refresh = true;
+                }
+            }
+        }
+        self.acting = remaining;
+        for action in &failed {
+            self.revert_action(action);
+        }
+        if refresh {
+            self.read_my_prs_fresh();
+        }
+    }
+
+    fn same_control(a: &CardAction, b: &CardAction) -> bool {
+        match (a, b) {
+            (CardAction::AutoFix { key: x, .. }, CardAction::AutoFix { key: y, .. })
+            | (CardAction::AutoPush { key: x, .. }, CardAction::AutoPush { key: y, .. }) => x == y,
+            (
+                CardAction::Press {
+                    key: x, word: wx, ..
+                },
+                CardAction::Press {
+                    key: y, word: wy, ..
+                },
+            ) => x == y && wx == wy,
+            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. }) => x == y,
+            (
+                CardAction::Fold {
+                    key: x, part: px, ..
+                },
+                CardAction::Fold {
+                    key: y, part: py, ..
+                },
+            ) => x == y && px == py,
+            _ => false,
+        }
+    }
+
+    /// A failed switch or fold goes back to what it was, unless a later press of it is still in flight.
+    fn revert_action(&mut self, action: &CardAction) {
+        if self
+            .acting
+            .iter()
+            .any(|(pending, _)| Self::same_control(pending, action))
+        {
+            return;
+        }
+        match action {
+            CardAction::AutoFix { key, on, .. } => {
+                if let Some(card) = self.card_mut(key).filter(|card| card.auto_fix == *on) {
+                    card.auto_fix = !*on;
+                }
+            }
+            CardAction::AutoPush { key, on, .. } => {
+                if let Some(card) = self.card_mut(key).filter(|card| card.auto_push == *on) {
+                    card.auto_push = !*on;
+                }
+            }
+            CardAction::Fold { key, part, open } => {
+                let shown = self.card_mut(key).and_then(|card| card.open_mut(part));
+                if let Some(shown) = shown.filter(|shown| **shown == *open) {
+                    *shown = !*open;
+                }
+            }
+            CardAction::Press { .. } | CardAction::Start { .. } => {}
         }
     }
 
@@ -338,12 +471,17 @@ impl App {
             focused: &mut self.focused,
             t: theme::tokens(ui.ctx()),
             action: None,
+            card_action: None,
         };
         self.tree.ui(&mut look, ui);
-        match look.action {
+        let (action, card_action) = (look.action, look.card_action);
+        match action {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
             None => {}
+        }
+        if let Some(card_action) = card_action {
+            self.send_card_action(card_action);
         }
     }
 }

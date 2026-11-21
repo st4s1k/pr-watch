@@ -86,6 +86,7 @@ pub use answer::Answer;
 pub use asks::Asks;
 pub use autofix::AutoFix;
 pub use button::Button;
+pub use card::Card;
 pub use check::Check;
 pub use claims::Claims;
 pub use comments::Comments;

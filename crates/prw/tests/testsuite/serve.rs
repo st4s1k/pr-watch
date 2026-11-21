@@ -2995,6 +2995,7 @@ mod json_answers {
         "/api/merged/branches",
         "/api/merged/clear",
         "/api/merged/remove",
+        "/api/my-prs/fold",
         "/api/newticket/create",
         "/api/newticket/needed/dismiss",
         "/api/newticket/needed/open",

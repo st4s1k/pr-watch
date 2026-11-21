@@ -34,6 +34,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("controls.rs::dot", "status-dot"),
     ("icons.rs::paint", "icon"),
     ("icons.rs::image", "icon"),
+    ("inline.rs::draw", "inline-pieces"),
     ("parts.rs::facts", "facts"),
     ("parts.rs::pill", "pill"),
     ("parts.rs::pill_within", "pill"),

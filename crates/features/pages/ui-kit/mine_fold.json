@@ -213,7 +213,8 @@
         },
         "start": true,
         "holds": "",
-        "again": false
+        "again": false,
+        "act": ""
        },
        "opens": null,
        "word": ""
@@ -272,7 +273,8 @@
         },
         "start": true,
         "holds": "",
-        "again": false
+        "again": false,
+        "act": ""
        },
        "opens": null,
        "word": ""

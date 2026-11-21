@@ -24,10 +24,6 @@ pub fn routes() -> Router<Pages> {
         .route("/my-prs/fold", post(fold))
 }
 
-fn fold_key(card: &str) -> String {
-    format!("fold.mine.{card}")
-}
-
 /// A press on a card's row as the form sends it: the card's key and the state the press gives it, `open=1` or
 /// `open=0`. With a `part`, the press is on that part of the card's fold.
 #[derive(serde::Deserialize)]
@@ -70,8 +66,7 @@ impl MyPrsBand {
 
     /// The band of the status `answer`, each card open as its kept fold says.
     fn band_of(&self, answer: &Value, db: &Connection) -> Value {
-        let read = |card: &str| Memory::on(db).get(&fold_key(card)).ok().flatten();
-        let kept = |card: &str| read(card).and_then(|text| serde_json::from_str(&text).ok());
+        let kept = |card: &str| Memory::on(db).kept_mine_fold(card);
         (self.pages.setup.cards.band)(answer, &kept, clock::now())
     }
 
@@ -83,12 +78,8 @@ impl MyPrsBand {
             if !(self.pages.setup.cards.has)(&answer, &card) {
                 return Err(Refused::NoSuchCard);
             }
-            let key = match part {
-                Some(part) => fold_key(&format!("{card} {part}")),
-                None => fold_key(&card),
-            };
             Memory::on(&db)
-                .set(&key, &open.to_string(), clock::now())
+                .keep_mine_fold(&card, part.as_deref(), open, clock::now())
                 .map_err(Error::from)?;
         }
         Ok(self.band_of(&answer, &db))

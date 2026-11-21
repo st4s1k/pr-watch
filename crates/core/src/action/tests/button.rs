@@ -54,6 +54,8 @@ fn bare(word: ButtonWord) -> Button<'static> {
             pr: none(),
             how: Tell::Session(Err(refused(" #0:  is not a way to tell"))),
         }),
+        ButtonWord::PrPush => Button::Fix(FixButton::Push(none())),
+        ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(none())),
         ButtonWord::ReviewNow | ButtonWord::ReviewMine => Button::Review(ReviewButton::Now(none())),
         ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(none())),
         ButtonWord::QuietBack => Button::Review(ReviewButton::QuietBack(none())),

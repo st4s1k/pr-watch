@@ -21,6 +21,7 @@
 // A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source Order.
 use super::chain::Chain;
 use super::masters::Masters;
+use crate::reader::agy::{self, AgyCatalog};
 use crate::reader::sources::{Orders, Step};
 use crate::reader::record;
 use crate::reader::settings::{by_size, job, lane, BySize, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, LANES};
@@ -65,7 +66,7 @@ impl SettingsLine {
 
     /// What `--source` prints: the first ready step of the chain of that pick, as a source word
     fn first_ready(chains: &Chains, pick: Source, stage: &str, model: &str, label: &str) -> String {
-        let steps = Chain::of(chains.orders.of(stage), pick, chains.masters, model, label);
+        let steps = Chain::of(chains.orders.of(stage), pick, chains.masters, model, label, chains.cat);
         match Chain::first(&steps, chains.ready) {
             Step::Api => "api",
             Step::Agy(_) => "antigravity",
@@ -95,7 +96,7 @@ impl SettingsLine {
             Step::Agy(_) => masters.agy,
             Step::Subscription => true,
         };
-        Self::line_in(args, json, &Chains { masters, orders: &Orders::defaults(), ready: &ready })
+        Self::line_in(args, json, &Chains { masters, orders: &Orders::defaults(), ready: &ready, cat: &AgyCatalog::fallback("no list was read") })
     }
 
     /// What the tool prints for `args` over the file `json` and `chains`
@@ -141,7 +142,7 @@ impl SettingsLine {
         let now = jiff::Timestamp::now();
         let masters = Masters::of(&state);
         let ready = |step: &Step| Chain::can_run(step, &state, now); // the session's own rule
-        Self::line_in(args, json.as_ref(), &Chains { masters, orders: &Orders::read(&state).0, ready: &ready })
+        Self::line_in(args, json.as_ref(), &Chains { masters, orders: &Orders::read(&state).0, ready: &ready, cat: &agy::cached(std::fs::read_to_string(state.join(agy::FILE)).ok().as_deref()) })
     }
 
     /// The lane's sessions all start on Antigravity: its plan, build and review stages (they follow different orders), so none spends the week
@@ -155,4 +156,5 @@ pub struct Chains<'a> {
     pub masters: Masters,
     pub orders: &'a Orders,
     pub ready: &'a dyn Fn(&Step) -> bool,
+    pub cat: &'a AgyCatalog,
 }

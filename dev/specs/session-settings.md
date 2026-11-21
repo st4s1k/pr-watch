@@ -27,6 +27,7 @@ running session runs on.
 
 ## What happens by itself
 
+- Every chain skips an Antigravity model that agy does not list, and the Sources card shows it red as stored. An unread catalog keeps all stored model names.
 - Since 2026-10-25 a lane holds its "source" (Order, subscription, API credit or, since 2026-10-30, Antigravity; Order is the default and is stored as no key, since 2026-11-20, and follows the Sources table's order for the stage;
   each but the subscription has a master switch in the Sources card; README "The API credit" and "Antigravity"). The
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the

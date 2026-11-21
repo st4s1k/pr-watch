@@ -51,6 +51,7 @@ pub mod queuedir;
 pub mod refactorfind;
 pub mod restart;
 pub mod screenguard;
+pub mod setorder;
 pub mod setsetting;
 pub mod shipdocs;
 pub mod sidebyside;
@@ -88,6 +89,7 @@ use mergedrivers::MergeDriver;
 use partbuilt::PartBuilt;
 use restart::Relaunch;
 use screenguard::ScreenGuard;
+use setorder::SetOrder;
 use setsetting::SetSetting;
 use shipdocs::ShipDocs;
 use sizereminder::SizeReminder;
@@ -126,6 +128,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("mock", "<folder> [--theme T] [--width W] [--height H] [--no-open] [--plain]", "shoots a mockup folder (body.html, extra.css) with the dashboard's real styles and prints the PNG's path (-h lists every option)."),
     ("side-by-side", "<built.png> <mockup.png> --out <picture.png>", "the built part next to its accepted mockup, in one picture (-h lists every option)."),
     ("setup", "[part]...", "this Mac ready to develop from this clone: the parts work, state, agent, board, hooks, memory, githooks, rust, mirror, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
+    ("set-order", "<plan|build> add <api|antigravity|subscription> | remove|up|down <n> | source <n> <word> | model <n> <value>", "the Sources card's Plan or Build order changed in state/sources.json (the devboard's presses run it); n counts from 1."),
     ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks Claude to save progress and run /handover, again after 5 MB more. Never blocks."),
     ("chat-room", "", "the dev chat's UserPromptSubmit hook: the week used, the week's line and the room it climbs to the next 07:00, as context on each prompt. Never blocks."),
@@ -207,6 +210,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "side-by-side" => sidebyside::run(tools, rest),
         "mock" => mock::run(tools, rest),
         "ui-kit" => uikit::UiKit::run(),
+        "set-order" => SetOrder::run(tools, rest, board),
         "source" => source(tools, rest, board),
         "prw-dev" | "board-window" => Relaunch::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),

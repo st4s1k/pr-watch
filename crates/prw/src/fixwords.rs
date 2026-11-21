@@ -46,13 +46,15 @@ impl FixWords<'_> {
                 why,
             } => self.settled(&mut ctx, &pr, ids, outcome, why),
             Fix::YourCall { pr, id, why } => {
-                Comments::your_call(&mut ctx, &pr, (id, why), args.flag("--reply"))
+                Comments::your_call(&mut ctx, &pr, id, why, args.flag("--reply"))
             }
             Fix::Change { pr, what } => Hand::change(
                 &mut ctx,
                 state_dir,
                 &pr,
-                (what, args.flag("--why"), args.flag("--finding")),
+                what,
+                args.flag("--why"),
+                args.flag("--finding"),
             ),
             Fix::Claim(pr) => Claim::take(&mut ctx, &pr),
             Fix::Unclaim(pr) => Claim::give_back(&mut ctx, &pr),

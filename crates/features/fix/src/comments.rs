@@ -42,7 +42,8 @@ impl Comments {
         ctx: &mut Ctx,
         key: &str,
         open: &Thread,
-        (word, why): (&str, &str),
+        word: &str,
+        why: &str,
         reply: Option<&str>,
     ) -> Result<&'static str, Failure> {
         if reply.is_some() && !open.is_read(ctx.conn, key) {
@@ -68,14 +69,15 @@ impl Comments {
     pub fn your_call(
         ctx: &mut Ctx,
         pr: &PrKey,
-        (id, why): (&str, &str),
+        id: &str,
+        why: &str,
         reply: Option<&str>,
     ) -> Result<String, Failure> {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
         let open = Self::named_thread(ctx, &key, id)?
             .ok_or_else(|| refused(format!("{key} has no open comment {id}")))?;
-        let posted = Self::say(ctx, &key, &open, ("your call", why), reply)?;
+        let posted = Self::say(ctx, &key, &open, "your call", why, reply)?;
         Ok(format!("{key}: {id} your call, {posted}\n"))
     }
 

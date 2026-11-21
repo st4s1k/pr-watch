@@ -115,8 +115,10 @@ impl Lines {
     /// the open work is that session's round, whoever PR Watch told.
     fn owner(
         conn: &Connection,
-        (key, now): (&str, i64),
-        (told, beside): (Option<&Told>, Option<&str>),
+        key: &str,
+        now: i64,
+        told: Option<&Told>,
+        beside: Option<&str>,
         one: &Open,
     ) -> Value {
         let waits = json!({"kind": "waits"});
@@ -275,8 +277,7 @@ impl Lines {
         let mut owners: BTreeMap<String, Value> = work
             .iter()
             .map(|one| {
-                let one_owner =
-                    Self::owner(conn, (&key, now), (told.as_ref(), beside.as_deref()), one);
+                let one_owner = Self::owner(conn, &key, now, told.as_ref(), beside.as_deref(), one);
                 (one.key.clone(), one_owner)
             })
             .collect();

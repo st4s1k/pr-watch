@@ -158,7 +158,7 @@ impl Items {
 
     /// `prw reply <id> <text>`: the draft for a teammate's comment, posted after the push. An item of the PR is closed by
     /// `prw settled`, never by a reply.
-    pub fn reply(ctx: &mut Ctx, pr: &PrKey, (id, text): (&str, &str)) -> Result<String, Failure> {
+    pub fn reply(ctx: &mut Ctx, pr: &PrKey, id: &str, text: &str) -> Result<String, Failure> {
         if Self::item(ctx, &pr.to_string(), id)?.is_some() {
             return Err(refused(GONE));
         }

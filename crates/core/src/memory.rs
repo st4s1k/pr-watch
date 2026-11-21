@@ -14,6 +14,35 @@ impl<'a> Memory<'a> {
         Memory { conn }
     }
 
+    /// The key a My PRs card's fold is kept by, for the web card and the native window alike: the card's own
+    /// (`fold.mine.orders#12`) or a part of it, named after the card (`fold.mine.orders#12 ready`).
+    fn mine_fold(card: &str) -> String {
+        format!("fold.mine.{card}")
+    }
+
+    /// A My PRs card's fold part as kept: what the page wrote (`true`, `false`, or an older row's object), none when
+    /// it was never pressed. `card` is the card's key, with its part after a space.
+    pub fn kept_mine_fold(&self, card: &str) -> Option<serde_json::Value> {
+        let text = self.get(&Self::mine_fold(card)).ok().flatten()?;
+        serde_json::from_str(&text).ok()
+    }
+
+    /// Keeps a My PRs card's fold, or its `part`, open or closed: the one write, for the web card and the native
+    /// window alike. The caller has checked that the card exists.
+    pub fn keep_mine_fold(
+        &self,
+        card: &str,
+        part: Option<&str>,
+        open: bool,
+        now: i64,
+    ) -> Result<(), Failure> {
+        let named = match part {
+            Some(part) => format!("{card} {part}"),
+            None => card.to_string(),
+        };
+        self.set(&Self::mine_fold(&named), &open.to_string(), now)
+    }
+
     pub fn get(&self, key: &str) -> Result<Option<String>, Failure> {
         self.conn
             .query_row("SELECT value FROM memory WHERE key = ?1", [key], |row| {

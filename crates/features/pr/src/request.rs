@@ -215,6 +215,28 @@ impl PullRequest {
         self.enter(ctx, Pr::BehindMain, who, why)
     }
 
+    /// Pushing: staged fixes pushed now by you. Already pushing returns the running push job.
+    pub fn push_now(&self, ctx: &mut Ctx, why: &str) -> Result<Answer, Failure> {
+        if self.is_pushing() {
+            let mut answer = Answer::new(self.key(), self.id());
+            answer.start = Job::kind_in(Pr::Pushing).map(|kind| Start {
+                kind,
+                job: self.kept().job.clone(),
+            });
+            return Ok(answer);
+        }
+        self.enter(ctx, Pr::Pushing, Who::You, why)
+    }
+
+    /// Draft marked ready on GitHub by you: it goes where the check's read of a ready draft sends it.
+    pub fn mark_ready(&self, ctx: &mut Ctx, why: &str) -> Result<Answer, Failure> {
+        if self.state != Pr::Draft {
+            return Ok(Answer::new(self.key(), self.id()));
+        }
+        let to = crate::pictures::left_draft(&self.picture(ctx)?);
+        self.enter(ctx, to, Who::You, why)
+    }
+
     /// What follows from the PR entering `to`: a change asked is taken by Reworking; a PR that ended closes its items
     /// and forgets what it had unsent.
     fn entered(&self, ctx: &mut Ctx, to: Pr) -> Result<(), Failure> {

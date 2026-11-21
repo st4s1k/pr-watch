@@ -3,6 +3,7 @@ use crate::bottom::Bottom;
 use crate::detail::Detail;
 use crate::list::{List, ListAction};
 use crate::pane::Pane;
+use crate::prw::CardAction;
 use crate::sidebar::Sidebar;
 use crate::state::State;
 use crate::uikit::UiKit;
@@ -17,6 +18,8 @@ pub struct Look<'a> {
     pub t: &'static Palette,
     /// An action pressed in a pane during this frame, handled by `App` after `tree.ui`
     pub action: Option<ListAction>,
+    /// A card bar press in the Detail pane during this frame, handled by `App` after `tree.ui`
+    pub card_action: Option<CardAction>,
 }
 
 impl egui_tiles::Behavior<Pane> for Look<'_> {
@@ -34,7 +37,11 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     self.action = Some(action);
                 }
             }
-            Pane::Detail => Detail { state: self.state }.ui(ui),
+            Pane::Detail => {
+                if let Some(action) = (Detail { state: self.state }).ui(ui) {
+                    self.card_action = Some(action);
+                }
+            }
             Pane::Recent => Bottom::recent(ui),
             Pane::Logs => Bottom::logs(ui),
             Pane::Sessions => Bottom::sessions(ui),

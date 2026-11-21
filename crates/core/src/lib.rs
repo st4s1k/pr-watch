@@ -30,6 +30,7 @@ mod githuberror;
 pub mod here;
 mod hereerror;
 pub mod html;
+pub mod inline;
 pub mod jira;
 pub mod keep;
 mod keepreply;

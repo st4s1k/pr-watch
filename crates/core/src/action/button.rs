@@ -33,6 +33,8 @@ crate::worded! {
         ThreadAutofix = "thread-autofix",
         ThreadAutopush = "thread-autopush",
         ThreadTell = "thread-tell",
+        PrPush = "pr-push",
+        PrReady = "pr-ready",
         ReviewNow = "review-now",
         ReviewMine = "review-mine",
         QuietMove = "quiet-move",
@@ -95,6 +97,8 @@ pub enum FixButton<'a> {
         pr: PrKey,
         how: Tell<'a>,
     },
+    Push(PrKey),
+    MarkReady(PrKey),
 }
 
 /// What the telling row asks.
@@ -267,6 +271,8 @@ impl<'a> Button<'a> {
                 pr: pr(),
                 how: Tell::parse(request),
             }),
+            ButtonWord::PrPush => Button::Fix(FixButton::Push(pr())),
+            ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(pr())),
             ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
                 Button::Review(ReviewButton::Now(pr()))
             }

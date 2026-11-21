@@ -2,6 +2,7 @@
 //! (with the drafts it names), the dialog open in its window, the repo, the Fully automatic switch, and Stop while its
 //! step has a Stop row, and Open terminal while a session runs.
 
+use prw_core::inline::inline;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
@@ -54,6 +55,24 @@ impl Card<'_> {
             .then(|| format!("#my-prs/ticket/{}", story.unwrap_or(key)))
     }
 
+    /// The criteria of `key`'s plan, each with its inline `pieces` for plain text and backticked code.
+    pub fn plan_criteria(state_dir: &StateDir, key: &str) -> Vec<Value> {
+        Self::criteria_of(&Plan::of(state_dir, key))
+    }
+
+    fn criteria_of(plan: &Plan) -> Vec<Value> {
+        plan.criteria
+            .iter()
+            .map(|one| {
+                json!({
+                    "text": one.text,
+                    "pieces": inline(&one.text),
+                    "status": if one.status == "planned" { "" } else { &one.status }
+                })
+            })
+            .collect()
+    }
+
     /// The open question of `key` as the card lists it (with the drafts it names, a round's under each of its questions
     /// too), none when it asks nothing.
     fn question_of(&self, conn: &Connection, key: &str) -> Option<Value> {
@@ -63,7 +82,7 @@ impl Card<'_> {
             key,
         };
         let (named, found) = drafts.named(&text);
-        let mut one = json!({"key": key, "text": named, "answer": null,
+        let mut one = json!({"key": key, "text": named, "pieces": inline(&named), "answer": null,
             "version": Ticket::of(conn, key).version().to_string()});
         if !found.is_empty() {
             one["drafts"] = json!(found);
@@ -77,6 +96,10 @@ impl Card<'_> {
             }
             if let Some(questions) = one["round"].as_array_mut() {
                 drafts.under(questions);
+                for question in questions.iter_mut() {
+                    let words = question["text"].as_str().unwrap_or("");
+                    question["pieces"] = json!(inline(words));
+                }
             }
         }
         if let Some(unsent) = Answer::unsent(conn, key, &text) {
@@ -123,11 +146,7 @@ impl Card<'_> {
             prs,
         }
         .of(conn);
-        let criteria: Vec<Value> = plan
-            .criteria
-            .iter()
-            .map(|one| json!({"text": one.text, "status": if one.status == "planned" { "" } else { &one.status }}))
-            .collect();
+        let criteria = Self::criteria_of(&plan);
         let planning = matches!(
             Stage { conn, key }
                 .of(state_dir, None, false)
@@ -140,7 +159,8 @@ impl Card<'_> {
             (true, true) => "No plan yet.",
             (true, false) => "Its plan lists no criterion yet.",
         };
-        let repo = json!({"name": plan.repo.unwrap_or(work.repo), "why": plan.why.unwrap_or_default(),
+        let why = plan.why.unwrap_or_default();
+        let repo = json!({"name": plan.repo.unwrap_or(work.repo), "why": why, "whyPieces": inline(&why),
             "needs": plan.needs.map(|needs| format!("Also needs: {needs}")).unwrap_or_default()});
         let untested = plan
             .untested

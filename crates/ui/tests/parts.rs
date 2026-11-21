@@ -167,3 +167,35 @@ fn a_cut_backtick_text_keeps_its_time() {
     h.run();
     assert!(h.query_by_label("14:41").is_some(), "the time stays whole");
 }
+
+#[test]
+fn inline_text_advances_to_a_new_line_on_newline() {
+    use prw_ui::inline::{InlineText, Piece};
+    let measure = |pieces: Vec<Piece>| {
+        let rect = std::rc::Rc::new(std::cell::Cell::new(egui::Rect::NOTHING));
+        let out = rect.clone();
+        let mut h = Harness::builder()
+            .with_size(vec2(400.0, 120.0))
+            .build_ui(move |ui| {
+                out.set(InlineText::draw(ui, &pieces, Color32::WHITE).rect);
+            });
+        h.run();
+        rect.get()
+    };
+
+    let single = measure(vec![Piece::Text("First line Second line".into())]);
+    let multi = measure(vec![Piece::Text("First line\nSecond line".into())]);
+
+    assert!(
+        multi.height() > single.height() * 1.5,
+        "newline must produce two rows: single={:?}, multi={:?}",
+        single.size(),
+        multi.size()
+    );
+    assert!(
+        multi.width() < single.width() * 0.75,
+        "text after newline must start on the next line, not next to the first line: single={:?}, multi={:?}",
+        single.size(),
+        multi.size()
+    );
+}

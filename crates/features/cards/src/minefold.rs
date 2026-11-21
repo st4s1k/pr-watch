@@ -79,6 +79,9 @@ struct Line {
     begin: bool,
     /// The press the owner cell offers (`{do, words, tip}`: Try the fix again, Try the merge again); null without one.
     again: Value,
+    /// What the row's point asks of you when that is its press: the owner cell says it in words for a page that
+    /// cannot press (the phone's), and the title leaves it out.
+    act: String,
 }
 
 pub struct MineFold<'a> {
@@ -212,8 +215,10 @@ impl<'a> MineFold<'a> {
         let spin = kind == "running";
         let waiting = WAITING.contains(&kind);
         let act = text(&point["act"]);
+        // an act with a press is the owner cell's blue word; its words are not said twice in the title
+        let pressed = truthy(&point["again"]);
         let title = match (
-            text(&point["owner"]) == "you" && !act.is_empty(),
+            text(&point["owner"]) == "you" && !act.is_empty() && !pressed,
             SAID.contains(&kind),
         ) {
             (true, false) => format!("{words}: {act}"),
@@ -253,6 +258,11 @@ impl<'a> MineFold<'a> {
             link: Value::Null,
             begin: false,
             again: point["again"].clone(),
+            act: if pressed {
+                act.to_string()
+            } else {
+                String::new()
+            },
         }
     }
 
@@ -280,6 +290,7 @@ impl<'a> MineFold<'a> {
             link,
             begin: true,
             again: Value::Null,
+            act: String::new(),
         }
     }
 
@@ -411,10 +422,10 @@ impl<'a> MineFold<'a> {
         }
         if line.begin {
             let holds = text(&tell["holds"]);
-            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": tool.no_session(), "holds": holds, "again": null});
+            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": tool.no_session(), "holds": holds, "again": null, "act": ""});
         }
         if truthy(&line.again) {
-            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": false, "holds": "", "again": line.again});
+            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": false, "holds": "", "again": line.again, "act": line.act});
         }
         if you {
             return json!({"kind": "you", "name": "You", "said": said, "ask": ask});
@@ -440,6 +451,7 @@ impl Line {
             link: Value::Null,
             begin: false,
             again: Value::Null,
+            act: String::new(),
         }
     }
 }

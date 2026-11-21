@@ -30,9 +30,117 @@
           "link": null,
           "linkName": null,
           "ready": "not",
-          "left": 3,
+          "left": 4,
           "checks": false,
           "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-12",
+        "steps": [
+          { "name": "Review", "state": "done", "word": "done", "fact": "11:15 · 2 found" },
+          { "name": "Fix", "state": "you", "word": "yours", "fact": "0 of 2 · yours" },
+          { "name": "Push", "state": "you", "word": "yours", "fact": "yours to push" },
+          { "name": "Merge", "state": "wait", "word": "ahead", "fact": "after the push" }
+        ],
+        "fold": {
+          "line": { "state": "not", "left": 4, "checks": false },
+          "open": true,
+          "rows": [
+            {
+              "id": "f1",
+              "kind": "finding",
+              "mark": "act",
+              "severity": "critical",
+              "title": "Retry cap is never enforced on 504",
+              "body": true,
+              "open": true,
+              "part": "row f1",
+              "owner": { "kind": "you", "name": "You", "said": "You" },
+              "opens": {
+                "kind": "finding",
+                "problem": "The upload loop retries forever when the gateway answers 504.",
+                "place": { "text": "src/upload.rs:42", "url": "https://github.example/acme/api/pull/221#L42" },
+                "fix": { "text": "Stop retrying after MAX_RETRIES attempts and surface the timeout." }
+              }
+            },
+            {
+              "id": "f2",
+              "kind": "finding",
+              "mark": "act",
+              "severity": "major",
+              "title": "Backoff jitter drops below zero",
+              "body": true,
+              "open": false,
+              "part": "row f2",
+              "owner": { "kind": "you", "name": "You", "said": "You" },
+              "opens": {
+                "kind": "finding",
+                "problem": "Subtracting jitter can make the wait negative.",
+                "place": { "text": "src/upload.rs:68", "url": "" }
+              }
+            },
+            {
+              "id": "local-1",
+              "kind": "local",
+              "mark": "act",
+              "title": "Fixes not pushed",
+              "body": false,
+              "open": false,
+              "part": "row local-1",
+              "owner": {
+                "kind": "call",
+                "name": "you",
+                "said": "you",
+                "again": { "do": "pr-push", "words": "Push", "tip": "PR Watch pushes the staged fixes to the PR now" }
+              }
+            },
+            {
+              "id": "approval-1",
+              "kind": "approval",
+              "mark": "wait",
+              "title": "Teammate's approval",
+              "body": false,
+              "open": false,
+              "part": "row approval-1",
+              "owner": { "kind": "plain", "name": "a teammate", "said": "a teammate" }
+            }
+          ],
+          "green": "Comments, criteria, waits, questions, checks: clear",
+          "heads": [],
+          "soft": null
+        },
+        "plan": [
+          {
+            "text": "A event with ce_type `upload-retry.v1` caps retries at 3",
+            "pieces": [
+              { "kind": "text", "text": "A event with ce_type " },
+              { "kind": "code", "text": "upload-retry.v1" },
+              { "kind": "text", "text": " caps retries at 3" }
+            ],
+            "status": "done"
+          },
+          {
+            "text": "Timeout uses `backoff_ms` with bounded jitter",
+            "pieces": [
+              { "kind": "text", "text": "Timeout uses " },
+              { "kind": "code", "text": "backoff_ms" },
+              { "kind": "text", "text": " with bounded jitter" }
+            ],
+            "status": "test written"
+          }
+        ],
+        "review": {
+          "running": false,
+          "count": "AC 1 of 2 met",
+          "open": false,
+          "summary": "Upload retry backoff is clean; cap enforcement and jitter bounds still need fixes.",
+          "criteria": {
+            "rows": [
+              { "n": "1", "says": "Caps retries at 3 attempts", "verdict": "partly" },
+              { "n": "2", "says": "Preserves idempotency key across retries", "verdict": "met" }
+            ]
+          }
         }
       },
       {

@@ -220,6 +220,26 @@ impl GithubPr<'_> {
         Ok(())
     }
 
+    /// `gh pr ready <number> -R <repo>`: marks a draft PR ready for review. Checks `view("state,isDraft")` first:
+    /// refuses a merged or closed PR, and returns `Already` when an open PR is already ready.
+    pub fn ready(&self) -> Wrote {
+        if let Ok(now) = self.view("state,isDraft") {
+            match PrState::parse(&now) {
+                PrState::Merged { .. } => {
+                    return Wrote::Refused(Why("PR is already merged".into()));
+                }
+                PrState::Closed => {
+                    return Wrote::Refused(Why("PR is closed".into()));
+                }
+                PrState::Open if now["isDraft"] == false => return Wrote::Already,
+                PrState::Open | PrState::Unknown => {}
+            }
+        }
+        let number = self.number.to_string();
+        self.github
+            .write(self.repo, &["pr", "ready", &number, "-R", &self.repo.repo])
+    }
+
     /// `gh pr merge --<method> --match-head-commit <head>`: GitHub merges only the head that was read, never with
     /// `--admin` and never by its own auto-merge: the repo's rules decide.
     pub fn merge(&self, method: &str, head: &str) -> Wrote {

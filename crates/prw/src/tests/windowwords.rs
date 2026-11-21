@@ -44,3 +44,17 @@ fn window_icon_writes_icns_ico_and_png_files() {
 
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn start_a_fix_session_posts_the_pages_thread_tell_start() {
+    let (path, body) = Served::request(CardAction::Start {
+        key: "orders#167".into(),
+        repo: "orders".into(),
+        number: 167,
+    });
+    assert_eq!(path, "/api/action");
+    assert_eq!(
+        body,
+        json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "start"})
+    );
+}

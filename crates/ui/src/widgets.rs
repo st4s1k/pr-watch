@@ -86,20 +86,35 @@ pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
 /// The on/off switch: a track and a knob. `label` is its accessible name.
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let t = theme::tokens(ui.ctx());
-    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(28.0, 16.0), Sense::click());
-    if response.clicked() {
+    let enabled = ui.is_enabled();
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(28.0, 16.0), sense);
+    if enabled && response.clicked() {
         *on = !*on;
         response.mark_changed();
     }
     let on_now = *on;
-    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), on_now, label));
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on_now, label));
     let slide = ui.ctx().animate_bool_with_time(response.id, on_now, 0.1);
-    let track = t.raised.lerp_to_gamma(t.green, slide);
+    let track = if enabled {
+        t.raised.lerp_to_gamma(t.green, slide)
+    } else {
+        t.raised.gamma_multiply(0.55)
+    };
+    let knob = if enabled { t.knob } else { t.dim };
     ui.painter().rect_filled(rect, 8.0, track);
     let knob_x = egui::lerp(rect.left() + 8.0..=rect.right() - 8.0, slide);
     ui.painter()
-        .circle_filled(Pos2::new(knob_x, rect.center().y), 6.0, t.knob);
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .circle_filled(Pos2::new(knob_x, rect.center().y), 6.0, knob);
+    if enabled {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
 }
 
 /// A button that is only an icon, 28 x 24, lit while `on` or under the pointer. `name` is its tooltip and its name.
@@ -151,16 +166,28 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
 /// Blue words that act: "Skip", "Open on GitHub" (with the arrow out when `external`)
 pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
     let t = theme::tokens(ui.ctx());
+    let enabled = ui.is_enabled();
     let font = theme::regular(theme::BODY);
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.blue);
+    let base = if enabled { t.blue } else { t.dim };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font.clone(), base);
     let icon_w = if external { 17.0 } else { 0.0 };
-    let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(galley.size().x + icon_w, theme::ROW),
-        Sense::click(),
-    );
-    response.widget_info(|| WidgetInfo::labeled(Role::Link, ui.is_enabled(), text));
-    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
-    let colour = if hovered { t.text } else { t.blue };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(galley.size().x + icon_w, theme::ROW), sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Link, enabled, text));
+    let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
+    let colour = if hovered { t.text } else { base };
+    let galley = if hovered {
+        ui.painter().layout_no_wrap(text.to_owned(), font, colour)
+    } else {
+        galley
+    };
     ui.painter().galley(
         Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0),
         galley,
@@ -173,7 +200,11 @@ pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
         );
         Icon::External.paint(ui, icon, colour);
     }
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    if enabled {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
 }
 
 /// A group's header: arrow, name, count, an optional note. Clicking it folds; `open` is its state.

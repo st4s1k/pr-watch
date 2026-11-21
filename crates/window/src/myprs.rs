@@ -108,9 +108,236 @@ pub enum CardMark {
     Other,
 }
 
-/// One PR of yours in the band.
+/// A fold row's leading mark on the wire: a finding's `crit` or `major`, an item's `run` or `act`, else hollow.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RowMark {
+    Crit,
+    Major,
+    Run,
+    Act,
+    #[default]
+    #[serde(other)]
+    Other,
+}
+
+impl RowMark {
+    /// The mark the toolkit draws: a diamond for critical, ringed amber for major and act, blue for run, else hollow.
+    pub fn mark(self) -> Mark {
+        match self {
+            RowMark::Crit => Mark::Diamond,
+            RowMark::Major | RowMark::Act => Mark::Ring(Tone::Amber),
+            RowMark::Run => Mark::Ring(Tone::Blue),
+            RowMark::Other => Mark::Hollow,
+        }
+    }
+}
+
+/// One inline text piece on the wire (`text`, `code`, or `b` holding pieces).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Piece {
+    Text {
+        #[serde(default, deserialize_with = "null_default")]
+        text: String,
+    },
+    Code {
+        #[serde(default, deserialize_with = "null_default")]
+        text: String,
+    },
+    #[serde(rename = "b")]
+    Bold {
+        #[serde(default, deserialize_with = "null_default")]
+        pieces: Vec<Piece>,
+    },
+}
+
+impl Piece {
+    /// Converts this wire piece into a shared toolkit `prw_ui::inline::Piece`.
+    pub fn to_ui(&self) -> prw_ui::inline::Piece {
+        match self {
+            Piece::Text { text } => prw_ui::inline::Piece::Text(text.clone()),
+            Piece::Code { text } => prw_ui::inline::Piece::Code(text.clone()),
+            Piece::Bold { pieces } => {
+                prw_ui::inline::Piece::Bold(pieces.iter().map(Piece::to_ui).collect())
+            }
+        }
+    }
+}
+
+/// One acceptance criterion from the ticket's `plan.md`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
+pub struct PlanCriterion {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub pieces: Vec<Piece>,
+    #[serde(deserialize_with = "null_default")]
+    pub status: String,
+}
+
+/// One step of an opened card's strip (Review, Fix, Push, Merge).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CardStep {
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub state: String,
+    #[serde(deserialize_with = "null_default")]
+    pub word: String,
+    #[serde(deserialize_with = "null_default")]
+    pub fact: String,
+    #[serde(deserialize_with = "null_default")]
+    pub doing: String,
+    #[serde(deserialize_with = "null_default")]
+    pub url: String,
+    #[serde(deserialize_with = "null_default")]
+    pub label: String,
+}
+
+/// A press a fold row's owner cell offers, as `prw` gives it: the button word it sends back, its words and its tip.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct FoldPress {
+    #[serde(rename = "do", deserialize_with = "null_default")]
+    pub word: String,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub tip: String,
+}
+
+/// Who acts on a row of the Not ready fold.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct FoldOwner {
+    #[serde(deserialize_with = "null_default")]
+    pub kind: String,
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub said: String,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    pub again: Option<FoldPress>,
+    /// Your call with no fix session on it: Start a fix session is offered (unless `holds` says who has it).
+    #[serde(deserialize_with = "null_default")]
+    pub start: bool,
+    /// The session that holds the PR, when one does.
+    #[serde(deserialize_with = "null_default")]
+    pub holds: String,
+}
+
+/// One row of the Not ready fold (or its optional-checks sub-fold).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct FoldRow {
+    #[serde(deserialize_with = "null_default")]
+    pub id: String,
+    #[serde(deserialize_with = "null_default")]
+    pub kind: String,
+    #[serde(deserialize_with = "null_default")]
+    pub mark: RowMark,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    #[serde(deserialize_with = "null_default")]
+    pub who: String,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub call: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub body: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub open: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub part: String,
+    #[serde(deserialize_with = "null_default")]
+    pub owner: FoldOwner,
+    #[serde(default)]
+    pub opens: serde_json::Value,
+}
+
+/// Summary line of the Not ready fold.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct FoldLine {
+    #[serde(deserialize_with = "null_default")]
+    pub state: String,
+    pub left: Option<u64>,
+    #[serde(deserialize_with = "null_default")]
+    pub checks: bool,
+}
+
+/// The optional failing checks sub-fold inside Not ready.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct SoftFold {
+    #[serde(deserialize_with = "null_default")]
+    pub summary: String,
+    #[serde(deserialize_with = "null_default")]
+    pub open: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub rows: Vec<FoldRow>,
+}
+
+/// The Not ready fold of an opened card.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CardFold {
+    #[serde(deserialize_with = "null_default")]
+    pub line: FoldLine,
+    #[serde(deserialize_with = "null_default")]
+    pub open: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub rows: Vec<FoldRow>,
+    #[serde(deserialize_with = "null_default")]
+    pub green: String,
+    #[serde(deserialize_with = "null_default")]
+    pub heads: Vec<String>,
+    pub soft: Option<SoftFold>,
+}
+
+/// One criterion checked by the private review.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct ReviewCriterion {
+    #[serde(deserialize_with = "null_default")]
+    pub n: String,
+    #[serde(deserialize_with = "null_default")]
+    pub says: String,
+    #[serde(deserialize_with = "null_default")]
+    pub verdict: String,
+}
+
+/// The criteria block of the Review row.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct ReviewCriteria {
+    #[serde(deserialize_with = "null_default")]
+    pub rows: Vec<ReviewCriterion>,
+}
+
+/// The Review row of an opened card.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CardReview {
+    #[serde(deserialize_with = "null_default")]
+    pub running: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub count: String,
+    #[serde(deserialize_with = "null_default")]
+    pub open: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub summary: String,
+    pub criteria: Option<ReviewCriteria>,
+}
+
+/// One PR of yours in the band.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Card {
     #[serde(deserialize_with = "null_default")]
     pub key: String,
@@ -139,9 +366,55 @@ pub struct Card {
     #[serde(deserialize_with = "null_default")]
     pub old: bool,
     pub fact: Option<Fact>,
+    #[serde(deserialize_with = "null_default")]
+    pub steps: Vec<CardStep>,
+    pub fold: Option<CardFold>,
+    pub review: Option<CardReview>,
+    #[serde(deserialize_with = "null_default")]
+    pub auto_fix: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub auto_push: bool,
+    pub ticket: Option<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub plan: Vec<PlanCriterion>,
+    /// Whether the Plan row is open, as `prw` kept it; it starts open.
+    #[serde(default = "open_at_start")]
+    pub plan_open: bool,
+}
+
+/// What a fold part is before you press it, for one `prw` does not say.
+fn open_at_start() -> bool {
+    true
+}
+
+/// The names `prw` keeps a card's folds under, after the card's key.
+pub mod parts {
+    pub const READY: &str = "ready";
+    pub const SOFT: &str = "soft";
+    pub const REVIEW: &str = "review";
+    pub const PLAN: &str = "plan";
 }
 
 impl Card {
+    /// The state of a part of this card's folds by the name `prw` keeps it under (`ready`, `soft`, `row f1`, `review`,
+    /// `plan`), none when the card has no such part. The window shows a press at once through it, until the next read
+    /// says what `prw` kept.
+    pub fn open_mut(&mut self, part: &str) -> Option<&mut bool> {
+        match part {
+            parts::READY => self.fold.as_mut().map(|fold| &mut fold.open),
+            parts::SOFT => self.fold.as_mut()?.soft.as_mut().map(|soft| &mut soft.open),
+            parts::REVIEW => self.review.as_mut().map(|review| &mut review.open),
+            parts::PLAN => Some(&mut self.plan_open),
+            row => {
+                let fold = self.fold.as_mut()?;
+                let soft = fold.soft.iter_mut().flat_map(|soft| soft.rows.iter_mut());
+                let mut rows = fold.rows.iter_mut().chain(soft);
+                rows.find(|found| found.part == row)
+                    .map(|found| &mut found.open)
+            }
+        }
+    }
+
     /// The state colour name as a toolkit `Tone`.
     pub fn tone(&self) -> Tone {
         match self.colour {

@@ -869,5 +869,12 @@ The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/
 
 - The header shows the count, the state summary, and *"private reviews"*, with a **Refresh My PRs** button at the right.
 - Each PR is one row with its mark, title, `#N ↗`, repo, line count, draft tag, age, state word, and *"needs your call"* badge. Point at a row to read its fact.
-- Click a row to show its head in the **Detail** pane.
+- Click a row to open its card in the **Detail** pane.
+- The card bar shows the **Auto-fix** and **Auto-push** switches. **Auto-push** stays grey and disabled while **Auto-fix** is off.
+- **Push** and **Mark it ready on GitHub** are blue words in the owner cell of the **Not ready** row that asks for them, "Fixes not pushed" and "It is a draft". `prw` decides when a row has one, and the window sends the press back.
+- After a press the next read shows what `prw` says. The row loses its blue word, and the **Push** step reads "pushed" with the head.
+- A call row has **Start a fix session** in its owner cell. While a session holds the PR, the cell says "<name> holds it" instead.
+- An opened finding or comment shows its replies. The earlier ones sit behind "N earlier replies", and a reply's list, code and diff parts show with it.
+- Under the bar sit the step strip, the foldable **Not ready** list with item bodies, the **Plan** row, and the **Review** row.
+- The **Plan** row shows each criterion with backticked code in monospace on one line unless it is wider than the pane.
 - When PR Watch cannot reach GitHub or cannot read its state, a red cover with **Retry** sits over the list. The last rows stay underneath.

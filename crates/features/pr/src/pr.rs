@@ -137,6 +137,7 @@ const DRAWN_PICKS: [(Pr, Pr); 5] = [
 ];
 
 const CHECK: &[Who] = &[Who::Check];
+const CHECK_OR_YOU: &[Who] = &[Who::Check, Who::You];
 const APP: &[Who] = &[Who::App];
 const YOU: &[Who] = &[Who::You];
 const SESSION: &[Who] = &[Who::ANY_SESSION];
@@ -157,8 +158,12 @@ impl State for Pr {
             Pr::Draft => {
                 const {
                     &[
-                        link(PrEvent::MarkedReady, Pr::InReview, CHECK),
-                        link(PrEvent::MarkedReadyReviewed, Pr::WaitsForGitHub, CHECK),
+                        link(PrEvent::MarkedReady, Pr::InReview, CHECK_OR_YOU),
+                        link(
+                            PrEvent::MarkedReadyReviewed,
+                            Pr::WaitsForGitHub,
+                            CHECK_OR_YOU,
+                        ),
                         // a draft of yours is reviewed in private too: its review starts from Draft
                         link(PrEvent::NewHead, Pr::InReview, APP).quiet(),
                     ]

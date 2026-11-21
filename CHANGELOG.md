@@ -11,6 +11,26 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window shows an opened card's replies and Start a fix session
+
+- **Added** An opened finding or comment in `prw window` shows its replies. The earlier ones sit behind "N earlier replies". A reply's list, code and diff parts show too.
+- **Added** A call row in `prw window` has **Start a fix session** in its owner cell. While a session holds the PR, the cell says "<name> holds it" instead.
+- **Changed** The phone page cannot press. Its owner cell now says **Push**, **Mark it ready on GitHub** and **Try the merge again** in plain words. The row's title still leaves them out.
+- **Fixed** A fold press for a card that is no longer on My PRs now keeps nothing, as on the web page. The window and the web page write a fold through one function.
+
+### The new window keeps its card folds in prw
+
+- **Changed** A fold of an opened card in `prw window` stays as you left it after a restart. That is **Not ready**, its optional checks, a row, **Plan** or **Review**.
+- **Changed** `prw` keeps these folds where the web card keeps its own. A fold you close in the window is closed on the web card too, and the other way round.
+
+### My PRs opened card in the new window
+
+- **Added** Clicking a PR row in `prw window` opens its card in **Detail** with its switches, steps, folds and **Plan** row.
+- **Added** **Push** and **Mark it ready on GitHub** are blue words in the owner cell of the **Not ready** row that asks for them. `prw` decides when each shows, and the window works nothing out.
+- **Changed** On the web page's card, **Push** and **Mark it ready on GitHub** are now blue words in the same owner cell. The row's title no longer says them twice.
+- **Changed** **Auto-push** stays grey and disabled while **Auto-fix** is off.
+- **Added** Backticked names in the **Plan** row show as code on one line, unless they are wider than the pane.
+
 ### My PRs in the new window
 
 - **Added** The new window (`prw window`) now draws the **My PRs** pane from `prw serve` (`/api/my-prs`). Each open PR has one row, with its head in the **Detail** pane. The header has a **Refresh My PRs** button, and the *"Can't reach GitHub"* cover with **Retry** sits over the list.

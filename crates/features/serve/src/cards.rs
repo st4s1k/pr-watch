@@ -4,12 +4,13 @@ use std::collections::HashMap;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_cards::{Part, Which};
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
+use prw_core::memory::Memory;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_loop::Timing;
@@ -33,6 +34,7 @@ impl CardRoutes {
             .route("/api/status", get(Self::status))
             .route("/api/summary", get(Self::summary))
             .route("/api/my-prs", get(Self::my_prs))
+            .route("/api/my-prs/fold", post(Self::keep_fold))
             .route(
                 "/api/map",
                 get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
@@ -60,13 +62,55 @@ impl CardRoutes {
 
     async fn my_prs(State(app): State<App>) -> Response {
         let now = clock::now();
-        let read = Self::state(&app).await.map(|answer| {
-            json!({
-                "band": prw_cards::mineband::MineBand::band(&answer, &|_| Some(json!(false)), now),
+        let state_dir = app.shared.state_dir.clone();
+        let memory = app.shared.reader();
+        let read = Self::state(&app).await.and_then(|answer| {
+            let conn = memory?;
+            let kept = |card: &str| Memory::on(&conn).kept_mine_fold(card);
+            let mut band = prw_cards::mineband::MineBand::window(&answer, &kept, now);
+            if let Some(cards) = band["cards"].as_array_mut() {
+                for card in cards.iter_mut() {
+                    if let Some(ticket) = card["ticket"].as_str().filter(|t| !t.is_empty()) {
+                        card["plan"] = json!(prw_tickets::Card::plan_criteria(&state_dir, ticket));
+                    }
+                }
+            }
+            Ok(json!({
+                "band": band,
                 "cover": prw_cards::cover::Cover::of(&answer, now),
-            })
+            }))
         });
         Self::answered(read)
+    }
+
+    /// `POST /api/my-prs/fold`: keeps a part of a card's fold, open or closed, in the page's small memory: the row the
+    /// web card keeps it in (`Memory::keep_mine_fold`, the web card's own write), so the window and the web card show
+    /// the fold as you left it. The body names the card's `key`, the `part` (`ready`, `soft`, `row f1`, `review`,
+    /// `plan`) and the state the press gives it, `open`. A card the status lacks keeps nothing, as on the web.
+    async fn keep_fold(State(app): State<App>, Json(press): Json<Value>) -> Response {
+        let text = |name: &str| press[name].as_str().filter(|text| !text.is_empty());
+        let (Some(card), Some(part), Some(open)) =
+            (text("key"), text("part"), press["open"].as_bool())
+        else {
+            let said =
+                json!({"ok": false, "message": "A fold press names its card, its part and open."});
+            return (StatusCode::BAD_REQUEST, Json(said)).into_response();
+        };
+        let answer = match Self::state(&app).await {
+            Ok(answer) => answer,
+            Err(why) => return Self::failed(why),
+        };
+        if !prw_cards::mineband::MineBand::has(&answer, card) {
+            let said = json!({"ok": false, "message": "No such card."});
+            return (StatusCode::NOT_FOUND, Json(said)).into_response();
+        }
+        let kept = app
+            .shared
+            .with_db(|conn| Memory::on(conn).keep_mine_fold(card, Some(part), open, clock::now()));
+        match kept {
+            Ok(()) => Json(json!({"ok": true, "message": ""})).into_response(),
+            Err(why) => Self::failed(Read::from(why)),
+        }
     }
 
     /// The whole state the page paints: the cards, the header's parts and what the updates know. A press of the page is

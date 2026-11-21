@@ -8,8 +8,9 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
-use prw_window::prw::Prw;
+use prw_window::prw::{CardAction, Prw};
 use prw_window::window::Window;
+use serde_json::json;
 
 use crate::app::App;
 
@@ -39,6 +40,40 @@ impl WindowWords<'_> {
 
 /// The window's door to `prw`: a button it presses is the page's, answered by the running `prw serve`.
 struct Served(StateDir);
+
+impl Served {
+    /// The address and the body of the page's own press that a card action is.
+    fn request(action: CardAction) -> (&'static str, serde_json::Value) {
+        match action {
+            CardAction::AutoFix {
+                repo, number, on, ..
+            } => (
+                "/api/action",
+                json!({"action": "thread-autofix", "repo": repo, "pr": number, "on": on}),
+            ),
+            CardAction::AutoPush {
+                repo, number, on, ..
+            } => (
+                "/api/action",
+                json!({"action": "thread-autopush", "repo": repo, "pr": number, "on": on}),
+            ),
+            CardAction::Press {
+                repo, number, word, ..
+            } => (
+                "/api/action",
+                json!({"action": word, "repo": repo, "pr": number}),
+            ),
+            CardAction::Start { repo, number, .. } => (
+                "/api/action",
+                json!({"action": "thread-tell", "repo": repo, "pr": number, "do": "start"}),
+            ),
+            CardAction::Fold { key, part, open } => (
+                "/api/my-prs/fold",
+                json!({"key": key, "part": part, "open": open}),
+            ),
+        }
+    }
+}
 
 impl Prw for Served {
     /// The page's Check now: `prw run`, on a thread of its own so the window keeps drawing. The answer is what `prw run`
@@ -71,6 +106,34 @@ impl Prw for Served {
                         .filter(|s| !s.is_empty())
                         .unwrap_or_else(|| format!("prw serve answered HTTP {status}"));
                     Err(msg)
+                }
+                Err(failure) => Err(failure.line),
+            };
+            let _ = send.send(reply);
+        });
+        receive
+    }
+
+    /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to
+    /// `POST /api/my-prs/fold`.
+    fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
+        let (send, receive) = mpsc::channel();
+        let state_dir = self.0.clone();
+        let (path, body) = Self::request(action);
+        let body = body.to_string();
+        std::thread::spawn(move || {
+            let reply = match prw_serve::Serve::of(&state_dir).post(path, &body) {
+                Ok((status, raw)) => {
+                    let parsed = serde_json::from_str::<serde_json::Value>(&raw).ok();
+                    let said = parsed
+                        .as_ref()
+                        .and_then(|v| v["message"].as_str().map(str::to_string))
+                        .filter(|s| !s.is_empty());
+                    if status == 200 && parsed.as_ref().is_some_and(|v| v["ok"] == true) {
+                        Ok(said.unwrap_or_default())
+                    } else {
+                        Err(said.unwrap_or_else(|| format!("prw serve answered HTTP {status}")))
+                    }
                 }
                 Err(failure) => Err(failure.line),
             };

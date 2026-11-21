@@ -160,12 +160,15 @@ fn reopened(picture: &Picture) -> Pr {
 
 /// A draft GitHub now says is ready leaves Draft: yours never reviewed is reviewed, the rest waits for GitHub.
 fn ready(picture: &Picture) -> Option<Pr> {
-    if picture.draft {
-        None
-    } else if picture.mine && !picture.reviewed() {
-        Some(Pr::InReview)
+    (!picture.draft).then(|| left_draft(picture))
+}
+
+/// Where a draft goes once it is ready, by the picture: the one pick the check's read and your press on the card share.
+pub(crate) fn left_draft(picture: &Picture) -> Pr {
+    if picture.mine && !picture.reviewed() {
+        Pr::InReview
     } else {
-        Some(Pr::WaitsForGitHub)
+        Pr::WaitsForGitHub
     }
 }
 

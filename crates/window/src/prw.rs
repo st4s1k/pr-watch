@@ -1,7 +1,45 @@
 // What the window asks of `prw`: the one door to it. The window works nothing out itself; a call here reads a pane's
-// JSON from `prw serve` or presses a button of the page (Check now).
+// JSON from `prw serve` or presses a button of the page (Check now, card switches, the presses a row offers, a fold).
 use crate::myprs::MyPrs;
 use std::sync::mpsc::Receiver;
+
+/// A press on an opened My PRs card (a switch of its bar, a press a row offers, or a fold), posted to `prw serve`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CardAction {
+    AutoFix {
+        key: String,
+        repo: String,
+        number: u32,
+        on: bool,
+    },
+    AutoPush {
+        key: String,
+        repo: String,
+        number: u32,
+        on: bool,
+    },
+    /// A press `prw` offers on a fold row's owner cell (Push, Mark it ready on GitHub, Try the merge again): `word` is
+    /// the button word `prw` gave it.
+    Press {
+        key: String,
+        repo: String,
+        number: u32,
+        word: String,
+    },
+    /// Start a fix session on the PR, which `prw` offers on a call row that no session holds.
+    Start {
+        key: String,
+        repo: String,
+        number: u32,
+    },
+    /// A press on a fold of the card (`part` is the name `prw` keeps it under), which `prw` keeps open or closed for the
+    /// window and the web card alike. `open` is the state the press gives it.
+    Fold {
+        key: String,
+        part: String,
+        open: bool,
+    },
+}
 
 pub trait Prw {
     /// Runs a check of everything now, as the page's Check now does. The receiver gets the answer's words, once: what
@@ -10,4 +48,7 @@ pub trait Prw {
 
     /// Reads `/api/my-prs` from `prw serve`: the My PRs band and its optional offline cover, or why the read failed.
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>>;
+
+    /// Posts a card action (a switch, or a press `prw` offered) to `prw serve`.
+    fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>>;
 }

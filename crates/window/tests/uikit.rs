@@ -3,7 +3,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::Prw;
+use prw_window::prw::{CardAction, Prw};
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
 use std::path::PathBuf;
@@ -19,6 +19,12 @@ impl Prw for Quiet {
     fn my_prs(&self) -> mpsc::Receiver<Result<MyPrs, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(MyPrs::default()));
+        receive
+    }
+
+    fn card_action(&self, _action: CardAction) -> mpsc::Receiver<Result<String, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(String::new()));
         receive
     }
 }

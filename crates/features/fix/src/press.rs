@@ -7,12 +7,15 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
+use prw_core::github::{Github, Wrote};
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::{self, Checkout};
+use prw_push::push::{Outcome as PushOutcome, Push};
 use prw_sessions::owner::Owner;
 
 use crate::act::Act;
@@ -354,5 +357,78 @@ impl Press {
             return (false, why.to_string());
         }
         Self::said(Comments::post(ctx, state_dir, pr, id))
+    }
+
+    /// Push staged fixes on GitHub now: checks `Push::held` before moving the PR to Pushing, then runs `Push::run`.
+    pub fn push(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
+        let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
+            Ok(found) => found,
+            Err(why) => return (false, why.to_string()),
+        };
+        if keep::Keep::on(ctx.conn)
+            .staged(&key)
+            .ok()
+            .flatten()
+            .is_none()
+        {
+            return (false, format!("{toast}: nothing staged to push"));
+        }
+        let pulled = match PullRequest::load(ctx, &key) {
+            Ok(pulled) => pulled,
+            Err(why) => return (false, format!("{toast}: {}", why.line)),
+        };
+        if pulled.state() == Pr::Staged || pulled.is_pushing() {
+            match Push::held(ctx, state_dir, &key) {
+                Ok(Some(why)) => return (false, format!("{toast}: push held: {why}")),
+                Ok(None) => {}
+                Err(why) => return (false, format!("{toast}: {}", why.line)),
+            }
+        }
+        let answer = match pulled.push_now(ctx, "pushed from the card") {
+            Ok(answer) => answer,
+            Err(why) => return (false, format!("{toast}: {}", why.line)),
+        };
+        let Some(start) = answer.start else {
+            return (false, format!("{toast}: no push job to run"));
+        };
+        match Push::run(ctx, state_dir, &key, &start.job) {
+            Ok((PushOutcome::Pushed, _)) => (true, format!("{toast}: pushed")),
+            Ok((PushOutcome::LeaseLost, _)) => (
+                false,
+                format!("{toast}: not pushed, the branch moved meanwhile"),
+            ),
+            Ok((PushOutcome::Refused(why), _)) => (false, format!("{toast}: push refused: {why}")),
+            Err(why) => (false, format!("{toast}: {}", why.line)),
+        }
+    }
+
+    /// Mark a draft PR ready for review on GitHub, clear `draft` in the picture, and move out of Draft.
+    pub fn mark_ready(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
+        let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
+            Ok(found) => found,
+            Err(why) => return (false, why.to_string()),
+        };
+        let Some(repo) = Settings::of(state_dir).repo(pr.repo()) else {
+            return (false, Error::NoPr.to_string());
+        };
+        let github = match Github::find() {
+            Ok(github) => github,
+            Err(why) => return (false, format!("{toast}: {why}")),
+        };
+        match github.pr(&repo, pr.number()).ready() {
+            Wrote::Done(_) | Wrote::Already => {}
+            Wrote::Refused(why) | Wrote::Unreached(why) | Wrote::Unsure(why) => {
+                return (false, format!("{toast}: {why}"));
+            }
+        }
+        if let Err(why) = Picture::clear_draft(ctx, &key) {
+            return (false, format!("{toast}: {}", why.line));
+        }
+        if let Ok(pulled) = PullRequest::load(ctx, &key) {
+            if let Err(why) = pulled.mark_ready(ctx, "marked ready on GitHub") {
+                return (false, format!("{toast}: {}", why.line));
+            }
+        }
+        (true, format!("{toast}: marked ready on GitHub"))
     }
 }

@@ -4898,6 +4898,15 @@ mod my_prs_band {
 
     const NOW: &str = "2026-11-02T10:00:00Z";
 
+    /// The row of this `kind` in a card's opened fold.
+    fn fold_row(card: &Value, kind: &str) -> Value {
+        card["fold"]["rows"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["kind"] == kind))
+            .cloned()
+            .unwrap_or_else(|| panic!("no {kind} row in {}", card["fold"]))
+    }
+
     /// A status with these entries of `myPrs` and `more` beside them, each entry with its state as `prw serve` adds it.
     fn status(prs: Value, more: Value) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
@@ -5190,7 +5199,8 @@ mod my_prs_band {
             "url": "https://github.example/acme/orders/pull/1", "lines": 40, "draft": false, "head7": "abc1234",
             "stale": false, "colour": "green", "word": "Nothing found", "icon": null, "tip": "", "mark": "idle",
             "calls": 0, "activeAt": "2026-11-02T06:59:00Z", "age": "3 h", "old": true, "open": false,
-            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null, "review": null}),
+            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null, "review": null,
+            "autoFix": false, "autoPush": false, "ticket": null, "plan": []}),
             "a folded card says how ready it is"
         );
         let two = card(2);
@@ -5308,7 +5318,14 @@ mod my_prs_band {
 
     #[test]
     fn the_window_reads_my_prs_from_serve() {
-        let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
+        let s = watching(&[(401, node(401, "me", "ORD-5 Mine", json!({})))]);
+        let plan_dir = prw_core::statedir::StateDir::new(s.state()).ticket_work("ORD-5");
+        std::fs::create_dir_all(&plan_dir).unwrap();
+        std::fs::write(
+            plan_dir.join("plan.md"),
+            "Repo: orders\n\n- [planned] A event with ce_type `a-b.v1` adds it\n",
+        )
+        .unwrap();
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let reply = server.api("GET", "/api/my-prs", &Value::Null);
         server.stop();
@@ -5320,10 +5337,434 @@ mod my_prs_band {
         assert_eq!(parsed.band.cards[0].word, "Not reviewed yet");
         assert!(parsed.cover.is_none());
         let raw: Value = serde_json::from_str(&reply.body).unwrap();
-        assert_eq!(
-            raw["band"]["cards"][0]["open"], false,
-            "every card comes folded"
+        let card = &raw["band"]["cards"][0];
+        assert_eq!(card["open"], true, "each card carries its opened body");
+        assert!(card["steps"].as_array().is_some_and(|s| !s.is_empty()));
+        assert!(card["fold"].is_object());
+        assert_eq!(card["autoFix"], false);
+        assert_eq!(card["autoPush"], false);
+        assert!(
+            card.get("canPush").is_none(),
+            "Push is offered by the Not ready row's press, not by a second rule on the card"
         );
+        assert_eq!(card["ticket"], "ORD-5");
+        assert_eq!(
+            card["plan"][0]["pieces"][1],
+            json!({"kind": "code", "text": "a-b.v1"})
+        );
+    }
+
+    #[test]
+    fn pressing_push_and_mark_ready_moves_the_pr() {
+        // 1. Mark ready on a draft PR runs `gh pr ready`, clears `draft`, and leaves Draft.
+        let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+            "auto_review": {"on": false}}"#,
+        );
+        let draft_node = node(402, "me", "ORD-6 Draft work", json!({"isDraft": true}));
+        open_prs(&s, &[(402, draft_node)]);
+        check(&s);
+        s.world(
+            &json!({"answers": [
+                {"args": ["pr", "view", "402"], "stdout": r#"{"state":"OPEN","isDraft":true}"#},
+                {"args": ["pr", "ready", "402"], "stdout": ""},
+            ]})
+            .to_string(),
+        );
+
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let before_ready = server.api("GET", "/api/my-prs", &Value::Null).json();
+        let draft_row = fold_row(&before_ready["band"]["cards"][0], "draft");
+        assert_eq!(draft_row["owner"]["again"]["do"], "pr-ready", "{draft_row}");
+        assert_eq!(
+            draft_row["owner"]["again"]["words"], "Mark it ready on GitHub",
+            "{draft_row}"
+        );
+        assert_eq!(
+            draft_row["title"], "It is a draft",
+            "the act is the owner cell's blue word, said once: {draft_row}"
+        );
+        let ready = server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "pr-ready", "repo": "orders", "pr": 402}),
+        );
+        assert_eq!(ready.code, 200, "{}", ready.body);
+        assert_eq!(ready.json()["ok"], true, "{}", ready.body);
+        let after_ready = server.api("GET", "/api/my-prs", &Value::Null).json();
+        server.stop();
+
+        assert_eq!(after_ready["band"]["cards"][0]["draft"], false);
+        assert_eq!(
+            common::gitworld::kept(&s, "orders#402")["state"],
+            "in_review",
+            "mark ready moves your unreviewed draft where the check's read of a ready draft sends it"
+        );
+        let calls = s.gh_calls();
+        assert!(
+            calls.iter().any(|c| {
+                c.starts_with(&[
+                    "pr".to_string(),
+                    "ready".to_string(),
+                    "402".to_string(),
+                    "-R".to_string(),
+                    "acme/orders".to_string(),
+                ])
+            }),
+            "expected gh pr ready call, got: {calls:?}"
+        );
+
+        // 2. Push on a staged PR pushes the staged fix to the remote branch.
+        let p = Sandbox::new(PRW);
+        p.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+            "auto_review": {"on": false}}"#,
+        );
+        let remote = common::gitworld::remote(&p);
+        let pic =
+            common::gitworld::picture(&remote.head, json!({"threads": [], "teammate_comments": 0}));
+        common::gitworld::send(&p, vec![pic]);
+        let off = p.prw(&["switch", "orders#167", "auto_push", "off"]);
+        assert_eq!(off.code, 0, "{}", off.err);
+        let _folder = common::gitworld::stage(&p, "fix.txt", "pushed from card\n");
+        let staged = p.prw(&["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(staged.code, 0, "{}", staged.err);
+        assert_eq!(common::gitworld::kept(&p, "orders#167")["state"], "staged");
+
+        let server = Server::start(&p, &[("PRW_NOW", T0)]);
+        let before = server.api("GET", "/api/my-prs", &Value::Null).json();
+        let local_row = fold_row(&before["band"]["cards"][0], "local");
+        assert_eq!(local_row["owner"]["again"]["do"], "pr-push", "{local_row}");
+        assert_eq!(local_row["owner"]["again"]["words"], "Push", "{local_row}");
+        assert_eq!(
+            local_row["title"], "Fixes not pushed",
+            "the act is the owner cell's blue word, said once: {local_row}"
+        );
+        let pushed = server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "pr-push", "repo": "orders", "pr": 167}),
+        );
+        server.stop();
+        assert_eq!(pushed.code, 200, "{}", pushed.body);
+        assert_eq!(pushed.json()["ok"], true, "{}", pushed.body);
+        assert_ne!(
+            remote.branch_head(&p),
+            remote.head,
+            "pr-push pushed the staged fix to the remote branch"
+        );
+        assert_eq!(remote.file(&p, "fix.txt"), "pushed from card");
+    }
+
+    #[test]
+    fn the_window_my_prs_keeps_row_fact_for_ready_and_shut_cards() {
+        // 1. Unit check via MineBand::window: `ready` facts ("Not ready · 1 left", "Ready to merge") and a `shut`
+        //    state ("Your go" wait mark) all keep `fact` alongside their opened body.
+        let mut needs_fix = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
+        needs_fix["ready"] = json!({
+            "missing": [{"point": 1, "kind": "findings", "say": "1 finding · you", "owner": "you"}],
+            "line": {"state": "not", "left": 1, "checks": false, "items": [{"point": 1, "kind": "findings"}]}
+        });
+        let mut ready = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
+        ready["ready"] = json!({
+            "missing": [],
+            "line": {"state": "ready", "left": 0, "checks": false, "items": []}
+        });
+        let mut shut = pr(3, "2026-11-02T07:00:00Z", reviewed(json!([])));
+        shut["wait"] = json!({
+            "mark": {"yours": true, "who": "me", "what": "run the migration", "pr": "orders#3"}
+        });
+        let window_band = MineBand::window(
+            &status(json!([needs_fix, ready, shut]), json!({})),
+            &|_| None,
+            now(),
+        );
+        let cards = window_band["cards"].as_array().unwrap();
+        let card1 = cards.iter().find(|c| c["number"] == 1).unwrap();
+        let card2 = cards.iter().find(|c| c["number"] == 2).unwrap();
+        let card3 = cards.iter().find(|c| c["number"] == 3).unwrap();
+        assert_eq!(card1["fact"]["ready"], "not", "ready fact kept: {card1}");
+        assert_eq!(card1["fact"]["left"], 1);
+        assert!(card1["fold"].is_object());
+        assert_eq!(card2["fact"]["ready"], "ready", "ready fact kept: {card2}");
+        assert!(card2["fold"].is_object());
+        assert_eq!(
+            card3["fact"]["text"], "run the migration",
+            "shut-state fact kept: {card3}"
+        );
+
+        // 2. End-to-end via GET /api/my-prs: a reviewed PR keeps its `Not ready` row fact and its opened detail body.
+        let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+            "auto_review": {"on": false}}"#,
+        );
+        let pic = common::gitworld::picture("h167", json!({"private_head": "h167"}));
+        common::gitworld::send(&s, vec![pic]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let reply = server.api("GET", "/api/my-prs", &Value::Null);
+        server.stop();
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        let parsed = prw_window::myprs::MyPrs::parse(&reply.body).expect("parse /api/my-prs");
+        assert_eq!(parsed.band.cards.len(), 1);
+        let card = &parsed.band.cards[0];
+        assert!(
+            card.fact_words()
+                .as_deref()
+                .is_some_and(|w| w.starts_with("Not ready")),
+            "row fact must stay populated on /api/my-prs even when card body is included: {card:?}"
+        );
+        assert!(
+            card.fold.is_some() && !card.steps.is_empty(),
+            "opened detail body must still be populated alongside row fact"
+        );
+    }
+
+    /// A reviewed PR of the sandbox, which the window and the web card both draw as `orders#167`.
+    fn reviewed_sandbox() -> Sandbox {
+        let s = Sandbox::new(PRW);
+        s.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+            "auto_review": {"on": false}}"#,
+        );
+        let pic = common::gitworld::picture("h167", json!({"private_head": "h167"}));
+        common::gitworld::send(&s, vec![pic]);
+        s
+    }
+
+    /// What the page's small memory holds for a card's fold part (`fold.mine.<card> <part>`), none when never pressed.
+    fn kept_fold(s: &Sandbox, card: &str, part: &str) -> Option<String> {
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT value FROM memory WHERE key = ?1",
+            [format!("fold.mine.{card} {part}")],
+            |row| row.get(0),
+        )
+        .ok()
+    }
+
+    #[test]
+    fn the_window_reads_the_folds_the_web_card_kept() {
+        let s = reviewed_sandbox();
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let first = server.api("GET", "/api/my-prs", &Value::Null).json();
+        assert_eq!(
+            first["band"]["cards"][0]["fold"]["open"], true,
+            "starts open"
+        );
+        assert_eq!(
+            first["band"]["cards"][0]["review"]["open"], false,
+            "starts folded"
+        );
+        for part in ["ready", "review"] {
+            let pressed = server.form(
+                "/my-prs/fold",
+                &[
+                    ("key", "orders#167"),
+                    ("part", part),
+                    ("open", if part == "ready" { "0" } else { "1" }),
+                ],
+            );
+            assert_eq!(pressed.code, 200, "{}", pressed.body);
+        }
+        let read = server.api("GET", "/api/my-prs", &Value::Null).json();
+        server.stop();
+        let card = &read["band"]["cards"][0];
+        assert_eq!(
+            card["fold"]["open"], false,
+            "the web card closed the Not ready fold: {card}"
+        );
+        assert_eq!(
+            card["review"]["open"], true,
+            "the web card opened the Review fold: {card}"
+        );
+    }
+
+    #[test]
+    fn a_fold_pressed_in_the_window_is_kept_where_the_web_card_keeps_it() {
+        let s = reviewed_sandbox();
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let press = |part: &str, open: bool| {
+            let body = json!({"key": "orders#167", "part": part, "open": open});
+            server.api("POST", "/api/my-prs/fold", &body)
+        };
+        let shut = press("ready", false);
+        assert_eq!(shut.code, 200, "{}", shut.body);
+        assert_eq!(shut.json()["ok"], true, "{}", shut.body);
+        assert_eq!(
+            kept_fold(&s, "orders#167", "ready").as_deref(),
+            Some("false")
+        );
+        let read = server.api("GET", "/api/my-prs", &Value::Null).json();
+        assert_eq!(read["band"]["cards"][0]["fold"]["open"], false, "{read}");
+        press("ready", true);
+        assert_eq!(
+            kept_fold(&s, "orders#167", "ready").as_deref(),
+            Some("true")
+        );
+        // a press with no card or no part keeps nothing
+        for body in [
+            json!({"key": "", "part": "ready", "open": true}),
+            json!({"key": "orders#167", "part": "", "open": true}),
+            json!({"key": "orders#167", "part": "ready"}),
+        ] {
+            let refused = server.api("POST", "/api/my-prs/fold", &body);
+            assert!(refused.code >= 400, "{body}: {}", refused.body);
+        }
+        server.stop();
+        assert_eq!(kept_fold(&s, "orders#167", ""), None);
+    }
+
+    #[test]
+    fn a_fold_pressed_for_a_card_the_status_lacks_keeps_nothing() {
+        let s = reviewed_sandbox();
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let body = json!({"key": "orders#999", "part": "ready", "open": false});
+        let refused = server.api("POST", "/api/my-prs/fold", &body);
+        assert_eq!(refused.code, 404, "no such card: {}", refused.body);
+        assert_eq!(refused.json()["ok"], false, "{}", refused.body);
+        server.stop();
+        assert_eq!(kept_fold(&s, "orders#999", "ready"), None);
+    }
+
+    #[test]
+    fn the_plan_fold_starts_open_and_is_kept_by_a_press() {
+        let s = watching(&[(401, node(401, "me", "ORD-5 Mine", json!({})))]);
+        let plan_dir = prw_core::statedir::StateDir::new(s.state()).ticket_work("ORD-5");
+        std::fs::create_dir_all(&plan_dir).unwrap();
+        std::fs::write(
+            plan_dir.join("plan.md"),
+            "Repo: orders\n\n- [planned] Adds it\n",
+        )
+        .unwrap();
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let read = || server.api("GET", "/api/my-prs", &Value::Null).json();
+        assert_eq!(read()["band"]["cards"][0]["planOpen"], true, "starts open");
+        let body = json!({"key": "orders#401", "part": "plan", "open": false});
+        assert_eq!(server.api("POST", "/api/my-prs/fold", &body).code, 200);
+        let shut = read();
+        server.stop();
+        assert_eq!(shut["band"]["cards"][0]["planOpen"], false, "{shut}");
+    }
+
+    #[test]
+    fn push_held_leaves_the_pr_in_staged() {
+        let p = Sandbox::new(PRW);
+        let remote = common::gitworld::remote(&p);
+        let folder = remote.teammate.to_string_lossy().to_string();
+        p.config(
+            &json!({
+                "me": "me",
+                "repos": [{"repo": "acme/orders", "name": "orders", "folder": folder}],
+                "check_interval": 0,
+                "auto_review": {"on": false},
+            })
+            .to_string(),
+        );
+        let pic =
+            common::gitworld::picture(&remote.head, json!({"threads": [], "teammate_comments": 0}));
+        common::gitworld::send(&p, vec![pic]);
+        let off = p.prw(&["switch", "orders#167", "auto_push", "off"]);
+        assert_eq!(off.code, 0, "{}", off.err);
+        let _folder = common::gitworld::stage(&p, "fix.txt", "held fix\n");
+        let staged = p.prw(&["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(staged.code, 0, "{}", staged.err);
+        assert_eq!(common::gitworld::kept(&p, "orders#167")["state"], "staged");
+
+        // Dirty a tracked file in the local checkout on the PR branch so Push::held refuses the push.
+        let tracked = common::gitworld::git(&p, &remote.teammate, &["ls-files"]);
+        let first_file = tracked.lines().next().expect("a tracked file");
+        std::fs::write(remote.teammate.join(first_file), "dirty uncommitted edit\n").unwrap();
+
+        let server = Server::start(&p, &[("PRW_NOW", T0)]);
+        let pushed = server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "pr-push", "repo": "orders", "pr": 167}),
+        );
+        server.stop();
+        assert_eq!(pushed.code, 409, "{}", pushed.body);
+        assert_eq!(pushed.json()["ok"], false, "{}", pushed.body);
+        assert_eq!(
+            common::gitworld::kept(&p, "orders#167")["state"],
+            "staged",
+            "held push must leave the PR in Staged, never stuck in Pushing"
+        );
+    }
+
+    #[test]
+    fn a_pressed_act_is_the_owner_cells_word_and_not_said_twice_in_the_title() {
+        let press = json!({"do": "pr-push", "words": "Push", "tip": "PR Watch pushes the staged fixes now"});
+        let items = json!([
+            {"point": 1, "kind": "local", "say": "Fixes not pushed · you", "owner": "you", "act": "Push", "again": press},
+            {"point": 4, "kind": "draft", "say": "It is a draft · you", "owner": "you", "act": "Mark it ready on GitHub"}]);
+        let line = json!({"state": "not", "left": 2, "checks": false, "items": items});
+        let mut card = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([])));
+        card["ready"] = json!({"missing": items, "line": line});
+        let drawn = band(&status(json!([card]), json!({})));
+        let local = fold_row(&drawn["cards"][0], "local");
+        assert_eq!(local["title"], "Fixes not pushed", "{local}");
+        assert_eq!(local["owner"]["again"], press, "{local}");
+        assert_eq!(
+            local["owner"]["act"], "Push",
+            "the owner cell keeps the act's words for a page that cannot press: {local}"
+        );
+        let draft = fold_row(&drawn["cards"][0], "draft");
+        assert_eq!(
+            draft["title"], "It is a draft: Mark it ready on GitHub",
+            "an act with no press stays in the title: {draft}"
+        );
+        assert!(draft["owner"]["again"].is_null(), "{draft}");
+    }
+
+    #[test]
+    fn mark_ready_refuses_a_closed_or_merged_draft_pr() {
+        for (gh_state, number) in [("CLOSED", 405u32), ("MERGED", 406u32)] {
+            let s = Sandbox::new(PRW);
+            s.config(
+                r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+                "auto_review": {"on": false}}"#,
+            );
+            let draft_node = node(number, "me", "ORD-9 Ended draft", json!({"isDraft": true}));
+            open_prs(&s, &[(number, draft_node)]);
+            check(&s);
+            let num_str = number.to_string();
+            s.world(
+                &json!({"answers": [
+                    {"args": ["pr", "view", num_str], "stdout": format!(r#"{{"state":"{gh_state}","isDraft":true}}"#)},
+                ]})
+                .to_string(),
+            );
+
+            let server = Server::start(&s, &[("PRW_NOW", T0)]);
+            let ready = server.api(
+                "POST",
+                "/api/action",
+                &json!({"action": "pr-ready", "repo": "orders", "pr": number}),
+            );
+            let after = server.api("GET", "/api/my-prs", &Value::Null).json();
+            server.stop();
+
+            assert_eq!(ready.code, 409, "{gh_state}: {}", ready.body);
+            assert_eq!(ready.json()["ok"], false, "{gh_state}: {}", ready.body);
+            assert_eq!(
+                after["band"]["cards"][0]["draft"], true,
+                "{gh_state}: must not clear draft"
+            );
+            assert_eq!(
+                common::gitworld::kept(&s, &format!("orders#{number}"))["state"],
+                "draft",
+                "{gh_state}: must not move out of Draft"
+            );
+            assert!(
+                !s.gh_calls()
+                    .iter()
+                    .any(|c| c.first().map(String::as_str) == Some("pr")
+                        && c.get(1).map(String::as_str) == Some("ready")),
+                "{gh_state}: must not run gh pr ready"
+            );
+        }
     }
 
     #[test]
@@ -5860,6 +6301,26 @@ mod my_prs_band {
         assert!(!phone.contains(start), "the phone's: {phone}");
         stuck["thread"]["tell"]["holds"] = json!("API-3");
         assert!(fold_html(stuck, true).contains("<span>API-3 holds it</span>"));
+    }
+
+    #[test]
+    fn a_press_only_the_mac_can_make_is_still_said_in_words_on_the_phone() {
+        let press = json!({"do": "pr-ready", "words": "Mark it ready on GitHub", "tip": "PR Watch marks it ready"});
+        let line = json!({"state": "not", "left": 1, "items": [
+            {"point": 4, "kind": "draft", "say": "It is a draft · you", "owner": "you",
+             "act": "Mark it ready on GitHub", "again": press}]});
+        let mut draft = pr(12, "2026-11-02T09:00:00Z", reviewed(json!([])));
+        draft["ready"] = json!({"missing": line["items"], "line": line});
+        let button = r#"data-owner-do="again" data-again="pr-ready""#;
+        let words = "<span>Mark it ready on GitHub</span>";
+        let (mac, phone) = (
+            fold_html(draft.clone(), true),
+            fold_html(draft.clone(), false),
+        );
+        assert!(mac.contains(button), "the Mac's page: {mac}");
+        assert!(!mac.contains(words), "the Mac says it once: {mac}");
+        assert!(!phone.contains(button), "the phone cannot press: {phone}");
+        assert!(phone.contains(words), "the phone says what to do: {phone}");
     }
 
     /// The page keeps nothing of what `prw` now says. mineopen.js no longer points at the page's `mineOpen()`, which is

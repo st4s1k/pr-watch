@@ -10,7 +10,7 @@ use image::{Rgba, RgbaImage};
 use prw_window::app::App;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
-use prw_window::prw::Prw;
+use prw_window::prw::{CardAction, Prw};
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
 use std::path::{Path, PathBuf};
@@ -33,6 +33,12 @@ impl Prw for Fixed {
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(self.0.clone()));
+        receive
+    }
+
+    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(String::new()));
         receive
     }
 }

@@ -161,12 +161,15 @@ impl<'a> Row<'a> {
         })
     }
 
-    /// The row as the template writes it; `open` is `open()`'s answer, `kept` gives what you left kept by its key.
+    /// The row as the template writes it; `open` controls whether `steps`, `fold` and `review` are filled,
+    /// `fact_open` controls whether shut/ready row facts are hidden as on an expanded web card, and `kept` gives
+    /// what you left kept by its key.
     pub(crate) fn json(
         &self,
         answer: &Value,
         now: i64,
         open: bool,
+        fact_open: bool,
         kept: &dyn Fn(&str) -> Option<Value>,
     ) -> Value {
         let (pr, state) = (&self.pr, self.state());
@@ -175,7 +178,7 @@ impl<'a> Row<'a> {
         let age = moved.map(|at| (now - at).max(0));
         let limit = answer["limits"]["ageOld"].as_i64();
         let head: String = text(&pr["head"]).chars().take(7).collect();
-        let fact = self.fact(answer, now, open);
+        let fact = self.fact(answer, now, fact_open);
         let steps = if open { list(&pr["mineSteps"]) } else { &[] };
         let fold = match open {
             true => {
@@ -196,6 +199,8 @@ impl<'a> Row<'a> {
             "activeAt": pr["activeAt"], "age": age.map(clock::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)), "open": open,
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
+            "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
+            "ticket": pr["ticket"], "plan": [],
         })
     }
 }

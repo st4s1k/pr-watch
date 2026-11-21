@@ -160,7 +160,8 @@ impl App {
         self.layout.keep(&self.tree);
     }
 
-    /// Brings a closed pane back, next to the others
+    /// Brings a closed pane back. `Pane::UiKit` opens as a tab in the main pane's tab group when one is present so its
+    /// index and page have room; otherwise a linear root gives it half the window instead of a narrow strip.
     pub fn show_pane(&mut self, pane: Pane) {
         if self.tree.tiles.find_pane(&pane).is_some() {
             return;
@@ -169,9 +170,54 @@ impl App {
             self.tree = Tree::new_tabs(Layout::tree_id(), vec![pane]);
             return;
         };
+        if pane == Pane::UiKit {
+            let host = [Pane::List, Pane::Detail].into_iter().find_map(|anchor| {
+                let anchor_id = self.tree.tiles.find_pane(&anchor)?;
+                let parent = self.tree.tiles.parent_of(anchor_id)?;
+                matches!(
+                    self.tree.tiles.get(parent),
+                    Some(Tile::Container(Container::Tabs(_)))
+                )
+                .then_some(parent)
+            });
+            if let Some(tabs_id) = host {
+                let id = self.tree.tiles.insert_pane(pane);
+                if let Some(Tile::Container(Container::Tabs(tabs))) =
+                    self.tree.tiles.get_mut(tabs_id)
+                {
+                    tabs.add_child(id);
+                    return;
+                }
+            }
+        }
         let id = self.tree.tiles.insert_pane(pane);
+        let root_is_linear = matches!(
+            self.tree.tiles.get(root),
+            Some(Tile::Container(Container::Linear(_)))
+        );
+        let child = if root_is_linear {
+            self.tree.tiles.insert_tab_tile(vec![id])
+        } else {
+            id
+        };
         if let Some(Tile::Container(container)) = self.tree.tiles.get_mut(root) {
-            container.add_child(id);
+            match container {
+                Container::Linear(linear) => {
+                    let share = if pane == Pane::UiKit {
+                        linear
+                            .children
+                            .iter()
+                            .map(|c| linear.shares[*c])
+                            .sum::<f32>()
+                            .max(1.0)
+                    } else {
+                        1.0
+                    };
+                    linear.add_child(child);
+                    linear.shares.set_share(child, share);
+                }
+                _ => container.add_child(child),
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 // What the window keeps while it runs, apart from the layout: which sidebar view is picked, which groups are folded,
 // which rows are opened, which PR the detail pane shows. The panes read and change it; nothing here is saved.
 use crate::data::Group;
+use crate::uikit::UiKitState;
 use prw_ui::icons::Icon;
 use std::collections::HashSet;
 
@@ -53,6 +54,7 @@ pub struct State {
     pub selected: Option<u32>,      // the PR the detail pane shows
     pub detail_open: [bool; 4],     // the detail pane's folds: Stages, Findings, Checks, Events
     pub every: &'static str,        // the check interval picked in the status menu
+    pub ui_kit: UiKitState,         // in-memory state of the UI kit pane; never saved
 }
 
 impl State {
@@ -67,6 +69,7 @@ impl State {
             selected: Some(80),
             detail_open: [true; 4],
             every: "1m",
+            ui_kit: UiKitState::new(),
         }
     }
 

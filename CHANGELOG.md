@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### UI kit pane
+
+- **Added** Open **View › Show UI kit** in the new window to inspect every shared toolkit part.
+- **Added** Each part's page lists what it is, what it is made of, where it is used, and its settings.
+- **Added** Each part shows its five states beside live fields that redraw the part as you edit them.
+
 ### Shared UI toolkit
 
 - **Changed** Nothing changes for you yet. The devboard now shares the `prw-ui` toolkit with the new window.

@@ -20,9 +20,9 @@ crates/
   prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
                  server; its tests (tests/testsuite) are one program
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, tmux, launchctl, Jira); depends on no prw crate
-  ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the shared parts, tables, Usage drawing
-                 and the other parts every window draws); it knows nothing of PR Watch's state and depends on egui,
-                 egui_extras and egui_plot only
+  ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the shared parts, tables, Usage drawing,
+                 the UI kit catalog in kit.rs and kitparts/, and the other parts every window draws); it knows
+                 nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only
   window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
                  `prw serve`, as the page does, and keeps only the layout of its panes
 dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are

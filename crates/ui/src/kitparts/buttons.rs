@@ -1,0 +1,312 @@
+// Button and link parts of `prw-ui` for the UI kit catalog.
+use crate::controls::{self, Kind};
+use crate::icons::Icon;
+use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
+use crate::theme;
+use crate::widgets;
+use egui::{Sense, Ui};
+
+pub(crate) fn all() -> Vec<Box<dyn Part>> {
+    vec![
+        Box::new(PlainButtonPart),
+        Box::new(WalkButtonPart),
+        Box::new(IconButtonPart),
+        Box::new(ChipPart),
+        Box::new(LinkPart),
+        Box::new(WebLinkPart),
+    ]
+}
+
+/// UI kit entry for `controls::plain_button` and `controls::button_face`
+pub struct PlainButtonPart;
+
+impl Part for PlainButtonPart {
+    fn id(&self) -> &'static str {
+        "plain-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Plain button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Action button with an icon and label; turns red in the danger or error role."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("words", "Check now", "Label shown beside the icon."),
+            Setting::bool("danger", false, "Uses red text for destructive actions."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks(
+                "None. A plain button has no spinner; callers disable it while work runs.",
+            ),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        let kind = if state == PartState::Error || fixture.bool("danger") {
+            Kind::Danger
+        } else {
+            Kind::Plain
+        };
+        let icon = if kind == Kind::Danger {
+            Icon::Cross.image(theme::ICON)
+        } else {
+            Icon::Check.image(theme::ICON)
+        };
+        let _ = controls::plain_button(ui, icon, &words, kind);
+    }
+}
+
+/// UI kit entry for `controls::walk`
+pub struct WalkButtonPart;
+
+impl Part for WalkButtonPart {
+    fn id(&self) -> &'static str {
+        "walk-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Walk button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Borderless step button with an icon before or after muted text; shows a frame on hover."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("words", "Next page", "Muted button text."),
+            Setting::bool("before", false, "Places the icon before the text."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A walk button steps pages and has no busy state."),
+            error: StateEntry::Lacks("None. A walk button carries no error style."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        let before = fixture.bool("before");
+        let _ = controls::walk(ui, Icon::External.image(theme::ICON), &words, before);
+    }
+}
+
+/// UI kit entry for `widgets::icon_button`
+pub struct IconButtonPart;
+
+impl Part for IconButtonPart {
+    fn id(&self) -> &'static str {
+        "icon-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Icon button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Icon-only 28 by 24 button with a tooltip and accessible name, lit when active or hovered."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("name", "Settings", "Tooltip and accessible name."),
+            Setting::bool("active", false, "Keeps the button lit as active."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. An icon button shows no spinner of its own."),
+            error: StateEntry::Lacks(
+                "None. An icon button has no error style; callers tint the surface around it.",
+            ),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let name = fixture.text("name").to_string();
+        let active = fixture.bool("active");
+        let _ = widgets::icon_button(ui, Icon::Gear, &name, active);
+    }
+}
+
+/// UI kit entry for `widgets::chip`
+pub struct ChipPart;
+
+impl Part for ChipPart {
+    fn id(&self) -> &'static str {
+        "chip"
+    }
+
+    fn title(&self) -> &'static str {
+        "Chip"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Compact blue-washed action chip painted by hand, such as the Stages chip."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text("text", "Stages", "Text inside the chip.")]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A chip opens a view and has no busy spinner."),
+            error: StateEntry::Lacks("None. A chip always uses the blue wash palette."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let text = fixture.text("text").to_string();
+        let (rect, _) = ui.allocate_exact_size(theme::KIT_CHIP_SIZE, Sense::hover());
+        let _ = widgets::chip(ui, rect, &text);
+    }
+}
+
+/// UI kit entry for `widgets::link`
+pub struct LinkPart;
+
+impl Part for LinkPart {
+    fn id(&self) -> &'static str {
+        "link"
+    }
+
+    fn title(&self) -> &'static str {
+        "Link"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Blue clickable words, with an optional external arrow icon."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("text", "Open on GitHub", "Clickable link text."),
+            Setting::bool("external", true, "Adds the external arrow icon."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A text link has no busy state."),
+            error: StateEntry::Lacks("None. A text link carries no error state."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let text = fixture.text("text").to_string();
+        let external = fixture.bool("external");
+        let _ = widgets::link(ui, &text, external);
+    }
+}
+
+/// UI kit entry for `controls::web_link`
+pub struct WebLinkPart;
+
+impl Part for WebLinkPart {
+    fn id(&self) -> &'static str {
+        "web-link"
+    }
+
+    fn title(&self) -> &'static str {
+        "Web link"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Hyperlink styled in body size that opens a URL in the default browser."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("words", "View docs", "Visible link text."),
+            Setting::text(
+                "url",
+                "https://example.invalid",
+                "Target URL opened on click.",
+            ),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A browser link opens a tab and has no busy state."),
+            error: StateEntry::Lacks("None. A browser link has no error style."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        let url = fixture.text("url").to_string();
+        controls::web_link(ui, &words, &url);
+    }
+}

@@ -9,16 +9,18 @@ pub enum Pane {
     Recent,
     Logs,
     Sessions,
+    UiKit,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 6] = [
+    pub const ALL: [Pane; 7] = [
         Pane::Sidebar,
         Pane::List,
         Pane::Detail,
         Pane::Recent,
         Pane::Logs,
         Pane::Sessions,
+        Pane::UiKit,
     ];
 
     pub fn title(self) -> &'static str {
@@ -29,6 +31,7 @@ impl Pane {
             Pane::Recent => "Recent",
             Pane::Logs => "Logs",
             Pane::Sessions => "Sessions",
+            Pane::UiKit => "UI kit",
         }
     }
 }

@@ -1,0 +1,569 @@
+// Tables, facts, figures, and chart parts of `prw-ui` for the UI kit catalog.
+use super::choices::Choices;
+use crate::area::Area;
+use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
+use crate::parts::{self, Fact};
+use crate::tables::TableParts;
+use crate::theme::{self, board::Tone as BoardTone};
+use crate::usage::{self, Figure, FigurePill, Swatch};
+use crate::weekchart::{AxisTag, RunOut, WeekChart, WeekPlot};
+use egui::{RichText, Ui};
+use egui_extras::Column;
+use egui_plot::Plot;
+
+pub(crate) fn all() -> Vec<Box<dyn Part>> {
+    vec![
+        Box::new(TablePartsEntry),
+        Box::new(FactsPart),
+        Box::new(FactsGridPart),
+        Box::new(FiguresPart),
+        Box::new(WeekChartPart),
+        Box::new(LegendPart),
+        Box::new(SwatchMarkPart),
+        Box::new(AreaUnderPart),
+    ]
+}
+
+/// UI kit entry for `TableParts`
+pub struct TablePartsEntry;
+
+impl Part for TablePartsEntry {
+    fn id(&self) -> &'static str {
+        "table-parts"
+    }
+
+    fn title(&self) -> &'static str {
+        "Table parts"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Row
+    }
+
+    fn note(&self) -> &'static str {
+        "Striped egui_extras table helpers: column header strip, inset frame, row tint, and 2 pt left accent bar."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("title", "Fix flaky test", "Title in the first table row."),
+            Setting::text("status", "Ready", "Status in the second column."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks(
+                "None. Table rows show busy work through a pill or spinner inside a cell.",
+            ),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let hovered = theme::forced_hover(ui.ctx());
+        let title = fixture.text("title").to_string();
+        let status = fixture.text("status").to_string();
+        let key = format!("kit-table-{state:?}");
+        TableParts::inset(ui, |ui| {
+            TableParts::builder(ui, &key)
+                .column(Column::exact(theme::KIT_TABLE_COL))
+                .column(Column::exact(theme::KIT_TABLE_COL))
+                .header(TableParts::HEAD_HIGH, |mut header| {
+                    header.col(|ui| {
+                        TableParts::head_cell(ui);
+                        ui.label(RichText::new("Item").color(t.muted));
+                    });
+                    header.col(|ui| {
+                        TableParts::head_cell(ui);
+                        ui.label(RichText::new("State").color(t.muted));
+                    });
+                })
+                .body(|mut body| {
+                    body.row(TableParts::ROW_HIGH, |mut row| {
+                        row.set_hovered(hovered);
+                        row.col(|ui| {
+                            if state == PartState::Error {
+                                TableParts::row_tint(ui, t.red_wash);
+                                TableParts::row_bar(ui, t.red);
+                            } else {
+                                TableParts::row_bar(ui, t.green);
+                            }
+                            ui.label(&title);
+                        });
+                        row.col(|ui| {
+                            if state == PartState::Error {
+                                TableParts::row_tint(ui, t.red_wash);
+                            }
+                            ui.label(RichText::new(&status).color(if state == PartState::Error {
+                                t.red
+                            } else {
+                                t.muted
+                            }));
+                        });
+                    });
+                });
+        });
+    }
+}
+
+/// UI kit entry for `parts::facts`
+pub struct FactsPart;
+
+impl Part for FactsPart {
+    fn id(&self) -> &'static str {
+        "facts"
+    }
+
+    fn title(&self) -> &'static str {
+        "Facts row"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Row
+    }
+
+    fn note(&self) -> &'static str {
+        "Inline number-and-label facts separated by space; zero values recede in dim ink."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["cut-text"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("count", "4", "Leading number; zero turns dim."),
+            Setting::text("what", "waiting", "Words after the number."),
+            Setting::choice(
+                "tone",
+                3,
+                Choices::BOARD_TONES,
+                "Colour tone for the number.",
+            ),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. Facts are read-only text with no hover fill."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Facts show counts and have no busy spinner."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let count = fixture.text("count").to_string();
+        let what = fixture.text("what").to_string();
+        let tone = if state == PartState::Error {
+            BoardTone::Bad
+        } else {
+            Choices::board_tone(fixture.choice("tone"))
+        };
+        let all = [
+            Fact {
+                value: count,
+                what,
+                tone,
+                lit: state == PartState::Error,
+            },
+            parts::fact(0, "failed", BoardTone::Bad),
+        ];
+        ui.horizontal(|ui| parts::facts(ui, &all));
+    }
+}
+
+/// UI kit entry for `parts::grid`, `parts::grid_least`, and `parts::row`
+pub struct FactsGridPart;
+
+impl Part for FactsGridPart {
+    fn id(&self) -> &'static str {
+        "facts-grid"
+    }
+
+    fn title(&self) -> &'static str {
+        "Facts grid"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Unstriped two-column label and value grid whose rows match control height."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("label", "Branch", "Row label on the left."),
+            Setting::text("value", "main", "Row value on the right."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. A facts grid is static layout with no hover fill."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A facts grid lays out rows and has no busy state."),
+            error: StateEntry::Lacks(
+                "None. Errors belong to individual values inside the grid, not the grid itself.",
+            ),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let label = fixture.text("label").to_string();
+        let value = fixture.text("value").to_string();
+        let id = format!("kit-facts-grid-{state:?}");
+        parts::grid(ui, &id, 2, |ui| {
+            parts::row(ui, &label, |ui| {
+                ui.label(&value);
+            });
+        });
+    }
+}
+
+/// UI kit entry for `usage::figures`
+pub struct FiguresPart;
+
+impl Part for FiguresPart {
+    fn id(&self) -> &'static str {
+        "figures"
+    }
+
+    fn title(&self) -> &'static str {
+        "Usage figures"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Adaptive Usage figures that lay out in one row when wide and stack when narrow."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["facts-grid", "pill"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("name", "This week", "Heading above the figure."),
+            Setting::text("value", "64 %", "Primary value text."),
+            Setting::text("note", "Resets Mon 07:00", "Muted note below the value."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. Figures are read-only numbers with no hover fill."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Figures display snapshots and have no spinner."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let name = fixture.text("name").to_string();
+        let value = fixture.text("value").to_string();
+        let note = fixture.text("note").to_string();
+        let tone = if state == PartState::Error {
+            BoardTone::Bad
+        } else {
+            BoardTone::Plain
+        };
+        let all = [Figure {
+            name,
+            value,
+            tone,
+            pills: vec![FigurePill {
+                words: if state == PartState::Error {
+                    "Over pace".into()
+                } else {
+                    "+2 % ahead".into()
+                },
+                tone: if state == PartState::Error {
+                    BoardTone::Bad
+                } else {
+                    BoardTone::Warn
+                },
+                hover: String::new(),
+            }],
+            note,
+        }];
+        usage::figures(ui, &all);
+    }
+}
+
+/// UI kit entry for `WeekChart`
+pub struct WeekChartPart;
+
+impl Part for WeekChartPart {
+    fn id(&self) -> &'static str {
+        "week-chart"
+    }
+
+    fn title(&self) -> &'static str {
+        "Week chart"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Weekly usage plot with pace line, staircase, limits, hover crosshair, and axis tags."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["area-under"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::number("used", 62.0, "Current weekly usage percentage."),
+            Setting::bool("run_out", false, "Shows the red run-out marker."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks(
+                "None. The chart tracks pointer coordinates live rather than a fixed hover fill.",
+            ),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. The week chart draws completed series only."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let used_pct = f64::from(fixture.number("used").clamp(0.0, 100.0));
+        let show_run_out = state == PartState::Error || fixture.bool("run_out");
+        let id = match state {
+            PartState::Normal => "kit-week-normal",
+            PartState::Hover => "kit-week-hover",
+            PartState::Disabled => "kit-week-disabled",
+            PartState::Busy => "kit-week-busy",
+            PartState::Error => "kit-week-error",
+        };
+        let plot = WeekPlot {
+            id,
+            top: 104.0,
+            week_colour: if show_run_out { t.red } else { t.green },
+            day_marks: vec![(0.0, "Mon"), (50.0, "Thu"), (100.0, "Mon")],
+            lit_day: None,
+            staircase: vec![[0.0, 15.0], [50.0, 55.0], [100.0, 100.0]],
+            plan_lines: vec![],
+            week_line: vec![],
+            quiet_from: Some(92.0),
+            free_at: None,
+            pause_line: vec![],
+            go_on_line: vec![],
+            ring: None,
+            extra: vec![],
+            extra_label: None,
+            allowed: None,
+            prwatch: vec![[0.0, 0.0], [50.0, used_pct * 0.4]],
+            builds: vec![[0.0, 0.0], [50.0, used_pct * 0.6]],
+            used: vec![[0.0, 0.0], [50.0, used_pct]],
+            ahead: vec![[50.0, used_pct], [100.0, (used_pct * 1.4).min(104.0)]],
+            wait_dot: None,
+            run_out: show_run_out.then(|| RunOut {
+                x: 82.0,
+                label: "Sun 18:00".into(),
+            }),
+            lit_line: None,
+            tags: vec![AxisTag {
+                words: format!("{used_pct:.0} %"),
+                colour: if show_run_out { t.red } else { t.green },
+                y: used_pct,
+            }],
+        };
+        let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
+        ui.set_max_width(width);
+        let _ = WeekChart::show(ui, &plot);
+    }
+}
+
+/// UI kit entry for `usage::legend`
+pub struct LegendPart;
+
+impl Part for LegendPart {
+    fn id(&self) -> &'static str {
+        "legend"
+    }
+
+    fn title(&self) -> &'static str {
+        "Legend"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Bar
+    }
+
+    fn note(&self) -> &'static str {
+        "Wrapping row of chart legend swatches paired with muted labels."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["swatch"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("first", "Used", "Label for the solid series swatch."),
+            Setting::text("second", "Pace", "Label for the dashed series swatch."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. Legend items have no hover background."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A legend describes static series."),
+            error: StateEntry::Lacks("None. A legend carries no error state."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let first = fixture.text("first").to_string();
+        let second = fixture.text("second").to_string();
+        let all = [
+            Swatch::line(first, t.green),
+            Swatch::dashed(second, t.muted),
+        ];
+        ui.horizontal_wrapped(|ui| usage::legend(ui, &all));
+    }
+}
+
+/// UI kit entry for `usage::swatch`
+pub struct SwatchMarkPart;
+
+impl Part for SwatchMarkPart {
+    fn id(&self) -> &'static str {
+        "swatch"
+    }
+
+    fn title(&self) -> &'static str {
+        "Swatch"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Legend line, dashed line, dotted line, band square, or ring mark."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::choice("kind", 0, Choices::SWATCH_KINDS, "Swatch mark pattern."),
+            Setting::choice("tone", 2, Choices::TONES, "Swatch colour token."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. A swatch mark is decorative and non-interactive."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A swatch mark is static."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let colour = if state == PartState::Error {
+            t.red
+        } else {
+            Choices::tone(fixture.choice("tone")).colour(t)
+        };
+        let swatch = match fixture.choice("kind") {
+            "Dashed" => Swatch::dashed("Series", colour),
+            "Dotted" => Swatch::dotted("Series", colour),
+            "Band" => Swatch::band("Series", colour),
+            "Ring" => Swatch::ring("Series", colour),
+            _ => Swatch::line("Series", colour),
+        };
+        usage::swatch(ui, &swatch);
+    }
+}
+
+/// UI kit entry for `Area::under`
+pub struct AreaUnderPart;
+
+impl Part for AreaUnderPart {
+    fn id(&self) -> &'static str {
+        "area-under"
+    }
+
+    fn title(&self) -> &'static str {
+        "Area under line"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Translucent filled area drawn under a chart series inside an egui_plot canvas."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::number(
+            "peak",
+            70.0,
+            "Peak height of the sample series.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. Filled plot area disables hover interaction."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Filled plot area draws completed data."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let peak = f64::from(fixture.number("peak").clamp(10.0, 100.0));
+        let colour = if state == PartState::Error {
+            t.red
+        } else {
+            t.green
+        };
+        let id = format!("kit-area-{state:?}");
+        let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
+        Plot::new(id)
+            .width(width)
+            .height(theme::KIT_PLOT_HEIGHT)
+            .show_axes(false)
+            .show_grid(false)
+            .allow_drag(false)
+            .allow_zoom(false)
+            .allow_scroll(false)
+            .show(ui, |p| {
+                let pts = [[0.0, 10.0], [50.0, peak], [100.0, peak * 0.8]];
+                Area::under(p, &pts, 0.0, colour, 0.25);
+            });
+    }
+}

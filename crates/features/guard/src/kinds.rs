@@ -131,7 +131,7 @@ const CHAT_SAY: Allowed = word(
     &[""],
     "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
 );
-/// A ticket read, never written: a write is a word of the kinds that may make one (JIRA).
+/// A ticket read, never written: a write is a word of the kinds that may make one (JIRA, JIRA_CHAT).
 const JIRA_READS: Allowed = word(
     Word::Jira,
     &[
@@ -144,6 +144,24 @@ const JIRA_READS: Allowed = word(
         "description",
     ],
     "read a ticket",
+);
+/// A Ticket chat's words: the reads, and on its user's ask its ticket's move and its story's status comment.
+const JIRA_CHAT: Allowed = word(
+    Word::Jira,
+    &[
+        "transition",
+        "line",
+        "row",
+        "qa",
+        "fetch",
+        "root",
+        "text",
+        "render",
+        "attachments",
+        "changes",
+        "description",
+    ],
+    "read a ticket; on your user's ask only, move your ticket or change a line, a row or the For QA part of its story's status comment",
 );
 const JIRA: Allowed = word(
     Word::Jira,
@@ -511,7 +529,7 @@ const CHAT: Spec = Spec {
         ),
         CONFIG,
         WRITING,
-        JIRA_READS,
+        JIRA_CHAT,
         word(
             Word::Read,
             &["list", "/api/", "refs", "code", "log", "board", "prs", "pr", "ticket"],

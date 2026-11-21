@@ -10951,6 +10951,10 @@ mod tickets_reopen {
                 .to_string(),
             ),
             (
+                format!("GET /rest/api/3/issue/{KEY}?fields=status"),
+                json!({"fields": {"status": {"name": first.0}}}).to_string(),
+            ),
+            (
                 format!("GET /rest/api/3/issue/{KEY}/transitions"),
                 json!({"transitions": [{"id": "31", "name": "Reopen",
                     "to": {"name": "Reopened", "statusCategory": {"key": "new"}}}]})
@@ -11187,6 +11191,62 @@ mod tickets_reopen {
         let said = say(&w, (mine, "chat"), &["ticket-reopen", KEY]);
         assert_eq!(said.code, 0, "{}", said.err);
         assert!(said.out.contains("Moved to Reopened"), "{}", said.out);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1, "{writes:?}");
+        assert!(
+            writes[0].path.ends_with("/PRJ-2/transitions"),
+            "{:?}",
+            writes[0].path
+        );
+        assert!(writes[0].body.contains("31"), "{}", writes[0].body);
+    }
+
+    #[test]
+    fn a_ticket_chat_moves_its_own_ticket_on_ask_and_writes_nothing_unasked() {
+        let jira = jira_going(CLOSED, CLOSED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        let server = serve_at(&w, "chat", MORE);
+        let id = open_started(&server, "Ticket", json!({"key": KEY}));
+        let other = open_started(&server, "Ticket", json!({"key": "PRJ-9"}));
+        let (mine, theirs) = (
+            session_id(Kind::Chat, &id, "", ""),
+            session_id(Kind::Chat, &other, "", ""),
+        );
+        assert!(wait(
+            || w.session(mine).is_some() && w.session(theirs).is_some()
+        ));
+        let said = say(&w, (mine, "chat"), &["chat", &id, "say", "Done"]);
+        assert_eq!(said.code, 0, "{}", said.err);
+        server.stop();
+
+        let keys = |session: &str| {
+            std::fs::read_to_string(w.s.state().join("sessions").join(format!("{session}.keys")))
+        };
+        assert_eq!(keys(mine).as_deref().ok(), Some("PRJ-2\n"));
+        assert_eq!(keys(theirs).as_deref().ok(), Some("PRJ-9\n"));
+        let reads_keys = w.launches("chat", 2).iter().any(|launch| {
+            let args = launch["args"].as_array().unwrap();
+            let at = args.iter().position(|arg| arg == "--settings").unwrap();
+            args[at + 1]
+                .as_str()
+                .unwrap()
+                .contains(&format!("{mine}.keys"))
+        });
+        assert!(reads_keys, "the guard reads the chat's keys file");
+
+        assert!(
+            jira.writes().is_empty(),
+            "a chat that was not asked writes nothing"
+        );
+
+        let moves = say(&w, (mine, "chat"), &["jira", "transition", KEY]);
+        assert_eq!(moves.code, 0, "{}", moves.err);
+        assert!(moves.out.contains("31"), "{}", moves.out);
+        assert!(jira.writes().is_empty(), "the moves are read, not made");
+
+        let moved = say(&w, (mine, "chat"), &["jira", "transition", KEY, "31"]);
+        assert_eq!(moved.code, 0, "{}", moved.err);
         let writes = jira.writes();
         assert_eq!(writes.len(), 1, "{writes:?}");
         assert!(

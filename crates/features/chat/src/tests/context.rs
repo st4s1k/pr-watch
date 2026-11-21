@@ -70,3 +70,23 @@ fn the_newest_message_goes_in_whole_and_older_ones_are_cut() {
     assert_eq!(lines[0].len(), "You: ".len() + 800);
     assert_eq!(lines[1].len(), "You: ".len() + 2000);
 }
+
+#[test]
+fn the_ticket_chat_moves_its_ticket_and_edits_its_status_comment_only_on_ask() {
+    for word in ["transition", "line", "row", "qa"] {
+        assert!(
+            TICKET_TEXT.contains(&format!("prw jira {word} {{key}}")),
+            "the Ticket chat is told `prw jira {word} {{key}}`"
+        );
+    }
+    let asked = TICKET_TEXT
+        .split(". ")
+        .find(|sentence| sentence.contains("prw jira transition {key}"))
+        .expect("the sentence that gives the words");
+    assert!(
+        TICKET_TEXT.contains("Only on your user's ask, and never by yourself:"),
+        "{asked}"
+    );
+    assert!(TICKET_TEXT.contains("you write nothing else to Jira"));
+    assert!(!NEW_TICKET_TEXT.contains("prw jira"));
+}

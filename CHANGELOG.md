@@ -9,46 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### The dashboard opens on time after an update or fresh launch
-
-- **Fixed** The dashboard no longer times out with "no data 10 s after opening" on a fresh launch or after an update.
-- **Fixed** Reading PR cards now builds `tickets-stories` on the first lookup when it is missing, instead of reparsing `tickets-read` for every PR.
-- **Fixed** `/api/status` and `/api/summary` no longer scan every PR picture when no wait marks exist. They also no longer block on the database write lock or the async runtime.
-
-### Fixed a generator with no yield in the ticket board test kit
-- **Fixed** Nothing changes for you, only a test helper. The `turn.step` stub in `plugins/ticketboard/ticketboard/tests/kit.ts` now uses `yield* []` so SonarQube rule `typescript:S3531` passes.
-
-### A check no longer keeps a CPU busy for most of a minute
-
-- **Fixed** Checks no longer keep a CPU busy for most of a minute. Before, each PR read reparsed all your Jira tickets.
-  A check now indexes ticket stories once in `tickets-stories` beside `tickets-read`. Release builds also pack line
-  tables into a separate `prw.dSYM` outside the app. That adds 0.2 MB to the universal `prw` binary. Each release
-  attaches the symbols as `prw-<version>.dSYM.zip`.
-
-### The new window opens as a preview
-
-- **Added** `prw window` opens a preview of PR Watch's new native window. The app's **View › Open the new window** opens it
-  too. Drag a pane's tab to dock it beside, under or inside another pane. The window opens next time as you left it.
-- **Added** **Check now** in the new window's top bar checks everything now, as the dashboard's does. So does **Cmd+R**
-  (**Ctrl+R** on Windows and Linux). **Ctrl+Tab** and **Cmd+1** to **Cmd+9** switch tabs.
-- **Added** **View** brings a closed pane back, and **View › Reset layout** gives the first layout back. The panes show
-  sample data until each screen moves to the new window.
-
-### The Jira move is a step of the ticket
-
-- **Changed** After its last merge a ticket stands at "Moving in Jira", between Finishing and Done, until Jira is at
-  the status its rows name. Its row says what it waits for, such as "Moving in Jira · waits for main's run of abc1234.".
-- **Changed** At each check PR Watch reads Jira and moves the ticket only when Jira is behind. It never moves back,
-  never out of done, and leaves a move you made by hand ahead of the target alone.
-- **Changed** With Finish in Jira off, a merged ticket now goes on to Moving in Jira by itself. A "Jira has no way" line
-  keeps the ticket there with "You:" on its row; a failed Jira call is one line in Errors and is tried again.
-- **Changed** Not now on one of a step's two moves (a subtask's merge, then its story) leaves the other to be made or
-  asked at the next check. A subtask that Jira's Done ended at Finishing still owes its story's move.
-
 ## 2026-11
 
+- [v1.389.0](changelog/v1.389.0.md) · 2026-11-21 · The dashboard opens on time after an update or fresh launch; Fixed a generator with no yield in the ticket board test kit; A check no longer keeps a CPU busy for most of a minute; The new window opens as a preview; The Jira move is a step of the ticket
 - [v1.388.0](changelog/v1.388.0.md) · 2026-11-21 · The Ticket chat moves its ticket and edits its status comment when you ask; A subtask's merge takes its lines off its story's status comment; The ticket board's CI news reaches a busy session fresh; A session of yours keeps a decision on the story, and the fix session reads it
 - [v1.387.0](changelog/v1.387.0.md) · 2026-11-21 · prw claims lists every ticket claim; prw own is now prw yield; Fixed a promise the comment link left unhandled; A teammate's PR with a red Stale main waits for its author
 - [v1.386.0](changelog/v1.386.0.md) · 2026-11-20 · Every state's limit names its last stop, and Health lists your long waits; `prw writing check` flags he, she, him, his, her, hers, himself and herself; A conflict or Behind main on one check moves nothing, and Your call leaves by itself; Errors that print only a bare cause name the step that failed; Team presets lists only the presets you add; A new Jira comment turns your ticket's row amber; A PR's state answers every GitHub fact in one place; Fixed a card that moved on GitHub's UNKNOWN answer about conflicts

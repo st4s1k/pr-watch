@@ -2396,7 +2396,7 @@ mod tickets_finish {
         check_with(&w, "2026-11-02T09:03:00Z", "fin");
         assert_eq!(heard(&w, "PRJ-2's PR #167 merged"), 1);
         assert_eq!(say(&w, ("x", "fin"), &["step", "PRJ-2", "done"]).code, 0);
-        assert_eq!(kept(&w, "PRJ-2")["state"], "done");
+        assert_eq!(kept(&w, "PRJ-2")["state"], "moving_jira");
     }
 
     #[test]
@@ -2417,6 +2417,9 @@ mod tickets_finish {
         let done = say(&w, ("x", "hand"), &["step", "PRJ-2", "done"]);
         assert_eq!(done.code, 0, "{}", done.err);
         assert!(done.out.contains("your own task"), "{}", done.out);
+        assert_eq!(kept(&w, "PRJ-2")["state"], "moving_jira");
+        // the next check moves the ticket in Jira and the step is done
+        check_with(&w, "2026-11-02T09:05:00Z", "hand");
         assert_eq!(kept(&w, "PRJ-2")["state"], "done");
         let row = row(&w, "PRJ-2");
         assert!(row["button"].is_null(), "{row}");
@@ -4194,6 +4197,45 @@ mod tickets_jira {
         }
     }
 
+    /// PRJ-2's kept step word, "" before any step.
+    fn step_of(s: &Sandbox) -> String {
+        let list = s.prw(&["state", "list", "step", "--json"]).json();
+        list["states"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["key"] == "PRJ-2")
+            .map_or(String::new(), |one| {
+                one["state"].as_str().unwrap_or("").to_string()
+            })
+    }
+
+    /// PRJ-2 walked to Moving in Jira by the words each step takes, from the step it is on: its plan, build and PR by
+    /// its session, its last merge by the check, its delivery by its session.
+    fn at_moving(s: &Sandbox) {
+        const WALK: [(&str, &str, &str); 7] = [
+            ("", "plan", "session:t"),
+            ("plan", "written", "session:t"),
+            ("plan_ready", "build_it", "you"),
+            ("build", "test", "session:t"),
+            ("test", "pr_opened", "session:t"),
+            ("pr", "merged", "check"),
+            ("finishing", "delivered", "session:t"),
+        ];
+        let at = step_of(s);
+        let from = WALK.iter().position(|(from, ..)| *from == at);
+        for (_, event, by) in &WALK[from.unwrap_or(WALK.len())..] {
+            let run = s.prw(&["state", "move", "step", "PRJ-2", event, "--by", by]);
+            assert_eq!(run.code, 0, "{event}: {}", run.err);
+        }
+    }
+
+    /// GitHub: your PR 167 for PRJ-2 merged, and PRJ-2 at Moving in Jira.
+    fn merged(s: &Sandbox) {
+        at_moving(s);
+        pr(s, true);
+    }
+
     fn sent(jira: &FakeJira) -> Vec<(String, String)> {
         jira.writes()
             .iter()
@@ -4298,14 +4340,17 @@ mod tickets_jira {
                 Some("active"),
             ),
         ];
+        let mut pending = mine.clone();
+        pending[1]["fields"]["status"] =
+            json!({"name": "Pending", "statusCategory": {"key": "indeterminate"}});
         let mut routes = base(&mine);
         routes.extend([
             (
                 SEARCH.into(),
                 page(&[json!({"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}})]),
             ),
-            // the next check reads the same two pages again
-            (SEARCH.into(), page(&mine)),
+            // the next check reads the same two pages, PRJ-2 now at Pending
+            (SEARCH.into(), page(&pending)),
             (SEARCH.into(), page(&[])),
             (
                 "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
@@ -4509,7 +4554,7 @@ mod tickets_jira {
                 &jira,
                 moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
             );
-            pr(&s, true);
+            merged(&s);
             check(&s);
             assert_eq!(
                 sent(&jira),
@@ -4563,7 +4608,7 @@ mod tickets_jira {
                 &jira,
                 moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
             );
-            pr(&s, true);
+            merged(&s);
             check(&s);
             assert_eq!(
                 sent(&jira),
@@ -4617,7 +4662,7 @@ mod tickets_jira {
                 &jira,
                 moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
             );
-            pr(&s, true);
+            merged(&s);
             check(&s);
             if how == "auto" {
                 assert_eq!(
@@ -4798,6 +4843,18 @@ mod tickets_jira {
         qa: &[&str],
         with_board: bool,
     ) -> (FakeJira, Sandbox) {
+        let (jira, s) = story_world_bare(read, live, qa, with_board);
+        merged(&s);
+        (jira, s)
+    }
+
+    /// `story_world` before PRJ-2 has any step: a ticket PR Watch's session never worked.
+    fn story_world_bare(
+        read: &[(&str, &str)],
+        live: (&str, &str),
+        qa: &[&str],
+        with_board: bool,
+    ) -> (FakeJira, Sandbox) {
         let mut routes = base(&[issue(
             "PRJ-2",
             "Add the thing",
@@ -4857,7 +4914,6 @@ mod tickets_jira {
             &jira,
             moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "ask")),
         );
-        pr(&s, true);
         (jira, s)
     }
 
@@ -4928,12 +4984,20 @@ mod tickets_jira {
             &jira,
             moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
         );
+        session_planned(&s);
         pr(&s, false);
+        session_opened_pr(&s);
         (jira, s)
     }
 
     /// GitHub: PR 167 merged at commit m167, whose check runs on main are `runs` (conclusions; "" for one that goes).
     fn merged_with_run(s: &Sandbox, conclusion: &str) {
+        merged_pr(s, conclusion);
+        at_moving(s);
+    }
+
+    /// `merged_with_run` for a ticket with no step: only the GitHub side.
+    fn merged_pr(s: &Sandbox, conclusion: &str) {
         let runs = if conclusion == "none" {
             json!([])
         } else {
@@ -5122,10 +5186,9 @@ mod tickets_jira {
             )]
         );
         let shown = tab(&s);
-        assert_eq!(
-            row(&shown, "PRJ-2")["jira"]["text"],
-            "Moved to Ready to Test",
-            "{shown:#}"
+        assert!(
+            row(&shown, "PRJ-2")["jira"].is_null(),
+            "the question is answered and gone: {shown:#}"
         );
     }
 
@@ -5243,38 +5306,349 @@ mod tickets_jira {
         }
     }
 
+    /// API-5717's shape: a lone Task under an epic, merged, main's run not done. Its row stands at Moving in Jira with the
+    /// wait on it, not at Done; the move comes with the green run, and the step ends with it.
     #[test]
-    fn a_merged_ticket_at_finishing_holds_the_story_with_a_green_run() {
-        let (jira, s) = held_world("ask");
-        session_planned(&s);
-        session_opened_pr(&s);
+    fn a_lone_task_waits_at_moving_in_jira_for_mains_run_then_moves_and_is_done() {
+        let (jira, s) = held_world("auto");
+        merged_with_run(&s, "");
+        check(&s);
+        assert_eq!(step_of(&s), "moving_jira");
+        let shown = tab(&s);
+        assert_eq!(
+            row(&shown, "PRJ-2")["jira"]["text"],
+            "Waits for main's run of m167abc.",
+            "{shown:#}"
+        );
+        assert!(jira.writes().is_empty(), "nothing moves while the run goes");
         merged_with_run(&s, "success");
         check(&s);
-        let shown = tab(&s);
-        let said = &row(&shown, "PRJ-2")["jira"];
-        assert!(said["ask"].is_null(), "{shown:#}");
-        assert_eq!(said["text"], "Waits for PRJ-2 to finish.");
-        assert!(jira.writes().is_empty());
-        // that same check ended its finishing (no session of PR Watch's is on it): the next one asks
-        check(&s);
-        assert_eq!(row(&tab(&s), "PRJ-2")["jira"]["ask"]["point"], "story");
+        assert_eq!(
+            sent(&jira),
+            [(
+                "/rest/api/3/issue/PRJ-2/transitions".to_string(),
+                "41".to_string()
+            )],
+            "one transition"
+        );
+        assert_eq!(step_of(&s), "done");
     }
 
+    /// The maintainer moved the ticket past the story row's status by hand: nothing is sent, and the step goes on to Done.
     #[test]
-    fn a_merged_subtask_at_finishing_holds_its_story() {
-        let (jira, s) = held_world_of("ask", true);
-        session_planned(&s);
-        session_opened_pr(&s);
+    fn a_hand_move_ahead_is_left_alone_and_the_step_goes_to_done() {
+        let ahead = ("Verified on Dev", "indeterminate");
+        let (jira, s) = story_world(&[ahead, ahead], ahead, &["Yes"], true);
+        merged_with_run(&s, "success");
+        check(&s);
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+        assert_eq!(step_of(&s), "done");
+    }
+
+    /// A failed Jira call at Moving in Jira is one line in Errors and the step stays, tried again at the next check.
+    #[test]
+    fn a_failed_move_keeps_the_step_at_moving_in_jira_and_records_an_error() {
+        let mine = [issue(
+            "PRJ-2",
+            "Add the thing",
+            "Task",
+            ("Pending", "indeterminate"),
+            Some("active"),
+        )];
+        let mut routes = base(&mine);
+        routes.extend([
+            (SEARCH.into(), page(&mine)),
+            (SEARCH.into(), page(&[])),
+            (
+                "GET /rest/api/3/issue/PRJ-2?fields=status,issuetype,project".into(),
+                ticket_status("Pending", "indeterminate"),
+            ),
+            (
+                "GET /rest/api/3/issue/PRJ-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                    .into(),
+                status_comment("Yes"),
+            ),
+            (
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
+                transitions(&[("41", "Test", "Ready to Test", "indeterminate")]),
+            ),
+            // no route for the POST: Jira answers 404
+        ]);
+        routes.extend(board());
+        let jira = start(&routes);
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
+        );
+        at_moving(&s);
+        merged_with_run(&s, "none");
+        check(&s);
+        assert_eq!(jira.writes().len(), 1, "one attempt");
+        assert_eq!(step_of(&s), "moving_jira");
+        let errors = move_lines(&s);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("its move to Ready to Test in Jira failed"));
+        assert_eq!(row(&tab(&s), "PRJ-2")["jira"]["failed"], true);
+        check(&s);
+        assert_eq!(jira.writes().len(), 2, "tried again at the next check");
+        assert_eq!(step_of(&s), "moving_jira");
+        assert_eq!(move_lines(&s).len(), 1, "still one line");
+    }
+
+    /// The last subtask of a story of yours: its merge row moves it to Closed (Jira's done), its story row asks. The step
+    /// ends only by the move or Not now, so it stands at Moving in Jira with the question when Jira says Done next check.
+    #[test]
+    fn a_subtasks_closed_jira_does_not_end_the_step_while_its_story_row_asks() {
+        let child = |status: (&str, &str)| {
+            let mut one = issue("PRJ-2", "Add the thing", "Sub-task", status, Some("active"));
+            one["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
+            one
+        };
+        let story = issue(
+            "PRJ-1",
+            "The story",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        );
+        let mut routes = base(&[child(("Pending", "indeterminate")), story.clone()]);
+        routes.extend([
+            (
+                SEARCH.into(),
+                page(&[child(("Closed", "done")), story.clone()]),
+            ),
+            (SEARCH.into(), page(&[])),
+        ]);
+        for (key, status) in [
+            ("PRJ-2", ("Pending", "indeterminate")),
+            ("PRJ-1", ("In Progress", "indeterminate")),
+        ] {
+            for _ in 0..3 {
+                routes.push((
+                    format!("GET /rest/api/3/issue/{key}?fields=status,issuetype,project"),
+                    ticket_status(status.0, status.1),
+                ));
+                routes.push((
+                    format!("GET /rest/api/3/issue/{key}/comment?startAt=0&maxResults=100&orderBy=-created"),
+                    status_comment("Yes"),
+                ));
+            }
+        }
+        routes.extend([
+            (
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
+                transitions(&[("31", "Close", "Closed", "done")]),
+            ),
+            (
+                "GET /rest/api/3/issue/PRJ-1/transitions".into(),
+                transitions(&[("41", "Test", "Ready to Test", "indeterminate")]),
+            ),
+            (
+                "POST /rest/api/3/issue/PRJ-2/transitions".into(),
+                String::new(),
+            ),
+            (
+                "POST /rest/api/3/issue/PRJ-1/transitions".into(),
+                String::new(),
+            ),
+        ]);
+        routes.extend(board());
+        let jira = start(&routes);
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "ask")),
+        );
+        at_moving(&s);
+        merged_with_run(&s, "success");
+        check(&s);
+        assert_eq!(
+            sent(&jira).len(),
+            1,
+            "the merge row moved: {:?}",
+            sent(&jira)
+        );
+        assert_eq!(step_of(&s), "moving_jira");
+        check(&s);
+        assert_eq!(step_of(&s), "moving_jira", "the story row still asks");
+        assert_eq!(sent(&jira).len(), 1, "the story is not moved unasked");
+        let shown = tab(&s).to_string();
+        assert!(shown.contains("Move it to Ready to Test?"), "{shown}");
+    }
+
+    /// A subtask under a story of yours, and the routes of a check that reads `child_status` and the story, with the QA
+    /// note "Yes" and each ticket's status read again several times.
+    fn subtask_routes(child_status: (&str, &str)) -> Vec<(String, String)> {
+        let child = |status: (&str, &str)| {
+            let mut one = issue("PRJ-2", "Add the thing", "Sub-task", status, Some("active"));
+            one["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
+            one
+        };
+        let story = issue(
+            "PRJ-1",
+            "The story",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        );
+        let mine = [child(child_status), story];
+        // each check reads the tickets, then the sprint, so two checks read them twice
+        let mut routes = base(&mine);
+        routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
+        for (key, status) in [
+            ("PRJ-2", child_status),
+            ("PRJ-1", ("In Progress", "indeterminate")),
+        ] {
+            for _ in 0..6 {
+                routes.push((
+                    format!("GET /rest/api/3/issue/{key}?fields=status,issuetype,project"),
+                    ticket_status(status.0, status.1),
+                ));
+                routes.push((
+                    format!("GET /rest/api/3/issue/{key}/comment?startAt=0&maxResults=100&orderBy=-created"),
+                    status_comment("Yes"),
+                ));
+            }
+        }
+        routes.extend([
+            (
+                "GET /rest/api/3/issue/PRJ-2/transitions".into(),
+                transitions(&[("31", "Close", "Closed", "done")]),
+            ),
+            (
+                "GET /rest/api/3/issue/PRJ-1/transitions".into(),
+                transitions(&[("41", "Test", "Ready to Test", "indeterminate")]),
+            ),
+        ]);
+        routes.extend(board());
+        routes
+    }
+
+    /// Not now on the merge row of a subtask's step, when its story row is owed too, leaves the step at Moving in Jira:
+    /// the story row is asked at the next check.
+    #[test]
+    fn not_now_on_one_of_two_moves_still_asks_the_other() {
+        let jira = start(&subtask_routes(("Pending", "indeterminate")));
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("Closed", "ask"), ("Ready to Test", "ask")),
+        );
         merged_with_run(&s, "success");
         check(&s);
         let shown = tab(&s);
-        let said = &row(&shown, "PRJ-1")["jira"];
-        assert!(said["ask"].is_null(), "{shown:#}");
-        assert_eq!(said["text"], "Waits for PRJ-2 to finish.");
-        assert!(jira.writes().is_empty());
-        // that same check ended its finishing: the next one asks
+        assert_eq!(
+            row(&shown, "PRJ-1")["subtasks"][0]["jira"]["ask"]["point"],
+            "merge",
+            "{shown:#}"
+        );
+        let server = Server::start(&s, &[]);
+        let said = server
+            .api(
+                "POST",
+                "/api/tickets/jiramove",
+                &json!({"key": "PRJ-2", "point": "merge", "yes": false}),
+            )
+            .json();
+        server.stop();
+        assert_eq!(said["ok"], true, "{said}");
+        assert_eq!(step_of(&s), "moving_jira", "the story row is still owed");
         check(&s);
-        assert_eq!(row(&tab(&s), "PRJ-1")["jira"]["ask"]["point"], "story");
+        assert_eq!(step_of(&s), "moving_jira");
+        let shown = tab(&s);
+        assert_eq!(
+            row(&shown, "PRJ-1")["subtasks"][0]["jira"]["ask"]["point"],
+            "story",
+            "{shown:#}"
+        );
+        assert!(jira.writes().is_empty(), "nothing is moved unasked");
+    }
+
+    /// The last subtask of a story that Jira says Done at its PR (a hand close) goes to Done, and its story's move is
+    /// still asked: the move is owed by the story's last subtask, whatever its step.
+    #[test]
+    fn a_subtask_done_by_jiras_word_still_owes_its_storys_move() {
+        let jira = start(&subtask_routes(("Closed", "done")));
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "ask")),
+        );
+        for (event, by) in [
+            ("plan", "session:t"),
+            ("written", "session:t"),
+            ("build_it", "you"),
+            ("test", "session:t"),
+            ("pr_opened", "session:t"),
+        ] {
+            let run = s.prw(&["state", "move", "step", "PRJ-2", event, "--by", by]);
+            assert_eq!(run.code, 0, "{event}: {}", run.err);
+        }
+        merged_pr(&s, "success");
+        check(&s);
+        assert_eq!(step_of(&s), "done");
+        let shown = tab(&s);
+        assert_eq!(
+            row(&shown, "PRJ-1")["subtasks"][0]["jira"]["ask"]["point"],
+            "story",
+            "{shown:#}"
+        );
+        assert!(sent(&jira).is_empty(), "the story is not moved unasked");
+    }
+
+    /// A subtask of a story that is not yours owes no move, so its step at Moving in Jira ends at once.
+    #[test]
+    fn a_subtask_of_someone_elses_story_goes_through_moving_in_jira_to_done() {
+        let mut child = issue(
+            "PRJ-2",
+            "Add the thing",
+            "Sub-task",
+            ("Pending", "indeterminate"),
+            Some("active"),
+        );
+        child["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "Theirs"}});
+        let mut routes = base(&[child]);
+        routes.extend(board());
+        let jira = start(&routes);
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "auto")),
+        );
+        at_moving(&s);
+        merged_with_run(&s, "success");
+        check(&s);
+        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+        assert_eq!(step_of(&s), "done");
+    }
+
+    /// A PR opened by hand has no step: its merge still moves the ticket in Jira.
+    #[test]
+    fn a_merged_ticket_with_no_step_is_still_moved() {
+        let (jira, s) = story_world_bare(
+            &[("Pending", "indeterminate")],
+            ("Pending", "indeterminate"),
+            &["Yes"],
+            true,
+        );
+        let moves_to_ready = (
+            "/rest/api/3/issue/PRJ-2/transitions".to_string(),
+            "41".to_string(),
+        );
+        merged_pr(&s, "success");
+        assert_eq!(step_of(&s), "", "no step");
+        check(&s);
+        // the story row of the sandbox asks: the question stands on the row, and Move sends it
+        let shown = tab(&s);
+        assert!(row(&shown, "PRJ-2")["jira"]["ask"].is_object(), "{shown:#}");
+        assert!(jira.writes().is_empty());
+        let server = Server::start(&s, &[]);
+        let said = server
+            .api(
+                "POST",
+                "/api/tickets/jiramove",
+                &json!({"key": "PRJ-2", "point": "story", "yes": true}),
+            )
+            .json();
+        server.stop();
+        assert_eq!(said["ok"], true, "{said}");
+        assert_eq!(sent(&jira), [moves_to_ready]);
     }
 
     #[test]
@@ -5314,6 +5688,7 @@ mod tickets_jira {
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
         open_prs_with(&s, &[(167, node)], vec![]);
+        at_moving(&s);
         check(&s);
         assert!(!move_lines(&s).is_empty(), "the unread run is in Errors");
         merged_with_run(&s, "success");
@@ -5562,7 +5937,7 @@ mod tickets_jira {
             (("—", "auto"), row)
         };
         let s = sandbox_full(&jira, moves(("—", "auto"), merge, story), full);
-        pr(&s, true);
+        merged(&s);
         (jira, s)
     }
 
@@ -5633,7 +6008,7 @@ mod tickets_jira {
             std::fs::create_dir_all(&work).unwrap();
             std::fs::write(work.join("plan.md"), format!("Repo: orders\n{line}\n")).unwrap();
         }
-        pr(&s, true);
+        merged(&s);
         (jira, s)
     }
 
@@ -5753,25 +6128,32 @@ mod tickets_jira {
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_secs();
-            let note = json!({"key": "PRJ-2", "point": "story", "status": "Ready to Test", "state": "unreachable",
-            "said": "Jira has no way from Verified on Dev to Ready to Test.", "why": "", "at": now});
+            let note = json!({"column": "merged", "step": "moving_jira", "issue": "PRJ-2", "point": "story",
+            "target": "Ready to Test", "state": "stuck", "said": "Jira has no way from Verified on Dev to Ready to Test.",
+            "from": at, "declined": [], "at": now});
             let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
             db.execute(
-            "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:jira-move:PRJ-2:story', ?1)",
-            rusqlite::params![note.to_string()],
-        )
-        .unwrap();
+                "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:jira-move:PRJ-2', ?1)",
+                rusqlite::params![note.to_string()],
+            )
+            .unwrap();
             check(&s);
-            let state: String = db
+            let kept: Option<String> = db
                 .query_row(
-                    "SELECT value FROM serve WHERE name = 'note:jira-move:PRJ-2:story'",
+                    "SELECT value FROM serve WHERE name = 'note:jira-move:PRJ-2'",
                     [],
                     |one| one.get(0),
                 )
-                .unwrap();
-            let state = serde_json::from_str::<Value>(&state).unwrap()["state"].clone();
-            let want = if stays { "unreachable" } else { "declined" };
-            assert_eq!(state, want, "{at}, board {board}");
+                .ok();
+            let state =
+                kept.map(|text| serde_json::from_str::<Value>(&text).unwrap()["state"].clone());
+            // no way stays while Jira says what it said and the ticket is before the target; else the flag goes and the step ends
+            assert_eq!(state, stays.then(|| json!("stuck")), "{at}, board {board}");
+            assert_eq!(
+                step_of(&s),
+                if stays { "moving_jira" } else { "done" },
+                "{at}, board {board}"
+            );
             assert!(jira.writes().is_empty());
         }
     }
@@ -5791,7 +6173,17 @@ mod tickets_jira {
         ];
         mine[0]["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
         let mut routes = base(&mine);
-        routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
+        // the next check reads both in progress: the moves were made
+        let moved: Vec<Value> = mine
+            .iter()
+            .cloned()
+            .map(|mut one| {
+                one["fields"]["status"] =
+                    json!({"name": "In Progress", "statusCategory": {"key": "indeterminate"}});
+                one
+            })
+            .collect();
+        routes.extend([(SEARCH.into(), page(&moved)), (SEARCH.into(), page(&[]))]);
         for key in ["PRJ-1", "PRJ-2"] {
             let (name, category) = if key == "PRJ-2" {
                 ("To Do", "new")
@@ -9500,13 +9892,17 @@ mod claim_leaves_done {
         let w = world(&jira);
         check(&w, T0);
         let to_build = ["plan", "written", "build_it"];
-        let to_done = [&to_build[..], &["test", "pr_opened", "merged", "delivered"]].concat();
+        let to_done = [
+            &to_build[..],
+            &["test", "pr_opened", "merged", "delivered", "in_jira"],
+        ]
+        .concat();
         for (key, events) in [("PRJ-2", &to_done[..]), ("PRJ-3", &to_build[..])] {
             for event in events {
-                let by = if *event == "build_it" {
-                    "you"
-                } else {
-                    "session:t"
+                let by = match *event {
+                    "build_it" => "you",
+                    "in_jira" => "check",
+                    _ => "session:t",
                 };
                 let run = w.run(&[], "", &["state", "move", "step", key, event, "--by", by]);
                 assert_eq!(run.code, 0, "{key} {event}: {}", run.err);
@@ -10896,7 +11292,7 @@ mod tickets_error_words {
 mod tickets_reopen {
     //! A ticket Jira reopened after its PR merged, end to end: the check moves a done ticket whose Jira status left the
     //! delivered categories back to Plan, where its row shows Start and no session starts by itself. Its fix PR opens on
-    //! the `-fix` branch and forgets the "done" records of its Jira moves. In its own Ticket chat, on your ask,
+    //! the `-fix` branch. In its own Ticket chat, on your ask,
     //! `prw ticket-reopen` moves a done ticket to Reopened in Jira and `prw ticket-start` starts its fix session.
     use crate::common;
     use crate::common::session_id;
@@ -10968,7 +11364,7 @@ mod tickets_reopen {
         start(&routes)
     }
 
-    /// PRJ-2 with a merged PR #167 at the step PR, its merge point seeded "done", and a "declined" story point.
+    /// PRJ-2 with a merged PR #167 at the step PR.
     fn merged(jira: &FakeJira) -> (World, gitworld::Remote) {
         let w = world_of(jira, &[("acme/orders", "orders")]);
         let remote = gitworld::remote(&w.s);
@@ -10982,29 +11378,7 @@ mod tickets_reopen {
             let run = w.run(&[], "", &["state", "move", "step", KEY, event, "--by", by]);
             assert_eq!(run.code, 0, "{event}: {}", run.err);
         }
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        for (point, state) in [("start", "done"), ("merge", "done"), ("story", "declined")] {
-            let note = json!({"key": KEY, "point": point, "status": "Closed", "state": state, "said": "",
-                "why": "", "at": 1_762_000_000});
-            db.execute(
-                "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
-                rusqlite::params![format!("note:jira-move:{KEY}:{point}"), note.to_string()],
-            )
-            .unwrap();
-        }
         (w, remote)
-    }
-
-    fn record(w: &World, point: &str) -> Option<Value> {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        let text: Option<String> = db
-            .query_row(
-                "SELECT value FROM serve WHERE name = ?1",
-                [format!("note:jira-move:{KEY}:{point}")],
-                |one| one.get(0),
-            )
-            .ok();
-        text.map(|text| serde_json::from_str(&text).unwrap())
     }
 
     fn work_branch(w: &World) -> String {
@@ -11047,8 +11421,6 @@ mod tickets_reopen {
         );
         assert_eq!(row(&w, KEY)["button"]["label"], "Start");
         assert_eq!(plan_sessions(&w), 0, "no session starts by itself");
-        assert_eq!(record(&w, "merge").unwrap()["state"], "done");
-        assert_eq!(record(&w, "start").unwrap()["state"], "done");
         assert_eq!(work_branch(&w), FIX_BRANCH);
     }
 
@@ -11084,8 +11456,6 @@ mod tickets_reopen {
         assert_eq!(started["ok"], true, "{started}");
         assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
         server.stop();
-        assert!(record(&w, "start").is_none(), "Jira moves to In Progress");
-        assert_eq!(record(&w, "merge").unwrap()["state"], "done");
         let me = (plan_id(), "fix");
         assert_eq!(say(&w, me, &["step", KEY, "planned"]).code, 0);
         let built = w.run(
@@ -11136,11 +11506,6 @@ mod tickets_reopen {
                 .collect();
         let head = made[0].iter().position(|arg| arg == "--head").unwrap();
         assert_eq!(made[0][head + 1], FIX_BRANCH);
-        assert!(
-            record(&w, "merge").is_none(),
-            "the merge closes the ticket again"
-        );
-        assert_eq!(record(&w, "story").unwrap()["state"], "declined");
     }
 
     #[test]
@@ -11317,19 +11682,6 @@ mod tickets_reopen {
         assert_eq!(started["ok"], true, "{started}");
         assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
         server.stop();
-    }
-
-    #[test]
-    fn a_fix_pr_opened_by_hand_forgets_the_merge_record() {
-        let jira = jira_going(CLOSED, REOPENED);
-        let (w, _remote) = merged(&jira);
-        check(&w, T0);
-        check(&w, MORE);
-        assert_eq!(record(&w, "merge").unwrap()["state"], "done");
-        github(&w, &[(167, KEY, "merged"), (168, KEY, "open")]);
-        check(&w, "2026-11-02T09:03:00Z");
-        assert!(record(&w, "merge").is_none(), "the merge closes it again");
-        assert_eq!(record(&w, "story").unwrap()["state"], "declined");
     }
 
     #[test]

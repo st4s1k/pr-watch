@@ -20,6 +20,7 @@ states!(Step {
     Test,
     Pr,
     Finishing,
+    MovingJira,
     Done,
     Over,
     NotYours,
@@ -76,6 +77,12 @@ fn def(state: Step) -> StateDef {
             Owner::Session(Kind::Build),
             Limit::send(120, "late"),
         ),
+        Step::MovingJira => waits(
+            "moving_jira",
+            "Moving in Jira",
+            Owner::App,
+            Limit::Wait("a sibling, main's run, your answer or a failed call"),
+        ),
         Step::Done => StateDef {
             id: "done",
             word: "Done",
@@ -119,7 +126,45 @@ impl Step {
 
     /// The steps from the PR step on, where the PRs decide. The picture draws their Done; the rest says nothing the
     /// Done box does not.
-    pub const AFTER_PR: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
+    pub const AFTER_PR: [Step; 4] = [Step::Pr, Step::Finishing, Step::MovingJira, Step::Over];
+
+    /// The Settings row each step wants Jira to have reached (the Jira column of the step table); none for a step that
+    /// asks nothing of Jira.
+    pub(crate) fn jira(self) -> Option<Column> {
+        match self {
+            Step::Read
+            | Step::Plan
+            | Step::PlanReady
+            | Step::Build
+            | Step::Test
+            | Step::Stopped
+            | Step::Finishing => Some(Column::Start),
+            Step::Pr => Some(Column::PrOpened),
+            Step::MovingJira | Step::Over => Some(Column::Merged),
+            Step::Waits | Step::Done | Step::NotYours => None,
+        }
+    }
+}
+
+/// The Jira column of the step table: which Settings rows a step's tickets are moved by.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Column {
+    /// Its session started: the row "start".
+    Start,
+    /// Its PR opened: the row "pr".
+    PrOpened,
+    /// Its PR merged: the rows "merge", "story" and "hand".
+    Merged,
+}
+
+impl Column {
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Column::Start => "start",
+            Column::PrOpened => "pr_opened",
+            Column::Merged => "merged",
+        }
+    }
 }
 
 impl State for Step {
@@ -172,13 +217,21 @@ impl State for Step {
             Step::Finishing => {
                 const {
                     &[
-                        link(StepEvent::Delivered, Step::Done, SESSION),
+                        link(StepEvent::Delivered, Step::MovingJira, CHECK_OR_SESSION),
                         link(StepEvent::Late, Step::Over, CHECK),
                     ]
                 }
             }
+            Step::MovingJira => {
+                const {
+                    &[
+                        link(StepEvent::InJira, Step::Done, CHECK_OR_YOU),
+                        link(StepEvent::NotNow, Step::Done, YOU),
+                    ]
+                }
+            }
             Step::Done => const { &[link(StepEvent::Reopened, Step::Plan, CHECK_OR_YOU)] },
-            Step::Over => const { &[link(StepEvent::FinishedLate, Step::Done, SESSION)] },
+            Step::Over => const { &[link(StepEvent::FinishedLate, Step::MovingJira, SESSION)] },
             Step::NotYours => {
                 const {
                     &[
@@ -202,12 +255,13 @@ impl State for Step {
         }
     }
 
-    /// Jira's Done wins from every step but Done itself (after the PR steps the check also waits for no PR open); a
+    /// Jira's Done wins from every step but Done and Moving in Jira (after the PR steps the check also waits for no PR
+    /// open); Moving in Jira ends only by `InJira` or Not now, so a move held for the story is not lost. A
     /// reassignment or a claim takes a working step; Stop takes a step that runs a session.
     fn shared() -> Vec<(Step, Link<Step>)> {
         let done = Step::ALL
             .iter()
-            .filter(|from| **from != Step::Done)
+            .filter(|from| !matches!(**from, Step::Done | Step::MovingJira))
             .map(|&from| {
                 let done = link(StepEvent::AllMerged, Step::Done, CHECK);
                 (
@@ -259,7 +313,11 @@ pub fn table() -> TableDef {
         .rule(&PLANNING.map(|step| def(step).id), NO_PLAN_WHILE_ON_IT)
         .true_while(&ids, WORKING_FACTS)
         .true_while(
-            &[def(Step::Finishing).id, def(Step::Done).id],
+            &[
+                def(Step::Finishing).id,
+                def(Step::MovingJira).id,
+                def(Step::Done).id,
+            ],
             DELIVERED_FACTS,
         )
 }

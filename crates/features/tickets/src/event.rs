@@ -18,6 +18,8 @@ events!(StepEvent {
     Merged = "merged",
     PrClosed = "pr_closed",
     Delivered = "delivered",
+    InJira = "in_jira",
+    NotNow = "not_now",
     Late = "late",
     FinishedLate = "finished_late",
     BackOnIt = "back_on_it",

@@ -621,7 +621,6 @@ impl Tab {
         }
         let all = read::all(&data);
         let rows = data["rows"].as_array().cloned().unwrap_or_default();
-        let said = Moves::said(conn, clock::now());
         let prs = Pr::by_ticket(conn);
         let steps = Ticket::with_steps(conn, &all);
         let needs = Needs::of(conn, &all);
@@ -661,7 +660,8 @@ impl Tab {
                     family,
                     stand: family.pr_line(conn, &prs),
                 };
-                (key.clone(), line(row, said.get(&key), &kept))
+                let said = Moves::line(conn, &key, steps.get(&key).and_then(Ticket::step));
+                (key.clone(), line(row, said.as_ref(), &kept))
             })
             .collect();
         let nested = |row: &Value| {

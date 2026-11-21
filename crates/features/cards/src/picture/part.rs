@@ -597,7 +597,8 @@ static STEP: Layout = Layout {
         place("not_yours", 40.0, 220.0, 170.0, 56.0),
         place("waits", 240.0, 330.0, 210.0, 56.0),
         place("finishing", 900.0, 220.0, 150.0, 56.0),
-        place("over", 600.0, 330.0, 150.0, 56.0),
+        place("moving_jira", 780.0, 330.0, 150.0, 56.0),
+        place("over", 560.0, 330.0, 150.0, 56.0),
         place("done", 1000.0, 330.0, 190.0, 56.0).end(),
         place("stopped", 500.0, 225.0, 150.0, 56.0),
     ],
@@ -625,8 +626,8 @@ static STEP: Layout = Layout {
                 (1178.0, 106.0),
                 (1235.0, 106.0),
                 (1235.0, 420.0),
-                (675.0, 420.0),
-                (675.0, 386.0),
+                (600.0, 420.0),
+                (600.0, 386.0),
             ],
         },
         Route {
@@ -692,16 +693,32 @@ static STEP: Layout = Layout {
         Route {
             from: "pr",
             to: "finishing",
-            points: &[(1090.0, 134.0), (1090.0, 248.0), (1050.0, 248.0)],
+            points: &[
+                (1090.0, 134.0),
+                (1090.0, 180.0),
+                (975.0, 180.0),
+                (975.0, 220.0),
+            ],
         },
         Route {
             from: "finishing",
             to: "over",
             points: &[
-                (920.0, 276.0),
-                (920.0, 300.0),
-                (720.0, 300.0),
-                (720.0, 330.0),
+                (900.0, 248.0),
+                (860.0, 248.0),
+                (860.0, 300.0),
+                (700.0, 300.0),
+                (700.0, 330.0),
+            ],
+        },
+        Route {
+            from: "over",
+            to: "done",
+            points: &[
+                (690.0, 386.0),
+                (690.0, 440.0),
+                (1150.0, 440.0),
+                (1150.0, 386.0),
             ],
         },
         Route {
@@ -753,13 +770,18 @@ static STEP: Layout = Layout {
     says: &[
         Say {
             from: "finishing",
-            to: "done",
+            to: "moving_jira",
             words: "delivered",
         },
         Say {
             from: "over",
+            to: "moving_jira",
+            words: "late",
+        },
+        Say {
+            from: "moving_jira",
             to: "done",
-            words: "finished late",
+            words: "moved",
         },
     ],
     view: (0.0, 0.0, 1290.0, 480.0),

@@ -1,8 +1,8 @@
 // The devboard's parts picture: every shared part (parts.rs, controls.rs, tables.rs) on one sheet, a row each, in its
 // normal, disabled, busy and error looks (a part with no such look leaves its cell empty). Each normal cell is recorded as
-// "PART <name>", so the picture test (tests/look.rs) can hover it. It adds no part of its own; the rule test
-// (tests/rules.rs) fails when a shared part is missing here.
-use crate::controls::{self, Barred, Kind};
+// "PART <name>", so the picture test (tests/look.rs) can hover it. It adds no part of its own; the partsheet test
+// (tests/partsheet.rs) fails when a shared part is missing here.
+use crate::controls::{self, Barred, Controls, Kind};
 use crate::icons::Icon;
 use crate::parts::{self, fact};
 use crate::tables::{col, nothing, table, Cell, Row, Table};
@@ -96,42 +96,45 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             parts::grid(ui, id, 2, |ui| parts::row(ui, "name", |ui| drop(ui.label("value"))));
         });
         part(ui, b, "action", TONED, |ui, b, l, id| {
-            controls::action(ui, b, Icon::Play, "Start", id, if l == Look::Error { Kind::Danger } else { Kind::Plain }, vec![]);
+            Controls::action(ui, b, Icon::Play, "Start", id, if l == Look::Error { Kind::Danger } else { Kind::Plain }, vec![]);
         });
         part(ui, b, "menu_action", NORMAL, |ui, b, _, _| {
-            controls::menu_action(ui, b, Icon::Stop, "Stop all", Kind::Danger, vec![("Stop now", vec![])]);
+            Controls::menu_action(ui, b, Icon::Stop, "Stop all", Kind::Danger, vec![("Stop now", vec![])]);
         });
         part(ui, b, "pick_way", NORMAL, |ui, _, _, _| {
-            controls::pick_way(ui, Icon::Pause, "Pause", Kind::Plain, vec![("Pause here", vec![])]);
+            Controls::pick_way(ui, Icon::Pause, "Pause", Kind::Plain, vec![("Pause here", vec![])]);
         });
         part(ui, b, "row_action", NORMAL, |ui, b, _, id| {
-            controls::row_action(ui, b, Icon::Park, "Park", id, vec![]);
+            Controls::row_action(ui, b, Icon::Park, "Park", id, vec![]);
         });
         part(ui, b, "walk", NORMAL, |ui, _, _, _| {
-            controls::walk(ui, Icon::Left, "Yesterday", true);
+            Controls::walk(ui, Icon::Left, "Yesterday", true);
         });
         part(ui, b, "controls::quiet", NORMAL, |ui, b, l, id| {
-            controls::quiet(ui, b, Icon::Close, "Close", id, l == Look::Normal, vec![]);
+            Controls::quiet(ui, b, Icon::Close, "Close", id, l == Look::Normal, vec![]);
         });
         part(ui, b, "quiet_why", NORMAL, |ui, b, _, id| {
-            controls::quiet_why(ui, b, Icon::Session, "Session", id, Some("No session runs"), vec![]);
+            Controls::quiet_why(ui, b, Icon::Session, "Session", id, Some("No session runs"), vec![]);
         });
         part(ui, b, "quiet_tip", NORMAL, |ui, b, _, id| {
-            controls::quiet_tip(ui, b, Icon::Restart, "Run now", id, "Starts it", None, vec![]);
+            Controls::quiet_tip(ui, b, Icon::Restart, "Run now", id, "Starts it", None, vec![]);
         });
         part(ui, b, "switch", NORMAL, |ui, _, _, id| {
             controls::switch(ui, &mut true, id, "A switch");
         });
-        part(ui, b, "flip", NORMAL, |ui, b, _, id| controls::flip(ui, b, id, false, |_| vec![]));
+        part(ui, b, "checkbox", NORMAL, |ui, _, _, _| {
+            controls::checkbox(ui, &mut true, "A checkbox");
+        });
+        part(ui, b, "flip", NORMAL, |ui, b, _, id| Controls::flip(ui, b, id, false, |_| vec![]));
         part(ui, b, "dropdown", NORMAL, |ui, _, _, id| {
-            controls::dropdown(ui, id, "one", &["one", "two"], &[]);
+            Controls::dropdown(ui, id, "one", &["one", "two"], &[]);
         });
         part(ui, b, "pick", NORMAL, |ui, b, _, id| {
-            controls::pick(ui, b, id, "one", &["one", "two"], &[], None, |_| vec![]);
+            Controls::pick(ui, b, id, "one", &["one", "two"], &[], None, |_| vec![]);
         });
         part(ui, b, "pick_barred", NORMAL, |ui, b, _, id| {
             let barred = ["two".to_string()];
-            controls::pick_barred(ui, b, id, "one", &["one", "two"], &[], None, &Barred { options: &barred, note: "never" }, |_| vec![]);
+            Controls::pick_barred(ui, b, id, "one", &["one", "two"], &[], None, &Barred { options: &barred, note: "never" }, |_| vec![]);
         });
         part(ui, b, "web_link", NORMAL, |ui, _, _, _| controls::web_link(ui, "A page", "https://example.invalid"));
         part(ui, b, "dot", NORMAL, |ui, _, l, _| {

@@ -8,7 +8,7 @@ use crate::parts::{cut, pill};
 use crate::reader::parts::PartMark;
 use crate::rowmenu::{RowMenu, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
-use crate::theme::{regular, Tone, ACCENT, AMBER, BODY, CONTROL_HIGH, GAP, GREEN, MARK_BOX, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, Tone, ACCENT, AMBER, BODY, GAP, GREEN, MARK_BOX, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{
@@ -18,8 +18,8 @@ use eframe::egui::{
 use egui_commonmark::CommonMarkViewer;
 
 /// A table row is as high as a control, so a row's button fills it and its words sit in the middle
-pub const ROW_HIGH: f32 = CONTROL_HIGH;
-pub const TWO_HIGH: f32 = 34.0; // a row with a line under its title: two lines of text and a point of air
+pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
+pub const TWO_HIGH: f32 = prw_ui::tables::TableParts::TWO_HIGH; // a row with a line under its title: two lines of text and a point of air
 
 /// The cells of one row, faded when the row is past where builds pause
 pub struct Cells<'a> {

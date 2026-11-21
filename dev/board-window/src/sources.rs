@@ -2,7 +2,7 @@
 // Sources card with the master switches of the API credit and Antigravity (the Plan and Build orders under them are orders.rs), and the hover on the Source of a runner
 // whose Antigravity cannot run. It was devboard/hooks/settings.ts (inEffect); the runners' gate reads the same rule here (room.rs).
 use crate::cards::{section, Head};
-use crate::controls::{flip, pick, web_link};
+use crate::controls::{web_link, Controls};
 use crate::orders::OrdersTable;
 use crate::parts::{fill, grid};
 use crate::read::quota as quota_of;
@@ -108,7 +108,7 @@ impl Sources {
             Ok(source) => {
                 let shown = if source == Source::Order { source } else { Self::runs_on(s, &s.orders.build, source) }; // an Order pick says Order
                 let read = Self::ALL.iter().find(|(v, ..)| *v == shown).map_or("", |(.., words)| *words);
-                pick(ui, b, &id, read, &words, &[], Self::hover(s, key).as_deref(), run);
+                Controls::pick(ui, b, &id, read, &words, &[], Self::hover(s, key).as_deref(), run);
             }
             Err(why) => red_pick(ui, b, &id, &why, &words, run),
         }
@@ -147,7 +147,7 @@ impl Sources {
     fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
         grid(ui, "credit and antigravity", 3, |ui| {
             ui.label(RichText::new("API credit").color(TEXT2));
-            flip(ui, b, "API credit", s.api_credit, |on| Self::on_off("api-credit", on));
+            Controls::flip(ui, b, "API credit", s.api_credit, |on| Self::on_off("api-credit", on));
             ui.horizontal(|ui| {
                 fill(ui);
                 match &s.used_up {
@@ -161,7 +161,7 @@ impl Sources {
             });
             ui.end_row();
             ui.label(RichText::new("Antigravity").color(TEXT2));
-            flip(ui, b, "antigravity", s.antigravity_on, |on| Self::on_off("antigravity", on));
+            Controls::flip(ui, b, "antigravity", s.antigravity_on, |on| Self::on_off("antigravity", on));
             ui.horizontal(|ui| {
                 fill(ui);
                 match (&s.antigravity_until, Self::back(s, "at ")) {

@@ -1,7 +1,7 @@
 // A queue row's Park, VIP and Pause here are its right-click menu, not buttons (the maintainer, 2026-10-30: "what if
 // we keep only right click menu?"); the paused row is amber with a pause mark. A table's hovered row still shows its
 // own buttons (Unpark, Clear) by `actions`.
-use crate::controls::row_action;
+use crate::controls::Controls;
 use crate::icons::Icon;
 use crate::run::Cmd;
 use crate::tables::{PauseMark, Row, Table};
@@ -67,7 +67,7 @@ impl RowMenu {
                 ("Pause here", _) if r.pause == PauseMark::Yours => (Icon::Close, "Unpause".to_string()),
                 _ => (icon, orig.to_string()),
             };
-            row_action(ui, b, icon, &words, &r.title, act(orig, r));
+            Controls::row_action(ui, b, icon, &words, &r.title, act(orig, r));
         }
     }
 
@@ -98,21 +98,17 @@ impl RowMenu {
     /// A row's tints over its cell, wider by half the gap to its neighbours so the cells meet in one strip.
     /// The paused row is amber. A VIP row is faint violet, with a 2 pt violet bar at the left of its first cell.
     pub fn tint(ui: &Ui, r: &Row, first: bool) {
-        let half = egui::vec2(ui.spacing().item_spacing.x / 2.0, 0.0);
-        let mut p = ui.painter().clone();
-        p.set_clip_rect(ui.clip_rect().expand2(half)); // a cell's clip would cut the half-gap it paints
-        let strip = ui.max_rect().expand2(half);
         if r.vip {
-            p.rect_filled(strip, 0.0, VIOLET.gamma_multiply(0.10));
+            prw_ui::tables::TableParts::row_tint(ui, VIOLET.gamma_multiply(0.10));
             if first {
-                p.rect_filled(Rect::from_min_size(strip.min, vec2(2.0, strip.height())), 0.0, VIOLET);
+                let strip = prw_ui::tables::TableParts::row_bar(ui, VIOLET);
                 if let Some(by) = &r.lifter {
                     Self::why_vip(ui, strip, &by.title);
                 }
             }
         }
         if r.pause != PauseMark::None {
-            p.rect_filled(strip, 0.0, AMBER.gamma_multiply(0.12));
+            prw_ui::tables::TableParts::row_tint(ui, AMBER.gamma_multiply(0.12));
         }
     }
 

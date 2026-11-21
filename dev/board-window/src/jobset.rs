@@ -10,7 +10,7 @@
 // Source is Antigravity picks from agy's own models and that model's efforts (the maintainer, 2026-11-08: "when antigravity
 // is chosen, show in models all antigravity models, and in effort all antigravity efforts"): `model_face` and
 // `effort_face` decide what a picker shows, and `job_pick` draws it.
-use crate::controls::{dropdown, pick, sized, widest_face};
+use crate::controls::{sized, widest_face, Controls};
 use crate::read::settings as settings_of;
 use crate::reader::jobclock::{JobClock, TIMED};
 use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS, TIMERS};
@@ -244,11 +244,11 @@ fn job_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, what: &str) {
     let run = |label: &str| cmd(&["set-setting", key, what, &if is_model { model_value(s, key, label) } else { label.to_string() }]);
     let fallback = fallback_hover(s, key);
     match if is_model { model_face(s, key) } else { effort_face(s, key) } {
-        Face::Pick { shown, options } => pick(ui, b, &id, &shown, &options, &[], fallback.as_deref(), run),
+        Face::Pick { shown, options } => Controls::pick(ui, b, &id, &shown, &options, &[], fallback.as_deref(), run),
         Face::Red { why, options } => red_pick(ui, b, &id, &why, &options, run), // its own reason on hover
         Face::None => {
             // the same face, greyed, so the column keeps its one width; nothing to pick, so no command
-            let face = ui.add_enabled_ui(false, |ui| dropdown(ui, &id, "none", &[] as &[&str], &[]));
+            let face = ui.add_enabled_ui(false, |ui| Controls::dropdown(ui, &id, "none", &[] as &[&str], &[]));
             face.response.on_disabled_hover_text(NO_EFFORT);
         }
     }

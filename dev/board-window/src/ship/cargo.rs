@@ -1,7 +1,7 @@
 // The cargo check before a push, after the parse check (it was runner/ts/cargo.ts and `runCargo` in cargoworld.mjs): a commit
 // that changed a file under crates/ (or rust/, before the rename), the root Cargo.toml or Cargo.lock ships only when cargo fmt,
 // clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four"). A commit that
-// changes only dev/board-window/src/ runs just the app's layout guard, which counts those files; one that changes nothing there
+// changes only dev/board-window/src/ runs just the app's layout guard and the shared UI rule test, which count those files; one that changes nothing there
 // runs nothing. Each step is appended to the log; the first that fails stops the rest. Cargo by its path, never through PATH.
 // Nextest's output read (the failed tests, each one's first error line, the filter that runs one alone) is here for the tests
 // job too (testsjob/).
@@ -27,8 +27,11 @@ const LOCKED: [(&str, &[&str]); 2] = [("test", &["nextest", "run", "--no-fail-fa
 
 /// The files that start the check
 static RUST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(rust/|crates/|Cargo\.(toml|lock)$)").expect("a fixed pattern"));
-/// The one test that checks the devboard's `src` files: the app's shape guard counts their layout
-const GUARD: [(&str, &[&str]); 1] = [("test", &["nextest", "run", "--no-fail-fast", "-p", "prw", "-E", "test(each_crate_holds_its_baseline)"])];
+/// The tests that check the devboard's `src` files: the app's shape guard and the shared UI rule test
+const GUARD: [(&str, &[&str]); 2] = [
+    ("test", &["nextest", "run", "--no-fail-fast", "-p", "prw", "-E", "test(each_crate_holds_its_baseline)"]),
+    ("test", &["nextest", "run", "--no-fail-fast", "-p", "prw-ui", "--test", "rules"]),
+];
 static FAILED: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
 });
@@ -197,7 +200,7 @@ impl Cargo<'_> {
         self.run_steps(&FREE, &[], &mut |run: &mut Run| run(), &mut |_| {})
     }
 
-    /// The guard's one test alone, under the lock, in the workspace: what [Cargo::all] gives, for a commit of devboard source
+    /// The guard's tests alone, under the lock, in the workspace: what [Cargo::all] gives, for a commit of devboard source
     pub fn guard(&self, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
         self.run_steps(&[], &GUARD, around, on_flakes)
     }

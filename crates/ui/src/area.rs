@@ -1,7 +1,6 @@
 // The coloured area under a chart's line. egui_plot's `Line::fill` drops the stretches of line outside the window, and
-// the area under them with it (the maintainer, 2026-10-30: "when it goes out of view, the colored area under it
-// shrinks"); `FilledArea` does not.
-use eframe::egui::{Color32, Rgba};
+// the area under them with it; `FilledArea` does not.
+use egui::{Color32, Rgba};
 use egui_plot::{FilledArea, PlotUi};
 
 /// The coloured area under a chart's line

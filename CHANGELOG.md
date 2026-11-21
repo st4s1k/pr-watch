@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Shared UI toolkit
+
+- **Changed** Nothing changes for you yet. The devboard now shares the `prw-ui` toolkit with the new window.
+- **Added** `prw-ui` now holds the shared theme, spinner, parts, controls, table helpers, and Usage chart drawing.
+- **Changed** One rule test in `crates/ui/tests/rules.rs` now checks the toolkit, the new window, and the devboard together.
+
 ## 2026-11
 
 - [v1.390.0](changelog/v1.390.0.md) · 2026-11-21 · Made the rebase-now wait test faster; The wait line for main's run names the job and links to it

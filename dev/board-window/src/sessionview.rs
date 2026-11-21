@@ -6,7 +6,7 @@
 use crate::cards::{chevron, part, Head};
 use crate::cells::ROW_HIGH;
 use crate::cmds::files::alive;
-use crate::controls::quiet;
+use crate::controls::Controls;
 use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
@@ -256,7 +256,7 @@ impl View {
             false,
             Head::new(KEY, &title),
             |ui, b| {
-                if quiet(ui, b, Icon::Close, "Close", "session", true, vec![]) {
+                if Controls::quiet(ui, b, Icon::Close, "Close", "session", true, vec![]) {
                     b.session = None;
                 }
             },

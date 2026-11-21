@@ -105,7 +105,7 @@ fn a_devboard_source_commit_runs_only_the_layout_guard_and_a_devboard_test_file_
 }
 
 #[test]
-fn the_guard_alone_runs_its_one_test_under_the_lock() {
+fn the_guard_alone_runs_its_tests_under_the_lock() {
     let dir = temp("guard");
     let (cargo, log, calls) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"), dir.join("calls.txt"));
     program(&cargo, "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\necho ok\n");
@@ -116,7 +116,13 @@ fn the_guard_alone_runs_its_one_test_under_the_lock() {
         run()
     }, &mut |_| {});
     assert_eq!((bad, locked), (Vec::<String>::new(), 1));
-    assert_eq!(fs::read_to_string(&calls).unwrap().lines().collect::<Vec<_>>(), ["nextest run --no-fail-fast -p prw -E test(each_crate_holds_its_baseline)"]);
+    assert_eq!(
+        fs::read_to_string(&calls).unwrap().lines().collect::<Vec<_>>(),
+        [
+            "nextest run --no-fail-fast -p prw -E test(each_crate_holds_its_baseline)",
+            "nextest run --no-fail-fast -p prw-ui --test rules",
+        ]
+    );
 }
 
 #[test]

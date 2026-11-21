@@ -2,7 +2,7 @@
 // be able to configure in settings what I want for plan and for build"): a table each, one row a step. A step has a Source,
 // a Model (Antigravity steps only) and Move up, Move down and Remove; "Add step" under each table. A press runs `set-order`
 // (cmds/setorder.rs). Rows on Order follow these; a source that is used up or off is skipped, never switched off.
-use crate::controls::{dropdown, quiet, quiet_why, sized};
+use crate::controls::{sized, Controls};
 use crate::icons::Icon;
 use crate::reader::settings::Settings;
 use crate::reader::sources::Step;
@@ -120,7 +120,7 @@ impl OrdersTable {
                         row.col(|ui| {
                             let read = SOURCES[WORDS.iter().position(|w| *w == step.source()).unwrap_or(2)];
                             let name = id("source", i);
-                            if let Some(o) = sized(ui, cols.source, |ui| dropdown(ui, &name, read, &SOURCES, &[])) {
+                            if let Some(o) = sized(ui, cols.source, |ui| Controls::dropdown(ui, &name, read, &SOURCES, &[])) {
                                 b.press(format!("{name}: {o}"), cmd(&["set-order", stage, "source", &n, Self::word_of(&o)]));
                             }
                         });
@@ -133,7 +133,7 @@ impl OrdersTable {
                                     if red {
                                         ui.visuals_mut().override_text_color = Some(RED);
                                     }
-                                    sized(ui, cols.model, |ui| dropdown(ui, &name, &face, models, &[]))
+                                    sized(ui, cols.model, |ui| Controls::dropdown(ui, &name, &face, models, &[]))
                                 });
                                 let picked = shown.inner;
                                 if red {
@@ -154,9 +154,9 @@ impl OrdersTable {
                             let o = format!("{title} {n}");
                             let first = (i == 0).then_some("It is the first step.");
                             let last = (i + 1 == steps.len()).then_some("It is the last step.");
-                            quiet_why(ui, b, Icon::Up, "Move up", &o, first, cmd(&["set-order", stage, "up", &n]));
-                            quiet_why(ui, b, Icon::Down, "Move down", &o, last, cmd(&["set-order", stage, "down", &n]));
-                            quiet(ui, b, Icon::Close, "Remove step", &o, true, cmd(&["set-order", stage, "remove", &n]));
+                            Controls::quiet_why(ui, b, Icon::Up, "Move up", &o, first, cmd(&["set-order", stage, "up", &n]));
+                            Controls::quiet_why(ui, b, Icon::Down, "Move down", &o, last, cmd(&["set-order", stage, "down", &n]));
+                            Controls::quiet(ui, b, Icon::Close, "Remove step", &o, true, cmd(&["set-order", stage, "remove", &n]));
                         });
                         row.col(|ui| {
                             if sub_at.is_some_and(|at| i > at) {
@@ -170,7 +170,7 @@ impl OrdersTable {
                     row.col(|_| {});
                     row.col(|ui| {
                         let name = format!("{title} add step");
-                        if let Some(o) = sized(ui, cols.source, |ui| dropdown(ui, &name, "Add step", &SOURCES, &[])) {
+                        if let Some(o) = sized(ui, cols.source, |ui| Controls::dropdown(ui, &name, "Add step", &SOURCES, &[])) {
                             b.press(format!("{name}: {o}"), cmd(&["set-order", stage, "add", Self::word_of(&o)]));
                         }
                     });

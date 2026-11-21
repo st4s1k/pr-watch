@@ -3,7 +3,7 @@
 // content"). An automatic column sized itself on its first frame and never grew when a wider cell came later.
 use crate::tables::{Cell, Col, Row};
 use crate::theme::{regular, semibold, BODY, GAP, MARK_BOX, SMALL};
-use eframe::egui::{Color32, Context, FontId};
+use eframe::egui::{Context, FontId};
 
 pub const NUMBER: f32 = 28.0; // a row's place
 pub const CAP: f32 = 200.0; // the most a name or a "Waits for" column takes (the maintainer, 2026-11-13: "Yes, 200 px")
@@ -25,7 +25,7 @@ impl<'a> Widths<'a> {
 
     /// The width of `words` in `font`, with the window's fonts
     pub fn text(ctx: &Context, words: &str, font: FontId) -> f32 {
-        ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font, Color32::WHITE).size().x)
+        prw_ui::parts::text_width(ctx, words, font)
     }
 
     /// The widest cell of column `i` in `font`, `extra` added to each

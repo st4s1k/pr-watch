@@ -2,6 +2,8 @@ use super::*;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gateheld::GatePause;
 use crate::reader::series::WeekSeries;
+use crate::theme::{regular, BODY};
+use eframe::egui::vec2;
 
 #[test]
 fn pr_watch_with_no_use_says_0_never_minus_0() {
@@ -9,11 +11,11 @@ fn pr_watch_with_no_use_says_0_never_minus_0() {
     let series = WeekSeries { points: path(40.0), builds: path(16.0), prwatch: path(-0.0), ..WeekSeries::default() };
     let line = Line { week_used: Some(40.0), ..Line::default() };
     let u = Usage { line: Ok(line), series: Ok(Some(series)), ..Usage::default() };
-    let said = who_line(&u).unwrap();
+    let said = UsageCard::who_line(&u).unwrap();
     assert!(said.contains("PR Watch 0\u{a0}%") && !said.contains("-0"), "{said}");
     let tiny = WeekSeries { prwatch: path(-0.2), builds: path(16.0), ..WeekSeries::default() };
     let u = Usage { series: Ok(Some(tiny)), ..u };
-    assert!(!who_line(&u).unwrap().contains("-0"));
+    assert!(!UsageCard::who_line(&u).unwrap().contains("-0"));
 }
 
 #[test]
@@ -30,10 +32,10 @@ fn the_week_takes_its_tone_from_the_number_only() {
             let line = Line { week_used: Some(used), calendar: Some(50.0), ..Line::default() };
             let mut u = Usage { line: Ok(line), held: held.then(GatePause::default), ..Usage::default() };
             u.gate.points = 5.0;
-            assert_eq!(tone(&u), want, "{used} %, held {held}");
+            assert_eq!(UsageCard::tone(&u), want, "{used} %, held {held}");
         }
     }
-    assert_eq!(tone(&Usage::default()), Tone::Plain, "no line: no claim");
+    assert_eq!(UsageCard::tone(&Usage::default()), Tone::Plain, "no line: no claim");
 }
 
 /// The figures alone in a box `width` wide: where each name and its value stand
@@ -49,7 +51,7 @@ fn drawn_with(width: f32, window: Option<f64>) -> egui_kittest::Harness<'static>
         .with_size(vec2(width, 400.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| figures(ui, &u));
+        .build_ui(move |ui| UsageCard::figures(ui, &u));
     h.run_ok();
     assert!(h.query_by_label("This week").is_some());
     h

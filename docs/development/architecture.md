@@ -20,8 +20,9 @@ crates/
   prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
                  server; its tests (tests/testsuite) are one program
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, tmux, launchctl, Jira); depends on no prw crate
-  ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the buttons, the other parts); it knows
-                 nothing of PR Watch's state and depends on egui and egui_extras only
+  ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the shared parts, tables, Usage drawing
+                 and the other parts every window draws); it knows nothing of PR Watch's state and depends on egui,
+                 egui_extras and egui_plot only
   window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
                  `prw serve`, as the page does, and keeps only the layout of its panes
 dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are
@@ -46,7 +47,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
-| look | `Palette` (`theme.rs`) | ui | no raw colour outside `theme.rs`; raw sizes in layout calls stay in the files of `KEPT` in `crates/ui/tests/rules.rs` (54 today, and it counts only the calls it lists), and that list only falls | none queued |
+| look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 149 raw sizes and 7 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
 | egui window | `Window`, `App` | window | the made-up data (`data.rs`) until My PRs is drawn from the cards' state | the move's My PRs part |
 
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per

@@ -17,25 +17,18 @@ use crate::icons::Icon;
 use crate::pages::{footer, Page};
 use crate::wheel::Wheel;
 use crate::widths::{self, Widths};
-use crate::theme::{self, regular, COLUMNS, LINE, BODY, SMALL, TEXT2, TEXT3};
+use crate::theme::{self, regular, BODY, SMALL, TEXT2, TEXT3};
 use crate::Board;
-use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Sense, Ui};
+use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
+use prw_ui::tables::TableParts;
 
 /// A table's column names: as high as a cell's text with a line of air, dim, over a hairline
-pub const HEAD_HIGH: f32 = 20.0;
+pub const HEAD_HIGH: f32 = TableParts::HEAD_HIGH;
 
-/// A column name's cell: the names' row has a fill of its own (COLUMNS) and a hairline under it, each cell painting its
-/// part, wider by half the gap to its neighbours as a striped row is (egui_extras), so the parts meet in one strip
+/// A column name's cell: delegates to the shared toolkit's `TableParts::head_cell`
 pub fn head_cell(ui: &Ui) {
-    let r = ui.max_rect();
-    let half = ui.spacing().item_spacing.x / 2.0;
-    let strip = r.expand2(egui::vec2(half, 0.0));
-    // a cell's clip is its own rect, which would cut the half-gap it paints into its neighbour's
-    let mut p = ui.painter().clone();
-    p.set_clip_rect(ui.clip_rect().expand2(egui::vec2(half, 1.0)));
-    p.rect_filled(strip, 0.0, COLUMNS);
-    p.hline(strip.x_range(), strip.bottom() - 0.5, egui::Stroke::new(1.0, LINE));
+    TableParts::head_cell(ui);
 }
 
 /// How a cell shows its words
@@ -127,13 +120,9 @@ pub fn shown(b: &Board, key: &str, first: usize) -> usize {
     b.rows.get(key).copied().unwrap_or(first)
 }
 
-fn hovered_id(key: &str) -> Id {
-    Id::unique(("board-window-hovered", key))
-}
-
 /// The row of the table `key` the pointer is on (its place on the page), as the last frame found it
 pub fn hovered_row(ctx: &egui::Context, key: &str) -> Option<usize> {
-    ctx.data(|d| d.get_temp::<usize>(hovered_id(key)))
+    TableParts::hovered_row(ctx, key)
 }
 
 /// The open row's height, as its last frame measured it
@@ -198,13 +187,9 @@ fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)]) -> f32 {
     actions.iter().map(|(_, w)| Widths::text(ctx, w, regular(BODY)) + 40.0).sum()
 }
 
-/// A table's inset: the half-gap a striped row and the column names' strip run past the cells, so they end where the
-/// section's words end instead of past them
+/// A table's inset: delegates to the shared toolkit's `TableParts::inset`
 pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(3, 0))
-        .show(ui, add)
-        .inner
+    TableParts::inset(ui, add)
 }
 
 pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
@@ -246,12 +231,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let was = hovered_row(&ctx, t.key);
     let mut now = None;
     let last = t.columns.len() - 1;
-    let mut builder = TableBuilder::new(ui)
-        .id_salt(t.key)
-        .vscroll(false)
-        .striped(true)
-        .cell_layout(Layout::left_to_right(Align::Center))
-        .sense(Sense::click());
+    let mut builder = TableParts::builder(ui, t.key);
     let mut names = vec![]; // where each column name stands, for the pinned copy (pin.rs)
     for (i, c) in t.columns.iter().enumerate() {
         builder = builder.column(column(c, widths[i]));
@@ -407,14 +387,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         });
     crate::pin::note_columns(&ctx, t.key, names);
 
-    ctx.data_mut(|d| match now {
-        Some(i) => {
-            d.insert_temp(hovered_id(t.key), i);
-        }
-        None => {
-            d.remove::<usize>(hovered_id(t.key));
-        }
-    });
+    TableParts::set_hovered_row(&ctx, t.key, now);
     if total > t.first.min(total) || b.rows.contains_key(t.key) {
         footer(ui, b, t.key, Page { from, count: rows.len(), total }, armed);
     }

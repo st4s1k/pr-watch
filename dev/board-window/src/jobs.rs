@@ -8,7 +8,7 @@
 // button with words sits inside a table (the maintainer, 2026-11-07: "this button style has no place inside a table").
 // Under the table, the card's own Settings part (jobset.rs).
 use crate::cards::{part, section, Head};
-use crate::controls::{dot, quiet, quiet_tip, quiet_why};
+use crate::controls::{dot, Controls};
 use crate::icons::Icon;
 use crate::parts::Fact;
 use crate::rowstate::RowState;
@@ -86,7 +86,7 @@ impl Jobs {
                 None => sessions_of(&b.read).ps.or_else(|| Some("No session runs now.".into())),
             },
         };
-        if quiet_why(ui, b, Icon::Session, "Session", key, why.as_deref(), vec![]) {
+        if Controls::quiet_why(ui, b, Icon::Session, "Session", key, why.as_deref(), vec![]) {
             match (key, live) {
                 ("tests", _) => b.read_suite(&tag),
                 (_, Some(live)) => b.open_session("jobs", Target::of_runner(&live)),
@@ -164,7 +164,7 @@ impl Jobs {
                                     row.col(|ui| {
                                         let (icon, name, verb) = if j.paused { (Icon::Play, "Resume job", "resume") } else { (Icon::Pause, "Pause job", "pause") };
                                         let lane = if j.key == "tests" { "tests" } else { pause_id(&j.key) }; // the tests job's Pause is its lane's
-                                        quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, lane]));
+                                        Controls::quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, lane]));
                                     });
                                     row.col(|ui| Self::session_cell(ui, b, &j.key));
                                     row.col(|ui| {
@@ -202,7 +202,7 @@ impl Jobs {
                                             Ok(calls) => (Tips::tip("Run now", &j.key), None, calls),
                                             Err(why) => ("Run now", Some(why), vec![]),
                                         };
-                                        quiet_tip(ui, b, Icon::Restart, "Run now", &j.key, hover, why, calls);
+                                        Controls::quiet_tip(ui, b, Icon::Restart, "Run now", &j.key, hover, why, calls);
                                     });
                                     row.col(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| share_words(ui, &s)).inner);
                                 });

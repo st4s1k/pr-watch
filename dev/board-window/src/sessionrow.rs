@@ -3,7 +3,7 @@
 // cost in the tail (red when one is unknown) and keeps its pid, and why anything is unknown, in the hover of its name and state. Nothing leaves the card: the path is cut first (in the middle, down to nothing), then the name; the
 // state and `>_` always stay.
 use crate::cells::ROW_HIGH;
-use crate::controls::{dot, quiet_why};
+use crate::controls::{dot, Controls};
 use crate::icons::Icon;
 use crate::run::Cmd;
 use crate::sessionview::Target;
@@ -53,7 +53,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                 ui,
                 |ui| {
                     let agy = open.as_ref().is_some_and(|t| t.agy).then_some("Antigravity keeps no transcript, so there are no steps to show.");
-                    if quiet_why(ui, &mut b.borrow_mut(), Icon::Session, "Session", owner, agy, vec![]) {
+                    if Controls::quiet_why(ui, &mut b.borrow_mut(), Icon::Session, "Session", owner, agy, vec![]) {
                         if let Some(t) = open.take() {
                             b.borrow_mut().open_session("SESSIONS", t);
                         }

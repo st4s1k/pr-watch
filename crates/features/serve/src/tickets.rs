@@ -138,6 +138,7 @@ impl TicketRoutes {
                         state_dir: &shared.state_dir,
                     }
                     .answer(
+                        &shared.registry,
                         conn,
                         &text("key"),
                         &text("point"),

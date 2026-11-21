@@ -14,3 +14,32 @@ fn the_tables_are_whole() {
         table.check().unwrap();
     }
 }
+
+#[test]
+fn the_jira_column_and_moving_in_jira() {
+    let table = table();
+    let leads = |from: &str, event: &str| {
+        table
+            .next_from(from)
+            .find(|row| row.event == event)
+            .map(|row| row.to)
+    };
+    assert_eq!(leads("finishing", "delivered"), Some("moving_jira"));
+    assert_eq!(leads("over", "finished_late"), Some("moving_jira"));
+    assert_eq!(leads("moving_jira", "in_jira"), Some("done"));
+    assert_eq!(leads("moving_jira", "not_now"), Some("done"));
+    for (step, column) in [
+        (Step::Read, Some(Column::Start)),
+        (Step::Build, Some(Column::Start)),
+        (Step::Stopped, Some(Column::Start)),
+        (Step::Finishing, Some(Column::Start)),
+        (Step::Pr, Some(Column::PrOpened)),
+        (Step::MovingJira, Some(Column::Merged)),
+        (Step::Over, Some(Column::Merged)),
+        (Step::Waits, None),
+        (Step::Done, None),
+        (Step::NotYours, None),
+    ] {
+        assert_eq!(step.jira(), column, "{step:?}");
+    }
+}

@@ -29,7 +29,7 @@ const STEPS: [(&str, StepEvent, &str); 7] = [
     ("build", StepEvent::BuildIt, "build"),
     ("test", StepEvent::Test, "test"),
     ("pr", StepEvent::PrOpened, "pr"),
-    ("done", StepEvent::Delivered, "done"),
+    ("done", StepEvent::Delivered, "moving_jira"),
 ];
 /// The most characters of a reply: a line, not a report.
 const LONGEST_REPLY: usize = 2000;
@@ -104,7 +104,8 @@ impl Words<'_> {
                 })?;
         let ticket = Ticket::of(conn, key);
         let at = ticket.kept_state().map(String::from);
-        if at.as_deref() == Some(target) {
+        // `done` once the delivery is on to Jira's move or past it says nothing new
+        if at.as_deref() == Some(target) || (word == "done" && at.as_deref() == Some("done")) {
             return Ok(format!("{key}: step {word}"));
         }
         let why = format!("its session reports {word}");

@@ -9,6 +9,19 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The Jira move is a step of the ticket
+
+- **Changed** After its last merge a ticket stands at "Moving in Jira", between Finishing and Done, until Jira is at
+  the status its rows name. Its row says what it waits for, such as "Moving in Jira · waits for main's run of abc1234.".
+- **Changed** At each check PR Watch reads Jira and moves the ticket only when Jira is behind. It never moves back,
+  never out of done, and leaves a move you made by hand ahead of the target alone.
+- **Changed** With Finish in Jira off, a merged ticket now goes on to Moving in Jira by itself. A "Jira has no way" line
+  keeps the ticket there with "You:" on its row; a failed Jira call is one line in Errors and is tried again.
+- **Changed** Not now on one of a step's two moves (a subtask's merge, then its story) leaves the other to be made or
+  asked at the next check. A subtask that Jira's Done ended at Finishing still owes its story's move.
+
 ## 2026-11
 
 - [v1.388.0](changelog/v1.388.0.md) · 2026-11-21 · The Ticket chat moves its ticket and edits its status comment when you ask; A subtask's merge takes its lines off its story's status comment; The ticket board's CI news reaches a busy session fresh; A session of yours keeps a decision on the story, and the fix session reads it

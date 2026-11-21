@@ -3,7 +3,7 @@
 //! Jira Done with no PR open is done, a reassignment is Not yours, an own task with an open PR of yours is given back
 //! (`owndone`), and a subtask that waited for a sibling goes to plan once the sibling is done or over. A ticket's session stays open while its PR is open; moving to finishing tells it
 //! to finish (a session that ended is taken up again with its memory), and `stay.rs` ends it once the merge is old
-//! enough. Nothing here writes to Jira or GitHub.
+//! enough. A merged and delivered ticket goes on to Moving in Jira (`moves.rs`). Nothing here writes to Jira or GitHub.
 
 use prw_core::door::Moved;
 use prw_core::log;
@@ -14,7 +14,6 @@ use serde_json::Value;
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
-use crate::moves::Moves;
 use crate::order::Needs;
 use crate::prs::Pr;
 use crate::read;
@@ -43,6 +42,8 @@ pub struct Facts<'a> {
     /// A reopen kept a fix branch for the ticket and its fix goes on (a session or a PR, not `Reopen::waits`): "Jira
     /// says Done" does not end a step before the PR.
     pub fixing: bool,
+    /// Settings › Tickets › Finish in Jira is on: a session finishes the delivery. Off, nothing is owed at finishing.
+    pub finishes: bool,
 }
 
 impl Facts<'_> {
@@ -59,7 +60,8 @@ impl Facts<'_> {
         if self.done && !self.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
             return Some((StepEvent::AllMerged, "Jira says Done"));
         }
-        if Step::AFTER_PR.contains(&step) && ended {
+        // Moving in Jira ends only by its own check (the moves it owes are met) or Not now, never by Jira's Done
+        if Step::AFTER_PR.contains(&step) && step != Step::MovingJira && ended {
             if self.done {
                 return Some((StepEvent::AllMerged, "Jira says Done and no PR is open"));
             }
@@ -69,6 +71,12 @@ impl Facts<'_> {
                 (Step::Pr, false) => return Some((StepEvent::PrClosed, "its last PR closed")),
                 _ => {}
             }
+        }
+        if step == Step::Finishing && !self.finishes {
+            return Some((
+                StepEvent::Delivered,
+                "Finish in Jira is off: nothing is owed",
+            ));
         }
         if !self.mine && Step::WORKING.contains(&step) {
             return Some((StepEvent::Reassigned, "it is not yours in Jira any more"));
@@ -117,6 +125,7 @@ impl Flow<'_> {
         let steps = Ticket::with_steps(conn, rows);
         let needs = Needs::of(conn, rows);
         let prs = Pr::by_ticket(conn);
+        let finishes = Ticket::finishes(state_dir);
         let mut lines = Vec::new();
         for row in rows {
             let key = row["key"].as_str().unwrap_or("");
@@ -132,6 +141,7 @@ impl Flow<'_> {
                 on_it: None,
                 reopened: Self::reopened(row),
                 fixing: false,
+                finishes,
             };
             let Some(step) = ticket.step() else {
                 continue;
@@ -140,10 +150,6 @@ impl Flow<'_> {
                 let fixing = Reopen::fixing(conn, key);
                 // a fix that waits for Start, with no session and no PR, ends when Jira says Done again
                 facts.fixing = fixing && !Reopen { state_dir, key }.waits(conn);
-                if fixing && facts.prs.iter().any(|pr| pr.open()) {
-                    // a fix PR, by hand or a part's: the merge is to close the ticket again
-                    Moves::reopened(conn, key);
-                }
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {

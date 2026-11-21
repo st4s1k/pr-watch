@@ -87,7 +87,6 @@ impl Check<'_> {
         Keys { state_dir, conn }.renew(&data);
         prw_errors::Record::recovered(state_dir, SOURCE);
         let mut lines = Branches { state_dir }.look(conn, &data);
-        lines.extend(Moves { state_dir }.follow(conn, &jira, &data, now));
         lines.extend(MergedLines { state_dir, now }.follow(conn, &jira, &data));
         lines.extend(
             flow::Flow {
@@ -97,6 +96,7 @@ impl Check<'_> {
             }
             .follow(conn, &data),
         );
+        lines.extend(Moves { state_dir }.follow(reg, conn, &jira, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &data, now));
         lines.extend(Parts::follow(state_dir, conn, &data));

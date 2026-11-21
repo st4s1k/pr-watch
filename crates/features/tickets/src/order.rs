@@ -11,7 +11,7 @@ use crate::ticket::Ticket;
 use crate::triage::Triage;
 
 /// The steps that end a subtask's turn: its PR is open (or merged), or it is done or over.
-pub const ENDED: [&str; 4] = ["pr", "finishing", "done", "over"];
+pub const ENDED: [&str; 5] = ["pr", "finishing", "moving_jira", "done", "over"];
 
 /// {ticket: the tickets it needs done first}.
 pub struct Needs(HashMap<String, Vec<String>>);

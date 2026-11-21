@@ -203,7 +203,7 @@
       "match_as_str": 2
     },
     "tickets": {
-      "contains_as_str": 10,
+      "contains_as_str": 9,
       "match_as_str": 5
     },
     "updates": {

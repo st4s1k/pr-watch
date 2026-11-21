@@ -168,7 +168,8 @@ Watch watches in your answer, and the session moves there. When the plan needs a
 watches (its `Also in:` line), PR Watch starts its own session there too, same ticket, named *"ABC-12-web-plan"* (its build, *"ABC-12-web-build"*); Build it, Stop and Resume act on both. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Nothing for you now: it writes the plan."*, *"You: answer its question before it plans the build."* in amber, then *"You: its plan is ready, 4 criteria. Build it starts the build."* with
 **Build it**. PR Watch moves the ticket in Jira at each point Settings › Tickets › **Jira moves** names (its session started, its PR
-opened, its PR merged, a story's last subtask merged), by itself or asked first: a move asked is the row's owner line, *"You: its last subtask
+opened, its PR merged, a story's last subtask merged), by itself or asked first; after the last merge the ticket stands at
+*"Moving in Jira"* until Jira is at its status, then it is Done. A move asked is the row's owner line, *"You: its last subtask
 merged. Move it to Ready to Test?"*, with **Move** and **Not now** at its right. Build it tells the session to build. It picks its
 base itself, never asking you: an open PR's branch whose code the work needs, else main. PR Watch puts the ticket's folder on that base when the build starts, and again when the base moves. A folder with a change that is not committed stays, and its session hears why. The session then opens its
 PR, *"Nothing for you now: PR #201 is open, on My PRs."*, so the repo's reviewers are asked at once, and My PRs takes over. One that could

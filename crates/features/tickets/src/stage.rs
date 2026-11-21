@@ -59,7 +59,7 @@ impl Stage<'_> {
             _ if ticket.starting(conn).is_some() => "session Starting".to_string(),
             _ => Self::owner_word(known.owner).to_string(),
         };
-        let own = matches!(state.as_str(), "not_yours" | "done")
+        let own = matches!(state.as_str(), "not_yours" | "moving_jira" | "done")
             .then(|| Claims::own_task(conn, key))
             .flatten();
         let text = if let Some(why) = own {

@@ -3777,15 +3777,16 @@ mod maps_done {
                     "pr_opened",
                     "merged",
                     "delivered",
+                    "in_jira",
                 ][..],
             ),
             ("PRJ-3", &["plan"][..]),
         ] {
             for event in events {
-                let by = if *event == "build_it" {
-                    "you"
-                } else {
-                    "session:t"
+                let by = match *event {
+                    "build_it" => "you",
+                    "in_jira" => "check",
+                    _ => "session:t",
                 };
                 let run = w.run(&[], "", &["state", "move", "step", key, event, "--by", by]);
                 assert_eq!(run.code, 0, "{key} {event}: {}", run.err);

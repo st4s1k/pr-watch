@@ -21,9 +21,9 @@ pub struct Stay<'a> {
 }
 
 /// The steps whose session has nothing left to do once its stay-open time passed: finishing with nobody owed (Finish
-/// in Jira off) and done.
+/// in Jira off), Moving in Jira (the delivery is told) and done.
 fn settled(step: &str, finish_on: bool) -> bool {
-    step == "done" || (step == "finishing" && !finish_on)
+    matches!(step, "done" | "moving_jira") || (step == "finishing" && !finish_on)
 }
 
 /// True once the merge at `merged` is `stay_minutes` old or more at `now`.

@@ -56,10 +56,16 @@ back to Plan, and its fix PR's merge moves it again.
 A ticket already at or past the target, by the order of its board's columns, or done, is not asked and not moved; a
 question it had goes away. A status the board does not list asks as before. Before each move, and at each check of an
 open question, the QA note is read again: when QA cannot test it, the target is Closed.
-A story's move (or a ticket's with no story) at its last merge waits first: while a merged ticket of it is still
-finishing, or main's run of the last merge commit goes or is red. Its row says "Waits for main's run of abc1234." or
-"Main's run build is red on abc1234." (a link to the run); it moves, or asks, once the run is green. A repo with no
-checks on main never waits.
+After its last merge a ticket stands at **Moving in Jira**, between Finishing and Done, until Jira is at each status
+its rows name; the start and PR rows run while it works, at the step that wants them. At each check PR Watch reads Jira
+and moves the ticket only when Jira is behind: never back, never out of done, and a move you made by hand ahead of the
+target is left alone. Then the ticket is Done. A story's move (or a ticket's with no story) at its last merge waits
+first: while a merged ticket of it is still finishing, or main's run of the last merge commit goes or is red. The
+ticket's row says "Moving in Jira · waits for main's run of abc1234." or "Main's run build is red on abc1234." (a link
+to the run); it moves, or asks, once the run is green. A repo with no checks on main never waits. **Not now** on a
+move at Moving in Jira ends the step as Done without the move, when it is the only move the step owes; with two (a
+subtask's merge, then its story), the other is made or asked at the next check. A ticket merged with no step of PR
+Watch's (a PR you opened by hand) is moved as before, from its merged PR.
 
 PR Watch also logs the time worked on each subtask, by itself: a session's work, minus every stretch of over 15
 minutes with no turn, goes on its subtask when the session ends and before the move to Pending, which Jira refuses

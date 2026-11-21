@@ -15,7 +15,7 @@ use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
-const OVER: [&str; 3] = ["finishing", "over", "done"];
+const OVER: [&str; 4] = ["finishing", "moving_jira", "over", "done"];
 
 /// The checkout cleanup of one state dir.
 pub struct Cleanup<'a> {

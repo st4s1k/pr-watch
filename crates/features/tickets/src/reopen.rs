@@ -1,14 +1,13 @@
 //! A ticket Jira reopened after its PR merged. It goes back to Plan (the check, or `prw ticket-start`) and waits for
 //! Start or its Ticket chat: no session starts by itself. Its fix PR goes on a branch of its own, `<branch>-fix`, then
-//! `-fix-2` (`next_fix`), and the Jira move records of its merge are forgotten when that PR opens (`Moves::reopened`),
-//! so the merge closes the ticket again.
+//! `-fix-2` (`next_fix`). A reopen goes back to Plan, whose Jira column wants In Progress again, and its merge moves the
+//! ticket on again at Moving in Jira.
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
-use crate::moves::Moves;
 use crate::prs::{self, Pr};
 use crate::read::{self, Read};
 use crate::step::Step;
@@ -127,7 +126,6 @@ impl Reopen<'_> {
         }
         work.keep(conn, key)?;
         let said = work.launch_plan(state_dir, row, true)?;
-        Moves::restarted(conn, key);
         Ok(said)
     }
 

@@ -276,7 +276,7 @@ holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS is one table: a row per runner named by lane (Features, Bugs, Tests, Tools, Refactor), then Groom, Docs sweep, Doctors and Errors triage, with model, effort and source (`set-setting <job> <model|effort|source>
 <value>`).
-The Sources card has two rows, Plan and Build, under the switches: each lists its steps ("API credit · Antigravity Claude · Subscription"), read only till part 3. Every Source dropdown starts with Order.
+The Sources card has editable Plan and Build tables under the switches. Each row is one step with Source, Model, Move up, Move down, and Remove step controls. Antigravity steps pick "Row's Claude" or a model from agy's list. An unlisted model shows red as stored and every chain skips it. Each table has an Add step dropdown under its rows, followed by one foot line (`set-order`). Add step inserts before any Subscription so the new step runs, and steps after a Subscription say Never tried. Every Source dropdown starts with Order.
 The Sources card has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov
 18:41" on another date), then a Quota link (`quota.rs`): amber when the Claude models have under 25 % left of the 5 hours
 or the week, red at 0 %, plain otherwise. A click opens a popup, "Antigravity quota" and "read HH:MM", with a row for the

@@ -347,7 +347,7 @@ approvals and no input, on the Google AI Pro plan. A session follows one chain o
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
 - Two master switches (Rust): `prw-dev run api-credit` and `antigravity on|off` (state/antigravity.on). The waits
-  stay when it goes on. The Sources card holds it, and under it the two orders (read only for now; editing them is part 3). `prw-dev run source <runner> antigravity` picks it, `order` follows the table.
+  stay when it goes on. The Sources card holds both switches and editable Plan and Build tables under them. Each row has Source, Model, Move up, Move down, and Remove step controls, with Add step under each table. Edits run `prw-dev run set-order <plan|build> add|remove|up|down|source|model ...`. `prw-dev run source <runner> antigravity` picks it, `order` follows the table.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
   refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session

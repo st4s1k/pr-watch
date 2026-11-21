@@ -3,8 +3,9 @@
 // two master switches and the session's model. Pure: the world says which step is ready (session/mod.rs).
 use super::agy::Agy;
 use super::masters::Masters;
-use crate::reader::settings::{Source, JOBS};
 use crate::cmds::switches::Switches;
+use crate::reader::agy::AgyCatalog;
+use crate::reader::settings::{Source, JOBS};
 use crate::reader::sources::Step;
 use jiff::Timestamp;
 use std::path::Path;
@@ -15,15 +16,17 @@ pub struct Chain;
 impl Chain {
     /// The steps of a session of `label` on `model`: Order takes the stage's `order`, Api its Api steps (else the credit alone),
     /// Antigravity its Antigravity steps (else Antigravity's Claude), Subscription none. A switch that is off drops its steps and
-    /// so does a Fable model for Antigravity (it has none). The docs sweep and the triage on a Gemini model, on Order or
-    /// Antigravity, start on that model, and the chain goes on with the Claude one. It ends with one Subscription
-    pub fn of(order: &[Step], pick: Source, masters: Masters, model: &str, label: &str) -> Vec<Step> {
+    /// so does a Fable model for Antigravity (it has none). An Antigravity model `cat` does not list is dropped from the order
+    /// first. The docs sweep and the triage on a Gemini model, on Order or Antigravity, start on that model, and the chain goes
+    /// on with the Claude one. It ends with one Subscription
+    pub fn of(order: &[Step], pick: Source, masters: Masters, model: &str, label: &str, cat: &AgyCatalog) -> Vec<Step> {
+        let order: Vec<Step> = order.iter().filter(|step| step.listed(cat)).cloned().collect();
         let keep = |own: fn(&Step) -> bool, none: Step| {
             let kept: Vec<Step> = order.iter().filter(|step| own(step)).cloned().collect();
             if kept.is_empty() { vec![none] } else { kept }
         };
         let mut steps = match pick {
-            Source::Order => order.to_vec(),
+            Source::Order => order.clone(),
             Source::Api => keep(|s| *s == Step::Api, Step::Api),
             Source::Antigravity => keep(|s| matches!(s, Step::Agy(_)), Step::claude()),
             Source::Subscription => vec![],
@@ -33,7 +36,7 @@ impl Chain {
         }
         steps.retain(|step| match step {
             Step::Api => masters.api,
-            Step::Agy(_) => masters.agy && !crate::session::Settings::is_fable(model),
+            Step::Agy(_) => masters.agy && !crate::session::Settings::is_fable(model) && step.listed(cat),
             Step::Subscription => true,
         });
         if let Some(at) = steps.iter().position(|step| *step == Step::Subscription) {

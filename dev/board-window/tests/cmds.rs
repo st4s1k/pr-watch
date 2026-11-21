@@ -688,3 +688,56 @@ fn set_setting_auto_update_is_kept_and_read_back() {
     assert!(read(&t));
     assert!(press(&t, &["set-setting", "auto-update", "maybe"]).unwrap_err().starts_with("usage:"));
 }
+
+#[test]
+fn set_order_adds_moves_changes_and_removes_steps() {
+    use prw_dev::reader::sources::{Orders, Step};
+    let agy = |m: &str| Step::Agy(m.into());
+    let argon = || agy("gemini-4-argon");
+    let t = tools("setorder");
+    let state = t.join("state");
+    let orders = || Orders::read(&state).0;
+    let lines = || log(&t).lines().filter(|l| l.contains("setting: ") && l.contains(" order: ")).count();
+    press(&t, &["set-order", "plan", "add", "antigravity"]).unwrap();
+    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::claude(), Step::Subscription]); // inserted before Subscription so it runs
+    press(&t, &["set-order", "plan", "up", "3"]).unwrap();
+    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::claude(), Step::Subscription]);
+    press(&t, &["set-order", "plan", "up", "2"]).unwrap();
+    assert_eq!(orders().plan, [Step::claude(), Step::Api, Step::claude(), Step::Subscription]);
+    press(&t, &["set-order", "plan", "down", "1"]).unwrap();
+    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::claude(), Step::Subscription]);
+    press(&t, &["set-order", "build", "remove", "3"]).unwrap();
+    assert_eq!(orders().build, [Step::Api, Step::claude(), Step::Subscription]);
+    press(&t, &["set-order", "build", "model", "2", "gemini-3.8-flash"]).unwrap();
+    assert_eq!(orders().build, [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]);
+    press(&t, &["set-order", "build", "source", "1", "subscription"]).unwrap();
+    assert_eq!(orders().build, [Step::Subscription, agy("gemini-3.8-flash"), Step::Subscription]);
+    press(&t, &["set-order", "build", "source", "2", "antigravity"]).unwrap(); // same source: the step stays
+    assert_eq!(orders().build[1], agy("gemini-3.8-flash"));
+    assert_eq!(lines(), 8);
+    assert!(log(&t).contains("setting: plan order: added antigravity claude, by you, on the board"), "{}", log(&t));
+    let before = fs::read_to_string(state.join("sources.json")).unwrap();
+    for bad in [
+        &["set-order", "plan", "up", "1"][..],
+        &["set-order", "plan", "down", "4"],
+        &["set-order", "plan", "remove", "0"],
+        &["set-order", "plan", "remove", "9"],
+        &["set-order", "build", "model", "1", "gemini-3.8-flash"],
+        &["set-order", "build", "model", "2", ""],
+        &["set-order", "build", "model", "2", "a b"],
+        &["set-order", "other", "add", "api"],
+    ] {
+        assert!(press(&t, bad).is_err(), "{bad:?}");
+    }
+    assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
+    assert_eq!(lines(), 8, "invalid calls write no log line");
+    fs::write(state.join("sources.json"), "not json").unwrap();
+    press(&t, &["set-order", "plan", "remove", "3"]).unwrap(); // remove Subscription, then add appends at the end
+    assert_eq!(orders().plan, [Step::Api, Step::claude()]);
+    press(&t, &["set-order", "plan", "add", "api"]).unwrap();
+    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Api]);
+    press(&t, &["set-order", "plan", "add", "subscription"]).unwrap();
+    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Api, Step::Subscription]);
+    assert_eq!(orders().build, [Step::Api, Step::claude(), argon(), Step::Subscription]);
+    assert_eq!(lines(), 11);
+}

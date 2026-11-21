@@ -7765,7 +7765,7 @@ mod tickets_page_answers {
     }
 
     #[test]
-    fn the_groups_answer_is_a_map_by_key_and_running_follows_the_session() {
+    fn the_groups_answer_is_a_map_by_key_and_running_follows_the_step() {
         let (w, _jira) = setup(&[ticket(KEY, "Add the void flag to orders")]);
         let server = serve(&w, "page-groups");
 
@@ -7796,6 +7796,90 @@ mod tickets_page_answers {
         let stopped = post(&server, "/api/tickets/stop", &json!({"key": KEY}));
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert_eq!(groups(&server, KEY)["tickets"][KEY]["running"], false);
+        server.stop();
+    }
+
+    fn start(w: &World, server: &Server) {
+        assert_eq!(
+            post(server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            true
+        );
+        wait_until_started(w);
+    }
+
+    /// KEY's step from its start to Build, with a plan on disk.
+    fn to_build(w: &World) {
+        step(w, "plan");
+        std::fs::write(
+            w.s.state().join("tickets").join(KEY).join("plan.md"),
+            "Repo: orders\n- [planned] A voided order is flagged\n",
+        )
+        .unwrap();
+        step(w, "written");
+        step(w, "build_it");
+    }
+
+    #[test]
+    fn a_ticket_at_moving_in_jira_keeps_its_card_until_done() {
+        let (w, _jira) = setup(&[ticket(KEY, "Add the void flag to orders")]);
+        let server = serve(&w, "page-moving");
+        start(&w, &server);
+        to_build(&w);
+        for event in ["test", "pr_opened"] {
+            step(&w, event);
+        }
+        let run = w.run(
+            &[],
+            "",
+            &["state", "move", "step", KEY, "merged", "--by", "check"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        step(&w, "delivered");
+        assert_eq!(kept(&w, KEY)["state"], "moving_jira");
+
+        let group = groups(&server, KEY)["tickets"][KEY].clone();
+        assert_eq!(group["running"], true, "the step is on: {group}");
+        assert_eq!(
+            group["card"]["stop"], false,
+            "a merged ticket has nothing to stop: {group}"
+        );
+        assert_eq!(group["card"]["merged"], 1, "{group}");
+        assert!(
+            group["card"]["say"]
+                .as_str()
+                .unwrap()
+                .starts_with("moving in Jira"),
+            "{group}"
+        );
+
+        let run = w.run(
+            &[],
+            "",
+            &["state", "move", "step", KEY, "in_jira", "--by", "check"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(groups(&server, KEY)["tickets"][KEY]["running"], false);
+        server.stop();
+    }
+
+    #[test]
+    fn a_ticket_whose_pr_closed_unmerged_has_no_card() {
+        let (w, _jira) = setup(&[ticket(KEY, "Add the void flag to orders")]);
+        let server = serve(&w, "page-closed");
+        start(&w, &server);
+        to_build(&w);
+        for event in ["test", "pr_opened"] {
+            step(&w, event);
+        }
+        let run = w.run(
+            &[],
+            "",
+            &["state", "move", "step", KEY, "pr_closed", "--by", "check"],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(kept(&w, KEY)["state"], "over");
+        let group = groups(&server, KEY)["tickets"][KEY].clone();
+        assert_eq!(group["running"], false, "nothing to press at Over: {group}");
         server.stop();
     }
 }

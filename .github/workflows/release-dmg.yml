@@ -79,7 +79,7 @@ jobs:
             gh release view "$TAG" > /dev/null 2>&1 && break
             sleep 10
           done
-          for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg" "PR-Watch-$TAG.zip.sha256" "PR-Watch-$TAG.zip" "prw-$TAG.sha256" "prw-$TAG"; do
+          for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg" "PR-Watch-$TAG.zip.sha256" "PR-Watch-$TAG.zip" "prw-$TAG.sha256" "prw-$TAG" "prw-$TAG.dSYM.zip"; do
             gh release delete-asset "$TAG" "$name" --yes 2> /dev/null || true   # none: released with --no-dmg
           done
-          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/prw-$TAG" "dist/prw-$TAG.sha256"
+          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/prw-$TAG" "dist/prw-$TAG.sha256" "dist/prw-$TAG.dSYM.zip"

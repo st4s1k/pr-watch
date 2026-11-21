@@ -1,6 +1,35 @@
 use super::*;
 use crate::store;
+use serde_json::json;
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::path::Path;
+
+struct CountingAlloc;
+
+thread_local! {
+    /// The allocations of this thread alone: another test's thread never adds to a test's count.
+    static ALLOCS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[global_allocator]
+static ALLOC: CountingAlloc = CountingAlloc;
+
+unsafe impl GlobalAlloc for CountingAlloc {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let _ = ALLOCS.try_with(|count| count.set(count.get() + 1));
+        System.alloc(layout)
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        System.dealloc(ptr, layout)
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        let _ = ALLOCS.try_with(|count| count.set(count.get() + 1));
+        System.realloc(ptr, layout, new_size)
+    }
+}
 
 fn conn() -> Connection {
     store::open(Path::new(":memory:")).expect("an in-memory db")
@@ -101,4 +130,92 @@ fn every_claim_is_listed_oldest_first() {
         .map(|one| one.0)
         .collect();
     assert_eq!(keys, ["ABC-2", "ABC-1"]);
+}
+
+fn deep_doc() -> Value {
+    let paragraphs: Vec<Value> = (0..32)
+        .map(|i| {
+            json!({
+                "type": "paragraph",
+                "content": [
+                    {"type": "text", "text": format!("Line {i}: ticket details with nested nodes.")},
+                    {"type": "bulletList", "content": [
+                        {"type": "listItem", "content": [
+                            {"type": "paragraph", "content": [
+                                {"type": "text", "text": "Nested item text for the description document."}
+                            ]}
+                        ]}
+                    ]}
+                ]
+            })
+        })
+        .collect();
+    json!({"type": "doc", "version": 1, "content": paragraphs})
+}
+
+const LOOKUP_ALLOC_BOUND: usize = 420;
+
+fn big_read(first_title: &str) -> Value {
+    let doc = deep_doc();
+    // every row a subtask of its own story, so the index holds 150 places, not one
+    let rows: Vec<Value> = (1..=150)
+        .map(|i| {
+            let title = if i == 1 {
+                first_title
+            } else {
+                "ORD-028: Orders"
+            };
+            json!({
+                "key": format!("ORD-{}", i * 2),
+                "subtask": true,
+                "parent": {"key": format!("ORD-{}", i * 2 - 1), "title": title},
+                "descriptionDoc": doc,
+            })
+        })
+        .collect();
+    json!({"rows": rows, "family": []})
+}
+
+#[test]
+fn a_story_read_allocates_little_however_big_the_tickets_read() {
+    let conn = conn();
+    let read = big_read("ORD-028: Orders");
+    Claims(&conn).keep_read(&read).expect("keep the read");
+
+    let before = ALLOCS.get();
+    let mut story = None;
+    for _ in 0..20 {
+        story = Claims(&conn).story_of("ORD-300");
+    }
+    let label = Claims(&conn).story_label("ORD-300");
+    let used = ALLOCS.get() - before;
+
+    assert_eq!(story.as_deref(), Some("ORD-299"));
+    assert_eq!(label.as_deref(), Some("ORD-028"));
+    assert!(
+        used <= LOOKUP_ALLOC_BOUND,
+        "expected at most {LOOKUP_ALLOC_BOUND} allocations for 20 story_of + 1 story_label calls, used {used}"
+    );
+}
+
+#[test]
+fn a_title_number_the_index_must_escape_is_still_read() {
+    let conn = conn();
+    let read = big_read("A\"B: Orders");
+    Claims(&conn).keep_read(&read).expect("keep the read");
+
+    let before = ALLOCS.get();
+    let mut story = None;
+    for _ in 0..20 {
+        story = Claims(&conn).story_of("ORD-2");
+    }
+    let label = Claims(&conn).story_label("ORD-2");
+    let used = ALLOCS.get() - before;
+
+    assert_eq!(label.as_deref(), Some("A\"B"));
+    assert_eq!(story.as_deref(), Some("ORD-1"));
+    assert!(
+        used <= LOOKUP_ALLOC_BOUND,
+        "expected escaped label to stay on the index (at most {LOOKUP_ALLOC_BOUND} allocations), used {used}"
+    );
 }

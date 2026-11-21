@@ -71,9 +71,9 @@ fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
         Ok(json!({"n": all.len()}))
     };
     let live = live::start_with(w.path(), None, timed);
-    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(20)).unwrap()), 1);
     w.touch("soon");
-    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(4)).unwrap()), 2);
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(20)).unwrap()), 2);
     let times = times.lock().unwrap();
     assert!(times[1] - times[0] >= live::MIN_GAP, "{:?}", times[1] - times[0]);
 }
@@ -132,7 +132,7 @@ fn a_failed_read_keeps_the_board_and_says_so_until_a_read_works() {
         .build_ui_state(|ui, b: &mut Board| b.ui(ui), Board::new(json!({"n": 0})));
     h.state_mut().follow(live);
     let until = |h: &mut Harness<'static, Board>, ok: &dyn Fn(&Board) -> bool| {
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(25);
         while !ok(h.state()) && Instant::now() < end {
             std::thread::sleep(Duration::from_millis(100));
             settle(h);

@@ -905,6 +905,69 @@ mod my_prs_groups {
         }
         server.stop();
     }
+
+    /// `dashboard/ui/ticketgroups/ticketgroups.js` and `dashboard/ui/groupcard/groupcard.js`: a ticket whose step is on
+    /// (`running: true`) keeps its card on My PRs with no open PRs (no `card.over` filter), and leaves when `running`
+    /// is false; its bar shows Stop only when `card.stop` is true.
+    #[test]
+    fn a_ticket_card_follows_running_without_an_over_filter_and_stop_follows_the_step() {
+        let s = Sandbox::new(common::PRW);
+        s.config(r#"{"me": "me", "repos": [], "check_interval": 0}"#);
+        let server = Server::start(&s, &[]);
+        let later =
+            common::browser::body_of(server.api("GET", "/api/later?name=mytickets", &json!({})));
+        let script = r##"const LATER = LATER_JSON, real = window.fetch.bind(window);
+  window.fetch = async (url, options = {}) => String(url).split("?")[0].endsWith("/api/later") ? Response.json(LATER) : real(url, options);
+  await later("mytickets");
+  const card = more => Object.assign({say: "moving in Jira", owner: "Nothing for you now:", tone: "run",
+    merged: 1, stop: false, term: false, steps: [], criteria: [], prs: {full: false}}, more);
+  const tickets = {
+    "API-1": {key: "API-1", story: "API-1", title: "Moving in Jira", url: "#", running: true, card: card({over: true})},
+    "API-2": {key: "API-2", story: "API-2", title: "Building", url: "#", running: true, card: card({merged: 0, stop: true, term: true})},
+    "API-3": {key: "API-3", story: "API-3", title: "Done", url: "#", running: false, card: card({})}
+  };
+  const el = document.createElement("div");
+  el.innerHTML = ticketGroups.html([], tickets, () => "", true);
+  const one = el.querySelector("#ticket-API-1"), two = el.querySelector("#ticket-API-2");
+  return {
+    movingCard: !!one,
+    movingMerged: one ? one.textContent.includes("1 PR merged") : false,
+    movingStop: !!el.querySelector('[data-tgstop="API-1"]'),
+    movingTerm: !!el.querySelector('[data-term="API-1"]'),
+    buildingCard: !!two,
+    buildingStop: !!el.querySelector('[data-tgstop="API-2"]'),
+    buildingTerm: !!el.querySelector('[data-term="API-2"]'),
+    doneCard: !!el.querySelector("#ticket-API-3")
+  };"##
+        .replace("LATER_JSON", &later);
+        let Some(got) = common::browser::run(&server, "/", &script) else {
+            return;
+        };
+        assert_eq!(
+            got["movingCard"], true,
+            "a running ticket keeps its card even with over set: {got}"
+        );
+        assert_eq!(got["movingMerged"], true, "{got}");
+        assert_eq!(
+            got["movingStop"], false,
+            "no Stop when stop is false: {got}"
+        );
+        assert_eq!(
+            got["movingTerm"], false,
+            "no Open terminal when term is false: {got}"
+        );
+        assert_eq!(got["buildingCard"], true, "{got}");
+        assert_eq!(
+            got["buildingStop"], true,
+            "Stop shows when stop is true: {got}"
+        );
+        assert_eq!(got["buildingTerm"], true, "{got}");
+        assert_eq!(
+            got["doneCard"], false,
+            "no card when running is false: {got}"
+        );
+        server.stop();
+    }
 }
 
 mod session_row {

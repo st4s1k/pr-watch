@@ -1,9 +1,9 @@
 // ---------- My PRs grouped by ticket: a title line per ticket, its PRs' cards under it ----------
 // The maintainer, 2026-10-16: "My PRs should be grouped by ticket" (mockups/ticket-card4). One group per ticket, in the
 // order of its first card (what needs you first, as the cards' own order): "[ABC-1] Void a market   ABC-1 ↗", the count of
-// its PRs at the right, then its owner line: who acts first, then the words. A group without a PR session says "You:"
+// its PRs at the right, then its owner line: who acts first, then the words. A group without a PR step says "You:"
 // (amber) and the first card's state word when a card needs you, else "Nothing for you now:" (muted); a ticket
-// whose PR Watch session runs says its card's own owner line (bin/tickets/card.py; an amber PR row's own words
+// whose step is on says its card's own owner line (bin/tickets/card.py; an amber PR row's own words
 // instead: "You: 2 findings", "Nothing for you now: Waits for Lena."), its count with the merged ones ("1 open · 2 merged"), and has its group before
 // any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
 // subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
@@ -12,7 +12,7 @@
 // `card` takes {key, running} as its third argument). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
 // bin/tickets/groups.py's {key: {key, story, title, url, card, running, version}} (GET /api/tickets/groups), read by
 // ui/tickettab/. Each group is a block with the id "ticket-<KEY>" ("#my-prs/ticket/<KEY>" lights it: ui/cardfocus/).
-// A ticket whose session runs is a card instead (ui/groupcard/): its PRs are its row. The page's esc.
+// A ticket whose step is on is a card instead (ui/groupcard/): its PRs are its row. The page's esc.
 const ticketGroups = (() => {
   const noun = n => `${n} ${n === 1 ? "PR" : "PRs"}`;
   const prs = (count, merged = 0) => !merged ? (count ? noun(count) : "No PR yet") : count ? `${count} open \u00b7 ${merged} merged` : `${noun(merged)} merged`;   // merged ones too: the card's count
@@ -31,10 +31,10 @@ const ticketGroups = (() => {
     return {found, none};
   }
 
-  // the sessions without a PR: those that wait for you go first, the others after the groups that need you; a ticket whose PRs
-  // all merged (card.over) has no group: a merged PR is done here
+  // the sessions without a PR: those that wait for you go first, the others after the groups that need you; a ticket gets
+  // its group from its step, until Done
   function placed(found, tickets) {
-    const alone = Object.values(tickets).filter(t => t.running && !found.has(t.story) && !(t.card || {}).over).map(t =>
+    const alone = Object.values(tickets).filter(t => t.running && !found.has(t.story)).map(t =>
       ({key: t.story, story: t.story, xs: [], subs: new Map()}));
     const tone = g => ((tickets[g.key] || {}).card || {}).tone, order = [...found.values()];
     const lead = order.findIndex(g => !g.xs[0].s.needs), at = lead < 0 ? order.length : lead;

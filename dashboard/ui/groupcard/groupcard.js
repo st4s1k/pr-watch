@@ -1,7 +1,7 @@
 // ---------- A running ticket's group on My PRs as a card: drawn with the PR card's parts ----------
 // The maintainer, 2026-10-16: "My PRs should be grouped by ticket" (mockups/ticket-card4); 2026-10-26: "wtf is this, I thought
 // we have discussed consistency in fonts and sizes", then "Use the PR card's parts" (mockups/card-type-roles/fixed.png). A
-// group whose PR Watch session runs (ui/ticketgroups/ passes it: info.running and info.card, bin/tickets/card.py's words) is
+// group whose step is on (ui/ticketgroups/ passes it: info.running and info.card, bin/tickets/card.py's words) is
 // one card on the band's surface, in the ticket's tint: the PR card's row (ui/prrow/), its title "[KEY] title" on one line
 // and the card's state beside it (who acts, its words under it); the byline: the repo, the key's link to Jira, the count
 // of its PRs, "fully automatic" and "My tickets" (the button of ui/tabjump/, right after the key, a jump to its row there when the tab lists the ticket); then
@@ -9,7 +9,7 @@
 // question, answered there), Question (the ticket session's own question: the answer box and Send of ui/ticketcard/'s Questions,
 // as on My tickets; mount() draws it into the part's placeholder), the PRs' cards (a story's, under its subtask lines, no label), Plan (its criteria; with no PR
 // yet) as a Review row's line; and the bar (ui/cardbar/): Chat (the placeholder ui/ticketchat/ fills; it opens the chat
-// beside the card, ui/sidechat/), Open terminal (on the Mac, while it runs) and Stop. Stop is the page's to send, after
+// beside the card, ui/sidechat/), Open terminal (on the Mac, while it runs) and Stop (while its step can stop). Stop is the page's to send, after
 // it asks: bind() hands it the ticket's key. The key's link opens Jira, there is no other. The page's esc and ask.
 const groupCard = (() => {
   const STAGE = {done: "done", you: "you", run: "run"};   // a step's state as the strip's: anything else is ahead

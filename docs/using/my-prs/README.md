@@ -34,16 +34,16 @@ or title names.
   opens Jira.
 - A story groups its subtasks' PRs under its one title line. Each subtask is a muted line, *"ABC-13 ↗ · Settle its
   bets"*, with its PRs' cards under it.
-- A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's
-  status line, and *"No PR yet"* at the right. One that waits for you comes first; one that works comes after the
+- A ticket has its group from **Start** until it is Done, before any PR: the card's
+  status line, and *"No PR yet"* at the right. After the last merge it stays at *"Moving in Jira"* and says what it
+  waits for. One that waits for you comes first; one that works comes after the
   groups that need you. Its count includes the merged PRs: *"1 open · 2 merged"*.
-- A story built as itself leaves My PRs once every PR is merged or closed and every subtask is Done in Jira: its
-  session ends, and it shows on My tickets only, with *"3 PRs merged"*.
+- A story built as itself leaves My PRs when it is Done, and shows on My tickets only, with *"3 PRs merged"*.
 - PRs that name no ticket are the last group, **No ticket**. With no ticket in sight the cards stay one list.
 
 ### A ticket in progress
 
-A ticket whose PR Watch session runs and that holds no PR yet is a card, not a plain group. With one PR it is that PR's
+A ticket whose step is on and that holds no PR yet is a card, not a plain group. With one PR it is that PR's
 card; with a story's PRs, the title line, each subtask's line and its PRs' cards under them, full width, no **PRs** label.
 Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards. It is drawn with the
 parts of a PR's card, so its text sizes are the same.
@@ -60,8 +60,8 @@ parts of a PR's card, so its text sizes are the same.
 - **Plan** is a line like a PR card's **Review**: with no PR yet it lists its criteria with their status. When Claude
   Code asks in its own window, **In its window** shows the question; answer it there. When its session asks you,
   **Question** shows the question with an answer box and **Send**, as on My tickets.
-- At the bottom: **Chat** (the ticket's chat, below) and **Open terminal** (on the Mac) in blue, and **Stop** in red, which
-  asks first. On a one-PR card **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the
+- At the bottom: **Chat** (the ticket's chat, below) and **Open terminal** (on the Mac, while its session runs) in blue, and **Stop**
+  in red, which asks first. **Stop** shows only while it reads, plans, builds or tests. On a one-PR card **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the
   session and keeps its branch, worktree and plan; **Resume** is on My tickets.
 - My tickets keeps the switches and the Jira comments; its row has **My PRs**.
 

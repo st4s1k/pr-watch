@@ -1,6 +1,6 @@
 // One headless Claude session, in Rust (part 6 of the dev tools' move, the sixth slice: `prw-dev run session`, cmd.rs; it was
 // runner/ts/session.ts): it starts once ready (waits.rs); one the network or a Pause cut off goes on in the same session when
-// it is green again, and so does one th(from..steps.len() - 1).find(|at| Self::ready(w, &steps[*at])) ended while its background task still ran (claude -p stops it 10 min after the last
+// it is green again, and so does one that ended while its background task still ran (claude -p stops it 10 min after the last
 // turn; 2026-10-09: a build's review agent so, no READY line, the runner stopped), told to run it again in the foreground (at
 // most 6 times in all). Its model, effort and workflows: the dev board's for the runner's lane and the session's stage
 // (settingsline.rs, read once: a session keeps them to its end; "default": no --model, no --effort, Claude Code's own); the
@@ -38,11 +38,11 @@ pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOT
 
 use crate::reader::agy::AgyCatalog;
 use crate::reader::settings::Source;
-use crate::reader::sources::{Orders, Step};
+use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::reader::settings::JOBS;
 use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON, TOO_LOW};
-use chain::Chain;
+use chain::{Chain, ChainSources};
 use masters::Masters;
 use ends::Ends;
 use goeson::GoesOn;
@@ -118,6 +118,10 @@ pub trait World {
     fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
         Orders::default_excluded()
     }
+    /// Equal model and effort rows, from state/sources.json
+    fn equal(&mut self) -> Vec<EqualRow> {
+        Orders::default_equal()
+    }
     /// What the lane or job of that stage picked: Order, or one source
     fn pick(&mut self, stage: &str) -> Source;
     /// The master switches: the API credit (no used-up hour ahead) and Antigravity (no refusal wait ahead)
@@ -173,11 +177,10 @@ impl Session {
             (false, None) => w.settings(stage, &opts.size),
         };
         let ran_of = |model: &str, effort: &str| format!("{} · {} · workflows {}", Settings::shown(model), Settings::shown(effort), if s.flows.is_empty() { "off" } else { s.flows.as_str() });
-        let ran = ran_of(&s.model, &s.effort);
         let review = (label == "build" && Self::reviewed(&opts.size)).then(|| w.settings("review", &opts.size)); // what the review after this build runs on, for the board's row
         let listed = w.agy_catalog(); // Antigravity's models and efforts
-        let mut cs = if Agy::not_claudes(&s.model, &listed) { Settings { model: Chain::claude_model(stage).to_string(), ..s.clone() } } else { s.clone() }; // the subscription has no Gemini and no GPT-OSS: the stage's Claude model
-        let how = format!("{stage} · {ran}"); // the .how file; queue.log's line has the stage when label is not it
+        let mut base_set = s.clone(); // the row's own settings (updated on a Fable limit retry); each step maps from this via equal
+        let how = format!("{stage} · {}", ran_of(&s.model, &s.effort)); // the .how file; queue.log's line has the stage when label is not it
         let costs = if opts.plans.is_empty() && opts.before.is_empty() { String::new() } else { format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" ")) }; // the dev board adds these sessions to this one's cost
         let mut parts = vec![w.charter().trim().to_string(), task.to_string(), SCREEN_RULE.to_string()];
         if s.flows == "on" && label == "build" {
@@ -202,17 +205,19 @@ impl Session {
         let mut cuts = 0;
         let mut on_agy;
         let mut out_till = 0; // when Antigravity's refusal ends, once it has refused here
-        let (order, pick, masters, excluded) = (w.order(stage), w.pick(stage), w.masters(), w.excluded());
-        for skipped in Chain::skipped_excluded(&order, pick, masters, &s.model, label, &listed, &excluded) {
+        let (order, pick, masters, excluded, equal) = (w.order(stage), w.pick(stage), w.masters(), w.excluded(), w.equal());
+        let src = ChainSources { order: &order, cat: &listed, excluded: &excluded, equal: &equal };
+        for skipped in Chain::skipped_excluded(&src, pick, masters, &base_set, label) {
+            let mapped = Chain::step_level(&skipped, &base_set, stage, &listed, &equal);
             let what = match &skipped {
-                Step::Api => if cs.model.is_empty() { "API credit".to_string() } else { format!("API credit {}", cs.model) },
-                Step::Agy(m) if m == "claude" => format!("Antigravity {}", Agy::name(m, &cs)),
+                Step::Api => if mapped.model.is_empty() { "API credit".to_string() } else { format!("API credit {}", mapped.model) },
+                Step::Agy(m) if m == "claude" => format!("Antigravity {}", Agy::name(m, &mapped)),
                 Step::Agy(m) => format!("Antigravity {m}"),
-                Step::Subscription => if cs.model.is_empty() { "Subscription".to_string() } else { format!("Subscription {}", cs.model) },
+                Step::Subscription => if mapped.model.is_empty() { "Subscription".to_string() } else { format!("Subscription {}", mapped.model) },
             };
             w.say(&format!("  {label} session: skipped {what}, it is excluded"));
         }
-        let steps = Chain::of(&order, pick, masters, &s.model, label, &listed, &excluded); // the steps to try in turn, the subscription last unless excluded
+        let steps = Chain::of(&src, pick, masters, &base_set, label); // the steps to try in turn, the subscription last unless excluded
         if steps.is_empty() {
             w.say(&format!("  {label} session: no step left to run, every step is excluded"));
             return End { result: format!("FAILED {label} · no step left to run, every step is excluded"), limit_wait: LimitWait::none(), ..End::default() };
@@ -222,6 +227,7 @@ impl Session {
         let mut at = 0; // the step tried now
         let mut told = false; // the wait for room said (once for each wait)
         let mut step;
+        let mut step_s;
         let mut agy_model;
         let mut pool;
         loop {
@@ -251,9 +257,10 @@ impl Session {
             }
             told = false;
             step = steps[at].clone();
+            step_s = Chain::step_level(&step, &base_set, stage, &listed, &equal);
             pool = step.pool();
             on_agy = matches!(step, Step::Agy(_));
-            agy_model = if let Step::Agy(model) = &step { Agy::name(model, &cs) } else { String::new() };
+            agy_model = if let Step::Agy(model) = &step { Agy::name(model, &step_s) } else { String::new() };
             if !sid.is_empty() && sid_agy != on_agy {
                 sid.clear(); // the other source cannot go on in that one: the task again
                 prompt = format!("{AGY_GOES_ON}\n\n{base}");
@@ -261,13 +268,13 @@ impl Session {
             answer = w.answer_file(label);
             w.write(&format!("{answer}.how"), &format!("{how}\n{}\n{pauses}\n{costs}", if lane.is_empty() { "runner" } else { lane.as_str() })); // the dev board's Watch names it; a runner's own Pause finds its sessions by the third line
             w.started(&answer);
-            w.write(&format!("{answer}.source"), &SourceFile::of(on_agy, &cs, &agy_model, out_till, review.as_ref())); // where it runs, for the board's row
+            w.write(&format!("{answer}.source"), &SourceFile::of(on_agy, &step_s, &agy_model, out_till, review.as_ref(), &listed)); // where it runs, for the board's row
             if let Step::Agy(model) = &step {
                 let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
-                w.claude(&answer, label, &Agy::args(&told, &sid, model, &cs, &listed), "agy");
+                w.claude(&answer, label, &Agy::args(&told, &sid, model, &step_s, &listed), "agy");
             } else {
                 let (guard, mcp) = (w.guard(), w.mcp());
-                w.claude(&answer, label, &Self::claude_args(&prompt, &sid, &cs, &guard, &Self::name(&lane, label), &mcp), if step == Step::Api { "api" } else { "claude" });
+                w.claude(&answer, label, &Self::claude_args(&prompt, &sid, &step_s, &guard, &Self::name(&lane, label), &mcp), if step == Step::Api { "api" } else { "claude" });
             }
             let sid_text = w.read(&format!("{answer}.sid"));
             let own = sid_text.split('\n').next().unwrap_or("").to_string();
@@ -309,10 +316,10 @@ impl Session {
                 sid_agy = false;
                 continue;
             }
-            if !on_agy && Settings::is_fable(&cs.model) && Ends::fable_limited(&text, &err) {
+            if !on_agy && Settings::is_fable(&step_s.model) && Ends::fable_limited(&text, &err) {
                 // Fable's own limit: the session starts again at once on Opus at the effort the size had before (no wait, no holding)
-                cs = Settings { model: "opus".into(), effort: Self::before_fable(label, &opts.size).into(), flows: cs.flows.clone() };
-                w.say(&format!("  {label} session: Fable's limit ({FABLE_ID}) is reached: it starts again at once on Opus at {}", cs.effort));
+                base_set = Settings { model: "opus".into(), effort: Self::before_fable(label, &opts.size).into(), flows: base_set.flows.clone() };
+                w.say(&format!("  {label} session: Fable's limit ({FABLE_ID}) is reached: it starts again at once on Opus at {}", base_set.effort));
                 (prompt, sid, sid_agy) = (base.clone(), String::new(), false);
                 continue;
             }
@@ -364,13 +371,13 @@ impl Session {
         }
         let used = if on_agy { Agy::tokens_line(w.read(&format!("{answer}.tokens")).trim().parse().unwrap_or(0)) } else { w.usage(&sids) };
         let shown = match &step {
-            Step::Agy(model) if model != "claude" => ran.replacen(Settings::shown(&s.model), &agy_model, 1), // the log names the model that ran
-            _ => ran_of(&cs.model, &cs.effort),
+            Step::Agy(model) if model != "claude" => ran_of(&agy_model, &step_s.effort), // the log names the model and mapped effort that ran
+            _ => ran_of(&step_s.model, &step_s.effort),
         };
         let said = if result.is_empty() { format!("no result line (see {answer})") } else { result.clone() };
         w.say(&format!("  {label} session: {said} · {used} · {}", if stage == label { shown } else { format!("{stage} · {shown}") }));
         let (text, err) = (w.read(&answer), w.read(&format!("{answer}.err")));
-        let model = if cs.model.is_empty() { w.read(&format!("{answer}.model")).trim().to_string() } else { cs.model.clone() };
+        let model = if step_s.model.is_empty() { w.read(&format!("{answer}.model")).trim().to_string() } else { step_s.model.clone() };
         End {
             limited: Ends::limited(&text, &err),
             fable_limit: Ends::fable_limited(&text, &err),

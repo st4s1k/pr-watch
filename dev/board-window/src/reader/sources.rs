@@ -3,6 +3,8 @@
 // able to switch both of those, to keep them on, but the fallback still would work"). A missing file is today's orders; a bad
 // file is today's orders and its reason, drawn red on the card.
 use super::agy::AgyCatalog;
+use super::settings::SIZE_EFFORTS;
+use crate::session::chain::Chain;
 use crate::session::pool::Pool;
 use crate::Error;
 use serde::{Deserialize, Serialize};
@@ -14,6 +16,19 @@ pub const FILE: &str = "sources.json";
 const CLAUDE: &str = "claude"; // the row's own Claude model on agy
 const NEON: &str = "gemini-4-neon";
 const DEFAULT_EXCLUDED_AGY: [&str; 2] = ["gemini-4-argon", "gemini-4-hydrogen"];
+const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
+    ("sonnet", "low", NEON, "low"),
+    ("sonnet", "medium", NEON, "low"),
+    ("sonnet", "high", NEON, "low"),
+    ("sonnet", "xhigh", NEON, "medium"),
+    ("sonnet", "max", NEON, "medium"),
+    ("opus", "medium", NEON, "medium"),
+    ("opus", "high", NEON, "medium"),
+    ("opus", "xhigh", NEON, "high"),
+    ("opus", "max", NEON, "high"),
+    ("fable", "high", NEON, "xhigh"),
+];
+pub const FREE_MODELS: [&str; 4] = ["sonnet", "opus", "fable", "haiku"];
 pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
 
 /// One step of an order: where a session tries to run
@@ -90,13 +105,35 @@ impl Step {
     }
 }
 
-/// The Plan order, the Build order, and each source's excluded models
+/// One side of an equal-levels row: a model id (or Claude alias) and its effort
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct EqualSide {
+    pub model: String,
+    pub effort: String,
+}
+
+impl EqualSide {
+    pub fn new(model: &str, effort: &str) -> EqualSide {
+        EqualSide { model: model.to_string(), effort: effort.to_string() }
+    }
+}
+
+/// One row of the Equal levels table: two model and effort pairs treated as equal on fallback
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct EqualRow {
+    pub from: EqualSide,
+    pub to: EqualSide,
+}
+
+/// The Plan order, the Build order, each source's excluded models, and the equal levels
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Orders {
     pub plan: Vec<Step>,
     pub build: Vec<Step>,
     #[serde(default = "Orders::default_excluded")]
     pub excluded: BTreeMap<String, Vec<String>>,
+    #[serde(default = "Orders::default_equal")]
+    pub equal: Vec<EqualRow>,
 }
 
 impl Orders {
@@ -105,12 +142,36 @@ impl Orders {
         BTreeMap::from([("antigravity".to_string(), DEFAULT_EXCLUDED_AGY.map(String::from).to_vec())])
     }
 
+    /// The initial equal-levels rows from the Artificial Analysis chart (the maintainer, 2026-11-21)
+    pub fn default_equal() -> Vec<EqualRow> {
+        DEFAULT_EQUAL
+            .iter()
+            .map(|(fm, fe, tm, te)| EqualRow { from: EqualSide::new(fm, fe), to: EqualSide::new(tm, te) })
+            .collect()
+    }
+
+    /// A Claude model and effort no row names yet, for a new row: a row on a pair already named would never apply, since the
+    /// first matching row wins. The first free pair of sonnet, opus, fable, haiku; all taken gives sonnet high
+    pub fn free_level(&self) -> EqualSide {
+        let named = |model: &str, effort: &str| {
+            self.equal.iter().flat_map(|row| [&row.from, &row.to]).any(|side| {
+                side.effort == effort && (side.model == model || Chain::claude_alias(&side.model) == Some(model))
+            })
+        };
+        FREE_MODELS
+            .iter()
+            .flat_map(|model| SIZE_EFFORTS.iter().map(move |effort| (*model, *effort)))
+            .find(|(model, effort)| !named(model, effort))
+            .map_or_else(|| EqualSide::new("sonnet", "high"), |(model, effort)| EqualSide::new(model, effort))
+    }
+
     /// Today's orders: Plan api, agy Claude, subscription; Build api, agy Claude, agy Neon, subscription
     pub fn defaults() -> Orders {
         Orders {
             plan: vec![Step::Api, Step::claude(), Step::Subscription],
             build: vec![Step::Api, Step::claude(), Step::Agy(NEON.into()), Step::Subscription],
             excluded: Self::default_excluded(),
+            equal: Self::default_equal(),
         }
     }
 
@@ -142,7 +203,36 @@ impl Orders {
     /// What the file holds
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({"plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded})
+        json!({"plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded, "equal": self.equal})
+    }
+
+    /// Parses one side (`from` or `to`) of an equal-levels row
+    fn parse_side(row: &serde_json::Map<String, Value>, side: &str, idx: usize) -> Result<EqualSide, Error> {
+        let obj = row
+            .get(side)
+            .and_then(Value::as_object)
+            .ok_or_else(|| Error::Unread(format!("equal[{idx}].{side} is not an object")))?;
+        let word = |key: &str| -> Result<String, Error> {
+            obj.get(key)
+                .and_then(Value::as_str)
+                .filter(|v| !v.is_empty() && !v.chars().any(char::is_whitespace))
+                .map(String::from)
+                .ok_or_else(|| Error::Unread(format!("equal[{idx}].{side}.{key} is not a word")))
+        };
+        Ok(EqualSide { model: word("model")?, effort: word("effort")? })
+    }
+
+    /// Parses the optional `equal` list; absent uses the seeds, an empty list stays empty, invalid returns an unread error
+    fn parse_equal(raw: Option<&Value>) -> Result<Vec<EqualRow>, Error> {
+        let Some(raw) = raw else { return Ok(Self::default_equal()) };
+        let list = raw.as_array().ok_or_else(|| Error::Unread("equal is not a list".into()))?;
+        let mut out = Vec::with_capacity(list.len());
+        for (i, item) in list.iter().enumerate() {
+            let idx = i + 1;
+            let row = item.as_object().ok_or_else(|| Error::Unread(format!("equal[{idx}] is not an object")))?;
+            out.push(EqualRow { from: Self::parse_side(row, "from", idx)?, to: Self::parse_side(row, "to", idx)? });
+        }
+        Ok(out)
     }
 
     /// Parses the optional `excluded` map; absent uses the seed, invalid returns an unread error
@@ -184,9 +274,9 @@ impl Orders {
                 .map(|v| v.as_str().and_then(Step::parse).ok_or_else(|| Error::Unread(format!("{key} step {v} is not a step"))))
                 .collect()
         };
-        match (order("plan"), order("build"), Self::parse_excluded(all.get("excluded"))) {
-            (Ok(plan), Ok(build), Ok(excluded)) => (Orders { plan, build, excluded }, None),
-            (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => bad(why.to_string()),
+        match (order("plan"), order("build"), Self::parse_excluded(all.get("excluded")), Self::parse_equal(all.get("equal"))) {
+            (Ok(plan), Ok(build), Ok(excluded), Ok(equal)) => (Orders { plan, build, excluded, equal }, None),
+            (Err(why), _, _, _) | (_, Err(why), _, _) | (_, _, Err(why), _) | (_, _, _, Err(why)) => bad(why.to_string()),
         }
     }
 

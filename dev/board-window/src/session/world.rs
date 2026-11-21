@@ -27,7 +27,7 @@ use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
 use crate::reader::settings::{job, lane, Source, JOBS, LANES as LANES_OF};
-use crate::reader::sources::{Orders, Step};
+use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::reader::record;
 use crate::cmds::files::object;
 use crate::reader::when::When;
@@ -372,6 +372,10 @@ impl World for Real {
 
     fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
         Orders::read(&self.state()).0.excluded
+    }
+
+    fn equal(&mut self) -> Vec<EqualRow> {
+        Orders::read(&self.state()).0.equal
     }
 
     /// The pick of the job, or of this lane; one that cannot be read is Order

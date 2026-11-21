@@ -147,20 +147,6 @@ fn read_rust_in_build() -> Value {
 }
 
 
-fn button_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> Rect {
-    h.query_all(By::new().label(name).role(Role::Button))
-        .map(|n| n.rect())
-        .find(|r| frame.contains(r.center()))
-        .unwrap_or_else(|| panic!("no {name} button in {frame:?}"))
-}
-
-fn greyed_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> bool {
-    h.query_all(By::new().label(name).role(Role::Button))
-        .find(|n| frame.contains(n.rect().center()))
-        .map(|n| n.accesskit_node().is_disabled())
-        .unwrap_or_else(|| panic!("no {name} button in {frame:?}"))
-}
-
 /// The pointer on `at`, until its tooltip is open
 fn point_at(h: &mut Harness<'static, Board>, at: eframe::egui::Pos2) {
     h.hover_at(at);
@@ -172,34 +158,31 @@ fn says(h: &Harness<'static, Board>, words: &str) -> bool {
     h.query_all_by_label(words).next().is_some()
 }
 
-#[test]
-fn in_check_session_is_greyed_with_its_step() {
-    let rec = Recorder::new();
-    let mut h = running(read_rust_in_check(), &rec, WIDE);
-    let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-    assert!(greyed_in(&h, frame, "Session"));
-    let at = button_in(&h, frame, "Session");
-    point_at(&mut h, at.center());
-    assert!(says(&h, "No session runs in Check."));
-    click_in(&mut h, "REFACTOR IN FLIGHT", "Session");
-    assert!(rec.calls().is_empty());
-    assert!(h.state().failed.is_empty());
+/// Whether the card has a button named `name`
+fn has_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> bool {
+    h.query_all(By::new().label(name).role(Role::Button)).any(|n| frame.contains(n.rect().center()))
 }
 
 #[test]
-fn in_build_session_opens_its_steps() {
+fn in_check_the_build_stage_is_a_plain_label() {
+    let rec = Recorder::new();
+    let h = running(read_rust_in_check(), &rec, WIDE);
+    let frame = card(&h, "REFACTOR IN FLIGHT").frame;
+    assert!(!has_in(&h, frame, "Build"), "no session runs in Check: nothing to open");
+    assert!(!has_in(&h, frame, "Session"), "the title has no Session button: the Build stage is it");
+    assert!(has_in(&h, frame, "Pause runner"));
+}
+
+#[test]
+fn in_build_the_build_stage_opens_the_session_steps() {
     let rec = Recorder::new();
     let mut h = running(read_rust_in_build(), &rec, WIDE);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-    assert!(!greyed_in(&h, frame, "Session"));
-    let (s, p) = (button_in(&h, frame, "Session"), button_in(&h, frame, "Pause runner"));
-    click_in(&mut h, "REFACTOR IN FLIGHT", "Session");
-    assert!(rec.calls().is_empty(), "Session runs no command");
+    assert!(!has_in(&h, frame, "Session"), "the title has no Session button: the Build stage is it");
+    click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
+    assert!(rec.calls().is_empty(), "Build runs no command");
     let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
     assert_eq!(session, Some(("refactor".to_string(), "build".to_string())));
-    let h2 = running(read_rust_in_check(), &Recorder::new(), WIDE);
-    let frame2 = card(&h2, "REFACTOR IN FLIGHT").frame;
-    assert_eq!((s, p), (button_in(&h2, frame2, "Session"), button_in(&h2, frame2, "Pause runner")));
 }
 
 #[test]
@@ -233,16 +216,6 @@ fn tools_row_in_check_is_greyed() {
 }
 
 #[test]
-fn the_saved_tests_lane_waits_at_release() {
-    let mut h = board(WIDE);
-    let frame = card(&h, "TESTS IN FLIGHT").frame;
-    assert!(greyed_in(&h, frame, "Session"));
-    let at = button_in(&h, frame, "Session");
-    point_at(&mut h, at.center());
-    assert!(says(&h, "No session runs in Release."));
-}
-
-#[test]
 fn clean_up_is_greyed_while_nothing_is_idle() {
     let rec = Recorder::new();
     let mut h = running(saved(), &rec, WIDE);
@@ -266,12 +239,6 @@ fn a_failed_ps_says_its_error() {
         r["runners"][lane] = json!(Err::<prw_dev::reader::runner::Runner, String>("ps: exit 1".into()));
     }
     let mut h = running(r, &Recorder::new(), WIDE);
-    fold(&mut h, "Tools");
-    let frame = card(&h, "TOOLS IN FLIGHT").frame;
-    assert!(greyed_in(&h, frame, "Session"));
-    let at = button_in(&h, frame, "Session");
-    point_at(&mut h, at.center());
-    assert!(says(&h, "ps: exit 1"));
     let runners = card(&h, "RUNNERS").frame;
     let row = h
         .query_all(By::new().label("Session").role(Role::Button))

@@ -8,7 +8,6 @@
 use crate::cards::{part, Head};
 use crate::controls::{web_link, Controls, Kind};
 use crate::links::Links;
-use crate::nosession::NoSession;
 use crate::icons::Icon;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
 use crate::read::{holds, runner_session, Lane};
@@ -27,6 +26,8 @@ use eframe::egui::{self, Color32, Label, RichText, Ui};
 /// What the Push and Live cells say on hover: they open nothing (cards are calm, one click opens one thing)
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
+/// What the Build stage says on hover while a session runs: it opens that session's steps (tips.rs has the same words for Session)
+const BUILD_HOVER: &str = "Shows the session's steps under this card.";
 use jiff::{tz::TimeZone, Timestamp};
 
 /// A lane's In flight part
@@ -50,16 +51,6 @@ impl FlightPart {
             true,
             Head::new(&key, &head),
             |ui, b| {
-                // Session opens the runner's session steps under this card; greyed with its reason while no session
-                // runs (Check, Push, Merge, Live and Release run none)
-                if matches!(l.flight, Ok(InFlight::Item(_))) {
-                    let why = NoSession::flight_why(&b.read, l.key, &l.flight);
-                    if NoSession::action_why(ui, b, Icon::Session, "Session", &owner, Kind::Plain, why.as_deref(), vec![]) {
-                        if let Some(s) = runner_session(&b.read, l.key) {
-                            b.open_session(l.key, Target::of_runner(&s));
-                        }
-                    }
-                }
                 let held = holds(&b.read).lanes.contains_key(lane);
                 let (icon, words, verb) = if held {
                     (Icon::Play, "Resume runner", "resume")
@@ -87,12 +78,16 @@ impl FlightPart {
                     (_, Ok(InFlight::Item(f))) => {
                         let session = runner_session(&b.read, l.key);
                         let pressed = Self::item(ui, b, l.key, f, unit, session, f.vip);
-                        if pressed == Some(StageName::Check) {
-                            if b.check_open(l.key) {
-                                b.check = None; // a second press shuts it
-                            } else {
-                                b.open_check(l.key, &f.check_logs, running);
+                        match pressed {
+                            Some(StageName::Check) if b.check_open(l.key) => b.check = None, // a second press shuts it
+                            Some(StageName::Check) => b.open_check(l.key, &f.check_logs, running),
+                            // Build opens the runner's session steps under this card
+                            Some(StageName::Build) => {
+                                if let Some(s) = runner_session(&b.read, l.key) {
+                                    b.open_session(l.key, Target::of_runner(&s));
+                                }
                             }
+                            _ => {}
                         }
                         if let Some(x) = building.filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item)) {
                             Self::building_row(ui, l.key, x, x.vip);
@@ -200,6 +195,7 @@ impl FlightPart {
     fn item(ui: &mut Ui, b: &mut Board, key: &str, f: &Flight, unit: Option<f64>, session: Option<RunnerSession>, vip: bool) -> Option<StageName> {
         let web = b.web.clone();
         let web = web.as_str();
+        let steps = session.as_ref().is_some_and(|x| crate::sessionview::no_steps(x).is_none());
         ui.horizontal_wrapped(|ui| {
             ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
             if vip {
@@ -242,7 +238,10 @@ impl FlightPart {
                     StageName::Live => Some(LIVE_HOVER),
                     _ => None,
                 };
-                let linked = s.name == StageName::Check && s.state != StageState::Waits && !f.check_logs.is_empty();
+                let check = s.name == StageName::Check && s.state != StageState::Waits && !f.check_logs.is_empty();
+                // Build shows the session's steps while one runs that has steps to show (an Antigravity one has none)
+                let build = s.name == StageName::Build && steps;
+                let linked = check || build;
                 let cell = ui.scope(|ui| {
                 ui.horizontal(|ui| {
                     match mark {
@@ -256,8 +255,14 @@ impl FlightPart {
                     let name = RichText::new(s.name.word()).font(semibold(BODY)).color(if colour == TEXT3 { TEXT2 } else { TEXT });
                     if !linked {
                         ui.label(name);
-                    } else if ui.add(egui::Button::new(name).frame_when_inactive(false).corner_radius(3.0).min_size(egui::vec2(0.0, 22.0))).clicked() {
-                        pressed = Some(s.name);
+                    } else {
+                        let button = ui.add(egui::Button::new(name).frame_when_inactive(false).corner_radius(3.0).min_size(egui::vec2(0.0, 22.0)));
+                        if build {
+                            button.clone().on_hover_text(BUILD_HOVER);
+                        }
+                        if button.clicked() {
+                            pressed = Some(s.name);
+                        }
                     }
                 });
                 let value = format!("{} {}", s.value, s.unit);

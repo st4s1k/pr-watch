@@ -24,7 +24,7 @@ crates/
                  the UI kit catalog in kit.rs and kitparts/, and the other parts every window draws); it knows
                  nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only
   window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
-                 `prw serve`, as the page does, keeps only the layout of its panes, and draws the app icon
+                 `prw serve` (`/api/my-prs` for My PRs), keeps only the layout of its panes, and draws the app icon
                  from assets/icon.svg and assets/icon-template.svg
 dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are
 app/             the macOS app shell (Swift): the window and the menu bar; it starts prw
@@ -48,8 +48,8 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
-| look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 149 raw sizes and 7 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
-| egui window | `Window`, `App` | window | the made-up data (`data.rs`) until My PRs is drawn from the cards' state | the move's My PRs part |
+| look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 135 raw sizes and 7 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
+| egui window | `Window`, `App` | window | the remaining made-up data (`data.rs`) for panes not yet moved from `prw serve`; My PRs reads `/api/my-prs` | the move's remaining parts |
 
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,

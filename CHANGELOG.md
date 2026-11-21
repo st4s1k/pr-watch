@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs in the new window
+
+- **Added** The new window (`prw window`) now draws the **My PRs** pane from `prw serve` (`/api/my-prs`). Each open PR has one row, with its head in the **Detail** pane. The header has a **Refresh My PRs** button, and the *"Can't reach GitHub"* cover with **Retry** sits over the list.
+- **Changed** The My PRs note now reads *"private reviews"* in every state. The older *"nothing goes to GitHub"* wording is gone.
+
 ### App icon from one SVG
 
 - **Added** The new window and its Dock icon now show PR Watch's app icon.

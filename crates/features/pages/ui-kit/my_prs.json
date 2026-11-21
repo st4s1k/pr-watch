@@ -124,8 +124,7 @@
       "word": "clean"
      }
     ],
-    "stale": [],
-    "writes": false
+    "stale": []
    }
   },
   "no PR": {
@@ -133,8 +132,7 @@
     "cards": [],
     "count": 0,
     "counts": [],
-    "stale": [],
-    "writes": false
+    "stale": []
    }
   }
  }

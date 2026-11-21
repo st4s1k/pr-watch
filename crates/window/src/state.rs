@@ -1,6 +1,6 @@
-// What the window keeps while it runs, apart from the layout: which sidebar view is picked, which groups are folded,
+// What the window keeps while it runs, apart from the layout: which sidebar view is picked, the last My PRs read,
 // which rows are opened, which PR the detail pane shows. The panes read and change it; nothing here is saved.
-use crate::data::Group;
+use crate::myprs::MyPrs;
 use crate::uikit::UiKitState;
 use prw_ui::icons::Icon;
 use std::collections::HashSet;
@@ -46,15 +46,16 @@ impl SidebarView {
 
 pub struct State {
     pub sidebar: SidebarView,
-    pub repo_filter: Option<usize>, // None: all repos
-    pub repo_auto: [bool; 2],       // each repo's Auto review switch
-    pub auto_review: bool,          // the switch of all repos
-    pub group_open: [bool; 4],      // by `Group::ALL`
-    pub opened: HashSet<u32>,       // rows opened in place, by PR number
-    pub selected: Option<u32>,      // the PR the detail pane shows
-    pub detail_open: [bool; 4],     // the detail pane's folds: Stages, Findings, Checks, Events
-    pub every: &'static str,        // the check interval picked in the status menu
-    pub ui_kit: UiKitState,         // in-memory state of the UI kit pane; never saved
+    pub repo_filter: Option<usize>,  // None: all repos
+    pub repo_auto: [bool; 2],        // each repo's Auto review switch
+    pub auto_review: bool,           // the switch of all repos
+    pub my_prs: Option<MyPrs>,       // the last /api/my-prs answer
+    pub read_failed: Option<String>, // why the last /api/my-prs read failed
+    pub read_at: Option<f64>,        // egui input time of the last /api/my-prs answer
+    pub opened: HashSet<String>,     // rows opened in place, by card key ("repo#num")
+    pub selected: Option<String>,    // the card the detail pane shows, by card key
+    pub every: &'static str,         // the check interval picked in the status menu
+    pub ui_kit: UiKitState,          // in-memory state of the UI kit pane; never saved
 }
 
 impl State {
@@ -64,17 +65,14 @@ impl State {
             repo_filter: None,
             repo_auto: [true, false],
             auto_review: true,
-            group_open: [true; 4],
-            opened: HashSet::from([209, 215]),
-            selected: Some(80),
-            detail_open: [true; 4],
+            my_prs: None,
+            read_failed: None,
+            read_at: None,
+            opened: HashSet::new(),
+            selected: None,
             every: "1m",
             ui_kit: UiKitState::new(),
         }
-    }
-
-    pub fn group_index(group: Group) -> usize {
-        Group::ALL.iter().position(|g| *g == group).unwrap_or(0)
     }
 }
 

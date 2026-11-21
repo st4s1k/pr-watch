@@ -21,7 +21,7 @@ impl Sidebar<'_> {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 match self.state.sidebar {
                     SidebarView::Repos => self.repos(ui),
-                    SidebarView::MyPrs => Self::lines(ui, &data::MY_PRS),
+                    SidebarView::MyPrs => self.my_prs_lines(ui),
                     SidebarView::MyTickets => Self::lines(ui, &data::MY_TICKETS),
                     SidebarView::Activity => Self::lines(ui, &data::LOGS[..4]),
                     SidebarView::Errors => Self::lines(ui, &data::ERRORS),
@@ -126,6 +126,20 @@ impl Sidebar<'_> {
                 ui.set_height(theme::ROW);
                 ui.add_space(8.0);
                 ui.add(widgets::selectable(*text));
+            });
+        }
+    }
+
+    fn my_prs_lines(&self, ui: &mut Ui) {
+        let Some(data) = &self.state.my_prs else {
+            return;
+        };
+        for card in &data.band.cards {
+            let line = format!("#{} {}", card.number, card.title);
+            ui.horizontal(|ui| {
+                ui.set_height(theme::ROW);
+                ui.add_space(theme::PAD);
+                ui.add(widgets::selectable(line));
             });
         }
     }

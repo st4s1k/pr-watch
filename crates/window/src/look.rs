@@ -1,7 +1,7 @@
 // How the tiles look and what each pane draws: the egui_tiles behaviour, over the window's state and the installed palette.
 use crate::bottom::Bottom;
 use crate::detail::Detail;
-use crate::list::List;
+use crate::list::{List, ListAction};
 use crate::pane::Pane;
 use crate::sidebar::Sidebar;
 use crate::state::State;
@@ -15,6 +15,8 @@ pub struct Look<'a> {
     /// The pane whose tab was last clicked: the tab group Ctrl+Tab steps in
     pub focused: &'a mut Option<Pane>,
     pub t: &'static Palette,
+    /// An action pressed in a pane during this frame, handled by `App` after `tree.ui`
+    pub action: Option<ListAction>,
 }
 
 impl egui_tiles::Behavior<Pane> for Look<'_> {
@@ -27,7 +29,11 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
         ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
         match pane {
             Pane::Sidebar => Sidebar { state: self.state }.ui(ui),
-            Pane::List => List { state: self.state }.ui(ui),
+            Pane::List => {
+                if let Some(action) = (List { state: self.state }).ui(ui) {
+                    self.action = Some(action);
+                }
+            }
             Pane::Detail => Detail { state: self.state }.ui(ui),
             Pane::Recent => Bottom::recent(ui),
             Pane::Logs => Bottom::logs(ui),

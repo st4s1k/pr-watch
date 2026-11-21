@@ -7,6 +7,7 @@ use prw_core::action::LoopButton;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
 use prw_window::icon::AppIcon;
+use prw_window::myprs::MyPrs;
 use prw_window::prw::Prw;
 use prw_window::window::Window;
 
@@ -51,6 +52,29 @@ impl Prw for Served {
                 Err(failure) => failure.line,
             };
             let _ = send.send(words);
+        });
+        receive
+    }
+
+    /// Reads `GET /api/my-prs` from the running `prw serve` on its own thread; 200 is parsed, anything else gives its line.
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        let (send, receive) = mpsc::channel();
+        let state_dir = self.0.clone();
+        std::thread::spawn(move || {
+            let reply = match prw_serve::Serve::of(&state_dir).get("/api/my-prs") {
+                Ok((200, body)) => MyPrs::parse(&body)
+                    .map_err(|err| format!("could not read My PRs answer: {err}")),
+                Ok((status, body)) => {
+                    let msg = serde_json::from_str::<serde_json::Value>(&body)
+                        .ok()
+                        .and_then(|v| v["message"].as_str().map(str::to_string))
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| format!("prw serve answered HTTP {status}"));
+                    Err(msg)
+                }
+                Err(failure) => Err(failure.line),
+            };
+            let _ = send.send(reply);
         });
         receive
     }

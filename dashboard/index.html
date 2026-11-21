@@ -2080,7 +2080,7 @@ function panelLists() {                                 // the four tiles' lists
     reviewing: {name: "reviewing", list: reviewing, row: reviewRow, cap: `Reviewing now · ${reviewing.length}`, hint: "Stop ends the pass"},
     queued: {name: "queued", list: queued, row: queuedRow, cap: `Queued · ${queued.length}`, hint: "next first",
       notes: [queued.length ? lineNote() : "", lineToday()].filter(Boolean), reset: queuePlaced()},
-    mine: {name: "my PRs", list: mine, row: mineRow, cap: `My PRs · ${mine.length} · private reviews`, hint: mineSwitches.writes() ? "" : "nothing goes to GitHub",
+    mine: {name: "my PRs", list: mine, row: mineRow, cap: `My PRs · ${mine.length} · private reviews`, hint: "",
       more: "my-prs", act: rebaseUi.allButton(state.myPrs || [])},
   };
 }

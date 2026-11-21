@@ -4,7 +4,7 @@
 // or the tour looks for them, the state's key that holds its {on} (/api/status; none there: its default), the action
 // that flips it (<action>-on|-off, dashboard/server.py), the switch it needs on (needs: greyed and locked while
 // that one is off) and whether it sends to GitHub by itself (writes). title() draws the title's switch; step(action)
-// is a switch for the flow; writes() is true while one that writes is on; bind() shows every box
+// is a switch for the flow; bind() shows every box
 // of a switch on the page (data-switch="<action>": the title's, the flow's and the panel's rows, ui/shell/) as the
 // state says and flips it: shown at once, the answer carries the state; turning on one that writes asks first (SURE). The page's state, act and ask.
 const mineSwitches = (() => {
@@ -27,7 +27,6 @@ const mineSwitches = (() => {
 
   const step = action => { const s = find(action);   // {label, help, ids, on, locked, needs: the action it needs on}
     return {label: name(s), help: s.id, ids: s.ids, on: on(s), locked: locked(s), needs: s.needs}; };
-  const writes = () => SWITCHES.some(s => s.writes && on(s));
 
   const SURE = {   // what each switch that writes asks when it is turned on
     auto_rebase: {title: "Rebase your PRs by itself?", sub: "Each later check rebases a PR of yours that is behind and force-pushes it. CI reruns and approvals may drop. Off stops more."},
@@ -46,5 +45,5 @@ const mineSwitches = (() => {
     });
   }
 
-  return {title, step, writes, bind};
+  return {title, step, bind};
 })();

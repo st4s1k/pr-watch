@@ -816,7 +816,7 @@ mod my_prs_band {
             return;
         };
         let row_alone = json!({"open": false, "parts": 1, "title": "Mine", "places": 0, "sw": true,
-        "note": "1 not reviewed · private, nothing goes to GitHub"});
+        "note": "1 not reviewed · private reviews"});
         assert_eq!(
             got["first"], row_alone,
             "folded: the row alone, the page's switch in the title's place: {got}"

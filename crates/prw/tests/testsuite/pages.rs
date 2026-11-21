@@ -118,6 +118,38 @@ fn phone_sees_it_open(s: &Sandbox) {
     server.stop();
 }
 
+/// The My PRs note reads "private reviews" in every state (mineband.rs, my_prs.html, dashboard/ui/mineswitches/mineswitches.js).
+#[test]
+fn the_my_prs_note_reads_private_reviews_with_writers_on_and_off() {
+    for auto_merge in [false, true] {
+        let s = Sandbox::new(PRW);
+        s.config(
+            &json!({
+                "me": "me",
+                "repos": [{"repo": "acme/orders", "name": "orders"}],
+                "check_interval": 0,
+                "auto_review": {"on": false},
+                "auto_merge": {"on": auto_merge},
+            })
+            .to_string(),
+        );
+        let server = Server::start(&s, &[]);
+        let reply = page(&server, "/my-prs");
+        server.stop();
+        assert_eq!(reply.code, 200, "auto_merge={auto_merge}: {}", reply.body);
+        assert!(
+            reply.body.to_lowercase().contains("private reviews"),
+            "auto_merge={auto_merge}: expected 'private reviews' in {}",
+            reply.body
+        );
+        assert!(
+            !reply.body.contains("nothing goes to GitHub"),
+            "auto_merge={auto_merge}: unexpected 'nothing goes to GitHub' in {}",
+            reply.body
+        );
+    }
+}
+
 /// How long a wait for the folder's watcher lasts. The folder is read every 300 ms, so the bound only ends a
 /// broken run. Three waits stay under nextest's 180 s limit.
 const LAG: Duration = Duration::from_secs(45);

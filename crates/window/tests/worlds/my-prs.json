@@ -1,0 +1,171 @@
+{
+  "band": {
+    "count": 6,
+    "counts": [
+      { "count": 2, "word": "need you", "strong": true },
+      { "count": 1, "word": "reviewing", "strong": false },
+      { "count": 1, "word": "queued", "strong": false },
+      { "count": 1, "word": "not reviewed", "strong": false },
+      { "count": 1, "word": "clean", "strong": false }
+    ],
+    "cards": [
+      {
+        "key": "api#221",
+        "repo": "api",
+        "number": 221,
+        "title": "Retry upload on timeout",
+        "url": "https://github.example/acme/api/pull/221",
+        "lines": 142,
+        "draft": false,
+        "colour": "amber",
+        "word": "2 findings",
+        "icon": null,
+        "tip": "",
+        "mark": "you",
+        "calls": 2,
+        "age": "1 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "not",
+          "left": 3,
+          "checks": false,
+          "quiet": null
+        }
+      },
+      {
+        "key": "api#214",
+        "repo": "api",
+        "number": 214,
+        "title": "Split the ledger writer",
+        "url": "https://github.example/acme/api/pull/214",
+        "lines": 280,
+        "draft": false,
+        "colour": "blue",
+        "word": "Reviewing · Find",
+        "icon": "spinner",
+        "tip": "",
+        "mark": "run",
+        "calls": 0,
+        "age": "12 min",
+        "old": false,
+        "fact": {
+          "text": "4 of 6 · 1 min",
+          "link": null,
+          "linkName": null,
+          "ready": null,
+          "left": null,
+          "checks": false,
+          "quiet": null
+        }
+      },
+      {
+        "key": "web#88",
+        "repo": "web",
+        "number": 88,
+        "title": "Fix the header on small screens",
+        "url": "https://github.example/acme/web/pull/88",
+        "lines": 64,
+        "draft": false,
+        "colour": "red",
+        "word": "Behind main",
+        "icon": null,
+        "tip": "",
+        "mark": "fix",
+        "calls": 0,
+        "age": "3 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "not",
+          "left": 2,
+          "checks": false,
+          "quiet": null
+        }
+      },
+      {
+        "key": "api#223",
+        "repo": "api",
+        "number": 223,
+        "title": "Drop the v1 routes",
+        "url": "https://github.example/acme/api/pull/223",
+        "lines": 95,
+        "draft": false,
+        "colour": "grey",
+        "word": "Queued",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "20 min",
+        "old": false,
+        "fact": {
+          "text": "1st in line",
+          "link": null,
+          "linkName": null,
+          "ready": null,
+          "left": null,
+          "checks": false,
+          "quiet": null
+        }
+      },
+      {
+        "key": "web#91",
+        "repo": "web",
+        "number": 91,
+        "title": "New login page",
+        "url": "https://github.example/acme/web/pull/91",
+        "lines": 18,
+        "draft": true,
+        "colour": "grey",
+        "word": "Not reviewed yet",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "2 d",
+        "old": false,
+        "fact": {
+          "text": "draft",
+          "link": null,
+          "linkName": null,
+          "ready": null,
+          "left": null,
+          "checks": false,
+          "quiet": null
+        }
+      },
+      {
+        "key": "api#219",
+        "repo": "api",
+        "number": 219,
+        "title": "Cache the price list",
+        "url": "https://github.example/acme/api/pull/219",
+        "lines": 52,
+        "draft": false,
+        "colour": "green",
+        "word": "Nothing found",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "4 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "ready",
+          "left": null,
+          "checks": false,
+          "quiet": null
+        }
+      }
+    ]
+  },
+  "cover": null
+}

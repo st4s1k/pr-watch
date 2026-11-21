@@ -1,14 +1,16 @@
-// `set-order`: the Sources card's Plan order or Build order changed in state/sources.json (the devboard's presses run it), under
-// the file's lock. Forms: `<plan|build> add <api|antigravity|subscription>`, `<plan|build> remove|up|down <n>`,
-// `<plan|build> source <n> <source>`, `<plan|build> model <n> <claude|agy model value>`; n counts from 1. A new Antigravity
-// step is the row's own Claude, and a non-subscription step is added before any subscription so it runs. A file that is not right starts from today's orders. One line in queue.log says what changed
-// (the maintainer, 2026-11-06: "I want to be able to configure in settings what I want for plan and for build").
+// `set-order`: the Sources card's Plan order, Build order, or excluded models changed in state/sources.json (the devboard's
+// presses run it), under the file's lock. Forms: `<plan|build> add <api|antigravity|subscription>`,
+// `<plan|build> remove|up|down <n>`, `<plan|build> source <n> <source>`, `<plan|build> model <n> <claude|agy model value>`,
+// `exclude <api|antigravity|subscription> add|remove <model>`; n counts from 1. A new Antigravity step is the row's own
+// Claude, and a non-subscription step is added before any subscription so it runs. A file that is not right starts from
+// today's orders. One line in queue.log says what changed (the maintainer, 2026-11-06: "I want to be able to configure in
+// settings what I want for plan and for build").
 use super::files::{say, who, with_lock};
-use crate::reader::sources::{Orders, Step};
+use crate::reader::sources::{Orders, Step, SOURCE_KEYS};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity|subscription> | <plan|build> remove|up|down <n> | <plan|build> source <n> <api|antigravity|subscription> | <plan|build> model <n> <claude|agy model>";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity|subscription> | <plan|build> remove|up|down <n> | <plan|build> source <n> <api|antigravity|subscription> | <plan|build> model <n> <claude|agy model> | exclude <api|antigravity|subscription> add|remove <model>";
 
 /// `prw-dev run set-order`: edits state/sources.json under its lock
 pub struct SetOrder;
@@ -90,10 +92,50 @@ impl SetOrder {
         }
     }
 
+    /// Adds or removes an excluded model for a source; returns Some(words) when changed, None when already in that state
+    fn change_exclude(orders: &mut Orders, source: &str, action: &str, model: &str) -> Result<Option<String>, Error> {
+        if !SOURCE_KEYS.contains(&source) || model.is_empty() || model.chars().any(char::is_whitespace) {
+            return Err(Error::Usage(USAGE.into()));
+        }
+        match action {
+            "add" => {
+                let list = orders.excluded.entry(source.to_string()).or_default();
+                if list.iter().any(|m| m == model) {
+                    return Ok(None);
+                }
+                list.push(model.to_string());
+                Ok(Some(format!("added {model}")))
+            }
+            "remove" => {
+                let Some(list) = orders.excluded.get_mut(source) else { return Ok(None) };
+                let Some(at) = list.iter().position(|m| m == model) else { return Ok(None) };
+                list.remove(at);
+                if list.is_empty() {
+                    orders.excluded.remove(source);
+                }
+                Ok(Some(format!("removed {model}")))
+            }
+            _ => Err(Error::Usage(USAGE.into())),
+        }
+    }
+
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let [stage @ ("plan" | "build"), rest @ ..] = words.as_slice() else { return Err(Error::Usage(USAGE.into())) };
         let state = tools.join("state");
+        if let ["exclude", rest @ ..] = words.as_slice() {
+            let [source, action, model] = rest else { return Err(Error::Usage(USAGE.into())) };
+            let said = with_lock(&state.join("sources.json.lock"), || -> Result<Option<String>, Error> {
+                let (mut orders, _) = Orders::read(&state);
+                let Some(said) = Self::change_exclude(&mut orders, source, action, model)? else { return Ok(None) };
+                orders.write(&state)?;
+                Ok(Some(said))
+            })??;
+            if let Some(said) = said {
+                say(tools, &format!("setting: excluded {source}: {said}, {}", who(board)));
+            }
+            return Ok(String::new());
+        }
+        let [stage @ ("plan" | "build"), rest @ ..] = words.as_slice() else { return Err(Error::Usage(USAGE.into())) };
         let said = with_lock(&state.join("sources.json.lock"), || -> Result<String, Error> {
             let (mut orders, _) = Orders::read(&state); // a missing or bad file starts from the defaults
             let said = Self::change(orders.of_mut(stage), rest)?;

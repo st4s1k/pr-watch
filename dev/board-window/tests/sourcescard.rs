@@ -4,7 +4,7 @@
 mod common;
 use common::{card, choose, fold, picture, running, saved, set, settle, texts_and_dots, wait_for, H, WIDE};
 use eframe::egui::accesskit::Role;
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::agy;
 use prw_dev::reader::sources::Step;
 use prw_dev::Recorder;
@@ -96,4 +96,154 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
         .find(|x| x.words == "Never tried" && frame.contains(x.rect.center()) && after_sub.y_range().contains(x.rect.center().y));
     assert!(never_tried.is_some(), "step after Subscription should say Never tried");
     picture(&mut h, "sources", Some(frame));
+}
+
+#[test]
+fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
+    let rec = Recorder::new();
+    let mut r = saved();
+    set(&mut r, |s| {
+        s.orders.build[2] = Step::Agy("gemini-4-argon".into()); // excluded model still in Build order
+    });
+    let mut h = open(r, &rec);
+    let frame = card(&h, "SOURCES").frame;
+    let (texts, _) = texts_and_dots(&h);
+    // skip line names the excluded Build model
+    assert!(
+        texts.iter().any(|x| x.words == "Build: Antigravity Gemini 4 Argon is skipped, it is excluded" && frame.contains(x.rect.center())),
+        "no skip line for Argon: {:?}",
+        texts.iter().filter(|x| frame.contains(x.rect.center())).map(|x| &x.words).collect::<Vec<_>>()
+    );
+    // Excluded rows render with Argon and Hydrogen on Antigravity
+    let agy_row = texts
+        .iter()
+        .find(|x| x.words == "Antigravity" && frame.contains(x.rect.center()) && x.rect.center().y > h.get_by_label("Build add step").rect().max.y)
+        .expect("no Antigravity row in Excluded")
+        .rect;
+    for model in ["Gemini 4 Argon", "gemini-4-hydrogen"] {
+        assert!(
+            texts.iter().any(|x| x.words == model && frame.contains(x.rect.center()) && agy_row.y_range().contains(x.rect.center().y)),
+            "missing {model} on Antigravity Excluded row"
+        );
+    }
+    // excluded model leaves step model dropdown
+    h.get_by_label("Build step 3 model").click();
+    settle(&mut h);
+    let argon_in_menu = h
+        .query_all(By::new().label("Gemini 4 Argon"))
+        .any(|n| n.accesskit_node().role() != Role::Label);
+    assert!(!argon_in_menu, "excluded model should leave step dropdown");
+    // close the popup by clicking Build step 3 model again
+    h.get_by_label("Build step 3 model").click();
+    settle(&mut h);
+    // add and remove presses call set-order exclude
+    choose(&mut h, "Exclude antigravity", "Gemini 3.8 Flash");
+    wait_for(&mut h, &rec, 1);
+    h.query_all(By::new().label("Remove Gemini 4 Argon").role(Role::Button))
+        .find(|n| frame.contains(n.rect().center()) && agy_row.y_range().contains(n.rect().center().y))
+        .expect("no Remove Gemini 4 Argon button")
+        .click();
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        [
+            "set-order exclude antigravity add gemini-3.8-flash",
+            "set-order exclude antigravity remove gemini-4-argon",
+        ]
+    );
+}
+
+#[test]
+fn skip_lines_cover_order_rows_and_job_claude_aliases() {
+    let mut r = saved();
+    set(&mut r, |s| {
+        s.orders.excluded.insert("api".into(), vec!["sonnet".into()]);
+        s.orders.excluded.insert("antigravity".into(), vec!["claude-opus-5-5".into()]);
+        s.jobs.get_mut("doctor").unwrap().source = Ok(prw_dev::reader::settings::Source::Antigravity);
+        s.jobs.get_mut("doctor").unwrap().model = Ok("opus".into());
+    });
+    let h = open(r, &Recorder::new());
+    let frame = card(&h, "SOURCES").frame;
+    let (texts, _) = texts_and_dots(&h);
+    let in_card: Vec<&str> = texts.iter().filter(|x| frame.contains(x.rect.center())).map(|x| x.words.as_str()).collect();
+    assert!(
+        in_card.iter().any(|w| w.starts_with("Features build: API credit ") && w.ends_with(" is skipped, it is excluded")),
+        "missing Order runner API skip line: {in_card:?}"
+    );
+    assert!(
+        in_card.iter().any(|w| w == &"Features plan: Antigravity Claude Opus 5.5 is skipped, it is excluded"),
+        "missing Order runner Antigravity Claude skip line: {in_card:?}"
+    );
+    assert!(
+        in_card.iter().any(|w| w == &"Doctors: Antigravity Claude Opus 5.5 is skipped, it is excluded"),
+        "missing Antigravity job Claude alias skip line: {in_card:?}"
+    );
+}
+
+#[test]
+fn skip_lines_cover_agy_full_claude_ids_when_alias_is_excluded() {
+    let mut r = saved();
+    set(&mut r, |s| {
+        s.orders.excluded.insert("subscription".into(), vec!["opus".into()]);
+        s.orders.excluded.insert("api".into(), vec!["sonnet".into()]);
+        s.jobs.get_mut("doctor").unwrap().source = Ok(prw_dev::reader::settings::Source::Antigravity);
+        s.jobs.get_mut("doctor").unwrap().model = Ok("claude-opus-5-5".into());
+        s.jobs.get_mut("docsweep").unwrap().source = Ok(prw_dev::reader::settings::Source::Order);
+        s.jobs.get_mut("docsweep").unwrap().model = Ok("claude-sonnet-5-5".into());
+    });
+    let h = open(r, &Recorder::new());
+    let frame = card(&h, "SOURCES").frame;
+    let (texts, _) = texts_and_dots(&h);
+    let in_card: Vec<&str> = texts.iter().filter(|x| frame.contains(x.rect.center())).map(|x| x.words.as_str()).collect();
+    assert!(
+        in_card.iter().any(|w| w.starts_with("Doctors: Subscription ") && !w.contains("claude-opus-5-5") && w.ends_with(" is skipped, it is excluded")),
+        "missing Subscription skip line for job with full Claude id: {in_card:?}"
+    );
+    assert!(
+        in_card.iter().any(|w| w.starts_with("Docs sweep: API credit ") && !w.contains("claude-sonnet-5-5") && w.ends_with(" is skipped, it is excluded")),
+        "missing API skip line for job with full Claude id: {in_card:?}"
+    );
+}
+
+#[test]
+fn excluded_row_wraps_when_many_models_are_excluded() {
+    let rec = Recorder::new();
+    let mut r = saved();
+    set(&mut r, |s| {
+        s.orders.excluded.insert(
+            "antigravity".into(),
+            vec![
+                "gemini-4-argon".into(),
+                "gemini-4-hydrogen".into(),
+                "gemini-3.8-flash".into(),
+                "claude-sonnet-5-5".into(),
+            ],
+        );
+    });
+    let mut h = open(r, &rec);
+    let frame = card(&h, "SOURCES").frame;
+    for label in ["Remove Gemini 4 Argon", "Remove gemini-4-hydrogen", "Remove Gemini 3.8 Flash", "Remove Claude Sonnet 5.5"] {
+        let btn = h.get_by_label(label);
+        let rect = btn.rect();
+        assert!(
+            rect.min.x >= frame.min.x && rect.max.x <= frame.max.x && rect.max.y <= frame.max.y,
+            "{label} clips outside Sources card: {rect:?} vs {frame:?}"
+        );
+    }
+    let pick = h.get_by_label("Exclude antigravity").rect();
+    assert!(
+        pick.min.x >= frame.min.x && pick.max.x <= frame.max.x && pick.max.y <= frame.max.y,
+        "Exclude antigravity clips outside Sources card: {pick:?} vs {frame:?}"
+    );
+    h.get_by_label("Remove Claude Sonnet 5.5").click();
+    wait_for(&mut h, &rec, 1);
+    choose(&mut h, "Exclude antigravity", "Claude Opus 5.5");
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        [
+            "set-order exclude antigravity remove claude-sonnet-5-5",
+            "set-order exclude antigravity add claude-opus-5-5",
+        ]
+    );
 }

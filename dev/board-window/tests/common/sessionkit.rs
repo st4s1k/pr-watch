@@ -11,7 +11,7 @@ use prw_dev::session::pool::Pool;
 use prw_dev::session::quota::Quota;
 use prw_dev::session::{Settings, World};
 use prw_dev::ship::macwait::Hold;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 
 pub const ANSWER: &str = "/t/sessions/20261007-104100-build.txt";
 pub const MCP: &str = r#"{"mcpServers":{"idea":{}}}"#;
@@ -73,6 +73,7 @@ pub struct Fake {
     pub macs: VecDeque<bool>, // a ticket session waits for the Mac, at each look
     pub waits: Vec<String>, // each wait given to the runner's holds
     pub order: Option<Vec<Step>>, // the stage's order; none: the default Plan or Build order
+    pub excluded: Option<BTreeMap<String, Vec<String>>>, // models excluded per source; none: the seed
     pub no_room: bool, // the usage gate has no room in the Claude week
     pub refill: usize, // after this many sleeps a pool's refusal and low quota are over
     pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
@@ -109,6 +110,7 @@ pub fn world(runs: &[Run]) -> Fake {
         macs: VecDeque::new(),
         waits: vec![],
         order: None,
+        excluded: None,
         no_room: false,
         refill: usize::MAX,
         room_waits: vec![],
@@ -120,7 +122,7 @@ pub fn neon_order() -> Vec<Step> {
     vec![Step::Agy("gemini-4-neon".into()), Step::Subscription]
 }
 
-/// Antigravity's Claude pool on (a build's Argon pool off); `both` has the two
+/// Antigravity's Claude pool on (a build's Gemini pool off); `both` has the two
 pub fn claude_pool(pool: Pool) -> &'static str {
     if pool == Pool::Claude { "antigravity" } else { "subscription" }
 }
@@ -129,12 +131,8 @@ pub fn both(_: Pool) -> &'static str {
     "antigravity"
 }
 
-pub fn argon(pool: Pool) -> &'static str {
+pub fn gemini(pool: Pool) -> &'static str {
     if pool == Pool::Gemini { "antigravity" } else { "subscription" }
-}
-
-pub fn flash(pool: Pool) -> &'static str {
-    if pool == Pool::Flash { "antigravity" } else { "subscription" }
 }
 
 impl Fake {
@@ -242,6 +240,9 @@ impl World for Fake {
     fn order(&mut self, stage: &str) -> Vec<Step> {
         self.order.clone().unwrap_or_else(|| Orders::defaults().of(Chain::stage(stage)).to_vec())
     }
+    fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
+        self.excluded.clone().unwrap_or_else(Orders::default_excluded)
+    }
     fn pick(&mut self, _: &str) -> Source {
         self.pick.unwrap_or_else(|| if Pool::ALL.iter().any(|pool| (self.source)(*pool) == "antigravity") { Source::Antigravity } else { Source::Subscription })
     }
@@ -251,7 +252,10 @@ impl World for Fake {
     fn ready(&mut self, step: &Step) -> bool {
         match step {
             Step::Api => self.api_ready,
-            Step::Agy(_) => step.pool().is_some_and(|pool| (self.source)(pool) == "antigravity" && !self.rests(pool)),
+            Step::Agy(_) => step.pool().map_or_else(
+                || Pool::ALL.iter().any(|pool| (self.source)(*pool) == "antigravity"),
+                |pool| (self.source)(pool) == "antigravity" && !self.rests(pool),
+            ),
             Step::Subscription => true,
         }
     }
@@ -284,6 +288,7 @@ impl World for Fake {
         self.oks += 1;
     }
     fn credit_used_up(&mut self, _: &str) {
+        self.api_ready = false; // rests an hour, as Switches::used_up does in Real
         self.said.push("credit flag off".into());
     }
     fn commit_of(&mut self, sha: &str) -> String {

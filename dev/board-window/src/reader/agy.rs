@@ -95,6 +95,15 @@ impl AgyCatalog {
         self.models.iter().map(|m| m.name.clone()).collect()
     }
 
+    /// Every model's name whose value is not in `excluded`, in agy's order
+    pub fn names_without(&self, excluded: &[String]) -> Vec<String> {
+        self.models
+            .iter()
+            .filter(|m| !excluded.iter().any(|x| x == &m.value))
+            .map(|m| m.name.clone())
+            .collect()
+    }
+
     /// The list from agy: the models asked once, then each model's efforts, each value once
     pub fn read(config: &mut impl AgyConfig) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];

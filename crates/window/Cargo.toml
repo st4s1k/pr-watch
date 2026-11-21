@@ -11,10 +11,11 @@ eframe.workspace = true
 egui_extras.workspace = true
 egui_tiles.workspace = true
 fontique.workspace = true
+image.workspace = true
 prw-ui.workspace = true
+resvg.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
 egui_kittest.workspace = true
-image.workspace = true

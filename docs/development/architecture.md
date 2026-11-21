@@ -24,7 +24,8 @@ crates/
                  the UI kit catalog in kit.rs and kitparts/, and the other parts every window draws); it knows
                  nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only
   window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
-                 `prw serve`, as the page does, and keeps only the layout of its panes
+                 `prw serve`, as the page does, keeps only the layout of its panes, and draws the app icon
+                 from assets/icon.svg and assets/icon-template.svg
 dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are
 app/             the macOS app shell (Swift): the window and the menu bar; it starts prw
 skills-prw/      the skills PR Watch ships, in prw's words

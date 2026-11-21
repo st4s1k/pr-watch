@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### App icon from one SVG
+
+- **Added** The new window and its Dock icon now show PR Watch's app icon.
+- **Changed** `crates/window/assets/icon.svg` and `crates/window/assets/icon-template.svg` now draw the app icon and menu-bar glyph through `resvg`.
+- **Changed** `bin/build-app.sh` now builds `AppIcon.icns` with `prw window icon` instead of calling `PR Watch --icon`, `sips`, and `iconutil`.
+
 ### UI kit pane
 
 - **Added** Open **View › Show UI kit** in the new window to inspect every shared toolkit part.

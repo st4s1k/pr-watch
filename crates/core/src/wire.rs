@@ -11,7 +11,7 @@ use crate::prkey::NotAKey;
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 54] = [
+const VALUED: [&str; 55] = [
     "--after",
     "--again",
     "--base",
@@ -50,6 +50,7 @@ const VALUED: [&str; 54] = [
     "--reply-to",
     "--repo",
     "--since",
+    "--size",
     "--skip",
     "--source",
     "--started",

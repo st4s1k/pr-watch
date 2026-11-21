@@ -122,14 +122,8 @@ if [ -n "$LINK" ]; then
 fi
 plutil -lint -s "$APP/Contents/Info.plist"
 
-# 3. The icon: the app draws it, sips and iconutil make the .icns
-"$APP/Contents/MacOS/PR Watch" --icon "$WORK/icon.png" || fail "the app could not draw its icon"
-mkdir "$WORK/AppIcon.iconset"
-for size in 16 32 128 256 512; do
-  sips -z $size $size "$WORK/icon.png" --out "$WORK/AppIcon.iconset/icon_${size}x${size}.png" > /dev/null
-  sips -z $((size * 2)) $((size * 2)) "$WORK/icon.png" --out "$WORK/AppIcon.iconset/icon_${size}x${size}@2x.png" > /dev/null
-done
-iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$WORK/AppIcon.iconset"
+# 3. The icon: prw draws the .icns from the bundled SVG
+"$WORK/prw" window icon "$APP/Contents/Resources/AppIcon.icns" || fail "prw could not draw the app icon"
 
 # 4. A release carries a copy of the files prw reads (release_files), prw and the session host
 if [ -z "$LINK" ]; then

@@ -4202,6 +4202,7 @@ dependencies = [
  "fontique",
  "image",
  "prw-ui",
+ "resvg",
  "serde",
  "serde_json",
 ]

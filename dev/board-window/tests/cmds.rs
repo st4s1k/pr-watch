@@ -780,3 +780,60 @@ fn set_order_exclude_adds_and_removes_models_idempotently() {
     assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
     assert_eq!(lines(), 2);
 }
+
+#[test]
+fn set_order_equal_adds_edits_and_removes_rows() {
+    use prw_dev::reader::sources::{EqualRow, EqualSide, Orders};
+    let t = tools("setorder-equal");
+    let state = t.join("state");
+    let orders = || Orders::read(&state).0;
+    let lines = || log(&t).lines().filter(|l| l.contains("setting: equal levels: ")).count();
+    let seeded = Orders::default_equal().len();
+    assert_eq!(seeded, 10);
+
+    press(&t, &["set-order", "equal", "add", "haiku", "high", "gemini-3.8-flash", "low"]).unwrap();
+    assert_eq!(orders().equal.len(), seeded + 1);
+    assert_eq!(orders().equal[seeded], EqualRow { from: EqualSide::new("haiku", "high"), to: EqualSide::new("gemini-3.8-flash", "low") });
+    assert_eq!(lines(), 1);
+    assert!(log(&t).contains("setting: equal levels: added haiku high = gemini-3.8-flash low, by you, on the board"), "{}", log(&t));
+
+    // edit all four fields of the new row
+    let last = (seeded + 1).to_string();
+    press(&t, &["set-order", "equal", "set", &last, "from-model", "sonnet"]).unwrap();
+    press(&t, &["set-order", "equal", "set", &last, "from-effort", "medium"]).unwrap();
+    press(&t, &["set-order", "equal", "set", &last, "to-model", "gemini-4-neon"]).unwrap();
+    press(&t, &["set-order", "equal", "set", &last, "to-effort", "xhigh"]).unwrap();
+    assert_eq!(orders().equal[seeded], EqualRow { from: EqualSide::new("sonnet", "medium"), to: EqualSide::new("gemini-4-neon", "xhigh") });
+    assert_eq!(lines(), 5);
+    assert!(log(&t).contains(&format!("setting: equal levels: row {last} to-effort low → xhigh, by you, on the board")), "{}", log(&t));
+
+    // idempotent edit: same value writes no extra log line
+    press(&t, &["set-order", "equal", "set", &last, "to-effort", "xhigh"]).unwrap();
+    assert_eq!(lines(), 5);
+
+    // remove the added row
+    press(&t, &["set-order", "equal", "remove", &last]).unwrap();
+    assert_eq!(orders().equal.len(), seeded);
+    assert_eq!(lines(), 6);
+    assert!(log(&t).contains("setting: equal levels: removed sonnet medium = gemini-4-neon xhigh, by you, on the board"), "{}", log(&t));
+
+    // invalid calls refused, file and log unchanged
+    let before = fs::read_to_string(state.join("sources.json")).unwrap();
+    for bad in [
+        &["set-order", "equal", "add", "sonnet", "high", "gemini-4-neon"][..],
+        &["set-order", "equal", "add", "", "high", "gemini-4-neon", "low"],
+        &["set-order", "equal", "add", "sonnet", "high", "bad model", "low"],
+        &["set-order", "equal", "set", "0", "from-model", "opus"],
+        &["set-order", "equal", "set", "99", "from-model", "opus"],
+        &["set-order", "equal", "set", "1", "bad-field", "opus"],
+        &["set-order", "equal", "set", "1", "from-effort", ""],
+        &["set-order", "equal", "set", "1", "from-effort", "a b"],
+        &["set-order", "equal", "remove", "0"],
+        &["set-order", "equal", "remove", "99"],
+        &["set-order", "equal", "nope"],
+    ] {
+        assert!(press(&t, bad).is_err(), "{bad:?}");
+    }
+    assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
+    assert_eq!(lines(), 6);
+}

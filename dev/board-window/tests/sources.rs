@@ -2,7 +2,7 @@
 // written reads back, and the first start writes it and moves the old "antigravity" picks to Order.
 mod common;
 use common::Tools;
-use prw_dev::reader::sources::{first_start, Orders, Step};
+use prw_dev::reader::sources::{first_start, EqualRow, EqualSide, Orders, Step};
 use prw_dev::session::pool::Pool;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -17,6 +17,29 @@ fn a_missing_file_gives_the_defaults() {
     assert!(Orders::defaults().is_excluded("antigravity", "gemini-4-argon"));
     assert!(Orders::defaults().is_excluded("antigravity", "gemini-4-hydrogen"));
     assert!(!Orders::defaults().is_excluded("antigravity", "gemini-4-neon"));
+    assert_eq!(Orders::defaults().equal.len(), 10);
+    assert_eq!(Orders::defaults().equal, Orders::default_equal());
+    let defaults = Orders::defaults();
+    let pairs: Vec<(&str, &str, &str, &str)> = defaults
+        .equal
+        .iter()
+        .map(|r| (r.from.model.as_str(), r.from.effort.as_str(), r.to.model.as_str(), r.to.effort.as_str()))
+        .collect();
+    assert_eq!(
+        pairs,
+        [
+            ("sonnet", "low", "gemini-4-neon", "low"),
+            ("sonnet", "medium", "gemini-4-neon", "low"),
+            ("sonnet", "high", "gemini-4-neon", "low"),
+            ("sonnet", "xhigh", "gemini-4-neon", "medium"),
+            ("sonnet", "max", "gemini-4-neon", "medium"),
+            ("opus", "medium", "gemini-4-neon", "medium"),
+            ("opus", "high", "gemini-4-neon", "medium"),
+            ("opus", "xhigh", "gemini-4-neon", "high"),
+            ("opus", "max", "gemini-4-neon", "high"),
+            ("fable", "high", "gemini-4-neon", "xhigh"),
+        ]
+    );
 }
 
 #[test]
@@ -35,6 +58,12 @@ fn a_bad_file_gives_the_defaults_and_its_reason() {
         r#"{"plan":["api"],"build":[],"excluded":{"api":"sonnet"}}"#,
         r#"{"plan":["api"],"build":[],"excluded":{"api":["bad model"]}}"#,
         r#"{"plan":["api"],"build":[],"excluded":{"api":[""]}}"#,
+        r#"{"plan":["api"],"build":[],"equal":{}}"#,
+        r#"{"plan":["api"],"build":[],"equal":["bad"]}"#,
+        r#"{"plan":["api"],"build":[],"equal":[{"from":{"model":"sonnet","effort":"high"}}]}"#,
+        r#"{"plan":["api"],"build":[],"equal":[{"from":{"model":"","effort":"high"},"to":{"model":"gemini-4-neon","effort":"low"}}]}"#,
+        r#"{"plan":["api"],"build":[],"equal":[{"from":{"model":"sonnet","effort":"bad effort"},"to":{"model":"gemini-4-neon","effort":"low"}}]}"#,
+        r#"{"plan":["api"],"build":[],"equal":[{"from":{"model":"sonnet","effort":"high"},"to":{"model":"bad model","effort":"low"}}]}"#,
     ] {
         t.file("state/sources.json", bad);
         let (orders, why) = Orders::read(&t.path().join("state"));
@@ -52,10 +81,12 @@ fn written_orders_read_back() {
         ("antigravity".to_string(), vec!["gemini-4-argon".to_string()]),
         ("api".to_string(), vec!["haiku".to_string()]),
     ]);
+    let equal = vec![EqualRow { from: EqualSide::new("sonnet", "high"), to: EqualSide::new("gemini-4-neon", "low") }];
     let own = Orders {
         plan: vec![Step::Subscription],
         build: vec![Step::claude(), Step::Agy("gemini-3.8-flash".into()), Step::Api],
         excluded,
+        equal,
     };
     own.write(&state).unwrap();
     let text: Value = serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap()).unwrap();
@@ -64,19 +95,22 @@ fn written_orders_read_back() {
         json!({
             "plan": ["subscription"],
             "build": ["antigravity claude", "antigravity gemini-3.8-flash", "api"],
-            "excluded": {"antigravity": ["gemini-4-argon"], "api": ["haiku"]}
+            "excluded": {"antigravity": ["gemini-4-argon"], "api": ["haiku"]},
+            "equal": [{"from": {"model": "sonnet", "effort": "high"}, "to": {"model": "gemini-4-neon", "effort": "low"}}]
         })
     );
     assert_eq!(Orders::read(&state), (own, None));
-    // missing excluded field uses the seed; an empty excluded object stays empty
+    // missing excluded and equal fields use the seeds; empty ones stay empty
     t.file("state/sources.json", r#"{"plan":["api"],"build":["subscription"]}"#);
     let (seeded, why) = Orders::read(&state);
     assert_eq!(why, None);
     assert_eq!(seeded.excluded, Orders::default_excluded());
-    t.file("state/sources.json", r#"{"plan":["api"],"build":["subscription"],"excluded":{}}"#);
+    assert_eq!(seeded.equal, Orders::default_equal());
+    t.file("state/sources.json", r#"{"plan":["api"],"build":["subscription"],"excluded":{},"equal":[]}"#);
     let (empty, why) = Orders::read(&state);
     assert_eq!(why, None);
     assert!(empty.excluded.is_empty());
+    assert!(empty.equal.is_empty());
 }
 
 #[test]
@@ -118,4 +152,14 @@ fn the_first_start_writes_the_defaults_and_moves_old_picks_to_order() {
     t.file("state/sessions.json", &json!({"tools": {"source": "antigravity"}}).to_string());
     first_start(&state);
     assert!(std::fs::read_to_string(state.join("sessions.json")).unwrap().contains("antigravity"));
+}
+
+#[test]
+fn a_new_level_takes_a_pair_no_row_names() {
+    let mut o = Orders::defaults();
+    assert_eq!(o.free_level(), EqualSide::new("opus", "low")); // sonnet's five are taken
+    o.equal.push(EqualRow { from: EqualSide::new("claude-opus-5-5", "low"), to: EqualSide::new("gemini-4-neon", "low") });
+    assert_eq!(o.free_level(), EqualSide::new("fable", "low")); // a full id names its family
+    o.equal.clear();
+    assert_eq!(o.free_level(), EqualSide::new("sonnet", "low"));
 }

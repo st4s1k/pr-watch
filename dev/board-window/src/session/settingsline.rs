@@ -19,8 +19,9 @@
 //              off drops its steps, a resting credit or pool is passed over, the subscription is last (the maintainer, 2026-10-25: "global is a master gate")
 //
 // A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source Order.
-use super::chain::Chain;
+use super::chain::{Chain, ChainSources};
 use super::masters::Masters;
+use super::Settings as SessionSettings;
 use crate::reader::agy::{self, AgyCatalog};
 use crate::reader::sources::{Orders, Step};
 use crate::reader::record;
@@ -65,8 +66,9 @@ impl SettingsLine {
     }
 
     /// What `--source` prints: the first ready step of the chain of that pick, as a source word
-    fn first_ready(chains: &Chains, pick: Source, stage: &str, model: &str, label: &str) -> String {
-        let steps = Chain::of(chains.orders.of(stage), pick, chains.masters, model, label, chains.cat, &chains.orders.excluded);
+    fn first_ready(chains: &Chains, pick: Source, stage: &str, row: &SessionSettings, label: &str) -> String {
+        let src = ChainSources { order: chains.orders.of(stage), cat: chains.cat, excluded: &chains.orders.excluded, equal: &chains.orders.equal };
+        let steps = Chain::of(&src, pick, chains.masters, row, label);
         match Chain::first_ready(&steps, chains.ready) {
             Some(Step::Api) => "api",
             Some(Step::Agy(_)) => "antigravity",
@@ -82,10 +84,11 @@ impl SettingsLine {
         without.remove(key);
         let base = job(&without, key); // what it falls back to
         let model = own.model.or(base.model).unwrap_or_else(|_| "opus".to_string());
-        if args.iter().any(|a| a == "--source") {
-            return Self::first_ready(chains, own.source.unwrap_or_default(), Chain::stage(key), &model, key);
-        }
         let effort = own.effort.or(base.effort).unwrap_or_else(|_| "high".to_string());
+        if args.iter().any(|a| a == "--source") {
+            let row = SessionSettings { model, effort, flows: String::new() };
+            return Self::first_ready(chains, own.source.unwrap_or_default(), Chain::stage(key), &row, key);
+        }
         Self::said(&model, effort, "off", args)
     }
 
@@ -113,12 +116,23 @@ impl SettingsLine {
         let stage = Self::option(args, "--stage", &STAGES, "build");
         let size = Self::option(args, "--size", &SIZES, "");
         if args.iter().any(|a| a == "--source") {
-            let model = match stage {
-                "plan" => s.plan.model.as_deref().unwrap_or_default().to_string(),
-                "review" => Self::review_cell(&by_size(&all), size).0,
-                _ => s.build.model.as_deref().unwrap_or_default().to_string(),
+            let row = match stage {
+                "plan" => SessionSettings {
+                    model: s.plan.model.as_deref().unwrap_or_default().to_string(),
+                    effort: s.plan.effort.as_deref().unwrap_or_default().to_string(),
+                    flows: String::new(),
+                },
+                "review" => {
+                    let (model, effort) = Self::review_cell(&by_size(&all), size);
+                    SessionSettings { model, effort, flows: String::new() }
+                }
+                _ => SessionSettings {
+                    model: s.build.model.as_deref().unwrap_or_default().to_string(),
+                    effort: s.build.effort.as_deref().unwrap_or_default().to_string(),
+                    flows: String::new(),
+                },
             };
-            return Self::first_ready(chains, s.source.clone().unwrap_or_default(), Chain::stage(stage), &model, stage);
+            return Self::first_ready(chains, s.source.clone().unwrap_or_default(), Chain::stage(stage), &row, stage);
         }
         if stage == "review" {
             let (model, effort) = Self::review_cell(&by_size(&all), size);

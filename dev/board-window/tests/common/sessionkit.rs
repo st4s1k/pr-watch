@@ -3,8 +3,9 @@
 #![allow(dead_code)] // each test file uses some of these
 
 use jiff::Timestamp;
+use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
-use prw_dev::reader::sources::{Orders, Step};
+use prw_dev::reader::sources::{EqualRow, Orders, Step};
 use prw_dev::session::chain::Chain;
 use prw_dev::session::masters::Masters;
 use prw_dev::session::pool::Pool;
@@ -74,6 +75,8 @@ pub struct Fake {
     pub waits: Vec<String>, // each wait given to the runner's holds
     pub order: Option<Vec<Step>>, // the stage's order; none: the default Plan or Build order
     pub excluded: Option<BTreeMap<String, Vec<String>>>, // models excluded per source; none: the seed
+    pub equal: Option<Vec<EqualRow>>, // equal levels; none: the seed
+    pub catalog: Option<AgyCatalog>, // agy models and efforts; none: the fallback list
     pub no_room: bool, // the usage gate has no room in the Claude week
     pub refill: usize, // after this many sleeps a pool's refusal and low quota are over
     pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
@@ -111,6 +114,8 @@ pub fn world(runs: &[Run]) -> Fake {
         waits: vec![],
         order: None,
         excluded: None,
+        equal: None,
+        catalog: None,
         no_room: false,
         refill: usize::MAX,
         room_waits: vec![],
@@ -242,6 +247,12 @@ impl World for Fake {
     }
     fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
         self.excluded.clone().unwrap_or_else(Orders::default_excluded)
+    }
+    fn equal(&mut self) -> Vec<EqualRow> {
+        self.equal.clone().unwrap_or_else(Orders::default_equal)
+    }
+    fn agy_catalog(&mut self) -> AgyCatalog {
+        self.catalog.clone().unwrap_or_else(|| AgyCatalog::fallback("no list was read"))
     }
     fn pick(&mut self, _: &str) -> Source {
         self.pick.unwrap_or_else(|| if Pool::ALL.iter().any(|pool| (self.source)(*pool) == "antigravity") { Source::Antigravity } else { Source::Subscription })

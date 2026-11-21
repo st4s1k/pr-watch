@@ -3,13 +3,14 @@
 // a Model (Antigravity steps only) and Move up, Move down and Remove; "Add step" under each table. A press runs `set-order`
 // (cmds/setorder.rs). Rows on Order follow these; a source that is used up or off is skipped, never switched off.
 use crate::controls::{sized, Controls};
+use crate::equals::EqualTable;
 use crate::icons::Icon;
 use crate::reader::settings::{Settings, Source, JOBS};
 use crate::reader::sources::Step;
 use crate::run::cmd;
 use crate::runners::RUNNERS;
 use crate::session::agy::Agy;
-use crate::session::chain::Chain;
+use crate::session::chain::{Chain, ChainSources};
 use crate::session::masters::Masters;
 use crate::settings::{head_name, model, model_key, models_for, row_name};
 use crate::sources::Sources;
@@ -50,8 +51,8 @@ impl OrdersTable {
         SOURCES.iter().position(|s| *s == name).map_or(WORDS[2], |at| WORDS[at])
     }
 
-    /// The Plan table, the Build table, skip lines, the Excluded table and the line under them; a file that cannot be read shows
-    /// its reason first, and the tables then hold the defaults, which is what the runners use
+    /// The Plan table, the Build table, skip lines, the Excluded table, the Equal levels table and the line under them; a file
+    /// that cannot be read shows its reason first, and the tables then hold the defaults, which is what the runners use
     pub fn draw(ui: &mut Ui, b: &mut Board, s: &Settings) {
         if let Some(why) = &s.orders_unread {
             Sources::red_note(ui, why);
@@ -72,6 +73,8 @@ impl OrdersTable {
             }
             ui.add_space(TABLE_GAP);
             Self::excluded_table(ui, b, s, &cols);
+            ui.add_space(TABLE_GAP);
+            EqualTable::draw(ui, b, s);
         });
         ui.add_space(FOOT_GAP);
         ui.horizontal_wrapped(|ui| {
@@ -139,33 +142,44 @@ impl OrdersTable {
 
     /// Skip lines for excluded steps dropped from one row's chain (a runner stage or job); fixed order steps already
     /// named by `skip_orders` are not repeated per row
-    fn skip_row(s: &Settings, owner: &str, stage: &str, pick: Source, row_model: &str, label: &str, out: &mut Vec<String>) {
+    fn skip_row(s: &Settings, owner: &str, stage: &str, pick: Source, row: &crate::session::Settings, label: &str, out: &mut Vec<String>) {
         let masters = Masters { api: true, agy: true };
-        let claude = if Agy::not_claudes(row_model, &s.agy) { Chain::claude_model(label) } else { row_model };
-        let alias = if claude.is_empty() { "default" } else { claude };
-        let claude_id = |source: &str| {
+        let src = ChainSources { order: s.orders.of(stage), cat: &s.agy, excluded: &s.orders.excluded, equal: &s.orders.equal };
+        let claude_id = |source: &str, claude: &str| {
+            let alias = if claude.is_empty() { "default" } else { claude };
             if s.orders.is_excluded(source, alias) {
-                alias
+                alias.to_string()
+            } else if let Some(f) = Chain::claude_alias(claude).filter(|f| s.orders.is_excluded(source, f)) {
+                f.to_string()
             } else {
-                Chain::claude_alias(claude).filter(|f| s.orders.is_excluded(source, f)).unwrap_or(alias)
+                let canon = Chain::claude_alias(alias).unwrap_or(alias);
+                s.orders
+                    .excluded_of(source)
+                    .iter()
+                    .find(|m| Chain::claude_alias(m).unwrap_or(m.as_str()) == canon)
+                    .cloned()
+                    .unwrap_or_else(|| alias.to_string())
             }
         };
-        for step in Chain::skipped_excluded(s.orders.of(stage), pick, masters, row_model, label, &s.agy, &s.orders.excluded) {
+        for step in Chain::skipped_excluded(&src, pick, masters, row, label) {
+            let mapped = Chain::step_level(&step, row, label, &s.agy, &s.orders.equal);
             let line = match &step {
-                Step::Api => Self::skip_line(s, owner, "API credit", "api", claude_id("api")),
-                Step::Subscription => Self::skip_line(s, owner, "Subscription", "subscription", claude_id("subscription")),
+                Step::Api => Self::skip_line(s, owner, "API credit", "api", &claude_id("api", &mapped.model)),
+                Step::Subscription => Self::skip_line(s, owner, "Subscription", "subscription", &claude_id("subscription", &mapped.model)),
                 Step::Agy(m) if m == "claude" => {
-                    let agy_id = Agy::name("claude", &crate::session::Settings { model: claude.to_string(), ..Default::default() });
+                    let agy_id = Agy::name("claude", &mapped);
                     let id = if s.orders.is_excluded("antigravity", &agy_id) {
                         agy_id.as_str()
-                    } else if !claude.is_empty() && s.orders.is_excluded("antigravity", claude) {
-                        claude
+                    } else if !mapped.model.is_empty() && s.orders.is_excluded("antigravity", &mapped.model) {
+                        mapped.model.as_str()
+                    } else if let Some(f) = Chain::claude_alias(&mapped.model).filter(|f| s.orders.is_excluded("antigravity", f)) {
+                        f
                     } else {
                         "claude"
                     };
                     Self::skip_line(s, owner, "Antigravity", "antigravity", id)
                 }
-                Step::Agy(m) if m == row_model => Self::skip_line(s, owner, "Antigravity", "antigravity", m),
+                Step::Agy(m) if m == &row.model => Self::skip_line(s, owner, "Antigravity", "antigravity", m),
                 Step::Agy(_) => continue,
             };
             Self::push_unique(out, line);
@@ -177,7 +191,8 @@ impl OrdersTable {
         for (key, name, _) in JOBS {
             let Some(j) = s.jobs.get(key) else { continue };
             let (Ok(source), Ok(m)) = (&j.source, &j.model) else { continue };
-            Self::skip_row(s, name, Chain::stage(key), *source, m, key, out);
+            let row = crate::session::Settings { model: m.clone(), effort: j.effort.as_deref().unwrap_or("").to_string(), flows: String::new() };
+            Self::skip_row(s, name, Chain::stage(key), *source, &row, key, out);
         }
     }
 
@@ -188,8 +203,9 @@ impl OrdersTable {
             let Ok(source) = &lane.source else { continue };
             for (stage_name, stage) in [("plan", &lane.plan), ("build", &lane.build)] {
                 let Ok(m) = &stage.model else { continue };
+                let row = crate::session::Settings { model: m.clone(), effort: stage.effort.as_deref().unwrap_or("").to_string(), flows: String::new() };
                 let owner = format!("{lane_name} {stage_name}");
-                Self::skip_row(s, &owner, stage_name, *source, m, stage_name, out);
+                Self::skip_row(s, &owner, stage_name, *source, &row, stage_name, out);
             }
         }
     }

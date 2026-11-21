@@ -1,9 +1,10 @@
-//! A ticket's card on the tab: what PR Watch's session on it holds, none for a ticket it is not on. Its open question
-//! (with the drafts it names), the dialog open in its window, the repo, the Fully automatic switch, and Stop while a
-//! session runs, and Open terminal beside it.
+//! A ticket's card on the tab: what PR Watch's work on it holds, none for a ticket it is not on. Its open question
+//! (with the drafts it names), the dialog open in its window, the repo, the Fully automatic switch, and Stop while its
+//! step has a Stop row, and Open terminal while a session runs.
 
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::table::Who;
 use serde_json::{json, Value};
 
 use crate::answer::Answer;
@@ -18,7 +19,7 @@ use crate::question::Question;
 use crate::round::Round;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
-use crate::step;
+use crate::step::{self, Step};
 use crate::ticket::Ticket;
 use crate::work::Work;
 
@@ -30,27 +31,26 @@ pub struct Card<'a> {
     pub prs: &'a [Pr],
 }
 
-/// True when the step table has a Stop row from `step`: only there a press of Stop moves the ticket.
+/// True when the step table has a Stop row you may send from `step`: only there a press of Stop moves the ticket.
 fn stoppable(step: &str) -> bool {
     step::table()
-        .next_from(step)
-        .any(|row| row.event == StepEvent::Stop.as_str())
+        .row(Some(step), StepEvent::Stop.as_str(), Who::You)
+        .is_some()
 }
 
-/// The count of merged PRs, and whether the ticket is over: it has no subtask and every PR merged (nothing of it
-/// stays on My PRs).
-fn merged_of(prs: &[Pr], subtasks: &[String]) -> (usize, bool) {
+/// The count of merged PRs: at least one from Finishing to Done, because only a merge leads there (Over is also
+/// reached by a closed PR, so its count is the PRs' own).
+fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
     let merged = prs.iter().filter(|pr| pr.merged).count();
-    (
-        merged,
-        subtasks.is_empty() && merged > 0 && merged == prs.len(),
-    )
+    let after_merge = matches!(step, Some(Step::Finishing | Step::MovingJira | Step::Done));
+    merged.max(usize::from(after_merge))
 }
 
 impl Card<'_> {
-    /// The link from a row to its card on My PRs while PR Watch's session runs on the ticket: the card of its story.
+    /// The link from a row to its card on My PRs while the ticket's step is on: the card of its story.
     pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
-        (!Ticket::of(conn, key).sessions(conn).is_empty())
+        Ticket::of(conn, key)
+            .on_prs_card()
             .then(|| format!("#my-prs/ticket/{}", story.unwrap_or(key)))
     }
 
@@ -147,12 +147,16 @@ impl Card<'_> {
             .map(|why| format!("Tests not run here: {why}"))
             .unwrap_or_default();
         let ticket = Ticket::of(conn, key);
-        let (merged, over) = merged_of(prs, family.subtasks());
+        let merged = merged_of(prs, ticket.step());
         let runs = !ticket.sessions(conn).is_empty();
-        let stop = runs && stoppable(ticket.id());
+        // a story's Stop stops its running subtasks too
+        let stop = family
+            .keys()
+            .iter()
+            .any(|one| stoppable(Ticket::of(conn, one).id()));
         json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
             "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop, "term": runs,
-            "merged": merged, "over": over, "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
+            "merged": merged, "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
             "criteria": criteria, "empty": empty})
     }
 }

@@ -101,14 +101,15 @@ impl Ticket {
         claimed.unpark(conn)
     }
 
-    /// The ticket keys (a subtask's too) a plan or build session is alive on.
-    pub fn working_keys(conn: &Connection) -> Vec<String> {
-        Record::live(conn)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(is_work)
-            .map(|one| one.key)
-            .collect()
+    /// The ticket has its card on My PRs: its step is on, from Read to Moving in Jira. Over has none: nothing there is
+    /// yours to press, and a closed PR is no merge.
+    pub fn on_prs_card(&self) -> bool {
+        self.step().is_some_and(|step| {
+            !matches!(
+                step,
+                Step::Done | Step::Stopped | Step::NotYours | Step::Over
+            )
+        })
     }
 
     pub fn has_step(&self) -> bool {

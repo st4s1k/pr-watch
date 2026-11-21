@@ -1,5 +1,8 @@
 use super::*;
+use prw_core::door::Call;
 use prw_core::session::Kind;
+use prw_core::state::table_of;
+use prw_core::table::Registry;
 use prw_sessions::record::Record;
 
 fn pr(merged: bool) -> Pr {
@@ -15,14 +18,24 @@ fn pr(merged: bool) -> Pr {
 fn a_done_ticket_has_no_stop_and_a_build_has() {
     assert!(!stoppable("done"), "Done has no Stop row");
     assert!(stoppable("build"));
+    assert!(
+        !stoppable("finishing"),
+        "a merged ticket has nothing to stop"
+    );
+    assert!(!stoppable("moving_jira"));
 }
 
 #[test]
-fn a_ticket_whose_prs_all_merged_is_over() {
-    assert_eq!(merged_of(&[pr(true)], &[]), (1, true));
-    assert_eq!(merged_of(&[pr(true), pr(false)], &[]), (1, false));
-    assert_eq!(merged_of(&[], &[]), (0, false));
-    assert_eq!(merged_of(&[pr(true)], &["API-2".to_string()]), (1, false));
+fn a_merged_step_counts_its_merge() {
+    assert_eq!(merged_of(&[], Some(Step::MovingJira)), 1);
+    assert_eq!(merged_of(&[], Some(Step::Build)), 0);
+    assert_eq!(merged_of(&[pr(true), pr(true)], Some(Step::Done)), 2);
+    assert_eq!(merged_of(&[pr(true), pr(false)], Some(Step::Pr)), 1);
+    assert_eq!(
+        merged_of(&[pr(false)], Some(Step::Over)),
+        0,
+        "a closed PR also leads to Over"
+    );
 }
 
 fn term_of_card(ended: bool) -> Value {
@@ -47,6 +60,24 @@ fn term_of_card(ended: bool) -> Value {
     if ended {
         Record::set_state(&mut conn, "PRJ-1-build", prw_sessions::Session::Ended).unwrap();
     }
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    for (event, by) in [
+        ("plan", "session:PRJ-1-build"),
+        ("written", "session:PRJ-1-build"),
+        ("build_it", "you"),
+    ] {
+        let call = Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-1",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        };
+        call.send(&mut conn, &reg, 1_000_000).unwrap();
+    }
     let subtasks: Vec<String> = Vec::new();
     let family = Family::new("PRJ-1", &subtasks);
     let card = Card {
@@ -64,4 +95,11 @@ fn term_of_card(ended: bool) -> Value {
 fn a_card_offers_the_window_while_a_session_runs_and_not_after() {
     assert_eq!(term_of_card(false)["term"], true);
     assert_eq!(term_of_card(true)["term"], false);
+}
+
+#[test]
+fn a_build_with_no_live_session_offers_stop() {
+    let card = term_of_card(true);
+    assert_eq!(card["term"], false);
+    assert_eq!(card["stop"], true, "the step can stop, a session or none");
 }

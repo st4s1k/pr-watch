@@ -3,7 +3,7 @@
 //! "Backlog", a fold per past sprint, "Done, no sprint". A story goes as one unit with its subtasks under it, placed
 //! by the story's row. A row that is someone else's is grey and says whose it is.
 use prw_core::config::Settings;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::DateTime;
 use prw_core::statedir::StateDir;
@@ -715,7 +715,7 @@ impl Tab {
     }
 
     /// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, `tickets` a map by key: one group per key asked,
-    /// the story of each, and each story whose plan or build session lives, from the kept read.
+    /// the story of each, and each story whose step is on, from the kept read.
     pub fn groups_of(state_dir: &StateDir, conn: &Connection, asked: &[&str]) -> Value {
         let site = Self::site_of(state_dir);
         let shown = Self::answer(state_dir, conn);
@@ -735,11 +735,14 @@ impl Tab {
                 );
             }
         }
-        // the stories whose plan or build session lives, on the story or on one of its subtasks
-        let started: Vec<String> = Ticket::working_keys(conn)
+        // the stories whose step is on, on the story or on one of its subtasks
+        let carded: BTreeSet<String> = asked
             .iter()
+            .map(|key| key.to_string())
+            .chain(rows.keys().cloned())
+            .filter(|key| Ticket::of(conn, key).on_prs_card())
             .map(|key| {
-                rows.get(key)
+                rows.get(&key)
                     .map_or(key.clone(), |(_, story)| story.clone())
             })
             .collect();
@@ -749,7 +752,7 @@ impl Tab {
                 .iter()
                 .filter_map(|key| rows.get(*key).map(|(_, story)| story.clone())),
         );
-        keys.extend(started.iter().cloned());
+        keys.extend(carded.iter().cloned());
         let mut tickets = serde_json::Map::new();
         for key in keys {
             let (head, story) = rows
@@ -758,7 +761,7 @@ impl Tab {
                 .unwrap_or((Value::Null, key.clone()));
             let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
                 "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
-                "now": head["now"], "card": head["card"], "running": started.contains(&key),
+                "now": head["now"], "card": head["card"], "running": carded.contains(&key),
                 "version": shown["versions"][&key].as_str().unwrap_or("0.0"), "listed": rows.contains_key(&key)});
             tickets.insert(key, group);
         }

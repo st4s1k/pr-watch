@@ -57,7 +57,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 pub(crate) const LOCK: &str = ".ship.lock";
-const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
+pub(crate) const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
 const ASK_LIMIT: Duration = Duration::from_secs(10); // what the mac-waits command has to answer
 const LOOK: Duration = Duration::from_secs(30); // between two looks at the item while a fix session runs
 
@@ -186,6 +186,11 @@ impl Real {
 
     fn flight_file(&self, folder: &str) -> PathBuf {
         self.state(&format!("shipping-{folder}.json"))
+    }
+
+    /// Where a part build writes its item's whole new text
+    fn part_file(&self, folder: &str, title: &str) -> PathBuf {
+        self.state("items").join(format!("{folder}-{}.item", slug_of(title)))
     }
 
     /// The work folder `ship` there and clean: made at its first use, a rebase left there given up, its changes dropped
@@ -412,6 +417,17 @@ impl World for Real {
         self.q.exact(folder, title).len() == 1
     }
 
+    fn not_last_part(&mut self, folder: &str, title: &str) -> bool {
+        let names = self.q.exact(folder, title);
+        let [name] = names.as_slice() else { return false };
+        let part = self.part_file(folder, title);
+        if part.exists() {
+            Parts::more(&fs::read_to_string(&part).unwrap_or_default())
+        } else {
+            Parts::not_last(&self.words(folder, name).unwrap_or_default())
+        }
+    }
+
     /// The item files in that folder on origin/queue, fetched fresh, less those of a push that is on main and not yet marked
     fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
         let _ = files::with_lock(&self.state("queue-folder.lock.d"), || self.q.branch.git(&["fetch", "-q", "origin", BRANCH]));
@@ -489,7 +505,7 @@ impl World for Real {
             self.say(&format!("  could not mark {title} done: {why}")); // a try again cannot help: said, settled
             return String::new();
         };
-        let part = self.state("items").join(format!("{folder}-{}.item", slug_of(title))); // the whole new text its build wrote
+        let part = self.part_file(folder, title); // the whole new text its build wrote
         if part.exists() {
             let text = fs::read_to_string(&part).unwrap_or_default();
             if let Err(refused) = self.queuedir(&["replace", folder, name, &part.display().to_string()]) {

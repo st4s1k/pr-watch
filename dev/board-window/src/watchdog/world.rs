@@ -24,6 +24,7 @@ use crate::session::flags::Flags;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
 use crate::ship::prw::Prw;
+use crate::ship::release::ReleaseCut;
 use crate::ship::world::Real as Ship;
 use crate::Error;
 use crate::ship::cargo::Cargo;
@@ -194,6 +195,16 @@ impl WatchWorld for Real {
 
     fn unreleased(&mut self) -> bool {
         Daily::app_unreleased(&mut self.ship, "origin/main")
+    }
+
+    fn fix_at(&mut self) -> Option<i64> {
+        let tag = self.ship.newest_tag();
+        let range = if tag.is_empty() { "origin/main".to_string() } else { format!("{tag}..origin/main") };
+        Daily::oldest_fix(&self.ship.git(&["log", "--reverse", "--format=%x00%ct", "--name-only", &range]).stdout)
+    }
+
+    fn cut_waits(&mut self) -> Option<String> {
+        ReleaseCut::waits(&mut self.ship, true)
     }
 
     fn table(&mut self) -> Vec<Proc> {

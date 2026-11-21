@@ -648,6 +648,7 @@ fn every_claude_session_silent_as_long_as_the_stuck_one_is_said_once_with_no_doc
 fn unreleased_commits_are_cut_when_the_tag_is_1_h_old_not_at_30_min_and_not_twice_in_an_hour() {
     let run = |tag_age: i64, unreleased: bool| {
         let mut w = Made { stop_at: 2, tag_at: NOW - tag_age, unreleased, ..world() };
+        w.set(".release-kind", "minor\n");
         Watch::run(&mut w);
         w
     };

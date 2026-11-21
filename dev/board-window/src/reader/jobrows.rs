@@ -139,10 +139,13 @@ fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)],
             (last, job.is_some_and(|j| j["state"] == "running")) // its tmux session never ends: the suite running is the state
         }
     };
-    let next = match JobClock::next_words(&line, last, now).as_str() {
-        _ if key == "tests" => JobClock::event(key).to_string(), // no time of its own: the release cut runs it
-        "Off" => "Off".to_string(),
-        when => format!("{when} · {}", JobClock::event(key)),
+    let next = if JobClock::default_line(key).is_empty() {
+        JobClock::event(key).to_string() // no time of its own: its own rule starts it
+    } else {
+        match JobClock::next_words(&line, last, now).as_str() {
+            "Off" => "Off".to_string(),
+            when => format!("{when} · {}", JobClock::event(key)),
+        }
     };
     let last = last.map_or("not yet".to_string(), |t| JobClock::seen(t.as_second(), now));
     Job { state: if running { "Running".into() } else { "Idle".into() }, running, last, next, ..idle(key, name, "", String::new()) }

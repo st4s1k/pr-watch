@@ -2,7 +2,7 @@
 // (checked.rs), the cargo check of a commit under crates/ (cargo.rs: this Mac's; the three systems run once a day on main's
 // head) and, for a feature or a bug, the coverage check (covered.rs), one fix session for each check that fails, then the push
 // (none when its item was parked, dropped or edited meanwhile: held) under the ship lock (push.rs); the push keeps its bump for the
-// hourly cut, which runs the full suite (release.rs). Shipping never waits for the full suite. A check that timed
+// next cut, which runs the full suite (release.rs). Shipping never waits for the full suite. A check that timed
 // out twice on a file, or a fix folder
 // that could not be checked out, stops the ship with no fix session: the runner stops, the watchdog's doctor looks. A fix
 // session that does not finish or leaves the check failing gets one more, on Opus, high (none when it ran on Opus). Still

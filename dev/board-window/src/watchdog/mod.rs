@@ -82,6 +82,10 @@ pub trait WatchWorld {
     fn tagged(&mut self, version: &str) -> bool;
     /// main has app changes and an Unreleased section after the newest tag
     fn unreleased(&mut self) -> bool;
+    /// The time of the oldest commit after the newest tag that changed a shipped file, seconds since 1970; none when none
+    fn fix_at(&mut self) -> Option<i64>;
+    /// Why the release chain would wait; none: it can go
+    fn cut_waits(&mut self) -> Option<String>;
     /// Every process (ps)
     fn table(&mut self) -> Vec<Proc>;
     /// Every tmux pane: its session's name and its pid

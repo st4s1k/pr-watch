@@ -21,6 +21,7 @@ use super::{Session, Settings, World};
 use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
+use crate::loops::gate::GateAsk;
 use crate::control::{builder::LaneBuilder, holds::{Holds, ALL}, id_of, start::STOPPED};
 use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
@@ -417,6 +418,22 @@ impl World for Real {
         if pool.rest(&self.state(), q.until, Timestamp::now()) {
             self.say(&format!("  {} skipped: {} % of {} left · back {}", pool.name(), q.percent, q.of, Self::back_at(q.until)));
         }
+    }
+
+    fn agy_until(&mut self, pool: Pool) -> Option<i64> {
+        pool.waits_until(&self.state(), Timestamp::now())
+    }
+
+    /// The usage gate's answer for this lane, with no claim left (loops/gate.rs); its own lines go to queue.log
+    fn no_room(&mut self) -> bool {
+        let tools = self.tools().to_path_buf();
+        let lane = Lane::state_of(&self.ship.lane.env).to_string();
+        !GateAsk::has_room_at(&tools, &lane, &mut |line| Shipping::say(&mut self.ship, line))
+    }
+
+    fn waits_for_room(&mut self, back: Option<i64>) {
+        let when = back.map_or("no refill time is known".to_string(), |until| format!("the earliest refill is {}", Self::back_at(until)));
+        self.say(&format!("  the Claude week has no room: no session takes the subscription, it waits for Antigravity ({when})"));
     }
 
     fn agy_missed(&mut self, pool: Pool) -> u32 {

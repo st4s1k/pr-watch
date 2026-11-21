@@ -72,6 +72,10 @@ pub struct Fake {
     pub red: VecDeque<Option<&'static str>>, // the health check at each look, then green
     pub macs: VecDeque<bool>, // a ticket session waits for the Mac, at each look
     pub waits: Vec<String>, // each wait given to the runner's holds
+    pub order: Option<Vec<Step>>, // the stage's order; none: the default Plan or Build order
+    pub no_room: bool, // the usage gate has no room in the Claude week
+    pub refill: usize, // after this many sleeps a pool's refusal and low quota are over
+    pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
 }
 
 pub fn world(runs: &[Run]) -> Fake {
@@ -104,7 +108,16 @@ pub fn world(runs: &[Run]) -> Fake {
         red: VecDeque::new(),
         macs: VecDeque::new(),
         waits: vec![],
+        order: None,
+        no_room: false,
+        refill: usize::MAX,
+        room_waits: vec![],
     }
+}
+
+/// Neon's pool, then the subscription: the order of a lane that crawls on Neon
+pub fn neon_order() -> Vec<Step> {
+    vec![Step::Agy("gemini-4-neon".into()), Step::Subscription]
 }
 
 /// Antigravity's Claude pool on (a build's Argon pool off); `both` has the two
@@ -122,6 +135,13 @@ pub fn argon(pool: Pool) -> &'static str {
 
 pub fn flash(pool: Pool) -> &'static str {
     if pool == Pool::Flash { "antigravity" } else { "subscription" }
+}
+
+impl Fake {
+    /// A pool that refused rests until the refill (`refill` sleeps), as its wait file does
+    fn rests(&self, pool: Pool) -> bool {
+        self.slept.len() < self.refill && self.refusals.iter().any(|(_, _, refused)| *refused == pool)
+    }
 }
 
 impl World for Fake {
@@ -220,7 +240,7 @@ impl World for Fake {
         }
     }
     fn order(&mut self, stage: &str) -> Vec<Step> {
-        Orders::defaults().of(Chain::stage(stage)).to_vec()
+        self.order.clone().unwrap_or_else(|| Orders::defaults().of(Chain::stage(stage)).to_vec())
     }
     fn pick(&mut self, _: &str) -> Source {
         self.pick.unwrap_or_else(|| if Pool::ALL.iter().any(|pool| (self.source)(*pool) == "antigravity") { Source::Antigravity } else { Source::Subscription })
@@ -231,7 +251,7 @@ impl World for Fake {
     fn ready(&mut self, step: &Step) -> bool {
         match step {
             Step::Api => self.api_ready,
-            Step::Agy(_) => step.pool().is_some_and(|pool| (self.source)(pool) == "antigravity"),
+            Step::Agy(_) => step.pool().is_some_and(|pool| (self.source)(pool) == "antigravity" && !self.rests(pool)),
             Step::Subscription => true,
         }
     }
@@ -242,7 +262,16 @@ impl World for Fake {
         self.refusals.push((words.to_string(), until, pool));
     }
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
-        (self.quota)(pool)
+        (self.quota)(pool).filter(|_| self.slept.len() < self.refill)
+    }
+    fn agy_until(&mut self, pool: Pool) -> Option<i64> {
+        self.rests(pool).then_some(1793000000)
+    }
+    fn no_room(&mut self) -> bool {
+        self.no_room
+    }
+    fn waits_for_room(&mut self, back: Option<i64>) {
+        self.room_waits.push(back);
     }
     fn agy_skipped(&mut self, pool: Pool, q: &Quota) {
         self.skipped.push((pool, q.percent));

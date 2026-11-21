@@ -328,6 +328,9 @@ fn on_antigravity(on: bool, until: i64) -> Value {
         s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
         s.antigravity_on = on;
         s.antigravity_until = Ok(Some(until).filter(|u| *u != 0));
+        if until > jiff::Timestamp::now().as_second() {
+            s.pools_open.clear(); // the wait rests every pool
+        }
     });
     r
 }

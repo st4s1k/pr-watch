@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window opens as a preview
+
+- **Added** `prw window` opens a preview of PR Watch's new native window. The app's **View › Open the new window** opens it
+  too. Drag a pane's tab to dock it beside, under or inside another pane. The window opens next time as you left it.
+- **Added** **Check now** in the new window's top bar checks everything now, as the dashboard's does. So does **Cmd+R**
+  (**Ctrl+R** on Windows and Linux). **Ctrl+Tab** and **Cmd+1** to **Cmd+9** switch tabs.
+- **Added** **View** brings a closed pane back, and **View › Reset layout** gives the first layout back. The panes show
+  sample data until each screen moves to the new window.
+
 ### The Jira move is a step of the ticket
 
 - **Changed** After its last merge a ticket stands at "Moving in Jira", between Finishing and Done, until Jira is at

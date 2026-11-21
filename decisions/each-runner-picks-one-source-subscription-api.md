@@ -97,3 +97,13 @@ falls back to its Claude model when Flash is used up. That is Sonnet for the doc
 does not wait. Why: the maintainer, "I still don't like that we configure API and antigravity in runners, either
 duplicate them , or find a common place for them cause it affects jobs as well as runners", then a yes to the mockup,
 B with B1 (topic sources-place, tools item source-order).
+Then (2026-11-21, 03:58). Each source keeps a list of models it never runs. Antigravity starts with Gemini 4 Argon and
+Gemini 4 Hydrogen excluded. A second table in the Sources card says which model and effort on one source equals which on
+another, and a fallback takes the equal one. The agy call passes any effort agy lists, so Neon xhigh reaches agy. The
+seed rows come from the Artificial Analysis Intelligence Index: Sonnet up to high is Neon low, Sonnet xhigh and max and
+Opus medium and high are Neon medium, Opus xhigh and max are Neon high, Fable high is Neon xhigh. "Argon" above now
+means the build step's Gemini model, today Neon. Why: Argon scored 50 at about $10 a task against Neon medium's 55 at
+$1.90, and Hydrogen scored below Neon at each cost. The maintainer, "we need to update devboard to exclude specific
+model from source like argon, and we need another table in sources that maps capabilities from one source model and
+effort to another source model and effort", then "yes" (topic neon-builds, tools item
+item-excluded-models-each-source-keeps).

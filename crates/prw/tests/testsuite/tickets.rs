@@ -5034,9 +5034,10 @@ mod tickets_jira {
             let said = &row(&shown, "PRJ-2")["jira"];
             assert!(said["ask"].is_null(), "{how}: {shown:#}");
             assert_eq!(
-                said["text"], "Waits for main's run of m167abc.",
+                said["text"], "Waits for main's run of m167abc · its build job running",
                 "{how}: {shown:#}"
             );
+            assert_eq!(said["href"], "https://ci.test/run/9", "{how}: {shown:#}");
             assert!(jira.writes().is_empty(), "{how}: nothing sent");
         }
     }
@@ -5265,9 +5266,10 @@ mod tickets_jira {
         let said = &row(&shown, "PRJ-2")["jira"];
         assert!(said["ask"].is_null(), "{shown:#}");
         assert_eq!(
-            said["text"], "Waits for main's run of m167abc.",
+            said["text"], "Waits for main's run of m167abc · its build job running",
             "{shown:#}"
         );
+        assert_eq!(said["href"], "https://ci.test/run/9", "{shown:#}");
     }
 
     #[test]
@@ -5280,10 +5282,13 @@ mod tickets_jira {
         );
         merged_with_run(&s, "");
         check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(
-            row(&tab(&s), "PRJ-2")["jira"]["text"],
-            "Waits for main's run of m167abc."
+            said["text"],
+            "Waits for main's run of m167abc · its build job running"
         );
+        assert_eq!(said["href"], "https://ci.test/run/9");
         merged_with_run(&s, "success");
         check(&s);
         let shown = tab(&s);
@@ -5315,11 +5320,12 @@ mod tickets_jira {
         check(&s);
         assert_eq!(step_of(&s), "moving_jira");
         let shown = tab(&s);
+        let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(
-            row(&shown, "PRJ-2")["jira"]["text"],
-            "Waits for main's run of m167abc.",
+            said["text"], "Waits for main's run of m167abc · its build job running",
             "{shown:#}"
         );
+        assert_eq!(said["href"], "https://ci.test/run/9", "{shown:#}");
         assert!(jira.writes().is_empty(), "nothing moves while the run goes");
         merged_with_run(&s, "success");
         check(&s);
@@ -5332,6 +5338,62 @@ mod tickets_jira {
             "one transition"
         );
         assert_eq!(step_of(&s), "done");
+    }
+
+    #[test]
+    fn a_queued_and_a_running_main_job_each_show_their_words_and_link() {
+        let env = [
+            ("PRW_NOW", "2026-11-16T15:02:00Z"),
+            ("PRW_ZONE_OFFSET_MINUTES", "0"),
+        ];
+        for (status, doing) in [("queued", "queued"), ("in_progress", "running")] {
+            let (_jira, s) = held_world("auto");
+            let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+            db.execute(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
+                [
+                    "note:ticket-work:PRJ-2".to_string(),
+                    json!({"repo": "orders", "folder": s.state().join("orders"), "branch": "PRJ-2"})
+                        .to_string(),
+                ],
+            )
+            .unwrap();
+            let runs = json!([{"name": "test", "status": status, "conclusion": null,
+                "url": "https://ci.test/run/77", "sha": "cf2f95c1234",
+                "started": "2026-11-16T14:47:00Z", "completed": null}]);
+            let merged = node(
+                167,
+                "me",
+                "PRJ-2 Add the thing",
+                json!({"merged": true, "closed": true, "mergeCommit": {"oid": "cf2f95c1234"},
+                    "mergedAt": "2026-11-16T14:46:00Z"}),
+            );
+            open_prs_with(
+                &s,
+                &[(167, merged)],
+                vec![commit_checks("cf2f95c1234", runs)],
+            );
+            at_moving(&s);
+            let run = s.prw_with(&env, "", &["check", "--once", "--json"]);
+            assert_eq!(run.code, 0, "{status}: {}", run.err);
+
+            let shown = tab(&s);
+            let item = row(&shown, "PRJ-2");
+            let expected =
+                format!("Waits for main's run of cf2f95c · its test job {doing} since 14:47");
+            assert_eq!(item["jira"]["text"], expected, "{status}: {shown:#}");
+            assert_eq!(
+                item["jira"]["href"], "https://ci.test/run/77",
+                "{status}: {shown:#}"
+            );
+            assert_eq!(
+                item["card"]["say"],
+                format!(
+                    "moving in Jira · waits for main's run of cf2f95c · its test job {doing} since 14:47"
+                ),
+                "{status}: {shown:#}"
+            );
+        }
     }
 
     /// The maintainer moved the ticket past the story row's status by hand: nothing is sent, and the step goes on to Done.

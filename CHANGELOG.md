@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Made the rebase-now wait test faster
+
+- **Fixed** Nothing changes for you, only a test. `a_rebase_now_press_waits_while_the_watchers_rebase_runs`
+  took about 79 s because it waited a full check interval before the watcher rebased. It now runs the first
+  check before starting the server and finishes in about 18 s.
+
 ### The wait line for main's run names the job and links to it
 
 - **Changed** While a ticket waits for main's run after a merge, its row now names the queued or running job. It shows

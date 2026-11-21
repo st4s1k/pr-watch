@@ -988,12 +988,12 @@ mod pushes {
             );
         }
 
-        /// A `git` first on the PATH that logs the start and end of each `git rebase` and holds it for two seconds.
+        /// A `git` first on the PATH that logs the start and end of each `git rebase` and holds it for one second.
         fn slow_rebase(s: &Sandbox) -> std::path::PathBuf {
             use std::os::unix::fs::PermissionsExt;
             let trace = s.home().join("rebase-trace.log");
             let script = format!(
-        "#!/bin/sh\nfor a in \"$@\"; do if [ \"$a\" = rebase ]; then echo start >> {t}; sleep 2; /usr/bin/git \"$@\"; c=$?; echo end >> {t}; exit $c; fi; done\nexec /usr/bin/git \"$@\"\n",
+        "#!/bin/sh\nfor a in \"$@\"; do if [ \"$a\" = rebase ]; then echo start >> {t}; sleep 1; /usr/bin/git \"$@\"; c=$?; echo end >> {t}; exit $c; fi; done\nexec /usr/bin/git \"$@\"\n",
         t = trace.display()
     );
             let wrapper = s.bin().join("git");
@@ -1016,6 +1016,8 @@ mod pushes {
             let s = Sandbox::new(PRW);
             s.config(SERVING);
             let (remote, other) = two_behind(&s);
+            // first check records both PRs as behind main, so the watcher's first check rebases 167 at once
+            check(&s);
             let trace = slow_rebase(&s);
             let server = Server::start(&s, &[]);
             // the watcher's first check rebases 167 (it sleeps in git); the press for 169 comes while that runs
@@ -1026,7 +1028,10 @@ mod pushes {
                 &json!({"action": "rebase-now", "prs": ["orders#169"]}),
             );
             assert!(wait(|| remote.head_of(&s, OTHER) != other), "{}", go.body);
-            std::thread::sleep(Duration::from_secs(3));
+            assert!(
+                wait(|| remote.branch_head(&s) != remote.head),
+                "the watcher's rebase finished"
+            );
             assert_eq!(most_at_once(&trace), 1, "two git rebase runs side by side");
             server.stop();
         }

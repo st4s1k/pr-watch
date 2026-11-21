@@ -375,3 +375,13 @@ fn a_third_bugs_builder_has_its_own_flight() {
     assert_eq!(item_of(&flights, "bugs3").item, "The third builder's bug");
     assert!(!matches!(flights.iter().find(|(k, _)| *k == "bugs").map(|(_, f)| f), Some(Ok(InFlight::Item(_)))), "the lane's own has none");
 }
+
+#[test]
+fn a_build_since_is_when_its_part_started_not_when_its_session_did() {
+    let mut w = Lanes::new("since", LOOPS);
+    the_item(&w, CHANGELOG);
+    // the part started at 05:00; its session is 20 minutes old: a fall over to another source began a new one
+    w.sessions.runner = vec![session("", "build", "201", 20, "")];
+    let log = ["05:00 start: The item.", "10:08   build session: Antigravity stopped partway: it goes on at once as a Claude Code session"];
+    assert_eq!(item_of(&w.flights(&log), "queue").since, "05:00");
+}

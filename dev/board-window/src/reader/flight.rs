@@ -315,7 +315,8 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     let usual_build = c.with.usual.iter().find(|(k, _)| *k == c.row.key).and_then(|(_, m)| *m);
     let expected = buildcosts::minutes_of(c.with.built, sized.0, sized.1).or(usual_build).filter(|m| *m != 0.0).unwrap_or(30.0);
-    let began = hang::since(c.now, b.seconds);
+    // the part began at the runner's last "start:" line: a session that falls over to another source, a review or a resume starts a new one
+    let began = c.lines.iter().rfind(|l| l.contains(" start: ")).and_then(|l| stamp_at(l)).unwrap_or_else(|| hang::since(c.now, b.seconds));
     let build = match b.stage {
         Session::Plan => stages::planning(b.minutes, &hm(began)),
         Session::Build => {

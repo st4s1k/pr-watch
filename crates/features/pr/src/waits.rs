@@ -42,12 +42,6 @@ impl Mark {
         Ok(had)
     }
 
-    fn get(conn: &Connection, key: &str) -> Result<Option<Mark>, Failure> {
-        Ok(keep::Keep::on(conn)
-            .note_get(MARK, key)?
-            .and_then(|text| serde_json::from_str(&text).ok()))
-    }
-
     /// Keep that the PR `key` merges only after `other`.
     pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(AFTER, key, other)
@@ -161,17 +155,33 @@ impl Held {
     /// The mark that holds `picture` and the key it is kept under: its own, its ticket's, its story's, or one on a PR of
     /// yours it is built on.
     fn marked(conn: &Connection, picture: &Picture) -> Result<Option<(String, Mark)>, Failure> {
+        let marks = keep::Keep::on(conn).notes(MARK)?;
+        if marks.is_empty() {
+            return Ok(None);
+        }
+        let find = |key: &str| {
+            marks
+                .iter()
+                .find(|(kept, _)| kept == key)
+                .and_then(|(_, text)| serde_json::from_str::<Mark>(text).ok())
+        };
         let mut at = picture.clone();
         let mut keys = vec![picture.key.clone()];
         if !picture.ticket.is_empty() {
             keys.push(picture.ticket.clone());
             keys.extend(prw_core::claimed::Claims(conn).story_of(&picture.ticket));
         }
+        let same_repo_mark = marks
+            .iter()
+            .any(|(kept, _)| PrKey::same_repo(&at.key, kept));
         for _ in 0..DEPTH {
             for key in &keys {
-                if let Some(mark) = Mark::get(conn, key)? {
+                if let Some(mark) = find(key) {
                     return Ok(Some((key.clone(), mark)));
                 }
+            }
+            if !same_repo_mark {
+                break;
             }
             let base = keep::Keep::on(conn)
                 .picture_keys(PR)?

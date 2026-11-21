@@ -56,6 +56,7 @@ use waits::Waits;
 
 pub const MOST_CUTS: u32 = 6; // a cut-off session goes on at most this many times
 pub const AFTER_DROP: u64 = 60; // seconds before it goes on after the API dropped, the network up
+const ROOM_LOOK: u64 = 60; // seconds between two looks while only the subscription is left and the Claude week has no room
 
 /// What a session needs of the world: the waits (the holds, the health check, the login and its probe, the ticket sessions
 /// that wait for the Mac), the lane's settings and source, the answer files, claude itself, Antigravity's files, git and the cost
@@ -130,6 +131,13 @@ pub trait World {
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota>;
     /// A pool with under TOO_LOW % left: it rests until its refill, said once
     fn agy_skipped(&mut self, pool: Pool, q: &Quota);
+    /// When the pool's rest ends (seconds since 1970), none when it does not rest
+    fn agy_until(&mut self, pool: Pool) -> Option<i64>;
+    /// The usage gate has no room in the Claude week now: the subscription is not taken while it is so (the same gate the runners ask)
+    fn no_room(&mut self) -> bool;
+    /// The session waits for room instead of taking the subscription; `back`: the earliest refill of its Antigravity pools (seconds
+    /// since 1970), none when no pool names one. Said once per wait
+    fn waits_for_room(&mut self, back: Option<i64>);
     /// A session on it ended with no result and no refusal: how many in a row
     fn agy_missed(&mut self, pool: Pool) -> u32;
     /// A session on it answered
@@ -191,6 +199,7 @@ impl Session {
         let mut out_till = 0; // when Antigravity's refusal ends, once it has refused here
         let steps = Chain::of(&w.order(stage), w.pick(stage), w.masters(), &s.model, label); // the steps to try in turn, the subscription last
         let mut at = 0; // the step tried now
+        let mut told = false; // the wait for room said (once for each wait)
         let mut step;
         let mut agy_model;
         let mut pool;
@@ -204,6 +213,18 @@ impl Session {
             while at + 1 < steps.len() && !Self::ready(w, &steps[at]) {
                 at += 1; // a step resting, off or nearly spent is passed over; the last always runs
             }
+            if at + 1 == steps.len() && Self::held_for_room(w, &steps) {
+                // only the subscription is left and the Claude week has no room: wait for an Antigravity pool, then start on the first ready step
+                if !told {
+                    let back = Self::refill(w, &steps);
+                    w.waits_for_room(back);
+                    told = true;
+                }
+                w.sleep(ROOM_LOOK);
+                at = 0;
+                continue;
+            }
+            told = false;
             step = steps[at].clone();
             pool = step.pool().unwrap_or(Pool::Claude);
             on_agy = matches!(step, Step::Agy(_));
@@ -281,7 +302,9 @@ impl Session {
             }
             at += 1; // the next step, else Claude Code: this pool's rest holds only itself
             let next = Self::next_ready(w, &steps, at);
-            w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {}", Self::goes(&steps[next])));
+            if next + 1 < steps.len() || !Self::held_for_room(w, &steps) {
+                w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {}", Self::goes(&steps[next])));
+            } // else the subscription is not taken: the top of the loop waits, and says so
             prompt = format!("{AGY_GOES_ON}\n\n{base}");
             sid.clear();
             sid_agy = false;
@@ -405,6 +428,24 @@ impl Session {
     /// The first step from `from` that runs by Self::ready, the loop's own rule (to say where it goes on); the last always
     fn next_ready(w: &mut dyn World, steps: &[Step], from: usize) -> usize {
         (from..steps.len() - 1).find(|at| Self::ready(w, &steps[*at])).unwrap_or(steps.len() - 1)
+    }
+
+    /// The chain has an Antigravity step and the usage gate has no room in the Claude week: the subscription is not taken (a chain
+    /// with no Antigravity step, a row on the subscription alone, never waits)
+    fn held_for_room(w: &mut dyn World, steps: &[Step]) -> bool {
+        steps.iter().any(|step| matches!(step, Step::Agy(_))) && w.no_room()
+    }
+
+    /// The earliest refill among the chain's Antigravity pools that do not run now: a pool's rest or its low quota's refill, the later
+    /// of the two; none when no pool names one
+    fn refill(w: &mut dyn World, steps: &[Step]) -> Option<i64> {
+        let mut pools: Vec<Pool> = steps.iter().filter_map(Step::pool).collect();
+        pools.dedup();
+        let back = |w: &mut dyn World, pool: Pool| {
+            let low = w.agy_quota(pool).filter(|q| q.percent < TOO_LOW).map(|q| q.until);
+            [w.agy_until(pool), low].into_iter().flatten().max()
+        };
+        pools.into_iter().filter_map(|pool| back(w, pool)).min()
     }
 
     /// Where a session goes on, in words for the log

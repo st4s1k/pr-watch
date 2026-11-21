@@ -3,9 +3,10 @@
 // the queue groom's model sweep when its code check says one is due (the maintainer, 2026-11-06 10:27: "I need a scheduled or
 // conditional grooming sweep of all queue items"), and the daily docs sweep (the maintainer, 2026-10-13: "dont forget a docs
 // sweep periodically"). Twins of these parts of runner/ts/watchdog.ts and of groomtick.ts, docsweep.ts and release.ts, which are
-// gone; tests/watchdaily.rs. The release cut, the docs sweep, the systems run and the groom's sweep each start at their When time
+// gone; tests/watchdaily.rs. The release cut, the docs sweep and the systems run each start at their When time
 // (state/sessions.json, reader/jobclock.rs: a time of the cron line passed since the job last started, so a time missed while
 // the Mac sleeps runs at the next look); the job's own rule then says whether there is work, and its own Pause holds it.
+// The groom's sweep has no When time: its own rule (cmds/groomcheck/sweep.rs) starts it, on news once in 24 h and weekly.
 use super::trouble::CUT;
 use super::WatchWorld;
 pub use crate::cmds::docsweep::sweep::DOCS_SWEEP;

@@ -1,6 +1,6 @@
-// When the model sweeps the queues and what it is told (the queue-groom topic, 2026-11-06): a short list once a day, when
-// DECISIONS gained a title or the code check flagged something new; every live item once a week; a refill when a lane runs
-// short. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
+// When the model sweeps the queues and what it is told (the queue-groom topic, 2026-11-06): a short list on news, once in
+// 24 h, when DECISIONS gained a title or the code check flagged something new; every live item once a week; a refill when a
+// lane runs short. None of them has a time of day. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
 use crate::program::PROGRAM;
@@ -73,13 +73,12 @@ pub fn short_key(w: &World) -> Option<String> {
 }
 
 /// The sweep that is due at `now`: a weekly one when none ran for a week (or ever); else a daily one when DECISIONS gained a
-/// title or a flag is new since the last. Both only at the groom's When time (`at_time`, from jobclock.rs: a time of its cron
-/// line passed since the last sweep, and the line is not Off). Else a refill when a lane is short in a way the last sweep did
-/// not see (`short`, from `short_key`), at most twice in a day: a refill needs no time
-pub fn due(now: i64, seen: &Seen, gained: usize, fresh: usize, short: Option<&str>, at_time: bool) -> Option<Sweep> {
-    if at_time && (seen.full == 0 || now - seen.full >= WEEK) {
+/// title or a flag is new since the last, once in 24 h. Else a refill when a lane is short in a way the last sweep did not
+/// see (`short`, from `short_key`), at most twice in a day. No time of day for any of them
+pub fn due(now: i64, seen: &Seen, gained: usize, fresh: usize, short: Option<&str>) -> Option<Sweep> {
+    if seen.full == 0 || now - seen.full >= WEEK {
         Some(Sweep::Weekly)
-    } else if at_time && gained + fresh > 0 {
+    } else if gained + fresh > 0 && now - seen.daily >= DAY {
         Some(Sweep::Daily)
     } else if short.is_some_and(|k| k != seen.refill_key) && seen.refills.iter().filter(|&&at| now - at < DAY).count() < REFILLS {
         Some(Sweep::Refill)

@@ -9,9 +9,6 @@
 //                                runner whose lane holds an item starts; the head of a lane that cannot build is marked VIP
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
 //                                file, no fold rule that wants the model), else "not clean: <why>"; reads only
-//   groom-check sweep on|off    the model sweeps (daily, weekly, refill) off or on again: it writes the groom's When line in
-//                                state/sessions.json (empty for off, the default time for on, as `set-setting groom when`); the
-//                                code check and tend go on, and a press of Run now still runs one
 //   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
 //                                as begun; nothing when none is due. --now (the environment's PRW_GROOM_NOW=1 says it
 //                                too): the due one, else the weekly one, due or not
@@ -25,7 +22,7 @@ pub mod world;
 
 use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
-use crate::reader::jobclock::{self, JobClock};
+use crate::reader::jobclock;
 pub use self::tend::tend_at;
 use self::world::{load, Place, World};
 use super::files::{object, say, update_record};
@@ -39,7 +36,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now | on | off] | start]";
+const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now] | start]";
 
 /// The tmux session of a model sweep: the watchdog starts it (watchdog/daily.rs), the devboard's Run too
 pub const SWEEP: &str = "pr-watch-groom-sweep";
@@ -133,31 +130,10 @@ pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
     let report = if tended.is_empty() { report } else { format!("{tended}\n{report}") };
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    let (on, at_time) = when(tools, &seen, now);
-    Ok(match due(now, &seen, gained.len(), fresh.len(), sweep::short_key(&w).as_deref(), at_time).filter(|_| on) {
+    Ok(match due(now, &seen, gained.len(), fresh.len(), sweep::short_key(&w).as_deref()) {
         Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
         None => report,
     })
-}
-
-/// The groom's When line (state/sessions.json): whether it is on (not an empty line), and whether its time came since the last
-/// sweep (jobclock.rs)
-fn when(tools: &Path, seen: &Seen, now: i64) -> (bool, bool) {
-    let line = JobClock::line_in(&fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default(), "groom");
-    let at = jiff::Timestamp::from_second(now).unwrap_or_default().to_zoned(jiff::tz::TimeZone::system());
-    (matches!(JobClock::parse(&line), Ok(Some(_))), JobClock::due(&line, JobClock::stamp(seen.daily), &at))
-}
-
-/// The model sweeps off or on: the groom's When line written as `set-setting groom when` does. Off is an empty line; On writes
-/// the default time only where the line is empty, a time you set stays
-fn set_sweep(tools: &Path, off: bool) -> Result<String, Error> {
-    let stored = fs::read_to_string(tools.join("state/sessions.json")).unwrap_or_default();
-    let line = match (off, JobClock::line_in(&stored, "groom")) {
-        (true, _) => String::new(),
-        (false, set) if set.is_empty() => JobClock::default_line("groom").to_string(),
-        (false, set) => set,
-    };
-    super::setsetting::SetSetting::run(tools, &["groom".into(), "when".into(), line], false)
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
@@ -166,8 +142,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
     let short = sweep::short_key(&w);
-    let (on, at_time) = when(tools, &seen, now);
-    let kind = match due(now, &seen, gained.len(), fresh.len(), short.as_deref(), at_time).filter(|_| asked || on) {
+    let kind = match due(now, &seen, gained.len(), fresh.len(), short.as_deref()) {
         Some(kind) => kind,
         None if asked => Sweep::Weekly,
         None => return Ok(String::new()),
@@ -242,8 +217,6 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> 
         [] => check(tools, &load(tools), now).map(|(_, report)| report),
         ["tick"] => tick_at(tools, &up_now(), now),
         ["tend"] => tend_at(tools, &up_now(), now),
-        ["sweep", "off"] => set_sweep(tools, true),
-        ["sweep", "on"] => set_sweep(tools, false),
         ["sweep"] => sweep_now(tools, now, false),
         ["sweep", "--now"] => sweep_now(tools, now, true),
         ["start"] => start(tools),

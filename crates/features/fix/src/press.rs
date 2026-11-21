@@ -169,7 +169,9 @@ impl Press {
     fn unsaved_press(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (key, toast, picture): (&str, &str, &Picture),
+        key: &str,
+        toast: &str,
+        picture: &Picture,
         how: checkout::Press,
     ) -> Said {
         let Ok(pr_key) = key.parse::<PrKey>() else {
@@ -188,7 +190,7 @@ impl Press {
                     )
                 }
             };
-            return Self::moved_on(ctx, state_dir, (key, picture), (done, held));
+            return Self::moved_on(ctx, state_dir, key, picture, done, held);
         };
         let Ok(open) = Open::read(ctx, key, picture) else {
             return (false, format!("{toast}: its items are not readable"));
@@ -206,8 +208,10 @@ impl Press {
     fn moved_on(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        (key, picture): (&str, &Picture),
-        (done, held): (String, Option<String>),
+        key: &str,
+        picture: &Picture,
+        done: String,
+        held: Option<String>,
     ) -> Said {
         let clean = match &held {
             Some(line) => format!("{done}; {line}"),
@@ -272,7 +276,9 @@ impl Press {
                 return Self::unsaved_press(
                     ctx,
                     state_dir,
-                    (&key, &toast, &picture),
+                    &key,
+                    &toast,
+                    &picture,
                     checkout::Press::Keep,
                 )
             }
@@ -280,7 +286,9 @@ impl Press {
                 return Self::unsaved_press(
                     ctx,
                     state_dir,
-                    (&key, &toast, &picture),
+                    &key,
+                    &toast,
+                    &picture,
                     checkout::Press::Throw,
                 )
             }

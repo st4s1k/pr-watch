@@ -9,6 +9,7 @@ use egui_tiles::Tree;
 use prw_window::app::App;
 use prw_window::keys::{Act, KEYS};
 use prw_window::layout::Layout;
+use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::Prw;
 use prw_window::window::Window;
@@ -45,6 +46,12 @@ impl Prw for Counting {
         let asked = self.0.fetch_add(1, Ordering::SeqCst) + 1;
         let (send, receive) = mpsc::channel();
         send.send(format!("Check {asked} done")).unwrap();
+        receive
+    }
+
+    fn my_prs(&self) -> mpsc::Receiver<Result<MyPrs, String>> {
+        let (send, receive) = mpsc::channel();
+        send.send(Ok(MyPrs::default())).unwrap();
         receive
     }
 }

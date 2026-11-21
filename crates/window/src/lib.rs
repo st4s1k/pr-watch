@@ -13,6 +13,7 @@ pub mod keys;
 pub mod layout;
 pub mod list;
 pub mod look;
+pub mod myprs;
 pub mod pane;
 pub mod prw;
 pub mod sidebar;

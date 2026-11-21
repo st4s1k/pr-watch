@@ -4,7 +4,9 @@
 use crate::bars::Bars;
 use crate::keys::{Act, Keys};
 use crate::layout::Layout;
+use crate::list::ListAction;
 use crate::look::Look;
+use crate::myprs::MyPrs;
 use crate::pane::Pane;
 use crate::prw::Prw;
 use crate::state::State;
@@ -15,6 +17,12 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
+/// How often the window reads `/api/my-prs` from `prw serve`, in seconds.
+const REFRESH_EVERY: f64 = 10.0;
+
+/// How often the window wakes while a check or read is in flight.
+const POLL_EVERY: Duration = Duration::from_millis(100);
+
 pub struct App {
     pub tree: Tree<Pane>,
     pub state: State,
@@ -24,13 +32,16 @@ pub struct App {
     layout: Layout,
     prw: Box<dyn Prw>,
     checking: Option<Receiver<String>>,
+    reading: Option<Receiver<Result<MyPrs, String>>>,
+    /// A post-check read waiting for an overlapping earlier read to finish.
+    reread: bool,
 }
 
 impl App {
     /// The window; its layout is read from `layout` when that holds one, else the first layout is written there
     pub fn new(layout: PathBuf, prw: Box<dyn Prw>) -> Self {
         let (layout, tree) = Layout::open(layout);
-        App {
+        let mut app = App {
             tree,
             state: State::new(),
             said: String::new(),
@@ -38,13 +49,18 @@ impl App {
             layout,
             prw,
             checking: None,
-        }
+            reading: None,
+            reread: false,
+        };
+        app.read_my_prs();
+        app
     }
 
     /// The whole window: the three bars, then the tiles in what is left
     pub fn show(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        self.poll_check(ui.ctx());
+        self.poll_check();
+        self.poll_read(ui.ctx());
         for act in Keys::pressed(ui.ctx()) {
             self.act(act);
         }
@@ -55,6 +71,7 @@ impl App {
         egui::CentralPanel::default()
             .frame(Frame::new().fill(t.bg))
             .show(ui, |ui| self.tiles_ui(ui));
+        self.schedule_repaint(ui.ctx());
         self.keep_layout();
     }
 
@@ -80,8 +97,8 @@ impl App {
         self.checking = Some(self.prw.check_now());
     }
 
-    /// Takes the answer of Check now when it has come; until then asks to be drawn again soon
-    fn poll_check(&mut self, ctx: &Context) {
+    /// Takes the answer of Check now when it has come and triggers a fresh My PRs read
+    fn poll_check(&mut self) {
         let Some(answer) = &self.checking else {
             return;
         };
@@ -89,12 +106,79 @@ impl App {
             Ok(words) => {
                 self.said = words;
                 self.checking = None;
+                self.read_my_prs_fresh();
             }
-            Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+            Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
                 self.said = "Check now ended without an answer".into();
                 self.checking = None;
             }
+        }
+    }
+
+    /// Reads `/api/my-prs` from `prw serve`. One at a time: a second ask while one runs does nothing.
+    pub fn read_my_prs(&mut self) {
+        if self.reading.is_some() {
+            return;
+        }
+        self.reading = Some(self.prw.my_prs());
+    }
+
+    /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
+    fn read_my_prs_fresh(&mut self) {
+        if self.reading.is_some() {
+            self.reread = true;
+            return;
+        }
+        self.reread = false;
+        self.reading = Some(self.prw.my_prs());
+    }
+
+    /// Takes the answer of `/api/my-prs` when it arrives, and starts a periodic read every 10 s.
+    /// A failed read keeps the last band and sets `state.read_failed`.
+    fn poll_read(&mut self, ctx: &Context) {
+        let now = ctx.input(|i| i.time);
+        if let Some(answer) = &self.reading {
+            match answer.try_recv() {
+                Ok(Ok(data)) => {
+                    self.state.my_prs = Some(data);
+                    self.state.read_failed = None;
+                    self.state.read_at = Some(now);
+                    self.reading = None;
+                }
+                Ok(Err(why)) => {
+                    self.state.read_failed = Some(why);
+                    self.state.read_at = Some(now);
+                    self.reading = None;
+                }
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => {
+                    self.state.read_failed = Some("Reading My PRs ended without an answer".into());
+                    self.state.read_at = Some(now);
+                    self.reading = None;
+                }
+            }
+            if std::mem::take(&mut self.reread) {
+                self.reading = Some(self.prw.my_prs());
+            }
+            return;
+        }
+        match self.state.read_at {
+            Some(at) if REFRESH_EVERY - (now - at) > 0.0 => {}
+            _ => self.read_my_prs(),
+        }
+    }
+
+    /// Schedules the next frame while a check or read is in flight, or when the next 10 s refresh is due.
+    fn schedule_repaint(&self, ctx: &Context) {
+        if self.checking.is_some() || self.reading.is_some() {
+            ctx.request_repaint_after(POLL_EVERY);
+            return;
+        }
+        if let Some(at) = self.state.read_at {
+            let now = ctx.input(|i| i.time);
+            let left = (REFRESH_EVERY - (now - at)).max(0.0);
+            ctx.request_repaint_after(Duration::from_secs_f64(left));
         }
     }
 
@@ -253,8 +337,14 @@ impl App {
             state: &mut self.state,
             focused: &mut self.focused,
             t: theme::tokens(ui.ctx()),
+            action: None,
         };
         self.tree.ui(&mut look, ui);
+        match look.action {
+            Some(ListAction::Refresh) => self.read_my_prs(),
+            Some(ListAction::CheckNow) => self.act(Act::CheckNow),
+            None => {}
+        }
     }
 }
 

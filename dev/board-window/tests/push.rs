@@ -51,6 +51,43 @@ fn the_lane_decides_the_bump_and_no_push_cuts() {
 }
 
 #[test]
+fn a_part_before_the_last_keeps_a_patch_and_the_last_part_a_minor() {
+    use prw_dev::ship::flight::Flight;
+    let flight = Flight { titles: vec!["T".into()], sha: "item".into(), ..Flight::default() };
+
+    let mut early = kit();
+    early.flights.push(("app".into(), flight.clone()));
+    early.not_last.push("T".into());
+    assert_eq!(Push::and_note(&mut early, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(early.kind, "patch");
+
+    let mut last = kit();
+    last.flights.push(("app".into(), flight));
+    assert_eq!(Push::and_note(&mut last, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(last.kind, "minor");
+
+    let mut none = kit();
+    assert_eq!(Push::and_note(&mut none, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(none.kind, "minor");
+
+    // another builder's record in the shared flight file is not read for this commit
+    let mut other = kit();
+    other.flights.push(("app".into(), Flight { titles: vec!["T".into()], sha: "other".into(), subject: "Other item".into(), ..Flight::default() }));
+    other.not_last.push("T".into());
+    assert_eq!(Push::and_note(&mut other, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(other.kind, "minor");
+
+    // a replayed commit whose subject matches its record still keeps a patch
+    let mut replayed = kit();
+    replayed.ancestors = vec![false];
+    replayed.subject = "T".into();
+    replayed.flights.push(("app".into(), Flight { titles: vec!["T".into()], sha: "item".into(), subject: "T".into(), ..Flight::default() }));
+    replayed.not_last.push("T".into());
+    assert_eq!(Push::and_note(&mut replayed, "", "item", Some("app")).as_deref(), Some("item'"));
+    assert_eq!(replayed.kind, "patch");
+}
+
+#[test]
 fn main_moved_replayed_and_that_sha_pushed() {
     let mut w = kit();
     w.ancestors = vec![false];

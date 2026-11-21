@@ -181,8 +181,8 @@ parks and the queue goes on. A release waits for the full suite.
   green, release is a go"). The bugs and refactor items queued at the last release finish. Then the full suite runs on
   main's head (`ship/suite.rs`, in the test checkout under the cargo lock). Red: its failures are queued in the tests
   lane and nothing is cut. The next cut waits for them, then runs the suite again. A test parked after two fixes gets a
-  topic in `dev/topics/`, and the maintainer decides. Green: the release goes. A push keeps its bump for the hourly cut
-  (a bugs push the patch, a features push the minor; 2026-10-26: "Lane rule + cut check"). A feature build must be
+  topic in `dev/topics/`, and the maintainer decides. Green: the release goes. A push keeps its bump until the cut.
+  The cut starts on a feature, or a fix 24 h old, once the newest tag is 1 h old. It starts only when nothing it waits for is left. A bugs push keeps a patch, and a features push keeps a minor (2026-10-26: "Lane rule + cut check"). A feature build must be
   fully covered by its own tests (2026-10-26: "no feature build goes untested (fully)").
 - The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux
   `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
@@ -307,10 +307,10 @@ The Jobs card, under Runners, has eight rows: Groom, Docs sweep, Doctors, Errors
 (Resume while the job is paused), then shows Session, State, Last run, Next run and Run now. A paused job's State reads
 "Paused by you · <time>" in amber and its Next run reads "on Resume". Run now still starts a paused Groom or Docs sweep by hand. Next run is the next time of the job's When line (`reader/jobclock.rs`), the line in words, then the job's own rule as text; "Off" for an empty line, "at the next look" when a time passed since the last start; Groom shows its rule alone, with the doctors and the triage; the Refactor finder shows a day after its last start, then its rule. Share of use is a percent.
 Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
-their own cause, and the Refactor finder once a day by itself (its Run now is greyed too); the release cut and the systems check start at their time, the full suite runs in the release cut (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
+their own cause, and the Refactor finder once a day by itself (its Run now is greyed too); the release cut on its rule, the systems check at its time, the full suite in the release cut (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
 `prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
-Job, Model, Effort, Source and When, one line a job. When is the cron line of the Docs sweep (croner's words beside it; a wrong line has a red frame and is not written; empty is Off; Groom says "on news", the doctors and the triage "on trouble", the Refactor finder "once a day"). A second table, Timer and When, sets the release cut and the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
+Job, Model, Effort, Source and When, one line a job. When is the cron line of the Docs sweep (croner's words beside it; a wrong line has a red frame and is not written; empty is Off; Groom says "on news", the doctors and the triage "on trouble", the Refactor finder "once a day"). A second table, Timer and When, sets only the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
 offers, by agy's names, and its Effort from that model's efforts. A model with no efforts shows "none", greyed. A stored
 effort the model lacks shows red, as stored. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.

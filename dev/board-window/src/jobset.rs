@@ -3,7 +3,7 @@
 // Groom, Docs sweep, Doctors, Errors triage and Refactor finder, with its model, effort, source and When (the cron line of the Docs sweep,
 // croner's words beside it; "on news" for Groom, "on trouble" for the doctors and the triage, "once a day" for the finder, which
 // have no time). Under it a table of its
-// own, Timer and When, for the release cut, the tests' night run and the Windows and Linux check, which have no model, effort or
+// own, Timer and When, for the Windows and Linux check, which has no model, effort or
 // source. A When line that croner refuses has a red frame and its words on hover, and is not written; Enter or leaving the field
 // writes a line that is right and changed (`set-setting <job> when <line>`, an empty line is Off). Faces are one width a column, as the
 // runners' Settings (settings.rs); a value the reader does not know is red as stored, the reason on hover. A job whose

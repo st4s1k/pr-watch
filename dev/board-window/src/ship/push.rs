@@ -1,6 +1,6 @@
 // The doctor's push (it was runner/ts/push.ts; `prw-dev run push <sha>`): a built commit pushed to main, under the
 // ship lock, so the runners and a doctor's push take turns. A push releases nothing: it keeps its bump (state/.release-kind) for the
-// hourly cut, which runs the one suite for every lane's commits since the last release (release.rs). It is replayed over main first when main got a release or another
+// next cut, which runs the one suite for every lane's commits since the last release (release.rs). It is replayed over main first when main got a release or another
 // runner's item since its base (the work folder `ship`). No network, VPN off or GitHub down: the push waits for it (1, 2, 4, 8,
 // then every 10 min), replayed again over main each time main moved meanwhile. Then its item leaves its queue (flight.rs). The
 // runners' own ship (shipping.rs) pushes through here too.
@@ -34,8 +34,8 @@ impl Push {
         (60 << (tries.max(1) - 1).min(4)).min(600)
     }
 
-    /// Whether that lane's push (LANE) asks for a bump: the app's, bugs' and the Refactor lane's. The bump waits for the next release
-    /// (the hourly cut); the cut itself skips when no shipped file changed
+    /// Whether that lane's push (LANE) asks for a bump: the app's, bugs' and the Refactor lane's. The bump waits for the next
+    /// release; the cut itself skips when no shipped file changed
     pub fn bumps(lane: &str) -> bool {
         matches!(lane, "" | "bugs" | "refactor")
     }
@@ -139,6 +139,13 @@ impl Push {
         Self::landed(w, sha).ok()
     }
 
+    /// The bump of this push: a part before the last of an app item keeps a patch, else the lane's own
+    fn bump_of(w: &mut dyn World, lane: &str, noted: Option<&str>, pushed: &str) -> &'static str {
+        let Some(folder) = noted.filter(|_| lane.is_empty()) else { return Self::lane_kind(lane) };
+        let titles = Flight::record_of(w, folder, pushed).map(|record| record.titles).unwrap_or_default();
+        if !titles.is_empty() && titles.iter().all(|title| w.not_last_part(folder, title)) { "patch" } else { Self::lane_kind(lane) }
+    }
+
     /// Under the ship lock: `sha` pushed, its lane's bump kept for the next release (a test fix or a tools item keeps none). `noted`: the
     /// queue folder whose record says the item is on main (a ship's). The sha that landed, or why not
     pub fn land(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Landing {
@@ -149,7 +156,8 @@ impl Push {
             Flight::note_pushed(&mut *held.0, folder, &pushed);
         }
         if Self::bumps(lane) {
-            let kind = Self::bigger(&held.0.kind_left(), Self::lane_kind(lane)); // the lane's bump, kept until a cut lands
+            let bump = Self::bump_of(&mut *held.0, lane, noted, &pushed);
+            let kind = Self::bigger(&held.0.kind_left(), bump); // the lane's bump, kept until a cut lands
             held.0.keep_kind(&kind);
         }
         Ok(pushed)

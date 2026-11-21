@@ -36,6 +36,7 @@ pub struct Kit {
     pub pushes: Vec<bool>,                       // each push, true when none left
     pub flights: Vec<(String, Flight)>,          // the in-flight record of a queue folder
     pub queued: Vec<(String, String)>,           // a queue folder and the one title queued there
+    pub not_last: Vec<String>,                   // titles that still have parts left after this build
     pub done_whys: Vec<String>,                  // why each mark failed, "" (marked) when none left
     pub changed: Vec<String>,                    // the files every commit changed
     pub files: Vec<(String, String)>,            // a changed file's text; any other is removed
@@ -96,6 +97,7 @@ pub fn kit() -> Kit {
         pushes: vec![],
         flights: vec![],
         queued: vec![],
+        not_last: vec![],
         done_whys: vec![],
         changed: vec![],
         files: vec![],
@@ -247,6 +249,9 @@ impl World for Kit {
     }
     fn queued_as(&mut self, folder: &str, title: &str) -> bool {
         self.queued.iter().any(|(f, t)| f == folder && t == title)
+    }
+    fn not_last_part(&mut self, _folder: &str, title: &str) -> bool {
+        self.not_last.iter().any(|t| t == title)
     }
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
         self.step(format!("done {folder} {title} {sha}"));

@@ -22,7 +22,7 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | \
 <runner|bugs|testfix|refactor> builders <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
-<docsweep|release|systems> when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | \
+<docsweep|systems> when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | \
 by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value> | auto-update <on|off>";
 
 /// A runner's or a job's setting, as one type
@@ -229,7 +229,7 @@ impl SetSetting {
             return Self::when_part(tools, key, value);
         }
         if !JOBS.iter().any(|(k, ..)| *k == key) {
-            return Err(Self::wrong()); // the release cut, the tests and the systems check have a When line only
+            return Err(Self::wrong()); // the systems check has a When line only
         }
         let ok = match part {
             "model" => model_ok(value),

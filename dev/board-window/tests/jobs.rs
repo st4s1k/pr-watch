@@ -226,7 +226,7 @@ fn eight_rows_with_their_words() {
     assert_eq!(row(&rows, "triage").next, "on new errors · one batch per 10 min");
     let cut = row(&rows, "release");
     assert_eq!((cut.last.as_str(), cut.state.as_str()), ("12:00", "Running"), "its last start, running while its session runs");
-    assert_eq!(cut.next, "at the next look · when main has unreleased changes and the newest tag is 1 h old · waits for the bugs above the mark, then the full suite", "the hourly line passed");
+    assert_eq!(cut.next, "on a feature, or a fix 24 h old", "no cron line: its rule alone");
     let suite = row(&rows, "tests");
     assert_eq!((suite.last.as_str(), suite.next.as_str()), ("02:10", "in each release cut, before the tag"));
     let systems = row(&rows, "systems");

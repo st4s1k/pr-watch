@@ -26,30 +26,36 @@ impl Freeze {
         Some(now.into_iter().filter(|id| listed.contains(id)).collect())
     }
 
-    /// How many of that folder's list are left; a folder with no list yet gets one (the items queued now) and holds nothing
-    fn count(w: &mut dyn World, folder: &str) -> usize {
+    /// How many of that folder's list are left; with no list yet, a cut keeps the items queued now and holds nothing (`look` keeps none)
+    fn count(w: &mut dyn World, folder: &str, look: bool) -> usize {
         if w.freeze(folder).is_none() {
-            if let Some(now) = w.queued_now(folder) {
-                w.keep_freeze(folder, &now);
+            if !look {
+                if let Some(now) = w.queued_now(folder) {
+                    w.keep_freeze(folder, &now);
+                }
             }
             return 0;
         }
         Self::left(w, folder).map_or(0, |l| l.len())
     }
 
-    /// Why a cut waits (none when it does not): items of a list are left, and no 3-hour rule lets it out. A rule that lets it out is said
-    pub fn hold(w: &mut dyn World) -> Option<String> {
-        let (bugs, refactor) = (Self::count(w, "bugs"), Self::count(w, "refactor"));
+    /// Why a cut waits (none when it does not): items of a list are left, and no 3-hour rule lets it out. A rule that lets it out is said unless `look`
+    pub fn hold(w: &mut dyn World, look: bool) -> Option<String> {
+        let (bugs, refactor) = (Self::count(w, "bugs", look), Self::count(w, "refactor", look));
         if bugs + refactor == 0 {
             return None;
         }
         if let Some(wait) = w.gate_wait() {
             if wait > THREE_HOURS {
-                w.say("  release goes out: the usage gate holds the builds for over 3 hours");
+                if !look {
+                    w.say("  release goes out: the usage gate holds the builds for over 3 hours");
+                }
                 return None;
             }
             if w.seconds() - w.tag_at() >= THREE_HOURS {
-                w.say("  release goes out: the usage gate holds the builds and the last release is 3 hours old");
+                if !look {
+                    w.say("  release goes out: the usage gate holds the builds and the last release is 3 hours old");
+                }
                 return None;
             }
         }

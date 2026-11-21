@@ -3,10 +3,12 @@
 // the queue groom's model sweep when its code check says one is due (the maintainer, 2026-11-06 10:27: "I need a scheduled or
 // conditional grooming sweep of all queue items"), and the daily docs sweep (the maintainer, 2026-10-13: "dont forget a docs
 // sweep periodically"). Twins of these parts of runner/ts/watchdog.ts and of groomtick.ts, docsweep.ts and release.ts, which are
-// gone; tests/watchdaily.rs. The release cut, the docs sweep and the systems run each start at their When time
+// gone; tests/watchdaily.rs. The docs sweep and the systems run each start at their When time
 // (state/sessions.json, reader/jobclock.rs: a time of the cron line passed since the job last started, so a time missed while
 // the Mac sleeps runs at the next look); the job's own rule then says whether there is work, and its own Pause holds it.
-// The groom's sweep has no When time: its own rule (cmds/groomcheck/sweep.rs) starts it, on news once in 24 h and weekly.
+// The release cut has no When time: it starts on a feature, or a fix 24 h old, once the newest tag is 1 h old and nothing it
+// waits for is left (with a 1 h floor between tries). The groom's sweep has no When time: its own rule (cmds/groomcheck/sweep.rs)
+// starts it, on news once in 24 h and weekly.
 use super::trouble::CUT;
 use super::WatchWorld;
 pub use crate::cmds::docsweep::sweep::DOCS_SWEEP;
@@ -16,12 +18,13 @@ use crate::devchat::NAME as DEV;
 use crate::reader::holds::pause_id;
 use crate::reader::jobclock::{JobClock, DAY};
 use crate::ship::release::ReleaseCut;
+use crate::ship::world::KIND;
 use crate::ship::World as Ship;
 use jiff::{tz::TimeZone, Timestamp};
 use regex::Regex;
 use std::path::Path;
 
-const CUT_TRIED: &str = ".watchdog-cut"; // when it last started a cut: not again within the hour
+const CUT_TRIED: &str = ".watchdog-cut"; // when it last started a cut: not again within the hour, so a failed cut or uncounted suite waits 1 h
 pub const GAP: i64 = 3600; // seconds: the watchdog cuts what is left once the newest tag is this old
 pub const SYSTEMS: &str = "pr-watch-systems"; // the tmux session of the three systems' run
 const SYSTEMS_TRIED: &str = ".watchdog-systems"; // when it last started that run
@@ -38,10 +41,23 @@ impl Daily {
         !w.shipped_since(sha).is_empty() && !ReleaseCut::next_version(&w.newest_tag(), &w.changelog_at(sha), "").is_empty()
     }
 
-    /// Whether the watchdog cuts now: main has an app change after the newest tag, and that tag is 1 h old (so nothing finished
-    /// waits overnight)
-    pub fn cut_due(now: i64, tag_at: i64, unreleased: bool) -> bool {
-        unreleased && tag_at + GAP <= now
+    /// Whether a release cut is due: the newest tag is 1 h old, and either a feature waits (`feature`) or the oldest unreleased
+    /// fix of a shipped file (`fix_at`) is 24 h old
+    pub fn cut_due(now: i64, tag_at: i64, feature: bool, fix_at: Option<i64>) -> bool {
+        tag_at + GAP <= now && (feature || fix_at.is_some_and(|at| at + DAY <= now))
+    }
+
+    /// The time of the first commit after the tag that changed a file `ReleaseCut::ships` names, from
+    /// `git log --reverse --format=%x00%ct --name-only`
+    pub fn oldest_fix(log: &str) -> Option<i64> {
+        for commit in log.split('\0').filter(|chunk| !chunk.is_empty()) {
+            let mut lines = commit.lines();
+            let Some(at) = lines.next().and_then(|line| line.trim().parse::<i64>().ok()) else { continue };
+            if lines.map(str::trim).filter(|path| !path.is_empty()).any(ReleaseCut::ships) {
+                return Some(at);
+            }
+        }
+        None
     }
 
     /// When state/<name> says that job was last started, 0 when never
@@ -57,13 +73,20 @@ impl Daily {
         JobClock::due(&line, last.and_then(JobClock::stamp), &now)
     }
 
-    /// The cut of what pushes left unreleased, when it is due: `prw-dev run release` in its own session. Its When line says
-    /// when it looks (every hour till set), then `cut_due` says whether there is a release to cut
+    /// The cut of what pushes left unreleased, when it is due and nothing it waits for is left: `prw-dev run release` in its own
+    /// session. A 1 h floor since the last start keeps a failed cut or uncounted suite from starting every minute; waiting writes
+    /// no queue.log line
     pub fn cut_left(w: &mut dyn WatchWorld) {
         let now = w.seconds();
-        let last = Some(Daily::tried(w, CUT_TRIED));
-        if w.has(CUT) || Daily::paused(w, "release") || !Daily::at_time(w, "release", last) || !Daily::cut_due(now, w.tag_at(), w.unreleased()) {
-            return; // a cut that released nothing is tried again at the line's next time
+        if w.has(CUT) || Daily::paused(w, "release") || Daily::tried(w, CUT_TRIED) + GAP > now {
+            return;
+        }
+        if !w.unreleased() {
+            return;
+        }
+        let feature = w.read(KIND).trim() == "minor";
+        if !Daily::cut_due(now, w.tag_at(), feature, (!feature).then(|| w.fix_at()).flatten()) || w.cut_waits().is_some() {
+            return;
         }
         w.write(CUT_TRIED, &format!("{now}\n"));
         w.start(CUT, &format!("LANE= {} release", Program::run_line(Path::new(&w.tools()))));

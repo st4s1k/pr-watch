@@ -54,6 +54,12 @@ impl ReleaseCut {
         if added { format!("v{major}.{}.0", minor + 1) } else { format!("v{major}.{minor}.{}", patch + 1) }
     }
 
+    /// Why the release chain would wait (none: it can go). With `look`, no freeze list is kept and no 3-hour line is said; a parked
+    /// red test still writes its topic once
+    pub fn waits(w: &mut dyn World, look: bool) -> Option<String> {
+        Freeze::hold(w, look).or_else(|| Suite::waits(w))
+    }
+
     /// main's head released as the next version, once the bugs queued at the last release are done; said in queue.log either way (a
     /// release that fails stops nothing)
     pub fn cut(w: &mut dyn World) {
@@ -80,8 +86,8 @@ impl ReleaseCut {
                 return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
             }
             if again == 0 {
-                let held = if waits { Freeze::hold(w) } else { None }; // a doctor's cut again: no wait for the bugs
-                if let Some(why) = held.or_else(|| Suite::waits(w)) {
+                let held = if waits { Self::waits(w, false) } else { Suite::waits(w) }; // a doctor's cut again: no wait for the bugs
+                if let Some(why) = held {
                     return w.say(&why); // the kind stays kept
                 }
             }
@@ -116,7 +122,7 @@ impl ReleaseCut {
         Self::decided(&mut *held.0);
     }
 
-    /// Under the ship lock: main's head cut as the next release (the watchdog's hourly cut), after the bugs of the last release
+    /// Under the ship lock: main's head cut as the next release, after the bugs of the last release
     pub fn left(w: &mut dyn World) {
         let held = Held::take(w, "release cut", "cuts main's head as the next release");
         Self::cut(&mut *held.0);

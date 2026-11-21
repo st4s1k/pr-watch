@@ -24,8 +24,8 @@ impl Suite {
         if n == 1 { "" } else { "s" }
     }
 
-    /// Why a cut waits on the last red suite's items (none when it does not): one of them is parked (its topic is written once, and
-    /// the maintainer decides), or some are still queued
+    /// Why a cut waits on the last red suite's items (none when it does not): one of them is parked (its topic is written once,
+    /// and the maintainer decides), or some are still queued
     pub fn waits(w: &mut dyn World) -> Option<String> {
         let listed = w.freeze(LANE).unwrap_or_default();
         if listed.is_empty() {

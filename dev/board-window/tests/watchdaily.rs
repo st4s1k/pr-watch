@@ -128,11 +128,20 @@ fn a_paused_docs_sweep_starts_after_resume() {
 }
 
 #[test]
-fn the_cut_is_due_once_the_newest_tag_is_1_h_old_and_main_has_something_to_release() {
-    assert!(!Daily::cut_due(NOW, NOW - 1800, true), "30 min old");
-    assert!(Daily::cut_due(NOW, NOW - 3600, true), "1 h old");
-    assert!(!Daily::cut_due(NOW, NOW - 3600, false), "nothing after the tag");
-    assert!(Daily::cut_due(NOW, 0, true), "no tag yet");
+fn the_cut_is_due_on_a_feature_or_a_fix_24_h_old_once_the_tag_is_1_h_old() {
+    assert!(Daily::cut_due(NOW, NOW - 3600, true, None), "feature, tag 1 h old");
+    assert!(!Daily::cut_due(NOW, NOW - 3540, true, None), "tag 59 min old");
+    assert!(!Daily::cut_due(NOW, NOW - 3600, false, Some(NOW - 23 * 3600)), "fix 23 h old");
+    assert!(Daily::cut_due(NOW, NOW - 3600, false, Some(NOW - 24 * 3600)), "fix 24 h old");
+    assert!(!Daily::cut_due(NOW, NOW - 3600, false, None), "no feature and no fix");
+    assert!(Daily::cut_due(NOW, 0, true, None), "feature with no tag yet");
+}
+
+#[test]
+fn the_oldest_fix_is_the_first_commit_after_the_tag_that_changed_a_shipped_file() {
+    let log = "\0100\n\ndev/x.rs\n\0200\n\ncrates/a.rs\n\0300\n\nREADME.md\n";
+    assert_eq!(Daily::oldest_fix(log), Some(200));
+    assert_eq!(Daily::oldest_fix("\0100\n\ndev/x.rs\n\0200\n\ndev/y.rs\n"), None);
 }
 
 #[test]
@@ -165,6 +174,7 @@ fn the_docs_sweep_waits_for_its_time() {
 /// A world with a release to cut, the newest tag 2 h old, and the cut last tried 3 days ago
 fn to_cut() -> Made {
     let mut w = Made { tag_at: NOW - 7200, unreleased: true, ..world() };
+    w.set(".release-kind", "minor\n");
     w.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
     w
 }
@@ -181,16 +191,26 @@ fn a_paused_release_cut_waits_for_resume() {
 }
 
 #[test]
-fn a_release_cut_waits_for_its_line_and_an_off_line_cuts_nothing() {
+fn a_cut_that_would_wait_starts_nothing_and_says_nothing() {
+    let mut w = Made { cut_waits: Some("  release waits for 1 bug queued at the last release".into()), ..to_cut() };
+    Daily::cut_left(&mut w);
+    assert!(w.started.is_empty() && w.said.is_empty());
+    w.cut_waits = None;
+    Daily::cut_left(&mut w);
+    assert_eq!(w.started.len(), 1);
+    assert!(w.started[0].starts_with(CUT), "{:?}", w.started);
+}
+
+#[test]
+fn a_cut_tried_within_the_hour_is_not_started_again_and_no_line_holds_it() {
     let mut w = to_cut();
     w.set(".watchdog-cut", &format!("{}\n", NOW - 5)); // tried 5 s ago
-    w.set("sessions.json", NEW_YEAR); // its time is New Year, not 5 s after the last try
     Daily::cut_left(&mut w);
-    assert!(w.started.is_empty());
+    assert!(w.started.is_empty(), "within the 1 h floor");
     let mut off = to_cut();
     off.set("sessions.json", r#"{"release": {"when": ""}}"#);
     Daily::cut_left(&mut off);
-    assert!(off.started.is_empty(), "Off");
+    assert_eq!(off.started.len(), 1, "no cron line holds the cut");
 }
 
 #[test]

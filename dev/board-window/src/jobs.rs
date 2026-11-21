@@ -66,7 +66,7 @@ impl Jobs {
             "docsweep" => Ok(cmd(&["docsweep", "start"])),
             "finder" => Err("The finder starts once a day when the Refactor lane holds under 3 items."),
             "doctor" => Err("Doctors start on trouble, never by hand."),
-            "release" => Err("The cut starts by itself when main has unreleased changes."),
+            "release" => Err("The cut starts by itself on a feature, or a fix 24 h old."),
             "tests" => Err("The full suite runs in each release cut, before the tag."),
             "systems" => Err("The check starts at its time when crates/ changed."),
             _ => Err("The errors triage starts on new errors, never by hand."),

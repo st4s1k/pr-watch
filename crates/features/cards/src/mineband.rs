@@ -1,9 +1,9 @@
-//! The My PRs band as `prw` draws it (`GET /my-prs`): how many PRs, how many in each state, whether anything goes
-//! to GitHub by itself, and each card's row in the band's order. A fold you pressed is kept as open or closed and
+//! The My PRs band as `prw` draws it (`GET /my-prs`): how many PRs, how many in each state,
+//! and each card's row in the band's order. A fold you pressed is kept as open or closed and
 //! holds until your next press.
 use serde_json::{json, Value};
 
-use crate::mineentry::{list, truthy};
+use crate::mineentry::list;
 use crate::minerow::Row;
 
 /// The words under the title after "N need you", each with the kinds it counts; none of a kind leaves its word out.
@@ -15,9 +15,6 @@ const COUNTS: [(&[&str], &str); 6] = [
     (&["waiting"], "waiting"),
     (&["clean", "checks"], "clean"),
 ];
-
-/// The switches that send to GitHub by themselves: with one on, the note no longer says "nothing goes to GitHub".
-const WRITERS: [&str; 2] = ["autoRebase", "autoMerge"];
 
 /// The My PRs band.
 pub struct MineBand;
@@ -34,7 +31,6 @@ impl MineBand {
             .collect();
         json!({
             "count": rows.len(), "counts": Self::counts(&rows),
-            "writes": WRITERS.iter().any(|switch| truthy(&answer[*switch]["on"])),
             "cards": cards,
         })
     }

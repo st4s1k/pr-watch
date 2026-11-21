@@ -32,6 +32,7 @@ impl CardRoutes {
         Router::new()
             .route("/api/status", get(Self::status))
             .route("/api/summary", get(Self::summary))
+            .route("/api/my-prs", get(Self::my_prs))
             .route(
                 "/api/map",
                 get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
@@ -55,6 +56,17 @@ impl CardRoutes {
 
     async fn status(State(app): State<App>) -> Response {
         Self::answered(Self::state(&app).await)
+    }
+
+    async fn my_prs(State(app): State<App>) -> Response {
+        let now = clock::now();
+        let read = Self::state(&app).await.map(|answer| {
+            json!({
+                "band": prw_cards::mineband::MineBand::band(&answer, &|_| Some(json!(false)), now),
+                "cover": prw_cards::cover::Cover::of(&answer, now),
+            })
+        });
+        Self::answered(read)
     }
 
     /// The whole state the page paints: the cards, the header's parts and what the updates know. A press of the page is

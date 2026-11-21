@@ -1,141 +1,338 @@
-// The main list: a fold for each group, a dense row for each PR. A click opens the row in place and fills the detail pane.
-use crate::data::{self, Group, Pr};
+// The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
+// optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
+use crate::myprs::{Card, MyPrs};
 use crate::state::State;
 use eframe::egui::{
-    self, text::LayoutJob, Pos2, Rect, RichText, ScrollArea, Sense, Stroke, TextFormat, Ui,
-    WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
+    Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
+use prw_ui::controls;
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, Palette};
+use prw_ui::parts;
+use prw_ui::spin::Spin;
+use prw_ui::theme::{self, board::Tone as BoardTone, Palette};
 use prw_ui::widgets;
+use std::collections::HashSet;
 
-const CHIP: egui::Vec2 = egui::vec2(52.0, 18.0);
-const GAP: f32 = 12.0;
+/// An action requested by a button in the My PRs pane, handled by `App`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ListAction {
+    Refresh,
+    CheckNow,
+}
 
-/// The list pane, over the window's state
+/// The My PRs list pane, over the window's state.
 pub struct List<'a> {
     pub state: &'a mut State,
 }
 
 impl List<'_> {
-    pub fn ui(&mut self, ui: &mut Ui) {
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<ListAction> {
+        let mut action = None;
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+
+        if self.header(ui) {
+            action = Some(ListAction::Refresh);
+        }
+
+        if let Some(why) = self.state.read_failed.as_deref() {
+            if Self::cover_bar(ui, "PR Watch's state is unknown", why, true, false) {
+                action = Some(ListAction::Refresh);
+            }
+        } else if let Some(cover) = self
+            .state
+            .my_prs
+            .as_ref()
+            .and_then(|data| data.cover.as_ref())
+        {
+            if Self::cover_bar(ui, &cover.line, &cover.sub, cover.retry, cover.spin) {
+                action = Some(ListAction::CheckNow);
+            }
+        }
+
+        let State {
+            my_prs,
+            read_failed,
+            opened,
+            selected,
+            ..
+        } = &mut *self.state;
+
         ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                for group in Group::ALL {
-                    let prs: Vec<&Pr> = data::in_group(group)
-                        .filter(|p| {
-                            self.state
-                                .repo_filter
-                                .is_none_or(|r| p.repo == data::REPOS[r].name)
-                        })
-                        .collect();
-                    let index = State::group_index(group);
-                    let mut open = self.state.group_open[index];
-                    widgets::fold_header(
-                        ui,
-                        group.title(),
-                        &prs.len().to_string(),
-                        group.note(),
-                        &mut open,
-                    );
-                    self.state.group_open[index] = open;
-                    if open {
-                        for pr in prs {
-                            self.row(ui, pr);
+                ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+                match my_prs.as_ref() {
+                    Some(data) if data.band.cards.is_empty() => {
+                        if data.cover.is_none() && read_failed.is_none() {
+                            Self::empty(ui, "No open PRs of yours in the watched repos");
                         }
                     }
+                    Some(data) => {
+                        for card in &data.band.cards {
+                            Self::row(ui, card, opened, selected);
+                        }
+                    }
+                    None if read_failed.is_none() => {
+                        Self::empty(ui, "Reading My PRs…");
+                    }
+                    None => {}
                 }
+            });
+
+        action
+    }
+
+    /// One head line: "My PRs N", the counts, " · private reviews", and the Refresh My PRs icon button at the right.
+    fn header(&self, ui: &mut Ui) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let mut refresh = false;
+        let frame = Frame::new()
+            .fill(t.head)
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_GAP as i8));
+        let bar = frame.show(ui, |ui| {
+            ui.set_min_height(theme::HEAD_ROW);
+            Sides::new().shrink_left().truncate().show(
+                ui,
+                |ui| {
+                    ui.horizontal_centered(|ui| {
+                        let job = Self::header_job(t, self.state.my_prs.as_ref());
+                        ui.label(job);
+                    });
+                },
+                |ui| {
+                    if widgets::icon_button(ui, Icon::Refresh, "Refresh My PRs", false).clicked() {
+                        refresh = true;
+                    }
+                },
+            );
+        });
+        let rect = bar.response.rect;
+        ui.painter().hline(
+            rect.x_range(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.edge),
+        );
+        refresh
+    }
+
+    fn header_job(t: &Palette, data: Option<&MyPrs>) -> LayoutJob {
+        let mut job = LayoutJob::default();
+        job.append(
+            "My PRs",
+            0.0,
+            TextFormat::simple(theme::semibold(theme::BODY), t.text),
+        );
+        if let Some(data) = data {
+            if data.band.count > 0 {
+                job.append(
+                    &format!(" {}", data.band.count),
+                    0.0,
+                    TextFormat::simple(theme::regular(theme::BODY), t.muted),
+                );
+            }
+            for count in &data.band.counts {
+                job.append(
+                    " · ",
+                    0.0,
+                    TextFormat::simple(theme::regular(theme::BODY), t.faint),
+                );
+                let (font, colour) = if count.strong {
+                    (theme::semibold(theme::BODY), t.text)
+                } else {
+                    (theme::regular(theme::BODY), t.muted)
+                };
+                job.append(
+                    &format!("{} {}", count.count, count.word),
+                    0.0,
+                    TextFormat::simple(font, colour),
+                );
+            }
+        }
+        job.append(
+            " · private reviews",
+            0.0,
+            TextFormat::simple(theme::regular(theme::BODY), t.faint),
+        );
+        job.wrap.max_rows = 1;
+        job
+    }
+
+    /// The offline or failed-read cover over the list only: red callout + optional Retry button or spinner.
+    fn cover_bar(ui: &mut Ui, line: &str, sub: &str, retry: bool, spin: bool) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let mut retried = false;
+        Frame::new()
+            .fill(t.red_wash)
+            .stroke(Stroke::new(theme::KIT_STROKE, t.red_edge))
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .show(ui, |ui| {
+                Sides::new().shrink_left().show(
+                    ui,
+                    |ui| {
+                        parts::callout(
+                            ui,
+                            BoardTone::Bad,
+                            Icon::Warning.image(theme::ICON).tint(t.red),
+                            line,
+                            sub,
+                        );
+                    },
+                    |ui| {
+                        if spin {
+                            Spin::spinner(ui, theme::SPINNER_SMALL, t.red);
+                        }
+                        if retry
+                            && controls::plain_button(
+                                ui,
+                                Icon::Refresh.image(theme::ICON),
+                                "Retry",
+                                controls::Kind::Plain,
+                            )
+                            .clicked()
+                        {
+                            retried = true;
+                        }
+                    },
+                );
+            });
+        retried
+    }
+
+    fn empty(ui: &mut Ui, words: &str) {
+        let t = theme::tokens(ui.ctx());
+        Frame::new()
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .show(ui, |ui| {
+                ui.label(RichText::new(words).color(t.muted));
             });
     }
 
-    fn row(&mut self, ui: &mut Ui, pr: &Pr) {
+    fn row(ui: &mut Ui, card: &Card, opened: &mut HashSet<String>, selected: &mut Option<String>) {
         let t = theme::tokens(ui.ctx());
-        let opened = self.state.opened.contains(&pr.num);
+        let is_open = opened.contains(&card.key);
+        let is_selected = selected.as_deref() == Some(card.key.as_str());
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());
-        response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, opened, pr.title));
+        response.widget_info(|| {
+            WidgetInfo::selected(egui::Role::Button, true, is_open, card.title.as_str())
+        });
         if response.clicked() {
-            if !self.state.opened.remove(&pr.num) {
-                self.state.opened.insert(pr.num);
+            if !opened.remove(&card.key) {
+                opened.insert(card.key.clone());
             }
-            self.state.selected = Some(pr.num);
+            *selected = Some(card.key.clone());
         }
-        if self.state.selected == Some(pr.num) {
-            ui.painter().rect_filled(rect, 0.0, t.selected);
-        } else if response.hovered() {
-            ui.painter().rect_filled(rect, 0.0, t.hover);
-        }
-        if !opened {
-            ui.painter()
-                .hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, t.hair));
-        }
+        let bg_slot = ui.painter().add(egui::Shape::Noop);
+        ui.painter().hline(
+            rect.x_range(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+
         let cy = rect.center().y;
         widgets::caret(
             ui,
             Pos2::new(rect.left() + theme::PAD + theme::CARET / 2.0, cy),
-            opened,
+            is_open,
         );
-        widgets::mark(
-            ui,
-            Pos2::new(rect.left() + theme::PAD + theme::CARET + 10.0, cy),
-            pr.mark,
-        );
+        let mark_x = rect.left() + theme::PAD + theme::CARET + theme::PAD;
+        widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
 
-        // The right side first (the chip, then the state words), so the left side knows how much room it has
+        // Right side first: optional "needs your call · N" in amber, then the state word (with optional spinner).
         let mut right = rect.right() - theme::PAD;
-        if pr.stages {
-            let chip = Rect::from_min_size(Pos2::new(right - CHIP.x, cy - CHIP.y / 2.0), CHIP);
-            widgets::chip(ui, chip, "Stages");
-            right = chip.left() - 8.0;
+        let left = mark_x + theme::CARET;
+        if let Some(calls) = card.calls_words() {
+            let galley = ui
+                .painter()
+                .layout_no_wrap(calls, theme::semibold(theme::BODY), t.amber);
+            let x = right - galley.size().x;
+            ui.painter()
+                .galley(Pos2::new(x, cy - galley.size().y / 2.0), galley, t.amber);
+            right = x - theme::WIDE_GAP;
         }
-        let left = rect.left() + theme::PAD + theme::CARET + 26.0;
+
         let state_font = theme::semibold(theme::BODY);
-        let state_colour = pr.tone.colour(t);
-        let natural = ui
+        let state_colour = card.tone().colour(t);
+        let has_spinner = card.icon.as_deref() == Some("spinner");
+        let spin_w = if has_spinner {
+            theme::SPINNER_SMALL + theme::SMALL_GAP
+        } else {
+            0.0
+        };
+        let natural_state = ui
             .painter()
-            .layout_no_wrap(pr.state.to_owned(), state_font.clone(), state_colour)
+            .layout_no_wrap(card.word.clone(), state_font.clone(), state_colour)
             .size()
             .x;
-        let state_w = natural.min((right - left) * 0.42);
-        let state = widgets::truncated(ui, pr.state, state_font, state_colour, state_w);
+        let max_state = ((right - left) * 0.42 - spin_w).max(0.0);
+        let state_w = natural_state.min(max_state);
+        let state_galley = widgets::truncated(ui, &card.word, state_font, state_colour, state_w);
+        let state_x = right - state_galley.size().x;
         ui.painter().galley(
-            Pos2::new(right - state.size().x, cy - state.size().y / 2.0),
-            state,
+            Pos2::new(state_x, cy - state_galley.size().y / 2.0),
+            state_galley,
             state_colour,
         );
-
-        let room = right - state_w - GAP - left;
-        let truncated = Self::title_and_meta(ui, pr, left, cy, room);
-        if truncated || natural > state_w {
-            response.on_hover_text(format!(
-                "{} · {} #{} · by {} · {} · {}",
-                pr.title, pr.repo, pr.num, pr.author, pr.age, pr.state
-            ));
+        if has_spinner {
+            let spin_center =
+                Pos2::new(state_x - theme::SMALL_GAP - theme::SPINNER_SMALL / 2.0, cy);
+            let spin_rect =
+                Rect::from_center_size(spin_center, egui::Vec2::splat(theme::SPINNER_SMALL));
+            Spin::paint(ui, spin_rect, state_colour);
         }
-        if opened {
-            Self::opened_lines(ui, pr);
+
+        let room = (state_x - spin_w - theme::WIDE_GAP - left).max(0.0);
+        let (truncated, link_hovered) = Self::title_and_meta(ui, card, left, cy, room);
+        if is_selected {
+            ui.painter()
+                .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.selected));
+        } else if response.hovered() || link_hovered {
+            ui.painter()
+                .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.hover));
+        }
+
+        let fact = card.fact_words();
+        let tip = card.tip.as_deref().filter(|s| !s.is_empty());
+        if truncated || natural_state > state_w {
+            let mut parts = vec![card.title.clone(), format!("#{}", card.number)];
+            let meta = card.meta();
+            if !meta.is_empty() {
+                parts.push(meta);
+            }
+            parts.push(card.word.clone());
+            if let Some(f) = fact {
+                parts.push(f);
+            }
+            response.on_hover_text(parts.join(" · "));
+        } else if let Some(f) = fact {
+            response.on_hover_text(f);
+        } else if let Some(tip) = tip {
+            response.on_hover_text(tip);
         }
     }
 
-    /// The title, a red cross when a check failed, then "repo #num · by author · age". Each ends with "…" when the room is
-    /// short, the meta first. Returns whether anything was cut.
-    fn title_and_meta(ui: &Ui, pr: &Pr, left: f32, cy: f32, room: f32) -> bool {
+    /// The title, "#N ↗" link, then "repo · N lines · draft · age". Truncates meta first, then title.
+    fn title_and_meta(ui: &mut Ui, card: &Card, left: f32, cy: f32, room: f32) -> (bool, bool) {
         let t = theme::tokens(ui.ctx());
-        let cross = if pr.failed_check { 18.0 } else { 0.0 };
+        let num_text = format!("#{} ↗", card.number);
+        let num_galley =
+            ui.painter()
+                .layout_no_wrap(num_text.clone(), theme::regular(theme::BODY), t.blue);
+        let num_w = num_galley.size().x + theme::SMALL_GAP;
         let title_font = theme::semibold(theme::BODY);
         let title_natural = ui
             .painter()
-            .layout_no_wrap(pr.title.to_owned(), title_font.clone(), t.text)
+            .layout_no_wrap(card.title.clone(), title_font.clone(), t.text)
             .size()
             .x;
+        let title_room = (room - num_w).max(0.0);
         let title = widgets::truncated(
             ui,
-            pr.title,
+            &card.title,
             title_font,
             t.text,
-            (title_natural).min(room - cross),
+            title_natural.min(title_room),
         );
         let mut x = left;
         ui.painter().galley(
@@ -143,81 +340,74 @@ impl List<'_> {
             title.clone(),
             t.text,
         );
-        x += title.size().x;
-        if pr.failed_check {
-            Icon::Cross.paint(
-                ui,
-                Rect::from_center_size(Pos2::new(x + 10.0, cy), egui::Vec2::splat(11.0)),
-                t.red,
-            );
-            x += cross;
+        x += title.size().x + theme::SMALL_GAP;
+        let mut link_hovered = false;
+        if x + num_galley.size().x <= left + room {
+            let num_pos = Pos2::new(x, cy - num_galley.size().y / 2.0);
+            if card.url.is_empty() {
+                ui.painter().galley(num_pos, num_galley.clone(), t.blue);
+            } else {
+                let num_rect = Rect::from_min_size(num_pos, num_galley.size());
+                let mut child = ui.new_child(
+                    egui::UiBuilder::new()
+                        .max_rect(num_rect)
+                        .id_salt(("pr-link", &card.key)),
+                );
+                child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                controls::web_link(&mut child, &num_text, &card.url);
+                link_hovered = child.ui_contains_pointer();
+            }
+            x += num_galley.size().x;
         }
-        let meta_room = left + room - x - 10.0;
+        let meta_room = left + room - x - theme::PAD;
         let mut cut = title.size().x < title_natural;
-        if meta_room > 24.0 {
-            let meta = Self::meta_job(t, pr, meta_room);
+        if meta_room > theme::HEAD_ROW {
+            let meta = Self::meta_job(t, card, meta_room);
             let galley = ui.painter().layout_job(meta);
             cut |= galley.rows.first().is_some_and(|r| r.ends_with_newline)
                 || galley.size().x > meta_room;
             ui.painter().galley(
-                Pos2::new(x + 10.0, cy - galley.size().y / 2.0),
+                Pos2::new(x + theme::PAD, cy - galley.size().y / 2.0),
                 galley,
                 t.muted,
             );
         } else {
             cut = true;
         }
-        cut
+        (cut, link_hovered)
     }
 
-    /// "api #209 · by James Okafor · 1 h": the repo bold, the rest muted
-    fn meta_job(t: &Palette, pr: &Pr, width: f32) -> LayoutJob {
+    /// "api · 142 lines · draft · 1 h": the repo semibold, the rest muted.
+    fn meta_job(t: &Palette, card: &Card, width: f32) -> LayoutJob {
         let mut job = LayoutJob::default();
-        job.append(
-            pr.repo,
-            0.0,
-            TextFormat::simple(theme::semibold(theme::BODY), t.text),
-        );
-        let rest = format!(" #{} · by {} · {}", pr.num, pr.author, pr.age);
-        job.append(
-            &rest,
-            0.0,
-            TextFormat::simple(theme::regular(theme::BODY), t.muted),
-        );
+        if !card.repo.is_empty() {
+            job.append(
+                &card.repo,
+                0.0,
+                TextFormat::simple(theme::semibold(theme::BODY), t.text),
+            );
+        }
+        let mut rest = Vec::new();
+        if let Some(lines) = card.lines {
+            rest.push(format!("{lines} lines"));
+        }
+        if card.draft {
+            rest.push("draft".to_string());
+        }
+        if let Some(age) = card.age.as_deref().filter(|a| !a.is_empty()) {
+            rest.push(age.to_string());
+        }
+        if !rest.is_empty() {
+            let prefix = if card.repo.is_empty() { "" } else { " · " };
+            job.append(
+                &format!("{prefix}{}", rest.join(" · ")),
+                0.0,
+                TextFormat::simple(theme::regular(theme::BODY), t.muted),
+            );
+        }
         job.wrap.max_width = width;
         job.wrap.max_rows = 1;
         job.wrap.break_anywhere = true;
         job
-    }
-
-    /// What an opened row adds under its line: the review line with its buttons, then the findings
-    fn opened_lines(ui: &mut Ui, pr: &Pr) {
-        let t = theme::tokens(ui.ctx());
-        let indent = theme::PAD + theme::CARET + 26.0;
-        ui.horizontal(|ui| {
-            ui.set_height(theme::ROW);
-            ui.add_space(indent);
-            ui.label(RichText::new(pr.review).color(t.muted));
-            if pr.skip {
-                widgets::link(ui, "Skip", false);
-            }
-            widgets::link(ui, "Open on GitHub", true);
-            if pr.num == 209 {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_space(theme::PAD);
-                    ui.add(
-                        egui::Button::new(RichText::new("Next ›").color(t.blue))
-                            .fill(t.blue_wash)
-                            .stroke(Stroke::new(1.0, t.blue_edge)),
-                    );
-                    ui.label(RichText::new("1 of 2").color(t.muted));
-                });
-            }
-        });
-        crate::detail::Detail::findings(ui, pr.findings, indent);
-        let (rect, _) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), 4.0), Sense::hover());
-        ui.painter()
-            .hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, t.hair));
     }
 }

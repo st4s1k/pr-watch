@@ -20,6 +20,7 @@ impl Choices {
         "Gear",
         "Check",
         "Cross",
+        "Refresh",
     ];
 
     pub fn tone(name: &str) -> Tone {
@@ -54,6 +55,7 @@ impl Choices {
             "Gear" => Icon::Gear,
             "Check" => Icon::Check,
             "Cross" => Icon::Cross,
+            "Refresh" => Icon::Refresh,
             _ => Icon::Repos,
         }
     }

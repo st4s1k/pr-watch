@@ -5061,14 +5061,8 @@ mod my_prs_band {
                 {"count": 1, "word": "clean", "strong": false},
             ])
         );
-        assert_eq!(drawn["writes"], false);
-        let merging = band(&status(prs, json!({"autoMerge": {"on": true}})));
-        assert_eq!(merging["writes"], true, "Auto-merge sends to GitHub");
         let none = band(&status(json!([]), json!({"autoRebase": {"on": true}})));
-        assert_eq!(
-            (&none["count"], &none["counts"], &none["writes"]),
-            (&json!(0), &json!([]), &json!(true))
-        );
+        assert_eq!((&none["count"], &none["counts"]), (&json!(0), &json!([])));
     }
 
     #[test]
@@ -5310,6 +5304,26 @@ mod my_prs_band {
         let again = server.page("/my-prs").body;
         assert_eq!(again.matches("card minecard").count(), 1, "{again}");
         server.stop();
+    }
+
+    #[test]
+    fn the_window_reads_my_prs_from_serve() {
+        let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let reply = server.api("GET", "/api/my-prs", &Value::Null);
+        server.stop();
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        let parsed = prw_window::myprs::MyPrs::parse(&reply.body).expect("parse /api/my-prs");
+        assert_eq!(parsed.band.count, 1);
+        assert_eq!(parsed.band.cards.len(), 1);
+        assert_eq!(parsed.band.cards[0].number, 401);
+        assert_eq!(parsed.band.cards[0].word, "Not reviewed yet");
+        assert!(parsed.cover.is_none());
+        let raw: Value = serde_json::from_str(&reply.body).unwrap();
+        assert_eq!(
+            raw["band"]["cards"][0]["open"], false,
+            "every card comes folded"
+        );
     }
 
     #[test]

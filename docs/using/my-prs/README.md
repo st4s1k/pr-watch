@@ -862,3 +862,12 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   the next check whose picture is ready tries it once more. A second refusal at the same head is yours: *"Merge
   refused: … · you"*, with **Try the merge again**. A new head starts the count again.
 - **Merged.** One line in Activity (*"merged #73 · squash"*) and one notification; the PR moves to **Merged**.
+
+## In the new window
+
+The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/my-prs`) at start, after **Check now**, and every 10 seconds.
+
+- The header shows the count, the state summary, and *"private reviews"*, with a **Refresh My PRs** button at the right.
+- Each PR is one row with its mark, title, `#N ↗`, repo, line count, draft tag, age, state word, and *"needs your call"* badge. Point at a row to read its fact.
+- Click a row to show its head in the **Detail** pane.
+- When PR Watch cannot reach GitHub or cannot read its state, a red cover with **Retry** sits over the list. The last rows stay underneath.

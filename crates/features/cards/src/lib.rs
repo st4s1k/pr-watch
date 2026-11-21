@@ -7,6 +7,7 @@
 //! `MineBand` is the My PRs band with each card's row,
 //! which the htmx page writes out.
 mod card;
+pub mod cover;
 mod github;
 mod items;
 mod map;

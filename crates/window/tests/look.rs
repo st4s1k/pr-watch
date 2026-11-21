@@ -1,26 +1,61 @@
 #![allow(clippy::disallowed_methods)]
 // The window's pictures, drawn headless by egui_kittest. With `PRW_PICTURES=<folder>` it writes `frame.png` (the
 // default layout, three panes docked, one split and one tabbed), `ui-kit.png` (Plain button, Table parts and
-// Dropdown in their five states), and `icon.png` (the 512 px SVG icon beside today's app/Icon.swift icon).
+// Dropdown in their five states), `icon.png` (the 512 px SVG icon beside today's app/Icon.swift icon),
+// `my-prs.png` (My PRs rows from a test world) and `my-prs-offline.png` (the offline cover over the list).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
-// Dark only: Spring Night is the one theme until Part 13 adds light palettes.
+// Dark only: Spring Night is the one theme until Part 16 adds light palettes.
 use egui_kittest::Harness;
 use image::{Rgba, RgbaImage};
 use prw_window::app::App;
 use prw_window::icon::AppIcon;
+use prw_window::myprs::{Cover, MyPrs};
 use prw_window::prw::Prw;
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 
-/// A `prw` that is never asked
-struct Quiet;
+const WORLD: &str = include_str!("worlds/my-prs.json");
 
-impl Prw for Quiet {
+fn world() -> MyPrs {
+    MyPrs::parse(WORLD).expect("valid my-prs world fixture")
+}
+
+/// A `prw` that answers `/api/my-prs` with a fixed world and never finishes Check now
+struct Fixed(MyPrs);
+
+impl Prw for Fixed {
     fn check_now(&self) -> Receiver<String> {
         mpsc::channel().1
     }
+
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(self.0.clone()));
+        receive
+    }
+}
+
+fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, file: &str) {
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_file(&layout);
+    let first = select_first
+        .then(|| data.band.cards.first().map(|c| c.key.clone()))
+        .flatten();
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(data)));
+            app.state.selected = first;
+            app
+        });
+    harness.run_steps(3);
+    let image = harness.render().expect("draw the window");
+    std::fs::create_dir_all(folder).unwrap();
+    image.save(folder.join(file)).unwrap();
 }
 
 #[test]
@@ -28,16 +63,48 @@ fn frame_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-layout.json");
-    let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(Quiet)));
-    harness.run();
-    let image = harness.render().expect("draw the window");
-    std::fs::create_dir_all(&folder).unwrap();
-    image.save(Path::new(&folder).join("frame.png")).unwrap();
+    render_window(
+        "look-frame.json",
+        world(),
+        true,
+        Path::new(&folder),
+        "frame.png",
+    );
+}
+
+#[test]
+fn my_prs_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    render_window(
+        "look-my-prs.json",
+        world(),
+        true,
+        Path::new(&folder),
+        "my-prs.png",
+    );
+}
+
+#[test]
+fn my_prs_offline_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut offline = world();
+    offline.cover = Some(Cover {
+        line: "Can't reach github.com · VPN or network?".into(),
+        sub: "checked again at the next check · last read 11:15 (4 min)".into(),
+        retry: true,
+        spin: false,
+    });
+    render_window(
+        "look-my-prs-offline.json",
+        offline,
+        false,
+        Path::new(&folder),
+        "my-prs-offline.png",
+    );
 }
 
 /// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 13).

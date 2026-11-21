@@ -1,6 +1,7 @@
 // The UI kit pane: opening from View, showing all four wiki blocks and reasons, and live setting edits.
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
+use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::Prw;
 use prw_window::uikit::{UiKit, UiKitState};
@@ -13,6 +14,12 @@ struct Quiet;
 impl Prw for Quiet {
     fn check_now(&self) -> mpsc::Receiver<String> {
         mpsc::channel().1
+    }
+
+    fn my_prs(&self) -> mpsc::Receiver<Result<MyPrs, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(MyPrs::default()));
+        receive
     }
 }
 

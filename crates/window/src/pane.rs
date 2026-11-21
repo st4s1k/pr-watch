@@ -26,7 +26,7 @@ impl Pane {
     pub fn title(self) -> &'static str {
         match self {
             Pane::Sidebar => "Sidebar",
-            Pane::List => "Pull requests",
+            Pane::List => "My PRs",
             Pane::Detail => "Detail",
             Pane::Recent => "Recent",
             Pane::Logs => "Logs",

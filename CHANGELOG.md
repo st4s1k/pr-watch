@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### The wait line for main's run names the job and links to it
+
+- **Changed** While a ticket waits for main's run after a merge, its row now names the queued or running job. It shows
+  when that job started, such as "Waits for main's run of cf2f95c · its test job queued since 14:47", and links to the
+  job.
+
 ## 2026-11
 
 - [v1.389.0](changelog/v1.389.0.md) · 2026-11-21 · The dashboard opens on time after an update or fresh launch; Fixed a generator with no yield in the ticket board test kit; A check no longer keeps a CPU busy for most of a minute; The new window opens as a preview; The Jira move is a step of the ticket

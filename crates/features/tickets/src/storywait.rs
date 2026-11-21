@@ -17,8 +17,14 @@ use crate::ticket::Ticket;
 pub(crate) enum Wait {
     /// A merged ticket of the story that is not over yet.
     Finishing(String),
-    /// Main's run of the merge commit (its short sha) still goes.
-    Running(String),
+    /// Main's run of the merge commit (its short sha) still goes: its earliest queued or running job.
+    Running {
+        sha: String,
+        name: String,
+        status: String,
+        url: String,
+        started: String,
+    },
     Red {
         name: String,
         url: String,
@@ -79,7 +85,16 @@ impl Wait {
         let state = run["state"].as_str();
         match state {
             Some("green" | "none") => None,
-            Some("running") => Some(Wait::Running(sha)),
+            Some("running") => {
+                let job = &run["going"][0];
+                Some(Wait::Running {
+                    sha,
+                    name: job["name"].as_str().unwrap_or("").into(),
+                    status: job["status"].as_str().unwrap_or("").into(),
+                    url: job["url"].as_str().unwrap_or("").into(),
+                    started: job["started"].as_str().unwrap_or("").into(),
+                })
+            }
             Some("red") => Some(Wait::Red {
                 name: run["failing"][0]["name"].as_str().unwrap_or("").into(),
                 url: run["failing"][0]["url"].as_str().unwrap_or("").into(),
@@ -92,10 +107,32 @@ impl Wait {
     }
 
     /// The row's words and their link ("" for none).
-    pub(crate) fn said(&self) -> (String, String) {
+    pub(crate) fn said(&self, now: i64) -> (String, String) {
         match self {
             Wait::Finishing(key) => (format!("Waits for {key} to finish."), String::new()),
-            Wait::Running(sha) => (format!("Waits for main's run of {sha}."), String::new()),
+            Wait::Running {
+                sha,
+                name,
+                status,
+                url,
+                started,
+            } => {
+                if name.is_empty() {
+                    return (format!("Waits for main's run of {sha}."), url.clone());
+                }
+                let doing = if status.eq_ignore_ascii_case("in_progress") {
+                    "running"
+                } else {
+                    "queued"
+                };
+                let since = clock::parse(started)
+                    .map(|at| format!(" since {}", clock::when(at, now)))
+                    .unwrap_or_default();
+                (
+                    format!("Waits for main's run of {sha} · its {name} job {doing}{since}"),
+                    url.clone(),
+                )
+            }
             Wait::Red { name, url, sha } => {
                 (format!("Main's run {name} is red on {sha}."), url.clone())
             }
@@ -106,3 +143,7 @@ impl Wait {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/storywait.rs"]
+mod tests;

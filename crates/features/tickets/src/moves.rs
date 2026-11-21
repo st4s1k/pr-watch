@@ -918,7 +918,7 @@ impl Moves<'_> {
         slot: Slot,
         before: Option<&Value>,
     ) -> (Turn, Option<String>) {
-        let (said, url) = wait.said();
+        let (said, url) = wait.said(flag["at"].as_i64().unwrap_or(0));
         let unread = if let Wait::Unread(fail) = wait {
             let what = format!("{}: main's run of its last merge was not read", slot.key);
             let mut error = Report::new(&source(slot.key), "error", &what);

@@ -1,6 +1,6 @@
-//! Main's CI from its check runs: red, running, green, or none, the failing checks (the earliest first) and when main
-//! went red. The runs are as `RUNS` picks them from GitHub's answer, read from the check runs of one commit of main (its
-//! newest, or a merge commit): GitHub's latest of each name.
+//! Main's CI from its check runs: red, running, green, or none, the failing checks and `going` jobs (the earliest first),
+//! and when main went red. The runs are as `RUNS` picks them from GitHub's answer, read from the check runs of one commit
+//! of main (its newest, or a merge commit): GitHub's latest of each name.
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::settings::Repo;
@@ -79,7 +79,23 @@ impl<'a> Ci<'a> {
             })
             .collect();
         failing.sort_by(|a, b| text(a, "at").cmp(text(b, "at")));
-        let running = runs.iter().filter(|run| state_of(run) == "running").count();
+        let mut going: Vec<Value> = runs
+            .iter()
+            .filter(|run| state_of(run) == "running")
+            .map(|run| {
+                json!({
+                    "name": text(run, "name"),
+                    "status": text(run, "status").to_lowercase(),
+                    "url": text(run, "url"),
+                    "started": text(run, "started"),
+                })
+            })
+            .collect();
+        going.sort_by(|a, b| {
+            let (a, b) = (text(a, "started"), text(b, "started"));
+            (a.is_empty(), a).cmp(&(b.is_empty(), b))
+        });
+        let running = going.len();
         let state = match (runs.is_empty(), failing.is_empty(), running) {
             (true, ..) => "none",
             (_, false, _) => "red",
@@ -89,7 +105,7 @@ impl<'a> Ci<'a> {
         let commit = runs.first().map_or("", |run| text(run, "sha"));
         json!({"state": state, "sha": (!commit.is_empty()).then(|| &commit[..commit.len().min(7)]),
             "commit": (!commit.is_empty()).then_some(commit), "failing": failing, "running": running,
-            "redSince": red_since(state, &failing, before), "readAt": now, "error": null})
+            "going": going, "redSince": red_since(state, &failing, before), "readAt": now, "error": null})
     }
 
     /// Main's CI as the last check read it, with what this read met (`error`) and when its reads began to fail.
@@ -100,7 +116,7 @@ impl<'a> Ci<'a> {
             .cloned()
             .unwrap_or_else(|| {
                 json!({"state": "unknown", "sha": null, "commit": null, "failing": [], "running": 0,
-                    "redSince": null, "readAt": null})
+                    "going": [], "redSince": null, "readAt": null})
             });
         let since = if kept["error"].is_null() {
             json!(now)
@@ -136,3 +152,7 @@ impl<'a> Ci<'a> {
 pub fn secs(stamp: &str) -> i64 {
     clock::parse(stamp).unwrap_or(0)
 }
+
+#[cfg(test)]
+#[path = "tests/ci.rs"]
+mod tests;

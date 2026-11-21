@@ -61,8 +61,8 @@ its rows name; the start and PR rows run while it works, at the step that wants 
 and moves the ticket only when Jira is behind: never back, never out of done, and a move you made by hand ahead of the
 target is left alone. Then the ticket is Done. A story's move (or a ticket's with no story) at its last merge waits
 first: while a merged ticket of it is still finishing, or main's run of the last merge commit goes or is red. The
-ticket's row says "Moving in Jira · waits for main's run of abc1234." or "Main's run build is red on abc1234." (a link
-to the run); it moves, or asks, once the run is green. A repo with no checks on main never waits. **Not now** on a
+ticket's row says "Moving in Jira · waits for main's run of abc1234 · its test job queued since 14:47" or "Main's run
+build is red on abc1234.", linked to the job. It moves, or asks, once the run is green. A repo with no checks on main never waits. **Not now** on a
 move at Moving in Jira ends the step as Done without the move, when it is the only move the step owes; with two (a
 subtask's merge, then its story), the other is made or asked at the next check. A ticket merged with no step of PR
 Watch's (a PR you opened by hand) is moved as before, from its merged PR.

@@ -9,22 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Made the rebase-now wait test faster
-
-- **Fixed** Nothing changes for you, only a test. `a_rebase_now_press_waits_while_the_watchers_rebase_runs`
-  took about 79 s because it waited a full check interval before the watcher rebased. It now runs the first
-  check before starting the server and finishes in about 18 s.
-
-### The wait line for main's run names the job and links to it
-
-- **Changed** While a ticket waits for main's run after a merge, its row now names the queued or running job. It shows
-  when that job started, such as "Waits for main's run of cf2f95c · its test job queued since 14:47", and links to the
-  job.
-
 ## 2026-11
 
+- [v1.390.0](changelog/v1.390.0.md) · 2026-11-21 · Made the rebase-now wait test faster; The wait line for main's run names the job and links to it
 - [v1.389.0](changelog/v1.389.0.md) · 2026-11-21 · The dashboard opens on time after an update or fresh launch; Fixed a generator with no yield in the ticket board test kit; A check no longer keeps a CPU busy for most of a minute; The new window opens as a preview; The Jira move is a step of the ticket
 - [v1.388.0](changelog/v1.388.0.md) · 2026-11-21 · The Ticket chat moves its ticket and edits its status comment when you ask; A subtask's merge takes its lines off its story's status comment; The ticket board's CI news reaches a busy session fresh; A session of yours keeps a decision on the story, and the fix session reads it
 - [v1.387.0](changelog/v1.387.0.md) · 2026-11-21 · prw claims lists every ticket claim; prw own is now prw yield; Fixed a promise the comment link left unhandled; A teammate's PR with a red Stale main waits for its author

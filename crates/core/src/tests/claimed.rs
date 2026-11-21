@@ -219,3 +219,33 @@ fn a_title_number_the_index_must_escape_is_still_read() {
         "expected escaped label to stay on the index (at most {LOOKUP_ALLOC_BOUND} allocations), used {used}"
     );
 }
+
+#[test]
+fn a_missing_stories_index_is_built_on_first_read() {
+    let conn = conn();
+    let read = big_read("ORD-028: Orders");
+    // Simulate a database from before the index shipped: tickets-read exists, tickets-stories does not.
+    keep::Keep::on(&conn)
+        .serve_put(READ, &read.to_string())
+        .expect("keep tickets-read without index");
+
+    assert_eq!(
+        Claims(&conn).story_of("ORD-300").as_deref(),
+        Some("ORD-299")
+    );
+
+    let before = ALLOCS.get();
+    let mut story = None;
+    for _ in 0..20 {
+        story = Claims(&conn).story_of("ORD-300");
+    }
+    let label = Claims(&conn).story_label("ORD-300");
+    let used = ALLOCS.get() - before;
+
+    assert_eq!(story.as_deref(), Some("ORD-299"));
+    assert_eq!(label.as_deref(), Some("ORD-028"));
+    assert!(
+        used <= LOOKUP_ALLOC_BOUND,
+        "expected first read to backfill tickets-stories (at most {LOOKUP_ALLOC_BOUND} allocations), used {used}"
+    );
+}

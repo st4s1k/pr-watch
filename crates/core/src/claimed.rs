@@ -124,6 +124,11 @@ impl Stories {
             .collect()
     }
 
+    fn encode(&self) -> Result<String, Failure> {
+        serde_json::to_string(&self.places())
+            .map_err(|err| usage(format!("tickets-stories: {err}")))
+    }
+
     fn remove(mut self, key: &str) -> Option<(Option<String>, Option<String>)> {
         self.0.remove(key)
     }
@@ -135,9 +140,7 @@ pub struct Claims<'a>(pub &'a Connection);
 impl Claims<'_> {
     /// Keep a read of your tickets and its small story index, in one write: the index never goes ahead of the read.
     pub fn keep_read(&self, read: &Value) -> Result<(), Failure> {
-        let stories = Stories::of(read);
-        let index = serde_json::to_string(&stories.places())
-            .map_err(|err| usage(format!("tickets-stories: {err}")))?;
+        let index = Stories::of(read).encode()?;
         keep::Keep::on(self.0).serve_put_all(&[(STORIES, &index), (READ, &read.to_string())])
     }
 
@@ -146,8 +149,8 @@ impl Claims<'_> {
         serde_json::from_str(&keep::Keep::on(self.0).serve_get(READ).ok().flatten()?).ok()
     }
 
-    /// The (story, title number) of `key` from the index; from the read itself when no index is kept or it does not read
-    /// (the first check after an update).
+    /// The (story, title number) of `key` from the index; when no index is kept yet (an upgraded db before its first
+    /// Jira read, or Manual mode), build and keep it once from the kept read so later lookups never reparse it.
     fn place_of(&self, key: &str) -> Option<(Option<String>, Option<String>)> {
         let kept = keep::Keep::on(self.0).serve_get(STORIES).ok().flatten();
         if let Some(Ok(places)) = kept.as_deref().map(serde_json::from_str::<Vec<Place>>) {
@@ -156,7 +159,11 @@ impl Claims<'_> {
                 .find(|place| place.0.as_str() == key)
                 .map(|place| (place.1.map(Text::into_owned), place.2.map(Text::into_owned)));
         }
-        Stories::of(&self.read()?).remove(key)
+        let stories = Stories::of(&self.read()?);
+        if let Ok(index) = stories.encode() {
+            let _ = keep::Keep::on(self.0).serve_put(STORIES, &index);
+        }
+        stories.remove(key)
     }
 
     /// The claim kept on `key` itself: {by, at}.

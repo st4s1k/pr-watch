@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The dashboard opens on time after an update or fresh launch
+
+- **Fixed** The dashboard no longer times out with "no data 10 s after opening" on a fresh launch or after an update.
+- **Fixed** Reading PR cards now builds `tickets-stories` on the first lookup when it is missing, instead of reparsing `tickets-read` for every PR.
+- **Fixed** `/api/status` and `/api/summary` no longer scan every PR picture when no wait marks exist. They also no longer block on the database write lock or the async runtime.
+
 ### Fixed a generator with no yield in the ticket board test kit
 - **Fixed** Nothing changes for you, only a test helper. The `turn.step` stub in `plugins/ticketboard/ticketboard/tests/kit.ts` now uses `yield* []` so SonarQube rule `typescript:S3531` passes.
 

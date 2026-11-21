@@ -112,7 +112,7 @@ impl CardRoutes {
         if let Ok(badge) = prw_sessions::view::View::of(state_dir, conn).badge() {
             answer["sessions"] = badge;
         }
-        let ui = Routes::look(shared);
+        let ui = Routes::look_on(conn);
         answer["whatsNewSeen"] = ui["whatsNewSeen"].clone();
         answer["ui"] = ui;
     }
@@ -155,10 +155,15 @@ impl CardRoutes {
     }
 
     async fn summary(State(app): State<App>) -> Response {
-        let shared = &app.shared;
-        let read = shared.reader().and_then(|conn| {
-            prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(Read::from)
-        });
+        let shared = app.shared.clone();
+        let read = tokio::task::spawn_blocking(move || {
+            shared.reader().and_then(|conn| {
+                prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(Read::from)
+            })
+        })
+        .await
+        .map_err(Read::from)
+        .and_then(|read| read);
         Self::answered(Self::add_offer(&app, read).await)
     }
 

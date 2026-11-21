@@ -105,12 +105,9 @@ impl Routes {
             .unwrap_or_else(|| "PR Watch".into())
     }
 
-    /// The saved look as the JSON the page paints in.
-    pub fn look(shared: &Shared) -> Value {
-        let kept = shared
-            .with_db(|db| keep::Keep::on(db).serve_get("ui"))
-            .ok()
-            .flatten();
+    /// The saved look as the JSON the page paints in, read on `conn` without taking the writing db lock.
+    pub fn look_on(conn: &prw_core::store::Connection) -> Value {
+        let kept = keep::Keep::on(conn).serve_get("ui").ok().flatten();
         let saved: Value = kept
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_else(|| json!({}));
@@ -121,6 +118,15 @@ impl Routes {
             }
         }
         Value::Object(ui)
+    }
+
+    /// The saved look as the JSON the page paints in.
+    pub fn look(shared: &Shared) -> Value {
+        shared
+            .reader()
+            .ok()
+            .map(|conn| Self::look_on(&conn))
+            .unwrap_or_else(|| json!({}))
     }
 
     fn body(app: &App, name: &str) -> String {

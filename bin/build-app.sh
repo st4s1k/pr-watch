@@ -69,6 +69,11 @@ build_prw() {
         --manifest-path "$REPO_DIR/Cargo.toml" \
         || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
       built+=("$REPO_DIR/target/$triple/release/$name")
+      # prw's debug symbols (a packed .dSYM), kept per CPU in $into/dSYM: the release attaches them, so a `sample` of an
+      # installed prw resolves to function names after the next build has overwritten target/
+      if [ "$name" = prw ] && [ -d "$REPO_DIR/target/$triple/release/prw.dSYM" ]; then
+        mkdir -p "$into/dSYM/$arch" && ditto "$REPO_DIR/target/$triple/release/prw.dSYM" "$into/dSYM/$arch/prw.dSYM"
+      fi
     done
     if [ ${#built[@]} = 1 ]; then cp "${built[0]}" "$into/$name"; else lipo -create -output "$into/$name" "${built[@]}"; fi
   done
@@ -178,6 +183,8 @@ rm -f "$OUT/prw-$VERSION" "$OUT/prw-$VERSION.sha256"             # bin/prw as si
 install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/prw" "$OUT/prw-$VERSION"
 (cd "$OUT" && shasum -a 256 "prw-$VERSION") > "$OUT/prw-$VERSION.sha256"
 say "prw: $OUT/prw-$VERSION"
+rm -f "$OUT/prw-$VERSION.dSYM.zip"                                 # its symbols, one .dSYM per CPU
+if [ -d "$WORK/dSYM" ]; then ditto -c -k "$WORK/dSYM" "$OUT/prw-$VERSION.dSYM.zip"; say "symbols: $OUT/prw-$VERSION.dSYM.zip"; fi
 ZIP="$OUT/PR-Watch-$VERSION.zip"                                  # the archive the app's updater takes
 rm -f "$ZIP" "$ZIP.sha256"
 ditto -c -k --norsrc --noextattr --keepParent "$OUT/$NAME.app" "$ZIP"

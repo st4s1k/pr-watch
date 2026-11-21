@@ -492,6 +492,14 @@ are killed, when the pid in its name is dead. It stays when the check cannot tel
 When a session ends, every process in its folder ends, shell loops too, with a parent or not. The watchdog also ends, each
 pass, any process with no parent under the work folders (never tmux or `prw-dev`) and says so in queue.log.
 
+## Profiling the app (2026-11-21)
+
+To profile the installed `prw`, run `sample <pid> 5 -file <scratch>/s.txt` during a check or between checks.
+
+Release builds keep `strip = true` and add `debug = "line-tables-only"` and `split-debuginfo = "packed"` in `Cargo.toml`. That adds 0.2 MB to the universal binary and writes a 91 MB `prw.dSYM` beside it in `target/`. `bin/build-app.sh` copies only the binaries, so the `.dSYM` stays out of `PR Watch.app`. It zips one `.dSYM` per CPU into `prw-<version>.dSYM.zip` beside the DMG. `bin/release.sh` and `.github/workflows/release-dmg.yml` attach that zip to the release, so the symbols outlive the next build of `target/`. Setting `strip = "debuginfo"` grew the arm64 slice by 3.5 MB, or about 6.9 MB universal, which passed the 3 MB limit. Resolve sampled addresses with `atos -o <prw.dSYM> -l <load-addr> <addr>`.
+
+On 2026-11-21, v1.387.0 used 80 to 82 % CPU during a check and 0.0 % between checks. Checks took 49 to 63 s, with 32.5 s in "Act on each PR" and 22.6 s in "Read Jira". A 5 s `sample` put 98 % of the busy worker in `Ctx::picture`, and 81 % in `Claims::story_of`. Dropping the parsed `serde_json::Value` took 23 % by itself. Each call parsed the whole 1.26 MB `tickets-read` value of 149 rows at 9.4 ms per parse. SQLite picture reads took about 9 %, and nothing else passed 6 %. `Claims::keep_read` now writes a small `tickets-stories` index beside `tickets-read`, in one transaction with it. The index is an array of `[key, story, label]`, and lookups borrow unescaped text without copying it. In a debug build, 21 lookups over 150 rows of 8 KB descriptions took about 210 allocations and 3 ms. Before this fix, each lookup parsed the whole read, taking 3.07 million allocations for those 21 calls on the first test data. The real process's CPU % and check length after the fix come from `check-steps` once the update is installed. This build did not measure them.
+
 ## Health, the dev board and the session
 
 - `prw-dev run health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am

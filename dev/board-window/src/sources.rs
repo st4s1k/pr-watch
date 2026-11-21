@@ -37,12 +37,30 @@ impl Sources {
         When::back(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
     }
 
-    /// A runner (its key in the settings, "" for the features runner) runs on Antigravity now: its pick, Order over the Build order
-    /// or the single source, comes to an Antigravity step that is ready
+    /// The model a runner or job runs on for `stage` ("plan" or "build"); "" when unreadable
+    fn stage_model<'a>(s: &'a Settings, key: &str, stage: &str) -> &'a str {
+        if JOBS.iter().any(|(k, ..)| *k == key) {
+            return s.jobs.get(key).and_then(|j| j.model.as_deref().ok()).unwrap_or("");
+        }
+        let Some(lane) = s.lanes.get(key) else { return "" };
+        let cell = if stage == "plan" { &lane.plan.model } else { &lane.build.model };
+        cell.as_deref().unwrap_or("")
+    }
+
+    /// A runner (its key in the settings, "" for the features runner) runs on Antigravity now: its pick, Order over the Plan and
+    /// Build orders or the single source, comes to an Antigravity step that is ready
     pub fn on_agy(s: &Settings, settings_key: &str) -> bool {
-        let on = |orders: &[Step], pick: Source| Self::runs_on(s, orders, pick) == Source::Antigravity;
+        let on = |orders: &[Step], pick: Source, model: &str, label: &str| {
+            Self::runs_on(s, orders, pick, model, label) == Source::Antigravity
+        };
+        let Some(pick) = Self::picked(s, settings_key) else { return false };
+        if JOBS.iter().any(|(k, ..)| *k == settings_key) {
+            let stage = Chain::stage(settings_key);
+            return on(s.orders.of(stage), pick, Self::stage_model(s, settings_key, stage), settings_key);
+        }
         // the plan (and review) sessions follow the Plan order, the build the Build order: the gate is off only when both start on Antigravity
-        Self::picked(s, settings_key).is_some_and(|pick| on(&s.orders.plan, pick.clone()) && on(&s.orders.build, pick))
+        on(&s.orders.plan, pick, Self::stage_model(s, settings_key, "plan"), "plan")
+            && on(&s.orders.build, pick, Self::stage_model(s, settings_key, "build"), "build")
     }
 
     /// The credit can run: its switch is on and no used-up hour is ahead
@@ -58,18 +76,18 @@ impl Sources {
         s.lanes.get(key)?.source.clone().ok()
     }
 
-    /// What a runner's pick runs on now: the first ready step of its chain over `orders` (the subscription is last)
-    fn runs_on(s: &Settings, orders: &[Step], pick: Source) -> Source {
+    /// What a runner's or job's pick runs on now: the first ready step of its chain over `orders`
+    fn runs_on(s: &Settings, orders: &[Step], pick: Source, model: &str, label: &str) -> Source {
         let masters = Masters { api: s.api_credit, agy: s.antigravity_on };
-        let steps = Chain::of(orders, pick, masters, "", "", &s.agy);
-        match Chain::first(&steps, |step| match step {
+        let steps = Chain::of(orders, pick, masters, model, label, &s.agy, &s.orders.excluded);
+        match Chain::first_ready(&steps, |step| match step {
             Step::Api => Self::api_runs(s),
-            Step::Agy(_) => step.pool().is_some_and(|pool| s.pools_open.contains(&pool)), // each step by its own pool, as a session does
+            Step::Agy(_) => s.antigravity_on && step.pool().is_none_or(|pool| s.pools_open.contains(&pool)), // each step by its own pool, or ready while on if poolless
             Step::Subscription => true,
         }) {
-            Step::Api => Source::Api,
-            Step::Agy(_) => Source::Antigravity,
-            Step::Subscription => Source::Subscription,
+            Some(Step::Api) => Source::Api,
+            Some(Step::Agy(_)) => Source::Antigravity,
+            _ => Source::Subscription,
         }
     }
 
@@ -106,7 +124,14 @@ impl Sources {
         };
         match own {
             Ok(source) => {
-                let shown = if source == Source::Order { source } else { Self::runs_on(s, &s.orders.build, source) }; // an Order pick says Order
+                let is_job = JOBS.iter().any(|(k, ..)| *k == key);
+                let stage = if is_job { Chain::stage(key) } else { "build" };
+                let label = if is_job { key } else { "build" };
+                let shown = if source == Source::Order {
+                    source
+                } else {
+                    Self::runs_on(s, s.orders.of(stage), source, Self::stage_model(s, key, stage), label)
+                }; // an Order pick says Order
                 let read = Self::ALL.iter().find(|(v, ..)| *v == shown).map_or("", |(.., words)| *words);
                 Controls::pick(ui, b, &id, read, &words, &[], Self::hover(s, key).as_deref(), run);
             }

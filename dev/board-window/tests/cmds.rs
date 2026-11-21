@@ -693,7 +693,7 @@ fn set_setting_auto_update_is_kept_and_read_back() {
 fn set_order_adds_moves_changes_and_removes_steps() {
     use prw_dev::reader::sources::{Orders, Step};
     let agy = |m: &str| Step::Agy(m.into());
-    let argon = || agy("gemini-4-argon");
+    let neon = || agy("gemini-4-neon");
     let t = tools("setorder");
     let state = t.join("state");
     let orders = || Orders::read(&state).0;
@@ -738,6 +738,45 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Api]);
     press(&t, &["set-order", "plan", "add", "subscription"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Api, Step::Subscription]);
-    assert_eq!(orders().build, [Step::Api, Step::claude(), argon(), Step::Subscription]);
+    assert_eq!(orders().build, [Step::Api, Step::claude(), neon(), Step::Subscription]);
     assert_eq!(lines(), 11);
+}
+
+#[test]
+fn set_order_exclude_adds_and_removes_models_idempotently() {
+    use prw_dev::reader::sources::Orders;
+    let t = tools("setorder-exclude");
+    let state = t.join("state");
+    let orders = || Orders::read(&state).0;
+    let lines = || log(&t).lines().filter(|l| l.contains("setting: excluded ")).count();
+    press(&t, &["set-order", "exclude", "api", "add", "haiku"]).unwrap();
+    assert_eq!(orders().excluded_of("api"), ["haiku"]);
+    assert_eq!(orders().excluded_of("antigravity"), ["gemini-4-argon", "gemini-4-hydrogen"]);
+    assert_eq!(lines(), 1);
+    assert!(log(&t).contains("setting: excluded api: added haiku, by you, on the board"), "{}", log(&t));
+    // idempotent add: no duplicate, no extra log line
+    press(&t, &["set-order", "exclude", "api", "add", "haiku"]).unwrap();
+    assert_eq!(orders().excluded_of("api"), ["haiku"]);
+    assert_eq!(lines(), 1);
+    // remove one seeded model and api model
+    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-argon"]).unwrap();
+    assert_eq!(orders().excluded_of("antigravity"), ["gemini-4-hydrogen"]);
+    assert_eq!(lines(), 2);
+    assert!(log(&t).contains("setting: excluded antigravity: removed gemini-4-argon, by you, on the board"), "{}", log(&t));
+    // idempotent remove: already absent, no extra log line
+    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-argon"]).unwrap();
+    assert_eq!(lines(), 2);
+    // bad inputs refused, file and log unchanged
+    let before = fs::read_to_string(state.join("sources.json")).unwrap();
+    for bad in [
+        &["set-order", "exclude", "moon", "add", "sonnet"][..],
+        &["set-order", "exclude", "api", "toggle", "sonnet"],
+        &["set-order", "exclude", "api", "add", ""],
+        &["set-order", "exclude", "api", "add", "a b"],
+        &["set-order", "exclude", "api", "add"],
+    ] {
+        assert!(press(&t, bad).is_err(), "{bad:?}");
+    }
+    assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
+    assert_eq!(lines(), 2);
 }

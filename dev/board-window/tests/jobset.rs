@@ -13,7 +13,7 @@ use prw_dev::reader::Kept;
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
 
-const NAMES: [&str; 5] = ["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-OSS 120B (Medium)"];
+const NAMES: [&str; 4] = ["Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-OSS 120B (Medium)"];
 
 fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|w| w.to_string()).collect()
@@ -184,4 +184,25 @@ fn the_jobs_settings_have_a_when_field_for_the_docs_sweep_and_a_table_of_timers(
     assert_eq!(h.query_all_by_label("on news").count(), 1, "the Groom has no time: its When cell");
     assert_eq!(h.query_all_by_label("once a day").count(), 1, "the Refactor finder has no time: its When cell");
     common::picture(&mut h, "jobs-card", Some(frame));
+}
+
+#[test]
+fn excluded_models_stay_out_of_job_dropdowns() {
+    let mut s = read_with("jobset-excluded", "gemini-3.8-flash", "low", "antigravity", true);
+    s.orders.excluded.entry("antigravity".into()).or_default().push("gpt-oss-120b-medium".into());
+    assert_eq!(
+        model_face(&s, "docsweep"),
+        Face::Pick {
+            shown: "Gemini 3.8 Flash".into(),
+            options: words(&["Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5"]),
+        }
+    );
+    // API credit and subscription jobs omit models excluded on their source
+    let mut api = read_with("jobset-api-excluded", "opus", "high", "api", true);
+    api.models = vec![
+        prw_dev::reader::models::ModelRow { alias: "opus".into(), version: "Opus 5.5".into(), line: String::new() },
+        prw_dev::reader::models::ModelRow { alias: "sonnet".into(), version: "Sonnet 5.5".into(), line: String::new() },
+    ];
+    api.orders.excluded.insert("api".into(), vec!["sonnet".into()]);
+    assert_eq!(model_face(&api, "docsweep"), Face::Pick { shown: "Opus 5.5".into(), options: words(&["Opus 5.5"]) });
 }

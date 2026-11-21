@@ -1,9 +1,10 @@
 // A refusal wait that a live quota read has made stale (2026-11-07: state/antigravity-gemini-until said "wait until Wed 11 Nov
-// 02:17" while the quota read showed Gemini 4 Argon at 100 % left, and builds stayed on Claude Sonnet). Each pool has one wait
-// file (session/agy.rs names it and the pool's family in the read): antigravity-until for the Claude models, antigravity-gemini-until for Gemini 4 Argon, antigravity-flash-until for Gemini 3.8 Flash. After
-// each quota read (quota_read.rs) a pool's file is removed when every limit the read gives for that pool has 10 % or more left (TOO_LOW; the maintainer's rule of 2026-11-04), the
-// wait is still ahead of the read, and the file is older than the read (a refusal written after the read is newer news).
-// A pool under 10 %, or one the read has no line for, keeps its wait.
+// 02:17" while the quota read showed 100 % left, and builds stayed on Claude Sonnet). Each pool has one wait
+// file (session/pool.rs names it and the pool's family in the read): antigravity-until for Claude and GPT models,
+// antigravity-gemini-until for Gemini models. After each quota read (quota_read.rs) a pool's file is removed when every limit
+// the read gives for that pool has 10 % or more left (TOO_LOW; the maintainer's rule of 2026-11-04), the wait is still ahead
+// of the read, and the file is older than the read (a refusal written after the read is newer news). A pool under 10 %, or one
+// the read has no line for, keeps its wait.
 use crate::reader::quota::Quota;
 use crate::session::agy::TOO_LOW;
 use crate::session::pool::Pool;

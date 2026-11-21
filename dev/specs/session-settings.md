@@ -28,13 +28,13 @@ running session runs on.
 ## What happens by itself
 
 - Every chain skips an Antigravity model that agy does not list, and the Sources card shows it red as stored. An unread catalog keeps all stored model names.
+- Each source keeps excluded models in `state/sources.json` under `excluded`. Antigravity starts with `gemini-4-argon` and `gemini-4-hydrogen` excluded. A missing `excluded` field uses that seed. An invalid `excluded` field returns defaults and shows a red line on the Sources card.
+- Model dropdowns hide models excluded on that source. Every session chain skips an excluded step and logs one line in `queue.log`. A docs sweep or triage job held to an excluded Gemini model runs the next step instead.
 - Since 2026-10-25 a lane holds its "source" (Order, subscription, API credit or, since 2026-10-30, Antigravity; Order is the default and is stored as no key, since 2026-11-20, and follows the Sources table's order for the stage;
   each but the subscription has a master switch in the Sources card; README "The API credit" and "Antigravity"). The
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the
   subscription.
-- On Antigravity the grooms and the docs sweep run on Gemini 3.8 Flash at their effort, everything else on the Claude
-  model of the settings (the maintainer, 2026-10-31: "Grooms and docs on Gemini Flash"). Each has its own refusal wait
-  (state/antigravity-until, state/antigravity-gemini-until).
+- Antigravity uses two quota groups. Claude and GPT models share one pool with wait file `state/antigravity-until`. Non-Argon Gemini models share the other pool with wait file `state/antigravity-gemini-until`. `gemini-4-argon` and `gemini-pro-orchestrator-g1-pro` belong to neither pool.
 - The usage gate judges a lane by the pool of each Antigravity step of its chain (`Pool::can_run`: switch on, no wait, 10 % or more left; the
   session and the board read the same rule), so a lane on Neon is not held while the Claude pool rests. When the gate has no room in the
   Claude week, a session whose chain has an Antigravity step never takes the subscription: it says so once with the earliest refill, waits, and starts

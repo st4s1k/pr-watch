@@ -15,7 +15,7 @@ use crate::read::settings as settings_of;
 use crate::reader::jobclock::{JobClock, TIMED};
 use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS, TIMERS};
 use crate::run::cmd;
-use crate::settings::{effort, head_name, model, model_key, models, red_pick, row_name, text_width};
+use crate::settings::{effort, head_name, model, model_key, models, models_for, red_pick, row_name, text_width};
 use crate::sources::Sources;
 use crate::tables::{inset, HEAD_HIGH};
 use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, RED, TEXT3};
@@ -190,7 +190,12 @@ fn on_agy(j: &JobSet) -> bool {
 /// shows as it would on Claude)
 pub fn model_face(s: &Settings, key: &str) -> Face {
     let j = job_of(s, key);
-    let options = if on_agy(&j) { s.agy.names() } else { models(s) };
+    let options = match &j.source {
+        Ok(Source::Antigravity) => s.agy.names_without(s.orders.excluded_of("antigravity")),
+        Ok(Source::Api) => models_for(s, "api"),
+        Ok(Source::Subscription) => models_for(s, "subscription"),
+        _ => models(s),
+    };
     match &j.model {
         Err(why) => Face::Red { why: why.clone(), options },
         Ok(value) => {

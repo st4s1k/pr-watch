@@ -222,10 +222,11 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     fs::write(h.tools.join("state/sessions.json"), r#"{"":{"build":{"model":"opus","effort":"max"},"source":"antigravity"}}"#).unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap(); // the API credit is on too: agy still gets no key
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap(); // room is open: no real repo scan in the test
     let ran = h.run_with(&["session", "build", &repo, &end.display().to_string(), "Do the task."], &[("KEYCHAIN", "sk-made-up")]);
     assert!(ran.status.success(), "{}{}", String::from_utf8_lossy(&ran.stderr), h.log());
-    // the Claude models, then Argon, each with no key; then Claude Code takes the task at once, told a first session stopped
-    assert_eq!(h.out("agy"), "claude-opus-5-5 high key=none\ngemini-4-argon high key=none\n");
+    // the Claude models, then Neon, each with no key; then Claude Code takes the task at once, told a first session stopped
+    assert_eq!(h.out("agy"), "claude-opus-5-5 high key=none\ngemini-4-neon high key=none\n");
     assert!(h.out("agy-prompt").starts_with("A first session stopped partway: look at the folder's state, then go on.\n\n# Who does what") && h.out("agy-prompt").ends_with("\n\nAGY NOTE\n\n"), "{}", h.out("agy-prompt"));
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
     let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();
@@ -238,12 +239,12 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
         assert!((until - now - (2 * 3600 + 49 * 60 + 28)).abs() < 120, "{name}: {until}");
         untils.push(until);
     }
-    assert!(!h.tools.join("state/antigravity-misses").exists() && !h.tools.join("state/antigravity-flash-until").exists());
+    assert!(!h.tools.join("state/antigravity-misses").exists());
     let log = h.log();
     for said in [
         "  Antigravity's Claude models refused: AGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"} \u{b7} back ",
-        "  Antigravity's Argon refused: AGY_ERROR: ",
-        "  build session: Antigravity stopped partway: it goes on at once on Antigravity's Argon\n",
+        "  Antigravity's Gemini models refused: AGY_ERROR: ",
+        "  build session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini models\n",
         "  build session: Antigravity stopped partway: it goes on at once as a Claude Code session\n",
         "  build session: READY - build \u{b7} ",
     ] {
@@ -253,7 +254,7 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     // each message went to the dev chat's own socket, between the messenger's two lines of dashes
     let told = h.out("tell");
     let sent: Vec<&str> = told.lines().filter(|line| line.contains(" refused: back to it ")).collect();
-    assert!(sent.len() == 2 && sent[0].starts_with("Antigravity's Claude models refused: back to it ") && sent[1].starts_with("Antigravity's Argon refused: back to it "), "{told}");
+    assert!(sent.len() == 2 && sent[0].starts_with("Antigravity's Claude models refused: back to it ") && sent[1].starts_with("Antigravity's Gemini models refused: back to it "), "{told}");
     assert_eq!(told.matches("SendMessage to \"uds:/t/dev.sock\" (the Claude session pr-watch-dev)").count(), 2, "{told}");
     let source = fs::read_dir(h.tools.join("sessions")).unwrap().flatten().map(|file| file.path()).filter(|path| path.extension().is_some_and(|ext| ext == "source"));
     let mut sources: Vec<String> = source.map(|path| fs::read_to_string(path).unwrap()).collect();

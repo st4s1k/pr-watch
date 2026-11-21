@@ -208,12 +208,12 @@ fn a_pool_is_open_by_the_sessions_own_rule() {
     };
     assert_eq!(quota(now, 0, 90), []); // the switch is off: no pool
     t.file("state/antigravity.on", "x");
-    assert_eq!(quota(now, 0, 90), [Pool::Gemini, Pool::Flash]); // Claude at 0 %: skipped, Neon's pool is not
-    assert_eq!(quota(now, 90, 5), [Pool::Claude, Pool::Gemini]); // Neon under 10 %
+    assert_eq!(quota(now, 0, 90), [Pool::Gemini]); // Claude at 0 %: skipped, Neon's pool is not
+    assert_eq!(quota(now, 90, 5), [Pool::Claude]); // Neon under 10 %
     assert_eq!(quota(now - 20 * 60, 0, 0), Pool::ALL); // a read 20 minutes old
     assert_eq!(quota(now, 50, 50), Pool::ALL);
     t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // a refusal rests the Claude pool, Neon's pool is not asked
-    assert_eq!(read_in(&t).pools_open, [Pool::Gemini, Pool::Flash]);
+    assert_eq!(read_in(&t).pools_open, [Pool::Gemini]);
 }
 
 /// A session's three files: its answer's .how (the stage first), and the .model the init event kept

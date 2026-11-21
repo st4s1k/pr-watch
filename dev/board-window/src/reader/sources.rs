@@ -4,13 +4,17 @@
 // file is today's orders and its reason, drawn red on the card.
 use super::agy::AgyCatalog;
 use crate::session::pool::Pool;
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const FILE: &str = "sources.json";
 const CLAUDE: &str = "claude"; // the row's own Claude model on agy
-const ARGON: &str = "gemini-4-argon";
+const NEON: &str = "gemini-4-neon";
+const DEFAULT_EXCLUDED_AGY: [&str; 2] = ["gemini-4-argon", "gemini-4-hydrogen"];
+pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
 
 /// One step of an order: where a session tries to run
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -26,7 +30,7 @@ impl Step {
         Step::Agy(CLAUDE.into())
     }
 
-    /// Its text in the file: "api", "antigravity claude", "antigravity gemini-4-argon", "subscription"
+    /// Its text in the file: "api", "antigravity claude", "antigravity gemini-4-neon", "subscription"
     pub fn text(&self) -> String {
         match self {
             Step::Api => "api".into(),
@@ -44,17 +48,17 @@ impl Step {
         }
     }
 
-    /// The Antigravity pool it draws on: Claude's for "claude" and any model that is no Gemini, Argon's for Argon, Flash's for
-    /// any other Gemini; none for the API credit and the subscription
+    /// The Antigravity quota group it draws on: Claude and GPT for "claude", claude-* and gpt-*; Gemini for non-Argon
+    /// gemini-* models; none for Argon, gemini-pro-orchestrator-g1-pro, API credit and subscription
     pub fn pool(&self) -> Option<Pool> {
         let Step::Agy(model) = self else { return None };
-        Some(if model.contains("argon") {
-            Pool::Gemini
-        } else if model.starts_with("gemini-") {
-            Pool::Flash
+        if model == CLAUDE || model.starts_with("claude-") || model.starts_with("gpt-") {
+            Some(Pool::Claude)
+        } else if model.starts_with("gemini-") && !model.contains("argon") && model != "gemini-pro-orchestrator-g1-pro" {
+            Some(Pool::Gemini)
         } else {
-            Pool::Claude
-        })
+            None
+        }
     }
 
     /// Its source word: "api", "antigravity" or "subscription"
@@ -86,19 +90,27 @@ impl Step {
     }
 }
 
-/// The two orders
+/// The Plan order, the Build order, and each source's excluded models
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Orders {
     pub plan: Vec<Step>,
     pub build: Vec<Step>,
+    #[serde(default = "Orders::default_excluded")]
+    pub excluded: BTreeMap<String, Vec<String>>,
 }
 
 impl Orders {
-    /// Today's orders: Plan api, agy Claude, subscription; Build api, agy Claude, agy Argon, subscription
+    /// The initial excluded models: Argon and Hydrogen on Antigravity (the maintainer, 2026-11-21)
+    pub fn default_excluded() -> BTreeMap<String, Vec<String>> {
+        BTreeMap::from([("antigravity".to_string(), DEFAULT_EXCLUDED_AGY.map(String::from).to_vec())])
+    }
+
+    /// Today's orders: Plan api, agy Claude, subscription; Build api, agy Claude, agy Neon, subscription
     pub fn defaults() -> Orders {
         Orders {
             plan: vec![Step::Api, Step::claude(), Step::Subscription],
-            build: vec![Step::Api, Step::claude(), Step::Agy(ARGON.into()), Step::Subscription],
+            build: vec![Step::Api, Step::claude(), Step::Agy(NEON.into()), Step::Subscription],
+            excluded: Self::default_excluded(),
         }
     }
 
@@ -112,10 +124,50 @@ impl Orders {
         if stage == "plan" { &mut self.plan } else { &mut self.build }
     }
 
+    /// Excluded model ids for `source`
+    pub fn excluded_of(&self, source: &str) -> &[String] {
+        self.excluded.get(source).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether `model` is excluded on `source`
+    pub fn is_excluded(&self, source: &str, model: &str) -> bool {
+        Self::excluded_for(&self.excluded, source, model)
+    }
+
+    /// Whether `model` is excluded on `source` in `excluded`
+    pub fn excluded_for(excluded: &BTreeMap<String, Vec<String>>, source: &str, model: &str) -> bool {
+        excluded.get(source).is_some_and(|list| list.iter().any(|m| m == model))
+    }
+
     /// What the file holds
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({"plan": texts(&self.plan), "build": texts(&self.build)})
+        json!({"plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded})
+    }
+
+    /// Parses the optional `excluded` map; absent uses the seed, invalid returns an unread error
+    fn parse_excluded(raw: Option<&Value>) -> Result<BTreeMap<String, Vec<String>>, Error> {
+        let Some(raw) = raw else { return Ok(Self::default_excluded()) };
+        let map = raw.as_object().ok_or_else(|| Error::Unread("excluded is not an object".into()))?;
+        let mut out = BTreeMap::new();
+        for (source, value) in map {
+            if !SOURCE_KEYS.contains(&source.as_str()) {
+                return Err(Error::Unread(format!("excluded source \"{source}\" is not a source")));
+            }
+            let list = value.as_array().ok_or_else(|| Error::Unread(format!("excluded.{source} is not a list")))?;
+            let mut models = Vec::with_capacity(list.len());
+            for item in list {
+                let model = item
+                    .as_str()
+                    .filter(|m| !m.is_empty() && !m.chars().any(char::is_whitespace))
+                    .ok_or_else(|| Error::Unread(format!("excluded.{source} model {item} is not a model")))?;
+                models.push(model.to_string());
+            }
+            if !models.is_empty() {
+                out.insert(source.clone(), models);
+            }
+        }
+        Ok(out)
     }
 
     /// The orders in a file's text: none (no file) is the defaults with no error; a text that cannot be read is the defaults and why
@@ -126,13 +178,15 @@ impl Orders {
             Ok(all) => all,
             Err(e) => return bad(format!("does not parse: {e}")),
         };
-        let order = |key: &str| -> Result<Vec<Step>, String> {
-            let list = all.get(key).and_then(Value::as_array).ok_or_else(|| format!("{key} is not a list"))?;
-            list.iter().map(|v| v.as_str().and_then(Step::parse).ok_or_else(|| format!("{key} step {v} is not a step"))).collect()
+        let order = |key: &str| -> Result<Vec<Step>, Error> {
+            let list = all.get(key).and_then(Value::as_array).ok_or_else(|| Error::Unread(format!("{key} is not a list")))?;
+            list.iter()
+                .map(|v| v.as_str().and_then(Step::parse).ok_or_else(|| Error::Unread(format!("{key} step {v} is not a step"))))
+                .collect()
         };
-        match (order("plan"), order("build")) {
-            (Ok(plan), Ok(build)) => (Orders { plan, build }, None),
-            (Err(why), _) | (_, Err(why)) => bad(why),
+        match (order("plan"), order("build"), Self::parse_excluded(all.get("excluded"))) {
+            (Ok(plan), Ok(build), Ok(excluded)) => (Orders { plan, build, excluded }, None),
+            (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => bad(why.to_string()),
         }
     }
 

@@ -71,10 +71,44 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
     assert!(SettingsLine::lane_on_agy(&t, "tools")); // api off: agy Claude first in every order
     let now = Timestamp::now();
     Pool::Claude.rest(&state, now.as_second() + 3600, now);
-    // Build lands on Argon, Plan has none: the plan session runs on the subscription, so the gate stays
+    // Build lands on Neon, Plan has none: the plan session runs on the subscription, so the gate stays
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "build", "--source"])), "antigravity");
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "plan", "--source"])), "subscription");
     assert!(!SettingsLine::lane_on_agy(&t, "tools"));
+}
+
+#[test]
+fn review_source_uses_the_by_size_review_model_for_exclusions() {
+    let t = tools("review-source-excluded");
+    let state = t.join("state");
+    fs::write(state.join("antigravity.on"), "x").unwrap();
+    // build is sonnet (excluded on Antigravity; Build still lands on Neon), review is opus (not excluded): review runs on Antigravity
+    let sonnet_ex = json!({
+        "plan": ["api", "antigravity claude", "subscription"],
+        "build": ["api", "antigravity claude", "antigravity gemini-4-neon", "subscription"],
+        "excluded": {"antigravity": ["claude-sonnet-5-5"]}
+    });
+    fs::write(state.join("sources.json"), sonnet_ex.to_string()).unwrap();
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--source"])), "antigravity");
+    assert!(SettingsLine::lane_on_agy(&t, "tools"));
+    // plan and build are sonnet, review is opus (excluded on Antigravity): review falls to subscription, so the gate stays
+    let opus_ex = json!({
+        "plan": ["api", "antigravity claude", "subscription"],
+        "build": ["api", "antigravity claude", "antigravity gemini-4-neon", "subscription"],
+        "excluded": {"antigravity": ["claude-opus-5-5"]}
+    });
+    fs::write(state.join("sources.json"), opus_ex.to_string()).unwrap();
+    let sessions = json!({
+        "tools": {"plan": {"model": "sonnet"}, "build": {"model": "sonnet"}},
+        "bySize": {"review": {"M": {"model": "opus"}, "L": {"model": "fable"}}}
+    });
+    fs::write(state.join("sessions.json"), sessions.to_string()).unwrap();
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--source"])), "subscription");
+    assert!(!SettingsLine::lane_on_agy(&t, "tools"));
+    // --size picks that size's review model (Fable never runs on Antigravity)
+    fs::write(state.join("sources.json"), sonnet_ex.to_string()).unwrap();
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--size", "M", "--source"])), "antigravity");
+    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--size", "L", "--source"])), "subscription");
 }
 
 #[test]
@@ -167,10 +201,8 @@ fn a_source_counts_only_while_its_switch_is_on() {
     assert!(Pool::Gemini.rest(&state, now.as_second() + 3600, now)); // the first to say it
     assert!(!Pool::Gemini.rest(&state, now.as_second() + 60, now)); // a wait was ahead: the later one stays
     assert_eq!(fs::read_to_string(state.join("antigravity-gemini-until")).unwrap(), format!("{}\n", now.as_second() + 3600));
-    assert_eq!([Pool::Gemini, Pool::Flash, Pool::Claude].map(|pool| pool.ready(&state, now)), [false, true, true]);
-    assert_eq!(SettingsLine::at(&t, &asked), "antigravity"); // the Claude pool is first and ready: Argon's rest changes nothing
-    Pool::Flash.rest(&state, now.as_second() + 3600, now);
-    assert!(!Pool::Flash.ready(&state, now) && state.join("antigravity-flash-until").exists());
+    assert_eq!([Pool::Gemini, Pool::Claude].map(|pool| pool.ready(&state, now)), [false, true]);
+    assert_eq!(SettingsLine::at(&t, &asked), "antigravity"); // the Claude pool is first and ready: Gemini's rest changes nothing
     // the misses in a row are counted for each pool, and an answer or a rest ends the run
     assert_eq!([Pool::Claude.missed(&state), Pool::Claude.missed(&state), Pool::Gemini.missed(&state)], [1, 2, 1]);
     Pool::Claude.no_miss(&state);
@@ -178,7 +210,7 @@ fn a_source_counts_only_while_its_switch_is_on() {
     Pool::Claude.rest(&state, now.as_second() + 60, now);
     assert!(!state.join("antigravity-misses").exists());
 
-    // a wait until Wed 11 Nov 02:17 ends at Sat 7 Nov 02:49 when the quota read shows Argon at 100 % left; a spent pool keeps its wait
+    // a wait until Wed 11 Nov 02:17 ends at Sat 7 Nov 02:49 when the quota read shows Gemini Models at 100 % left; a spent pool keeps its wait
     let stale = tools("stale").join("state");
     fs::write(stale.join("antigravity.on"), "x").unwrap();
     let wait = |name: &str, written: &str| {
@@ -188,7 +220,7 @@ fn a_source_counts_only_while_its_switch_is_on() {
     };
     wait("antigravity-gemini-until", "2026-11-06T13:36:00Z");
     wait("antigravity-until", "2026-11-06T13:36:00Z");
-    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n";
+    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini Models\tWeekly Limit Remaining\t100%\t2026-11-14T00:54:15Z\n";
     fs::write(stale.join(".progress-quota.json"), json!({"at": seconds("2026-11-07T02:48:00Z"), "ok": true, "out": out}).to_string()).unwrap();
     let at_0249: Timestamp = "2026-11-07T02:49:00Z".parse().unwrap();
     assert_eq!([Pool::Gemini.ready(&stale, at_0249), Pool::Claude.ready(&stale, at_0249)], [true, false]);

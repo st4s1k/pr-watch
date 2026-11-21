@@ -74,10 +74,10 @@ fn a_read_that_shows_a_pool_free_ends_its_wait() {
     let wait = w.path().join("state/antigravity-gemini-until");
     fs::write(&wait, format!("{}\n", now + 86_400)).unwrap();
     File::options().write(true).open(&wait).unwrap().set_modified(UNIX_EPOCH + Duration::from_secs(now as u64 - 3600)).unwrap();
-    let low = sh("printf 'Gemini 4 Argon\\tGemini 4 Argon Weekly Limit\\t9%%\\t2030-01-01T00:00:00Z\\n'");
+    let low = sh("printf 'Gemini Models\\tWeekly Limit Remaining\\t9%%\\t2030-01-01T00:00:00Z\\n'");
     QuotaRead::read(w.path(), &low, w.path(), now);
     assert!(wait.exists(), "9 % left keeps the wait");
-    let free = sh("printf 'Gemini 4 Argon\\tGemini 4 Argon Weekly Limit\\t10%%\\t2030-01-01T00:00:00Z\\n'");
+    let free = sh("printf 'Gemini Models\\tWeekly Limit Remaining\\t10%%\\t2030-01-01T00:00:00Z\\n'");
     QuotaRead::read(w.path(), &free, w.path(), now + 60);
     assert!(!wait.exists(), "10 % left ends it");
 }

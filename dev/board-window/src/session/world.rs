@@ -40,6 +40,7 @@ use crate::ship::World as Shipping;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -367,6 +368,10 @@ impl World for Real {
 
     fn order(&mut self, stage: &str) -> Vec<Step> {
         Orders::read(&self.state()).0.of(Chain::stage(stage)).to_vec()
+    }
+
+    fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
+        Orders::read(&self.state()).0.excluded
     }
 
     /// The pick of the job, or of this lane; one that cannot be read is Order

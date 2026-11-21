@@ -12,7 +12,7 @@
 // value it does not know is shown red as it is stored, the reason on hover, never as a default.
 use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{review_model, BySize, Known, LaneSet, Settings, SIZE_EFFORTS};
+use crate::reader::settings::{review_model, BySize, Known, LaneSet, Settings, Source, SIZE_EFFORTS};
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
 use crate::sources::Sources;
@@ -189,9 +189,10 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
     let id = format!("{} {part} {what}", owner(key));
     let run = |value: &str| cmd(&["set-setting", owner(key), &format!("{part}.{what}"), value]);
     if what == "model" {
+        let list = models_for_source(s, lane.source.as_ref().ok());
         match &stage.model {
-            Ok(alias) => Controls::pick(ui, b, &id, &model(s, alias), &models(s), &[], None, |label| run(&model_key(s, label))),
-            Err(why) => red_pick(ui, b, &id, why, &models(s), |label| run(&model_key(s, label))),
+            Ok(alias) => Controls::pick(ui, b, &id, &model(s, alias), &list, &[], None, |label| run(&model_key(s, label))),
+            Err(why) => red_pick(ui, b, &id, why, &list, |label| run(&model_key(s, label))),
         }
     } else {
         match &stage.effort {
@@ -522,6 +523,33 @@ pub(crate) fn model(s: &Settings, key: &str) -> String {
 
 pub(crate) fn models(s: &Settings) -> Vec<String> {
     s.models.iter().map(|m| m.version.clone()).collect()
+}
+
+/// Claude model labels for `source`, omitting any excluded on that source
+pub(crate) fn models_for(s: &Settings, source: &str) -> Vec<String> {
+    s.models
+        .iter()
+        .filter(|m| !s.orders.is_excluded(source, &m.alias))
+        .map(|m| m.version.clone())
+        .collect()
+}
+
+/// Claude model labels for a runner's `source`, omitting models excluded on that source
+fn models_for_source(s: &Settings, source: Option<&Source>) -> Vec<String> {
+    match source {
+        Some(Source::Api) => models_for(s, "api"),
+        Some(Source::Subscription) => models_for(s, "subscription"),
+        Some(Source::Antigravity) => s
+            .models
+            .iter()
+            .filter(|m| {
+                let agy_id = crate::session::agy::Agy::name("claude", &crate::session::Settings { model: m.alias.clone(), ..Default::default() });
+                !s.orders.is_excluded("antigravity", &m.alias) && !s.orders.is_excluded("antigravity", &agy_id)
+            })
+            .map(|m| m.version.clone())
+            .collect(),
+        _ => models(s),
+    }
 }
 
 /// An effort as the dropdown shows it, on its face and in its list

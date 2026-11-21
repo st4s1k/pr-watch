@@ -185,6 +185,27 @@ fn the_guard_keeps_a_session_inside_its_kind() {
 }
 
 #[test]
+fn a_chat_moves_and_edits_the_status_comment_only_of_its_own_ticket() {
+    let (s, folder) = world();
+    let chat = limits("chat", &folder, &["PRJ-1"]);
+    for call in [
+        "prw jira transition PRJ-1 31",
+        "prw jira line PRJ-1 \"Waiting on\" x f.md",
+        "prw jira row PRJ-1 orders#1 f.md",
+        "prw jira qa PRJ-1 f.md",
+    ] {
+        assert_eq!(bash(&s, &chat, &folder, call).code, 0, "{call}");
+    }
+    for call in [
+        "prw jira transition PRJ-9 31",
+        "prw jira comment PRJ-1 note.md",
+        "prw jira create body.md",
+    ] {
+        assert!(refused(&bash(&s, &chat, &folder, call)), "{call}");
+    }
+}
+
+#[test]
 fn a_session_writes_to_jira_only_on_its_ticket_family() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &["PRJ-1", "PRJ-2"]);

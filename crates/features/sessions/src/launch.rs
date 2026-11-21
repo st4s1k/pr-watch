@@ -427,7 +427,7 @@ impl<'a> Launcher<'a> {
             "folders": folders,
             "read": self.read_folders(options.words, on_ticket),
             "jira_keys": [job.ticket],
-            "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
+            "keys_file": if on_ticket || options.words == Kind::Chat { state_dir.session_keys(id) } else { PathBuf::new() },
             "tickets_dir": Settings::of(state_dir).setting("tickets_dir").as_str().unwrap_or(""),
             "prw": prw,
         });

@@ -39,10 +39,10 @@ the word runs bare. Code makes three things from that one table:
 |---|---|
 | every chat | `chat <id> <kind> "<text>"` (its own thread), `sessions <id> list`, `sessions <id> read <who>`, `sessions <id> tell <who> "<text>"` |
 | New ticket | and `ticket-draft`, `code`, `board`, `prs`, `pr-checks`, `refs` |
-| Ticket | and `ticket-draft` (only `edit` of its own ticket and its subtasks), `code`, `board`, `prs`, `pr-checks`, `refs` |
+| Ticket | and `ticket-draft` (only `edit` of its own ticket and its subtasks), `jira transition`, `line`, `row`, `qa` on its own ticket (only on your ask), `code`, `board`, `prs`, `pr-checks`, `refs` |
 
 Tools: `Read`, the spec's skill and `writing-std`. Nothing else: no free Bash, Grep, Glob, Edit, Write, Agent, Monitor
-or SendMessage. The guard keeps writes in the chat's folder and the temp folders, and refuses every Jira write.
+or SendMessage. The guard keeps writes in the chat's folder and the temp folders, and refuses every Jira write but those four on the Ticket chat's own ticket.
 
 The "Your words" block ends with one rule: one plain command per call, with no pipe, `&&` or `$(…)`. Each word cuts
 its own output, so the session never needs `| head`. The Ticket chat follows no build skill: its rules sit in its

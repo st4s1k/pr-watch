@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Ticket chat moves its ticket and edits its status comment when you ask
+
+- **Changed** Ask the Ticket chat to move its ticket in Jira or to edit its story's status comment, and it does it.
+  Before, it said it may not write to Jira. It still writes nothing unasked, and a ticket's body changes only on your
+  press of Update.
+
 ### A subtask's merge takes its lines off its story's status comment
 
 - **Fixed** A subtask's last PR merging now takes its lines off its story's status comment. PR Watch removes the

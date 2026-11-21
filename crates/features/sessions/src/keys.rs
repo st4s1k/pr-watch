@@ -1,4 +1,4 @@
-//! The Jira keys a plan or build session may write on: its own ticket, its story and the subtasks of both that the last
+//! The Jira keys a plan or build session, or a Ticket chat (its own ticket), may write on: its own ticket, its story and the subtasks of both that the last
 //! read found (the story holds the one status comment every subtask's session edits). They go in a file the session's
 //! guard reads at every call (`StateDir::session_keys`): written at each launch from the kept read, so a session started
 //! or taken up again writes on its story at once, and renewed at each check, so a subtask read after the session began
@@ -6,7 +6,9 @@
 use std::fs;
 use std::path::PathBuf;
 
+use prw_core::chat::{Chat, TICKET};
 use prw_core::claimed::{self, Claims};
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
@@ -23,16 +25,24 @@ impl Keys<'_> {
     /// The key file of `session`, written when its keys in `data` are not the ones it holds; none for a session that
     /// is on no ticket. A file that cannot be written is left: the session then holds its own key only.
     fn write(&self, session: &Record, data: &Value) -> Option<PathBuf> {
-        if !session.kind.on_ticket() || session.key.is_empty() {
-            return None;
-        }
+        let keys = self.keys(session, data)?;
         let file = self.state_dir.session_keys(&session.id);
-        let text = Keys::keys_of(&session.key, data).join("\n") + "\n";
+        let text = keys.join("\n") + "\n";
         if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
             let _ = fs::create_dir_all(file.parent().unwrap_or(self.state_dir));
             let _ = fs::write(&file, text);
         }
         Some(file)
+    }
+
+    /// The keys `session` may write on: a plan or build session's ticket family, a Ticket chat's own ticket alone.
+    fn keys(&self, session: &Record, data: &Value) -> Option<Vec<String>> {
+        if session.kind == Kind::Chat {
+            let chat = Chat::get(self.conn, &session.key).filter(|chat| chat.spec == TICKET)?;
+            return chat.args["key"].as_str().map(|key| vec![key.to_string()]);
+        }
+        (session.kind.on_ticket() && !session.key.is_empty())
+            .then(|| Keys::keys_of(&session.key, data))
     }
 
     /// Write the keys of a session that starts or is taken up again, from the kept read: its own key alone while no
@@ -42,7 +52,7 @@ impl Keys<'_> {
         self.write(session, &read);
     }
 
-    /// Write the keys of every live plan or build session from the read `data`, and remove the files of the sessions
+    /// Write the keys of every live plan or build session, or Ticket chat, from the read `data`, and remove the files of the sessions
     /// that are gone.
     pub fn renew(&self, data: &Value) {
         let wanted: Vec<PathBuf> = Record::live(self.conn)

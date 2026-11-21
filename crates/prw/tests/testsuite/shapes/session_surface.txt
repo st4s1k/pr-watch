@@ -41,9 +41,13 @@ chat prw jira attachments
 chat prw jira changes
 chat prw jira description
 chat prw jira fetch
+chat prw jira line
+chat prw jira qa
 chat prw jira render
 chat prw jira root
+chat prw jira row
 chat prw jira text
+chat prw jira transition
 chat prw libfile
 chat prw read /api/
 chat prw read board

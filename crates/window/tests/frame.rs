@@ -11,7 +11,7 @@ use prw_window::keys::{Act, KEYS};
 use prw_window::layout::Layout;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::Prw;
+use prw_window::prw::{CardAction, Prw};
 use prw_window::window::Window;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -52,6 +52,12 @@ impl Prw for Counting {
     fn my_prs(&self) -> mpsc::Receiver<Result<MyPrs, String>> {
         let (send, receive) = mpsc::channel();
         send.send(Ok(MyPrs::default())).unwrap();
+        receive
+    }
+
+    fn card_action(&self, _action: CardAction) -> mpsc::Receiver<Result<String, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(String::new()));
         receive
     }
 }

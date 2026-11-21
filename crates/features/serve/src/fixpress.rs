@@ -56,6 +56,8 @@ impl FixPress {
             FixButton::AutoFix { pr, on } => Press::switch(ctx, dir, &pr, on),
             FixButton::AutoPush { pr, on } => Press::push_switch(ctx, dir, &pr, on),
             FixButton::Tell { pr, how } => Press::tell_row(ctx, dir, &pr, how),
+            FixButton::Push(pr) => Press::push(ctx, dir, &pr),
+            FixButton::MarkReady(pr) => Press::mark_ready(ctx, dir, &pr),
         })
     }
 

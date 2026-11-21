@@ -8255,9 +8255,12 @@ mod tickets_plan_card {
         assert_eq!(
             card["criteria"],
             json!([
-                {"text": "A voided order is flagged", "status": ""},
-                {"text": "A cancelled order is not flagged", "status": "test written"},
-                {"text": "The flag is in the export", "status": "done"}
+                {"text": "A voided order is flagged", "status": "",
+                 "pieces": [{"kind": "text", "text": "A voided order is flagged"}]},
+                {"text": "A cancelled order is not flagged", "status": "test written",
+                 "pieces": [{"kind": "text", "text": "A cancelled order is not flagged"}]},
+                {"text": "The flag is in the export", "status": "done",
+                 "pieces": [{"kind": "text", "text": "The flag is in the export"}]}
             ])
         );
         assert_eq!(card["empty"], "");

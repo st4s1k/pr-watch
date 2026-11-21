@@ -2,6 +2,7 @@
 use super::choices::Choices;
 use crate::controls;
 use crate::icons::Icon;
+use crate::inline::{InlineText, Piece};
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::parts;
 use crate::spin::Spin;
@@ -22,6 +23,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(CutTextPart),
         Box::new(QuietTextPart),
         Box::new(SelectableTextPart),
+        Box::new(InlinePiecesPart),
     ]
 }
 
@@ -598,5 +600,60 @@ impl Part for SelectableTextPart {
         let words = fixture.text("words").to_string();
         ui.set_max_width(theme::KIT_CUT_WIDTH);
         ui.add(widgets::selectable(words));
+    }
+}
+
+/// UI kit entry for `InlineText::draw`
+pub struct InlinePiecesPart;
+
+impl Part for InlinePiecesPart {
+    fn id(&self) -> &'static str {
+        "inline-pieces"
+    }
+
+    fn title(&self) -> &'static str {
+        "Inline pieces"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Wrapped text with backticked code spans drawn in monospace on one line unless wider than the pane."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("lead", "A event with ce_type ", "Plain text before code."),
+            Setting::text("code", "a-b.v1", "Inline code span in monospace."),
+            Setting::text("tail", " adds it", "Plain text after code."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. Inline pieces are read-only text with no hover fill."),
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Inline pieces have no busy state."),
+            error: StateEntry::Shown,
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let colour = if state == PartState::Error {
+            t.red
+        } else {
+            t.text
+        };
+        let pieces = vec![
+            Piece::Text(fixture.text("lead").to_string()),
+            Piece::Code(fixture.text("code").to_string()),
+            Piece::Text(fixture.text("tail").to_string()),
+        ];
+        ui.set_max_width(theme::KIT_INLINE_WIDTH);
+        let _ = InlineText::draw(ui, &pieces, colour);
     }
 }

@@ -27,6 +27,14 @@ impl<'a> Serve<'a> {
         serve.request("GET", path, "")
     }
 
+    /// `POST path` with a JSON body to the running prw serve: (the status, the body). Why not, when none runs.
+    pub fn post(&self, path: &str, body: &str) -> Result<(u16, String), wire::Failure> {
+        let serve = Running::find(self.0)?.ok_or_else(|| {
+            refused("prw serve is not running: the page's addresses are read from it")
+        })?;
+        serve.request("POST", path, body)
+    }
+
     /// The address of `path` on the running prw serve, with its token: where `prw setup` sends your browser.
     pub fn url(&self, path: &str) -> Result<String, wire::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {

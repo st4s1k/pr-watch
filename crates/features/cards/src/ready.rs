@@ -34,6 +34,8 @@ fn counted(mut item: Value, rows: u32) -> Value {
 }
 
 const MERGE_AGAIN: &str = "Try the merge again";
+const MARK_READY: &str = "Mark it ready on GitHub";
+const PUSH: &str = "Push";
 
 /// The press a row's owner cell offers: the button word it sends, its words and its tip.
 fn press(word: &str, words: &str, tip: &str) -> Value {
@@ -80,13 +82,13 @@ impl<'a> Ready<'a> {
     fn wait_points(&self) -> Vec<Value> {
         let mut found = Vec::new();
         if self.card.pic.draft {
-            found.push(point(
-                4,
-                "draft",
-                "It is a draft",
-                "you",
-                Some("Mark it ready on GitHub"),
-            ));
+            let mut item = point(4, "draft", "It is a draft", "you", Some(MARK_READY));
+            item["again"] = press(
+                "pr-ready",
+                MARK_READY,
+                "PR Watch marks the draft ready for review on GitHub now",
+            );
+            found.push(item);
         }
         if let Some(held) = &self.card.merge.held {
             match (&held.mark, &held.after) {
@@ -190,9 +192,17 @@ impl<'a> Ready<'a> {
             let (owner, act) = if self.card.push.auto {
                 ("PR Watch", None)
             } else {
-                ("you", Some("Push"))
+                ("you", Some(PUSH))
             };
-            found.push(point(1, "local", "Fixes not pushed", owner, act));
+            let mut item = point(1, "local", "Fixes not pushed", owner, act);
+            if act.is_some() {
+                item["again"] = press(
+                    "pr-push",
+                    PUSH,
+                    "PR Watch pushes the staged fixes to the PR now",
+                );
+            }
+            found.push(item);
         }
         if pic.teammate_comments > 0 {
             found.push(counted(

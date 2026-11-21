@@ -103,3 +103,93 @@ fn a_build_with_no_live_session_offers_stop() {
     assert_eq!(card["term"], false);
     assert_eq!(card["stop"], true, "the step can stop, a session or none");
 }
+
+#[test]
+fn card_sends_criteria_repo_why_and_question_as_pieces() {
+    let path = std::env::temp_dir().join(format!("prw-card-pieces-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let dir = StateDir::new(&path);
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    Work {
+        repo: "trading".into(),
+        folder: "/work/trading".into(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-2")
+    .unwrap();
+    let plan_dir = dir.ticket_work("PRJ-2");
+    std::fs::create_dir_all(&plan_dir).unwrap();
+    std::fs::write(
+        plan_dir.join("plan.md"),
+        "Repo: trading\nWhy this repo: owns `ce_type` handler\n\n- [planned] A event with ce_type `a-b.v1` adds it\n",
+    )
+    .unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    reg.add(table_of::<Question>());
+    let question_text = "Should `ce_type` use `a-b.v1`?";
+    Question::advance(
+        &reg,
+        &mut conn,
+        "PRJ-2",
+        crate::question::QuestionEvent::Ask,
+        Who::Session("PRJ-2-plan"),
+        1_000_000,
+    )
+    .unwrap();
+    prw_core::keep::Keep::on(&conn)
+        .note_put(Question::ASKED, "PRJ-2", question_text)
+        .unwrap();
+    Round::keep(
+        &mut conn,
+        "PRJ-2",
+        question_text,
+        &[json!({"question": "Use `a-b.v1` here?", "recommended": "Yes", "why": "Matches schema"})],
+    )
+    .unwrap();
+    let subtasks: Vec<String> = Vec::new();
+    let family = Family::new("PRJ-2", &subtasks);
+    let card = Card {
+        state_dir: &dir,
+        family: &family,
+        prs: &[],
+    }
+    .of(&conn);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+
+    assert_eq!(
+        card["criteria"][0]["pieces"],
+        json!([
+            {"kind": "text", "text": "A event with ce_type "},
+            {"kind": "code", "text": "a-b.v1"},
+            {"kind": "text", "text": " adds it"},
+        ])
+    );
+    assert_eq!(
+        card["repo"]["whyPieces"],
+        json!([
+            {"kind": "text", "text": "owns "},
+            {"kind": "code", "text": "ce_type"},
+            {"kind": "text", "text": " handler"},
+        ])
+    );
+    assert_eq!(
+        card["questions"][0]["pieces"],
+        json!([
+            {"kind": "text", "text": "Should "},
+            {"kind": "code", "text": "ce_type"},
+            {"kind": "text", "text": " use "},
+            {"kind": "code", "text": "a-b.v1"},
+            {"kind": "text", "text": "?"},
+        ])
+    );
+    assert_eq!(
+        card["questions"][0]["round"][0]["pieces"],
+        json!([
+            {"kind": "text", "text": "Use "},
+            {"kind": "code", "text": "a-b.v1"},
+            {"kind": "text", "text": " here?"},
+        ])
+    );
+}

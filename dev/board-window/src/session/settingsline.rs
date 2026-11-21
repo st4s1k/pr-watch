@@ -49,13 +49,13 @@ impl SettingsLine {
         sizes.row(stage).get(size).and_then(|cell| cell.clone().ok()).unwrap_or_else(|| default.to_string())
     }
 
-    /// The review row's model and effort for that size (M's when the size is not one that has a review), "<model> <effort>"
-    fn review_pick(sizes: &BySize, size: &str) -> String {
+    /// The review row's model and effort for that size (M's when the size is not one that has a review)
+    fn review_cell(sizes: &BySize, size: &str) -> (String, String) {
         let size = if BY_SIZE_REVIEW.iter().any(|(s, ..)| *s == size) { size } else { "M" };
         let (_, model, effort) = BY_SIZE_REVIEW.iter().find(|(s, ..)| *s == size).copied().unwrap_or(BY_SIZE_REVIEW[0]);
         let saved = sizes.review.get(size);
         let own = |cell: Option<&Result<String, String>>, default: &str| cell.and_then(|k| k.clone().ok()).unwrap_or_else(|| default.to_string());
-        format!("{} {}", own(saved.map(|s| &s.model), model), own(saved.map(|s| &s.effort), effort))
+        (own(saved.map(|s| &s.model), model), own(saved.map(|s| &s.effort), effort))
     }
 
     /// claude takes no "default" effort from a loop started before 2026-10-07: its old default, unless the caller says it passes none
@@ -66,11 +66,11 @@ impl SettingsLine {
 
     /// What `--source` prints: the first ready step of the chain of that pick, as a source word
     fn first_ready(chains: &Chains, pick: Source, stage: &str, model: &str, label: &str) -> String {
-        let steps = Chain::of(chains.orders.of(stage), pick, chains.masters, model, label, chains.cat);
-        match Chain::first(&steps, chains.ready) {
-            Step::Api => "api",
-            Step::Agy(_) => "antigravity",
-            Step::Subscription => "subscription",
+        let steps = Chain::of(chains.orders.of(stage), pick, chains.masters, model, label, chains.cat, &chains.orders.excluded);
+        match Chain::first_ready(&steps, chains.ready) {
+            Some(Step::Api) => "api",
+            Some(Step::Agy(_)) => "antigravity",
+            _ => "subscription",
         }
         .to_string()
     }
@@ -111,15 +111,20 @@ impl SettingsLine {
         let got = record(all.get(id).or_else(|| all.get(name))); // the id key, or the old name from before the move
         let s = lane(&got, id);
         let stage = Self::option(args, "--stage", &STAGES, "build");
+        let size = Self::option(args, "--size", &SIZES, "");
         if args.iter().any(|a| a == "--source") {
-            let model = if stage == "plan" { s.plan.model.as_deref() } else { s.build.model.as_deref() }.unwrap_or_default();
-            return Self::first_ready(chains, s.source.clone().unwrap_or_default(), Chain::stage(stage), model, stage);
+            let model = match stage {
+                "plan" => s.plan.model.as_deref().unwrap_or_default().to_string(),
+                "review" => Self::review_cell(&by_size(&all), size).0,
+                _ => s.build.model.as_deref().unwrap_or_default().to_string(),
+            };
+            return Self::first_ready(chains, s.source.clone().unwrap_or_default(), Chain::stage(stage), &model, stage);
         }
         if stage == "review" {
-            return format!("{} off", Self::review_pick(&by_size(&all), Self::option(args, "--size", &SIZES, "")));
+            let (model, effort) = Self::review_cell(&by_size(&all), size);
+            return format!("{model} {effort} off");
         }
         let (part, model) = if stage == "plan" { (&s.plan, "opus") } else { (&s.build, "sonnet") };
-        let size = Self::option(args, "--size", &SIZES, "");
         let (effort, by_size_pick) = match part.effort.as_deref() {
             Ok(effort) if effort != "by-size" => (effort.to_string(), false),
             _ => (Self::by_size_effort(&by_size(&all), stage, size), true),

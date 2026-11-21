@@ -8,23 +8,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-/// Antigravity's quota pools, each with its own refusal wait. Which pool a step draws on: reader/sources.rs `Step::pool`
+/// Antigravity's two quota pools, each with its own refusal wait. Which pool a step draws on: reader/sources.rs `Step::pool`
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Pool {
     Claude,
     Gemini,
-    Flash,
 }
 
 impl Pool {
-    pub const ALL: [Pool; 3] = [Pool::Claude, Pool::Gemini, Pool::Flash];
+    pub const ALL: [Pool; 2] = [Pool::Claude, Pool::Gemini];
 
     /// Its word in a state file's name
     fn key(self) -> &'static str {
         match self {
             Pool::Claude => "claude",
             Pool::Gemini => "gemini",
-            Pool::Flash => "flash",
         }
     }
 
@@ -32,16 +30,14 @@ impl Pool {
     pub fn family(self) -> &'static str {
         match self {
             Pool::Claude => "Claude and GPT models",
-            Pool::Gemini => "Gemini 4 Argon",
-            Pool::Flash => "Gemini Models",
+            Pool::Gemini => "Gemini Models",
         }
     }
 
     /// What a pool is called in the log and in the message (2026-11-04: "Antigravity refused" did not say which pool)
     pub fn name(self) -> &'static str {
         match self {
-            Pool::Gemini => "Antigravity's Argon",
-            Pool::Flash => "Antigravity's Flash",
+            Pool::Gemini => "Antigravity's Gemini models",
             Pool::Claude => "Antigravity's Claude models",
         }
     }

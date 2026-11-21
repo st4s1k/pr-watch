@@ -38,7 +38,7 @@ pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOT
 
 use crate::reader::agy::AgyCatalog;
 use crate::reader::settings::Source;
-use crate::reader::sources::Step;
+use crate::reader::sources::{Orders, Step};
 use crate::reader::settings::JOBS;
 use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON, TOO_LOW};
@@ -52,6 +52,7 @@ use pool::Pool;
 use quota::Quota;
 use serde_json::Value;
 use sourcefile::SourceFile;
+use std::collections::BTreeMap;
 use waits::Waits;
 
 pub const MOST_CUTS: u32 = 6; // a cut-off session goes on at most this many times
@@ -113,6 +114,10 @@ pub trait World {
     fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str);
     /// The order (the Sources table's Plan or Build) the stage or job key follows, read each run
     fn order(&mut self, stage: &str) -> Vec<Step>;
+    /// Models excluded per source, from state/sources.json
+    fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
+        Orders::default_excluded()
+    }
     /// What the lane or job of that stage picked: Order, or one source
     fn pick(&mut self, stage: &str) -> Source;
     /// The master switches: the API credit (no used-up hour ahead) and Antigravity (no refusal wait ahead)
@@ -197,7 +202,23 @@ impl Session {
         let mut cuts = 0;
         let mut on_agy;
         let mut out_till = 0; // when Antigravity's refusal ends, once it has refused here
-        let steps = Chain::of(&w.order(stage), w.pick(stage), w.masters(), &s.model, label, &listed); // the steps to try in turn, the subscription last
+        let (order, pick, masters, excluded) = (w.order(stage), w.pick(stage), w.masters(), w.excluded());
+        for skipped in Chain::skipped_excluded(&order, pick, masters, &s.model, label, &listed, &excluded) {
+            let what = match &skipped {
+                Step::Api => if cs.model.is_empty() { "API credit".to_string() } else { format!("API credit {}", cs.model) },
+                Step::Agy(m) if m == "claude" => format!("Antigravity {}", Agy::name(m, &cs)),
+                Step::Agy(m) => format!("Antigravity {m}"),
+                Step::Subscription => if cs.model.is_empty() { "Subscription".to_string() } else { format!("Subscription {}", cs.model) },
+            };
+            w.say(&format!("  {label} session: skipped {what}, it is excluded"));
+        }
+        let steps = Chain::of(&order, pick, masters, &s.model, label, &listed, &excluded); // the steps to try in turn, the subscription last unless excluded
+        if steps.is_empty() {
+            w.say(&format!("  {label} session: no step left to run, every step is excluded"));
+            return End { result: format!("FAILED {label} · no step left to run, every step is excluded"), limit_wait: LimitWait::none(), ..End::default() };
+        }
+        let has_sub = steps.last() == Some(&Step::Subscription);
+        let end_at = if has_sub { steps.len() - 1 } else { steps.len() };
         let mut at = 0; // the step tried now
         let mut told = false; // the wait for room said (once for each wait)
         let mut step;
@@ -210,11 +231,11 @@ impl Session {
                 w.say(&format!("  {label} session: {why}"));
                 return End { result: String::new(), answer, limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: String::new(), stopped: true };
             }
-            while at + 1 < steps.len() && !Self::ready(w, &steps[at]) {
-                at += 1; // a step resting, off or nearly spent is passed over; the last always runs
+            while at < end_at && !Self::ready(w, &steps[at]) {
+                at += 1; // a step resting, off or nearly spent is passed over; the subscription always runs
             }
-            if at + 1 == steps.len() && Self::held_for_room(w, &steps) {
-                // only the subscription is left and the Claude week has no room: wait for an Antigravity pool, then start on the first ready step
+            if (at >= steps.len() || (has_sub && at == end_at)) && Self::held_for_room(w, &steps) {
+                // no pooled step is ready and the Claude week has no room: wait for an Antigravity pool, then start on the first ready step
                 if !told {
                     let back = Self::refill(w, &steps);
                     w.waits_for_room(back);
@@ -224,9 +245,13 @@ impl Session {
                 at = 0;
                 continue;
             }
+            if at >= steps.len() {
+                w.say(&format!("  {label} session: no step ready to run"));
+                return End { result: format!("FAILED {label} · no step ready to run"), limit_wait: LimitWait::none(), ..End::default() };
+            }
             told = false;
             step = steps[at].clone();
-            pool = step.pool().unwrap_or(Pool::Claude);
+            pool = step.pool();
             on_agy = matches!(step, Step::Agy(_));
             agy_model = if let Step::Agy(model) = &step { Agy::name(model, &cs) } else { String::new() };
             if !sid.is_empty() && sid_agy != on_agy {
@@ -252,14 +277,29 @@ impl Session {
             let (text, err) = (w.read(&answer), w.read(&format!("{answer}.err")));
             result = Self::sure_of(w, &Self::result_of(&text), label);
             if !result.is_empty() {
-                if on_agy {
-                    w.agy_ok(pool);
+                if let Some(p) = pool {
+                    w.agy_ok(p);
                 }
                 break;
             }
             if step == Step::Api && Ends::credit_gone(&text, &err) {
                 at += 1; // the next step from now: the same session goes on at once (a new one when none started), no cut
-                let next = Self::where_next(&steps[Self::next_ready(w, &steps, at)]); // the step that runs, a resting pool skipped
+                let Some(next_at) = Self::next_ready(w, &steps, at) else {
+                    if Self::held_for_room(w, &steps) {
+                        w.credit_used_up("on Antigravity once its pool refills");
+                        w.say(&format!("  {label} session: the API credit ran out: it waits for Antigravity"));
+                        if !sid_text.is_empty() {
+                            prompt = Texts::cut_off(false);
+                            sid = own;
+                        }
+                        sid_agy = false;
+                        continue;
+                    }
+                    w.credit_used_up("nowhere (no step left)");
+                    w.say(&format!("  {label} session: the API credit ran out: no step left to run"));
+                    break;
+                };
+                let next = Self::where_next(&steps[next_at]); // the step that runs, a resting pool skipped
                 w.credit_used_up(&next);
                 w.say(&format!("  {label} session: the API credit ran out: it goes on at once {next}"));
                 if !sid_text.is_empty() {
@@ -294,16 +334,28 @@ impl Session {
                 break;
             }
             // Antigravity ended with no result: Claude takes the task at once
-            if Agy::refused(&err) || w.agy_missed(pool) >= 2 {
-                let line = Some(Agy::refusal_line(&err)).filter(|line| !line.is_empty()).unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
-                out_till = Agy::refusal_until(&line, w.now()); // a refusal, or two ends in a row with none: it rests
-                let left = w.agy_quota(pool).map(|q| q.percent);
-                w.agy_refused(&line, out_till, pool, left);
+            if let Some(p) = pool {
+                if Agy::refused(&err) || w.agy_missed(p) >= 2 {
+                    let line = Some(Agy::refusal_line(&err)).filter(|line| !line.is_empty()).unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
+                    out_till = Agy::refusal_until(&line, w.now()); // a refusal, or two ends in a row with none: it rests
+                    let left = w.agy_quota(p).map(|q| q.percent);
+                    w.agy_refused(&line, out_till, p, left);
+                }
             }
             at += 1; // the next step, else Claude Code: this pool's rest holds only itself
-            let next = Self::next_ready(w, &steps, at);
-            if next + 1 < steps.len() || !Self::held_for_room(w, &steps) {
-                w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {}", Self::goes(&steps[next])));
+            let Some(next_at) = Self::next_ready(w, &steps, at) else {
+                if Self::held_for_room(w, &steps) {
+                    prompt = format!("{AGY_GOES_ON}\n\n{base}");
+                    sid.clear();
+                    sid_agy = false;
+                    cuts = 0;
+                    continue;
+                }
+                w.say(&format!("  {label} session: Antigravity stopped partway: no step left to run"));
+                break;
+            };
+            if next_at < end_at || !Self::held_for_room(w, &steps) {
+                w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {}", Self::goes(&steps[next_at])));
             } // else the subscription is not taken: the top of the loop waits, and says so
             prompt = format!("{AGY_GOES_ON}\n\n{base}");
             sid.clear();
@@ -425,15 +477,17 @@ impl Session {
         w.ready(step) && !step.pool().is_some_and(|pool| Self::low_pool(w, pool))
     }
 
-    /// The first step from `from` that runs by Self::ready, the loop's own rule (to say where it goes on); the last always
-    fn next_ready(w: &mut dyn World, steps: &[Step], from: usize) -> usize {
-        (from..steps.len() - 1).find(|at| Self::ready(w, &steps[*at])).unwrap_or(steps.len() - 1)
+    /// The first step from `from` that runs by Self::ready, the loop's own rule (to say where it goes on); Subscription always runs if present
+    fn next_ready(w: &mut dyn World, steps: &[Step], from: usize) -> Option<usize> {
+        let has_sub = steps.last() == Some(&Step::Subscription);
+        let end_at = if has_sub { steps.len() - 1 } else { steps.len() };
+        (from..end_at).find(|at| Self::ready(w, &steps[*at])).or_else(|| has_sub.then_some(steps.len() - 1))
     }
 
-    /// The chain has an Antigravity step and the usage gate has no room in the Claude week: the subscription is not taken (a chain
-    /// with no Antigravity step, a row on the subscription alone, never waits)
+    /// The chain has a pooled Antigravity step and the usage gate has no room in the Claude week: the subscription is not taken
+    /// (a chain with no pooled Antigravity step never waits for a pool refill that cannot happen)
     fn held_for_room(w: &mut dyn World, steps: &[Step]) -> bool {
-        steps.iter().any(|step| matches!(step, Step::Agy(_))) && w.no_room()
+        steps.iter().any(|step| step.pool().is_some()) && w.no_room()
     }
 
     /// The earliest refill among the chain's Antigravity pools that do not run now: a pool's rest or its low quota's refill, the later
@@ -452,7 +506,7 @@ impl Session {
     fn goes(step: &Step) -> String {
         match step {
             Step::Api => "on the API credit".to_string(),
-            Step::Agy(_) => format!("on {}", step.pool().unwrap_or(Pool::Claude).name()),
+            Step::Agy(model) => step.pool().map_or_else(|| format!("on Antigravity {model}"), |pool| format!("on {}", pool.name())),
             Step::Subscription => "as a Claude Code session".to_string(),
         }
     }

@@ -1,10 +1,12 @@
 //! `prw window`: the egui window of PR Watch. It reads state through `prw serve`, as the page does, and presses its buttons
 //! the same way; it keeps no state of its own but the layout of its panes (`StateDir::window_layout`).
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 
 use prw_core::action::LoopButton;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
+use prw_window::icon::AppIcon;
 use prw_window::prw::Prw;
 use prw_window::window::Window;
 
@@ -23,6 +25,13 @@ impl WindowWords<'_> {
             Box::new(Served(state_dir.clone())),
         )
         .map_err(|failed| usage(format!("the window did not open: {failed}")))?;
+        Ok(String::new())
+    }
+
+    /// Writes PR Watch's app icon to `path` (`.icns`, `.ico`, or `.png`).
+    pub fn icon(path: &str, size: Option<u32>) -> Reply {
+        AppIcon::write_file(Path::new(path), size)
+            .map_err(|failed| usage(format!("the app icon could not be written: {failed}")))?;
         Ok(String::new())
     }
 }

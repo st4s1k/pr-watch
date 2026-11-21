@@ -118,14 +118,14 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
 }
 
 #[test]
-fn a_lanes_in_flight_card_pauses_and_opens_its_session() {
+fn a_lanes_in_flight_card_pauses_and_its_build_stage_opens_the_session() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Tools"); // folded at first
-    click_in(&mut h, "TOOLS IN FLIGHT", "Session");
+    click_in(&mut h, "TOOLS IN FLIGHT", "Build");
     click_in(&mut h, "TOOLS IN FLIGHT", "Pause runner");
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["pause tools"], "Session runs no command");
+    assert_eq!(rec.calls(), ["pause tools"], "Build runs no command");
     assert_eq!(session_of(&h), Some(("tools".to_string(), "build".to_string())));
 }
 
@@ -1039,7 +1039,7 @@ fn vague_buttons_say_what_they_do() {
     says(&mut h, Some("SESSIONS"), "Log", "Shows the runners' last log lines under this card.");
     fold(&mut h, "Tools");
     tall(&mut h);
-    says(&mut h, Some("TOOLS IN FLIGHT"), "Session", "Shows the session's steps under this card.");
+    says(&mut h, Some("TOOLS IN FLIGHT"), "Build","Shows the session's steps under this card.");
     fold(&mut h, "Later");
     tall(&mut h);
     hover(&mut h, "A later card");

@@ -393,166 +393,168 @@ impl Pr {
         }
     }
 
-    /// How the state answers a fact the picture shows. Each state is one arm with every fact named, so a new state or
-    /// a new fact does not compile until its pairs are answered. `Take` moves the card to its `target` for the fact at
-    /// once; `Twice` does when the last check showed the same fact too (GitHub is wrong for about a minute after a
-    /// push or a base change), so a move into Conflicts with main or Behind main from a picture needs two checks; the
-    /// flags that a fact cannot carry are in `holds`.
+    /// How the state answers a fact the picture shows. Each state dispatches to a helper with every fact named, so a
+    /// new state or a new fact does not compile until its pairs are answered. `Take` moves the card to its `target` for
+    /// the fact at once; `Twice` does when the last check showed the same fact too (GitHub is wrong for about a minute
+    /// after a push or a base change), so a move into Conflicts with main or Behind main from a picture needs two
+    /// checks; the flags that a fact cannot carry are in `holds`.
     pub fn answer(self, fact: Fact) -> Answer {
         // Unsure is Wait in every state: GitHub has not answered, so the next check reads again.
         match self {
             // A running step is never interrupted: the session or job ends it (2026-10-29).
-            Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking => match fact {
-                Fact::Unsure => Answer::Wait,
-                Fact::Merged
-                | Fact::Closed
-                | Fact::Conflicts
-                | Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::Behind
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Owner,
-            },
-            Pr::Draft | Pr::Held => match fact {
-                Fact::Unsure => Answer::Wait,
-                Fact::Merged
-                | Fact::Closed
-                | Fact::Conflicts
-                | Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::Behind
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Yours,
-            },
+            Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking => {
+                Self::answer_unless_unsure(fact, Answer::Owner)
+            }
+            Pr::Draft | Pr::Held => Self::answer_unless_unsure(fact, Answer::Yours),
             // The check's reopen rule (`pictures.rs`) is their only way out.
-            Pr::Merged | Pr::Closed => match fact {
-                Fact::Merged
-                | Fact::Closed
-                | Fact::Conflicts
-                | Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::Unsure
-                | Fact::Behind
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Wait,
-            },
+            Pr::Merged | Pr::Closed => Self::answer_unless_unsure(fact, Answer::Wait),
             // The check's own move (`CheckMove`) takes Merged and Closed first; GitHub's silence waits for the next
             // check.
-            Pr::WaitsForGitHub => match fact {
-                Fact::Merged | Fact::Closed | Fact::Unsure | Fact::Level => Answer::Wait,
-                Fact::Conflicts | Fact::Behind => Answer::Twice,
-                Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge => Answer::Take,
-            },
-            Pr::Merging => match fact {
-                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-                Fact::ReadyToMerge => Answer::Owner,
-                Fact::Conflicts | Fact::Behind => Answer::Twice,
-                Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::Level => Answer::Take,
-            },
-            Pr::InReview => match fact {
-                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-                Fact::Unreviewed | Fact::StagedUnread | Fact::Answered => Answer::Owner,
-                Fact::Conflicts | Fact::Behind => Answer::Twice,
-                Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Findings
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Take,
-            },
-            Pr::BehindMain => match fact {
-                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-                Fact::Conflicts | Fact::Behind => Answer::Owner,
-                Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Take,
-            },
-            Pr::ConflictsWithMain => match fact {
-                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-                Fact::Conflicts => Answer::Owner,
-                Fact::Behind => Answer::Twice,
-                Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Take,
-            },
-            Pr::Staged => match fact {
-                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-                Fact::StagedHeld => Answer::Yours,
-                Fact::Conflicts
-                | Fact::StagedUnread
-                | Fact::StagedPush
-                | Fact::Behind
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Take,
-            },
-            Pr::YourCall | Pr::MergeRefused => match fact {
-                Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
-                Fact::Conflicts | Fact::Behind => Answer::Twice,
-                Fact::StagedUnread
-                | Fact::StagedHeld
-                | Fact::StagedPush
-                | Fact::ChangeAsked
-                | Fact::ChecksRed
-                | Fact::Answered
-                | Fact::Findings
-                | Fact::Unreviewed
-                | Fact::ReadyToMerge
-                | Fact::Level => Answer::Take,
-            },
+            Pr::WaitsForGitHub => Self::answer_waiting(fact),
+            Pr::Merging => Self::answer_merging(fact),
+            Pr::InReview => Self::answer_in_review(fact),
+            Pr::BehindMain => Self::answer_behind_main(fact),
+            Pr::ConflictsWithMain => Self::answer_conflicts_with_main(fact),
+            Pr::Staged => Self::answer_staged(fact),
+            Pr::YourCall | Pr::MergeRefused => Self::answer_your_call(fact),
+        }
+    }
+
+    fn answer_unless_unsure(fact: Fact, other: Answer) -> Answer {
+        match fact {
+            Fact::Unsure => Answer::Wait,
+            Fact::Merged
+            | Fact::Closed
+            | Fact::Conflicts
+            | Fact::StagedUnread
+            | Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::Behind
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::ReadyToMerge
+            | Fact::Level => other,
+        }
+    }
+
+    fn answer_waiting(fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure | Fact::Level => Answer::Wait,
+            Fact::Conflicts | Fact::Behind => Answer::Twice,
+            Fact::StagedUnread
+            | Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::ReadyToMerge => Answer::Take,
+        }
+    }
+
+    fn answer_merging(fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::ReadyToMerge => Answer::Owner,
+            Fact::Conflicts | Fact::Behind => Answer::Twice,
+            Fact::StagedUnread
+            | Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::Level => Answer::Take,
+        }
+    }
+
+    fn answer_in_review(fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::Unreviewed | Fact::StagedUnread | Fact::Answered => Answer::Owner,
+            Fact::Conflicts | Fact::Behind => Answer::Twice,
+            Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Findings
+            | Fact::ReadyToMerge
+            | Fact::Level => Answer::Take,
+        }
+    }
+
+    fn answer_behind_main(fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::Conflicts | Fact::Behind => Answer::Owner,
+            Fact::StagedUnread
+            | Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::ReadyToMerge
+            | Fact::Level => Answer::Take,
+        }
+    }
+
+    fn answer_conflicts_with_main(fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::Conflicts => Answer::Owner,
+            Fact::Behind => Answer::Twice,
+            Fact::StagedUnread
+            | Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::ReadyToMerge
+            | Fact::Level => Answer::Take,
+        }
+    }
+
+    fn answer_staged(fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::StagedHeld => Answer::Yours,
+            Fact::Conflicts
+            | Fact::StagedUnread
+            | Fact::StagedPush
+            | Fact::Behind
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::ReadyToMerge
+            | Fact::Level => Answer::Take,
+        }
+    }
+
+    fn answer_your_call(fact: Fact) -> Answer {
+        match fact {
+            Fact::Merged | Fact::Closed | Fact::Unsure => Answer::Wait,
+            Fact::Conflicts | Fact::Behind => Answer::Twice,
+            Fact::StagedUnread
+            | Fact::StagedHeld
+            | Fact::StagedPush
+            | Fact::ChangeAsked
+            | Fact::ChecksRed
+            | Fact::Answered
+            | Fact::Findings
+            | Fact::Unreviewed
+            | Fact::ReadyToMerge
+            | Fact::Level => Answer::Take,
         }
     }
 

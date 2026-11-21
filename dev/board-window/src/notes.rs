@@ -2,7 +2,7 @@
 // (folded at first to its header and its facts; open, a table: each error, what its triage decided and where that is),
 // as the terminal board's Notifications.tsx and Errors.tsx.
 use crate::cards::{chevron, section, Head};
-use crate::controls::{action, dot, quiet, Kind};
+use crate::controls::{dot, Controls, Kind};
 use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::nosession::NoSession;
@@ -138,7 +138,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
         |ui, b| {
             // kept in state/.board-seen.json, no command (the item, 2026-10-29)
             if open
-                && action(
+                && Controls::action(
                     ui,
                     b,
                     Icon::AllSeen,
@@ -162,7 +162,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
                         dot(ui, tone.colour(), true);
                     });
                     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                        if quiet(ui, b, Icon::Close, "Dismiss", &words, true, vec![]) {
+                        if Controls::quiet(ui, b, Icon::Close, "Dismiss", &words, true, vec![]) {
                             b.seen.mark([key.clone()]);
                         }
                         ui.vertical(|ui| {

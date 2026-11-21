@@ -3,7 +3,7 @@
 // job's Start job, Pause job, Resume job and Log (in the Test runs part, testruns.rs), with the suite log opened under
 // it (read by the window itself, no command).
 use crate::cards::{part, Head};
-use crate::controls::{self, action, Kind};
+use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
 use crate::parts::{cut, quiet};
 use crate::read::{folder, holds, tests_job as job_of, Lane};
@@ -32,13 +32,13 @@ impl LaneCmd {
             Err(_) => (false, false, String::new()), // not known: the card says why, and Pause job stays
         };
         let held = holds(&b.read).lanes.contains_key("tests");
-        if failed && action(ui, b, Icon::Log, "Log", "tests job", Kind::Plain, vec![]) {
+        if failed && Controls::action(ui, b, Icon::Log, "Log", "tests job", Kind::Plain, vec![]) {
             b.read_suite(&tag);
         }
         match (off, held) {
-            (true, _) => action(ui, b, Icon::Play, "Start job", "tests job", Kind::Plain, cmd(&["start-tests"])),
-            (_, true) => action(ui, b, Icon::Play, "Resume job", "tests job", Kind::Plain, cmd(&["resume", "tests"])),
-            _ => action(ui, b, Icon::Pause, "Pause job", "tests job", Kind::Plain, cmd(&["pause", "tests"])),
+            (true, _) => Controls::action(ui, b, Icon::Play, "Start job", "tests job", Kind::Plain, cmd(&["start-tests"])),
+            (_, true) => Controls::action(ui, b, Icon::Play, "Resume job", "tests job", Kind::Plain, cmd(&["resume", "tests"])),
+            _ => Controls::action(ui, b, Icon::Pause, "Pause job", "tests job", Kind::Plain, cmd(&["pause", "tests"])),
         };
     }
 
@@ -57,7 +57,7 @@ impl LaneCmd {
             false,
             Head::new("TESTS SUITE LOG", "Suite log"),
             |ui, b| {
-                if controls::quiet(ui, b, Icon::Close, "Close log", "tests job", true, vec![]) {
+                if Controls::quiet(ui, b, Icon::Close, "Close log", "tests job", true, vec![]) {
                     b.suite = None;
                 }
             },
@@ -135,13 +135,13 @@ impl LaneCmd {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
         if tools {
-            let add = ui.add_enabled(false, controls::button_face(Icon::Plus, "Add builder", Kind::Plain));
+            let add = ui.add_enabled(false, Controls::button_face(Icon::Plus, "Add builder", Kind::Plain));
             add.on_disabled_hover_text(ONE_AT_A_TIME);
         } else {
-            action(ui, b, Icon::Plus, "Add builder", l.name, Kind::Plain, steps);
+            Controls::action(ui, b, Icon::Plus, "Add builder", l.name, Kind::Plain, steps);
         }
         ui.label(RichText::new(n.to_string()).color(TEXT2));
         let why = if tools { Some(ONE_AT_A_TIME) } else { (n < 2).then_some("One builder is the least.") };
-        controls::quiet_tip(ui, b, Icon::Minus, "Remove builder", l.name, "The last builder stops after its item.", why, set(n.saturating_sub(1).max(1)));
+        Controls::quiet_tip(ui, b, Icon::Minus, "Remove builder", l.name, "The last builder stops after its item.", why, set(n.saturating_sub(1).max(1)));
     }
 }

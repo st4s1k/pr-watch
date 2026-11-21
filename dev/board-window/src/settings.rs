@@ -10,7 +10,7 @@
 // card's (sources.rs). The four jobs have a Settings part of their own under the Jobs table (jobset.rs). Words as the
 // terminal board's SessionSettings.tsx. What is drawn is the typed Settings the reader made (reader/settings.rs): a
 // value it does not know is shown red as it is stored, the reason on hover, never as a default.
-use crate::controls::{flip, pick, pick_barred, sized, widest_face, Barred};
+use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::read::settings as settings_of;
 use crate::reader::settings::{review_model, BySize, Known, LaneSet, Settings, SIZE_EFFORTS};
 use crate::run::{cmd, Cmd};
@@ -160,11 +160,11 @@ const SWITCH_WIDE: f32 = 28.0;
 /// A dropdown whose stored value is not known: that value on its face in red, why on hover. A pick replaces it
 pub(crate) fn red_pick<S: AsRef<str>>(ui: &mut Ui, b: &mut Board, id: &str, why: &str, options: &[S], run: impl Fn(&str) -> Cmd) {
     if b.picks.contains_key(id) {
-        return pick(ui, b, id, "", options, &[], None, run); // picked now: the face shows the pick
+        return Controls::pick(ui, b, id, "", options, &[], None, run); // picked now: the face shows the pick
     }
     ui.scope(|ui| {
         ui.visuals_mut().override_text_color = Some(RED);
-        pick(ui, b, id, bad_value(why), options, &[], Some(why), run);
+        Controls::pick(ui, b, id, bad_value(why), options, &[], Some(why), run);
     });
 }
 
@@ -190,7 +190,7 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
     let run = |value: &str| cmd(&["set-setting", owner(key), &format!("{part}.{what}"), value]);
     if what == "model" {
         match &stage.model {
-            Ok(alias) => pick(ui, b, &id, &model(s, alias), &models(s), &[], None, |label| run(&model_key(s, label))),
+            Ok(alias) => Controls::pick(ui, b, &id, &model(s, alias), &models(s), &[], None, |label| run(&model_key(s, label))),
             Err(why) => red_pick(ui, b, &id, why, &models(s), |label| run(&model_key(s, label))),
         }
     } else {
@@ -199,7 +199,7 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
                 let shown = effort(e);
                 let by_size = b.picks.get(&id).unwrap_or(&shown) == "By size";
                 let hover = by_size.then(|| by_size_hover(s, part));
-                pick(ui, b, &id, &shown, &EFFORTS.map(effort), &[], hover.as_deref(), |label| run(&effort_value(label)));
+                Controls::pick(ui, b, &id, &shown, &EFFORTS.map(effort), &[], hover.as_deref(), |label| run(&effort_value(label)));
             }
             Err(why) => red_pick(ui, b, &id, why, &EFFORTS.map(effort), |label| run(&effort_value(label))),
         }
@@ -314,14 +314,14 @@ fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str,
     let set = |value: &str| cmd(&["set-setting", "by-size", "review", size, what, value]);
     if what == "effort" {
         match got {
-            Ok(e) => pick(ui, b, &id, e, &SIZE_EFFORTS, &[], None, set),
+            Ok(e) => Controls::pick(ui, b, &id, e, &SIZE_EFFORTS, &[], None, set),
             Err(why) => red_pick(ui, b, &id, why, &SIZE_EFFORTS, set),
         }
         return;
     }
     let (list, never) = (models(s), s.models.iter().filter(|m| !review_model(&m.alias)).map(|m| m.version.clone()).collect::<Vec<_>>());
     match got {
-        Ok(alias) => pick_barred(ui, b, &id, &model(s, alias), &list, &[], None, &Barred { options: &never, note: "never for a review" }, |label| set(&model_key(s, label))),
+        Ok(alias) => Controls::pick_barred(ui, b, &id, &model(s, alias), &list, &[], None, &Barred { options: &never, note: "never for a review" }, |label| set(&model_key(s, label))),
         Err(why) => red_pick(ui, b, &id, why, &list, |label| set(&model_key(s, label))),
     }
 }
@@ -332,7 +332,7 @@ fn size_pick(ui: &mut Ui, b: &mut Board, stage: &str, size: &str, got: Option<&K
     let id = format!("by size {stage} {}", size.to_lowercase());
     let run = |value: &str| cmd(&["set-setting", "by-size", stage, size, value]);
     match got.cloned().unwrap_or_else(|| Ok(default_effort(stage, size))) {
-        Ok(effort) => pick(ui, b, &id, &effort, &SIZE_EFFORTS, &[], None, run),
+        Ok(effort) => Controls::pick(ui, b, &id, &effort, &SIZE_EFFORTS, &[], None, run),
         Err(why) => red_pick(ui, b, &id, &why, &SIZE_EFFORTS, run),
     }
 }
@@ -382,7 +382,7 @@ fn by_size_hover(s: &Settings, stage: &str) -> String {
 fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
     let on = lane_of(s, key).workflows;
     let name = format!("workflows {}", owner(key));
-    flip(ui, b, &name, on, |on| {
+    Controls::flip(ui, b, &name, on, |on| {
         cmd(&["set-setting", owner(key), "workflows", if on { "true" } else { "false" }])
     });
 }

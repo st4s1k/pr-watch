@@ -2,7 +2,7 @@
 // confirmation dialog"; 10:27: the devboard's Stop now). The question is an egui::Modal in the middle of the window:
 // what goes in plain words, Cancel focused, the red button the press itself. Escape and a click outside answer Cancel.
 // It is kept in egui's memory, so a control asks with `ask` from anywhere and `show` draws it once a frame.
-use crate::controls::{plain_button, Kind};
+use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
 use crate::run::Cmd;
 use crate::theme::{semibold, HEADING, TEXT2};
@@ -71,7 +71,7 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
                 cancel.request_focus();
             }
             no = cancel.clicked();
-            yes = plain_button(ui, question.icon, &question.words, Kind::Danger).clicked();
+            yes = Controls::plain_button(ui, question.icon, &question.words, Kind::Danger).clicked();
         });
     });
     no |= modal.should_close();

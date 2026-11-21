@@ -5,7 +5,7 @@
 // (Runners.tsx, Now.tsx, Banner.tsx). The header bar is header.rs.
 use crate::cards::{part, section, Head};
 use crate::confirm::{self, Ask};
-use crate::controls::{action, dot, pick_way, quiet, quiet_why, Kind};
+use crate::controls::{dot, Controls, Kind};
 use crate::icons::Icon;
 use crate::gatewords::GateWords;
 use crate::nosession::NoSession;
@@ -61,19 +61,19 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                     ("Stop now", cmd(&["stop-all", "now"])),
                     ("After the current items", cmd(&["stop-all", "after"])),
                 ];
-                match pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, ways) {
+                match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, ways) {
                     // Stop now cuts the builds off and they start again from scratch: it asks first (confirm.rs)
                     Some((way, cmd)) if way == "Stop now" => confirm::ask(ui.ctx(), stop_now(b, cmd)),
                     Some((way, cmd)) => b.press(way, cmd),
                     None => {}
                 }
             } else {
-                action(ui, b, Icon::Play, "Start all", "", Kind::Plain, cmd(&["start"]));
+                Controls::action(ui, b, Icon::Play, "Start all", "", Kind::Plain, cmd(&["start"]));
             }
             if !RowState::all_paused(&b.read) {
-                action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, cmd(&["pause"]));
+                Controls::action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, cmd(&["pause"]));
             } else {
-                action(ui, b, Icon::Play, "Resume all", "", Kind::Plain, resume_calls(&b.read));
+                Controls::action(ui, b, Icon::Play, "Resume all", "", Kind::Plain, resume_calls(&b.read));
             }
         },
         |ui, b| {
@@ -301,13 +301,13 @@ pub fn band(ui: &mut Ui, b: &mut Board) {
 fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, why: Option<&str>, running: bool) {
     let held = RowState::paused_by_you(&b.read, lane).is_some();
     if !running {
-        quiet(ui, b, Icon::Play, "Start", owner, true, cmd(&[&format!("start-{lane}")]));
+        Controls::quiet(ui, b, Icon::Play, "Start", owner, true, cmd(&[&format!("start-{lane}")]));
     } else if held {
-        quiet(ui, b, Icon::Play, "Resume", owner, true, cmd(&["resume", lane]));
+        Controls::quiet(ui, b, Icon::Play, "Resume", owner, true, cmd(&["resume", lane]));
     } else {
-        quiet(ui, b, Icon::Pause, "Pause", owner, true, cmd(&["pause", lane]));
+        Controls::quiet(ui, b, Icon::Pause, "Pause", owner, true, cmd(&["pause", lane]));
     }
-    if quiet_why(ui, b, Icon::Session, "Session", owner, why, vec![]) {
+    if Controls::quiet_why(ui, b, Icon::Session, "Session", owner, why, vec![]) {
         if let Some(s) = runner_session(&b.read, lane) {
             // under the lane's card, which opens if it was folded
             if let Some(l) = lanes(&b.read).iter().find(|l| l.key == lane) {

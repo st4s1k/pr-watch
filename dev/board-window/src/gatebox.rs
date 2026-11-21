@@ -4,7 +4,7 @@
 // runs one `gate-set` with that one key. The old board's boxes were devboard/hooks/gatebox.tsx and BuildsMay.tsx boxesOf.
 use crate::curve::{pause_cal, shape_of};
 use crate::gate::{calendar_of, points_of, resume_of};
-use crate::controls::dropdown;
+use crate::controls::Controls;
 use crate::gatewords::GateWords;
 use crate::icons::Icon;
 use crate::limits::Limits;
@@ -159,7 +159,7 @@ impl Spec {
     fn hour(&self, ui: &mut Ui, b: &mut Board) {
         let hours: Vec<String> = (0..24).map(|h| format!("{h:02}:00")).collect();
         let shown = format!("{:02}:00", self.value as i64);
-        if let Some(pick) = dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[]) {
+        if let Some(pick) = Controls::dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[]) {
             write(b, self, pick[..2].parse().unwrap_or(self.value)); // "09:00" is 9
         }
     }

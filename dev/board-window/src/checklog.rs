@@ -2,7 +2,7 @@
 // card, until Close log. It is read on a thread of its own, never in a frame; while the check runs it is read again every 2 s, a
 // "live" pill says so. A step dropdown shows when the check has more than one log. A log that is gone says "log removed".
 use crate::cards::{part, Head};
-use crate::controls::{self, dropdown};
+use crate::controls::Controls;
 use crate::icons::Icon;
 use crate::parts::{cut, pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
@@ -97,9 +97,9 @@ impl Open {
                     pill(ui, "live", Tone::Accent, true);
                 }
                 if let Some(log) = got.clone().flatten().filter(|l| l.steps.len() > 1) {
-                    picked = dropdown(ui, "Check log step", &log.step, &log.steps, &[]);
+                    picked = Controls::dropdown(ui, "Check log step", &log.step, &log.steps, &[]);
                 }
-                if controls::quiet(ui, b, Icon::Close, "Close log", "check", true, vec![]) {
+                if Controls::quiet(ui, b, Icon::Close, "Close log", "check", true, vec![]) {
                     b.check = None;
                 }
             },

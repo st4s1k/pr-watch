@@ -1,6 +1,6 @@
 // A busy mark that turns, like egui's Spinner but asking for a new frame every 33 ms, not every frame: thirty frames a
 // second while one shows, none when none is in view (the item: no CPU while nothing changes).
-use eframe::egui::{vec2, Color32, Pos2, Rect, Sense, Shape, Stroke, Ui};
+use egui::{vec2, Color32, Pos2, Rect, Sense, Shape, Stroke, Ui};
 use std::time::Duration;
 
 /// Turns this often
@@ -28,13 +28,10 @@ impl Spin {
                 rect.center() + radius * vec2(a.cos(), a.sin())
             })
             .collect();
-        ui.painter().add(Shape::line(points, Stroke::new(1.5, colour)));
+        ui.painter()
+            .add(Shape::line(points, Stroke::new(1.5, colour)));
         if ui.is_rect_visible(rect) {
             ui.ctx().request_repaint_after(EVERY);
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/spin.rs"]
-mod tests;

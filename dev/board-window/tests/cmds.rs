@@ -131,17 +131,18 @@ fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() 
 #[test]
 fn set_setting_when_keeps_the_line() {
     let t = tools("setting-when");
-    press(&t, &["set-setting", "groom", "when", "0 6 * * *"]).unwrap();
+    press(&t, &["set-setting", "docsweep", "when", "0 6 * * *"]).unwrap();
     press(&t, &["set-setting", "systems", "when", "30 19 * * *"]).unwrap();
-    press(&t, &["set-setting", "docsweep", "when", ""]).unwrap(); // empty: Off
+    press(&t, &["set-setting", "release", "when", ""]).unwrap(); // empty: Off
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!((file["groom"]["when"].as_str(), file["systems"]["when"].as_str(), file["docsweep"]["when"].as_str()), (Some("0 6 * * *"), Some("30 19 * * *"), Some("")));
+    assert_eq!((file["docsweep"]["when"].as_str(), file["systems"]["when"].as_str(), file["release"]["when"].as_str()), (Some("0 6 * * *"), Some("30 19 * * *"), Some("")));
     let set = prw_dev::reader::settings::read(&mut prw_dev::reader::Kept::default(), &t.join("state"), &t.join("sessions"), &t.join("home"));
-    assert_eq!(set.when["groom"], Ok("0 6 * * *".to_string()));
-    assert_eq!(set.when["docsweep"], Ok(String::new()));
+    assert_eq!(set.when["docsweep"], Ok("0 6 * * *".to_string()));
+    assert_eq!(set.when["release"], Ok(String::new()));
     assert!(!set.when.contains_key("tests"), "the tests job has no line");
     assert!(press(&t, &["set-setting", "tests", "when", "0 2 * * *"]).unwrap_err().starts_with("usage:"), "its suite runs in the release cut");
-    assert!(log(&t).contains("setting: groom when: 15 12 * * * → 0 6 * * *, by you, on the board"), "{}", log(&t));
+    assert!(log(&t).contains("setting: docsweep when: 30 13 * * * → 0 6 * * *, by you, on the board"), "{}", log(&t));
+    assert!(press(&t, &["set-setting", "groom", "when", "0 6 * * *"]).unwrap_err().starts_with("usage:"), "the groom has no time");
     assert!(press(&t, &["set-setting", "doctor", "when", "0 6 * * *"]).unwrap_err().starts_with("usage:"), "the doctors have no time");
     assert!(press(&t, &["set-setting", "release", "model", "opus"]).unwrap_err().starts_with("usage:"), "a timer has no model");
 }
@@ -149,19 +150,19 @@ fn set_setting_when_keeps_the_line() {
 #[test]
 fn a_wrong_when_is_refused_and_the_old_line_stays() {
     let t = tools("setting-when-wrong");
-    press(&t, &["set-setting", "groom", "when", "0 6 * * *"]).unwrap();
-    let why = press(&t, &["set-setting", "groom", "when", "61 * * * *"]).unwrap_err();
-    assert!(why.starts_with("groom when \"61 * * * *\": "), "{why}");
-    assert_eq!(json_of(&t.join("state/sessions.json"))["groom"]["when"], "0 6 * * *");
+    press(&t, &["set-setting", "docsweep", "when", "0 6 * * *"]).unwrap();
+    let why = press(&t, &["set-setting", "docsweep", "when", "61 * * * *"]).unwrap_err();
+    assert!(why.starts_with("docsweep when \"61 * * * *\": "), "{why}");
+    assert_eq!(json_of(&t.join("state/sessions.json"))["docsweep"]["when"], "0 6 * * *");
 }
 
 #[test]
 fn a_model_change_keeps_the_when() {
     let t = tools("setting-when-model");
-    press(&t, &["set-setting", "groom", "when", "0 6 * * *"]).unwrap();
-    press(&t, &["set-setting", "groom", "model", "sonnet"]).unwrap();
+    press(&t, &["set-setting", "docsweep", "when", "0 6 * * *"]).unwrap();
+    press(&t, &["set-setting", "docsweep", "model", "sonnet"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!((file["groom"]["when"].as_str(), file["groom"]["model"].as_str()), (Some("0 6 * * *"), Some("sonnet")));
+    assert_eq!((file["docsweep"]["when"].as_str(), file["docsweep"]["model"].as_str()), (Some("0 6 * * *"), Some("sonnet")));
 }
 
 #[test]
@@ -586,7 +587,7 @@ fn set_setting_side_by_side_and_source_keep_their_exit_codes() {
     assert!(matches!(sonnet, Error::Refused(_)), "{sonnet:?}");
     assert_eq!(sonnet.exit_code(), 1);
     assert_eq!(sonnet.to_string(), "by size review L model \"sonnet\": a review never runs on Sonnet or Haiku");
-    let cron = why(&t, &["set-setting", "groom", "when", "61 * * * *"]);
+    let cron = why(&t, &["set-setting", "docsweep", "when", "61 * * * *"]);
     assert!(matches!(cron, Error::Refused(_)), "{cron:?}");
     assert_eq!(cron.exit_code(), 1);
     let bare = why(&t, &["side-by-side"]);

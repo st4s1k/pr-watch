@@ -4,8 +4,8 @@
 // passed since it last started, checked at each watchdog look: a time missed while the Mac sleeps runs at the next look, as
 // anacron does. The job's own rule then says whether there is work. Pure: the clock and the file's text come in.
 // The JobClock is a job's clock words. The Groom's: when its last model sweep began (state/groom-check.json `daily`, the last
-// daily or weekly sweep, and `full`, the last weekly), when the next one is due (the groom's own rule, DECISIONS changed or a
-// week since the full sweep, follows it as text), the code check's time for the hover, and whether a sweep's tmux session
+// daily or weekly sweep, and `full`, the last weekly), its next run (the groom's own rule alone, no clock time: after an add,
+// DECISIONS news, weekly), the code check's time for the hover, and whether a sweep's tmux session
 // runs now. The code check looks at least hourly and at once when the queue changed (cmds/groomcheck). The Docs sweep's: when
 // the last sweep ran (from state/.docswept's mtime or state/docsweep.json's `at`), when it runs next (the rule after a release
 // follows it as text), the last sweep of every page (state/.docswept-all) and how many pages the last sweep queued in the
@@ -29,8 +29,7 @@ pub const DAY: i64 = 24 * 3600; // seconds
 pub const WEEK: i64 = 7 * DAY;
 
 /// The jobs that have a cron line, and the line each has till set: today's times
-pub const TIMED: [(&str, &str); 4] = [
-    ("groom", "15 12 * * *"),
+pub const TIMED: [(&str, &str); 3] = [
     ("docsweep", "30 13 * * *"),
     ("release", "0 * * * *"),
     ("systems", "40 18 * * *"),
@@ -38,7 +37,7 @@ pub const TIMED: [(&str, &str); 4] = [
 
 /// The rule each job keeps besides its time, as text for the Next run cell (the jobs with no line have only this)
 pub const EVENT: [(&str, &str); 8] = [
-    ("groom", "if DECISIONS changed, or a week since the full sweep"),
+    ("groom", "after an add · DECISIONS news · weekly"),
     ("docsweep", "after a release · every page weekly"),
     ("doctor", "on trouble · at most 3 per lane in 12 h"),
     ("triage", "on new errors · one batch per 10 min"),
@@ -139,16 +138,13 @@ impl JobClock {
         Some(seconds).filter(|s| *s > 0).and_then(|s| Timestamp::from_second(s).ok())
     }
 
-    /// The Groom row's last run ("02:32": the last sweep began, "not yet"), next run ("at the next look", "Fri 13 Nov 12:15 · At ... · if DECISIONS changed ...", or "Off") and
-    /// its hover, from the state file's JSON and the groom's When `line`
-    pub fn groom_words(state: &Value, line: &str, now: &Zoned) -> (String, String, String) {
+    /// The Groom row's last run ("02:32": the last sweep began, "not yet"), next run (its rule alone, no time) and its hover
+    /// (the rule, the code check, the last weekly sweep), from the state file's JSON
+    pub fn groom_words(state: &Value, now: &Zoned) -> (String, String, String) {
         let secs = |k: &str| state[k].as_i64().filter(|s| *s > 0);
         let last = secs("daily").map_or("not yet".to_string(), |d| Self::seen(d, now));
-        let next = match Self::next_words(line, secs("daily").and_then(Self::stamp), now).as_str() {
-            "Off" => "Off".to_string(),
-            when => format!("{when} · {}", Self::event("groom")),
-        };
-        let mut tip = vec!["Code check: every hour, and at once when the queue changes.".to_string()];
+        let next = Self::event("groom").to_string();
+        let mut tip = vec![next.clone(), "Code check: every hour, and at once when the queue changes.".to_string()];
         if let Some(at) = secs("at") {
             tip.push(format!("Last code check: {}.", Self::seen(at, now)));
         }
@@ -210,8 +206,7 @@ impl JobClock {
                 };
             }
         };
-        let line = Self::line_in(&kept.read(&tools.join("state/sessions.json")).unwrap_or_default(), "groom");
-        let (mut last, next, tip) = Self::groom_words(&state, &line, now);
+        let (mut last, next, tip) = Self::groom_words(&state, now);
         let log = kept.read(&tools.join("state/queue.log")).unwrap_or_default();
         last = Self::last_sweep(&log, now).unwrap_or(last);
         JobClock { last, next, tip, running, why: None }

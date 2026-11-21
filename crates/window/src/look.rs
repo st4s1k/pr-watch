@@ -5,6 +5,7 @@ use crate::list::List;
 use crate::pane::Pane;
 use crate::sidebar::Sidebar;
 use crate::state::State;
+use crate::uikit::UiKit;
 use eframe::egui::{self, Ui, WidgetText};
 use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
 use prw_ui::theme::{self, Palette};
@@ -31,6 +32,10 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             Pane::Recent => Bottom::recent(ui),
             Pane::Logs => Bottom::logs(ui),
             Pane::Sessions => Bottom::sessions(ui),
+            Pane::UiKit => UiKit {
+                state: &mut self.state.ui_kit,
+            }
+            .ui(ui),
         }
         UiResponse::None
     }
@@ -38,9 +43,12 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
     fn tab_title_for_pane(&mut self, pane: &Pane) -> WidgetText {
         match pane {
             Pane::Sidebar => self.state.sidebar.title().into(),
-            Pane::List | Pane::Detail | Pane::Recent | Pane::Logs | Pane::Sessions => {
-                pane.title().into()
-            }
+            Pane::List
+            | Pane::Detail
+            | Pane::Recent
+            | Pane::Logs
+            | Pane::Sessions
+            | Pane::UiKit => pane.title().into(),
         }
     }
 

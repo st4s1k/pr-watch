@@ -57,7 +57,7 @@ impl Bars<'_> {
                     .add_enabled(!shown, egui::Button::new(format!("Show {}", pane.title())))
                     .clicked()
                 {
-                    self.app.show_pane(pane);
+                    self.app.focus_pane(pane);
                     ui.close();
                 }
             }

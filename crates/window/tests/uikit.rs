@@ -1,0 +1,190 @@
+// The UI kit pane: opening from View, showing all four wiki blocks and reasons, and live setting edits.
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_window::app::App;
+use prw_window::pane::Pane;
+use prw_window::prw::Prw;
+use prw_window::uikit::{UiKit, UiKitState};
+use prw_window::window::Window;
+use std::path::PathBuf;
+use std::sync::mpsc;
+
+struct Quiet;
+
+impl Prw for Quiet {
+    fn check_now(&self) -> mpsc::Receiver<String> {
+        mpsc::channel().1
+    }
+}
+
+fn fresh_dir(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("uikit")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn harness_in(name: &str) -> (Harness<'static, App>, PathBuf) {
+    let dir = fresh_dir(name);
+    let file = dir.join("layout.json");
+    let app = App::new(file, Box::new(Quiet));
+    let harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_accessibility_check(true)
+        .build_eframe(|_cc| app);
+    (harness, dir)
+}
+
+fn open_ui_kit(harness: &mut Harness<'static, App>) {
+    harness.run();
+    harness.get_by_label("View").click();
+    harness.run();
+    harness.get_by_label("Show UI kit").click();
+    harness.run();
+}
+
+#[test]
+fn view_menu_opens_ui_kit_and_shows_all_four_blocks() {
+    let (mut harness, _) = harness_in("open");
+    assert!(
+        harness.state().tree.tiles.find_pane(&Pane::UiKit).is_none(),
+        "UI kit is closed by default"
+    );
+
+    open_ui_kit(&mut harness);
+
+    assert!(
+        harness.state().tree.tiles.find_pane(&Pane::UiKit).is_some(),
+        "Show UI kit opens the pane"
+    );
+    assert!(harness.query_by_label("What it is").is_some());
+    assert!(harness.query_by_label("Made of").is_some());
+    assert!(harness.query_by_label("Used in").is_some());
+    assert!(harness
+        .query_by_role_and_label(eframe::egui::Role::Label, "Settings")
+        .is_some());
+    assert!(harness.query_by_label("How it looks").is_some());
+    assert!(
+        harness
+            .query_all_by_label_contains("None. ")
+            .next()
+            .is_some(),
+        "a state the part cannot have shows its None. reason"
+    );
+}
+
+#[test]
+fn editing_a_setting_redraws_the_part_live() {
+    let (mut harness, dir) = harness_in("edit");
+    open_ui_kit(&mut harness);
+    let before_files: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+
+    let field = harness.get_by_label("words (Normal)");
+    field.focus();
+    field.type_text(" live");
+    harness.step();
+    harness.step();
+
+    assert!(
+        harness.query_by_label("Check now live").is_some(),
+        "the preview redraws with the edited setting text"
+    );
+
+    let after_files: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(
+        before_files, after_files,
+        "editing a UI kit setting writes no file"
+    );
+}
+
+#[test]
+fn full_width_parts_keep_setting_fields_inside_pane() {
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1040.0, 920.0))
+        .with_context_setup(Window::setup)
+        .with_accessibility_check(true)
+        .build_ui_state(
+            |ui, state: &mut UiKitState| {
+                UiKit { state }.ui(ui);
+            },
+            UiKitState::new(),
+        );
+    harness.run();
+    let max_x = harness.ctx.viewport_rect().right();
+
+    for (part_title, field_label) in [
+        ("Fold header", "title (Normal)"),
+        ("Facts grid", "label (Normal)"),
+    ] {
+        harness
+            .get_by_role_and_label(eframe::egui::Role::Button, part_title)
+            .click();
+        harness.run();
+        let rect = harness.get_by_label(field_label).rect();
+        assert!(
+            rect.right() <= max_x,
+            "{part_title} field `{field_label}` clipped past viewport right ({} > {max_x})",
+            rect.right()
+        );
+    }
+}
+
+#[test]
+fn view_menu_opens_ui_kit_with_usable_geometry_and_unclipped_fields() {
+    let (mut harness, _) = harness_in("geometry");
+    open_ui_kit(&mut harness);
+
+    let tile_id = harness
+        .state()
+        .tree
+        .tiles
+        .find_pane(&Pane::UiKit)
+        .expect("UI kit pane is open");
+    let pane_rect = harness
+        .state()
+        .tree
+        .tiles
+        .rect(tile_id)
+        .expect("UI kit pane has a laid-out rect");
+    assert!(
+        pane_rect.width() >= 600.0,
+        "UI kit opened from View should have usable width, got {} px",
+        pane_rect.width()
+    );
+
+    let heading = harness.get_by_label("What it is").rect();
+    assert!(
+        heading.left() >= pane_rect.left()
+            && heading.right() <= pane_rect.right()
+            && heading.width() > 0.0,
+        "UI kit right page must be visible inside pane ({heading:?} not in {pane_rect:?})"
+    );
+
+    for (part_id, part_title, field_label) in [
+        ("plain-button", "Plain button", "words (Normal)"),
+        ("fold-header", "Fold header", "title (Normal)"),
+        ("facts-grid", "Facts grid", "label (Normal)"),
+        ("week-chart", "Week chart", "used (Normal)"),
+        ("area-under", "Area under line", "peak (Normal)"),
+    ] {
+        harness.state_mut().state.ui_kit.select(part_id);
+        harness.run();
+        let rect = harness.get_by_label(field_label).rect();
+        assert!(
+            rect.left() >= pane_rect.left()
+                && rect.right() <= pane_rect.right()
+                && rect.width() > 0.0,
+            "{part_title} field `{field_label}` clipped outside UI kit pane ({rect:?} vs {pane_rect:?})"
+        );
+    }
+}

@@ -54,7 +54,7 @@ pub fn walk(ui: &mut Ui, icon: Image<'_>, words: &str, before: bool) -> bool {
     ui.add(
         button
             .image_tint_follows_text_color(true)
-            .frame_when_inactive(false),
+            .frame_when_inactive(theme::forced_hover(ui.ctx())),
     )
     .clicked()
 }
@@ -73,7 +73,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     if ui.is_rect_visible(rect) {
         let how_on = ui.ctx().animate_bool_responsive(res.id, *on);
         let track = t.raised.lerp_to_gamma(t.blue, how_on);
-        let edge = if res.hovered() {
+        let edge = if res.hovered() || theme::forced_hover(ui.ctx()) {
             t.faint
         } else {
             Color32::TRANSPARENT
@@ -104,10 +104,10 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
 
 /// A dropdown's face does not look like a button: at rest no fill and no border, only its value and chevron; under the
 /// pointer and while open, the faint hover fill, radius 3, still no border
-fn flat(style: &mut egui::Style) {
+fn flat(style: &mut egui::Style, hovered: bool) {
     let w = &mut style.visuals.widgets;
     let lit = w.hovered.bg_fill;
-    w.inactive.weak_bg_fill = Color32::TRANSPARENT;
+    w.inactive.weak_bg_fill = if hovered { lit } else { Color32::TRANSPARENT };
     w.inactive.bg_stroke = Stroke::NONE;
     for state in [&mut w.hovered, &mut w.active, &mut w.open] {
         state.weak_bg_fill = lit;
@@ -138,8 +138,9 @@ pub fn dropdown_with<S: AsRef<str>>(
         .data(|d| d.get_temp::<(String, f32)>(face_id(name)))
         .is_some_and(|(w, _)| w == shown);
     let width = if known { min } else { 0.0 };
+    let hovered = theme::forced_hover(ui.ctx());
     let before = ui.style().clone(); // flat for this face alone
-    flat(ui.style_mut());
+    flat(ui.style_mut(), hovered);
     let res = egui::ComboBox::from_id_salt(name)
         .selected_text(
             RichText::new(shown).color(ui.visuals().override_text_color.unwrap_or(t.text)),
@@ -163,7 +164,7 @@ pub fn dropdown_with<S: AsRef<str>>(
         ui.ctx().request_repaint();
     }
     res.response.widget_info(|| {
-        let mut info = WidgetInfo::labeled(Role::ComboBox, true, name);
+        let mut info = WidgetInfo::labeled(Role::ComboBox, ui.is_enabled(), name);
         info.current_text_value = Some(shown.to_string());
         info
     });
@@ -242,7 +243,11 @@ pub fn sized<R>(ui: &mut Ui, wide: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
 
 /// A link that opens a page in the browser
 pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
-    if ui.link(RichText::new(words).font(regular(BODY))).clicked() {
+    let mut text = RichText::new(words).font(regular(BODY));
+    if theme::forced_hover(ui.ctx()) {
+        text = text.underline();
+    }
+    if ui.link(text).clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 }

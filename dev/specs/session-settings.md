@@ -34,6 +34,10 @@ running session runs on.
 - On Antigravity the grooms and the docs sweep run on Gemini 3.8 Flash at their effort, everything else on the Claude
   model of the settings (the maintainer, 2026-10-31: "Grooms and docs on Gemini Flash"). Each has its own refusal wait
   (state/antigravity-until, state/antigravity-gemini-until).
+- The usage gate judges a lane by the pool of each Antigravity step of its chain (`Pool::can_run`: switch on, no wait, 10 % or more left; the
+  session and the board read the same rule), so a lane on Neon is not held while the Claude pool rests. When the gate has no room in the
+  Claude week, a session whose chain has an Antigravity step never takes the subscription: it says so once with the earliest refill, waits, and starts
+  again on the first ready step (also after a refusal mid-way). With room, the subscription runs as before (2026-11-21, the dev chat added this).
 - The board writes state/sessions.json, press by press, through `prw-dev run set-setting` (one writer, under a lock) ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
   and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps

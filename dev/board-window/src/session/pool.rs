@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 /// Antigravity's quota pools, each with its own refusal wait. Which pool a step draws on: reader/sources.rs `Step::pool`
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Pool {
     Claude,
     Gemini,
@@ -91,6 +91,17 @@ impl Pool {
             Some(until) => until * 1000 <= now.as_millisecond() || self.stale_wait(state, now),
             None => true, // no wait file
         }
+    }
+
+    /// When this pool's wait ends (seconds since 1970), while it is still ahead at `now`
+    pub fn waits_until(self, state: &Path, now: Timestamp) -> Option<i64> {
+        Self::number_in(&self.wait_file(state)).filter(|until| until * 1000 > now.as_millisecond())
+    }
+
+    /// A session would start on this pool now: ready and TOO_LOW % left or more. The one rule the session, `--source` and the
+    /// board's gate share (`Chain::can_run`)
+    pub fn can_run(self, state: &Path, now: Timestamp) -> bool {
+        self.ready(state, now) && !self.low(state, now)
     }
 
     /// This pool rests until `until` (seconds since 1970), the later of that and a wait already there; true when no wait was

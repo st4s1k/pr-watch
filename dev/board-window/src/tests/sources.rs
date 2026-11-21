@@ -1,8 +1,22 @@
 use super::*;
+use crate::session::pool::Pool;
 
+/// Antigravity's pools all rest while the Claude pool's wait is ahead: the orders of these tests have no other pool
 fn read(on: bool, until: i64) -> Settings {
+    let rests = until > Timestamp::now().as_second();
     let mut s = Settings { antigravity_on: on, api_credit: true, antigravity_until: Ok(Some(until).filter(|u| *u != 0)), ..Settings::default() };
+    if rests {
+        s.pools_open.clear();
+    }
     s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
+    s
+}
+
+/// Orders of the Claude pool, then Neon's, then the subscription, for the plan and the build
+fn on_neon(open: &[Pool]) -> Settings {
+    let order = vec![Step::claude(), Step::Agy("gemini-4-neon".into()), Step::Subscription];
+    let mut s = Settings { antigravity_on: true, orders: crate::reader::sources::Orders { plan: order.clone(), build: order }, ..Settings::default() };
+    s.pools_open = open.to_vec();
     s
 }
 
@@ -44,11 +58,11 @@ fn a_lane_is_on_antigravity_only_when_it_runs() {
 
 #[test]
 fn a_low_claude_pool_is_skipped_but_antigravity_still_runs() {
-    let mut s = read(true, 0);
-    s.agy_low_until = Some(Timestamp::now().as_second() + 3600);
-    assert!(Sources::agy_runs(&s), "Antigravity itself still runs");
+    let mut s = on_neon(&[Pool::Gemini, Pool::Flash]);
+    s.orders.build = vec![Step::claude(), Step::Subscription];
+    s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
     assert!(!Sources::on_agy(&s, "tools"), "its Claude pool is skipped, so the session runs on the subscription");
-    assert_eq!(Sources::hover(&s, "tools"), None);
+    assert_eq!(Sources::hover(&s, "tools").is_some(), false, "no wait of Antigravity is ahead: no hover");
     assert_eq!(Sources::back(&s, ""), None, "the card does not say Antigravity is out of quota");
 }
 
@@ -61,7 +75,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
     s.used_up = Ok(Some(Timestamp::now().as_second()));
     s.api_credit = true;
     assert!(Sources::on_agy(&s, "bugs"), "the credit rests an hour");
-    s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
+    s.pools_open.clear();
     assert!(!Sources::on_agy(&s, "bugs"), "both rest: the subscription");
 }
 
@@ -69,6 +83,22 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
 fn a_claude_pool_under_ten_percent_is_skipped_like_the_session_does() {
     let mut s = Settings { antigravity_on: true, ..Settings::default() };
     assert!(Sources::on_agy(&s, "bugs"));
-    s.agy_low_until = Some(Timestamp::now().as_second() + 3600); // the Plan order has only the Claude pool: its first ready step is the subscription
+    s.pools_open = vec![Pool::Gemini, Pool::Flash]; // the Plan order has only the Claude pool: its first ready step is the subscription
+    assert!(!Sources::on_agy(&s, "bugs"));
+}
+
+#[test]
+fn a_lane_runs_on_neon_while_the_claude_pool_rests() {
+    let mut s = on_neon(&[Pool::Flash]); // the Claude pool rests (its wait file), Neon's pool is fine
+    s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
+    assert!(Sources::on_agy(&s, "bugs"), "the first ready step is Neon's: the gate does not hold the lane");
+    assert!(Sources::on_agy(&s, "tools"));
+}
+
+#[test]
+fn a_lane_is_off_antigravity_while_neon_is_under_ten_percent() {
+    let mut s = on_neon(&[Pool::Claude, Pool::Gemini]); // Neon's pool is not open: the chain falls to the subscription
+    s.orders.plan = vec![Step::Agy("gemini-4-neon".into()), Step::Subscription];
+    s.orders.build = s.orders.plan.clone();
     assert!(!Sources::on_agy(&s, "bugs"));
 }

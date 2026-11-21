@@ -699,3 +699,43 @@ fn the_credit_running_out_names_the_step_that_runs_not_a_pool_under_ten_percent(
     assert_eq!(bins(&w), ["api", "claude"]);
     assert!(w.said.iter().any(|line| line.ends_with("the API credit ran out: it goes on at once on the subscription")), "{:?}", w.said);
 }
+
+/// Neon's pool (the Gemini Models family) under 10 % of its five hours; the refill is `until`
+fn neon_low(pool: Pool) -> Option<Quota> {
+    (pool == Pool::Flash).then(|| Quota { percent: 4, of: "the five hours".into(), until: 1793000000 })
+}
+
+#[test]
+fn with_no_room_in_the_claude_week_a_session_waits_for_neon_and_never_takes_the_subscription() {
+    // Neon is under 10 % and the gate is closed: it waits (said once, with the refill), then starts on Neon when its pool is back
+    let mut w = Fake { pick: Some(Source::Order), order: Some(sessionkit::neon_order()), source: flash, quota: neon_low, no_room: true, refill: 3, ..world(&[answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["agy"]));
+    assert_eq!(after(&w.calls[0], "--model"), Some("gemini-4-neon"));
+    assert_eq!(w.slept.len(), 3, "it looked again until the pool was back");
+    assert_eq!(w.room_waits, [Some(1793000000)], "said once, with the refill");
+}
+
+#[test]
+fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
+    let mut w = Fake { pick: Some(Source::Order), order: Some(sessionkit::neon_order()), source: flash, no_room: true, refill: 2, ..world(&[failed(QUOTA, ""), answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["agy", "agy"]));
+    assert_eq!(w.refusals[0].2, Pool::Flash);
+    assert_eq!(w.room_waits.len(), 1);
+    assert!(w.said.iter().all(|line| !line.contains("as a Claude Code session")), "{:?}", w.said);
+    assert!(w.calls[1].args[1].starts_with(AGY_GOES_ON), "it goes on with the task again");
+}
+
+#[test]
+fn with_room_in_the_claude_week_neon_under_ten_percent_goes_to_the_subscription_as_before() {
+    let mut w = Fake { pick: Some(Source::Order), order: Some(sessionkit::neon_order()), source: flash, quota: neon_low, no_room: false, ..world(&[answered(READY)]) };
+    run(&mut w, "Do it.", "build");
+    assert_eq!(bins(&w), ["claude"]);
+    assert!(w.slept.is_empty() && w.room_waits.is_empty());
+    // a row on the subscription alone never waits, whatever the gate says
+    let mut sub = Fake { pick: Some(Source::Subscription), no_room: true, ..world(&[answered(READY)]) };
+    run(&mut sub, "Do it.", "build");
+    assert_eq!(bins(&sub), ["claude"]);
+    assert!(sub.slept.is_empty() && sub.room_waits.is_empty());
+}

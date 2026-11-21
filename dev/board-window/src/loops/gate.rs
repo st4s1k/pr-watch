@@ -111,9 +111,21 @@ impl GateAsk {
 
     /// The usage gate's answer for the runner of `lane` (its state name), in the state folder `state`: true, there is room
     pub fn ask(state: &Path, lane: &str, w: &mut dyn GateWorld) -> bool {
+        Self::answer(state, lane, w, true)
+    }
+
+    /// The same answer with no claim left or taken away: a session that asks again whether the week has room (session/mod.rs)
+    /// is no runner asking for its next build
+    pub fn has_room(state: &Path, lane: &str, w: &mut dyn GateWorld) -> bool {
+        Self::answer(state, lane, w, false)
+    }
+
+    /// The ask's answer; `claims`: the runner's claim is settled (kept when the gate lets it go, else taken away)
+    fn answer(state: &Path, lane: &str, w: &mut dyn GateWorld, claims: bool) -> bool {
+        let settle = |ok: bool, claim: Option<Claim>| if claims { Self::settle(state, lane, ok, claim) } else { ok };
         if Gate::read(Some(&Value::Object(Self::record(state, "gate.json")))).mode == Mode::Whole {
             let _ = fs::remove_file(state.join("gate-held.json")); // builds never wait: what the usage tool does for this mode
-            return Self::settle(state, lane, true, None);
+            return settle(true, None);
         }
         let _turn = Self::turn(state, w);
         let (figures, claim) = match w.board() {
@@ -124,7 +136,7 @@ impl GateAsk {
             }
         };
         let ok = w.usage(&figures);
-        Self::settle(state, lane, ok, claim)
+        settle(ok, claim)
     }
 
     /// A wait's words in queue.log as they are, with no time and no tag: the board and the loop read the room time there
@@ -137,6 +149,11 @@ impl GateAsk {
     /// The ask of the runner of `lane` in the tools folder `tools`, for real; `say`: the runner's line in queue.log
     pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
         Self::ask(&tools.join("state"), lane, &mut Real { tools, lane, say })
+    }
+
+    /// Whether the usage gate has room now for the runner of `lane` in the tools folder `tools`, for real, and leaves no claim
+    pub fn has_room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
+        Self::has_room(&tools.join("state"), lane, &mut Real { tools, lane, say })
     }
 
     /// `prw-dev run gate-ask`: the ask of LANE's runner. Exit 0 there is room, 1 it waits (state/queue.log says why)

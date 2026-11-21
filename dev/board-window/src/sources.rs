@@ -9,7 +9,6 @@ use crate::reader::settings::{Settings, Source, JOBS};
 use crate::reader::sources::Step;
 use crate::session::chain::Chain;
 use crate::session::masters::Masters;
-use crate::session::pool::Pool;
 use crate::reader::when::When;
 use crate::run::{cmd, Cmd};
 use crate::settings::{owner, red_pick};
@@ -37,22 +36,12 @@ impl Sources {
         When::back(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
     }
 
-    /// Antigravity can run: its master switch is on and no refusal wait is ahead
-    pub fn agy_runs(s: &Settings) -> bool {
-        s.antigravity_on && Self::back(s, "").is_none()
-    }
-
     /// A runner (its key in the settings, "" for the features runner) runs on Antigravity now: its pick, Order over the Build order
     /// or the single source, comes to an Antigravity step that is ready
     pub fn on_agy(s: &Settings, settings_key: &str) -> bool {
         let on = |orders: &[Step], pick: Source| Self::runs_on(s, orders, pick) == Source::Antigravity;
         // the plan (and review) sessions follow the Plan order, the build the Build order: the gate is off only when both start on Antigravity
         Self::picked(s, settings_key).is_some_and(|pick| on(&s.orders.plan, pick.clone()) && on(&s.orders.build, pick))
-    }
-
-    /// The Claude pool of Antigravity is under TOO_LOW % and its refill is still ahead (a session skips it)
-    fn claude_low(s: &Settings) -> bool {
-        s.agy_low_until.is_some_and(|at| Timestamp::now().as_second() < at)
     }
 
     /// The credit can run: its switch is on and no used-up hour is ahead
@@ -74,7 +63,7 @@ impl Sources {
         let steps = Chain::of(orders, pick, masters, "", "");
         match Chain::first(&steps, |step| match step {
             Step::Api => Self::api_runs(s),
-            Step::Agy(_) => Self::agy_runs(s) && !(step.pool() == Some(Pool::Claude) && Self::claude_low(s)), // a session skips a pool under 10 %
+            Step::Agy(_) => step.pool().is_some_and(|pool| s.pools_open.contains(&pool)), // each step by its own pool, as a session does
             Step::Subscription => true,
         }) {
             Step::Api => Source::Api,
@@ -96,7 +85,7 @@ impl Sources {
                     .to_string(),
             );
         }
-        Self::back(s, "").map(|when| {
+        Self::back(s, "").filter(|_| !Self::on_agy(s, key)).map(|when| {
             format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {when}.")
         })
     }

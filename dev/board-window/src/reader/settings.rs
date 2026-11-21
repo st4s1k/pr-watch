@@ -9,9 +9,7 @@ use super::jobclock::{JobClock, TIMED};
 use super::models::{self, ModelRow};
 use super::sources::Orders;
 use super::{record, Kept};
-use crate::session::agy::TOO_LOW;
 use crate::session::pool::Pool;
-use crate::session::quota::Quota;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
@@ -95,6 +93,10 @@ fn on() -> bool {
     true
 }
 
+fn all_pools() -> Vec<Pool> {
+    Pool::ALL.to_vec()
+}
+
 /// One background job's settings
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct JobSet {
@@ -159,9 +161,10 @@ pub struct Settings {
     pub antigravity_until: Result<Option<i64>, String>,
     /// When the API credit ran out (seconds since 1970); None for never
     pub used_up: Result<Option<i64>, String>,
-    /// When the Claude pool of Antigravity is back, while its last quota read is under TOO_LOW % (the runner skips it till then)
-    #[serde(default)]
-    pub agy_low_until: Option<i64>,
+    /// The Antigravity pools a session would start on now: switch on, no wait ahead, TOO_LOW % left or more (`Chain::can_run`, the
+    /// session's own rule). Each Antigravity step of a chain is judged by its own pool
+    #[serde(default = "all_pools")]
+    pub pools_open: Vec<Pool>,
     pub models: Vec<ModelRow>,
     /// Antigravity's models and efforts, as last read from agy (state/agy-models.json), else the fallback list
     #[serde(default)]
@@ -187,7 +190,7 @@ impl Default for Settings {
             auto_update: true,
             antigravity_until: Ok(None),
             used_up: Ok(None),
-            agy_low_until: None,
+            pools_open: all_pools(),
             models: vec![],
             agy: AgyCatalog::default(),
             orders: Orders::defaults(),
@@ -382,10 +385,10 @@ fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     }
 }
 
-/// When the Claude pool is back while the last quota read shows it under TOO_LOW %: the runner's own skip rule (Session::low_pool)
-fn low_until(kept: &mut Kept, state: &Path) -> Option<i64> {
-    let json = kept.read(&state.join(".progress-quota.json"))?;
-    Quota::of(&json, Pool::Claude, jiff::Timestamp::now()).filter(|q| q.percent < TOO_LOW).map(|q| q.until)
+/// The pools a session would start on now, by the files in `state` (`Pool::can_run`, the session's own rule)
+fn pools_open(state: &Path) -> Vec<Pool> {
+    let now = jiff::Timestamp::now();
+    Pool::ALL.into_iter().filter(|pool| pool.can_run(state, now)).collect()
 }
 
 /// Everything Settings shows, from the files in `state`; `sessions` holds the answers (for the model rows), `home`
@@ -403,7 +406,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         auto_update: kept.json(&state.join("sessions.json")).and_then(|j| j.get("autoUpdate")?.as_bool()).unwrap_or(true),
         antigravity_until: until(kept, state).map_err(|why| why.to_string()),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
-        agy_low_until: low_until(kept, state),
+        pools_open: pools_open(state),
         models: models::versions(kept, sessions, home),
         agy: agy::cached(kept.read(&state.join(agy::FILE)).as_deref()),
         orders,

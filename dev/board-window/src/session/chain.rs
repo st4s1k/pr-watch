@@ -55,7 +55,7 @@ impl Chain {
 
     /// A step a session would start on: ready, and an Antigravity pool with TOO_LOW % left or more (the session's own skip)
     pub fn can_run(step: &Step, state: &Path, now: Timestamp) -> bool {
-        Self::ready(step, state, now) && !step.pool().is_some_and(|pool| pool.low(state, now))
+        step.pool().map_or_else(|| Self::ready(step, state, now), |pool| pool.can_run(state, now))
     }
 
     /// The first step that is ready; the last always is

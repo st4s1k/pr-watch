@@ -179,6 +179,9 @@ fn antigravity_adds_nothing_while_it_runs() {
     // the bug runner picked Antigravity (`features`: the feature runner too), its switch and when its refusal wait ends
     let with = |switch: bool, until: Option<i64>, features: bool| {
         let mut set = Settings { antigravity_on: switch, api_credit: true, antigravity_until: Ok(until), ..Settings::default() }; // the lanes on Order take the credit first
+        if until.is_some_and(|until| until > Timestamp::now().as_second()) {
+            set.pools_open.clear(); // the wait rests every pool in these orders
+        }
         for key in ["bugs", ""].iter().take(if features { 2 } else { 1 }) {
             set.lanes.get_mut(*key).unwrap().source = Ok(Source::Antigravity);
         }
@@ -238,4 +241,14 @@ fn the_command_answers_for_the_runner_lane_names() {
     assert_eq!(claims(&state), json!({"queue": claim, "tools": claim}), "the bug runner's own claim goes");
     assert_eq!(asks(tools, ""), Some(0)); // the feature runner is "queue" in the claims
     assert_eq!(claims(&state), json!({"tools": claim}));
+}
+
+#[test]
+fn a_session_asking_for_room_leaves_no_claim_and_takes_none_away() {
+    let state = state("session-room");
+    assert!(GateAsk::ask(&state, "bugs", &mut Fake::new(Ok(board()), true))); // the bug runner's claim on x
+    let mut w = Fake::new(Ok(board()), true);
+    assert!(GateAsk::has_room(&state, "tools", &mut w), "the same answer");
+    assert!(!GateAsk::has_room(&state, "bugs", &mut Fake::new(Ok(board()), false)));
+    assert_eq!(claims(&state).as_object().unwrap().keys().collect::<Vec<_>>(), ["bugs"], "no claim of tools; bugs' own stays");
 }

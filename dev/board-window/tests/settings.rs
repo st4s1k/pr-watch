@@ -197,17 +197,23 @@ fn the_switches_until_and_used_up_read() {
 }
 
 #[test]
-fn the_claude_pool_low_is_read_with_its_refill() {
+fn a_pool_is_open_by_the_sessions_own_rule() {
+    use prw_dev::session::pool::Pool;
     let t = Tools::new("set-low");
     let now = jiff::Timestamp::now().as_second();
-    let quota = |at: i64, left: u8| {
-        let out = format!("Claude and GPT models\tWeekly Limit Remaining\t{left}%\t2026-11-13T16:41:42Z\n");
+    let quota = |at: i64, claude: u8, neon: u8| {
+        let out = format!("Claude and GPT models\tWeekly Limit Remaining\t{claude}%\t2026-11-13T16:41:42Z\nGemini Models\tFive Hour Limit Remaining\t{neon}%\t2026-11-13T16:41:42Z\n");
         t.file("state/.progress-quota.json", &serde_json::json!({"at": at, "ok": true, "out": out}).to_string());
-        read_in(&t).agy_low_until
+        read_in(&t).pools_open
     };
-    assert_eq!(quota(now, 0), Some(1794588102)); // Claude at 0 %: the refill
-    assert_eq!(quota(now - 20 * 60, 0), None); // a read 20 minutes old
-    assert_eq!(quota(now, 50), None);
+    assert_eq!(quota(now, 0, 90), []); // the switch is off: no pool
+    t.file("state/antigravity.on", "x");
+    assert_eq!(quota(now, 0, 90), [Pool::Gemini, Pool::Flash]); // Claude at 0 %: skipped, Neon's pool is not
+    assert_eq!(quota(now, 90, 5), [Pool::Claude, Pool::Gemini]); // Neon under 10 %
+    assert_eq!(quota(now - 20 * 60, 0, 0), Pool::ALL); // a read 20 minutes old
+    assert_eq!(quota(now, 50, 50), Pool::ALL);
+    t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // a refusal rests the Claude pool, Neon's pool is not asked
+    assert_eq!(read_in(&t).pools_open, [Pool::Gemini, Pool::Flash]);
 }
 
 /// A session's three files: its answer's .how (the stage first), and the .model the init event kept
@@ -345,4 +351,19 @@ fn settings_source_skips_a_pool_under_ten_percent_like_the_session() {
     let out = "Claude and GPT models\tWeekly Limit Remaining\t5%\t2026-11-30T16:41:42Z\n";
     t.file("state/.progress-quota.json", &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string());
     assert_eq!(SettingsLine::at(t.path(), &asked), "subscription");
+}
+
+#[test]
+fn a_loops_lane_is_on_antigravity_when_its_chain_starts_on_a_ready_pool() {
+    use prw_dev::session::settingsline::SettingsLine;
+    let t = Tools::new("set-lane-neon");
+    t.file("state/antigravity.on", "x");
+    let order = json!(["antigravity claude", "antigravity gemini-4-neon", "subscription"]);
+    t.file("state/sources.json", &json!({"plan": order, "build": order}).to_string());
+    let now = jiff::Timestamp::now().as_second();
+    t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // the Claude pool rests
+    assert!(SettingsLine::lane_on_agy(t.path(), "tools"), "Neon's pool runs the lane: the gate does not hold it");
+    let out = "Gemini Models\tFive Hour Limit Remaining\t4%\t2026-11-30T16:41:42Z\n";
+    t.file("state/.progress-quota.json", &json!({"at": now, "ok": true, "out": out}).to_string());
+    assert!(!SettingsLine::lane_on_agy(t.path(), "tools"), "Neon under 10 %: the chain starts on the subscription");
 }

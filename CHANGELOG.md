@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check no longer keeps a CPU busy for most of a minute
+
+- **Fixed** Checks no longer keep a CPU busy for most of a minute. Before, each PR read reparsed all your Jira tickets.
+  A check now indexes ticket stories once in `tickets-stories` beside `tickets-read`. Release builds also pack line
+  tables into a separate `prw.dSYM` outside the app. That adds 0.2 MB to the universal `prw` binary. Each release
+  attaches the symbols as `prw-<version>.dSYM.zip`.
+
 ### The new window opens as a preview
 
 - **Added** `prw window` opens a preview of PR Watch's new native window. The app's **View › Open the new window** opens it

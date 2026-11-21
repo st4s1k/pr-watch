@@ -272,13 +272,20 @@ impl<'a> Keep<'a> {
     }
 
     pub fn serve_put(&self, name: &str, value: &str) -> Result<(), Failure> {
+        self.serve_put_all(&[(name, value)])
+    }
+
+    /// Several of those, kept together in one transaction: all of them, or none.
+    pub fn serve_put_all(&self, pairs: &[(&str, &str)]) -> Result<(), Failure> {
         let tx = self.write()?;
-        tx.execute(
-            "INSERT INTO serve (name, value) VALUES (?1, ?2)
-             ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-            params![name, value],
-        )
-        .map_err(broken)?;
+        for (name, value) in pairs {
+            tx.execute(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)
+                 ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+                params![name, value],
+            )
+            .map_err(broken)?;
+        }
         tx.commit().map_err(broken)
     }
 

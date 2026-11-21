@@ -212,6 +212,7 @@ $2"
 if [ $DMG = 1 ]; then
   dmg=$(build) || take_back "the desktop app did not build (the lines above)" "Fix it, or release with --no-dmg"
   prw="$DIST/prw-$VERSION"
+  symbols=(); [ ! -s "$prw.dSYM.zip" ] || symbols=("$prw.dSYM.zip")   # prw's symbols, for a `sample` of the installed app
   say "built $(basename "$dmg") and $(basename "$prw")"
 fi
 git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSION" \
@@ -248,7 +249,7 @@ its DMG"), and so do git checkouts that read the release list. Make it by hand w
 }
 if [ $DMG = 1 ]; then
   through_outage gh release upload "$VERSION" --clobber \
-    "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$prw" "$prw.sha256" || {   # --clobber: a failed try's files
+    "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$prw" "$prw.sha256" ${symbols[@]+"${symbols[@]}"} || {   # --clobber: a failed try's files
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:

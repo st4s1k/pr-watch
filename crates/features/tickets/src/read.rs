@@ -235,7 +235,7 @@ impl Read {
     }
 
     pub fn keep(conn: &mut Connection, read: &Value) {
-        let _ = keep::Keep::on(conn).serve_put(KEY, &read.to_string());
+        let _ = prw_core::claimed::Claims(conn).keep_read(read);
     }
 }
 

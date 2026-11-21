@@ -106,6 +106,8 @@ pub struct Made {
     pub code: String,
     pub tag_at: i64,
     pub unreleased: bool,
+    pub fix_at: Option<i64>,
+    pub cut_waits: Option<String>,
     pub tagged: Vec<String>,
     pub manual: bool,
     pub tables: Result<Value, String>,
@@ -160,6 +162,8 @@ pub fn world() -> Made {
         code: "v1".into(),
         tag_at: 0,
         unreleased: false,
+        fix_at: None,
+        cut_waits: None,
         tagged: vec![],
         manual: false,
         tables: Ok(json!({"version": 1, "tables": []})),
@@ -308,6 +312,12 @@ impl WatchWorld for Made {
     }
     fn unreleased(&mut self) -> bool {
         self.unreleased
+    }
+    fn fix_at(&mut self) -> Option<i64> {
+        self.fix_at
+    }
+    fn cut_waits(&mut self) -> Option<String> {
+        self.cut_waits.clone()
     }
     fn table(&mut self) -> Vec<Proc> {
         self.procs.clone()

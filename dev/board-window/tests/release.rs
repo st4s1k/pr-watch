@@ -495,3 +495,31 @@ fn a_red_suite_marks_none_vip_when_the_lane_could_not_be_read_before() {
     ReleaseCut::cut(&mut w);
     assert!(w.steps_of("vip ").is_empty(), "{:?}", w.steps);
 }
+
+#[test]
+fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
+    let mut w = kit();
+    w.lists("bugs", Some(&["bug-a"]), Some(&["bug-a"]));
+    assert!(ReleaseCut::waits(&mut w, true).is_some());
+    assert!(w.said.is_empty());
+    assert_eq!(listed(&w, "bugs"), ids(&["bug-a"]));
+
+    let mut fresh = kit();
+    fresh.lists("bugs", None, Some(&["bug-a"]));
+    assert_eq!(ReleaseCut::waits(&mut fresh, true), None);
+    assert!(!fresh.freeze.contains_key("bugs"));
+
+    let mut parked = kit();
+    parked.freeze.insert("tests".into(), vec!["bug-x".into()]);
+    parked.bugs_now.insert("tests".into(), vec![]);
+    parked.parked.insert("bug-x".into(), ("prw::a::b fails".into(), "Parked: 2026-11-13\n".into()));
+    assert_eq!(
+        ReleaseCut::waits(&mut parked, true).as_deref(),
+        Some("  release waits on \"prw::a::b fails\", parked: the maintainer decides (dev/topics/red-prw-a-b.md)")
+    );
+    assert!(parked.said.is_empty());
+    assert_eq!(parked.topics.len(), 1);
+    assert_eq!(parked.topics[0].0, "red-prw-a-b");
+    assert!(ReleaseCut::waits(&mut parked, true).is_some());
+    assert_eq!(parked.topics.len(), 1, "the topic is written once");
+}

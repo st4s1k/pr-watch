@@ -29,9 +29,8 @@ pub const DAY: i64 = 24 * 3600; // seconds
 pub const WEEK: i64 = 7 * DAY;
 
 /// The jobs that have a cron line, and the line each has till set: today's times
-pub const TIMED: [(&str, &str); 3] = [
+pub const TIMED: [(&str, &str); 2] = [
     ("docsweep", "30 13 * * *"),
-    ("release", "0 * * * *"),
     ("systems", "40 18 * * *"),
 ];
 
@@ -42,7 +41,7 @@ pub const EVENT: [(&str, &str); 8] = [
     ("doctor", "on trouble · at most 3 per lane in 12 h"),
     ("triage", "on new errors · one batch per 10 min"),
     ("finder", "once a day when the Refactor lane holds under 3 items · the model read weekly"),
-    ("release", "when main has unreleased changes and the newest tag is 1 h old · waits for the bugs above the mark, then the full suite"),
+    ("release", "on a feature, or a fix 24 h old"),
     ("tests", "in each release cut, before the tag"),
     ("systems", "when crates/ changed"),
 ];

@@ -111,6 +111,17 @@ pub struct Table<'a> {
     pub first: usize,
 }
 
+impl Table<'_> {
+    /// A striped table with no scroll of its own and centered cells, for a small card table
+    pub fn striped<'a>(ui: &'a mut Ui, id: impl egui::AsIdSalt) -> TableBuilder<'a> {
+        TableBuilder::new(ui)
+            .id_salt(id)
+            .vscroll(false)
+            .striped(true)
+            .cell_layout(Layout::left_to_right(Align::Center))
+    }
+}
+
 /// How many rows a page shows: its pick, else `first`
 pub fn shown(b: &Board, key: &str, first: usize) -> usize {
     b.rows.get(key).copied().unwrap_or(first)

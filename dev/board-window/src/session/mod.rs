@@ -197,7 +197,7 @@ impl Session {
         let mut cuts = 0;
         let mut on_agy;
         let mut out_till = 0; // when Antigravity's refusal ends, once it has refused here
-        let steps = Chain::of(&w.order(stage), w.pick(stage), w.masters(), &s.model, label); // the steps to try in turn, the subscription last
+        let steps = Chain::of(&w.order(stage), w.pick(stage), w.masters(), &s.model, label, &listed); // the steps to try in turn, the subscription last
         let mut at = 0; // the step tried now
         let mut told = false; // the wait for room said (once for each wait)
         let mut step;

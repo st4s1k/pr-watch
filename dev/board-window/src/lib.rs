@@ -94,6 +94,7 @@ pub use error::Error;
 pub mod loops;
 pub mod toolsland;
 pub mod workertab;
+mod orders;
 mod sources;
 mod sessionrow;
 pub mod sessionview;

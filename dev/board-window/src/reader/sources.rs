@@ -57,6 +57,24 @@ impl Step {
         })
     }
 
+    /// Its source word: "api", "antigravity" or "subscription"
+    pub fn source(&self) -> &'static str {
+        match self {
+            Step::Api => "api",
+            Step::Agy(_) => "antigravity",
+            Step::Subscription => "subscription",
+        }
+    }
+
+    /// A session may try it: the credit, the subscription and "claude" always; an Antigravity model when agy lists it, and every
+    /// model while agy's list was not read (the stored names stay)
+    pub fn listed(&self, cat: &AgyCatalog) -> bool {
+        match self {
+            Step::Agy(model) if model != CLAUDE => cat.why_fallback.is_some() || cat.name_of(model).is_some(),
+            _ => true,
+        }
+    }
+
     /// Its words on the card: "API credit", "Antigravity Claude", "Antigravity <the name agy shows, else the id>", "Subscription"
     pub fn words(&self, cat: &AgyCatalog) -> String {
         match self {
@@ -87,6 +105,11 @@ impl Orders {
     /// The order of a stage: "plan" the Plan order, any other the Build order
     pub fn of(&self, stage: &str) -> &[Step] {
         if stage == "plan" { &self.plan } else { &self.build }
+    }
+
+    /// The order of a stage to change: "plan" the Plan order, any other the Build order
+    pub fn of_mut(&mut self, stage: &str) -> &mut Vec<Step> {
+        if stage == "plan" { &mut self.plan } else { &mut self.build }
     }
 
     /// What the file holds

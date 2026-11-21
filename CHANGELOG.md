@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a generator with no yield in the ticket board test kit
+- **Fixed** Nothing changes for you, only a test helper. The `turn.step` stub in `plugins/ticketboard/ticketboard/tests/kit.ts` now uses `yield* []` so SonarQube rule `typescript:S3531` passes.
+
 ### A check no longer keeps a CPU busy for most of a minute
 
 - **Fixed** Checks no longer keep a CPU busy for most of a minute. Before, each PR read reparsed all your Jira tickets.

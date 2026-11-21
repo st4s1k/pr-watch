@@ -98,7 +98,10 @@ export function stubs(on: On, opts: Options = {}) {
 export function turns($: Engine, on: On) {
   on('turn.start', ($, e) => ({ turnId: e.turnId }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
-  on('turn.step', async function* ($, e) { return { turnId: e.turnId, index: e.index, answer: '', toolUses: [] } as never })
+  on('turn.step', async function* ($, e) {
+    yield* []
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [] } as never
+  })
   on('classic.PostToolBatch', () => ({}) as never)
   return {
     begin: (turnId = 't1') => $.turn.start({ text: '', turnId } as never),

@@ -107,3 +107,9 @@ $1.90, and Hydrogen scored below Neon at each cost. The maintainer, "we need to 
 model from source like argon, and we need another table in sources that maps capabilities from one source model and
 effort to another source model and effort", then "yes" (topic neon-builds, tools item
 item-excluded-models-each-source-keeps).
+Then (2026-11-21, 04:07). The usage gate judges a lane by the pool of the step it would run on, so a lane on Neon is not
+held for the Claude week. When the gate has no room in the Claude week, the subscription step waits. The session starts
+again on the first Antigravity model whose quota refills. Why: to crawl through the weekend on Neon and keep the Claude
+week. The maintainer asked "will the devboard be able to resume work when neon is available again? crawling through the
+weekend on neon", then "I'd do it with an agent to make sure it's done promptly and ensure continuous work" (topic
+neon-builds).

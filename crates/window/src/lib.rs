@@ -8,6 +8,7 @@ pub mod bottom;
 pub mod data;
 pub mod detail;
 pub mod fonts;
+pub mod icon;
 pub mod keys;
 pub mod layout;
 pub mod list;

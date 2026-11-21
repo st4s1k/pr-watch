@@ -202,6 +202,40 @@ fn a_call_parses_once_into_its_action_and_a_shape_no_action_takes_into_none() {
     assert_eq!(parsed(&["read", "cards"]), Some(Action::Read(None)));
     assert_eq!(parsed(&["read"]), Some(Action::Read(None)));
 
+    assert_eq!(parsed(&["window"]), Some(Action::Window));
+    assert_eq!(
+        parsed(&["window", "icon", "AppIcon.icns"]),
+        Some(Action::WindowIcon {
+            path: "AppIcon.icns",
+            size: None,
+        })
+    );
+    let with_size = Args::parse(&[
+        "window".into(),
+        "icon".into(),
+        "icon.png".into(),
+        "--size".into(),
+        "512".into(),
+    ])
+    .expect("valid --size flag");
+    assert_eq!(
+        Action::parse(&with_size.words(), &with_size),
+        Some(Action::WindowIcon {
+            path: "icon.png",
+            size: Some(512),
+        })
+    );
+    let bad_size = Args::parse(&[
+        "window".into(),
+        "icon".into(),
+        "icon.png".into(),
+        "--size".into(),
+        "big".into(),
+    ])
+    .expect("flag parses");
+    assert_eq!(Action::parse(&bad_size.words(), &bad_size), None);
+    assert_eq!(parsed(&["window", "icon"]), None);
+
     assert_eq!(parsed(&["auto-fix-on"]), None);
     assert_eq!(parsed(&[]), None);
 }

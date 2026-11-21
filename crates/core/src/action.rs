@@ -146,6 +146,10 @@ pub enum Action<'a> {
     Setup,
     UiKit,
     Window,
+    WindowIcon {
+        path: &'a str,
+        size: Option<u32>,
+    },
     Watch(Parsed<Watch<'a>>),
     Update(Parsed<Update>),
     WritingCheck(&'a [&'a str]),
@@ -358,7 +362,7 @@ impl<'a> Action<'a> {
             Word::Uninstall => bare(rest, Action::Uninstall),
             Word::Setup => bare(rest, Action::Setup),
             Word::UiKit => bare(rest, Action::UiKit),
-            Word::Window => bare(rest, Action::Window),
+            Word::Window => Self::window(rest, args),
             Word::Watch => Some(Action::Watch(watch::parse(rest))),
             Word::Update => Some(Action::Update(update::parse(rest))),
             Word::Writing => match rest {
@@ -367,6 +371,22 @@ impl<'a> Action<'a> {
             },
             // each word is read by the one function above that lists it
             _other => None,
+        }
+    }
+
+    /// `window` (open the native window) or `window icon <path> [--size <N>]`.
+    fn window(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
+        match rest {
+            [] if !args.has("--size") => Some(Action::Window),
+            ["icon", path] => {
+                let size = if args.has("--size") {
+                    Some(args.flag("--size")?.parse::<u32>().ok()?)
+                } else {
+                    None
+                };
+                Some(Action::WindowIcon { path, size })
+            }
+            _ => None,
         }
     }
 }

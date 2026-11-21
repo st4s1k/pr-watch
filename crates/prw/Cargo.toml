@@ -33,6 +33,7 @@ prw-switch.workspace = true
 prw-ticketboard.workspace = true
 prw-tickets.workspace = true
 prw-updates.workspace = true
+prw-window.workspace = true
 prw-writing.workspace = true
 serde_json.workspace = true
 

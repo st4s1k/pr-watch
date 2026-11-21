@@ -23,3 +23,8 @@ maintainer wants no browser inside the window. Tauri 2.0 left inspection, refres
 The dig compared web in Tauri, egui, Slint, GPUI Kit, Iced, Freya and Dioxus native (`dev/topics/ui-stack.md`). The
 egui mockup in `dev/mockups/egui-app/` "looks great and feels great, sturdy", with "no microlags, smooth, snappy". The
 maintainer said yes to it on 2026-11-20.
+Then (2026-11-21): the egui window reads state through `prw serve`'s answers, as the page does, not in process through
+the state crates. Why: the check loop and its live state run in `prw serve` ("The check loop runs inside `prw serve`").
+So the web window and the egui window show the same answers until the web window goes. `prw-window` then needs no state
+crate, and the crate graph gets no deeper. The shared toolkit (`prw-ui`) knows nothing of PR Watch's state, so the
+devboard can use it too. Every later part of the move reads state the same way.

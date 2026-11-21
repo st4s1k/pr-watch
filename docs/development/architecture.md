@@ -4,8 +4,8 @@ How the code is laid out today. The rules it follows are decisions: [The code ke
 and [The code is one tree of types under `App`](../../decisions/the-code-is-one-tree-of-types-under-app-each-job.md).
 Two tests hold this page's tables (below). Back to [Development](README.md).
 
-PR Watch is a Rust program, `prw`, one session host, the page (`dashboard/`, served by `prw serve`) and a small macOS
-app shell (`app/`). The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
+PR Watch is a Rust program, `prw`, one session host, the page (`dashboard/`, served by `prw serve`), a small macOS
+app shell (`app/`) and the egui window (`prw window`), which takes over the page screen by screen. The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
 
 ## The map
 
@@ -20,6 +20,10 @@ crates/
   prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
                  server; its tests (tests/testsuite) are one program
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, tmux, launchctl, Jira); depends on no prw crate
+  ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the buttons, the other parts); it knows
+                 nothing of PR Watch's state and depends on egui and egui_extras only
+  window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
+                 `prw serve`, as the page does, and keeps only the layout of its panes
 dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are
 app/             the macOS app shell (Swift): the window and the menu bar; it starts prw
 skills-prw/      the skills PR Watch ships, in prw's words
@@ -42,6 +46,8 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
+| look | `Palette` (`theme.rs`) | ui | no raw colour outside `theme.rs`; raw sizes in layout calls stay in the files of `KEPT` in `crates/ui/tests/rules.rs` (54 today, and it counts only the calls it lists), and that list only falls | none queued |
+| egui window | `Window`, `App` | window | the made-up data (`data.rs`) until My PRs is drawn from the cards' state | the move's My PRs part |
 
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,

@@ -114,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var quitAsked = false                                 // the panel already asked about the running review: no second question
     var stopped = false                                   // that stop is done: the quit goes now
     var serverTask: Process?                              // the dashboard it started: Quit stops it, also with no config
+    var newWindowTask: Process?                           // the egui window (`prw window`), while it is open
     var uninstallSignals: [DispatchSourceSignal] = []     // an uninstall run elsewhere (a browser, prw uninstall) tells it so
     let binary = Bundle.main.executablePath ?? ""
     lazy var binaryStamp = stamp(of: binary)
@@ -515,6 +516,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         try? task.run()
     }
 
+    /// View › Open the new window: the egui window, `prw window`, in a process of its own. It is never waited for. It asks the
+    /// running prw serve for what it draws, as the page does, so the dashboard stays beside it until the shell goes. One at
+    /// a time: the two would write the same layout file.
+    @objc func openNewWindow(_ sender: Any?) {
+        if newWindowTask?.isRunning == true { NSSound.beep(); return }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: prw)
+        task.arguments = ["window"]
+        task.environment = environment()
+        task.currentDirectoryURL = URL(fileURLWithPath: home)
+        task.standardOutput = log ?? FileHandle.nullDevice
+        task.standardError = log ?? FileHandle.nullDevice
+        if (try? task.run()) != nil { newWindowTask = task }
+    }
+
     @objc func showDashboard(_ sender: Any?) { show(hash: nil, activate: true) }
 
     // Settings… (both menus) and Update to … (the menu-bar menu) load the dashboard over the page: a setup with
@@ -804,6 +820,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     /// The last step of an uninstall: the app moves itself to the Trash (a checkout's Desktop app is gone already).
     func applicationWillTerminate(_ notification: Notification) {
+        // every way out passes here (Quit, an update's relaunch, an uninstall): the egui window goes with the app, or it
+        // stays open on the old binary with its Check now saying "prw serve is not running"
+        if newWindowTask?.isRunning == true { newWindowTask?.terminate() }
         guard trashOnQuit, checkoutHome == nil else { return }
         do {
             try FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil)

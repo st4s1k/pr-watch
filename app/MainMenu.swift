@@ -1,6 +1,6 @@
 // The menu bar's menus, as a Mac app has them: PR Watch (About, Check for Updates…, Settings…, Quit), Edit (with
-// Find…), View (Dashboard, Logs, Errors), PR (Check Now and the check interval, Manual first) and Window. A command
-// that the page does (Find, Logs, Check for Updates) goes through the page's one table, prwatchMenu (native.js).
+// Find…), View (Dashboard, Logs, Errors, Open the new window), PR (Check Now and the check interval, Manual first)
+// and Window. A command that the page does (Find, Logs, Check for Updates) goes through the page's one table, prwatchMenu (native.js).
 import AppKit
 import WebKit
 
@@ -58,6 +58,7 @@ extension AppDelegate {
             item("Dashboard", #selector(showDashboard(_:)), "1", target: self),
             item("Logs", #selector(pageCommand(_:)), "l", target: self, page: "logs"),
             item("Errors", #selector(showErrors(_:)), "", target: self),
+            item("Open the new window", #selector(openNewWindow(_:)), "", target: self),
         ])
         let pr = submenu("PR", [item("Check Now", #selector(checkNow(_:)), "r", target: self), .separator()])
         pr.autoenablesItems = false                       // Check Now and the intervals follow the watcher's state

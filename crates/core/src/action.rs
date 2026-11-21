@@ -145,6 +145,7 @@ pub enum Action<'a> {
     Uninstall,
     Setup,
     UiKit,
+    Window,
     Watch(Parsed<Watch<'a>>),
     Update(Parsed<Update>),
     WritingCheck(&'a [&'a str]),
@@ -357,6 +358,7 @@ impl<'a> Action<'a> {
             Word::Uninstall => bare(rest, Action::Uninstall),
             Word::Setup => bare(rest, Action::Setup),
             Word::UiKit => bare(rest, Action::UiKit),
+            Word::Window => bare(rest, Action::Window),
             Word::Watch => Some(Action::Watch(watch::parse(rest))),
             Word::Update => Some(Action::Update(update::parse(rest))),
             Word::Writing => match rest {

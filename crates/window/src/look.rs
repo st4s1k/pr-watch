@@ -1,0 +1,132 @@
+// How the tiles look and what each pane draws: the egui_tiles behaviour, over the window's state and the installed palette.
+use crate::bottom::Bottom;
+use crate::detail::Detail;
+use crate::list::List;
+use crate::pane::Pane;
+use crate::sidebar::Sidebar;
+use crate::state::State;
+use eframe::egui::{self, Ui, WidgetText};
+use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
+use prw_ui::theme::{self, Palette};
+
+pub struct Look<'a> {
+    pub state: &'a mut State,
+    /// The pane whose tab was last clicked: the tab group Ctrl+Tab steps in
+    pub focused: &'a mut Option<Pane>,
+    pub t: &'static Palette,
+}
+
+impl egui_tiles::Behavior<Pane> for Look<'_> {
+    fn pane_ui(&mut self, ui: &mut Ui, _tile: TileId, pane: &mut Pane) -> UiResponse {
+        let fill = if *pane == Pane::Sidebar {
+            self.t.side
+        } else {
+            self.t.bg
+        };
+        ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
+        match pane {
+            Pane::Sidebar => Sidebar { state: self.state }.ui(ui),
+            Pane::List => List { state: self.state }.ui(ui),
+            Pane::Detail => Detail { state: self.state }.ui(ui),
+            Pane::Recent => Bottom::recent(ui),
+            Pane::Logs => Bottom::logs(ui),
+            Pane::Sessions => Bottom::sessions(ui),
+        }
+        UiResponse::None
+    }
+
+    fn tab_title_for_pane(&mut self, pane: &Pane) -> WidgetText {
+        match pane {
+            Pane::Sidebar => self.state.sidebar.title().into(),
+            Pane::List | Pane::Detail | Pane::Recent | Pane::Logs | Pane::Sessions => {
+                pane.title().into()
+            }
+        }
+    }
+
+    fn on_tab_button(
+        &mut self,
+        tiles: &mut Tiles<Pane>,
+        tile: TileId,
+        button: egui::Response,
+    ) -> egui::Response {
+        if let (true, Some(Tile::Pane(pane))) = (button.clicked(), tiles.get(tile)) {
+            *self.focused = Some(*pane);
+        }
+        button
+    }
+
+    fn is_tab_closable(&self, _tiles: &Tiles<Pane>, _tile: TileId) -> bool {
+        true
+    }
+
+    fn simplification_options(&self) -> SimplificationOptions {
+        SimplificationOptions {
+            all_panes_must_have_tabs: true,
+            ..Default::default()
+        }
+    }
+
+    fn tab_bar_height(&self, _style: &egui::Style) -> f32 {
+        theme::TAB_BAR
+    }
+
+    fn gap_width(&self, _style: &egui::Style) -> f32 {
+        1.0
+    }
+
+    fn tab_bar_color(&self, _visuals: &egui::Visuals) -> egui::Color32 {
+        self.t.bg
+    }
+
+    fn tab_bg_color(
+        &self,
+        _v: &egui::Visuals,
+        _t: &Tiles<Pane>,
+        _id: TileId,
+        state: &egui_tiles::TabState,
+    ) -> egui::Color32 {
+        if state.active {
+            self.t.raised
+        } else {
+            egui::Color32::TRANSPARENT
+        }
+    }
+
+    fn tab_outline_stroke(
+        &self,
+        _v: &egui::Visuals,
+        _t: &Tiles<Pane>,
+        _id: TileId,
+        _s: &egui_tiles::TabState,
+    ) -> egui::Stroke {
+        egui::Stroke::NONE
+    }
+
+    fn tab_bar_hline_stroke(&self, _visuals: &egui::Visuals) -> egui::Stroke {
+        egui::Stroke::new(1.0, self.t.edge)
+    }
+
+    fn tab_text_color(
+        &self,
+        _v: &egui::Visuals,
+        _t: &Tiles<Pane>,
+        _id: TileId,
+        state: &egui_tiles::TabState,
+    ) -> egui::Color32 {
+        if state.active {
+            self.t.text
+        } else {
+            self.t.muted
+        }
+    }
+
+    fn resize_stroke(&self, _style: &egui::Style, state: egui_tiles::ResizeState) -> egui::Stroke {
+        match state {
+            egui_tiles::ResizeState::Idle => egui::Stroke::new(1.0, self.t.edge),
+            egui_tiles::ResizeState::Hovering | egui_tiles::ResizeState::Dragging => {
+                egui::Stroke::new(2.0, self.t.green)
+            }
+        }
+    }
+}

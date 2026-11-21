@@ -96,6 +96,7 @@ crate::worded! {
         Uninstall = "uninstall",
         Setup = "setup",
         UiKit = "ui-kit",
+        Window = "window",
         Watch = "watch",
         Update = "update",
         Writing = "writing",

@@ -42,6 +42,7 @@ use crate::state::StateWords;
 use crate::ticketwords::TicketWords;
 use crate::updatewords::UpdateWords;
 use crate::watchwords::WatchWords;
+use crate::windowwords::WindowWords;
 use crate::words::Words;
 
 pub struct App {
@@ -235,6 +236,7 @@ impl App {
             Action::Uninstall => InstallWords { app, args }.uninstall(),
             Action::Setup => InstallWords { app, args }.setup(),
             Action::UiKit => InstallWords { app, args }.ui_kit(),
+            Action::Window => WindowWords { app }.open(),
             Action::Watch(said) => WatchWords::of(app)?.run(said),
             Action::Update(said) => UpdateWords {
                 state_dir: app.state_dir(),

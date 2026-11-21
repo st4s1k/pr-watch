@@ -1,0 +1,34 @@
+// Every pane the window has.
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Pane {
+    Sidebar,
+    List,
+    Detail,
+    Recent,
+    Logs,
+    Sessions,
+}
+
+impl Pane {
+    pub const ALL: [Pane; 6] = [
+        Pane::Sidebar,
+        Pane::List,
+        Pane::Detail,
+        Pane::Recent,
+        Pane::Logs,
+        Pane::Sessions,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Pane::Sidebar => "Sidebar",
+            Pane::List => "Pull requests",
+            Pane::Detail => "Detail",
+            Pane::Recent => "Recent",
+            Pane::Logs => "Logs",
+            Pane::Sessions => "Sessions",
+        }
+    }
+}

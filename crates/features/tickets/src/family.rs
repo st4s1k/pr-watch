@@ -30,7 +30,7 @@ pub fn all(rows: &[&Value]) -> HashMap<String, Vec<String>> {
 
 /// The steps a story's PR line may stand in for: its session is not before the PR (or has none).
 fn shows_prs(state: &str) -> bool {
-    matches!(state, "" | "pr" | "finishing")
+    matches!(state, "" | "pr" | "finishing" | "moving_jira")
 }
 
 impl<'a> Family<'a> {

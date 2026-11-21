@@ -110,7 +110,7 @@ impl Remind<'_> {
             let reminds = kind(&one.tbl, &one.state)
                 .is_some_and(|def| fix.lived(&one.tbl, &one.key, since, def).reminds());
             let own_done = one.tbl == "step"
-                && one.state == "done"
+                && matches!(one.state.as_str(), "moving_jira" | "done")
                 && Claims::own_task(conn, &one.key).is_some();
             if reminds || own_done {
                 let pr = pr_of(&one.tbl, &one.key);

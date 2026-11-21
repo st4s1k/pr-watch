@@ -19,7 +19,20 @@ fn facts<'a>(prs: &'a [Pr], done: bool) -> Facts<'a> {
         on_it: None,
         reopened: None,
         fixing: false,
+        finishes: true,
     }
+}
+
+#[test]
+fn a_ticket_at_finishing_with_finish_in_jira_off_goes_on_to_moving_in_jira() {
+    let merged = [pr(true, true)];
+    let mut off = facts(&merged, false);
+    off.finishes = false;
+    assert_eq!(
+        off.event(Step::Finishing).map(|(event, _)| event),
+        Some(StepEvent::Delivered)
+    );
+    assert_eq!(off.event(Step::MovingJira), None, "it waits there for Jira");
 }
 
 #[test]

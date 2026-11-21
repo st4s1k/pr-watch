@@ -84,6 +84,9 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
         ("step", "finishing") => {
             "Press Check now. The build session delivers the ticket, or the check ends it as Over."
         }
+        ("step", "moving_jira") => {
+            "Press Check now. The check moves the ticket in Jira, or the row says what it waits for."
+        }
         _ => return None,
     })
 }

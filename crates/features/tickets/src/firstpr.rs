@@ -15,7 +15,6 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
 
-use crate::moves::Moves;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::words::Words;
@@ -270,10 +269,6 @@ impl FirstPr<'_> {
             &Self::titled(ticket, self.title),
             &body,
         )?;
-        if !part && !here.branch.is_empty() {
-            // a fix PR after a reopen: the merge is to close the ticket again
-            Moves::reopened(conn, ticket);
-        }
         // the PR's own fix session works in a worktree of its own: this one lets go of the branch
         let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
         if !part && step.as_deref() != Some("pr") {

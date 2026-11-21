@@ -9,9 +9,11 @@ use serde_json::{json, Value};
 use crate::claims::Claims;
 use crate::dialog::Dialog;
 use crate::ended::Ended;
+use crate::moves::{lowered, Moves};
 use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::question::Question;
+use crate::step::Step;
 use crate::ticket::Ticket;
 
 const YOU: &str = "You:";
@@ -79,9 +81,21 @@ impl OwnerLine<'_> {
         }
     }
 
-    /// The reason of the own task `key` was handed back as, while it is at Not yours or done.
+    /// The words of a ticket at Moving in Jira, and whether they wait for you: its flag's, or none yet.
+    fn moving(conn: &Connection, key: &str) -> (String, bool) {
+        let Some(flag) = Moves::line(conn, key, Some(Step::MovingJira)) else {
+            return ("moving in Jira.".to_string(), false);
+        };
+        let said = lowered(flag["text"].as_str().unwrap_or(""));
+        (
+            format!("moving in Jira · {said}"),
+            flag["ask"].is_object() || flag["stuck"] == true,
+        )
+    }
+
+    /// The reason of the own task `key` was handed back as, while it is at Not yours, Moving in Jira or done.
     fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
-        matches!(step, Some("not_yours" | "done"))
+        matches!(step, Some("not_yours" | "moving_jira" | "done"))
             .then(|| Claims::own_task(conn, key))
             .flatten()
     }
@@ -107,6 +121,8 @@ impl OwnerLine<'_> {
                 "you stopped it. Resume goes on from its plan.".to_string(),
                 true,
             )
+        } else if step == Some("moving_jira") {
+            Self::moving(conn, key)
         } else if ended.of(conn, key).is_some() {
             (
                 "its session ended. Resume goes on from its plan.".to_string(),

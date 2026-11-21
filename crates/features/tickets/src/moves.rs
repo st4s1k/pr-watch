@@ -1,36 +1,50 @@
-//! Jira moves, made by prw's own code, never by a session (the guard keeps Jira writes out of the sessions). Each point
-//! of a ticket's work (points.rs) moves it to the Jira status Settings › Tickets › Jira moves maps it to: By itself, at
-//! the next check, or Ask me, a question on the ticket's row that Move answers and Not now drops. A move is the
-//! transition Jira offers whose target is that status, else the shortest path of transitions (path.rs); none is no
-//! move, and the row says so: "Jira has no way from Pending to Ready to Test." Nothing leaves Jira's done category, and a
-//! start moves only from To Do. What each point did is kept as the note `jira-move` `KEY:point`: "declined",
-//! "done" (it moved, or was there) and "unreachable" are final, "asked" until the ticket passes it or QA's note changes it; a failed Jira call is "failed", one line in Errors,
-//! and is tried again at the next check. A ticket whose status comment says "Can QA test it: No" goes to Closed when
-//! its PR merges, never to Ready to Test; a ticket whose plan says `By hand:` goes to the hand row's status (Pending) instead, and is
-//! your own task after that; that note is read again at each check, an asked move too. A ticket whose
-//! status is at or past a point's target by the board's column order (columns.rs), or done, is neither asked nor moved,
-//! and a question it had is taken back. A "done" record lasts until the fix after a reopen goes on: its session
-//! starting forgets the start's (`restarted`), its PR opening forgets the others (`reopened`), so the merge moves the
-//! ticket again.
+//! Jira moves, made by prw's own code, never by a session (the guard keeps Jira writes out of the sessions). A move is
+//! a step of the ticket: each check sends a ticket the moves its step owes (the step table's Jira column, `step.rs`):
+//! the start rows while it reads, plans and builds, the pr row while its PR is open, and the merge, story and hand rows
+//! at Moving in Jira, after its last merge. A move goes to the Jira status Settings › Tickets › Jira moves maps its row
+//! to: By itself, at the check, or Ask me, a question on the ticket's row that Move answers and Not now drops. A move is
+//! the transition Jira offers whose target is that status, else the shortest path of transitions (path.rs); none is no
+//! move, and the row says so: "Jira has no way from Pending to Ready to Test." Nothing leaves Jira's done category,
+//! a start moves only from To Do, and a ticket at or past a row's status by the board's column order (columns.rs) is
+//! neither asked nor moved: a move by hand ahead is left alone. A ticket at Moving in Jira goes to Done once Jira is at
+//! or past each of its rows, and only then (or by Not now): a ticket that is not yours, or under a story that is not
+//! yours, owes nothing and goes at once. A ticket with no step (its PR opened by hand) owes the merge rows at its merge too.
+//!
+//! What a step waits for is its one flag, the note `jira-move` `KEY`: "asked" (a question), "waits" (a sibling, main's run),
+//! "failed" (a Jira call, one line in Errors, tried again at the next check) or "stuck" (Jira has no way; not tried again
+//! while Jira still says `from`). A flag of another column is dropped at the next check. A ticket whose status comment
+//! says "Can QA test it: No" goes to Closed at its merge, never to Ready to Test; a ticket whose plan says `By hand:` goes
+//! to the hand row's status (Pending) instead, and is your own task after that. The QA note is read again at each check,
+//! an asked move too.
+use std::collections::HashMap;
+
+use prw_core::claimed::story_in;
 use prw_core::config::Settings;
 use prw_core::jira::{Fail, Jira};
+use prw_core::log;
+use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, keep, log};
+use prw_core::table::{Registry, Who};
+use prw_core::{clock, keep};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
+use crate::claims::Claims;
 use crate::columns::Columns;
+use crate::event::StepEvent;
 use crate::path::{self, Transitions};
-use crate::points::{self, Points, Story, POINTS};
+use crate::plan::Plan;
+use crate::points::{self, Story};
 use crate::prs::Pr;
 use crate::read;
 use crate::read::Read;
+use crate::step::{Column, Step};
 use crate::storywait::Wait;
+use crate::ticket::Ticket;
 
 pub const NONE: &str = "—";
 const KIND: &str = "jira-move";
-const KEPT: i64 = clock::DAY;
 const DEFAULT: [(&str, &str, &str); 5] = [
     ("start", "In Progress", "auto"),
     ("pr", "Pending", "auto"),
@@ -38,6 +52,18 @@ const DEFAULT: [(&str, &str, &str); 5] = [
     ("story", "Ready to Test", "ask"),
     ("hand", "Pending", "auto"),
 ];
+/// The Settings rows, in the order they show.
+pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
+/// What each row says it moved for.
+const WORDS: [(&str, &str); 5] = [
+    ("start", "Its session started"),
+    ("pr", "Its PR opened"),
+    ("merge", "Its PR merged"),
+    ("story", "Its last subtask merged"),
+    ("hand", "A part by hand is left"),
+];
+/// A lone ticket's story row: its own merge is the last.
+const OWN: &str = "Its PR merged";
 const REOPENED: &str = "Reopened";
 const STUCK: &str = "Jira has no way";
 const PAST: &str = "Nothing is left to move:";
@@ -296,23 +322,182 @@ impl Mover<'_> {
         Ok(format!("Moved to {at}"))
     }
 }
+/// The status and category the kept read gives a ticket.
+#[derive(Default)]
+struct Standing {
+    status: String,
+    category: String,
+}
 
-fn final_state(said: &str) -> &'static str {
-    if said.starts_with("Moved") || said.starts_with("Already") {
-        "done"
-    } else {
-        "unreachable"
+impl Standing {
+    fn of(read: &Value, key: &str) -> Self {
+        let text = |row: &Value, field: &str| row[field].as_str().unwrap_or("").to_string();
+        read::all(read)
+            .into_iter()
+            .find(|row| row["key"] == key)
+            .map(|row| Self {
+                status: text(row, "status"),
+                category: text(row, "category"),
+            })
+            .unwrap_or_default()
     }
 }
 
-/// The status and category the kept read gives `key`.
-fn standing(read: &Value, key: &str) -> (String, String) {
-    let text = |row: &Value, field: &str| row[field].as_str().unwrap_or("").to_string();
-    read::all(read)
-        .into_iter()
-        .find(|row| row["key"] == key)
-        .map(|row| (text(row, "status"), text(row, "category")))
-        .unwrap_or_default()
+/// Whether a ticket standing at `at` has nothing left to move to `target`: it is in the target, or at or past it by the
+/// board's columns, or done. A hand move ahead of the target is left alone.
+fn reached(columns: Option<&Columns>, at: &Standing, target: &str) -> bool {
+    path::plain(&at.status) == path::plain(target)
+        || Columns::passed(columns, &at.status, &at.category, target)
+}
+
+fn words(point: &str) -> &'static str {
+    WORDS
+        .iter()
+        .find(|(name, _)| *name == point)
+        .map_or("", |(_, said)| said)
+}
+
+/// Where the errors of a ticket's moves are recorded.
+fn source(key: &str) -> String {
+    format!("{KIND}:{key}")
+}
+
+/// The column of the step table a step's moves come from. A ticket handed back as your own task (Not yours) owes the
+/// hand row too.
+fn column_of(step: Step) -> Option<Column> {
+    step.jira()
+        .or((step == Step::NotYours).then_some(Column::Merged))
+}
+
+/// A ticket's point: the issue to move and the Settings row.
+#[derive(Clone, Copy)]
+struct Slot<'a> {
+    key: &'a str,
+    point: &'a str,
+}
+
+/// A move a ticket's step owes: the issue to move, the Settings row it comes from, and its words.
+struct Owed {
+    issue: String,
+    point: &'static str,
+    words: &'static str,
+}
+
+/// What a check reads of the tickets and their PRs.
+struct Round<'a> {
+    read: &'a Value,
+    rows: Vec<&'a Value>,
+    prs: HashMap<String, Vec<Pr>>,
+}
+
+impl Round<'_> {
+    fn row(&self, key: &str) -> Option<&Value> {
+        self.rows.iter().copied().find(|row| row["key"] == key)
+    }
+
+    fn todo(&self, key: &str) -> bool {
+        self.row(key)
+            .is_some_and(|row| row["category"] == read::TODO)
+    }
+
+    fn yours(&self, key: &str) -> bool {
+        self.row(key).is_some_and(|row| row["mine"] == true)
+    }
+
+    fn story_of(&self, key: &str) -> Option<&str> {
+        self.row(key).and_then(story_in)
+    }
+
+    /// The moves `key` owes at `column` of the step table. A ticket reads Jira only while it is in To Do for the start rows.
+    fn owed(
+        &self,
+        state_dir: &StateDir,
+        conn: &Connection,
+        key: &str,
+        column: Column,
+    ) -> Vec<Owed> {
+        let owed = |issue: &str, point: &'static str, said: &'static str| Owed {
+            issue: issue.to_string(),
+            point,
+            words: said,
+        };
+        match column {
+            // the ticket, and its story while that is in To Do too
+            Column::Start if self.todo(key) => std::iter::once(key)
+                .chain(self.story_of(key).filter(|story| self.todo(story)))
+                .map(|issue| owed(issue, "start", words("start")))
+                .collect(),
+            Column::Start => Vec::new(),
+            Column::PrOpened => vec![owed(key, "pr", words("pr"))],
+            Column::Merged => self.merged(state_dir, conn, key),
+        }
+    }
+
+    /// The rows after the last merge: the part by hand, or the merge of a subtask, or the story of a lone ticket; and the
+    /// story of a subtask once none of its subtasks is open. A ticket handed back as your own task with no PR owes the
+    /// part by hand.
+    fn merged(&self, state_dir: &StateDir, conn: &Connection, key: &str) -> Vec<Owed> {
+        let owed = |issue: &str, point: &'static str, said: &'static str| Owed {
+            issue: issue.to_string(),
+            point,
+            words: said,
+        };
+        let ours = self.prs.get(key).map_or(&[][..], Vec::as_slice);
+        let own = Claims::own_task(conn, key).is_some();
+        if !points::finished(ours) {
+            return if ours.is_empty() && own {
+                vec![owed(key, "hand", words("hand"))]
+            } else {
+                Vec::new()
+            };
+        }
+        let story = self.story_of(key);
+        let mut out = Vec::new();
+        if own || Plan::of(state_dir, key).hand.is_some() {
+            out.push(owed(key, "hand", words("hand")));
+        } else if story.is_some() {
+            out.push(owed(key, "merge", words("merge")));
+        } else if Story::around(&self.rows, key, &self.prs).open().is_none() {
+            out.push(owed(key, "story", OWN));
+        }
+        // a subtask is the last of its story when no sibling is open
+        if let Some(story) = story
+            .filter(|story| self.yours(story) && Story::of(&self.rows, story, &self.prs).ended())
+        {
+            out.push(owed(story, "story", words("story")));
+        }
+        out
+    }
+}
+
+/// A ticket the check looks at: its step (none for a ticket with a PR opened by hand), the column of the step table it
+/// reads, and whether it owes moves (not for a ticket that is not yours or under a story that is not yours: its step at
+/// Moving in Jira only ends).
+#[derive(Clone, Copy)]
+struct Due<'a> {
+    key: &'a str,
+    step: Option<Step>,
+    column: Column,
+    owes: bool,
+}
+
+/// A move to make now: the issue and row, the status to reach, its words, and the board's columns it is judged by.
+#[derive(Clone, Copy)]
+struct Move<'a> {
+    slot: Slot<'a>,
+    status: &'a str,
+    why: &'a str,
+    columns: Option<&'a Columns>,
+}
+
+/// What came of one owed move.
+enum Turn {
+    /// At or past the status, or moved: the next one.
+    Passed,
+    /// The step stays here with this flag.
+    Holds(Value),
+    /// The QA note could not be read: the step stays and its flag is as it was, a wait too only while it still stands.
+    Blocked { wait_stands: bool },
 }
 
 /// The Jira moves of a state folder's tickets: the rows of Settings, the questions they ask, the moves they make.
@@ -320,29 +505,13 @@ pub struct Moves<'a> {
     pub state_dir: &'a StateDir,
 }
 
-/// A ticket's point: the name of its kept record.
-#[derive(Clone, Copy)]
-struct Slot<'a> {
-    key: &'a str,
-    point: &'a str,
-}
-
-impl Slot<'_> {
-    fn id(&self) -> String {
-        format!("{}:{}", self.key, self.point)
-    }
-
-    fn source(&self) -> String {
-        format!("jira-move:{}", self.id())
-    }
-}
-
-/// A move that is due: its point, target, the row's words and the time.
-#[derive(Clone, Copy)]
-struct Due<'a> {
-    slot: Slot<'a>,
-    status: &'a str,
-    why: &'a str,
+/// What `follow` carries from one owed move to the next.
+struct Check<'a> {
+    jira: &'a Jira,
+    round: &'a Round<'a>,
+    wanted: &'a [(&'static str, Row)],
+    /// Fully automatic is on: a row that says "ask" moves by itself.
+    full: bool,
     now: i64,
 }
 
@@ -377,63 +546,412 @@ impl Moves<'_> {
             .collect()
     }
 
-    /// {slot: record} as kept.
-    fn records(conn: &Connection) -> Vec<(String, Value)> {
+    /// The flag of `key`'s step: what it waits for.
+    fn flag(conn: &Connection, key: &str) -> Option<Value> {
         keep::Keep::on(conn)
-            .notes(KIND)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|(slot, text)| Some((slot, serde_json::from_str(&text).ok()?)))
-            .collect()
-    }
-
-    fn record_of(conn: &Connection, slot: Slot) -> Option<Value> {
-        keep::Keep::on(conn)
-            .note_get(KIND, &slot.id())
+            .note_get(KIND, key)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
     }
 
-    /// The record of `slot`; once the ticket moved ("done") the questions its other points still ask are taken
-    /// back ("declined"): a Move on them would send it backwards.
-    fn keep_record(
+    fn put(conn: &Connection, key: &str, flag: &Value) {
+        let _ = keep::Keep::on(conn).note_put(KIND, key, &flag.to_string());
+    }
+
+    /// Take the flag of `key` away; its line in Errors, if it had one, is recovered.
+    fn clear(&self, conn: &Connection, key: &str) {
+        if Self::flag(conn, key).is_some_and(|flag| flag["error"] == true) {
+            prw_errors::Record::recovered(self.state_dir, &source(key));
+        }
+        let _ = keep::Keep::on(conn).note_del(KIND, key);
+    }
+
+    /// The flags of the per-point records of before (named `KEY:point`) go.
+    fn forget_old(&self, conn: &Connection) {
+        for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
+            if name.contains(':') {
+                prw_errors::Record::recovered(self.state_dir, &source(&name));
+                let _ = keep::Keep::on(conn).note_del(KIND, &name);
+            }
+        }
+    }
+
+    /// The tickets the check looks at, with the column: the moves are yours only, never a story that is not yours or its
+    /// subtasks (a Jira write cannot be taken back); such a ticket at Moving in Jira is still listed, owing nothing, so its
+    /// step ends. A ticket with no step but a finished PR (opened by hand) owes the merged column too.
+    fn due<'r>(conn: &Connection, round: &'r Round) -> Vec<Due<'r>> {
+        let theirs = points::foreign(round.read);
+        let steps = Ticket::with_steps(conn, &round.rows);
+        let finished = |key: &str| round.prs.get(key).is_some_and(|prs| points::finished(prs));
+        round
+            .rows
+            .iter()
+            .filter_map(|row| {
+                let key = row["key"].as_str()?;
+                let step = steps.get(key).and_then(Ticket::step);
+                let owes = row["mine"] == true
+                    && !theirs.contains(key)
+                    && !story_in(row).is_some_and(|story| theirs.contains(story));
+                match step {
+                    // a subtask that went to Done another way (Jira's Done at Finishing) may still owe its story's move
+                    Some(Step::Done) => (owes
+                        && finished(key)
+                        && round.story_of(key).is_some_and(|story| {
+                            Self::last_of(round, &steps, key, story, &finished)
+                        }))
+                    .then_some(Due {
+                        key,
+                        step,
+                        column: Column::Merged,
+                        owes,
+                    }),
+                    Some(step) if owes => Some(Due {
+                        key,
+                        step: Some(step),
+                        column: column_of(step)?,
+                        owes,
+                    }),
+                    Some(Step::MovingJira) => Some(Due {
+                        key,
+                        step,
+                        column: Column::Merged,
+                        owes,
+                    }),
+                    Some(_) => None,
+                    None => (owes && finished(key)).then_some(Due {
+                        key,
+                        step,
+                        column: Column::Merged,
+                        owes,
+                    }),
+                }
+            })
+            .collect()
+    }
+
+    /// Whether `key`, at Done with a merged PR, is the one subtask of `story` that owes its move: no sibling stands at Moving
+    /// in Jira or Over (it owes the move itself), and no Done sibling with a merged PR has a smaller key.
+    fn last_of(
+        round: &Round,
+        steps: &HashMap<String, Ticket>,
+        key: &str,
+        story: &str,
+        finished: &dyn Fn(&str) -> bool,
+    ) -> bool {
+        round
+            .rows
+            .iter()
+            .filter_map(|row| row["key"].as_str())
+            .filter(|other| *other != key && round.story_of(other) == Some(story))
+            .all(|other| match steps.get(other).and_then(Ticket::step) {
+                Some(Step::MovingJira | Step::Over) => false,
+                Some(Step::Done) => !finished(other) || other > key,
+                _ => true,
+            })
+    }
+
+    /// After each check: each ticket's step moves its ticket in Jira, or asks, as Settings says; with Fully automatic on,
+    /// every row that has a move moves it, an asked one too. A ticket at or past a row's status by the board's column
+    /// order, or done, gets neither, and its open question goes. The QA note is read again for each merge and story row,
+    /// an asked one too: when QA cannot test it, the question is asked again for Closed. A story move (or a lone ticket's)
+    /// waits first, before the note is read, while a merged ticket of it still finishes or main's run of the last merge
+    /// commit goes or is red (storywait.rs); the row says which. A failed Jira call goes to Errors and is tried again at
+    /// the next check. A ticket at Moving in Jira whose rows are all met goes to Done. The lines say what was done.
+    pub fn follow(
+        &self,
+        reg: &Registry,
         conn: &mut Connection,
+        jira: &Jira,
+        read: &Value,
         now: i64,
-        slot: Slot,
-        status: &str,
-        state: &str,
-        said: &str,
-        why: &str,
-    ) {
-        let Slot { key, point } = slot;
-        if state == "done" {
-            for (id, mut other) in Self::records(conn) {
-                if other["key"] == key && other["state"] == "asked" {
-                    other["state"] = json!("declined");
-                    other["said"] = json!("");
-                    let _ = keep::Keep::on(conn).note_put(KIND, &id, &other.to_string());
+    ) -> Vec<String> {
+        self.forget_old(conn);
+        let round = Round {
+            read,
+            rows: read::all(read),
+            prs: Pr::by_ticket_as(conn, false),
+        };
+        let wanted = self.rows();
+        let check = Check {
+            jira,
+            round: &round,
+            wanted: &wanted,
+            full: crate::autofix::AutoFix {
+                state_dir: self.state_dir,
+            }
+            .top(),
+            now,
+        };
+        let due = Self::due(conn, &round);
+        for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
+            if !due.iter().any(|one| one.key == name) {
+                self.clear(conn, &name);
+            }
+        }
+        let mut lines = Vec::new();
+        for one in &due {
+            lines.extend(self.reconcile(reg, conn, &check, one));
+        }
+        lines
+    }
+
+    /// One ticket's step: its flag kept or dropped, each move it owes made, asked or waited for, and Moving in Jira ended
+    /// once every move is met.
+    fn reconcile(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        check: &Check,
+        due: &Due,
+    ) -> Vec<String> {
+        let Due {
+            key,
+            step,
+            column,
+            owes,
+        } = *due;
+        let step_id = step.map_or("", |step| step.def().id);
+        let kept = Self::flag(conn, key);
+        let before = kept.clone().filter(|flag| flag["column"] == column.word());
+        let mut owed = if owes {
+            check.round.owed(self.state_dir, conn, key, column)
+        } else {
+            Vec::new()
+        };
+        if step == Some(Step::Done) {
+            // a Done subtask owes only its story's move
+            owed.retain(|one| one.point == "story" && one.issue != key);
+        }
+        let mut lines = Vec::new();
+        let (mut holds, mut blocked, mut keeps) = (None, false, None);
+        for one in &owed {
+            let (turn, said) = self.turn(conn, check, one, before.as_ref());
+            lines.extend(said);
+            match turn {
+                Turn::Passed => {}
+                Turn::Holds(flag) => {
+                    holds = Some(flag);
+                    break;
+                }
+                Turn::Blocked { wait_stands } => {
+                    blocked = true;
+                    // the wait is over: its words go before anything else is read
+                    keeps = Some(wait_stands);
+                    break;
                 }
             }
         }
-        let record = json!({"key": key, "point": point, "status": status, "state": state, "said": said, "why": why, "at": now});
-        let _ = keep::Keep::on(conn).note_put(KIND, &slot.id(), &record.to_string());
+        let declined = before
+            .as_ref()
+            .map_or(json!([]), |flag| flag["declined"].clone());
+        let flag = match keeps {
+            Some(wait_stands) => before.filter(|flag| wait_stands || flag["state"] != "waits"),
+            None => holds,
+        };
+        if kept.is_some_and(|flag| flag["error"] == true)
+            && !flag.as_ref().is_some_and(|flag| flag["error"] == true)
+        {
+            prw_errors::Record::recovered(self.state_dir, &source(key));
+        }
+        match flag {
+            Some(mut flag) => {
+                flag["column"] = json!(column.word());
+                flag["step"] = json!(step_id);
+                flag["declined"] = declined;
+                Self::put(conn, key, &flag);
+            }
+            None if declined.as_array().is_some_and(|list| !list.is_empty()) => Self::put(
+                conn,
+                key,
+                &json!({"column": column.word(), "step": step_id, "state": "declined", "declined": declined}),
+            ),
+            None => self.clear(conn, key),
+        }
+        if step == Some(Step::MovingJira)
+            && !blocked
+            && Self::flag(conn, key).is_none_or(|flag| flag["state"] == "declined")
+        {
+            let why = "Jira is at its status";
+            let moved = Ticket::of(conn, key).advance(
+                (conn, reg),
+                (StepEvent::InJira, why),
+                Who::Check,
+                check.now,
+            );
+            if let Ok(prw_core::door::Moved::Moved { from, to, .. }) = moved {
+                let line = format!("{key}: {from} → {to}: {why}");
+                log::action(&line);
+                lines.push(line);
+            }
+        }
+        lines
     }
 
-    /// Move the ticket of `due` to its target for its point now, and keep what came of it.
+    /// One move a step owes: nothing to do (`Passed`), or the flag the step keeps (a question, a wait, a failure, no way).
+    fn turn(
+        &self,
+        conn: &mut Connection,
+        check: &Check,
+        one: &Owed,
+        before: Option<&Value>,
+    ) -> (Turn, Option<String>) {
+        let Check {
+            jira,
+            round,
+            wanted,
+            full,
+            now,
+        } = *check;
+        let state_dir = self.state_dir;
+        let Owed {
+            issue,
+            point,
+            words: why,
+        } = one;
+        let Some((_, (Some(status), how))) = wanted.iter().find(|(name, _)| name == point) else {
+            return (Turn::Passed, None);
+        };
+        let slot = Slot { key: issue, point };
+        let mine = before.filter(|flag| flag["issue"] == issue.as_str() && flag["point"] == *point);
+        let id = format!("{issue}:{point}");
+        if before.is_some_and(|flag| {
+            flag["declined"]
+                .as_array()
+                .is_some_and(|list| list.iter().any(|one| *one == id.as_str()))
+        }) {
+            return (Turn::Passed, None);
+        }
+        let at = Standing::of(round.read, issue);
+        let columns = Columns::for_key(state_dir, conn, jira, round.read, issue, now);
+        let passed = |target: &str| reached(columns.as_ref(), &at, target);
+        // no way, and Jira still says what it said then: not tried again, unless the ticket is at the target by now
+        if let Some(stuck) = mine.filter(|flag| {
+            flag["state"] == "stuck"
+                && flag["from"] == at.status.as_str()
+                && !flag["target"].as_str().is_some_and(passed)
+        }) {
+            return (Turn::Holds(stuck.clone()), None);
+        }
+        let noted = |target: &str| {
+            if *point == "merge" || *point == "story" {
+                let story = round.story_of(issue).unwrap_or(issue);
+                match Qa::read(jira, story) {
+                    Ok(Qa::Cannot) => Ok(Note::Target("Closed".to_string())),
+                    Ok(Qa::Empty(link)) if *point == "story" => Ok(Note::Empty(link)),
+                    Ok(_) => Ok(Note::Target(target.to_string())),
+                    Err(fail) => Err(format!("{issue}: its status comment was not read: {fail}")),
+                }
+            } else {
+                Ok(Note::Target(target.to_string()))
+            }
+        };
+        let flag = |state: &str, target: &str, said: &str| json!({"issue": issue, "point": point, "target": target, "state": state, "said": said, "url": "", "note": false, "from": "", "error": false, "at": now});
+        let waiting = if *point == "story" {
+            Wait::of(state_dir, conn, round.read, issue, now)
+        } else {
+            None
+        };
+        if let Some(wait) = &waiting {
+            // the note can still turn the target into Closed, so a story at the target waits too
+            let target = if passed(status) {
+                noted(status).map(|note| note.target(status))
+            } else {
+                Ok(status.clone())
+            };
+            match target {
+                Ok(target) if passed(&target) => {}
+                Ok(_) => return self.waits(wait, flag("waits", status, ""), slot, mine),
+                Err(line) => return (Turn::Blocked { wait_stands: true }, Some(line)),
+            }
+        }
+        let mut empty = None;
+        let status = match noted(status) {
+            Ok(Note::Target(target)) => target,
+            Ok(Note::Empty(link)) => {
+                empty = Some(link);
+                status.clone()
+            }
+            Err(line) => return (Turn::Blocked { wait_stands: false }, Some(line)),
+        };
+        if passed(&status) {
+            return (Turn::Passed, None);
+        }
+        let same =
+            mine.is_some_and(|flag| flag["state"] == "asked" && flag["target"] == status.as_str());
+        if let Some(link) = empty {
+            // no QA note: nothing moves, Fully automatic too, until the note is written or "It needs none" is pressed
+            let mut asked = flag("asked", &status, EMPTY_NOTE);
+            (asked["note"], asked["url"]) = (json!(true), json!(link));
+            let new = !(same && mine.is_some_and(|flag| flag["note"] == true));
+            return (
+                Turn::Holds(asked),
+                new.then(|| format!("{issue}: asks for its QA note")),
+            );
+        }
+        if same && !full && mine.is_some_and(|flag| flag["note"] != true) {
+            // the question stands as it is
+            return (Turn::Holds(mine.cloned().unwrap_or_default()), None);
+        }
+        if how == "ask" && !full {
+            let said = format!("{}. Move it to {status}?", lowered(why));
+            return (
+                Turn::Holds(flag("asked", &status, &said)),
+                Some(format!("{issue}: asks to move to {status}")),
+            );
+        }
+        let made = Move {
+            slot,
+            status: &status,
+            why,
+            columns: columns.as_ref(),
+        };
+        self.make(conn, check, &made, flag)
+    }
+
+    /// The wait of a move: its flag with the row's words and link; one line when the words are new. An unread run is one
+    /// line in Errors, tried again at the next check; the other waits clear it.
+    fn waits(
+        &self,
+        wait: &Wait,
+        mut flag: Value,
+        slot: Slot,
+        before: Option<&Value>,
+    ) -> (Turn, Option<String>) {
+        let (said, url) = wait.said();
+        let unread = if let Wait::Unread(fail) = wait {
+            let what = format!("{}: main's run of its last merge was not read", slot.key);
+            let mut error = Report::new(&source(slot.key), "error", &what);
+            error.detail = Some(fail.clone());
+            error.fix_hint = Some("It is tried again at the next check.".into());
+            error.send(self.state_dir);
+            true
+        } else {
+            false
+        };
+        let new = before.is_none_or(|one| one["said"] != said.as_str());
+        let line = new.then(|| format!("{}: {}", slot.key, lowered(&said)));
+        flag["said"] = json!(said);
+        flag["url"] = json!(url);
+        flag["error"] = json!(unread);
+        (Turn::Holds(flag), line)
+    }
+
+    /// Move the issue of `slot` to `status` now: nothing left (`Passed`), or the flag of a failure or of no way.
     fn make(
         &self,
         conn: &mut Connection,
-        jira: &Jira,
-        due: &Due,
-        columns: Option<&Columns>,
-    ) -> Option<String> {
-        let Due {
+        check: &Check,
+        made: &Move,
+        flag: impl Fn(&str, &str, &str) -> Value,
+    ) -> (Turn, Option<String>) {
+        let Check { jira, round, .. } = *check;
+        let Move {
             slot,
             status,
             why,
-            now,
-        } = *due;
+            columns,
+        } = *made;
         let Slot { key, point } = slot;
         let what = format!("{key}: its move to {status} in Jira failed");
         if point == "pr" || point == "hand" {
@@ -441,17 +959,21 @@ impl Moves<'_> {
             prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, jira, key);
         }
         match (Mover { jira }).to_status(slot, status, why, columns) {
-            Ok(said) => {
-                prw_errors::Record::recovered(self.state_dir, &slot.source());
-                if said.starts_with(PAST) {
-                    Self::keep_record(conn, now, slot, status, "declined", "", why);
-                    return None;
-                }
-                Self::keep_record(conn, now, slot, status, final_state(&said), &said, why);
-                Some(format!("{key}: {}", said.lines().next().unwrap_or("")))
+            Ok(said) if said.starts_with(STUCK) => {
+                let mut stuck = flag("stuck", status, &said);
+                stuck["from"] = json!(Standing::of(round.read, key).status);
+                (
+                    Turn::Holds(stuck),
+                    Some(format!("{key}: {}", said.lines().next().unwrap_or(""))),
+                )
             }
+            Ok(said) => (
+                Turn::Passed,
+                (!said.starts_with(PAST))
+                    .then(|| format!("{key}: {}", said.lines().next().unwrap_or(""))),
+            ),
             Err(fail) => {
-                let mut error = Report::new(&slot.source(), "error", &what);
+                let mut error = Report::new(&source(key), "error", &what);
                 error.detail = Some(fail.to_string());
                 error.fix_hint = Some("It is tried again at the next check.".into());
                 error.send(self.state_dir);
@@ -459,293 +981,9 @@ impl Moves<'_> {
                     "Move to {status} failed: {}; tried again at the next check",
                     fail.to_string().chars().take(200).collect::<String>()
                 );
-                Self::keep_record(conn, now, slot, status, "failed", &said, why);
-                Some(format!("{key}: {what}"))
-            }
-        }
-    }
-
-    /// A question on a ticket that is done is taken back: nothing is left to move.
-    fn withdraw_done(conn: &mut Connection, read: &Value) {
-        let done: Vec<&str> = read::all(read)
-            .into_iter()
-            .filter(|row| read::done(row))
-            .filter_map(|row| row["key"].as_str())
-            .collect();
-        for (slot, mut record) in Self::records(conn) {
-            if record["state"] == "asked" && done.iter().any(|key| record["key"] == *key) {
-                record["state"] = json!("declined");
-                record["said"] = json!("");
-                let _ = keep::Keep::on(conn).note_put(KIND, &slot, &record.to_string());
-            }
-        }
-    }
-
-    /// A question on a story point of a ticket that has a subtask still open is taken back: the point comes when none is.
-    fn withdraw_held(conn: &mut Connection, read: &Value) {
-        let prs = Pr::by_ticket(conn);
-        let rows = read::all(read);
-        for (slot, mut record) in Self::records(conn) {
-            let key = record["key"].as_str().unwrap_or_default().to_string();
-            if record["state"] == "asked"
-                && record["point"] == "story"
-                && Story::around(&rows, &key, &prs).open().is_some()
-            {
-                record["state"] = json!("declined");
-                record["said"] = json!("");
-                let _ = keep::Keep::on(conn).note_put(KIND, &slot, &record.to_string());
-            }
-        }
-    }
-
-    /// A "Jira has no way" line is read again like an open question: once its ticket is done, or at or past the move's
-    /// target by the board's column order, the line is taken back. Before the target, on no column, with no board or with
-    /// a failed column read, it stays.
-    fn withdraw_unreachable(&self, conn: &mut Connection, jira: &Jira, read: &Value, now: i64) {
-        for (_, record) in Self::records(conn) {
-            let text = |field: &str| record[field].as_str().unwrap_or("").to_string();
-            if text("state") != "unreachable" {
-                continue;
-            }
-            let (key, point, target) = (text("key"), text("point"), text("status"));
-            let (at, category) = standing(read, &key);
-            let columns = Columns::for_key(self.state_dir, conn, jira, read, &key, now);
-            if Columns::passed(columns.as_ref(), &at, &category, &target) {
-                let slot = Slot {
-                    key: &key,
-                    point: &point,
-                };
-                Self::keep_record(conn, now, slot, &target, "declined", "", &text("why"));
-            }
-        }
-    }
-
-    /// After each check: each point reached and not handled yet moves its ticket, or is asked on its row, as Settings says;
-    /// with Fully automatic on, every row that has a move moves it, an asked one too.
-    /// A ticket at or past the target by the board's column order, or done, gets neither, and its open question goes. The
-    /// QA note is read again for each merge and story point, an asked one too: when QA cannot test it, the question is asked
-    /// again for Closed. A story move (or a lone ticket's) at its last merge waits first, before the note is read, while a
-    /// merged ticket of it still finishes or main's run of the last merge commit goes or is red (storywait.rs); the row says
-    /// which. A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
-    pub fn follow(
-        &self,
-        conn: &mut Connection,
-        jira: &Jira,
-        read: &Value,
-        now: i64,
-    ) -> Vec<String> {
-        let state_dir = self.state_dir;
-        let wanted = self.rows();
-        // Fully automatic: a row that says "ask" moves by itself
-        let full = crate::autofix::AutoFix { state_dir }.top();
-        let theirs = points::foreign(read);
-        let story_of = |key: &str| {
-            read::all(read)
-                .into_iter()
-                .find(|row| row["key"] == key)
-                .and_then(|row| prw_core::claimed::story_in(row).map(String::from))
-        };
-        // nothing for a story that is not yours or its subtasks: a Jira write cannot be taken back
-        let reached: Vec<_> = Points::found(state_dir, conn, read)
-            .into_iter()
-            .filter(|(key, ..)| {
-                !theirs.contains(key) && !theirs.contains(&story_of(key).unwrap_or_default())
-            })
-            .collect();
-        self.forget_failures(conn, &reached, &wanted);
-        Self::withdraw_done(conn, read);
-        Self::withdraw_held(conn, read);
-        self.withdraw_unreachable(conn, jira, read, now);
-        let mut lines = Vec::new();
-        for (key, point, words) in &reached {
-            let Some((_, (status, how))) = wanted.iter().find(|(name, _)| name == point) else {
-                continue;
-            };
-            let slot = Slot { key, point };
-            let before = Self::record_of(conn, slot);
-            let state = before.as_ref().and_then(|one| one["state"].as_str());
-            let asked = state == Some("asked");
-            if state.is_some_and(|state| !matches!(state, "failed" | "asked" | "waits")) {
-                continue;
-            }
-            let Some(mut status) = status.clone() else {
-                if *point == "merge" && !asked {
-                    Self::keep_record(conn, now, slot, "", "none", "", words);
-                }
-                continue;
-            };
-            let (at, category) = standing(read, key);
-            let columns = Columns::for_key(state_dir, conn, jira, read, key, now);
-            let passed = |status: &str| Columns::passed(columns.as_ref(), &at, &category, status);
-            let waiting = if *point == "story" {
-                Wait::of(state_dir, conn, read, key, now)
-            } else {
-                None
-            };
-            let noted = |status: &str| {
-                if *point == "merge" || *point == "story" {
-                    match Qa::read(jira, &story_of(key).unwrap_or_else(|| key.clone())) {
-                        Ok(Qa::Cannot) => Ok(Note::Target("Closed".to_string())),
-                        Ok(Qa::Empty(link)) if *point == "story" => Ok(Note::Empty(link)),
-                        Ok(_) => Ok(Note::Target(status.to_string())),
-                        Err(fail) => Err(format!("{key}: its status comment was not read: {fail}")),
-                    }
-                } else {
-                    Ok(Note::Target(status.to_string()))
-                }
-            };
-            if let Some(wait) = &waiting {
-                // the note can still turn the target into Closed, so a story at the target waits too
-                let target = if passed(&status) {
-                    noted(&status).map(|note| note.target(&status))
-                } else {
-                    Ok(status.clone())
-                };
-                match target {
-                    Ok(target) if passed(&target) => {}
-                    Ok(_) => {
-                        let due = Due {
-                            slot,
-                            status: &status,
-                            why: words,
-                            now,
-                        };
-                        lines.extend(self.keep_waiting(conn, &due, wait, before.as_ref()));
-                        continue;
-                    }
-                    Err(line) => {
-                        lines.push(line);
-                        continue;
-                    }
-                }
-            }
-            if state == Some("waits") {
-                // the wait is over: its row words go before anything else is read
-                prw_errors::Record::recovered(state_dir, &slot.source());
-                let _ = keep::Keep::on(conn).note_del(KIND, &slot.id());
-            }
-            let mut empty = None;
-            match noted(&status) {
-                Ok(Note::Target(target)) => status = target,
-                Ok(Note::Empty(link)) => empty = Some(link),
-                Err(line) => {
-                    lines.push(line);
-                    continue;
-                }
-            }
-            if passed(&status) {
-                prw_errors::Record::recovered(state_dir, &slot.source());
-                Self::keep_record(conn, now, slot, &status, "declined", "", words);
-            } else if let Some(link) = empty {
-                // no QA note: nothing moves, Fully automatic too, until the note is written or "It needs none" is pressed
-                let same = before
-                    .as_ref()
-                    .is_some_and(|one| one["note"] == true && one["status"] == status.as_str());
-                if !same {
-                    let record = json!({"key": key, "point": point, "status": status, "state": "asked", "note": true,
-                    "said": EMPTY_NOTE, "url": link, "why": words, "at": now});
-                    let _ = keep::Keep::on(conn).note_put(KIND, &slot.id(), &record.to_string());
-                    lines.push(format!("{key}: asks for its QA note"));
-                }
-            } else if asked
-                && !full
-                && before
-                    .as_ref()
-                    .is_some_and(|one| one["note"] != true && one["status"] == status.as_str())
-            {
-                // the question stands as it is
-            } else if how == "ask" && !full {
-                let said = format!("{}. Move it to {status}?", lowered(words));
-                Self::keep_record(conn, now, slot, &status, "asked", &said, words);
-                lines.push(format!("{key}: asks to move to {status}"));
-            } else {
-                let due = Due {
-                    slot,
-                    status: &status,
-                    why: words,
-                    now,
-                };
-                let made = self.make(conn, jira, &due, columns.as_ref());
-                lines.extend(made);
-            }
-        }
-        lines
-    }
-
-    /// Keep that the move of `due` waits for `wait`, the row's words and link; one line when the words are new. An unread run is
-    /// one line in Errors, tried again at the next check; the other waits clear it.
-    fn keep_waiting(
-        &self,
-        conn: &mut Connection,
-        due: &Due,
-        wait: &Wait,
-        before: Option<&Value>,
-    ) -> Option<String> {
-        let Due {
-            slot,
-            status,
-            why,
-            now,
-        } = *due;
-        let Slot { key, .. } = slot;
-        let (said, url) = wait.said();
-        if let Wait::Unread(fail) = wait {
-            let what = format!("{key}: main's run of its last merge was not read");
-            let mut error = Report::new(&slot.source(), "error", &what);
-            error.detail = Some(fail.clone());
-            error.fix_hint = Some("It is tried again at the next check.".into());
-            error.send(self.state_dir);
-        } else {
-            prw_errors::Record::recovered(self.state_dir, &slot.source());
-        }
-        let new = before.is_none_or(|one| one["said"] != said.as_str());
-        let record = json!({"key": key, "point": slot.point, "status": status, "state": "waits", "said": said, "url": url, "why": why, "at": now});
-        let _ = keep::Keep::on(conn).note_put(KIND, &slot.id(), &record.to_string());
-        new.then(|| format!("{key}: {}", lowered(&said)))
-    }
-
-    /// A failed move that is not tried again (its point is no longer reached, or its row names another status or no move)
-    /// goes from Errors and from the notes.
-    fn forget_failures(
-        &self,
-        conn: &mut Connection,
-        reached: &[(String, &'static str, String)],
-        wanted: &[(&str, Row)],
-    ) {
-        for (id, record) in Self::records(conn) {
-            let (key, point) = (
-                record["key"].as_str().unwrap_or(""),
-                record["point"].as_str().unwrap_or(""),
-            );
-            let still = reached.iter().any(|(k, p, _)| k == key && *p == point)
-                && wanted.iter().any(|(p, (status, _))| {
-                    *p == point && status.as_deref() == record["status"].as_str()
-                });
-            if matches!(record["state"].as_str(), Some("failed" | "waits")) && !still {
-                prw_errors::Record::recovered(self.state_dir, &Slot { key, point }.source());
-                let _ = keep::Keep::on(conn).note_del(KIND, &id);
-            }
-        }
-    }
-
-    /// Forget the "done" records of `key`'s points but the start: a fix PR after a reopen is to close the ticket again
-    /// through the same rows. "declined" and "unreachable" stay.
-    pub fn reopened(conn: &mut Connection, key: &str) {
-        Self::forget_done(conn, key, |point| point != "start");
-    }
-
-    /// Forget the "done" record of `key`'s start: the fix session that starts moves a reopened ticket to In Progress.
-    pub fn restarted(conn: &mut Connection, key: &str) {
-        Self::forget_done(conn, key, |point| point == "start");
-    }
-
-    fn forget_done(conn: &mut Connection, key: &str, forgets: impl Fn(&str) -> bool) {
-        for (id, record) in Self::records(conn) {
-            if record["key"] == key
-                && record["state"] == "done"
-                && forgets(record["point"].as_str().unwrap_or(""))
-            {
-                let _ = keep::Keep::on(conn).note_del(KIND, &id);
+                let mut failed = flag("failed", status, &said);
+                failed["error"] = json!(true);
+                (Turn::Holds(failed), Some(what))
             }
         }
     }
@@ -759,26 +997,55 @@ impl Moves<'_> {
         Ok(said)
     }
 
-    /// Move (`yes`) or Not now on the question of `key`'s row: (ok, message when not). Move makes the move at once; a failed
-    /// call answers not ok and the question stays.
+    /// Whether `key`'s step owes one move only (the one asked): Not now on it ends the step. With two, the other is still
+    /// made or asked at the next check.
+    fn owes_one(&self, conn: &Connection, key: &str) -> bool {
+        let read = Read::kept(conn);
+        let round = Round {
+            rows: read::all(&read),
+            read: &read,
+            prs: Pr::by_ticket_as(conn, false),
+        };
+        round.owed(self.state_dir, conn, key, Column::Merged).len() <= 1
+    }
+
+    /// Move (`yes`) or Not now on the question of `key`'s row: (ok, message when not). Move makes the move of the flag's
+    /// issue at once and clears the flag; a failed call answers not ok and the question stays. Not now at Moving in Jira
+    /// ends the step when it is the only move the step owes; else the move is not asked again while the ticket is at its
+    /// step, and the step's other move is made or asked at the next check.
     pub fn answer(
         &self,
+        reg: &Registry,
         conn: &mut Connection,
         key: &str,
         point: &str,
         yes: bool,
     ) -> (bool, String) {
-        let slot = Slot { key, point };
-        let Some(record) = Self::record_of(conn, slot).filter(|one| one["state"] == "asked") else {
+        let Some(mut flag) =
+            Self::flag(conn, key).filter(|flag| flag["state"] == "asked" && flag["point"] == point)
+        else {
             return (false, "There is nothing to move.".into());
         };
-        let (now, status, why) = (
-            clock::now(),
-            record["status"].as_str().unwrap_or("").to_string(),
-            record["why"].as_str().unwrap_or("").to_string(),
-        );
+        let text = |name: &str| flag[name].as_str().unwrap_or("").to_string();
+        let (issue, target) = (text("issue"), text("target"));
         if !yes {
-            Self::keep_record(conn, now, slot, &status, "declined", "", &why);
+            if Ticket::of(conn, key).step() == Some(Step::MovingJira) && self.owes_one(conn, key) {
+                let moved = Ticket::of(conn, key).advance(
+                    (conn, reg),
+                    (StepEvent::NotNow, "you said not now"),
+                    Who::You,
+                    clock::now(),
+                );
+                if let Err(why) = moved {
+                    return (false, why.to_string());
+                }
+                self.clear(conn, key);
+                return (true, String::new());
+            }
+            let mut declined = flag["declined"].as_array().cloned().unwrap_or_default();
+            declined.push(json!(format!("{issue}:{point}")));
+            flag = json!({"column": flag["column"], "step": flag["step"], "state": "declined", "declined": declined});
+            Self::put(conn, key, &flag);
             return (true, String::new());
         }
         let jira = match Jira::open(self.state_dir) {
@@ -786,50 +1053,62 @@ impl Moves<'_> {
             Err(fail) => return (false, fail.to_string()),
         };
         let read = Read::kept(conn);
-        let columns = Columns::for_key(self.state_dir, conn, &jira, &read, key, now);
-        match (Mover { jira: &jira }).to_status(slot, &status, &why, columns.as_ref()) {
-            Ok(said) if said.starts_with(PAST) => {
-                Self::keep_record(conn, now, slot, &status, "declined", "", &why);
-                (true, said)
+        let columns = Columns::for_key(self.state_dir, conn, &jira, &read, &issue, clock::now());
+        let slot = Slot { key: &issue, point };
+        match (Mover { jira: &jira }).to_status(slot, &target, "you said move", columns.as_ref()) {
+            Ok(said) if said.starts_with(STUCK) => {
+                flag["state"] = json!("stuck");
+                flag["said"] = json!(said);
+                flag["from"] = json!(Standing::of(&read, &issue).status);
+                Self::put(conn, key, &flag);
+                (true, String::new())
             }
             Ok(said) => {
-                Self::keep_record(conn, now, slot, &status, final_state(&said), &said, &why);
-                (true, String::new())
+                let declined = flag["declined"].clone();
+                if declined.as_array().is_some_and(|list| !list.is_empty()) {
+                    flag = json!({"column": flag["column"], "step": flag["step"], "state": "declined", "declined": declined});
+                    Self::put(conn, key, &flag);
+                } else {
+                    self.clear(conn, key);
+                }
+                (
+                    true,
+                    if said.starts_with(PAST) {
+                        said
+                    } else {
+                        String::new()
+                    },
+                )
             }
             Err(fail) => (
                 false,
                 format!(
-                    "Move to {status} failed: {}",
+                    "Move to {target} failed: {}",
                     fail.to_string().chars().take(200).collect::<String>()
                 ),
             ),
         }
     }
 
-    /// {key: {"text", "hover", "ask": {"point"} or null, "failed", "stuck"}}: what each ticket's row says of its Jira moves:
-    /// the question it waits on (the newest), else the words of the newest move of the last day.
-    pub fn said(conn: &Connection, now: i64) -> serde_json::Map<String, Value> {
-        let mut all = Self::records(conn);
-        all.sort_by_key(|(_, record)| record["at"].as_i64().unwrap_or(0));
-        let mut found = serde_json::Map::new();
-        for (_, record) in all {
-            let asked = record["state"] == "asked";
-            let words = record["said"].as_str().unwrap_or("");
-            let seen = now - record["at"].as_i64().unwrap_or(0);
-            if !asked && (words.is_empty() || record["state"] == "declined" || seen > KEPT) {
-                continue;
-            }
-            let key = record["key"].as_str().unwrap_or("").to_string();
-            if asked || found.get(&key).is_none_or(|one| one["ask"].is_null()) {
-                let (text, hover) = words.split_once('\n').unwrap_or((words, ""));
-                found.insert(
-                key,
-                json!({"text": text, "hover": hover, "ask": if asked { json!({"point": record["point"], "note": record["note"] == true}) } else { Value::Null },
-                    "failed": text.starts_with("Move to"), "waits": record["state"] == "waits",
-                    "href": record["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}),
-            );
-            }
+    /// What `key`'s row says of its Jira move at `step`: {"text", "hover", "ask": {"point", "note"} or null, "failed",
+    /// "waits", "href", "stuck"}: the question it waits on, a wait, a failure or no way. None for a step that waits for
+    /// nothing, or a question taken back.
+    pub fn line(conn: &Connection, key: &str, step: Option<Step>) -> Option<Value> {
+        let flag = Self::flag(conn, key)?;
+        let column = match step {
+            // a Done subtask may still owe its story's move
+            Some(Step::Done) | None => Column::Merged,
+            Some(step) => column_of(step)?,
+        };
+        if flag["state"] == "declined" || flag["column"] != column.word() {
+            return None;
         }
-        found
+        let words = flag["said"].as_str().unwrap_or("");
+        let (text, hover) = words.split_once('\n').unwrap_or((words, ""));
+        let asked = flag["state"] == "asked";
+        Some(json!({"text": text, "hover": hover,
+            "ask": if asked { json!({"point": flag["point"], "note": flag["note"] == true}) } else { Value::Null },
+            "failed": text.starts_with("Move to"), "waits": flag["state"] == "waits",
+            "href": flag["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}))
     }
 }

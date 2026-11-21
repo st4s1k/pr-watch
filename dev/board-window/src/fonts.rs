@@ -12,7 +12,7 @@ use fontique::{
 use std::sync::Arc;
 
 /// The semibold family, for titles and figures
-pub const SEMIBOLD: &str = "semibold";
+pub use prw_ui::theme::SEMIBOLD;
 /// The semibold family drawn at a display size, for big numbers
 pub const DISPLAY: &str = "display";
 

@@ -1,16 +1,19 @@
-use super::{code_job, cut, grid, time_tail};
-use crate::theme::{regular, BODY};
-use eframe::egui::{vec2, Color32};
+// The shared parts: cut keeping a trailing time whole, unstriped grids, and inline backtick code.
+use egui::{vec2, Color32, FontFamily};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use prw_ui::parts::{code_job, cut, grid, time_tail};
+use prw_ui::theme::{regular, BODY, CONTROL_HIGH};
 
 /// What `cut` makes of `words` in a room 90 pt wide: whether it was cut, and the harness to look at
 fn in_a_small_room(words: &'static str) -> (bool, Harness<'static>) {
     let cut_it = std::rc::Rc::new(std::cell::Cell::new(false));
     let seen = cut_it.clone();
-    let mut h = Harness::builder().with_size(vec2(90.0, 30.0)).build_ui(move |ui| {
-        seen.set(cut(ui, words, regular(BODY), Color32::WHITE).1);
-    });
+    let mut h = Harness::builder()
+        .with_size(vec2(90.0, 30.0))
+        .build_ui(move |ui| {
+            seen.set(cut(ui, words, regular(BODY), Color32::WHITE).1);
+        });
     h.run();
     (cut_it.get(), h)
 }
@@ -19,33 +22,44 @@ fn in_a_small_room(words: &'static str) -> (bool, Harness<'static>) {
 fn a_time_at_the_end_stays_whole_in_a_small_room_and_a_note_without_one_is_cut() {
     let (was_cut, h) = in_a_small_room("Queued, last 14:41");
     assert!(was_cut);
-    assert!(h.query_by_label("14:41").is_some(), "the time is a label of its own, whole");
+    assert!(
+        h.query_by_label("14:41").is_some(),
+        "the time is a label of its own, whole"
+    );
     let (was_cut, h) = in_a_small_room("at this week's pace and a good deal more");
     assert!(was_cut);
-    assert!(h.query_by_label("at this week's pace and a good deal more").is_some());
+    assert!(h
+        .query_by_label("at this week's pace and a good deal more")
+        .is_some());
 }
 
 #[test]
 fn a_small_grid_paints_no_stripe_on_its_second_row() {
     // the maintainer, 2026-11-14 02:53: "Off in all small grids" (the Usage popup's shaded Calendar row)
-    let mut h = Harness::builder().with_size(vec2(160.0, 120.0)).build_ui(|ui| {
-        grid(ui, "three rows", 2, |ui| {
-            for _ in 0..3 {
-                ui.allocate_space(vec2(60.0, 0.0)); // cells with no words, so only a stripe could colour a row
-                ui.allocate_space(vec2(60.0, 0.0));
-                ui.end_row();
-            }
+    let mut h = Harness::builder()
+        .with_size(vec2(160.0, 120.0))
+        .build_ui(|ui| {
+            grid(ui, "three rows", 2, |ui| {
+                for _ in 0..3 {
+                    ui.allocate_space(vec2(60.0, 0.0)); // cells with no words, so only a stripe could colour a row
+                    ui.allocate_space(vec2(60.0, 0.0));
+                    ui.end_row();
+                }
+            });
         });
-    });
     h.run();
     let img = h.render().expect("render");
     // rows are CONTROL_HIGH high from the top of the content; the first and third rows never carry a stripe
-    let band = |n: f32| (crate::theme::CONTROL_HIGH * (n + 0.5)) as u32 + 8; // 8: the root ui's margin
+    let band = |n: f32| (CONTROL_HIGH * (n + 0.5)) as u32 + 8; // 8: the root ui's margin
     let ground = *img.get_pixel(20, band(0.0));
     assert_eq!(*img.get_pixel(20, band(2.0)), ground);
     let mid = band(1.0);
     for x in 10..100 {
-        assert_eq!(*img.get_pixel(x, mid), ground, "row 2 at x={x} is not the ground colour: a stripe");
+        assert_eq!(
+            *img.get_pixel(x, mid),
+            ground,
+            "row 2 at x={x} is not the ground colour: a stripe"
+        );
     }
 }
 
@@ -72,24 +86,37 @@ fn time_tail_finds_the_time_and_its_day() {
 fn a_backtick_text_is_code_with_no_marks() {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
     let out = seen.clone();
-    let mut h = Harness::builder().with_size(vec2(200.0, 30.0)).build_ui(move |ui| {
-        *out.borrow_mut() = Some(code_job("the `prw` row", regular(BODY), Color32::WHITE, ui));
-    });
+    let mut h = Harness::builder()
+        .with_size(vec2(200.0, 30.0))
+        .build_ui(move |ui| {
+            *out.borrow_mut() = Some(code_job("the `prw` row", regular(BODY), Color32::WHITE, ui));
+        });
     h.run();
     let job = seen.borrow().clone().unwrap();
     assert_eq!(job.text, "the prw row");
-    let families: Vec<_> = job.sections.iter().map(|s| s.format.font_id.family.clone()).collect(); // "the ", "prw", " row"
+    let families: Vec<_> = job
+        .sections
+        .iter()
+        .map(|s| s.format.font_id.family.clone())
+        .collect(); // "the ", "prw", " row"
     assert_eq!(families.len(), 3);
-    assert_eq!(families[1], eframe::egui::FontFamily::Monospace);
-    assert_ne!(families[0], eframe::egui::FontFamily::Monospace);
+    assert_eq!(families[1], FontFamily::Monospace);
+    assert_ne!(families[0], FontFamily::Monospace);
 }
 
 #[test]
 fn a_backtick_text_that_fits_shows_no_tip_and_a_cut_one_shows_one() {
     let tips = |width: f32| {
-        let mut h = Harness::builder().with_size(vec2(width, 60.0)).build_ui(|ui| {
-            cut(ui, "the `prw` row of a long title", regular(BODY), Color32::WHITE);
-        });
+        let mut h = Harness::builder()
+            .with_size(vec2(width, 60.0))
+            .build_ui(|ui| {
+                cut(
+                    ui,
+                    "the `prw` row of a long title",
+                    regular(BODY),
+                    Color32::WHITE,
+                );
+            });
         h.run();
         h.get_by_label("the prw row of a long title").hover();
         h.run();
@@ -105,25 +132,38 @@ fn an_odd_backtick_stays_plain_and_a_lone_run_still_draws() {
     let job_of = |words: &'static str| {
         let seen = std::rc::Rc::new(std::cell::RefCell::new(None));
         let out = seen.clone();
-        let mut h = Harness::builder().with_size(vec2(200.0, 30.0)).build_ui(move |ui| {
-            *out.borrow_mut() = Some(code_job(words, regular(BODY), Color32::WHITE, ui));
-        });
+        let mut h = Harness::builder()
+            .with_size(vec2(200.0, 30.0))
+            .build_ui(move |ui| {
+                *out.borrow_mut() = Some(code_job(words, regular(BODY), Color32::WHITE, ui));
+            });
         h.run();
         let job = seen.borrow().clone().unwrap();
         job
     };
     let job = job_of("a `b` c `d");
     assert_eq!(job.text, "a b c `d"); // the last, unpaired mark is plain text
-    let code: Vec<_> = job.sections.iter().filter(|s| s.format.font_id.family == eframe::egui::FontFamily::Monospace).collect();
+    let code: Vec<_> = job
+        .sections
+        .iter()
+        .filter(|s| s.format.font_id.family == FontFamily::Monospace)
+        .collect();
     assert_eq!(code.len(), 1);
     assert_eq!(job_of("```").text, "`");
 }
 
 #[test]
 fn a_cut_backtick_text_keeps_its_time() {
-    let mut h = Harness::builder().with_size(vec2(110.0, 30.0)).build_ui(|ui| {
-        cut(ui, "the `prw` row of a long title 14:41", regular(BODY), Color32::WHITE);
-    });
+    let mut h = Harness::builder()
+        .with_size(vec2(110.0, 30.0))
+        .build_ui(|ui| {
+            cut(
+                ui,
+                "the `prw` row of a long title 14:41",
+                regular(BODY),
+                Color32::WHITE,
+            );
+        });
     h.run();
     assert!(h.query_by_label("14:41").is_some(), "the time stays whole");
 }

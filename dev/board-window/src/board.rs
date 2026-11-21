@@ -288,7 +288,7 @@ impl Board {
             .inner_margin(egui::Margin::symmetric(cards::SIDE, cards::TOP))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0; // the air over and under a line between sections
-                usage::usage(ui, self); // the top, in one column at every width: Usage first (the maintainer, 2026-11-08: "I hate the vertical split in two columns, both barely fit, move the usage on top")
+                usage::UsageCard::usage(ui, self); // the top, in one column at every width: Usage first (the maintainer, 2026-11-08: "I hate the vertical split in two columns, both barely fit, move the usage on top")
                 cards::line(ui);
                 runners::runners(ui, self);
                 runners::band(ui, self);

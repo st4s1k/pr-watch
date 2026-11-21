@@ -8,9 +8,9 @@
 // the next build as a bar on the dot. Under the bands, in the same plot so the hours line up, each hour by who. Then
 // the next build's room in words, and that day's table: who used how much, the most in an hour, what the week allowed.
 use crate::area::Area;
-use crate::controls::walk;
+use crate::controls::Controls;
 use crate::dayscale::DayScale;
-use crate::limitmarks;
+use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
 use crate::icons::Icon;
 use crate::read::{list, num, point, points};
@@ -18,7 +18,7 @@ use crate::reader::usage::Usage;
 use crate::theme::{
     regular, semibold, Tone, AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SMALL, SURFACE, TEXT, TEXT2, TEXT3,
 };
-use crate::usage::{chart_pick, legend, swatch, tone, Swatch};
+use crate::usage::{legend, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::Board;
@@ -66,7 +66,7 @@ impl DayView {
                 Swatch::dashed("The week allows", TEXT2),
             ]);
             if Self::has_week_from_now(d) {
-                marks.push(Swatch::dotted("Week from now", tone(u).colour().gamma_multiply(0.8)));
+                marks.push(Swatch::dotted("Week from now", UsageCard::tone(u).colour().gamma_multiply(0.8)));
             }
             // only the lines the day's height holds
             let high = num(d, "high");
@@ -112,10 +112,10 @@ impl DayView {
     /// "Day", the day before, "Wed 28 Oct, 07:00 to 07:00", the day after, and back to the week at the right
     fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize) {
         ui.horizontal(|ui| {
-            chart_pick(ui, b);
+            UsageCard::chart_pick(ui, b);
             let short = |d: &Value| WeekChart::day_name(u, d).chars().take(3).collect::<String>();
             if let Some(before) = i.checked_sub(1).map(|j| &days[j]) {
-                if walk(ui, Icon::Left, &short(before), true) {
+                if Controls::walk(ui, Icon::Left, &short(before), true) {
                     b.day = Some(num(before, "start") as i64);
                 }
             }
@@ -129,7 +129,7 @@ impl DayView {
                 .color(TEXT),
             );
             if let Some(after) = days.get(i + 1) {
-                if walk(ui, Icon::Right, &short(after), false) {
+                if Controls::walk(ui, Icon::Right, &short(after), false) {
                     b.day = Some(num(after, "start") as i64);
                 }
             }
@@ -316,7 +316,7 @@ impl DayView {
         let tall = high - floor; // the day's height from its floor
         let strip = tall * STRIP;
         let foot = floor - (strip + tall * 0.04);
-        let week = tone(u).colour();
+        let week = UsageCard::tone(u).colour();
         let used = points(&d["used"]);
         let today = d["today"].as_bool() == Some(true);
         ui.visuals_mut().override_text_color = Some(TEXT3);
@@ -397,7 +397,7 @@ impl DayView {
                         });
                     }
                 }
-                limitmarks::day(p, d, high, Limits::lit(p.ctx()).as_deref());
+                LimitMarks::day(p, d, high, Limits::lit(p.ctx()).as_deref());
                 for run in DayScale::runs(&DayScale::steps(d), floor, high) {
                     p.line(
                         line(run)

@@ -1,5 +1,5 @@
 // A Session or Clean up that cannot act yet: greyed, its reason on hover, no note and no command when pressed.
-use crate::controls::{action, button_face, Kind};
+use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
 use crate::read;
 use crate::reader::flight::InFlight;
@@ -18,9 +18,9 @@ impl NoSession {
     #[allow(clippy::too_many_arguments)]
     pub fn action_why(ui: &mut Ui, b: &mut Board, icon: Icon, words: &str, owner: &str, kind: Kind, why: Option<&str>, cmd: Cmd) -> bool {
         match why {
-            None => action(ui, b, icon, words, owner, kind, cmd),
+            None => Controls::action(ui, b, icon, words, owner, kind, cmd),
             Some(why) => {
-                ui.add_enabled(false, button_face(icon, words, kind)).on_disabled_hover_text(why);
+                ui.add_enabled(false, Controls::button_face(icon, words, kind)).on_disabled_hover_text(why);
                 false
             }
         }

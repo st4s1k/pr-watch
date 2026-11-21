@@ -1,18 +1,53 @@
-// The toolkit and the window keep to the shared theme: outside theme.rs and tables.rs, no file adds a raw colour, a raw size
-// in a layout call or a hand-built table (`TableBuilder::new`), except the files and counts in KEPT. The list only shrinks:
-// a lower count must be written down, and a file not on it breaks the rule at once. Read from the sources, as the
-// devboard's own rule test does (dev/board-window/tests/rules.rs, which part 2 of the move folds into this one).
+// The toolkit, the window and the devboard keep to the shared theme: outside crates/ui/src/theme.rs and tables.rs,
+// no file adds a raw colour, a raw size in a layout call or a hand-built table (`TableBuilder::new`), except the files
+// and counts in KEPT. The list only shrinks: a lower count must be written down, and a file not on it breaks the rule
+// at once.
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// (file under crates/, raw colours, raw sizes, hand-built tables): today's counts
+/// (file under the repo root, raw colours, raw sizes, hand-built tables): today's counts
 const KEPT: &[(&str, usize, usize, usize)] = &[
-    ("ui/src/widgets.rs", 0, 13, 0),
-    ("window/src/bars.rs", 0, 16, 0),
-    ("window/src/bottom.rs", 0, 3, 0),
-    ("window/src/detail.rs", 0, 11, 0),
-    ("window/src/list.rs", 0, 3, 0),
-    ("window/src/sidebar.rs", 0, 8, 0),
+    ("crates/ui/src/controls.rs", 0, 3, 0),
+    ("crates/ui/src/parts.rs", 0, 3, 0),
+    ("crates/ui/src/usage.rs", 0, 4, 0),
+    ("crates/ui/src/weekchart.rs", 0, 2, 0),
+    ("crates/ui/src/widgets.rs", 0, 13, 0),
+    ("crates/window/src/bars.rs", 0, 16, 0),
+    ("crates/window/src/bottom.rs", 0, 3, 0),
+    ("crates/window/src/detail.rs", 0, 11, 0),
+    ("crates/window/src/list.rs", 0, 3, 0),
+    ("crates/window/src/sidebar.rs", 0, 8, 0),
+    ("dev/board-window/src/board.rs", 0, 2, 0),
+    ("dev/board-window/src/cards.rs", 0, 5, 0),
+    ("dev/board-window/src/cells.rs", 0, 5, 0),
+    ("dev/board-window/src/confirm.rs", 0, 2, 0),
+    ("dev/board-window/src/controls.rs", 0, 2, 0),
+    ("dev/board-window/src/dayview.rs", 0, 4, 0),
+    ("dev/board-window/src/flight.rs", 0, 8, 0),
+    ("dev/board-window/src/gatebox.rs", 4, 9, 0),
+    ("dev/board-window/src/header.rs", 0, 2, 0),
+    ("dev/board-window/src/icons.rs", 0, 2, 0),
+    ("dev/board-window/src/jobs.rs", 0, 2, 1),
+    ("dev/board-window/src/jobset.rs", 0, 3, 2),
+    ("dev/board-window/src/lane.rs", 0, 1, 0),
+    ("dev/board-window/src/loadmeter.rs", 0, 2, 0),
+    ("dev/board-window/src/notes.rs", 0, 1, 0),
+    ("dev/board-window/src/quota.rs", 0, 1, 0),
+    ("dev/board-window/src/restart.rs", 0, 2, 0),
+    ("dev/board-window/src/rowmenu.rs", 0, 1, 0),
+    ("dev/board-window/src/runners.rs", 0, 8, 1),
+    ("dev/board-window/src/sessionrow.rs", 1, 1, 0),
+    ("dev/board-window/src/sessionview.rs", 0, 2, 0),
+    ("dev/board-window/src/settings.rs", 0, 3, 3),
+    ("dev/board-window/src/side.rs", 0, 1, 0),
+    ("dev/board-window/src/status.rs", 0, 3, 0),
+    ("dev/board-window/src/testruns.rs", 0, 1, 0),
+    ("dev/board-window/src/topicscard.rs", 0, 5, 0),
+    ("dev/board-window/src/uikitbutton.rs", 0, 1, 0),
+    ("dev/board-window/src/usage.rs", 0, 1, 0),
+    ("dev/board-window/src/weekchart.rs", 0, 1, 0),
+    ("dev/board-window/src/wheel.rs", 0, 1, 0),
+    ("dev/board-window/src/widths.rs", 0, 1, 0),
 ];
 
 /// The layout calls whose first argument is a size
@@ -89,16 +124,27 @@ fn count(text: &str) -> (usize, usize, usize) {
     (colours, sizes, code.matches("TableBuilder::new").count())
 }
 
-/// Every .rs file under `dir` outside its `tests` folders, theme.rs and tables.rs
-fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
+/// Relative path under `root`, always with forward slashes so `KEPT` and the skip check match on Windows too
+fn rel_path(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap()
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Every .rs file under `dir` outside its `tests` folders, crates/ui/src/theme.rs and tables.rs
+fn sources(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).unwrap().flatten() {
         let path = e.path();
         let name = e.file_name().to_string_lossy().to_string();
         if path.is_dir() {
             if name != "tests" {
-                sources(&path, found);
+                sources(root, &path, found);
             }
-        } else if name.ends_with(".rs") && name != "theme.rs" && name != "tables.rs" {
+        } else if name.ends_with(".rs")
+            && name != "tables.rs"
+            && rel_path(root, &path) != "crates/ui/src/theme.rs"
+        {
             found.push(path);
         }
     }
@@ -106,24 +152,19 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
 
 #[test]
 fn today_s_tree_keeps_to_its_counts() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = vec![];
-    for part in ["ui", "window"] {
-        sources(&root.join(part).join("src"), &mut files);
+    for part in ["crates/ui/src", "crates/window/src", "dev/board-window/src"] {
+        sources(&root, &root.join(part), &mut files);
     }
-    files.sort();
     let mut now = vec![];
     for f in &files {
         let (c, s, t) = count(&fs::read_to_string(f).unwrap());
         if c + s + t > 0 {
-            now.push((
-                f.strip_prefix(&root).unwrap().to_string_lossy().to_string(),
-                c,
-                s,
-                t,
-            ));
+            now.push((rel_path(&root, f), c, s, t));
         }
     }
+    now.sort_by(|a, b| a.0.cmp(&b.0));
     let kept: Vec<(String, usize, usize, usize)> = KEPT
         .iter()
         .map(|(f, c, s, t)| (f.to_string(), *c, *s, *t))
@@ -141,4 +182,38 @@ fn today_s_tree_keeps_to_its_counts() {
 fn a_scratch_file_breaks_each_rule() {
     let scratch = "let c = Color32::from_rgb(1, 2, 3);\nui.add_space(4.0);\nlet t = TableBuilder::new(ui);\nlet ok = Color32::TRANSPARENT; // vec2(1.0, 2.0)\n";
     assert_eq!(count(scratch), (1, 1, 1));
+}
+
+#[test]
+fn windows_backslashes_normalize_to_forward_slashes() {
+    assert_eq!(
+        rel_path(Path::new("repo"), Path::new(r"repo/crates\ui\src\theme.rs")),
+        "crates/ui/src/theme.rs"
+    );
+    assert_eq!(
+        rel_path(
+            Path::new("repo"),
+            Path::new(r"repo/dev\board-window\src\cards.rs")
+        ),
+        "dev/board-window/src/cards.rs"
+    );
+}
+
+#[test]
+fn architecture_doc_matches_kept_totals() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let doc = fs::read_to_string(root.join("docs/development/architecture.md")).unwrap();
+    let (colours, sizes, tables) = KEPT.iter().fold((0, 0, 0), |(c, s, t), &(_, dc, ds, dt)| {
+        (c + dc, s + ds, t + dt)
+    });
+    for want in [
+        format!("{colours} raw colours"),
+        format!("{sizes} raw sizes"),
+        format!("{tables} hand-built tables"),
+    ] {
+        assert!(
+            doc.contains(&want),
+            "docs/development/architecture.md does not match KEPT total `{want}`"
+        );
+    }
 }

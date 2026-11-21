@@ -4,7 +4,7 @@
 // chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a `prw-dev run` command
 // (run.rs) and never edits a file.
 mod board;
-mod area;
+pub use prw_ui::area;
 mod budget;
 pub mod bundle;
 pub mod cmds;
@@ -21,7 +21,7 @@ pub mod limitmarks;
 pub mod limits;
 mod clock;
 pub mod confirm;
-mod controls;
+pub mod controls;
 pub mod curve;
 pub mod dayscale;
 pub mod days;
@@ -99,7 +99,7 @@ mod sources;
 mod sessionrow;
 pub mod sessionview;
 mod side;
-mod spin;
+pub use prw_ui::spin;
 mod steps;
 pub mod slow;
 pub mod stalewait;
@@ -108,7 +108,7 @@ mod status;
 mod tables;
 mod tablesort;
 mod rowmenu;
-pub mod theme;
+pub use prw_ui::theme::board as theme;
 mod testruns;
 mod tips;
 pub mod topics;

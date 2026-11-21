@@ -6,7 +6,7 @@
 // its Queue's pause row, not again here. It holds the runner only; the tests job has its own part (testruns.rs).
 // A VIP item (its flight says so, by the item's id) has a VIP pill right of its title and a violet bar, not green.
 use crate::cards::{part, Head};
-use crate::controls::{action, web_link, Kind};
+use crate::controls::{web_link, Controls, Kind};
 use crate::links::Links;
 use crate::nosession::NoSession;
 use crate::icons::Icon;
@@ -66,7 +66,7 @@ impl FlightPart {
                 } else {
                     (Icon::Pause, "Pause runner", "pause")
                 };
-                action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, lane]));
+                Controls::action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, lane]));
             },
             |ui, b| {
                 if l.key == "tools" {

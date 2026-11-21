@@ -43,9 +43,14 @@ fi
 exit 0
 "#;
 // cargo: FLAKE fails nextest on `prw-dev::live a_flake` unless it is asked for tests alone with -E (written to FLAKE), and
-// fails there too when AGAIN is set; the doctests pass
+// fails there too when AGAIN is set; FAIL_RULES fails the `prw-ui --test rules` call; the doctests pass
 const CARGO: &str = r#"#!/bin/bash
 echo "cargo $*" >> "$CALLS"
+if [ -n "${FAIL_RULES:-}" ]; then
+  case "$*" in
+    *"-p prw-ui --test rules"*) echo "rules failed"; exit 1 ;;
+  esac
+fi
 [ -n "${FLAKE:-}" ] || exit 0
 case "$*" in
   *--doc*) exit 0 ;;
@@ -323,13 +328,19 @@ fn committed(m: &Made, file: &str) {
 }
 
 #[test]
-fn a_commit_that_changes_the_windows_code_runs_the_code_shape_test() {
+fn a_commit_that_changes_the_windows_code_runs_the_code_shape_and_rules_tests() {
     let m = made("shape");
     committed(&m, "dev/board-window/src/x.rs");
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     let shape = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(each_crate_holds_its_baseline)", m.root.display());
+    let rules = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw-ui --test rules", m.root.display());
     assert!(r.calls.contains(&shape), "{:?}", r.calls);
+    assert!(r.calls.contains(&rules), "{:?}", r.calls);
+
+    let bad = m.run(&["--no-update", "window"], &[("FAIL_RULES", "1")]);
+    assert_eq!(bad.code, Some(1), "{}", bad.out);
+    assert!(bad.out.contains("FAIL  window\n"), "{}", bad.out);
 }
 
 #[test]
@@ -339,4 +350,5 @@ fn a_commit_that_changes_only_scripts_does_not() {
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(!r.calls.iter().any(|call| call.contains("each_crate_holds_its_baseline")), "{:?}", r.calls);
+    assert!(!r.calls.iter().any(|call| call.contains("--test rules")), "{:?}", r.calls);
 }

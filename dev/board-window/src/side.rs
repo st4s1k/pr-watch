@@ -1,7 +1,7 @@
 // The cards between Usage and the lanes: Sessions (its Log opens under it), Released, as the
 // terminal board's Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{part, section, Column, Head};
-use crate::controls::{action, menu_action, Kind};
+use crate::controls::{Controls, Kind};
 use crate::nosession::NoSession;
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
@@ -46,7 +46,7 @@ impl Side {
             head,
             |ui, b| {
                 let words = if b.log { "Close log" } else { "Log" };
-                if action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
+                if Controls::action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
                     b.log = !b.log;
                 }
                 // your idle sessions the read picked (reader/claudes.rs), ended each by its pid and session id
@@ -60,7 +60,7 @@ impl Side {
                     // it names them first: the card is folded at first, and you have not seen the list (the old board asked)
                     let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();
                     let way = format!("End {}: {}", s.cleanup.len(), names.join(", "));
-                    menu_action(ui, b, Icon::CleanUp, "Clean up", Kind::Plain, vec![(way.as_str(), cmd(&ends))]);
+                    Controls::menu_action(ui, b, Icon::CleanUp, "Clean up", Kind::Plain, vec![(way.as_str(), cmd(&ends))]);
                 }
             },
             |ui, b| {

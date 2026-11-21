@@ -4,7 +4,7 @@
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
 use crate::cards::{part, section, Column, Head};
 use crate::checklog::Open;
-use crate::controls::{action, Kind};
+use crate::controls::{Controls, Kind};
 use crate::run::Then;
 use crate::sessionview::View;
 use crate::lanecmd::LaneCmd;
@@ -139,7 +139,7 @@ impl Lanes {
             head,
             |ui, b| {
                 // its command is made on the press: it asks the clock
-                if action(ui, b, Icon::AllSeen, "Mark all seen", &owner, Kind::Plain, vec![]) {
+                if Controls::action(ui, b, Icon::AllSeen, "Mark all seen", &owner, Kind::Plain, vec![]) {
                     let command = LaneCmd::mark_seen(l);
                     b.run("Mark all seen", command, Then::Nothing);
                 }

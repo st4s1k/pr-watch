@@ -430,8 +430,8 @@ fn a_week_that_lasts_says_not_before_the_reset() {
     let mut r = saved();
     r["usage"]["chart"]["out"] = serde_json::Value::Null;
     let u = prw_dev::read::usage(&r);
-    assert_eq!(prw_dev::usage::runs_words(&u, "Mon 09:00"), ("Not before Mon 09:00".to_string(), prw_dev::theme::Tone::Good));
-    let (words, tone) = prw_dev::usage::runs_words(&prw_dev::read::usage(&saved()), "Mon 09:00");
+    assert_eq!(prw_dev::usage::UsageCard::runs_words(&u, "Mon 09:00"), ("Not before Mon 09:00".to_string(), prw_dev::theme::Tone::Good));
+    let (words, tone) = prw_dev::usage::UsageCard::runs_words(&prw_dev::read::usage(&saved()), "Mon 09:00");
     assert_eq!((words.as_str(), tone), ("Sun 21:17", prw_dev::theme::Tone::Bad));
 }
 
@@ -462,7 +462,7 @@ fn runs_out_says_out_at_100() {
         let mut r = saved();
         paused_week(&mut r, mode, 100.0, 74.7);
         let u = prw_dev::read::usage(&r);
-        assert_eq!(prw_dev::usage::runs_words(&u, "Mon 09:00"), ("Out".to_string(), prw_dev::theme::Tone::Bad), "{mode:?}");
+        assert_eq!(prw_dev::usage::UsageCard::runs_words(&u, "Mon 09:00"), ("Out".to_string(), prw_dev::theme::Tone::Bad), "{mode:?}");
         let h = drawn_from(Board::new(r), WIDE);
         let out = words_in_usage(&h).into_iter().find(|x| x.words == "Out").unwrap_or_else(|| panic!("{mode:?}: no Out on the card"));
         assert_eq!(out.colour, prw_dev::theme::RED, "{mode:?}");
@@ -479,7 +479,7 @@ fn runs_out_finds_an_hour_with_the_builds_paused() {
         paused_week(&mut r, mode, 98.9, 81.2);
         let out = r["usage"]["chart"]["out"].as_f64().unwrap_or_else(|| panic!("{mode:?}: no run-out found"));
         assert!((81.8..=82.6).contains(&out), "{mode:?}: out at {out}");
-        let (words, tone) = prw_dev::usage::runs_words(&prw_dev::read::usage(&r), "Mon 09:00");
+        let (words, tone) = prw_dev::usage::UsageCard::runs_words(&prw_dev::read::usage(&r), "Mon 09:00");
         assert_eq!(tone, prw_dev::theme::Tone::Bad, "{mode:?}: {words}");
         assert!(words != "Out" && !words.starts_with("Not"), "{mode:?}: {words}");
     }

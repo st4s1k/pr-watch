@@ -46,7 +46,7 @@ impl WindowTests {
         listed.lines().any(|path| path.starts_with("dev/board-window/src/") || path == "crates/prw/tests/testsuite/code_shape.json")
     }
 
-    /// The window's tests, then its doctests (then the code-shape test, when the commits change what it counts): whether they
+    /// The window's tests, then its doctests (then the code-shape and UI rule tests, when the commits change what they count): whether they
     /// passed, and all they said
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let cargo = std::env::var_os("CARGO").filter(|path| !path.is_empty()).map_or_else(crate::program::Program::cargo, PathBuf::from);
@@ -83,6 +83,14 @@ impl WindowTests {
         shape.args(["nextest", "run", "--manifest-path"]).arg(tools.join("../Cargo.toml"));
         shape.args(["-p", "prw", "--test", "testsuite", "-E", "test(each_crate_holds_its_baseline)"]);
         let (passed, shaped) = Check::command(&mut shape, tmp);
-        (passed, said + &shaped)
+        said += &shaped;
+        if !passed {
+            return (false, said);
+        }
+        let mut rules = Command::new(&cargo);
+        rules.args(["nextest", "run", "--manifest-path"]).arg(tools.join("../Cargo.toml"));
+        rules.args(["-p", "prw-ui", "--test", "rules"]);
+        let (passed, ruled) = Check::command(&mut rules, tmp);
+        (passed, said + &ruled)
     }
 }

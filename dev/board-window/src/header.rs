@@ -108,7 +108,7 @@ impl Header {
     fn week(ui: &mut Ui, b: &Board) {
         let u = crate::read::usage(&b.read);
         let (figure, colour) = match u.used() {
-            Some(used) => (format!("{used:.1} %"), crate::usage::tone(&u).colour()),
+            Some(used) => (format!("{used:.1} %"), crate::usage::UsageCard::tone(&u).colour()),
             None => ("-".into(), TEXT3),
         };
         let name = u.line().filter(|l| !l.plan.is_empty()).map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
@@ -121,7 +121,7 @@ impl Header {
             .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
             .show(|ui| {
                 ui.set_max_width(420.0); // under 700: the card's figures in one column
-                crate::usage::figures(ui, &u);
+                crate::usage::UsageCard::figures(ui, &u);
             });
     }
 }

@@ -104,6 +104,13 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
     assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"], "a part's new words never mark the item done");
     assert!(!part.exists(), "the part text is used once");
 
+    fs::write(&part, "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\nPart 2 built.\n").unwrap();
+    assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
+    assert!(queueworld::files(&w.q, "tools").is_empty(), "a part text with every part built closes its item with that commit");
+    queueworld::put(&w.q, "queued", "tools", "big", "Big item.", json!({}), false);
+    fs::write(w.q.pairs.root.join("items/big.md"), "Words.\nBuilt in 2 parts.\nPart 1 built.\n").unwrap();
+    assert!(w.q.branch.save("added again"));
+
     assert_eq!(w.queue_done("tools", "No such item.", "abcdef0123"), "");
     assert_eq!(w.said.last().unwrap(), "  could not mark No such item. done: no queued item has that title");
     assert!(!w.queued_as("tools", "Big") && w.queued_as("tools", "Big item"), "the whole title only, its full stop or not");

@@ -479,7 +479,8 @@ impl World for Real {
         Timestamp::now().as_second()
     }
 
-    /// The shipped item leaves the queue with its commit, or takes its part text and stays; no part text and two or more
+    /// The shipped item leaves the queue with its commit, or takes its part text and stays (it leaves too when that text says
+    /// every part is built); no part text and two or more
     /// parts left: it stays as it is
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
         let names = self.q.exact(folder, title);
@@ -490,13 +491,15 @@ impl World for Real {
         };
         let part = self.state("items").join(format!("{folder}-{}.item", slug_of(title))); // the whole new text its build wrote
         if part.exists() {
+            let text = fs::read_to_string(&part).unwrap_or_default();
             if let Err(refused) = self.queuedir(&["replace", folder, name, &part.display().to_string()]) {
                 self.say(&format!("  {refused}"));
             }
             let _ = fs::remove_file(&part);
-            return String::new();
-        }
-        if Parts::not_last(&self.words(folder, name).unwrap_or_default()) {
+            if Parts::more(&text) {
+                return String::new();
+            } // the new text says every part is built: the item is done with this commit
+        } else if Parts::not_last(&self.words(folder, name).unwrap_or_default()) {
             self.say(&format!("  '{title}' has parts left and its build wrote no part text: it stays queued")); // not the last part
             return String::new();
         }

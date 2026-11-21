@@ -8854,10 +8854,10 @@ mod debate_unread {
         github(&w, &remote.head);
         ok(prw(&w, T0, &["check", "--once"]));
         ok(prw(&w, T1, &["check", "--once"]));
-        assert_eq!(
-            w.state_of(review_id()),
-            "working",
-            "the second look starts the review"
+        assert!(
+            wait(|| w.state_of(review_id()) == "working"),
+            "the second look starts the review: {}",
+            w.state_of(review_id())
         );
         let start = session(&w, &["review", "self-start", "orders", "167"]);
         let file = file_of(&start.out);
@@ -8898,10 +8898,10 @@ mod debate_unread {
             "in_review",
             "the answer is for the review, not the fix session"
         );
-        assert_eq!(
-            w.state_of(review_id()),
-            "working",
-            "the review was started for it"
+        assert!(
+            wait(|| w.state_of(review_id()) == "working"),
+            "the review was started for it: {}",
+            w.state_of(review_id())
         );
         assert!(
             w.sessions().iter().all(|one| one["id"] == review_id()),
@@ -8961,6 +8961,11 @@ mod debate_unread {
             &["settled", "orders", "167", F1, "no-change", ANSWER],
         ));
         ok(prw(&w, T2, &["check", "--once"]));
+        assert!(
+            wait(|| w.state_of(review_id()) == "working"),
+            "the review was started for it: {}",
+            w.state_of(review_id())
+        );
         let start = ok(session(&w, &["review", "self-start", "orders", "167"]));
         let file = file_of(&start);
         let found: Value = json!([{"file": "b.txt", "line": 1, "title": "The cap is 1200 months", "problem": "Same.",

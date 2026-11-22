@@ -22,3 +22,5 @@ Say "the devboard", never "the board window" or "the window". The program is `pr
 ## Marks, not lines
 
 The pause mark and the release mark sit on the row where the hold starts. That row and all under it are held. Never call them a line or draw a line row (2026-11-09 19:41).
+
+In a dense single row, the known idiom wins over a new one: a count is "Label  −  n  +" with 22 px buttons. Small stacked arrows are hard to hit, left and right arrows read as paging, and boxes, segments, dropdowns and sliders do not fit the row. 2026-11-22, Workers stepper: I picked a Blender field; the maintainer: "only C works in a single row and on this size ... everything from D-E is stupid".

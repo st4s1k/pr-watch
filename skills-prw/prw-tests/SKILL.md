@@ -1,6 +1,6 @@
 ---
 name: prw-tests
-description: 'The rules for a test that proves something: red first for the right reason, the smallest change, the two-edit test, expected values from the requirement, mocks only at a boundary. Loaded by your own tests, or by PR Watch''s sessions directly.'
+description: 'The rules for a test that proves something: red first for the right reason, the smallest change, the two-edit test, expected values from the requirement, each type tested alone with its parts mocked. Loaded by your own tests, or by PR Watch''s sessions directly.'
 metadata:
   skill-docs-version: "9"
 ---
@@ -32,10 +32,15 @@ The general rules for a test. The project's own rules (its commands, its folders
 - **A test whose behaviour another test owns is deleted, not fixed.**
 - **The expected value comes from the requirement**, the ticket, the contract or a worked example. Never copy it from a
   run of the code: that proves the code equals itself.
-- **Mock only at a boundary.** What crosses to another service, the clock, the network or the disk may be faked: the
-  payload sent to another service is behaviour, assert it. A call to an internal helper is not: do not mock or
-  count it. Prefer the resulting state when you can read it. Assert a call only when it leaves the program (a
-  command started, a payload sent, a file written).
+- **Test each type alone.** A type does one job and gets the parts it is composed of through its constructor, as
+  traits. Mock those parts through their traits, so the test covers only that type's own job. Plain data and pure
+  functions are not parts, so use them real. A store or file type's own test uses the real thing (an in-memory
+  database, a temp folder), because that is its job.
+- **Assert what leaves the type, not its helpers.** That is a call to a part (a command sent, a payload posted, a
+  file written, with its words) or a value it returns. Prefer the resulting state when you can read it. A reply the
+  type asks a part for is a stub, so do not count or order those reads. A call to a private helper is not behaviour,
+  so do not mock or count it.
+- **A type that opens its own parts inside a method cannot be tested alone.** Give it its parts, then test it.
 - **No new test beats a bad test.** If you cannot say what behaviour a test pins, or it cannot fail, write none and
   say why.
 - **Never edit a test to match wrong code.** A red test is a finding. Change a test only when the requirement changed.

@@ -27,3 +27,8 @@ reviews off at the switch), got "Skip it". So did a smaller version, three switc
 switch per day on is going to impact my work, if the auto-review is off or something, do I have to do it manually? how
 many switches and how many days?" The rule stays "The Rust move is ripped off like a bandaid": cheap, fast, fixed
 forward.
+
+Then (2026-11-22, topic test-isolation): the act list stays, and each act's test calls the adapter in `core` against
+the fakes, with no `prw` process. Was: each test runs `prw` as a program. One start-to-end test per feature stays as a
+wiring test. See "The code keeps six rules", rule 4, and "Each type is tested alone: its parts come in through traits,
+and its test mocks them".

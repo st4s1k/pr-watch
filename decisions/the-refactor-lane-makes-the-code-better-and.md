@@ -52,3 +52,8 @@ the same items. Counts cannot see a wrong owner or bug-prone code, so a model re
 chain of 13 items today, so the pass does not run and costs nothing. Not taken: `cargo-llvm-cov`, `cargo-mutants`,
 `cargo-udeps` and criterion, since each needs a full or repeated build on this Mac. Tools item finder-grows. The
 maintainer may undo it with a word.
+Then (2026-11-22, topic test-isolation, the dev chat from the maintainer's words): a moved test is allowed. The Refactor
+item "Each type is tested alone" moves an outside test to the type's own unit test, so its tests do not pass unchanged.
+The behaviour stays: a moved test keeps its behaviour name, and the part lists old test name to new test name. The gain
+is minutes and flaky tests, counted in the part's last line. Was: an item changes no behaviour, so its tests pass
+unchanged. See "Each type is tested alone: its parts come in through traits, and its test mocks them".

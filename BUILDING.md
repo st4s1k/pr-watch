@@ -55,12 +55,13 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   through `Job::name()`, never as typed text.
 - A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
   each behaviour and each "What you'll see" and "Expected" line gets a test: one test per behaviour, at the lowest
-  layer that shows it; no test for words, markup or CSS; a page test only where a control is pressed. The runner refuses the commit (a fix session follows) when it
+  layer that shows it (the type, with its parts mocked through their traits); no test for words, markup or CSS; a page
+  test only where a control is pressed. The runner refuses the commit (a fix session follows) when it
   changes no test file, or when no changed test names a dashboard/ui component you changed by its file name.
 - A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
   looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
   The runner refuses a bug or tools commit that adds or changes a page test (a test file using `browser::`).
-- Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
+- Run the tests you wrote alone (`cargo nextest run -p <crate> -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
   board), never the whole suite: the runner's check runs it. The app has no Python tests any more
   (`crates/prw/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
@@ -71,8 +72,10 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   edit of `shapes/session_surface.txt`, said in the commit (the maintainer, 2026-11-05).
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun it before calling it a failure.
-- Tests only with the fake gh (`crates/testkit`) in temporary HOMEs; nothing may reach real GitHub or the real
-  LaunchAgent. Time-based features use the injectable clock, no long sleeps.
+- Each type is tested alone (DECISIONS "Each type is tested alone: its parts come in through traits, and its test
+  mocks them", 2026-11-22): its parts come in through traits and its test mocks them. A store or file type's own test
+  uses an in-memory database or a temp folder. Only an adapter's own test uses the fake gh (`crates/testkit`) in
+  temporary HOMEs; nothing may reach real GitHub or the real LaunchAgent. Time-based features use the injectable clock, no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir` (otherwise macOS
   asks for a keychain on the user's screen).
 

@@ -26,6 +26,7 @@ for look in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 echo $$ > "$OUT/own"
 echo "who=$WHO fold=$QUEUE_NO_FOLD incremental=$CARGO_INCREMENTAL tools=${PR_WATCH_TOOLS-none} held=${HELD-none} key=${ANTHROPIC_API_KEY-none}" > "$OUT/env"
+echo "${ANTHROPIC_AUTH_TOKEN-none}" > "$OUT/token"
 echo '{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-5-5"}'
 echo '{"type":"result","result":"READY - build","session_id":"s1"}'
 echo "a warning" >&2
@@ -41,6 +42,13 @@ exec "$PRW_DEV" "$@"
 const SECURITY: &str = r#"#!/bin/sh
 [ -n "$KEYCHAIN" ] || exit 44
 echo "$KEYCHAIN"
+"#;
+
+/// A stand-in for the ant CLI: `ant auth print-credentials --access-token` gives $ANT_TOKEN (the access token, refreshed by
+/// ant itself), or fails as a profile that is not signed in; any other words fail
+const ANT: &str = r#"#!/bin/sh
+[ "$*" = "auth print-credentials --access-token" ] && [ -n "$ANT_TOKEN" ] || exit 1
+echo "$ANT_TOKEN"
 "#;
 
 /// A stand-in for agy: its model, its last word (the effort) and whether it got a key kept in $OUT, then a real refusal's
@@ -85,6 +93,7 @@ fn home(name: &str) -> Home {
     fs::create_dir_all(h.tools.join("board-window/target/release")).unwrap();
     program(&h.tools.join("board-window/target/release/prw-dev"), OWN);
     program(&h.top.join("bin/security"), SECURITY);
+    program(&h.top.join("bin/ant"), ANT);
     program(&h.top.join("bin/agy"), AGY);
     let record = serde_json::json!({"pid": std::process::id(), "name": "a-topic", "cwd": h.repo, "messagingSocketPath": "/t/dev.sock", "updatedAt": 1});
     fs::create_dir_all(h.top.join(".claude/sessions")).unwrap();
@@ -202,17 +211,39 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
     let h = home("key");
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json").display().to_string());
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap(); // a lane runs on the API credit till set, while its switch is on
-    let ran = h.run_with(&["session", "build", &repo, &end, "x"], &[("KEYCHAIN", "sk-made-up")]);
+    // the keychain's key wins, though ant is signed in too
+    let ran = h.run_with(&["session", "build", &repo, &end, "x"], &[("KEYCHAIN", "sk-made-up"), ("ANT_TOKEN", "tok-made-up")]);
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     assert_eq!(h.out("env"), "who=the runner fold=1 incremental=0 tools=none held=none key=sk-made-up\n");
+    assert_eq!(h.out("token"), "none\n");
     assert!(h.log().contains(" session on the API credit (build)\n"), "{}", h.log());
     let shown = format!("{}{}{}", h.log(), String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
     assert!(!shown.contains("sk-made-up")); // the key is never logged
-    // the keychain gives none: the session starts on the subscription, and one line says so
+    // neither gives one (ant is not signed in): the session starts on the subscription, and one line says so
     let ran = h.run(&["session", "fix", &repo, &end, "x"]);
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     assert_eq!(h.out("env"), "who=the runner fold=1 incremental=0 tools=none held=none key=none\n");
-    assert!(h.log().contains(" api key on, but the keychain gave none: session starts on the subscription (fix)\n"), "{}", h.log());
+    assert_eq!(h.out("token"), "none\n");
+    assert!(h.log().contains(" api key on, but neither the keychain nor the ant sign-in gave one: session starts on the subscription (fix)\n"), "{}", h.log());
+}
+
+#[test]
+fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty() {
+    let h = home("ant");
+    let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json").display().to_string());
+    fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
+    // the keychain gave none: the token is claude's ANTHROPIC_AUTH_TOKEN, and a key the caller had is not left beside it
+    let ran = h.run_with(&["session", "build", &repo, &end, "x"], &[("ANT_TOKEN", "tok-made-up"), ("ANTHROPIC_API_KEY", "sk-caller")]);
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    assert_eq!(h.out("env"), "who=the runner fold=1 incremental=0 tools=none held=none key=none\n");
+    assert_eq!(h.out("token"), "tok-made-up\n");
+    assert!(h.log().contains(" session on the API credit, by the ant sign-in (build)\n"), "{}", h.log());
+    let shown = format!("{}{}{}", h.log(), String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
+    assert!(!shown.contains("tok-made-up")); // the token is never logged
+    // asked again for each session: the next one gets what ant gives then
+    let ran = h.run_with(&["session", "fix", &repo, &end, "x"], &[("ANT_TOKEN", "tok-refreshed")]);
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    assert_eq!(h.out("token"), "tok-refreshed\n");
 }
 
 #[test]

@@ -84,6 +84,7 @@ impl CardRoutes {
                 "band": band,
                 "cover": prw_cards::cover::Cover::of(&answer, now),
                 "watched": prw_cards::watched::Watched::of(&answer),
+                "jiraSignedIn": prw_core::jira::Jira::signed_in(&state_dir),
             }))
         });
         Self::answered(read)

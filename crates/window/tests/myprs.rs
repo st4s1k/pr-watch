@@ -217,6 +217,23 @@ impl Prw for FakePrw {
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(
+        &self,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
 }
 
 fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
@@ -417,6 +434,23 @@ impl Prw for PendingPrw {
     }
 
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(
+        &self,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 }
@@ -1074,6 +1108,23 @@ impl Prw for SilentPrw {
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(
+        &self,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
 }
 
 #[test]
@@ -1264,6 +1315,23 @@ impl Prw for FailingActionPrw {
     }
 
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(
+        &self,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 }

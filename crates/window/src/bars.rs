@@ -164,7 +164,10 @@ impl Bars<'_> {
             .resizable(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                for view in SidebarView::ALL {
+                for view in SidebarView::shown(self.app.state.jira_signed_in)
+                    .iter()
+                    .copied()
+                {
                     let picked = self.app.state.sidebar == view;
                     let (rect, response) =
                         ui.allocate_exact_size(egui::vec2(30.0, 30.0), Sense::click());

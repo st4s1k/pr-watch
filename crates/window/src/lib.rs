@@ -12,6 +12,7 @@ pub mod data;
 pub mod detail;
 pub mod fonts;
 pub mod icon;
+pub mod jirasettings;
 pub mod keys;
 pub mod layout;
 pub mod list;

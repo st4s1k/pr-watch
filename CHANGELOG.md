@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window has Settings for Jira, and hides tickets while signed out
+
+- **Added** Settings in the new window now has a **Jira** section. Set your Jira site, team, work email and API token, test the token, and save the login.
+- **Changed** Ticket views stay hidden in the new window until Jira is signed in. Signing in shows **My tickets** and refreshes **My PRs** at once.
+
 ### The new window has Settings, with GitHub and Credentials
 
 - **Added** The new window has Settings, with GitHub and Credentials. Sign in to GitHub, change the host or your login,

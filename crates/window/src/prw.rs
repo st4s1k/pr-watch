@@ -77,4 +77,15 @@ pub trait Prw {
 
     /// Posts `POST /api/settings/github/access`: asks GitHub who you are and whether each watched repo reads.
     fn check_access(&self) -> Receiver<Result<Access, String>>;
+
+    /// Posts `POST /api/settings/jira/test`: asks Jira who the email and token belong to, without saving.
+    fn test_jira(
+        &self,
+        site: String,
+        email: String,
+        token: String,
+    ) -> Receiver<Result<String, String>>;
+
+    /// Posts `POST /api/settings/jira/login`: saves the Jira work email and API token (an empty token keeps the saved one).
+    fn save_jira_login(&self, email: String, token: String) -> Receiver<Result<String, String>>;
 }

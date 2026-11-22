@@ -12,6 +12,7 @@ mod error;
 pub mod fields;
 pub mod file;
 pub mod github;
+pub mod jiralogin;
 pub mod level;
 pub mod pattern;
 pub mod permissions;

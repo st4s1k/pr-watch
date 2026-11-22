@@ -19,3 +19,7 @@ differs from the release's". Your instructions and Permission rules sit under Ad
 change outside config.json is on the guard's local-only list. They are Uninstall, Jira's Test and Save, the switches,
 the rules, the instructions and a skill's file shown. The phone sees the page and presses none of it. Why: the item
 rust-install, part 6; the old Settings and setup step 4, with the least code that keeps every feature.
+Then (2026-11-22): the Claude Code switches are three, `--skills`, `--session-list` and `--ticket-workflow`. The board's
+switch and "the board on turns the skill on" go with the board's move out of PR Watch ("One optional extra: ticket-workflow
+..."). The ticket-workflow switch stands alone. Why: the maintainer, 2026-11-22: "I don't think we need to ship
+ticketboard with PR Watch".

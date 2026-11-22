@@ -1,0 +1,131 @@
+//! The accounts Settings shows in the window: GitHub (the saved host and login, who `gh` posts as, whether it answered,
+//! a running device sign-in and the access check) and Credentials (Claude Code's login).
+use prw_core::claudenet::ClaudeNet;
+use prw_core::statedir::StateDir;
+use serde_json::{json, Map, Value};
+
+use crate::check::asked;
+use crate::defaults::Defaults;
+use crate::file::ConfigFile;
+use crate::github;
+
+/// The accounts of one state folder.
+pub struct Accounts<'a> {
+    pub state_dir: &'a StateDir,
+}
+
+impl<'a> Accounts<'a> {
+    pub fn of(state_dir: &'a StateDir) -> Self {
+        Self { state_dir }
+    }
+
+    /// `GET /api/settings`: `{github: {host, hostDefault, me, signedIn, answered, why, signIn}, credentials: {claude: {signedIn, why}}}`.
+    pub fn answer(&self, sign_in: Option<Value>) -> Value {
+        let raw = ConfigFile::of(self.state_dir).read_or_empty();
+        let host = raw["github_host"].as_str().unwrap_or("").trim().to_string();
+        let me = raw["me"].as_str().unwrap_or("").trim().to_string();
+        let host_default = Defaults::top()["github_host"]
+            .as_str()
+            .unwrap_or("github.com")
+            .to_string();
+        let effective_host = if host.is_empty() {
+            host_default.as_str()
+        } else {
+            host.as_str()
+        };
+        let (signed_in, answered, why) = match github::login_of(effective_host) {
+            Ok(login) => (login, true, String::new()),
+            Err(why) => {
+                let why = why.to_string();
+                let answered = why != github::SILENT;
+                (String::new(), answered, why)
+            }
+        };
+        let claude = match ClaudeNet::new(self.state_dir).login_state() {
+            None => json!({"signedIn": true, "why": ""}),
+            Some(why) => json!({"signedIn": false, "why": why}),
+        };
+        json!({
+            "github": {
+                "host": host,
+                "hostDefault": host_default,
+                "me": me,
+                "signedIn": signed_in,
+                "answered": answered,
+                "why": why,
+                "signIn": sign_in,
+            },
+            "credentials": {
+                "claude": claude,
+            },
+        })
+    }
+
+    /// `POST /api/settings/github/access`: `check::asked` on the saved config, as `{ok, message, fields, lines}`.
+    pub fn access(&self) -> Value {
+        let raw = match ConfigFile::of(self.state_dir).open() {
+            Ok(raw) => raw,
+            Err(why) => {
+                return json!({
+                    "ok": false,
+                    "message": "",
+                    "fields": {},
+                    "lines": [why.to_string()],
+                });
+            }
+        };
+        let (found, clean) = asked(&raw);
+        let mut fields = Map::new();
+        let mut lines = Vec::new();
+        for (key, value) in &found.errors {
+            let text = value.as_str().unwrap_or("");
+            if key == "github_host" || key == "me" {
+                fields.insert(key.clone(), json!(text));
+            } else {
+                lines.push(Self::repo_line(key, text, &clean));
+            }
+        }
+        for (key, value) in &found.notes {
+            if !key.starts_with("repos.") {
+                let text = value.as_str().unwrap_or("");
+                lines.push(format!("{key}: {text}"));
+            }
+        }
+        let ok = fields.is_empty() && lines.is_empty();
+        let me = clean["me"].as_str().unwrap_or("");
+        let count = clean["repos"].as_array().map_or(0, Vec::len);
+        let message = if ok {
+            let (noun, verb) = if count == 1 {
+                ("repo", "reads")
+            } else {
+                ("repos", "read")
+            };
+            format!("GitHub access is fine. gh is logged in as {me}, and {count} {noun} {verb}.")
+        } else {
+            String::new()
+        };
+        json!({
+            "ok": ok,
+            "message": message,
+            "fields": fields,
+            "lines": lines,
+        })
+    }
+
+    fn repo_line(key: &str, text: &str, clean: &Value) -> String {
+        if key == "_" {
+            return text.to_string();
+        }
+        let row = key
+            .strip_prefix("repos.")
+            .and_then(|rest| rest.split('.').next()?.parse::<usize>().ok());
+        let name = match row {
+            Some(row) => match clean["repos"][row]["repo"].as_str() {
+                Some(repo) if !repo.is_empty() => repo.to_string(),
+                _ => format!("Repo {}", row + 1),
+            },
+            None => key.to_string(),
+        };
+        format!("{name}: {text}")
+    }
+}

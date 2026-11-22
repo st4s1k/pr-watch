@@ -51,7 +51,13 @@ fn silent(unread: &Unread) -> bool {
 
 /// The account gh posts as on `host`.
 pub fn login_of(host: &str) -> Result<String, Error> {
-    login_asked(host).map_err(|unread| Error::Refused(unread.why))
+    login_asked(host).map_err(|unread| {
+        Error::Refused(if silent(&unread) {
+            SILENT.into()
+        } else {
+            unread.why
+        })
+    })
 }
 
 /// None when gh can read owner/repo on host, else the error.

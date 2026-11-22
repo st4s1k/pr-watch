@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# Settings shows Save only after a change, and checks each field as you type with the rules Save applies.
+# Settings checks each field with the rules Save applies: the page shows Save only after a change, the window saves each field at once.
 
 A value
 that breaks its rule is red with the rule under it, also one already wrong when Settings opens. A Save with a problem
@@ -20,4 +20,6 @@ live in `crates/features/settings/src/fields.rs` (`FIELDS`), not `bin/setup.py` 
 GitHub never refuses a save. The save goes through and each repo row says in grey "not checked, GitHub does not
 answer". A real no from GitHub still refuses, for example a wrong login or a repo gh cannot read. The band never says
 "gh is not logged in" for a dropped connection. Why: the maintainer could not save one change with no internet, "why
-should lack of internet prevent me to save the settings", then "ok" to [settings-save-offline-1].
+should lack of internet prevent me to save the settings", then "ok" to [settings-save-offline-1]. Then (2026-11-22):
+in the new window a field saves on Enter or when you leave it, with the same `FIELDS` rules. A refusal keeps your
+typing with the rule under it, and Undo last save stays the way back. Why: the item, confirmed 2026-11-20.

@@ -290,6 +290,7 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you
   watch, a repo you add at once. Its dot is green when it reads well, amber before its first read and red when the read
   failed (hover says why).
+- The gear in the top bar opens **Settings**, with **GitHub** and **Credentials** on the left. A field saves when you press Enter or leave it.
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The status bar says "Checking…", then the answer.
 - **Ctrl+Tab** shows the next tab of the group whose tab you used last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.

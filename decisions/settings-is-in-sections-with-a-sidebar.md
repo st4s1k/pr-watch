@@ -85,4 +85,5 @@ stays bright. The boxes: Read my plan's usage (its figures, the four limits), Wo
 with its Gap and Outside the hours. Why, the maintainer at 12:49: "if a checkbox and text controls some content
 underneath, if checkbox is off, content is grayed out, for example for read my plan's usage"; his quiz pick at 13:00:
 "B, hint stays bright (Recommended)". Was: only the controls were dimmed, by the browser. The figures, the names,
-"From" and "to" stayed bright. Resume's Gap and Outside the hours were never gated.
+"From" and "to" stayed bright. Resume's Gap and Outside the hours were never gated. Then (2026-11-22): the window adds
+Credentials, the logins beside GitHub and Jira, which today is Claude Code's.

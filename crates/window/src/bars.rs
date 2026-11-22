@@ -136,7 +136,9 @@ impl Bars<'_> {
             t.red,
         );
         ui.separator();
-        widgets::icon_button(ui, Icon::Gear, "Settings", false);
+        if widgets::icon_button(ui, Icon::Gear, "Settings", false).clicked() {
+            self.app.focus_pane(Pane::Settings);
+        }
         widgets::icon_button(ui, Icon::Bell, "Notifications", false);
         widgets::icon_button(ui, Icon::Moon, "Theme", false);
         let bottom_shown = self

@@ -227,11 +227,11 @@ pub const ASK_WIDTH: f32 = 380.0; // a question over the window
 pub const DIALOG_WIDTH: f32 = 420.0; // a dialog that holds a list, over the window
 pub const DIALOG_LIST: f32 = 264.0; // that list's height: twelve rows
 
-// UI kit pane sizes (points)
-pub const KIT_INDEX_WIDTH: f32 = 180.0;
-pub const KIT_INDEX_MIN: f32 = 140.0;
-pub const KIT_INDEX_MAX: f32 = 280.0;
-pub const KIT_INDEX_MAX_SHARE: f32 = 0.4;
+// Left index sizes (points), shared by the UI kit and Settings panes
+pub const INDEX_WIDTH: f32 = 180.0;
+pub const INDEX_MIN: f32 = 140.0;
+pub const INDEX_MAX: f32 = 280.0;
+pub const INDEX_MAX_SHARE: f32 = 0.4;
 pub const KIT_MARGIN: i8 = 12;
 pub const KIT_CARD_PAD: i8 = 10;
 pub const KIT_SECTION_GAP: f32 = 14.0;

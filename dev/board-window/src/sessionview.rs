@@ -58,6 +58,11 @@ impl Target {
         Target { pid: s.pid.clone(), sid: String::new(), label: s.label.clone(), agy }
     }
 
+    /// A build session that is over, by its session id: its transcript is read once
+    pub fn of_build(sid: &str) -> Target {
+        Target { pid: String::new(), sid: sid.into(), label: "build".into(), agy: false }
+    }
+
     /// One of your Claude sessions: its pid and session id; its folder is searched for
     pub fn of_own(x: &Own) -> Target {
         Target { pid: x.pid.clone(), sid: x.sid.clone(), label: x.name.clone(), agy: false }

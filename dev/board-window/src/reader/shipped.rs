@@ -114,7 +114,8 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     let item = span.item.clone().unwrap_or_else(|| title.clone());
     let took = span.from.zip(span.to).map(|(from, to)| buildcosts::round((to.as_millisecond() - from.as_millisecond()) as f64 / 60_000.0, 0));
     let times = span.from.zip(span.to).map(|(from, to)| (hm(from), hm(to)));
-    let build = stages::built(took, times.as_ref().map(|(a, b)| (a.as_str(), b.as_str())));
+    let session = super::flight::finished(c, &commit, &item).map_or("", |b| b.sid.as_str());
+    let build = stages::built(took, times.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).session(session);
     let fixing = c.with.sessions.runner.iter().any(|s| s.lane == c.row.own && s.label == "fix");
     let check = match (t, rerun) {
         (Some(t), _) => testing_stage(t),

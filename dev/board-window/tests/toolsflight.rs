@@ -337,3 +337,17 @@ fn the_tools_record_names_its_check_log_by_its_branch() {
     let t = world("nobranch", json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00"}));
     assert!(item_of(&t).check_logs.is_empty());
 }
+
+#[test]
+fn the_build_stage_after_the_build_names_the_session_of_the_build_that_names_its_title() {
+    let t = world("sid", json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "check", "since": "2026-10-30T10:00:00", "at": {"build": "2026-10-30T09:00:00", "check": "2026-10-30T10:00:00"}}));
+    let build = |built: &[Built]| match flight_of(&t, &Sessions::default(), built) {
+        Ok(InFlight::Item(f)) => f.stages[0].session.clone(),
+        other => panic!("{other:?}"),
+    };
+    let named = Built { units: 2.0, lane: "tools".into(), ready: "abc1234 The tool.".into(), sid: "sid-tool".into(), ..Built::default() };
+    let other = Built { units: 5.0, lane: "tools".into(), ready: "def5678 Another".into(), sid: "sid-other".into(), ..Built::default() };
+    assert_eq!(build(&[named.clone(), other.clone()]), "sid-tool");
+    assert_eq!(build(&[other]), "", "another item's session is never offered");
+    assert_eq!(build(&[]), "");
+}

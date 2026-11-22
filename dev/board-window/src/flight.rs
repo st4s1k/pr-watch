@@ -26,7 +26,7 @@ use eframe::egui::{self, Color32, Label, RichText, Ui};
 /// What the Push and Live cells say on hover: they open nothing (cards are calm, one click opens one thing)
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
-/// What the Build stage says on hover while a session runs: it opens that session's steps (tips.rs has the same words for Session)
+/// What the Build stage says on hover while its session has steps to read, running or over: it opens them (tips.rs has the same words for Session)
 const BUILD_HOVER: &str = "Shows the session's steps under this card.";
 use jiff::{tz::TimeZone, Timestamp};
 
@@ -81,10 +81,13 @@ impl FlightPart {
                         match pressed {
                             Some(StageName::Check) if b.check_open(l.key) => b.check = None, // a second press shuts it
                             Some(StageName::Check) => b.open_check(l.key, &f.check_logs, running),
-                            // Build opens the runner's session steps under this card
+                            // Build opens its session's steps under this card: the finished build's, else the runner's that runs
                             Some(StageName::Build) => {
-                                if let Some(s) = runner_session(&b.read, l.key) {
-                                    b.open_session(l.key, Target::of_runner(&s));
+                                let over = f.stages.iter().find(|s| s.name == StageName::Build && !s.session.is_empty());
+                                match (over, runner_session(&b.read, l.key)) {
+                                    (Some(s), _) => b.open_session(l.key, Target::of_build(&s.session)),
+                                    (None, Some(s)) => b.open_session(l.key, Target::of_runner(&s)),
+                                    (None, None) => {}
                                 }
                             }
                             _ => {}
@@ -239,8 +242,9 @@ impl FlightPart {
                     _ => None,
                 };
                 let check = s.name == StageName::Check && s.state != StageState::Waits && !f.check_logs.is_empty();
-                // Build shows the session's steps while one runs that has steps to show (an Antigravity one has none)
-                let build = s.name == StageName::Build && steps;
+                // Build shows its session's steps while one runs that has steps to show (an Antigravity one has none), and once the
+                // build is over when its session is known
+                let build = s.name == StageName::Build && (steps || !s.session.is_empty());
                 let linked = check || build;
                 let cell = ui.scope(|ui| {
                 ui.horizontal(|ui| {

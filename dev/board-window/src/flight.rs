@@ -198,7 +198,7 @@ impl FlightPart {
     fn item(ui: &mut Ui, b: &mut Board, key: &str, f: &Flight, unit: Option<f64>, session: Option<RunnerSession>, vip: bool) -> Option<StageName> {
         let web = b.web.clone();
         let web = web.as_str();
-        let steps = session.as_ref().is_some_and(|x| crate::sessionview::no_steps(x).is_none());
+        let steps = session.is_some();
         ui.horizontal_wrapped(|ui| {
             ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
             if vip {
@@ -242,8 +242,7 @@ impl FlightPart {
                     _ => None,
                 };
                 let check = s.name == StageName::Check && s.state != StageState::Waits && !f.check_logs.is_empty();
-                // Build shows its session's steps while one runs that has steps to show (an Antigravity one has none), and once the
-                // build is over when its session is known
+                // Build shows its session's steps while one runs, and once the build is over when its session is known
                 let build = s.name == StageName::Build && (steps || !s.session.is_empty());
                 let linked = check || build;
                 let cell = ui.scope(|ui| {

@@ -34,6 +34,7 @@ fn rust_session(minutes: u64) -> RunnerSession {
         step: String::new(),
         step_words: String::new(),
         step_at: None,
+        live: Default::default(),
     }
 }
 
@@ -283,4 +284,38 @@ fn a_failed_ps_says_its_error() {
     point_at(&mut h, row.0.center());
     assert!(says(&h, "ps: exit 1"));
     assert!(!h.query_all_by_label_contains("No session runs").next().is_some());
+}
+
+/// The Refactor runner's build session runs on Antigravity
+fn read_rust_in_build_on_antigravity() -> Value {
+    let mut r = read_rust_in_build();
+    let mut agy = rust_session(12);
+    agy.runs_on = Ok(RunsOn { on: On::Antigravity, model: "Gemini 4 Neon".into(), effort: String::new(), out_till: None, review: None });
+    r["sessions"]["runner"] = json!([agy]);
+    r
+}
+
+#[test]
+fn an_antigravity_build_opens_its_steps_from_the_build_stage() {
+    let rec = Recorder::new();
+    let mut h = running(read_rust_in_build_on_antigravity(), &rec, WIDE);
+    let frame = card(&h, "REFACTOR IN FLIGHT").frame;
+    assert!(has_in(&h, frame, "Build"), "the Build stage is a button while an Antigravity session builds");
+    click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
+    assert!(rec.calls().is_empty(), "Build runs no command");
+    let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
+    assert_eq!(session, Some(("refactor".to_string(), "build".to_string())));
+}
+
+#[test]
+fn an_antigravity_session_has_its_runner_row_session_button_on() {
+    let mut h = running(read_rust_in_build_on_antigravity(), &Recorder::new(), WIDE);
+    let runners = card(&h, "RUNNERS").frame;
+    let off = h
+        .query_all(By::new().label("Session").role(Role::Button))
+        .filter(|n| runners.contains(n.rect().center()))
+        .nth(4)
+        .map(|n| n.accesskit_node().is_disabled())
+        .expect("the Refactor row's Session");
+    assert!(!off, "an Antigravity session shows its steps too");
 }

@@ -82,7 +82,7 @@ impl Jobs {
             "tests" => tag.is_empty().then(|| "No run yet.".to_string()),
             "release" | "systems" => Some("This job runs no session of its own.".to_string()),
             _ => match &live {
-                Some(s) => crate::sessionview::no_steps(s),
+                Some(_) => None,
                 None => sessions_of(&b.read).ps.or_else(|| Some("No session runs now.".into())),
             },
         };

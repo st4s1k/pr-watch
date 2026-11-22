@@ -202,7 +202,7 @@ fn a_pool_is_open_by_the_sessions_own_rule() {
     let t = Tools::new("set-low");
     let now = jiff::Timestamp::now().as_second();
     let quota = |at: i64, claude: u8, neon: u8| {
-        let out = format!("Claude and GPT models\tWeekly Limit Remaining\t{claude}%\t2026-11-13T16:41:42Z\nGemini Models\tFive Hour Limit Remaining\t{neon}%\t2026-11-13T16:41:42Z\n");
+        let out = format!("Claude and GPT models\tWeekly Limit Remaining\t{claude}%\t2026-11-13T16:41:42Z\nGemini Models\tFive Hour Limit Remaining\t{neon}%\t2026-11-13T16:41:42Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t0%\t2026-11-14T00:54:15Z\n"); // Argon spent: this test is about the other two
         t.file("state/.progress-quota.json", &serde_json::json!({"at": at, "ok": true, "out": out}).to_string());
         read_in(&t).pools_open
     };
@@ -211,9 +211,22 @@ fn a_pool_is_open_by_the_sessions_own_rule() {
     assert_eq!(quota(now, 0, 90), [Pool::Gemini]); // Claude at 0 %: skipped, Neon's pool is not
     assert_eq!(quota(now, 90, 5), [Pool::Claude]); // Neon under 10 %
     assert_eq!(quota(now - 20 * 60, 0, 0), Pool::ALL); // a read 20 minutes old
-    assert_eq!(quota(now, 50, 50), Pool::ALL);
+    assert_eq!(quota(now, 50, 50), [Pool::Claude, Pool::Gemini]); // Argon is spent
     t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // a refusal rests the Claude pool, Neon's pool is not asked
     assert_eq!(read_in(&t).pools_open, [Pool::Gemini]);
+}
+
+#[test]
+fn argons_pool_is_open_by_its_own_week() {
+    use prw_dev::session::pool::Pool;
+    let t = Tools::new("set-argon");
+    let now = jiff::Timestamp::now().as_second();
+    t.file("state/antigravity.on", "x");
+    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini Models\tWeekly Limit Remaining\t9%\t2026-11-13T16:41:42Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n";
+    t.file("state/.progress-quota.json", &serde_json::json!({"at": now, "ok": true, "out": out}).to_string());
+    assert_eq!(read_in(&t).pools_open, [Pool::Argon]); // Claude and Gemini low, Argon at 100 %
+    t.file("state/antigravity-argon-until", &format!("{}\n", now + 3600)); // an Argon refusal rests Argon alone
+    assert_eq!(read_in(&t).pools_open, []);
 }
 
 /// A session's three files: its answer's .how (the stage first), and the .model the init event kept

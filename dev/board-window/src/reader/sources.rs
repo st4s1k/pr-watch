@@ -15,7 +15,8 @@ use std::path::Path;
 pub const FILE: &str = "sources.json";
 const CLAUDE: &str = "claude"; // the row's own Claude model on agy
 const NEON: &str = "gemini-4-neon";
-const DEFAULT_EXCLUDED_AGY: [&str; 2] = ["gemini-4-argon", "gemini-4-hydrogen"];
+const ARGON: &str = "gemini-4-argon";
+const DEFAULT_EXCLUDED_AGY: [&str; 1] = ["gemini-4-hydrogen"];
 const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
     ("sonnet", "low", NEON, "low"),
     ("sonnet", "medium", NEON, "low"),
@@ -63,13 +64,15 @@ impl Step {
         }
     }
 
-    /// The Antigravity quota group it draws on: Claude and GPT for "claude", claude-* and gpt-*; Gemini for non-Argon
-    /// gemini-* models; none for Argon, gemini-pro-orchestrator-g1-pro, API credit and subscription
+    /// The Antigravity quota group it draws on: Claude and GPT for "claude", claude-* and gpt-*; Gemini for the other
+    /// gemini-* models; Argon for Argon (its own week); none for gemini-pro-orchestrator-g1-pro, API credit and subscription
     pub fn pool(&self) -> Option<Pool> {
         let Step::Agy(model) = self else { return None };
         if model == CLAUDE || model.starts_with("claude-") || model.starts_with("gpt-") {
             Some(Pool::Claude)
-        } else if model.starts_with("gemini-") && !model.contains("argon") && model != "gemini-pro-orchestrator-g1-pro" {
+        } else if model.contains("argon") {
+            Some(Pool::Argon)
+        } else if model.starts_with("gemini-") && model != "gemini-pro-orchestrator-g1-pro" {
             Some(Pool::Gemini)
         } else {
             None
@@ -137,7 +140,7 @@ pub struct Orders {
 }
 
 impl Orders {
-    /// The initial excluded models: Argon and Hydrogen on Antigravity (the maintainer, 2026-11-21)
+    /// The initial excluded models: Hydrogen on Antigravity (the maintainer, 2026-11-21; Argon left the list on 2026-11-22)
     pub fn default_excluded() -> BTreeMap<String, Vec<String>> {
         BTreeMap::from([("antigravity".to_string(), DEFAULT_EXCLUDED_AGY.map(String::from).to_vec())])
     }
@@ -165,11 +168,11 @@ impl Orders {
             .map_or_else(|| EqualSide::new("sonnet", "high"), |(model, effort)| EqualSide::new(model, effort))
     }
 
-    /// Today's orders: Plan api, agy Claude, subscription; Build api, agy Claude, agy Neon, subscription
+    /// Today's orders: Plan api, agy Claude, subscription; Build api, agy Claude, agy Neon, agy Argon, subscription
     pub fn defaults() -> Orders {
         Orders {
             plan: vec![Step::Api, Step::claude(), Step::Subscription],
-            build: vec![Step::Api, Step::claude(), Step::Agy(NEON.into()), Step::Subscription],
+            build: vec![Step::Api, Step::claude(), Step::Agy(NEON.into()), Step::Agy(ARGON.into()), Step::Subscription],
             excluded: Self::default_excluded(),
             equal: Self::default_equal(),
         }

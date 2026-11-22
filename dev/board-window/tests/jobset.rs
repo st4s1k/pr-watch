@@ -13,7 +13,7 @@ use prw_dev::reader::Kept;
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
 
-const NAMES: [&str; 4] = ["Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-OSS 120B (Medium)"];
+const NAMES: [&str; 5] = ["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-OSS 120B (Medium)"];
 
 fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|w| w.to_string()).collect()
@@ -194,7 +194,7 @@ fn excluded_models_stay_out_of_job_dropdowns() {
         model_face(&s, "docsweep"),
         Face::Pick {
             shown: "Gemini 3.8 Flash".into(),
-            options: words(&["Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5"]),
+            options: words(&["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5"]),
         }
     );
     // API credit and subscription jobs omit models excluded on their source

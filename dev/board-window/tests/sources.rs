@@ -12,9 +12,12 @@ fn a_missing_file_gives_the_defaults() {
     let t = Tools::new("src-missing");
     assert_eq!(Orders::read(&t.path().join("state")), (Orders::defaults(), None));
     assert_eq!(Orders::defaults().plan, [Step::Api, Step::claude(), Step::Subscription]);
-    assert_eq!(Orders::defaults().build, [Step::Api, Step::claude(), Step::Agy("gemini-4-neon".into()), Step::Subscription]);
-    assert_eq!(Orders::defaults().excluded_of("antigravity"), ["gemini-4-argon", "gemini-4-hydrogen"]);
-    assert!(Orders::defaults().is_excluded("antigravity", "gemini-4-argon"));
+    assert_eq!(
+        Orders::defaults().build,
+        [Step::Api, Step::claude(), Step::Agy("gemini-4-neon".into()), Step::Agy("gemini-4-argon".into()), Step::Subscription]
+    );
+    assert_eq!(Orders::defaults().excluded_of("antigravity"), ["gemini-4-hydrogen"]);
+    assert!(!Orders::defaults().is_excluded("antigravity", "gemini-4-argon"));
     assert!(Orders::defaults().is_excluded("antigravity", "gemini-4-hydrogen"));
     assert!(!Orders::defaults().is_excluded("antigravity", "gemini-4-neon"));
     assert_eq!(Orders::defaults().equal.len(), 10);
@@ -114,7 +117,7 @@ fn written_orders_read_back() {
 }
 
 #[test]
-fn step_pool_maps_two_quota_groups_and_none_for_argon() {
+fn step_pool_maps_three_quota_groups_and_none_for_the_rest() {
     let agy = |m: &str| Step::Agy(m.into());
     for model in ["claude", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-oss-120b-medium"] {
         assert_eq!(agy(model).pool(), Some(Pool::Claude), "{model}");
@@ -122,11 +125,13 @@ fn step_pool_maps_two_quota_groups_and_none_for_argon() {
     for model in ["gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"] {
         assert_eq!(agy(model).pool(), Some(Pool::Gemini), "{model}");
     }
-    for step in [agy("gemini-4-argon"), agy("gemini-pro-orchestrator-g1-pro"), Step::Api, Step::Subscription] {
+    assert_eq!(agy("gemini-4-argon").pool(), Some(Pool::Argon));
+    for step in [agy("gemini-pro-orchestrator-g1-pro"), Step::Api, Step::Subscription] {
         assert_eq!(step.pool(), None, "{step:?}");
     }
-    assert_eq!(Pool::ALL, [Pool::Claude, Pool::Gemini]);
+    assert_eq!(Pool::ALL, [Pool::Claude, Pool::Gemini, Pool::Argon]);
     assert_eq!((Pool::Gemini.family(), Pool::Gemini.name()), ("Gemini Models", "Antigravity's Gemini models"));
+    assert_eq!((Pool::Argon.family(), Pool::Argon.name()), ("Gemini 4 Argon", "Antigravity's Gemini 4 Argon"));
 }
 
 #[test]

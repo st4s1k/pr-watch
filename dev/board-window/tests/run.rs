@@ -328,9 +328,8 @@ fn on_antigravity(on: bool, until: i64) -> Value {
         s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
         s.antigravity_on = on;
         s.antigravity_until = Ok(Some(until).filter(|u| *u != 0));
-        if until > jiff::Timestamp::now().as_second() {
-            s.pools_open.clear(); // the wait rests every pool
-        }
+        // a wait ahead rests every pool; otherwise each pool is open, as the session reads it with the switch on and no wait
+        s.pools_open = if until > jiff::Timestamp::now().as_second() { vec![] } else { prw_dev::session::pool::Pool::ALL.to_vec() };
     });
     r
 }

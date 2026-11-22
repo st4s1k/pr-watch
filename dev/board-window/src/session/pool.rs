@@ -1,4 +1,4 @@
-// Antigravity's quota pools and their files in state/: the master switch antigravity.on, antigravity-until (the seconds since 1970 a
+// Antigravity's three quota pools (Claude, Gemini, Argon) and their files in state/: the master switch antigravity.on, antigravity-until (the seconds since 1970 a
 // pool rests until after a refusal) and antigravity-misses (the sessions in a row that ended with no result and no refusal: two
 // count as a refusal).
 use super::quota::Quota;
@@ -8,21 +8,23 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-/// Antigravity's two quota pools, each with its own refusal wait. Which pool a step draws on: reader/sources.rs `Step::pool`
+/// Antigravity's three quota pools, each with its own refusal wait. Which pool a step draws on: reader/sources.rs `Step::pool`
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Pool {
     Claude,
     Gemini,
+    Argon,
 }
 
 impl Pool {
-    pub const ALL: [Pool; 2] = [Pool::Claude, Pool::Gemini];
+    pub const ALL: [Pool; 3] = [Pool::Claude, Pool::Gemini, Pool::Argon];
 
     /// Its word in a state file's name
     fn key(self) -> &'static str {
         match self {
             Pool::Claude => "claude",
             Pool::Gemini => "gemini",
+            Pool::Argon => "argon",
         }
     }
 
@@ -31,6 +33,7 @@ impl Pool {
         match self {
             Pool::Claude => "Claude and GPT models",
             Pool::Gemini => "Gemini Models",
+            Pool::Argon => "Gemini 4 Argon",
         }
     }
 
@@ -39,6 +42,7 @@ impl Pool {
         match self {
             Pool::Gemini => "Antigravity's Gemini models",
             Pool::Claude => "Antigravity's Claude models",
+            Pool::Argon => "Antigravity's Gemini 4 Argon",
         }
     }
 

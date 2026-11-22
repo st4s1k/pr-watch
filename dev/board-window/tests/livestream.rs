@@ -155,3 +155,12 @@ fn a_thinking_block_is_a_think_line() {
     assert_eq!(screen[1], "00:31 think  Which file holds it?");
     assert_eq!(screen.len(), 3, "start, one think, end: an empty block gives no line");
 }
+
+#[test]
+fn a_step_line_reads_back_as_its_time_word_and_headline() {
+    assert_eq!(livestream::parse_step("17:16 run    git -C a status --porcelain && b"), Some(("17:16", "run", "git -C a status --porcelain && b")));
+    assert_eq!(livestream::parse_step("17:14 start  build session"), Some(("17:14", "start", "build session")));
+    assert_eq!(livestream::parse_step("17:14 think"), Some(("17:14", "think", "")), "a word with no headline");
+    assert_eq!(livestream::parse_step("no time here"), None);
+    assert_eq!(livestream::parse_step(""), None);
+}

@@ -52,8 +52,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
             .show(
                 ui,
                 |ui| {
-                    let agy = open.as_ref().is_some_and(|t| t.agy).then_some("Antigravity keeps no transcript, so there are no steps to show.");
-                    if Controls::quiet_why(ui, &mut b.borrow_mut(), Icon::Session, "Session", owner, agy, vec![]) {
+                    if Controls::quiet_why(ui, &mut b.borrow_mut(), Icon::Session, "Session", owner, None, vec![]) {
                         if let Some(t) = open.take() {
                             b.borrow_mut().open_session("SESSIONS", t);
                         }

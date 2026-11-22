@@ -173,6 +173,14 @@ fn step_line(at: &str, kind: &str, said: &str) -> String {
     format!("{at} {kind:<6} {}", short(said))
 }
 
+/// A step line read back: its time, its word and its headline ("17:16", "read", "pr-watch/BUILDING.md"); none for a line that
+/// starts with no time
+pub fn parse_step(line: &str) -> Option<(&str, &str, &str)> {
+    let at = line.get(..5).filter(|t| t.bytes().enumerate().all(|(i, c)| if i == 2 { c == b':' } else { c.is_ascii_digit() }))?;
+    let (kind, said) = line[5..].strip_prefix(' ')?.split_once(' ').unwrap_or((&line[6..], ""));
+    Some((at, kind, said.trim()))
+}
+
 /// The steps of an assistant event: each tool it calls, each thing it says
 fn steps_of(event: &Given, parent: &str) -> Vec<(String, String)> {
     let blocks = record(event.get("message")).get("content").and_then(Value::as_array).map_or(&[][..], Vec::as_slice);

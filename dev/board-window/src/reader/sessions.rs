@@ -122,6 +122,9 @@ pub struct RunnerSession {
     pub step_words: String,
     #[serde(default)]
     pub step_at: Option<i64>,
+    /// Its <answer>.live file: the steps of an Antigravity session, which has no transcript
+    #[serde(default)]
+    pub live: PathBuf,
 }
 
 /// A Claude session of the maintainer's, on this Mac
@@ -232,8 +235,9 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
             } else {
                 transcripts::cost_so_far(&dirs.claude, &p.pid, &mut kept.places).map(|c| c.map_or(Cost::NoReply, Cost::Units)).map_err(|why| why.to_string())
             };
-            let (step, step_words, step_at) = laststep::read(kept, &beside(answer, ".live"));
-            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models).map_err(|why| why.to_string()), step, step_words, step_at }
+            let live = beside(answer, ".live");
+            let (step, step_words, step_at) = laststep::read(kept, &live);
+            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models).map_err(|why| why.to_string()), step, step_words, step_at, live }
         })
         .collect()
 }

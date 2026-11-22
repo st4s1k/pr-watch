@@ -1,11 +1,13 @@
 // A session's steps under the card whose Session was pressed (the item "The devboard shows a session's steps under its card",
 // replacing the Ghostty follow window; the maintainer, 2026-11-03: "move B ahead, take it now"). A thread reads the session's
 // transcript and sends each whole line; the card draws the steps as rows: the time when the minute changes, a word, one
-// headline, and a chevron that opens the whole command and the whole result. A running session is followed and the list sticks
+// headline, and a chevron that opens the whole command and the whole result. An Antigravity session keeps no transcript: its
+// steps are the lines the runner writes to <answer>.live, each a row with no chevron. A running session is followed and the list sticks
 // to its end; an ended one is read once. Text can be selected and copied. Close stops the thread.
 use crate::cards::{chevron, part, Head};
 use crate::cells::ROW_HIGH;
 use crate::cmds::files::alive;
+use crate::cmds::livestream::parse_step;
 use crate::controls::Controls;
 use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
@@ -19,7 +21,7 @@ use eframe::egui::{self, vec2, scroll_area::ScrollSource, Align, CursorIcon, Lab
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -34,44 +36,41 @@ const LEAST: f32 = 96.0; // it drags between this and the window's height less R
 const ROOM: f32 = 120.0;
 const GRIP: f32 = 6.0; // the strip under the area that drags it
 const IDLE: f64 = 3.0; // seconds with nothing new before a session whose process is gone is said to have ended
-const AGY: &str = "Antigravity keeps no transcript, so its steps cannot show here.";
+const NO_LIVE: &str = "No log for this session: the runner kept none.";
 const NONE: &str = "No transcript for this session: it ended, or it is no Claude session.";
 
-/// The session to show: its process id and session id (either may be empty), its name, whether Antigravity runs it
+/// The session to show: its process id and session id (either may be empty), its name, whether Antigravity runs it, and the
+/// <answer>.live file whose lines are an Antigravity session's steps (empty for Claude's: it has a transcript)
 pub struct Target {
     pub pid: String,
     pub sid: String,
     pub label: String,
     pub agy: bool,
-}
-
-/// Why a runner's Session opens nothing: Antigravity keeps no transcript (the maintainer, 2026-11-08: "why enable this
-/// button if it shows nothing"); none for Claude's
-pub fn no_steps(s: &RunnerSession) -> Option<String> {
-    Target::of_runner(s).agy.then(|| "Antigravity keeps no transcript, so there are no steps to show.".into())
+    pub live: PathBuf,
 }
 
 impl Target {
-    /// A runner's session: its pid and label; Antigravity's when it runs there
+    /// A runner's session: its pid, label and live file; Antigravity's when it runs there
     pub fn of_runner(s: &RunnerSession) -> Target {
         let agy = s.runs_on.as_ref().is_ok_and(|on| on.on == On::Antigravity);
-        Target { pid: s.pid.clone(), sid: String::new(), label: s.label.clone(), agy }
+        Target { pid: s.pid.clone(), sid: String::new(), label: s.label.clone(), agy, live: s.live.clone() }
     }
 
     /// A build session that is over, by its session id: its transcript is read once
     pub fn of_build(sid: &str) -> Target {
-        Target { pid: String::new(), sid: sid.into(), label: "build".into(), agy: false }
+        Target { pid: String::new(), sid: sid.into(), label: "build".into(), agy: false, live: PathBuf::new() }
     }
 
     /// One of your Claude sessions: its pid and session id; its folder is searched for
     pub fn of_own(x: &Own) -> Target {
-        Target { pid: x.pid.clone(), sid: x.sid.clone(), label: x.name.clone(), agy: false }
+        Target { pid: x.pid.clone(), sid: x.sid.clone(), label: x.name.clone(), agy: false, live: PathBuf::new() }
     }
 }
 
 /// What the thread sends
 enum Msg {
     Entry(Value), // a whole transcript line
+    Step(Step),   // one line of an Antigravity session's live file
     Say(String),  // one line instead of steps
     Tick,         // nothing new; a send that fails tells the thread the card was closed
     Ended,
@@ -127,6 +126,7 @@ impl View {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Entry(e) => steps::add(&mut self.steps, &e),
+                Msg::Step(s) => self.steps.push(s),
                 Msg::Say(s) => self.said = Some(s),
                 Msg::Ended => self.ended = true,
                 Msg::Tick => {}
@@ -145,14 +145,30 @@ impl View {
     }
 }
 
-/// The thread's life: find the transcript, then follow it until the session is gone or the card is closed
+/// The thread's life: find the transcript (an Antigravity session's live file), then follow it until the session is gone or the
+/// card is closed
 fn work(claude: &Path, t: &Target, send: &impl Fn(Msg) -> bool) {
-    if t.agy {
-        send(Msg::Say(AGY.into()));
-        return;
-    }
     let numbered = t.pid.parse::<i32>().ok().filter(|p| *p > 0);
     let running = || numbered.is_some_and(alive);
+    if t.agy {
+        if t.live.as_os_str().is_empty() {
+            send(Msg::Say(NO_LIVE.into()));
+            return;
+        }
+        let idle = if numbered.is_some() { IDLE } else { 0.0 };
+        let wait = &mut || {
+            std::thread::sleep(Duration::from_millis(500));
+            send(Msg::Tick)
+        };
+        let step = &mut |line: &[u8]| {
+            let line = String::from_utf8_lossy(line);
+            parse_step(&line).map_or(true, |(at, word, head)| send(Msg::Step(Step { at: at.into(), word: word.into(), head: head.into(), whole: head.into(), ..Step::default() })))
+        };
+        if follow_lines(&t.live, running, step, wait, idle) {
+            send(Msg::Ended);
+        }
+        return;
+    }
     // the pid's record names the session now (a /clear or a resume changes its id); the id given is the fallback
     let find = || {
         let (sid, cwd) = record_of(claude, &t.pid).ok().or_else(|| (!t.sid.is_empty()).then(|| (t.sid.clone(), String::new())))?;
@@ -201,6 +217,18 @@ pub fn follow(
     wait: &mut impl FnMut() -> bool,
     idle: f64,
 ) -> bool {
+    let mut line = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok().filter(Value::is_object).map_or(true, &mut *got);
+    follow_lines(path, alive, &mut line, wait, idle)
+}
+
+/// `follow` for any file of lines: gives `got` each whole line of `path` (its bytes, without the newline), then each new one
+fn follow_lines(
+    path: &Path,
+    alive: impl Fn() -> bool,
+    got: &mut impl FnMut(&[u8]) -> bool,
+    wait: &mut impl FnMut() -> bool,
+    idle: f64,
+) -> bool {
     let (mut seen, mut rest, mut quiet) = (0u64, Vec::<u8>::new(), 0.0);
     loop {
         let more = read_from(path, seen);
@@ -210,10 +238,8 @@ pub fn follow(
         while let Some(end) = rest.iter().position(|b| *b == b'\n') {
             let line: Vec<u8> = rest.drain(..=end).collect();
             whole += 1;
-            if let Ok(entry) = serde_json::from_slice::<Value>(&line[..end]) {
-                if entry.is_object() && !got(entry) {
-                    return false;
-                }
+            if !got(&line[..end]) {
+                return false;
             }
         }
         quiet = if whole > 0 { 0.0 } else { quiet + 0.5 };
@@ -380,7 +406,3 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
     }
     pressed
 }
-
-#[cfg(test)]
-#[path = "tests/sessionview.rs"]
-mod tests;

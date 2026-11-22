@@ -19,7 +19,7 @@ use serde_json::json;
 const BOTH: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n  300     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
-    RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()), step: String::new(), step_words: String::new(), step_at: None }
+    RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()), step: String::new(), step_words: String::new(), step_at: None, live: Default::default() }
 }
 
 /// What a read of the runners is given, besides the folder and the log

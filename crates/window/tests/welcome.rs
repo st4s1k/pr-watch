@@ -61,6 +61,12 @@ impl Lacking {
 }
 
 impl Prw for Lacking {
+    fn tickets(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn welcome(&self) -> Receiver<Answer> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         let mut last = self.last.lock().unwrap();

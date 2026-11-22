@@ -1,0 +1,723 @@
+// The search popup: what it finds (actions, settings, PRs, tickets) by the words typed, which pane Find in this pane
+// looks through, the double tap of Shift, how the tickets' answer reads, and the popup in the window: opened by its keys,
+// Enter doing what its find says, the tickets read once per open. Drawn headless by egui_kittest; nothing opens a window.
+use eframe::egui::{self, accesskit::Role, Event, Key, Modifiers};
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_window::accounts::{Access, Accounts};
+use prw_window::addrepo::SeenRepo;
+use prw_window::app::App;
+use prw_window::keys::{DoubleShift, KeyTable, Keys};
+use prw_window::myprs::{Band, Card, MyPrs};
+use prw_window::pane::Pane;
+use prw_window::prw::{CardAction, Prw};
+use prw_window::search::{Findable, Found, FoundKind, Scope, TicketLine};
+use prw_window::settings::Section;
+use prw_window::welcome::Welcome;
+use prw_window::window::Window;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::Arc;
+
+fn card(repo: &str, number: u32, title: &str) -> Card {
+    Card {
+        key: format!("{repo}#{number}"),
+        repo: repo.into(),
+        number,
+        title: title.into(),
+        ..Card::default()
+    }
+}
+
+fn cards() -> Vec<Card> {
+    vec![
+        card("api", 412, "Retry upload on timeout"),
+        card("web", 88, "Fix the header on small screens"),
+    ]
+}
+
+fn ticket(key: &str, title: &str) -> TicketLine {
+    TicketLine {
+        key: key.into(),
+        title: title.into(),
+        url: format!("https://jira.example/browse/{key}"),
+    }
+}
+
+fn tickets() -> Vec<TicketLine> {
+    vec![
+        ticket("API-31", "Rotate the client keys"),
+        ticket("WEB-7", "Redo the login page"),
+    ]
+}
+
+/// What the popup finds for `query`: each group by kind, with its finds' names.
+fn found(findable: &Findable, query: &str, scope: Scope) -> Vec<(FoundKind, Vec<String>)> {
+    findable
+        .find(query, scope)
+        .into_iter()
+        .map(|(kind, group)| (kind, group.iter().map(|one| one.name()).collect()))
+        .collect()
+}
+
+fn everything(jira_signed_in: bool) -> Findable {
+    Findable::of(&KeyTable::defaults(), &cards(), &tickets(), jira_signed_in)
+}
+
+#[test]
+fn a_setting_is_found_by_a_word_of_its_label() {
+    let findable = everything(false);
+    assert_eq!(
+        found(&findable, "cred", Scope::All),
+        vec![(FoundKind::Settings, vec!["Credentials".to_string()])]
+    );
+    let all = findable.find("CRED", Scope::All);
+    assert_eq!(
+        all[0].1,
+        vec![&Found::Setting(Section::Credentials)],
+        "the case of the typed word does not matter"
+    );
+}
+
+#[test]
+fn a_pr_is_found_by_its_number_and_by_a_word_of_its_title() {
+    let findable = everything(false);
+    let upload = vec![(
+        FoundKind::Prs,
+        vec!["#412 Retry upload on timeout".to_string()],
+    )];
+    for query in ["#412", "412", "upload", "retry timeout"] {
+        assert_eq!(found(&findable, query, Scope::All), upload, "{query}");
+    }
+    let by_repo = found(&findable, "web", Scope::All);
+    assert_eq!(
+        by_repo,
+        vec![(
+            FoundKind::Prs,
+            vec!["#88 Fix the header on small screens".to_string()]
+        )],
+        "the repo's name is a word of the PR too"
+    );
+}
+
+#[test]
+fn every_typed_word_must_be_in_the_row() {
+    let findable = everything(false);
+    assert_eq!(
+        found(&findable, "3 tab", Scope::All),
+        vec![(FoundKind::Actions, vec!["Show tab 3".to_string()])]
+    );
+    assert!(found(&findable, "tab upload", Scope::All).is_empty());
+}
+
+#[test]
+fn no_ticket_shows_while_jira_is_signed_out() {
+    let signed_out = everything(false);
+    assert!(
+        found(&signed_out, "API-31", Scope::All).is_empty(),
+        "signed out: no ticket"
+    );
+    assert!(
+        found(&signed_out, "", Scope::All)
+            .iter()
+            .all(|(kind, _)| *kind != FoundKind::Tickets),
+        "signed out: no Tickets group, whatever is typed"
+    );
+    let signed_in = everything(true);
+    assert_eq!(
+        found(&signed_in, "API-31", Scope::All),
+        vec![(
+            FoundKind::Tickets,
+            vec!["API-31 Rotate the client keys".to_string()]
+        )]
+    );
+}
+
+#[test]
+fn the_groups_come_in_the_order_actions_settings_prs_tickets() {
+    let kinds: Vec<FoundKind> = everything(true)
+        .find("", Scope::All)
+        .into_iter()
+        .map(|(kind, _)| kind)
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            FoundKind::Actions,
+            FoundKind::Settings,
+            FoundKind::Prs,
+            FoundKind::Tickets
+        ]
+    );
+}
+
+#[test]
+fn search_prs_and_tickets_finds_no_action_or_setting() {
+    let findable = everything(true);
+    let kinds: Vec<FoundKind> = findable
+        .find("", Scope::Work)
+        .into_iter()
+        .map(|(kind, _)| kind)
+        .collect();
+    assert_eq!(kinds, [FoundKind::Prs, FoundKind::Tickets]);
+    assert!(
+        found(&findable, "keys", Scope::Work)
+            .iter()
+            .all(|(kind, _)| matches!(kind, FoundKind::Tickets)),
+        "the Keys setting is not in this search, a ticket about keys is"
+    );
+}
+
+#[test]
+fn the_popup_does_not_list_the_actions_that_open_it() {
+    let findable = everything(false);
+    assert!(found(&findable, "search", Scope::All).is_empty());
+    assert!(found(&findable, "find in this pane", Scope::All).is_empty());
+    assert_eq!(
+        found(&findable, "check now", Scope::All),
+        vec![(FoundKind::Actions, vec!["Check now".to_string()])],
+        "the other actions are listed"
+    );
+}
+
+#[test]
+fn find_in_pane_takes_the_focused_panes_kind() {
+    assert_eq!(Scope::of_pane(Some(Pane::List)), Scope::Prs);
+    assert_eq!(Scope::of_pane(Some(Pane::Detail)), Scope::Prs);
+    assert_eq!(Scope::of_pane(Some(Pane::Settings)), Scope::Settings);
+    assert_eq!(Scope::of_pane(Some(Pane::Welcome)), Scope::All);
+    assert_eq!(Scope::of_pane(Some(Pane::Sidebar)), Scope::All);
+    assert_eq!(Scope::of_pane(None), Scope::All);
+}
+
+/// Feeds a Shift that is down from `down` to `up` (seconds) to the detector, a frame at each end; true when it said so.
+fn tap(shift: &mut DoubleShift, down: f64, up: f64) -> bool {
+    assert!(!shift.frame(down, true, false), "a press is not a double");
+    shift.frame(up, false, false)
+}
+
+#[test]
+fn a_double_shift_opens_it_and_a_single_shift_does_not() {
+    let mut shift = DoubleShift::default();
+    assert!(!tap(&mut shift, 0.0, 0.05), "one tap is not a double");
+    assert!(tap(&mut shift, 0.2, 0.25), "two taps 0.2 s apart are");
+
+    let mut slow = DoubleShift::default();
+    assert!(!tap(&mut slow, 0.0, 0.05));
+    assert!(!tap(&mut slow, 1.0, 1.05), "taps 1 s apart are not");
+
+    let mut third = DoubleShift::default();
+    assert!(!tap(&mut third, 0.0, 0.05));
+    assert!(tap(&mut third, 0.1, 0.15));
+    assert!(!tap(&mut third, 0.2, 0.25), "a double is used up");
+}
+
+#[test]
+fn shift_with_another_key_is_no_double_shift() {
+    let mut typed = DoubleShift::default();
+    assert!(!tap(&mut typed, 0.0, 0.05));
+    assert!(!typed.frame(0.1, true, false));
+    assert!(!typed.frame(0.12, true, true), "a key while Shift is down");
+    assert!(!typed.frame(0.15, false, false), "that tap does not count");
+
+    let mut between = DoubleShift::default();
+    assert!(!tap(&mut between, 0.0, 0.05));
+    assert!(!between.frame(0.1, false, true), "a key between the taps");
+    assert!(
+        !tap(&mut between, 0.2, 0.25),
+        "the first tap was forgotten, this is a first"
+    );
+}
+
+/// One frame of input through `Keys::double_shift`: the time, whether Shift is down, and the events of the frame.
+fn frame(
+    ctx: &egui::Context,
+    shift: &mut DoubleShift,
+    time: f64,
+    down: bool,
+    events: Vec<Event>,
+) -> bool {
+    let held = Modifiers {
+        shift: down,
+        ..Modifiers::NONE
+    };
+    let mut all = vec![Event::ModifiersChanged(held)];
+    all.extend(events);
+    let raw = egui::RawInput {
+        time: Some(time),
+        events: all,
+        ..egui::RawInput::default()
+    };
+    let mut doubled = false;
+    let mut output = ctx.run_pass(raw, |ctx| doubled = Keys::double_shift(ctx, shift));
+    output.textures_delta.clear();
+    doubled
+}
+
+fn press_of_the_mouse() -> Event {
+    Event::PointerButton {
+        pos: egui::pos2(10.0, 10.0),
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::SHIFT,
+    }
+}
+
+fn move_of_the_wheel() -> Event {
+    Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        delta: egui::vec2(1.0, 0.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: Modifiers::SHIFT,
+    }
+}
+
+/// A Shift tap read through the frames of the window: Shift down at `down`, up at `up`, `during` in the first frame
+fn shift_tap(
+    ctx: &egui::Context,
+    shift: &mut DoubleShift,
+    down: f64,
+    up: f64,
+    during: Vec<Event>,
+) -> bool {
+    assert!(
+        !frame(ctx, shift, down, true, during),
+        "a press is not a double"
+    );
+    frame(ctx, shift, up, false, vec![])
+}
+
+#[test]
+fn shift_with_the_mouse_or_the_wheel_is_no_double_shift() {
+    for other_input in [press_of_the_mouse, move_of_the_wheel] {
+        let ctx = egui::Context::default();
+        let mut clicked = DoubleShift::default();
+        assert!(!shift_tap(&ctx, &mut clicked, 0.0, 0.05, vec![]));
+        assert!(
+            !shift_tap(&ctx, &mut clicked, 0.2, 0.25, vec![other_input()]),
+            "a Shift held for a click or a wheel move is no tap"
+        );
+
+        let mut between = DoubleShift::default();
+        assert!(!shift_tap(&ctx, &mut between, 0.3, 0.35, vec![]));
+        assert!(!frame(&ctx, &mut between, 0.4, false, vec![other_input()]));
+        assert!(
+            !shift_tap(&ctx, &mut between, 0.5, 0.55, vec![]),
+            "the first tap was forgotten, this is a first"
+        );
+    }
+}
+
+#[test]
+fn two_plain_shift_taps_through_the_frames_are_a_double_shift() {
+    let ctx = egui::Context::default();
+    let mut shift = DoubleShift::default();
+    assert!(!shift_tap(&ctx, &mut shift, 0.0, 0.05, vec![]));
+    assert!(shift_tap(&ctx, &mut shift, 0.2, 0.25, vec![]));
+}
+
+#[test]
+fn the_tickets_answer_reads_as_its_lines() {
+    let body = r#"{"login": true, "groups": [
+        {"id": "s1", "rows": [
+            {"key": "API-1", "title": "A story", "url": "https://j/browse/API-1", "subtasks": [
+                {"key": "API-2", "title": "A subtask", "url": "https://j/browse/API-2"},
+                {"key": "API-3", "title": null, "url": null}]},
+            {"key": "WEB-1", "title": "Another", "url": "https://j/browse/WEB-1"}]},
+        {"id": "s2", "rows": [
+            {"key": "API-2", "title": "A subtask again", "url": "https://j/browse/API-2"}]}]}"#;
+    let lines = TicketLine::parse(body).unwrap();
+    let keys: Vec<&str> = lines.iter().map(|line| line.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        ["API-1", "API-2", "API-3", "WEB-1"],
+        "stories, their subtasks, each key once, in the answer's order"
+    );
+    assert_eq!(lines[1].title, "A subtask", "the first of a key is kept");
+    assert_eq!(lines[1].url, "https://j/browse/API-2");
+    assert_eq!(lines[2].title, "", "a null reads as empty");
+}
+
+#[test]
+fn a_signed_out_tickets_answer_gives_no_line() {
+    let body =
+        r#"{"login": false, "groups": [{"rows": [{"key": "API-1", "title": "A", "url": "u"}]}]}"#;
+    assert!(TicketLine::parse(body).unwrap().is_empty());
+    assert!(TicketLine::parse("<html>").is_err());
+}
+
+#[test]
+fn a_failed_tickets_answer_is_an_error_with_its_why() {
+    let body = r#"{"ok": false, "message": "database is locked"}"#;
+    let why = TicketLine::parse(body).unwrap_err().to_string();
+    assert!(why.contains("database is locked"), "the why is kept: {why}");
+    let kept = r#"{"ok": true, "login": true, "groups": [{"rows": [{"key": "API-1"}]}]}"#;
+    assert_eq!(TicketLine::parse(kept).unwrap().len(), 1, "ok: true reads");
+}
+
+fn answered<T>(answer: T) -> Receiver<T> {
+    let (send, receive) = mpsc::channel();
+    let _ = send.send(answer);
+    receive
+}
+
+/// A `prw` with PRs and tickets to give. It counts the checks and the reads of the tickets; the reads it is not asked
+/// about never answer.
+struct Searching {
+    jira: bool,
+    /// Why the read of the tickets fails, when it does
+    tickets_fail: Option<&'static str>,
+    checks: Arc<AtomicUsize>,
+    ticket_reads: Arc<AtomicUsize>,
+}
+
+impl Prw for Searching {
+    fn check_now(&self) -> Receiver<String> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        answered("Checked".into())
+    }
+
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        answered(Ok(MyPrs {
+            band: Band {
+                cards: cards(),
+                ..Band::default()
+            },
+            jira_signed_in: self.jira,
+            ..MyPrs::default()
+        }))
+    }
+
+    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>> {
+        self.ticket_reads.fetch_add(1, Ordering::SeqCst);
+        answered(match self.tickets_fail {
+            Some(why) => Err(why.into()),
+            None => Ok(tickets()),
+        })
+    }
+
+    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
+        mpsc::channel().1
+    }
+
+    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn welcome(&self) -> Receiver<Result<Welcome, String>> {
+        mpsc::channel().1
+    }
+}
+
+/// The window with its My PRs read in, and what its `prw` was asked
+struct World {
+    harness: Harness<'static, App>,
+    checks: Arc<AtomicUsize>,
+    ticket_reads: Arc<AtomicUsize>,
+}
+
+impl World {
+    fn open_popup(&mut self) {
+        self.harness
+            .key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::P);
+        self.harness.run_steps(3);
+    }
+
+    fn type_in_the_field(&mut self, words: &str) {
+        self.harness.get_by_role(Role::TextInput).type_text(words);
+        self.harness.run_steps(3);
+    }
+
+    fn press(&mut self, key: Key) {
+        self.harness.key_press(key);
+        self.harness.run_steps(3);
+    }
+
+    fn popup_is_open(&self) -> bool {
+        self.harness.state().state.search.is_some()
+    }
+
+    fn checks(&self) -> usize {
+        self.checks.load(Ordering::SeqCst)
+    }
+
+    fn ticket_reads(&self) -> usize {
+        self.ticket_reads.load(Ordering::SeqCst)
+    }
+}
+
+fn window(name: &str, jira: bool) -> World {
+    window_reading(name, jira, None)
+}
+
+fn window_reading(name: &str, jira: bool, tickets_fail: Option<&'static str>) -> World {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("search");
+    std::fs::create_dir_all(&dir).unwrap();
+    let layout = dir.join(name);
+    let _ = std::fs::remove_file(&layout);
+    let checks = Arc::new(AtomicUsize::new(0));
+    let ticket_reads = Arc::new(AtomicUsize::new(0));
+    let prw = Searching {
+        jira,
+        tickets_fail,
+        checks: checks.clone(),
+        ticket_reads: ticket_reads.clone(),
+    };
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_accessibility_check(true)
+        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+    World {
+        harness,
+        checks,
+        ticket_reads,
+    }
+}
+
+#[test]
+fn cmd_shift_p_opens_the_popup() {
+    let mut world = window("open.json", false);
+    assert!(!world.popup_is_open());
+    world.open_popup();
+    assert!(world.popup_is_open());
+    assert_eq!(
+        world.harness.state().state.search.as_ref().unwrap().scope,
+        Scope::All
+    );
+    world.press(Key::Escape);
+    assert!(!world.popup_is_open(), "Escape closes it");
+}
+
+#[test]
+fn cmd_shift_f_and_cmd_f_open_it_on_their_scopes() {
+    let mut world = window("scopes.json", true);
+    world
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::F);
+    world.harness.run_steps(3);
+    let scope = |world: &World| world.harness.state().state.search.as_ref().map(|s| s.scope);
+    assert_eq!(scope(&world), Some(Scope::Work));
+    world.press(Key::Escape);
+    world
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::F);
+    world.harness.run_steps(3);
+    assert_eq!(
+        scope(&world),
+        Some(Scope::All),
+        "no pane was clicked: Find looks through everything"
+    );
+}
+
+#[test]
+fn enter_on_an_action_runs_it_once() {
+    let mut world = window("action.json", false);
+    world.open_popup();
+    world.type_in_the_field("check now");
+    world.press(Key::Enter);
+    assert_eq!(world.checks(), 1, "Check now asked of prw once");
+    assert!(!world.popup_is_open(), "the popup closes with the pick");
+}
+
+#[test]
+fn enter_on_a_pr_opens_it_in_detail() {
+    let mut world = window("pr.json", false);
+    world.harness.state_mut().close_pane(Pane::Detail);
+    world.harness.run_steps(2);
+    world.open_popup();
+    world.type_in_the_field("#412");
+    world.press(Key::Enter);
+    let app = world.harness.state();
+    assert_eq!(app.state.selected.as_deref(), Some("api#412"));
+    assert!(
+        app.tree.tiles.find_pane(&Pane::Detail).is_some(),
+        "the detail pane is back"
+    );
+    assert!(!world.popup_is_open());
+}
+
+#[test]
+fn enter_on_a_setting_opens_settings_on_it() {
+    let mut world = window("setting.json", false);
+    world.open_popup();
+    world.type_in_the_field("cred");
+    world.press(Key::Enter);
+    let app = world.harness.state();
+    assert_eq!(app.state.settings.section, Section::Credentials);
+    assert!(app.tree.tiles.find_pane(&Pane::Settings).is_some());
+}
+
+#[test]
+fn the_arrows_move_the_pick_and_a_click_gives_it() {
+    let mut world = window("arrows.json", false);
+    world.open_popup();
+    world.type_in_the_field("tab");
+    let picked = |world: &World| world.harness.state().state.search.as_ref().unwrap().picked;
+    assert_eq!(picked(&world), 0);
+    world.press(Key::ArrowDown);
+    world.press(Key::ArrowDown);
+    assert_eq!(picked(&world), 2);
+    world.press(Key::ArrowUp);
+    assert_eq!(picked(&world), 1);
+    world.type_in_the_field(" 4");
+    assert_eq!(picked(&world), 0, "a new word starts at the first find");
+    world.harness.get_by_label("Show tab 4").click();
+    world.harness.run_steps(3);
+    assert!(!world.popup_is_open(), "a click gives its find too");
+}
+
+#[test]
+fn enter_on_a_ticket_opens_its_page() {
+    let mut world = window("ticket.json", true);
+    world.open_popup();
+    world.type_in_the_field("API-31");
+    world.harness.event(Event::Key {
+        key: Key::Enter,
+        physical_key: Some(Key::Enter),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    });
+    world.harness.step();
+    let opened: Vec<String> = world
+        .harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(opened, ["https://jira.example/browse/API-31"]);
+}
+
+#[test]
+fn tickets_are_read_once_per_open_only_while_signed_in() {
+    let mut out = window("signed-out.json", false);
+    out.open_popup();
+    out.type_in_the_field("api");
+    assert_eq!(out.ticket_reads(), 0, "signed out: no read");
+    assert!(
+        out.harness.query_by_label_contains("API-31").is_none(),
+        "signed out: no ticket row"
+    );
+
+    let mut world = window("signed-in.json", true);
+    assert_eq!(world.ticket_reads(), 0, "nothing is read before the popup");
+    world.open_popup();
+    world.type_in_the_field("api");
+    world.harness.run_steps(5);
+    assert_eq!(world.ticket_reads(), 1, "read once, however many frames");
+    world.harness.get_by_label("API-31 Rotate the client keys");
+    world.press(Key::Escape);
+    world.open_popup();
+    world.harness.run_steps(5);
+    assert_eq!(world.ticket_reads(), 2, "once more for the next open");
+}
+
+#[test]
+fn a_failed_tickets_read_says_why_in_the_popup() {
+    let mut world = window_reading("failed.json", true, Some("database is locked"));
+    world.open_popup();
+    world.type_in_the_field("api");
+    world.harness.run_steps(5);
+    world
+        .harness
+        .get_by_label_contains("Tickets: database is locked");
+}
+
+fn scope_after_cmd_f(world: &mut World) -> Option<Scope> {
+    world
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::F);
+    world.harness.run_steps(3);
+    world.harness.state().state.search.as_ref().map(|s| s.scope)
+}
+
+#[test]
+fn a_click_on_a_row_makes_its_pane_the_one_find_looks_through() {
+    let mut world = window("focus-row.json", false);
+    world
+        .harness
+        .get_by_label("Retry upload on timeout")
+        .click();
+    world.harness.run_steps(3);
+    assert_eq!(
+        scope_after_cmd_f(&mut world),
+        Some(Scope::Prs),
+        "a click in My PRs, with no tab clicked"
+    );
+}
+
+#[test]
+fn a_click_in_a_pane_takes_the_focus_from_the_pane_focused_before() {
+    let mut world = window("focus-pane.json", false);
+    world.harness.state_mut().focus_pane(Pane::Settings);
+    world.harness.run_steps(3);
+    let app = world.harness.state();
+    let detail = app.tree.tiles.find_pane(&Pane::Detail).unwrap();
+    let inside = app.tree.tiles.rect(detail).unwrap().center();
+    world.harness.hover_at(inside);
+    world.harness.run_steps(2);
+    for pressed in [true, false] {
+        world.harness.event(Event::PointerButton {
+            pos: inside,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        world.harness.run_steps(2);
+    }
+    assert_eq!(
+        scope_after_cmd_f(&mut world),
+        Some(Scope::Prs),
+        "Settings was focused; a click in the detail pane moves the focus there"
+    );
+}

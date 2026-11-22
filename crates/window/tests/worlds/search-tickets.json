@@ -1,0 +1,28 @@
+{
+  "login": true,
+  "groups": [
+    {
+      "id": "sprint-24",
+      "title": "Sprint 24",
+      "rows": [
+        {
+          "key": "API-31",
+          "title": "Rotate the keys of the upload client",
+          "url": "https://jira.example/browse/API-31",
+          "subtasks": [
+            {
+              "key": "API-32",
+              "title": "Keep the old keys for one release",
+              "url": "https://jira.example/browse/API-32"
+            }
+          ]
+        },
+        {
+          "key": "WEB-7",
+          "title": "Redo the login page",
+          "url": "https://jira.example/browse/WEB-7"
+        }
+      ]
+    }
+  ]
+}

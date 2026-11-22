@@ -23,6 +23,7 @@ pub mod pane;
 pub mod prw;
 pub mod replies;
 pub mod running;
+pub mod search;
 pub mod settings;
 pub mod sidebar;
 pub mod state;

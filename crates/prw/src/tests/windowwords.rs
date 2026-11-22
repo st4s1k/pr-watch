@@ -197,6 +197,40 @@ fn an_answer_of_welcome_reads_as_its_rows() {
 }
 
 #[test]
+fn an_answer_of_tickets_reads_as_its_lines() {
+    let serving = Answering::new(
+        "tickets",
+        "200 OK",
+        r#"{"login":true,"groups":[{"rows":[{"key":"API-1","title":"A story","url":"https://j/browse/API-1","subtasks":[{"key":"API-2","title":"A subtask","url":"https://j/browse/API-2"}]}]}]}"#,
+    );
+    let lines = Served(serving.state_dir.clone())
+        .tickets()
+        .recv()
+        .unwrap()
+        .unwrap();
+    serving.finish();
+    let keys: Vec<&str> = lines.iter().map(|line| line.key.as_str()).collect();
+    assert_eq!(keys, ["API-1", "API-2"], "a story and its subtask");
+    assert_eq!(lines[1].url, "https://j/browse/API-2");
+}
+
+#[test]
+fn a_failed_answer_of_tickets_says_why() {
+    let serving = Answering::new(
+        "tickets-failed",
+        "200 OK",
+        r#"{"ok":false,"message":"database is locked"}"#,
+    );
+    let why = Served(serving.state_dir.clone())
+        .tickets()
+        .recv()
+        .unwrap()
+        .unwrap_err();
+    serving.finish();
+    assert!(why.contains("database is locked"), "the why is told: {why}");
+}
+
+#[test]
 fn an_answer_of_keys_reads_as_the_changed_keys() {
     let kept = Served::kept_keys(r#"{"keys": {"check-now": "Cmd+K", "next-tab": ""}}"#).unwrap();
     assert_eq!(kept["check-now"], "Cmd+K");

@@ -4,16 +4,18 @@
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::bars::Bars;
-use crate::keys::{Act, Keys};
+use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
 use crate::look::Look;
 use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw};
+use crate::search::{Found, Scope, Search, Sources};
+use crate::settings::Section;
 use crate::state::State;
 use crate::welcome::{Go, Shown};
-use eframe::egui::{self, Context, Frame, Ui};
+use eframe::egui::{self, Context, Frame, OpenUrl, Ui};
 use egui_tiles::{Container, Tile, TileId, Tree};
 use prw_ui::theme;
 use std::path::PathBuf;
@@ -32,6 +34,7 @@ pub struct App {
     /// What the status bar's left says of Check now: "Checking…", then the answer's words
     pub said: String,
     focused: Option<Pane>,
+    double_shift: DoubleShift,
     layout: Layout,
     prw: Box<dyn Prw>,
     checking: Option<Receiver<String>>,
@@ -50,6 +53,7 @@ impl App {
             state: State::new(),
             said: String::new(),
             focused: None,
+            double_shift: DoubleShift::default(),
             layout,
             prw,
             checking: None,
@@ -82,7 +86,11 @@ impl App {
                 }
             }
         }
-        if !self.state.settings.keys.is_recording() {
+        let doubled = Keys::double_shift(ui.ctx(), &mut self.double_shift);
+        if !self.state.settings.keys.is_recording() && self.state.search.is_none() {
+            if doubled {
+                self.open_search(Scope::All);
+            }
             for act in Keys::pressed(ui.ctx(), &self.state.settings.keys.table) {
                 self.act(act);
             }
@@ -104,7 +112,34 @@ impl App {
             Act::CheckNow => self.check_now(),
             Act::NextTab => self.next_tab(),
             Act::Tab(n) => self.nth_tab(n),
+            Act::Search => self.open_search(Scope::All),
+            Act::SearchWork => self.open_search(Scope::Work),
+            Act::Find => self.open_search(Scope::of_pane(self.focused)),
         }
+    }
+
+    /// Opens the search popup over the window, on `scope`.
+    fn open_search(&mut self, scope: Scope) {
+        self.state.search = Some(Search::new(scope));
+    }
+
+    /// Does what Enter or a click on a find of the search popup says.
+    fn open_found(&mut self, ctx: &Context, found: Found) {
+        match found {
+            Found::Action(act) => self.act(act),
+            Found::Setting(section) => self.open_setting(section),
+            Found::Pr { key, .. } => {
+                self.state.selected = Some(key);
+                self.focus_pane(Pane::Detail);
+            }
+            Found::Ticket(line) => ctx.open_url(OpenUrl::new_tab(&line.url)),
+        }
+    }
+
+    /// Shows Settings on `section`.
+    fn open_setting(&mut self, section: Section) {
+        self.state.settings.section = section;
+        self.focus_pane(Pane::Settings);
     }
 
     pub fn is_checking(&self) -> bool {
@@ -213,6 +248,7 @@ impl App {
             || !self.acting.is_empty()
             || self.state.settings.has_pending()
             || self.state.welcome.is_reading()
+            || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
             ctx.request_repaint_after(POLL_EVERY);
             return;
@@ -518,10 +554,7 @@ impl App {
     /// Goes where a Welcome row's button leads: a Settings section, or the Add repo dialog.
     fn go(&mut self, go: Option<Go>) {
         match go {
-            Some(Go::Settings(section)) => {
-                self.state.settings.section = section;
-                self.focus_pane(Pane::Settings);
-            }
+            Some(Go::Settings(section)) => self.open_setting(section),
             Some(Go::AddRepo) => {
                 self.state.add_repo.get_or_insert_with(AddRepo::new);
             }
@@ -576,6 +609,18 @@ impl App {
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;
             self.read_my_prs_fresh();
+        }
+        let sources = Sources {
+            table: &self.state.settings.keys.table,
+            cards: self
+                .state
+                .my_prs
+                .as_ref()
+                .map_or(&[][..], |data| &data.band.cards[..]),
+            jira_signed_in: self.state.jira_signed_in,
+        };
+        if let Some(found) = Search::show(ui.ctx(), &mut self.state.search, &sources, &*self.prw) {
+            self.open_found(ui.ctx(), found);
         }
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),

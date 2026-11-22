@@ -8,8 +8,9 @@
 // card and No ticket), `add-repo.png` (the Add repo dialog over the window, filtered to "api"),
 // `settings-github.png` (Settings › GitHub), `settings-jira-signed-out.png` (Settings › Jira while signed out),
 // `settings-keys.png` (Settings › Keys with one key changed), `settings-keys-conflict.png` (the question a key that
-// another action holds asks), `welcome-all-missing.png` (the Welcome tab with every row) and `welcome-jira-token.png`
-// (the Welcome tab with the Jira row only).
+// another action holds asks), `welcome-all-missing.png` (the Welcome tab with every row), `welcome-jira-token.png`
+// (the Welcome tab with the Jira row only), `search-actions.png` (the search popup over the window, on "tab") and
+// `search-mixed.png` (the popup with Jira signed in, on a word that finds a setting, a PR and tickets).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 20 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -23,6 +24,7 @@ use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::search::{Scope, Search, TicketLine};
 use prw_window::settings::Section;
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::welcome::Welcome;
@@ -42,6 +44,16 @@ fn world() -> MyPrs {
 struct Fixed(MyPrs);
 
 impl Prw for Fixed {
+    /// Your tickets from a world file, as `/api/tickets` gives them.
+    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            TicketLine::parse(include_str!("worlds/search-tickets.json"))
+                .map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
     /// Never answers, and does not drop out either: the read stays in flight, so a picture shows the answer it was given.
     fn welcome(&self) -> Receiver<Result<Welcome, String>> {
         let (send, receive) = mpsc::channel();
@@ -402,6 +414,47 @@ fn welcome_jira_token_picture() {
         include_str!("worlds/welcome-jira-token.json"),
     );
     save_picture(&mut harness, Path::new(&folder), "welcome-jira-token.png");
+}
+
+/// The window with the search popup open on `scope` and `query` typed. `data` is what My PRs reads.
+fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> {
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_file(&layout);
+    let query = query.to_string();
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(data)));
+            let mut search = Search::new(Scope::All);
+            search.query = query;
+            app.state.search = Some(search);
+            app
+        });
+    harness.run_steps(5);
+    harness
+}
+
+#[test]
+fn search_actions_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = search_window("look-search-actions.json", world(), "tab");
+    save_picture(&mut harness, Path::new(&folder), "search-actions.png");
+}
+
+#[test]
+fn search_mixed_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut data = world();
+    data.jira_signed_in = true;
+    data.band.cards[0].title = "Rotate the keys of the upload client".into();
+    let mut harness = search_window("look-search-mixed.json", data, "keys");
+    save_picture(&mut harness, Path::new(&folder), "search-mixed.png");
 }
 
 /// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 20).

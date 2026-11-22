@@ -136,6 +136,12 @@ impl FakePrw {
 }
 
 impl Prw for FakePrw {
+    fn tickets(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
         std::sync::mpsc::channel().1
     }
@@ -396,6 +402,12 @@ impl PendingPrw {
 }
 
 impl Prw for PendingPrw {
+    fn tickets(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
         std::sync::mpsc::channel().1
     }
@@ -1104,6 +1116,12 @@ struct SilentPrw {
 }
 
 impl Prw for SilentPrw {
+    fn tickets(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
         std::sync::mpsc::channel().1
     }
@@ -1321,6 +1339,12 @@ struct FailingActionPrw {
 }
 
 impl Prw for FailingActionPrw {
+    fn tickets(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
         std::sync::mpsc::channel().1
     }

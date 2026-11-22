@@ -5,7 +5,7 @@ use prw_ui::widgets::Mark;
 use serde::{Deserialize, Deserializer};
 
 /// Deserialises `null` as the type's default, so an unset JSON key never fails to parse.
-fn null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+pub(crate) fn null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
     T: Default + Deserialize<'de>,

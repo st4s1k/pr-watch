@@ -15,7 +15,7 @@ use prw_ui::theme::{self, Palette};
 
 pub struct Look<'a> {
     pub state: &'a mut State,
-    /// The pane whose tab was last clicked: the tab group Ctrl+Tab steps in
+    /// The pane last clicked, its tab or anywhere inside it: the tab group Ctrl+Tab steps in, and the pane Find looks in
     pub focused: &'a mut Option<Pane>,
     pub t: &'static Palette,
     /// An action pressed in a pane during this frame, handled by `App` after `tree.ui`
@@ -36,6 +36,10 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             self.t.bg
         };
         ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
+        if ui.input(|input| input.pointer.any_pressed()) && ui.rect_contains_pointer(ui.max_rect())
+        {
+            *self.focused = Some(*pane);
+        }
         match pane {
             Pane::Sidebar => Sidebar { state: self.state }.ui(ui),
             Pane::List => {

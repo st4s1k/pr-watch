@@ -43,6 +43,12 @@ fn on_file(file: &Path) -> Tree<Pane> {
 struct Counting(Arc<AtomicUsize>);
 
 impl Prw for Counting {
+    fn tickets(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
         std::sync::mpsc::channel().1
     }

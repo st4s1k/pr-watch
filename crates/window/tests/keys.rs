@@ -43,6 +43,12 @@ struct Keyed {
 }
 
 impl Prw for Keyed {
+    fn tickets(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
         std::sync::mpsc::channel().1
     }
@@ -372,7 +378,13 @@ fn off_the_mac_ctrl_and_cmd_are_one_key() {
 fn each_action_has_one_key_and_no_key_two_actions() {
     let table = KeyTable::defaults();
     let acts: Vec<Act> = table.acts().collect();
-    let mut wanted = vec![Act::CheckNow, Act::NextTab];
+    let mut wanted = vec![
+        Act::CheckNow,
+        Act::Search,
+        Act::SearchWork,
+        Act::Find,
+        Act::NextTab,
+    ];
     wanted.extend((1..=9).map(Act::Tab));
     for act in &wanted {
         assert_eq!(
@@ -383,6 +395,13 @@ fn each_action_has_one_key_and_no_key_two_actions() {
         assert!(table.key_of(*act).is_some(), "{act:?} has a default key");
     }
     assert_eq!(acts.len(), wanted.len(), "no action but the table's");
+    for (act, text) in [
+        (Act::Search, "Cmd+Shift+P"),
+        (Act::SearchWork, "Cmd+Shift+F"),
+        (Act::Find, "Cmd+F"),
+    ] {
+        assert_eq!(table.key_of(act), Shortcut::parse(text), "{act:?}");
+    }
     for act in &acts {
         let key = table.key_of(*act).unwrap();
         assert_eq!(

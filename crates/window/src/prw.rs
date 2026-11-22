@@ -3,6 +3,7 @@
 use crate::accounts::{Access, Accounts};
 use crate::addrepo::SeenRepo;
 use crate::myprs::MyPrs;
+use crate::search::TicketLine;
 use crate::welcome::Welcome;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
@@ -102,4 +103,8 @@ pub trait Prw {
     /// Reads `GET /api/welcome` from `prw serve`: what PR Watch lacks, one row each (none when nothing is missing), or
     /// why the read failed.
     fn welcome(&self) -> Receiver<Result<Welcome, String>>;
+
+    /// Reads `GET /api/tickets` from `prw serve`: your tickets and their subtasks, each once (none while Jira is signed
+    /// out), or why the read failed.
+    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>>;
 }

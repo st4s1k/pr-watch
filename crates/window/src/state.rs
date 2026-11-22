@@ -3,6 +3,7 @@
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::myprs::MyPrs;
+use crate::search::Search;
 use crate::settings::SettingsState;
 use crate::uikit::UiKitState;
 use crate::welcome::WelcomeState;
@@ -74,6 +75,7 @@ pub struct State {
     pub selected: Option<String>,    // the card the detail pane shows, by card key
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
+    pub search: Option<Search>, // the search popup over the window, while it is open
     pub every: &'static str, // the check interval picked in the status menu
     pub ui_kit: UiKitState,  // in-memory state of the UI kit pane; never saved
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
@@ -94,6 +96,7 @@ impl State {
             selected: None,
             asking: None,
             add_repo: None,
+            search: None,
             every: "1m",
             ui_kit: UiKitState::new(),
             settings: SettingsState::new(),

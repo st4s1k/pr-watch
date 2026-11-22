@@ -98,7 +98,7 @@ fn update_is_beside_live_in_every_state() {
     // the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or whatever"
     let mut h = board(WIDE);
     for newer in [false, true] {
-        h.state().restart.newer.store(newer, std::sync::atomic::Ordering::Relaxed);
+        h.state().restart.newer.set(newer);
         settle(&mut h);
         let (button, live) = (h.get_by_label("Update").rect(), h.get_by_label("Live").rect());
         assert!((button.center().y - live.center().y).abs() <= 2.0, "newer {newer}: the button is not on Live's row");
@@ -110,7 +110,7 @@ fn update_is_beside_live_in_every_state() {
 fn update_is_a_flat_item_and_greys_while_it_builds() {
     // the maintainer, 2026-11-05: picked "B flat item" from the three looks of the restart button
     let mut h = board(WIDE);
-    h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
+    h.state().restart.newer.set(true);
     settle(&mut h);
     assert!(h.query_by_label("Restart to update").is_none(), "the old words are still on the button");
     let update = h.get_by_label("Update").rect();
@@ -144,7 +144,7 @@ fn pictures_of_the_update_item() {
     for (n, (newer, auto, failed, building, open, hover)) in states.into_iter().enumerate() {
         let mut h = board(WIDE);
         h.state_mut().read = serde_json::json!({}).into();
-        h.state().restart.newer.store(newer, std::sync::atomic::Ordering::Relaxed);
+        h.state().restart.newer.set(newer);
         h.state_mut().restart.tried = true; // no restart by itself
         h.state_mut().switches.insert("Auto-update".into(), auto);
         h.state_mut().restart.failed = failed;

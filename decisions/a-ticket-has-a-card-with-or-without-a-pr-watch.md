@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# A ticket has a card, with or without a PR Watch session; you answer its question there, from the Mac or the phone.
+# A ticket has a card, with or without a PR Watch session; its question opens the chat, where you answer it (2026-10-13, chat 2026-11-22).
 
 A click on the row opens the card under it. The key, "API-7 ↗", is every row's one link to Jira. A click elsewhere on
 a story's row shows or folds its subtasks (Enter or Space too). A subtask's title is no link (the maintainer,
@@ -61,3 +61,4 @@ shows Resume, Give back or a story's Start at its foot, where Stop sits while a 
 stays blank. Build it stays in the head. Why: an ended ticket's opened card showed Resume twice, in its head and at its
 foot. The foot's copy came from the maintainer's ask of 2026-10-21 to find Resume where
 Stop was, with no long move of the mouse. On 2026-11-17 the maintainer picked one at a time from a picture of four ways.
+Then (2026-11-22) a card's question has no answer box. Its row opens the chat with the question as plain text, and you answer in words. The chat's session passes the answer to the session that asked. Was: the card's box sent the answer, from the Mac or the phone. Why: the maintainer, 2026-11-22 02:58, "not a widget, a question is text, we don't need to overengineer questions". A work session's question opens the chat like any question.

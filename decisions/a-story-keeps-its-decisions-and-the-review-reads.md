@@ -22,3 +22,4 @@ reviewed. Its pass is "a recheck at 5d58aba, the head reviewed before", with the
 findings, never a first review. A read of Jira with no tickets, after one that had some, is a failed read and keeps
 the tickets. Why: one empty answer from Jira made each subtask its own story, so two reviewed PRs each got two full
 reviews of the same head.
+Then (2026-11-22) a decision you make in the chat has no link, and the story keeps it the same way. The newest still wins, and the review reads it as before. Was: each decision was cited by its link. Why: the maintainer, 2026-11-22 02:36, "there are no others". You are the one who decides, so no link is needed.

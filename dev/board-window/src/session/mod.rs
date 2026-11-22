@@ -138,7 +138,7 @@ pub trait World {
     fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, left: Option<u8>);
     /// The pool's last quota read
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota>;
-    /// A pool with under TOO_LOW % left: it rests until its refill, said once
+    /// A pool with under TOO_LOW % left (0 %): it rests until its refill, said once
     fn agy_skipped(&mut self, pool: Pool, q: &Quota);
     /// When the pool's rest ends (seconds since 1970), none when it does not rest
     fn agy_until(&mut self, pool: Pool) -> Option<i64>;

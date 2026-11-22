@@ -1,5 +1,5 @@
 // A pool's refusal wait (state/antigravity-until for Claude and GPT models, antigravity-gemini-until for Gemini Models) goes
-// when a live quota read shows that pool at 10 % or more left and the wait is still ahead. A pool under 10 % keeps its wait.
+// when a live quota read shows that pool at 1 % or more left and the wait is still ahead. A pool at 0 % keeps its wait.
 mod common;
 use common::Tools;
 use prw_dev::reader::quota::{parse, Quota};
@@ -64,4 +64,16 @@ fn a_wait_already_over_and_a_pool_not_read_are_left_alone() {
     StaleWait::clear(&t.path().join("state"), &read(GEMINI, "2026-11-07T02:49:00Z"));
     assert!(has(&t, "antigravity-gemini-until"), "a wait in the past is the runner's to ignore");
     assert!(has(&t, "antigravity-until"), "no Claude line in the read: its wait stays");
+}
+
+#[test]
+fn a_pool_with_1_percent_left_loses_its_wait_and_one_at_0_percent_keeps_it() {
+    let one = "Gemini Models\tWeekly Limit Remaining\t1%\t2026-11-14T00:54:15Z\n";
+    let zero = "Gemini Models\tWeekly Limit Remaining\t0%\t2026-11-14T00:54:15Z\n";
+    let t = Tools::new("stale-one");
+    wait(&t, "antigravity-gemini-until", "2026-11-11T02:17:00Z", "2026-11-06T13:36:00Z");
+    StaleWait::clear(&t.path().join("state"), &read(zero, "2026-11-07T02:49:00Z"));
+    assert!(has(&t, "antigravity-gemini-until"), "0 % left keeps the wait");
+    StaleWait::clear(&t.path().join("state"), &read(one, "2026-11-07T02:49:00Z"));
+    assert!(!has(&t, "antigravity-gemini-until"), "1 % left ends it");
 }

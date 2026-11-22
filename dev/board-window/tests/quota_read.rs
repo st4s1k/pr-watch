@@ -1,5 +1,5 @@
 // Antigravity's quota is read on need (quota_read.rs), never on a timer: the devboard's slow calls make no quota call; a read
-// under a minute old is used again; a read that shows a pool at 10 % or more ends its refusal wait. Stand-in calls in a temp
+// under a minute old is used again; a read that shows a pool at 1 % or more ends its refusal wait. Stand-in calls in a temp
 // folder, no real agy.
 mod common;
 use common::World;
@@ -74,10 +74,10 @@ fn a_read_that_shows_a_pool_free_ends_its_wait() {
     let wait = w.path().join("state/antigravity-gemini-until");
     fs::write(&wait, format!("{}\n", now + 86_400)).unwrap();
     File::options().write(true).open(&wait).unwrap().set_modified(UNIX_EPOCH + Duration::from_secs(now as u64 - 3600)).unwrap();
-    let low = sh("printf 'Gemini Models\\tWeekly Limit Remaining\\t9%%\\t2030-01-01T00:00:00Z\\n'");
+    let low = sh("printf 'Gemini Models\\tWeekly Limit Remaining\\t0%%\\t2030-01-01T00:00:00Z\\n'");
     QuotaRead::read(w.path(), &low, w.path(), now);
-    assert!(wait.exists(), "9 % left keeps the wait");
-    let free = sh("printf 'Gemini Models\\tWeekly Limit Remaining\\t10%%\\t2030-01-01T00:00:00Z\\n'");
+    assert!(wait.exists(), "0 % left keeps the wait");
+    let free = sh("printf 'Gemini Models\\tWeekly Limit Remaining\\t1%%\\t2030-01-01T00:00:00Z\\n'");
     QuotaRead::read(w.path(), &free, w.path(), now + 60);
-    assert!(!wait.exists(), "10 % left ends it");
+    assert!(!wait.exists(), "1 % left ends it");
 }

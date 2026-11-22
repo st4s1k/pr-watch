@@ -209,7 +209,8 @@ fn a_pool_is_open_by_the_sessions_own_rule() {
     assert_eq!(quota(now, 0, 90), []); // the switch is off: no pool
     t.file("state/antigravity.on", "x");
     assert_eq!(quota(now, 0, 90), [Pool::Gemini]); // Claude at 0 %: skipped, Neon's pool is not
-    assert_eq!(quota(now, 90, 5), [Pool::Claude]); // Neon under 10 %
+    assert_eq!(quota(now, 90, 0), [Pool::Claude]); // Neon at 0 %: skipped
+    assert_eq!(quota(now, 90, 1), [Pool::Claude, Pool::Gemini]); // Neon at 1 %: used until empty
     assert_eq!(quota(now - 20 * 60, 0, 0), Pool::ALL); // a read 20 minutes old
     assert_eq!(quota(now, 50, 50), [Pool::Claude, Pool::Gemini]); // Argon is spent
     t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // a refusal rests the Claude pool, Neon's pool is not asked
@@ -222,9 +223,9 @@ fn argons_pool_is_open_by_its_own_week() {
     let t = Tools::new("set-argon");
     let now = jiff::Timestamp::now().as_second();
     t.file("state/antigravity.on", "x");
-    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini Models\tWeekly Limit Remaining\t9%\t2026-11-13T16:41:42Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n";
+    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini Models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n";
     t.file("state/.progress-quota.json", &serde_json::json!({"at": now, "ok": true, "out": out}).to_string());
-    assert_eq!(read_in(&t).pools_open, [Pool::Argon]); // Claude and Gemini low, Argon at 100 %
+    assert_eq!(read_in(&t).pools_open, [Pool::Argon]); // Claude and Gemini empty, Argon at 100 %
     t.file("state/antigravity-argon-until", &format!("{}\n", now + 3600)); // an Argon refusal rests Argon alone
     assert_eq!(read_in(&t).pools_open, []);
 }
@@ -354,16 +355,20 @@ fn settings_source_of_an_order_row_is_its_first_ready_step() {
 }
 
 #[test]
-fn settings_source_skips_a_pool_under_ten_percent_like_the_session() {
+fn settings_source_skips_a_pool_at_zero_percent_like_the_session() {
     use prw_dev::session::settingsline::SettingsLine;
     let t = Tools::new("set-order-low");
     t.file("state/antigravity.on", "x");
     let asked = vec!["tools".to_string(), "--stage".to_string(), "plan".to_string(), "--source".to_string()];
     assert_eq!(SettingsLine::at(t.path(), &asked), "antigravity");
-    // Claude's pool at 5 % in a fresh read: the session skips it, so the line says subscription (the plan order has no other pool)
-    let out = "Claude and GPT models\tWeekly Limit Remaining\t5%\t2026-11-30T16:41:42Z\n";
+    // Claude's pool at 0 % in a fresh read: the session skips it, so the line says subscription (the plan order has no other pool)
+    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-30T16:41:42Z\n";
     t.file("state/.progress-quota.json", &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string());
     assert_eq!(SettingsLine::at(t.path(), &asked), "subscription");
+    // at 1 % it is still used
+    let out = "Claude and GPT models\tWeekly Limit Remaining\t1%\t2026-11-30T16:41:42Z\n";
+    t.file("state/.progress-quota.json", &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string());
+    assert_eq!(SettingsLine::at(t.path(), &asked), "antigravity");
 }
 
 #[test]
@@ -376,7 +381,7 @@ fn a_loops_lane_is_on_antigravity_when_its_chain_starts_on_a_ready_pool() {
     let now = jiff::Timestamp::now().as_second();
     t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // the Claude pool rests
     assert!(SettingsLine::lane_off_subscription(t.path(), "tools"), "Neon's pool runs the lane: the gate does not hold it");
-    let out = "Gemini Models\tFive Hour Limit Remaining\t4%\t2026-11-30T16:41:42Z\n";
+    let out = "Gemini Models\tFive Hour Limit Remaining\t0%\t2026-11-30T16:41:42Z\n";
     t.file("state/.progress-quota.json", &json!({"at": now, "ok": true, "out": out}).to_string());
-    assert!(!SettingsLine::lane_off_subscription(t.path(), "tools"), "Neon under 10 %: the chain starts on the subscription");
+    assert!(!SettingsLine::lane_off_subscription(t.path(), "tools"), "Neon at 0 %: the chain starts on the subscription");
 }

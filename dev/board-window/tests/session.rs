@@ -397,18 +397,18 @@ fn two_ends_with_no_result_rest_the_pool() {
 }
 
 #[test]
-fn a_pool_under_ten_percent_is_skipped_and_fable_never_goes_to_antigravity() {
+fn a_pool_at_zero_percent_is_skipped_and_fable_never_goes_to_antigravity() {
     let left = |percent: u8| Some(Quota { percent, of: "the week".into(), until: 1793000000 });
-    let mut low = Fake { source: gemini, quota: |pool| if pool == Pool::Gemini { Some(Quota { percent: 5, of: "the week".into(), until: 1793000000 }) } else { None }, ..world(&[answered("READY x\n")]) };
+    let mut low = Fake { source: gemini, quota: |pool| if pool == Pool::Gemini { Some(Quota { percent: 0, of: "the week".into(), until: 1793000000 }) } else { None }, ..world(&[answered("READY x\n")]) };
     run(&mut low, "Do it.", "build");
-    assert_eq!((low.skipped.clone(), bins(&low)), (vec![(Pool::Gemini, 5)], vec!["claude"]));
-    let mut both_low = Fake { source: both, quota: |_| Some(Quota { percent: 5, of: "the week".into(), until: 1793000000 }), ..world(&[answered("READY x\n")]) };
+    assert_eq!((low.skipped.clone(), bins(&low)), (vec![(Pool::Gemini, 0)], vec!["claude"]));
+    let mut both_low = Fake { source: both, quota: |_| Some(Quota { percent: 0, of: "the week".into(), until: 1793000000 }), ..world(&[answered("READY x\n")]) };
     run(&mut both_low, "Do it.", "build");
     assert_eq!((both_low.skipped.len(), bins(&both_low)), (Pool::ALL.len(), vec!["claude"]));
-    let mut ok = Fake { source: gemini, quota: |pool| if pool == Pool::Gemini { Some(Quota { percent: 12, of: "the week".into(), until: 1793000000 }) } else { None }, ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }]) };
+    let mut ok = Fake { source: gemini, quota: |pool| if pool == Pool::Gemini { Some(Quota { percent: 1, of: "the week".into(), until: 1793000000 }) } else { None }, ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }]) };
     run(&mut ok, "Do it.", "build");
     assert_eq!((ok.skipped.len(), agy_ran(&ok.calls[0]).as_str()), (0, "gemini-4-neon high"));
-    assert_eq!(left(12).unwrap().percent, 12);
+    assert_eq!(left(1).unwrap().percent, 1);
     // Claude nearly spent does not skip Gemini: each quota group checks its own family
     let mut sweep = Fake { source: gemini, settings: "gemini-3.8-flash high off", quota: |pool| Some(Quota { percent: if pool == Pool::Gemini { 98 } else { 1 }, of: "the week".into(), until: 1793000000 }), ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }]) };
     run(&mut sweep, "Sweep.", "docsweep");
@@ -697,21 +697,21 @@ fn the_credit_running_out_names_the_step_that_runs_not_a_resting_pool() {
 #[test]
 fn the_credit_running_out_names_the_step_that_runs_not_a_pool_under_ten_percent() {
     let gone = Run { answer: "Credit balance is too low\n", sid: "sid-1\n", ..Run::default() };
-    let low = |pool: Pool| if pool == Pool::Claude { Some(Quota { percent: 5, of: "the week".into(), until: 1793000000 }) } else { None };
+    let low = |pool: Pool| if pool == Pool::Claude { Some(Quota { percent: 0, of: "the week".into(), until: 1793000000 }) } else { None };
     let mut w = Fake { pick: Some(Source::Order), api_ready: true, source: claude_pool, quota: low, ..world(&[gone, answered(READY)]) };
     run(&mut w, "Do it.", "build");
     assert_eq!(bins(&w), ["api", "claude"]);
     assert!(w.said.iter().any(|line| line.ends_with("the API credit ran out: it goes on at once on the subscription")), "{:?}", w.said);
 }
 
-/// Neon's pool (the Gemini Models family) under 10 % of its five hours; the refill is `until`
+/// Neon's pool (the Gemini Models family) at 0 % of its five hours; the refill is `until`
 fn neon_low(pool: Pool) -> Option<Quota> {
-    (pool == Pool::Gemini).then(|| Quota { percent: 4, of: "the five hours".into(), until: 1793000000 })
+    (pool == Pool::Gemini).then(|| Quota { percent: 0, of: "the five hours".into(), until: 1793000000 })
 }
 
 #[test]
 fn with_no_room_in_the_claude_week_a_session_waits_for_neon_and_never_takes_the_subscription() {
-    // Neon is under 10 % and the gate is closed: it waits (said once, with the refill), then starts on Neon when its pool is back
+    // Neon is at 0 % and the gate is closed: it waits (said once, with the refill), then starts on Neon when its pool is back
     let mut w = Fake { pick: Some(Source::Order), order: Some(sessionkit::neon_order()), source: gemini, quota: neon_low, no_room: true, refill: 3, ..world(&[answered(READY)]) };
     let end = run(&mut w, "Do it.", "build");
     assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["agy"]));
@@ -854,10 +854,10 @@ fn an_argon_step_is_judged_by_its_own_week_and_refusal() {
     let mut ok = Fake { pick: Some(Source::Order), order: order(), source: both, excluded: Some(Default::default()), quota: |p| argon_at(100)(p), ..world(&[Run { answer: READY, tokens: 3, ..Run::default() }]) };
     run(&mut ok, "Do it.", "build");
     assert_eq!((bins(&ok), agy_ran(&ok.calls[0]).as_str(), ok.skipped.clone()), (vec!["agy"], "gemini-4-argon high", vec![]));
-    // Argon's own week at 5 %: the step is skipped, and the session goes on to the next step
-    let mut low = Fake { pick: Some(Source::Order), order: order(), source: both, excluded: Some(Default::default()), quota: |p| argon_at(5)(p), ..world(&[answered(READY)]) };
+    // Argon's own week at 0 %: the step is skipped, and the session goes on to the next step
+    let mut low = Fake { pick: Some(Source::Order), order: order(), source: both, excluded: Some(Default::default()), quota: |p| argon_at(0)(p), ..world(&[answered(READY)]) };
     run(&mut low, "Do it.", "build");
-    assert!(low.skipped.contains(&(Pool::Argon, 5)), "{:?}", low.skipped);
+    assert!(low.skipped.contains(&(Pool::Argon, 0)), "{:?}", low.skipped);
     assert!(low.calls.iter().all(|call| !call.args.contains(&"gemini-4-argon".to_string())), "Argon must not start");
     // a refusal of Argon rests Argon, not the Claude or Gemini pool
     let mut refused = Fake { pick: Some(Source::Order), order: order(), source: both, excluded: Some(Default::default()), ..world(&[failed(QUOTA, ""), answered(READY)]) };

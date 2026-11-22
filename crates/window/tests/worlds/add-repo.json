@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "repos": [
+    {"repo": "acme/orders-api", "private": false, "watched": false},
+    {"repo": "acme/ledger-api", "private": true, "watched": false},
+    {"repo": "acme/payments-api", "private": false, "watched": true},
+    {"repo": "acme/web", "private": false, "watched": false},
+    {"repo": "acme/docs", "private": false, "watched": false},
+    {"repo": "me/dotfiles", "private": true, "watched": false}
+  ]
+}

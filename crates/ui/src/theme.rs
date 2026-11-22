@@ -224,6 +224,8 @@ pub const STEP_BAR_HIGH: f32 = 4.0; // the thin bar of a running review
 pub const STEP_BAR_GAP: f32 = 2.0; // between its parts
 pub const STEP_BAR_CORNER: u8 = 1;
 pub const ASK_WIDTH: f32 = 380.0; // a question over the window
+pub const DIALOG_WIDTH: f32 = 420.0; // a dialog that holds a list, over the window
+pub const DIALOG_LIST: f32 = 264.0; // that list's height: twelve rows
 
 // UI kit pane sizes (points)
 pub const KIT_INDEX_WIDTH: f32 = 180.0;

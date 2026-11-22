@@ -6,6 +6,7 @@ use std::sync::mpsc::{self, Receiver};
 use prw_core::action::LoopButton;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
+use prw_window::addrepo::SeenRepo;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
@@ -78,71 +79,98 @@ impl Served {
     }
 }
 
-impl Prw for Served {
-    /// The page's Check now: `prw run`, on a thread of its own so the window keeps drawing. The answer is what `prw run`
-    /// says, or why it could not.
-    fn check_now(&self) -> Receiver<String> {
+impl Served {
+    /// Runs `ask` on a thread of its own, so the window keeps drawing, and gives the receiver what it answers.
+    fn on_thread<T: Send + 'static>(
+        &self,
+        ask: impl FnOnce(&StateDir) -> T + Send + 'static,
+    ) -> Receiver<T> {
         let (send, receive) = mpsc::channel();
         let state_dir = self.0.clone();
         std::thread::spawn(move || {
-            let words = match prw_serve::Serve::of(&state_dir).press(LoopButton::Run, false) {
-                Ok(said) => said.trim_end().to_string(),
-                Err(failure) => failure.line,
-            };
-            let _ = send.send(words);
+            let _ = send.send(ask(&state_dir));
         });
         receive
     }
 
-    /// Reads `GET /api/my-prs` from the running `prw serve` on its own thread; 200 is parsed, anything else gives its line.
-    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        let (send, receive) = mpsc::channel();
-        let state_dir = self.0.clone();
-        std::thread::spawn(move || {
-            let reply = match prw_serve::Serve::of(&state_dir).get("/api/my-prs") {
-                Ok((200, body)) => MyPrs::parse(&body)
-                    .map_err(|err| format!("could not read My PRs answer: {err}")),
-                Ok((status, body)) => {
-                    let msg = serde_json::from_str::<serde_json::Value>(&body)
-                        .ok()
-                        .and_then(|v| v["message"].as_str().map(str::to_string))
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| format!("prw serve answered HTTP {status}"));
-                    Err(msg)
+    /// What `prw serve` says in an answer's `message`, else that it answered HTTP `status`.
+    fn why(status: u16, body: &str) -> String {
+        serde_json::from_str::<serde_json::Value>(body)
+            .ok()
+            .and_then(|v| v["message"].as_str().map(str::to_string))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("prw serve answered HTTP {status}"))
+    }
+
+    /// `prw`'s words when `prw serve` accepted a press (`ok` with a 200); None when it did not.
+    fn accepted(status: u16, body: &str) -> Option<String> {
+        let parsed = serde_json::from_str::<serde_json::Value>(body).ok()?;
+        (status == 200 && parsed["ok"] == true)
+            .then(|| parsed["message"].as_str().unwrap_or_default().to_string())
+    }
+
+    /// A POST to `prw serve` on a thread of its own: `prw`'s words, or why it did not do it.
+    fn post(
+        &self,
+        path: &'static str,
+        body: serde_json::Value,
+    ) -> Receiver<Result<String, String>> {
+        self.on_thread(move |state_dir| {
+            match prw_serve::Serve::of(state_dir).post(path, &body.to_string()) {
+                Ok((status, raw)) => {
+                    Self::accepted(status, &raw).ok_or_else(|| Self::why(status, &raw))
                 }
                 Err(failure) => Err(failure.line),
-            };
-            let _ = send.send(reply);
-        });
-        receive
+            }
+        })
+    }
+}
+
+impl Prw for Served {
+    /// The page's Check now: `prw run`, on a thread of its own so the window keeps drawing. The answer is what `prw run`
+    /// says, or why it could not.
+    fn check_now(&self) -> Receiver<String> {
+        self.on_thread(|state_dir| {
+            match prw_serve::Serve::of(state_dir).press(LoopButton::Run, false) {
+                Ok(said) => said.trim_end().to_string(),
+                Err(failure) => failure.line,
+            }
+        })
+    }
+
+    /// Reads `GET /api/my-prs` from the running `prw serve` on its own thread; 200 is parsed, anything else gives its line.
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        self.on_thread(
+            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/my-prs") {
+                Ok((200, body)) => MyPrs::parse(&body)
+                    .map_err(|err| format!("could not read My PRs answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to
     /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
-        let (send, receive) = mpsc::channel();
-        let state_dir = self.0.clone();
         let (path, body) = Self::request(action);
-        let body = body.to_string();
-        std::thread::spawn(move || {
-            let reply = match prw_serve::Serve::of(&state_dir).post(path, &body) {
-                Ok((status, raw)) => {
-                    let parsed = serde_json::from_str::<serde_json::Value>(&raw).ok();
-                    let said = parsed
-                        .as_ref()
-                        .and_then(|v| v["message"].as_str().map(str::to_string))
-                        .filter(|s| !s.is_empty());
-                    if status == 200 && parsed.as_ref().is_some_and(|v| v["ok"] == true) {
-                        Ok(said.unwrap_or_default())
-                    } else {
-                        Err(said.unwrap_or_else(|| format!("prw serve answered HTTP {status}")))
-                    }
-                }
+        self.post(path, body)
+    }
+
+    /// Reads `GET /api/repos/seen` from the running `prw serve` on its own thread: your GitHub repos, or why not.
+    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
+        self.on_thread(
+            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/repos/seen") {
+                Ok((200, body)) => SeenRepo::parse(&body).map_err(|err| err.to_string()),
+                Ok((status, body)) => Err(Self::why(status, &body)),
                 Err(failure) => Err(failure.line),
-            };
-            let _ = send.send(reply);
-        });
-        receive
+            },
+        )
+    }
+
+    /// Posts `POST /api/repos/add`: watch `repo` with the defaults.
+    fn add_repo(&self, repo: String) -> Receiver<Result<String, String>> {
+        self.post("/api/repos/add", json!({"repo": repo}))
     }
 }
 

@@ -1,0 +1,49 @@
+// The step bar: one part for each step in the colour of how far it got, and a label that counts the done ones.
+use egui::vec2;
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_ui::stepbar::{step_bar, Seg};
+use prw_ui::theme::{self, Tone, SPRING_NIGHT, STEP_BAR_GAP};
+
+const ROOM: f32 = 200.0;
+const MARGIN: f32 = 8.0; // the root ui's margin, as the grid test counts it
+
+fn bar(segs: &'static [Seg]) -> Harness<'static> {
+    let mut harness = Harness::builder()
+        .with_size(vec2(ROOM, 24.0))
+        .with_context_setup(|ctx| theme::install(ctx, &SPRING_NIGHT))
+        .build_ui(move |ui| {
+            step_bar(ui, segs);
+        });
+    harness.run();
+    harness
+}
+
+#[test]
+fn the_label_counts_the_done_parts() {
+    let harness = bar(&[Seg::Done, Seg::Done, Seg::Now, Seg::Wait]);
+    assert!(harness
+        .query_by_label("Review steps: 2 of 4 done")
+        .is_some());
+}
+
+#[test]
+fn each_part_is_painted_in_its_colour() {
+    const SEGS: [Seg; 5] = [Seg::Done, Seg::Now, Seg::Held, Seg::Wait, Seg::Skip];
+    let mut harness = bar(&SEGS);
+    let image = harness.render().expect("render");
+    let t = &SPRING_NIGHT;
+    let wanted = [
+        Tone::Green.colour(t),
+        Tone::Blue.colour(t),
+        Tone::Amber.colour(t),
+        t.raised,
+        t.hair,
+    ];
+    let each = (ROOM - 2.0 * MARGIN - STEP_BAR_GAP * 4.0) / 5.0;
+    for (at, colour) in wanted.iter().enumerate() {
+        let x = MARGIN + at as f32 * (each + STEP_BAR_GAP) + each / 2.0;
+        let pixel = image.get_pixel(x as u32, (MARGIN + 2.0) as u32);
+        assert_eq!(pixel.0, colour.to_array(), "part {at}");
+    }
+}

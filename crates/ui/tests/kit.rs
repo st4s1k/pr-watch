@@ -44,6 +44,8 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("parts.rs::grid", "facts-grid"),
     ("parts.rs::grid_least", "facts-grid"),
     ("parts.rs::row", "facts-grid"),
+    ("question.rs::body", "question"),
+    ("question.rs::show", "question"),
     ("spin.rs::spinner", "spinner"),
     ("spin.rs::paint", "spinner"),
     ("tables.rs::inset", "table-parts"),
@@ -67,6 +69,8 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::icon_button", "icon-button"),
     ("widgets.rs::chip", "chip"),
     ("widgets.rs::link", "link"),
+    ("widgets.rs::stop_link", "link"),
+    ("stepbar.rs::step_bar", "step-bar"),
     ("widgets.rs::fold_header", "fold-header"),
     ("widgets.rs::selectable", "selectable-text"),
 ];

@@ -516,6 +516,25 @@ impl MoveRow {
         .map_err(broken)
     }
 
+    /// The newest move of `event` on `key` of `tbl` that the door took, none when it never made that move.
+    pub fn newest(
+        conn: &Connection,
+        tbl: &str,
+        key: &str,
+        event: &str,
+    ) -> Result<Option<MoveRow>, Failure> {
+        conn.query_row(
+            &format!(
+                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND event = ?3 AND refused = 0
+             ORDER BY id DESC LIMIT 1"
+            ),
+            [tbl, key, event],
+            move_row,
+        )
+        .optional()
+        .map_err(broken)
+    }
+
     /// The newest `count` moves of `key` on `tbl` that the door took, oldest first.
     pub fn recent(
         conn: &Connection,

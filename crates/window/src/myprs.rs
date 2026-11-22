@@ -207,6 +207,18 @@ pub struct FoldPress {
     pub words: String,
     #[serde(deserialize_with = "null_default")]
     pub tip: String,
+    /// The question the press asks first (Stop), when it is one that cannot be taken back.
+    pub ask: Option<PressAsk>,
+}
+
+/// The question a press asks before it acts, as `prw` words it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PressAsk {
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    #[serde(deserialize_with = "null_default")]
+    pub sub: String,
 }
 
 /// Who acts on a row of the Not ready fold.
@@ -333,6 +345,37 @@ pub struct CardReview {
     #[serde(deserialize_with = "null_default")]
     pub summary: String,
     pub criteria: Option<ReviewCriteria>,
+    /// The nine steps of a running review, in order.
+    #[serde(deserialize_with = "null_default")]
+    pub steps: Vec<RunStep>,
+    /// The presses beside a running review's steps: Pause (Resume once paused) and Stop.
+    #[serde(deserialize_with = "null_default")]
+    pub presses: Vec<FoldPress>,
+}
+
+/// Where a step of a running review is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RunState {
+    Done,
+    Now,
+    Held,
+    Skip,
+    #[default]
+    #[serde(other)]
+    Wait,
+}
+
+/// One of the nine steps of a running review.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct RunStep {
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub state: RunState,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
 }
 
 /// One PR of yours in the band.

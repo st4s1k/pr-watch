@@ -1,8 +1,9 @@
 #![allow(clippy::disallowed_methods)]
 // The window's pictures, drawn headless by egui_kittest. With `PRW_PICTURES=<folder>` it writes `frame.png` (the
 // default layout, three panes docked, one split and one tabbed), `ui-kit.png` (Plain button, Table parts and
-// Dropdown in their five states), `icon.png` (the 512 px SVG icon beside today's app/Icon.swift icon),
-// `my-prs.png` (My PRs rows from a test world) and `my-prs-offline.png` (the offline cover over the list).
+// Step bar in their five states), `icon.png` (the 512 px SVG icon beside today's app/Icon.swift icon),
+// `my-prs.png` (My PRs rows from a test world) and `my-prs-offline.png` (the offline cover over the list) and
+// `my-prs-review-running.png` (an opened card whose review runs: the bar, nine steps, Pause and Stop).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 16 adds light palettes.
 use egui_kittest::Harness;
@@ -113,6 +114,22 @@ fn my_prs_offline_picture() {
     );
 }
 
+#[test]
+fn my_prs_review_running_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let running = MyPrs::parse(include_str!("worlds/my-prs-review-running.json"))
+        .expect("valid running-review world fixture");
+    render_window(
+        "look-my-prs-review-running.json",
+        running,
+        true,
+        Path::new(&folder),
+        "my-prs-review-running.png",
+    );
+}
+
 /// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 13).
 fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     let mut state = UiKitState::new();
@@ -137,7 +154,7 @@ fn ui_kit_picture() {
         return;
     };
     // Spring Night (dark) only; light themes ship in Part 13.
-    let shots: Vec<RgbaImage> = ["plain-button", "table-parts", "dropdown"]
+    let shots: Vec<RgbaImage> = ["plain-button", "table-parts", "dropdown", "step-bar"]
         .into_iter()
         .map(ui_kit_shot)
         .collect();

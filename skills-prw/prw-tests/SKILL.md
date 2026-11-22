@@ -35,7 +35,7 @@ The general rules for a test. The project's own rules (its commands, its folders
 - **Test each type alone.** A type does one job and gets the parts it is composed of through its constructor, as
   traits. Mock those parts through their traits, so the test covers only that type's own job. Plain data and pure
   functions are not parts, so use them real. A store or file type's own test uses the real thing (an in-memory
-  database, a temp folder), because that is its job.
+  database, a folder in your session's scratchpad), because that is its job.
 - **Assert what leaves the type, not its helpers.** That is a call to a part (a command sent, a payload posted, a
   file written, with its words) or a value it returns. Prefer the resulting state when you can read it. A reply the
   type asks a part for is a stub, so do not count or order those reads. A call to a private helper is not behaviour,

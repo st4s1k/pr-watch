@@ -86,3 +86,11 @@ fn the_marks_sit_at_their_heights() {
         (m[0].0).abs() < 1e-9 && (m[1].0 - 1.42).abs() < 1e-9 && (m[2].0 - 2.42).abs() < 1e-9
     );
 }
+
+#[test]
+fn a_day_past_100_has_no_week_percent_marks_above_it() {
+    // above the line the height is extra usage, not week %: no "105 %"
+    let m = marks(97.58, 22.42);
+    assert!(m.iter().any(|l| l == "100 %"), "{m:?}");
+    assert!(!m.iter().any(|l| l == "105 %" || l == "120 %"), "{m:?}");
+}

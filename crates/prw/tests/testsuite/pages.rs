@@ -2660,8 +2660,8 @@ mod controls_own {
 
 pub mod ui_kit {
     //! The parts catalogue (`/ui-kit`, dashboard/ui-kit.html): every part of `dashboard/ui/` and every template part is
-    //! in it with its kind, and a control has its five states or a reason. The tests read the files and the served page (the
-    //! render test and the box test, which need a browser, are a page test for the tests lane: not in a tools commit).
+    //! in it with its kind, and a control has its five states or a reason. The tests read the files and the served page
+    //! (the page's one smoke test, which needs a browser, is in `chrome.rs`).
     use crate::common;
 
     use std::collections::{BTreeMap, BTreeSet};

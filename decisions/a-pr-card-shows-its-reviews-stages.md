@@ -64,3 +64,4 @@ line and the four section labels go. The bar is a part of the design system's ga
 labelled sections read as a second stepper where the card's five dots had been. The maintainer, 17:54: "wtf happened
 with pr card style stepper", then on the six pictures "I like C", and picked "Everywhere, as drawn (Recommended)".
 Built by the item `review-card-look-c`.
+Then (2026-11-22): in the egui window a paused review's part is amber and a skipped part is drawn as a hairline. `prw` works out the nine steps (`ReviewRun`, `crates/features/cards/src/reviewrun.rs`) and the window only draws them. A running private review marks Lock, Comments and Verdict skipped from its start, as its end does. Why: the maintainer left the picks to us on 2026-11-21: "your picks on every question".

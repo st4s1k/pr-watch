@@ -22,7 +22,15 @@ pub fn review_id() -> &'static str {
 
 /// GitHub's world: your PR 167 at `head`, called `title`.
 pub fn github(w: &World, head: &str, title: &str) {
-    let fields = json!({"headRefOid": head, "headRefName": BRANCH});
+    github_with(w, head, title, json!({}));
+}
+
+/// The same world with `more` added to the PR's fields, as `{"isDraft": true}`.
+pub fn github_with(w: &World, head: &str, title: &str, more: Value) {
+    let mut fields = json!({"headRefOid": head, "headRefName": BRANCH});
+    for (name, value) in more.as_object().expect("more") {
+        fields[name] = value.clone();
+    }
     w.s.world(
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),

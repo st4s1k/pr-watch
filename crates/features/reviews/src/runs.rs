@@ -210,9 +210,20 @@ impl Runs {
         moves
     }
 
+    /// The six steps of a pass that runs: a private one skips the lock, the comments and the verdict, as it will at its end.
+    fn running(moves: &[(usize, i64)], rows: &[Done], private: bool) -> Vec<Value> {
+        let skips: &[(usize, &str)] = if private { &PRIVATE } else { &[] };
+        Pass { moves, skips }.steps(rows, &Ending::Running)
+    }
+
     /// What a card says of a pass that runs: its step, the six steps with their counts and every row so far. A pass
     /// that is ending shows its verdict, the lock's older words left out.
-    fn progress(conn: &Connection, key: &str, ending: bool) -> Result<Option<Value>, Failure> {
+    fn progress(
+        conn: &Connection,
+        key: &str,
+        ending: bool,
+        private: bool,
+    ) -> Result<Option<Value>, Failure> {
         let kept = Self::moves(conn, key)?;
         let began = kept.last().map_or(0, |&(_, at)| at);
         let ended_at = if ending {
@@ -227,11 +238,11 @@ impl Runs {
         };
         let session = ReviewPass::of(key).session_in(conn)?.unwrap_or_default();
         let rows = Done::of(conn, &session).map_err(usage)?;
+        let steps = Self::running(&moves, &rows, private);
         let pass = Pass {
             moves: &moves,
             skips: &[],
         };
-        let steps = pass.steps(&rows, &Ending::Running);
         let lock = Lock::get(conn, key)?.unwrap_or_default();
         let changed = rows.last().map_or(0, |row| row.at).max(lock.at).max(began);
         let detail = if ending { String::new() } else { lock.detail };
@@ -281,7 +292,7 @@ impl Runs {
 
     /// Puts `background.progress` on the card of a pass that runs (an ending one shows its verdict) and `past.reviewed` on one whose session closed.
     pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Failure> {
-        let put = |card: &mut Value| -> Result<(), Failure> {
+        let put = |card: &mut Value, private: bool| -> Result<(), Failure> {
             let key = PrKey::new(
                 card["repo"].as_str().unwrap_or_default(),
                 card["number"].as_u64().unwrap_or(0),
@@ -289,7 +300,7 @@ impl Runs {
             .to_string();
             if card["background"]["phase"] == "reviewing" {
                 let ending = card["background"]["ending"] == true;
-                if let Some(progress) = Self::progress(conn, &key, ending)? {
+                if let Some(progress) = Self::progress(conn, &key, ending, private)? {
                     card["lock"] = Self::lock_of(&progress, clock::now());
                     card["background"]["progress"] = progress;
                 }
@@ -303,11 +314,11 @@ impl Runs {
         };
         for list in state["repos"].as_array_mut().into_iter().flatten() {
             for card in list["prs"].as_array_mut().into_iter().flatten() {
-                put(card)?;
+                put(card, false)?;
             }
         }
         for card in state["myPrs"].as_array_mut().into_iter().flatten() {
-            put(card)?;
+            put(card, true)?;
         }
         Ok(())
     }

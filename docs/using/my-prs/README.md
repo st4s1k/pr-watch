@@ -877,4 +877,9 @@ The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/
 - An opened finding or comment shows its replies. The earlier ones sit behind "N earlier replies", and a reply's list, code and diff parts show with it.
 - Under the bar sit the step strip, the foldable **Not ready** list with item bodies, the **Plan** row, and the **Review** row.
 - The **Plan** row shows each criterion with backticked code in monospace on one line unless it is wider than the pane.
+- While a review of your PR runs, its **Review** row has no fold. One thin bar of nine equal parts shows it: green done, blue running, amber when paused, grey to come, and a dim part for a step a private review skips.
+- Under the bar the nine steps are listed: Next check, Queue, Get code, Lock, Ticket, Code, Find, Comments and Verdict. The first three carry their facts, such as *"seen 11:15"*, *"waited 0 s"* and the short head. The running step says its own words and *"working"*, or *"paused"*.
+- **Pause** sits beside **Stop**. Once paused, **Resume** takes the place of **Pause**. **Stop** asks first, *"Stop the review of api #230?"*, and **Cancel** sends nothing. All three work with no network, since they press `prw` and not GitHub.
+- A private review puts nothing on GitHub, so its Lock, Comments and Verdict steps read as skipped, and Lock no longer shows as done.
+- A draft PR of your own gets a private review too, so **Pause**, **Resume** and **Review now** work on it.
 - When PR Watch cannot reach GitHub or cannot read its state, a red cover with **Retry** sits over the list. The last rows stay underneath.

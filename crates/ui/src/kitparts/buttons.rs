@@ -232,7 +232,7 @@ impl Part for LinkPart {
     }
 
     fn note(&self) -> &'static str {
-        "Blue clickable words, with an optional external arrow icon."
+        "Blue clickable words, with an optional external arrow icon; red when they end something."
     }
 
     fn made_of(&self) -> &'static [&'static str] {
@@ -243,6 +243,11 @@ impl Part for LinkPart {
         vec![
             Setting::text("text", "Open on GitHub", "Clickable link text."),
             Setting::bool("external", true, "Adds the external arrow icon."),
+            Setting::bool(
+                "red",
+                false,
+                "Red words that end something (stop_link): Stop.",
+            ),
         ]
     }
 
@@ -259,7 +264,11 @@ impl Part for LinkPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let text = fixture.text("text").to_string();
         let external = fixture.bool("external");
-        let _ = widgets::link(ui, &text, external);
+        let _ = if fixture.bool("red") {
+            widgets::stop_link(ui, &text)
+        } else {
+            widgets::link(ui, &text, external)
+        };
     }
 }
 

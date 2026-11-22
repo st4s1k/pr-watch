@@ -12,7 +12,7 @@ use prw_window::detail::Detail;
 use prw_window::list::List;
 use prw_window::myprs::{
     Card, CardColour, CardFold, CardMark, CardReview, CardStep, Cover, FoldLine, FoldOwner,
-    FoldPress, FoldRow, MyPrs, Piece, PlanCriterion, RowMark, SoftFold,
+    FoldPress, FoldRow, MyPrs, Piece, PlanCriterion, RowMark, RunState, SoftFold,
 };
 use prw_window::prw::{CardAction, Prw};
 use prw_window::state::State;
@@ -73,8 +73,40 @@ impl FakePrw {
         (prw, checks, reads, actions)
     }
 
+    /// A running review paused (its running step held, Pause become Resume) or resumed, as `prw` says it next.
+    fn pause_review(card: &mut Card, pause: bool) {
+        let Some(review) = card.review.as_mut() else {
+            return;
+        };
+        let (from, to) = if pause {
+            (RunState::Now, RunState::Held)
+        } else {
+            (RunState::Held, RunState::Now)
+        };
+        for step in review.steps.iter_mut().filter(|step| step.state == from) {
+            step.state = to;
+        }
+        let (word, words) = if pause {
+            ("review-resume", "Resume")
+        } else {
+            ("review-pause", "Pause")
+        };
+        review.presses[0] = FoldPress {
+            word: word.into(),
+            words: words.into(),
+            ..Default::default()
+        };
+    }
+
     /// What the next read says once `prw` took a press: the row's press is gone, and the step words say it was done.
     fn prw_moves_on(card: &mut Card, word: &str) {
+        match word {
+            "review-pause" | "review-resume" => {
+                return Self::pause_review(card, word == "review-pause")
+            }
+            "review-stop" => return card.review = None,
+            _ => {}
+        }
         let (kind, said) = match word {
             "pr-push" => ("local", Some(("Push", "pushed abc1234"))),
             _ => ("draft", None),
@@ -694,6 +726,7 @@ fn pressable_row(kind: &str, title: &str, word: &str, words: &str) -> FoldRow {
                 word: word.into(),
                 words: words.into(),
                 tip: format!("PR Watch does it now: {words}"),
+                ..Default::default()
             }),
             ..Default::default()
         },
@@ -789,6 +822,7 @@ fn opened_card() -> Card {
             open: false,
             summary: "Retry backoff looks clean except the upper bound.".into(),
             criteria: None,
+            ..Default::default()
         }),
         plan: vec![PlanCriterion {
             text: "A event with ce_type `a-b.v1` adds it".into(),
@@ -1759,5 +1793,147 @@ fn a_settled_findings_replies_open_as_prw_keeps_the_fold() {
     assert!(
         harness.query_by_label("Thanks, merged it").is_some(),
         "a fold prw keeps open shows its replies"
+    );
+}
+
+const RUNNING_WORLD: &str = include_str!("worlds/my-prs-review-running.json");
+const RUNNING_ROWS: [&str; 9] = [
+    "Next check",
+    "Queue",
+    "Get code",
+    "Lock",
+    "Ticket",
+    "Code",
+    "Find",
+    "Comments",
+    "Verdict",
+];
+
+fn running_world() -> MyPrs {
+    MyPrs::parse(RUNNING_WORLD).expect("valid running-review world fixture")
+}
+
+fn sent(actions: &RecordedActions) -> Vec<CardAction> {
+    actions.lock().unwrap().clone()
+}
+
+fn press_of(word: &str) -> CardAction {
+    CardAction::Press {
+        key: "api#230".into(),
+        repo: "api".into(),
+        number: 230,
+        word: word.into(),
+    }
+}
+
+#[test]
+fn a_running_review_draws_nine_rows_and_pause_beside_stop() {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(running_world()));
+    let mut harness = harness("running-review.json", prw);
+    harness.get_by_label("Cache the ledger totals").click();
+    harness.run_steps(3);
+
+    harness.get_by_label("Review steps: 4 of 9 done");
+    for name in RUNNING_ROWS {
+        assert_eq!(harness.query_all_by_label(name).count(), 1, "row {name}");
+    }
+    harness.get_by_label("seen 11:15");
+    harness.get_by_label("waited 0 s");
+    harness.get_by_label("reading 4 files · working");
+
+    let pause = harness.get_by_role_and_label(egui::Role::Link, "Pause");
+    let stop = harness.get_by_role_and_label(egui::Role::Link, "Stop");
+    let (pause, stop) = (pause.rect(), stop.rect());
+    assert_eq!(pause.center().y, stop.center().y, "one row");
+    assert!(pause.max.x <= stop.min.x, "Pause sits before Stop");
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Pause")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(sent(&actions), [press_of("review-pause")], "once, by word");
+    assert!(
+        harness
+            .query_by_role_and_label(egui::Role::Link, "Pause")
+            .is_none(),
+        "a paused review offers no Pause"
+    );
+    harness.get_by_role_and_label(egui::Role::Link, "Resume");
+    harness.get_by_role_and_label(egui::Role::Link, "Stop");
+    harness.get_by_label("reading 4 files · paused");
+}
+
+#[test]
+fn stop_asks_first_and_cancel_sends_nothing() {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(running_world()));
+    let mut harness = harness("running-stop.json", prw);
+    harness.get_by_label("Cache the ledger totals").click();
+    harness.run_steps(3);
+    let question = "Stop the review of api #230?";
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label(question);
+    harness.get_by_label(
+        "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review.",
+    );
+    assert!(
+        sent(&actions).is_empty(),
+        "nothing is sent before the answer"
+    );
+
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label(question).is_none(),
+        "Cancel closes it"
+    );
+    assert!(sent(&actions).is_empty(), "Cancel sends nothing");
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(sent(&actions), [press_of("review-stop")], "once, by word");
+    assert!(
+        harness.query_by_label(question).is_none(),
+        "the answer closes it"
+    );
+}
+
+#[test]
+fn pause_and_stop_are_pressed_while_github_is_out_of_reach() {
+    let world = MyPrs {
+        cover: Some(offline_cover()),
+        ..running_world()
+    };
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(world));
+    let mut harness = harness("running-offline.json", prw);
+    harness.state_mut().state.selected = Some("api#230".into());
+    harness.run_steps(3);
+    harness.get_by_label("Can't reach github.com · VPN or network?");
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Pause")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        sent(&actions),
+        [press_of("review-pause"), press_of("review-stop")],
+        "with the cover up, the card's presses still go to prw"
     );
 }

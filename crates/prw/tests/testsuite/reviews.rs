@@ -754,6 +754,28 @@ mod private {
     use serde_json::json;
 
     #[test]
+    fn a_private_review_of_your_own_draft_pauses_and_resumes() {
+        let (w, remote) = world();
+        begin(&w, T1);
+        github_with(&w, &remote.head, TITLE, json!({"isDraft": true}));
+        check(&w, T2);
+        let server = serve(&w, T2);
+        let word = |action: &str| json!({"action": action, "repo": "orders", "pr": 167});
+        let press = |action: &str| server.api("POST", "/api/action", &word(action)).json();
+        let paused = || {
+            let status = server.api("GET", "/api/status", &json!({})).json();
+            status["myPrs"][0]["background"]["paused"].is_string()
+        };
+        let (pause, in_pause) = (press("review-pause"), paused());
+        let (resume, after_resume) = (press("review-resume"), paused());
+        server.stop();
+        assert_eq!(pause["ok"], true, "{pause}");
+        assert!(in_pause, "its review is paused");
+        assert_eq!(resume["ok"], true, "{resume}");
+        assert!(!after_resume, "its review goes on");
+    }
+
+    #[test]
     fn the_private_review_keeps_the_ticket_criterion_by_criterion() {
         let (w, remote) = world();
         let (_, file) = begin(&w, T1);

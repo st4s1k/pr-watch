@@ -18,7 +18,6 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("dev/board-window/src/board.rs", 0, 2, 0),
     ("dev/board-window/src/cards.rs", 0, 5, 0),
     ("dev/board-window/src/cells.rs", 0, 5, 0),
-    ("dev/board-window/src/confirm.rs", 0, 2, 0),
     ("dev/board-window/src/controls.rs", 0, 2, 0),
     ("dev/board-window/src/dayview.rs", 0, 4, 0),
     ("dev/board-window/src/flight.rs", 0, 8, 0),

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window shows a running review with Pause and its nine steps
+
+- **Added** A running review on My PRs in `prw window` shows one thin bar of nine parts and the nine steps under it. **Pause** sits beside **Stop**, and **Resume** takes its place once paused.
+- **Added** **Stop** in `prw window` asks first, "Stop the review of api #230?". **Cancel** sends nothing. Pause, Resume and Stop work with no network, because they press `prw`.
+- **Fixed** A running private review no longer shows Lock as done. Lock, Comments and Verdict read as skipped, as they do when the review ends.
+- **Fixed** Pause, Resume and Review now work on a draft PR of your own. They said "is a draft: nothing to review yet", though your own drafts get a private review.
+
 ### The new window shows an opened card's replies and Start a fix session
 
 - **Added** An opened finding or comment in `prw window` shows its replies. The earlier ones sit behind "N earlier replies". A reply's list, code and diff parts show too.

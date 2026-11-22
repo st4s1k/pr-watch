@@ -10,6 +10,7 @@ use crate::minecriteria::Criteria;
 use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefacts::Facts;
 use crate::minesettled::SettledFold;
+use crate::reviewrun::ReviewRun;
 
 pub struct MineReview;
 
@@ -30,7 +31,10 @@ impl MineReview {
         );
         let facts = Facts::of(pr, answer, now);
         if facts.running() {
-            return json!({"running": true, "shown": {"mac": true, "phone": true}, "facts": facts.json()});
+            return json!({
+                "running": true, "shown": {"mac": true, "phone": true}, "facts": facts.json(),
+                "steps": ReviewRun::steps(pr, now), "presses": ReviewRun::presses(pr, true),
+            });
         }
         let review = &pr["review"];
         let (summary, criteria) = (text(&review["summary"]), Criteria::of(review));

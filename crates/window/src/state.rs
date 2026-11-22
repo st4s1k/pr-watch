@@ -1,5 +1,6 @@
 // What the window keeps while it runs, apart from the layout: which sidebar view is picked, the last My PRs read,
 // which rows are opened, which PR the detail pane shows. The panes read and change it; nothing here is saved.
+use crate::ask::Ask;
 use crate::myprs::MyPrs;
 use crate::uikit::UiKitState;
 use prw_ui::icons::Icon;
@@ -54,8 +55,9 @@ pub struct State {
     pub read_at: Option<f64>,        // egui input time of the last /api/my-prs answer
     pub opened: HashSet<String>,     // rows opened in place, by card key ("repo#num")
     pub selected: Option<String>,    // the card the detail pane shows, by card key
-    pub every: &'static str,         // the check interval picked in the status menu
-    pub ui_kit: UiKitState,          // in-memory state of the UI kit pane; never saved
+    pub asking: Option<Ask>, // a question over the window, answered before its press is sent
+    pub every: &'static str, // the check interval picked in the status menu
+    pub ui_kit: UiKitState,  // in-memory state of the UI kit pane; never saved
 }
 
 impl State {
@@ -70,6 +72,7 @@ impl State {
             read_at: None,
             opened: HashSet::new(),
             selected: None,
+            asking: None,
             every: "1m",
             ui_kit: UiKitState::new(),
         }

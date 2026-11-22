@@ -1,10 +1,12 @@
 // The detail pane: the picked PR card's head, switch bar (Auto-fix, Auto-push), step strip, Not ready fold with the
 // presses `prw` offers in its owner cells (Push, Mark it ready on GitHub) and opened item bodies, Plan row with inline
 // code pieces, and Review row.
+use crate::ask::Ask;
 use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece};
 use crate::offer::OwnerOffer;
 use crate::prw::CardAction;
 use crate::replies::Replies;
+use crate::running::Running;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, Frame, Margin, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke,
@@ -78,7 +80,9 @@ impl Detail<'_> {
                         }
                         if let Some(review) = &card.review {
                             ui.add_space(theme::SECTION_GAP);
-                            if let Some(pressed) = Self::review(ui, &card.key, review) {
+                            if let Some(pressed) =
+                                Self::review(ui, &card, review, &mut self.state.asking)
+                            {
                                 action = Some(pressed);
                             }
                         }
@@ -709,16 +713,27 @@ impl Detail<'_> {
         action
     }
 
-    /// The Review row: summary and criteria count behind its fold.
-    fn review(ui: &mut Ui, key: &str, review: &CardReview) -> Option<CardAction> {
+    /// The Review row: while the review runs its bar, steps and presses (`Running`), else summary and criteria count
+    /// behind its fold.
+    fn review(
+        ui: &mut Ui,
+        card: &Card,
+        review: &CardReview,
+        asking: &mut Option<Ask>,
+    ) -> Option<CardAction> {
+        if review.running {
+            return Running::show(ui, card, review, asking);
+        }
         let t = theme::tokens(ui.ctx());
-        let count = if review.running {
-            "Running"
-        } else {
-            review.count.as_str()
-        };
-        let (open, action) =
-            Self::fold_header(ui, key, parts::REVIEW, "Review", count, "", review.open);
+        let (open, action) = Self::fold_header(
+            ui,
+            &card.key,
+            parts::REVIEW,
+            "Review",
+            &review.count,
+            "",
+            review.open,
+        );
         if !open {
             return action;
         }

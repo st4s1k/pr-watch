@@ -4,6 +4,7 @@
 //! their own, which `View::background` turns into the status's part.
 
 use prw_core::config::Settings;
+use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
@@ -204,6 +205,15 @@ impl View {
                 });
                 if let Some((kind, _)) = Kind::of(ctx.conn, &key) {
                     phase[kind.key] = json!(true);
+                }
+                for (field, event) in [
+                    ("queuedAt", PassEvent::Queue),
+                    ("begunAt", PassEvent::Start),
+                ] {
+                    let moved = door::MoveRow::newest(ctx.conn, pass::PASS, &key, event.as_str())?;
+                    if let Some(moved) = moved {
+                        phase[field] = json!(moved.at);
+                    }
                 }
                 if state == "ending" {
                     phase["ending"] = json!(true);

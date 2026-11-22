@@ -165,10 +165,20 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
 
 /// Blue words that act: "Skip", "Open on GitHub" (with the arrow out when `external`)
 pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
+    words(ui, text, external, Tone::Blue)
+}
+
+/// Red words that end something: "Stop". The same words as `link`, in red; the caller asks before it acts.
+pub fn stop_link(ui: &mut Ui, text: &str) -> Response {
+    words(ui, text, false, Tone::Red)
+}
+
+/// The words of `link` and `stop_link`: `tone` at rest, the text colour under the pointer, dim when disabled.
+fn words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
     let font = theme::regular(theme::BODY);
-    let base = if enabled { t.blue } else { t.dim };
+    let base = if enabled { tone.colour(t) } else { t.dim };
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), font.clone(), base);

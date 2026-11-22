@@ -1,13 +1,15 @@
 // A press that cannot be taken back asks first (the maintainer, 2026-11-06 10:13: "all dangerous actions should have a
-// confirmation dialog"; 10:27: the devboard's Stop now). The question is an egui::Modal in the middle of the window:
-// what goes in plain words, Cancel focused, the red button the press itself. Escape and a click outside answer Cancel.
-// It is kept in egui's memory, so a control asks with `ask` from anywhere and `show` draws it once a frame.
-use crate::controls::{Controls, Kind};
+// confirmation dialog"; 10:27: the devboard's Stop now). The question is `prw_ui::question`, an egui::Modal in the middle
+// of the window: what goes in plain words, Cancel focused, the red button the press itself. Escape and a click outside
+// answer Cancel. It is kept in egui's memory, so a control asks with `ask` from anywhere and `show` draws it once a frame.
+use crate::controls::Kind;
 use crate::icons::Icon;
 use crate::run::Cmd;
-use crate::theme::{semibold, HEADING, TEXT2};
+use crate::theme::ICON_BOX;
 use crate::Board;
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, Ui};
+use prw_ui::question::{self, Answer, Question};
+use prw_ui::theme::DEVBOARD;
 
 /// The question: its title, what goes (a line each), the press it asks about (its words as recorded, its icon, its command)
 #[derive(Clone)]
@@ -54,41 +56,17 @@ pub fn ask(ctx: &egui::Context, question: Ask) {
 /// Draws the question while one waits: the red button runs its press, anything else drops it
 pub fn show(ui: &mut Ui, b: &mut Board) {
     let ctx = ui.ctx().clone();
-    let Some(mut question) = ctx.data(|d| d.get_temp::<Ask>(slot())) else { return };
-    let (mut yes, mut no) = (false, false);
-    let modal = egui::Modal::new(egui::Id::unique("board-window-ask-modal")).show(&ctx, |ui| {
-        ui.set_max_width(380.0);
-        ui.label(RichText::new(&question.title).font(semibold(HEADING)));
-        ui.add_space(4.0);
-        for line in &question.lines {
-            ui.label(RichText::new(line).color(TEXT2));
-        }
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            framed(ui.style_mut()); // the two answers keep a frame
-            let cancel = ui.button("Cancel");
-            if question.fresh {
-                cancel.request_focus();
-            }
-            no = cancel.clicked();
-            yes = Controls::plain_button(ui, question.icon, &question.words, Kind::Danger).clicked();
-        });
-    });
-    no |= modal.should_close();
-    if yes {
-        b.press(question.words.clone(), question.cmd.clone());
+    let Some(mut asked) = ctx.data(|d| d.get_temp::<Ask>(slot())) else { return };
+    let icon = asked.icon.image(ICON_BOX, Kind::Danger.colour(&DEVBOARD));
+    let question = Question { title: &asked.title, lines: &asked.lines, words: &asked.words, icon };
+    let answer = question::show(&ctx, question, asked.fresh);
+    if answer == Answer::Yes {
+        b.press(asked.words.clone(), asked.cmd.clone());
     }
-    if yes || no {
+    if answer != Answer::Waiting {
         ctx.data_mut(|d| d.remove::<Ask>(slot()));
-    } else if question.fresh {
-        question.fresh = false;
-        ctx.data_mut(|d| d.insert_temp(slot(), question));
+    } else if asked.fresh {
+        asked.fresh = false;
+        ctx.data_mut(|d| d.insert_temp(slot(), asked));
     }
-}
-
-/// The look every button had before the flat one: a fill and an edge at rest (the maintainer, 2026-11-14, look A: the confirm's two buttons keep it)
-fn framed(style: &mut egui::Style) {
-    let w = &mut style.visuals.widgets;
-    w.inactive.weak_bg_fill = crate::theme::RAISED;
-    w.inactive.bg_stroke = egui::Stroke::new(1.0, crate::theme::RAISED_EDGE);
 }

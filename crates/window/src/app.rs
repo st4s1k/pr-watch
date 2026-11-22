@@ -1,6 +1,7 @@
 // The window: the egui_tiles tree that holds every pane, its kept layout, the keys and Check now. The top bar, the icon
 // bar and the status bar are outside the tree (bars.rs); the sidebar, list, detail and bottom tabs are inside it, so each
 // can be dragged, split, tabbed or closed.
+use crate::ask::Ask;
 use crate::bars::Bars;
 use crate::keys::{Act, Keys};
 use crate::layout::Layout;
@@ -475,12 +476,13 @@ impl App {
         };
         self.tree.ui(&mut look, ui);
         let (action, card_action) = (look.action, look.card_action);
+        let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
             None => {}
         }
-        if let Some(card_action) = card_action {
+        if let Some(card_action) = card_action.or(answered) {
             self.send_card_action(card_action);
         }
     }

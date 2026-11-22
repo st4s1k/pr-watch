@@ -6,6 +6,7 @@ use crate::inline::{InlineText, Piece};
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::parts;
 use crate::spin::Spin;
+use crate::stepbar::{step_bar, Seg};
 use crate::theme::{self, board::Tone as BoardTone, Tone};
 use crate::widgets::{self, Mark};
 use egui::{Rect, Sense, Ui};
@@ -24,6 +25,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(QuietTextPart),
         Box::new(SelectableTextPart),
         Box::new(InlinePiecesPart),
+        Box::new(StepBarPart),
     ]
 }
 
@@ -655,5 +657,81 @@ impl Part for InlinePiecesPart {
         ];
         ui.set_max_width(theme::KIT_INLINE_WIDTH);
         let _ = InlineText::draw(ui, &pieces, colour);
+    }
+}
+
+/// How many parts the kit's step bar has: the nine steps of a running review
+const STEP_PARTS: usize = 9;
+
+/// UI kit entry for `stepbar::step_bar`
+pub struct StepBarPart;
+
+impl Part for StepBarPart {
+    fn id(&self) -> &'static str {
+        "step-bar"
+    }
+
+    fn title(&self) -> &'static str {
+        "Step bar"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Bar
+    }
+
+    fn note(&self) -> &'static str {
+        "Thin bar of nine equal parts: green done, blue running, amber held, grey to come."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::number(
+                "done",
+                4.0,
+                "How many parts from the left are done (0 to 9).",
+            ),
+            Setting::bool(
+                "held",
+                false,
+                "The running part is amber: the run is paused.",
+            ),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks(
+                "None. The bar only shows progress; its steps are listed under it.",
+            ),
+            disabled: StateEntry::Lacks(
+                "None. A paused run shows its part in amber, not as a disabled control.",
+            ),
+            busy: StateEntry::Shown,
+            error: StateEntry::Lacks(
+                "None. A problem in a step shows in the step list, not in the bar.",
+            ),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let done = (fixture.number("done").max(0.0) as usize).min(STEP_PARTS);
+        // busy is always a run that goes on: the amber of a pause belongs to the normal state's setting
+        let running = if state != PartState::Busy && fixture.bool("held") {
+            Seg::Held
+        } else {
+            Seg::Now
+        };
+        let segs: Vec<Seg> = (0..STEP_PARTS)
+            .map(|at| match at.cmp(&done) {
+                std::cmp::Ordering::Less => Seg::Done,
+                std::cmp::Ordering::Equal => running,
+                std::cmp::Ordering::Greater => Seg::Wait,
+            })
+            .collect();
+        ui.scope(|ui| {
+            ui.set_max_width(theme::KIT_INLINE_WIDTH);
+            step_bar(ui, &segs);
+        });
     }
 }

@@ -1,0 +1,83 @@
+{
+  "band": {
+    "count": 2,
+    "counts": [
+      {"count": 1, "word": "reviewing", "strong": false},
+      {"count": 1, "word": "queued", "strong": false}
+    ],
+    "cards": [
+      {
+        "key": "api#230",
+        "repo": "api",
+        "number": 230,
+        "title": "Cache the ledger totals",
+        "url": "https://github.example/acme/api/pull/230",
+        "lines": 118,
+        "draft": false,
+        "colour": "blue",
+        "word": "Reviewing · Code",
+        "icon": "spinner",
+        "tip": "",
+        "mark": "run",
+        "calls": 0,
+        "age": "4 min",
+        "old": false,
+        "fact": {"text": "3 of 6 · 1 min", "link": null, "linkName": null, "ready": null, "left": null, "checks": false, "quiet": null},
+        "autoFix": true,
+        "autoPush": false,
+        "ticket": null,
+        "steps": [
+          {"name": "Review", "state": "now", "word": "reviewing", "fact": "since 11:15"},
+          {"name": "Fix", "state": "wait", "word": "after", "fact": "after the review"},
+          {"name": "Push", "state": "wait", "word": "ahead", "fact": "after the fix"},
+          {"name": "Merge", "state": "wait", "word": "ahead", "fact": "after the push"}
+        ],
+        "review": {
+          "running": true,
+          "steps": [
+            {"name": "Next check", "state": "done", "words": "seen 11:15"},
+            {"name": "Queue", "state": "done", "words": "waited 0 s"},
+            {"name": "Get code", "state": "done", "words": "5baf4e2"},
+            {"name": "Lock", "state": "skip", "words": "a private review: no lock on GitHub"},
+            {"name": "Ticket", "state": "done", "words": ""},
+            {"name": "Code", "state": "now", "words": "reading 4 files"},
+            {"name": "Find", "state": "wait", "words": ""},
+            {"name": "Comments", "state": "skip", "words": "a private review: its findings show on My PRs"},
+            {"name": "Verdict", "state": "skip", "words": "a private review: no verdict on GitHub"}
+          ],
+          "presses": [
+            {"do": "review-pause", "words": "Pause", "tip": "Pause it: Esc in its session, which keeps its work; its worker takes the next PR, and it goes on next"},
+            {
+              "do": "review-stop",
+              "words": "Stop",
+              "tip": "End this review now: its session closes",
+              "ask": {
+                "title": "Stop the review of api #230?",
+                "sub": "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review."
+              }
+            }
+          ]
+        }
+      },
+      {
+        "key": "api#223",
+        "repo": "api",
+        "number": 223,
+        "title": "Drop the v1 routes",
+        "url": "https://github.example/acme/api/pull/223",
+        "lines": 95,
+        "draft": false,
+        "colour": "grey",
+        "word": "Queued",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "20 min",
+        "old": false,
+        "fact": {"text": "1st in line", "link": null, "linkName": null, "ready": null, "left": null, "checks": false, "quiet": null}
+      }
+    ]
+  },
+  "cover": null
+}

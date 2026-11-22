@@ -220,6 +220,10 @@ pub const CARD_CORNER: u8 = 4;
 pub const CONTROL_CORNER: u8 = 3;
 pub const PILL_CORNER: u8 = 3;
 pub const CONTROL_HIGH: f32 = 22.0;
+pub const STEP_BAR_HIGH: f32 = 4.0; // the thin bar of a running review
+pub const STEP_BAR_GAP: f32 = 2.0; // between its parts
+pub const STEP_BAR_CORNER: u8 = 1;
+pub const ASK_WIDTH: f32 = 380.0; // a question over the window
 
 // UI kit pane sizes (points)
 pub const KIT_INDEX_WIDTH: f32 = 180.0;

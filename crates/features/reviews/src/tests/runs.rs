@@ -28,3 +28,22 @@ fn a_running_pass_keeps_its_marks() {
     assert!(Runs::shown(vec![], None).is_empty());
     assert_eq!(Runs::shown(vec![(6, 30)], Some(40)), [(6, 30)]);
 }
+
+fn running_states(moves: &[(usize, i64)], private: bool) -> Vec<String> {
+    Runs::running(moves, &[], private)
+        .iter()
+        .map(|step| step["state"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn a_running_private_pass_skips_lock_comments_and_verdict() {
+    assert_eq!(
+        running_states(&[(3, 10)], true),
+        ["skipped", "done", "working", "waiting", "skipped", "skipped"]
+    );
+    assert_eq!(
+        running_states(&[(3, 10)], false),
+        ["done", "done", "working", "waiting", "waiting", "waiting"]
+    );
+}

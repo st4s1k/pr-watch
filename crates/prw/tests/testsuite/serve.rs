@@ -1309,6 +1309,37 @@ mod status_reviews {
     }
 
     #[test]
+    fn a_running_review_pauses_resumes_and_stops_with_github_out_of_reach() {
+        let w = World::new(&CONFIG.replace("\"prs\": 1", "\"prs\": 2"));
+        github(&w);
+        check(&w, T1);
+        w.s.world(
+            &json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}]})
+                .to_string(),
+        );
+        let server = serve(&w, T1);
+        let phase = |state: &Value| pr(state, 201)["background"].clone();
+        assert_eq!(phase(&status(&server))["phase"], "reviewing");
+        let word = |action: &str| json!({"action": action, "repo": "orders", "pr": 201});
+        for (action, paused) in [("review-pause", true), ("review-resume", false)] {
+            assert_eq!(press(&server, word(action))["ok"], true, "{action}");
+            let background = phase(&status(&server));
+            assert_eq!(
+                background["paused"].is_string(),
+                paused,
+                "{action}: {background}"
+            );
+        }
+        assert_eq!(press(&server, word("review-stop"))["ok"], true);
+        let stopped = phase(&status(&server));
+        server.stop();
+        assert!(
+            stopped.is_null(),
+            "a stopped review has no background: {stopped}"
+        );
+    }
+
+    #[test]
     fn a_review_that_found_nothing_outstanding_offers_its_approval_as_turn_ready() {
         let w = World::new(&CONFIG.replace(
             "\"me\": \"me\",",

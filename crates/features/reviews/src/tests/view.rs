@@ -7,7 +7,7 @@ use super::*;
 const PR_KEY: &str = "acme-orders#171";
 const BEGAN: i64 = 1_000_000;
 
-fn send(conn: &mut store::Connection, reg: &Registry, event: &str, by: &str) {
+fn send(conn: &mut store::Connection, reg: &Registry, event: &str, by: &str, now: i64) {
     let call = Call {
         tbl: "pass",
         key: PR_KEY,
@@ -17,7 +17,7 @@ fn send(conn: &mut store::Connection, reg: &Registry, event: &str, by: &str) {
         why: Some(event),
         job_kind: None,
     };
-    call.send(conn, reg, BEGAN).unwrap();
+    call.send(conn, reg, now).unwrap();
 }
 
 fn background(conn: &mut store::Connection, reg: &Registry, dir: &std::path::Path) -> Value {
@@ -46,13 +46,37 @@ fn an_ending_pass_says_it_ends_in_its_background() {
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
     crate::register(&mut reg);
-    send(&mut conn, &reg, "queue", "app");
-    send(&mut conn, &reg, "start", "app");
+    send(&mut conn, &reg, "queue", "app", BEGAN);
+    send(&mut conn, &reg, "start", "app", BEGAN);
     let running = background(&mut conn, &reg, &dir);
     assert_eq!(running["phase"], "reviewing", "{running}");
     assert!(running["ending"].is_null(), "{running}");
-    send(&mut conn, &reg, "end", "session:review");
+    send(&mut conn, &reg, "end", "session:review", BEGAN);
     let ending = background(&mut conn, &reg, &dir);
     assert_eq!(ending["ending"], true, "{ending}");
+    drop(std::fs::remove_dir_all(&dir));
+}
+
+#[test]
+fn a_running_pass_says_when_it_was_queued_and_began() {
+    let dir = std::env::temp_dir().join(format!("prw-rv-view-when-{}", std::process::id()));
+    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    send(&mut conn, &reg, "queue", "app", BEGAN);
+    send(&mut conn, &reg, "start", "app", BEGAN + 30);
+    let (queued_at, begun_at) = (clock::stamp(BEGAN), clock::stamp(BEGAN + 30));
+    let running = background(&mut conn, &reg, &dir);
+    assert_eq!(running["queuedAt"], queued_at, "{running}");
+    assert_eq!(running["begunAt"], begun_at, "{running}");
+    send(&mut conn, &reg, "pause", "you", BEGAN + 60);
+    send(&mut conn, &reg, "resume", "you", BEGAN + 90);
+    let resumed = background(&mut conn, &reg, &dir);
+    assert_eq!(resumed["queuedAt"], queued_at, "{resumed}");
+    assert_eq!(
+        resumed["begunAt"], begun_at,
+        "a resume is no start: {resumed}"
+    );
     drop(std::fs::remove_dir_all(&dir));
 }

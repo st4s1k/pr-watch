@@ -85,7 +85,7 @@ Was: a chat's session ran under the guard on a fixed word list. What you typed w
 chat never started or stopped a session, pushed, wrote Jira or changed another session's work. A card chat was refused
 a merge without approval, a force push over the lease and an act on another card (14:04). Those three now ask first. A
 card chat was refused an edit of a review lock comment while its pass ran (16:35). It now asks first and says the pass
-will overwrite the edit within a minute. Why: on 2026-11-12 a Ticket chat could not open a draft for its user, and his
+will overwrite the edit within a minute. Why: on 2026-11-12 a Ticket chat could not open a draft for its user, and their
 order went to a plan session as its answer. The maintainer, 11:24: "I don't like when a chat can't do what I tell it
 to do, and it should be generalized, when I open a chat for a PR or ticket, it only adds relevant context, but it is
 not guarded or filtered in any way, just like we do here". At 11:43: "I thought we would have a dedicated chat

@@ -10,3 +10,5 @@ Build fast and cheap and take risks. No days-long side-by-side runs, no safety g
 No timers, crons or holds for a "not before" date. Queue it last and let the usage gate pace it (2026-11-08 effort-trial).
 
 **Why:** 2026-10-30 refusing a 3-working-day run beside the old app, "this is not production code, we are taking risks and moving fast and forward as cheap as possible". 2026-11-08 "no need for crons".
+
+Ship first, dirty, then refactor: a build lands the feature, and the Refactor lane later improves speed and applies Rust best practices where they are missing (DECISIONS "The Refactor lane makes the code better and changes no behaviour"). So a build brief does not ask for polish beyond its own tests. The maintainer, 2026-11-22: "we ship first dirty, then refactor, that's why we have the refactor lane".

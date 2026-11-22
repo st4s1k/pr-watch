@@ -75,7 +75,7 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A mockup draws every option of the dig as its own panel beside today. | dev/memory/queuing.md | The mockup showed today and only the pick, so the maintainer had no choice. |
 | A topic that names a block is VIP and opens at once | DECISIONS.md | A blocker seen while away (the 08:14 park) got a notes line, not a topic |
 | Nothing moved for over an hour: check the runners at once | dev/memory/machine-always-moves.md | The lane runners stopped at 10:33 after a code change and never came back; nobody saw it until a dig at 12:14 |
-| Every build agent brief says no Python | dev/memory/rust-everything-but-ui.md | A build agent wrote a Python apply.py despite the no-Python rule |
+| Every build agent brief says no Python | dev/memory/rust-everything.md | A build agent wrote a Python apply.py despite the no-Python rule |
 | A closed topic moves to dev/topics/done/. | dev/memory/settle-reminder.md | Seventeen closed (then called settled) topics stayed in dev/topics/ instead of done/. |
 | a commit that adds DECISIONS lines passes the writing check | dev/queue/tools/decisions-writing-commit-check.json | a rule kept only in memory (writing-std on new DECISIONS lines) was skipped until 939 flags piled up |
 | the watchdog runs only in tmux pr-watch-watchdog | machine-and-tools.md | the dev chat ran prw-dev run watch start as its own background job, so the watchdog lived only as long as the chat |

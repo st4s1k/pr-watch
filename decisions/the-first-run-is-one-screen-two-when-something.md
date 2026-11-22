@@ -43,3 +43,11 @@ in github and get a jira token, etc. whatever is required for the app to run", t
 Then (2026-11-22): the ticket board is no longer one of the things in Settings › Claude Code. It is a local tool and PR
 Watch does not ship it ("One optional extra: ticket-workflow ..."). Why: the maintainer, 2026-11-22: "I don't think we
 need to ship ticketboard with PR Watch".
+Then (2026-11-23): the Welcome tab of the egui window (part 14) lists up to five rows. They are git, the GitHub CLI,
+GitHub's sign-in, a watched repo and a Jira login, in that order. `prw` works them out (`GET /api/welcome`, `Missing` in
+`prw-firstrun`) and the window only draws them. git and the GitHub CLI have no Settings section, so their button is a
+link to the download page. The sign-in waits with no button until the GitHub CLI is installed. Jira is in use when a
+`jira_site` is set and no login is saved. The tab opens on the first answer with rows and is removed on the first with
+none, even from a kept layout. Later it closes only when the rows go from some to none, so a tab opened from Help ›
+Welcome stays. Why: part 14 was built with no maintainer to ask, and these are the smallest reading of "what is missing";
+change them only with the maintainer.

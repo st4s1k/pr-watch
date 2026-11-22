@@ -1,0 +1,12 @@
+{
+  "rows": [
+    {
+      "key": "jira",
+      "title": "Jira: no login saved",
+      "say": "Tickets stay hidden until you save your Jira login.",
+      "button": "Open Settings › Jira",
+      "link": "",
+      "after": ""
+    }
+  ]
+}

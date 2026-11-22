@@ -136,6 +136,10 @@ impl FakePrw {
 }
 
 impl Prw for FakePrw {
+    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
@@ -392,6 +396,10 @@ impl PendingPrw {
 }
 
 impl Prw for PendingPrw {
+    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
@@ -1096,6 +1104,10 @@ struct SilentPrw {
 }
 
 impl Prw for SilentPrw {
+    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
@@ -1309,6 +1321,10 @@ struct FailingActionPrw {
 }
 
 impl Prw for FailingActionPrw {
+    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {

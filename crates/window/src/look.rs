@@ -8,6 +8,7 @@ use crate::settings::{Settings, SettingsAsk};
 use crate::sidebar::Sidebar;
 use crate::state::{SidebarView, State};
 use crate::uikit::UiKit;
+use crate::welcome::{Go, WelcomePane};
 use eframe::egui::{self, Ui, WidgetText};
 use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
 use prw_ui::theme::{self, Palette};
@@ -23,6 +24,8 @@ pub struct Look<'a> {
     pub card_action: Option<CardAction>,
     /// The Settings asks from this frame, handled by `App` after `tree.ui`
     pub settings_asks: Vec<SettingsAsk>,
+    /// A button of the Welcome pane pressed during this frame, handled by `App` after `tree.ui`
+    pub go: Option<Go>,
 }
 
 impl egui_tiles::Behavior<Pane> for Look<'_> {
@@ -60,6 +63,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     .ui(ui),
                 );
             }
+            Pane::Welcome => {
+                if let Some(go) = (WelcomePane {
+                    state: &self.state.welcome,
+                })
+                .ui(ui)
+                {
+                    self.go = Some(go);
+                }
+            }
         }
         UiResponse::None
     }
@@ -81,7 +93,8 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Logs
             | Pane::Sessions
             | Pane::UiKit
-            | Pane::Settings => pane.title().into(),
+            | Pane::Settings
+            | Pane::Welcome => pane.title().into(),
         }
     }
 

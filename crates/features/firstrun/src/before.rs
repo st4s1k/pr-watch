@@ -30,17 +30,23 @@ const WORDS: [(&str, &str, &str, &str); 5] = [
 ];
 const NEEDED: [&str; 3] = ["git", "gh", "login"];
 
+/// The title, the button and the note of a dependency's row, by its key; empty for a key with no row.
+pub(crate) fn words(key: &str) -> (&'static str, &'static str, &'static str) {
+    WORDS
+        .iter()
+        .find(|(known, ..)| *known == key)
+        .map_or(("", "", ""), |(_, title, button, note)| {
+            (*title, *button, *note)
+        })
+}
+
 /// Screen 1's data.
 pub struct Before;
 
 impl Before {
     /// `after` is the line of a row that waits for another step, with no button; else empty.
     fn row(item: &Item, after: &str) -> Value {
-        let (_, title, button, note) = WORDS
-            .iter()
-            .find(|(key, ..)| *key == item.key)
-            .copied()
-            .unwrap_or(("", "", "", ""));
+        let (title, button, note) = words(item.key);
         let fix = item.fix.as_ref();
         json!({
             "key": item.key, "title": title, "button": button, "note": note,

@@ -43,6 +43,10 @@ struct Keyed {
 }
 
 impl Prw for Keyed {
+    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> Receiver<String> {
         self.checks.fetch_add(1, Ordering::SeqCst);
         answered("Checked".into())

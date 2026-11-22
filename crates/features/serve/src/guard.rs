@@ -11,11 +11,11 @@ use crate::app::App;
 
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
 /// Never from the phone: the setup, the update, Undo, the terminal, the UI kit, the app's window request, the window's
-/// keys and a merged branch's deletion, and
+/// keys, the Welcome tab's rows (they name the host and what is installed) and a merged branch's deletion, and
 /// what Settings changes on this computer outside config.json (Uninstall, Jira's login and test, Claude Code's switches,
 /// rules and instructions, a skill's file shown). A Settings save of a risky key is in rust-settings (it checks `RISKY`
 /// there).
-const LOCAL_ONLY: [&str; 23] = [
+const LOCAL_ONLY: [&str; 24] = [
     "/setup",
     "/setup/",
     "/api/setup/",
@@ -28,6 +28,7 @@ const LOCAL_ONLY: [&str; 23] = [
     "/api/app/ui-kit",
     "/api/quit",
     "/api/keys",
+    "/api/welcome",
     "/api/repos/",
     "/api/settings",
     "/api/settings/",

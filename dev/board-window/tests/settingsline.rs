@@ -68,13 +68,33 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
     let t = tools("lane-on-agy");
     let state = t.join("state");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    assert!(SettingsLine::lane_on_agy(&t, "tools")); // api off: agy Claude first in every order
+    assert!(SettingsLine::lane_off_subscription(&t, "tools")); // api off: agy Claude first in every order
     let now = Timestamp::now();
     Pool::Claude.rest(&state, now.as_second() + 3600, now);
     // Build lands on Neon, Plan has none: the plan session runs on the subscription, so the gate stays
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "build", "--source"])), "antigravity");
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "plan", "--source"])), "subscription");
-    assert!(!SettingsLine::lane_on_agy(&t, "tools"));
+    assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
+}
+
+#[test]
+fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscription() {
+    // 2026-11-22: the Claude week 100 %, the Gemini week at 9 %, Argon at 100 %, the credit on from 16:03: every runner waited
+    let t = tools("lane-off-subscription");
+    let state = t.join("state");
+    let order = ["api", "antigravity claude", "antigravity gemini-4-neon", "antigravity gemini-4-argon", "subscription"];
+    fs::write(state.join("sources.json"), json!({"plan": order, "build": order, "excluded": {}}).to_string()).unwrap();
+    fs::write(state.join("antigravity.on"), "x").unwrap();
+    let now = Timestamp::now();
+    Pool::Claude.rest(&state, now.as_second() + 3600, now);
+    Pool::Gemini.rest(&state, now.as_second() + 3600, now);
+    assert!(SettingsLine::lane_off_subscription(&t, "tools"), "Argon runs: the Claude week is not asked");
+    fs::write(state.join("api-key.on"), "x").unwrap();
+    assert!(SettingsLine::lane_off_subscription(&t, "tools"), "the credit is before Argon and runs: the Claude week is not asked");
+    let used = Timestamp::now() - Duration::from_secs(600);
+    fs::write(state.join("api-credit.json"), json!({"used_up_at": used.to_string()}).to_string()).unwrap();
+    Pool::Argon.rest(&state, now.as_second() + 3600, now);
+    assert!(!SettingsLine::lane_off_subscription(&t, "tools"), "the credit is used up and every pool rests: only the subscription is left");
 }
 
 #[test]
@@ -90,7 +110,7 @@ fn review_source_uses_the_by_size_review_model_for_exclusions() {
     });
     fs::write(state.join("sources.json"), sonnet_ex.to_string()).unwrap();
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--source"])), "antigravity");
-    assert!(SettingsLine::lane_on_agy(&t, "tools"));
+    assert!(SettingsLine::lane_off_subscription(&t, "tools"));
     // plan and build are sonnet, review is opus (excluded on Antigravity): review falls to subscription, so the gate stays
     let opus_ex = json!({
         "plan": ["api", "antigravity claude", "subscription"],
@@ -104,7 +124,7 @@ fn review_source_uses_the_by_size_review_model_for_exclusions() {
     });
     fs::write(state.join("sessions.json"), sessions.to_string()).unwrap();
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--source"])), "subscription");
-    assert!(!SettingsLine::lane_on_agy(&t, "tools"));
+    assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
     // --size picks that size's review model (Fable never runs on Antigravity)
     fs::write(state.join("sources.json"), sonnet_ex.to_string()).unwrap();
     assert_eq!(SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--size", "M", "--source"])), "antigravity");

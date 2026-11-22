@@ -54,8 +54,8 @@ pub trait ToolsWorld: PassWorld {
     fn park_item(&mut self, item: &str, branch: &str, why: &str);
     /// The clone takes main once nothing is in the way
     fn settle_live(&mut self);
-    /// The lane runs on Antigravity: the usage gate is not asked, its builds spend none of the Claude week
-    fn agy_on(&mut self) -> bool;
+    /// The lane runs off the subscription (API credit or an Antigravity pool): the usage gate is not asked, its builds spend none of the Claude week
+    fn off_subscription(&mut self) -> bool;
     /// The groom after an add to the tools' queue, with the titles added
     fn groom(&mut self, added: &[String]);
     /// The queue's turn moves on past the item started
@@ -241,7 +241,7 @@ impl ToolsLoop {
                 return LoopEnd::stopped(w, "stopped (STOP-tools file)");
             }
             let vip = w.vip_item(); // a VIP mark (your Pause and the usage gate still hold it)
-            if !w.agy_on() && !w.gate() { // an Antigravity build spends none of the week
+            if !w.off_subscription() && !w.gate() { // a build off the subscription spends none of the Claude week
                 GateWait::run(w);
                 continue;
             }

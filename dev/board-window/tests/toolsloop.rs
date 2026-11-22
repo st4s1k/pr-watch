@@ -222,7 +222,7 @@ impl ToolsWorld for Kit {
     fn settle_live(&mut self) {
         self.step("settle live".into());
     }
-    fn agy_on(&mut self) -> bool {
+    fn off_subscription(&mut self) -> bool {
         self.agy
     }
     fn groom(&mut self, added: &[String]) {

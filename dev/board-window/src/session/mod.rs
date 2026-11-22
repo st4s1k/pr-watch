@@ -225,6 +225,7 @@ impl Session {
         let has_sub = steps.last() == Some(&Step::Subscription);
         let end_at = if has_sub { steps.len() - 1 } else { steps.len() };
         let mut at = 0; // the step tried now
+        let mut tried = vec![false; steps.len()]; // the steps that ran and stopped partway: the walk from the top passes them over
         let mut told = false; // the wait for room said (once for each wait)
         let mut step;
         let mut step_s;
@@ -241,14 +242,14 @@ impl Session {
                 at += 1; // a step resting, off or nearly spent is passed over; the subscription always runs
             }
             if (at >= steps.len() || (has_sub && at == end_at)) && Self::held_for_room(w, &steps) {
-                // no pooled step is ready and the Claude week has no room: wait for an Antigravity pool, then start on the first ready step
+                // no step but the subscription is ready and the Claude week has no room: wait for the credit or a pool, then walk the chain again
                 if !told {
                     let back = Self::refill(w, &steps);
                     w.waits_for_room(back);
                     told = true;
                 }
                 w.sleep(ROOM_LOOK);
-                at = 0;
+                (at, tried) = (0, vec![false; steps.len()]);
                 continue;
             }
             if at >= steps.len() {
@@ -290,22 +291,26 @@ impl Session {
                 break;
             }
             if step == Step::Api && Ends::credit_gone(&text, &err) {
-                at += 1; // the next step from now: the same session goes on at once (a new one when none started), no cut
-                let Some(next_at) = Self::next_ready(w, &steps, at) else {
-                    if Self::held_for_room(w, &steps) {
-                        w.credit_used_up("on Antigravity once its pool refills");
-                        w.say(&format!("  {label} session: the API credit ran out: it waits for Antigravity"));
-                        if !sid_text.is_empty() {
-                            prompt = Texts::cut_off(false);
-                            sid = own;
-                        }
-                        sid_agy = false;
-                        continue;
+                tried[at] = true; // the next step on the walk: the same session goes on at once (a new one when none started), no cut
+                let next_at = Self::next_ready(w, &steps, &tried);
+                if next_at.is_none_or(|next_at| next_at >= end_at) && Self::held_for_room(w, &steps) {
+                    // only the subscription is left and the Claude week has no room: the top of the loop waits for a source
+                    w.credit_used_up("on a source once it opens");
+                    w.say(&format!("  {label} session: the API credit ran out: it waits for a source with room"));
+                    if !sid_text.is_empty() {
+                        prompt = Texts::cut_off(false);
+                        sid = own;
                     }
+                    sid_agy = false;
+                    at = steps.len();
+                    continue;
+                }
+                let Some(next_at) = next_at else {
                     w.credit_used_up("nowhere (no step left)");
                     w.say(&format!("  {label} session: the API credit ran out: no step left to run"));
                     break;
                 };
+                at = next_at;
                 let next = Self::where_next(&steps[next_at]); // the step that runs, a resting pool skipped
                 w.credit_used_up(&next);
                 w.say(&format!("  {label} session: the API credit ran out: it goes on at once {next}"));
@@ -349,18 +354,20 @@ impl Session {
                     w.agy_refused(&line, out_till, p, left);
                 }
             }
-            at += 1; // the next step, else Claude Code: this pool's rest holds only itself
-            let Some(next_at) = Self::next_ready(w, &steps, at) else {
+            tried[at] = true; // the walk from the top: the first source that runs now, else Claude Code; this pool's rest holds only itself
+            let Some(next_at) = Self::next_ready(w, &steps, &tried) else {
                 if Self::held_for_room(w, &steps) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
                     sid.clear();
                     sid_agy = false;
                     cuts = 0;
+                    at = steps.len();
                     continue;
                 }
                 w.say(&format!("  {label} session: Antigravity stopped partway: no step left to run"));
                 break;
             };
+            at = next_at;
             if next_at < end_at || !Self::held_for_room(w, &steps) {
                 w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {}", Self::goes(&steps[next_at])));
             } // else the subscription is not taken: the top of the loop waits, and says so
@@ -484,17 +491,18 @@ impl Session {
         w.ready(step) && !step.pool().is_some_and(|pool| Self::low_pool(w, pool))
     }
 
-    /// The first step from `from` that runs by Self::ready, the loop's own rule (to say where it goes on); Subscription always runs if present
-    fn next_ready(w: &mut dyn World, steps: &[Step], from: usize) -> Option<usize> {
+    /// Where a session that stopped partway goes on: the walk from the top of the chain, the first step not `tried` yet that runs by
+    /// Self::ready, so a source that opened meanwhile (the credit, a pool) is found whatever its place; Subscription always runs if present
+    fn next_ready(w: &mut dyn World, steps: &[Step], tried: &[bool]) -> Option<usize> {
         let has_sub = steps.last() == Some(&Step::Subscription);
         let end_at = if has_sub { steps.len() - 1 } else { steps.len() };
-        (from..end_at).find(|at| Self::ready(w, &steps[*at])).or_else(|| has_sub.then_some(steps.len() - 1))
+        (0..end_at).find(|at| !tried[*at] && Self::ready(w, &steps[*at])).or_else(|| has_sub.then_some(steps.len() - 1))
     }
 
-    /// The chain has a pooled Antigravity step and the usage gate has no room in the Claude week: the subscription is not taken
-    /// (a chain with no pooled Antigravity step never waits for a pool refill that cannot happen)
+    /// The chain has a step that waits for a refill (the credit or a pooled Antigravity step) and the usage gate has no room in the
+    /// Claude week: the subscription is not taken (a chain with no such step never waits for a refill that cannot happen)
     fn held_for_room(w: &mut dyn World, steps: &[Step]) -> bool {
-        steps.iter().any(|step| step.pool().is_some()) && w.no_room()
+        steps.iter().any(|step| *step == Step::Api || step.pool().is_some()) && w.no_room()
     }
 
     /// The earliest refill among the chain's Antigravity pools that do not run now: a pool's rest or its low quota's refill, the later

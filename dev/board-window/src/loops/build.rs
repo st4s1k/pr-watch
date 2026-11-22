@@ -15,8 +15,8 @@ use crate::ship::short;
 /// What the build loop needs of the world beside a pass's: git in the clone and the build folder, the queue folder, the
 /// sessions, the ship beside the next build, the replay and the park
 pub trait BuildWorld: PassWorld {
-    /// The lane runs on Antigravity: the usage gate is not asked, its builds spend none of the Claude week
-    fn agy_on(&mut self) -> bool;
+    /// The lane runs off the subscription (API credit or an Antigravity pool): the usage gate is not asked, its builds spend none of the Claude week
+    fn off_subscription(&mut self) -> bool;
     /// LANE: "" the feature runner, bugs, testfix or refactor
     fn lane(&self) -> String;
     /// Its build folder: ../pr-watch-work/dev (bugs, testfix, refactor, refactor-2)

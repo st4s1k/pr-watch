@@ -12,10 +12,10 @@ use std::path::Path;
 pub struct LaneStart<'a>(pub &'a Ship);
 
 impl LaneStart<'_> {
-    /// The lane runs on Antigravity (its pick, the switch on, no refusal wait ahead): no usage gate
-    pub fn agy_on(&self) -> bool {
+    /// The lane runs off the subscription, on the API credit or an Antigravity pool that can run now: no usage gate
+    pub fn off_subscription(&self) -> bool {
         let ship = self.0;
-        SettingsLine::lane_on_agy(&ship.q.tools, &ship.lane.env)
+        SettingsLine::lane_off_subscription(&ship.q.tools, &ship.lane.env)
     }
 
     /// runner/prompt-plan.md

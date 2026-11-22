@@ -178,13 +178,12 @@ fn antigravity_adds_nothing_while_it_runs() {
     d["queues"]["bugs"]["rows"] = json!([item("x", 1.0, Some(0.0))]); // the bug runner builds x
     // the bug runner picked Antigravity (`features`: the feature runner too), its switch and when its refusal wait ends
     let with = |switch: bool, until: Option<i64>, features: bool| {
-        let mut set = Settings { antigravity_on: switch, api_credit: true, antigravity_until: Ok(until), ..Settings::default() }; // the lanes on Order take the credit first
+        let mut set = Settings { antigravity_on: switch, antigravity_until: Ok(until), ..Settings::default() };
         if until.is_some_and(|until| until > Timestamp::now().as_second()) {
             set.pools_open.clear(); // the wait rests every pool in these orders
         }
-        for key in ["bugs", ""].iter().take(if features { 2 } else { 1 }) {
-            set.lanes.get_mut(*key).unwrap().source = Ok(Source::Antigravity);
-        }
+        set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Antigravity);
+        set.lanes.get_mut("").unwrap().source = Ok(if features { Source::Antigravity } else { Source::Subscription }); // a stays on the week
         let mut read = d.clone();
         read["settings"] = json!(set);
         read

@@ -5,6 +5,7 @@
 use super::gate::GateAsk;
 use super::lanequeue::LaneQueue;
 use super::passworld::PassWorld;
+use super::starts::LaneStart;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
 use crate::queue::vip::Vip;
@@ -102,9 +103,11 @@ impl Pass {
         Self::room_after(&fs::read(self.state().join("queue.log")).unwrap_or_default(), self.asked)
     }
 
-    /// The board's Gate box writes gate.json; a new VIP mark ends the wait too
+    /// The board's Gate box writes gate.json; a new VIP mark ends the wait too, and so does a source that opens (the credit, an
+    /// Antigravity pool, a new order) so the lane runs off the subscription: no wait decided in an earlier pass holds on
     pub fn gate_file(&mut self) -> String {
-        fs::read_to_string(self.state().join("gate.json")).unwrap_or_default() + &Vip(&self.waits.ship.q).text(&self.id())
+        let off = LaneStart(&self.waits.ship).off_subscription();
+        fs::read_to_string(self.state().join("gate.json")).unwrap_or_default() + &Vip(&self.waits.ship.q).text(&self.id()) + if off { "\noff the subscription" } else { "" }
     }
 
     pub fn lock(&mut self) -> String {

@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# Two optional extras: ticket-workflow (one source, a local TEAM.md updates never touch) and the ticket board (code in plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it) (2026-10-22).
+# One optional extra: ticket-workflow (one source, a local TEAM.md updates never touch); the ticket board is a local tool, never shipped (2026-11-22).
 
 Setup › Extras has two
 switches, off by default, between the review skills and "Show waiting PRs". The skill is `skills/ticket-workflow`, the
@@ -32,3 +32,12 @@ Then (2026-10-30): the switches are in Settings › Claude Code, not in the setu
 switches, off by default, between the review skills and "Show waiting PRs"."
 Then (2026-11-11): the Ticket-workflow switch writes the small `ticket-workflow` at `~/.claude/skills/ticket-workflow`
 when you have none, from `THIN-SKILL.example.md`; a folder of yours there is never touched.
+Then (2026-11-22): PR Watch no longer ships the ticket board. The board is a local tool of its own in `dev/ticketboard/`
+("The dev tools are part of the repo, as `dev/`, with every commit kept."). It needs no `prw`, reads Jira itself and keeps
+its exports in its own folder. So Setup has one optional extra, ticket-workflow. The board's switches
+(`--ticket-board`, `--no-ticket-board`) go, with its Settings row and picture and its "How it works". Its place in the release
+(the marketplace, `bin/build-app.sh`) goes too, and so do the board's parts of the docs. The skill keeps its line that opens the
+board and skips it when the tool is missing. Was: "Two optional extras: ticket-workflow (one source, a local TEAM.md updates
+never touch) and the ticket board (code in plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it)
+(2026-10-22)." Why: the maintainer, 2026-11-22: "I wish ticketboard wouldn't rely on prw being installed, I want this to
+be a separate tool, isolated, independent", "I don't think we need to ship ticketboard with PR Watch", "keep it local".

@@ -24,3 +24,8 @@ memory notes).
 Then (2026-11-22): no public copy and no filtered export. This repository itself goes public once its history is
 rewritten with git filter-repo and no internal name is left in any version. No date: only when the app satisfies the
 maintainer. Why: the maintainer, 2026-11-22: "it will be the same repo just made public, after we sanitize it".
+Then (2026-11-22): the ticket board moves from `plugins/ticketboard/` to `dev/ticketboard/`, outside the workspace like
+`dev/board-window`, on the private origin and never in a release. It is a tool of its own. It has its own binary `ticketboard`,
+its own Jira client over `~/.config/jira/credentials`, its own config and its own folder of exports. It makes no `prw`
+call and shares no file with PR Watch. `prw-dev run setup ticketboard` builds and links it. Why: the maintainer,
+2026-11-22: "I want this to be a separate tool, isolated, independent", "keep it local".

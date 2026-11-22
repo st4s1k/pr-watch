@@ -36,3 +36,6 @@ mod runs /clear. So the chat reads the notes of the ended mode back. The other t
 resume after a clear also names the mode, its notes file and that no quiz is asked. Why: the maintainer turned
 night mode off at 11:44 and no recap came. They said: "worth adding hooks for messages from the mod, when off -
 recap" and "you already know how to send commands and messages from the mod".
+Then (2026-11-22): the board's logic goes to its own binary in `dev/ticketboard/`, not to `prw`; its 2026-11-06 12:55 line
+above no longer holds. Only the pane and the hooks stay JavaScript, and they call that binary. Why: the maintainer,
+2026-11-22: "I want this to be a separate tool, isolated, independent".

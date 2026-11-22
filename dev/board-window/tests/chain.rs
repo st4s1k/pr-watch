@@ -50,9 +50,12 @@ fn a_changed_table_changes_the_chain() {
     assert_eq!(chain_of(&removed, Source::Order, ON, "sonnet", "build", &cat, &none), [Step::Api, Step::Subscription]);
     let new = [Step::Api, agy("gemini-3.8-flash"), Step::Subscription];
     assert_eq!(chain_of(&new, Source::Order, ON, "sonnet", "build", &cat, &none), [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]);
-    // nothing comes after the subscription, and one is always last
+    // the order is kept as written: steps after the subscription stay, and a missing subscription is added last
     let early = [Step::Subscription, Step::Api];
-    assert_eq!(chain_of(&early, Source::Order, ON, "sonnet", "build", &cat, &none), [Step::Subscription]);
+    assert_eq!(chain_of(&early, Source::Order, ON, "sonnet", "build", &cat, &none), [Step::Subscription, Step::Api]);
+    let asked = [agy(NEON), agy(ARGON), Step::Subscription, Step::Api];
+    assert_eq!(chain_of(&asked, Source::Order, ON, "sonnet", "build", &cat, &none), [agy(NEON), agy(ARGON), Step::Subscription, Step::Api]);
+    assert_eq!(chain_of(&asked, Source::Order, Masters { api: false, agy: true }, "sonnet", "build", &cat, &none), [agy(NEON), agy(ARGON), Step::Subscription]);
     assert_eq!(chain_of(&[Step::Api], Source::Order, ON, "sonnet", "build", &cat, &none), [Step::Api, Step::Subscription]);
 }
 

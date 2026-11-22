@@ -1053,3 +1053,45 @@ fn equal_mapped_claude_model_respects_exclusions() {
     assert_eq!((after(&kept.calls[2], "--model"), after(&kept.calls[2], "--effort")), (Some("opus"), Some("xhigh")));
     assert!(kept.said.iter().all(|l| !l.contains("is excluded")), "{:?}", kept.said);
 }
+
+/// Neon, Argon, the subscription, then the API credit: the order the maintainer asked for (2026-11-22)
+fn neon_sub_api() -> Vec<Step> {
+    vec![Step::Agy("gemini-4-neon".into()), Step::Agy("gemini-4-argon".into()), Step::Subscription, Step::Api]
+}
+
+#[test]
+fn a_subscription_in_the_middle_of_the_order_runs_when_the_week_has_room() {
+    let mut w = Fake { pick: Some(Source::Order), order: Some(neon_sub_api()), api_ready: true, source: gemini, quota: neon_low, no_room: false, ..world(&[answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["claude"]), "Neon is low, the subscription comes before the credit");
+    assert!(w.slept.is_empty() && w.room_waits.is_empty());
+}
+
+#[test]
+fn with_no_room_the_session_goes_on_to_the_api_credit_after_the_subscription() {
+    let mut w = Fake { pick: Some(Source::Order), order: Some(neon_sub_api()), api_ready: true, source: gemini, quota: neon_low, no_room: true, ..world(&[answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["api"]));
+    assert!(w.slept.is_empty() && w.room_waits.is_empty(), "it does not wait");
+    assert!(w.said.iter().any(|line| line == "  the Claude week has no room: the session goes on to the API credit"), "{:?}", w.said);
+}
+
+#[test]
+fn with_no_room_and_nothing_after_the_subscription_able_to_run_the_session_waits_as_before() {
+    let mut w = Fake { pick: Some(Source::Order), order: Some(neon_sub_api()), api_ready: false, api_back: 2, source: gemini, quota: neon_low, no_room: true, ..world(&[answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["api"]));
+    assert_eq!((w.slept.len(), w.room_waits.len()), (2, 1), "it waited until the credit was back, and said so once");
+}
+
+#[test]
+fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_the_subscription() {
+    let old = vec![Step::Agy("gemini-4-neon".into()), Step::Api, Step::Subscription];
+    let mut credit = Fake { pick: Some(Source::Order), order: Some(old.clone()), api_ready: true, source: gemini, quota: neon_low, no_room: true, ..world(&[answered(READY)]) };
+    run(&mut credit, "Do it.", "build");
+    assert_eq!(bins(&credit), ["api"]);
+    assert!(credit.said.iter().all(|line| !line.contains("goes on to the API credit")), "{:?}", credit.said);
+    let mut sub = Fake { pick: Some(Source::Order), order: Some(old), api_ready: false, source: gemini, quota: neon_low, no_room: false, ..world(&[answered(READY)]) };
+    run(&mut sub, "Do it.", "build");
+    assert_eq!(bins(&sub), ["claude"]);
+}

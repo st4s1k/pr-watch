@@ -67,7 +67,7 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
     set(&mut r, |s| {
         s.agy = agy::cached(Some(list));
         s.orders.build[1] = Step::Agy(long.into());
-        s.orders.plan.push(Step::Api); // after Subscription: never tried
+        s.orders.plan.push(Step::Api); // after Subscription: it runs when the week has no room
     });
     let mut h = open(r, &Recorder::new());
     let model_node = h.get_by_label("Build step 2 model");
@@ -90,11 +90,7 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
     let unlisted = texts.iter().find(|x| x.words == long && frame.contains(x.rect.center())).expect("no unlisted model on the card");
     assert_eq!(unlisted.colour, prw_dev::theme::RED);
     assert!(unlisted.rect.max.x <= move_up.min.x, "unlisted text overflows Move up: {:?} vs {:?}", unlisted.rect, move_up);
-    let after_sub = h.get_by_label("Plan step 4 source").rect();
-    let never_tried = texts
-        .iter()
-        .find(|x| x.words == "Never tried" && frame.contains(x.rect.center()) && after_sub.y_range().contains(x.rect.center().y));
-    assert!(never_tried.is_some(), "step after Subscription should say Never tried");
+    assert!(texts.iter().all(|x| x.words != "Never tried"), "a step after Subscription runs, so no row says it is never tried");
     picture(&mut h, "sources", Some(frame));
 }
 

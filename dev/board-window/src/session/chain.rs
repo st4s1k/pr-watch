@@ -95,7 +95,7 @@ impl Chain {
         }
     }
 
-    /// The chain before excluded models are filtered out: switches, Fable, unlisted models and truncation at a running Subscription are applied
+    /// The chain before excluded models are filtered out: switches, Fable, unlisted models are applied, the order as written
     fn candidates(src: &ChainSources, pick: Source, masters: Masters, base: &Settings, label: &str) -> Vec<Step> {
         let order: Vec<Step> = src.order.iter().filter(|step| step.listed(src.cat)).cloned().collect();
         let keep = |own: fn(&Step) -> bool, none: Step| {
@@ -119,14 +119,8 @@ impl Chain {
             }
             Step::Subscription => true,
         });
-        let sub_excluded = Self::step_excluded(&Step::Subscription, base, label, src);
-        if !sub_excluded {
-            if let Some(at) = steps.iter().position(|step| *step == Step::Subscription) {
-                steps.truncate(at); // nothing comes after a running subscription
-            }
-            steps.push(Step::Subscription);
-        } else if !steps.contains(&Step::Subscription) {
-            steps.push(Step::Subscription); // kept in candidates so skipped_excluded reports it, then dropped by Chain::of
+        if !steps.contains(&Step::Subscription) {
+            steps.push(Step::Subscription); // an order that does not list it ends on it; when excluded it stays so skipped_excluded reports it, then Chain::of drops it
         }
         steps
     }
@@ -136,7 +130,7 @@ impl Chain {
     /// Antigravity's Claude step is dropped when its resolved Claude model is Fable (Antigravity has none). An Antigravity model
     /// `cat` does not list is dropped from the order first. Steps whose resolved model is in `excluded` for that source are
     /// dropped. The docs sweep and the triage on a Gemini model, on Order or Antigravity, start on that model, and the chain goes
-    /// on with the Claude one. It ends with one Subscription unless excluded
+    /// on with the Claude one. The order is kept as written, steps after the Subscription too; an order that does not list the Subscription ends on it unless excluded
     pub fn of(src: &ChainSources, pick: Source, masters: Masters, base: &Settings, label: &str) -> Vec<Step> {
         let mut steps = Self::candidates(src, pick, masters, base, label);
         steps.retain(|step| !Self::step_excluded(step, base, label, src));

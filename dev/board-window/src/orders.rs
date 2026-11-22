@@ -344,7 +344,6 @@ impl OrdersTable {
     fn table(ui: &mut Ui, b: &mut Board, s: &Settings, stage: &str, cols: &Cols, models: &[String]) {
         let title = if stage == "plan" { "Plan" } else { "Build" };
         let steps = s.orders.of(stage);
-        let sub_at = steps.iter().position(|step| *step == Step::Subscription);
         let id = |what: &str, i: usize| format!("{title} step {} {what}", i + 1);
         Table::striped(ui, ("order", stage))
             .column(Column::exact(STEP_WIDE))
@@ -409,12 +408,7 @@ impl OrdersTable {
                             Controls::quiet_why(ui, b, Icon::Down, "Move down", &o, last, cmd(&["set-order", stage, "down", &n]));
                             Controls::quiet(ui, b, Icon::Close, "Remove step", &o, true, cmd(&["set-order", stage, "remove", &n]));
                         });
-                        row.col(|ui| {
-                            if sub_at.is_some_and(|at| i > at) {
-                                ui.label(RichText::new("Never tried").color(TEXT3))
-                                    .on_hover_text("Subscription is always last, so steps after it are never tried.");
-                            }
-                        });
+                        row.col(|_| {}); // the filler: every step runs in its place, the ones after Subscription too
                     });
                 }
                 body.row(CONTROL_HIGH, |mut row| {

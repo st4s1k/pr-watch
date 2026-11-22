@@ -700,7 +700,9 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     let orders = || Orders::read(&state).0;
     let lines = || log(&t).lines().filter(|l| l.contains("setting: ") && l.contains(" order: ")).count();
     press(&t, &["set-order", "plan", "add", "antigravity"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::claude(), Step::Subscription]); // inserted before Subscription so it runs
+    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Subscription, Step::claude()]); // added last, after the Subscription
+    press(&t, &["set-order", "plan", "up", "4"]).unwrap();
+    assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::claude(), Step::Subscription]);
     press(&t, &["set-order", "plan", "up", "3"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::claude(), Step::Subscription]);
     press(&t, &["set-order", "plan", "up", "2"]).unwrap();
@@ -715,7 +717,7 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     assert_eq!(orders().build, [Step::Subscription, agy("gemini-3.8-flash"), argon(), Step::Subscription]);
     press(&t, &["set-order", "build", "source", "2", "antigravity"]).unwrap(); // same source: the step stays
     assert_eq!(orders().build[1], agy("gemini-3.8-flash"));
-    assert_eq!(lines(), 8);
+    assert_eq!(lines(), 9); // the added "up 4" is one more change
     assert!(log(&t).contains("setting: plan order: added antigravity claude, by you, on the board"), "{}", log(&t));
     let before = fs::read_to_string(state.join("sources.json")).unwrap();
     for bad in [
@@ -731,7 +733,7 @@ fn set_order_adds_moves_changes_and_removes_steps() {
         assert!(press(&t, bad).is_err(), "{bad:?}");
     }
     assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
-    assert_eq!(lines(), 8, "invalid calls write no log line");
+    assert_eq!(lines(), 9, "invalid calls write no log line");
     fs::write(state.join("sources.json"), "not json").unwrap();
     press(&t, &["set-order", "plan", "remove", "3"]).unwrap(); // remove Subscription, then add appends at the end
     assert_eq!(orders().plan, [Step::Api, Step::claude()]);
@@ -740,7 +742,7 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     press(&t, &["set-order", "plan", "add", "subscription"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Api, Step::Subscription]);
     assert_eq!(orders().build, [Step::Api, Step::claude(), neon(), argon(), Step::Subscription]);
-    assert_eq!(lines(), 11);
+    assert_eq!(lines(), 12);
 }
 
 #[test]

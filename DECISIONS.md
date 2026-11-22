@@ -60,7 +60,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The review never waits for CI.](decisions/the-review-never-waits-for-ci.md)** — 2026-09-28
 - **[Manual means no PR check by itself.](decisions/manual-means-no-pr-check-by-itself.md)** — 2026-11-08
 - **[One way to stop the automatic checks: Manual. Pause is gone.](decisions/one-way-to-stop-the-automatic-checks-manual-pause.md)** — 2026-10-10
-- **[Every control shows its change on the page at once; Power on and an interval picked in Manual start a check at once, as Check now does](decisions/every-control-shows-its-change-on-the-page-at-once.md)** — 2026-09-29
+- **[Every control shows its change on the page at once; Power on, an interval picked in Manual and Automatic review turned on start a check at once, as Check now does](decisions/every-control-shows-its-change-on-the-page-at-once.md)** — 2026-09-29
 - **[The interval counts from the end of the last check; checks never overlap.](decisions/the-interval-counts-from-the-end-of-the-last-check.md)** — 2026-09-28
 - **[Manual stops the PR checks, never updates.](decisions/manual-stops-the-pr-checks-never-updates.md)** — 2026-10-03
 - **[Shut down stops everything; Manual stops only the PR checks.](decisions/shut-down-stops-everything-manual-stops-only-the.md)** — 2026-10-03

@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Automatic review turned on reviews at once
+
+- **Changed** Turning Automatic review on, for all or for one repo, starts a check at once. The repo's open PRs are queued now, not at the next check. In Manual the next Check now does it.
+- **Changed** It holds whoever turns it on, be it the page, the window, `prw auto-review-on`, Settings or an edit of `config.json`. The log names the repos.
+
 ## 2026-11
 
 - [v1.390.1](changelog/v1.390.1.md) · 2026-11-22 · The new window adds a repo; The new window groups My PRs by ticket; The new window shows a running review with Pause and its nine steps; The new window shows an opened card's replies and Start a fix session; The new window keeps its card folds in prw; My PRs opened card in the new window; My PRs in the new window; App icon from one SVG; UI kit pane; Shared UI toolkit

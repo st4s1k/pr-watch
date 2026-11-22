@@ -1,5 +1,6 @@
-//! The loop: one check at a time, when the interval, the hours and the power say. Check now waits for the check and
-//! says what it did; pressed during a check, it waits for the next one. Shut down holds also after a restart.
+//! The loop: one check at a time, when the interval, the hours and the power say. Automatic review turned on asks for a
+//! check, as Power on does. Check now waits for the check and says what it did; pressed during a check, it waits for
+//! the next one. Shut down holds also after a restart.
 use prw_core::config::Settings;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -18,6 +19,7 @@ use tokio::task::JoinHandle;
 
 use crate::chip::Facts;
 use crate::pause::Pause;
+use crate::reviewing::Reviewing;
 use crate::round::Outcome;
 use crate::schedule::{self, Timing};
 
@@ -40,6 +42,8 @@ struct Mark {
     last: Option<(i64, String, bool)>,
     paused: Option<Pause>,
     daily: String,
+    /// The repos Automatic review took at the last look.
+    reviewing: Reviewing,
 }
 
 pub struct Watcher {
@@ -108,6 +112,7 @@ impl Watcher {
             }
             uncounted::tick();
             self.daily().await;
+            self.switched_on();
             if self.due() {
                 self.check().await;
                 continue;
@@ -117,6 +122,24 @@ impl Watcher {
                 _ = self.wake.notified() => {}
                 _ = tokio::time::sleep(clock::real(SLICE)) => {}
             }
+        }
+    }
+
+    /// Automatic review turned on, for all or for one repo, asks for a check at once, as Power on does: the check queues
+    /// the open PRs. In Manual, or shut down, it asks for none.
+    fn switched_on(&self) {
+        let taken = Settings::of(&self.state_dir).auto_reviewed();
+        let joined = self.mark().reviewing.look(taken);
+        if joined.is_empty() || self.off.load(Ordering::SeqCst) {
+            return;
+        }
+        let (timing, minutes) = self.timing();
+        if schedule::starts_on_power_on(timing.mode(minutes)) {
+            log::action(&format!(
+                "Automatic review on for {}: checking now",
+                joined.join(", ")
+            ));
+            self.asked.store(true, Ordering::SeqCst);
         }
     }
 

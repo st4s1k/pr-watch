@@ -36,7 +36,7 @@ impl Rules {
         let settings = Settings::of(state_dir);
         let review = settings.setting("auto_review");
         Rules {
-            on: review["on"].as_bool().unwrap_or(true),
+            on: settings.auto_review(),
             background: review["background"].as_bool().unwrap_or(true),
             max_lines: Self::number(&review, "max_lines").and_then(|n| u32::try_from(n).ok()),
             max_per_day: Self::number(&review, "max_per_day").and_then(|n| u32::try_from(n).ok()),
@@ -60,19 +60,7 @@ impl Rules {
     /// Automatic review takes the PRs of `repo` by itself: the global switch and the repo's own (on until it is turned
     /// off).
     pub(crate) fn auto_on(&self, state_dir: &StateDir, repo: &str) -> bool {
-        let entry = Settings::of(state_dir).setting("repos");
-        let own = entry
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|one| {
-                one["name"].as_str() == Some(repo)
-                    || one["repo"]
-                        .as_str()
-                        .is_some_and(|full| full.rsplit('/').next() == Some(repo))
-            })
-            .and_then(|one| one["auto_review"].as_bool());
-        self.on && own.unwrap_or(true)
+        self.on && Settings::of(state_dir).repo_auto_review(repo)
     }
 
     /// Private review: your own PRs get a review by themselves (`auto_review.mine.on`, on until it is turned off).

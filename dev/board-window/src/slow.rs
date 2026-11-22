@@ -15,7 +15,6 @@ use crate::restart;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -144,7 +143,7 @@ fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
 }
 
 /// Starts the calls; `wake` is told after each run, for a new read; `newer` is set when main has newer program code
-pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool>) -> Slow {
+pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>) -> Slow {
     let tools = tools.to_path_buf();
     let (gate_tx, gate_rx) = channel::<()>();
     let (err_tx, err_rx) = channel::<()>();
@@ -181,7 +180,7 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
             run(&calls.fetch, &fetch_in, FETCH_LIMIT);
             crate::reader::landed::keep(&mut kept, &fetch_in);
             let window_newer = (calls.newer)(&fetch_in);
-            newer.store(window_newer, Ordering::Relaxed);
+            newer.set(window_newer);
             if fetch_wake.send(()).is_err() {
                 return; // the board is gone
             }

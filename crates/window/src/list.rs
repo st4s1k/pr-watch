@@ -1,6 +1,7 @@
 // The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
 // optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
-use crate::myprs::{Card, MyPrs};
+use crate::myprs::{Band, Card, Group, MyPrs, Sub};
+use crate::prw::CardAction;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
@@ -11,14 +12,16 @@ use prw_ui::icons::Icon;
 use prw_ui::parts;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, board::Tone as BoardTone, Palette};
-use prw_ui::widgets;
+use prw_ui::widgets::{self, FoldNote};
 use std::collections::HashSet;
 
 /// An action requested by a button in the My PRs pane, handled by `App`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ListAction {
     Refresh,
     CheckNow,
+    /// A press `prw` keeps (a group's fold), sent as it is.
+    Press(CardAction),
 }
 
 /// The My PRs list pane, over the window's state.
@@ -69,8 +72,8 @@ impl List<'_> {
                         }
                     }
                     Some(data) => {
-                        for card in &data.band.cards {
-                            Self::row(ui, card, opened, selected);
+                        if let Some(press) = Self::band(ui, &data.band, opened, selected) {
+                            action = Some(ListAction::Press(press));
                         }
                     }
                     None if read_failed.is_none() => {
@@ -206,6 +209,110 @@ impl List<'_> {
             .show(ui, |ui| {
                 ui.label(RichText::new(words).color(t.muted));
             });
+    }
+
+    /// The band's cards: under the title lines `prw` groups them by, or one plain list when it names no group (Jira
+    /// signed out, or an older `prw serve`). A press on a title line is returned.
+    fn band(
+        ui: &mut Ui,
+        band: &Band,
+        opened: &mut HashSet<String>,
+        selected: &mut Option<String>,
+    ) -> Option<CardAction> {
+        if band.groups.is_empty() {
+            for card in &band.cards {
+                Self::row(ui, card, opened, selected);
+            }
+            return None;
+        }
+        let mut pressed = None;
+        for group in &band.groups {
+            if let Some(press) = Self::group(ui, band, group, opened, selected) {
+                pressed = Some(press);
+            }
+        }
+        pressed
+    }
+
+    /// One group: a plain card, or a title line that folds its cards (a story's own, then each subtask's line and cards).
+    fn group(
+        ui: &mut Ui,
+        band: &Band,
+        group: &Group,
+        opened: &mut HashSet<String>,
+        selected: &mut Option<String>,
+    ) -> Option<CardAction> {
+        if !group.fold {
+            Self::rows(ui, band, &group.cards, opened, selected);
+            return None;
+        }
+        let mut open = group.open;
+        let note = FoldNote {
+            lead: &group.owner,
+            warm: group.needs,
+            rest: &group.say,
+        };
+        let words = format!("{} ↗", group.key);
+        let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
+        widgets::fold_header(ui, &group.title, &group.count, note, link, &mut open);
+        if open {
+            Self::rows(ui, band, &group.cards, opened, selected);
+            for sub in &group.subs {
+                Self::sub_line(ui, sub);
+                Self::rows(ui, band, &sub.cards, opened, selected);
+            }
+        }
+        (open != group.open).then(|| CardAction::Group {
+            group: group.key.clone(),
+            open,
+        })
+    }
+
+    fn rows(
+        ui: &mut Ui,
+        band: &Band,
+        keys: &[String],
+        opened: &mut HashSet<String>,
+        selected: &mut Option<String>,
+    ) {
+        for card in keys.iter().filter_map(|key| band.card(key)) {
+            Self::row(ui, card, opened, selected);
+        }
+    }
+
+    /// A story's subtask line, "API-8 ↗ · Settle its bets", over its cards.
+    fn sub_line(ui: &mut Ui, sub: &Sub) {
+        let t = theme::tokens(ui.ctx());
+        let (rect, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::hover());
+        ui.painter().hline(
+            rect.x_range(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+        let inside = Rect::from_min_max(
+            Pos2::new(
+                rect.left() + theme::PAD + theme::CARET + theme::TIGHT_GAP,
+                rect.top(),
+            ),
+            rect.max,
+        );
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(inside)
+                .id_salt(("sub-line", &sub.key))
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        child.spacing_mut().item_spacing.x = theme::NO_GAP;
+        let link = format!("{} ↗", sub.key);
+        if sub.url.is_empty() {
+            child.label(RichText::new(link).color(t.blue));
+        } else {
+            controls::web_link(&mut child, &link, &sub.url);
+        }
+        if !sub.title.is_empty() {
+            child.label(RichText::new(format!(" · {}", sub.title)).color(t.muted));
+        }
     }
 
     fn row(ui: &mut Ui, card: &Card, opened: &mut HashSet<String>, selected: &mut Option<String>) {

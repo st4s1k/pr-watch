@@ -1,0 +1,320 @@
+{
+  "band": {
+    "count": 7,
+    "counts": [
+      {
+        "count": 1,
+        "word": "need you",
+        "strong": true
+      },
+      {
+        "count": 1,
+        "word": "reviewing",
+        "strong": false
+      },
+      {
+        "count": 2,
+        "word": "not reviewed",
+        "strong": false
+      },
+      {
+        "count": 2,
+        "word": "clean",
+        "strong": false
+      }
+    ],
+    "cards": [
+      {
+        "key": "api#241",
+        "repo": "api",
+        "number": 241,
+        "title": "Settle the bets ledger",
+        "url": "https://github.example/acme/api/pull/241",
+        "lines": 142,
+        "draft": false,
+        "colour": "amber",
+        "word": "2 findings",
+        "icon": null,
+        "tip": "",
+        "mark": "you",
+        "calls": 2,
+        "age": "1 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "not",
+          "left": 2,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-8",
+        "needs": true
+      },
+      {
+        "key": "api#242",
+        "repo": "api",
+        "number": 242,
+        "title": "Tell users when a market voids",
+        "url": "https://github.example/acme/api/pull/242",
+        "lines": 96,
+        "draft": false,
+        "colour": "green",
+        "word": "Clean",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "2 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "review",
+          "left": null,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-9",
+        "needs": false
+      },
+      {
+        "key": "api#243",
+        "repo": "api",
+        "number": 243,
+        "title": "Add the void flag to markets",
+        "url": "https://github.example/acme/api/pull/243",
+        "lines": 58,
+        "draft": false,
+        "colour": "grey",
+        "word": "Not reviewed yet",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "3 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "not",
+          "left": 2,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-5",
+        "needs": false
+      },
+      {
+        "key": "api#231",
+        "repo": "api",
+        "number": 231,
+        "title": "Retry failed uploads",
+        "url": "https://github.example/acme/api/pull/231",
+        "lines": 210,
+        "draft": false,
+        "colour": "grey",
+        "word": "Waits for Lena",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "5 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "not",
+          "left": 2,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-7",
+        "needs": false
+      },
+      {
+        "key": "web#88",
+        "repo": "web",
+        "number": 88,
+        "title": "Retry button on the upload page",
+        "url": "https://github.example/acme/web/pull/88",
+        "lines": 64,
+        "draft": false,
+        "colour": "grey",
+        "word": "Waits for Lena",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "5 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "not",
+          "left": 2,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-7",
+        "needs": false
+      },
+      {
+        "key": "api#230",
+        "repo": "api",
+        "number": 230,
+        "title": "Cache the ledger totals",
+        "url": "https://github.example/acme/api/pull/230",
+        "lines": 118,
+        "draft": false,
+        "colour": "blue",
+        "word": "Reviewing \u00b7 Code",
+        "icon": "spinner",
+        "tip": "",
+        "mark": "run",
+        "calls": 0,
+        "age": "12 min",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": null,
+          "left": null,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-3",
+        "needs": false
+      },
+      {
+        "key": "api#219",
+        "repo": "api",
+        "number": 219,
+        "title": "Bump the retry crate",
+        "url": "https://github.example/acme/api/pull/219",
+        "lines": 8,
+        "draft": false,
+        "colour": "green",
+        "word": "Clean",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "2 d",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "review",
+          "left": null,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": null,
+        "needs": false
+      }
+    ],
+    "groups": [
+      {
+        "key": "API-5",
+        "title": "[API-5] Void a market",
+        "url": "https://acme.example/browse/API-5",
+        "count": "3 PRs",
+        "owner": "You:",
+        "say": "2 findings",
+        "needs": true,
+        "fold": true,
+        "open": true,
+        "cards": [
+          "api#243"
+        ],
+        "subs": [
+          {
+            "key": "API-8",
+            "title": "Settle its bets",
+            "url": "https://acme.example/browse/API-8",
+            "cards": [
+              "api#241"
+            ]
+          },
+          {
+            "key": "API-9",
+            "title": "Tell its users",
+            "url": "https://acme.example/browse/API-9",
+            "cards": [
+              "api#242"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "API-7",
+        "title": "[API-7] Retry failed uploads",
+        "url": "https://acme.example/browse/API-7",
+        "count": "2 PRs",
+        "owner": "Nothing for you now:",
+        "say": "Waits for Lena",
+        "needs": false,
+        "fold": true,
+        "open": false,
+        "cards": [
+          "api#231",
+          "web#88"
+        ],
+        "subs": []
+      },
+      {
+        "key": "API-3",
+        "title": "[API-3] Cache the totals",
+        "url": "https://acme.example/browse/API-3",
+        "count": "1 PR",
+        "owner": "",
+        "say": "",
+        "needs": false,
+        "fold": false,
+        "open": true,
+        "cards": [
+          "api#230"
+        ],
+        "subs": []
+      },
+      {
+        "key": "none",
+        "title": "No ticket",
+        "url": "",
+        "count": "1 PR",
+        "owner": "",
+        "say": "",
+        "needs": false,
+        "fold": true,
+        "open": true,
+        "cards": [
+          "api#219"
+        ],
+        "subs": []
+      }
+    ]
+  },
+  "cover": null
+}

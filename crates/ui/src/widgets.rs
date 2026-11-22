@@ -1,5 +1,6 @@
 // The small parts every pane shares: a fold arrow, a row's dot, the switch, the chips and buttons. Each is painted by
 // hand because egui has no widget with that look; each takes its colours and sizes from theme.rs.
+use crate::controls;
 use crate::icons::Icon;
 use crate::theme::{self, Tone};
 use egui::{
@@ -217,8 +218,26 @@ fn words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
     }
 }
 
-/// A group's header: arrow, name, count, an optional note. Clicking it folds; `open` is its state.
-pub fn fold_header(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut bool) {
+/// A fold header's note: a lead word, amber when it asks something of you, then the rest of the words. A note with no
+/// lead word is `FoldNote { rest, ..FoldNote::default() }`.
+#[derive(Clone, Copy, Default)]
+pub struct FoldNote<'a> {
+    pub lead: &'a str,
+    pub warm: bool,
+    pub rest: &'a str,
+}
+
+/// A group's header: arrow, name, count, an optional note and an optional link (its words and address) at the right
+/// edge. Clicking it folds; `open` is its state. The count, the note and the link keep their room: a long name is
+/// cut with "…" to leave it.
+pub fn fold_header(
+    ui: &mut Ui,
+    title: &str,
+    count: &str,
+    note: FoldNote,
+    link: Option<(&str, &str)>,
+    open: &mut bool,
+) {
     let t = theme::tokens(ui.ctx());
     let (rect, response) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), theme::HEAD_ROW),
@@ -241,30 +260,65 @@ pub fn fold_header(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut
         *open,
     );
     let x = rect.left() + theme::PAD + theme::CARET + 2.0;
-    let name = ui.painter().text(
-        Pos2::new(x, rect.center().y),
-        Align2::LEFT_CENTER,
-        title,
-        theme::semibold(theme::BODY),
-        t.text,
-    );
-    let count_x = name.right() + 8.0;
-    let n = ui.painter().text(
-        Pos2::new(count_x, rect.center().y),
-        Align2::LEFT_CENTER,
-        count,
-        theme::regular(theme::BODY),
-        t.muted,
-    );
-    if !note.is_empty() {
-        ui.painter().text(
-            Pos2::new(n.right() + 8.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            note,
-            theme::regular(theme::BODY),
-            t.faint,
-        );
+    let mut right = rect.right() - theme::PAD;
+    if let Some((words, url)) = link {
+        right -= head_link(ui, rect, words, url) + theme::PAD;
     }
+    let meta = head_meta(ui, count, &note, (right - x).max(0.0));
+    let name_room = (right - x - meta.size().x - theme::PAD).max(0.0);
+    let name = truncated(ui, title, theme::semibold(theme::BODY), t.text, name_room);
+    let at = |galley: &std::sync::Arc<egui::Galley>, left: f32| {
+        Pos2::new(left, rect.center().y - galley.size().y / 2.0)
+    };
+    let meta_x = x + name.size().x + theme::PAD;
+    ui.painter().galley(at(&name, x), name, t.text);
+    ui.painter().galley(at(&meta, meta_x), meta, t.muted);
+}
+
+/// The count and the note of a fold header as one line cut at `width`: the count muted, the note's lead warm or
+/// faint, the rest faint.
+fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Arc<egui::Galley> {
+    let t = theme::tokens(ui.ctx());
+    let format = |colour| egui::TextFormat::simple(theme::regular(theme::BODY), colour);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(count, 0.0, format(t.muted));
+    if !note.lead.is_empty() {
+        let lead = if note.warm { t.amber } else { t.faint };
+        job.append(&format!("{} ", note.lead), theme::PAD, format(lead));
+    }
+    if !note.rest.is_empty() {
+        let gap = if note.lead.is_empty() {
+            theme::PAD
+        } else {
+            0.0
+        };
+        job.append(note.rest, gap, format(t.faint));
+    }
+    job.wrap.max_width = width;
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    ui.painter().layout_job(job)
+}
+
+/// `words` at the right edge of a header, opening `url`; gives the width it takes.
+fn head_link(ui: &mut Ui, head: Rect, words: &str, url: &str) -> f32 {
+    let t = theme::tokens(ui.ctx());
+    let size = ui
+        .painter()
+        .layout_no_wrap(words.to_owned(), theme::regular(theme::BODY), t.blue)
+        .size();
+    let at = Pos2::new(
+        head.right() - theme::PAD - size.x,
+        head.center().y - size.y / 2.0,
+    );
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(Rect::from_min_size(at, size))
+            .id_salt(("head-link", words, url)),
+    );
+    child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    controls::web_link(&mut child, words, url);
+    size.x
 }
 
 /// One line of text that ends with "…" at `width` instead of running past it

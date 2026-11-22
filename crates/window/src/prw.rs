@@ -3,7 +3,8 @@
 use crate::myprs::MyPrs;
 use std::sync::mpsc::Receiver;
 
-/// A press on an opened My PRs card (a switch of its bar, a press a row offers, or a fold), posted to `prw serve`.
+/// A press on My PRs (a switch of an opened card's bar, a press a row offers, or a fold of a card or a group), posted to
+/// `prw serve`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CardAction {
     AutoFix {
@@ -39,6 +40,9 @@ pub enum CardAction {
         part: String,
         open: bool,
     },
+    /// A press on a group's title line (a story, a ticket with several PRs, "No ticket"): `prw` keeps it open or closed
+    /// for the window. `group` is the group's key, `open` the state the press gives it.
+    Group { group: String, open: bool },
 }
 
 pub trait Prw {

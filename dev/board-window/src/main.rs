@@ -93,6 +93,7 @@ fn main() -> eframe::Result {
             board.restart.tried = second.is_some(); // a window a restart opened never restarts by itself: no loop when main stays "newer"
             board.web = prw_dev::Links::web(tools.parent().unwrap_or(&tools)); // the links' address, from the clone's origin
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
+            board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(std::sync::Mutex::new(Some(cc.egui_ctx.clone()))))); // a fetch that flips it draws a frame, so an idle window restarts
             let newer = board.restart.newer.clone();
             live.slow = Some(slow::start(&tools, slow::Calls::of(&tools), live.wake.clone(), newer));
             board.follow(live);

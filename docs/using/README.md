@@ -299,7 +299,13 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The status bar says "Checking…", then the answer.
-- **Ctrl+Tab** shows the next tab of the group whose tab you used last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
+- The search popup finds as you type, in groups: actions, Settings sections, your PRs and your tickets (tickets only while
+  Jira is signed in). **Cmd+Shift+P** (**Ctrl+Shift+P** on Windows and Linux) or a double tap of **Shift** opens it on
+  everything, **Cmd+Shift+F** on PRs and tickets only, and **Cmd+F** on what the pane you used last holds (PRs in My PRs,
+  settings in Settings, else everything). Up and Down move the pick, and Enter or a click runs the action, opens the
+  Settings section, shows the PR in the Detail pane, or opens the ticket in Jira. Escape closes it. The three keys can be
+  changed in **Settings › Keys**.
+- **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
 
 The panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.
 

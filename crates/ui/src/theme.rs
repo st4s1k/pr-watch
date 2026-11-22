@@ -226,6 +226,8 @@ pub const STEP_BAR_CORNER: u8 = 1;
 pub const ASK_WIDTH: f32 = 380.0; // a question over the window
 pub const DIALOG_WIDTH: f32 = 420.0; // a dialog that holds a list, over the window
 pub const DIALOG_LIST: f32 = 264.0; // that list's height: twelve rows
+pub const SEARCH_WIDTH: f32 = 560.0; // the search popup over the window
+pub const SEARCH_TOP: f32 = 72.0; // its distance from the top of the window
 
 // Left index sizes (points), shared by the UI kit and Settings panes
 pub const INDEX_WIDTH: f32 = 180.0;

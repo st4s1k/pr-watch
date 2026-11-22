@@ -12,6 +12,7 @@ use prw_window::addrepo::SeenRepo;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::search::TicketLine;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use serde_json::json;
@@ -260,6 +261,18 @@ impl Prw for Served {
             |state_dir| match prw_serve::Serve::of(state_dir).get("/api/welcome") {
                 Ok((200, body)) => Welcome::parse(&body)
                     .map_err(|err| format!("could not read Welcome answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
+    }
+
+    /// Reads `GET /api/tickets` from the running `prw serve` on its own thread: your tickets, or why not.
+    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>> {
+        self.on_thread(
+            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/tickets") {
+                Ok((200, body)) => TicketLine::parse(&body)
+                    .map_err(|err| format!("could not read the tickets answer: {err}")),
                 Ok((status, body)) => Err(Self::why(status, &body)),
                 Err(failure) => Err(failure.line),
             },

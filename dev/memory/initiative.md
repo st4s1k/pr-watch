@@ -54,6 +54,9 @@ When my own facts settle a question, act and say what I did. Ask only what is th
 
 A yes after their own decision is a one-answer question. When their rule already covers the next step (an item that only carries out what they just decided), do it and say so. The "three lines and a yes" of [[queuing]] is for a new idea, not for the work of a decision just made. 2026-11-19 01:50, after I asked "queue this item?" on their "we don't gatekeep the user": "I really don't like when you ask questions that have only one answer".
 
+
+Their vision answers its own details. When they lay out how a thing should work, every question its words already settle is decided: write the pick into the topic with their words as the why, and ask only what the vision leaves open. Check each question against their words before asking: "no limitations or guards" settles every guard and ask; "achieved just the same by interacting with the chat" settles typed vs pressed. 2026-11-22 03:05, after [chat-dock-2], [chat-dock-4], [chat-dock-5] and [test-isolation-1]: "I don't even know why I have to repeat myself answering your questions after I layed out all my vision".
+
 ## A correction is saved at once
 
 A correction, or a question that shows I chose wrong, is a lesson. Save it the same turn in the note it belongs to (DECISIONS if it passes the bar), say so in one line, run `prw writing check`, push. Never wait for "learn from this" (2026-11-05).

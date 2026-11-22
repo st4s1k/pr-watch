@@ -144,6 +144,10 @@ pub trait World {
     fn agy_until(&mut self, pool: Pool) -> Option<i64>;
     /// The usage gate has no room in the Claude week now: the subscription is not taken while it is so (the same gate the runners ask)
     fn no_room(&mut self) -> bool;
+    /// The Claude week is used up (100 %), as the usage line says
+    fn week_full(&mut self) -> bool {
+        false
+    }
     /// The session waits for room instead of taking the subscription; `back`: the earliest refill of its Antigravity pools (seconds
     /// since 1970), none when no pool names one. Said once per wait
     fn waits_for_room(&mut self, back: Option<i64>);
@@ -225,6 +229,9 @@ impl Session {
         let mut at = 0; // the step tried now
         let mut tried = vec![false; steps.len()]; // the steps that ran and stopped partway: the walk from the top passes them over
         let mut told = false; // the wait for room said (once for each wait)
+        // the runners and the doctors keep the queue moving; the other jobs wait while the Claude week is at 100 % (the maintainer,
+        // 2026-11-22: "all other jobs should pause at usage 100%", automatically, and back when the usage resets)
+        let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut step;
         let mut step_s;
         let mut agy_model;
@@ -235,6 +242,15 @@ impl Session {
                 let why = if over() { "not started, its item ended while it waited" } else { "not started again, the runner's STOP came while it waited" };
                 w.say(&format!("  {label} session: {why}"));
                 return End { result: String::new(), answer, limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: String::new(), stopped: true };
+            }
+            if job_waits && w.week_full() {
+                // a job the queue can do without spends nothing while the Claude week is used up: it waits here, and goes on after the reset
+                if !told {
+                    w.say(&format!("  {label} session: the Claude week is at 100 %: it waits for the reset"));
+                    told = true;
+                }
+                w.sleep(ROOM_LOOK);
+                continue;
             }
             let mut sub_passed = false;
             while at < steps.len() && !Self::can_take(w, &steps, &steps[at]) {

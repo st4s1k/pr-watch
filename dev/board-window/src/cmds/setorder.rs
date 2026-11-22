@@ -4,7 +4,7 @@
 // `exclude <api|antigravity|subscription> add|remove <model>`,
 // `equal add <from_model> <from_effort> <to_model> <to_effort>`,
 // `equal set <n> <from-model|from-effort|to-model|to-effort> <value>`, `equal remove <n>`; n counts from 1. A new
-// Antigravity step is the row's own Claude, and a non-subscription step is added before any subscription so it runs. A file
+// Antigravity step is the row's own Claude, and every new step is added last: the subscription may have steps after it. A file
 // that is not right starts from today's orders. One line in queue.log says what changed (the maintainer, 2026-11-06: "I want
 // to be able to configure in settings what I want for plan and for build").
 use super::files::{say, who, with_lock};
@@ -44,12 +44,7 @@ impl SetOrder {
         match args {
             ["add", word] => {
                 let step = Self::step_of(word).ok_or_else(usage)?;
-                let at = if step == Step::Subscription {
-                    steps.len()
-                } else {
-                    steps.iter().position(|s| *s == Step::Subscription).unwrap_or(steps.len()) // before Subscription so the new step runs
-                };
-                steps.insert(at, step.clone());
+                steps.push(step.clone());
                 Ok(format!("added {}", step.text()))
             }
             ["remove", n] => {

@@ -3,6 +3,7 @@
 // egui_kittest with a `prw` that records what it was asked; nothing opens a window.
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::{AddRepo, SeenError, SeenRepo};
 use prw_window::app::App;
 use prw_window::myprs::{MyPrs, Watched};
@@ -91,6 +92,22 @@ impl Prw for Fake {
             None => self.held.lock().unwrap().push(send),
         }
         receive
+    }
+
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        mpsc::channel().1
     }
 }
 
@@ -435,6 +452,22 @@ impl Prw for Whole {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok("acme/ledger added".into()));
         receive
+    }
+
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        mpsc::channel().1
     }
 }
 

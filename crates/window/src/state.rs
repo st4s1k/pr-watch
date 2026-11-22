@@ -3,6 +3,7 @@
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::myprs::MyPrs;
+use crate::settings::SettingsState;
 use crate::uikit::UiKitState;
 use prw_ui::icons::Icon;
 use std::collections::HashSet;
@@ -59,6 +60,7 @@ pub struct State {
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub every: &'static str, // the check interval picked in the status menu
     pub ui_kit: UiKitState,  // in-memory state of the UI kit pane; never saved
+    pub settings: SettingsState, // in-memory state of the Settings pane; never saved
 }
 
 impl State {
@@ -76,6 +78,7 @@ impl State {
             add_repo: None,
             every: "1m",
             ui_kit: UiKitState::new(),
+            settings: SettingsState::new(),
         }
     }
 }

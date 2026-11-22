@@ -3066,6 +3066,8 @@ mod json_answers {
         "/api/refs/fetch",
         "/api/repos/add",
         "/api/rules/check",
+        "/api/settings/github/access",
+        "/api/settings/set",
         "/api/setup/rules",
         "/api/teamcomments/mark",
         "/api/teamcomments/post",
@@ -3100,6 +3102,7 @@ mod json_answers {
     /// Addresses with a real effect on any body, and why they stay out of the walk.
     const SKIPPED: &[(&str, &str)] = &[
         ("/api/quit", "stops the server"),
+        ("/api/settings/github/sign-in", "starts a device sign-in"),
         ("/api/update", "starts the update"),
         ("/api/setup/uninstall", "removes the install"),
         ("/api/terminal/open", "starts a terminal"),

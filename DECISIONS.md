@@ -30,7 +30,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A config.json that does not parse takes nothing down.](decisions/a-config-json-that-does-not-parse-takes-nothing.md)** — 2026-10-01
 - **[An empty setting means its default.](decisions/an-empty-setting-means-its-default.md)** — 2026-09-26
 - **[Every time field shows presets and a number in min or h; config.json keeps seconds.](decisions/every-time-field-shows-presets-and-a-number-in-min.md)** — 2026-11-08
-- **[Settings shows Save only after a change, and checks each field as you type with the rules Save applies.](decisions/settings-shows-save-only-after-a-change-and-checks.md)** — 2026-11-08
+- **[Settings checks each field with the rules Save applies: the page shows Save only after a change, the window saves each field at once.](decisions/settings-shows-save-only-after-a-change-and-checks.md)** — 2026-11-08
 - **[One mistake marks one field or row, and its red goes the moment it is fixed.](decisions/one-mistake-marks-one-field-or-row-and-its-red.md)** — 2026-10-06
 - **[Undo last save lists only what it changes back, and asks with a red button.](decisions/undo-last-save-lists-only-what-it-changes-back-and.md)** — 2026-10-07
 - **[Save is always in reach while there are changes.](decisions/save-is-always-in-reach-while-there-are-changes.md)** — 2026-10-13

@@ -4,6 +4,7 @@ use crate::detail::Detail;
 use crate::list::{List, ListAction};
 use crate::pane::Pane;
 use crate::prw::CardAction;
+use crate::settings::{Settings, SettingsAsk};
 use crate::sidebar::Sidebar;
 use crate::state::State;
 use crate::uikit::UiKit;
@@ -20,6 +21,8 @@ pub struct Look<'a> {
     pub action: Option<ListAction>,
     /// A card bar press in the Detail pane during this frame, handled by `App` after `tree.ui`
     pub card_action: Option<CardAction>,
+    /// The Settings asks from this frame, handled by `App` after `tree.ui`
+    pub settings_asks: Vec<SettingsAsk>,
 }
 
 impl egui_tiles::Behavior<Pane> for Look<'_> {
@@ -49,6 +52,14 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 state: &mut self.state.ui_kit,
             }
             .ui(ui),
+            Pane::Settings => {
+                self.settings_asks.extend(
+                    (Settings {
+                        state: &mut self.state.settings,
+                    })
+                    .ui(ui),
+                );
+            }
         }
         UiResponse::None
     }
@@ -61,7 +72,8 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Recent
             | Pane::Logs
             | Pane::Sessions
-            | Pane::UiKit => pane.title().into(),
+            | Pane::UiKit
+            | Pane::Settings => pane.title().into(),
         }
     }
 

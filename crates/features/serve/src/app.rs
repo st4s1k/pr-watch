@@ -15,6 +15,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Reply};
+use prw_firstrun::login::DeviceLogin;
 use prw_loop::Watcher;
 use prw_pages::Templates;
 use prw_pr::check::Check;
@@ -49,6 +50,8 @@ pub struct Shared {
     pub quit: watch::Sender<bool>,
     /// The app this serve keeps: its streams, its word before an update.
     pub app: Arc<crate::appwatch::AppWatch>,
+    /// The window's GitHub device sign-in, while one runs or after it ended.
+    pub sign_in: Mutex<Option<DeviceLogin>>,
 }
 
 #[derive(Clone)]
@@ -98,6 +101,7 @@ impl App {
             last: LastStatus::default(),
             quit,
             app,
+            sign_in: Mutex::new(None),
         });
         let local = App {
             shared: shared.clone(),

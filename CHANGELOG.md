@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window has Settings, with GitHub and Credentials
+
+- **Added** The new window has Settings, with GitHub and Credentials. Sign in to GitHub, change the host or your login,
+  check access, and see whether Claude Code is signed in. A field saves when you press Enter or leave it.
+
 ### Automatic review turned on reviews at once
 
 - **Changed** Turning Automatic review on, for all or for one repo, starts a check at once. The repo's open PRs are queued now, not at the next check. In Manual the next Check now does it.

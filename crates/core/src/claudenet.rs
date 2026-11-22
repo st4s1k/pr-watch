@@ -69,11 +69,8 @@ impl<'a> ClaudeNet<'a> {
         }
     }
 
-    /// Why Claude Code cannot be used (None: it can, or background reviews are not wanted).
-    pub fn login_problem(&self) -> Option<String> {
-        if !self.wanted() {
-            return None;
-        }
+    /// Why Claude Code cannot be used (None: it can), kept 10 minutes.
+    pub fn login_state(&self) -> Option<String> {
         let now = clock::now();
         let mut last = LAST.lock().ok()?;
         match last.as_ref() {
@@ -84,6 +81,11 @@ impl<'a> ClaudeNet<'a> {
                 said
             }
         }
+    }
+
+    /// Why Claude Code cannot be used (None: it can, or background reviews are not wanted).
+    pub fn login_problem(&self) -> Option<String> {
+        self.wanted().then(|| self.login_state()).flatten()
     }
 }
 

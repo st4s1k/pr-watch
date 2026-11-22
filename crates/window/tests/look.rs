@@ -7,13 +7,15 @@
 // `my-prs-story-folded.png` (the band grouped by ticket: an open story with its subtasks, a closed ticket, a plain
 // card and No ticket) and `add-repo.png` (the Add repo dialog over the window, filtered to "api").
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
-// Dark only: Spring Night is the one theme until Part 16 adds light palettes.
+// Dark only: Spring Night is the one theme until Part 20 adds light palettes.
 use egui_kittest::Harness;
 use image::{Rgba, RgbaImage};
+use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
+use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
@@ -55,6 +57,33 @@ impl Prw for Fixed {
 
     fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            Accounts::parse(include_str!("worlds/settings.json")).map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(Access {
+            ok: true,
+            message: "GitHub access is fine. gh is logged in as me, and 2 repos read.".into(),
+            fields: Default::default(),
+            lines: Vec::new(),
+        }));
+        receive
     }
 }
 
@@ -182,6 +211,36 @@ fn add_repo_picture() {
     let image = harness.render().expect("draw the window");
     std::fs::create_dir_all(&folder).unwrap();
     image.save(Path::new(&folder).join("add-repo.png")).unwrap();
+}
+
+#[test]
+fn settings_github_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-settings-github.json");
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(world())));
+            app.focus_pane(Pane::Settings);
+            app.state.settings.access = Some(Access {
+                ok: true,
+                message: "GitHub access is fine. gh is logged in as me, and 2 repos read.".into(),
+                fields: Default::default(),
+                lines: Vec::new(),
+            });
+            app
+        });
+    harness.run_steps(3);
+    let image = harness.render().expect("draw the window");
+    std::fs::create_dir_all(&folder).unwrap();
+    image
+        .save(Path::new(&folder).join("settings-github.png"))
+        .unwrap();
 }
 
 /// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 13).

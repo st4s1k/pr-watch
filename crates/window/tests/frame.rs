@@ -6,6 +6,7 @@ use egui_kittest::{
     Harness,
 };
 use egui_tiles::Tree;
+use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::keys::{Act, KEYS};
@@ -67,6 +68,22 @@ impl Prw for Counting {
     }
 
     fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn accounts(&self) -> mpsc::Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
 }

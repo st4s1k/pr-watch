@@ -6,6 +6,7 @@ use std::sync::mpsc::{self, Receiver};
 use prw_core::action::LoopButton;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
+use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
@@ -171,6 +172,40 @@ impl Prw for Served {
     /// Posts `POST /api/repos/add`: watch `repo` with the defaults.
     fn add_repo(&self, repo: String) -> Receiver<Result<String, String>> {
         self.post("/api/repos/add", json!({"repo": repo}))
+    }
+
+    /// Reads `GET /api/settings` from the running `prw serve` on its own thread: GitHub and Credentials, or why not.
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        self.on_thread(
+            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/settings") {
+                Ok((200, body)) => Accounts::parse(&body)
+                    .map_err(|err| format!("could not read Settings answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
+    }
+
+    /// Posts `POST /api/settings/set`: saves `key` = `value` (empty clears it to its default).
+    fn set_setting(&self, key: String, value: String) -> Receiver<Result<String, String>> {
+        self.post("/api/settings/set", json!({"key": key, "value": value}))
+    }
+
+    /// Posts `POST /api/settings/github/sign-in`: starts the GitHub device sign-in.
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        self.post("/api/settings/github/sign-in", json!({}))
+    }
+
+    /// Posts `POST /api/settings/github/access`: asks GitHub who you are and whether each repo reads.
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        self.on_thread(|state_dir| {
+            match prw_serve::Serve::of(state_dir).post("/api/settings/github/access", "{}") {
+                Ok((200, body)) => Access::parse(&body)
+                    .map_err(|err| format!("could not read GitHub access answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            }
+        })
     }
 }
 

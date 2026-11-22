@@ -1,0 +1,683 @@
+// Settings in the egui window: a left index of sections (GitHub and Credentials) and the section's fields on the right.
+// Every field shows its default as a grey hint, and saves on Enter or when focus leaves it with a changed value.
+// `prw` checks and saves through `Apply::set`; the pane keeps only the in-flight receivers, the unsaved drafts and
+// any refusal rules.
+use crate::accounts::{Access, Accounts};
+use crate::prw::Prw;
+use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, TextEdit, Ui};
+use prw_ui::controls::{self, Kind};
+use prw_ui::icons::Icon;
+use prw_ui::spin::Spin;
+use prw_ui::theme;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::mpsc::{Receiver, TryRecvError};
+
+/// How often the pane reads `/api/settings` while a GitHub device sign-in runs, in seconds.
+pub const SIGN_IN_EVERY: f64 = 1.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Section {
+    #[default]
+    Github,
+    Credentials,
+}
+
+impl Section {
+    pub const ALL: [Section; 2] = [Section::Github, Section::Credentials];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Section::Github => "GitHub",
+            Section::Credentials => "Credentials",
+        }
+    }
+
+    pub fn about(self) -> &'static str {
+        match self {
+            Section::Github => {
+                "Your GitHub host and login, and whether PR Watch can read each repo."
+            }
+            Section::Credentials => "The logins PR Watch uses beside GitHub and Jira.",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SettingsAsk {
+    Read,
+    Set { key: String, value: String },
+    SignIn,
+    CheckAccess,
+}
+
+#[derive(Default)]
+pub struct SettingsState {
+    pub section: Section,
+    pub accounts: Option<Accounts>,
+    pub read_failed: Option<String>,
+    pub drafts: BTreeMap<String, String>,
+    pub refusals: BTreeMap<String, String>,
+    pub access: Option<Access>,
+    editing: BTreeSet<String>,
+    focused: BTreeSet<String>,
+    started: bool,
+    read_at: Option<f64>,
+    reread: bool,
+    reading: Option<Receiver<Result<Accounts, String>>>,
+    saving: Vec<(String, Receiver<Result<String, String>>)>,
+    signing_in: Option<Receiver<Result<String, String>>>,
+    sign_in_after_save: bool,
+    sign_in_failed: Option<String>,
+    checking_access: Option<Receiver<Result<Access, String>>>,
+    check_after_save: bool,
+    access_failed: Option<String>,
+}
+
+impl SettingsState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn send(&mut self, ask: SettingsAsk, prw: &dyn Prw) {
+        match ask {
+            SettingsAsk::Read => self.read(prw),
+            SettingsAsk::Set { key, value } => {
+                if self.saving.iter().any(|(k, _)| *k == key) {
+                    return;
+                }
+                self.clear_field_error(&key);
+                self.drafts.insert(key.clone(), value.clone());
+                self.saving.push((key.clone(), prw.set_setting(key, value)));
+            }
+            SettingsAsk::SignIn => {
+                if self.signing_in.is_some() || self.sign_in_after_save {
+                    return;
+                }
+                self.sign_in_failed = None;
+                if !self.saving.is_empty() {
+                    self.sign_in_after_save = true;
+                    return;
+                }
+                self.signing_in = Some(prw.sign_in());
+            }
+            SettingsAsk::CheckAccess => {
+                if self.checking_access.is_some() || self.check_after_save {
+                    return;
+                }
+                self.access_failed = None;
+                if !self.saving.is_empty() {
+                    self.check_after_save = true;
+                    return;
+                }
+                self.checking_access = Some(prw.check_access());
+            }
+        }
+    }
+
+    pub fn read(&mut self, prw: &dyn Prw) {
+        if self.reading.is_some() {
+            return;
+        }
+        self.reading = Some(prw.accounts());
+    }
+
+    fn read_fresh(&mut self, prw: &dyn Prw) {
+        if self.reading.is_some() {
+            self.reread = true;
+            return;
+        }
+        self.reread = false;
+        self.reading = Some(prw.accounts());
+    }
+
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
+        let mut reread = false;
+        let mut saving = Vec::with_capacity(self.saving.len());
+        for (key, rx) in std::mem::take(&mut self.saving) {
+            match rx.try_recv() {
+                Ok(Ok(_)) => {
+                    if let Some(value) = self.drafts.remove(&key) {
+                        self.set_saved_value(&key, value);
+                    }
+                    self.clear_field_error(&key);
+                    reread = true;
+                }
+                Ok(Err(why)) => {
+                    self.refusals.insert(key, why);
+                    self.sign_in_after_save = false;
+                    self.check_after_save = false;
+                }
+                Err(TryRecvError::Empty) => saving.push((key, rx)),
+                Err(TryRecvError::Disconnected) => {
+                    self.refusals
+                        .insert(key, "Saving ended without an answer".into());
+                    self.sign_in_after_save = false;
+                    self.check_after_save = false;
+                }
+            }
+        }
+        self.saving = saving;
+
+        if self.saving.is_empty() {
+            if std::mem::take(&mut self.sign_in_after_save) && self.signing_in.is_none() {
+                self.sign_in_failed = None;
+                self.signing_in = Some(prw.sign_in());
+            }
+            if std::mem::take(&mut self.check_after_save) && self.checking_access.is_none() {
+                self.access_failed = None;
+                self.checking_access = Some(prw.check_access());
+            }
+        }
+
+        if let Some(rx) = &self.signing_in {
+            match rx.try_recv() {
+                Ok(Ok(_)) => {
+                    self.signing_in = None;
+                    reread = true;
+                }
+                Ok(Err(why)) => {
+                    self.sign_in_failed = Some(why);
+                    self.signing_in = None;
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => {
+                    self.sign_in_failed = Some("Sign-in ended without an answer".into());
+                    self.signing_in = None;
+                }
+            }
+        }
+
+        if let Some(rx) = &self.checking_access {
+            match rx.try_recv() {
+                Ok(Ok(access)) => {
+                    self.access = Some(access);
+                    self.access_failed = None;
+                    self.checking_access = None;
+                }
+                Ok(Err(why)) => {
+                    self.access_failed = Some(why);
+                    self.checking_access = None;
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => {
+                    self.access_failed =
+                        Some("Checking GitHub access ended without an answer".into());
+                    self.checking_access = None;
+                }
+            }
+        }
+
+        if reread {
+            self.read_fresh(prw);
+        }
+
+        if let Some(rx) = &self.reading {
+            match rx.try_recv() {
+                Ok(Ok(accounts)) => {
+                    self.accounts = Some(accounts);
+                    self.read_failed = None;
+                    self.read_at = Some(now);
+                    self.reading = None;
+                }
+                Ok(Err(why)) => {
+                    self.read_failed = Some(why);
+                    self.read_at = Some(now);
+                    self.reading = None;
+                }
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => {
+                    self.read_failed = Some("Reading settings ended without an answer".into());
+                    self.read_at = Some(now);
+                    self.reading = None;
+                }
+            }
+            if std::mem::take(&mut self.reread) {
+                self.reading = Some(prw.accounts());
+            }
+            return;
+        }
+
+        if self.sign_in_running() && self.read_at.is_none_or(|at| now - at >= SIGN_IN_EVERY) {
+            self.read(prw);
+        }
+    }
+
+    pub fn has_pending(&self) -> bool {
+        self.reading.is_some()
+            || !self.saving.is_empty()
+            || self.signing_in.is_some()
+            || self.checking_access.is_some()
+            || self.sign_in_after_save
+            || self.check_after_save
+    }
+
+    pub fn sign_in_running(&self) -> bool {
+        self.accounts
+            .as_ref()
+            .and_then(|a| a.github.sign_in.as_ref())
+            .is_some_and(|s| !s.done)
+    }
+
+    pub fn next_sign_in_wait(&self, now: f64) -> Option<f64> {
+        if !self.sign_in_running() {
+            return None;
+        }
+        let left = self
+            .read_at
+            .map_or(0.0, |at| (SIGN_IN_EVERY - (now - at)).max(0.0));
+        Some(left)
+    }
+
+    pub fn begin_frame(&mut self) {
+        self.focused.clear();
+    }
+
+    pub fn finish_frame(&mut self, asks: &mut Vec<SettingsAsk>) {
+        let left: Vec<String> = self
+            .editing
+            .iter()
+            .filter(|key| !self.focused.contains(*key))
+            .cloned()
+            .collect();
+        for key in left {
+            if let Some(ask) = self.flush_field(&key) {
+                asks.insert(0, ask);
+            }
+        }
+        asks.sort_by_key(|ask| !matches!(ask, SettingsAsk::Set { .. }));
+    }
+
+    fn saved_value(&self, key: &str) -> &str {
+        let Some(accounts) = &self.accounts else {
+            return "";
+        };
+        match key {
+            "github_host" => &accounts.github.host,
+            "me" => &accounts.github.me,
+            _ => "",
+        }
+    }
+
+    fn set_saved_value(&mut self, key: &str, value: String) {
+        let Some(accounts) = &mut self.accounts else {
+            return;
+        };
+        match key {
+            "github_host" => accounts.github.host = value,
+            "me" => accounts.github.me = value,
+            _ => {}
+        }
+    }
+
+    fn field_error(&self, key: &str) -> Option<&str> {
+        self.refusals
+            .get(key)
+            .or_else(|| self.access.as_ref()?.fields.get(key))
+            .map(String::as_str)
+    }
+
+    fn clear_field_error(&mut self, key: &str) {
+        self.refusals.remove(key);
+        let clear_access = if let Some(access) = &mut self.access {
+            access.fields.remove(key);
+            access.fields.is_empty() && access.lines.is_empty() && access.message.is_empty()
+        } else {
+            false
+        };
+        if clear_access {
+            self.access = None;
+        }
+    }
+
+    fn flush_field(&mut self, key: &str) -> Option<SettingsAsk> {
+        if !self.editing.remove(key) {
+            return None;
+        }
+        if self.saving.iter().any(|(k, _)| k == key) {
+            return None;
+        }
+        let text = self.drafts.get(key)?.clone();
+        let trimmed = text.trim().to_string();
+        if trimmed != self.saved_value(key).trim() {
+            self.drafts.insert(key.into(), trimmed.clone());
+            Some(SettingsAsk::Set {
+                key: key.into(),
+                value: trimmed,
+            })
+        } else {
+            self.drafts.remove(key);
+            self.refusals.remove(key);
+            None
+        }
+    }
+}
+
+pub struct Settings<'a> {
+    pub state: &'a mut SettingsState,
+}
+
+impl Settings<'_> {
+    pub fn ui(&mut self, ui: &mut Ui) -> Vec<SettingsAsk> {
+        let mut asks = Vec::new();
+        if !self.state.started && self.state.accounts.is_none() {
+            self.state.started = true;
+            asks.push(SettingsAsk::Read);
+        }
+        let t = theme::tokens(ui.ctx());
+        let avail = ui.available_width().max(0.0);
+        let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);
+        let index_min = theme::INDEX_MIN.min(index_max);
+        let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
+        let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
+        Panel::left("settings_index")
+            .resizable(true)
+            .default_size(index_default)
+            .size_range(index_min..=index_max)
+            .frame(index_frame)
+            .show(ui, |ui| self.index(ui));
+
+        let page_frame = Frame::new().fill(t.bg).inner_margin(theme::KIT_MARGIN);
+        CentralPanel::default()
+            .frame(page_frame)
+            .show(ui, |ui| self.page(ui, &mut asks));
+        asks
+    }
+
+    fn index(&mut self, ui: &mut Ui) {
+        ScrollArea::vertical()
+            .id_salt("settings_index_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                for section in Section::ALL {
+                    let active = self.state.section == section;
+                    if ui.selectable_label(active, section.label()).clicked()
+                        && self.state.section != section
+                    {
+                        if let Some(id) = ui.ctx().memory(|m| m.focused()) {
+                            ui.ctx().memory_mut(|m| m.surrender_focus(id));
+                        }
+                        self.state.section = section;
+                    }
+                    ui.add_space(theme::KIT_ROW_GAP);
+                }
+            });
+    }
+
+    fn page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+        let t = theme::tokens(ui.ctx());
+        ScrollArea::vertical()
+            .id_salt("settings_page_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new(self.state.section.label())
+                        .font(theme::semibold(theme::TITLE))
+                        .color(t.text),
+                );
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(self.state.section.about()).color(t.muted));
+                ui.add_space(theme::KIT_SECTION_GAP);
+
+                if self.state.accounts.is_none() {
+                    if let Some(why) = &self.state.read_failed {
+                        ui.label(RichText::new(why.as_str()).color(t.red));
+                        ui.add_space(theme::ROW_GAP);
+                        if controls::plain_button(
+                            ui,
+                            Icon::Refresh.image(theme::ICON),
+                            "Retry",
+                            Kind::Plain,
+                        )
+                        .clicked()
+                        {
+                            asks.push(SettingsAsk::Read);
+                        }
+                    } else {
+                        Self::busy(ui, "Reading settings…");
+                    }
+                    return;
+                }
+
+                if let Some(why) = &self.state.read_failed {
+                    ui.label(RichText::new(why.as_str()).color(t.red));
+                    ui.add_space(theme::SECTION_GAP);
+                }
+
+                match self.state.section {
+                    Section::Github => self.github(ui, asks),
+                    Section::Credentials => self.credentials(ui),
+                }
+            });
+    }
+
+    fn github(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+        let t = theme::tokens(ui.ctx());
+        let Some(gh) = self.state.accounts.as_ref().map(|a| a.github.clone()) else {
+            return;
+        };
+
+        if !gh.answered {
+            ui.horizontal_wrapped(|ui| {
+                controls::dot(ui, t.muted, true);
+                ui.label(RichText::new("Unknown: GitHub does not answer").color(t.muted));
+            });
+        } else if !gh.signed_in.is_empty() {
+            let host = gh.effective_host();
+            ui.horizontal_wrapped(|ui| {
+                controls::dot(ui, t.green, true);
+                ui.label(
+                    RichText::new(format!("Signed in as {} on {host}", gh.signed_in)).color(t.text),
+                );
+            });
+        } else {
+            let signing_in = self.state.signing_in.is_some()
+                || self.state.sign_in_after_save
+                || gh.sign_in.as_ref().is_some_and(|s| !s.done);
+            let why = if gh.why.is_empty() {
+                "Not signed in"
+            } else {
+                gh.why.as_str()
+            };
+            ui.horizontal_wrapped(|ui| {
+                controls::dot(ui, t.red, true);
+                ui.label(RichText::new(why).color(t.text));
+                let btn = ui.add_enabled(
+                    !signing_in,
+                    controls::button_face(
+                        Icon::External.image(theme::ICON),
+                        "Sign in",
+                        Kind::Plain,
+                        t,
+                    ),
+                );
+                if btn.clicked() {
+                    asks.push(SettingsAsk::SignIn);
+                }
+            });
+        }
+
+        if let Some(sign_in) = &gh.sign_in {
+            if !sign_in.done {
+                ui.add_space(theme::ROW_GAP);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("Open").color(t.text));
+                    controls::web_link(ui, &sign_in.link, &sign_in.link);
+                    if !sign_in.code.is_empty() {
+                        ui.label(RichText::new("and enter").color(t.text));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(sign_in.code.as_str())
+                                    .font(theme::semibold(theme::BODY))
+                                    .color(t.text),
+                            )
+                            .selectable(true),
+                        );
+                    }
+                });
+            } else if !sign_in.ok {
+                for line in &sign_in.said {
+                    ui.add_space(theme::ROW_GAP);
+                    ui.label(RichText::new(line.as_str()).color(t.red));
+                }
+            }
+        }
+        if let Some(why) = &self.state.sign_in_failed {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new(why.as_str()).color(t.red));
+        }
+
+        ui.add_space(theme::KIT_SECTION_GAP);
+        if let Some(set) = self.text_field(
+            ui,
+            "github_host",
+            "Host",
+            &gh.host,
+            &gh.host_default,
+            "github.com, or your Enterprise host.",
+        ) {
+            asks.push(set);
+        }
+
+        ui.add_space(theme::KIT_SECTION_GAP);
+        if let Some(set) = self.text_field(
+            ui,
+            "me",
+            "Your login",
+            &gh.me,
+            "",
+            "The account gh is logged in as. A wrong one would post reviews under another name.",
+        ) {
+            asks.push(set);
+        }
+
+        ui.add_space(theme::KIT_SECTION_GAP);
+        let checking = self.state.checking_access.is_some() || self.state.check_after_save;
+        let check_btn = ui.add_enabled(
+            !checking,
+            controls::button_face(
+                Icon::Check.image(theme::ICON),
+                "Check GitHub access",
+                Kind::Plain,
+                t,
+            ),
+        );
+        if check_btn.clicked() {
+            asks.push(SettingsAsk::CheckAccess);
+        }
+        ui.add_space(theme::ROW_GAP);
+        ui.label(
+            RichText::new(
+                "Asks GitHub who you are and whether each repo reads, with the values as typed. Saves nothing.",
+            )
+            .color(t.muted),
+        );
+        if checking {
+            ui.add_space(theme::ROW_GAP);
+            Self::busy(ui, "Checking GitHub access…");
+        } else if let Some(why) = &self.state.access_failed {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new(why.as_str()).color(t.red));
+        } else if let Some(access) = &self.state.access {
+            if !access.message.is_empty() {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(access.message.as_str()).color(t.green));
+            }
+            for line in &access.lines {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(line.as_str()).color(t.red));
+            }
+        }
+    }
+
+    fn text_field(
+        &mut self,
+        ui: &mut Ui,
+        key: &str,
+        name: &str,
+        saved: &str,
+        hint: &str,
+        help: &str,
+    ) -> Option<SettingsAsk> {
+        let t = theme::tokens(ui.ctx());
+        let label = ui.label(
+            RichText::new(name)
+                .font(theme::semibold(theme::BODY))
+                .color(t.text),
+        );
+        ui.add_space(theme::ROW_GAP);
+        let saving = self.state.saving.iter().any(|(k, _)| k == key);
+        let mut text = self
+            .state
+            .drafts
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| saved.to_string());
+        let field = TextEdit::singleline(&mut text)
+            .hint_text(hint)
+            .desired_width(theme::KIT_PREVIEW_MIN);
+        let res = ui.add_enabled(!saving, field).labelled_by(label.id);
+        let mut ask = None;
+        if res.changed() {
+            self.state.drafts.insert(key.into(), text);
+            self.state.clear_field_error(key);
+        }
+        if (res.has_focus() && self.state.field_error(key).is_none()) || res.changed() {
+            self.state.editing.insert(key.into());
+        }
+        if res.has_focus() && !res.lost_focus() {
+            self.state.focused.insert(key.into());
+        }
+        if !saving && (res.lost_focus() || !res.has_focus()) {
+            ask = self.state.flush_field(key);
+        }
+        if saving {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new("Saving…").color(t.muted));
+        } else if let Some(rule) = self.state.field_error(key) {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new(rule).color(t.red));
+        }
+        ui.add_space(theme::ROW_GAP);
+        ui.label(RichText::new(help).color(t.muted));
+        ask
+    }
+
+    fn credentials(&self, ui: &mut Ui) {
+        let t = theme::tokens(ui.ctx());
+        let Some(accounts) = &self.state.accounts else {
+            return;
+        };
+        let claude = &accounts.credentials.claude;
+        ui.horizontal_wrapped(|ui| {
+            let colour = if claude.signed_in { t.green } else { t.red };
+            controls::dot(ui, colour, true);
+            ui.label(
+                RichText::new("Claude Code")
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            if claude.signed_in {
+                ui.label(RichText::new("Signed in").color(t.text));
+            } else {
+                let why = if claude.why.is_empty() {
+                    "claude is not logged in"
+                } else {
+                    claude.why.as_str()
+                };
+                ui.label(RichText::new(why).color(t.red));
+            }
+        });
+        if !claude.signed_in {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new("Run claude auth login in a terminal.").color(t.muted));
+        }
+    }
+
+    fn busy(ui: &mut Ui, words: &str) {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal(|ui| {
+            Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+            ui.label(RichText::new(words).color(t.muted));
+        });
+    }
+}

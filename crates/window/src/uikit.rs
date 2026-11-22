@@ -61,9 +61,9 @@ impl UiKit<'_> {
     pub fn ui(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let avail = ui.available_width().max(0.0);
-        let index_max = theme::KIT_INDEX_MAX.min(avail * theme::KIT_INDEX_MAX_SHARE);
-        let index_min = theme::KIT_INDEX_MIN.min(index_max);
-        let index_default = theme::KIT_INDEX_WIDTH.clamp(index_min, index_max);
+        let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);
+        let index_min = theme::INDEX_MIN.min(index_max);
+        let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
         let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
         Panel::left("ui_kit_index")
             .resizable(true)

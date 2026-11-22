@@ -347,8 +347,12 @@ impl World for Real {
     fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
         Self::end_with_parent();
         let (err, pid) = (format!("{answer}.err"), format!("{answer}.pid"));
+        let credential = Some(bin).filter(|bin| *bin == "api").and_then(|_| self.credential(label));
         let mut live = self.ship.own_part(&["live", answer, label]);
         live.stdin(Stdio::piped()).stderr(std::io::stdout()); // its errors on the tmux pane, as from bash
+        if credential.as_ref().is_some_and(|(name, ..)| *name == "ANTHROPIC_AUTH_TOKEN") {
+            live.env("PRW_API_TOKEN", "1"); // claude names no key source for a token: live counts its cost all the same
+        }
         let mut live = match live.spawn() {
             Ok(live) => live,
             Err(why) => return Self::append(&err, &format!("live: {why}\n")),
@@ -359,7 +363,7 @@ impl World for Real {
         run.stderr(fs::OpenOptions::new().create(true).append(true).open(&err).map_or_else(|_| Stdio::null(), Stdio::from));
         run.env("CARGO_INCREMENTAL", "0").env("WHO", &self.ship.lane.who).env("QUEUE_NO_FOLD", "1"); // a runner's session adds with no fold question
         run.env_remove("PR_WATCH_TOOLS").env_remove("HELD").env_remove("PRW_SESSION_LOOP");
-        if let Some((name, value)) = Some(bin).filter(|bin| *bin == "api").and_then(|_| self.credential(label)) {
+        if let Some((name, value)) = credential {
             run.env_remove("ANTHROPIC_API_KEY").env_remove("ANTHROPIC_AUTH_TOKEN").env(name, value); // one credential, never two
         }
         let started = run.spawn();

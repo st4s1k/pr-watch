@@ -64,7 +64,7 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
         let mut chart = read["usage"]["chart"].clone();
         // Made after the terminal board's model, so not in its saved reads; tests/usagecalendar.rs and chartlimits.rs check them
         for day in chart["days"].as_array_mut().into_iter().flatten() {
-            for key in ["calendar_up", "pause", "go_on", "floor"] {
+            for key in ["calendar_up", "pause", "go_on", "floor", "extra"] {
                 day.as_object_mut().map(|d| d.remove(key));
             }
         }

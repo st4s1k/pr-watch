@@ -175,6 +175,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let base = Paths(&w.pts).height_at(from);
     let down = lower(base);
     let used_down: Vec<At> = used.iter().map(&down).collect();
+    let extra_down: Vec<At> = Paths(&w.s.extra).cut(a, to).iter().map(&down).collect(); // the week's extra line, cut to the day
     let (zig, cross, ring) = (
         zig.iter().map(&down).collect::<Vec<_>>(),
         cross.as_ref().map(&down),
@@ -185,7 +186,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let top = used_down.last().map_or(0.0, |p| p[1]) + spend;
     let high = [1.0, top]
         .into_iter()
-        .chain(used_down.iter().chain(&zig).map(|p| p[1]))
+        .chain(used_down.iter().chain(&zig).chain(&extra_down).map(|p| p[1]))
         .chain(cross.map(|p| p[1]))
         .chain(ring.map(|p| p[1]))
         .fold(f64::NEG_INFINITY, f64::max);
@@ -196,7 +197,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
             .collect::<Vec<_>>()
     });
     Some(json!({
-        "today": today, "from": from, "to": to, "start": first, "high": high, "base": base, "floor": floor, "used": used_down,
+        "today": today, "from": from, "to": to, "start": first, "high": high, "base": base, "floor": floor, "used": used_down, "extra": extra_down,
         "calendar": [down(&[a, cal_at(0.0, a)]), down(&[to, cal_at(0.0, to)])],
         "calendar_up": calendar_up(0.0, a, to, base),
         "cross": cross, "zig": zig, "room": here.cloned().unwrap_or(Value::Null), "ring": ring, "keep": keep,

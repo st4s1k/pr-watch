@@ -10,7 +10,7 @@ use crate::read::{next_build, usage as usage_of};
 use crate::reader::gaterule::{Mode, MODES};
 use crate::reader::usage::Usage;
 use crate::run::cmd;
-use crate::theme::{Tone, RED, TEXT2, TEXT3};
+use crate::theme::{Tone, RED, TEXT2, TEXT3, VIOLET};
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::Board;
@@ -21,6 +21,13 @@ use prw_ui::usage::{Figure, FigurePill};
 
 /// The Usage card
 pub struct UsageCard;
+
+/// One row under the chart: its name, its words and their colour
+pub struct SourceRow {
+    pub name: &'static str,
+    pub words: String,
+    pub colour: eframe::egui::Color32,
+}
 
 impl UsageCard {
     pub fn usage(ui: &mut Ui, b: &mut Board) {
@@ -47,10 +54,48 @@ impl UsageCard {
                     });
                     WeekChart::week(ui, b, &u);
                 }
+                Self::sources(ui, &Self::source_rows(&u, crate::read::settings(&b.read).api_credit));
                 split(ui);
                 Self::gate(ui, b, &u);
             },
         );
+    }
+
+    /// The rows under the chart: the month's extra usage and the API credit, only those with something to say
+    pub fn source_rows(u: &Usage, credit_on: bool) -> Vec<SourceRow> {
+        let mut rows = vec![];
+        if let Some(line) = u.line() {
+            if let Some(used) = line.extra_used {
+                let words = match line.extra_limit.filter(|c| *c > 0.0) {
+                    Some(cap) => format!("{} of {} this month · {:.0} %", money(used), money(cap), used / cap * 100.0),
+                    None => format!("{} this month", money(used)),
+                };
+                rows.push(SourceRow { name: "Extra usage", words, colour: VIOLET });
+            }
+        }
+        match &u.credit {
+            Ok(Some(c)) if credit_on || c.week > 0.0 => rows.push(SourceRow {
+                name: "API credit",
+                words: format!("{} this week · {} since on", money(c.week), money(c.spent)),
+                colour: TEXT2,
+            }),
+            Err(why) => rows.push(SourceRow { name: "API credit", words: why.clone(), colour: RED }),
+            _ => {}
+        }
+        rows
+    }
+
+    /// The rows under a hairline; no rows, nothing drawn
+    pub fn sources(ui: &mut Ui, rows: &[SourceRow]) {
+        if rows.is_empty() {
+            return;
+        }
+        split(ui);
+        crate::parts::grid(ui, "source rows", 2, |ui| {
+            for r in rows {
+                crate::parts::row(ui, r.name, |ui| drop(ui.label(RichText::new(&r.words).color(r.colour))));
+            }
+        });
     }
 
     /// "Week" or "Day": which chart the card shows

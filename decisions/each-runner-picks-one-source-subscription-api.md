@@ -115,3 +115,10 @@ weekend on neon", then "I'd do it with an agent to make sure it's done promptly 
 neon-builds).
 
 Then (2026-11-22): Sonnet medium and high equal Neon medium, not Neon low. Sonnet low stays Neon low. Why: Artificial Analysis shows Sonnet 5.5 Max at 55, the same as Neon medium. It shows no score for Sonnet below Max or for Neon low, so the low row was a guess. The maintainer: "yes". The seed rows in dev/board-window/src/reader/sources.rs still say Neon low; state/sources.json holds the change.
+
+Then (2026-11-22): Gemini 4 Argon is a third Antigravity pool with its own weekly limit and its own refusal wait
+(`state/antigravity-argon-until`). A session judges an Argon step by Argon's own week, never by the Gemini or Claude
+week. Argon leaves the excluded list, so only Hydrogen stays excluded. It is the last Antigravity row of the Build
+order, after Neon and before the subscription. Plan stays off Argon. Why: Argon's week sat at 100 % while the Claude
+week was spent and the Gemini week was at 9 %, and every lane stopped (2026-11-22 06:43). The maintainer: "yes" (topic
+argon-pool, tools item item-gemini-4-argon-is-a).

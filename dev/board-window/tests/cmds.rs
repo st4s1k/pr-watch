@@ -694,6 +694,7 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     use prw_dev::reader::sources::{Orders, Step};
     let agy = |m: &str| Step::Agy(m.into());
     let neon = || agy("gemini-4-neon");
+    let argon = || agy("gemini-4-argon");
     let t = tools("setorder");
     let state = t.join("state");
     let orders = || Orders::read(&state).0;
@@ -707,11 +708,11 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     press(&t, &["set-order", "plan", "down", "1"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::claude(), Step::Subscription]);
     press(&t, &["set-order", "build", "remove", "3"]).unwrap();
-    assert_eq!(orders().build, [Step::Api, Step::claude(), Step::Subscription]);
+    assert_eq!(orders().build, [Step::Api, Step::claude(), argon(), Step::Subscription]);
     press(&t, &["set-order", "build", "model", "2", "gemini-3.8-flash"]).unwrap();
-    assert_eq!(orders().build, [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]);
+    assert_eq!(orders().build, [Step::Api, agy("gemini-3.8-flash"), argon(), Step::Subscription]);
     press(&t, &["set-order", "build", "source", "1", "subscription"]).unwrap();
-    assert_eq!(orders().build, [Step::Subscription, agy("gemini-3.8-flash"), Step::Subscription]);
+    assert_eq!(orders().build, [Step::Subscription, agy("gemini-3.8-flash"), argon(), Step::Subscription]);
     press(&t, &["set-order", "build", "source", "2", "antigravity"]).unwrap(); // same source: the step stays
     assert_eq!(orders().build[1], agy("gemini-3.8-flash"));
     assert_eq!(lines(), 8);
@@ -738,7 +739,7 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Api]);
     press(&t, &["set-order", "plan", "add", "subscription"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, Step::claude(), Step::Api, Step::Subscription]);
-    assert_eq!(orders().build, [Step::Api, Step::claude(), neon(), Step::Subscription]);
+    assert_eq!(orders().build, [Step::Api, Step::claude(), neon(), argon(), Step::Subscription]);
     assert_eq!(lines(), 11);
 }
 
@@ -751,7 +752,7 @@ fn set_order_exclude_adds_and_removes_models_idempotently() {
     let lines = || log(&t).lines().filter(|l| l.contains("setting: excluded ")).count();
     press(&t, &["set-order", "exclude", "api", "add", "haiku"]).unwrap();
     assert_eq!(orders().excluded_of("api"), ["haiku"]);
-    assert_eq!(orders().excluded_of("antigravity"), ["gemini-4-argon", "gemini-4-hydrogen"]);
+    assert_eq!(orders().excluded_of("antigravity"), ["gemini-4-hydrogen"]);
     assert_eq!(lines(), 1);
     assert!(log(&t).contains("setting: excluded api: added haiku, by you, on the board"), "{}", log(&t));
     // idempotent add: no duplicate, no extra log line
@@ -759,12 +760,12 @@ fn set_order_exclude_adds_and_removes_models_idempotently() {
     assert_eq!(orders().excluded_of("api"), ["haiku"]);
     assert_eq!(lines(), 1);
     // remove one seeded model and api model
-    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-argon"]).unwrap();
-    assert_eq!(orders().excluded_of("antigravity"), ["gemini-4-hydrogen"]);
+    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-hydrogen"]).unwrap();
+    assert!(orders().excluded_of("antigravity").is_empty());
     assert_eq!(lines(), 2);
-    assert!(log(&t).contains("setting: excluded antigravity: removed gemini-4-argon, by you, on the board"), "{}", log(&t));
+    assert!(log(&t).contains("setting: excluded antigravity: removed gemini-4-hydrogen, by you, on the board"), "{}", log(&t));
     // idempotent remove: already absent, no extra log line
-    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-argon"]).unwrap();
+    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-hydrogen"]).unwrap();
     assert_eq!(lines(), 2);
     // bad inputs refused, file and log unchanged
     let before = fs::read_to_string(state.join("sources.json")).unwrap();

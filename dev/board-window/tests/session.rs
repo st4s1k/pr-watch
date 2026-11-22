@@ -301,24 +301,25 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
 }
 
 #[test]
-fn a_build_goes_agy_claude_then_neon_then_claude_code() {
+fn a_build_goes_agy_claude_then_neon_then_argon_then_claude_code() {
     for label in ["build", "fix"] {
-        let mut w = Fake { source: both, settings: "opus medium off", ..world(&[failed(QUOTA, ""), failed(QUOTA, ""), answered("READY x\n")]) };
+        let mut w = Fake { source: both, settings: "opus medium off", ..world(&[failed(QUOTA, ""), failed(QUOTA, ""), failed(QUOTA, ""), answered("READY x\n")]) };
         let end = run(&mut w, "Do it.", label);
-        assert_eq!(bins(&w), ["agy", "agy", "claude"], "{label}");
+        assert_eq!(bins(&w), ["agy", "agy", "agy", "claude"], "{label}");
         assert_eq!([agy_ran(&w.calls[0]), agy_ran(&w.calls[1])], ["claude-opus-5-5 medium", "gemini-4-neon medium"]);
+        assert_eq!(after(&w.calls[2], "--model"), Some("gemini-4-argon"));
         assert_eq!(w.calls[0].args[1], format!("{}\n\nAGY NOTE", ruled("Do it."))); // the agy note after the task
         assert!(!w.calls[0].args.contains(&"--settings".to_string()));
         assert!(w.calls[1].args[1].starts_with(AGY_GOES_ON));
-        assert_eq!(w.calls[2].args[1], format!("{AGY_GOES_ON}\n\n{}", ruled("Do it."))); // the task again, as Claude
-        assert_eq!(after(&w.calls[2], "--resume"), None);
+        assert_eq!(w.calls[3].args[1], format!("{AGY_GOES_ON}\n\n{}", ruled("Do it."))); // the task again, as Claude
+        assert_eq!(after(&w.calls[3], "--resume"), None);
         // the wait is written once for each pool, with no sleep and no cut: each pool rests on its own
         let until = now_s() + 2 * 3600 + 49 * 60 + 28;
-        assert_eq!(w.refusals.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(), [(until, Pool::Claude), (until, Pool::Gemini)]);
+        assert_eq!(w.refusals.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(), [(until, Pool::Claude), (until, Pool::Gemini), (until, Pool::Argon)]);
         assert!(w.refusals[0].0.starts_with("AGY_ERROR: ") && w.refusals[0].0.contains("Resets in 2h49m28s"));
         assert!(w.slept.is_empty() && w.oks == 0 && !w.said.iter().any(|line| line.contains("cut off")));
         let partway: Vec<&String> = w.said.iter().filter(|line| line.contains("stopped partway")).collect();
-        assert_eq!(partway, [&format!("  {label} session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini models"), &format!("  {label} session: Antigravity stopped partway: it goes on at once as a Claude Code session")]);
+        assert_eq!(partway, [&format!("  {label} session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini models"), &format!("  {label} session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini 4 Argon"), &format!("  {label} session: Antigravity stopped partway: it goes on at once as a Claude Code session")]);
         assert_eq!(end.result, "READY x");
         // each run writes where it runs: the Claude run after a refusal its out-till
         assert_eq!(file(&w, &format!("{}.source", ANSWER.replace("build", label))), format!(r#"{{"source":"claude","model":"opus","effort":"medium","out_till":{until}}}"#));
@@ -403,7 +404,7 @@ fn a_pool_under_ten_percent_is_skipped_and_fable_never_goes_to_antigravity() {
     assert_eq!((low.skipped.clone(), bins(&low)), (vec![(Pool::Gemini, 5)], vec!["claude"]));
     let mut both_low = Fake { source: both, quota: |_| Some(Quota { percent: 5, of: "the week".into(), until: 1793000000 }), ..world(&[answered("READY x\n")]) };
     run(&mut both_low, "Do it.", "build");
-    assert_eq!((both_low.skipped.len(), bins(&both_low)), (2, vec!["claude"]));
+    assert_eq!((both_low.skipped.len(), bins(&both_low)), (Pool::ALL.len(), vec!["claude"]));
     let mut ok = Fake { source: gemini, quota: |pool| if pool == Pool::Gemini { Some(Quota { percent: 12, of: "the week".into(), until: 1793000000 }) } else { None }, ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }]) };
     run(&mut ok, "Do it.", "build");
     assert_eq!((ok.skipped.len(), agy_ran(&ok.calls[0]).as_str()), (0, "gemini-4-neon high"));
@@ -596,6 +597,11 @@ fn a_refusal_names_its_wait() {
     assert_eq!(Quota::of(&read("2026-11-04T03:25:00Z", out), Pool::Gemini, now), None); // 20 minutes old
     assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", "Gemini Models\tWeekly Limit Remaining\tdisabled\t\n"), Pool::Gemini, now), None);
     assert_eq!(Quota::of("", Pool::Gemini, now), None);
+    // Argon's own line is read for Argon, not for Gemini (2026-11-22)
+    let argon = "Gemini Models\tWeekly Limit Remaining\t9%\t2026-11-11T00:17:49Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n";
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", argon), Pool::Argon, now).map(|q| q.percent), Some(100));
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", argon), Pool::Gemini, now).map(|q| q.percent), Some(9));
+    assert_eq!(Quota::of(&read("2026-11-04T03:43:00Z", "Gemini Models\tWeekly Limit Remaining\t9%\t2026-11-11T00:17:49Z\n"), Pool::Argon, now), None);
 }
 
 #[test]
@@ -742,13 +748,13 @@ fn with_room_in_the_claude_week_neon_under_ten_percent_goes_to_the_subscription_
 fn an_excluded_step_logs_a_skip_line_and_falls_through() {
     let mut w = Fake {
         pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-4-argon".into()), Step::Agy("gemini-4-neon".into()), Step::Subscription]),
+        order: Some(vec![Step::Agy("gemini-4-hydrogen".into()), Step::Agy("gemini-4-neon".into()), Step::Subscription]),
         source: gemini,
         ..world(&[Run { answer: READY, tokens: 2, ..Run::default() }])
     };
     let end = run(&mut w, "Do it.", "build");
     assert_eq!((end.result.as_str(), bins(&w), agy_ran(&w.calls[0]).as_str()), ("READY abc1234 build", vec!["agy"], "gemini-4-neon high"));
-    assert!(w.said.iter().any(|line| line.contains("build session: skipped Antigravity gemini-4-argon") && line.contains("excluded")), "{:?}", w.said);
+    assert!(w.said.iter().any(|line| line.contains("build session: skipped Antigravity gemini-4-hydrogen") && line.contains("excluded")), "{:?}", w.said);
     // a docsweep held to excluded gemini-4-hydrogen logs its skip and runs the next step
     let mut sweep = Fake {
         pick: Some(Source::Antigravity),
@@ -764,21 +770,21 @@ fn an_excluded_step_logs_a_skip_line_and_falls_through() {
 #[test]
 fn a_poolless_antigravity_step_runs_and_never_sleeps_forever_when_no_room() {
     let none = std::collections::BTreeMap::new();
-    // un-excluded Argon (pool == None) runs on agy and does not touch Pool::Claude on refusal
+    // a poolless model (pool == None) runs on agy and does not touch Pool::Claude on refusal
     let mut ok = Fake {
         pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-4-argon".into()), Step::Subscription]),
+        order: Some(vec![Step::Agy("gemini-pro-orchestrator-g1-pro".into()), Step::Subscription]),
         excluded: Some(none.clone()),
         source: both,
         ..world(&[Run { answer: READY, tokens: 3, ..Run::default() }])
     };
     let end = run(&mut ok, "Do it.", "build");
-    assert_eq!((end.result.as_str(), bins(&ok), agy_ran(&ok.calls[0]).as_str()), ("READY abc1234 build", vec!["agy"], "gemini-4-argon high"));
+    assert_eq!((end.result.as_str(), bins(&ok), agy_ran(&ok.calls[0]).as_str()), ("READY abc1234 build", vec!["agy"], "gemini-pro-orchestrator-g1-pro high"));
     assert_eq!(ok.oks, 0, "poolless step has no pool to mark ok");
 
     let mut refused = Fake {
         pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-4-argon".into()), Step::Subscription]),
+        order: Some(vec![Step::Agy("gemini-pro-orchestrator-g1-pro".into()), Step::Subscription]),
         excluded: Some(none.clone()),
         source: both,
         ..world(&[failed(QUOTA, ""), answered(READY)])
@@ -790,7 +796,7 @@ fn a_poolless_antigravity_step_runs_and_never_sleeps_forever_when_no_room() {
     // when not ready and the Claude week has no room, a chain with only a poolless step does not sleep forever
     let mut no_wait = Fake {
         pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-4-argon".into()), Step::Subscription]),
+        order: Some(vec![Step::Agy("gemini-pro-orchestrator-g1-pro".into()), Step::Subscription]),
         excluded: Some(none),
         source: |_| "subscription",
         no_room: true,
@@ -799,6 +805,36 @@ fn a_poolless_antigravity_step_runs_and_never_sleeps_forever_when_no_room() {
     let end = run(&mut no_wait, "Do it.", "build");
     assert_eq!((end.result.as_str(), bins(&no_wait)), ("READY abc1234 build", vec!["claude"]));
     assert!(no_wait.slept.is_empty() && no_wait.room_waits.is_empty());
+}
+
+/// Quota lines by pool: the Gemini week at 9 %, Claude's at 50 %, and Argon's `argon` percent
+fn argon_at(argon: u8) -> impl Fn(Pool) -> Option<Quota> {
+    move |pool| {
+        let percent = match pool {
+            Pool::Gemini => 9,
+            Pool::Claude => 50,
+            Pool::Argon => argon,
+        };
+        Some(Quota { percent, of: "the week".into(), until: 1793000000 })
+    }
+}
+
+#[test]
+fn an_argon_step_is_judged_by_its_own_week_and_refusal() {
+    let order = || Some(vec![Step::Agy("gemini-4-argon".into()), Step::Agy("gemini-4-neon".into()), Step::Subscription]);
+    // the Gemini week at 9 % does not hold Argon back: its own week is at 100 %
+    let mut ok = Fake { pick: Some(Source::Order), order: order(), source: both, excluded: Some(Default::default()), quota: |p| argon_at(100)(p), ..world(&[Run { answer: READY, tokens: 3, ..Run::default() }]) };
+    run(&mut ok, "Do it.", "build");
+    assert_eq!((bins(&ok), agy_ran(&ok.calls[0]).as_str(), ok.skipped.clone()), (vec!["agy"], "gemini-4-argon high", vec![]));
+    // Argon's own week at 5 %: the step is skipped, and the session goes on to the next step
+    let mut low = Fake { pick: Some(Source::Order), order: order(), source: both, excluded: Some(Default::default()), quota: |p| argon_at(5)(p), ..world(&[answered(READY)]) };
+    run(&mut low, "Do it.", "build");
+    assert!(low.skipped.contains(&(Pool::Argon, 5)), "{:?}", low.skipped);
+    assert!(low.calls.iter().all(|call| !call.args.contains(&"gemini-4-argon".to_string())), "Argon must not start");
+    // a refusal of Argon rests Argon, not the Claude or Gemini pool
+    let mut refused = Fake { pick: Some(Source::Order), order: order(), source: both, excluded: Some(Default::default()), ..world(&[failed(QUOTA, ""), answered(READY)]) };
+    run(&mut refused, "Do it.", "build");
+    assert_eq!(refused.refusals.iter().map(|r| r.2).collect::<Vec<_>>(), [Pool::Argon]);
 }
 
 #[test]

@@ -202,6 +202,7 @@ fn a_week_past_100_draws_the_extra_line() {
     assert!((top - 123.2).abs() < 0.02);
     near(end.0, 50.0);
     near(got["extra"][0][1].as_f64().unwrap(), 100.0);
+    assert!(got.get("extra_cap").is_none(), "no readings of the account: the log's guess");
     // after a fall the units before 100 % stand for more points: the 100 and the 20 given back
     c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - 3 * DAY), "before": 30.0, "after": 10.0}]}));
     let end = last(&c.series()["extra"]);
@@ -209,6 +210,23 @@ fn a_week_past_100_draws_the_extra_line() {
     fs::remove_file(c.at("state", "usage-refill.json")).unwrap();
     c.reading(100.0, reset, Value::Null); // no moment of 100 % known: no extra line
     assert!(c.series().get("extra").is_none());
+}
+
+#[test]
+fn the_extra_line_follows_the_month_s_readings() {
+    let c = Case::new("extra-month");
+    let reset = now() + 7 * DAY / 2;
+    let full = now() - 6 * HOUR;
+    c.log("x", "s", &[(now() - 2 * DAY, 100000.0)]);
+    c.reading(100.0, reset, json!({"at": iso(full), "to": 100}));
+    let list: Vec<Value> = [(5, 10.0), (3, 20.0), (1, 2.0)].iter().map(|(h, used)| json!({"at": iso(now() - h * HOUR), "used": used, "limit": 50.0})).collect();
+    c.write("usage", "usage-extra.json", Value::Array(list)); // the month turned at the last
+    let got = c.series();
+    near(got["extra"][0][1].as_f64().unwrap(), 100.0);
+    let top = got["extra"].as_array().unwrap().iter().map(|p| p[1].as_f64().unwrap()).fold(0.0, f64::max);
+    near(top, 140.0);
+    near(last(&got["extra"]).1, 104.0);
+    near(got["extra_cap"].as_f64().unwrap(), 50.0);
 }
 
 #[test]

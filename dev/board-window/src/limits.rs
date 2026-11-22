@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 const STEP: f64 = 0.1; // x, in % of the week's time, between the points of a line
 const HEAD: f64 = 1.10; // the top over the highest point past 100 %
 const TOP: f64 = 104.0; // the top until the week passes 100 %
+const CAP_TOP: f64 = 200.0; // the top with the account's extra usage: its monthly cap
 
 /// The picked mode's limits on the charts
 pub struct Limits;
@@ -59,9 +60,12 @@ impl Limits {
         json!({ "pause": line(0.0), "go_on": go_on, "quiet": quiet, "free": free, "ring": ring })
     }
 
-    /// The chart's top: a tenth over the week's highest point when it is past 100 % (the extra line, or an estimate), else 104
+    /// The chart's top: the monthly cap (200 %, or the highest point when it is past) when the extra line is the account's, else a tenth over the week's highest point when it is past 100 % (the extra line, or an estimate), else 104
     pub fn top(u: &Usage) -> f64 {
         let high = u.series().map_or(0.0, |s| s.extra.iter().chain(&s.points).map(|p| p[1]).fold(0.0, f64::max));
+        if u.series().is_some_and(|s| s.extra_cap.is_some() && !s.extra.is_empty()) {
+            return CAP_TOP.max(high); // spend over the cap still shows
+        }
         if high > 100.0 { high * HEAD } else { TOP }
     }
 

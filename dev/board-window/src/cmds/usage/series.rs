@@ -1,9 +1,11 @@
 // The week every 15 minutes, for the devboard's chart (twin of usage/usage.ts series(), watch.ts course() and
 // builds.ts): {points: [[x, y], ...] with x in % of the week's time from its start (Monday to Monday) and y in % of the
 // week used; builds: the same for the runners' own sessions, at the same x; prwatch: what PR Watch's sessions used;
-// extra: only in a week past 100 % (from its moment on, to now, 100 plus the use since as % of the use before it);
+// extra: only in a week past 100 % (from its moment on, to now: the account's extra usage as % of its monthly cap above 100, with
+// extra_cap, that cap in dollars; else 100 plus the use since as % of the use before it, a guess);
 // falls: this week's resets, each {x, before, after, estimate} (falls.rs: the lines fall straight down there);
 // opens: where the week's last 12 h start; days: each day's name from the start; start: when the week started (ISO), for the Day view's hours}.
+use super::extra::Extra;
 use super::falls::{Falls, Span};
 use super::logs::{Logs, Row};
 use super::pause::Pause;
@@ -108,10 +110,13 @@ impl Series {
         let full = Series::full_at(w, week_reset, start, now);
         let days: Vec<String> = (0..7).map(|d| Timestamp::from_millisecond(start + d * DAY).map(|t| t.to_zoned(w.tz.clone()).strftime("%a").to_string()).unwrap_or_default()).collect();
         let mut points = Series::week_walk(&all, &falls.spans(if full.is_some() { 100.0 } else { used }, start, full.unwrap_or(now)));
-        let mut extra = vec![];
+        let (mut extra, mut cap_of) = (vec![], None);
         if let Some(full) = full {
             points.extend((1..).map(|k| full + k * STEP).take_while(|t| *t < now).chain([now]).map(|t| (t, 100.0)));
             extra = Series::past_full(&rows, start, full, now, 100.0 + falls.back());
+            if let Some((line, cap)) = Extra::course(&Extra::readings(w), full, now) {
+                (extra, cap_of) = (line, Some(cap)); // read from the account
+            }
         }
         let mut series = json!({
             "points": drawn(points),
@@ -122,8 +127,11 @@ impl Series {
             "days": days,
             "start": World::iso(start),
         });
-        if extra.last().is_some_and(|p| p.1 > 100.0) { // flat at 100 is no week past it
+        if extra.iter().any(|p| p.1 > 100.0) { // flat at 100 is no week past it; a month's fall still draws
             series["extra"] = json!(drawn(extra));
+            if let Some(cap) = cap_of {
+                series["extra_cap"] = json!(cap);
+            }
         }
         Some(series)
     }

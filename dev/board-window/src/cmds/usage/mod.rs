@@ -4,11 +4,12 @@
 // `--since` and `--calibrate`. They write their files with a temp file and a rename (usage/usage-*.json, state/usage-refill.json,
 // gate-held.json, gate-line.json, gate-pieces.json), so two runs at once take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the
 // session logs), week.rs (the week's figure) with real.rs (the live numbers), falls.rs (a reset's fall inside the week),
-// series.rs (the points) with runners.rs (which logs are the runners'), figures.rs (the figures) with look.rs (the gate's
+// extra.rs (the account's extra usage), series.rs (the points) with runners.rs (which logs are the runners'), figures.rs (the figures) with look.rs (the gate's
 // look), pause.rs (the pause line's gate), builds.rs (the builds' own look), lines.rs (the builds' own line and the week's), lineask.rs (each runner's ask in the line mode), pieces.rs
 // (auto (daily)'s pieces), workday.rs (your learned work day) and chatroom.rs (the dev chat's room on each prompt).
 mod builds;
 pub mod chatroom;
+mod extra;
 mod falls;
 pub mod figures;
 pub mod gate;

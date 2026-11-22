@@ -218,11 +218,12 @@ fn last_line(answer: &str) -> String {
 }
 
 /// Where a follow writes: `live`: live.log, `parent`: the folder that holds the clone, `at`: the time of a step, `print`:
-/// the screen, `spend`: a keyed session's cost
+/// the screen, `spend`: a keyed session's cost, `by_token`: the session runs on the ant sign-in's token
 pub struct To<'a> {
     pub live: &'a Path,
     pub parent: &'a str,
     pub at: &'a dyn Fn() -> String,
+    pub by_token: bool,
     pub print: &'a mut dyn FnMut(&str),
     pub spend: &'a mut dyn FnMut(f64),
 }
@@ -280,7 +281,7 @@ fn agy_event(event: &Given, answer: &Path, sid: &mut String, tokens: &mut f64, p
 /// The stream's `lines` read to their end, a step line each, then the answer file and the `end` step. A line that is no
 /// JSON record is skipped
 pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &str, to: To) {
-    let To { live, parent, at, print, spend } = to;
+    let To { live, parent, at, by_token, print, spend } = to;
     let mut say = |kind: &str, said: &str| {
         let line = step_line(&at(), kind, said);
         print(&line);
@@ -306,7 +307,7 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
         }
         let kind = (event.get("type").and_then(Value::as_str), event.get("subtype").and_then(Value::as_str));
         if kind == (Some("system"), Some("init")) {
-            keyed = event.get("apiKeySource").and_then(Value::as_str) == Some("ANTHROPIC_API_KEY");
+            keyed = by_token || event.get("apiKeySource").and_then(Value::as_str) == Some("ANTHROPIC_API_KEY"); // a bearer token says "none"
             for part in ["model", "effort", "apiKeySource"] {
                 // <answer file>.model, .effort: what "default" runs on, at what effort
                 if let Some(v) = event.get(part).filter(|v| !v.is_null() && v.as_str() != Some("")) {
@@ -347,6 +348,6 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     };
     let mut spend = |usd: f64| Switches::spend(&state, usd, jiff::Timestamp::now());
     let lines = std::io::stdin().lock().split(b'\n').map_while(Result::ok).map(|b| String::from_utf8_lossy(&b).into_owned());
-    follow(lines, Path::new(answer), label, To { live: &state.join("live.log"), parent: &parent, at: &at, print: &mut print, spend: &mut spend });
+    follow(lines, Path::new(answer), label, To { live: &state.join("live.log"), parent: &parent, at: &at, by_token: std::env::var_os("PRW_API_TOKEN").is_some(), print: &mut print, spend: &mut spend });
     0
 }

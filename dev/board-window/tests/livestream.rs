@@ -17,11 +17,16 @@ fn folder(name: &str) -> PathBuf {
 
 /// The steps `follow` printed and the dollars it spent, for the stream's lines; the files are in `d`
 fn run(d: &Path, lines: Vec<String>, parent: &str, label: &str) -> (Vec<String>, Vec<f64>) {
+    run_on(d, lines, parent, label, false)
+}
+
+/// The same for a session that runs on the ant sign-in's token (`by_token`)
+fn run_on(d: &Path, lines: Vec<String>, parent: &str, label: &str, by_token: bool) -> (Vec<String>, Vec<f64>) {
     let (mut screen, mut spent) = (Vec::new(), Vec::new());
     let at = || "00:31".to_string();
     let mut print = |l: &str| screen.push(l.to_string());
     let mut spend = |usd: f64| spent.push(usd);
-    follow(lines.into_iter(), &d.join("answer.txt"), label, To { live: &d.join("live.log"), parent, at: &at, print: &mut print, spend: &mut spend });
+    follow(lines.into_iter(), &d.join("answer.txt"), label, To { live: &d.join("live.log"), parent, at: &at, by_token, print: &mut print, spend: &mut spend });
     (screen, spent)
 }
 
@@ -111,6 +116,15 @@ fn only_a_session_on_the_key_counts_its_cost() {
         spent.extend(run(&d, vec![init, result], "/w", "build").1);
     }
     assert_eq!(spent, [0.1]);
+}
+
+#[test]
+fn a_session_on_the_ant_sign_in_counts_its_cost_though_claude_says_no_key() {
+    let d = folder("token");
+    // claude names no key source for a bearer token (apiKeySource "none"), so the runner says which session is on it
+    let init = json!({"type": "system", "subtype": "init", "session_id": "s", "apiKeySource": "none"}).to_string();
+    let result = json!({"type": "result", "result": "x", "total_cost_usd": 0.2}).to_string();
+    assert_eq!(run_on(&d, vec![init, result], "/w", "build", true).1, [0.2]);
 }
 
 #[test]

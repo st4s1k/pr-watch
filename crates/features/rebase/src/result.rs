@@ -36,8 +36,6 @@ pub struct Last {
     pub new_head: String,
     /// The name of the base it was rebased on.
     pub base: String,
-    /// The private review moved to the new head with it.
-    pub carried: bool,
     /// Whether the PR's patches stayed the same through the rebase: true, false, or null when git could not tell.
     pub patches: Option<bool>,
     /// PR Watch's pushes of the PR, oldest first: the head before, the head after, the base's head.
@@ -50,10 +48,9 @@ pub struct Rebased<'a> {
     pub base: &'a str,
     pub onto: &'a str,
     pub new_head: &'a str,
-    /// What the card says, whether the patches stayed the same, and whether the private review moved with the PR.
+    /// What the card says, and whether the patches stayed the same.
     pub text: String,
     pub patches: Option<bool>,
-    pub carried: bool,
     /// The line the ticket's session hears.
     pub told: String,
 }
@@ -163,7 +160,6 @@ impl Rebased<'_> {
         last.text = self.text;
         last.new_head = self.new_head.into();
         last.base = self.base.into();
-        last.carried = self.carried;
         last.patches = self.patches;
         last.pushes
             .push([head.into(), self.new_head.into(), self.onto.into()]);

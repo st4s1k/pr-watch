@@ -25,6 +25,36 @@ pub struct Span<'a> {
 impl Compared {
     /// The patches of `old_base..old_head` against those of `new_base..new_head`.
     pub fn compare(git: &Git, folder: &Path, old: Span, new: Span) -> Compared {
+        let Ok(out) = Self::run(git, folder, old, new) else {
+            return Compared {
+                same: None,
+                paired: None,
+                files: vec![],
+            };
+        };
+        let mut compared = Self::of_output(git, folder, &out, old, new);
+        // `git range-diff` skips a merge commit, and a merge can hold any edit: a span with one has no "same"
+        if compared.same == Some(true) {
+            let merges = [old, new].map(|span| Self::merges(git, folder, span));
+            if merges.contains(&None) {
+                compared.same = None;
+            } else if merges.contains(&Some(true)) {
+                compared.same = Some(false);
+            }
+        }
+        compared
+    }
+
+    /// Whether `base..head` holds a merge commit; None when git could not tell.
+    fn merges(git: &Git, folder: &Path, span: Span) -> Option<bool> {
+        let range = format!("{}..{}", span.base, span.head);
+        git.run(folder, &["rev-list", "--merges", "--max-count=1", &range])
+            .ok()
+            .map(|listed| !listed.trim().is_empty())
+    }
+
+    /// The compare of the range-diff's output `out`.
+    fn of_output(git: &Git, folder: &Path, out: &str, old: Span, new: Span) -> Compared {
         let (
             Span {
                 base: old_base,
@@ -35,13 +65,6 @@ impl Compared {
                 head: new_head,
             },
         ) = (old, new);
-        let Ok(out) = Self::run(git, folder, old, new) else {
-            return Compared {
-                same: None,
-                paired: None,
-                files: vec![],
-            };
-        };
         // a commit of the old range that the new base holds already (itself, or merged under another sha) is no change
         let kept: Option<Vec<String>> = git
             .run(folder, &["cherry", new_base, old_head, old_base])
@@ -57,7 +80,7 @@ impl Compared {
             let listed = git.run(folder, &["diff", "--name-only", "--no-renames", base, head]);
             touched.extend(listed.unwrap_or_default().lines().map(String::from));
         }
-        Self::read(&out, &touched, kept.as_deref())
+        Self::read(out, &touched, kept.as_deref())
     }
 
     /// `git range-diff` of the old span against the new, each commit paired with its old self.
@@ -177,3 +200,7 @@ impl Compared {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/rangediff.rs"]
+mod tests;

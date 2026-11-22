@@ -16,6 +16,7 @@ use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_sessions::tell::Tell;
 
+use crate::carry::Carry;
 use crate::lease::Sent;
 use crate::local::Local;
 use crate::note::PushNote;
@@ -112,7 +113,8 @@ impl Push {
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let outcome = match keep::Keep::on(ctx.conn).staged(key)? {
             Some(staged) => {
-                let branch = ctx.picture(key)?.branch;
+                let picture = ctx.picture(key)?;
+                let branch = picture.branch;
                 if branch.is_empty() {
                     return Err(refused(format!(
                         "{key} has no branch kept: nothing to push to"
@@ -132,6 +134,16 @@ impl Push {
                 if let Some(head) = &pushed {
                     // a rebased branch's push is level with its base: its lease was on another head than the one it grew from
                     Picture::moved(ctx, key, head, staged.read != staged.head)?;
+                    if staged.read != staged.head {
+                        Carry::after_push(
+                            ctx,
+                            &git,
+                            Path::new(&staged.folder),
+                            key,
+                            &picture.base,
+                            head,
+                        );
+                    }
                     Self::record(ctx, key, head, &ids)?;
                     keep::Keep::on(ctx.conn).note_put(REBASED_FROM, key, &staged.read)?;
                     if Local::follow(&git, &repo, &branch, &staged.head, head) {

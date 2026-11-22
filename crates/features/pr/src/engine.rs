@@ -35,6 +35,9 @@ pub const PRIVATE: &str = "privreviewed";
 pub const STAGED_UNREAD: &str = "staged-unread";
 /// The note (key: `<pr>/<head>`) that a head is the earlier head `value` with its patches unchanged, after a rebase.
 pub const REBASED_SAME: &str = "rebased-same";
+/// The note (key: the PR) that the private review moved to a head whose patches were the same: `{from, to, base, main}`,
+/// the heads and the base the card says "carried over" from.
+pub const CARRIED: &str = "review-carried";
 /// The notes of a review pass that the reviews crate writes and the session watch reads, to say what a review's session
 /// still owes: the steps entered (key: the PR), the end-pass posting (key: the PR), the session that runs the pass (key:
 /// the PR) and the short pass queued or running (key: the PR, value `<kind key>\t<what made it due>`).

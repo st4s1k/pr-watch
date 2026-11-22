@@ -2038,6 +2038,307 @@ mod act_rebase_patches {
         );
     }
 
+    /// GitHub shows `new` as the PR's head, pushed outside PR Watch; two checks run with Auto-rebase off.
+    fn pushed_by_hand(s: &Sandbox, new: &str) {
+        open_prs_with(s, &[mine(167, (new, BRANCH, "main"), "clean")], vec![]);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
+    }
+
+    fn actions(s: &Sandbox) -> String {
+        std::fs::read_to_string(s.state().join("logs").join("actions.log")).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_hand_rebase_that_changed_no_patch_keeps_the_private_review() {
+        let (s, remote) = behind_with_a_review(None, Some("top"));
+        s.config(OFF);
+        let new = remote.teammate_rebases(&s, 167, None);
+        assert_ne!(new, remote.head);
+        pushed_by_hand(&s, &new);
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(new.as_str())
+        );
+        let found: serde_json::Value =
+            serde_json::from_str(&note(&s, &format!("note:finding:orders#167/{FINDING}")).unwrap())
+                .unwrap();
+        assert_eq!(found["line"], 9, "{found}");
+        assert_ne!(kept(&s, "orders#167")["state"], "in_review");
+        let cards = s.prw(&["cards", "--json"]).json();
+        let carried = &cards["cards"][0]["review"]["carried"];
+        assert_eq!(carried["from"], remote.head[..7], "{carried}");
+        assert_eq!(carried["base"], "main", "{carried}");
+        let said = actions(&s);
+        let line = "no patch changed: its private review moved to the new head";
+        assert_eq!(said.matches(line).count(), 1, "{said}");
+    }
+
+    #[test]
+    fn a_hand_rebase_that_changed_a_patch_queues_a_pass() {
+        let (s, remote) = behind_with_a_review(None, Some("top"));
+        s.config(OFF);
+        let new = remote.teammate_rebases(&s, 167, Some("the other thing\n"));
+        pushed_by_hand(&s, &new);
+        assert_eq!(kept(&s, "orders#167")["state"], "in_review");
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(remote.head.as_str())
+        );
+    }
+
+    #[test]
+    fn a_hand_rebase_that_dropped_an_edit_made_in_a_merge_queues_a_pass() {
+        // the head the review read has main's X merged in with an extra edit (c.txt); main moves on (Y), and a plain
+        // rebase onto it drops the merge, and the edit with it. `git range-diff` skips merges, so it sees the same patch
+        let (s, remote) = behind_with_a_review(None, Some("top"));
+        s.config(OFF);
+        let t = &remote.teammate;
+        git(&s, t, &["checkout", "-q", BRANCH]);
+        git(&s, t, &["merge", "-q", "--no-commit", "main"]);
+        std::fs::write(t.join("c.txt"), "an edit made in the merge\n").unwrap();
+        git(&s, t, &["add", "c.txt"]);
+        git(&s, t, &["commit", "-q", "-m", "merge main"]);
+        git(&s, t, &["push", "-q", "origin", BRANCH]);
+        let read = remote.branch_head(&s);
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "UPDATE serve SET value = ?1 WHERE name = 'note:privreviewed:orders#167'",
+            [&read],
+        )
+        .unwrap();
+        remote.main_moves(&s, "y.txt", "main moves on\n");
+        let new = remote.teammate_rebases(&s, 167, None);
+        assert_ne!(new, read);
+        pushed_by_hand(&s, &new);
+        assert_eq!(kept(&s, "orders#167")["state"], "in_review");
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(read.as_str())
+        );
+    }
+
+    #[test]
+    fn a_push_that_adds_a_commit_queues_a_pass() {
+        let (s, remote) = behind_with_a_review(None, Some("top"));
+        s.config(OFF);
+        let new = remote.teammate_pushes(&s);
+        pushed_by_hand(&s, &new);
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(remote.head.as_str())
+        );
+        assert!(!actions(&s).contains("its private review moved"));
+    }
+
+    #[test]
+    fn a_staged_rebase_pushed_by_the_app_that_changed_no_patch_keeps_the_private_review() {
+        let s = Sandbox::new(PRW);
+        s.config(OFF);
+        let mut remote = remote(&s);
+        pr_touches_line_8(&s, &mut remote);
+        common::gitworld::send(
+            &s,
+            vec![common::gitworld::picture(
+                &remote.head,
+                serde_json::json!({}),
+            )],
+        );
+        assert_eq!(kept(&s, "orders#167")["state"], "fixing");
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let put = |name: &str, value: &str| {
+            db.execute(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                [name, value],
+            )
+            .unwrap();
+        };
+        put("note:privreviewed:orders#167", &remote.head);
+        put(
+            &format!("note:finding:orders#167/{FINDING}"),
+            r#"{"file": "a.txt", "line": 8, "title": "t", "problem": "p", "severity": "minor"}"#,
+        );
+        db.execute(
+            "INSERT INTO items (pr, item, kind) VALUES ('orders#167', ?1, 'finding')",
+            [FINDING],
+        )
+        .unwrap();
+        drop(db);
+        let moved = format!("top\n{}", lines(None));
+        remote.main_moves(&s, "a.txt", &moved);
+        let out = s.prw(&["checkout", "orders", "167"]);
+        assert_eq!(out.code, 0, "{}", out.err);
+        let folder = std::path::PathBuf::from(out.out.trim());
+        git(&s, &folder, &["fetch", "-q", "origin", "main"]);
+        git(&s, &folder, &["rebase", "-q", "origin/main"]);
+        let staged = s.prw(&["fixes-staged", "orders", "167", "--json"]);
+        assert_eq!(staged.code, 0, "{}", staged.err);
+        assert_eq!(staged.json()["outcome"], "staged", "{}", staged.out);
+        common::auto_on(&s, "orders#167");
+        open_prs_with(
+            &s,
+            &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
+            vec![],
+        );
+        // The check runs Push (moves the kept picture to the pushed head) and then Reviews in the same round.
+        let run = s.prw(&["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let new = remote.branch_head(&s);
+        assert_ne!(new, remote.head, "the push ran");
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(new.as_str())
+        );
+        let found: serde_json::Value =
+            serde_json::from_str(&note(&s, &format!("note:finding:orders#167/{FINDING}")).unwrap())
+                .unwrap();
+        assert_eq!(found["line"], 9, "{found}");
+        assert_ne!(kept(&s, "orders#167")["state"], "in_review");
+        let passes = s.prw(&["state", "list", "pass", "--json"]).json();
+        assert!(
+            !passes["states"].as_array().unwrap().iter().any(|row| {
+                row["key"] == "orders#167"
+                    && matches!(row["state"].as_str(), Some("queued" | "running" | "paused"))
+            }),
+            "no pass queued: {passes}"
+        );
+        let cards = s.prw(&["cards", "--json"]).json();
+        let carried = &cards["cards"][0]["review"]["carried"];
+        assert_eq!(carried["from"], remote.head[..7], "{carried}");
+        assert_eq!(carried["base"], "main", "{carried}");
+        open_prs_with(&s, &[mine(167, (&new, BRANCH, "main"), "clean")], vec![]);
+        let again = s.prw(&["check", "--once"]);
+        assert_eq!(again.code, 0, "{}", again.err);
+        assert_ne!(kept(&s, "orders#167")["state"], "in_review");
+        let said = actions(&s);
+        let line = "no patch changed: its private review moved to the new head";
+        assert_eq!(said.matches(line).count(), 1, "{said}");
+    }
+
+    #[test]
+    fn a_failed_fetch_does_not_mark_the_head_tried_and_the_next_check_carries_the_review() {
+        let (s, remote) = behind_with_a_review(None, Some("top"));
+        s.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "auto_review": {"on": false}}"#,
+        );
+        let new = remote.teammate_rebases(&s, 167, None);
+        assert_ne!(new, remote.head);
+        let away = remote.dir.with_extension("away");
+        std::fs::rename(&remote.dir, &away).unwrap();
+        open_prs_with(&s, &[mine(167, (&new, BRANCH, "main"), "clean")], vec![]);
+        let failed = s.prw(&["check", "--once"]);
+        assert_eq!(failed.code, 0, "{}", failed.err);
+        assert_eq!(
+            note(&s, "note:carry-tried:orders#167"),
+            None,
+            "a failed fetch must not mark the head tried"
+        );
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(remote.head.as_str())
+        );
+        std::fs::rename(&away, &remote.dir).unwrap();
+        let ok = s.prw(&["check", "--once"]);
+        assert_eq!(ok.code, 0, "{}", ok.err);
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(new.as_str())
+        );
+        let found: serde_json::Value =
+            serde_json::from_str(&note(&s, &format!("note:finding:orders#167/{FINDING}")).unwrap())
+                .unwrap();
+        assert_eq!(found["line"], 9, "{found}");
+    }
+
+    #[test]
+    fn a_head_git_cannot_compare_is_tried_once_and_logs_once() {
+        let (s, remote) = behind_with_a_review(None, Some("top"));
+        s.config(
+            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "auto_review": {"on": false}}"#,
+        );
+        // a head with no history in common with main: `git merge-base` never answers for it
+        git(
+            &s,
+            &remote.teammate,
+            &["checkout", "-q", "--orphan", "lone"],
+        );
+        git(
+            &s,
+            &remote.teammate,
+            &["commit", "-q", "--allow-empty", "-m", "lone"],
+        );
+        git(
+            &s,
+            &remote.teammate,
+            &["push", "-q", "--force", "origin", "HEAD:refs/pull/167/head"],
+        );
+        let lone = git(&s, &remote.teammate, &["rev-parse", "HEAD"])
+            .trim()
+            .to_string();
+        open_prs_with(&s, &[mine(167, (&lone, BRANCH, "main"), "clean")], vec![]);
+        for _ in 0..2 {
+            let run = s.prw(&["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
+        assert_eq!(
+            note(&s, "note:carry-tried:orders#167").as_deref(),
+            Some(lone.as_str())
+        );
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(remote.head.as_str())
+        );
+        let said = actions(&s);
+        assert_eq!(
+            said.matches("no carry of its private review").count(),
+            1,
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn an_offline_check_skips_the_carry_and_the_next_online_check_carries_the_review() {
+        let (s, remote) = behind_with_a_review(None, Some("top"));
+        s.config(
+            r#"{"me": "me", "repos": [
+                {"repo": "acme/orders", "name": "orders"},
+                {"repo": "acme/billing", "name": "billing"}
+            ], "auto_review": {"on": false}}"#,
+        );
+        let new = remote.teammate_rebases(&s, 167, None);
+        assert_ne!(new, remote.head);
+        open_prs_with(
+            &s,
+            &[mine(167, (&new, BRANCH, "main"), "clean")],
+            vec![serde_json::json!({
+                "args": ["api", "repos/acme/billing/pulls?state=open&per_page=100"],
+                "has": [],
+                "code": 1,
+                "stderr": "dial tcp: connection refused"
+            })],
+        );
+        let offline = s.prw(&["check", "--once"]);
+        assert_eq!(offline.code, 0, "{}", offline.err);
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(remote.head.as_str()),
+            "an offline round does not carry"
+        );
+        assert_eq!(note(&s, "note:carry-tried:orders#167"), None);
+        s.config(OFF);
+        open_prs_with(&s, &[mine(167, (&new, BRANCH, "main"), "clean")], vec![]);
+        let online = s.prw(&["check", "--once"]);
+        assert_eq!(online.code, 0, "{}", online.err);
+        assert_eq!(
+            note(&s, "note:privreviewed:orders#167").as_deref(),
+            Some(new.as_str())
+        );
+    }
+
     #[test]
     fn a_rebase_that_changed_a_patch_names_its_file_and_leaves_the_review_to_a_new_pass() {
         // main changes line 6, two above the PR's line 8: the rebase is clean, but the PR's hunk now has other context

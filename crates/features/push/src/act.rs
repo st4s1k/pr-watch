@@ -14,6 +14,7 @@ use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 
+use crate::carry::Carry;
 use crate::note::PushNote;
 use crate::post::Post;
 use crate::push::Push;
@@ -128,5 +129,6 @@ impl Act {
 
 /// Auto-push acts at each check, in its turn among the switches.
 pub fn register(registry: &mut Registry) {
+    registry.add_step(Place::Read, Carry::run);
     registry.add_step(Place::Push, Act::run);
 }

@@ -20,11 +20,11 @@ fn the_app_registers_the_story_line_one_step_for_each_switch_and_five_for_after(
 }
 
 #[test]
-fn the_app_registers_one_step_for_each_place_that_works_on_the_pictures() {
+fn the_app_registers_two_steps_where_the_pictures_are_read_the_trial_rebase_and_the_review_carry_and_one_on_the_base(
+) {
     let app = App::new(StateDir::new(""));
-    for place in [Place::Read, Place::Base] {
-        assert_eq!(app.registry.steps(place).count(), 1, "{place:?}");
-    }
+    assert_eq!(app.registry.steps(Place::Read).count(), 2);
+    assert_eq!(app.registry.steps(Place::Base).count(), 1);
 }
 
 #[test]

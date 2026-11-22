@@ -1,6 +1,7 @@
 //! `config.json`, the settings the page saves: `Settings::of` reads it into a `Settings`, keeping the last copy
 //! that parsed, and `Settings::put` writes the one key a press changes. A function reads it once and borrows the
 //! `Settings`; a loop reads it before it starts.
+use std::collections::BTreeSet;
 use std::fs;
 use std::sync::Mutex;
 
@@ -126,6 +127,41 @@ impl Settings {
                     repo,
                 }
             })
+            .collect()
+    }
+
+    /// The global Automatic review switch (`auto_review.on`): on unless the config says off.
+    pub fn auto_review(&self) -> bool {
+        self.0["auto_review"]["on"].as_bool().unwrap_or(true)
+    }
+
+    /// A repo's own Automatic review switch (`repos[].auto_review`): on unless it says off. The repo is found by its
+    /// name, or by the last part of its address.
+    pub fn repo_auto_review(&self, repo: &str) -> bool {
+        self.0["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|one| {
+                one["name"].as_str() == Some(repo)
+                    || one["repo"]
+                        .as_str()
+                        .is_some_and(|full| full.rsplit('/').next() == Some(repo))
+            })
+            .and_then(|one| one["auto_review"].as_bool())
+            .unwrap_or(true)
+    }
+
+    /// The short names of the watched repos Automatic review takes: none while the global switch is off, else each repo
+    /// whose own switch is on.
+    pub fn auto_reviewed(&self) -> BTreeSet<String> {
+        if !self.auto_review() {
+            return BTreeSet::new();
+        }
+        self.watched()
+            .into_iter()
+            .map(|repo| repo.name)
+            .filter(|name| self.repo_auto_review(name))
             .collect()
     }
 
@@ -334,3 +370,7 @@ impl Settings {
 /// The last config.json of each state folder that parsed: a running prw goes on with it when the file is edited into
 /// one that does not parse, until it parses again (the Settings page says why it does not).
 static LAST_GOOD: Mutex<Vec<(StateDir, serde_json::Value)>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+#[path = "tests/config.rs"]
+mod tests;

@@ -7,6 +7,7 @@ mod events;
 mod net;
 mod pause;
 mod reads;
+mod reviewing;
 mod round;
 mod schedule;
 mod steps;

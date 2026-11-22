@@ -26,3 +26,4 @@
 - [Never block the user](never-block-the-user.md) — a guard on what the maintainer asked for only asks in the chat with buttons, never refuses
 - [Claude docs as markdown](claude-docs-markdown.md) — add .md to any platform.claude.com/docs page; the two model pages the maintainer named
 - [No long parking](no-long-parking.md) — parked items go stale; settle each soon: unpark, fold into its owner item, or remove
+- [Source order](source-order.md) — Antigravity > subscription > API credit last (monthly gift); pools to 0 %; back to Antigravity on reset; gate share

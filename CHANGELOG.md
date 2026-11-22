@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A push that only rebased a PR of yours keeps its private review
+
+- **Changed** A rebase of your own PR by hand, or by a session, that changes no patch keeps its private review again.
+  No new pass is queued, and the card says the review was carried over, as after Auto-rebase.
+- **Fixed** A new head whose range had a merge commit could be called "the same" by `git range-diff`, which skips merges.
+  A range with a merge commit now counts as changed.
+
 ### Every session may read its git remotes
 
 - **Fixed** A session can now run `git remote`, `git remote -v` and `git remote get-url <name>` in its folder. The guard

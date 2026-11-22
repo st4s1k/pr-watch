@@ -4,10 +4,12 @@
 //! is the place the fix is made, and it goes once the PR ended and no session runs there. No session pushes: it stages
 //! and says "fixes staged".
 mod act;
+pub mod carry;
 pub mod checkout;
 mod error;
 pub mod fixes;
 pub mod lease;
+pub mod linemap;
 pub mod local;
 pub mod nopush;
 pub mod note;

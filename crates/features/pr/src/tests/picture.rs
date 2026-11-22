@@ -267,3 +267,39 @@ fn a_mark_from_before_others_threads_makes_none_of_them_news() {
     picture.marked.others = true;
     assert_eq!(picture.news(), ["roman"]);
 }
+
+#[test]
+fn a_push_to_the_head_the_review_was_carried_to_stays_reviewed() {
+    let carried = Picture {
+        private_head: "h".into(),
+        ..mine()
+    };
+    assert_eq!(carried.after(Outcome::Pushed).reviewed_now, None);
+    let elsewhere = Picture {
+        private_head: "other".into(),
+        ..mine()
+    };
+    assert_eq!(elsewhere.after(Outcome::Pushed).reviewed_now, Some(false));
+}
+
+#[test]
+fn a_carried_push_keeps_the_findings_the_review_left_open() {
+    let carried = Picture {
+        private_head: "h".into(),
+        approvals: 1,
+        findings: 1,
+        teammate_comments: 2,
+        handed: 3,
+        ..mine()
+    };
+    let after = carried.after(Outcome::Pushed);
+    assert_eq!(
+        (after.findings, after.teammate_comments, after.handed),
+        (1, 2, 3)
+    );
+    assert_eq!(
+        after.pick(),
+        Pr::Fixing,
+        "an open finding is not merged past"
+    );
+}

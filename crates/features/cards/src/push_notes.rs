@@ -3,6 +3,7 @@
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
+use prw_pr::engine::CARRIED;
 use prw_pr::pr::Pr;
 use serde_json::{json, Value};
 
@@ -17,6 +18,8 @@ pub struct PushNotes {
     pub lost: String,
     /// What the last rebase did to the PR (the rebase crate's note `rebase-result`); null before one did.
     pub rebase: Value,
+    /// The private review moved to a head whose patches were the same (the engine's note `review-carried`); null before.
+    carried: Value,
 }
 
 impl PushNotes {
@@ -38,6 +41,10 @@ impl PushNotes {
                 .unwrap_or_default(),
             rebase: keep::Keep::on(conn)
                 .note_get("rebase-result", key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
+            carried: keep::Keep::on(conn)
+                .note_get(CARRIED, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
         })
@@ -69,12 +76,11 @@ impl PushNotes {
         push
     }
 
-    /// The private review moved to the head a rebase pushed because no patch changed: the head it was on, the base and
-    /// its head. Null for any other head than `head`.
+    /// The private review moved to `head` because no patch changed: the head it was on, the base and its head. Null for
+    /// any other head.
     pub fn carried(&self, head: &str) -> Value {
-        let last = &self.rebase;
-        let here = last["state"] == "rebased" && last["carried"] == true && last["newHead"] == head;
-        if !here {
+        let last = &self.carried;
+        if last["to"] != head {
             return Value::Null;
         }
         let short = |name: &str| {
@@ -82,7 +88,7 @@ impl PushNotes {
                 .as_str()
                 .map(|sha| sha.chars().take(7).collect::<String>())
         };
-        json!({"from": short("head"), "base": last["base"], "main": short("main")})
+        json!({"from": short("from"), "base": last["base"], "main": short("main")})
     }
 
     /// What the last rebase did to the PR, while it is about `head`: a push that made this head, or a skip of it.

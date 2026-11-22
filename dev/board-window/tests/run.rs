@@ -587,7 +587,7 @@ fn offered(rec: &Recorder) -> common::H {
     let mut h = running(read(), rec, WIDE);
     h.state_mut().restart.tried = true; // it already ran by itself once: the button is the retry
     h.state_mut().restart.failed = true; // with Auto-update on, the popup's Update works only after a failed build
-    h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
+    h.state().restart.newer.set(true);
     settle(&mut h);
     h
 }

@@ -26,3 +26,4 @@ to Jira before Create it. One markdown renderer, the one that matches what `bin/
 is unreadable, I would prefer it open as a popup, like the state diagram, over the whole page that I can inspect",
 "but can I chat about it if I want changes?", "let it use the main view area, and leave chat visible"; to the
 mockup (`~/.pr-watch-dev/mockups/ticket-popup/a.png`, `b.png`), "Yes, as drawn".
+Then (2026-11-22) the press is one way to create or update, not the only way. Typing "create it" or "update it" in a chat does the same as pressing Create it or Update. Was: only your press wrote Jira, and a typed "create it" made the session show the draft row for you to press. Why: the maintainer, 2026-11-22, "yes to all your picks", on the pick that typing "create it" in the chat creates the ticket too (topic chat-dock, [chat-dock-4]).

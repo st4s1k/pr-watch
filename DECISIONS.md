@@ -239,9 +239,9 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Nobody else on the ticket: PR Watch starts only on a ticket nobody is on, and your claim stops its session.](decisions/nobody-else-on-the-ticket-pr-watch-starts-only-on.md)** — 2026-10-09
 - **[Start on a ticket: one PR Watch session per story, in its own clone; its start makes the one Jira move.](decisions/start-on-a-ticket-one-pr-watch-session-per-story.md)** — 2026-10-09
 - **[The repo you name moves PR Watch's session on a ticket there.](decisions/the-repo-you-name-moves-pr-watchs-session-on-a.md)** — 2026-10-13
-- **[A ticket has a card, with or without a PR Watch session; you answer its question there, from the Mac or the phone.](decisions/a-ticket-has-a-card-with-or-without-a-pr-watch.md)** — 2026-10-13
+- **[A ticket has a card, with or without a PR Watch session; its question opens the chat, where you answer it (2026-10-13, chat 2026-11-22).](decisions/a-ticket-has-a-card-with-or-without-a-pr-watch.md)** — 2026-10-13
 - **[Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.](decisions/your-answer-is-steering-pr-watchs-own-session.md)** — 2026-10-15
-- **[Your answer leaves the card's box at once; the box takes a pasted thread.](decisions/your-answer-leaves-the-cards-box-at-once-the-box.md)** — 2026-10-13
+- **[Your answer is typed in the chat, and the box takes a pasted thread (2026-10-13, chat 2026-11-22).](decisions/your-answer-leaves-the-cards-box-at-once-the-box.md)** — 2026-10-13
 - **[My tickets' flow: Plan and Build run by themselves, each while its switch is on; both off by default.](decisions/my-tickets-flow-plan-and-build-run-by-themselves.md)** — 2026-10-09
 - **[Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.](decisions/your-instructions-your-own-files-skills-and-texts.md)** — 2026-10-09
 - **[PR Watch's sessions settle by rule what a rule answers, and ask only what blocks.](decisions/pr-watchs-sessions-settle-by-rule-what-a-rule.md)** — 2026-10-13
@@ -366,7 +366,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The board window's long text stays inside its card (2026-10-30).](decisions/the-board-windows-long-text-stays-inside-its-card.md)** — 2026-10-30
 - **[The Rust plan's choices (2026-10-29).](decisions/the-rust-plans-choices.md)** — 2026-10-29
 - **[The header's status opens the check's steps.](decisions/the-headers-status-opens-the-checks-steps.md)** — 2026-10-20
-- **[You talk to a part of the app through its chat; the app gives that chat's session tools to do what you ask there. Every chat is the one chat part, with a spec per use (2026-10-21).](decisions/you-talk-to-a-part-of-the-app-through-its-chat-the.md)** — 2026-10-21
+- **[You talk to the app through one chat, docked on the right of the window with a tab per chat; the app gives that chat's session tools to do what you ask there. A chat differs only by its first context (2026-10-21, one chat 2026-11-22).](decisions/you-talk-to-a-part-of-the-app-through-its-chat-the.md)** — 2026-10-21
 - **[A part of the app with a chat gives its session the app's tools for that part; the session changes values with them, never the screen's controls alone (2026-10-21).](decisions/a-part-of-the-app-with-a-chat-gives-its-session.md)** — 2026-10-21
 - **[PR Watch creates or edits a Jira ticket only on your press, after its preview (2026-10-21).](decisions/pr-watch-creates-or-edits-a-jira-ticket-only-on.md)** — 2026-10-21
 - **[The Ticket chat moves its ticket's Jira status and edits its story's status comment when you ask (2026-11-21).](decisions/the-ticket-chat-moves-its-tickets-jira-status-and.md)** — 2026-11-21
@@ -383,7 +383,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A story's Stages map keeps every box readable and highlights the boxes that hold a subtask (2026-10-30).](decisions/a-storys-stages-map-keeps-every-box-readable-and.md)** — 2026-10-30
 - **[A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours, and you can move one to Quiet by hand.](decisions/a-teammates-pr-is-in-one-band-by-who-moves-it-on.md)** — 2026-10-22
 - **[Two optional extras: ticket-workflow (one source, a local TEAM.md updates never touch) and the ticket board (code in plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it) (2026-10-22).](decisions/two-optional-extras-ticket-workflow-one-source-a.md)** — 2026-10-22
-- **[A question for someone else is kept in parts, listed at the top of My tickets, and answered with a link.](decisions/a-question-for-someone-else-is-kept-in-parts.md)** — 2026-10-13
+- **[A question is kept in parts, listed at the top of My tickets as "Questions", and decided in the chat (2026-10-13, no others 2026-11-22).](decisions/a-question-for-someone-else-is-kept-in-parts.md)** — 2026-10-13
 - **[A story keeps its decisions, and the review reads them: the newest wins.](decisions/a-story-keeps-its-decisions-and-the-review-reads.md)** — 2026-10-19
 - **[The dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is TypeScript from the start.](decisions/the-dev-side-is-typescript-except-the-dev-boards.md)** — 2026-10-06
 - **[New PR Watch work goes into its plugin from the start; a build that touches a loose file moves it.](decisions/new-pr-watch-work-goes-into-its-plugin-from-the.md)** — 2026-10-22
@@ -405,7 +405,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A PR with only others left to act says "Ready for review" (2026-10-23).](decisions/a-pr-with-only-others-left-to-act-says-ready-for.md)** — 2026-10-23
 - **[The state map's button is called "Stages" everywhere (2026-10-23).](decisions/the-state-maps-button-is-called-stages-everywhere.md)** — 2026-10-23
 - **[My tickets starts the work, My PRs runs it (2026-10-23).](decisions/my-tickets-starts-the-work-my-prs-runs-it.md)** — 2026-10-23
-- **[The side chat stands one column gap from the cards and always fits the window (2026-10-23, gap 2026-10-24).](decisions/the-side-chat-stands-one-column-gap-from-the-cards.md)** — 2026-10-23
+- **[The chat stands in a dock on the right of the window, one tab per chat. On the web page the side chat stood one column gap from the cards and always fit the window (2026-10-23, gap 2026-10-24, dock 2026-11-22).](decisions/the-side-chat-stands-one-column-gap-from-the-cards.md)** — 2026-10-23
 - **[The chat is bubbles, Telegram style; a work session's bubble has its name (2026-10-23, bubbles 2026-10-24, name 2026-11-12).](decisions/the-chat-is-bubbles-telegram-style-a-work-sessions.md)** — 2026-10-23
 - **[Every close mark is one SVG X: 14 px, 2 px stroke, round caps, in a 28 px button (2026-10-23).](decisions/every-close-mark-is-one-svg-x-14-px-2-px-stroke.md)** — 2026-10-23
 - **[The maintainer checks the look; builds take no screenshots (2026-10-23).](decisions/the-maintainer-checks-the-look-builds-take-no.md)** — 2026-10-23
@@ -415,7 +415,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Stages: the diagram fills its pane and zooms (2026-10-24).](decisions/stages-the-diagram-fills-its-pane-and-zooms.md)** — 2026-10-24
 - **[Planning and building sessions find a place with a cheap search agent; only a place (2026-10-24).](decisions/planning-and-building-sessions-find-a-place-with-a.md)** — 2026-10-24
 - **[The header's interval picker fits its value; "between checks" is readable on a coloured header (2026-10-24).](decisions/the-headers-interval-picker-fits-its-value-between.md)** — 2026-10-24
-- **[A chat's × hides it; its chat button continues it; "End chat session" is a small button (2026-10-24).](decisions/a-chats-hides-it-its-chat-button-continues-it-end.md)** — 2026-10-24
+- **[A chat's × hides it; its chat button continues it; "End chat session" is a small button; Clear wipes the tab in place (2026-10-24, Clear 2026-11-22).](decisions/a-chats-hides-it-its-chat-button-continues-it-end.md)** — 2026-10-24
 - **[My tickets: every subtask row stands 8 px apart from the next (2026-10-24).](decisions/my-tickets-every-subtask-row-stands-8-px-apart.md)** — 2026-10-24
 - **[The tab row is split over the side column on every tab, and My tickets gets a side column too (2026-10-24).](decisions/the-tab-row-is-split-over-the-side-column-on-every.md)** — 2026-10-24
 - **[My tickets' heading shows the read time in its own line; Add a decision lives in the side column (2026-10-24).](decisions/my-tickets-heading-shows-the-read-time-in-its-own.md)** — 2026-10-24
@@ -434,7 +434,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A runner's red error goes to the dev board's Errors card, is sorted by the errors loop and queued as a tools bug item; Notifications keep only news (2026-10-26).](decisions/a-runners-red-error-goes-to-the-dev-boards-errors.md)** — 2026-10-26
 - **[A fix that is no commit is done without a push, and its session is told once to apply it.](decisions/a-fix-that-is-no-commit-is-done-without-a-push-and.md)** — 2026-10-26
 - **[Every chat can read everything the app knows, with PR Watch's own read words. Its own tools are free too (2026-10-26; every read in every chat, 2026-10-29; free tools 2026-11-12).](decisions/every-chat-can-read-everything-the-app-knows-with.md)** — 2026-10-26
-- **[A chat has its own session; it reads its card's sessions and messages them only through PR Watch; a told session may ask back. The session is your own Claude with no guard, and it steers its card's flow (2026-10-27, ask back 2026-11-09, no guard 2026-11-12).](decisions/a-chat-has-its-own-session-it-reads-its-cards.md)** — 2026-10-20
+- **[A chat has its own session; it reads and messages any session only through PR Watch; a told session may ask back. The session is your own Claude with no guard, it steers the flow as you, and the app asks nothing for it (2026-10-27, ask back 2026-11-09, no guard 2026-11-12, any session 2026-11-22).](decisions/a-chat-has-its-own-session-it-reads-its-cards.md)** — 2026-10-20
 - **[A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).](decisions/a-runner-resumed-under-the-top-pause-ends-the-top.md)** — 2026-10-27
 - **[The rules for building live in BUILDING.md, and items only in the queue folders (2026-10-27).](decisions/items-live-only-in-the-queue-folders-work-md-keeps.md)** — 2026-10-27
 - **[Five principles every plan, build, review and proposal is checked against (2026-10-27).](decisions/five-principles-every-plan-build-review-and.md)** — 2026-10-27

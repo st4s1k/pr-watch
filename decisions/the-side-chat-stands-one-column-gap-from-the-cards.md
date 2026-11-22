@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# The side chat stands one column gap from the cards and always fits the window (2026-10-23, gap 2026-10-24).
+# The chat stands in a dock on the right of the window, one tab per chat. On the web page the side chat stood one column gap from the cards and always fit the window (2026-10-23, gap 2026-10-24, dock 2026-11-22).
 
 One gap, 16 px
 (--cols-gap, --space-l), at every width, around it. It is from the cards, above it when stuck, below it at the
@@ -29,3 +29,4 @@ for you (amber, a ready New ticket draft counts), then unread (blue), then worki
 to New ticket closed the first. No place listed the open chats. The picture is ~/.pr-watch-dev/mockups/chat-tabs/sheet.png,
 option A. The maintainer, 2026-11-18 about 23:33: "lgtm", to A and the picks for
 [chat-tabs-1] to [chat-tabs-3].
+Then (2026-11-22) the egui window replaces the side column with the chat dock, a pane on the right by default that moves like any dock. The tab rules carry over. A tab's × hides its chat, the card's Chat brings it back, and a mark shows waits for you, unread or working. The gap, the resize handle and the 50 % phone sheet belong to the web page and go with it. Why: the maintainer, 2026-11-22 02:29, "it needs to be a sidebar, or whatever dock, by default on the right as a sidebar".

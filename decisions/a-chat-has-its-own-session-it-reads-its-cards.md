@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A chat has its own session; it reads its card's sessions and messages them only through PR Watch; a told session may ask back. The session is your own Claude with no guard, and it steers its card's flow (2026-10-27, ask back 2026-11-09, no guard 2026-11-12).
+# A chat has its own session; it reads and messages any session only through PR Watch; a told session may ask back. The session is your own Claude with no guard, it steers the flow as you, and the app asks nothing for it (2026-10-27, ask back 2026-11-09, no guard 2026-11-12, any session 2026-11-22).
 
 Every chat starts a session of its own; the Ticket chat no longer borrows the ticket's. A chat talks only to PR
 Watch's own sessions of its card. It reads the history of each, live or ended, read-only (`sessions <id> read`). It
@@ -114,3 +114,4 @@ rule above, and is never refused. Two words are added, `prw jira parent <KEY> <P
 parent. Why: on 2026-11-14 at 03:57 and 04:04 a Ticket chat refused to move a ticket or draft a new subtask. The
 maintainer moved it by hand. Items chat-own-session and jira-parent-assign.
 Confirmed: "dev chat, 2026-11-14 04:03, night mode, Recommended pick of [jira-assignee-name-3]".
+Then (2026-11-22) a chat's first context is everything the app knows of its PR or ticket now. A chat reads and messages any session, not only its card's. The two rules for the one who receives stay. A private review is never messaged, and a fix session hears only about its own findings. The app makes no ask in a chat. It asks nothing before a merge, a forced push or a change on another card. The hook and the bubble of the 2026-11-12 Then are not built. A work session's question is plain text in the chat, so the answer row and the amber line of that Then are not built either. The session asks by its own judgment, as Claude does. Was: a chat read and messaged only the sessions of its card, and those three actions asked first. A chat has no card of its own now, so each such ask would fire all the time. Why: the maintainer, 2026-11-22 03:03, "there's no other card for a chat, chat operates at the whole application level" and "they have the responsibility and agency to do so".

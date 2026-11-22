@@ -60,8 +60,8 @@ pub fn show(ctx: &Context, question: Question<'_>, first: bool) -> Answer {
 }
 
 /// The two answers keep a fill and an edge at rest, the look every button had before the flat one (the maintainer,
-/// 2026-11-14, look A).
-fn framed(ui: &mut Ui) {
+/// 2026-11-14, look A). A dialog's other buttons take the same look.
+pub fn framed(ui: &mut Ui) {
     if theme::forced_hover(ui.ctx()) {
         return; // the UI kit's Hover state draws the hovered look: the resting frame would cover it
     }

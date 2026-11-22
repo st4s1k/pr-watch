@@ -83,6 +83,7 @@ impl Routes {
             .merge(crate::installpress::InstallPress::routes())
             .merge(crate::mergepress::MergePress::routes())
             .merge(crate::reports::Reports::routes())
+            .merge(crate::repospress::RepoRoutes::routes())
             .merge(crate::runs::RunPicker::routes())
             .merge(crate::sessions::SessionRoutes::routes())
             .merge(crate::settingspress::SettingsPress::routes())

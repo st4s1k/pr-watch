@@ -20,6 +20,30 @@ pub struct MyPrs {
     #[serde(deserialize_with = "null_default")]
     pub band: Band,
     pub cover: Option<Cover>,
+    /// The repos `prw` watches, in the order of its config: the sidebar's Repos list. None from an older `prw serve`.
+    #[serde(deserialize_with = "null_default")]
+    pub watched: Vec<Watched>,
+}
+
+/// A watched repo of the sidebar's Repos list, as `prw` reads it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Watched {
+    /// The short name the cards name it by ("orders").
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    /// The GitHub name ("acme/orders").
+    #[serde(deserialize_with = "null_default")]
+    pub repo: String,
+    /// The repo's own Auto review switch.
+    #[serde(deserialize_with = "null_default")]
+    pub auto_review: bool,
+    /// Its first read is still to come.
+    #[serde(deserialize_with = "null_default")]
+    pub waiting: bool,
+    /// Why its last read failed, empty when it read well.
+    #[serde(deserialize_with = "null_default")]
+    pub error: String,
 }
 
 impl MyPrs {

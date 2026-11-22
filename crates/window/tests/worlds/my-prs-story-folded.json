@@ -316,5 +316,9 @@
       }
     ]
   },
-  "cover": null
+  "cover": null,
+  "watched": [
+    {"name": "api", "repo": "acme/api", "autoReview": true, "waiting": false, "error": ""},
+    {"name": "web", "repo": "acme/web", "autoReview": false, "waiting": false, "error": "dial tcp: no such host"}
+  ]
 }

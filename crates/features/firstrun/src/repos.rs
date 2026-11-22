@@ -8,6 +8,7 @@ use crate::Error;
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_settings::github;
+use serde_json::{json, Value};
 
 const DAYS: i64 = 90;
 /// How long a host's list of repos is kept: the search types often.
@@ -125,6 +126,29 @@ impl Seen {
             .insert(host.to_string(), (Instant::now(), list.clone()));
         Ok(list)
     }
+
+    /// `[{repo, private, watched}]` for `list`: `watched` when config.json's `repos` (`raw`) holds the repo, case ignored.
+    pub fn answer(list: &[Seen], raw: &Value) -> Value {
+        let watched: Vec<String> = raw["repos"]
+            .as_array()
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|entry| entry["repo"].as_str())
+                    .map(str::to_lowercase)
+                    .collect()
+            })
+            .unwrap_or_default();
+        list.iter()
+            .map(|one| {
+                json!({
+                    "repo": one.repo,
+                    "private": one.private,
+                    "watched": watched.contains(&one.repo.to_lowercase()),
+                })
+            })
+            .collect()
+    }
 }
 
 /// None when gh can read `repo` on `host`, else gh's reason.
@@ -136,3 +160,7 @@ pub fn unreadable(host: &str, repo: &str) -> Option<String> {
 pub fn login(host: &str) -> Result<String, Error> {
     Ok(github::login_of(host)?)
 }
+
+#[cfg(test)]
+#[path = "tests/repos.rs"]
+mod tests;

@@ -79,5 +79,8 @@
       }
     ]
   },
-  "cover": null
+  "cover": null,
+  "watched": [
+    {"name": "api", "repo": "acme/api", "autoReview": true, "waiting": false, "error": ""}
+  ]
 }

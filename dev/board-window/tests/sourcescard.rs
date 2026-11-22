@@ -103,6 +103,7 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
     let rec = Recorder::new();
     let mut r = saved();
     set(&mut r, |s| {
+        s.orders.excluded.entry("antigravity".into()).or_default().insert(0, "gemini-4-argon".into()); // Argon is no longer excluded by default
         s.orders.build[2] = Step::Agy("gemini-4-argon".into()); // excluded model still in Build order
     });
     let mut h = open(r, &rec);
@@ -283,6 +284,7 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
     let mut r = saved();
     set(&mut r, |s| {
         s.agy = agy::cached(Some(list));
+        s.orders.excluded.entry("antigravity".into()).or_default().push("gemini-4-argon".into()); // Argon is no longer excluded by default
     });
     let mut h = open(r, &rec);
     let frame = card(&h, "SOURCES").frame;

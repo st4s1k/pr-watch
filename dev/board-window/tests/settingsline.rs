@@ -233,6 +233,19 @@ fn a_source_counts_only_while_its_switch_is_on() {
 }
 
 #[test]
+fn argon_rests_and_counts_its_misses_apart_from_the_other_pools() {
+    let t = tools("argon-rest");
+    let state = t.join("state");
+    let now = Timestamp::now();
+    assert!(Pool::Argon.rest(&state, now.as_second() + 3600, now));
+    assert_eq!(fs::read_to_string(state.join("antigravity-argon-until")).unwrap(), format!("{}\n", now.as_second() + 3600));
+    assert!(!state.join("antigravity-until").exists() && !state.join("antigravity-gemini-until").exists());
+    // the misses in a row are counted for Argon on their own
+    assert_eq!([Pool::Argon.missed(&state), Pool::Argon.missed(&state), Pool::Gemini.missed(&state), Pool::Claude.missed(&state)], [1, 2, 1, 1]);
+    assert_eq!(fs::read_to_string(state.join("antigravity-argon-misses")).unwrap(), "2\n");
+}
+
+#[test]
 fn an_old_file_and_the_ids_read_the_same() {
     // a lane from before the split: its model for the build, effort by size; "default" there is Sonnet
     let old = json!({"tools": {"model": "opus", "effort": "low", "workflows": true}, "bugs": {"model": "default", "effort": "max"}});

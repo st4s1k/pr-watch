@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 const ON: Masters = Masters { api: true, agy: true };
 const NEON: &str = "gemini-4-neon";
+const ARGON: &str = "gemini-4-argon";
 
 fn agy(model: &str) -> Step {
     Step::Agy(model.into())
@@ -36,7 +37,7 @@ fn the_default_orders_give_todays_chains() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     assert_eq!(chain_of(&o.plan, Source::Order, ON, "opus", "plan", &cat, &o.excluded), [Step::Api, Step::claude(), Step::Subscription]);
-    assert_eq!(chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &o.excluded), [Step::Api, Step::claude(), agy(NEON), Step::Subscription]);
+    assert_eq!(chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &o.excluded), [Step::Api, Step::claude(), agy(NEON), agy(ARGON), Step::Subscription]);
 }
 
 #[test]
@@ -60,10 +61,10 @@ fn a_pick_holds_the_row() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     let pick = |pick: Source| chain_of(&o.build, pick, ON, "sonnet", "build", &cat, &o.excluded);
-    assert_eq!(pick(Source::Order), [Step::Api, Step::claude(), agy(NEON), Step::Subscription]);
+    assert_eq!(pick(Source::Order), [Step::Api, Step::claude(), agy(NEON), agy(ARGON), Step::Subscription]);
     assert_eq!(pick(Source::Subscription), [Step::Subscription]);
     assert_eq!(pick(Source::Api), [Step::Api, Step::Subscription]);
-    assert_eq!(pick(Source::Antigravity), [Step::claude(), agy(NEON), Step::Subscription]);
+    assert_eq!(pick(Source::Antigravity), [Step::claude(), agy(NEON), agy(ARGON), Step::Subscription]);
     // a table with no such step: the pick still has its one
     let bare = [Step::Subscription];
     assert_eq!(chain_of(&bare, Source::Api, ON, "sonnet", "build", &cat, &o.excluded), [Step::Api, Step::Subscription]);
@@ -75,7 +76,7 @@ fn a_switch_off_drops_its_steps() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     let chain = |masters: Masters, pick: Source, model: &str| chain_of(&o.build, pick, masters, model, "build", &cat, &o.excluded);
-    assert_eq!(chain(Masters { api: false, agy: true }, Source::Order, "sonnet"), [Step::claude(), agy(NEON), Step::Subscription]);
+    assert_eq!(chain(Masters { api: false, agy: true }, Source::Order, "sonnet"), [Step::claude(), agy(NEON), agy(ARGON), Step::Subscription]);
     assert_eq!(chain(Masters { api: true, agy: false }, Source::Order, "sonnet"), [Step::Api, Step::Subscription]);
     assert_eq!(chain(Masters { api: false, agy: false }, Source::Order, "sonnet"), [Step::Subscription]);
     assert_eq!(chain(Masters { api: false, agy: true }, Source::Api, "sonnet"), [Step::Subscription]);
@@ -83,8 +84,8 @@ fn a_switch_off_drops_its_steps() {
     let plan = |pick: Source| chain_of(&o.plan, pick, ON, "fable", "plan", &cat, &o.excluded);
     assert_eq!(plan(Source::Order), [Step::Api, Step::Subscription]);
     assert_eq!(plan(Source::Antigravity), [Step::Subscription]);
-    assert_eq!(chain(ON, Source::Order, "fable"), [Step::Api, agy(NEON), Step::Subscription]);
-    assert_eq!(chain(ON, Source::Antigravity, "fable"), [agy(NEON), Step::Subscription]);
+    assert_eq!(chain(ON, Source::Order, "fable"), [Step::Api, agy(NEON), agy(ARGON), Step::Subscription]);
+    assert_eq!(chain(ON, Source::Antigravity, "fable"), [agy(NEON), agy(ARGON), Step::Subscription]);
 }
 
 #[test]
@@ -95,7 +96,7 @@ fn a_job_on_order_follows_its_stage() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     let of = |key: &str| chain_of(o.of(Chain::stage(key)), Source::Order, ON, "sonnet", key, &cat, &o.excluded);
-    assert_eq!(of("docsweep").len(), 4); // Build: api, agy claude, neon, subscription
+    assert_eq!(of("docsweep").len(), 5); // Build: api, agy claude, neon, argon, subscription
     for key in ["groom", "doctor", "triage"] {
         assert_eq!(of(key), [Step::Api, Step::claude(), Step::Subscription], "{key}");
     }
@@ -107,7 +108,7 @@ fn a_gemini_job_starts_on_its_model_and_goes_on_with_the_claude_chain() {
     let cat = AgyCatalog::fallback("test");
     let flash = "gemini-3.8-flash";
     let on = |pick: Source, label: &str| chain_of(o.of(Chain::stage(label)), pick, ON, flash, label, &cat, &o.excluded);
-    assert_eq!(on(Source::Antigravity, "docsweep"), [agy(flash), Step::claude(), agy(NEON), Step::Subscription]);
+    assert_eq!(on(Source::Antigravity, "docsweep"), [agy(flash), Step::claude(), agy(NEON), agy(ARGON), Step::Subscription]);
     assert_eq!(on(Source::Order, "triage"), [agy(flash), Step::Api, Step::claude(), Step::Subscription]);
     assert_eq!(on(Source::Order, "groom"), [Step::Api, Step::claude(), Step::Subscription]); // only the docs sweep and the triage
     assert_eq!(on(Source::Subscription, "docsweep"), [Step::Subscription]);
@@ -137,17 +138,17 @@ fn an_unlisted_agy_model_is_skipped_when_the_list_was_read() {
 fn an_excluded_model_is_dropped_and_reported_by_skipped_excluded() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
-    let with_argon = [Step::Api, Step::claude(), agy("gemini-4-argon"), Step::Subscription];
-    assert_eq!(chain_of(&with_argon, Source::Order, ON, "sonnet", "build", &cat, &o.excluded), [Step::Api, Step::claude(), Step::Subscription]);
-    assert_eq!(skipped_of(&with_argon, Source::Order, ON, "sonnet", "build", &cat, &o.excluded), [agy("gemini-4-argon")]);
+    let with_hydrogen = [Step::Api, Step::claude(), agy("gemini-4-hydrogen"), Step::Subscription];
+    assert_eq!(chain_of(&with_hydrogen, Source::Order, ON, "sonnet", "build", &cat, &o.excluded), [Step::Api, Step::claude(), Step::Subscription]);
+    assert_eq!(skipped_of(&with_hydrogen, Source::Order, ON, "sonnet", "build", &cat, &o.excluded), [agy("gemini-4-hydrogen")]);
     // switch off: already dropped by the switch, so skipped_excluded is empty
-    assert!(skipped_of(&with_argon, Source::Order, Masters { api: true, agy: false }, "sonnet", "build", &cat, &o.excluded).is_empty());
+    assert!(skipped_of(&with_hydrogen, Source::Order, Masters { api: true, agy: false }, "sonnet", "build", &cat, &o.excluded).is_empty());
     // excluded API model drops Step::Api
     let api_ex = BTreeMap::from([("api".to_string(), vec!["sonnet".to_string()])]);
-    assert_eq!(chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &api_ex), [Step::claude(), agy(NEON), Step::Subscription]);
+    assert_eq!(chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &api_ex), [Step::claude(), agy(NEON), agy(ARGON), Step::Subscription]);
     assert_eq!(skipped_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &api_ex), [Step::Api]);
     // docsweep and triage held to excluded gemini-4-hydrogen run the next step
-    assert_eq!(chain_of(&o.build, Source::Antigravity, ON, "gemini-4-hydrogen", "docsweep", &cat, &o.excluded), [Step::claude(), agy(NEON), Step::Subscription]);
+    assert_eq!(chain_of(&o.build, Source::Antigravity, ON, "gemini-4-hydrogen", "docsweep", &cat, &o.excluded), [Step::claude(), agy(NEON), agy(ARGON), Step::Subscription]);
     assert_eq!(skipped_of(&o.build, Source::Antigravity, ON, "gemini-4-hydrogen", "docsweep", &cat, &o.excluded), [agy("gemini-4-hydrogen")]);
     assert_eq!(chain_of(&o.plan, Source::Order, ON, "gemini-4-hydrogen", "triage", &cat, &o.excluded), [Step::Api, Step::claude(), Step::Subscription]);
     assert_eq!(skipped_of(&o.plan, Source::Order, ON, "gemini-4-hydrogen", "triage", &cat, &o.excluded), [agy("gemini-4-hydrogen")]);
@@ -162,7 +163,7 @@ fn an_excluded_subscription_model_is_dropped_and_does_not_truncate() {
     let o = Orders::defaults();
     let cat = AgyCatalog::fallback("test");
     let sub_ex = BTreeMap::from([("subscription".to_string(), vec!["sonnet".to_string()])]);
-    assert_eq!(chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &sub_ex), [Step::Api, Step::claude(), agy(NEON)]);
+    assert_eq!(chain_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &sub_ex), [Step::Api, Step::claude(), agy(NEON), agy(ARGON)]);
     assert_eq!(skipped_of(&o.build, Source::Order, ON, "sonnet", "build", &cat, &sub_ex), [Step::Subscription]);
     // an excluded Subscription does not hide steps listed after it
     let sub_first = [Step::Subscription, Step::Api];
@@ -185,7 +186,7 @@ fn an_excluded_claude_alias_also_drops_full_claude_model_ids() {
     assert_eq!(chain_of(&o.plan, Source::Order, ON, "claude-opus-5-5", "doctor", &cat, &api_ex), [Step::claude(), Step::Subscription]);
     assert_eq!(skipped_of(&o.plan, Source::Order, ON, "claude-opus-5-5", "doctor", &cat, &api_ex), [Step::Api]);
     let sonnet_ex = BTreeMap::from([("subscription".to_string(), vec!["sonnet".to_string()])]);
-    assert_eq!(chain_of(&o.build, Source::Antigravity, ON, "claude-sonnet-5-5", "docsweep", &cat, &sonnet_ex), [Step::claude(), agy(NEON)]);
+    assert_eq!(chain_of(&o.build, Source::Antigravity, ON, "claude-sonnet-5-5", "docsweep", &cat, &sonnet_ex), [Step::claude(), agy(NEON), agy(ARGON)]);
     assert_eq!(skipped_of(&o.build, Source::Antigravity, ON, "claude-sonnet-5-5", "docsweep", &cat, &sonnet_ex), [Step::Subscription]);
     // another family is untouched
     assert_eq!(chain_of(&o.plan, Source::Antigravity, ON, "claude-sonnet-5-5", "doctor", &cat, &sub_ex), [Step::claude(), Step::Subscription]);
@@ -197,12 +198,12 @@ fn a_poolless_antigravity_step_is_ready_when_switch_is_on() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let now = jiff::Timestamp::now();
-    for step in [agy("gemini-4-argon"), agy("gemini-pro-orchestrator-g1-pro")] {
+    for step in [agy("gemini-pro-orchestrator-g1-pro")] {
         assert!(!Chain::ready(&step, &dir, now), "switch off: {step:?}");
         assert!(!Chain::can_run(&step, &dir, now), "switch off: {step:?}");
     }
     std::fs::write(dir.join("antigravity.on"), "x").unwrap();
-    for step in [agy("gemini-4-argon"), agy("gemini-pro-orchestrator-g1-pro")] {
+    for step in [agy("gemini-pro-orchestrator-g1-pro")] {
         assert!(Chain::ready(&step, &dir, now), "switch on: {step:?}");
         assert!(Chain::can_run(&step, &dir, now), "switch on: {step:?}");
     }

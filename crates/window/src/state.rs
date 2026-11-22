@@ -1,5 +1,6 @@
 // What the window keeps while it runs, apart from the layout: which sidebar view is picked, the last My PRs read,
 // which rows are opened, which PR the detail pane shows. The panes read and change it; nothing here is saved.
+use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::myprs::MyPrs;
 use crate::uikit::UiKitState;
@@ -47,8 +48,7 @@ impl SidebarView {
 
 pub struct State {
     pub sidebar: SidebarView,
-    pub repo_filter: Option<usize>,  // None: all repos
-    pub repo_auto: [bool; 2],        // each repo's Auto review switch
+    pub repo_filter: Option<String>, // the repo picked in the Repos list by its name, None: all repos
     pub auto_review: bool,           // the switch of all repos
     pub my_prs: Option<MyPrs>,       // the last /api/my-prs answer
     pub read_failed: Option<String>, // why the last /api/my-prs read failed
@@ -56,6 +56,7 @@ pub struct State {
     pub opened: HashSet<String>,     // rows opened in place, by card key ("repo#num")
     pub selected: Option<String>,    // the card the detail pane shows, by card key
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
+    pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub every: &'static str, // the check interval picked in the status menu
     pub ui_kit: UiKitState,  // in-memory state of the UI kit pane; never saved
 }
@@ -65,7 +66,6 @@ impl State {
         State {
             sidebar: SidebarView::Repos,
             repo_filter: None,
-            repo_auto: [true, false],
             auto_review: true,
             my_prs: None,
             read_failed: None,
@@ -73,6 +73,7 @@ impl State {
             opened: HashSet::new(),
             selected: None,
             asking: None,
+            add_repo: None,
             every: "1m",
             ui_kit: UiKitState::new(),
         }

@@ -5,10 +5,11 @@
 
 use prw_core::action::{Hours, SettingsButton};
 use prw_core::statedir::StateDir;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::fields::{broken, field, whole};
 use crate::file::ConfigFile;
+use crate::rows::Rows;
 use crate::switches::Switch;
 use crate::workinghours::WorkingHours;
 use crate::{pattern, Error};
@@ -159,6 +160,62 @@ impl Press<'_> {
         ))
     }
 
+    /// `short` as a name the settings accept (letters, digits, `_`, `-`): a dot becomes a dash and the dashes at the ends
+    /// go, so `.github` is `github` and `docs.site` is `docs-site`.
+    fn fitting_name(short: &str) -> String {
+        let dashed: String = short
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        dashed.trim_matches('-').to_string()
+    }
+
+    /// Watch `repo` (owner/name) with the defaults: one `{"repo": ...}` entry, every other key left out, except a `name`
+    /// when the repo's short name has a dot (`.github`) that a name cannot hold. A repo already watched (case ignored)
+    /// is said so and nothing is written; a short name another repo holds is refused.
+    pub fn add_repo(&self, repo: &str) -> Result<String, Error> {
+        self.need_config()?;
+        let repo = repo.trim();
+        if !pattern::REPO.fits(repo) {
+            return Err(Error::Refused("Name it as owner/name.".into()));
+        }
+        let mut raw = ConfigFile::of(self.state_dir).open()?;
+        let mut entries = raw["repos"].as_array().cloned().unwrap_or_default();
+        let held = |entry: &Value| entry["repo"].as_str().unwrap_or("").to_string();
+        if entries
+            .iter()
+            .any(|entry| held(entry).eq_ignore_ascii_case(repo))
+        {
+            return Ok(format!("{repo} is watched already"));
+        }
+        let short = |repo: &str| repo.rsplit('/').next().unwrap_or("").to_string();
+        let names: Vec<String> = entries
+            .iter()
+            .map(|entry| match entry["name"].as_str() {
+                Some(name) if !name.is_empty() => name.to_string(),
+                _ => short(&held(entry)),
+            })
+            .collect();
+        let fitting = Self::fitting_name(&short(repo));
+        if let Some(problem) = Rows::repo_problem(repo, &fitting, "", &names) {
+            return Err(Error::Refused(problem));
+        }
+        let mut entry = json!({"repo": repo});
+        if fitting != short(repo) {
+            entry["name"] = json!(fitting);
+        }
+        entries.push(entry);
+        ConfigFile::put(&mut raw, &["repos"], json!(entries));
+        ConfigFile::of(self.state_dir).save(&raw, true, &self.by)?;
+        Ok(format!("{repo} added"))
+    }
+
     /// `auto-review-hours <from> <to>` or `on` or `off`: the working hours, local time, 24 h.
     pub fn hours_said(&self, said: Hours) -> Result<String, Error> {
         match said {
@@ -203,3 +260,7 @@ fn said(result: Result<String, Error>) -> (bool, String) {
         Err(why) => (false, why.to_string()),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/actions.rs"]
+mod tests;

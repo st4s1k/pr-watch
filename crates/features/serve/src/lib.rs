@@ -24,6 +24,7 @@ mod phone;
 mod quit;
 mod rebasepress;
 mod reports;
+mod repospress;
 mod restart;
 mod reviewpress;
 mod routes;

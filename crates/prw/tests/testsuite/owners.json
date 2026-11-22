@@ -98,6 +98,7 @@
     "prw-serve -> prw-chat",
     "prw-serve -> prw-core",
     "prw-serve -> prw-errors",
+    "prw-serve -> prw-firstrun",
     "prw-serve -> prw-fix",
     "prw-serve -> prw-health",
     "prw-serve -> prw-install",

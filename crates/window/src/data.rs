@@ -1,25 +1,6 @@
-// The remaining sample data for the panes that have not moved to `prw serve` yet (Repos, My tickets, Activity, Errors,
+// The remaining sample data for the panes that have not moved to `prw serve` yet (My tickets, Activity, Errors,
 // Recent, Logs, Sessions). My PRs reads from `/api/my-prs`; this file goes when the rest move.
 use prw_ui::theme::Tone;
-
-pub struct RepoRow {
-    pub name: &'static str,
-    pub dot: Tone,
-    pub count: u32,
-}
-
-pub const REPOS: [RepoRow; 2] = [
-    RepoRow {
-        name: "api",
-        dot: Tone::Green,
-        count: 2,
-    },
-    RepoRow {
-        name: "web",
-        dot: Tone::Red,
-        count: 0,
-    },
-];
 
 pub const MY_TICKETS: [&str; 6] = [
     "PW-412 Retry upload on timeout",

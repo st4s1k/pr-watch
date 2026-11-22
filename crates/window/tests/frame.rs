@@ -6,6 +6,7 @@ use egui_kittest::{
     Harness,
 };
 use egui_tiles::Tree;
+use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::keys::{Act, KEYS};
 use prw_window::layout::Layout;
@@ -59,6 +60,14 @@ impl Prw for Counting {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(String::new()));
         receive
+    }
+
+    fn seen_repos(&self) -> mpsc::Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
     }
 }
 

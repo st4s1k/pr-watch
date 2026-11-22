@@ -83,6 +83,7 @@ impl CardRoutes {
             Ok(json!({
                 "band": band,
                 "cover": prw_cards::cover::Cover::of(&answer, now),
+                "watched": prw_cards::watched::Watched::of(&answer),
             }))
         });
         Self::answered(read)

@@ -5321,6 +5321,28 @@ mod my_prs_band {
     }
 
     #[test]
+    fn a_repo_added_from_the_window_is_in_the_my_prs_answer_at_once() {
+        let s = watching(&[(401, node(401, "me", "Mine", json!({})))]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let before = server.api("GET", "/api/my-prs", &Value::Null).json();
+        let added = server.api("POST", "/api/repos/add", &json!({"repo": "acme/ledger"}));
+        let after = server.api("GET", "/api/my-prs", &Value::Null).json();
+        server.stop();
+        assert_eq!(added.code, 200, "{}", added.body);
+        let names = |answer: &Value| -> Vec<String> {
+            answer["watched"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|repo| repo["name"].as_str().unwrap_or_default().to_string())
+                .collect()
+        };
+        assert_eq!(names(&before), ["orders"]);
+        assert_eq!(names(&after), ["orders", "ledger"]);
+        assert_eq!(after["watched"][1]["waiting"], true, "not read yet");
+    }
+
+    #[test]
     fn the_window_reads_my_prs_from_serve() {
         let s = watching(&[(401, node(401, "me", "ORD-5 Mine", json!({})))]);
         let plan_dir = prw_core::statedir::StateDir::new(s.state()).ticket_work("ORD-5");

@@ -45,6 +45,7 @@ mod reviewrun;
 mod status;
 mod team;
 mod turn;
+pub mod watched;
 
 pub use card::Card;
 pub use map::{map, Which};

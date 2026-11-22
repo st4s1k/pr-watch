@@ -7,6 +7,7 @@ use egui_kittest::{
 };
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme::SPRING_NIGHT;
+use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::detail::Detail;
 use prw_window::list::List;
@@ -191,6 +192,14 @@ impl Prw for FakePrw {
         let _ = send.send(Ok("ok".into()));
         receive
     }
+
+    fn seen_repos(&self) -> mpsc::Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
 }
 
 fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
@@ -368,6 +377,14 @@ impl Prw for PendingPrw {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok("ok".into()));
         receive
+    }
+
+    fn seen_repos(&self) -> mpsc::Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
     }
 }
 
@@ -1000,6 +1017,14 @@ impl Prw for SilentPrw {
         self.held.lock().unwrap().push(send);
         receive
     }
+
+    fn seen_repos(&self) -> mpsc::Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
 }
 
 #[test]
@@ -1167,6 +1192,14 @@ impl Prw for FailingActionPrw {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Err("prw serve is not running".into()));
         receive
+    }
+
+    fn seen_repos(&self) -> mpsc::Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
     }
 }
 

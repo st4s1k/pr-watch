@@ -5,11 +5,12 @@
 // `my-prs.png` (My PRs rows from a test world) and `my-prs-offline.png` (the offline cover over the list) and
 // `my-prs-review-running.png` (an opened card whose review runs: the bar, nine steps, Pause and Stop) and
 // `my-prs-story-folded.png` (the band grouped by ticket: an open story with its subtasks, a closed ticket, a plain
-// card and No ticket).
+// card and No ticket) and `add-repo.png` (the Add repo dialog over the window, filtered to "api").
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 16 adds light palettes.
 use egui_kittest::Harness;
 use image::{Rgba, RgbaImage};
+use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
@@ -20,6 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 
 const WORLD: &str = include_str!("worlds/my-prs.json");
+const ADD_REPO_WORLD: &str = include_str!("worlds/add-repo.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
@@ -43,6 +45,16 @@ impl Prw for Fixed {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(String::new()));
         receive
+    }
+
+    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(SeenRepo::parse(ADD_REPO_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
     }
 }
 
@@ -146,6 +158,30 @@ fn my_prs_story_folded_picture() {
         Path::new(&folder),
         "my-prs-story-folded.png",
     );
+}
+
+#[test]
+fn add_repo_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-add-repo.json");
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(world())));
+            let mut dialog = AddRepo::new();
+            dialog.filter = "api".into();
+            app.state.add_repo = Some(dialog);
+            app
+        });
+    harness.run_steps(3);
+    let image = harness.render().expect("draw the window");
+    std::fs::create_dir_all(&folder).unwrap();
+    image.save(Path::new(&folder).join("add-repo.png")).unwrap();
 }
 
 /// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 13).

@@ -2,6 +2,7 @@
 //! Linux and macOS", its Then of 2026-11-20). It reads state through `prw serve`, as the page does (today it presses Check
 //! there, and its panes show sample data), and keeps none of its own, apart from the layout of its panes. Started by
 //! `prw window`.
+pub mod addrepo;
 pub mod app;
 pub mod ask;
 pub mod bars;

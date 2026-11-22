@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window adds a repo
+
+- **Added** In `prw window`, a **+** on the Repos line opens Add repo. It lists your GitHub repos with a filter, and a click watches one with the defaults.
+- **Added** A repo you watch already is greyed and cannot be picked. A failed read says why and offers Retry. A failed add keeps the dialog open and says why.
+- **Added** A repo whose name has a dot, such as `acme/.github` or `acme/docs.site`, is added with a `name` that fits, `github` or `docs-site`.
+- **Added** `GET /api/repos/seen` lists the repos you can see, each marked `watched` or not. `POST /api/repos/add` watches one as `{"repo": "owner/name"}`. Both answer on this computer only, never on the phone.
+- **Changed** The Repos list in `prw window` shows the repos `prw` watches, and a repo you add shows at once. Its dot is green when it reads well and amber before its first read. It is red when the read failed, and a hover says why.
+- **Changed** Each repo's Auto review switch in the Repos list shows what `prw` has and cannot be changed there yet. The sample repos and their counts are gone. `GET /api/my-prs` carries `watched`.
+- **Changed** `prw-firstrun` runs its own unit tests now, and `prw window` keeps its calls to `prw serve` in one helper.
+
 ### The new window groups My PRs by ticket
 
 - **Added** In `prw window`, a story, a ticket with two PRs or more and "No ticket" fold at a title line. It shows the PR count and who acts first, such as "You: 2 findings", with "You:" in amber when a PR needs you. A closed fold stays closed after a restart.

@@ -3040,6 +3040,7 @@ mod json_answers {
         "/api/presets/preview",
         "/api/presets/save",
         "/api/refs/fetch",
+        "/api/repos/add",
         "/api/rules/check",
         "/api/setup/rules",
         "/api/teamcomments/mark",

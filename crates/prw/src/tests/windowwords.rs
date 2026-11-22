@@ -58,3 +58,31 @@ fn start_a_fix_session_posts_the_pages_thread_tell_start() {
         json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "start"})
     );
 }
+
+#[test]
+fn a_press_that_prw_serve_accepted_gives_its_words() {
+    assert_eq!(
+        Served::accepted(200, r#"{"ok": true, "message": "acme/web added"}"#),
+        Some("acme/web added".to_string())
+    );
+}
+
+#[test]
+fn a_press_that_prw_serve_refused_is_not_accepted_and_says_why() {
+    let refused = r#"{"ok": false, "message": "Name it as owner/name."}"#;
+    assert_eq!(Served::accepted(400, refused), None);
+    assert_eq!(Served::why(400, refused), "Name it as owner/name.");
+    assert_eq!(
+        Served::accepted(200, refused),
+        None,
+        "a 200 that says not ok is a refusal"
+    );
+}
+
+#[test]
+fn an_answer_without_words_says_its_http_status() {
+    assert_eq!(
+        Served::why(502, "<html>bad gateway</html>"),
+        "prw serve answered HTTP 502"
+    );
+}

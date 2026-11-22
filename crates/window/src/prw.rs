@@ -1,5 +1,6 @@
 // What the window asks of `prw`: the one door to it. The window works nothing out itself; a call here reads a pane's
 // JSON from `prw serve` or presses a button of the page (Check now, card switches, the presses a row offers, a fold).
+use crate::addrepo::SeenRepo;
 use crate::myprs::MyPrs;
 use std::sync::mpsc::Receiver;
 
@@ -55,4 +56,11 @@ pub trait Prw {
 
     /// Posts a card action (a switch, or a press `prw` offered) to `prw serve`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>>;
+
+    /// Reads `GET /api/repos/seen` from `prw serve`: your GitHub repos, each marked watched or not, or why the read failed.
+    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>>;
+
+    /// Posts `POST /api/repos/add`: watches `repo` (owner/name) with the defaults. The receiver gets `prw`'s words, or why
+    /// it refused.
+    fn add_repo(&self, repo: String) -> Receiver<Result<String, String>>;
 }

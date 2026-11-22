@@ -1,11 +1,12 @@
 // The sidebar: what the icon bar picked. Repos with their switches and counts, or one of the plain lists.
+use crate::addrepo::AddRepo;
 use crate::data;
 use crate::state::{SidebarView, State};
 use eframe::egui::{
     self, Align2, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, Tone};
+use prw_ui::theme;
 use prw_ui::widgets;
 
 /// The sidebar pane, over the window's state
@@ -34,6 +35,9 @@ impl Sidebar<'_> {
         ui.horizontal(|ui| {
             ui.set_height(theme::HEAD_ROW);
             ui.add_space(8.0);
+            if widgets::icon_button(ui, Icon::Plus, "Add repo", false).clicked() {
+                self.state.add_repo.get_or_insert_with(AddRepo::new);
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(4.0);
                 widgets::switch(ui, &mut self.state.auto_review, "Auto review, all repos");
@@ -42,7 +46,6 @@ impl Sidebar<'_> {
         });
         // All repos
         let picked = self.state.repo_filter.is_none();
-        let total: u32 = data::REPOS.iter().map(|r| r.count).sum();
         let (rect, response) = Self::item(ui, "All repos", picked);
         Icon::Repos.paint(
             ui,
@@ -52,35 +55,44 @@ impl Sidebar<'_> {
             ),
             if picked { t.green } else { t.muted },
         );
-        Self::count(ui, rect, total);
         if response.clicked() {
             self.state.repo_filter = None;
         }
-        for (i, repo) in data::REPOS.iter().enumerate() {
-            let (rect, response) = Self::item(ui, repo.name, self.state.repo_filter == Some(i));
-            widgets::dot(
+        // The repos `prw` watches, as its last My PRs read lists them
+        let watched = self
+            .state
+            .my_prs
+            .as_ref()
+            .map(|read| read.watched.clone())
+            .unwrap_or_default();
+        for repo in &watched {
+            let (rect, response) = Self::item(
                 ui,
-                Pos2::new(rect.left() + 16.0, rect.center().y),
-                if repo.dot == Tone::Green {
-                    t.green
-                } else {
-                    t.red
-                },
+                &repo.name,
+                self.state.repo_filter.as_deref() == Some(repo.name.as_str()),
             );
-            if repo.count > 0 {
-                Self::count(ui, rect, repo.count);
-            }
+            let dot = match (repo.error.is_empty(), repo.waiting) {
+                (false, _) => t.red,
+                (true, true) => t.amber,
+                (true, false) => t.green,
+            };
+            widgets::dot(ui, Pos2::new(rect.left() + 16.0, rect.center().y), dot);
             let switch_rect = Rect::from_center_size(
                 Pos2::new(rect.right() - 22.0, rect.center().y),
                 egui::vec2(28.0, 16.0),
             );
-            let mut on = self.state.repo_auto[i];
+            // `prw` keeps the repo's switch: shown as it says, changed where the setting moves (a later part)
+            let mut on = repo.auto_review;
             ui.scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
-                widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name));
+                ui.add_enabled_ui(false, |ui| {
+                    widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name));
+                });
             });
-            self.state.repo_auto[i] = on;
             if response.clicked() {
-                self.state.repo_filter = Some(i);
+                self.state.repo_filter = Some(repo.name.clone());
+            }
+            if !repo.error.is_empty() {
+                response.on_hover_text(&repo.error);
             }
         }
     }
@@ -109,15 +121,6 @@ impl Sidebar<'_> {
             t.text,
         );
         (rect, response)
-    }
-
-    /// The count box, left of the switch
-    fn count(ui: &Ui, rect: Rect, n: u32) {
-        let box_rect = Rect::from_center_size(
-            Pos2::new(rect.right() - 54.0, rect.center().y),
-            egui::vec2(18.0, 16.0),
-        );
-        widgets::badge(ui, box_rect, &n.to_string(), Tone::Amber);
     }
 
     fn lines(ui: &mut Ui, items: &[&str]) {

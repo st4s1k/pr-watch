@@ -86,6 +86,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "parts.rs::time_tail",
     "parts.rs::code_job",
     "parts.rs::fill",
+    "question.rs::framed",
     "tables.rs::hovered_row",
     "tables.rs::set_hovered_row",
     "usage.rs::line",

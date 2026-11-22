@@ -286,6 +286,10 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
 - **View › Show UI kit** opens a dockable pane that lists every shared toolkit part by kind. Click a part to see what it
   is, what it is made of, where it is used, its settings, and its five states with live fields.
 - The window and its Dock icon show PR Watch's app icon.
+- **+** on the sidebar's Repos line opens **Add repo**: your GitHub repos, a filter, and a click watches one with the defaults.
+  A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you
+  watch, a repo you add at once. Its dot is green when it reads well, amber before its first read and red when the read
+  failed (hover says why).
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The status bar says "Checking…", then the answer.
 - **Ctrl+Tab** shows the next tab of the group whose tab you used last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.

@@ -1387,6 +1387,15 @@ mod settings_claude {
                 reply.body
             );
         }
+        for (method, path) in [("GET", "/api/repos/seen"), ("POST", "/api/repos/add")] {
+            let reply = ask(method, path);
+            assert_eq!(reply.code, 403, "{path}: {}", reply.body);
+            assert!(
+                reply.body.contains("only on the computer itself"),
+                "{path}: {}",
+                reply.body
+            );
+        }
     }
 }
 

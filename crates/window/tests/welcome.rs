@@ -1,0 +1,481 @@
+// The Welcome tab in the new window: it opens at start while `prw` says something is missing, is removed when nothing is
+// (even from a kept layout), closes by itself once the rows are gone, opens again from Help › Welcome, and each row's
+// button leads to its place. Drawn headless by egui_kittest with a `prw` that answers the reads it is given in turn;
+// nothing opens a window.
+use eframe::egui::{self, Role};
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_window::accounts::{Access, Accounts};
+use prw_window::addrepo::SeenRepo;
+use prw_window::app::App;
+use prw_window::myprs::MyPrs;
+use prw_window::pane::Pane;
+use prw_window::prw::{CardAction, Prw};
+use prw_window::settings::Section;
+use prw_window::welcome::{Go, MissingRow, Shown, Welcome, WelcomeState};
+use prw_window::window::Window;
+use std::collections::{BTreeMap, VecDeque};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+
+const ALL_MISSING: &str = include_str!("worlds/welcome-all-missing.json");
+const JIRA_ONLY: &str = include_str!("worlds/welcome-jira-token.json");
+
+type Answer = Result<Welcome, String>;
+
+fn welcome(body: &str) -> Welcome {
+    Welcome::parse(body).expect("valid welcome world fixture")
+}
+
+fn nothing() -> Welcome {
+    Welcome::default()
+}
+
+fn fresh(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("welcome");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(name);
+    let _ = std::fs::remove_file(&file);
+    file
+}
+
+/// A `prw` that answers each Welcome read with the next answer it was given, the last one again when they run out, and
+/// counts the reads. My PRs answers an empty band at once; everything else never answers.
+struct Lacking {
+    answers: Mutex<VecDeque<Answer>>,
+    last: Mutex<Answer>,
+    reads: Arc<AtomicUsize>,
+}
+
+impl Lacking {
+    fn new(answers: Vec<Answer>) -> (Self, Arc<AtomicUsize>) {
+        let reads = Arc::new(AtomicUsize::new(0));
+        let fake = Lacking {
+            answers: Mutex::new(answers.into()),
+            last: Mutex::new(Ok(nothing())),
+            reads: reads.clone(),
+        };
+        (fake, reads)
+    }
+}
+
+impl Prw for Lacking {
+    fn welcome(&self) -> Receiver<Answer> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        let mut last = self.last.lock().unwrap();
+        if let Some(next) = self.answers.lock().unwrap().pop_front() {
+            *last = next;
+        }
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(last.clone());
+        receive
+    }
+
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(MyPrs::default()));
+        receive
+    }
+
+    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
+        mpsc::channel().1
+    }
+
+    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_now(&self) -> Receiver<String> {
+        mpsc::channel().1
+    }
+
+    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+}
+
+fn harness_at(layout: PathBuf, prw: Lacking) -> Harness<'static, App> {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_accessibility_check(true)
+        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+    harness
+}
+
+fn harness(name: &str, answers: Vec<Answer>) -> (Harness<'static, App>, Arc<AtomicUsize>) {
+    let (prw, reads) = Lacking::new(answers);
+    (harness_at(fresh(name), prw), reads)
+}
+
+fn shows_welcome(harness: &Harness<'static, App>) -> bool {
+    harness
+        .state()
+        .tree
+        .tiles
+        .find_pane(&Pane::Welcome)
+        .is_some()
+}
+
+#[test]
+fn the_worlds_parse_into_their_rows() {
+    let keys =
+        |world: &Welcome| -> Vec<String> { world.rows.iter().map(|row| row.key.clone()).collect() };
+    assert_eq!(
+        keys(&welcome(ALL_MISSING)),
+        ["git", "gh", "login", "repo", "jira"]
+    );
+    assert_eq!(keys(&welcome(JIRA_ONLY)), ["jira"]);
+    assert!(Welcome::parse(r#"{"rows": []}"#).unwrap().rows.is_empty());
+}
+
+#[test]
+fn something_missing_opens_the_welcome_tab_at_start() {
+    let (h, reads) = harness("opens.json", vec![Ok(welcome(ALL_MISSING))]);
+    assert!(shows_welcome(&h), "a row is missing: the tab is open");
+    assert_eq!(reads.load(Ordering::SeqCst), 1, "one read at start");
+    h.get_by_label("Welcome");
+    h.get_by_label("No repo is watched");
+    h.get_by_role_and_label(Role::Link, "Add repo");
+}
+
+#[test]
+fn nothing_missing_gives_no_tab() {
+    let (h, _) = harness("none.json", vec![Ok(nothing())]);
+    assert!(!shows_welcome(&h), "nothing is missing: no tab");
+}
+
+#[test]
+fn nothing_missing_removes_the_tab_a_kept_layout_holds() {
+    let layout = fresh("kept.json");
+    let (first, _) = Lacking::new(vec![Ok(welcome(JIRA_ONLY))]);
+    let opened = harness_at(layout.clone(), first);
+    assert!(shows_welcome(&opened), "the first run opened the tab");
+    drop(opened);
+
+    let (second, _) = Lacking::new(vec![Ok(nothing())]);
+    let h = harness_at(layout, second);
+    assert!(
+        !shows_welcome(&h),
+        "the kept layout held the tab, and nothing is missing now"
+    );
+}
+
+#[test]
+fn the_tab_closes_once_nothing_is_missing() {
+    let (mut h, _) = harness("closes.json", vec![Ok(welcome(JIRA_ONLY)), Ok(nothing())]);
+    assert!(shows_welcome(&h), "a row is missing at start");
+
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+
+    assert!(
+        !shows_welcome(&h),
+        "the next My PRs read finds nothing missing: the tab closes"
+    );
+}
+
+#[test]
+fn a_failed_first_read_is_tried_again_until_an_answer_comes() {
+    let (mut h, reads) = harness(
+        "first-fails.json",
+        vec![
+            Err("prw serve is not running".into()),
+            Ok(welcome(JIRA_ONLY)),
+        ],
+    );
+    assert!(!shows_welcome(&h), "no answer yet: no tab");
+
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        2,
+        "the next My PRs read asks again"
+    );
+    assert!(
+        shows_welcome(&h),
+        "the first answer has a row: the tab opens"
+    );
+    h.get_by_label("Jira: no login saved");
+}
+
+#[test]
+fn a_first_answer_ends_the_asking_while_the_tab_is_closed() {
+    let (mut h, reads) = harness("first-none.json", vec![Ok(nothing())]);
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        1,
+        "answered at start with nothing missing: the tab is not read again"
+    );
+}
+
+#[test]
+fn the_tab_stays_while_something_is_still_missing() {
+    let (mut h, _) = harness(
+        "stays.json",
+        vec![Ok(welcome(ALL_MISSING)), Ok(welcome(JIRA_ONLY))],
+    );
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+    assert!(shows_welcome(&h));
+    h.get_by_label("Jira: no login saved");
+    assert!(h.query_by_label("No repo is watched").is_none());
+}
+
+#[test]
+fn help_welcome_opens_it_again_and_it_stays_with_nothing_missing() {
+    let (mut h, reads) = harness("help.json", vec![Ok(nothing())]);
+    assert!(!shows_welcome(&h));
+
+    h.get_by_label("Help").click();
+    h.run();
+    h.get_by_label("Welcome").click();
+    h.run_steps(4);
+
+    assert!(shows_welcome(&h), "Help › Welcome opens the tab");
+    assert_eq!(reads.load(Ordering::SeqCst), 2, "and reads it again");
+    h.get_by_label("Nothing is missing.");
+
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+    assert!(
+        shows_welcome(&h),
+        "a tab opened by hand stays when nothing is missing"
+    );
+}
+
+#[test]
+fn help_welcome_after_a_tab_closed_by_hand_stays_with_nothing_missing() {
+    let (mut h, _) = harness(
+        "help-after.json",
+        vec![Ok(welcome(JIRA_ONLY)), Ok(nothing())],
+    );
+    assert!(shows_welcome(&h), "a row is missing at start");
+    h.state_mut().close_pane(Pane::Welcome);
+    h.run_steps(2);
+
+    h.get_by_label("Help").click();
+    h.run();
+    h.get_by_label("Welcome").click();
+    h.run_steps(4);
+
+    assert!(
+        shows_welcome(&h),
+        "the rows went while the tab was closed: Help › Welcome still shows it"
+    );
+    h.get_by_label("Nothing is missing.");
+}
+
+#[test]
+fn help_welcome_is_not_in_the_view_menu() {
+    let (mut h, _) = harness("view.json", vec![Ok(nothing())]);
+    h.get_by_label("View").click();
+    h.run();
+    assert!(h.query_by_label("Show Welcome").is_none());
+    h.get_by_label("Show Logs");
+}
+
+#[test]
+fn the_welcome_is_read_again_with_each_my_prs_read_only_while_it_shows() {
+    let (mut h, reads) = harness(
+        "reads.json",
+        vec![Ok(welcome(JIRA_ONLY)), Ok(welcome(JIRA_ONLY))],
+    );
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
+
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        2,
+        "a My PRs read while the tab shows reads it again"
+    );
+
+    h.state_mut().close_pane(Pane::Welcome);
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        2,
+        "with the tab closed nothing reads it"
+    );
+}
+
+#[test]
+fn a_failed_read_keeps_the_rows_and_says_why() {
+    let (mut h, _) = harness(
+        "failed.json",
+        vec![
+            Ok(welcome(JIRA_ONLY)),
+            Err("prw serve is not running".into()),
+        ],
+    );
+    h.state_mut().read_my_prs();
+    h.run_steps(4);
+
+    assert!(shows_welcome(&h), "a failed read does not close the tab");
+    h.get_by_label("Jira: no login saved");
+    h.get_by_label("prw serve is not running");
+}
+
+#[test]
+fn the_sign_in_button_opens_settings_on_github() {
+    let signed_out = r#"{"rows": [
+        {"key": "login", "title": "GitHub: not signed in", "say": "Sign in so PR Watch can read your PRs.",
+         "button": "Sign in to GitHub", "link": "", "after": ""}
+    ]}"#;
+    let (mut h, _) = harness("signin.json", vec![Ok(welcome(signed_out))]);
+    h.get_by_role_and_label(Role::Link, "Sign in to GitHub")
+        .click();
+    h.run_steps(4);
+
+    assert!(h.state().tree.tiles.find_pane(&Pane::Settings).is_some());
+    assert_eq!(h.state().state.settings.section, Section::Github);
+}
+
+#[test]
+fn the_jira_button_opens_settings_on_jira() {
+    let (mut h, _) = harness("jira.json", vec![Ok(welcome(JIRA_ONLY))]);
+    h.get_by_role_and_label(Role::Link, "Open Settings › Jira")
+        .click();
+    h.run_steps(4);
+
+    assert!(h.state().tree.tiles.find_pane(&Pane::Settings).is_some());
+    assert_eq!(h.state().state.settings.section, Section::Jira);
+}
+
+#[test]
+fn the_repo_button_opens_add_repo() {
+    let (mut h, _) = harness("repo.json", vec![Ok(welcome(ALL_MISSING))]);
+    assert!(h.state().state.add_repo.is_none());
+    h.get_by_role_and_label(Role::Link, "Add repo").click();
+    h.run_steps(4);
+
+    assert!(h.state().state.add_repo.is_some(), "Add repo opened");
+}
+
+#[test]
+fn a_tool_row_opens_its_download_page_and_the_waiting_sign_in_has_no_button() {
+    let rows = r#"{"rows": [
+        {"key": "gh", "title": "GitHub CLI is not installed", "say": "PR Watch uses the GitHub CLI.",
+         "button": "Install GitHub CLI", "link": "https://cli.github.com", "after": ""},
+        {"key": "login", "title": "GitHub: not signed in", "say": "Sign in so PR Watch can read your PRs.",
+         "button": "", "link": "", "after": "After the GitHub CLI is installed."}
+    ]}"#;
+    let (mut h, _) = harness("tool.json", vec![Ok(welcome(rows))]);
+    h.get_by_label("After the GitHub CLI is installed.");
+    assert!(h
+        .query_by_role_and_label(Role::Link, "Sign in to GitHub")
+        .is_none());
+
+    h.get_by_role_and_label(Role::Link, "Install GitHub CLI")
+        .click();
+    h.step();
+    let opened: Vec<egui::OpenUrl> = h
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            egui::OutputCommand::OpenUrl(url) => Some(url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        opened,
+        vec![egui::OpenUrl::new_tab("https://cli.github.com")]
+    );
+    assert!(
+        !h.state().state.add_repo.is_some(),
+        "a link opens no dialog"
+    );
+}
+
+fn row(key: &str) -> MissingRow {
+    MissingRow {
+        key: key.into(),
+        ..MissingRow::default()
+    }
+}
+
+#[test]
+fn each_row_leads_to_its_place() {
+    assert_eq!(row("login").go(), Some(Go::Settings(Section::Github)));
+    assert_eq!(row("jira").go(), Some(Go::Settings(Section::Jira)));
+    assert_eq!(row("repo").go(), Some(Go::AddRepo));
+    assert_eq!(row("git").go(), None, "a download page has no place here");
+    assert_eq!(row("gh").go(), None);
+}
+
+#[test]
+fn the_first_answer_decides_the_tab_and_later_ones_close_it_only_from_some_to_none() {
+    let answer = |world: Welcome| -> Shown {
+        let (prw, _) = Lacking::new(vec![Ok(world)]);
+        let mut state = WelcomeState::new();
+        state.read(&prw);
+        state.poll()
+    };
+    assert_eq!(answer(welcome(JIRA_ONLY)), Shown::Open);
+    assert_eq!(answer(nothing()), Shown::Close, "even from a kept layout");
+
+    let (prw, _) = Lacking::new(vec![
+        Ok(nothing()),
+        Ok(nothing()),
+        Ok(welcome(JIRA_ONLY)),
+        Ok(nothing()),
+    ]);
+    let mut state = WelcomeState::new();
+    let mut shown = Vec::new();
+    for _ in 0..4 {
+        state.read(&prw);
+        shown.push(state.poll());
+    }
+    assert_eq!(
+        shown,
+        [Shown::Close, Shown::Keep, Shown::Keep, Shown::Close],
+        "none at first, then rows appear and go"
+    );
+}

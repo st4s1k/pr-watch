@@ -1,0 +1,44 @@
+{
+  "rows": [
+    {
+      "key": "git",
+      "title": "git is not installed",
+      "say": "PR Watch uses git to read your code.",
+      "button": "Install git",
+      "link": "https://git-scm.com/downloads",
+      "after": ""
+    },
+    {
+      "key": "gh",
+      "title": "GitHub CLI is not installed",
+      "say": "PR Watch uses the GitHub CLI to talk to GitHub.",
+      "button": "Install GitHub CLI",
+      "link": "https://cli.github.com",
+      "after": ""
+    },
+    {
+      "key": "login",
+      "title": "GitHub: not signed in",
+      "say": "Sign in so PR Watch can read your PRs.",
+      "button": "",
+      "link": "",
+      "after": "After the GitHub CLI is installed."
+    },
+    {
+      "key": "repo",
+      "title": "No repo is watched",
+      "say": "Add a repo so PR Watch has PRs to watch.",
+      "button": "Add repo",
+      "link": "",
+      "after": ""
+    },
+    {
+      "key": "jira",
+      "title": "Jira: no login saved",
+      "say": "Tickets stay hidden until you save your Jira login.",
+      "button": "Open Settings › Jira",
+      "link": "",
+      "after": ""
+    }
+  ]
+}

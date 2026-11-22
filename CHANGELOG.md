@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window has a Welcome tab
+
+- **Added** The new window opens a **Welcome** tab at start while PR Watch lacks something. It has one row each for git, the GitHub CLI, GitHub's sign-in, a watched repo and a Jira login. Each row says what to do, and its button leads to the fix.
+- **Added** The tab closes by itself once nothing is missing. **Help › Welcome** opens it again. The window asks `prw serve` for the rows with `GET /api/welcome`, on this computer only.
+- **Added** With no network, the sign-in row is left out, as the failed check says nothing of your sign-in. The window asks again until the first answer comes.
+
 ### The new window has Settings › Keys
 
 - **Added** The new window has **Settings › Keys**. It lists every action with its key. Click a key to record a new one.

@@ -1,4 +1,58 @@
 use super::*;
+use std::io::{Read, Write};
+use std::path::PathBuf;
+use std::thread::JoinHandle;
+
+/// A state folder whose `prw serve` is a socket in this test: it answers the one request the window sends with `status`
+/// (such as `200 OK`) and `body`, as JSON.
+struct Answering {
+    state_dir: StateDir,
+    folder: PathBuf,
+    handle: JoinHandle<()>,
+}
+
+impl Answering {
+    fn new(name: &str, status: &'static str, body: &'static str) -> Self {
+        let folder = std::env::temp_dir().join(format!("prw-window-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let state_dir = StateDir::new(folder.clone());
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        {
+            let conn = prw_core::store::open(&state_dir.db()).unwrap();
+            prw_core::keep::Keep::on(&conn)
+                .serve_put("port", &port.to_string())
+                .unwrap();
+            prw_core::keep::Keep::on(&conn)
+                .serve_put("token", "tok")
+                .unwrap();
+        }
+        let handle = std::thread::spawn(move || {
+            // Running::find connects once to check the port, then request connects to send the call.
+            let _ = listener.accept().unwrap();
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 512];
+            let _ = stream.read(&mut buf);
+            let reply = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(reply.as_bytes()).unwrap();
+        });
+        Answering {
+            state_dir,
+            folder,
+            handle,
+        }
+    }
+
+    /// Waits for the socket's thread, then removes the folder.
+    fn finish(self) {
+        self.handle.join().unwrap();
+        std::fs::remove_dir_all(&self.folder).unwrap();
+    }
+}
 
 #[test]
 fn check_now_answers_why_it_could_not_when_no_serve_runs() {
@@ -89,76 +143,27 @@ fn an_answer_without_words_says_its_http_status() {
 
 #[test]
 fn a_refused_set_gives_the_rule_as_its_error() {
-    use std::io::{Read, Write};
-    let folder = std::env::temp_dir().join(format!("prw-window-set-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
-    let state_dir = StateDir::new(folder.clone());
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    {
-        let conn = prw_core::store::open(&state_dir.db()).unwrap();
-        prw_core::keep::Keep::on(&conn)
-            .serve_put("port", &port.to_string())
-            .unwrap();
-        prw_core::keep::Keep::on(&conn)
-            .serve_put("token", "tok")
-            .unwrap();
-    }
-    let handle = std::thread::spawn(move || {
-        // Running::find connects once to check the port, then request connects to send the POST.
-        let _ = listener.accept().unwrap();
-        let (mut stream, _) = listener.accept().unwrap();
-        let mut buf = [0u8; 512];
-        let _ = stream.read(&mut buf);
-        let body = r#"{"ok":false,"message":"a host name, e.g. github.com"}"#;
-        let reply = format!(
-            "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-            body.len()
-        );
-        stream.write_all(reply.as_bytes()).unwrap();
-    });
-    let result = Served(state_dir)
+    let serving = Answering::new(
+        "set",
+        "400 Bad Request",
+        r#"{"ok":false,"message":"a host name, e.g. github.com"}"#,
+    );
+    let result = Served(serving.state_dir.clone())
         .set_setting("github_host".into(), "bad!".into())
         .recv()
         .unwrap();
-    handle.join().unwrap();
-    std::fs::remove_dir_all(&folder).unwrap();
+    serving.finish();
     assert_eq!(result, Err("a host name, e.g. github.com".to_string()));
 }
 
 #[test]
 fn a_refused_jira_test_returns_its_error_message() {
-    use std::io::{Read, Write};
-    let folder = std::env::temp_dir().join(format!("prw-window-jira-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
-    let state_dir = StateDir::new(folder.clone());
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    {
-        let conn = prw_core::store::open(&state_dir.db()).unwrap();
-        prw_core::keep::Keep::on(&conn)
-            .serve_put("port", &port.to_string())
-            .unwrap();
-        prw_core::keep::Keep::on(&conn)
-            .serve_put("token", "tok")
-            .unwrap();
-    }
-    let handle = std::thread::spawn(move || {
-        // Running::find connects once to check the port, then request connects to send the POST.
-        let _ = listener.accept().unwrap();
-        let (mut stream, _) = listener.accept().unwrap();
-        let mut buf = [0u8; 512];
-        let _ = stream.read(&mut buf);
-        let body = r#"{"ok":false,"message":"HTTP 401: Jira refused this email and token."}"#;
-        let reply = format!(
-            "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-            body.len()
-        );
-        stream.write_all(reply.as_bytes()).unwrap();
-    });
-    let result = Served(state_dir)
+    let serving = Answering::new(
+        "jira-test",
+        "400 Bad Request",
+        r#"{"ok":false,"message":"HTTP 401: Jira refused this email and token."}"#,
+    );
+    let result = Served(serving.state_dir.clone())
         .test_jira(
             "https://acme.atlassian.net".into(),
             "me@mail.test".into(),
@@ -166,12 +171,29 @@ fn a_refused_jira_test_returns_its_error_message() {
         )
         .recv()
         .unwrap();
-    handle.join().unwrap();
-    std::fs::remove_dir_all(&folder).unwrap();
+    serving.finish();
     assert_eq!(
         result,
         Err("HTTP 401: Jira refused this email and token.".to_string())
     );
+}
+
+#[test]
+fn an_answer_of_welcome_reads_as_its_rows() {
+    let serving = Answering::new(
+        "welcome",
+        "200 OK",
+        r#"{"rows":[{"key":"repo","title":"No repo is watched","say":"Add a repo.","button":"Add repo","link":"","after":""}]}"#,
+    );
+    let welcome = Served(serving.state_dir.clone())
+        .welcome()
+        .recv()
+        .unwrap()
+        .unwrap();
+    serving.finish();
+    assert_eq!(welcome.rows.len(), 1);
+    assert_eq!(welcome.rows[0].key, "repo");
+    assert_eq!(welcome.rows[0].button, "Add repo");
 }
 
 #[test]

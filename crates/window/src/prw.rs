@@ -3,6 +3,7 @@
 use crate::accounts::{Access, Accounts};
 use crate::addrepo::SeenRepo;
 use crate::myprs::MyPrs;
+use crate::welcome::Welcome;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
@@ -97,4 +98,8 @@ pub trait Prw {
     /// Posts `POST /api/keys`: keeps `keys` as the whole set of changed keys. The receiver gets `prw`'s words, or the
     /// rule the keys break.
     fn keep_keys(&self, keys: BTreeMap<String, String>) -> Receiver<Result<String, String>>;
+
+    /// Reads `GET /api/welcome` from `prw serve`: what PR Watch lacks, one row each (none when nothing is missing), or
+    /// why the read failed.
+    fn welcome(&self) -> Receiver<Result<Welcome, String>>;
 }

@@ -146,6 +146,11 @@ impl Jira {
         !Self::site_of(state_dir).is_empty() && saved().is_some()
     }
 
+    /// Whether Jira is in use but not signed in: a `jira_site` is set and no login is saved.
+    pub fn wants_login(state_dir: &StateDir) -> bool {
+        !Self::site_of(state_dir).is_empty() && saved().is_none()
+    }
+
     /// Jira for the config's site and the saved login.
     pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
         let site = Self::site_of(state_dir);

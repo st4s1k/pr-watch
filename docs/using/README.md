@@ -294,6 +294,9 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
 - **Settings › Keys** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
   default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.
+- The **Welcome** tab opens at start while PR Watch lacks something: git, the GitHub CLI, GitHub's sign-in, a watched repo or a
+  Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
+  **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The status bar says "Checking…", then the answer.
 - **Ctrl+Tab** shows the next tab of the group whose tab you used last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.

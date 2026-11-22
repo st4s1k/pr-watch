@@ -27,4 +27,5 @@ pub mod settings;
 pub mod sidebar;
 pub mod state;
 pub mod uikit;
+pub mod welcome;
 pub mod window;

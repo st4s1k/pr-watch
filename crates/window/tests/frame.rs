@@ -43,6 +43,10 @@ fn on_file(file: &Path) -> Tree<Pane> {
 struct Counting(Arc<AtomicUsize>);
 
 impl Prw for Counting {
+    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {

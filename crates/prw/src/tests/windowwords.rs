@@ -173,3 +173,14 @@ fn a_refused_jira_test_returns_its_error_message() {
         Err("HTTP 401: Jira refused this email and token.".to_string())
     );
 }
+
+#[test]
+fn an_answer_of_keys_reads_as_the_changed_keys() {
+    let kept = Served::kept_keys(r#"{"keys": {"check-now": "Cmd+K", "next-tab": ""}}"#).unwrap();
+    assert_eq!(kept["check-now"], "Cmd+K");
+    assert_eq!(kept["next-tab"], "");
+    assert_eq!(kept.len(), 2);
+    assert!(Served::kept_keys(r#"{"keys": {}}"#).unwrap().is_empty());
+    assert!(Served::kept_keys(r#"{"nothing": 1}"#).is_none());
+    assert!(Served::kept_keys("<html>").is_none());
+}

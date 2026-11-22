@@ -290,7 +290,10 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you
   watch, a repo you add at once. Its dot is green when it reads well, amber before its first read and red when the read
   failed (hover says why).
-- The gear in the top bar opens **Settings**, with **GitHub**, **Jira** and **Credentials** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
+- The gear in the top bar opens **Settings**, with **GitHub**, **Jira**, **Credentials** and **Keys** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
+- **Settings › Keys** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
+  or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
+  default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The status bar says "Checking…", then the answer.
 - **Ctrl+Tab** shows the next tab of the group whose tab you used last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.

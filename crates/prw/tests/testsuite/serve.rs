@@ -3020,6 +3020,68 @@ mod app_kept {
     }
 }
 
+/// The window's changed keys: `GET /api/keys` and `POST /api/keys`, kept by `prw` in the page's small memory.
+mod window_keys {
+    use super::*;
+
+    fn keys(server: &Server) -> Value {
+        let reply = server.api("GET", "/api/keys", &json!({}));
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        reply.json()
+    }
+
+    #[test]
+    fn keys_are_kept_and_read_back() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        assert_eq!(keys(&server), json!({"keys": {}}), "nothing changed yet");
+
+        let changed = json!({"check-now": "Cmd+K", "next-tab": ""});
+        let reply = server.api("POST", "/api/keys", &json!({"keys": changed}));
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        assert_eq!(reply.json(), json!({"ok": true, "message": "Kept."}));
+        assert_eq!(keys(&server), json!({"keys": changed}));
+
+        let back = server.api("POST", "/api/keys", &json!({"keys": {}}));
+        assert_eq!(back.code, 200, "{}", back.body);
+        assert_eq!(keys(&server), json!({"keys": {}}), "reset all keeps none");
+    }
+
+    #[test]
+    fn a_failed_read_of_the_keys_answers_500_and_not_no_keys() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        let kept = json!({"check-now": "Cmd+K"});
+        server.api("POST", "/api/keys", &json!({"keys": kept}));
+
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute("DROP TABLE memory", []).unwrap();
+        let reply = server.api("GET", "/api/keys", &json!({}));
+        assert_eq!(reply.code, 500, "{}", reply.body);
+        assert_eq!(reply.json()["ok"], json!(false), "{}", reply.body);
+    }
+
+    #[test]
+    fn a_key_on_two_actions_is_refused_with_its_rule() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        let kept = json!({"tab-1": "Alt+1"});
+        server.api("POST", "/api/keys", &json!({"keys": kept}));
+
+        let twice = json!({"check-now": "Cmd+K", "next-tab": "Cmd+K"});
+        let reply = server.api("POST", "/api/keys", &json!({"keys": twice}));
+        assert_eq!(reply.code, 400, "{}", reply.body);
+        assert_eq!(
+            reply.json(),
+            json!({"ok": false, "message": "`Cmd+K` is on check-now and next-tab."})
+        );
+        assert_eq!(keys(&server), json!({"keys": kept}), "nothing was kept");
+
+        let none = server.api("POST", "/api/keys", &json!({}));
+        assert_eq!(none.code, 400, "{}", none.body);
+    }
+}
+
 mod json_answers {
     //! Every POST under /api/ that answers 2xx answers JSON: the page reads the answer as JSON, and one that is not counts
     //! as done only as a safety net (`api.post` in `dashboard/ui/api.js`). `prw` runs as a program in the testkit's sandbox.
@@ -3046,6 +3108,7 @@ mod json_answers {
         "/api/config",
         "/api/config/rollback",
         "/api/errors/acknowledge",
+        "/api/keys",
         "/api/merged/branch",
         "/api/merged/branches",
         "/api/merged/clear",

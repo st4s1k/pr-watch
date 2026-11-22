@@ -18,6 +18,7 @@ mod fixpress;
 mod guard;
 mod installpress;
 mod instructroutes;
+mod keyspress;
 mod logacts;
 mod mergepress;
 mod once;

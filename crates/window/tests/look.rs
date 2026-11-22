@@ -6,10 +6,14 @@
 // `my-prs-review-running.png` (an opened card whose review runs: the bar, nine steps, Pause and Stop) and
 // `my-prs-story-folded.png` (the band grouped by ticket: an open story with its subtasks, a closed ticket, a plain
 // card and No ticket), `add-repo.png` (the Add repo dialog over the window, filtered to "api"),
-// `settings-github.png` (Settings › GitHub) and `settings-jira-signed-out.png` (Settings › Jira while signed out).
+// `settings-github.png` (Settings › GitHub), `settings-jira-signed-out.png` (Settings › Jira while signed out),
+// `settings-keys.png` (Settings › Keys with one key changed) and `settings-keys-conflict.png` (the question a key that
+// another action holds asks).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 20 adds light palettes.
-use egui_kittest::Harness;
+use eframe::egui::os::OperatingSystem;
+use eframe::egui::{Key, Modifiers};
+use egui_kittest::{kittest::Queryable, Harness};
 use image::{Rgba, RgbaImage};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::{AddRepo, SeenRepo};
@@ -21,6 +25,7 @@ use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::Section;
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 
@@ -35,6 +40,18 @@ fn world() -> MyPrs {
 struct Fixed(MyPrs);
 
 impl Prw for Fixed {
+    /// One key changed, as `prw` would give it back: Check now on Cmd+K
+    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
+        let (send, receive) = mpsc::channel();
+        let kept = [("check-now".to_string(), "Cmd+K".to_string())];
+        let _ = send.send(Ok(BTreeMap::from(kept)));
+        receive
+    }
+
+    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
     fn check_now(&self) -> Receiver<String> {
         mpsc::channel().1
     }
@@ -284,7 +301,58 @@ fn settings_jira_signed_out_picture() {
         .unwrap();
 }
 
-/// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 13).
+/// Settings › Keys on a Mac (so the keys draw as ⌘), with the keys read; `Fixed` has one changed.
+fn keys_window(name: &str) -> Harness<'static, App> {
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_os(OperatingSystem::Mac)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(world())));
+            app.focus_pane(Pane::Settings);
+            app.state.settings.section = Section::Keys;
+            app
+        });
+    harness.run_steps(3);
+    harness
+}
+
+fn save_picture(harness: &mut Harness<'static, App>, folder: &Path, file: &str) {
+    let image = harness.render().expect("draw the window");
+    std::fs::create_dir_all(folder).unwrap();
+    image.save(folder.join(file)).unwrap();
+}
+
+#[test]
+fn settings_keys_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = keys_window("look-settings-keys.json");
+    save_picture(&mut harness, Path::new(&folder), "settings-keys.png");
+}
+
+#[test]
+fn settings_keys_conflict_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = keys_window("look-settings-keys-conflict.json");
+    harness.get_by_label("Key of Next tab").click();
+    harness.run_steps(2);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    harness.run_steps(3);
+    save_picture(
+        &mut harness,
+        Path::new(&folder),
+        "settings-keys-conflict.png",
+    );
+}
+
+/// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 20).
 fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     let mut state = UiKitState::new();
     state.select(part_id);

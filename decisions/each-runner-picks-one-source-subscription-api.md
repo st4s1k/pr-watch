@@ -132,3 +132,10 @@ only with room in the Claude week; with none left it waits and goes on at the fi
 the Features runner waited for the Claude week at 100 % while Argon and later the API credit could run. The maintainer: "I don't
 want everything to stop when claude usage is consumed, there should be auto check if agy is available to use it", and "if
 something fails mid session".
+
+Then (2026-11-22): The subscription is no longer always last. A source order may put steps after it, and the session walks the
+order as written: Antigravity Claude, Neon, Argon, the subscription, then the API credit. The subscription runs when the usage gate gives room in
+the Claude week; with no room the session goes on to the API credit at once and says so in queue.log. Only when nothing after
+the subscription can run does it wait for a source, as before. An order with no subscription step still ends on one, and Add
+step puts a new step last. Why: the API credit is the last resort, after the Claude week. The maintainer: "agy > subscription >
+api credits".

@@ -32,9 +32,12 @@ pub struct WeekSeries {
     pub start: String,
     pub builds: Vec<[f64; 2]>,
     pub prwatch: Vec<[f64; 2]>,
-    /// Only in a week past 100 %: from that moment to now, 100 plus the use since as % of the use before it
+    /// Only in a week past 100 %: from that moment to now; with `extra_cap` the account's extra usage (100 plus its spend as % of the cap), else a guess (100 plus the use since as % of the use before it)
     #[serde(default)]
     pub extra: Vec<[f64; 2]>,
+    /// The monthly cap in dollars when `extra` is the account's extra usage (its top is 200 %); none when it is a guess
+    #[serde(default)]
+    pub extra_cap: Option<f64>,
     /// This week's falls, by their x
     #[serde(default)]
     pub falls: Vec<Fall>,
@@ -67,6 +70,7 @@ pub fn parse(text: &str) -> Result<WeekSeries, Error> {
         builds: path(&s["builds"]),
         prwatch: path(&s["prwatch"]),
         extra: path(&s["extra"]),
+        extra_cap: s["extra_cap"].as_f64(),
         falls: serde_json::from_value(s["falls"].clone()).unwrap_or_default(),
     })
 }

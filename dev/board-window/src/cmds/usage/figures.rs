@@ -3,6 +3,7 @@
 // They are what the second line of `prw-dev run usage` said in words; here they are made from the week's reading (week.rs)
 // and the gate's look (look.rs), never read back from words. Printed by `prw-dev run usage --figures` as JSON of a Result,
 // kept whole in state/.progress-usage by slow.rs. A number it cannot make is never 0: no calibration is an Err with its reason.
+use super::extra::Extra;
 use super::falls::Falls;
 use super::logs::{Logs, Row};
 use super::look::Pace;
@@ -58,6 +59,11 @@ pub struct Figures {
     /// The plan has no 5 h window: the last live answer listed none
     #[serde(default)]
     pub no_window: bool,
+    /// The account's extra usage this month, in dollars, and its cap; none when it is off or unknown
+    #[serde(default)]
+    pub extra_used: Option<f64>,
+    #[serde(default)]
+    pub extra_limit: Option<f64>,
 }
 
 impl Figures {
@@ -121,6 +127,7 @@ impl Figures {
             Figures::keep_calibration(w, &r, rows, now);
         }
         let time = |at: Option<i64>| at.map_or(String::new(), |at| w.said(at, "%a %H:%M"));
+        let extra = Extra::last(w);
         let figures = Figures {
             window: r.window.map(Figures::whole),
             window_resets: match (r.window, r.window_reset) {
@@ -146,6 +153,8 @@ impl Figures {
             no_limit: pace.no_limit,
             plan: r.plan.as_deref().map_or(String::new(), Figures::shown),
             no_window: r.no_window,
+            extra_used: extra.as_ref().map(|e| e.used),
+            extra_limit: extra.and_then(|e| e.limit),
             left_a_day: Some(Figures::whole((100.0 - r.week) / ((r.week_reset - now) as f64 / DAY as f64).max(0.01))),
         };
         Ok((figures, r.used, r.week_reset))

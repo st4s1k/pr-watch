@@ -249,6 +249,11 @@ impl UsageCard {
     }
 }
 
+/// Dollars as shown: a whole number "$50", else two decimals "$12.40"
+pub fn money(usd: f64) -> String {
+    if usd.fract() == 0.0 { format!("${usd:.0}") } else { format!("${usd:.2}") }
+}
+
 #[cfg(test)]
 #[path = "tests/usage.rs"]
 mod tests;

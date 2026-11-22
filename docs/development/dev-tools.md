@@ -144,6 +144,10 @@ builds in flight still spend, `running` in `board-window/src/room.rs`. The runne
 and the board's Day view both call it on the same read, so the pause line and the runners never differ. Report each
 build's cost when it ships; a new Claude session every 2 to 3 queue items (long sessions cost more per reply).
 
+The week past 100 % is extra usage, read from the account with the usage answer and kept in `usage/usage-extra.json`
+(`board-window/src/cmds/usage/extra.rs`). The chart's top is then the monthly cap, and the line is violet, "Extra usage".
+With extra usage off or no cap, the line is the log's guess, "Past 100 % (estimate)".
+
 A reset inside the week is a fall, and the week never starts again (the maintainer, 2026-11-11: "this reset only resets
 fable's usage there's no full reset"). The week's % went down by more than a point with the same reset time. The lines fall
 straight down there. Calendar, the pill and the calibration still count from the week's start. The falls are kept in

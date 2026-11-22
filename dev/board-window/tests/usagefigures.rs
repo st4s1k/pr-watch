@@ -278,3 +278,39 @@ fn a_live_reading_with_no_5_hour_window_still_calibrates_the_week() {
     near(&cal["week_per_pct"], 3750.0);
     assert!(cal.get("window_per_pct").is_none() && cal.get("window_reset").is_none(), "{cal}");
 }
+
+#[test]
+fn the_extra_usage_comes_from_the_answer() {
+    let reset = now() + 7 * DAY / 2;
+    let mut answer: Value = serde_json::from_str(include_str!("../fixtures/usage-answer.json")).unwrap();
+    answer["seven_day"] = json!({"utilization": 100.0, "resets_at": iso(reset)});
+    answer["five_hour"] = Value::Null;
+    answer["extra_usage"]["is_enabled"] = json!(true);
+    answer["extra_usage"]["monthly_limit"] = json!(5000.0);
+    let c = Case::new("figures-extra");
+    c.log("x", "s", &[(now() - DAY, 100000.0)]);
+    let with = answer.clone();
+    let got = c.figures_as(now(), Some("ultra"), move || Ok(with.clone()))["Ok"].clone();
+    assert_eq!((got["extra_used"].clone(), got["extra_limit"].clone()), (json!(101.77), json!(50.0)));
+    answer.as_object_mut().unwrap().remove("extra_usage");
+    let c = Case::new("figures-extra-none");
+    c.log("x", "s", &[(now() - DAY, 100000.0)]);
+    let got = c.figures_as(now(), Some("ultra"), move || Ok(answer.clone()))["Ok"].clone();
+    assert_eq!((got["extra_used"].clone(), got["extra_limit"].clone()), (Value::Null, Value::Null));
+}
+
+#[test]
+fn a_live_fetch_keeps_one_extra_usage_reading() {
+    let reset = now() + 7 * DAY / 2;
+    let mut answer: Value = serde_json::from_str(include_str!("../fixtures/usage-answer.json")).unwrap();
+    answer["seven_day"] = json!({"utilization": 100.0, "resets_at": iso(reset)});
+    answer["five_hour"] = Value::Null;
+    answer["extra_usage"]["is_enabled"] = json!(true);
+    answer["extra_usage"]["monthly_limit"] = json!(5000.0);
+    let c = Case::new("figures-extra-kept");
+    c.log("x", "s", &[(now() - DAY, 100000.0)]);
+    c.figures_as(now(), Some("ultra"), move || Ok(answer.clone()));
+    let kept: Value = serde_json::from_str(&fs::read_to_string(c.at("usage", "usage-extra.json")).unwrap()).unwrap();
+    assert_eq!(kept.as_array().map(Vec::len), Some(1), "{kept}");
+    assert_eq!((kept[0]["used"].clone(), kept[0]["limit"].clone()), (json!(101.77), json!(50.0)));
+}

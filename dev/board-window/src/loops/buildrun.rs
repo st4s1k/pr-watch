@@ -141,7 +141,7 @@ impl<'a> Run<'a> {
 
     /// The pass up to its item: none when the pass ended before one (said why), else the VIP mark, the list and the base
     fn pick(&mut self, lock: &mut LockGate, bugs: &mut BugsLook, code: &str) -> Result<(Option<Pick>, Vec<Pick>, String), Next> {
-        let agy = self.w.agy_on(); // read once a pass
+        let off = self.w.off_subscription(); // read once a pass
         if self.w.came() {
             return Err(if self.finish(false) { Next::End(LoopEnd::stopped(self.w, "stopped (STOP file)")) } else { STOPPING });
         }
@@ -163,7 +163,7 @@ impl<'a> Run<'a> {
             }
         }
         let vip = self.w.vip_item(); // a VIP mark: past the Bugs wait (your Pause and the usage gate still hold it)
-        let shut = !agy && !self.w.gate(); // an Antigravity build spends none of the week
+        let shut = !off && !self.w.gate(); // a build off the subscription spends none of the Claude week
         if shut && self.shipping && !self.finish(false) {
             return Err(STOPPING);
         }

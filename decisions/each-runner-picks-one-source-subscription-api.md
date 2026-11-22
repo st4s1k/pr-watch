@@ -122,3 +122,13 @@ week. Argon leaves the excluded list, so only Hydrogen stays excluded. It is the
 order, after Neon and before the subscription. Plan stays off Argon. Why: Argon's week sat at 100 % while the Claude
 week was spent and the Gemini week was at 9 %, and every lane stopped (2026-11-22 06:43). The maintainer: "yes" (topic
 argon-pool, tools item item-gemini-4-argon-is-a).
+
+Then (2026-11-22): The usage gate asks only when the first source of the step's order that can run now is the subscription. A
+runner walks the Plan order for plan and review, the Build order for the rest, skips what cannot run now (a pool under its floor
+or resting, the credit off or used up, an excluded model) and starts at once on the first source that can, the API credit or an
+Antigravity pool, whatever the Claude week says. A wait is looked at again at each look, so a source that opens ends it. A session
+that stops partway goes on by the same walk from the top of its chain, with the same goes-on words, and takes the subscription
+only with room in the Claude week; with none left it waits and goes on at the first source that opens. Why: from 06:43 to 16:05
+the Features runner waited for the Claude week at 100 % while Argon and later the API credit could run. The maintainer: "I don't
+want everything to stop when claude usage is consumed, there should be auto check if agy is available to use it", and "if
+something fails mid session".

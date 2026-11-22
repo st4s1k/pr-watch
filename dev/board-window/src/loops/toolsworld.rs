@@ -98,8 +98,8 @@ impl ToolsWorld for Real {
         ToolsLand::settle_live(&mut self.land);
     }
 
-    fn agy_on(&mut self) -> bool {
-        LaneStart(self.ship()).agy_on()
+    fn off_subscription(&mut self) -> bool {
+        LaneStart(self.ship()).off_subscription()
     }
 
     fn groom(&mut self, added: &[String]) {

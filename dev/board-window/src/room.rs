@@ -30,9 +30,9 @@ pub(crate) fn plain(t: &str) -> String {
 pub struct Room;
 
 impl Room {
-    /// A lane on Antigravity spends none of the week (its settings key: "" for the features runner)
-    fn on_agy(read: &Value, lane: &str) -> bool {
-        Sources::on_agy(&settings(read), if lane == "queue" { "" } else { lane })
+    /// A lane off the subscription spends none of the week (its settings key: "" for the features runner)
+    fn off_subscription(read: &Value, lane: &str) -> bool {
+        Sources::off_subscription(&settings(read), if lane == "queue" { "" } else { lane })
     }
 
     /// What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
@@ -55,7 +55,7 @@ impl Room {
     /// runner: state/.gate-claims.json) until that item builds. The runner `asks` names is left out (its own build is not in its
     /// way), and one on Antigravity, which spends none of the week
     pub(crate) fn running(read: &Value, asks: Option<&str>, claims: &Value, now: Timestamp) -> f64 {
-        let others = RUNNERS.iter().filter(|key| Some(**key) != asks && !Self::on_agy(read, key));
+        let others = RUNNERS.iter().filter(|key| Some(**key) != asks && !Self::off_subscription(read, key));
         others
             .map(|key| {
                 let rows = queue(read, key).rows;
@@ -71,7 +71,7 @@ impl Room {
         let (held, own) = (RowState::top_paused(read), holds(read));
         let turns: Vec<(Option<QueueRow>, bool)> = lanes(read)
             .into_iter()
-            .filter(|l| l.runner.as_ref().is_ok_and(|r| r.running) && !held && !own.lanes.contains_key(l.key) && !Self::on_agy(read, l.key))
+            .filter(|l| l.runner.as_ref().is_ok_and(|r| r.running) && !held && !own.lanes.contains_key(l.key) && !Self::off_subscription(read, l.key))
             .map(|l| {
                 let items = l.queue.rows;
                 let at = own.here.get(l.key)

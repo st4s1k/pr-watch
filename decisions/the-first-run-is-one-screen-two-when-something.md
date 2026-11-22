@@ -40,3 +40,6 @@ setup under `/setup` stays only until the web window goes, and gets no new work.
 can drop the setup and tour guide shenanigans, it should be intuitive enough, add repo button, config github and
 credentials in settings, jira as well", then "there could be a wellcome screen, that suggests what to do, like login
 in github and get a jira token, etc. whatever is required for the app to run", then "which means tabs", then "user is still in control, configures what they want, but only if they want to change something, there will be defaults of cours, they can start reviewing selected repos for autoreview and get results rightaway, less friction", then "the ticket implementation and view part is the second part of the program, optional, views and tabs hidden or disabled if use is not signed in".
+Then (2026-11-22): the ticket board is no longer one of the things in Settings › Claude Code. It is a local tool and PR
+Watch does not ship it ("One optional extra: ticket-workflow ..."). Why: the maintainer, 2026-11-22: "I don't think we
+need to ship ticketboard with PR Watch".

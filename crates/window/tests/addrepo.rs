@@ -109,6 +109,19 @@ impl Prw for Fake {
     fn check_access(&self) -> Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
 }
 
 /// The dialog over a window, with the words it gave back.
@@ -467,6 +480,19 @@ impl Prw for Whole {
     }
 
     fn check_access(&self) -> Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 }

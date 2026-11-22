@@ -207,6 +207,27 @@ impl Prw for Served {
             }
         })
     }
+
+    /// Posts `POST /api/settings/jira/test`: asks Jira who the email and token belong to, without saving.
+    fn test_jira(
+        &self,
+        site: String,
+        email: String,
+        token: String,
+    ) -> Receiver<Result<String, String>> {
+        self.post(
+            "/api/settings/jira/test",
+            json!({"site": site, "email": email, "token": token}),
+        )
+    }
+
+    /// Posts `POST /api/settings/jira/login`: saves the Jira work email and API token.
+    fn save_jira_login(&self, email: String, token: String) -> Receiver<Result<String, String>> {
+        self.post(
+            "/api/settings/jira/login",
+            json!({"email": email, "token": token}),
+        )
+    }
 }
 
 #[cfg(test)]

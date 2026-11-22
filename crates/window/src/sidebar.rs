@@ -23,7 +23,10 @@ impl Sidebar<'_> {
                 match self.state.sidebar {
                     SidebarView::Repos => self.repos(ui),
                     SidebarView::MyPrs => self.my_prs_lines(ui),
-                    SidebarView::MyTickets => Self::lines(ui, &data::MY_TICKETS),
+                    SidebarView::MyTickets if self.state.jira_signed_in => {
+                        Self::lines(ui, &data::MY_TICKETS)
+                    }
+                    SidebarView::MyTickets => self.repos(ui),
                     SidebarView::Activity => Self::lines(ui, &data::LOGS[..4]),
                     SidebarView::Errors => Self::lines(ui, &data::ERRORS),
                 }

@@ -1,6 +1,7 @@
 //! The accounts Settings shows in the window: GitHub (the saved host and login, who `gh` posts as, whether it answered,
 //! a running device sign-in and the access check) and Credentials (Claude Code's login).
 use prw_core::claudenet::ClaudeNet;
+use prw_core::jira::{self, Jira};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
@@ -19,7 +20,7 @@ impl<'a> Accounts<'a> {
         Self { state_dir }
     }
 
-    /// `GET /api/settings`: `{github: {host, hostDefault, me, signedIn, answered, why, signIn}, credentials: {claude: {signedIn, why}}}`.
+    /// `GET /api/settings`: `{github: ..., jira: {site, team, email, tokenSaved, signedIn}, credentials: {claude: {signedIn, why}}}`.
     pub fn answer(&self, sign_in: Option<Value>) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let host = raw["github_host"].as_str().unwrap_or("").trim().to_string();
@@ -45,6 +46,20 @@ impl<'a> Accounts<'a> {
             None => json!({"signedIn": true, "why": ""}),
             Some(why) => json!({"signedIn": false, "why": why}),
         };
+        let jira_site = raw["jira_site"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        let jira_team = raw["jira_team"].as_str().unwrap_or("").trim().to_string();
+        let saved_jira = jira::saved();
+        let jira_email = saved_jira
+            .as_ref()
+            .map(|login| login.email.clone())
+            .unwrap_or_default();
+        let token_saved = saved_jira.is_some();
+        let jira_signed_in = Jira::signed_in(self.state_dir);
         json!({
             "github": {
                 "host": host,
@@ -54,6 +69,13 @@ impl<'a> Accounts<'a> {
                 "answered": answered,
                 "why": why,
                 "signIn": sign_in,
+            },
+            "jira": {
+                "site": jira_site,
+                "team": jira_team,
+                "email": jira_email,
+                "tokenSaved": token_saved,
+                "signedIn": jira_signed_in,
             },
             "credentials": {
                 "claude": claude,

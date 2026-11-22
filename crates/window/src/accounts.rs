@@ -19,6 +19,8 @@ pub struct Accounts {
     #[serde(deserialize_with = "null_default")]
     pub github: GithubAccount,
     #[serde(deserialize_with = "null_default")]
+    pub jira: JiraAccount,
+    #[serde(deserialize_with = "null_default")]
     pub credentials: Credentials,
 }
 
@@ -82,6 +84,22 @@ pub struct SignIn {
 pub struct Credentials {
     #[serde(deserialize_with = "null_default")]
     pub claude: Login,
+}
+
+/// Settings › Jira: the saved site and team, saved work email, whether an API token is saved, and whether Jira is signed in.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct JiraAccount {
+    #[serde(deserialize_with = "null_default")]
+    pub site: String,
+    #[serde(deserialize_with = "null_default")]
+    pub team: String,
+    #[serde(deserialize_with = "null_default")]
+    pub email: String,
+    #[serde(deserialize_with = "null_default")]
+    pub token_saved: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub signed_in: bool,
 }
 
 /// One login of Credentials: whether it is signed in, or why not.

@@ -5126,3 +5126,173 @@ fn check_access_names_the_repo_gh_cannot_read() {
         "{answer}"
     );
 }
+
+#[test]
+fn jira_settings_test_and_save_work_and_keep_saved_token() {
+    let jira = testkit::FakeJira::start(&[(
+        "GET /rest/api/3/myself",
+        r#"{"displayName": "Octo Reviewer"}"#,
+    )]);
+    let refusing = testkit::FakeJira::start(&[(
+        "GET /rest/api/3/myself",
+        r#"401 {"errorMessages": ["Unauthorized"]}"#,
+    )]);
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    world(&s);
+    let server = Server::start(&s, &[]);
+
+    let initial = server.api("GET", "/api/settings", &json!({})).json();
+    assert_eq!(initial["jira"]["site"], "", "{initial}");
+    assert_eq!(initial["jira"]["team"], "", "{initial}");
+    assert_eq!(initial["jira"]["email"], "", "{initial}");
+    assert_eq!(initial["jira"]["tokenSaved"], false, "{initial}");
+    assert_eq!(initial["jira"]["signedIn"], false, "{initial}");
+    assert!(initial["jira"].get("token").is_none(), "{initial}");
+    let prs = server.api("GET", "/api/my-prs", &json!({})).json();
+    assert_eq!(prs["jiraSignedIn"], false, "{prs}");
+
+    let bad_site = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "jira_site", "value": "http://acme.atlassian.net"}),
+    );
+    assert_eq!(bad_site.code, 400, "{}", bad_site.body);
+    assert_eq!(bad_site.json()["message"], "starts with https://");
+
+    let good_site = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "jira_site", "value": format!("{}/", jira.url.replace("http://", "https://"))}),
+    );
+    assert_eq!(good_site.code, 200, "{}", good_site.body);
+    let expected_https = jira.url.replace("http://", "https://");
+    assert_eq!(saved(&s)["jira_site"], expected_https);
+
+    // Note: FakeJira listens over http://, so test `jira/test` against `jira.url` directly, and
+    // verify `jira_site` validation / trailing slash trimming via `jira_site` above and setting `jira_site` to `https://acme.atlassian.net/` below.
+    let set_acme = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "jira_site", "value": "https://acme.atlassian.net/"}),
+    );
+    assert_eq!(set_acme.code, 200, "{}", set_acme.body);
+    assert_eq!(saved(&s)["jira_site"], "https://acme.atlassian.net");
+
+    let set_team = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "jira_team", "value": "  Platform  "}),
+    );
+    assert_eq!(set_team.code, 200, "{}", set_team.body);
+    assert_eq!(saved(&s)["jira_team"], "Platform");
+
+    let after_set = server.api("GET", "/api/settings", &json!({})).json();
+    assert_eq!(after_set["jira"]["site"], "https://acme.atlassian.net");
+    assert_eq!(after_set["jira"]["team"], "Platform");
+    assert_eq!(after_set["jira"]["signedIn"], false);
+
+    let creds = s.home().join(".config/jira/credentials");
+    let tested = server.api(
+        "POST",
+        "/api/settings/jira/test",
+        &json!({"site": jira.url, "email": "octo@work.test", "token": "tok-1"}),
+    );
+    assert_eq!(tested.code, 200, "{}", tested.body);
+    assert_eq!(tested.json()["ok"], true);
+    assert_eq!(tested.json()["message"], "Connected as Octo Reviewer");
+    assert!(!creds.exists(), "Test saves nothing");
+
+    let refused = server.api(
+        "POST",
+        "/api/settings/jira/test",
+        &json!({"site": refusing.url, "email": "me@mail.test", "token": "tok-1"}),
+    );
+    assert_eq!(refused.code, 400, "{}", refused.body);
+    assert_eq!(refused.json()["ok"], false);
+    assert!(
+        refused.json()["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("HTTP 401: Jira refused this email and token"),
+        "{}",
+        refused.body
+    );
+
+    let no_email = server.api(
+        "POST",
+        "/api/settings/jira/login",
+        &json!({"email": "", "token": "tok-1"}),
+    );
+    assert_eq!(no_email.code, 400, "{}", no_email.body);
+    assert_eq!(no_email.json()["message"], "Write your work email.");
+
+    let no_token = server.api(
+        "POST",
+        "/api/settings/jira/login",
+        &json!({"email": "octo@work.test", "token": ""}),
+    );
+    assert_eq!(no_token.code, 400, "{}", no_token.body);
+    assert_eq!(
+        no_token.json()["message"],
+        "Paste the token: none is saved yet."
+    );
+
+    let saved_login = server.api(
+        "POST",
+        "/api/settings/jira/login",
+        &json!({"email": "octo@work.test", "token": "tok-1"}),
+    );
+    assert_eq!(saved_login.code, 200, "{}", saved_login.body);
+    assert_eq!(saved_login.json()["ok"], true);
+    let file = fs::read_to_string(&creds).unwrap();
+    assert!(file.contains("JIRA_EMAIL=octo@work.test"), "{file}");
+    assert!(file.contains("JIRA_TOKEN=tok-1"), "{file}");
+
+    let signed = server.api("GET", "/api/settings", &json!({}));
+    assert!(!signed.body.contains("tok-1"), "token never sent on wire");
+    let signed_json = signed.json();
+    assert_eq!(signed_json["jira"]["email"], "octo@work.test");
+    assert_eq!(signed_json["jira"]["tokenSaved"], true);
+    assert_eq!(signed_json["jira"]["signedIn"], true);
+
+    let prs_signed = server.api("GET", "/api/my-prs", &json!({})).json();
+    assert_eq!(prs_signed["jiraSignedIn"], true, "{prs_signed}");
+
+    let keep_tok = server.api(
+        "POST",
+        "/api/settings/jira/login",
+        &json!({"email": "new@work.test", "token": ""}),
+    );
+    assert_eq!(keep_tok.code, 200, "{}", keep_tok.body);
+    let file = fs::read_to_string(&creds).unwrap();
+    assert!(file.contains("JIRA_EMAIL=new@work.test"), "{file}");
+    assert!(file.contains("JIRA_TOKEN=tok-1"), "{file}");
+
+    let test_saved = server.api(
+        "POST",
+        "/api/settings/jira/test",
+        &json!({"site": jira.url, "email": "", "token": ""}),
+    );
+    assert_eq!(test_saved.code, 200, "{}", test_saved.body);
+    assert_eq!(test_saved.json()["message"], "Connected as Octo Reviewer");
+
+    let clear_site = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "jira_site", "value": ""}),
+    );
+    assert_eq!(clear_site.code, 200, "{}", clear_site.body);
+    let after_clear = server.api("GET", "/api/settings", &json!({})).json();
+    assert_eq!(after_clear["jira"]["signedIn"], false, "{after_clear}");
+    let prs_cleared = server.api("GET", "/api/my-prs", &json!({})).json();
+    assert_eq!(prs_cleared["jiraSignedIn"], false, "{prs_cleared}");
+
+    let clear_team = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "jira_team", "value": ""}),
+    );
+    assert_eq!(clear_team.code, 200, "{}", clear_team.body);
+    assert!(saved(&s).get("jira_team").is_none(), "{}", saved(&s));
+}

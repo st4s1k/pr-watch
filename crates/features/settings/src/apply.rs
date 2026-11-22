@@ -165,14 +165,30 @@ impl<'a> Apply<'a> {
     /// Saves one setting `key` = `value` into `config.json` as it is, with its `FIELDS` check, backup and log.
     /// An empty string removes the key, so it is its default.
     pub fn set(&self, key: &str, value: &Value, by: &str) -> Value {
-        let Some(rule) = crate::fields::field(key) else {
+        let rule = crate::fields::field(key);
+        if rule.is_none() && key != "jira_team" {
             return json!({"ok": false, "errors": {key: "not a setting"}});
-        };
+        }
         if let Some(why) = self.file().broken() {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
         }
-        if let Some(problem) = crate::fields::broken(rule, value) {
-            return json!({"ok": false, "errors": {key: problem}});
+        let normalized;
+        let value = if key == "jira_site" {
+            if let Some(text) = value.as_str() {
+                normalized = json!(text.trim().trim_end_matches('/'));
+                &normalized
+            } else {
+                value
+            }
+        } else {
+            value
+        };
+        if let Some(rule) = rule {
+            if let Some(problem) = crate::fields::broken(rule, value) {
+                return json!({"ok": false, "errors": {key: problem}});
+            }
+        } else if !value.is_string() && !value.is_null() {
+            return json!({"ok": false, "errors": {key: "must be text"}});
         }
         let mut merged = self
             .file()
@@ -184,8 +200,8 @@ impl<'a> Apply<'a> {
         if value.as_str().is_some_and(|text| text.trim().is_empty()) || value.is_null() {
             Self::remove(&mut merged, &path);
         } else {
-            let clean = match &rule.test {
-                crate::fields::Test::Number { .. } => {
+            let clean = match rule.map(|r| &r.test) {
+                Some(crate::fields::Test::Number { .. }) => {
                     crate::fields::whole(value).map_or_else(|| value.clone(), |n| json!(n))
                 }
                 _ => match value.as_str() {

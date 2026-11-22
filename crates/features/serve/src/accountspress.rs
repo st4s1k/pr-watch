@@ -10,6 +10,7 @@ use prw_core::config::Settings;
 use prw_firstrun::login::DeviceLogin;
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
+use prw_settings::jiralogin::JiraLogin;
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -24,6 +25,8 @@ impl AccountRoutes {
             .route("/api/settings/set", post(Self::set))
             .route("/api/settings/github/sign-in", post(Self::sign_in))
             .route("/api/settings/github/access", post(Self::access))
+            .route("/api/settings/jira/test", post(Self::jira_test))
+            .route("/api/settings/jira/login", post(Self::jira_login))
     }
 
     async fn settings(app: State<App>) -> Response {
@@ -98,6 +101,35 @@ impl AccountRoutes {
     async fn access(app: State<App>) -> Response {
         app.0
             .work(|shared| (200, Accounts::of(&shared.state_dir).access()))
+            .await
+    }
+
+    async fn jira_test(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .work(move |shared| {
+                let site = request["site"].as_str().unwrap_or_default();
+                let email = request["email"].as_str().unwrap_or_default();
+                let token = request["token"].as_str().unwrap_or_default();
+                let (ok, message) = JiraLogin::test(&shared.state_dir, site, email, token);
+                (
+                    if ok { 200 } else { 400 },
+                    json!({"ok": ok, "message": message}),
+                )
+            })
+            .await
+    }
+
+    async fn jira_login(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .work(move |_| {
+                let email = request["email"].as_str().unwrap_or_default();
+                let token = request["token"].as_str().unwrap_or_default();
+                let (ok, message) = JiraLogin::save(email, token);
+                (
+                    if ok { 200 } else { 400 },
+                    json!({"ok": ok, "message": message}),
+                )
+            })
             .await
     }
 }

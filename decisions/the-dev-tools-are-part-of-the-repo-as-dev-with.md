@@ -20,3 +20,7 @@ Why: the maintainer, 2026-10-13: "I want to be able to continue development from
 pr-watch-tools has to become part of the repo", then "Keep every commit"; "yes group them" (the work folders); "what
 if I clone the main repo, how do I continue work" (setup.sh); "Into pr-watch" (the ticket board); "In the repo" (the
 memory notes).
+
+Then (2026-11-22): no public copy and no filtered export. This repository itself goes public once its history is
+rewritten with git filter-repo and no internal name is left in any version. No date: only when the app satisfies the
+maintainer. Why: the maintainer, 2026-11-22: "it will be the same repo just made public, after we sanitize it".

@@ -1112,3 +1112,23 @@ fn a_job_other_than_the_doctors_waits_while_the_claude_week_is_full() {
         assert!(w.slept.is_empty() && w.said.iter().all(|l| !l.contains("at 100 %")), "{label} does not wait: {:?}", w.said);
     }
 }
+
+/// The week at 100 % passes the subscription over for the API credit, though the gate says room (keep 0): no extra usage is
+/// bought (the maintainer, 2026-11-22: "it shouldn't be blocked by claude usage", after paying $5 to unblock a stuck lane)
+#[test]
+fn a_full_claude_week_goes_to_the_api_credit_though_the_gate_has_room() {
+    let mut w = Fake { pick: Some(Source::Order), order: Some(neon_sub_api()), api_ready: true, source: gemini, quota: neon_low, no_room: false, week_full_looks: 99, ..world(&[answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["api"]));
+    assert!(w.slept.is_empty(), "it does not wait");
+}
+
+/// A subscription session that meets the Claude week's limit goes on at once on the API credit, not again in 30 min
+#[test]
+fn the_claude_weeks_limit_on_the_subscription_goes_on_at_once_on_the_api_credit() {
+    let limit = failed("You've hit your weekly limit · resets 7am (Europe/Chisinau) · out of usage credits", "");
+    let mut w = Fake { pick: Some(Source::Order), order: Some(neon_sub_api()), api_ready: true, source: gemini, quota: neon_low, no_room: false, ..world(&[limit, answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["claude", "api"]));
+    assert!(w.said.iter().any(|l| l.contains("the Claude week's limit is reached: it goes on at once")), "{:?}", w.said);
+}

@@ -340,6 +340,20 @@ impl Session {
                 sid_agy = false;
                 continue;
             }
+            if step == Step::Subscription && Ends::limited(&text, &err) && !Settings::is_fable(&step_s.model) {
+                // the Claude week's limit: a later step that can run (the API credit) takes over at once, no wait
+                tried[at] = true;
+                if let Some(next_at) = Self::next_ready(w, &steps, &tried) {
+                    at = next_at;
+                    w.say(&format!("  {label} session: the Claude week's limit is reached: it goes on at once {}", Self::where_next(&steps[next_at])));
+                    if !sid_text.is_empty() {
+                        prompt = Texts::cut_off(false);
+                        sid = own;
+                    }
+                    sid_agy = false;
+                    continue;
+                }
+            }
             if !on_agy && Settings::is_fable(&step_s.model) && Ends::fable_limited(&text, &err) {
                 // Fable's own limit: the session starts again at once on Opus at the effort the size had before (no wait, no holding)
                 base_set = Settings { model: "opus".into(), effort: Self::before_fable(label, &opts.size).into(), flows: base_set.flows.clone() };
@@ -517,7 +531,12 @@ impl Session {
     /// A step the session can start now: the subscription when the Claude week has room (or nothing in the chain waits for a refill),
     /// any other step when it is ready
     fn can_take(w: &mut dyn World, steps: &[Step], step: &Step) -> bool {
-        if *step == Step::Subscription { !Self::held_for_room(w, steps) } else { Self::ready(w, step) }
+        // a used-up Claude week passes the subscription over when the API credit can follow: extra usage is never bought by a session
+        if *step == Step::Subscription {
+            !Self::held_for_room(w, steps) && !(steps.contains(&Step::Api) && w.week_full())
+        } else {
+            Self::ready(w, step)
+        }
     }
 
     /// The chain has a step that waits for a refill (the credit or a pooled Antigravity step) and the usage gate has no room in the

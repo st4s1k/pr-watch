@@ -24,9 +24,16 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
 const WORLD: &str = include_str!("worlds/my-prs.json");
+const GROUPED: &str = include_str!("worlds/my-prs-story-folded.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
+}
+
+/// The band grouped by ticket: the story API-5 (its own PR and two subtasks' PRs, open), API-7 with two PRs (closed),
+/// API-3 with one PR (a plain card) and one PR with no ticket (open).
+fn grouped() -> MyPrs {
+    MyPrs::parse(GROUPED).expect("valid grouped world fixture")
 }
 
 fn fresh(name: &str) -> PathBuf {
@@ -170,6 +177,11 @@ impl Prw for FakePrw {
                     let card = world.band.cards.iter_mut().find(|c| c.key == *key);
                     if let Some(shown) = card.and_then(|card| card.open_mut(part)) {
                         *shown = *open;
+                    }
+                }
+                CardAction::Group { group, open } => {
+                    if let Some(shown) = world.band.group_mut(group) {
+                        shown.open = *open;
                     }
                 }
             }
@@ -1936,4 +1948,164 @@ fn pause_and_stop_are_pressed_while_github_is_out_of_reach() {
         [press_of("review-pause"), press_of("review-stop")],
         "with the cover up, the card's presses still go to prw"
     );
+}
+
+/// The rows of API-5's story, which `grouped()` draws open.
+const STORY_ROWS: [&str; 3] = [
+    "Add the void flag to markets",
+    "Settle the bets ledger",
+    "Tell users when a market voids",
+];
+
+#[test]
+fn pressing_a_group_title_line_sends_its_fold_once_and_hides_its_rows() {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(grouped()));
+    let mut harness = harness("group-press.json", prw);
+    for row in STORY_ROWS {
+        assert!(
+            harness.query_by_label(row).is_some(),
+            "{row} is under its open story"
+        );
+    }
+
+    harness
+        .get_by_role_and_label(egui::Role::Button, "[API-5] Void a market")
+        .click();
+    harness.run_steps(3);
+
+    assert_eq!(
+        *actions.lock().unwrap(),
+        [CardAction::Group {
+            group: "API-5".into(),
+            open: false
+        }],
+        "the press is sent to prw once"
+    );
+    for row in STORY_ROWS {
+        assert!(
+            harness.query_by_label(row).is_none(),
+            "{row} is hidden by the closed fold"
+        );
+    }
+}
+
+#[test]
+fn a_closed_group_opens_as_prw_kept_it_at_the_next_read() {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(grouped()));
+    let kept = prw.fallback.clone();
+    let mut harness = harness("group-kept.json", prw);
+    assert!(harness
+        .query_by_label("[API-7] Retry failed uploads")
+        .is_some());
+    assert!(
+        harness.query_by_label("Retry failed uploads").is_none(),
+        "API-7 was kept closed: its rows are hidden"
+    );
+
+    // The web page opens it: the window follows what prw says at its next read, never a fold of its own.
+    kept.lock()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .band
+        .group_mut("API-7")
+        .unwrap()
+        .open = true;
+    harness.get_by_label("Refresh My PRs").click();
+    harness.run_steps(4);
+
+    assert!(harness.query_by_label("Retry failed uploads").is_some());
+    assert!(harness
+        .query_by_label("Retry button on the upload page")
+        .is_some());
+    assert!(
+        actions.lock().unwrap().is_empty(),
+        "the window sent nothing"
+    );
+}
+
+#[test]
+fn a_group_reads_who_acts_first_and_whether_that_is_you() {
+    let band = grouped().band;
+    let story = &band.groups[0];
+    assert_eq!(story.owner, "You:");
+    assert_eq!(story.say, "2 findings");
+    assert!(story.needs, "its owner word is drawn warm");
+    let retried = &band.groups[1];
+    assert_eq!(retried.owner, "Nothing for you now:");
+    assert!(!retried.needs);
+}
+
+#[test]
+fn a_ticket_with_one_pr_is_a_plain_card_and_no_ticket_is_a_fold() {
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
+    let harness = harness("group-plain.json", prw);
+    assert!(harness.query_by_label("Cache the ledger totals").is_some());
+    assert!(
+        harness.query_by_label("[API-3] Cache the totals").is_none(),
+        "one PR has no title line"
+    );
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Button, "No ticket")
+        .is_some());
+    assert!(harness.query_by_label("Bump the retry crate").is_some());
+}
+
+#[test]
+fn a_story_lists_its_subtasks_under_their_own_lines() {
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
+    let harness = harness("group-subs.json", prw);
+    assert!(
+        harness.query_by_label("API-8 ↗").is_some(),
+        "the subtask's link"
+    );
+    assert!(harness.query_by_label_contains("Settle its bets").is_some());
+    assert!(
+        harness.query_by_label("API-5 ↗").is_some(),
+        "the story's link on its title line"
+    );
+}
+
+#[test]
+fn an_answer_without_groups_draws_its_cards_plain() {
+    let mut plain = grouped();
+    plain.band.groups.clear();
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(plain));
+    let harness = harness("group-none.json", prw);
+    for row in [
+        "Add the void flag to markets",
+        "Settle the bets ledger",
+        "Retry failed uploads",
+        "Cache the ledger totals",
+        "Bump the retry crate",
+    ] {
+        assert!(harness.query_by_label(row).is_some(), "{row}");
+    }
+    assert!(
+        harness.query_by_label("[API-5] Void a market").is_none(),
+        "no title line while Jira is signed out"
+    );
+    assert!(harness.query_by_label("No ticket").is_none());
+}
+
+#[test]
+fn a_group_fold_prw_refuses_goes_back() {
+    let prw = FailingActionPrw {
+        initial: Arc::new(Mutex::new(Some(grouped()))),
+    };
+    let layout = fresh("group-refused.json");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+
+    harness
+        .get_by_role_and_label(egui::Role::Button, "[API-5] Void a market")
+        .click();
+    harness.run_steps(4);
+
+    let band = &harness.state().state.my_prs.as_ref().unwrap().band;
+    assert!(band.groups[0].open, "the failed press went back");
+    assert!(harness.query_by_label("Settle the bets ledger").is_some());
 }

@@ -16,7 +16,7 @@ use prw_ui::controls;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::spin::Spin;
 use prw_ui::theme;
-use prw_ui::widgets::{self, selectable};
+use prw_ui::widgets::{self, selectable, FoldNote};
 
 /// The detail pane, over the window's state.
 pub struct Detail<'a> {
@@ -777,7 +777,17 @@ impl Detail<'_> {
         kept: bool,
     ) -> (bool, Option<CardAction>) {
         let mut open = kept;
-        widgets::fold_header(ui, title, count, note, &mut open);
+        widgets::fold_header(
+            ui,
+            title,
+            count,
+            FoldNote {
+                rest: note,
+                ..FoldNote::default()
+            },
+            None,
+            &mut open,
+        );
         (
             open,
             (open != kept).then(|| Self::fold_press(key, part, open)),

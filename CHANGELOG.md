@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window groups My PRs by ticket
+
+- **Added** In `prw window`, a story, a ticket with two PRs or more and "No ticket" fold at a title line. It shows the PR count and who acts first, such as "You: 2 findings", with "You:" in amber when a PR needs you. A closed fold stays closed after a restart.
+- **Added** A started ticket's group says its card's own line, such as a question that waits for you. It counts the merged PRs too, as "2 open · 1 merged".
+- **Added** A story lists its own PRs first, then a line for each subtask, such as "API-8 ↗ · Settle its bets", with its PRs under it. A ticket with one PR stays a plain card.
+- **Added** A long ticket title is cut with "…". The PR count, who acts first and the ticket link at the right edge stay readable.
+- **Added** `GET /api/my-prs` carries the groups as `band.groups`, each with `owner`, `say` and `needs`. `POST /api/my-prs/group` keeps a closed fold, one `memory` key for each group.
+- **Changed** A started ticket with no PR yet has no card on My PRs in `prw window`. It shows from its first PR. While Jira is signed out, the PRs are one plain list.
+
 ### The new window shows a running review with Pause and its nine steps
 
 - **Added** A running review on My PRs in `prw window` shows one thin bar of nine parts and the nine steps under it. **Pause** sits beside **Stop**, and **Resume** takes its place once paused.

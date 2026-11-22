@@ -6,12 +6,15 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_cards::mineband::MineBand;
+use prw_cards::minegroups::MineGroups;
 use prw_cards::{Part, Which};
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
 use prw_core::memory::Memory;
 use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_loop::Timing;
 use prw_settings::fields;
@@ -35,6 +38,7 @@ impl CardRoutes {
             .route("/api/summary", get(Self::summary))
             .route("/api/my-prs", get(Self::my_prs))
             .route("/api/my-prs/fold", post(Self::keep_fold))
+            .route("/api/my-prs/group", post(Self::keep_group))
             .route(
                 "/api/map",
                 get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
@@ -67,7 +71,7 @@ impl CardRoutes {
         let read = Self::state(&app).await.and_then(|answer| {
             let conn = memory?;
             let kept = |card: &str| Memory::on(&conn).kept_mine_fold(card);
-            let mut band = prw_cards::mineband::MineBand::window(&answer, &kept, now);
+            let mut band = MineBand::window(&answer, &kept, now);
             if let Some(cards) = band["cards"].as_array_mut() {
                 for card in cards.iter_mut() {
                     if let Some(ticket) = card["ticket"].as_str().filter(|t| !t.is_empty()) {
@@ -75,6 +79,7 @@ impl CardRoutes {
                     }
                 }
             }
+            band["groups"] = Self::groups(&state_dir, &conn, &band);
             Ok(json!({
                 "band": band,
                 "cover": prw_cards::cover::Cover::of(&answer, now),
@@ -100,13 +105,64 @@ impl CardRoutes {
             Ok(answer) => answer,
             Err(why) => return Self::failed(why),
         };
-        if !prw_cards::mineband::MineBand::has(&answer, card) {
+        if !MineBand::has(&answer, card) {
             let said = json!({"ok": false, "message": "No such card."});
             return (StatusCode::NOT_FOUND, Json(said)).into_response();
         }
         let kept = app
             .shared
             .with_db(|conn| Memory::on(conn).keep_mine_fold(card, Some(part), open, clock::now()));
+        match kept {
+            Ok(()) => Json(json!({"ok": true, "message": ""})).into_response(),
+            Err(why) => Self::failed(Read::from(why)),
+        }
+    }
+
+    /// The band's groups by ticket, each card named by its key, with the folds as `prw` kept them. The tickets (their
+    /// story, title and address) are the My tickets read's, as the web page asks for them; while Jira is signed out there
+    /// are no groups and every card is plain.
+    fn groups(state_dir: &StateDir, conn: &Connection, band: &Value) -> Value {
+        let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
+        let tickets: Vec<&str> = cards
+            .iter()
+            .filter_map(|card| card["ticket"].as_str())
+            .filter(|ticket| !ticket.is_empty())
+            .collect();
+        let asked = prw_tickets::Tab::groups_of(state_dir, conn, &tickets);
+        let kept = |group: &str| Memory::on(conn).kept_group_fold(group);
+        MineGroups::of(cards, &asked, &kept)
+    }
+
+    /// `POST /api/my-prs/group`: keeps a group's fold, open or closed, in the page's small memory
+    /// (`Memory::keep_group_fold`), so the window shows it as you left it. The body names the `group` (a ticket or
+    /// story key, or `none` for "No ticket") and the state the press gives it, `open`. A group the band lacks, or one that
+    /// has no title line to fold at, keeps nothing.
+    async fn keep_group(State(app): State<App>, Json(press): Json<Value>) -> Response {
+        let group = press["group"].as_str().filter(|group| !group.is_empty());
+        let (Some(group), Some(open)) = (group, press["open"].as_bool()) else {
+            let said = json!({"ok": false, "message": "A group press names its group and open."});
+            return (StatusCode::BAD_REQUEST, Json(said)).into_response();
+        };
+        let answer = match Self::state(&app).await {
+            Ok(answer) => answer,
+            Err(why) => return Self::failed(why),
+        };
+        let folds = app.shared.reader().map(|conn| {
+            let band = MineBand::band(&answer, &|_| None, clock::now());
+            let groups = Self::groups(&app.shared.state_dir, &conn, &band);
+            MineGroups::has(&groups, group)
+        });
+        match folds {
+            Err(why) => return Self::failed(why),
+            Ok(false) => {
+                let said = json!({"ok": false, "message": "No such group."});
+                return (StatusCode::NOT_FOUND, Json(said)).into_response();
+            }
+            Ok(true) => {}
+        }
+        let kept = app
+            .shared
+            .with_db(|conn| Memory::on(conn).keep_group_fold(group, open, clock::now()));
         match kept {
             Ok(()) => Json(json!({"ok": true, "message": ""})).into_response(),
             Err(why) => Self::failed(Read::from(why)),

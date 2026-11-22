@@ -7,7 +7,7 @@ use crate::keys::{Act, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
 use crate::look::Look;
-use crate::myprs::{Card, MyPrs};
+use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw};
 use crate::state::State;
@@ -213,6 +213,11 @@ impl App {
                     *shown = *open;
                 }
             }
+            CardAction::Group { group, open } => {
+                if let Some(shown) = self.group_mut(group) {
+                    shown.open = *open;
+                }
+            }
             CardAction::Press { .. } | CardAction::Start { .. } => {}
         }
         let receiver = self.prw.card_action(action.clone());
@@ -224,6 +229,11 @@ impl App {
             .my_prs
             .as_mut()
             .and_then(|data| data.band.cards.iter_mut().find(|card| card.key == key))
+    }
+
+    fn group_mut(&mut self, key: &str) -> Option<&mut Group> {
+        let data = self.state.my_prs.as_mut()?;
+        data.band.group_mut(key)
     }
 
     /// Polls in-flight card bar actions, updates status text, reverts failed presses, and refreshes My PRs.
@@ -282,11 +292,12 @@ impl App {
                     key: y, part: py, ..
                 },
             ) => x == y && px == py,
+            (CardAction::Group { group: x, .. }, CardAction::Group { group: y, .. }) => x == y,
             _ => false,
         }
     }
 
-    /// A failed switch or fold goes back to what it was, unless a later press of it is still in flight.
+    /// A failed switch or fold (of a card or a group) goes back to what it was, unless a later press of it is still in flight.
     fn revert_action(&mut self, action: &CardAction) {
         if self
             .acting
@@ -310,6 +321,11 @@ impl App {
                 let shown = self.card_mut(key).and_then(|card| card.open_mut(part));
                 if let Some(shown) = shown.filter(|shown| **shown == *open) {
                     *shown = !*open;
+                }
+            }
+            CardAction::Group { group, open } => {
+                if let Some(shown) = self.group_mut(group).filter(|shown| shown.open == *open) {
+                    shown.open = !*open;
                 }
             }
             CardAction::Press { .. } | CardAction::Start { .. } => {}
@@ -480,6 +496,7 @@ impl App {
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
+            Some(ListAction::Press(press)) => self.send_card_action(press),
             None => {}
         }
         if let Some(card_action) = card_action.or(answered) {

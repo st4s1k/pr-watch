@@ -38,6 +38,73 @@ pub struct Band {
     pub counts: Vec<Count>,
     #[serde(deserialize_with = "null_default")]
     pub cards: Vec<Card>,
+    /// The cards by ticket, as `prw` groups them: none while Jira is signed out, or when an older `prw serve` does not say.
+    #[serde(deserialize_with = "null_default")]
+    pub groups: Vec<Group>,
+}
+
+impl Band {
+    /// The card of this key.
+    pub fn card(&self, key: &str) -> Option<&Card> {
+        self.cards.iter().find(|card| card.key == key)
+    }
+
+    /// The group of this key (a ticket or story key, `none` for "No ticket"), to show a press at once.
+    pub fn group_mut(&mut self, key: &str) -> Option<&mut Group> {
+        self.groups.iter_mut().find(|group| group.key == key)
+    }
+}
+
+/// A group of the band: a story, a ticket with several PRs or "No ticket" fold at their title line (`fold`); a ticket
+/// with one PR is a plain card. The cards are named by key and live in `Band::cards`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Group {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    /// "[API-7] Void a market", the key alone, or "No ticket".
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    /// The ticket's address in Jira, none for "No ticket".
+    #[serde(deserialize_with = "null_default")]
+    pub url: String,
+    /// "1 PR" or "3 PRs".
+    #[serde(deserialize_with = "null_default")]
+    pub count: String,
+    /// Who acts first: "You:" or "Nothing for you now:"; none for a title line with no note.
+    #[serde(deserialize_with = "null_default")]
+    pub owner: String,
+    /// The first card's word: "2 findings".
+    #[serde(deserialize_with = "null_default")]
+    pub say: String,
+    /// Whether a card of the group needs you: its `owner` word is drawn warm.
+    #[serde(deserialize_with = "null_default")]
+    pub needs: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub fold: bool,
+    /// Whether the fold is open, as `prw` kept it; it starts open.
+    #[serde(default = "open_at_start")]
+    pub open: bool,
+    /// The group's own cards (a story's, not its subtasks'), by key.
+    #[serde(deserialize_with = "null_default")]
+    pub cards: Vec<String>,
+    /// A story's subtasks that have PRs, each a line over its cards.
+    #[serde(deserialize_with = "null_default")]
+    pub subs: Vec<Sub>,
+}
+
+/// A subtask line of a story's group: "API-2 ↗ · Settle bets", with its cards under it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Sub {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    #[serde(deserialize_with = "null_default")]
+    pub url: String,
+    #[serde(deserialize_with = "null_default")]
+    pub cards: Vec<String>,
 }
 
 /// One count in the header ("2 need you", "1 reviewing").

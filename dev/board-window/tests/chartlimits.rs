@@ -104,3 +104,18 @@ fn the_day_has_the_week_s_pause_line_cut_to_it() {
     assert!((mid[1] - (whole[1] - base)).abs() < 0.1, "lowered by the day's base {base}");
     assert!(point(&day["go_on"][0]).is_some());
 }
+
+#[test]
+fn the_top_is_the_monthly_cap_until_the_spend_passes_it() {
+    let top = |high: f64| {
+        let (_, mut u) = read(Mode::Line);
+        let mut s = u.series().cloned().unwrap_or_default();
+        s.points = vec![[0.0, 50.0]];
+        (s.extra, s.extra_cap) = (vec![[10.0, 100.0], [20.0, high]], Some(50.0));
+        u.series = Ok(Some(s));
+        Limits::top(&u)
+    };
+    assert_eq!(top(190.0), 200.0, "90 % spent: the top stays the cap");
+    assert_eq!(top(200.0), 200.0, "all of it spent");
+    assert_eq!(top(220.0), 220.0, "past the cap: the highest point");
+}

@@ -12,7 +12,7 @@ use crate::theme::{
     regular, semibold, AMBER, BUILDS, GREEN, PRWATCH, RED, SESSIONS, SMALL, TEXT, TEXT2, TEXT3,
     VIOLET,
 };
-use crate::usage::{swatch, Swatch, UsageCard};
+use crate::usage::{money, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::Board;
 use eframe::egui::{self, Label, RichText, Ui};
@@ -55,9 +55,14 @@ impl WeekChart {
             all.push(Swatch::ring("Builds go on", GREEN)); // the ring's own hover name
         }
         if !Self::series(u, "extra").is_empty() {
-            all.push(Swatch::line("Past 100 %", VIOLET));
+            all.push(Swatch::line(if Self::cap(u).is_some() { "Extra usage" } else { "Past 100 % (estimate)" }, VIOLET));
         }
         all
+    }
+
+    /// The monthly cap in dollars when the extra line is the account's extra usage
+    fn cap(u: &Usage) -> Option<f64> {
+        u.series().and_then(|s| s.extra_cap)
     }
 
     /// One course of the week hour by hour: "points" (all use), "builds", "extra" (past 100 %) or "prwatch"; none while the
@@ -126,7 +131,7 @@ impl WeekChart {
             .map(|piece| points(piece).into_iter().filter(|q| q[0] >= 0.0).collect())
             .collect();
         let extra = Self::series(u, "extra");
-        let extra_label = (!extra.is_empty()).then(|| WeekAxis::when(100.0));
+        let extra_label = (!extra.is_empty()).then(|| Self::cap(u).map_or_else(|| WeekAxis::when(100.0), |c| format!("{} cap", money(c))));
         let plot = WeekPlot {
             id: "week",
             top: Limits::top(u),
@@ -241,6 +246,7 @@ impl WeekChart {
                     ("Your sessions", format!("{yours:.1} %"), SESSIONS),
                     ("PR Watch", format!("{:.1} %", y("prwatch")), PRWATCH),
                 ];
+                rows.extend(Self::extra_row(u, x));
                 rows.extend(Self::reset_row(u, x).map(|levels| ("Reset", levels, TEXT2)));
                 rows.extend(Self::limit_rows(u, x));
                 for (name, value, colour) in rows {
@@ -256,6 +262,19 @@ impl WeekChart {
                     .color(TEXT3),
             );
         }
+    }
+
+    /// The extra usage at `x` (the level of the step the line is at there), "$12.40 of $50 cap · 25 %"; none with no cap
+    fn extra_row(u: &Usage, x: f64) -> Option<(&'static str, String, egui::Color32)> {
+        let cap = Self::cap(u)?;
+        let line = Self::series(u, "extra");
+        let (first, last) = (line.first()?, line.last()?);
+        if x < first[0] || x > last[0] {
+            return None;
+        }
+        let level = line.iter().take_while(|p| p[0] <= x).last()?[1]; // a step: the level after it
+        let spent = (level - 100.0).max(0.0);
+        Some(("Extra usage", format!("{} of {} cap · {spent:.0} %", money(spent / 100.0 * cap), money(cap)), VIOLET))
     }
 
     /// The reset within 1 % of the week of `x`: the week's level before and after it, "80 % to 32 %"

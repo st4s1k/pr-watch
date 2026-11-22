@@ -1,5 +1,6 @@
 // The live numbers /usage shows (from Anthropic, kept 5 min in usage-live.json), and the moment each whole % of the week
 // went up: the first of the week's figure's sources (week.rs).
+use super::extra::Extra;
 use super::falls::Falls;
 use super::week::Reading;
 use super::{World, MINUTE};
@@ -31,6 +32,7 @@ impl Real {
         reading.insert("week_reset".into(), seven.get("resets_at")?.clone());
         reading.insert("plan".into(), (w.kind)().map_or(Value::Null, |k| json!(k)));
         reading.insert("five_hour".into(), json!(five.is_some()));
+        reading.insert("extra".into(), Extra::of(&data).map_or(Value::Null, |e| e.to_json()));
         Some(reading)
     }
 
@@ -76,6 +78,9 @@ impl Real {
         }
         let mut kept = Real::fetched(w)?;
         kept.insert("at".into(), json!(World::iso(now)));
+        if let Some(extra) = Extra::from_kept(&kept["extra"]) {
+            Extra::keep(w, &extra, now);
+        }
         let last = w.json(&w.usage("usage-anchor.json")).unwrap_or(Value::Null);
         Falls::note(w, &kept, &last, now); // before the anchor moves on: both compare with it
         let rose = Real::rise(w, &last, &kept, now);

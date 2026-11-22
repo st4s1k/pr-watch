@@ -1388,6 +1388,8 @@ mod settings_claude {
             );
         }
         for (method, path) in [
+            ("GET", "/api/keys"),
+            ("POST", "/api/keys"),
             ("GET", "/api/repos/seen"),
             ("POST", "/api/repos/add"),
             ("GET", "/api/settings"),

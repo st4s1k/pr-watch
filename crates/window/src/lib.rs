@@ -1,7 +1,6 @@
 //! The egui window of PR Watch (DECISIONS "The desktop app is a Swift app today and moves to a Tauri window on Windows,
-//! Linux and macOS", its Then of 2026-11-20). It reads state through `prw serve`, as the page does (today it presses Check
-//! there, and its panes show sample data), and keeps none of its own, apart from the layout of its panes. Started by
-//! `prw window`.
+//! Linux and macOS", its Then of 2026-11-20). It reads state through `prw serve`, as the page does, and presses its buttons
+//! there, and keeps none of its own, apart from the layout of its panes. Started by `prw window`.
 pub mod accounts;
 pub mod addrepo;
 pub mod app;
@@ -14,6 +13,7 @@ pub mod fonts;
 pub mod icon;
 pub mod jirasettings;
 pub mod keys;
+pub mod keysettings;
 pub mod layout;
 pub mod list;
 pub mod look;

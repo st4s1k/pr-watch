@@ -3,6 +3,7 @@
 use crate::accounts::{Access, Accounts};
 use crate::addrepo::SeenRepo;
 use crate::myprs::MyPrs;
+use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
 /// A press on My PRs (a switch of an opened card's bar, a press a row offers, or a fold of a card or a group), posted to
@@ -88,4 +89,12 @@ pub trait Prw {
 
     /// Posts `POST /api/settings/jira/login`: saves the Jira work email and API token (an empty token keeps the saved one).
     fn save_jira_login(&self, email: String, token: String) -> Receiver<Result<String, String>>;
+
+    /// Reads `GET /api/keys` from `prw serve`: the keys changed from the defaults (action name to key text, `""` for no
+    /// key), or why the read failed.
+    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>>;
+
+    /// Posts `POST /api/keys`: keeps `keys` as the whole set of changed keys. The receiver gets `prw`'s words, or the
+    /// rule the keys break.
+    fn keep_keys(&self, keys: BTreeMap<String, String>) -> Receiver<Result<String, String>>;
 }

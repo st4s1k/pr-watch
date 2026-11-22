@@ -92,6 +92,19 @@ impl Fake {
 }
 
 impl Prw for Fake {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> Receiver<String> {
         mpsc::channel().1
     }
@@ -394,7 +407,7 @@ fn a_running_sign_in_shows_its_code_and_reads_again() {
 }
 
 #[test]
-fn the_sections_are_github_jira_and_credentials() {
+fn the_sections_are_github_jira_credentials_and_keys() {
     let prw = Fake::new(world());
     let mut h = harness("sections.json", prw);
     h.get_by_label("Settings").click();
@@ -402,7 +415,7 @@ fn the_sections_are_github_jira_and_credentials() {
 
     h.get_by_role_and_label(egui::Role::Button, "GitHub");
     h.get_by_role_and_label(egui::Role::Button, "Credentials");
-    assert!(h.query_by_label("Keys").is_none());
+    h.get_by_role_and_label(egui::Role::Button, "Keys");
 
     h.get_by_role_and_label(egui::Role::Button, "Jira").click();
     h.run_steps(3);

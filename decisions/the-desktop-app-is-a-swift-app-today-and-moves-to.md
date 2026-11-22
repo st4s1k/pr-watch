@@ -28,3 +28,6 @@ the state crates. Why: the check loop and its live state run in `prw serve` ("Th
 So the web window and the egui window show the same answers until the web window goes. `prw-window` then needs no state
 crate, and the crate graph gets no deeper. The shared toolkit (`prw-ui`) knows nothing of PR Watch's state, so the
 devboard can use it too. Every later part of the move reads state the same way.
+Then (2026-11-22): the window's keys are kept by `prw` in `memory`, row `keys`, only the changed ones; a look, with no
+Save and no Undo. Why: the window keeps nothing but its layout, and a key is a look like the theme. `prw` refuses a key
+on two actions, and a key with no Cmd, Ctrl or Alt. So the window and every later reader agree on what a key may be.

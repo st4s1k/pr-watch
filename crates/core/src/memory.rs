@@ -1,7 +1,9 @@
-//! The page's small memory, the table `memory` of `pr-watch.db`: which folds are open, never the browser's
-//! localStorage. The phone and the Mac read the same rows, so a fold opened on one is open on the other.
+//! The page's small memory, the table `memory` of `pr-watch.db`: which folds are open and which keys the window has
+//! changed, never the browser's localStorage. The phone and the Mac read the same rows, so a fold opened on one is open
+//! on the other.
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
+use crate::keymap::KeyMap;
 use crate::store::broken;
 use crate::wire::Failure;
 
@@ -57,6 +59,25 @@ impl<'a> Memory<'a> {
     /// Keeps a My PRs group's fold open or closed. The caller has checked that the group exists and folds.
     pub fn keep_group_fold(&self, group: &str, open: bool, now: i64) -> Result<(), Failure> {
         self.set(&Self::group_fold(group), &open.to_string(), now)
+    }
+
+    /// The row the window's changed keys are kept in.
+    const KEYS: &'static str = "keys";
+
+    /// The window's changed keys as kept: none when the row is missing, broken or breaks a rule of `KeyMap`, and the
+    /// failure when the database cannot be read, so it never passes for "no key changed" (the next change would replace
+    /// the row and lose every key kept before).
+    pub fn kept_keys(&self) -> Result<KeyMap, Failure> {
+        let kept = self.get(Self::KEYS)?;
+        Ok(kept
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .and_then(|value| KeyMap::parse(&value).ok())
+            .unwrap_or_default())
+    }
+
+    /// Keeps the window's changed keys, replacing the row whole: the same map twice leaves the same row.
+    pub fn keep_keys(&self, keys: &KeyMap, now: i64) -> Result<(), Failure> {
+        self.set(Self::KEYS, &keys.to_value().to_string(), now)
     }
 
     pub fn get(&self, key: &str) -> Result<Option<String>, Failure> {

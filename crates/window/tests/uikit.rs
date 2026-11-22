@@ -14,6 +14,19 @@ use std::sync::mpsc;
 struct Quiet;
 
 impl Prw for Quiet {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> mpsc::Receiver<String> {
         mpsc::channel().1
     }

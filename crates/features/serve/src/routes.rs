@@ -82,6 +82,7 @@ impl Routes {
             .merge(crate::exportpress::routes())
             .merge(crate::fixpress::FixPress::routes())
             .merge(crate::installpress::InstallPress::routes())
+            .merge(crate::keyspress::KeyRoutes::routes())
             .merge(crate::mergepress::MergePress::routes())
             .merge(crate::reports::Reports::routes())
             .merge(crate::repospress::RepoRoutes::routes())

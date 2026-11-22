@@ -9,14 +9,13 @@ use egui_tiles::Tree;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
-use prw_window::keys::{Act, KEYS};
+use prw_window::keys::Act;
 use prw_window::layout::Layout;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::window::Window;
 use serde_json::Value;
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
@@ -44,6 +43,19 @@ fn on_file(file: &Path) -> Tree<Pane> {
 struct Counting(Arc<AtomicUsize>);
 
 impl Prw for Counting {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> mpsc::Receiver<String> {
         let asked = self.0.fetch_add(1, Ordering::SeqCst) + 1;
         let (send, receive) = mpsc::channel();
@@ -217,23 +229,6 @@ fn a_kept_layout_leaves_no_file_but_its_own() {
         .filter(|n| n.starts_with(&name) && *n != name)
         .collect();
     assert!(others.is_empty(), "left over: {others:?}");
-}
-
-#[test]
-fn each_action_has_one_key_and_no_key_two_actions() {
-    let acts: Vec<Act> = KEYS.iter().map(|(act, _)| *act).collect();
-    let mut wanted = vec![Act::CheckNow, Act::NextTab];
-    wanted.extend((1..=9).map(Act::Tab));
-    for act in &wanted {
-        assert_eq!(
-            acts.iter().filter(|a| *a == act).count(),
-            1,
-            "{act:?} has one key"
-        );
-    }
-    assert_eq!(acts.len(), wanted.len(), "no action but the table's");
-    let keys: BTreeSet<String> = KEYS.iter().map(|(_, key)| format!("{key:?}")).collect();
-    assert_eq!(keys.len(), KEYS.len(), "no key is held by two actions");
 }
 
 #[test]

@@ -32,3 +32,6 @@ test. A devboard test finds a control by its card and row. An app test builds a 
 The rules sit in the prw-tests skill and BUILDING.md's Tests section. Why: on 2026-11-18 a test of the groom sweep
 broke when an unrelated row left the Jobs card (topic overtesting). The topic settled on option B with
 these two rules; the dev chat added this line.
+Then (2026-11-22, topic test-isolation): the general rule is "Each type is tested alone: its parts come in through
+traits, and its test mocks them". It sits in the prw-tests skill and BUILDING.md's Tests section. Only an adapter's own
+test uses the fakes.

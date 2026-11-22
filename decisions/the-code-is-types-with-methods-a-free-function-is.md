@@ -32,3 +32,8 @@ no type; `Card` has impls in 9 files and `StateDir` in 18. Refactor items kept m
 each added a file. Inline tests make every read of a type load its tests. The maintainer, 02:26: "I want less files in
 rust, I want struct centric files". Then 02:53 folders stay to group a responsibility and to scan by eye. Then 02:55
 tests in their own folders to save tokens, 02:56 "Yes, queue it".
+Then (2026-11-22, topic test-isolation): "Traits stay at the edge" now means each part a type is composed of. A type that
+works gets its parts through its constructor as traits, so its test mocks them. Plain data, pure functions and enums
+stay without a trait. Was: a trait only for the outside edge. Why: the maintainer, 2026-11-22, "composition over
+inheritance allows us to mock results". See "Each type is tested alone: its parts come in through traits, and its test
+mocks them".

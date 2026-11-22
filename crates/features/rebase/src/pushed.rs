@@ -6,11 +6,10 @@ use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
-use prw_pr::engine::{Ctx, PRIVATE, REBASED_SAME};
-use prw_pr::items::DETAIL;
-use prw_push::rangediff::{Compared, Span};
+use prw_pr::engine::{Ctx, REBASED_SAME};
+use prw_push::carry::Carry;
+use prw_push::rangediff::Span;
 
-use crate::linemap::LineMap;
 use crate::note::Why;
 use crate::rebase::Rebase;
 use crate::result::Rebased;
@@ -53,33 +52,24 @@ impl Pushed<'_> {
             },
             String::from,
         );
-        let compared = Compared::compare(
+        let carry = Carry {
             git,
             folder,
-            Span {
+            key,
+            base: self.base.0,
+            old: Span {
                 base: &old_base,
                 head: &picture.head,
             },
-            Span {
+            new: Span {
                 base: &onto,
                 head: &now,
             },
-        );
-        let mut carried = false;
+        };
+        let compared = carry.compared();
         if compared.same == Some(true) {
             Self::same_as_before(ctx, key, &picture.head, &now)?;
-            let map = LineMap {
-                git,
-                folder,
-                old: &picture.head,
-                new: &now,
-            };
-            carried = Self::carry_review(ctx, &map, key)?;
-            if carried {
-                log::action(&format!(
-                    "{key}: no patch changed: its private review moved to the new head"
-                ));
-            }
+            carry.review(ctx, &compared)?;
         }
         let words = self.why.words(self.base.0, &onto, &picture.head, &now);
         let patches = self.why.patches(&compared);
@@ -90,7 +80,6 @@ impl Pushed<'_> {
             new_head: &now,
             text: words.clone(),
             patches: compared.same,
-            carried,
             told: self
                 .why
                 .session_line(key, self.base.0, &onto, &now, &compared),
@@ -110,38 +99,5 @@ impl Pushed<'_> {
             log::action(&format!("{key}: no comment after the push: {failed}"));
         }
         Ok(())
-    }
-
-    // A rebase that changed no patch keeps the private review of your PR: the head it read moves to the rebased head and its
-    // findings, marks kept, follow main's changes to their lines, so no new pass reads what it has read.
-    /// Move the private review of `key` from the head `old` (the one the rebase started from) to `new`. True when the
-    /// review had read `old` and moved; false when it had read some other head, or none.
-    fn carry_review(ctx: &mut Ctx, map: &LineMap, key: &str) -> Result<bool, Failure> {
-        let (old, new) = (map.old, map.new);
-        if keep::Keep::on(ctx.conn).note_get(PRIVATE, key)?.as_deref() != Some(old) {
-            return Ok(false);
-        }
-        for (item, kind) in keep::Keep::on(ctx.conn).items_of(key)? {
-            if kind != "finding" {
-                continue;
-            }
-            let at = format!("{key}/{item}");
-            let Some(mut found) = keep::Keep::on(ctx.conn)
-                .note_get(DETAIL, &at)?
-                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            else {
-                continue;
-            };
-            let (file, line) = (
-                found["file"].as_str().unwrap_or_default().to_string(),
-                found["line"].as_u64().and_then(|l| u32::try_from(l).ok()),
-            );
-            if let (false, Some(line)) = (file.is_empty(), line) {
-                found["line"] = map.moved(&file, line).into();
-                keep::Keep::on(ctx.conn).note_put(DETAIL, &at, &found.to_string())?;
-            }
-        }
-        keep::Keep::on(ctx.conn).note_put(PRIVATE, key, new)?;
-        Ok(true)
     }
 }

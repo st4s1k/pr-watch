@@ -695,12 +695,17 @@ impl Picture {
                 p.staged_fixes = true;
             }
             Outcome::Pushed => {
-                // The push carried the fixes: the review reads the new head and what is still open.
+                // The push carried the fixes: the review reads the new head. Unless the push already moved the private
+                // review to it (a rebase that changed no patch): nothing was fixed, so what the review left open stays.
                 p.staged_fixes = false;
-                p.findings = 0;
-                p.teammate_comments = 0;
-                p.handed = 0;
-                p.reviewed_now = Some(false);
+                if p.head.is_empty() || p.private_head != p.head {
+                    p.findings = 0;
+                    p.teammate_comments = 0;
+                    p.handed = 0;
+                    p.reviewed_now = Some(false);
+                } else {
+                    p.reviewed_now = None;
+                }
             }
             Outcome::LeaseLost => {
                 p.staged_fixes = false;

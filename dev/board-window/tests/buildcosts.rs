@@ -56,7 +56,7 @@ fn a_finished_build_is_read_once_and_kept() {
     t.file("sessions/20261030-095000-plan.txt.sid", "sid-p\n");
     w.build("20261030-100000-build.txt", "sid-b", "claude\nbugs\n3\n20261030-095000-plan.txt\n", "2026-10-30 10:26");
     let one = buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now());
-    let ready = |b: Built| Built { lane: "bugs".into(), ready: "abc1234 Title of a".into(), ..b };
+    let ready = |b: Built| Built { lane: "bugs".into(), ready: "abc1234 Title of a".into(), sid: "sid-b".into(), ..b };
     assert_eq!(one, [ready(built(6.0, "S", "bug", Some(26.0)))], "own and plan sessions, the item's size and kind, the minutes to its READY, its lane and result");
     let kept = fs::read_to_string(t.path().join("state/.board-build-costs.json")).unwrap();
     assert!(kept.contains("20261030-100000-build.txt"), "{kept}");

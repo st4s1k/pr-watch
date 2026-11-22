@@ -184,6 +184,16 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
     titled.or_else(|| mine().next()).map(|b| b.units)
 }
 
+/// The session id of the tools build that finished and names this item's title, once the build is over; "" while it builds, for
+/// an item built by hand, and when no build names it (another item's session is never offered)
+fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
+    if r.by == By::Hand || r.stage == StageName::Build {
+        return "";
+    }
+    let titled = |b: &&Built| b.lane == "tools" && b.ready.split_once(' ').is_some_and(|(_, t)| same_title(t, &r.item));
+    built.iter().rev().find(titled).map_or("", |b| b.sid.as_str())
+}
+
 /// The Tools item of this title in dev/queue/tools: its id and its text
 fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)> {
     let found = items::folder(kept, &tools.join("queue"), "tools").rows.into_iter().find(|(i, _, _)| same_title(&i.title, title));
@@ -202,6 +212,7 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Error
     let Some(r) = record.as_ref().map_err(Error::again)? else { return Ok(InFlight::Nothing) };
     let paused = tools_paused_at(kept, &tools.join("state"));
     let mut all = stages(r, paused, now);
+    all[0].session = build_session(r, built).into();
     let stop = paused.unwrap_or(now);
     if let (StageName::Check, Some(f)) = (r.stage, &r.failed) {
         let what = if f.what.is_empty() { "check" } else { f.what.as_str() };

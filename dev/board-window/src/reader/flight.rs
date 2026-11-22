@@ -301,10 +301,14 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
             _ => None,
         };
     }
+    finished(c, commit, item).map(|b| b.units)
+}
+
+/// The build of the lane that finished this item: the one whose result starts with its commit, else names its title
+pub(super) fn finished<'a>(c: &Ctx<'a>, commit: &str, item: &str) -> Option<&'a Built> {
     let mine = c.with.built.iter().rev().filter(|b| b.lane == c.row.how);
     let titled = |b: &Built| b.ready.split_once(' ').is_some_and(|(_, t)| items::same_title(t, item));
-    let found = mine.clone().find(|b| !commit.is_empty() && b.ready.starts_with(commit)).or_else(|| mine.clone().find(|b| titled(b)));
-    found.map(|b| b.units)
+    mine.clone().find(|b| !commit.is_empty() && b.ready.starts_with(commit)).or_else(|| mine.clone().find(|b| titled(b)))
 }
 
 /// The item being built, nothing in flight before it

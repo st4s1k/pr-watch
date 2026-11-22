@@ -4,11 +4,12 @@
 use crate::cards::{part, Head};
 use crate::controls::Controls;
 use crate::icons::Icon;
-use crate::parts::{cut, pill, quiet};
+use crate::parts::{pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
-use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT3};
+use crate::theme::{semibold, Tone, BODY, RED, SMALL, TEXT3};
+use crate::wheel::Wheel;
 use crate::Board;
-use eframe::egui::Ui;
+use eframe::egui::{scroll_area::ScrollSource, Color32, FontId, Label, Rect, RichText, ScrollArea, Ui};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
@@ -16,6 +17,10 @@ use std::time::Duration;
 
 /// How often the log is read again while its check runs
 const EVERY: Duration = Duration::from_secs(2);
+/// The part's key in the board's selection: a click in the log selects it, then the wheel scrolls it
+const KEY: &str = "CHECK LOG";
+/// The log's area is at most this high: 12 rows of 22 px
+const HIGH: f32 = 264.0;
 
 /// The log opened under the card `at`: the step's logs, whether it is read again, and the last answer (none
 /// before one came; some(none) when no log file exists)
@@ -77,6 +82,11 @@ impl Open {
         }
     }
 
+    /// The log `log` of the step logs `logs`, shown under the card `at`, with no thread behind it
+    pub fn shown(at: &str, logs: &[(String, String)], log: CheckLog) -> Open {
+        Open { at: at.into(), logs: logs.to_vec(), live: Arc::new(AtomicBool::new(false)), got: Some(Some(log)), rx: channel().1 }
+    }
+
     /// The Check log, when it is the one opened under the card `at`
     pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
         let Some(open) = b.check.as_mut().filter(|o| o.is_at(at)) else {
@@ -103,10 +113,15 @@ impl Open {
                     b.check = None;
                 }
             },
-            |ui, _| match &got {
+            |ui, b| match &got {
                 None => quiet(ui, "loading", TEXT3),
                 Some(None) => quiet(ui, "log removed", TEXT3),
-                Some(Some(log)) => body(ui, log),
+                Some(Some(log)) => {
+                    let area = body(ui, log, b.selected.as_deref() == Some(KEY));
+                    if Wheel::select(ui, b, KEY, area) {
+                        Wheel::keep(ui, area); // the log took what it could; the board gets no rest
+                    }
+                }
             },
         );
         if let Some(step) = picked {
@@ -115,22 +130,29 @@ impl Open {
     }
 }
 
-/// What failed first (each name, its lines in red), how many earlier lines are not shown, then the last lines
-fn body(ui: &mut Ui, log: &CheckLog) {
-    for failure in &log.failed {
-        cut(ui, &failure.name, semibold(BODY), RED);
-        failure
-            .lines
-            .iter()
-            .for_each(|line| drop(cut(ui, line, regular(SMALL), RED)));
-    }
-    if log.cut > 0 {
-        quiet(ui, format!("{} earlier lines not shown", log.cut), TEXT3);
-    }
-    if log.log.is_empty() && log.failed.is_empty() {
-        quiet(ui, "no lines yet", TEXT3);
-    }
-    log.log
-        .iter()
-        .for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
+/// One line of the log: monospace, as long as it is (the area scrolls sideways), its text selectable
+fn line(ui: &mut Ui, words: &str, colour: Color32) {
+    let text = RichText::new(words).font(FontId::monospace(SMALL)).color(colour);
+    ui.add(Label::new(text).extend().selectable(true));
+}
+
+/// What failed first (each name, its lines in red), how many earlier lines are not shown, then the last lines, in an area of a
+/// bounded height that scrolls both ways (the wheel moves it only while `wheel`: the view is selected); gives the area's rect
+pub fn body(ui: &mut Ui, log: &CheckLog, wheel: bool) -> Rect {
+    let source = ScrollSource { mouse_wheel: wheel, ..ScrollSource::default() }; // only a selected log takes the wheel
+    let area = ScrollArea::both().id_salt("check log").scroll_source(source).max_height(HIGH).auto_shrink([false, true]);
+    area.show(ui, |ui| {
+        for failure in &log.failed {
+            ui.add(Label::new(RichText::new(&failure.name).font(semibold(BODY)).color(RED)).extend().selectable(true));
+            failure.lines.iter().for_each(|words| line(ui, words, RED));
+        }
+        if log.cut > 0 {
+            quiet(ui, format!("{} earlier lines not shown", log.cut), TEXT3);
+        }
+        if log.log.is_empty() && log.failed.is_empty() {
+            quiet(ui, "no lines yet", TEXT3);
+        }
+        log.log.iter().for_each(|words| line(ui, words, TEXT3));
+    })
+    .inner_rect
 }

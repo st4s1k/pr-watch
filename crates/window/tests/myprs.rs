@@ -7,6 +7,7 @@ use egui_kittest::{
 };
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme::SPRING_NIGHT;
+use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::detail::Detail;
@@ -200,6 +201,22 @@ impl Prw for FakePrw {
     fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
+
+    fn accounts(&self) -> mpsc::Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
 }
 
 fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
@@ -384,6 +401,22 @@ impl Prw for PendingPrw {
     }
 
     fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn accounts(&self) -> mpsc::Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
 }
@@ -1025,6 +1058,22 @@ impl Prw for SilentPrw {
     fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
+
+    fn accounts(&self) -> mpsc::Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
 }
 
 #[test]
@@ -1199,6 +1248,22 @@ impl Prw for FailingActionPrw {
     }
 
     fn add_repo(&self, _repo: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn accounts(&self) -> mpsc::Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
 }

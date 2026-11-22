@@ -1,5 +1,6 @@
 //! `prw serve`: the page as it is, its token, the event stream and the phone's listener. The addresses of the cards
 //! are in prw-cards; what this crate serves is the page and what the page keeps.
+mod accountspress;
 mod action;
 mod address;
 mod app;

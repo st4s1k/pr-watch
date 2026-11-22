@@ -74,6 +74,7 @@ impl Routes {
             .route("/api/phone", get(Self::phone).post(Self::phone_switch))
             .route("/api/quit", axum::routing::post(Self::quit))
             .merge(pages.router())
+            .merge(crate::accountspress::AccountRoutes::routes())
             .merge(crate::appwatch::routes())
             .merge(crate::action::Buttons::routes())
             .merge(crate::cards::CardRoutes::routes())

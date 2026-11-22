@@ -1,0 +1,17 @@
+{
+  "github": {
+    "host": "",
+    "hostDefault": "github.com",
+    "me": "me",
+    "signedIn": "me",
+    "answered": true,
+    "why": "",
+    "signIn": null
+  },
+  "credentials": {
+    "claude": {
+      "signedIn": true,
+      "why": ""
+    }
+  }
+}

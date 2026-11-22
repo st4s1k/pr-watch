@@ -162,6 +162,70 @@ impl<'a> Apply<'a> {
         json!({"ok": true, "errors": {}, "notes": notes, "config": self.file().read_raw().ok().flatten(), "applied": [applied]})
     }
 
+    /// Saves one setting `key` = `value` into `config.json` as it is, with its `FIELDS` check, backup and log.
+    /// An empty string removes the key, so it is its default.
+    pub fn set(&self, key: &str, value: &Value, by: &str) -> Value {
+        let Some(rule) = crate::fields::field(key) else {
+            return json!({"ok": false, "errors": {key: "not a setting"}});
+        };
+        if let Some(why) = self.file().broken() {
+            return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
+        }
+        if let Some(problem) = crate::fields::broken(rule, value) {
+            return json!({"ok": false, "errors": {key: problem}});
+        }
+        let mut merged = self
+            .file()
+            .read_raw()
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| json!({}));
+        let path: Vec<&str> = key.split('.').collect();
+        if value.as_str().is_some_and(|text| text.trim().is_empty()) || value.is_null() {
+            Self::remove(&mut merged, &path);
+        } else {
+            let clean = match &rule.test {
+                crate::fields::Test::Number { .. } => {
+                    crate::fields::whole(value).map_or_else(|| value.clone(), |n| json!(n))
+                }
+                _ => match value.as_str() {
+                    Some(text) => json!(text.trim()),
+                    None => value.clone(),
+                },
+            };
+            ConfigFile::put(&mut merged, &path, clean);
+        }
+        let existed = self.state_dir.config().exists();
+        if let Err(why) = self.file().save(&merged, true, by) {
+            return json!({"ok": false, "errors": {"_": why.to_string()}});
+        }
+        let applied = format!(
+            "config.json saved{}",
+            if existed {
+                " (previous version: config.json.bak)"
+            } else {
+                ""
+            }
+        );
+        json!({"ok": true, "errors": {}, "config": self.file().read_raw().ok().flatten(), "applied": [applied]})
+    }
+
+    fn remove(raw: &mut Value, path: &[&str]) {
+        let Some((last, parents)) = path.split_last() else {
+            return;
+        };
+        let mut at = raw;
+        for name in parents {
+            let Some(next) = at.get_mut(*name) else {
+                return;
+            };
+            at = next;
+        }
+        if let Some(map) = at.as_object_mut() {
+            map.remove(*last);
+        }
+    }
+
     fn fill(form: &mut Map<String, Value>, saved: &Value, keys: &[&str]) {
         for key in keys {
             if let (false, Some(value)) = (form.contains_key(*key), saved.get(*key)) {

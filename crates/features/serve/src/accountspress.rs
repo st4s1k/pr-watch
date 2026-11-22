@@ -1,0 +1,103 @@
+//! The window's Settings: `GET /api/settings` (GitHub and Credentials, with a running device sign-in),
+//! `POST /api/settings/set` (one setting checked and saved), `POST /api/settings/github/sign-in` (the device sign-in)
+//! and `POST /api/settings/github/access` (Check GitHub access). What each does is in prw-settings and prw-firstrun.
+//! The guard keeps every address on the computer itself.
+use axum::extract::State;
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use prw_core::config::Settings;
+use prw_firstrun::login::DeviceLogin;
+use prw_settings::accounts::Accounts;
+use prw_settings::apply::Apply;
+use serde_json::{json, Value};
+
+use crate::app::App;
+
+/// The addresses of the window's Settings.
+pub struct AccountRoutes;
+
+impl AccountRoutes {
+    pub fn routes() -> Router<App> {
+        Router::new()
+            .route("/api/settings", get(Self::settings))
+            .route("/api/settings/set", post(Self::set))
+            .route("/api/settings/github/sign-in", post(Self::sign_in))
+            .route("/api/settings/github/access", post(Self::access))
+    }
+
+    async fn settings(app: State<App>) -> Response {
+        app.0
+            .work(|shared| {
+                let host = Settings::of(&shared.state_dir).github_host();
+                let sign_in = shared
+                    .sign_in
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .as_ref()
+                    .filter(|login| login.host() == host)
+                    .map(DeviceLogin::state);
+                (200, Accounts::of(&shared.state_dir).answer(sign_in))
+            })
+            .await
+    }
+
+    async fn set(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .work(move |shared| {
+                let key = request["key"].as_str().unwrap_or_default();
+                let done =
+                    Apply::of(&shared.state_dir).set(key, &request["value"], "window: settings");
+                if done["ok"] == json!(true) {
+                    (200, json!({"ok": true, "message": "Saved."}))
+                } else {
+                    let message = done["errors"][key]
+                        .as_str()
+                        .or_else(|| {
+                            done["errors"]
+                                .as_object()
+                                .and_then(|errors| errors.values().next())
+                                .and_then(Value::as_str)
+                        })
+                        .unwrap_or("not saved");
+                    (
+                        400,
+                        json!({"ok": false, "message": message, "errors": done["errors"]}),
+                    )
+                }
+            })
+            .await
+    }
+
+    async fn sign_in(app: State<App>) -> Response {
+        app.0
+            .work(|shared| {
+                let host = Settings::of(&shared.state_dir).github_host();
+                let mut slot = shared
+                    .sign_in
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                if let Some(running) = slot.as_ref().filter(|login| login.host() == host) {
+                    let state = running.state();
+                    if state["done"] != json!(true) {
+                        return (200, json!({"ok": true, "signIn": state}));
+                    }
+                }
+                match DeviceLogin::start(&host) {
+                    Ok(login) => {
+                        let state = login.state();
+                        *slot = Some(login);
+                        (200, json!({"ok": true, "signIn": state}))
+                    }
+                    Err(why) => (502, json!({"ok": false, "message": why.to_string()})),
+                }
+            })
+            .await
+    }
+
+    async fn access(app: State<App>) -> Response {
+        app.0
+            .work(|shared| (200, Accounts::of(&shared.state_dir).access()))
+            .await
+    }
+}

@@ -1,4 +1,4 @@
-// The window's actions and their keys: one table, read by every part (the maintainer, 2026-11-20). Part 7 of the move makes
+// The window's actions and their keys: one table, read by every part (the maintainer, 2026-11-20). Part 13 of the move makes
 // it editable. Cmd is for macOS, Ctrl for Windows and Linux: egui's `COMMAND` is the one that fits the system.
 use eframe::egui::{Context, Key, KeyboardShortcut, Modifiers};
 

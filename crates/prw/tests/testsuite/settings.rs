@@ -1387,7 +1387,12 @@ mod settings_claude {
                 reply.body
             );
         }
-        for (method, path) in [("GET", "/api/repos/seen"), ("POST", "/api/repos/add")] {
+        for (method, path) in [
+            ("GET", "/api/repos/seen"),
+            ("POST", "/api/repos/add"),
+            ("GET", "/api/settings"),
+            ("POST", "/api/settings/set"),
+        ] {
             let reply = ask(method, path);
             assert_eq!(reply.code, 403, "{path}: {}", reply.body);
             assert!(
@@ -4960,4 +4965,164 @@ mod settings_help {
         );
         assert!(!html.contains("<summary title=\"What this does\">"));
     }
+}
+
+#[test]
+fn a_set_saves_one_key_and_keeps_the_rest() {
+    let s = Sandbox::new(PRW);
+    s.config(
+        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 90, "reference_repos": []}"#,
+    );
+    s.world(
+        &json!({"answers": [
+            {"args": ["api", "user"], "stdout": "octocat\n"},
+            {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+    let reply = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "me", "value": "octocat"}),
+    );
+    assert_eq!(reply.code, 200, "{}", reply.body);
+    assert_eq!(reply.json()["ok"], true, "{}", reply.body);
+    let now = saved(&s);
+    assert_eq!(now["me"], "octocat");
+    assert_eq!(now["check_interval"], 90);
+    assert_eq!(now["repos"][0]["repo"], "acme/orders");
+    assert!(
+        now.get("github_host").is_none(),
+        "saving me does not fill in github_host: {now}"
+    );
+    server.stop();
+
+    // setting github_host and clearing it back to "" on a config without me or repos
+    let empty = Sandbox::new(PRW);
+    empty.config("{}");
+    world(&empty);
+    let server = Server::start(&empty, &[]);
+    let set_host = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "github_host", "value": "github.acme.test"}),
+    );
+    assert_eq!(set_host.code, 200, "{}", set_host.body);
+    assert_eq!(saved(&empty)["github_host"], "github.acme.test");
+    assert!(saved(&empty).get("me").is_none());
+    assert!(saved(&empty).get("repos").is_none());
+    assert_eq!(
+        server.api("GET", "/api/settings", &json!({})).json()["github"]["host"],
+        "github.acme.test"
+    );
+
+    let cleared = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "github_host", "value": ""}),
+    );
+    assert_eq!(cleared.code, 200, "{}", cleared.body);
+    assert!(
+        saved(&empty).get("github_host").is_none(),
+        "clearing github_host removes the key: {}",
+        saved(&empty)
+    );
+    assert!(empty.state().join("config.json.bak").is_file());
+    assert_eq!(
+        server.api("GET", "/api/settings", &json!({})).json()["github"]["host"],
+        ""
+    );
+}
+
+#[test]
+fn a_set_with_a_bad_host_is_refused_with_its_rule() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    world(&s);
+    let before = config_file(&s);
+    let server = Server::start(&s, &[]);
+    let reply = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "github_host", "value": "not a host!"}),
+    );
+    assert_eq!(reply.code, 400, "{}", reply.body);
+    let body = reply.json();
+    assert_eq!(body["ok"], false, "{body}");
+    assert_eq!(body["message"], "a host name, e.g. github.com");
+    assert_eq!(config_file(&s), before);
+}
+
+#[test]
+fn a_set_of_a_key_that_is_no_setting_is_refused() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    world(&s);
+    let before = config_file(&s);
+    let server = Server::start(&s, &[]);
+    let reply = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "not_a_setting", "value": "x"}),
+    );
+    assert_eq!(reply.code, 400, "{}", reply.body);
+    let body = reply.json();
+    assert_eq!(body["ok"], false, "{body}");
+    assert_eq!(body["message"], "not a setting");
+    assert_eq!(config_file(&s), before);
+}
+
+#[test]
+fn the_settings_answer_names_the_gh_login_and_claude_code_s() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    world(&s);
+    let server = Server::start(&s, &[]);
+    let answer = server.api("GET", "/api/settings", &json!({})).json();
+    assert_eq!(answer["github"]["hostDefault"], "github.com");
+    assert_eq!(answer["github"]["me"], "me");
+    assert_eq!(answer["github"]["signedIn"], "me");
+    assert_eq!(answer["github"]["answered"], true);
+    assert_eq!(
+        answer["credentials"]["claude"]["signedIn"], true,
+        "{answer}"
+    );
+    server.stop();
+
+    let server = Server::start(&s, &[("FAKE_CLAUDE_LOGGED_OUT", "1")]);
+    let answer = server.api("GET", "/api/settings", &json!({})).json();
+    assert_eq!(
+        answer["credentials"]["claude"]["signedIn"], false,
+        "{answer}"
+    );
+    assert_eq!(
+        answer["credentials"]["claude"]["why"],
+        "claude is not logged in"
+    );
+}
+
+#[test]
+fn check_access_names_the_repo_gh_cannot_read() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/missing", "name": "missing"}]}"#);
+    s.world(
+        &json!({"answers": [
+            {"args": ["api", "user"], "stdout": "me\n"},
+            {"args": ["api", "repos/acme/missing"], "stderr": "HTTP 404: Not Found", "code": 1},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+    let answer = server
+        .api("POST", "/api/settings/github/access", &json!({}))
+        .json();
+    assert_eq!(answer["ok"], false, "{answer}");
+    let lines = answer["lines"].as_array().expect("lines array");
+    assert!(
+        lines.iter().any(|line| line
+            .as_str()
+            .is_some_and(|l| l.starts_with("acme/missing: "))),
+        "{answer}"
+    );
 }

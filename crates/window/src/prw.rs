@@ -1,5 +1,6 @@
 // What the window asks of `prw`: the one door to it. The window works nothing out itself; a call here reads a pane's
 // JSON from `prw serve` or presses a button of the page (Check now, card switches, the presses a row offers, a fold).
+use crate::accounts::{Access, Accounts};
 use crate::addrepo::SeenRepo;
 use crate::myprs::MyPrs;
 use std::sync::mpsc::Receiver;
@@ -63,4 +64,17 @@ pub trait Prw {
     /// Posts `POST /api/repos/add`: watches `repo` (owner/name) with the defaults. The receiver gets `prw`'s words, or why
     /// it refused.
     fn add_repo(&self, repo: String) -> Receiver<Result<String, String>>;
+
+    /// Reads `GET /api/settings` from `prw serve`: GitHub and Credentials, or why the read failed.
+    fn accounts(&self) -> Receiver<Result<Accounts, String>>;
+
+    /// Posts `POST /api/settings/set`: saves one setting (`key` = `value`, empty clears it to its default). The receiver
+    /// gets `prw`'s words, or the key's rule when it is refused.
+    fn set_setting(&self, key: String, value: String) -> Receiver<Result<String, String>>;
+
+    /// Posts `POST /api/settings/github/sign-in`: starts `gh auth login --web` for the saved GitHub host.
+    fn sign_in(&self) -> Receiver<Result<String, String>>;
+
+    /// Posts `POST /api/settings/github/access`: asks GitHub who you are and whether each watched repo reads.
+    fn check_access(&self) -> Receiver<Result<Access, String>>;
 }

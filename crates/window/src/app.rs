@@ -63,9 +63,11 @@ impl App {
     /// The whole window: the three bars, then the tiles in what is left
     pub fn show(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
+        let now = ui.ctx().input(|i| i.time);
         self.poll_check();
         self.poll_actions();
         self.poll_read(ui.ctx());
+        self.state.settings.poll(&*self.prw, now);
         for act in Keys::pressed(ui.ctx()) {
             self.act(act);
         }
@@ -176,12 +178,19 @@ impl App {
 
     /// Schedules the next frame while a check or read is in flight, or when the next 10 s refresh is due.
     fn schedule_repaint(&self, ctx: &Context) {
-        if self.checking.is_some() || self.reading.is_some() || !self.acting.is_empty() {
+        if self.checking.is_some()
+            || self.reading.is_some()
+            || !self.acting.is_empty()
+            || self.state.settings.has_pending()
+        {
             ctx.request_repaint_after(POLL_EVERY);
             return;
         }
+        let now = ctx.input(|i| i.time);
+        if let Some(wait) = self.state.settings.next_sign_in_wait(now) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
         if let Some(at) = self.state.read_at {
-            let now = ctx.input(|i| i.time);
             let left = (REFRESH_EVERY - (now - at)).max(0.0);
             ctx.request_repaint_after(Duration::from_secs_f64(left));
         }
@@ -405,7 +414,7 @@ impl App {
             self.tree = Tree::new_tabs(Layout::tree_id(), vec![pane]);
             return;
         };
-        if pane == Pane::UiKit {
+        if matches!(pane, Pane::UiKit | Pane::Settings) {
             let host = [Pane::List, Pane::Detail].into_iter().find_map(|anchor| {
                 let anchor_id = self.tree.tiles.find_pane(&anchor)?;
                 let parent = self.tree.tiles.parent_of(anchor_id)?;
@@ -438,7 +447,7 @@ impl App {
         if let Some(Tile::Container(container)) = self.tree.tiles.get_mut(root) {
             match container {
                 Container::Linear(linear) => {
-                    let share = if pane == Pane::UiKit {
+                    let share = if matches!(pane, Pane::UiKit | Pane::Settings) {
                         linear
                             .children
                             .iter()
@@ -484,15 +493,22 @@ impl App {
 
     /// The panes, drawn
     pub fn tiles_ui(&mut self, ui: &mut Ui) {
+        self.state.settings.begin_frame();
         let mut look = Look {
             state: &mut self.state,
             focused: &mut self.focused,
             t: theme::tokens(ui.ctx()),
             action: None,
             card_action: None,
+            settings_asks: Vec::new(),
         };
         self.tree.ui(&mut look, ui);
-        let (action, card_action) = (look.action, look.card_action);
+        let (action, card_action, mut settings_asks) =
+            (look.action, look.card_action, look.settings_asks);
+        self.state.settings.finish_frame(&mut settings_asks);
+        for ask in settings_asks {
+            self.state.settings.send(ask, &*self.prw);
+        }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;

@@ -214,7 +214,7 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
     let mut w = Lanes::new("units", &format!("{LOOPS}  201   200     9:00 claude -p go\n"));
     let sha = the_item(&w, CHANGELOG);
     let s7 = &sha[..7];
-    let ready = |lane: &str, units: f64, said: &str| Built { units, size: "M".into(), kind: "bug".into(), minutes: Some(20.0), lane: lane.into(), ready: said.into() };
+    let ready = |lane: &str, units: f64, said: &str| Built { units, size: "M".into(), kind: "bug".into(), minutes: Some(20.0), lane: lane.into(), ready: said.into(), sid: format!("sid-{lane}-{units}") };
     // building: its session's cost so far; a build like it usually costs the middle of those that finished
     w.sessions.runner = vec![session("", "build", "201", 9, "")];
     w.built = vec![ready("runner", 3.0, "abc1234 Another"), ready("runner", 9.0, "def5678 Third")];
@@ -226,7 +226,9 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
     let log = [format!("10:11   {s7} parses")];
     let log: Vec<&str> = log.iter().map(String::as_str).collect();
     w.built = vec![ready("runner", 3.0, "abc1234 Another"), ready("runner", 7.5, &format!("{s7} The item.")), ready("bugs", 4.0, &format!("{s7} The item."))];
-    assert_eq!(item_of(&w.flights(&log), "queue").units, Some(7.5), "its commit, in its own lane");
+    let shipped = item_of(&w.flights(&log), "queue");
+    assert_eq!(shipped.units, Some(7.5), "its commit, in its own lane");
+    assert_eq!(stage(&shipped, StageName::Build).session, "sid-runner-7.5", "the Build stage names that build's session");
     // else the one that names its title
     w.built = vec![ready("runner", 2.5, "zzz9999 The item.")];
     assert_eq!(item_of(&w.flights(&log), "queue").units, Some(2.5));
@@ -234,6 +236,7 @@ fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lan
     w.built = vec![ready("runner", 2.5, "zzz9999 Another")];
     let f = item_of(&w.flights(&log), "queue");
     assert_eq!((f.units, f.usual), (None, Some(2.5)));
+    assert_eq!(stage(&f, StageName::Build).session, "", "no build found: no session to open");
 }
 
 #[test]

@@ -173,6 +173,39 @@ fn in_check_the_build_stage_is_a_plain_label() {
     assert!(has_in(&h, frame, "Pause runner"));
 }
 
+/// The Check read, whose finished Build names its session
+fn read_rust_in_check_with_build_session() -> Value {
+    let mut r = read_rust_in_check();
+    common::flight(&mut r, "refactor", |f| {
+        if let InFlight::Item(f) = f {
+            f.stages[0] = f.stages[0].clone().session("sid-build-1");
+        }
+    });
+    r
+}
+
+#[test]
+fn in_check_a_finished_build_that_names_its_session_opens_its_steps() {
+    let rec = Recorder::new();
+    let mut h = running(read_rust_in_check_with_build_session(), &rec, WIDE);
+    let frame = card(&h, "REFACTOR IN FLIGHT").frame;
+    assert!(has_in(&h, frame, "Build"), "the build left steps to read");
+    click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
+    assert!(rec.calls().is_empty(), "Build runs no command");
+    let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
+    assert_eq!(session, Some(("refactor".to_string(), "build".to_string())));
+}
+
+#[test]
+fn in_check_the_review_session_that_runs_is_not_what_build_opens() {
+    let mut r = read_rust_in_check_with_build_session();
+    r["sessions"]["runner"] = json!([RunnerSession { label: "review".into(), ..rust_session(3) }]);
+    let mut h = running(r, &Recorder::new(), WIDE);
+    click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
+    let session = h.state().session.as_ref().map(|s| s.label.clone());
+    assert_eq!(session, Some("build".to_string()), "the finished build's steps, not the review's");
+}
+
 #[test]
 fn in_build_the_build_stage_opens_the_session_steps() {
     let rec = Recorder::new();

@@ -51,11 +51,19 @@ pub struct Stage {
     /// Past three times its usual time with no sign of life: the watchdog is on it
     #[serde(default)]
     pub stuck: bool,
+    /// A finished Build's session id: the Build stage opens its steps when no session runs
+    #[serde(default)]
+    pub session: String,
 }
 
 impl Stage {
     pub fn new(name: StageName, state: StageState, value: impl Into<String>, unit: impl Into<String>, detail: impl Into<String>, weight: f64) -> Stage {
-        Stage { name, state, value: value.into(), unit: unit.into(), detail: detail.into(), weight, fraction: None, step: String::new(), stuck: false }
+        Stage { name, state, value: value.into(), unit: unit.into(), detail: detail.into(), weight, fraction: None, step: String::new(), stuck: false, session: String::new() }
+    }
+
+    /// A finished Build whose session `sid` left steps to read
+    pub fn session(self, sid: &str) -> Stage {
+        Stage { session: sid.into(), ..self }
     }
 
     /// A stage before its turn: a dim mark, no number, what it waits for

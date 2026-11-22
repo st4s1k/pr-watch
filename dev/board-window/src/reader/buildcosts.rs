@@ -42,6 +42,8 @@ pub struct Built {
     pub minutes: Option<f64>,
     pub lane: String,
     pub ready: String,
+    /// The build session's id, whose transcript the In flight Build opens once the build is over
+    pub sid: String,
 }
 
 /// A build as kept: units none for one with no cost to go by (parked, cut short, gone, or its logs not read whole)
@@ -58,6 +60,8 @@ struct Entry {
     lane: String,
     #[serde(default)]
     ready: String,
+    #[serde(default)]
+    sid: String,
 }
 
 /// The last non-empty line of a text, trimmed
@@ -169,7 +173,7 @@ fn read_build(kept: &mut Kept, tools: &Path, claude: &Path, answer: &Path, now: 
     };
     let lane = lane_of(&how);
     let (size, kind) = tagged(kept, tools, lane, item);
-    Some(Entry { units: Some(units), size, kind, minutes: took(answer), lane: lane.into(), ready: ready.into() })
+    Some(Entry { units: Some(units), size, kind, minutes: took(answer), lane: lane.into(), ready: ready.into(), sid })
 }
 
 /// The lane a build's .how names on its second line
@@ -177,14 +181,15 @@ fn lane_of<'a>(how: &[&'a str]) -> &'a str {
     how.get(1).map_or("", |l| l.trim())
 }
 
-/// A kept build's lane and result, read once from its answer when they were not kept with it; whether it found them (an
-/// answer that is gone leaves the build with no result, so no card finds it)
+/// A kept build's lane, result and session id, read once from its answer when they were not kept with it; whether it found them
+/// (an answer that is gone leaves the build with no result, so no card finds it)
 fn fill(kept: &mut Kept, answer: &Path, entry: &mut Entry) -> bool {
     let said = kept.read(answer).unwrap_or_default();
     let Some(ready) = said.lines().rfind(|l| l.starts_with("READY ")).and_then(|l| l.strip_prefix("READY ")) else { return false };
     let how_text = kept.read(&PathBuf::from(format!("{}.how", answer.display()))).unwrap_or_default();
     entry.lane = lane_of(&how_text.lines().collect::<Vec<_>>()).to_string();
     entry.ready = ready.to_string();
+    entry.sid = last_line(&kept.read(&PathBuf::from(format!("{}.sid", answer.display()))).unwrap_or_default());
     true
 }
 
@@ -211,12 +216,12 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
     names.drain(..names.len().saturating_sub(KEPT));
     let mut changed = store.keys().any(|n| !names.contains(n));
     for name in &names {
-        let Some(entry) = store.get_mut(name).filter(|e| e.units.is_some() && (e.minutes.is_none() || e.ready.is_empty())) else { continue };
+        let Some(entry) = store.get_mut(name).filter(|e| e.units.is_some() && (e.minutes.is_none() || e.ready.is_empty() || e.sid.is_empty())) else { continue };
         if entry.minutes.is_none() {
             entry.minutes = took(&answers.join(name)); // kept before their minutes were: once each
             changed |= entry.minutes.is_some();
         }
-        if entry.ready.is_empty() {
+        if entry.ready.is_empty() || entry.sid.is_empty() {
             changed |= fill(kept, &answers.join(name), entry); // and before their lane and result were
         }
     }
@@ -236,7 +241,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         // the window, /progress and the runners' reads all write it: each through a temp file of its own
         super::kept::save(&state.join(".board-build-costs.json"), &serde_json::to_string(&store).unwrap_or_default());
     }
-    let built = |e: &Entry| Some(Built { units: e.units?, size: e.size.clone(), kind: e.kind.clone(), minutes: e.minutes, lane: e.lane.clone(), ready: e.ready.clone() });
+    let built = |e: &Entry| Some(Built { units: e.units?, size: e.size.clone(), kind: e.kind.clone(), minutes: e.minutes, lane: e.lane.clone(), ready: e.ready.clone(), sid: e.sid.clone() });
     names.iter().filter_map(|n| store.get(n)).filter_map(built).collect()
 }
 

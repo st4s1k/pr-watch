@@ -4,7 +4,8 @@
 // the new window at this one's size and place; an OK answer closes this window, a failed build is a line in
 // Notifications and the popup's Update tries again. The item is always there; its popup holds the status, the
 // Auto-update switch (sessions.json autoUpdate, on by default) and the Update button. With the switch on the restart also
-// runs by itself, once per window, when no popup is open (due); the button is the retry, so a broken build never loops
+// runs by itself, once for each time main gets ahead (a fetch that finds it not ahead lets the next one count again, in a window a
+// restart opened too), when no popup is open (due); the button works whenever main is newer and is the retry, so a broken build never loops
 // (the item, 2026-11-01: the app restarts itself on new code).
 use crate::controls;
 use crate::icons::Icon;
@@ -16,7 +17,7 @@ use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2, ViewportCommand};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 
 /// The commit this program was built from (build.rs); none when git could not say
@@ -27,14 +28,33 @@ pub fn newer(tools: &Path) -> bool {
     Stamp::older(&tools.join("board-window"), BUILT)
 }
 
+/// Whether main has newer program code, as the last fetch found it; unknown until the first fetch ends
+#[derive(Default)]
+pub struct Newer(AtomicU8);
+
+impl Newer {
+    /// Kept by slow.rs after each fetch
+    pub fn set(&self, newer: bool) {
+        self.0.store(1 + u8::from(newer), Ordering::Relaxed);
+    }
+
+    /// None before the first fetch ended
+    pub fn get(&self) -> Option<bool> {
+        match self.0.load(Ordering::Relaxed) {
+            0 => None,
+            n => Some(n == 2),
+        }
+    }
+}
+
 /// What the window knows of its restart
 #[derive(Default)]
 pub struct Restart {
-    pub newer: Arc<AtomicBool>, // set by slow.rs after each fetch
-    pub building: bool,         // the press is out, the build runs
-    pub closed: bool,           // the build was good: this window was told to close
-    pub tried: bool,            // the restart already ran by itself once in this window
-    pub failed: bool,           // the last build failed
+    pub newer: Arc<Newer>, // set by slow.rs after each fetch
+    pub building: bool,    // the press is out, the build runs
+    pub closed: bool,      // the build was good: this window was told to close
+    pub tried: bool,       // the restart already ran by itself for the code now newer (a window a restart opened starts with it set)
+    pub failed: bool,      // the last build failed
 }
 
 /// The switch's name on the board, and sessions.json's `autoUpdate`
@@ -45,10 +65,9 @@ pub fn due(newer: bool, auto: bool, r: &Restart, popup_open: bool) -> bool {
     auto && newer && !r.building && !r.closed && !r.tried && !popup_open
 }
 
-/// Whether the popup's Update button works: not while it builds; after a failed build, or with newer code and
-/// Auto-update off (with it on the window restarts by itself)
-pub fn can_update(newer: bool, auto: bool, r: &Restart) -> bool {
-    !r.building && (r.failed || (newer && !auto))
+/// Whether the popup's Update button works: not while it builds; with newer code, or after a failed build
+pub fn can_update(newer: bool, r: &Restart) -> bool {
+    !r.building && (r.failed || newer)
 }
 
 /// The Auto-update switch: none while the board is not read, else the press kept on the board, else the saved setting
@@ -62,7 +81,11 @@ pub fn auto(b: &Board) -> Option<bool> {
 /// The item, left of Live: greyed "Building…" while the build runs, else "Update" (in the accent colour when main is
 /// newer) with the popup it opens
 pub fn button(ui: &mut Ui, b: &mut Board) {
-    let newer = b.restart.newer.load(Ordering::Relaxed);
+    let fetched = b.restart.newer.get();
+    let newer = fetched == Some(true);
+    if fetched == Some(false) {
+        b.restart.tried = false; // main is not ahead of this build: the next newer code restarts again, even in a window a restart opened
+    }
     let auto = auto(b);
     if due(newer, auto == Some(true), &b.restart, egui::Popup::is_any_open(ui.ctx())) {
         b.restart.tried = true;
@@ -99,10 +122,8 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
     ui.label(RichText::new("Restarts this window by itself when newer code is ready.").font(regular(SMALL)).color(TEXT3));
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let button = egui::Button::image_and_text(Icon::Restart.image(ICON_BOX, TEXT2), "Update").image_tint_follows_text_color(true);
-        let mut r = ui.add_enabled(can_update(newer, on, &b.restart), button).on_hover_text(Tips::tip("Update", ""));
-        if newer && on && !failed {
-            r = r.on_disabled_hover_text(Tips::tip("Update", "auto-update"));
-        }
+        let soon = due(newer, on, &b.restart, false) && !failed;
+        let r = ui.add_enabled(can_update(newer, &b.restart), button).on_hover_text(Tips::tip("Update", if soon { "auto-update" } else { "" }));
         if r.clicked() {
             begin(ui, b);
             b.presses.push("Restart to update".into());

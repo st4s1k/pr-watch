@@ -1,9 +1,10 @@
 // The window's Restart to update, the parts that need no window: which built commit is older than main's newest
 // program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
 // over. No window opens.
-use prw_dev::restart::{can_update, due, handed, let_go, rebuild, Restart};
+use prw_dev::restart::{can_update, due, handed, let_go, rebuild, Newer, Restart};
 use prw_dev::stamp::Stamp;
 use eframe::egui::{pos2, vec2};
+use egui_kittest::kittest::{NodeT, Queryable};
 use std::path::Path;
 use std::process::Command;
 
@@ -207,10 +208,93 @@ fn a_failed_quiet_build_is_told_once_and_not_repeated_for_the_same_commit() {
 fn the_update_button_works_only_when_it_should() {
     let fresh = Restart::default();
     let failed = Restart { failed: true, ..Default::default() };
-    assert!(!can_update(true, true, &fresh), "ticked with newer code: it restarts by itself");
-    assert!(can_update(true, true, &failed), "ticked after a failed build");
-    assert!(can_update(true, false, &fresh), "unticked with newer code");
-    assert!(!can_update(false, true, &fresh), "nothing waiting, ticked");
-    assert!(!can_update(false, false, &fresh), "nothing waiting, unticked");
-    assert!(!can_update(true, false, &Restart { building: true, ..Default::default() }), "it builds");
+    assert!(can_update(true, &fresh), "newer code, Auto-update ticked or not");
+    assert!(can_update(false, &failed), "after a failed build");
+    assert!(!can_update(false, &fresh), "nothing waiting");
+    assert!(!can_update(true, &Restart { building: true, ..Default::default() }), "it builds");
+}
+
+mod common;
+use common::{click, running, settle, wait_for, WIDE};
+use prw_dev::Recorder;
+
+/// A window with Auto-update on (the saved read's setting), its commands recorded
+fn window() -> (common::H, Recorder) {
+    let rec = Recorder::new();
+    let h = running(common::saved(), &rec, WIDE);
+    (h, rec)
+}
+
+fn restarts(rec: &Recorder) -> usize {
+    rec.calls().iter().filter(|c| c.starts_with("prw-dev restart")).count()
+}
+
+#[test]
+fn newer_code_restarts_the_window_after_its_popup_was_opened_and_closed_by_a_click_outside() {
+    let (mut h, rec) = window();
+    click(&mut h, "Update", 0); // the popup opens
+    let outside = eframe::egui::pos2(5.0, 400.0);
+    h.hover_at(outside);
+    for pressed in [true, false] {
+        h.event(eframe::egui::Event::PointerButton { pos: outside, button: eframe::egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+        h.run_steps(1);
+    } // a click outside closes it
+    settle(&mut h);
+    h.state().restart.newer.set(true);
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+}
+
+#[test]
+fn newer_code_restarts_an_idle_window_without_any_other_wake() {
+    let (mut h, rec) = window();
+    h.state().restart.newer.set(true);
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+}
+
+#[test]
+fn a_window_a_restart_opened_restarts_again_when_main_is_newer_once_more() {
+    let (mut h, rec) = window();
+    h.state_mut().restart.tried = true; // main.rs: a window opened by a restart
+    h.state().restart.newer.set(false);
+    settle(&mut h); // the first fetch says: not newer
+    h.state().restart.newer.set(true);
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+}
+
+#[test]
+fn newer_is_unknown_until_a_fetch_says() {
+    let n = Newer::default();
+    assert_eq!(n.get(), None);
+    n.set(false);
+    assert_eq!(n.get(), Some(false));
+    n.set(true);
+    assert_eq!(n.get(), Some(true));
+}
+
+#[test]
+fn a_window_a_restart_opened_does_not_restart_again_while_main_stays_ahead_of_it() {
+    let (mut h, rec) = window();
+    h.state_mut().restart.tried = true;
+    h.state().restart.newer.set(true); // the first fetch: still newer, as when the build never reached main
+    settle(&mut h);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    settle(&mut h);
+    assert_eq!(restarts(&rec), 0, "calls: {:?}", rec.calls());
+}
+
+#[test]
+fn the_update_button_is_enabled_with_newer_code_while_auto_update_is_ticked() {
+    let (mut h, _rec) = window();
+    h.state().restart.newer.set(true);
+    settle(&mut h);
+    h.state_mut().restart.tried = true; // the restart by itself is out of the way
+    click(&mut h, "Update", 0);
+    let button = h.query_all(egui_kittest::kittest::By::new().label("Update").role(eframe::egui::accesskit::Role::Button)).last().unwrap();
+    assert!(!button.accesskit_node().is_disabled(), "the popup's Update button is greyed");
 }

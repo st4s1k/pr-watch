@@ -75,8 +75,8 @@ impl DayScale {
 
     /// The y axis's marks with their labels, as (height in the day, label): every label is the real week % at its height.
     /// The bottom edge (`floor`, 0 unless the day fell) reads the week used there; round week-% steps (the step's decimals) sit above it,
-    /// one less than a step from the bottom or from the 100 % line left out; the 100 % line's mark only once the day
-    /// reaches it
+    /// one less than a step from the bottom or the 100 % line left out; the 100 % line's mark only once the day reaches it.
+    /// Above the line the height is extra usage, not week %, so no round mark sits there
     pub fn y_marks(base: f64, floor: f64, high: f64) -> Vec<(f64, String)> {
         // the same axis counted from the floor, its heights moved back by it
         let (base, high) = (base + floor, high - floor);

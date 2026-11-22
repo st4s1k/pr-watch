@@ -147,6 +147,7 @@ build's cost when it ships; a new Claude session every 2 to 3 queue items (long 
 The week past 100 % is extra usage, read from the account with the usage answer and kept in `usage/usage-extra.json`
 (`board-window/src/cmds/usage/extra.rs`). The chart's top is then the monthly cap, and the line is violet, "Extra usage".
 With extra usage off or no cap, the line is the log's guess, "Past 100 % (estimate)".
+The Day view draws the same line over its day, and its axis goes up to that day's highest extra, with no % marks above 100 (that height is extra usage, not week %).
 
 A reset inside the week is a fall, and the week never starts again (the maintainer, 2026-11-11: "this reset only resets
 fable's usage there's no full reset"). The week's % went down by more than a point with the same reset time. The lines fall

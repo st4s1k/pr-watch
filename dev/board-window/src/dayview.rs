@@ -16,7 +16,7 @@ use crate::icons::Icon;
 use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
 use crate::theme::{
-    regular, semibold, Tone, AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SMALL, SURFACE, TEXT, TEXT2, TEXT3,
+    regular, semibold, Tone, AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SMALL, SURFACE, TEXT, TEXT2, TEXT3, VIOLET,
 };
 use crate::usage::{legend, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
@@ -70,6 +70,9 @@ impl DayView {
             }
             // only the lines the day's height holds
             let high = num(d, "high");
+            if !DayScale::runs(&points(&d["extra"]), num(d, "floor"), high).is_empty() {
+                marks.push(Swatch::line(WeekChart::extra_name(u), VIOLET));
+            }
             if list(&d["builds"]["line"])
                 .iter()
                 .any(|piece| !DayScale::runs(&points(piece), num(d, "floor"), high).is_empty())
@@ -461,6 +464,9 @@ impl DayView {
                                 .color(colour),
                         );
                     }
+                }
+                for run in DayScale::runs(&points(&d["extra"]), floor, high) {
+                    p.line(line(run).color(VIOLET).width(2.0));
                 }
                 p.line(line(used.clone()).color(week).width(2.0));
                 if let Some(now) = used.last().copied() {

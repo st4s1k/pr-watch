@@ -119,3 +119,36 @@ fn the_top_is_the_monthly_cap_until_the_spend_passes_it() {
     assert_eq!(top(200.0), 200.0, "all of it spent");
     assert_eq!(top(220.0), 220.0, "past the cap: the highest point");
 }
+
+#[test]
+fn the_day_draws_the_extra_line_cut_to_it() {
+    let (read0, mut u) = read(Mode::Line);
+    let days = |r: &Value| list(&r["usage"]["chart"]["days"]).to_vec();
+    let today = days(&read0).into_iter().find(|d| d["today"] == json!(true)).expect("today");
+    let from = today["from"].as_f64().unwrap();
+    let mut s = u.series().cloned().unwrap_or_default();
+    let now_x = s.points.last().expect("points")[0];
+    s.extra = vec![[from + 1.0, 100.0], [from + 2.0, 100.0], [from + 2.0, 130.0], [now_x, 130.0]];
+    u.series = Ok(Some(s.clone()));
+    let mut with = read0.clone();
+    with["usage"] = json!(u);
+    Chart::fill_in(&mut with, &tz());
+    let day = days(&with).into_iter().find(|d| d["today"] == json!(true)).expect("today");
+    let (from, to, base) = (day["from"].as_f64().unwrap(), day["to"].as_f64().unwrap(), day["base"].as_f64().unwrap());
+    let extra = points(&day["extra"]);
+    assert!(!extra.is_empty(), "today's extra line");
+    assert!(extra.iter().all(|p| p[0] >= from - 1e-9 && p[0] <= to + 1e-9), "inside the day");
+    assert!((extra[0][1] - (100.0 - base)).abs() < 1e-6, "first y");
+    assert!((extra.last().unwrap()[1] - (130.0 - base)).abs() < 1e-6, "last y");
+    assert!(day["high"].as_f64().unwrap() >= 130.0 - base, "the axis reaches the extra");
+    for d in days(&with).iter().filter(|d| d["today"] == json!(false) && d["to"].as_f64().unwrap() < from + 1.0) {
+        assert!(points(&d["extra"]).is_empty(), "a day before it has none");
+    }
+    s.extra = vec![];
+    u.series = Ok(Some(s));
+    let mut without = read0;
+    without["usage"] = json!(u);
+    Chart::fill_in(&mut without, &tz());
+    let day = days(&without).into_iter().find(|d| d["today"] == json!(true)).expect("today");
+    assert!(points(&day["extra"]).is_empty(), "no extra in the week");
+}

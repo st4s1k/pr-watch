@@ -55,9 +55,14 @@ impl WeekChart {
             all.push(Swatch::ring("Builds go on", GREEN)); // the ring's own hover name
         }
         if !Self::series(u, "extra").is_empty() {
-            all.push(Swatch::line(if Self::cap(u).is_some() { "Extra usage" } else { "Past 100 % (estimate)" }, VIOLET));
+            all.push(Swatch::line(Self::extra_name(u), VIOLET));
         }
         all
+    }
+
+    /// The extra line's name: the account's extra usage with a cap, else a guess
+    pub(crate) fn extra_name(u: &Usage) -> &'static str {
+        if Self::cap(u).is_some() { "Extra usage" } else { "Past 100 % (estimate)" }
     }
 
     /// The monthly cap in dollars when the extra line is the account's extra usage

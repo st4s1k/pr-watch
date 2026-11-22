@@ -86,7 +86,7 @@ fn an_ended_session_opens_by_its_sid() {
     let claude = temp("ended");
     fs::create_dir_all(claude.join("projects/x")).unwrap();
     fs::write(claude.join("projects/x/sid-1.jsonl"), format!("{}\n", words("hello from claude"))).unwrap();
-    let target = Target { pid: String::new(), sid: "sid-1".into(), label: "build".into(), agy: false };
+    let target = Target { pid: String::new(), sid: "sid-1".into(), label: "build".into(), agy: false, live: PathBuf::new() };
     let mut h = showing(View::open(&claude, "SESSIONS", target, Arc::default()));
     until(&mut h, |h| h.query_by_label("Session · build · ended").is_some());
     assert!(h.query_by_label("hello from claude").is_some());
@@ -96,7 +96,7 @@ fn an_ended_session_opens_by_its_sid() {
 #[test]
 fn a_session_with_no_transcript_says_so() {
     let claude = temp("none");
-    let target = Target { pid: "2147483000".into(), sid: String::new(), label: "build".into(), agy: false };
+    let target = Target { pid: "2147483000".into(), sid: String::new(), label: "build".into(), agy: false, live: PathBuf::new() };
     let mut h = showing(View::open(&claude, "SESSIONS", target, Arc::default()));
     until(&mut h, |h| h.query_by_label_contains("No transcript").is_some());
     assert!(h.query_by_label_contains("No transcript for this session").is_some());
@@ -325,4 +325,44 @@ fn a_click_outside_and_esc_deselect() {
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     assert_eq!(h.state().selected, None, "Esc");
+}
+
+/// An Antigravity session's target, whose steps are the lines of `live` while `pid` runs
+fn agy_target(pid: u32, live: &std::path::Path) -> Target {
+    Target { pid: pid.to_string(), sid: String::new(), label: "build".into(), agy: true, live: live.to_path_buf() }
+}
+
+#[test]
+fn an_antigravity_sessions_live_lines_show_as_rows() {
+    let live = temp("agy-rows").join("answer.txt.live");
+    fs::write(&live, "17:14 start  build session\n17:16 run    git status --porcelain\n17:16 read   pr-watch/BUILDING.md\n").unwrap();
+    let mut h = showing(View::open(&temp("agy-rows-claude"), "SESSIONS", agy_target(std::process::id(), &live), Arc::default()));
+    until(&mut h, |h| h.query_by_label("pr-watch/BUILDING.md").is_some());
+    assert!(h.query_by_label("build session").is_some(), "the start line");
+    assert!(h.query_by_label("git status --porcelain").is_some(), "the run line");
+    assert!(h.query_by_label("pr-watch/BUILDING.md").is_some(), "the read line");
+    assert!(h.query_by_label("Session · build · running").is_some(), "the process lives");
+    assert!(h.query_by_label_contains("fold step").is_none(), "a line has no whole command or result to open");
+}
+
+#[test]
+fn an_antigravity_sessions_new_lines_appear_while_it_runs_and_it_ends_with_its_process() {
+    let live = temp("agy-follow").join("answer.txt.live");
+    fs::write(&live, "17:14 start  build session\n").unwrap();
+    let mut h = showing(View::open(&temp("agy-follow-claude"), "SESSIONS", agy_target(std::process::id(), &live), Arc::default()));
+    until(&mut h, |h| h.query_by_label("build session").is_some());
+    assert!(h.query_by_label("cargo build").is_none());
+    let mut file = fs::OpenOptions::new().append(true).open(&live).unwrap();
+    std::io::Write::write_all(&mut file, b"17:20 run    cargo build\n").unwrap();
+    until(&mut h, |h| h.query_by_label("cargo build").is_some());
+    assert!(h.query_by_label("cargo build").is_some(), "the new line shows while it runs");
+}
+
+#[test]
+fn an_antigravity_session_whose_process_is_gone_is_read_once_and_ended() {
+    let live = temp("agy-ended").join("answer.txt.live");
+    fs::write(&live, "17:14 start  build session\n").unwrap();
+    let mut h = showing(View::open(&temp("agy-ended-claude"), "SESSIONS", agy_target(2147483000, &live), Arc::default()));
+    until(&mut h, |h| h.query_by_label("Session · build · ended").is_some());
+    assert!(h.query_by_label("build session").is_some());
 }

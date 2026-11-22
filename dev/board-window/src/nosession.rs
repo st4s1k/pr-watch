@@ -28,8 +28,8 @@ impl NoSession {
 
     /// Why a lane's Session is greyed: none while a session of the lane runs; else the ps error, or the step that runs none
     pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, Error>) -> Option<String> {
-        if let Some(s) = read::runner_session(r, lane) {
-            return crate::sessionview::no_steps(&s); // an Antigravity one shows nothing
+        if read::runner_session(r, lane).is_some() {
+            return None;
         }
         if let Some(ps) = read::sessions(r).ps {
             return Some(ps);

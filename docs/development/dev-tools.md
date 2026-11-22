@@ -361,7 +361,7 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
 - No screen guard: agy has no `--settings` flag (it has `hooks.json`), so the screen rule stays in the prompt only
   (runner/prompt-agy.md says it). A hook is a later item.
 - Its steps show in In flight and Watch (board-window/src/cmds/livestream.rs reads agy's `init`, `step_update` and `result` events), the
-  session line says "Antigravity 8.6k tokens", the Session window says it keeps no transcript.
+  session line says "Antigravity 8.6k tokens", the Session window shows those lines (<answer>.live) as its steps, with no whole command or result to open (2026-11-22, the dev chat added this).
 - The model and the effort go to agy apart: `--model gemini-3.8-flash --effort low` (2026-11-12; it was one id,
   `gemini-3.8-flash-low`). A model that takes no effort (GPT-OSS 120B) gets no `--effort`. The call passes any effort that `AgyCatalog::efforts_of` lists for the model, such as `xhigh` for `gemini-4-neon`. Unlisted efforts fall back to `low`, `medium`, or `high`, or `high`.
 - agy's models and each model's efforts are kept in `state/agy-models.json` (`board-window/src/reader/agy.rs`). The

@@ -432,6 +432,11 @@ impl World for Real {
     }
 
     /// The pool's quota, from a read made now unless the last is under a minute old (quota_read.rs)
+    fn week_full(&mut self) -> bool {
+        let line = fs::read_to_string(self.state().join(".progress-usage")).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+        line.and_then(|line| line["Ok"]["week"].as_f64()).is_some_and(|week| week >= 100.0)
+    }
+
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
         crate::quota_read::QuotaRead::read_live(self.tools());
         Quota::of(&fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(), pool, Timestamp::now())

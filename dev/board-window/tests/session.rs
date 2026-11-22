@@ -1095,3 +1095,20 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
     run(&mut sub, "Do it.", "build");
     assert_eq!(bins(&sub), ["claude"]);
 }
+
+/// At 100 % of the Claude week a job the queue can do without waits in the walk and spends nothing; it goes on after the reset.
+/// The runners' sessions and the doctors keep going by the source order (the maintainer, 2026-11-22: "all other jobs should pause
+/// at usage 100%", automatically, and back when the usage resets)
+#[test]
+fn a_job_other_than_the_doctors_waits_while_the_claude_week_is_full() {
+    let mut groom = Fake { week_full_looks: 2, ..world(&[answered("READY groom\n")]) };
+    assert_eq!(run(&mut groom, "Groom.", "groom").result, "READY groom");
+    assert_eq!(groom.slept.len(), 2, "it waited two looks for the reset");
+    assert_eq!(groom.said.iter().filter(|l| l.contains("the Claude week is at 100 %: it waits for the reset")).count(), 1, "said once: {:?}", groom.said);
+    for label in ["doctor", "plan", "build"] {
+        let text: &'static str = Box::leak(format!("READY {label}\n").into_boxed_str());
+        let mut w = Fake { week_full_looks: 99, ..world(&[answered(text)]) };
+        run(&mut w, "Do it.", label);
+        assert!(w.slept.is_empty() && w.said.iter().all(|l| !l.contains("at 100 %")), "{label} does not wait: {:?}", w.said);
+    }
+}

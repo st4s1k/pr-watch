@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window has a search popup
+
+- **Added** The new window has a search popup. **Cmd+Shift+P** (**Ctrl+Shift+P** on Windows and Linux) or a double tap of **Shift** opens it. It finds actions, Settings sections, your PRs and your tickets as you type, in groups.
+- **Added** **Cmd+Shift+F** searches PRs and tickets only. **Cmd+F** searches what the pane you used last holds. Enter runs the action, opens the Settings section or the PR, or opens the ticket in Jira.
+  Tickets show only while Jira is signed in. The three keys can be changed in **Settings › Keys**. The window reads your tickets with `GET /api/tickets` once each time the popup opens.
+
 ### The new window has a Welcome tab
 
 - **Added** The new window opens a **Welcome** tab at start while PR Watch lacks something. It has one row each for git, the GitHub CLI, GitHub's sign-in, a watched repo and a Jira login. Each row says what to do, and its button leads to the fix.

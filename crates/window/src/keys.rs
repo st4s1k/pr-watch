@@ -2,7 +2,7 @@
 // defaults; `KeyTable` is the table in use, the defaults with the keys `prw` keeps over them (Settings › Keys changes
 // them). Cmd is for macOS, Ctrl for Windows and Linux: egui's `COMMAND` is the one that fits the system.
 use eframe::egui::os::OperatingSystem;
-use eframe::egui::{Context, Key, KeyboardShortcut, Modifiers};
+use eframe::egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
@@ -15,6 +15,12 @@ pub enum Act {
     NextTab,
     /// Show the nth pane's tab, from 1
     Tab(u8),
+    /// Open the search popup on everything: actions, settings, PRs and tickets
+    Search,
+    /// Open the search popup on PRs and tickets only
+    SearchWork,
+    /// Open the search popup on what the pane in use holds
+    Find,
 }
 
 impl Act {
@@ -24,6 +30,9 @@ impl Act {
             Act::CheckNow => "check-now".into(),
             Act::NextTab => "next-tab".into(),
             Act::Tab(n) => format!("tab-{n}"),
+            Act::Search => "search".into(),
+            Act::SearchWork => "search-work".into(),
+            Act::Find => "find".into(),
         }
     }
 
@@ -33,7 +42,15 @@ impl Act {
             Act::CheckNow => "Check now".into(),
             Act::NextTab => "Next tab".into(),
             Act::Tab(n) => format!("Show tab {n}"),
+            Act::Search => "Search".into(),
+            Act::SearchWork => "Search PRs and tickets".into(),
+            Act::Find => "Find in this pane".into(),
         }
+    }
+
+    /// Whether the action opens the search popup, which the popup does not list
+    pub fn opens_search(self) -> bool {
+        matches!(self, Act::Search | Act::SearchWork | Act::Find)
     }
 
     /// The action `prw` keeps under `id`; none for a name the table does not hold
@@ -48,6 +65,15 @@ pub const KEYS: &[(Act, KeyboardShortcut)] = &[
         Act::CheckNow,
         KeyboardShortcut::new(Modifiers::COMMAND, Key::R),
     ),
+    (
+        Act::Search,
+        KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::P),
+    ),
+    (
+        Act::SearchWork,
+        KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::F),
+    ),
+    (Act::Find, KeyboardShortcut::new(Modifiers::COMMAND, Key::F)),
     (
         Act::NextTab,
         KeyboardShortcut::new(Modifiers::CTRL, Key::Tab),
@@ -314,6 +340,15 @@ impl KeyTable {
 pub struct Keys;
 
 impl Keys {
+    /// Whether a double tap of Shift ended in this frame. Asked before `pressed`, which uses up the key events this
+    /// reads.
+    pub fn double_shift(ctx: &Context, shift: &mut DoubleShift) -> bool {
+        ctx.input(|input| {
+            let other_input = input.events.iter().any(DoubleShift::spoils);
+            shift.frame(input.time, input.modifiers.shift, other_input)
+        })
+    }
+
     /// The actions whose key was pressed this frame; a key it names is used up, so no widget sees it
     pub fn pressed(ctx: &Context, table: &KeyTable) -> Vec<Act> {
         ctx.input_mut(|input| {
@@ -324,5 +359,62 @@ impl Keys {
                 .map(|(act, _)| act)
                 .collect()
         })
+    }
+}
+
+/// How long after the first Shift tap the second one may end, in seconds
+const DOUBLE_SHIFT: f64 = 0.4;
+
+/// A double tap of Shift: `egui` sends no key event for Shift alone, so it is read from the modifiers each frame. A
+/// tap is a Shift pressed and let go with no other input between (a key, a mouse press or a wheel move: Shift held for
+/// a click or a side scroll is no tap); two taps that end within `DOUBLE_SHIFT` are a double.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DoubleShift {
+    released_at: Option<f64>,
+    spoiled: bool,
+    held: bool,
+}
+
+impl DoubleShift {
+    /// Whether an event is input other than Shift alone, which makes a Shift around it no tap
+    pub fn spoils(event: &Event) -> bool {
+        matches!(
+            event,
+            Event::Key { pressed: true, .. }
+                | Event::PointerButton { pressed: true, .. }
+                | Event::MouseWheel { .. }
+        )
+    }
+
+    /// One frame: the time, whether Shift is down, and whether input other than Shift (see `spoils`) came in it. True
+    /// in the frame the second tap ends.
+    pub fn frame(&mut self, now: f64, shift: bool, other_input: bool) -> bool {
+        if other_input {
+            self.spoiled = true;
+            self.released_at = None;
+        }
+        match (shift, self.held) {
+            (true, false) => {
+                self.held = true;
+                self.spoiled = other_input;
+                false
+            }
+            (false, true) => {
+                self.held = false;
+                !self.spoiled && self.tapped(now)
+            }
+            _ => false,
+        }
+    }
+
+    /// A tap ended: true when it is the second of a double, else it is the first of the next
+    fn tapped(&mut self, now: f64) -> bool {
+        match self.released_at.take() {
+            Some(first) if now - first <= DOUBLE_SHIFT => true,
+            _ => {
+                self.released_at = Some(now);
+                false
+            }
+        }
     }
 }

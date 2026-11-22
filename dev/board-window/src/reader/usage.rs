@@ -5,6 +5,7 @@
 // inside the week never moves them), your learned work day (usage/usage-workday.json), auto (daily)'s pieces
 // (gate-pieces.json) and the week hour by hour (series.rs). What cannot be read is a reason in red where the figure would
 // be, and counted in the header; a number it cannot read is never 0. The chart's own numbers (usage.chart) are made by the window from these (chart.rs).
+use super::credit::{self, Credit};
 use super::gaterule::{Gate, Mode};
 use super::gateheld::{GateHeld, GatePause};
 use super::holds::iso;
@@ -66,6 +67,8 @@ pub struct Usage {
     pub keep: Option<f64>,
     pub pieces: Vec<Piece>,
     pub series: Result<Option<WeekSeries>, String>,
+    /// The API credit's dollars this week and since it went on (state/api-credit.json)
+    pub credit: Result<Option<Credit>, String>,
     /// The chart's own numbers (room, steps, plan, days), made by the window from the rest (chart.rs)
     pub chart: Value,
 }
@@ -85,6 +88,7 @@ impl Default for Usage {
             keep: None,
             pieces: vec![],
             series: Ok(None),
+            credit: Ok(None),
             chart: Value::Null,
         }
     }
@@ -143,7 +147,8 @@ impl Usage {
         let line = self.line.as_ref().err().into_iter();
         let gate = self.gate.bad.values();
         let series = self.series.as_ref().err().into_iter();
-        line.chain(gate).chain(series).map(|why| format!("Usage: {why}")).collect()
+        let credit = self.credit.as_ref().err().into_iter();
+        line.chain(gate).chain(series).chain(credit).map(|why| format!("Usage: {why}")).collect()
     }
 }
 
@@ -253,6 +258,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         keep,
         pieces: pace.filter(|_| daily || gate.from_now()).map_or(vec![], |line| pieces(kept, tools, line)),
         series: series::read(kept, tools).map_err(|why| why.to_string()),
+        credit: credit::read(kept, &tools.join("state"), pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from)),
         chart: Value::Null,
         gate,
     }

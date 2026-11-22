@@ -2,7 +2,7 @@ use super::*;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gateheld::GatePause;
 use crate::reader::series::WeekSeries;
-use crate::theme::{regular, BODY};
+use crate::theme::{regular, BODY, RED, VIOLET};
 use eframe::egui::vec2;
 
 #[test]
@@ -128,5 +128,85 @@ fn too_narrow_for_a_row_the_figures_are_one_column() {
     for pair in at.windows(2) {
         assert!((pair[0].min.x - pair[1].min.x).abs() < 1.0, "one x: {pair:?}");
         assert!(pair[0].min.y < pair[1].min.y, "y rises: {pair:?}");
+    }
+}
+
+fn credit_json(at: &str) -> serde_json::Value {
+    serde_json::json!({"spent": 137.24, "sessions": [
+        {"at": "2026-11-20T10:00:00.000Z", "usd": 0.10}, {"at": "2026-11-21T10:00:00.000Z", "usd": 0.20},
+        {"at": at, "usd": 0.0}, {"at": "2026-11-01T10:00:00.000Z", "usd": 5.0}]})
+}
+
+fn week_from() -> i64 {
+    "2026-11-17T00:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second()
+}
+
+fn with_credit(week: f64) -> Usage {
+    Usage { credit: Ok(Some(crate::reader::credit::Credit { week, spent: 137.24 })), ..Usage::default() }
+}
+
+#[test]
+fn the_credit_counts_this_weeks_sessions_only() {
+    let c = crate::reader::credit::Credit::of(&credit_json("2026-11-22T10:00:00.000Z"), week_from()).unwrap();
+    let u = Usage { credit: Ok(Some(c)), ..Usage::default() };
+    let rows = UsageCard::source_rows(&u, true);
+    assert_eq!(rows[0].words, "$0.30 this week · $137.24 since on");
+}
+
+#[test]
+fn a_credit_file_with_a_bad_session_says_why() {
+    let why = crate::reader::credit::Credit::of(&credit_json("x"), week_from()).unwrap_err();
+    assert!(why.contains("state/api-credit.json"), "{why}");
+    let rows = UsageCard::source_rows(&Usage { credit: Err(why), ..Usage::default() }, false);
+    assert_eq!((rows[0].name, rows[0].colour), ("API credit", RED));
+}
+
+#[test]
+fn the_credit_row_shows_while_on_or_spent_this_week() {
+    assert!(UsageCard::source_rows(&with_credit(0.0), false).is_empty());
+    assert_eq!(UsageCard::source_rows(&with_credit(0.3), false).len(), 1);
+    assert_eq!(UsageCard::source_rows(&with_credit(0.0), true).len(), 1);
+}
+
+#[test]
+fn extra_usage_says_dollars_of_the_cap() {
+    let of = |used, limit| {
+        let line = Line { extra_used: used, extra_limit: limit, ..Line::default() };
+        UsageCard::source_rows(&Usage { line: Ok(line), ..Usage::default() }, false)
+    };
+    let rows = of(Some(12.4), Some(50.0));
+    assert_eq!((rows[0].words.as_str(), rows[0].colour), ("$12.40 of $50 this month · 25 %", VIOLET));
+    assert_eq!(of(Some(12.4), None)[0].words, "$12.40 this month");
+    assert!(of(None, None).is_empty());
+    assert_eq!(of(Some(12.4), Some(0.0))[0].words, "$12.40 this month"); // a cap of 0 is no cap
+}
+
+#[test]
+fn a_credit_file_that_cannot_be_read_is_red_not_missing() {
+    let dir = std::env::temp_dir().join(format!("prw-credit-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("api-credit.json")).unwrap(); // exists, but is no file
+    let got = crate::reader::credit::read(&mut crate::reader::Kept::default(), &dir, 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(got.unwrap_err().contains("cannot be read"));
+}
+
+#[test]
+fn the_source_rows_draw_with_all_rows_and_none_with_none() {
+    use egui_kittest::kittest::Queryable;
+    for (rows, name) in [(true, "all"), (false, "none")] {
+        let line = Line { extra_used: Some(12.4), extra_limit: Some(50.0), ..Line::default() };
+        let u = Usage { line: Ok(line), credit: with_credit(0.3).credit, ..Usage::default() };
+        let shown = if rows { UsageCard::source_rows(&u, true) } else { vec![] };
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(vec2(600.0, 120.0))
+            .with_pixels_per_point(2.0)
+            .with_context_setup(crate::fonts::Fonts::install)
+            .build_ui(move |ui| UsageCard::sources(ui, &shown));
+        h.run_ok();
+        assert_eq!(h.query_by_label("Extra usage").is_some(), rows);
+        assert_eq!(h.query_by_label("API credit").is_some(), rows);
+        if let Ok(folder) = std::env::var("BOARD_PICTURES") {
+            h.render().expect("render").save(format!("{folder}/usage-sources-{name}.png")).expect("save");
+        }
     }
 }

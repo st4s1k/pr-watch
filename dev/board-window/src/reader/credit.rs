@@ -18,8 +18,16 @@ impl Credit {
     /// The credit of the file's JSON; the week starts at `from`, seconds since 1970
     pub fn of(json: &Value, from: i64) -> Result<Credit, String> {
         let bad = |what: &str| format!("state/api-credit.json: {what}");
-        let spent = json["spent"].as_f64().ok_or_else(|| bad("spent is missing or not a number"))?;
-        let list = json["sessions"].as_array().ok_or_else(|| bad("sessions is not a list"))?;
+        // a record that holds only "used_up_at" has no dollars yet: none is 0, as the writer reads it
+        let spent = match &json["spent"] {
+            Value::Null => 0.0,
+            n => n.as_f64().ok_or_else(|| bad("spent is not a number"))?,
+        };
+        let none = vec![];
+        let list = match &json["sessions"] {
+            Value::Null => &none,
+            l => l.as_array().ok_or_else(|| bad("sessions is not a list"))?,
+        };
         let mut week = 0.0;
         for s in list {
             let at = s["at"].as_str().and_then(|a| a.parse::<Timestamp>().ok()).ok_or_else(|| bad("a session has no good time"))?;

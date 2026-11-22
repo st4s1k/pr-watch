@@ -3067,6 +3067,8 @@ mod json_answers {
         "/api/repos/add",
         "/api/rules/check",
         "/api/settings/github/access",
+        "/api/settings/jira/login",
+        "/api/settings/jira/test",
         "/api/settings/set",
         "/api/setup/rules",
         "/api/teamcomments/mark",

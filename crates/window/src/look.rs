@@ -6,7 +6,7 @@ use crate::pane::Pane;
 use crate::prw::CardAction;
 use crate::settings::{Settings, SettingsAsk};
 use crate::sidebar::Sidebar;
-use crate::state::State;
+use crate::state::{SidebarView, State};
 use crate::uikit::UiKit;
 use eframe::egui::{self, Ui, WidgetText};
 use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
@@ -66,7 +66,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
 
     fn tab_title_for_pane(&mut self, pane: &Pane) -> WidgetText {
         match pane {
-            Pane::Sidebar => self.state.sidebar.title().into(),
+            Pane::Sidebar => {
+                let view =
+                    if self.state.sidebar == SidebarView::MyTickets && !self.state.jira_signed_in {
+                        SidebarView::Repos
+                    } else {
+                        self.state.sidebar
+                    };
+                view.title().into()
+            }
             Pane::List
             | Pane::Detail
             | Pane::Recent

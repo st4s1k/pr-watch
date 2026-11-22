@@ -3,13 +3,16 @@
 // (GitHub and Credentials). Drawn headless by egui_kittest; nothing opens a window.
 use eframe::egui::{self, Key};
 use egui_kittest::{kittest::Queryable, Harness};
-use prw_window::accounts::{Access, Accounts, Credentials, GithubAccount, Login, SignIn};
+use prw_window::accounts::{
+    Access, Accounts, Credentials, GithubAccount, JiraAccount, Login, SignIn,
+};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::SIGN_IN_EVERY;
+use prw_window::state::SidebarView;
 use prw_window::window::Window;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -38,21 +41,35 @@ struct Fake {
     accounts_pending: Mutex<VecDeque<Receiver<Result<Accounts, String>>>>,
     accounts_queue: Mutex<VecDeque<Result<Accounts, String>>>,
     accounts_fallback: Mutex<Accounts>,
+    my_prs_reads: Arc<AtomicUsize>,
+    my_prs_queue: Mutex<VecDeque<Result<MyPrs, String>>>,
+    my_prs_fallback: Mutex<MyPrs>,
     sets: Sets,
     set_pending: Mutex<VecDeque<Receiver<Result<String, String>>>>,
     set_reply: Mutex<Result<String, String>>,
     sign_ins: Arc<AtomicUsize>,
     access_checks: Arc<AtomicUsize>,
     access_reply: Mutex<Result<Access, String>>,
+    jira_tests: Arc<Mutex<Vec<(String, String, String)>>>,
+    jira_test_reply: Arc<Mutex<Result<String, String>>>,
+    jira_saves: Arc<Mutex<Vec<(String, String)>>>,
+    jira_save_reply: Mutex<Result<String, String>>,
 }
 
 impl Fake {
     fn new(initial: Accounts) -> Self {
+        let jira_signed_in = initial.jira.signed_in;
         Fake {
             accounts_reads: Arc::new(AtomicUsize::new(0)),
             accounts_pending: Mutex::new(VecDeque::new()),
             accounts_queue: Mutex::new(VecDeque::new()),
             accounts_fallback: Mutex::new(initial),
+            my_prs_reads: Arc::new(AtomicUsize::new(0)),
+            my_prs_queue: Mutex::new(VecDeque::new()),
+            my_prs_fallback: Mutex::new(MyPrs {
+                jira_signed_in,
+                ..Default::default()
+            }),
             sets: Arc::new(Mutex::new(Vec::new())),
             set_pending: Mutex::new(VecDeque::new()),
             set_reply: Mutex::new(Ok("Saved.".into())),
@@ -64,6 +81,12 @@ impl Fake {
                 fields: Default::default(),
                 lines: Vec::new(),
             })),
+            jira_tests: Arc::new(Mutex::new(Vec::new())),
+            jira_test_reply: Arc::new(Mutex::new(Ok("Connected as Octo Reviewer".into()))),
+            jira_saves: Arc::new(Mutex::new(Vec::new())),
+            jira_save_reply: Mutex::new(Ok(
+                "Saved to ~/.config/jira/credentials, readable only by you.".into(),
+            )),
         }
     }
 }
@@ -74,8 +97,15 @@ impl Prw for Fake {
     }
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        self.my_prs_reads.fetch_add(1, Ordering::SeqCst);
+        let reply = self
+            .my_prs_queue
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| Ok(self.my_prs_fallback.lock().unwrap().clone()));
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(MyPrs::default()));
+        let _ = send.send(reply);
         receive
     }
 
@@ -118,6 +148,13 @@ impl Prw for Fake {
             match key.as_str() {
                 "github_host" => acc.github.host = value,
                 "me" => acc.github.me = value,
+                "jira_site" => {
+                    let clean = value.trim().trim_end_matches('/').to_string();
+                    acc.jira.site = clean.clone();
+                    acc.jira.signed_in = !clean.is_empty() && acc.jira.token_saved;
+                    self.my_prs_fallback.lock().unwrap().jira_signed_in = acc.jira.signed_in;
+                }
+                "jira_team" => acc.jira.team = value,
                 _ => {}
             }
         }
@@ -146,6 +183,33 @@ impl Prw for Fake {
         let _ = send.send(self.access_reply.lock().unwrap().clone());
         receive
     }
+
+    fn test_jira(
+        &self,
+        site: String,
+        email: String,
+        token: String,
+    ) -> Receiver<Result<String, String>> {
+        self.jira_tests.lock().unwrap().push((site, email, token));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(self.jira_test_reply.lock().unwrap().clone());
+        receive
+    }
+
+    fn save_jira_login(&self, email: String, token: String) -> Receiver<Result<String, String>> {
+        self.jira_saves.lock().unwrap().push((email.clone(), token));
+        let reply = self.jira_save_reply.lock().unwrap().clone();
+        if reply.is_ok() {
+            let mut acc = self.accounts_fallback.lock().unwrap();
+            acc.jira.email = email;
+            acc.jira.token_saved = true;
+            acc.jira.signed_in = !acc.jira.site.is_empty();
+            self.my_prs_fallback.lock().unwrap().jira_signed_in = acc.jira.signed_in;
+        }
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(reply);
+        receive
+    }
 }
 
 fn harness(name: &str, prw: Fake) -> Harness<'static, App> {
@@ -167,6 +231,8 @@ fn the_world_parses() {
     assert_eq!(parsed.github.me, "me");
     assert_eq!(parsed.github.signed_in, "me");
     assert!(parsed.github.answered);
+    assert!(!parsed.jira.token_saved);
+    assert!(!parsed.jira.signed_in);
     assert!(parsed.credentials.claude.signed_in);
 }
 
@@ -294,6 +360,7 @@ fn a_running_sign_in_shows_its_code_and_reads_again() {
             why: "gh is not logged in".into(),
             sign_in: None,
         },
+        jira: JiraAccount::default(),
         credentials: Credentials {
             claude: Login {
                 signed_in: true,
@@ -327,18 +394,22 @@ fn a_running_sign_in_shows_its_code_and_reads_again() {
 }
 
 #[test]
-fn the_sections_are_github_and_credentials() {
+fn the_sections_are_github_jira_and_credentials() {
     let prw = Fake::new(world());
     let mut h = harness("sections.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
 
     h.get_by_role_and_label(egui::Role::Button, "GitHub");
-    let creds = h.get_by_role_and_label(egui::Role::Button, "Credentials");
-    assert!(h.query_by_label("Jira").is_none());
+    h.get_by_role_and_label(egui::Role::Button, "Credentials");
     assert!(h.query_by_label("Keys").is_none());
 
-    creds.click();
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+    h.get_by_label("Your Jira site, API token, and team for My tickets.");
+
+    h.get_by_role_and_label(egui::Role::Button, "Credentials")
+        .click();
     h.run_steps(3);
     h.get_by_label("The logins PR Watch uses beside GitHub and Jira.");
     h.get_by_label("Claude Code");
@@ -441,6 +512,7 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
             why: "gh is not logged in".into(),
             sign_in: None,
         },
+        jira: JiraAccount::default(),
         credentials: Credentials {
             claude: Login {
                 signed_in: true,
@@ -546,4 +618,213 @@ fn an_access_field_error_shows_under_its_field_and_clears_when_edited() {
         h.query_by_label("required").is_none(),
         "the error stays cleared after saving"
     );
+}
+
+#[test]
+fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
+    let prw = Fake::new(world());
+    let h = harness("jira-hidden.json", prw);
+    assert!(
+        h.query_by_label("My tickets").is_none(),
+        "My tickets is hidden while Jira is signed out"
+    );
+
+    let mut signed_in_world = world();
+    signed_in_world.jira = JiraAccount {
+        site: "https://acme.atlassian.net".into(),
+        team: String::new(),
+        email: "octo@work.test".into(),
+        token_saved: true,
+        signed_in: true,
+    };
+    let prw = Fake::new(signed_in_world);
+    let mut h = harness("jira-shown.json", prw);
+    h.get_by_label("My tickets").click();
+    h.run_steps(3);
+    assert_eq!(h.state().state.sidebar, SidebarView::MyTickets);
+}
+
+#[test]
+fn settings_jira_signed_out_explains_how_to_turn_tickets_on() {
+    let prw = Fake::new(world());
+    let mut h = harness("jira-signed-out.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+
+    h.get_by_label("Not signed in");
+    h.get_by_label(
+        "Tickets stay hidden while Jira is signed out. Enter your Jira site, work email and API token, then press Save to turn tickets on.",
+    );
+    h.get_by_label("Site");
+    h.get_by_label("Work email");
+    h.get_by_label("API token");
+    h.get_by_label("Test");
+    h.get_by_label("Save");
+    h.get_by_label("Create a token ↗");
+    h.get_by_label("Jira team");
+}
+
+#[test]
+fn settings_jira_site_and_team_save_on_enter_and_refuse_bad_site() {
+    let prw = Fake::new(world());
+    let sets = prw.sets.clone();
+    let mut h = harness("jira-site-team.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("https://acme.atlassian.net");
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+
+    let team = h.get_by_label("Jira team");
+    team.focus();
+    team.type_text("Platform");
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+
+    assert_eq!(
+        *sets.lock().unwrap(),
+        vec![
+            (
+                "jira_site".to_string(),
+                "https://acme.atlassian.net".to_string()
+            ),
+            ("jira_team".to_string(), "Platform".to_string()),
+        ]
+    );
+
+    let prw = Fake::new(world());
+    *prw.set_reply.lock().unwrap() = Err("starts with https://".into());
+    let mut h = harness("jira-bad-site.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("bad");
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+
+    h.get_by_label("starts with https://");
+    assert_eq!(
+        h.state()
+            .state
+            .settings
+            .drafts
+            .get("jira_site")
+            .map(String::as_str),
+        Some("bad")
+    );
+}
+
+#[test]
+fn settings_jira_test_and_save_call_prw_and_update_state() {
+    let prw = Fake::new(world());
+    let jira_tests = prw.jira_tests.clone();
+    let jira_test_reply = prw.jira_test_reply.clone();
+    let jira_saves = prw.jira_saves.clone();
+    let my_prs_reads = prw.my_prs_reads.clone();
+    let mut h = harness("jira-test-save.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("https://acme.atlassian.net");
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+
+    let email = h.get_by_label("Work email");
+    email.focus();
+    email.type_text("octo@work.test");
+    h.run_steps(2);
+
+    let token = h.get_by_label("API token");
+    token.focus();
+    token.type_text("secret-tok");
+    h.run_steps(2);
+
+    let reads_before = my_prs_reads.load(Ordering::SeqCst);
+    h.get_by_label("Test").click();
+    h.run_steps(4);
+
+    assert_eq!(
+        *jira_tests.lock().unwrap(),
+        vec![(
+            "https://acme.atlassian.net".to_string(),
+            "octo@work.test".to_string(),
+            "secret-tok".to_string()
+        )]
+    );
+    h.get_by_label("Connected as Octo Reviewer");
+    assert!(
+        h.query_by_label("My tickets").is_none(),
+        "Test does not sign Jira in"
+    );
+
+    *jira_test_reply.lock().unwrap() =
+        Err("HTTP 401: Jira refused this email and token. Use your work email.".into());
+    h.get_by_label("Test").click();
+    h.run_steps(4);
+    h.get_by_label("HTTP 401: Jira refused this email and token. Use your work email.");
+
+    *jira_test_reply.lock().unwrap() = Ok("Connected as Octo Reviewer".into());
+    h.get_by_label("Save").click();
+    h.run_steps(4);
+
+    assert_eq!(
+        *jira_saves.lock().unwrap(),
+        vec![("octo@work.test".to_string(), "secret-tok".to_string())]
+    );
+    h.get_by_label("Signed in as octo@work.test on https://acme.atlassian.net");
+    h.get_by_label("My tickets");
+    assert!(
+        my_prs_reads.load(Ordering::SeqCst) > reads_before,
+        "signing in to Jira refreshes My PRs"
+    );
+
+    // Pressing Save again without typing a token sends an empty token so the saved token is kept.
+    h.get_by_label("Save").click();
+    h.run_steps(4);
+    assert_eq!(
+        *jira_saves.lock().unwrap(),
+        vec![
+            ("octo@work.test".to_string(), "secret-tok".to_string()),
+            ("octo@work.test".to_string(), String::new()),
+        ],
+        "Save clears the typed token once saved"
+    );
+
+    // Clearing Jira site signs Jira back out, hides My tickets, and falls back from MyTickets.
+    h.get_by_label("My tickets").click();
+    h.run_steps(3);
+    assert_eq!(h.state().state.sidebar, SidebarView::MyTickets);
+
+    let site = h.get_by_label("Site");
+    site.focus();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+    h.key_press(Key::Backspace);
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(4);
+
+    assert!(
+        h.query_by_label("My tickets").is_none(),
+        "My tickets hides again when Site is cleared"
+    );
+    assert_eq!(h.state().state.sidebar, SidebarView::Repos);
 }

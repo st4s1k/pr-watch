@@ -5,7 +5,8 @@
 // `my-prs.png` (My PRs rows from a test world) and `my-prs-offline.png` (the offline cover over the list) and
 // `my-prs-review-running.png` (an opened card whose review runs: the bar, nine steps, Pause and Stop) and
 // `my-prs-story-folded.png` (the band grouped by ticket: an open story with its subtasks, a closed ticket, a plain
-// card and No ticket) and `add-repo.png` (the Add repo dialog over the window, filtered to "api").
+// card and No ticket), `add-repo.png` (the Add repo dialog over the window, filtered to "api"),
+// `settings-github.png` (Settings › GitHub) and `settings-jira-signed-out.png` (Settings › Jira while signed out).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 20 adds light palettes.
 use egui_kittest::Harness;
@@ -17,6 +18,7 @@ use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::settings::Section;
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
 use std::path::{Path, PathBuf};
@@ -84,6 +86,19 @@ impl Prw for Fixed {
             lines: Vec::new(),
         }));
         receive
+    }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
     }
 }
 
@@ -240,6 +255,32 @@ fn settings_github_picture() {
     std::fs::create_dir_all(&folder).unwrap();
     image
         .save(Path::new(&folder).join("settings-github.png"))
+        .unwrap();
+}
+
+#[test]
+fn settings_jira_signed_out_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout =
+        PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-settings-jira-signed-out.json");
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(world())));
+            app.focus_pane(Pane::Settings);
+            app.state.settings.section = Section::Jira;
+            app
+        });
+    harness.run_steps(3);
+    let image = harness.render().expect("draw the window");
+    std::fs::create_dir_all(&folder).unwrap();
+    image
+        .save(Path::new(&folder).join("settings-jira-signed-out.png"))
         .unwrap();
 }
 

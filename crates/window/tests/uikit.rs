@@ -53,6 +53,23 @@ impl Prw for Quiet {
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(
+        &self,
+        _email: String,
+        _token: String,
+    ) -> mpsc::Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
 }
 
 fn fresh_dir(name: &str) -> PathBuf {

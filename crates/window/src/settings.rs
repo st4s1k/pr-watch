@@ -3,6 +3,7 @@
 // `prw` checks and saves through `Apply::set`; the pane keeps only the in-flight receivers, the unsaved drafts and
 // any refusal rules.
 use crate::accounts::{Access, Accounts};
+use crate::jirasettings::{JiraSection, JiraState};
 use crate::prw::Prw;
 use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
@@ -19,15 +20,17 @@ pub const SIGN_IN_EVERY: f64 = 1.0;
 pub enum Section {
     #[default]
     Github,
+    Jira,
     Credentials,
 }
 
 impl Section {
-    pub const ALL: [Section; 2] = [Section::Github, Section::Credentials];
+    pub const ALL: [Section; 3] = [Section::Github, Section::Jira, Section::Credentials];
 
     pub fn label(self) -> &'static str {
         match self {
             Section::Github => "GitHub",
+            Section::Jira => "Jira",
             Section::Credentials => "Credentials",
         }
     }
@@ -37,6 +40,7 @@ impl Section {
             Section::Github => {
                 "Your GitHub host and login, and whether PR Watch can read each repo."
             }
+            Section::Jira => "Your Jira site, API token, and team for My tickets.",
             Section::Credentials => "The logins PR Watch uses beside GitHub and Jira.",
         }
     }
@@ -45,9 +49,21 @@ impl Section {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettingsAsk {
     Read,
-    Set { key: String, value: String },
+    Set {
+        key: String,
+        value: String,
+    },
     SignIn,
     CheckAccess,
+    TestJira {
+        site: String,
+        email: String,
+        token: String,
+    },
+    SaveJiraLogin {
+        email: String,
+        token: String,
+    },
 }
 
 #[derive(Default)]
@@ -58,6 +74,7 @@ pub struct SettingsState {
     pub drafts: BTreeMap<String, String>,
     pub refusals: BTreeMap<String, String>,
     pub access: Option<Access>,
+    pub jira: JiraState,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
     started: bool,
@@ -111,6 +128,12 @@ impl SettingsState {
                 }
                 self.checking_access = Some(prw.check_access());
             }
+            SettingsAsk::TestJira { site, email, token } => {
+                self.jira.start_test(site, email, token, prw);
+            }
+            SettingsAsk::SaveJiraLogin { email, token } => {
+                self.jira.start_save(email, token, prw);
+            }
         }
     }
 
@@ -130,7 +153,8 @@ impl SettingsState {
         self.reading = Some(prw.accounts());
     }
 
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
+    /// Polls in-flight requests; returns true when fresh `Accounts` landed.
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
         let mut reread = false;
         let mut saving = Vec::with_capacity(self.saving.len());
         for (key, rx) in std::mem::take(&mut self.saving) {
@@ -207,10 +231,15 @@ impl SettingsState {
             }
         }
 
+        if self.jira.poll(self.accounts.as_mut()) {
+            reread = true;
+        }
+
         if reread {
             self.read_fresh(prw);
         }
 
+        let mut landed = false;
         if let Some(rx) = &self.reading {
             match rx.try_recv() {
                 Ok(Ok(accounts)) => {
@@ -218,13 +247,14 @@ impl SettingsState {
                     self.read_failed = None;
                     self.read_at = Some(now);
                     self.reading = None;
+                    landed = true;
                 }
                 Ok(Err(why)) => {
                     self.read_failed = Some(why);
                     self.read_at = Some(now);
                     self.reading = None;
                 }
-                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Empty) => return false,
                 Err(TryRecvError::Disconnected) => {
                     self.read_failed = Some("Reading settings ended without an answer".into());
                     self.read_at = Some(now);
@@ -234,12 +264,13 @@ impl SettingsState {
             if std::mem::take(&mut self.reread) {
                 self.reading = Some(prw.accounts());
             }
-            return;
+            return landed;
         }
 
         if self.sign_in_running() && self.read_at.is_none_or(|at| now - at >= SIGN_IN_EVERY) {
             self.read(prw);
         }
+        false
     }
 
     pub fn has_pending(&self) -> bool {
@@ -249,6 +280,7 @@ impl SettingsState {
             || self.checking_access.is_some()
             || self.sign_in_after_save
             || self.check_after_save
+            || self.jira.is_busy()
     }
 
     pub fn sign_in_running(&self) -> bool {
@@ -294,6 +326,8 @@ impl SettingsState {
         match key {
             "github_host" => &accounts.github.host,
             "me" => &accounts.github.me,
+            "jira_site" => &accounts.jira.site,
+            "jira_team" => &accounts.jira.team,
             _ => "",
         }
     }
@@ -305,6 +339,12 @@ impl SettingsState {
         match key {
             "github_host" => accounts.github.host = value,
             "me" => accounts.github.me = value,
+            "jira_site" => {
+                let clean = value.trim().trim_end_matches('/').to_string();
+                accounts.jira.signed_in = !clean.is_empty() && accounts.jira.token_saved;
+                accounts.jira.site = clean;
+            }
+            "jira_team" => accounts.jira.team = value,
             _ => {}
         }
     }
@@ -445,6 +485,10 @@ impl Settings<'_> {
 
                 match self.state.section {
                     Section::Github => self.github(ui, asks),
+                    Section::Jira => JiraSection {
+                        settings: self.state,
+                    }
+                    .ui(ui, asks),
                     Section::Credentials => self.credentials(ui),
                 }
             });
@@ -527,7 +571,8 @@ impl Settings<'_> {
         }
 
         ui.add_space(theme::KIT_SECTION_GAP);
-        if let Some(set) = self.text_field(
+        if let Some(set) = Self::text_field(
+            self.state,
             ui,
             "github_host",
             "Host",
@@ -539,7 +584,8 @@ impl Settings<'_> {
         }
 
         ui.add_space(theme::KIT_SECTION_GAP);
-        if let Some(set) = self.text_field(
+        if let Some(set) = Self::text_field(
+            self.state,
             ui,
             "me",
             "Your login",
@@ -589,8 +635,8 @@ impl Settings<'_> {
         }
     }
 
-    fn text_field(
-        &mut self,
+    pub(crate) fn text_field(
+        state: &mut SettingsState,
         ui: &mut Ui,
         key: &str,
         name: &str,
@@ -605,9 +651,8 @@ impl Settings<'_> {
                 .color(t.text),
         );
         ui.add_space(theme::ROW_GAP);
-        let saving = self.state.saving.iter().any(|(k, _)| k == key);
-        let mut text = self
-            .state
+        let saving = state.saving.iter().any(|(k, _)| k == key);
+        let mut text = state
             .drafts
             .get(key)
             .cloned()
@@ -618,22 +663,22 @@ impl Settings<'_> {
         let res = ui.add_enabled(!saving, field).labelled_by(label.id);
         let mut ask = None;
         if res.changed() {
-            self.state.drafts.insert(key.into(), text);
-            self.state.clear_field_error(key);
+            state.drafts.insert(key.into(), text);
+            state.clear_field_error(key);
         }
-        if (res.has_focus() && self.state.field_error(key).is_none()) || res.changed() {
-            self.state.editing.insert(key.into());
+        if (res.has_focus() && state.field_error(key).is_none()) || res.changed() {
+            state.editing.insert(key.into());
         }
         if res.has_focus() && !res.lost_focus() {
-            self.state.focused.insert(key.into());
+            state.focused.insert(key.into());
         }
         if !saving && (res.lost_focus() || !res.has_focus()) {
-            ask = self.state.flush_field(key);
+            ask = state.flush_field(key);
         }
         if saving {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new("Saving…").color(t.muted));
-        } else if let Some(rule) = self.state.field_error(key) {
+        } else if let Some(rule) = state.field_error(key) {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(rule).color(t.red));
         }
@@ -673,7 +718,7 @@ impl Settings<'_> {
         }
     }
 
-    fn busy(ui: &mut Ui, words: &str) {
+    pub(crate) fn busy(ui: &mut Ui, words: &str) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
             Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);

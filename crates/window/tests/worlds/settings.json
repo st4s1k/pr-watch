@@ -8,6 +8,13 @@
     "why": "",
     "signIn": null
   },
+  "jira": {
+    "site": "",
+    "team": "",
+    "email": "",
+    "tokenSaved": false,
+    "signedIn": false
+  },
   "credentials": {
     "claude": {
       "signedIn": true,

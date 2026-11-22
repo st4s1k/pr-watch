@@ -23,6 +23,9 @@ pub struct MyPrs {
     /// The repos `prw` watches, in the order of its config: the sidebar's Repos list. None from an older `prw serve`.
     #[serde(deserialize_with = "null_default")]
     pub watched: Vec<Watched>,
+    /// Whether Jira is configured and signed in (`jira_site` and saved credentials).
+    #[serde(rename = "jiraSignedIn", deserialize_with = "null_default")]
+    pub jira_signed_in: bool,
 }
 
 /// A watched repo of the sidebar's Repos list, as `prw` reads it.

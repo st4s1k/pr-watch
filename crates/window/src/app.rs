@@ -67,7 +67,13 @@ impl App {
         self.poll_check();
         self.poll_actions();
         self.poll_read(ui.ctx());
-        self.state.settings.poll(&*self.prw, now);
+        if self.state.settings.poll(&*self.prw, now) {
+            if let Some(accounts) = &self.state.settings.accounts {
+                if self.state.set_jira_signed_in(accounts.jira.signed_in) {
+                    self.read_my_prs_fresh();
+                }
+            }
+        }
         for act in Keys::pressed(ui.ctx()) {
             self.act(act);
         }
@@ -148,10 +154,12 @@ impl App {
         if let Some(answer) = &self.reading {
             match answer.try_recv() {
                 Ok(Ok(data)) => {
+                    let signed_in = data.jira_signed_in;
                     self.state.my_prs = Some(data);
                     self.state.read_failed = None;
                     self.state.read_at = Some(now);
                     self.reading = None;
+                    self.state.set_jira_signed_in(signed_in);
                 }
                 Ok(Err(why)) => {
                     self.state.read_failed = Some(why);

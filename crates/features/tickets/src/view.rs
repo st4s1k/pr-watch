@@ -605,7 +605,7 @@ impl Tab {
     /// switches, versions and questions the page reads (their owners are the ticket work part).
     pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
         let site = Self::site_of(state_dir);
-        let signed = !site.is_empty() && jira::saved().is_some();
+        let signed = jira::Jira::signed_in(state_dir);
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {
             data = json!({});

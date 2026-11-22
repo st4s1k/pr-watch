@@ -25,6 +25,20 @@ impl SidebarView {
         SidebarView::Activity,
         SidebarView::Errors,
     ];
+    pub const WITHOUT_JIRA: [SidebarView; 4] = [
+        SidebarView::Repos,
+        SidebarView::MyPrs,
+        SidebarView::Activity,
+        SidebarView::Errors,
+    ];
+
+    pub fn shown(jira_signed_in: bool) -> &'static [SidebarView] {
+        if jira_signed_in {
+            &Self::ALL
+        } else {
+            &Self::WITHOUT_JIRA
+        }
+    }
 
     pub fn title(self) -> &'static str {
         match self {
@@ -49,6 +63,7 @@ impl SidebarView {
 
 pub struct State {
     pub sidebar: SidebarView,
+    pub jira_signed_in: bool,
     pub repo_filter: Option<String>, // the repo picked in the Repos list by its name, None: all repos
     pub auto_review: bool,           // the switch of all repos
     pub my_prs: Option<MyPrs>,       // the last /api/my-prs answer
@@ -67,6 +82,7 @@ impl State {
     pub fn new() -> Self {
         State {
             sidebar: SidebarView::Repos,
+            jira_signed_in: false,
             repo_filter: None,
             auto_review: true,
             my_prs: None,
@@ -80,6 +96,16 @@ impl State {
             ui_kit: UiKitState::new(),
             settings: SettingsState::new(),
         }
+    }
+
+    /// Updates whether Jira is signed in, hides `MyTickets` when signed out, and returns whether it changed.
+    pub fn set_jira_signed_in(&mut self, signed_in: bool) -> bool {
+        let changed = self.jira_signed_in != signed_in;
+        self.jira_signed_in = signed_in;
+        if !signed_in && self.sidebar == SidebarView::MyTickets {
+            self.sidebar = SidebarView::Repos;
+        }
+        changed
     }
 }
 

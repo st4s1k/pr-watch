@@ -131,15 +131,24 @@ pub struct Jira {
 }
 
 impl Jira {
-    /// Jira for the config's site and the saved login.
-    pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
-        let site = Settings::of(state_dir)
+    fn site_of(state_dir: &StateDir) -> String {
+        Settings::of(state_dir)
             .setting("jira_site")
             .as_str()
             .unwrap_or("")
             .trim()
             .trim_end_matches('/')
-            .to_string();
+            .to_string()
+    }
+
+    /// Whether Jira is signed in: a non-empty `jira_site` in settings and a saved login.
+    pub fn signed_in(state_dir: &StateDir) -> bool {
+        !Self::site_of(state_dir).is_empty() && saved().is_some()
+    }
+
+    /// Jira for the config's site and the saved login.
+    pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
+        let site = Self::site_of(state_dir);
         if site.is_empty() {
             return Err(Fail::NoLogin(
                 "no Jira site: set jira_site in Settings, then run `prw jira login`".into(),

@@ -1088,6 +1088,30 @@ mod status_header {
     }
 
     #[test]
+    fn automatic_review_turned_on_for_a_repo_starts_a_check_at_once() {
+        let w = World::new(&CONFIG.replace(r#""check_interval": 0"#, r#""check_interval": 3600"#));
+        // a tenth of the clock's time: the loop looks every half second, and the next check is 6 minutes away
+        let server = Server::start(
+            &w.s,
+            &[
+                ("PRW_NOW", "2026-11-02T12:00:00Z"),
+                ("PRW_ZONE_OFFSET_MINUTES", "0"),
+                ("PRW_TIME_SCALE", "10"),
+            ],
+        );
+        let checks = || status(&server)["watcher"]["checks"].as_u64().unwrap_or(0);
+        assert!(common::wait(|| checks() == 1), "the start's check");
+        press(
+            &server,
+            json!({"action": "repo-auto-review-on", "repo": "billing"}),
+        );
+        assert!(
+            common::wait(|| checks() == 2),
+            "Automatic review turned on asks for a check"
+        );
+    }
+
+    #[test]
     fn auto_rebase_running_lists_each_pr_whose_conflict_session_lives() {
         let w = World::new(CONFIG);
         let one = json!({"key": "orders#172", "mine": true, "head": "h1", "base": "main", "branch": "feature/PRJ-1791",

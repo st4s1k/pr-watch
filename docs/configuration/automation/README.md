@@ -136,6 +136,8 @@ ask, so no session starts by itself and no usage, and Review now still runs one 
 review or Comments only still starts its PRs: the switch is the lowest rule for everyone
 ([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already
 running finishes (Stop on its card ends it). The switch is also on the dashboard and in the menu-bar panel.
+Turned on, for all or for one repo, it starts a check at once, so the open PRs are queued now. In Manual the next
+Check now does it.
 
 Key `auto_review.on`, default `true`.
 

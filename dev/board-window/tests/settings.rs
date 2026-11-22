@@ -375,8 +375,8 @@ fn a_loops_lane_is_on_antigravity_when_its_chain_starts_on_a_ready_pool() {
     t.file("state/sources.json", &json!({"plan": order, "build": order}).to_string());
     let now = jiff::Timestamp::now().as_second();
     t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // the Claude pool rests
-    assert!(SettingsLine::lane_on_agy(t.path(), "tools"), "Neon's pool runs the lane: the gate does not hold it");
+    assert!(SettingsLine::lane_off_subscription(t.path(), "tools"), "Neon's pool runs the lane: the gate does not hold it");
     let out = "Gemini Models\tFive Hour Limit Remaining\t4%\t2026-11-30T16:41:42Z\n";
     t.file("state/.progress-quota.json", &json!({"at": now, "ok": true, "out": out}).to_string());
-    assert!(!SettingsLine::lane_on_agy(t.path(), "tools"), "Neon under 10 %: the chain starts on the subscription");
+    assert!(!SettingsLine::lane_off_subscription(t.path(), "tools"), "Neon under 10 %: the chain starts on the subscription");
 }

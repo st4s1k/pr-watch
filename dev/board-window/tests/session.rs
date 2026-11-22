@@ -732,6 +732,34 @@ fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
 }
 
 #[test]
+fn a_session_that_stops_partway_goes_on_where_the_walk_from_the_top_finds_a_source() {
+    let argon_order = vec![Step::Agy("gemini-4-neon".into()), Step::Agy("gemini-4-argon".into()), Step::Subscription];
+    // Neon refuses midway, the Claude week has no room, Argon runs: it goes on on Argon, never waits, never takes the subscription
+    let mut argon = Fake { pick: Some(Source::Order), order: Some(argon_order), source: both, excluded: Some(Default::default()), no_room: true, ..world(&[failed(QUOTA, ""), answered(READY)]) };
+    let end = run(&mut argon, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&argon)), ("READY abc1234 build", vec!["agy", "agy"]));
+    assert_eq!([agy_ran(&argon.calls[0]).as_str(), after(&argon.calls[1], "--model").unwrap()], ["gemini-4-neon high", "gemini-4-argon"]);
+    assert!(argon.calls[1].args[1].starts_with(AGY_GOES_ON), "it goes on with the task again");
+    assert!(argon.slept.is_empty() && argon.room_waits.is_empty());
+
+    // the credit was off when the session began and runs when Neon refuses: it comes before the subscription in the order, so it goes on there
+    let opens = Run { err: QUOTA, opens_api: true, ..Run::default() };
+    let mut api = Fake { pick: Some(Source::Order), order: Some(vec![Step::Api, Step::Agy("gemini-4-neon".into()), Step::Subscription]), source: gemini, no_room: false, ..world(&[opens, answered(READY)]) };
+    let end = run(&mut api, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&api)), ("READY abc1234 build", vec!["agy", "api"]));
+    assert!(api.calls[1].args[1].starts_with(AGY_GOES_ON), "it goes on with the task again");
+}
+
+#[test]
+fn a_session_on_the_credit_that_runs_out_with_no_room_waits_for_a_source_and_never_takes_the_subscription() {
+    let gone = Run { answer: "Credit balance is too low\n", sid: "sid-1\n", ..Run::default() };
+    let mut w = Fake { pick: Some(Source::Order), order: Some(vec![Step::Api, Step::Subscription]), api_ready: true, api_back: 3, no_room: true, ..world(&[gone, answered(READY)]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["api", "api"]), "the subscription is not taken");
+    assert_eq!((w.slept.len(), w.room_waits.len()), (3, 1), "it waited until the credit was back, and said so once");
+}
+
+#[test]
 fn with_room_in_the_claude_week_neon_under_ten_percent_goes_to_the_subscription_as_before() {
     let mut w = Fake { pick: Some(Source::Order), order: Some(sessionkit::neon_order()), source: gemini, quota: neon_low, no_room: false, ..world(&[answered(READY)]) };
     run(&mut w, "Do it.", "build");

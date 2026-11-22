@@ -286,8 +286,8 @@ on need, never on a timer (the popup opens, a session picks Antigravity, a refus
 shows a pool at 10 % or more ends its refusal wait), from the home folder, and keeps its output, or why it failed, in `state/.progress-quota.json`; `reader/quota.rs`
 parses it, and a line it cannot read, or an agy that failed, is a red line with its words (and counted in the header). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
 Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table. It has a Plan row, a Build row and a Review row, S M L XL across under the runners' columns. Review sets M, L and XL; S has no review (since v1.375.0). It is saved in sessions.json's
-`bySize` as `{plan:{…}, build:{…}, review:{…}}` (`set-setting by-size <plan|build|review> <size> <effort>`). An old flat bySize is read as the Plan row. A runner on
-Antigravity that runs spends none of the week, so its lane has no week line and leaves the gate's room (the filter is `on_agy` in `room.rs`).
+`bySize` as `{plan:{…}, build:{…}, review:{…}}` (`set-setting by-size <plan|build|review> <size> <effort>`). An old flat bySize is read as the Plan row. A runner off
+the subscription, on the API credit or an Antigravity pool that runs, spends none of the Claude week, so its lane has no week line and leaves the gate's room (the filter is `off_subscription` in `room.rs`; the dev chat changed it from Antigravity alone on 2026-11-22).
 
 ## The menu bar icon (2026-11-14)
 

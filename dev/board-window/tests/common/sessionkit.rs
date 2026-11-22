@@ -27,6 +27,7 @@ pub struct Run {
     pub sid: &'static str,
     pub model: &'static str,
     pub tokens: u64,
+    pub opens_api: bool, // after this run the API credit can run (a source that opens while a session runs)
 }
 
 pub fn answered(answer: &'static str) -> Run {
@@ -55,6 +56,7 @@ pub struct Fake {
     pub source: fn(Pool) -> &'static str, // what each Antigravity pool runs on: its step is ready when it says "antigravity"
     pub pick: Option<Source>, // the row's pick; none: Antigravity when a pool is on, else the subscription
     pub api_ready: bool, // the API credit can run
+    pub api_back: usize, // after this many sleeps the API credit can run again
     pub quota: fn(Pool) -> Option<Quota>,
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
@@ -94,6 +96,7 @@ pub fn world(runs: &[Run]) -> Fake {
         source: |_| "subscription",
         pick: None,
         api_ready: false,
+        api_back: usize::MAX,
         quota: |_| None,
         commit: |sha| sha.to_string(),
         came: |_, _| false,
@@ -191,6 +194,7 @@ impl World for Fake {
     }
     fn sleep(&mut self, seconds: u64) {
         self.slept.push(seconds);
+        self.api_ready |= self.slept.len() >= self.api_back;
     }
     fn charter(&mut self) -> String {
         self.charter.to_string()
@@ -238,6 +242,7 @@ impl World for Fake {
         if !run.model.is_empty() {
             self.write(&format!("{answer}.model"), &format!("{}\n", run.model)); // live: the model Claude Code started on
         }
+        self.api_ready |= run.opens_api;
         if run.tokens > 0 {
             self.write(&format!("{answer}.tokens"), &format!("{}\n", run.tokens)); // live: an agy session's total tokens
         }

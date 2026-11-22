@@ -106,8 +106,8 @@ impl Real {
 }
 
 impl BuildWorld for Real {
-    fn agy_on(&mut self) -> bool {
-        LaneStart(&self.ship).agy_on()
+    fn off_subscription(&mut self) -> bool {
+        LaneStart(&self.ship).off_subscription()
     }
 
     fn lane(&self) -> String {

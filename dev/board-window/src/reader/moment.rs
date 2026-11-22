@@ -148,7 +148,7 @@ impl Moment {
         let quota = quota::read(kept, &state);
         let apart = lanes::split(&log);
         let used = usage::read_at(kept, tools, zoned, &at.gate);
-        let agy: Vec<String> = set.lanes.keys().filter(|k| Sources::on_agy(&set, k)).map(|k| if k.is_empty() { "queue".to_string() } else { k.clone() }).collect(); // the gate holds no lane on Antigravity
+        let agy: Vec<String> = set.lanes.keys().filter(|k| Sources::off_subscription(&set, k)).map(|k| if k.is_empty() { "queue".to_string() } else { k.clone() }).collect(); // the gate holds no lane off the subscription
         let seen = runner::Inputs { table, panes, sessions: &people, held: &held, gate: used.held.clone(), agy: &agy, now };
         let mut runners = runner::read_when(kept, tools, &apart, &seen, at.log.is_file());
         if held.stop.is_some() {

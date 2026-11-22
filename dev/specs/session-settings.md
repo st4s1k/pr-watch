@@ -42,6 +42,11 @@ running session runs on.
   session and the board read the same rule), so a lane on Neon is not held while the Claude pool rests. When the gate has no room in the
   Claude week, a session whose chain has an Antigravity step never takes the subscription: it says so once with the earliest refill, waits, and starts
   again on the first ready step (also after a refusal mid-way). With room, the subscription runs as before (2026-11-21, the dev chat added this).
+- Since 2026-11-22 (the dev chat added this) the gate asks before a session only when the first source of the step's order that can run now is the
+  subscription (Plan order for plan and review, Build order for the rest). A lane whose first runnable source is the API credit or an Antigravity
+  pool starts at once, whatever the Claude week says; a wait is looked at again at each look, so a source that opens ends it. A session that stops
+  partway (a pool refusal, two empty results, the credit used up) goes on by the same walk from the top of its chain, not from the next step: the
+  first source not yet tried that can run now, the subscription only with room in the Claude week. When none can run it waits and goes on at the first that opens.
 - The board writes state/sessions.json, press by press, through `prw-dev run set-setting` (one writer, under a lock) ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
   and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps

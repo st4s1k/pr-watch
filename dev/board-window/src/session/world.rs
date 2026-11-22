@@ -442,7 +442,7 @@ impl World for Real {
 
     fn waits_for_room(&mut self, back: Option<i64>) {
         let when = back.map_or("no refill time is known".to_string(), |until| format!("the earliest refill is {}", Self::back_at(until)));
-        self.say(&format!("  the Claude week has no room: no session takes the subscription, it waits for Antigravity ({when})"));
+        self.say(&format!("  the Claude week has no room: no session takes the subscription, it waits for the API credit or Antigravity ({when})"));
     }
 
     fn agy_missed(&mut self, pool: Pool) -> u32 {

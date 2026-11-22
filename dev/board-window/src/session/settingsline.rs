@@ -164,9 +164,11 @@ impl SettingsLine {
         Self::line_in(args, json.as_ref(), &Chains { masters, orders: &Orders::read(&state).0, ready: &ready, cat: &agy::cached(std::fs::read_to_string(state.join(agy::FILE)).ok().as_deref()) })
     }
 
-    /// The lane's sessions all start on Antigravity: its plan, build and review stages (they follow different orders), so none spends the week
-    pub fn lane_on_agy(tools: &Path, lane: &str) -> bool {
-        ["plan", "build", "review"].iter().all(|stage| Self::at(tools, &[lane.to_string(), "--stage".to_string(), stage.to_string(), "--source".to_string()]) == "antigravity")
+    /// The lane's sessions all start off the subscription, on the API credit or an Antigravity pool: its plan, build and review stages
+    /// (they follow different orders), so none spends the Claude week and the usage gate is not asked (the maintainer, 2026-11-22:
+    /// "there should be auto check if agy is available to use it")
+    pub fn lane_off_subscription(tools: &Path, lane: &str) -> bool {
+        ["plan", "build", "review"].iter().all(|stage| Self::at(tools, &[lane.to_string(), "--stage".to_string(), stage.to_string(), "--source".to_string()]) != "subscription")
     }
 }
 

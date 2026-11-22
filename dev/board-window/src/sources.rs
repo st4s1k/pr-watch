@@ -58,18 +58,19 @@ impl Sources {
         }
     }
 
-    /// A runner (its key in the settings, "" for the features runner) runs on Antigravity now: its pick, Order over the Plan and
-    /// Build orders or the single source, comes to an Antigravity step that is ready
-    pub fn on_agy(s: &Settings, settings_key: &str) -> bool {
+    /// A runner (its key in the settings, "" for the features runner) runs off the subscription now: its pick, Order over the Plan
+    /// and Build orders or the single source, comes to the API credit or an Antigravity step that can run, so it spends none of the
+    /// Claude week (the maintainer, 2026-11-22: "there should be auto check if agy is available to use it")
+    pub fn off_subscription(s: &Settings, settings_key: &str) -> bool {
         let on = |orders: &[Step], pick: Source, row: &crate::session::Settings, label: &str| {
-            Self::runs_on(s, orders, pick, row, label) == Source::Antigravity
+            Self::runs_on(s, orders, pick, row, label) != Source::Subscription
         };
         let Some(pick) = Self::picked(s, settings_key) else { return false };
         if JOBS.iter().any(|(k, ..)| *k == settings_key) {
             let stage = Chain::stage(settings_key);
             return on(s.orders.of(stage), pick, &Self::stage_settings(s, settings_key, stage), settings_key);
         }
-        // the plan (and review) sessions follow the Plan order, the build the Build order: the gate is off only when both start on Antigravity
+        // the plan (and review) sessions follow the Plan order, the build the Build order: the gate is off only when both start off the subscription
         on(&s.orders.plan, pick, &Self::stage_settings(s, settings_key, "plan"), "plan")
             && on(&s.orders.build, pick, &Self::stage_settings(s, settings_key, "build"), "build")
     }
@@ -116,7 +117,7 @@ impl Sources {
                     .to_string(),
             );
         }
-        Self::back(s, "").filter(|_| !Self::on_agy(s, key)).map(|when| {
+        Self::back(s, "").filter(|_| !Self::off_subscription(s, key)).map(|when| {
             format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {when}.")
         })
     }

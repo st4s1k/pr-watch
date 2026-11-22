@@ -183,7 +183,7 @@ impl BuildWorld for Kit {
     fn leave(&mut self) {
         self.step("leave".into());
     }
-    fn agy_on(&mut self) -> bool {
+    fn off_subscription(&mut self) -> bool {
         false
     }
     fn lane(&self) -> String {

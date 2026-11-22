@@ -26,3 +26,4 @@ acting button is green, as the mockup draws it, and not red. Then (12:46) a move
 asked again, but for those three. Your typed order is the yes. The page's buttons keep their own questions, such as
 Rebase now and Stop. Why: the maintainer, 11:45: "a guard only if it prompts a decision in chat with buttons and
 stuff, never block the user from something, it's bad".
+Then (2026-11-22) a chat asks nothing of its own. The bubble that asked before a merge, a forced push or a change on another card (the 2026-11-12 Then) is not built. A move you tell a chat to make is yours, a merge included, and the chat's session asks by its own judgment. The page's buttons keep their questions. Was: a chat asked before those three actions. Why: the maintainer, 2026-11-22 03:03, "if a user wants a rebase or something, they have the responsibility and agency to do so".

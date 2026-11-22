@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A question for someone else is kept in parts, listed at the top of My tickets, and answered with a link.
+# A question is kept in parts, listed at the top of My tickets as "Questions", and decided in the chat (2026-10-13, no others 2026-11-22).
 
 A
 session asks with `pr-watch-ctl.sh question <KEY> --for <role> --blocks <what|none> --file <json>` (pr-fix adds
@@ -41,3 +41,4 @@ says "Answered", not "Blocks the build". Why: on API-5443 the two columns existe
 maintainer had to pass their own decision as "their answer" with a Slack link: "if it's already there, should there
 even be a question?", "need a way to do similar things in the app", "cause it currently blocks the build". Yes to
 [question-chat-4], [question-chat-5] and [answer-box-look-10] at 11:43.
+Then (2026-11-22) there are no others. A question is for you, the list is "Questions", and a row shows its title, what it blocks and one press. The press opens the chat with the question and its card as the first context. It is plain text, with no widget and no recommended-answer button, and you decide in words. A work session's own question on its card opens the chat the same way. A decision needs no link. This replaces the Thens of 2026-11-11 11:24 (the short message) and 11:28 (Short and Long), and the answer with a link. The Then of 11:43 holds, with the chat doing the press. Was: kept for a decider who is someone else, and answered with their link. Why: the maintainer, 2026-11-22 02:36, "there are no others, there's the app, and the user" and "user clicks on it, a chat window opens and user decides what to do with that information".

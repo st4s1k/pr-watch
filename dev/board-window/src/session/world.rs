@@ -7,8 +7,10 @@
 //
 // The API credit (the maintainer, 2026-10-21: "yes, do it now"): a session of a runner whose source is the API credit gets
 // ANTHROPIC_API_KEY from the macOS keychain (item pr-watch-api-key) and runs on the Console credit, not on the subscription.
-// A keychain read that fails or comes back empty: the session starts on the subscription and one line says so. The key is
-// never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input and no key.
+// A keychain that gives none (2026-11-22, the dev chat added it): the token of the `ant auth login` sign-in (`ant auth
+// print-credentials --access-token`, which refreshes it; asked again for each session as it lasts about 8 hours) goes to claude as
+// ANTHROPIC_AUTH_TOKEN, with no ANTHROPIC_API_KEY beside it. Neither giving one: the session starts on the subscription and
+// one line says so. The key and the token are never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input and no key.
 use super::ends::Ends;
 use super::flags::Flags;
 use super::chain::Chain;
@@ -158,12 +160,25 @@ impl Real {
         }
     }
 
-    /// The key for a session on the API credit, and the queue.log line that says where it runs
-    fn api_key(&self, label: &str) -> Option<String> {
-        let key = Self::from_keychain();
-        let line = if key.is_empty() { "api key on, but the keychain gave none: session starts on the subscription" } else { "session on the API credit" };
-        files::say(self.tools(), &format!("{}{line} ({label})", self.ship.lane.tag));
-        Some(key).filter(|key| !key.is_empty())
+    /// The access token of the maintainer's `ant auth login`, "" when ant gave none (not installed, not signed in). ant refreshes
+    /// an expired token itself, so each session asks again
+    fn from_ant() -> String {
+        let ran = Command::new("ant").args(["auth", "print-credentials", "--access-token"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        ran.ok().filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string()).unwrap_or_default()
+    }
+
+    /// The credential for a session on the API credit, as the variable claude reads it, and the queue.log line that says where
+    /// it runs: the keychain's key (ANTHROPIC_API_KEY), else the ant sign-in's token (ANTHROPIC_AUTH_TOKEN); none: the subscription
+    fn credential(&self, label: &str) -> Option<(&'static str, String)> {
+        let tag = &self.ship.lane.tag;
+        let found = Some(Self::from_keychain()).filter(|key| !key.is_empty()).map(|key| ("ANTHROPIC_API_KEY", key, "session on the API credit"))
+            .or_else(|| Some(Self::from_ant()).filter(|token| !token.is_empty()).map(|token| ("ANTHROPIC_AUTH_TOKEN", token, "session on the API credit, by the ant sign-in")));
+        let Some((name, value, line)) = found else {
+            files::say(self.tools(), &format!("{tag}api key on, but neither the keychain nor the ant sign-in gave one: session starts on the subscription ({label})"));
+            return None;
+        };
+        files::say(self.tools(), &format!("{tag}{line} ({label})"));
+        Some((name, value))
     }
 
     /// The full sha of commit `sha` in `dirs`: itself when it is one in the first; a folder's HEAD when only that starts with
@@ -344,8 +359,8 @@ impl World for Real {
         run.stderr(fs::OpenOptions::new().create(true).append(true).open(&err).map_or_else(|_| Stdio::null(), Stdio::from));
         run.env("CARGO_INCREMENTAL", "0").env("WHO", &self.ship.lane.who).env("QUEUE_NO_FOLD", "1"); // a runner's session adds with no fold question
         run.env_remove("PR_WATCH_TOOLS").env_remove("HELD").env_remove("PRW_SESSION_LOOP");
-        if let Some(key) = Some(bin).filter(|bin| *bin == "api").and_then(|_| self.api_key(label)) {
-            run.env("ANTHROPIC_API_KEY", key);
+        if let Some((name, value)) = Some(bin).filter(|bin| *bin == "api").and_then(|_| self.credential(label)) {
+            run.env_remove("ANTHROPIC_API_KEY").env_remove("ANTHROPIC_AUTH_TOKEN").env(name, value); // one credential, never two
         }
         let started = run.spawn();
         drop(run); // claude has its own end of the pipe: live reads to its end

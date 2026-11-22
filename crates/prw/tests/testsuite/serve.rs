@@ -3027,6 +3027,7 @@ mod json_answers {
         "/api/merged/clear",
         "/api/merged/remove",
         "/api/my-prs/fold",
+        "/api/my-prs/group",
         "/api/newticket/create",
         "/api/newticket/needed/dismiss",
         "/api/newticket/needed/open",

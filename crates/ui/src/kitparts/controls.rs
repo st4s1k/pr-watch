@@ -105,18 +105,26 @@ impl Part for FoldHeaderPart {
     }
 
     fn note(&self) -> &'static str {
-        "Full-width collapsible group header with a caret, title, count, and optional note."
+        "Full-width collapsible group header with a caret, title, count, optional note and optional link. A long title is cut to keep the rest."
     }
 
     fn made_of(&self) -> &'static [&'static str] {
-        &["caret"]
+        &["caret", "web-link"]
     }
 
     fn settings(&self) -> Vec<Setting> {
         vec![
             Setting::text("title", "Your turn", "Group heading text."),
             Setting::text("count", "3", "Count shown after the title."),
-            Setting::text("note", "private reviews", "Optional muted note."),
+            Setting::text("lead", "You:", "First word of the note, empty for none."),
+            Setting::bool("warm", true, "Whether the lead word is amber, not faint."),
+            Setting::text("note", "private reviews", "Faint words of the note."),
+            Setting::text(
+                "link",
+                "API-7",
+                "Words of the link at the right edge, empty for none.",
+            ),
+            Setting::text("url", "https://example.invalid", "Address the link opens."),
             Setting::bool("open", true, "Whether the fold arrow points down."),
         ]
     }
@@ -134,9 +142,15 @@ impl Part for FoldHeaderPart {
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let title = fixture.text("title").to_string();
         let count = fixture.text("count").to_string();
-        let note = fixture.text("note").to_string();
+        let note = widgets::FoldNote {
+            lead: fixture.text("lead"),
+            warm: fixture.bool("warm"),
+            rest: fixture.text("note"),
+        };
+        let link = Some((fixture.text("link"), fixture.text("url")))
+            .filter(|(words, _)| !words.is_empty());
         let mut open = fixture.bool("open");
-        widgets::fold_header(ui, &title, &count, &note, &mut open);
+        widgets::fold_header(ui, &title, &count, note, link, &mut open);
         fixture.set_bool("open", open);
     }
 }

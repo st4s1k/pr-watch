@@ -3,7 +3,9 @@
 // default layout, three panes docked, one split and one tabbed), `ui-kit.png` (Plain button, Table parts and
 // Step bar in their five states), `icon.png` (the 512 px SVG icon beside today's app/Icon.swift icon),
 // `my-prs.png` (My PRs rows from a test world) and `my-prs-offline.png` (the offline cover over the list) and
-// `my-prs-review-running.png` (an opened card whose review runs: the bar, nine steps, Pause and Stop).
+// `my-prs-review-running.png` (an opened card whose review runs: the bar, nine steps, Pause and Stop) and
+// `my-prs-story-folded.png` (the band grouped by ticket: an open story with its subtasks, a closed ticket, a plain
+// card and No ticket).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 16 adds light palettes.
 use egui_kittest::Harness;
@@ -127,6 +129,22 @@ fn my_prs_review_running_picture() {
         true,
         Path::new(&folder),
         "my-prs-review-running.png",
+    );
+}
+
+#[test]
+fn my_prs_story_folded_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let grouped = MyPrs::parse(include_str!("worlds/my-prs-story-folded.json"))
+        .expect("valid grouped world fixture");
+    render_window(
+        "look-my-prs-story-folded.json",
+        grouped,
+        true,
+        Path::new(&folder),
+        "my-prs-story-folded.png",
     );
 }
 

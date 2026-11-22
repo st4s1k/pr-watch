@@ -43,6 +43,22 @@ impl<'a> Memory<'a> {
         self.set(&Self::mine_fold(&named), &open.to_string(), now)
     }
 
+    /// The key a My PRs group's fold is kept by: the ticket or story key (`fold.group.API-7`), `none` for "No ticket".
+    fn group_fold(group: &str) -> String {
+        format!("fold.group.{group}")
+    }
+
+    /// A My PRs group's fold as kept: open or closed, none when it was never pressed.
+    pub fn kept_group_fold(&self, group: &str) -> Option<bool> {
+        let text = self.get(&Self::group_fold(group)).ok().flatten()?;
+        serde_json::from_str(&text).ok()
+    }
+
+    /// Keeps a My PRs group's fold open or closed. The caller has checked that the group exists and folds.
+    pub fn keep_group_fold(&self, group: &str, open: bool, now: i64) -> Result<(), Failure> {
+        self.set(&Self::group_fold(group), &open.to_string(), now)
+    }
+
     pub fn get(&self, key: &str) -> Result<Option<String>, Failure> {
         self.conn
             .query_row("SELECT value FROM memory WHERE key = ?1", [key], |row| {
@@ -65,3 +81,7 @@ impl<'a> Memory<'a> {
         tx.commit().map_err(broken)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/memory.rs"]
+mod tests;

@@ -5,7 +5,7 @@
 //! comment row open to (with `minereplies` and `mineownerline`), and so does every other row (`minecheck`, `minehanded`,
 //! `minebehind` and `minewait`); `minereview` is the Review row (with `minecriteria`, `minefacts` and `minesettled`);
 //! `MineBand` is the My PRs band with each card's row,
-//! which the htmx page writes out.
+//! which the htmx page writes out, and `minegroups` is the band's cards grouped by ticket for the native window.
 mod card;
 pub mod cover;
 mod github;
@@ -21,6 +21,7 @@ mod minecriteria;
 mod mineentry;
 mod minefacts;
 pub mod minefold;
+pub mod minegroups;
 mod minehanded;
 mod mineitems;
 pub mod mineopens;

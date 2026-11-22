@@ -71,6 +71,9 @@ impl Served {
                 "/api/my-prs/fold",
                 json!({"key": key, "part": part, "open": open}),
             ),
+            CardAction::Group { group, open } => {
+                ("/api/my-prs/group", json!({"group": group, "open": open}))
+            }
         }
     }
 }
@@ -115,7 +118,7 @@ impl Prw for Served {
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to
-    /// `POST /api/my-prs/fold`.
+    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         let (send, receive) = mpsc::channel();
         let state_dir = self.0.clone();

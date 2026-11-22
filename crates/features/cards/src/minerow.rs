@@ -200,7 +200,7 @@ impl<'a> Row<'a> {
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)), "open": open,
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
             "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
-            "ticket": pr["ticket"], "plan": [],
+            "ticket": pr["ticket"], "plan": [], "needs": self.needs(),
         })
     }
 }

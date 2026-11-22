@@ -4887,9 +4887,13 @@ mod cards_mine_review {
 
 mod my_prs_band {
     use crate::common;
+    use common::chatworld::serve_at;
     use common::ghworld::{node, open_prs};
+    use common::jiraworld::issue;
     use common::server::Server;
-    use common::ticketworld::T0;
+    use common::ticketworld::{
+        check as ticket_check, github, jira_of, sub, world as jira_world, T0,
+    };
     use common::PRW;
     use prw_cards::{mineband::MineBand, minestate};
     use prw_core::clock;
@@ -5200,7 +5204,7 @@ mod my_prs_band {
             "stale": false, "colour": "green", "word": "Nothing found", "icon": null, "tip": "", "mark": "idle",
             "calls": 0, "activeAt": "2026-11-02T06:59:00Z", "age": "3 h", "old": true, "open": false,
             "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null, "review": null,
-            "autoFix": false, "autoPush": false, "ticket": null, "plan": []}),
+            "autoFix": false, "autoPush": false, "ticket": null, "plan": [], "needs": false}),
             "a folded card says how ready it is"
         );
         let two = card(2);
@@ -5626,6 +5630,111 @@ mod my_prs_band {
         assert_eq!(refused.json()["ok"], false, "{}", refused.body);
         server.stop();
         assert_eq!(kept_fold(&s, "orders#999", "ready"), None);
+    }
+
+    /// What the page's small memory holds for a group's fold (`fold.group.<key>`), none when never pressed.
+    fn kept_group(s: &Sandbox, group: &str) -> Option<String> {
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT value FROM memory WHERE key = ?1",
+            [format!("fold.group.{group}")],
+            |row| row.get(0),
+        )
+        .ok()
+    }
+
+    /// Jira signed in with the story PRJ-1 (subtasks PRJ-2 and PRJ-3) and the task PRJ-4, and an open PR of yours for
+    /// each of PRJ-2, PRJ-3 and PRJ-4.
+    fn grouped() -> (common::World, testkit::FakeJira, Server) {
+        let family = [
+            issue(
+                "PRJ-1",
+                "The story",
+                "Story",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            ),
+            sub("PRJ-2", ("In Progress", "indeterminate"), "PRJ-1"),
+            sub("PRJ-3", ("In Progress", "indeterminate"), "PRJ-1"),
+            issue("PRJ-4", "Alone", "Task", ("To Do", "new"), Some("active")),
+        ];
+        let jira = jira_of(&family);
+        let w = jira_world(&jira);
+        github(
+            &w,
+            &[
+                (167, "PRJ-2", "open"),
+                (168, "PRJ-3", "open"),
+                (169, "PRJ-4", "open"),
+            ],
+        );
+        ticket_check(&w, T0);
+        let server = serve_at(&w, "groups", T0);
+        (w, jira, server)
+    }
+
+    /// The band's group of this key in a `GET /api/my-prs` answer.
+    fn group_of(read: &Value, key: &str) -> Value {
+        read["band"]["groups"]
+            .as_array()
+            .and_then(|groups| groups.iter().find(|group| group["key"] == key))
+            .cloned()
+            .unwrap_or_else(|| panic!("no group {key} in {read}"))
+    }
+
+    #[test]
+    fn a_group_fold_pressed_in_the_window_is_read_back_by_my_prs() {
+        let (w, _jira, server) = grouped();
+        let read = || server.api("GET", "/api/my-prs", &Value::Null).json();
+        let first = read();
+        let story = group_of(&first, "PRJ-1");
+        assert_eq!(story["fold"], true, "{first}");
+        assert_eq!(story["open"], true, "a fold never pressed is open");
+        assert_eq!(story["count"], "2 PRs");
+        assert_eq!(
+            story["subs"][0]["key"], "PRJ-2",
+            "its subtasks' PRs under their own lines"
+        );
+        assert_eq!(
+            group_of(&first, "PRJ-4")["fold"],
+            false,
+            "one PR is a plain card"
+        );
+
+        let shut = server.api(
+            "POST",
+            "/api/my-prs/group",
+            &json!({"group": "PRJ-1", "open": false}),
+        );
+        assert_eq!(shut.code, 200, "{}", shut.body);
+        assert_eq!(shut.json()["ok"], true, "{}", shut.body);
+        assert_eq!(kept_group(&w.s, "PRJ-1").as_deref(), Some("false"));
+        assert_eq!(group_of(&read(), "PRJ-1")["open"], false, "kept closed");
+        assert_eq!(
+            group_of(&read(), "PRJ-4")["open"],
+            true,
+            "the others stay as they were"
+        );
+        server.stop();
+    }
+
+    #[test]
+    fn a_group_fold_for_a_group_the_band_lacks_keeps_nothing() {
+        let (w, _jira, server) = grouped();
+        let press = |body: Value| server.api("POST", "/api/my-prs/group", &body);
+        let missing = press(json!({"group": "PRJ-9", "open": false}));
+        assert_eq!(missing.code, 404, "no such group: {}", missing.body);
+        assert_eq!(missing.json()["ok"], false, "{}", missing.body);
+        let plain = press(json!({"group": "PRJ-4", "open": false}));
+        assert_eq!(plain.code, 404, "a plain card has no fold: {}", plain.body);
+        for body in [json!({"open": false}), json!({"group": "PRJ-1"})] {
+            let refused = press(body.clone());
+            assert_eq!(refused.code, 400, "{body}: {}", refused.body);
+        }
+        server.stop();
+        for group in ["PRJ-9", "PRJ-4", "PRJ-1"] {
+            assert_eq!(kept_group(&w.s, group), None, "{group}");
+        }
     }
 
     #[test]

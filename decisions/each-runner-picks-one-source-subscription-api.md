@@ -114,4 +114,4 @@ week. The maintainer asked "will the devboard be able to resume work when neon i
 weekend on neon", then "I'd do it with an agent to make sure it's done promptly and ensure continuous work" (topic
 neon-builds).
 
-Then (2026-11-22): Sonnet medium and high equal Neon medium, not Neon low. Sonnet low stays Neon low. Why: Artificial Analysis shows Sonnet 5.5 Max at 55, the same as Neon medium at 55, and shows no score for Sonnet below Max or for Neon low, so the low row was a guess. The maintainer: "yes". The seed rows in dev/board-window/src/reader/sources.rs still say Neon low; state/sources.json holds the change.
+Then (2026-11-22): Sonnet medium and high equal Neon medium, not Neon low. Sonnet low stays Neon low. Why: Artificial Analysis shows Sonnet 5.5 Max at 55, the same as Neon medium. It shows no score for Sonnet below Max or for Neon low, so the low row was a guess. The maintainer: "yes". The seed rows in dev/board-window/src/reader/sources.rs still say Neon low; state/sources.json holds the change.

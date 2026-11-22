@@ -1,9 +1,10 @@
-// Settings in the egui window: a left index of sections (GitHub and Credentials) and the section's fields on the right.
-// Every field shows its default as a grey hint, and saves on Enter or when focus leaves it with a changed value.
+// Settings in the egui window: a left index of sections (GitHub, Jira, Credentials and Keys) and the section's fields on
+// the right. Every field shows its default as a grey hint, and saves on Enter or when focus leaves it with a changed value.
 // `prw` checks and saves through `Apply::set`; the pane keeps only the in-flight receivers, the unsaved drafts and
 // any refusal rules.
 use crate::accounts::{Access, Accounts};
 use crate::jirasettings::{JiraSection, JiraState};
+use crate::keysettings::{KeysSection, KeysState};
 use crate::prw::Prw;
 use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
@@ -22,17 +23,29 @@ pub enum Section {
     Github,
     Jira,
     Credentials,
+    Keys,
 }
 
 impl Section {
-    pub const ALL: [Section; 3] = [Section::Github, Section::Jira, Section::Credentials];
+    pub const ALL: [Section; 4] = [
+        Section::Github,
+        Section::Jira,
+        Section::Credentials,
+        Section::Keys,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Section::Github => "GitHub",
             Section::Jira => "Jira",
             Section::Credentials => "Credentials",
+            Section::Keys => "Keys",
         }
+    }
+
+    /// Whether the section draws what `GET /api/settings` gives; Keys has its own read
+    fn needs_accounts(self) -> bool {
+        self != Section::Keys
     }
 
     pub fn about(self) -> &'static str {
@@ -42,6 +55,7 @@ impl Section {
             }
             Section::Jira => "Your Jira site, API token, and team for My tickets.",
             Section::Credentials => "The logins PR Watch uses beside GitHub and Jira.",
+            Section::Keys => "Every action of the window and its key.",
         }
     }
 }
@@ -64,6 +78,8 @@ pub enum SettingsAsk {
         email: String,
         token: String,
     },
+    /// Keeps the whole set of changed keys: action name to key text, `""` for no key
+    KeepKeys(BTreeMap<String, String>),
 }
 
 #[derive(Default)]
@@ -75,6 +91,7 @@ pub struct SettingsState {
     pub refusals: BTreeMap<String, String>,
     pub access: Option<Access>,
     pub jira: JiraState,
+    pub keys: KeysState,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
     started: bool,
@@ -134,6 +151,7 @@ impl SettingsState {
             SettingsAsk::SaveJiraLogin { email, token } => {
                 self.jira.start_save(email, token, prw);
             }
+            SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
         }
     }
 
@@ -234,6 +252,7 @@ impl SettingsState {
         if self.jira.poll(self.accounts.as_mut()) {
             reread = true;
         }
+        self.keys.poll();
 
         if reread {
             self.read_fresh(prw);
@@ -281,6 +300,7 @@ impl SettingsState {
             || self.sign_in_after_save
             || self.check_after_save
             || self.jira.is_busy()
+            || self.keys.is_busy()
     }
 
     pub fn sign_in_running(&self) -> bool {
@@ -302,9 +322,11 @@ impl SettingsState {
 
     pub fn begin_frame(&mut self) {
         self.focused.clear();
+        self.keys.begin_frame();
     }
 
     pub fn finish_frame(&mut self, asks: &mut Vec<SettingsAsk>) {
+        self.keys.finish_frame();
         let left: Vec<String> = self
             .editing
             .iter()
@@ -458,7 +480,8 @@ impl Settings<'_> {
                 ui.label(RichText::new(self.state.section.about()).color(t.muted));
                 ui.add_space(theme::KIT_SECTION_GAP);
 
-                if self.state.accounts.is_none() {
+                let needs_accounts = self.state.section.needs_accounts();
+                if needs_accounts && self.state.accounts.is_none() {
                     if let Some(why) = &self.state.read_failed {
                         ui.label(RichText::new(why.as_str()).color(t.red));
                         ui.add_space(theme::ROW_GAP);
@@ -478,7 +501,7 @@ impl Settings<'_> {
                     return;
                 }
 
-                if let Some(why) = &self.state.read_failed {
+                if let Some(why) = self.state.read_failed.as_ref().filter(|_| needs_accounts) {
                     ui.label(RichText::new(why.as_str()).color(t.red));
                     ui.add_space(theme::SECTION_GAP);
                 }
@@ -490,6 +513,10 @@ impl Settings<'_> {
                     }
                     .ui(ui, asks),
                     Section::Credentials => self.credentials(ui),
+                    Section::Keys => KeysSection {
+                        settings: self.state,
+                    }
+                    .ui(ui, asks),
                 }
             });
     }

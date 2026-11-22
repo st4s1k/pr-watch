@@ -136,6 +136,19 @@ impl FakePrw {
 }
 
 impl Prw for FakePrw {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> mpsc::Receiver<String> {
         let n = self.checks.fetch_add(1, Ordering::SeqCst) + 1;
         let (send, receive) = mpsc::channel();
@@ -379,6 +392,19 @@ impl PendingPrw {
 }
 
 impl Prw for PendingPrw {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> mpsc::Receiver<String> {
         self.checks.fetch_add(1, Ordering::SeqCst);
         let (send, receive) = mpsc::channel();
@@ -1070,6 +1096,19 @@ struct SilentPrw {
 }
 
 impl Prw for SilentPrw {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> mpsc::Receiver<String> {
         self.inner.check_now()
     }
@@ -1270,6 +1309,19 @@ struct FailingActionPrw {
 }
 
 impl Prw for FailingActionPrw {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> mpsc::Receiver<String> {
         let (send, receive) = mpsc::channel();
         let _ = send.send("err".into());

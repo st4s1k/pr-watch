@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window has Settings › Keys
+
+- **Added** The new window has **Settings › Keys**. It lists every action with its key. Click a key to record a new one.
+  **Reset** puts a default back, and **Reset all to default** puts them all back.
+- **Added** A key another action holds asks first, with **Move it here** and **Cancel**. `prw` keeps the changed keys, so they come back after a restart.
+
 ### The new window has Settings for Jira, and hides tickets while signed out
 
 - **Added** Settings in the new window now has a **Jira** section. Set your Jira site, team, work email and API token, test the token, and save the login.

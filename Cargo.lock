@@ -4202,6 +4202,7 @@ dependencies = [
  "egui_tiles",
  "fontique",
  "image",
+ "prw-core",
  "prw-ui",
  "resvg",
  "serde",

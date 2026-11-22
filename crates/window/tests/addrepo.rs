@@ -62,6 +62,19 @@ impl Fake {
 }
 
 impl Prw for Fake {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> Receiver<String> {
         mpsc::channel().1
     }
@@ -433,6 +446,19 @@ struct Whole {
 }
 
 impl Prw for Whole {
+    fn keys(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> Receiver<String> {
         mpsc::channel().1
     }

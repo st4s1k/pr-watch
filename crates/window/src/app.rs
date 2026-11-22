@@ -57,6 +57,7 @@ impl App {
             reread: false,
         };
         app.read_my_prs();
+        app.state.settings.keys.read(&*app.prw);
         app
     }
 
@@ -74,8 +75,10 @@ impl App {
                 }
             }
         }
-        for act in Keys::pressed(ui.ctx()) {
-            self.act(act);
+        if !self.state.settings.keys.is_recording() {
+            for act in Keys::pressed(ui.ctx(), &self.state.settings.keys.table) {
+                self.act(act);
+            }
         }
         let mut bars = Bars { app: self };
         bars.top(ui);
@@ -160,6 +163,7 @@ impl App {
                     self.state.read_at = Some(now);
                     self.reading = None;
                     self.state.set_jira_signed_in(signed_in);
+                    self.state.settings.keys.read_unloaded(&*self.prw);
                 }
                 Ok(Err(why)) => {
                     self.state.read_failed = Some(why);

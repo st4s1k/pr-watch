@@ -1,5 +1,6 @@
 //! `prw window`: the egui window of PR Watch. It reads state through `prw serve`, as the page does, and presses its buttons
 //! the same way; it keeps no state of its own but the layout of its panes (`StateDir::window_layout`).
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 
@@ -108,6 +109,12 @@ impl Served {
         let parsed = serde_json::from_str::<serde_json::Value>(body).ok()?;
         (status == 200 && parsed["ok"] == true)
             .then(|| parsed["message"].as_str().unwrap_or_default().to_string())
+    }
+
+    /// The changed keys in a `GET /api/keys` answer; none when it does not read.
+    fn kept_keys(body: &str) -> Option<BTreeMap<String, String>> {
+        let answer = serde_json::from_str::<serde_json::Value>(body).ok()?;
+        serde_json::from_value(answer["keys"].clone()).ok()
     }
 
     /// A POST to `prw serve` on a thread of its own: `prw`'s words, or why it did not do it.
@@ -227,6 +234,23 @@ impl Prw for Served {
             "/api/settings/jira/login",
             json!({"email": email, "token": token}),
         )
+    }
+
+    /// Reads `GET /api/keys` from the running `prw serve` on its own thread: the keys changed from the defaults.
+    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
+        self.on_thread(
+            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/keys") {
+                Ok((200, body)) => Self::kept_keys(&body)
+                    .ok_or_else(|| "could not read the keys answer".to_string()),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
+    }
+
+    /// Posts `POST /api/keys`: keeps `keys` as the whole set of changed keys.
+    fn keep_keys(&self, keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
+        self.post("/api/keys", json!({"keys": keys}))
     }
 }
 

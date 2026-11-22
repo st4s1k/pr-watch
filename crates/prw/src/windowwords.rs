@@ -12,6 +12,7 @@ use prw_window::addrepo::SeenRepo;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use serde_json::json;
 
@@ -251,6 +252,18 @@ impl Prw for Served {
     /// Posts `POST /api/keys`: keeps `keys` as the whole set of changed keys.
     fn keep_keys(&self, keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
         self.post("/api/keys", json!({"keys": keys}))
+    }
+
+    /// Reads `GET /api/welcome` from the running `prw serve` on its own thread: what PR Watch lacks, or why not.
+    fn welcome(&self) -> Receiver<Result<Welcome, String>> {
+        self.on_thread(
+            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/welcome") {
+                Ok((200, body)) => Welcome::parse(&body)
+                    .map_err(|err| format!("could not read Welcome answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
     }
 }
 

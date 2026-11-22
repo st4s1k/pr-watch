@@ -1394,6 +1394,7 @@ mod settings_claude {
             ("POST", "/api/repos/add"),
             ("GET", "/api/settings"),
             ("POST", "/api/settings/set"),
+            ("GET", "/api/welcome"),
         ] {
             let reply = ask(method, path);
             assert_eq!(reply.code, 403, "{path}: {}", reply.body);

@@ -41,6 +41,7 @@ mod terminal;
 mod tickets;
 mod updatepress;
 mod usagepress;
+mod welcomepress;
 
 pub use app::run;
 pub use quit::Serve;

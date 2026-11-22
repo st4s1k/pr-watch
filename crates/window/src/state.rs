@@ -5,6 +5,7 @@ use crate::ask::Ask;
 use crate::myprs::MyPrs;
 use crate::settings::SettingsState;
 use crate::uikit::UiKitState;
+use crate::welcome::WelcomeState;
 use prw_ui::icons::Icon;
 use std::collections::HashSet;
 
@@ -76,6 +77,7 @@ pub struct State {
     pub every: &'static str, // the check interval picked in the status menu
     pub ui_kit: UiKitState,  // in-memory state of the UI kit pane; never saved
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
+    pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
 }
 
 impl State {
@@ -95,6 +97,7 @@ impl State {
             every: "1m",
             ui_kit: UiKitState::new(),
             settings: SettingsState::new(),
+            welcome: WelcomeState::new(),
         }
     }
 

@@ -82,16 +82,16 @@ impl<'a> Check<'a> {
 
     /// Every dependency as an item, in the order the lines show.
     pub fn items(&self) -> Vec<Item> {
-        let host = Settings::of(self.state_dir).setting("github_host");
-        let host = host
-            .as_str()
-            .filter(|host| !host.is_empty())
-            .unwrap_or("github.com");
-        self.items_for(host)
+        self.items_for(&Settings::of(self.state_dir).github_host())
     }
 
-    /// The same, with the GitHub sign-in asked on `host` (the first run asks on the host it is given).
-    pub fn items_for(&self, host: &str) -> Vec<Item> {
+    /// Only what PR Watch cannot run without, git, gh and gh's sign-in: three checks, none of the others' programs is
+    /// started. For a screen that asks again and again.
+    pub fn needed(&self) -> Vec<Item> {
+        self.needed_for(&Settings::of(self.state_dir).github_host())
+    }
+
+    fn needed_for(&self, host: &str) -> Vec<Item> {
         let mut found = vec![
             Item::tool("git", "git", "", true),
             Item::tool("gh", "GitHub CLI", " (gh)", true),
@@ -99,6 +99,12 @@ impl<'a> Check<'a> {
         if found[1].state == State::Ok {
             found.push(Item::signed_in(host));
         }
+        found
+    }
+
+    /// The same, with the GitHub sign-in asked on `host` (the first run asks on the host it is given).
+    pub fn items_for(&self, host: &str) -> Vec<Item> {
+        let mut found = self.needed_for(host);
         found.push(if self.state_dir.config().is_file() {
             Item {
                 key: "config",

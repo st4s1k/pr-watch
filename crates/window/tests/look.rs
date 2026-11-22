@@ -7,8 +7,9 @@
 // `my-prs-story-folded.png` (the band grouped by ticket: an open story with its subtasks, a closed ticket, a plain
 // card and No ticket), `add-repo.png` (the Add repo dialog over the window, filtered to "api"),
 // `settings-github.png` (Settings › GitHub), `settings-jira-signed-out.png` (Settings › Jira while signed out),
-// `settings-keys.png` (Settings › Keys with one key changed) and `settings-keys-conflict.png` (the question a key that
-// another action holds asks).
+// `settings-keys.png` (Settings › Keys with one key changed), `settings-keys-conflict.png` (the question a key that
+// another action holds asks), `welcome-all-missing.png` (the Welcome tab with every row) and `welcome-jira-token.png`
+// (the Welcome tab with the Jira row only).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 20 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -24,6 +25,7 @@ use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::Section;
 use prw_window::uikit::{UiKit, UiKitState};
+use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -40,6 +42,13 @@ fn world() -> MyPrs {
 struct Fixed(MyPrs);
 
 impl Prw for Fixed {
+    /// Never answers, and does not drop out either: the read stays in flight, so a picture shows the answer it was given.
+    fn welcome(&self) -> Receiver<Result<Welcome, String>> {
+        let (send, receive) = mpsc::channel();
+        std::mem::forget(send);
+        receive
+    }
+
     /// One key changed, as `prw` would give it back: Check now on Cmd+K
     fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
         let (send, receive) = mpsc::channel();
@@ -350,6 +359,49 @@ fn settings_keys_conflict_picture() {
         Path::new(&folder),
         "settings-keys-conflict.png",
     );
+}
+
+/// The Welcome tab in the window, drawn from `rows`, the answer `prw` gave (`Fixed` answers no Welcome read).
+fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_file(&layout);
+    let rows = Welcome::parse(rows).expect("valid welcome world fixture");
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(world())));
+            app.state.welcome.answer = Some(rows);
+            app.focus_pane(Pane::Welcome);
+            app
+        });
+    harness.run_steps(3);
+    harness
+}
+
+#[test]
+fn welcome_all_missing_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = welcome_window(
+        "look-welcome-all-missing.json",
+        include_str!("worlds/welcome-all-missing.json"),
+    );
+    save_picture(&mut harness, Path::new(&folder), "welcome-all-missing.png");
+}
+
+#[test]
+fn welcome_jira_token_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = welcome_window(
+        "look-welcome-jira-token.json",
+        include_str!("worlds/welcome-jira-token.json"),
+    );
+    save_picture(&mut harness, Path::new(&folder), "welcome-jira-token.png");
 }
 
 /// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 20).

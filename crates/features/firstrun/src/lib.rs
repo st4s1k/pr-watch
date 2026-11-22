@@ -8,4 +8,5 @@ pub mod repos;
 pub mod reviewskills;
 pub mod start;
 pub mod team;
+pub mod welcome;
 pub use error::Error;

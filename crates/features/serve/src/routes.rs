@@ -93,6 +93,7 @@ impl Routes {
             .merge(crate::tickets::TicketRoutes::routes())
             .merge(crate::instructroutes::InstructRoutes::routes())
             .merge(crate::updatepress::UpdatePress::routes())
+            .merge(crate::welcomepress::WelcomeRoutes::routes())
             .merge(crate::usagepress::UsagePress::routes())
             .fallback(Self::not_yet)
             .with_state(app.clone())

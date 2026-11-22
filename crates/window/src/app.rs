@@ -12,6 +12,7 @@ use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw};
 use crate::state::State;
+use crate::welcome::{Go, Shown};
 use eframe::egui::{self, Context, Frame, Ui};
 use egui_tiles::{Container, Tile, TileId, Tree};
 use prw_ui::theme;
@@ -57,6 +58,7 @@ impl App {
             reread: false,
         };
         app.read_my_prs();
+        app.state.welcome.read(&*app.prw);
         app.state.settings.keys.read(&*app.prw);
         app
     }
@@ -68,6 +70,11 @@ impl App {
         self.poll_check();
         self.poll_actions();
         self.poll_read(ui.ctx());
+        match self.state.welcome.poll() {
+            Shown::Open => self.focus_pane(Pane::Welcome),
+            Shown::Close => self.close_pane(Pane::Welcome),
+            Shown::Keep => {}
+        }
         if self.state.settings.poll(&*self.prw, now) {
             if let Some(accounts) = &self.state.settings.accounts {
                 if self.state.set_jira_signed_in(accounts.jira.signed_in) {
@@ -137,7 +144,18 @@ impl App {
         if self.reading.is_some() {
             return;
         }
+        self.ask_my_prs();
+    }
+
+    /// Starts a read of `/api/my-prs`, and reads `/api/welcome` with it while the Welcome tab shows or no answer of it
+    /// has come yet.
+    fn ask_my_prs(&mut self) {
         self.reading = Some(self.prw.my_prs());
+        if self.tree.tiles.find_pane(&Pane::Welcome).is_some()
+            || self.state.welcome.awaits_first_answer()
+        {
+            self.state.welcome.read(&*self.prw);
+        }
     }
 
     /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
@@ -147,7 +165,7 @@ impl App {
             return;
         }
         self.reread = false;
-        self.reading = Some(self.prw.my_prs());
+        self.ask_my_prs();
     }
 
     /// Takes the answer of `/api/my-prs` when it arrives, and starts a periodic read every 10 s.
@@ -178,7 +196,7 @@ impl App {
                 }
             }
             if std::mem::take(&mut self.reread) {
-                self.reading = Some(self.prw.my_prs());
+                self.ask_my_prs();
             }
             return;
         }
@@ -194,6 +212,7 @@ impl App {
             || self.reading.is_some()
             || !self.acting.is_empty()
             || self.state.settings.has_pending()
+            || self.state.welcome.is_reading()
         {
             ctx.request_repaint_after(POLL_EVERY);
             return;
@@ -426,7 +445,7 @@ impl App {
             self.tree = Tree::new_tabs(Layout::tree_id(), vec![pane]);
             return;
         };
-        if matches!(pane, Pane::UiKit | Pane::Settings) {
+        if pane.opens_in_the_main_tabs() {
             let host = [Pane::List, Pane::Detail].into_iter().find_map(|anchor| {
                 let anchor_id = self.tree.tiles.find_pane(&anchor)?;
                 let parent = self.tree.tiles.parent_of(anchor_id)?;
@@ -459,7 +478,7 @@ impl App {
         if let Some(Tile::Container(container)) = self.tree.tiles.get_mut(root) {
             match container {
                 Container::Linear(linear) => {
-                    let share = if matches!(pane, Pane::UiKit | Pane::Settings) {
+                    let share = if pane.opens_in_the_main_tabs() {
                         linear
                             .children
                             .iter()
@@ -490,6 +509,36 @@ impl App {
         }
     }
 
+    /// Help › Welcome: shows the tab and reads what is missing now.
+    pub fn show_welcome(&mut self) {
+        self.focus_pane(Pane::Welcome);
+        self.state.welcome.read_by_hand(&*self.prw);
+    }
+
+    /// Goes where a Welcome row's button leads: a Settings section, or the Add repo dialog.
+    fn go(&mut self, go: Option<Go>) {
+        match go {
+            Some(Go::Settings(section)) => {
+                self.state.settings.section = section;
+                self.focus_pane(Pane::Settings);
+            }
+            Some(Go::AddRepo) => {
+                self.state.add_repo.get_or_insert_with(AddRepo::new);
+            }
+            None => {}
+        }
+    }
+
+    /// Takes a pane out of the tree; nothing happens when it is not there.
+    pub fn close_pane(&mut self, pane: Pane) {
+        if let Some(id) = self.tree.tiles.find_pane(&pane) {
+            self.tree.remove_recursively(id);
+        }
+        if self.focused == Some(pane) {
+            self.focused = None;
+        }
+    }
+
     /// Hides or shows the bottom tabs (the tab group that holds Recent)
     pub fn toggle_bottom(&mut self) {
         let group = self
@@ -513,10 +562,12 @@ impl App {
             action: None,
             card_action: None,
             settings_asks: Vec::new(),
+            go: None,
         };
         self.tree.ui(&mut look, ui);
-        let (action, card_action, mut settings_asks) =
-            (look.action, look.card_action, look.settings_asks);
+        let (action, card_action, mut settings_asks, go) =
+            (look.action, look.card_action, look.settings_asks, look.go);
+        self.go(go);
         self.state.settings.finish_frame(&mut settings_asks);
         for ask in settings_asks {
             self.state.settings.send(ask, &*self.prw);

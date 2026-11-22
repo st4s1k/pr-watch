@@ -3253,3 +3253,75 @@ mod json_answers {
         }
     }
 }
+
+/// The window's Welcome tab: `GET /api/welcome` lists what PR Watch lacks, one row each, as `prw`'s own checks find it.
+mod welcome_rows {
+    use super::*;
+
+    fn rows(server: &Server) -> Vec<String> {
+        let reply = server.api("GET", "/api/welcome", &json!({}));
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        reply.json()["rows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|row| row["key"].as_str().unwrap_or_default().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn the_welcome_lists_the_repo_row_until_a_repo_is_watched() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        assert!(rows(&server).contains(&"repo".to_string()), "no repo yet");
+
+        s.config(r#"{"repos": [{"repo": "acme/api"}]}"#);
+        assert!(
+            !rows(&server).contains(&"repo".to_string()),
+            "a repo is watched"
+        );
+    }
+
+    #[test]
+    fn the_welcome_lists_the_jira_row_while_a_site_has_no_login() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"repos": [{"repo": "acme/api"}], "jira_site": "https://acme.example"}"#);
+        let server = Server::start(&s, &[]);
+        assert!(
+            rows(&server).contains(&"jira".to_string()),
+            "no login saved"
+        );
+
+        s.jira_login();
+        assert!(
+            !rows(&server).contains(&"jira".to_string()),
+            "a login is saved"
+        );
+    }
+
+    /// The tab reads again every 10 s: it asks git, gh and the sign-in only, and starts no `docker`.
+    #[test]
+    fn the_welcome_asks_only_the_three_checks_it_uses() {
+        let s = Sandbox::new(PRW);
+        s.install("fake-docker", "docker");
+        let calls = s.root().join("docker-calls.log");
+        let server = Server::start(&s, &[("FAKE_DOCKER_LOG", calls.to_str().unwrap())]);
+        rows(&server);
+        assert!(
+            !calls.exists(),
+            "docker was started: {:?}",
+            std::fs::read_to_string(&calls)
+        );
+    }
+
+    #[test]
+    fn the_welcome_has_no_jira_row_while_jira_is_not_in_use() {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"repos": [{"repo": "acme/api"}]}"#);
+        let server = Server::start(&s, &[]);
+        assert!(
+            !rows(&server).contains(&"jira".to_string()),
+            "no site is set"
+        );
+    }
+}

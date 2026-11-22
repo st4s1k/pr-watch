@@ -92,6 +92,10 @@ impl Fake {
 }
 
 impl Prw for Fake {
+    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {

@@ -1,5 +1,5 @@
-// The three bars around the tiles: the top bar (View menu, status, Check now, icons), the icon bar that picks the sidebar's
-// view, and the status bar. They are fixed; only what is inside the tiles can be moved.
+// The three bars around the tiles: the top bar (View and Help menus, status, Check now, icons), the icon bar that picks
+// the sidebar's view, and the status bar. They are fixed; only what is inside the tiles can be moved.
 use crate::app::App;
 use crate::data;
 use crate::keys::Act;
@@ -34,6 +34,7 @@ impl Bars<'_> {
                     ui.label(RichText::new("Sample data").color(t.muted));
                     ui.separator();
                     self.view_menu(ui);
+                    self.help_menu(ui);
                     self.status_chip(ui);
                     self.check_now(ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -43,7 +44,17 @@ impl Bars<'_> {
             });
     }
 
-    /// View: Reset layout, and a row to bring back each pane that was closed
+    /// Help: Welcome, which brings the Welcome tab back and reads what is missing again
+    fn help_menu(&mut self, ui: &mut Ui) {
+        ui.menu_button("Help", |ui| {
+            if ui.button("Welcome").clicked() {
+                self.app.show_welcome();
+                ui.close();
+            }
+        });
+    }
+
+    /// View: Reset layout, and a row to bring back each pane that was closed (Welcome has its own place in Help)
     fn view_menu(&mut self, ui: &mut Ui) {
         ui.menu_button("View", |ui| {
             if ui.button("Reset layout").clicked() {
@@ -51,7 +62,7 @@ impl Bars<'_> {
                 ui.close();
             }
             ui.separator();
-            for pane in Pane::ALL {
+            for pane in Pane::ALL.into_iter().filter(|pane| *pane != Pane::Welcome) {
                 let shown = self.app.tree.tiles.find_pane(&pane).is_some();
                 if ui
                     .add_enabled(!shown, egui::Button::new(format!("Show {}", pane.title())))

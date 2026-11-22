@@ -11,7 +11,7 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 leak-timeout = "200ms"
 
 # browser_group (code.rs) fails when a page test is outside chrome.rs: every page test lives there.
-# Every page test (each module that starts headless Chrome; session_view timed out at 60 s under load on 2026-11-08) runs the page in headless Chrome (crates/prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,
+# Every page test (the three smoke tests, one per page of the web UI; the settings one starts Chrome 14 times) runs the page in headless Chrome (crates/prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,
 # because a cold Chrome under the full suite's load took 80 s to start (2026-11-05).
 [test-groups]
 browser = { max-threads = 2 }

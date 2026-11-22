@@ -535,6 +535,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Mockups and spec pictures live in `~/.pr-watch-dev/mockups/`, not in git.](decisions/mockups-live-outside-git.md)** — 2026-11-19
 - **[A missing picture holds its item until it is drawn again.](decisions/a-missing-picture-holds-its-item-until-it-is-drawn-again.md)** — 2026-11-19
 - **[A teammate's PR with a red Stale main waits for its author, not for your approval (2026-11-19).](decisions/a-teammates-pr-with-red-stale-main-waits-for-its.md)** — 2026-11-19
+- **[Each type is tested alone: its parts come in through traits, and its test mocks them (2026-11-22).](decisions/each-type-is-tested-alone-its-parts-come-in.md)** — 2026-11-22
 
 ## Retired
 

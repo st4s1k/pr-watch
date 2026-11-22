@@ -16,8 +16,9 @@ const REST: i64 = 5 * 3600; // seconds of rest when the refusal names no time
 /// A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
 pub const AGY_GOES_ON: &str = "A first session stopped partway: look at the folder's state, then go on.";
 
-/// Under this % left a pool is skipped (the maintainer, 2026-11-04: "ok" to skipping Argon under 10 % left and showing the percent)
-pub const TOO_LOW: u8 = 10;
+/// A pool with less than this % left is skipped, so only an empty one is. A pool is used until it is empty or refuses, so the
+/// Neon quota gets used up (the dev chat changed it on 2026-11-22, from 10 %, which was the rule of 2026-11-04)
+pub const TOO_LOW: u8 = 1;
 
 static REFUSAL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)(?:^AGY_ERROR:)|(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)").expect("a fixed pattern"));

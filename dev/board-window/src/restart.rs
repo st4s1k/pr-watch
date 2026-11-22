@@ -18,7 +18,7 @@ use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2, ViewportCommand};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// The commit this program was built from (build.rs); none when git could not say
 pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
@@ -30,17 +30,30 @@ pub fn newer(tools: &Path) -> bool {
 
 /// Whether main has newer program code, as the last fetch found it; unknown until the first fetch ends
 #[derive(Default)]
-pub struct Newer(AtomicU8);
+pub struct Newer {
+    state: AtomicU8,
+    ctx: Arc<Mutex<Option<egui::Context>>>, // the window's, to draw once the answer changes: an idle window draws nothing else
+}
 
 impl Newer {
-    /// Kept by slow.rs after each fetch
+    /// Wakes the window held in `ctx` (the board's, filled at its first frame) when the answer changes
+    pub fn waking(ctx: Arc<Mutex<Option<egui::Context>>>) -> Self {
+        Newer { state: AtomicU8::new(0), ctx }
+    }
+
+    /// Kept by slow.rs after each fetch; the window draws again when the answer changed, so `button()` decides the restart
     pub fn set(&self, newer: bool) {
-        self.0.store(1 + u8::from(newer), Ordering::Relaxed);
+        let was = self.state.swap(1 + u8::from(newer), Ordering::Relaxed);
+        if was != 1 + u8::from(newer) {
+            if let Some(ctx) = self.ctx.lock().unwrap().as_ref() {
+                ctx.request_repaint();
+            }
+        }
     }
 
     /// None before the first fetch ended
     pub fn get(&self) -> Option<bool> {
-        match self.0.load(Ordering::Relaxed) {
+        match self.state.load(Ordering::Relaxed) {
             0 => None,
             n => Some(n == 2),
         }

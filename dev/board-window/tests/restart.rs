@@ -298,3 +298,28 @@ fn the_update_button_is_enabled_with_newer_code_while_auto_update_is_ticked() {
     let button = h.query_all(egui_kittest::kittest::By::new().label("Update").role(eframe::egui::accesskit::Role::Button)).last().unwrap();
     assert!(!button.accesskit_node().is_disabled(), "the popup's Update button is greyed");
 }
+
+#[test]
+fn a_fetch_that_changes_newer_wakes_the_idle_window() {
+    let ctx = eframe::egui::Context::default();
+    let wakes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = wakes.clone();
+    ctx.set_request_repaint_callback(move |_| {
+        counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    });
+    let newer = Newer::waking(std::sync::Arc::new(std::sync::Mutex::new(Some(ctx.clone()))));
+    newer.set(true);
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::Relaxed), 1, "the flip to newer drew no frame");
+    newer.set(true);
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::Relaxed), 1, "the same answer woke the window again");
+    ctx.run_ui(Default::default(), |_| {}).textures_delta.clear(); // the frame the first wake asked for; egui asks again only after one
+    newer.set(false);
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::Relaxed), 2);
+}
+
+#[test]
+fn a_newer_with_no_window_yet_wakes_nobody() {
+    let newer = Newer::waking(Default::default());
+    newer.set(true);
+    assert_eq!(newer.get(), Some(true));
+}

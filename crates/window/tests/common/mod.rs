@@ -2,6 +2,7 @@
 // the tickets with the next answer it was given and keeps what it was asked and pressed, and the window built over it.
 // Each test file uses some of it, so what a file leaves alone is not dead.
 #![allow(dead_code)]
+pub mod fixed;
 pub mod watching;
 
 use eframe::egui;

@@ -1,0 +1,73 @@
+// The scenes of the panes that read and show: Errors and Health, Logs, Activity, Usage, Sessions, and the Merged lists.
+use crate::scene::{Scene, Target};
+use crate::worlds::Worlds;
+use prw_window::pane::Pane;
+
+pub struct PaneScenes;
+
+impl PaneScenes {
+    pub fn all() -> Vec<Scene> {
+        vec![
+            Scene::of("Errors › Acknowledge all", Pane::Errors, Worlds::prs)
+                .sends("POST /api/errors/acknowledge"),
+            Scene::of(
+                "Errors › Acknowledge: GitHub rejected the token",
+                Pane::Errors,
+                Worlds::prs,
+            )
+            .sends("POST /api/errors/acknowledge"),
+            Scene::of("Errors › Logs folder", Pane::Errors, Worlds::prs)
+                .sends("POST /api/action reveal-logs"),
+            Scene::of("Errors › Support bundle", Pane::Errors, Worlds::prs)
+                .sends("POST /api/action support-bundle"),
+            Scene::of("Errors › Check again", Pane::Errors, Worlds::prs)
+                .sends("GET /api/health?fresh=1"),
+            Scene::of(
+                "Status bar › Sessions: 3 live sessions, 1 rogue",
+                Pane::List,
+                Worlds::prs,
+            )
+            .pressing(Target::label("Sessions: 3 live sessions, 1 rogue"))
+            .shows("Refresh Sessions"),
+            Scene::of("Status bar › Errors: 2 open", Pane::List, Worlds::prs)
+                .pressing(Target::label("Errors: 2 open"))
+                .shows("Acknowledge all"),
+            Scene::of("Logs › Show older", Pane::Logs, Worlds::prs).sends("GET /api/logs"),
+            Scene::of("Logs › Errors · 2 open", Pane::Logs, Worlds::prs).sends("GET /api/logs"),
+            Scene::of("Logs › Show the file", Pane::Logs, Worlds::prs)
+                .sends("POST /api/action reveal-log"),
+            Scene::of("Activity › Older", Pane::Activity, Worlds::prs)
+                .pressing(Target::last("Older"))
+                .sends("GET /api/activity"),
+            Scene::of("Activity › Kind", Pane::Activity, Worlds::prs)
+                .after(&[Target::role(eframe::egui::Role::ComboBox, "Kind")])
+                .pressing(Target::label("Settings changed (25)"))
+                .sends("GET /api/activity"),
+            Scene::of("Usage › Read my plan's usage", Pane::Usage, Worlds::prs)
+                .sends("POST /api/settings/set usage.read"),
+            Scene::of("Usage › Refresh Usage", Pane::Usage, Worlds::prs).sends("GET /api/usage"),
+            Scene::of("Sessions › Refresh Sessions", Pane::Sessions, Worlds::prs)
+                .sends("GET /api/sessions"),
+            Scene::of("PR reviews › Clear all", Pane::Reviews, Worlds::prs)
+                .sends("POST /api/merged/clear"),
+            Scene::of(
+                "PR reviews › Remove web#75 from this page",
+                Pane::Reviews,
+                Worlds::prs,
+            )
+            .hovering(Target::label("Keep the cart across sign-in"))
+            .sends("POST /api/merged/remove"),
+            Scene::of("PR reviews › Delete branch", Pane::Reviews, Worlds::prs)
+                .hovering(Target::label("Bump the client"))
+                .sends("POST /api/merged/branch")
+                .asks(Target::last("Delete branch")),
+            Scene::of(
+                "PR reviews › Delete merged branches…",
+                Pane::Reviews,
+                Worlds::prs,
+            )
+            .sends("POST /api/merged/branches")
+            .asks(Target::last("Delete 3 branches")),
+        ]
+    }
+}

@@ -1,0 +1,246 @@
+#![allow(clippy::disallowed_methods)]
+// The window's controls list (`dev/specs/controls-list.md`, DECISIONS "The window's controls list is its feature map: one test
+// presses each listed control by label"). Each control line of the list names the pane and the label of its control in the
+// window (`· window: <pane> › <label>`), or says the window drops it on purpose (`· window: dropped · DECISIONS "<title>"`),
+// or says it is not built yet (`· window: missing`). This test reads the list and walks it: it opens the control's pane over
+// the test worlds with `Fixed`, finds the control by its label, presses it and checks that the request the line names reached
+// `prw`. A line marked `asks first` must show its question before anything is sent, and Cancel sends nothing. A control the
+// list names that the pane does not have fails with its line, and so does a line with no window segment. It proves a control
+// is there and sends what its line says; the look stays with the UX sweep. Drawn headless by egui_kittest; nothing opens a
+// window.
+mod common;
+#[path = "controls/list.rs"]
+mod list;
+#[path = "controls/scene.rs"]
+mod scene;
+#[path = "controls/scenes.rs"]
+mod scenes;
+#[path = "controls/scenes_bars.rs"]
+mod scenes_bars;
+#[path = "controls/scenes_panel.rs"]
+mod scenes_panel;
+#[path = "controls/scenes_panes.rs"]
+mod scenes_panes;
+#[path = "controls/scenes_prs.rs"]
+mod scenes_prs;
+#[path = "controls/scenes_reviews.rs"]
+mod scenes_reviews;
+#[path = "controls/scenes_settings.rs"]
+mod scenes_settings;
+#[path = "controls/scenes_tickets.rs"]
+mod scenes_tickets;
+#[path = "controls/scenes_tools.rs"]
+mod scenes_tools;
+#[path = "controls/shown.rs"]
+mod shown;
+#[path = "controls/stage.rs"]
+mod stage;
+#[path = "controls/worlds.rs"]
+mod worlds;
+
+use list::{Control, Listed};
+use scenes::Scenes;
+use stage::Stage;
+
+#[test]
+fn every_line_of_the_list_says_what_the_window_does_with_it() {
+    let lines = Listed::read();
+    let bad: Vec<String> = lines.iter().filter_map(Listed::unsaid).collect();
+    assert!(
+        bad.is_empty(),
+        "these lines have no window segment (`· window: <pane> › <label>`, `· window: dropped · DECISIONS \"...\"` or \
+         `· window: missing`):\n{}",
+        bad.join("\n")
+    );
+}
+
+#[test]
+fn a_dropped_line_names_a_decision_that_exists() {
+    let titles = Listed::decision_titles();
+    let bad: Vec<String> = Listed::read()
+        .iter()
+        .flat_map(Listed::dropped)
+        .filter(|(_, title)| {
+            title.is_empty() || !titles.iter().any(|known| known.starts_with(title.as_str()))
+        })
+        .map(|(line, title)| format!("{line}\n  no DECISIONS entry starts with \"{title}\""))
+        .collect();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn a_control_the_window_has_presses_and_sends_what_its_line_names() {
+    let scenes = Scenes::all();
+    let mut bad = Vec::new();
+    for listed in Listed::read() {
+        for control in listed.controls() {
+            match scenes.of(&control) {
+                None => bad.push(format!(
+                    "{}\n  no pane has `{}`: the window has no scene for it",
+                    listed.text,
+                    control.key()
+                )),
+                Some(scene) => {
+                    if let Err(why) = Stage::walk(scene, &listed, &control) {
+                        bad.push(format!("{}\n  {}: {why}", listed.text, control.key()));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn a_scene_belongs_to_a_line_of_the_list() {
+    let lines = Listed::read();
+    let known: Vec<String> = lines
+        .iter()
+        .flat_map(Listed::controls)
+        .map(|control: Control| control.key())
+        .collect();
+    let scenes = Scenes::all();
+    let stale: Vec<&str> = scenes
+        .keys()
+        .filter(|key| !known.iter().any(|one| one == key))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "a scene no line of the list names (a control that moved or was renamed edits its line in the same commit): {stale:?}"
+    );
+}
+
+#[test]
+fn a_control_marked_missing_is_still_missing() {
+    let scenes = Scenes::all();
+    let found: Vec<String> = Listed::read()
+        .iter()
+        .flat_map(Listed::missing)
+        .filter(|(_, key)| scenes.has(key))
+        .map(|(line, key)| {
+            format!("{line}\n  the window has `{key}` now: give the line its segment")
+        })
+        .collect();
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+#[ignore = "part 36 deletes the page: run it with --run-ignored to list what the window still lacks"]
+fn no_listed_control_is_missing_from_the_window() {
+    let missing: Vec<String> = Listed::read()
+        .iter()
+        .filter(|listed| listed.is_missing())
+        .map(|listed| listed.text.clone())
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "{} lines the window does not have yet:\n{}",
+        missing.len(),
+        missing.join("\n")
+    );
+}
+
+/// The walk itself: what it says when a line and the window do not agree.
+mod walk {
+    use super::*;
+    use crate::scene::{Scene, Target};
+    use crate::worlds::Worlds;
+    use prw_window::pane::Pane;
+
+    /// The scene `scene` walked for the first control of `line`.
+    fn walked(line: &str, scene: Scene) -> Result<(), String> {
+        let listed = Listed::of(line);
+        let control = listed.controls().remove(0);
+        Stage::walk(&scene, &listed, &control)
+    }
+
+    #[test]
+    fn a_line_whose_pane_has_no_control_of_its_label_fails_with_the_line() {
+        let why = walked(
+            "- A button the pane lost (button) · `POST /api/action run` · window: My PRs › A button the pane lost",
+            Scene::of("My PRs › A button the pane lost", Pane::List, Worlds::prs)
+                .sends("POST /api/action run"),
+        )
+        .expect_err("the pane has no such button");
+        assert!(
+            why.starts_with("no control labelled \"A button the pane lost\""),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn a_line_with_no_window_segment_fails_with_its_line() {
+        let line =
+            "- Export (button) · `POST /api/terminal/export` · rust-sessions · test: session_page";
+        assert_eq!(
+            Listed::of(line).unsaid().as_deref(),
+            Some(&line[2..]),
+            "the line itself is what is said"
+        );
+        assert!(
+            Listed::of(&format!("{line} · window: missing Sessions › Export"))
+                .unsaid()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_line_marked_asks_first_whose_button_sends_at_once_fails() {
+        let why = walked(
+            "- Check now (button) · `POST /api/action run` · window: Top bar › Check now · asks first",
+            Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
+                .sends("POST /api/action run")
+                .asks(Target::last("Check now")),
+        )
+        .expect_err("Check now sends at once");
+        assert!(why.contains("before its question was answered"), "{why}");
+    }
+
+    #[test]
+    fn a_line_that_does_not_say_asks_first_fails_when_the_window_asks() {
+        let why = walked(
+            "- Stop (button) · `POST /api/action review-stop` · window: My PRs › Stop",
+            Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
+                .after(&[Target::row("Cache the ledger totals")])
+                .sends("POST /api/action review-stop")
+                .asks(Target::last("Stop")),
+        )
+        .expect_err("Stop asks first");
+        assert!(why.contains("does not say `asks first`"), "{why}");
+    }
+
+    #[test]
+    fn a_line_marked_asks_first_shows_its_question_and_sends_only_after_its_yes() {
+        walked(
+            "- Stop (button) · `POST /api/action review-stop` · window: My PRs › Stop · asks first",
+            Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
+                .after(&[Target::row("Cache the ledger totals")])
+                .sends("POST /api/action review-stop")
+                .asks(Target::last("Stop")),
+        )
+        .expect("Stop asks, Cancel sends nothing and the red Stop sends");
+    }
+
+    #[test]
+    fn a_press_sends_the_request_its_line_names_and_no_other() {
+        let line = "- Check now (button) · `POST /api/action run` · window: Top bar › Check now";
+        walked(
+            line,
+            Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
+        )
+        .expect("it sends run");
+        let why = walked(
+            line,
+            Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
+                .sends("POST /api/action review-now"),
+        )
+        .expect_err("the line does not name review-now");
+        assert!(why.contains("the line does not name"), "{why}");
+        let why = Stage::run(
+            &Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
+                .sends("POST /api/action review-now"),
+        )
+        .expect_err("Check now sends run, not review-now");
+        assert!(why.contains("did not reach prw"), "{why}");
+    }
+}

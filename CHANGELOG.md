@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window's controls are listed and each one is pressed in a test
+
+- **Changed** Every control of the old page now has a line that says where the new window has it. A control dropped on purpose, or still missing, says so. One test presses each control the window has and checks what it sends. A missing control stays on the list until it is built, so the old page cannot go before it.
+
 ### The new window has fourteen themes
 
 - **Added** ⚙ Settings → **Appearance** picks **Mode** (Dark, Light or System, which follows your system) and a theme for each side, and the window recolours at once. Dark: Spring Night, Darcula, Gruvbox Dark, GitHub Dark, Catppuccin Frappé, Macchiato and Mocha, Ocean Breeze Dark. Light: Spring, Light, Gruvbox Light, GitHub Light, Catppuccin Latte, Ocean Breeze Light.

@@ -70,6 +70,9 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   (`crates/prw/tests/testsuite/sessions.rs`, block `session_surface`). A new word in a kind's table or a prompt or skill: add it to the
   fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious
   edit of `shapes/session_surface.txt`, said in the commit (the maintainer, 2026-11-05).
+- A change that adds, moves or renames a control of the window edits its line in `dev/specs/controls-list.md` in the same
+  commit, and adds its scene to `crates/window/tests/controls/` (DECISIONS "The window's controls list is its feature
+  map", 2026-11-23). That test presses each listed control by its label.
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun it before calling it a failure.
 - Each type is tested alone (DECISIONS "Each type is tested alone: its parts come in through traits, and its test

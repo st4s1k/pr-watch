@@ -29,350 +29,35 @@
 // opens).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
+mod common;
+
+use common::fixed::*;
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
 use image::{Rgba, RgbaImage};
 use prw_window::accounts::{Access, Accounts};
-use prw_window::activity::{ActivityAnswer, ActivityAsk};
-use prw_window::addrepo::{AddRepo, SeenRepo};
+use prw_window::addrepo::AddRepo;
 use prw_window::app::App;
 use prw_window::busyask::{BusyAsk, BusyQuestion, BusyWay};
 use prw_window::draftbody::DraftBody;
-use prw_window::errors::ErrorsAnswer;
-use prw_window::expand::Comments;
 use prw_window::folds::Folds;
-use prw_window::health::{Check, Health, Moved};
 use prw_window::icon::AppIcon;
-use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
-use prw_window::queue::QueueAnswer;
-use prw_window::reviews::Reviews;
+
 use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
-use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::settings::Section;
-use prw_window::stages::StagesAnswer;
 use prw_window::startask::StartAsk;
-use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::updateline::{Show as UpdateShow, UpdateLine};
-use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver};
-
-const WORLD: &str = include_str!("worlds/my-prs.json");
-const ADD_REPO_WORLD: &str = include_str!("worlds/add-repo.json");
-const TICKETS_WORLD: &str = include_str!("worlds/my-tickets.json");
-const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
-const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
-const ACTIONS_WORLD: &str = include_str!("worlds/my-tickets-actions.json");
-const CLAIMED_WORLD: &str = include_str!("worlds/my-tickets-claimed.json");
-const STAGES_TICKETS_WORLD: &str = include_str!("worlds/my-tickets-stages.json");
-const STAGES_STORY: &str = include_str!("worlds/stages-story.json");
-const STAGES_TICKET: &str = include_str!("worlds/stages-ticket.json");
-const STAGES_PR: &str = include_str!("worlds/stages-pr.json");
-const COMMENTS_WORLD: &str = include_str!("worlds/ticket-comments.json");
-const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
-const ACTIVITY_WORLD: &str = include_str!("worlds/activity.json");
-const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
-const ERRORS_LOG_WORLD: &str = include_str!("worlds/logs-errors.json");
-const REVIEWS_WORLD: &str = include_str!("worlds/reviews.json");
-const REVIEWS_CARDS_WORLD: &str = include_str!("worlds/reviews-cards.json");
-const REVIEWS_GO_WORLD: &str = include_str!("worlds/reviews-go.json");
-const QUEUE_WORLD: &str = include_str!("worlds/queue.json");
-const DRAFT_DIFF_WORLD: &str = include_str!("worlds/draft-diff.json");
-const UPDATE_WORLD: &str = include_str!("worlds/update-line.json");
-const USAGE_WORLD: &str = include_str!("worlds/usage.json");
-const MERGED_WORLD: &str = include_str!("worlds/merged.json");
-const RECENT_WORLD: &str = include_str!("worlds/recent.json");
-const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
-const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
-}
-
-/// PR Watch's checks as `/api/health` gives them: three green, and after Check again (`fresh`) the skills one red with its
-/// fix.
-fn health_of(fresh: bool) -> Health {
-    let check = |id: &str, name: &str, level: &str, text: &str, fix: &str| Check {
-        id: id.into(),
-        level: level.into(),
-        name: name.into(),
-        text: text.into(),
-        fix: fix.into(),
-    };
-    let skills = if fresh {
-        check(
-            "skills",
-            "Skills",
-            "red",
-            "2 skills are older than the app",
-            "Press Update skills in Settings.",
-        )
-    } else {
-        check("skills", "Skills", "green", "ok", "")
-    };
-    // a new run says what moved: the skills check, once it is red
-    let changed = fresh.then(|| {
-        vec![Moved {
-            id: "skills".into(),
-            name: "Skills".into(),
-        }]
-    });
-    Health {
-        at: "2026-11-23T14:41:00Z".into(),
-        when: "14:41".into(),
-        checks: vec![
-            check("gh", "GitHub", "green", "signed in as a user", ""),
-            check("watcher", "Watcher", "green", "runs every minute", ""),
-            skills,
-        ],
-        changed,
-    }
-}
-
-/// A `prw` that answers `/api/my-prs` with a fixed world, `/api/tickets` with a world file (the second field) and
-/// `/api/reviews` with another (the third), and never finishes Check now
-struct Fixed(MyPrs, &'static str, &'static str);
-
-impl Prw for Fixed {
-    /// What PR Watch did, as `/api/activity` gives it: the first of three pages.
-    fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(ActivityAnswer::parse(ACTIVITY_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// The events log or the errors log, as `/api/logs` gives its last lines.
-    fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
-        let world = match ask.name {
-            LogName::Events => EVENTS_WORLD,
-            LogName::Errors => ERRORS_LOG_WORLD,
-        };
-        let (send, receive) = mpsc::channel();
-        let mut answer = LogsAnswer::parse(world).map_err(|err| err.to_string());
-        if let (Ok(answer), true) = (&mut answer, ask.which != Which::Last) {
-            answer.lines.clear(); // a follow or older lines: nothing new, nothing older
-            answer.older = false;
-        }
-        let _ = send.send(answer);
-        receive
-    }
-
-    /// The sessions world, as `/api/sessions` gives its first page.
-    fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(SessionsAnswer::parse(SESSIONS_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// The Usage world, as `/api/usage` gives it.
-    fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(UsageAnswer::parse(USAGE_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// The Review queue world, as `/api/queue` gives its two queues.
-    fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(QueueAnswer::parse(QUEUE_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// The PR reviews world, as `/api/reviews` gives its bands.
-    fn reviews(&self) -> Receiver<Result<Reviews, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Reviews::parse(self.2).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// The merged lists world, as `/api/merged` gives them.
-    fn merged(
-        &self,
-        _repo: Option<String>,
-    ) -> Receiver<Result<prw_window::merged::MergedAnswer, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(
-            prw_window::merged::MergedAnswer::parse(MERGED_WORLD).map_err(|err| err.to_string()),
-        );
-        receive
-    }
-
-    /// The Recent world, as `/api/recent` gives its first page.
-    fn recent(
-        &self,
-        _ask: prw_window::recent::RecentAsk,
-    ) -> Receiver<Result<prw_window::recent::RecentAnswer, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(
-            prw_window::recent::RecentAnswer::parse(RECENT_WORLD).map_err(|err| err.to_string()),
-        );
-        receive
-    }
-
-    /// A live screen with colours, as `/api/sessions/screen` gives it.
-    fn session_screen(&self, _id: String) -> Receiver<Result<Screen, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Screen::parse(SCREEN_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// The Stages map of a story, a ticket or a PR, as `/api/stages` gives it.
-    fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
-        let world = match key.as_str() {
-            "ticket:API-212" => STAGES_STORY,
-            "ticket:API-214" => STAGES_TICKET,
-            _ => STAGES_PR,
-        };
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(StagesAnswer::parse(world).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// The Jira comments of a ticket, as `/api/tickets/comments` gives them.
-    fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Comments::parse(COMMENTS_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// Your tickets from a world file, as `/api/tickets` gives them.
-    fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Tickets::parse(self.1).map_err(|err| err.to_string()));
-        receive
-    }
-
-    /// Never answers, and does not drop out either: the read stays in flight, so a picture shows the answer it was given.
-    fn welcome(&self) -> Receiver<Result<Welcome, String>> {
-        let (send, receive) = mpsc::channel();
-        std::mem::forget(send);
-        receive
-    }
-
-    /// One key changed, as `prw` would give it back: Check now on Cmd+K
-    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
-        let (send, receive) = mpsc::channel();
-        let kept = [("check-now".to_string(), "Cmd+K".to_string())];
-        let _ = send.send(Ok(BTreeMap::from(kept)));
-        receive
-    }
-
-    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn check_now(&self) -> Receiver<String> {
-        mpsc::channel().1
-    }
-
-    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(self.0.clone()));
-        receive
-    }
-
-    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(String::new()));
-        receive
-    }
-
-    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(SeenRepo::parse(ADD_REPO_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    /// The plain settings of the other sections, as `/api/settings/fields` gives them.
-    fn fields(&self) -> Receiver<Result<prw_window::fields::Fields, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(
-            prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json"))
-                .map_err(|err| err.to_string()),
-        );
-        receive
-    }
-
-    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(
-            Accounts::parse(include_str!("worlds/settings.json")).map_err(|err| err.to_string()),
-        );
-        receive
-    }
-
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn check_access(&self) -> Receiver<Result<Access, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(Access {
-            ok: true,
-            message: "GitHub access is fine. gh is logged in as me, and 2 repos read.".into(),
-            fields: Default::default(),
-            lines: Vec::new(),
-        }));
-        receive
-    }
-
-    fn test_jira(
-        &self,
-        _site: String,
-        _email: String,
-        _token: String,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    /// The errors world, as `/api/errors` gives it.
-    fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(ErrorsAnswer::parse(ERRORS_WORLD).map_err(|err| err.to_string()));
-        receive
-    }
-
-    fn acknowledge_errors(
-        &self,
-        _which: prw_window::errors::Acknowledge,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    /// Health all green, and after Check again (`fresh`) with one check red.
-    fn health(&self, fresh: bool) -> Receiver<Result<Health, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(health_of(fresh)));
-        receive
-    }
-
-    fn reveal(
-        &self,
-        _reveal: prw_window::errors::Reveal,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
 }
 
 fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, file: &str) {
@@ -386,7 +71,10 @@ fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, fil
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD, REVIEWS_WORLD)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
+            );
             app.state.selected = first;
             app
         });
@@ -491,7 +179,7 @@ fn add_repo_picture() {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             let mut dialog = AddRepo::new();
             dialog.filter = "api".into();
@@ -518,7 +206,7 @@ fn settings_github_picture() {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Settings);
             app.state.settings.access = Some(Access {
@@ -552,7 +240,7 @@ fn settings_jira_signed_out_picture() {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Jira;
@@ -589,7 +277,7 @@ fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut A
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data, tickets, REVIEWS_WORLD)));
+            let mut app = App::new(layout, Box::new(Fixed::new(data, tickets, REVIEWS_WORLD)));
             app.focus_pane(Pane::Tickets);
             set_up(&mut app);
             app
@@ -684,7 +372,10 @@ fn reviews_shot(
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD, reviews)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed::new(world(), TICKETS_WORLD, reviews)),
+            );
             app.focus_pane(pane);
             set_up(&mut app);
             app
@@ -952,7 +643,7 @@ fn keys_window(name: &str) -> Harness<'static, App> {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Keys;
@@ -1006,7 +697,7 @@ fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.state.welcome.answer = Some(rows);
             app.focus_pane(Pane::Welcome);
@@ -1050,7 +741,10 @@ fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> 
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD, REVIEWS_WORLD)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
+            );
             let mut search = Search::new(Scope::All);
             search.query = query;
             app.state.search = Some(search);
@@ -1243,7 +937,7 @@ fn stages_picture(
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed(data, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(Fixed::new(data, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Tickets);
             app.state.folds.keep(&Folds::ticket("API-212"), true);
@@ -1314,7 +1008,7 @@ fn pane_shot_over(
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,
-                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+                Box::new(Fixed::new(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             set_up(&mut app);
             app

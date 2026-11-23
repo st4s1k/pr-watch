@@ -16,6 +16,8 @@ use crate::list::ListAction;
 use crate::logspane::LogsGo;
 use crate::look::Look;
 use crate::menuicon::Ink;
+use crate::mergedask::MergedAsk;
+use crate::mergedview::MergedGo;
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
 use crate::panelstate::Outside;
@@ -23,6 +25,7 @@ use crate::panelwindow::PanelWindow;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
+use crate::recentpane::RecentGo;
 use crate::reviewnow::Polled;
 use crate::reviewspane::ReviewsGo;
 use crate::rowactions::Show;
@@ -124,6 +127,8 @@ impl App {
         self.poll_reviews(now);
         self.poll_queue();
         self.poll_usage();
+        self.poll_merged();
+        self.poll_recent();
         self.state.update.poll(&*self.prw);
         self.poll_review_now();
         self.poll_panel(ui.ctx(), now);
@@ -255,6 +260,7 @@ impl App {
         self.state.sessions.read_round(&*self.prw);
         self.state.queue.read_round(&*self.prw);
         self.state.update.read_round(&*self.prw);
+        self.read_merged_and_recent();
     }
 
     /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
@@ -462,6 +468,63 @@ impl App {
         self.state.usage.poll(&*self.prw);
     }
 
+    /// Whether a Merged list is on screen: My PRs or PR reviews, which they close.
+    fn merged_shown(&self) -> bool {
+        self.on_screen(Pane::List) || self.on_screen(Pane::Reviews)
+    }
+
+    /// Takes the answers of `/api/merged` and of its presses (their words go to the status bar), and reads the lists once as
+    /// a list comes on screen and again when another repo is picked.
+    fn poll_merged(&mut self) {
+        let shown = self.merged_shown();
+        let repo = self.state.repo_filter.clone();
+        if let Some(words) = self.state.merged.poll(&*self.prw, shown, repo.as_deref()) {
+            self.said = words;
+        }
+    }
+
+    /// Takes the answer of `/api/recent`, and reads it once as the Recent pane comes on screen. Another repo picked is its first
+    /// page again.
+    fn poll_recent(&mut self) {
+        let shown = self.on_screen(Pane::Recent);
+        let repo = self.state.repo_filter.clone();
+        self.state.recent.opened(&*self.prw, shown, repo.as_deref());
+        self.state.recent.poll(&*self.prw);
+    }
+
+    /// The round that reads My PRs reads the Merged lists with it, only while My PRs or PR reviews shows, and Recent while it
+    /// shows.
+    fn read_merged_and_recent(&mut self) {
+        let repo = self.state.repo_filter.clone();
+        if self.merged_shown() {
+            self.state.merged.read(&*self.prw, repo.as_deref());
+        }
+        if self.on_screen(Pane::Recent) {
+            self.state.recent.read(&*self.prw);
+        }
+    }
+
+    /// Does what a Merged list asked: × and Clear all go at once and are sent, Delete branch and Delete merged branches… ask
+    /// first.
+    fn merged_go(&mut self, go: MergedGo) {
+        let (prw, merged) = (&*self.prw, &mut self.state.merged);
+        match go {
+            MergedGo::Remove(key) => merged.remove(prw, &key),
+            MergedGo::Clear(which) => merged.clear(prw, which),
+            MergedGo::Branch(key) => merged.ask_branch(&key),
+            MergedGo::Branches(which) => merged.ask_branches(which),
+        }
+    }
+
+    /// Does what the Recent pane asked: another page is read, an update line opens the Update available dialog.
+    fn recent_go(&mut self, go: Option<RecentGo>) {
+        match go {
+            Some(RecentGo::Page(page)) => self.state.recent.page(&*self.prw, page),
+            Some(RecentGo::Update) => self.state.update.open(),
+            None => {}
+        }
+    }
+
     /// Does what the Usage pane asked: a read or a limit goes to `prw`, the gap as typed and the chart's view stay here.
     fn usage_go(&mut self, go: Option<UsageGo>) {
         if go == Some(UsageGo::Models) {
@@ -528,6 +591,7 @@ impl App {
             }
             Some(ReviewsGo::Ask(ask)) => self.state.asking = Some(ask),
             Some(ReviewsGo::Watch(watch)) => self.watch(watch),
+            Some(ReviewsGo::Merged(go)) => self.merged_go(go),
             None => {}
         }
     }
@@ -654,6 +718,8 @@ impl App {
             || self.state.usage.is_reading()
             || self.state.update.is_busy()
             || self.shows_panel() && (self.state.panel.is_busy() || self.state.panel.open)
+            || self.state.merged.is_reading()
+            || self.state.recent.is_reading()
             || self.state.reviews.now.is_pressing()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
@@ -1098,6 +1164,7 @@ impl App {
             reviews_go: None,
             queue_go: None,
             usage_go: None,
+            recent_go: None,
             show: None,
         };
         self.tree.ui(&mut look, ui);
@@ -1112,6 +1179,7 @@ impl App {
         let (activity_go, logs_go, sessions_go) =
             (look.activity_go, look.logs_go, look.sessions_go);
         let (reviews_go, queue_go, usage_go) = (look.reviews_go, look.queue_go, look.usage_go);
+        let recent_go = look.recent_go;
         self.go(go);
         self.errors_ask(errors_ask);
         self.activity_go(activity_go, ui.ctx());
@@ -1120,6 +1188,7 @@ impl App {
         self.reviews_go(reviews_go, ui.ctx());
         self.queue_go(queue_go, ui.ctx());
         self.usage_go(usage_go);
+        self.recent_go(recent_go);
         if let Some(pane) = show {
             self.focus_pane(pane);
         }
@@ -1147,6 +1216,7 @@ impl App {
         let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
         let busy = BusyAsk::show(ui.ctx(), &mut self.state.busy);
         UpdateDialog::show(ui.ctx(), &mut self.state.update, &*self.prw);
+        MergedAsk::show(ui.ctx(), &mut self.state.merged, &*self.prw);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;
             self.read_my_prs_fresh();
@@ -1166,6 +1236,7 @@ impl App {
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
+            Some(ListAction::Merged(go)) => self.merged_go(go),
             None => {}
         }
         if let Some(card_action) = card_action.or(answered).or(started).or(busy) {

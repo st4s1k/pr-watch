@@ -1146,3 +1146,114 @@ fn a_panel_press_is_the_pages_own_press() {
     });
     assert_eq!(body, json!({"action": "notify-off"}));
 }
+
+#[test]
+fn merged_reads_the_lists_of_one_repo() {
+    let serving = Answering::new(
+        "merged",
+        "200 OK",
+        r##"{"prs":{"heading":"Merged today","count":1,"rows":[{"key":"web#75","repo":"web","number":75,"title":"Keep the cart","url":"https://github.com/acme/web/pull/75","branch":"feature/cart","meta":"#75 · sam · 14:41","by":"merged by sam","gone":false,"refused":null,"delete":{"state":"offer","label":"Delete branch","tip":"Deletes feature/cart","ask":{"title":"Delete feature/cart on GitHub?","lines":["a line"],"yes":"Delete branch"}}}],"older":[],"olderWord":null,"bulk":null},"mine":null}"##,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .merged(Some("a/b".into()))
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/merged?repo=a%2Fb&t="),
+        "{request}"
+    );
+    let list = answer.prs.unwrap();
+    assert_eq!(list.rows[0].meta, "#75 \u{b7} sam \u{b7} 14:41");
+    assert!(answer.mine.is_none());
+}
+
+#[test]
+fn every_merged_press_posts_the_pages_own_body_to_its_address() {
+    use prw_window::merged::{MergedPr, MergedPress};
+    let pr = |number| MergedPr {
+        repo: "web".into(),
+        pr: number,
+    };
+    let presses = [
+        (
+            MergedPress::Remove(pr(75)),
+            "POST /api/merged/remove?t=",
+            r#"{"pr":75,"repo":"web"}"#,
+        ),
+        (
+            MergedPress::Branch(pr(75)),
+            "POST /api/merged/branch?t=",
+            r#"{"pr":75,"repo":"web"}"#,
+        ),
+        (
+            MergedPress::Clear(vec![pr(75), pr(76)]),
+            "POST /api/merged/clear?t=",
+            r#"{"prs":[{"pr":75,"repo":"web"},{"pr":76,"repo":"web"}]}"#,
+        ),
+        (
+            MergedPress::Branches(vec![pr(75)]),
+            "POST /api/merged/branches?t=",
+            r#"{"prs":[{"pr":75,"repo":"web"}]}"#,
+        ),
+    ];
+    for (at, (press, line, body)) in presses.into_iter().enumerate() {
+        let serving = Answering::new(
+            &format!("merged-press-{at}"),
+            "200 OK",
+            r#"{"ok":true,"message":"Deleted feature/cart"}"#,
+        );
+        let said = Served(serving.state_dir.clone())
+            .merged_press(press)
+            .recv()
+            .unwrap();
+        let request = serving.finish();
+        assert!(request.starts_with(line), "{request}");
+        assert!(request.ends_with(body), "{request}");
+        assert_eq!(said, Ok("Deleted feature/cart".to_string()));
+    }
+}
+
+#[test]
+fn a_refused_merged_press_says_why() {
+    use prw_window::merged::{MergedPr, MergedPress};
+    let serving = Answering::new(
+        "merged-refused",
+        "502 Bad Gateway",
+        r#"{"ok":false,"message":"Protected branch (HTTP 422)"}"#,
+    );
+    let said = Served(serving.state_dir.clone())
+        .merged_press(MergedPress::Branch(MergedPr {
+            repo: "web".into(),
+            pr: 75,
+        }))
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert_eq!(said, Err("Protected branch (HTTP 422)".to_string()));
+}
+
+#[test]
+fn recent_asks_its_repo_and_page() {
+    let serving = Answering::new(
+        "recent",
+        "200 OK",
+        r#"{"items":[{"at":"2026-11-23T14:41:00Z","kind":"new","what":"api#3: new PR","full":null,"url":"https://github.com/acme/api/pull/3","author":{"login":"lena","name":"Lena Kim","said":false}}],"page":2,"pages":3,"total":12}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .recent(prw_window::recent::RecentAsk {
+            repo: Some("api".into()),
+            page: 2,
+        })
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/recent?repo=api&page=2&t="),
+        "{request}"
+    );
+    assert_eq!((answer.page, answer.pages, answer.total), (2, 3, 12));
+    assert_eq!(answer.items[0].what, "api#3: new PR");
+}

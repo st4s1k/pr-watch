@@ -8,9 +8,11 @@ use crate::errors::ErrorsState;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
 use crate::logs::LogsState;
+use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
 use crate::panelstate::PanelState;
 use crate::queue::QueueState;
+use crate::recent::RecentState;
 use crate::reviews::ReviewsState;
 use crate::rowactions::Show;
 use crate::search::Search;
@@ -113,6 +115,8 @@ pub struct State {
     pub panel: PanelState,       // the last /api/panel answer: the menu-bar icon and its panel
     pub usage: UsageState, // the last /api/usage answer, the read in flight, the limits being saved and the chart's view
     pub update: UpdateState, // the last /api/update/line answer, its dialog and Update now
+    pub merged: MergedState, // the last /api/merged answer, the lines taken off at once, the presses and the question
+    pub recent: RecentState, // the last /api/recent answer, its page and repo, and the read in flight
 }
 
 impl State {
@@ -151,6 +155,8 @@ impl State {
             panel: PanelState::default(),
             usage: UsageState::default(),
             update: UpdateState::default(),
+            merged: MergedState::default(),
+            recent: RecentState::default(),
         }
     }
 

@@ -1,0 +1,434 @@
+// The Merged lists in the new window: yours close My PRs, those of others close PR reviews (`GET /api/merged`, worded and
+// planned by `prw`). A line is its title and "web #75 · sam · 14:41"; hovering shows Delete branch and ×. × takes a line off at
+// once and nothing changes on GitHub, and comes back with its reason if `prw` says no. Clear all does the same for the whole
+// list and asks nothing. Delete branch and Delete merged branches… ask first, and send nothing before their yes. These tests
+// are of what the window does with what `prw` gave: it draws the lines, keeps the older fold, sends each press once and asks
+// before it deletes. Drawn headless by egui_kittest.
+mod common;
+
+use common::watching::{merged_world, window, Answer, Seen, Watching};
+use eframe::egui;
+use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::Harness;
+use prw_window::app::App;
+use prw_window::folds::Folds;
+use prw_window::merged::{Can, MergedAnswer, MergedPr, MergedPress};
+use prw_window::pane::Pane;
+use std::sync::{Arc, Mutex};
+
+/// The window with My PRs, which yours close, and the merged lists read.
+fn mine_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.run_steps(6);
+    harness
+}
+
+/// The window with PR reviews, which those of others close.
+fn reviews_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Reviews);
+    harness.run_steps(8);
+    harness
+}
+
+fn pr(repo: &str, number: u32) -> MergedPr {
+    MergedPr {
+        repo: repo.into(),
+        pr: number,
+    }
+}
+
+fn presses(seen: &Arc<Mutex<Seen>>) -> Vec<MergedPress> {
+    seen.lock().unwrap().merged_presses.clone()
+}
+
+fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
+    harness.query_by_label(label).is_some()
+}
+
+/// Hovers the title of a line, so its Delete branch and × show.
+fn hover(harness: &mut Harness<'static, App>, title: &str) {
+    harness.get_by_label(title).hover();
+    harness.run_steps(3);
+}
+
+const CART: &str = "Keep the cart across sign-in";
+const PRICE: &str = "Use the live price";
+const GONE: &str = "Drop the cache";
+const BUMP: &str = "Bump the client";
+const OLDER: &str = "Rename a column";
+
+#[test]
+fn the_world_has_two_lists_a_line_can_delete_a_branch_of_or_not() {
+    let world = merged_world();
+    let theirs = world.prs.as_ref().unwrap();
+    assert_eq!((theirs.heading.as_str(), theirs.count), ("Merged today", 5));
+    assert_eq!(theirs.older_word.as_deref(), Some("1 more from yesterday"));
+    let can = |at: usize| theirs.rows[at].delete.as_ref().map(|delete| delete.can);
+    assert_eq!(
+        [can(0), can(1), can(2), can(3)],
+        [Some(Can::Offer), Some(Can::Used), None, Some(Can::Offer)]
+    );
+    assert_eq!(world.mine.as_ref().unwrap().rows.len(), 2);
+    assert!(
+        MergedAnswer::default().prs.is_none(),
+        "a list with nothing is left out"
+    );
+}
+
+#[test]
+fn your_merged_prs_close_my_prs_and_those_of_others_close_pr_reviews() {
+    let (prw, _) = Watching::new();
+    let harness = mine_window("merged-mine.json", prw);
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 2");
+    harness.get_by_role_and_label(egui::Role::Link, "Fix the export");
+    assert!(
+        !shown(&harness, CART),
+        "the lists of others are not in My PRs"
+    );
+
+    let (prw, _) = Watching::new();
+    let harness = reviews_window("merged-reviews.json", prw);
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 5");
+    harness.get_by_role_and_label(egui::Role::Link, CART);
+    assert!(
+        !shown(&harness, "Fix the export"),
+        "yours are not in PR reviews"
+    );
+}
+
+#[test]
+fn a_list_with_nothing_merged_is_left_out() {
+    let (prw, _) = Watching::new();
+    let prw = prw.merged_answers(vec![Ok(MergedAnswer::default())]);
+    let harness = mine_window("merged-none.json", prw);
+    assert!(harness.query_by_role(egui::Role::Heading).is_none());
+}
+
+#[test]
+fn a_line_says_its_repo_number_who_merged_it_and_when_and_a_gone_branch_and_a_refusal() {
+    let (prw, _) = Watching::new();
+    let harness = reviews_window("merged-line.json", prw);
+    harness.get_by_label("web #75 \u{b7} sam \u{b7} 14:41");
+    harness.get_by_label("web #80 \u{b7} sam \u{b7} 10:12 \u{b7} branch deleted");
+    harness.get_by_label("feature/bump not deleted: Protected branch (HTTP 422)");
+}
+
+#[test]
+fn what_merged_before_today_folds_and_the_fold_stays_as_you_left_it() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-fold.json", prw);
+    assert!(!shown(&harness, OLDER), "folded at start");
+    harness.get_by_label("1 more from yesterday").click();
+    harness.run_steps(4);
+    harness.get_by_label(OLDER);
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::merged("prs"), false));
+    // a read after it does not fold it again
+    let before = seen.lock().unwrap().merged_reads.len();
+    harness.state_mut().read_my_prs();
+    harness.run_steps(8);
+    assert!(
+        seen.lock().unwrap().merged_reads.len() > before,
+        "the round read the lists"
+    );
+    harness.get_by_label(OLDER);
+}
+
+#[test]
+fn the_lists_are_read_once_they_show_and_with_each_round_but_not_while_none_shows() {
+    let (prw, seen) = Watching::new();
+    let mut harness = mine_window("merged-reads.json", prw);
+    let reads = |seen: &Arc<Mutex<Seen>>| seen.lock().unwrap().merged_reads.len();
+    assert!(reads(&seen) >= 1, "read as My PRs shows");
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.run_steps(4);
+    let before = reads(&seen);
+    harness.state_mut().read_my_prs();
+    harness.run_steps(8);
+    assert_eq!(reads(&seen), before, "neither My PRs nor PR reviews shows");
+    harness.state_mut().focus_pane(Pane::Reviews);
+    harness.run_steps(8);
+    assert!(reads(&seen) > before, "PR reviews shows them again");
+}
+
+#[test]
+fn hovering_a_line_shows_delete_branch_and_the_cross() {
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window("merged-hover.json", prw);
+    assert!(!shown(&harness, "Remove web#75 from this page"));
+    assert!(harness.query_by_label_contains("Delete branch").is_none());
+    hover(&mut harness, CART);
+    harness.get_by_role_and_label(egui::Role::Button, "Remove web#75 from this page");
+    harness.get_by_role_and_label(egui::Role::Link, "Delete branch \u{b7} 2 new commits");
+    assert!(
+        !shown(&harness, "Remove web#81 from this page"),
+        "only the line under the pointer"
+    );
+}
+
+#[test]
+fn a_line_whose_branch_is_gone_has_no_delete_branch() {
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window("merged-gone.json", prw);
+    hover(&mut harness, GONE);
+    harness.get_by_role_and_label(egui::Role::Button, "Remove web#80 from this page");
+    assert!(harness.query_by_label_contains("Delete branch").is_none());
+}
+
+#[test]
+fn a_branch_an_open_pr_is_on_has_a_delete_branch_that_cannot_be_pressed() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-used.json", prw);
+    hover(&mut harness, PRICE);
+    let button = harness.get_by_role_and_label(egui::Role::Link, "Delete branch");
+    assert!(button.accesskit_node().is_disabled());
+    button.click();
+    harness.run_steps(4);
+    assert!(harness
+        .query_by_label("Delete feature/price on GitHub?")
+        .is_none());
+    assert!(presses(&seen).is_empty());
+}
+
+#[test]
+fn the_cross_takes_a_line_off_at_once_and_sends_one_press() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-remove.json", prw.holding_merged_presses());
+    hover(&mut harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Remove web#75 from this page")
+        .click();
+    harness.run_steps(4);
+    assert!(!shown(&harness, CART), "gone before prw answers");
+    assert_eq!(presses(&seen), [MergedPress::Remove(pr("web", 75))]);
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 4");
+}
+
+#[test]
+fn a_press_prw_took_leaves_the_line_off_after_the_read_that_follows() {
+    let (prw, seen) = Watching::new();
+    let mut after = merged_world();
+    after.prs.as_mut().unwrap().rows.remove(0);
+    let prw = prw.merged_after_press(after);
+    let mut harness = reviews_window("merged-remove-ok.json", prw);
+    hover(&mut harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Remove web#75 from this page")
+        .click();
+    harness.run_steps(8);
+    assert!(!shown(&harness, CART));
+    assert!(
+        seen.lock().unwrap().merged_reads.len() >= 2,
+        "read again after the press"
+    );
+    harness.get_by_role_and_label(egui::Role::Heading, "Merged today 4");
+}
+
+#[test]
+fn a_line_prw_refused_to_remove_comes_back_with_its_reason() {
+    let (prw, _) = Watching::new();
+    let prw = prw.merged_press_answers(vec![Err("the dashboard did not answer".into())]);
+    let mut harness = reviews_window("merged-remove-no.json", prw);
+    hover(&mut harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Remove web#75 from this page")
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label(CART);
+    harness.get_by_label("Not removed: the dashboard did not answer");
+}
+
+#[test]
+fn clear_all_sends_one_press_with_every_line_and_asks_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = mine_window("merged-clear.json", prw.holding_merged_presses());
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Clear all")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        presses(&seen),
+        [MergedPress::Clear(vec![pr("api", 358), pr("api", 89)])]
+    );
+    assert!(
+        harness.query_by_role(egui::Role::Heading).is_none(),
+        "the list is off at once"
+    );
+}
+
+#[test]
+fn clear_all_of_a_list_leaves_the_other_alone() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-clear-theirs.json", prw.holding_merged_presses());
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Clear all")
+        .click();
+    harness.run_steps(4);
+    let sent = presses(&seen);
+    let MergedPress::Clear(prs) = &sent[0] else {
+        panic!("{sent:?}")
+    };
+    assert_eq!(
+        prs.len(),
+        5,
+        "the five lines of others, none of yours: {prs:?}"
+    );
+    assert!(!prs.contains(&pr("api", 358)));
+}
+
+#[test]
+fn delete_branch_sends_nothing_before_its_yes_and_cancel_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-ask.json", prw.holding_merged_presses());
+    hover(&mut harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete branch \u{b7} 2 new commits")
+        .click();
+    harness.run_steps(6);
+    harness.get_by_label("Delete feature/cart on GitHub?");
+    harness.get_by_label("Pushed to it after the merge, deleted with it:");
+    harness.get_by_label("a1b2c3d Fix the typo in the cart");
+    harness.get_by_label("e4f5a6b Add a test for the cart");
+    assert!(presses(&seen).is_empty(), "asked, nothing sent");
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(6);
+    assert!(harness
+        .query_by_label("Delete feature/cart on GitHub?")
+        .is_none());
+    assert!(presses(&seen).is_empty(), "Cancel sends nothing");
+}
+
+#[test]
+fn escape_answers_the_question_with_no() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-ask-escape.json", prw.holding_merged_presses());
+    hover(&mut harness, BUMP);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete branch")
+        .click();
+    harness.run_steps(6);
+    harness.get_by_label("Delete feature/bump on GitHub?");
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(6);
+    assert!(harness
+        .query_by_label("Delete feature/bump on GitHub?")
+        .is_none());
+    assert!(presses(&seen).is_empty());
+}
+
+#[test]
+fn the_yes_deletes_the_branch_once_and_the_line_reads_deleting_while_it_runs() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-yes.json", prw.holding_merged_presses());
+    hover(&mut harness, BUMP);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete branch")
+        .click();
+    harness.run_steps(6);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Delete branch")
+        .click();
+    harness.run_steps(6);
+    assert_eq!(presses(&seen), [MergedPress::Branch(pr("web", 81))]);
+    let deleting = harness.get_by_role_and_label(egui::Role::Link, "Deleting\u{2026}");
+    assert!(
+        deleting.accesskit_node().is_disabled(),
+        "it cannot be pressed twice"
+    );
+    // prw says no: the button is back and the line says why
+    let send = seen.lock().unwrap().held_merged.remove(0);
+    send.send(Err("Protected branch (HTTP 422)".into()))
+        .unwrap();
+    harness.run_steps(8);
+    harness.get_by_label("Not deleted: Protected branch (HTTP 422)");
+    assert!(harness.query_by_label("Deleting\u{2026}").is_none());
+}
+
+#[test]
+fn delete_merged_branches_asks_once_with_what_it_deletes_and_what_it_keeps() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-bulk.json", prw.holding_merged_presses());
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}")
+        .click();
+    harness.run_steps(6);
+    harness.get_by_label("Delete 3 merged branches on GitHub?");
+    harness.get_by_label("feature/cart (2 new commits) \u{b7} feature/bump \u{b7} feature/column");
+    harness.get_by_label("Kept: feature/price, an open PR is on it.");
+    assert!(presses(&seen).is_empty());
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(6);
+    assert!(presses(&seen).is_empty(), "Cancel sends nothing");
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete merged branches\u{2026}")
+        .click();
+    harness.run_steps(6);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Delete 3 branches")
+        .click();
+    harness.run_steps(6);
+    assert_eq!(
+        presses(&seen),
+        [MergedPress::Branches(vec![
+            pr("web", 75),
+            pr("web", 81),
+            pr("web", 70)
+        ])],
+        "one PR for each branch"
+    );
+    // the heading's button and the three lines whose branches go all read Deleting…, and none can be pressed
+    let running: Vec<_> = harness
+        .query_all_by_role_and_label(egui::Role::Link, "Deleting\u{2026}")
+        .collect();
+    assert!(running.len() >= 2, "{}", running.len());
+    assert!(running
+        .iter()
+        .all(|node| node.accesskit_node().is_disabled()));
+    assert!(harness
+        .query_by_label("Delete merged branches\u{2026}")
+        .is_none());
+}
+
+#[test]
+fn a_list_with_no_branch_to_delete_has_no_bulk_button() {
+    let (prw, _) = Watching::new();
+    let mut world = merged_world();
+    world.prs.as_mut().unwrap().bulk = None;
+    let harness = reviews_window("merged-no-bulk.json", prw.merged_answers(vec![Ok(world)]));
+    assert!(harness
+        .query_by_label_contains("Delete merged branches")
+        .is_none());
+}
+
+#[test]
+fn the_repo_picked_narrows_the_lists() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("merged-repo.json", prw);
+    assert_eq!(seen.lock().unwrap().merged_reads.last(), Some(&None));
+    harness.state_mut().state.repo_filter = Some("web".into());
+    harness.run_steps(8);
+    assert_eq!(
+        seen.lock().unwrap().merged_reads.last(),
+        Some(&Some("web".to_string())),
+        "the lists are read again for the repo"
+    );
+}
+
+#[test]
+fn a_failed_read_keeps_the_lists() {
+    let (prw, _) = Watching::new();
+    let answers: Vec<Answer<MergedAnswer>> =
+        vec![Ok(merged_world()), Err("prw serve is not running".into())];
+    let mut harness = reviews_window("merged-failed.json", prw.merged_answers(answers));
+    harness.state_mut().read_my_prs();
+    harness.run_steps(8);
+    harness.get_by_label(CART);
+}

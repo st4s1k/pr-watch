@@ -34,6 +34,11 @@ impl Folds {
         format!("band {name}")
     }
 
+    /// A Merged list's older lines ("2 more from yesterday"), by the list's name (`prs`, `mine`)
+    pub fn merged(list: &str) -> String {
+        format!("merged {list}")
+    }
+
     /// A My tickets status fold, by its id
     pub fn status(id: &str) -> String {
         format!("status {id}")

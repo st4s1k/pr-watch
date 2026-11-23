@@ -89,6 +89,8 @@ const QUEUE_WORLD: &str = include_str!("worlds/queue.json");
 const DRAFT_DIFF_WORLD: &str = include_str!("worlds/draft-diff.json");
 const UPDATE_WORLD: &str = include_str!("worlds/update-line.json");
 const USAGE_WORLD: &str = include_str!("worlds/usage.json");
+const MERGED_WORLD: &str = include_str!("worlds/merged.json");
+const RECENT_WORLD: &str = include_str!("worlds/recent.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
@@ -189,6 +191,30 @@ impl Prw for Fixed {
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Reviews::parse(self.2).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// The merged lists world, as `/api/merged` gives them.
+    fn merged(
+        &self,
+        _repo: Option<String>,
+    ) -> Receiver<Result<prw_window::merged::MergedAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            prw_window::merged::MergedAnswer::parse(MERGED_WORLD).map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
+    /// The Recent world, as `/api/recent` gives its first page.
+    fn recent(
+        &self,
+        _ask: prw_window::recent::RecentAsk,
+    ) -> Receiver<Result<prw_window::recent::RecentAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            prw_window::recent::RecentAnswer::parse(RECENT_WORLD).map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -1402,4 +1428,108 @@ fn settings_all_picture() {
     sheet
         .save(Path::new(&folder).join("settings-all.png"))
         .unwrap();
+}
+
+/// PR reviews closed by the merged PRs of others, as `/api/merged` gives them: today's lines and the older fold open, one line
+/// whose branch is gone, one whose branch `prw` could not delete, and (the pointer on it, so its Delete branch shows) one an
+/// open PR is on, so its Delete branch cannot work.
+#[test]
+fn merged_list_picture() {
+    merged_shot(
+        "merged-list.png",
+        |harness| {
+            harness.get_by_label("Use the live price").hover();
+        },
+        |_| {},
+    );
+}
+
+/// The same list with the pointer on a line whose branch can go: its red Delete branch (with the commits pushed after the
+/// merge) and ×.
+#[test]
+fn merged_hover_picture() {
+    merged_shot(
+        "merged-hover.png",
+        |harness| {
+            harness.get_by_label("Keep the cart across sign-in").hover();
+        },
+        |_| {},
+    );
+}
+
+/// Delete merged branches… asks once: each branch it deletes, each it keeps and why, Cancel focused.
+#[test]
+fn merged_delete_picture() {
+    merged_shot(
+        "merged-delete.png",
+        |harness| {
+            harness
+                .get_by_role_and_label(eframe::egui::Role::Link, "Delete merged branches\u{2026}")
+                .click();
+        },
+        |_| {},
+    );
+}
+
+/// My PRs closed by the merged PRs of yours.
+#[test]
+fn merged_mine_picture() {
+    pane_shot(
+        "merged-mine.png",
+        Pane::List,
+        |app| {
+            app.close_pane(Pane::Detail);
+            app.close_pane(Pane::Recent);
+            app.close_pane(Pane::Logs);
+            app.close_pane(Pane::Sessions);
+        },
+        |_| {},
+    );
+}
+
+/// PR reviews at 1600 x 900 with the older fold of the merged list open, then `press` in the harness.
+fn merged_shot(
+    picture: &str,
+    press: impl FnOnce(&mut Harness<'static, App>),
+    set_up: impl FnOnce(&mut App) + 'static,
+) {
+    pane_shot(
+        picture,
+        Pane::Reviews,
+        move |app| {
+            for pane in [
+                Pane::List,
+                Pane::Detail,
+                Pane::Recent,
+                Pane::Logs,
+                Pane::Sessions,
+            ] {
+                app.close_pane(pane);
+            }
+            // the bands fold, so the merged list stands in view
+            for band in ["me", "reviewing", "queued", "author", "done", "skipped"] {
+                app.state.folds.keep(&Folds::band(band), false);
+            }
+            app.state.folds.keep(&Folds::merged("prs"), true);
+            set_up(app);
+        },
+        press,
+    );
+}
+
+/// Recent in the strip under the panes, with a line of each look: a new PR, a push, a failed one with a path cut to its file
+/// (the whole text on hover), a released hold and an update, and the pager of three pages.
+#[test]
+fn recent_picture() {
+    sized_shot(
+        "recent.png",
+        Pane::Recent,
+        eframe::egui::vec2(1400.0, 560.0),
+        |app| {
+            for pane in [Pane::List, Pane::Detail, Pane::Logs, Pane::Sessions] {
+                app.close_pane(pane);
+            }
+        },
+        |_| {},
+    );
 }

@@ -48,8 +48,8 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
-| look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 126 raw sizes and 6 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
-| egui window | `Window`, `App` | window | the remaining made-up data (`data.rs`) for panes not yet moved from `prw serve`; My PRs reads `/api/my-prs` | the move's remaining parts |
+| look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 123 raw sizes and 6 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
+| egui window | `Window`, `App` | window | none: every pane reads `prw serve` (the sample lines of `data.rs` went with part 34, when Recent moved) | none queued |
 
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,

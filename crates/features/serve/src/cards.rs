@@ -6,8 +6,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_cards::mergedlists::MergedLists;
 use prw_cards::mineband::MineBand;
 use prw_cards::minegroups::MineGroups;
+use prw_cards::recent::Recent;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
 use prw_cards::{Part, Which};
@@ -46,6 +48,8 @@ impl CardRoutes {
             .route("/api/reviews/band", post(Self::keep_band))
             .route("/api/queue", get(Self::queue))
             .route("/api/panel", get(Self::panel))
+            .route("/api/merged", get(Self::merged))
+            .route("/api/recent", get(Self::recent))
             .route(
                 "/api/map",
                 get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
@@ -216,6 +220,37 @@ impl CardRoutes {
                 .await
                 .map(|answer| prw_cards::panel::Panel::of(&answer, now)),
         )
+    }
+
+    /// `GET /api/merged`: the merged PRs of others (`prs`) and yours (`mine`) that stay on the page, as the window draws them
+    /// (`MergedLists`); `?repo=` narrows both to one repo.
+    async fn merged(State(app): State<App>, Query(ask): Ask) -> Response {
+        let now = clock::now();
+        let read = Self::state(&app).await.map(|answer| {
+            let repo = ask
+                .get("repo")
+                .map(String::as_str)
+                .filter(|repo| !repo.is_empty());
+            MergedLists::window(&answer, repo, now)
+        });
+        Self::answered(read)
+    }
+
+    /// `GET /api/recent`: what happened, five a page, newest first (`Recent`); `?page=` counts from 1 and a page past the last
+    /// gives the last, `?repo=` narrows it to one repo.
+    async fn recent(State(app): State<App>, Query(ask): Ask) -> Response {
+        let read = Self::state(&app).await.map(|answer| {
+            let repo = ask
+                .get("repo")
+                .map(String::as_str)
+                .filter(|repo| !repo.is_empty());
+            let page = ask
+                .get("page")
+                .and_then(|page| page.parse().ok())
+                .unwrap_or(1);
+            Recent::page(&answer["timeline"], repo, page)
+        });
+        Self::answered(read)
     }
 
     /// `POST /api/reviews/band`: keeps a band's fold, open or closed, in the page's small memory

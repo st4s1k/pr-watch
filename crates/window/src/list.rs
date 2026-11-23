@@ -1,6 +1,8 @@
 // The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
 // optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
 use crate::folds::Folds;
+use crate::merged::Which;
+use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
 use crate::state::State;
@@ -21,6 +23,8 @@ use std::collections::HashSet;
 pub enum ListAction {
     Refresh,
     CheckNow,
+    /// A press on the Merged list under the cards.
+    Merged(MergedGo),
 }
 
 /// The My PRs list pane, over the window's state.
@@ -58,6 +62,7 @@ impl List<'_> {
             opened,
             selected,
             folds,
+            merged,
             ..
         } = &mut *self.state;
 
@@ -65,23 +70,55 @@ impl List<'_> {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-                match my_prs.as_ref() {
-                    Some(data) if data.band.cards.is_empty() => {
-                        if data.cover.is_none() && read_failed.is_none() {
-                            Self::empty(ui, "No open PRs of yours in the watched repos");
-                        }
-                    }
-                    Some(data) => {
-                        Self::band(ui, &data.band, opened, selected, folds);
-                    }
-                    None if read_failed.is_none() => {
-                        Self::empty(ui, "Reading My PRs…");
-                    }
-                    None => {}
+                let yours = merged
+                    .answer
+                    .as_ref()
+                    .and_then(|answer| answer.list(Which::Mine));
+                let go = ui
+                    .scope(|ui| {
+                        Self::cards(ui, my_prs, read_failed, opened, selected, folds);
+                        yours.and_then(|list| {
+                            MergedView {
+                                which: Which::Mine,
+                                list,
+                                state: merged,
+                                folds,
+                            }
+                            .ui(ui)
+                        })
+                    })
+                    .inner;
+                if let Some(go) = go {
+                    action = Some(ListAction::Merged(go));
                 }
             });
 
         action
+    }
+
+    /// The band's cards, or the words that say why there are none.
+    fn cards(
+        ui: &mut Ui,
+        my_prs: &Option<MyPrs>,
+        read_failed: &Option<String>,
+        opened: &mut HashSet<String>,
+        selected: &mut Option<String>,
+        folds: &mut Folds,
+    ) {
+        match my_prs.as_ref() {
+            Some(data) if data.band.cards.is_empty() => {
+                if data.cover.is_none() && read_failed.is_none() {
+                    Self::empty(ui, "No open PRs of yours in the watched repos");
+                }
+            }
+            Some(data) => {
+                Self::band(ui, &data.band, opened, selected, folds);
+            }
+            None if read_failed.is_none() => {
+                Self::empty(ui, "Reading My PRs…");
+            }
+            None => {}
+        }
     }
 
     /// One head line: "My PRs N", the counts, " · private reviews", and the Refresh My PRs icon button at the right.

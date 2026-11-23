@@ -16,6 +16,13 @@ no line, or a file whose first heading differs from its line.
 - **Added** ⚙ Settings → **Appearance** picks **Mode** (Dark, Light or System, which follows your system) and a theme for each side, and the window recolours at once. Dark: Spring Night, Darcula, Gruvbox Dark, GitHub Dark, Catppuccin Frappé, Macchiato and Mocha, Ocean Breeze Dark. Light: Spring, Light, Gruvbox Light, GitHub Light, Catppuccin Latte, Ocean Breeze Light.
 - **Added** `GET /api/ui` gives the kept look, and `POST /api/ui` keeps `mode`, `darkTheme` and `lightTheme` in `ui.json` beside `motion`. A pick is a look, not a setting: it is kept at once, with no Save and no Undo, and a pick `prw` refuses goes back with its reason.
 
+### The new window closes My PRs and PR reviews with the merged PRs, and Recent shows what happened
+
+- **Added** `GET /api/merged` gives the merged PRs of others and yours, worded by `prw`: a line is its title and *"web #75 · sam · 14:41"*, the heading says *"Merged today"* while a PR merged today, and what merged before today folds under *"2 more from yesterday"*. Your lines close My PRs, those of others close PR reviews, and a list with nothing merged is left out.
+- **Added** Hovering a line shows **Delete branch** (a red word that asks first and lists the commits pushed after the merge; it cannot work while an open PR is on the branch, and a fork's branch has none) and ×. × and **Clear all** take lines off at once and change nothing on GitHub; if `prw` says no the line comes back with its reason. **Delete merged branches…** asks once, lists each branch it deletes and each it keeps with why, and sends one PR for each branch.
+- **Added** `GET /api/recent` pages what happened by five, newest first, for the repo picked. Each line shows its kind's icon, its words with a file's path cut to the file's name, the time and *"· by James Okafor"*, and opens its PR; an update line opens *"Update available"*. The Recent tab now shows it; its sample lines are gone.
+- **Changed** A line of Recent has its kind (new, push, reply, resolved, main, released, failed, recovered), its PR's address and the author of a new PR or a push.
+
 ### The new window shows a waiting update beside its buttons
 
 - **Added** `GET /api/update/line` says what the window shows of a found release: with auto-update on, a green download icon and *"v1.261.17 available"* with the reason it waits in grey (*"· this copy has local changes"*), with auto-update off the Update button. A release that installs by itself shows nothing. The reasons are the update's own: a try that waits, local changes, a diverged copy and a try that failed.

@@ -1,0 +1,308 @@
+use prw_core::clock;
+use serde_json::{json, Value};
+
+use super::MergedLists;
+
+/// 14:46 on Monday 23 Nov 2026, in a zone on UTC.
+fn now() -> i64 {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    clock::parse("2026-11-23T14:46:00Z").unwrap()
+}
+
+/// A merged line as the status answer gives it: `number` in `repo`, merged at `at` by `by`, its branch there.
+fn line(repo: &str, number: u64, at: &str, by: &str) -> Value {
+    json!({
+        "repo": repo, "number": number, "title": format!("Title {number}"), "branch": format!("feature/{number}"),
+        "url": format!("https://github.com/acme/{repo}/pull/{number}"), "mergedAt": at, "mergedBy": by,
+        "byYou": by == "me", "fork": false, "branchThere": true, "newCommits": [], "moreCommits": false,
+        "branchState": "there", "usedBy": [], "refused": null,
+    })
+}
+
+fn with(mut line: Value, more: Value) -> Value {
+    for (key, value) in more.as_object().unwrap() {
+        line[key] = value.clone();
+    }
+    line
+}
+
+fn answer(prs: Vec<Value>, mine: Vec<Value>) -> Value {
+    json!({"merged": {"prs": prs, "mine": mine}})
+}
+
+fn lists(answer: &Value) -> Value {
+    MergedLists::window(answer, None, now())
+}
+
+fn titles(rows: &Value) -> Vec<&str> {
+    rows.as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["title"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_list_with_nothing_merged_is_left_out() {
+    let lists = lists(&answer(
+        vec![],
+        vec![line("web", 75, "2026-11-23T14:41:00Z", "me")],
+    ));
+    assert!(lists["prs"].is_null(), "{lists}");
+    assert_eq!(lists["mine"]["count"], 1, "{lists}");
+}
+
+#[test]
+fn the_heading_says_today_while_something_merged_today() {
+    let today = line("web", 75, "2026-11-23T14:41:00Z", "sam");
+    let before = line("web", 70, "2026-11-22T10:00:00Z", "sam");
+    let both = lists(&answer(vec![today, before.clone()], vec![]));
+    assert_eq!(both["prs"]["heading"], "Merged today", "{both}");
+    assert_eq!(both["prs"]["count"], 2, "{both}");
+    let only = lists(&answer(vec![before], vec![]));
+    assert_eq!(only["prs"]["heading"], "Merged", "{only}");
+}
+
+#[test]
+fn what_merged_before_today_folds_under_a_count_and_stands_alone_when_none_merged_today() {
+    let today = line("web", 75, "2026-11-23T14:41:00Z", "sam");
+    let yesterday = line("web", 70, "2026-11-22T16:00:00Z", "sam");
+    let older = line("web", 60, "2026-11-20T09:00:00Z", "sam");
+    let list = lists(&answer(
+        vec![today, yesterday.clone(), older.clone()],
+        vec![],
+    ));
+    let prs = &list["prs"];
+    assert_eq!(titles(&prs["rows"]), ["Title 75"], "{prs}");
+    assert_eq!(titles(&prs["older"]), ["Title 70", "Title 60"], "{prs}");
+    assert_eq!(prs["olderWord"], "2 more before today", "{prs}");
+
+    let two = lists(&answer(
+        vec![
+            line("web", 75, "2026-11-23T14:41:00Z", "sam"),
+            yesterday.clone(),
+        ],
+        vec![],
+    ));
+    assert_eq!(two["prs"]["olderWord"], "1 more from yesterday", "{two}");
+
+    let none_today = lists(&answer(vec![yesterday, older], vec![]));
+    let prs = &none_today["prs"];
+    assert_eq!(titles(&prs["rows"]), ["Title 70", "Title 60"], "{prs}");
+    assert!(prs["older"].as_array().unwrap().is_empty(), "{prs}");
+    assert!(prs["olderWord"].is_null(), "{prs}");
+}
+
+#[test]
+fn a_line_says_its_repo_number_who_merged_it_and_when() {
+    let list = lists(&answer(
+        vec![line("web", 75, "2026-11-23T14:41:00Z", "sam")],
+        vec![line("api", 358, "2026-11-23T13:02:00Z", "me")],
+    ));
+    let theirs = &list["prs"]["rows"][0];
+    assert_eq!(theirs["meta"], "#75 \u{b7} sam \u{b7} 14:41", "{theirs}");
+    assert_eq!(theirs["by"], "merged by sam", "{theirs}");
+    assert_eq!(theirs["repo"], "web");
+    assert_eq!(theirs["key"], "web#75");
+    assert_eq!(theirs["url"], "https://github.com/acme/web/pull/75");
+    let yours = &list["mine"]["rows"][0];
+    assert_eq!(yours["meta"], "#358 \u{b7} you \u{b7} 13:02", "{yours}");
+}
+
+#[test]
+fn a_line_whose_branch_is_gone_says_so_and_offers_no_delete() {
+    let gone = with(
+        line("web", 80, "2026-11-23T14:00:00Z", "sam"),
+        json!({"branchState": "deleted"}),
+    );
+    let list = lists(&answer(vec![gone], vec![]));
+    let row = &list["prs"]["rows"][0];
+    assert_eq!(row["gone"], true, "{row}");
+    assert!(row["delete"].is_null(), "{row}");
+}
+
+#[test]
+fn a_forks_branch_is_never_offered() {
+    let fork = with(
+        line("web", 82, "2026-11-23T14:00:00Z", "sam"),
+        json!({"fork": true, "branchState": "fork"}),
+    );
+    let list = lists(&answer(vec![fork], vec![]));
+    let row = &list["prs"]["rows"][0];
+    assert!(row["delete"].is_null(), "{row}");
+    assert_eq!(row["gone"], false, "{row}");
+}
+
+#[test]
+fn a_branch_an_open_pr_is_on_has_a_delete_that_cannot_work_and_names_those_prs() {
+    let used = with(
+        line("web", 149, "2026-11-23T11:20:00Z", "sam"),
+        json!({"branchState": "used", "usedBy": [231, 233]}),
+    );
+    let list = lists(&answer(vec![used], vec![]));
+    let delete = &list["prs"]["rows"][0]["delete"];
+    assert_eq!(delete["state"], "used", "{delete}");
+    assert_eq!(
+        delete["tip"],
+        "#231, #233 are open on feature/149: deleting it would close those PRs on GitHub.",
+        "{delete}"
+    );
+    let one = with(
+        line("web", 149, "2026-11-23T11:20:00Z", "sam"),
+        json!({"branchState": "used", "usedBy": [231]}),
+    );
+    let list = lists(&answer(vec![one], vec![]));
+    assert_eq!(
+        list["prs"]["rows"][0]["delete"]["tip"],
+        "#231 is open on feature/149: deleting it would close that PR on GitHub."
+    );
+}
+
+#[test]
+fn delete_branch_asks_first_and_names_the_branch_the_repo_and_the_commits_pushed_after_the_merge() {
+    let plain = line("web", 75, "2026-11-23T14:41:00Z", "sam");
+    let pushed = with(
+        line("web", 76, "2026-11-23T14:30:00Z", "sam"),
+        json!({"newCommits": [{"sha": "a1b2c3d", "title": "Fix the typo"}, {"sha": "e4f5a6b", "title": "Add a test"}]}),
+    );
+    let list = lists(&answer(vec![plain, pushed], vec![]));
+    let one = &list["prs"]["rows"][0]["delete"];
+    assert_eq!(one["state"], "offer", "{one}");
+    assert_eq!(one["label"], "Delete branch", "{one}");
+    assert_eq!(one["ask"]["title"], "Delete feature/75 on GitHub?");
+    assert_eq!(one["ask"]["yes"], "Delete branch");
+    assert_eq!(
+        one["ask"]["lines"],
+        json!(["Deletes the remote branch of web #75 only: your local branch and the PR stay."])
+    );
+    let two = &list["prs"]["rows"][1]["delete"];
+    assert_eq!(two["label"], "Delete branch \u{b7} 2 new commits", "{two}");
+    assert_eq!(
+        two["ask"]["lines"],
+        json!([
+            "Deletes the remote branch of web #76 only: your local branch and the PR stay.",
+            "Pushed to it after the merge, deleted with it:",
+            "a1b2c3d Fix the typo",
+            "e4f5a6b Add a test"
+        ])
+    );
+}
+
+#[test]
+fn a_branch_that_could_not_be_deleted_shows_why_under_its_line() {
+    let refused = with(
+        line("web", 81, "2026-11-23T14:00:00Z", "sam"),
+        json!({"refused": "Protected branch (HTTP 422)"}),
+    );
+    let list = lists(&answer(vec![refused], vec![]));
+    assert_eq!(
+        list["prs"]["rows"][0]["refused"],
+        "feature/81 not deleted: Protected branch (HTTP 422)"
+    );
+}
+
+#[test]
+fn delete_merged_branches_lists_each_branch_it_deletes_and_each_it_keeps_with_why() {
+    let list = lists(&answer(
+        vec![
+            line("web", 75, "2026-11-23T14:41:00Z", "sam"),
+            with(
+                line("web", 149, "2026-11-23T11:20:00Z", "sam"),
+                json!({"branchState": "used", "usedBy": [231]}),
+            ),
+            with(
+                line("web", 82, "2026-11-23T10:00:00Z", "sam"),
+                json!({"fork": true, "branchState": "fork"}),
+            ),
+            with(
+                line("web", 80, "2026-11-23T09:00:00Z", "sam"),
+                json!({"branchState": "deleted"}),
+            ),
+            line("api", 12, "2026-11-23T08:00:00Z", "sam"),
+        ],
+        vec![],
+    ));
+    let bulk = &list["prs"]["bulk"];
+    assert_eq!(
+        bulk["title"], "Delete 2 merged branches on GitHub?",
+        "{bulk}"
+    );
+    assert_eq!(bulk["yes"], "Delete 2 branches", "{bulk}");
+    assert_eq!(
+        bulk["lines"],
+        json!([
+            "feature/75 \u{b7} feature/12",
+            "Kept: feature/149, an open PR is on it; feature/82, it lives in a fork."
+        ]),
+        "{bulk}"
+    );
+    assert_eq!(
+        bulk["prs"],
+        json!([{"repo": "web", "pr": 75}, {"repo": "api", "pr": 12}]),
+        "{bulk}"
+    );
+}
+
+#[test]
+fn two_lines_of_one_branch_delete_it_once() {
+    let mut second = line("web", 76, "2026-11-23T14:00:00Z", "sam");
+    second["branch"] = json!("feature/75");
+    let list = lists(&answer(
+        vec![line("web", 75, "2026-11-23T14:41:00Z", "sam"), second],
+        vec![],
+    ));
+    assert_eq!(
+        list["prs"]["bulk"]["prs"],
+        json!([{"repo": "web", "pr": 75}])
+    );
+    assert_eq!(list["prs"]["bulk"]["yes"], "Delete 1 branch");
+    assert_eq!(
+        list["prs"]["bulk"]["title"],
+        "Delete 1 merged branch on GitHub?"
+    );
+}
+
+#[test]
+fn with_no_branch_to_delete_there_is_no_bulk_button() {
+    let gone = with(
+        line("web", 80, "2026-11-23T14:00:00Z", "sam"),
+        json!({"branchState": "deleted"}),
+    );
+    let list = lists(&answer(vec![gone], vec![]));
+    assert!(list["prs"]["bulk"].is_null(), "{list}");
+}
+
+#[test]
+fn the_repo_picked_narrows_both_lists() {
+    let answer = answer(
+        vec![
+            line("web", 75, "2026-11-23T14:41:00Z", "sam"),
+            line("api", 12, "2026-11-23T14:00:00Z", "sam"),
+        ],
+        vec![line("api", 358, "2026-11-23T13:02:00Z", "me")],
+    );
+    let list = MergedLists::window(&answer, Some("web"), now());
+    assert_eq!(titles(&list["prs"]["rows"]), ["Title 75"], "{list}");
+    assert!(list["mine"].is_null(), "no line of yours in web: {list}");
+    assert_eq!(list["prs"]["count"], 1, "{list}");
+}
+
+#[test]
+fn an_older_line_says_the_day_with_its_time() {
+    let list = lists(&answer(
+        vec![
+            line("web", 75, "2026-11-23T14:41:00Z", "sam"),
+            line("web", 70, "2026-11-22T16:00:00Z", "sam"),
+            line("web", 60, "2026-11-20T09:00:00Z", "sam"),
+        ],
+        vec![],
+    ));
+    assert_eq!(
+        list["prs"]["older"][0]["meta"],
+        "#70 \u{b7} sam \u{b7} yesterday 16:00"
+    );
+    assert_eq!(
+        list["prs"]["older"][1]["meta"],
+        "#60 \u{b7} sam \u{b7} Fri 09:00"
+    );
+}

@@ -9,9 +9,11 @@ use crate::expand::Comments;
 use crate::fields::Fields;
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
+use crate::merged::{MergedAnswer, MergedPress};
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::queue::QueueAnswer;
+use crate::recent::{RecentAnswer, RecentAsk};
 use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
 use crate::sessions::{Screen, SessionsAnswer};
@@ -260,6 +262,24 @@ pub trait Prw {
     /// Reads `GET /api/update/line` from `prw serve`: what the top bar shows of a found release (the line, the Update button
     /// or nothing) and what its dialog says, or why the read failed. It never answers by default, for a `Prw` that does not read it.
     fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Reads `GET /api/merged` from `prw serve`: the merged PRs of others and yours that stay on the page, narrowed to `repo`
+    /// when it is set, or why the read failed. It never answers by default, for a `Prw` that does not read it.
+    fn merged(&self, _repo: Option<String>) -> Receiver<Result<MergedAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Posts one of the page's own presses on the Merged lists (`POST /api/merged/remove`, `/branch`, `/clear` or `/branches`).
+    /// The receiver gets `prw`'s words, or why it did not do it. It never answers by default, for a `Prw` that does not press it.
+    fn merged_press(&self, _press: MergedPress) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Reads `GET /api/recent` from `prw serve`: one page of what happened, the page `ask` names, or why the read failed. It
+    /// never answers by default, for a `Prw` that does not read it.
+    fn recent(&self, _ask: RecentAsk) -> Receiver<Result<RecentAnswer, String>> {
         std::sync::mpsc::channel().1
     }
 

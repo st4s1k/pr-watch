@@ -18,11 +18,13 @@ use prw_window::fields::Fields;
 use prw_window::health::Health;
 use prw_window::icon::AppIcon;
 use prw_window::logs::{LogsAnswer, LogsAsk};
+use prw_window::merged::{MergedAnswer, MergedPr, MergedPress};
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
 use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
+use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
@@ -336,6 +338,46 @@ impl Prw for Served {
     /// Reads `GET /api/update/line` from the running `prw serve` on its own thread: the line, the Update button or nothing, or why not.
     fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
         self.read("/api/update/line".into(), "update line", UpdateLine::parse)
+    }
+
+    /// Reads `GET /api/merged` from the running `prw serve` on its own thread: the merged PRs of others and yours, narrowed to
+    /// `repo` when it is set, or why not.
+    fn merged(&self, repo: Option<String>) -> Receiver<Result<MergedAnswer, String>> {
+        let path = match repo {
+            Some(repo) => format!("/api/merged?repo={}", Query::encoded(&repo)),
+            None => "/api/merged".into(),
+        };
+        self.read(path, "Merged", MergedAnswer::parse)
+    }
+
+    /// Posts one of the page's own presses on the Merged lists, on a thread of its own: `prw`'s words, or why it did not do it.
+    fn merged_press(&self, press: MergedPress) -> Receiver<Result<String, String>> {
+        let prs = |list: Vec<MergedPr>| {
+            let prs: Vec<_> = list
+                .into_iter()
+                .map(|one| json!({"repo": one.repo, "pr": one.pr}))
+                .collect();
+            json!({ "prs": prs })
+        };
+        let (path, body) = match press {
+            MergedPress::Remove(one) => (
+                "/api/merged/remove",
+                json!({"repo": one.repo, "pr": one.pr}),
+            ),
+            MergedPress::Branch(one) => (
+                "/api/merged/branch",
+                json!({"repo": one.repo, "pr": one.pr}),
+            ),
+            MergedPress::Clear(list) => ("/api/merged/clear", prs(list)),
+            MergedPress::Branches(list) => ("/api/merged/branches", prs(list)),
+        };
+        self.post(path, body)
+    }
+
+    /// Reads `GET /api/recent` from the running `prw serve` on its own thread: one page of what happened, or why not.
+    fn recent(&self, ask: RecentAsk) -> Receiver<Result<RecentAnswer, String>> {
+        let path = format!("/api/recent?{}", ask.query());
+        self.read(path, "Recent", RecentAnswer::parse)
     }
 
     /// Posts `POST /api/update`: installs the newest release, on a thread of its own (the download takes a while).

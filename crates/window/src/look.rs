@@ -130,6 +130,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             Pane::Usage => {
                 if let Some(go) = (UsagePane {
                     state: &self.state.usage,
+                    folds: &mut self.state.folds,
                 })
                 .ui(ui)
                 {
@@ -153,6 +154,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 self.settings_asks.extend(
                     (Settings {
                         state: &mut self.state.settings,
+                        folds: &mut self.state.folds,
                     })
                     .ui(ui),
                 );

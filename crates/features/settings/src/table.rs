@@ -1,7 +1,7 @@
 //! Settings' fields as one table: each setting's name, section, fold, help and the config.json keys it sets (DECISIONS
 //! "The first run is one screen, two when something blocks, and Settings holds the rest"). The checks are
 //! prw-settings'; this table only says what the page draws.
-use prw_settings::fields::{LEVELS, METHODS, WHEN_BUSY};
+use crate::fields::{LEVELS, METHODS, WHEN_BUSY};
 use serde_json::Value;
 
 pub type Choices = &'static [(&'static str, &'static str)];
@@ -427,4 +427,23 @@ pub fn slug(name: &str) -> String {
         }
     }
     out.trim_end_matches('-').to_string()
+}
+
+impl Kind {
+    /// Whether the window edits this kind one key at a time, saved at once (`Apply::set`). The rest are the page's tools:
+    /// repos, rules, lines, Jira statuses, its look and its buttons.
+    pub fn is_plain(self) -> bool {
+        matches!(
+            self,
+            Kind::Switch | Kind::Text | Kind::Number | Kind::Time(_) | Kind::Clock | Kind::Pick(_)
+        )
+    }
+}
+
+/// The part that keeps `key`, when it is one `Kind::is_plain` says the window saves by itself.
+pub fn editable(key: &str) -> Option<&'static Part> {
+    SETTINGS
+        .iter()
+        .flat_map(|setting| setting.parts)
+        .find(|part| part.key == key && part.kind.is_plain())
 }

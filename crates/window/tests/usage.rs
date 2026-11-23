@@ -38,6 +38,14 @@ fn pair(key: &str, value: &str) -> (String, String) {
     (key.to_string(), value.to_string())
 }
 
+/// Opens the Advanced fold under the limits, where Resume and its gap are.
+fn open_advanced(harness: &mut Harness<'static, App>) {
+    harness.get_by_label("Advanced").scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label("Advanced").click();
+    harness.run_steps(3);
+}
+
 /// The control `name`, scrolled into view first: the limits stand under the chart, below the fold of a short window.
 fn reach<'a>(
     harness: &'a mut Harness<'static, App>,
@@ -139,7 +147,8 @@ fn the_pane_draws_the_lines_the_sessions_and_the_controls_prw_gave() {
 #[test]
 fn the_limits_show_what_prw_gave_and_the_gap_its_number() {
     let (prw, _) = Watching::new();
-    let harness = usage_window("usage-limits.json", prw);
+    let mut harness = usage_window("usage-limits.json", prw);
+    open_advanced(&mut harness);
     let value = |name: &str| {
         harness
             .get_by_role_and_label(Role::ComboBox, name)
@@ -299,6 +308,7 @@ fn a_list_shows_what_was_picked_until_prw_answers_and_a_refused_one_says_its_rul
 fn the_resume_switch_saves_usage_resume() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-resume.json", prw);
+    open_advanced(&mut harness);
     reach(&mut harness, Role::CheckBox, "Resume").click();
     harness.run_steps(2);
     assert_eq!(saved(&seen), [pair("usage.resume", "false")]);
@@ -308,6 +318,7 @@ fn the_resume_switch_saves_usage_resume() {
 fn the_gap_saves_when_it_is_left_with_a_new_number_and_not_while_it_is_typed_or_when_unchanged() {
     let (prw, seen) = Watching::new();
     let mut harness = usage_window("usage-gap.json", prw);
+    open_advanced(&mut harness);
     reach(&mut harness, Role::TextInput, "Gap").click();
     harness.run_steps(2);
     harness.key_press(Key::Enter);
@@ -330,7 +341,8 @@ fn the_gap_is_greyed_while_the_resume_row_is_off() {
     let mut answer = usage_world();
     answer.limits.resume = false;
     let (prw, _) = Watching::new();
-    let harness = usage_window("usage-gap-off.json", prw.usage_answers(vec![Ok(answer)]));
+    let mut harness = usage_window("usage-gap-off.json", prw.usage_answers(vec![Ok(answer)]));
+    open_advanced(&mut harness);
     let gap = harness.get_by_role_and_label(Role::TextInput, "Gap");
     assert!(gap.accesskit_node().is_disabled());
 }

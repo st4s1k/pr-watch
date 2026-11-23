@@ -39,6 +39,11 @@ impl Folds {
         format!("status {id}")
     }
 
+    /// The Advanced fold of a Settings section, by the section's key in the table (`reviews`)
+    pub fn advanced(section: &str) -> String {
+        format!("settings {section} advanced")
+    }
+
     /// A My tickets story's rows, or a started ticket's card, by the ticket's key
     pub fn ticket(key: &str) -> String {
         format!("ticket {key}")

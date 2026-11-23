@@ -182,6 +182,50 @@ impl Palette {
     }
 }
 
+/// A colour of a terminal screen as `prw` gives it: the screen's own text or ground, one of the terminal's 16, or a value
+/// of its own. The palette says what each looks like (`Palette::term_ink`, `Palette::term_fill`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TermHue {
+    Text,
+    Ground,
+    Ansi(u8),
+    Rgb(u8, u8, u8),
+}
+
+impl Palette {
+    /// The colour of text in `hue`. The 16 are the palette's own: the first eight are grey, red, green, amber, blue, a mix of
+    /// red and blue, a mix of blue and green, and the text colour; the bright eight look the same.
+    pub fn term_ink(&self, hue: TermHue) -> Color32 {
+        match hue {
+            TermHue::Text => self.text,
+            TermHue::Ground => self.panel,
+            TermHue::Rgb(r, g, b) => Color32::from_rgb(r, g, b),
+            TermHue::Ansi(n) => match n % 8 {
+                0 => self.muted,
+                1 => self.red,
+                2 => self.green,
+                3 => self.amber,
+                4 => self.blue,
+                5 => self.red.lerp_to_gamma(self.blue, TERM_MIX),
+                6 => self.blue.lerp_to_gamma(self.green, TERM_MIX),
+                _ => self.text,
+            },
+        }
+    }
+
+    /// The ground behind text whose ground is `hue`: none for the screen's own (the panel shows), a wash of the colour for
+    /// the 16 (the line's colour for the white), and the colour itself for inverse video and a value of its own.
+    pub fn term_fill(&self, hue: TermHue) -> Option<Color32> {
+        match hue {
+            TermHue::Ground => None,
+            TermHue::Text => Some(self.text),
+            TermHue::Rgb(r, g, b) => Some(Color32::from_rgb(r, g, b)),
+            TermHue::Ansi(n) if n % 8 == 7 => Some(self.edge),
+            TermHue::Ansi(_) => Some(self.term_ink(hue).gamma_multiply(TERM_WASH)),
+        }
+    }
+}
+
 // Sizes (points)
 pub const ROW: f32 = 22.0; // a list row, a control
 pub const HEAD_ROW: f32 = 24.0; // a group's header
@@ -260,6 +304,10 @@ pub const KIT_PLOT_WIDTH: f32 = 340.0;
 pub const KIT_PLOT_HEIGHT: f32 = 110.0;
 pub const KIT_CUT_WIDTH: f32 = 160.0;
 pub const KIT_STROKE: f32 = 1.0;
+pub const TERM_WASH: f32 = 0.18; // a terminal ground: its colour at this strength over the panel
+pub const TERM_MIX: f32 = 0.45; // the two mixed colours of a terminal: how much of the second joins the first
+pub const TERM_DIM: f32 = 0.6; // faint text on a terminal screen
+pub const SCREEN_SHARE: f32 = 0.8; // a session's screen over the window: its share of the window's width and height
 pub const BUSY_OPACITY: f32 = 0.5; // a list while it is asked again
 pub const LIT_WASH: f32 = 0.18; // a row lit for a moment after it changed
 

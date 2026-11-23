@@ -1,0 +1,8 @@
+{
+  "ok": true, "live": false, "ended": "14:02",
+  "rows": [
+    [
+      {"text": "● finished: 2 findings", "fg": {"ansi": 2}, "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false}
+    ]
+  ]
+}

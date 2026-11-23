@@ -1,5 +1,6 @@
 //! The Sessions sheet's addresses: every session prw started, live or ended, and any host no record knows, with
-//! End it for a host nothing owns. The sessions' state is read from pr-watch.db, which the hooks write.
+//! End it for a host nothing owns, and a session's screen for the window (view only). The sessions' state is read from
+//! pr-watch.db, which the hooks write.
 use prw_core::session::client::Client;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -13,6 +14,7 @@ use prw_sessions::end::End;
 use prw_sessions::page::Page;
 use prw_sessions::pulse::Pulse;
 use prw_sessions::view::View;
+use prw_sessions::watch::Watched;
 use serde_json::json;
 use tokio::sync::watch;
 
@@ -27,7 +29,9 @@ pub struct SessionRoutes;
 
 impl SessionRoutes {
     pub fn routes() -> Router<App> {
-        Router::new().route("/api/sessions", get(Self::list))
+        Router::new()
+            .route("/api/sessions", get(Self::list))
+            .route("/api/sessions/screen", get(Self::screen))
     }
 
     fn failed(code: StatusCode, message: &str) -> Response {
@@ -47,6 +51,25 @@ impl SessionRoutes {
         match read {
             Ok(sheet) => Json(sheet).into_response(),
             Err(why) => Self::failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
+        }
+    }
+
+    /// `GET /api/sessions/screen?id=`: a session's screen as rows of runs with their hues and marks, as the window draws it;
+    /// the host's while it runs, else the last one it kept. View only: nothing here sends a key. 404 for a session with
+    /// no screen.
+    async fn screen(
+        State(app): State<App>,
+        Query(ask): Query<HashMap<String, String>>,
+    ) -> Response {
+        let state_dir = app.shared.state_dir.clone();
+        let id = ask.get("id").cloned().unwrap_or_default();
+        let watched = tokio::task::spawn_blocking(move || Watched::read(&state_dir, &id))
+            .await
+            .ok()
+            .flatten();
+        match watched {
+            Some(watched) => Json(watched.answer()).into_response(),
+            None => Self::failed(StatusCode::NOT_FOUND, "No screen for this session."),
         }
     }
 

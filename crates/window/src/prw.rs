@@ -7,6 +7,7 @@ use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
+use crate::sessions::{Screen, SessionsAnswer};
 use crate::tickets::{Tickets, TicketsRead};
 use crate::welcome::Welcome;
 use std::collections::BTreeMap;
@@ -166,6 +167,14 @@ pub trait Prw {
     /// Reads `GET /api/logs` from `prw serve`: the lines of the events log or the errors log that `ask` names, or why the
     /// read failed.
     fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>>;
+
+    /// Reads `GET /api/sessions` from `prw serve`: one page of the sessions, `page` counted from 1, each worded by `prw`, or
+    /// why the read failed.
+    fn sessions(&self, page: usize) -> Receiver<Result<SessionsAnswer, String>>;
+
+    /// Reads `GET /api/sessions/screen` from `prw serve`: the screen of the session `id`, the host's while it runs, else
+    /// its last one, or why not (a session with no screen says so). View only: no key goes to the session.
+    fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>>;
 
     /// Posts `POST /api/action` with the word of the Logs folder, the Support bundle or one log's file: `prw` shows it in
     /// Finder.

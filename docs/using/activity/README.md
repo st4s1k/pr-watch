@@ -79,3 +79,14 @@ It is read from the records in `pr-watch.db` and the session hosts.
 - **Models this week** folds one line for each kind of session and model of the last 7 days: its passes, its use a pass and its share of the use. It stays as you leave it through each read.
 - **Newer**, **Page 2 of 3** and **Older** show only with more than one page. The foot counts every action, whatever the filters.
 - **Refresh Activity**, the round arrow, reads it again. A read that failed says why in amber and keeps the last rows.
+
+### Sessions in the new window
+
+**Sessions** in the status bar of `prw window` opens a Sessions pane, which is also the third tab of the strip under the panes. It lists every session as the **Sessions** sheet above does, a row each, live first, drawn from `prw serve` (`/api/sessions`). The pane reads when it comes on screen and every 5 seconds while it shows. The status bar reads the list with each My PRs read. Its item counts the sessions that run now in grey, and the rogue ones instead in red.
+
+- A row has a dot (blue while it works, green while it is open for questions, grey when it ended or is yours, red for a rogue one), its name, how long it ran at the right, and under it what it is now, what it says it does and its watch lines.
+- A click on a session of PR Watch's opens its screen in a big dialog, about 80 % of the window, over the dimmed window. It is view only: no key is sent. It reads again every 2 seconds while the session lives. An ended session shows its last screen in grey, with when it ended, and is read once. **×**, **Escape** and a press on the dimmed window close it.
+- The screen is drawn in the theme's own colours. Bold text is drawn as plain text, as the window's monospace face has no bold cut.
+- **Refresh Sessions**, the round arrow, reads the list again. A read that failed says why in amber and keeps the rows. **Newer**, **Page 2 of 3** and **Older** show only with more than one page.
+- A session you opened yourself has a row but no screen to open. **Stop**, **End session**, **Export**, **End it** and **Open terminal** are still the dashboard's; they move to the window with Open terminal.
+

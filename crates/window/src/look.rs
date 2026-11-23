@@ -9,6 +9,7 @@ use crate::list::{List, ListAction};
 use crate::logspane::{LogsGo, LogsPane};
 use crate::pane::Pane;
 use crate::prw::CardAction;
+use crate::sessionspane::{SessionsGo, SessionsPane};
 use crate::settings::{Settings, SettingsAsk};
 use crate::sidebar::Sidebar;
 use crate::state::{SidebarView, State};
@@ -43,6 +44,8 @@ pub struct Look<'a> {
     pub activity_go: Option<ActivityGo>,
     /// A press in the Logs pane during this frame, handled by `App` after `tree.ui`
     pub logs_go: Option<LogsGo>,
+    /// A press in the Sessions pane during this frame, handled by `App` after `tree.ui`
+    pub sessions_go: Option<SessionsGo>,
     /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
     pub show: Option<Pane>,
 }
@@ -96,7 +99,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     self.activity_go = Some(go);
                 }
             }
-            Pane::Sessions => Bottom::sessions(ui),
+            Pane::Sessions => {
+                if let Some(go) = (SessionsPane {
+                    state: &mut self.state.sessions,
+                })
+                .ui(ui)
+                {
+                    self.sessions_go = Some(go);
+                }
+            }
             Pane::UiKit => UiKit {
                 state: &mut self.state.ui_kit,
             }

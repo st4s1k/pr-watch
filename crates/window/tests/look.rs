@@ -17,7 +17,8 @@
 // (a row of every button weight, one card open at its foot) and `ticket-start.png` (Start's dialog over the pane),
 // `errors.png` (the Errors tab: Health all green, two open errors, the resolved ones and a row's details) and `health.png`
 // (the same tab after Check again: one check turned red, lit, with its fix), `activity.png` (the Activity tab on its
-// first page) and `logs.png` (the Logs pane on Events, two days, with "3 new" over them).
+// first page), `logs.png` (the Logs pane on Events, two days, with "3 new" over them), `sessions.png` (the Sessions pane
+// with a row of each kind) and `session-screen.png` (a live session's screen open in its dialog).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -36,6 +37,7 @@ use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::search::{Scope, Search};
+use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::settings::Section;
 use prw_window::startask::StartAsk;
 use prw_window::tickets::{Tickets, TicketsRead};
@@ -56,6 +58,8 @@ const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
 const ACTIVITY_WORLD: &str = include_str!("worlds/activity.json");
 const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
 const ERRORS_LOG_WORLD: &str = include_str!("worlds/logs-errors.json");
+const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
+const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
@@ -126,6 +130,20 @@ impl Prw for Fixed {
             answer.older = false;
         }
         let _ = send.send(answer);
+        receive
+    }
+
+    /// The sessions world, as `/api/sessions` gives its first page.
+    fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(SessionsAnswer::parse(SESSIONS_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// A live screen with colours, as `/api/sessions/screen` gives it.
+    fn session_screen(&self, _id: String) -> Receiver<Result<Screen, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Screen::parse(SCREEN_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -598,6 +616,38 @@ fn logs_picture() {
             let logs = &mut harness.state_mut().state.logs;
             logs.scroll.to = Some(60.0);
             logs.events.fresh = 3;
+        },
+    );
+}
+
+/// Sessions with room for the world's rows: a running review with its watch line, an open private review, a rogue host in
+/// red, a session of yours and an ended review, then the pager.
+#[test]
+fn sessions_picture() {
+    sized_shot(
+        "sessions.png",
+        Pane::Sessions,
+        eframe::egui::vec2(1600.0, 640.0),
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |_| {},
+    );
+}
+
+/// A live screen open in its dialog over the window: coloured text, a dim run, an underlined link and a lit word.
+#[test]
+fn session_screen_picture() {
+    pane_shot(
+        "session-screen.png",
+        Pane::Sessions,
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |harness| {
+            harness.get_by_label_contains("api #212 · review").click();
         },
     );
 }

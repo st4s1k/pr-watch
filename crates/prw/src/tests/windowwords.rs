@@ -612,3 +612,61 @@ fn reveal_log_posts_its_name() {
         );
     }
 }
+
+#[test]
+fn sessions_asks_its_page() {
+    let serving = Answering::new(
+        "sessions",
+        "200 OK",
+        r#"{"rows":[{"id":"review-api-212","name":"api #212 · review","facts":"running · started 14:41","detail":"","tone":"blue","state":"running","own":"","startedAt":"2026-11-23T14:41:00Z","endedAt":null,"watchlog":[]}],"page":2,"pages":3,"total":120,"live":1,"rogue":0,"path":"/state/pr-watch.db"}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .sessions(2)
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/sessions?page=2&t="),
+        "{request}"
+    );
+    assert_eq!((answer.page, answer.pages, answer.live), (2, 3, 1));
+    assert_eq!(answer.rows[0].name, "api #212 · review");
+}
+
+#[test]
+fn session_screen_asks_its_id() {
+    let serving = Answering::new(
+        "session-screen",
+        "200 OK",
+        r#"{"ok":true,"live":true,"ended":"","rows":[[{"text":"ready","fg":{"ansi":2},"bg":"ground","bold":false,"dim":false,"italic":false,"under":false}]]}"#,
+    );
+    // an id with a `/` and a space is one value of the query, not two
+    let screen = Served(serving.state_dir.clone())
+        .session_screen("a/b c".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/sessions/screen?id=a%2Fb%20c&t="),
+        "{request}"
+    );
+    assert!(screen.live);
+    assert_eq!(screen.rows[0][0].text, "ready");
+}
+
+#[test]
+fn a_session_with_no_screen_says_why() {
+    let serving = Answering::new(
+        "session-no-screen",
+        "404 Not Found",
+        r#"{"ok":false,"message":"No screen for this session."}"#,
+    );
+    let said = Served(serving.state_dir.clone())
+        .session_screen("nobody".into())
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert_eq!(said, Err("No screen for this session.".to_string()));
+}

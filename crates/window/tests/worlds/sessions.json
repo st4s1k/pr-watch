@@ -1,0 +1,34 @@
+{
+  "rows": [
+    {
+      "id": "review-api-212", "name": "api #212 · review", "facts": "running · started 14:41",
+      "detail": "Reading the diff · Bash", "tone": "blue", "state": "running", "own": "",
+      "startedAt": "2026-11-23T14:41:00Z", "endedAt": null,
+      "watchlog": ["Find: 4 of 6 files read"]
+    },
+    {
+      "id": "review-web-77", "name": "web #77 · private review",
+      "facts": "idle, open for questions until 18:27 · started 12:10",
+      "detail": "", "tone": "green", "state": "open", "own": "",
+      "startedAt": "2026-11-23T12:10:00Z", "endedAt": null, "watchlog": []
+    },
+    {
+      "id": "review-api-12", "name": "api #12 · review",
+      "facts": "rogue: no session of PR Watch owns it · tmux review-api-12 · running · since 14:30",
+      "detail": "", "tone": "red", "state": "running", "own": "",
+      "startedAt": "2026-11-23T14:30:00Z", "endedAt": null, "watchlog": []
+    },
+    {
+      "id": "claude-4321", "name": "my chat · /work/api · process 4321", "facts": "since 14:20",
+      "detail": "my chat · /work/api", "tone": "grey", "state": "open", "own": "my chat · /work/api",
+      "startedAt": "2026-11-23T14:20:00Z", "endedAt": null, "watchlog": []
+    },
+    {
+      "id": "review-api-209", "name": "api #209 · review", "facts": "ended 14:02 · started 13:30",
+      "detail": "", "tone": "grey", "state": "ended", "own": "",
+      "startedAt": "2026-11-23T13:30:00Z", "endedAt": "2026-11-23T14:02:00Z", "watchlog": []
+    }
+  ],
+  "page": 1, "pages": 2, "total": 7, "live": 3, "rogue": 1,
+  "path": "/home/user/.pr-watch/pr-watch.db"
+}

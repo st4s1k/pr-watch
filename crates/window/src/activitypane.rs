@@ -5,6 +5,7 @@ use crate::activity::{
     ActivityAnswer, ActivityGo, ActivityKind, ActivityRow, ActivityState, RowGo,
 };
 use crate::logrow::LogRow;
+use crate::pager::Pager;
 use eframe::egui::{self, containers::Sides, Frame, Margin, RichText, ScrollArea, Ui};
 use prw_core::clock;
 use prw_ui::controls::{self, Barred};
@@ -114,7 +115,9 @@ impl ActivityPane<'_> {
                 });
             }
         }
-        Self::pager(ui, answer, go);
+        if let Some(page) = Pager::show(ui, answer.page, answer.pages) {
+            *go = Some(ActivityGo::Page(page));
+        }
         let all = answer.all();
         let words = format!(
             "{all} {} · newest first",
@@ -208,34 +211,5 @@ impl ActivityPane<'_> {
         }
         .show(ui);
         shown.clicked().then_some(go).flatten()
-    }
-
-    /// "Newer", "Page 2 of 3" and "Older": only with more than one page, each end off where there is no more.
-    fn pager(ui: &mut Ui, answer: &ActivityAnswer, go: &mut Option<ActivityGo>) {
-        if answer.pages <= 1 {
-            return;
-        }
-        let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
-        ui.horizontal(|ui| {
-            let newer = answer.page > 1;
-            let older = answer.page < answer.pages;
-            if ui
-                .add_enabled_ui(newer, |ui| widgets::link(ui, "Newer", false))
-                .inner
-                .clicked()
-            {
-                *go = Some(ActivityGo::Page(answer.page - 1));
-            }
-            let words = format!("Page {} of {}", answer.page, answer.pages);
-            ui.label(RichText::new(words).color(t.muted));
-            if ui
-                .add_enabled_ui(older, |ui| widgets::link(ui, "Older", false))
-                .inner
-                .clicked()
-            {
-                *go = Some(ActivityGo::Page(answer.page + 1));
-            }
-        });
     }
 }

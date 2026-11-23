@@ -250,13 +250,27 @@ impl Bars<'_> {
                                 .color(t.muted),
                         );
                     }
-                    if Self::status_item(ui, Some(Icon::BottomPanel), "Logs", None).clicked() {
+                    if Self::status_item(ui, Some(Icon::BottomPanel), "Logs", "Logs", None)
+                        .clicked()
+                    {
                         self.app.focus_pane(Pane::Logs);
                     }
-                    if Self::status_item(ui, Some(Icon::Activity), "Activity", None).clicked() {
+                    if Self::status_item(ui, Some(Icon::Activity), "Activity", "Activity", None)
+                        .clicked()
+                    {
                         self.app.focus_pane(Pane::Activity);
                     }
-                    if Self::status_item(ui, Some(Icon::Repos), "Sessions", None).clicked() {
+                    let (count, name) = match &self.app.state.sessions.answer {
+                        Some(answer) if answer.rogue > 0 => {
+                            (Some((answer.rogue, Tone::Red)), answer.count_name())
+                        }
+                        Some(answer) if answer.live > 0 => {
+                            (Some((answer.live, Tone::Muted)), answer.count_name())
+                        }
+                        _ => (None, "Sessions".to_string()),
+                    };
+                    if Self::status_item(ui, Some(Icon::Repos), "Sessions", &name, count).clicked()
+                    {
                         self.app.focus_pane(Pane::Sessions);
                     }
                     let open = self.app.state.errors.open();
@@ -267,7 +281,13 @@ impl Bars<'_> {
                         .worst()
                         .map_or(Tone::Amber, Severity::tone);
                     let count = (open > 0).then_some((open, worst));
-                    if Self::status_item(ui, Some(Icon::Warning), "Errors", count).clicked() {
+                    let name = if open > 0 {
+                        format!("Errors: {open} open")
+                    } else {
+                        "Errors".to_string()
+                    };
+                    if Self::status_item(ui, Some(Icon::Warning), "Errors", &name, count).clicked()
+                    {
                         self.app.focus_pane(Pane::Errors);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -278,11 +298,13 @@ impl Bars<'_> {
             });
     }
 
-    /// One item of the status bar: a small icon, its name, and a count (how many are open) in its tone when there is one
+    /// One item of the status bar: a small icon, its words, and a count in its tone when there is one. `name` is what a
+    /// screen reader says of it.
     fn status_item(
         ui: &mut Ui,
         icon: Option<Icon>,
         text: &str,
+        name: &str,
         count: Option<(usize, Tone)>,
     ) -> Response {
         let t = theme::tokens(ui.ctx());
@@ -291,11 +313,7 @@ impl Bars<'_> {
         let width = 16.0 + galley.size().x + if count.is_some() { 22.0 } else { 0.0 };
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::click());
-        let name = match count {
-            Some((open, _)) => format!("{text}: {open} open"),
-            None => text.to_owned(),
-        };
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
         let colour = match count {
             _ if response.hovered() => t.text,
             Some((_, tone)) => tone.colour(t),

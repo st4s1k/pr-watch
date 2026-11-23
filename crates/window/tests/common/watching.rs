@@ -1,6 +1,6 @@
-// What the Activity and Logs test files share: a `prw` that answers each read of Activity and of each log with the next
-// answer it was given (the last one again when they run out) and keeps what it was asked, the clock fixed so that days and
-// ages read the same on every run, and the window built over it.
+// What the Activity, Logs and Sessions test files share: a `prw` that answers each read of Activity, of each log, of the
+// sessions and of a session's screen with the next answer it was given (the last one again when they run out) and keeps what
+// it was asked, the clock fixed so that days and ages read the same on every run, and the window built over it.
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
@@ -13,6 +13,7 @@ use prw_window::health::Health;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -24,6 +25,9 @@ use std::sync::{Arc, Mutex};
 pub const ACTIVITY_WORLD: &str = include_str!("../worlds/activity.json");
 pub const EVENTS_WORLD: &str = include_str!("../worlds/logs-events.json");
 pub const ERRORS_WORLD: &str = include_str!("../worlds/logs-errors.json");
+pub const SESSIONS_WORLD: &str = include_str!("../worlds/sessions.json");
+pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
+pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
 pub type Answer<T> = Result<T, String>;
 
@@ -45,12 +49,28 @@ pub fn errors_world() -> LogsAnswer {
     LogsAnswer::parse(ERRORS_WORLD).expect("valid errors log world fixture")
 }
 
+pub fn sessions_world() -> SessionsAnswer {
+    SessionsAnswer::parse(SESSIONS_WORLD).expect("valid sessions world fixture")
+}
+
+pub fn screen_world() -> Screen {
+    Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
+}
+
+pub fn ended_screen_world() -> Screen {
+    Screen::parse(ENDED_SCREEN_WORLD).expect("valid ended session screen world fixture")
+}
+
 /// What the window asked of its `prw`, kept for a test to read.
 #[derive(Default)]
 pub struct Seen {
     pub activity: Vec<ActivityAsk>,
     pub logs: Vec<LogsAsk>,
     pub revealed: Vec<Reveal>,
+    /// The pages of the sessions asked for, in order.
+    pub sessions: Vec<usize>,
+    /// The ids of the sessions whose screens were asked for, in order.
+    pub screens: Vec<String>,
 }
 
 /// The answers one kind of read is given: each read gets the next, the last again when they run out.
@@ -79,6 +99,8 @@ pub struct Watching {
     activity: Mutex<Queue<ActivityAnswer>>,
     events: Mutex<Queue<LogsAnswer>>,
     errors: Mutex<Queue<LogsAnswer>>,
+    sessions: Mutex<Queue<SessionsAnswer>>,
+    screens: Mutex<Queue<Screen>>,
     open_errors: usize,
     pub seen: Arc<Mutex<Seen>>,
 }
@@ -91,6 +113,8 @@ impl Watching {
             activity: Mutex::new(Queue::new(vec![], Ok(activity_world()))),
             events: Mutex::new(Queue::new(vec![], Ok(events_world()))),
             errors: Mutex::new(Queue::new(vec![], Ok(errors_world()))),
+            sessions: Mutex::new(Queue::new(vec![], Ok(sessions_world()))),
+            screens: Mutex::new(Queue::new(vec![], Ok(screen_world()))),
             open_errors: 2,
             seen: seen.clone(),
         };
@@ -114,6 +138,18 @@ impl Watching {
             LogName::Events => *self.events.lock().unwrap() = queue,
             LogName::Errors => *self.errors.lock().unwrap() = queue,
         }
+        self
+    }
+
+    /// The answers of the sessions, one for each read.
+    pub fn session_answers(self, answers: Vec<Answer<SessionsAnswer>>) -> Self {
+        *self.sessions.lock().unwrap() = Queue::new(answers, Ok(sessions_world()));
+        self
+    }
+
+    /// The answers of a session's screen, one for each read.
+    pub fn screen_answers(self, answers: Vec<Answer<Screen>>) -> Self {
+        *self.screens.lock().unwrap() = Queue::new(answers, Ok(screen_world()));
         self
     }
 
@@ -142,6 +178,22 @@ impl Prw for Watching {
             LogName::Errors => &self.errors,
         };
         let answer = queue.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    /// The next answer, with the page `prw` clamps to: the one asked for, or the last.
+    fn sessions(&self, page: usize) -> Receiver<Answer<SessionsAnswer>> {
+        self.seen.lock().unwrap().sessions.push(page);
+        let answer = self.sessions.lock().unwrap().take().map(|mut answer| {
+            answer.page = page.min(answer.pages).max(1);
+            answer
+        });
+        Self::answered(answer)
+    }
+
+    fn session_screen(&self, id: String) -> Receiver<Answer<Screen>> {
+        self.seen.lock().unwrap().screens.push(id);
+        let answer = self.screens.lock().unwrap().take();
         Self::answered(answer)
     }
 

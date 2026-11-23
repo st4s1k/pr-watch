@@ -1,11 +1,11 @@
-// The bottom tabs that are still plain lists of sample data: Recent (what happened) and Sessions.
+// The bottom tab that is still a plain list of sample data: Recent (what happened).
 use crate::data::{self, Kind};
-use eframe::egui::{containers::Sides, Pos2, Rect, RichText, ScrollArea, Sense, Ui, Vec2};
+use eframe::egui::{containers::Sides, Rect, RichText, ScrollArea, Sense, Ui, Vec2};
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, Tone};
-use prw_ui::widgets::{self, selectable};
+use prw_ui::theme;
+use prw_ui::widgets::selectable;
 
-/// The two plain lists under the panes
+/// The plain list under the panes
 pub struct Bottom;
 
 impl Bottom {
@@ -47,32 +47,6 @@ impl Bottom {
                             ui.label(RichText::new(time).color(t.muted));
                         },
                     );
-                });
-            }
-        });
-    }
-
-    pub fn sessions(ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
-        Self::scroll(ui, |ui| {
-            for (name, what, age, tone) in data::SESSIONS {
-                ui.horizontal(|ui| {
-                    ui.set_height(theme::ROW + 2.0);
-                    ui.add_space(theme::PAD);
-                    let (rect, _) =
-                        ui.allocate_exact_size(Vec2::new(14.0, theme::ROW), Sense::hover());
-                    widgets::dot(
-                        ui,
-                        Pos2::new(rect.center().x, rect.center().y),
-                        if tone == Tone::Blue { t.blue } else { t.muted },
-                    );
-                    ui.add(selectable(
-                        RichText::new(name).font(theme::semibold(theme::BODY)),
-                    ));
-                    ui.add(selectable(RichText::new(what).color(t.muted)));
-                    if !age.is_empty() {
-                        ui.label(RichText::new(age).color(t.muted));
-                    }
                 });
             }
         });

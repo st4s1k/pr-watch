@@ -2,6 +2,7 @@
 // a time, filtered by `prw`) and the state that asks for it. The window works nothing out: the count of each kind, the
 // pages and the words of "Models this week" are what `prw` gave.
 use crate::prw::Prw;
+use crate::query::Query;
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
@@ -192,23 +193,10 @@ impl ActivityAsk {
             parts.push(format!("kind={}", kind.key()));
         }
         if let Some(repo) = &self.repo {
-            parts.push(format!("repo={}", Self::encoded(repo)));
+            parts.push(format!("repo={}", Query::encoded(repo)));
         }
         parts.push(format!("page={}", self.page));
         parts.join("&")
-    }
-
-    /// A query value with everything but letters, digits and `-._~` as `%XX`, so a repo's `/` and a stray `&` stay in it.
-    fn encoded(value: &str) -> String {
-        value
-            .bytes()
-            .map(|byte| match byte {
-                b'0'..=b'9' | b'a'..=b'z' | b'A'..=b'Z' | b'-' | b'.' | b'_' | b'~' => {
-                    (byte as char).to_string()
-                }
-                other => format!("%{other:02X}"),
-            })
-            .collect()
     }
 }
 

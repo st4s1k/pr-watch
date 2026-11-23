@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sessions move to the new window
+
+- **Added** The new window (`prw window`) has a Sessions pane. Press **Sessions** in its status bar to open it.
+  It lists every session PR Watch started, live or ended, the hosts no session owns, and the ones you opened yourself.
+- **Added** A click on a session of PR Watch's opens its screen in a big dialog, for watching only. No key is sent.
+  A live screen reads again every 2 seconds. **×**, **Escape** and a press outside close it.
+- **Added** The status bar's **Sessions** shows how many sessions run now, in red when a rogue one runs.
+- **Changed** `GET /api/sessions` gives each row its `name`, `facts` and `tone`. `GET /api/sessions/screen?id=` gives a session's
+  screen as runs with their colours, for the window.
+
 ### Activity and Logs move to the new window
 
 - **Added** The new window (`prw window`) has an Activity tab. Press **Activity** in its status bar to open it.

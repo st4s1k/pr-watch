@@ -1276,6 +1276,15 @@ pub(crate) mod session_page {
             (Some("orders"), Some(121))
         );
         assert_eq!(mine["rogue"], "");
+        // the window draws the words the sheet gives: its name, what it is now, and the tone of its dot
+        assert_eq!(mine["name"], "orders #121 · fix session");
+        assert_eq!(mine["tone"], "blue");
+        assert!(
+            mine["facts"]
+                .as_str()
+                .is_some_and(|facts| facts.starts_with("running · started ")),
+            "{mine}"
+        );
 
         // The terminal streams the host's screen at once; keys and the window's size reach the program.
         let open = json!({"repo": "orders", "pr": 121, "cols": 100, "rows": 30});
@@ -1311,6 +1320,16 @@ pub(crate) mod session_page {
         // A host no record knows is rogue; End it ends it. A host with a live record is never called rogue.
         assert_eq!(w.s.prw(&["host", "rogue1", "--", "claude"]).code, 0);
         assert_ne!(one(&server, "rogue1").unwrap()["rogue"], "");
+        let rogue = one(&server, "rogue1").unwrap();
+        assert_eq!(rogue["tone"], "red");
+        assert!(
+            rogue["name"].as_str().unwrap().contains("rogue1"),
+            "{rogue}"
+        );
+        assert!(
+            rogue["facts"].as_str().unwrap().starts_with("rogue: "),
+            "{rogue}"
+        );
         assert_eq!(one(&server, the_id()).unwrap()["rogue"], "");
         assert_eq!(action(&server, "end-rogue", the_id()), 409);
         assert_eq!(action(&server, "end-rogue", "rogue1"), 200);
@@ -1588,6 +1607,43 @@ mod session_screen {
         );
     }
 
+    /// The window's screen, as rows of runs, once it shows `word`.
+    fn runs_with(server: &Server, id: &str, word: &str) -> serde_json::Value {
+        let path = format!("/api/sessions/screen?id={id}&t={}", server.token);
+        let mut last = String::new();
+        assert!(
+            wait(|| {
+                last = server.get(&path).body;
+                last.contains(word)
+            }),
+            "no {word:?} in the screen: {last}"
+        );
+        serde_json::from_str(&last).unwrap()
+    }
+
+    #[test]
+    fn the_window_gets_the_screen_as_runs() {
+        let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
+        host(&s, ID);
+        let _cleanup = Cleanup(&s);
+        let server = Server::start(&s, &[]);
+        let answer = runs_with(&server, ID, "ready");
+        assert_eq!(
+            (&answer["ok"], &answer["live"]),
+            (&json!(true), &json!(true))
+        );
+        let first = &answer["rows"][0][0];
+        assert!(
+            first["text"].as_str().unwrap().contains("ready"),
+            "{answer}"
+        );
+        assert_eq!(first["fg"], "text", "{answer}");
+        // text is text, never markup
+        s.prw(&["send", ID, "<b>&</b>"]);
+        let typed = runs_with(&server, ID, "got: ");
+        assert!(typed.to_string().contains("got: <b>&</b>"), "{typed}");
+    }
+
     #[test]
     fn a_session_nothing_knows_has_no_screen() {
         let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
@@ -1597,6 +1653,16 @@ mod session_screen {
         assert!(answer.body.contains("No screen for this session."));
         // an id that is not a session's name never reaches the sockets
         assert_eq!(card(&server, "a..b%2Fc").code, 404);
+        // the window's address says the same, as JSON
+        let path = |id: &str| format!("/api/sessions/screen?id={id}&t={}", server.token);
+        let window = server.get(&path("nobody"));
+        assert_eq!(window.code, 404, "{}", window.body);
+        assert_eq!(
+            window.json(),
+            json!({"ok": false, "message": "No screen for this session."})
+        );
+        assert_eq!(server.get(&path("a..b%2Fc")).code, 404);
+        assert_eq!(server.get(&path("")).code, 404);
     }
 
     #[test]

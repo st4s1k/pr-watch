@@ -1,0 +1,24 @@
+{
+  "ok": true, "live": true, "ended": "",
+  "rows": [
+    [
+      {"text": "● running tests", "fg": {"ansi": 2}, "bg": "ground", "bold": true, "dim": false, "italic": false, "under": false}
+    ],
+    [
+      {"text": "  ", "fg": "text", "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false},
+      {"text": "1 failed", "fg": {"ansi": 1}, "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false},
+      {"text": ", ", "fg": "text", "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false},
+      {"text": "42 passed", "fg": "text", "bg": "ground", "bold": false, "dim": true, "italic": false, "under": false}
+    ],
+    [
+      {"text": "  see ", "fg": "text", "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false},
+      {"text": "src/lib.rs", "fg": {"rgb": [97, 175, 239]}, "bg": "ground", "bold": false, "dim": false, "italic": false, "under": true},
+      {"text": " ", "fg": "text", "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false},
+      {"text": " selected ", "fg": "ground", "bg": "text", "bold": false, "dim": false, "italic": true, "under": false},
+      {"text": " warning ", "fg": "text", "bg": {"ansi": 3}, "bold": false, "dim": false, "italic": false, "under": false}
+    ],
+    [
+      {"text": "ready", "fg": {"ansi": 4}, "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false}
+    ]
+  ]
+}

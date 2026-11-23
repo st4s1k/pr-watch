@@ -265,5 +265,18 @@ when it comes on screen, every 10 seconds, and again after **Check now**.
 - A running review shows its actions and the nine steps with a bar over them. It has **Pause** (**Resume** once paused),
   **Stop**, which asks first, and **Open terminal**, as a My PRs card does. Pause and Stop work with no network.
   A lock that only GitHub shows has its actions and who claimed it, and no steps.
-- Not here yet: **Review now**, **Go first**, the ⋯ menu, **What it did**, the *"Reviewed in 6 min"* line of Your turn and
-  Ready for your approval, **Stages**, the repo filter and the Merged list.
+- The card's bar is one line of blue words: **Approve**, **Review now** and **Move to Quiet**. **Review now** starts a full
+  review at the front of the queue. It says *"Queuing…"* while `prw` answers, then **Queued** (grey, it only says what is so).
+  While no free worker takes the PR, the word is **Go first**, which sends it to the front. A press that did not start a
+  review says why in red on the card. The line stays until a push, a pass or a new limit changes the card.
+- A PR that was put in line has a line under its pills. It says when the pass starts, for example *"Review queued · 2nd ·
+  starts after api #90 · 2 workers, both busy"*. It also says a limit (*"Waits: week budget · Tue 23:30"*), a folder that
+  one review at a time holds, or why a start fails. With nothing to wait for it says *"Review starting…"*. A pass that a limit
+  holds has **Copy as prompt** and **Open in my session**.
+- When every worker is busy, **Review now** asks how, as the dashboard does. **Pause** the review that started last and start
+  this one, **Add another worker**, or **Wait at the front**. **Do this every time** keeps the answer in Settings. Cancel and
+  Escape leave the PR at the front and change nothing else.
+- **Move to Quiet** stands on a PR of others in Your turn, Ready for your approval or Author's turn. The PR stays in Quiet
+  until you bring it back, or it is merged or closed. On its Quiet row, **Back to Your turn** brings it back.
+- Not here yet: the ⋯ menu, **What it did**, the *"Reviewed in 6 min"* line of Your turn and Ready for your approval,
+  **Stages**, the repo filter and the Merged list. **Review now** and **Go first** on a My PRs card are not in the window yet.

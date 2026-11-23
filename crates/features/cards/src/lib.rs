@@ -45,6 +45,7 @@ mod review_notes;
 pub mod reviewband;
 mod reviewcard;
 mod reviewed;
+mod reviewgo;
 mod reviewrow;
 mod reviewrun;
 mod status;

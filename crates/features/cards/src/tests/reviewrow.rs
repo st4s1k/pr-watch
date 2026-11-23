@@ -275,3 +275,22 @@ fn a_running_row_hands_its_running_state_to_its_card() {
         "a review that does not run has no steps"
     );
 }
+
+#[test]
+fn only_a_quiet_row_held_by_hand_offers_back_to_your_turn() {
+    let mut held = pr("done");
+    held["quiet"] = json!("back");
+    let row = ReviewRow::of(&held, "done", now());
+    assert_eq!(row["back"]["words"], "Back to Your turn");
+    assert_eq!(row["back"]["do"], "quiet-back");
+    assert!(row["card"].is_null(), "a Quiet row has no card");
+
+    assert!(
+        ReviewRow::of(&pr("done"), "done", now())["back"].is_null(),
+        "a Quiet row of an approved PR has nothing to bring back"
+    );
+    assert!(
+        ReviewRow::of(&held, "author", now())["back"].is_null(),
+        "no other row offers it"
+    );
+}

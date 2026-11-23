@@ -2,10 +2,11 @@
 // move it is, the title and the checks mark; under it, muted, the repo, the PR's number as a link, who wrote it, how long
 // it has waited and the state's words in the colour of its tone. The words are cut with "…" at the row's right edge and
 // show whole on hover. A row whose card can open has a caret before its mark, and a click on the row opens the card under it.
-use crate::reviews::{Checks, ReviewRow};
+// The Quiet row of a PR held by hand has Back to Your turn, a blue word at the right of its first line, a press of its own.
+use crate::reviews::{CardPress, Checks, ReviewRow};
 use eframe::egui::{
-    self, Color32, FontId, Pos2, Rect, Response, Role, Sense, Stroke, TextWrapMode, Ui, UiBuilder,
-    Vec2, WidgetInfo,
+    self, Align, Color32, FontId, Layout, Pos2, Rect, Response, Role, Sense, Stroke, TextWrapMode,
+    Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -13,6 +14,14 @@ use prw_ui::{controls, widgets};
 
 /// How many lines a row has.
 const LINES: usize = 2;
+
+/// What painting a row gave.
+pub struct Painted {
+    /// The row's click: a click on its link or on Back to Your turn is none.
+    pub response: Response,
+    /// Back to Your turn was pressed.
+    pub back: bool,
+}
 
 /// A row, with `now` to say how long it has waited.
 pub struct ReviewRowView<'a> {
@@ -33,8 +42,9 @@ impl ReviewRowView<'_> {
         theme::PAD + lead + theme::CARET + theme::SMALL_GAP
     }
 
-    /// Paints the row across the free width and gives its response: a click on a row that has a caret opens its card.
-    pub fn show(&self, ui: &mut Ui) -> Response {
+    /// Paints the row across the free width: its response (a click on a row that has a caret opens its card) and whether Back
+    /// to Your turn was pressed.
+    pub fn show(&self, ui: &mut Ui) -> Painted {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let high = theme::ROW * LINES as f32;
@@ -68,13 +78,35 @@ impl ReviewRowView<'_> {
         widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
         let left = rect.left() + Self::text_left(self.caret.is_some());
         let right = rect.right() - theme::PAD;
-        self.title(ui, left, right, first);
+        let (back, title_right) = self.back(ui, left, right, first);
+        self.title(ui, left, title_right, first);
         let cut = self.details(ui, left, right, second);
-        if cut {
+        let response = if cut {
             response.on_hover_text(format!("{}\n{}", row.tip(), row.words))
         } else {
             response.on_hover_text(row.tip())
-        }
+        };
+        Painted { response, back }
+    }
+
+    /// Back to Your turn at the right of the first line, in a child of its own so a press on it is no click on the row: whether
+    /// it was pressed, and how far the title may reach.
+    fn back(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, f32) {
+        let Some(CardPress { words, tip, .. }) = &self.row.back else {
+            return (false, right);
+        };
+        let half = theme::ROW / 2.0;
+        let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(strip)
+                .layout(Layout::right_to_left(Align::Center))
+                .id_salt(("review-back", &self.row.key)),
+        );
+        let pressed = widgets::link(&mut child, words, false)
+            .on_hover_text(tip)
+            .clicked();
+        (pressed, child.min_rect().left() - theme::WIDE_GAP)
     }
 
     /// The title, then the checks mark, cut before `right`.

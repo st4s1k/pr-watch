@@ -626,3 +626,24 @@ fn a_closed_session_says_when_it_was_and_why_it_cannot_reopen() {
 fn a_quiet_row_has_no_card() {
     assert_eq!(card(&pr("done"), "done"), Value::Null);
 }
+
+#[test]
+fn the_card_carries_review_now_the_queued_line_and_move_to_quiet() {
+    let mut one = pr("author");
+    one["quiet"] = json!("move");
+    let shown = card(&one, "author");
+    assert_eq!(shown["go"]["words"], "Review now");
+    assert_eq!(shown["quiet"]["words"], "Move to Quiet");
+    assert!(shown["queued"].is_null(), "nothing was asked: no line");
+    assert!(shown["stamp"].as_str().unwrap().starts_with("author "));
+
+    one["queued"] = json!({"asked": 3, "why": "auto", "place": 1});
+    let shown = card(&one, "queued");
+    assert_eq!(shown["go"]["words"], "Queued");
+    assert_eq!(shown["queued"]["words"], "Review starting…");
+
+    assert!(
+        ReviewCard::of(&one, &answer(), "done", IDLE, now()).is_null(),
+        "a Quiet row has no card, so no button"
+    );
+}

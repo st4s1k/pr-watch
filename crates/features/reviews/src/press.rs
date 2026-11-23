@@ -33,7 +33,8 @@ use crate::{pass, Error};
 pub struct Said {
     pub ok: bool,
     pub message: String,
-    /// More the page reads: `busy` or `ask`.
+    /// More the page reads: `busy` or `ask`. A refusal also gives its `line`: `message` without the PR's name, which a card
+    /// of that PR says.
     pub extra: Value,
 }
 
@@ -110,7 +111,10 @@ impl Press {
     }
 
     fn failed(toast: &str, why: impl std::fmt::Display) -> Said {
-        Said::no(format!("{toast}: {why}"))
+        let why = why.to_string();
+        let mut said = Said::no(format!("{toast}: {why}"));
+        said.extra = json!({"line": why});
+        said
     }
 
     /// Review now and Go first: that PR queued for a full review, at the front, at any hour, within the size and daily

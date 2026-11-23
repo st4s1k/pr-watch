@@ -1,0 +1,231 @@
+{
+  "band": {
+    "bands": [
+      {
+        "name": "me",
+        "title": "Your turn",
+        "count": 1,
+        "said": "",
+        "empty": "Nothing needs you right now",
+        "folded": false,
+        "closed": false,
+        "rows": [
+          {
+            "key": "api#212",
+            "repo": "api",
+            "number": 212,
+            "title": "Void a market once its bets settle",
+            "url": "https://github.com/acme/api/pull/212",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 60,
+            "mark": "you",
+            "words": "Lena asked you for a review",
+            "tone": "",
+            "at": "2026-11-23T14:10:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": null,
+              "run": null,
+              "go": {
+                "do": "review-now",
+                "words": "Review now",
+                "tip": "A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs",
+                "off": false
+              },
+              "queued": null,
+              "quiet": {
+                "do": "quiet-move",
+                "words": "Move to Quiet",
+                "tip": "Set this PR aside. It stays in Quiet until you bring it back, or it is merged or closed."
+              },
+              "stamp": "me 5baf4e2 Lena asked you for a review false "
+            },
+            "back": null
+          }
+        ]
+      },
+      {
+        "name": "queued",
+        "title": "Queued",
+        "count": 3,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": false,
+        "closed": true,
+        "rows": [
+          {
+            "key": "api#216",
+            "repo": "api",
+            "number": 216,
+            "title": "Keep the player's limit across sessions",
+            "url": "https://github.com/acme/api/pull/216",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 60,
+            "mark": "idle",
+            "words": "Review queued · starts after web #81",
+            "tone": "",
+            "at": "2026-11-23T14:10:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": null,
+              "run": null,
+              "go": {
+                "do": "review-now",
+                "words": "Queued",
+                "off": true,
+                "tip": "Queued for a background review: the line under the title says when it starts"
+              },
+              "queued": {
+                "words": "Review queued · starts after web #81",
+                "spin": false,
+                "held": null
+              },
+              "quiet": null,
+              "stamp": "queued 1a2b3c4 Review queued true "
+            },
+            "back": null
+          },
+          {
+            "key": "api#217",
+            "repo": "api",
+            "number": 217,
+            "title": "Retry the settle job",
+            "url": "https://github.com/acme/api/pull/217",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 60,
+            "mark": "idle",
+            "words": "Review queued · next in the background",
+            "tone": "",
+            "at": "2026-11-23T14:10:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "review: next in the background",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": null,
+              "run": null,
+              "go": {
+                "do": "review-now",
+                "words": "Go first",
+                "off": false,
+                "tip": "Review this one next, ahead of the others in the queue"
+              },
+              "queued": null,
+              "quiet": null,
+              "stamp": "queued 2b3c4d5 Review queued true next in the background"
+            },
+            "back": null
+          },
+          {
+            "key": "api#218",
+            "repo": "api",
+            "number": 218,
+            "title": "Pay out on the limit's reset",
+            "url": "https://github.com/acme/api/pull/218",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 60,
+            "mark": "idle",
+            "words": "Review queued · waits for a limit",
+            "tone": "",
+            "at": "2026-11-23T14:10:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": null,
+              "run": null,
+              "go": {
+                "do": "review-now",
+                "words": "Queued",
+                "off": true,
+                "tip": "Queued for a background review: the line under the title says when it starts"
+              },
+              "queued": {
+                "words": "Review queued · Waits: week budget · 15:00",
+                "spin": false,
+                "held": {
+                  "prompt": "Review api #218 in this session",
+                  "key": "api#218",
+                  "copy": {
+                    "words": "Copy as prompt",
+                    "tip": "The line that starts this review in a session of yours, to paste there"
+                  },
+                  "mine": {
+                    "words": "Open in my session",
+                    "tip": "Your own Claude session on this PR, in your folder of api, started with that line"
+                  }
+                }
+              },
+              "quiet": null,
+              "stamp": "queued 3c4d5e6 Review queued true "
+            },
+            "back": null
+          }
+        ]
+      },
+      {
+        "name": "done",
+        "title": "Quiet",
+        "count": 1,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": false,
+        "closed": true,
+        "rows": [
+          {
+            "key": "api#201",
+            "repo": "api",
+            "number": 201,
+            "title": "Move the old schema",
+            "url": "https://github.com/acme/api/pull/201",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 60,
+            "mark": "idle",
+            "words": "Held by you",
+            "tone": "",
+            "at": "2026-11-23T14:10:00Z",
+            "old": false,
+            "checks": "green",
+            "card": null,
+            "back": {
+              "do": "quiet-back",
+              "words": "Back to Your turn",
+              "tip": "Bring this PR back. Its news decide the band."
+            }
+          }
+        ]
+      }
+    ],
+    "loading": null,
+    "none": null
+  },
+  "cover": null
+}

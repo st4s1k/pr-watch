@@ -13,7 +13,7 @@ use prw_window::folds::Folds;
 use prw_window::myprs::Piece;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, TicketPress};
-use prw_window::state::{SidebarView, State};
+use prw_window::state::State;
 use prw_window::ticketlist::TicketsState;
 use prw_window::tickets::{Tickets, TicketsRead};
 
@@ -266,21 +266,6 @@ fn a_signed_out_answer_closes_the_pane_and_the_view_menu_leaves_it_out() {
     signed_in.get_by_label("View").click();
     signed_in.run_steps(3);
     signed_in.get_by_label("Show My tickets");
-}
-
-#[test]
-fn the_sidebar_lists_the_tickets_of_the_last_read() {
-    let (prw, reads) = Jira::new(true, vec![]);
-    let mut harness = window_at(fresh("sidebar.json"), prw);
-    harness.state_mut().state.sidebar = SidebarView::MyTickets;
-    harness.run_steps(8);
-    assert_eq!(
-        reads_of(&reads).first(),
-        Some(&TicketsRead::Kept),
-        "the sidebar view asks for the list too"
-    );
-    harness.get_by_label("API-31 Rotate the keys of the upload client");
-    harness.get_by_label("API-33 Drop the old keys");
 }
 
 /// Reads whatever `state` has due at `now`, then takes the answer a moment later.

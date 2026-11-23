@@ -1,17 +1,11 @@
-// The sidebar: what the icon bar picked. Repos with their switches and counts, or one of the plain lists.
-use crate::activity::ActivityKind;
+// The sidebar: the repos with their switches and counts. The icon bar's other buttons open tabs, not lists here.
 use crate::addrepo::AddRepo;
-use crate::errors::Filter;
-use crate::pane::Pane;
 use crate::prw::CardAction;
-use crate::state::{SidebarView, State};
+use crate::state::State;
 use eframe::egui::{self, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
-
-/// How many of the newest rows of Activity the sidebar lists.
-const ACTIVITY_LINES: usize = 8;
 
 /// The sidebar pane, over the window's state
 pub struct Sidebar<'a> {
@@ -19,23 +13,13 @@ pub struct Sidebar<'a> {
 }
 
 impl Sidebar<'_> {
-    /// The sidebar; the pane a click on one of its lines asks to show, when there was one this frame.
-    pub fn ui(&mut self, ui: &mut Ui) -> Option<Pane> {
-        let mut show = None;
+    pub fn ui(&mut self, ui: &mut Ui) {
         egui::Frame::new()
             .inner_margin(Margin::symmetric(6, 6))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                match self.state.sidebar {
-                    SidebarView::Repos => self.repos(ui),
-                    SidebarView::MyPrs => self.my_prs_lines(ui),
-                    SidebarView::MyTickets if self.state.jira_signed_in => self.ticket_lines(ui),
-                    SidebarView::MyTickets => self.repos(ui),
-                    SidebarView::Activity => show = self.activity_lines(ui),
-                    SidebarView::Errors => show = self.error_lines(ui),
-                }
+                self.repos(ui);
             });
-        show
     }
 
     fn repos(&mut self, ui: &mut Ui) {
@@ -131,82 +115,5 @@ impl Sidebar<'_> {
         let at = Pos2::new(rect.left() + 30.0, rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(at, galley, t.text);
         (rect, response)
-    }
-
-    fn lines(ui: &mut Ui, items: &[&str]) {
-        for text in items {
-            ui.horizontal(|ui| {
-                ui.set_height(theme::ROW);
-                ui.add_space(8.0);
-                ui.add(widgets::selectable(*text));
-            });
-        }
-    }
-
-    /// "KEY title" for each ticket of the last read of My tickets.
-    fn ticket_lines(&self, ui: &mut Ui) {
-        let Some(answer) = &self.state.tickets.answer else {
-            return;
-        };
-        let lines: Vec<String> = answer
-            .lines()
-            .into_iter()
-            .map(|line| format!("{} {}", line.key, line.title))
-            .collect();
-        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        Self::lines(ui, &lines);
-    }
-
-    /// The open errors of the last read, each a line behind a dot in its severity's colour. A click asks for the Errors tab.
-    fn error_lines(&self, ui: &mut Ui) -> Option<Pane> {
-        let t = theme::tokens(ui.ctx());
-        let answer = self.state.errors.answer.as_ref()?;
-        let (open, _) = Filter::default().shown(&answer.errors);
-        let mut show = None;
-        for row in open {
-            let (rect, response) = Self::item(ui, &row.message, false);
-            let dot = Pos2::new(rect.left() + 16.0, rect.center().y);
-            widgets::dot(ui, dot, row.severity().tone().colour(t));
-            if response.clicked() {
-                show = Some(Pane::Errors);
-            }
-        }
-        show
-    }
-
-    /// The newest rows of Activity, whatever page or kind the tab shows, each a line behind its kind's icon. A click asks for
-    /// the Activity tab.
-    fn activity_lines(&self, ui: &mut Ui) -> Option<Pane> {
-        let t = theme::tokens(ui.ctx());
-        let answer = self.state.activity.newest.answer.as_ref()?;
-        let mut show = None;
-        for row in answer.items.iter().take(ACTIVITY_LINES) {
-            let (rect, response) = Self::item(ui, &row.text, false);
-            let kind = row.kind();
-            let at = Pos2::new(rect.left() + 16.0, rect.center().y);
-            kind.map_or(Icon::Activity, ActivityKind::icon).paint(
-                ui,
-                Rect::from_center_size(at, Vec2::splat(theme::ICON)),
-                kind.map_or(t.muted, |kind| kind.tone().colour(t)),
-            );
-            if response.clicked() {
-                show = Some(Pane::Activity);
-            }
-        }
-        show
-    }
-
-    fn my_prs_lines(&self, ui: &mut Ui) {
-        let Some(data) = &self.state.my_prs else {
-            return;
-        };
-        for card in &data.band.cards {
-            let line = format!("#{} {}", card.number, card.title);
-            ui.horizontal(|ui| {
-                ui.set_height(theme::ROW);
-                ui.add_space(theme::PAD);
-                ui.add(widgets::selectable(line));
-            });
-        }
     }
 }

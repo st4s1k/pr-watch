@@ -48,7 +48,7 @@ use crate::shutdownask::ShutdownAsk;
 use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
-use crate::state::{SidebarView, State};
+use crate::state::State;
 use crate::tickets::TicketsRead;
 use crate::tools::ToolAsk;
 use crate::tray::Tray;
@@ -406,12 +406,10 @@ impl App {
         self.state.set_jira_signed_in(signed_in)
     }
 
-    /// Takes the answer of `/api/tickets` when it has come, and reads what is due while My tickets is shown, in its pane
-    /// or as the sidebar's view.
+    /// Takes the answer of `/api/tickets` when it has come, and reads what is due while the My tickets pane is open.
     fn poll_tickets(&mut self, now: f64) {
         self.state.tickets.poll(&*self.prw, now);
-        let sidebar = self.state.sidebar == SidebarView::MyTickets && self.state.jira_signed_in;
-        if sidebar || self.tree.tiles.find_pane(&Pane::Tickets).is_some() {
+        if self.tree.tiles.find_pane(&Pane::Tickets).is_some() {
             self.state.tickets.read_when_due(&*self.prw, now);
         }
         let keys: Vec<String> = self
@@ -436,7 +434,7 @@ impl App {
     }
 
     /// Whether `pane` is on screen: in the tree, its tab the one shown, and no group above it hidden.
-    fn on_screen(&self, pane: Pane) -> bool {
+    pub fn on_screen(&self, pane: Pane) -> bool {
         let id = self.tree.tiles.find_pane(&pane);
         id.is_some_and(|id| self.tree.active_tiles().contains(&id))
     }
@@ -446,19 +444,11 @@ impl App {
         self.on_screen(Pane::Activity)
     }
 
-    /// Whether the sidebar's Activity view is on screen.
-    fn activity_side_shown(&self) -> bool {
-        self.state.sidebar == SidebarView::Activity && self.on_screen(Pane::Sidebar)
-    }
-
-    /// Takes the answers of `/api/activity` (the tab's page and the sidebar's newest page), and reads each once as it comes
-    /// on screen.
+    /// Takes the answer of `/api/activity`, and reads it once as the tab comes on screen.
     fn poll_activity(&mut self) {
-        let (tab, side) = (self.activity_tab_shown(), self.activity_side_shown());
+        let tab = self.activity_tab_shown();
         self.state.activity.opened(&*self.prw, tab);
         self.state.activity.poll(&*self.prw);
-        self.state.activity.newest.opened(&*self.prw, side);
-        self.state.activity.newest.poll();
     }
 
     /// Takes the answer of `/api/logs`, and follows the picked log while the Logs pane is on screen.
@@ -1015,7 +1005,6 @@ impl App {
             || self.state.tickets.asks.is_busy()
             || self.state.errors.is_reading()
             || self.state.activity.is_reading()
-            || self.state.activity.newest.is_reading()
             || self.state.logs.is_reading()
             || self.state.sessions.is_reading()
             || self.state.reviews.is_reading()
@@ -1521,7 +1510,6 @@ impl App {
             usage_go: None,
             recent_go: None,
             chat_go: None,
-            show: None,
         };
         self.tree.ui(&mut look, ui);
         let (action, card_action, mut settings_asks, go, tickets_read) = (
@@ -1531,7 +1519,7 @@ impl App {
             look.go,
             look.tickets_read,
         );
-        let (errors_ask, show) = (look.errors_ask, look.show);
+        let errors_ask = look.errors_ask;
         let (activity_go, logs_go, sessions_go) =
             (look.activity_go, look.logs_go, look.sessions_go);
         let (reviews_go, queue_go, usage_go) = (look.reviews_go, look.queue_go, look.usage_go);
@@ -1546,9 +1534,6 @@ impl App {
         self.usage_go(usage_go);
         self.recent_go(recent_go);
         self.chat_go(chat_go);
-        if let Some(pane) = show {
-            self.focus_pane(pane);
-        }
         if let Some(read) = tickets_read {
             self.state.tickets.read(&*self.prw, read);
         }

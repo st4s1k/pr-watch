@@ -20,7 +20,6 @@ use prw_window::logs::LogName;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
-use prw_window::state::SidebarView;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::{BTreeMap, VecDeque};
@@ -654,25 +653,6 @@ fn icon_bar_and_status_bar_show_the_open_count() {
     assert!(
         harness.query_all_by_label("Errors").count() >= 2,
         "just the name"
-    );
-}
-
-#[test]
-fn the_sidebars_errors_view_lists_the_open_messages_and_opens_the_tab() {
-    let (recorder, _) = Recorder::new(Ok(world()), vec![]);
-    let mut harness = window("sidebar-errors.json", recorder);
-    harness.state_mut().state.sidebar = SidebarView::Errors;
-    harness.run_steps(3);
-    assert!(
-        harness.query_by_label("A check ran out of time").is_none(),
-        "an acknowledged error is not listed"
-    );
-    harness.get_by_label("A review could not start").click();
-    harness.run_steps(4);
-    assert!(shown(&harness), "a click on a message shows the tab");
-    assert!(
-        harness.query_by_label("Check again").is_some(),
-        "the tab is drawn"
     );
 }
 

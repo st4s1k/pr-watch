@@ -233,7 +233,6 @@ impl App {
             Action::InstallSwitch => InstallWords { app, args }.switch(),
             Action::Install => InstallWords { app, args }.install(),
             Action::Uninstall => InstallWords { app, args }.uninstall(),
-            Action::Setup => InstallWords { app, args }.setup(),
             Action::UiKit => InstallWords { app, args }.ui_kit(),
             Action::Window {
                 app: is_app,

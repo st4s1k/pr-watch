@@ -5,10 +5,6 @@ use prw_core::wire::Failure;
 #[derive(Debug, thiserror::Error)]
 #[allow(clippy::enum_variant_names)]
 pub enum Start {
-    #[error("prw's own place is not known: {0}")]
-    NoOwnPlace(std::io::Error),
-    #[error("the page's files are not found: pass --page-dir or set PRW_PAGE_DIR")]
-    NoPages,
     #[error("no runtime: {0}")]
     NoRuntime(std::io::Error),
 }

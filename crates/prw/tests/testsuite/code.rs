@@ -29,63 +29,6 @@ mod app_root {
     }
 }
 
-mod browser_group {
-    //! Every page test module (one that starts headless Chrome) must be in the browser group of
-    //! `.config/nextest.toml`, or it runs without the Chrome cap and the longer time limit and fails under load.
-
-    use std::collections::BTreeSet;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-
-    fn root() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
-    fn page_modules() -> BTreeSet<String> {
-        let dir = root().join("crates/prw/tests/testsuite");
-        fs::read_dir(dir)
-            .expect("testsuite folder reads")
-            .map(|entry| entry.expect("entry reads").path())
-            .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
-            .filter(|path| {
-                fs::read_to_string(path).is_ok_and(|text| text.contains(concat!("browser", "::")))
-            })
-            .map(|path| {
-                path.file_stem()
-                    .expect("file has a name")
-                    .to_string_lossy()
-                    .into_owned()
-            })
-            .collect()
-    }
-
-    fn grouped() -> BTreeSet<String> {
-        let text =
-            fs::read_to_string(root().join(".config/nextest.toml")).expect("nextest.toml reads");
-        let lines: Vec<&str> = text.lines().collect();
-        let at = lines
-            .iter()
-            .position(|line| line.contains("test-group = 'browser'"))
-            .expect("the browser group is set");
-        let filter = lines[at - 1];
-        let start = filter.find("test(/^(").expect("the filter lists modules") + "test(/^(".len();
-        let end = filter.find(")::/)").expect("the filter ends its list");
-        filter[start..end].split('|').map(str::to_string).collect()
-    }
-
-    #[test]
-    fn every_page_test_module_runs_in_the_browser_group() {
-        let (pages, group) = (page_modules(), grouped());
-        let missing: Vec<_> = pages.difference(&group).collect();
-        let extra: Vec<_> = group.difference(&pages).collect();
-        assert!(
-        missing.is_empty() && extra.is_empty(),
-        "page test modules missing from the browser group: {missing:?}; listed but not page tests: {extra:?}; \
-         add it to the browser filter in .config/nextest.toml"
-    );
-    }
-}
-
 mod code_layout {
     //! The layout counts of the shape ratchet (DECISIONS "The code is types with methods", its Then of 2026-11-13): per
     //! crate, the source files that declare no type, and the impl blocks that sit outside the file of their type.
@@ -1388,82 +1331,6 @@ mod one_program {
              a new test goes in its family's file as a `mod` block"
         );
     }
-
-    /// The tests and helper fns of `chrome.rs` as `(is a test, name, text)`: an item runs from its `#[test]` or `fn` line to
-    /// the `    }` that a blank line or the module's end follows.
-    fn chunks(text: &str) -> Vec<(bool, String, String)> {
-        let lines: Vec<&str> = text.lines().collect();
-        let (mut out, mut at) = (vec![], 0);
-        while at < lines.len() {
-            let line = lines[at];
-            if !(line.starts_with("    #[test]") || line.starts_with("    fn ")) {
-                at += 1;
-                continue;
-            }
-            let mut end = at;
-            while end < lines.len()
-                && !(lines[end] == "    }"
-                    && lines.get(end + 1).is_none_or(|n| n.is_empty() || *n == "}"))
-            {
-                end += 1;
-            }
-            let body = lines[at..=end.min(lines.len() - 1)].to_vec();
-            let name = body
-                .iter()
-                .find_map(|l| l.strip_prefix("    fn "))
-                .map(|r| r.split(['(', '<']).next().unwrap_or("").to_string())
-                .unwrap_or_default();
-            out.push((line.starts_with("    #[test]"), name, body.join("\n")));
-            at = end + 1;
-        }
-        out
-    }
-
-    /// What a page test calls: the headless browser module.
-    const PAGE: &str = concat!("browser", "::");
-
-    /// `chrome.rs` holds the page tests (each calls the headless browser), so a bug fix that changes a plain test cannot
-    /// ship while a file that uses the headless browser is off limits: a plain test goes to the file of its family.
-    #[test]
-    fn every_test_in_chrome_rs_calls_browser() {
-        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/chrome.rs");
-        let all = chunks(&std::fs::read_to_string(file).unwrap());
-        let mut pages: Vec<&str> = all
-            .iter()
-            .filter(|(test, name, body)| !test && !name.is_empty() && body.contains(PAGE))
-            .map(|(_, name, _)| name.as_str())
-            .collect();
-        loop {
-            let more: Vec<&str> = all
-                .iter()
-                .filter(|(test, name, body)| {
-                    !test
-                        && !name.is_empty()
-                        && !pages.contains(&name.as_str())
-                        && pages.iter().any(|p| body.contains(&format!("{p}(")))
-                })
-                .map(|(_, name, _)| name.as_str())
-                .collect();
-            if more.is_empty() {
-                break;
-            }
-            pages.extend(more);
-        }
-        let plain: Vec<&str> = all
-            .iter()
-            .filter(|(test, _, body)| {
-                *test
-                    && !body.contains(PAGE)
-                    && !pages.iter().any(|p| body.contains(&format!("{p}(")))
-            })
-            .map(|(_, name, _)| name.as_str())
-            .collect();
-        assert!(
-            plain.is_empty(),
-            "{plain:?} in chrome.rs run no headless browser: a plain test goes to the file of its family \
-             (cards.rs, sessions.rs, settings.rs), so a bug fix never has to change a file that uses the headless browser"
-        );
-    }
 }
 
 mod owners {
@@ -2524,5 +2391,67 @@ mod table_senders {
             .iter()
             .any(|(t, w, _)| *t == "step" && w == "build_it"));
         assert!(sites.iter().any(|(t, w, _)| *t == "item" && w == "found"));
+    }
+}
+
+mod page_gone {
+    //! The web page stays gone (part 36 of the egui window): the window is drawn by `prw` itself, so no tracked file of
+    //! `dashboard/` (the page and its UI kit), no `crates/features/pages` (its templates and routes), and nothing in the
+    //! Rust sources that looks for the page's folder.
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn tracked() -> Vec<String> {
+        let listed = Command::new("git")
+            .arg("-C")
+            .arg(root())
+            .args(["ls-files", "-z"])
+            .output()
+            .expect("git runs");
+        assert!(listed.status.success(), "git ls-files failed");
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .split('\0')
+            .filter(|path| !path.is_empty() && root().join(path).exists())
+            .map(String::from)
+            .collect()
+    }
+
+    #[test]
+    fn no_file_of_the_web_page_or_its_templates_is_left() {
+        let left: Vec<String> = tracked()
+            .into_iter()
+            .filter(|path| {
+                path.starts_with("dashboard/") || path.starts_with("crates/features/pages/")
+            })
+            .collect();
+        assert!(
+            left.is_empty(),
+            "the web page is back (the egui window is the page): {:?}",
+            &left[..left.len().min(10)]
+        );
+    }
+
+    #[test]
+    fn no_rust_source_looks_for_the_pages_folder() {
+        let page_dir = ["PRW_PAGE", "_DIR"].concat();
+        let mut found = Vec::new();
+        for path in tracked().into_iter().filter(|path| path.ends_with(".rs")) {
+            if path == "crates/prw/tests/testsuite/code.rs" {
+                continue;
+            }
+            let text = std::fs::read_to_string(root().join(&path)).unwrap_or_default();
+            if text.contains(&page_dir) {
+                found.push(path);
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "these look for the page's folder: {found:?}"
+        );
     }
 }

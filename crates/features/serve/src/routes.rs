@@ -1,10 +1,8 @@
 //! The addresses prw serve answers. An address no item has added yet answers 404 with one line.
-use std::fs;
-
-use axum::extract::{Path, Query, State};
-use axum::http::{header, StatusCode};
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::keep;
@@ -12,15 +10,9 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 use crate::app::{App, Shared};
-use crate::dashboard::Dashboard;
 use crate::guard::Guard;
 use crate::stream::Events;
 
-const VENDOR: [(&str, &str); 3] = [
-    ("xterm.js", "text/javascript; charset=utf-8"),
-    ("addon-fit.js", "text/javascript; charset=utf-8"),
-    ("xterm.css", "text/css; charset=utf-8"),
-];
 /// A key of the look and the test of its value.
 type Keep = (&'static str, fn(&str) -> bool);
 
@@ -53,34 +45,11 @@ pub struct Routes;
 impl Routes {
     /// The routes of one listener, behind the guard.
     pub fn router(app: App) -> Router {
-        let pages = prw_pages::Pages {
-            templates: app.shared.templates.clone(),
-            token: app.shared.token.clone(),
-            state_dir: app.shared.state_dir.clone(),
-            look_dir: app.shared.pages.clone(),
-            setup: crate::firstrun::FirstRun::setup(&app),
-        };
-        let for_ui_kit = pages.clone();
         Router::new()
-            .route("/", get(Self::index))
-            .route("/index.html", get(Self::index))
-            .route(
-                "/panel",
-                get(|State(app): State<App>| async move { Self::html(&app, "index.html") }),
-            )
-            .route(
-                "/ui-kit",
-                get(move |State(app): State<App>| async move { Self::ui_kit(&app, &for_ui_kit) }),
-            )
-            .route("/logs", get(Self::logs))
-            .route("/vendor/{file}", get(Self::vendor))
-            .route("/fonts/{file}", get(Self::font))
-            .route("/api/later", get(Self::later))
             .route("/api/stream", get(Self::events))
             .route("/api/ui", get(Self::read_look).post(Self::save_look))
             .route("/api/phone", get(Self::phone).post(Self::phone_switch))
             .route("/api/quit", axum::routing::post(Self::quit))
-            .merge(pages.router())
             .merge(crate::accountspress::AccountRoutes::routes())
             .merge(crate::appwatch::routes())
             .merge(crate::action::Buttons::routes())
@@ -108,15 +77,6 @@ impl Routes {
             .layer(from_fn_with_state(app, Guard::check))
     }
 
-    fn title(app: &App) -> String {
-        fs::read_to_string(app.shared.state_dir.config())
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .and_then(|config| config["title"].as_str().map(String::from))
-            .filter(|title| !title.is_empty())
-            .unwrap_or_else(|| "PR Watch".into())
-    }
-
     /// The saved look as the JSON the page paints in, read on `conn` without taking the writing db lock.
     pub fn look_on(conn: &prw_core::store::Connection) -> Value {
         let kept = keep::Keep::on(conn).serve_get("ui").ok().flatten();
@@ -139,78 +99,6 @@ impl Routes {
             .ok()
             .map(|conn| Self::look_on(&conn))
             .unwrap_or_else(|| json!({}))
-    }
-
-    fn body(app: &App, name: &str) -> String {
-        Dashboard::page(
-            &app.shared.pages,
-            name,
-            &Self::look(&app.shared).to_string(),
-            &Self::title(app),
-        )
-    }
-
-    fn html(app: &App, name: &str) -> Response {
-        (
-            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-            Self::body(app, name),
-        )
-            .into_response()
-    }
-
-    /// The UI kit: the page, with the template parts drawn by their templates (`</` written `<\/`, so a part's
-    /// markup cannot end the script).
-    fn ui_kit(app: &App, pages: &prw_pages::Pages) -> Response {
-        let parts = prw_pages::ui_kit::drawn(pages).to_string();
-        let page = Self::body(app, "ui-kit.html")
-            .replace("/*{{TEMPLATE_PARTS}}*/[]", &parts.replace("</", "<\\/"));
-        ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], page).into_response()
-    }
-
-    async fn index(State(app): State<App>) -> Response {
-        if !app.shared.state_dir.config().is_file() {
-            return Redirect::to(&format!("/setup?t={}", app.shared.token)).into_response();
-        }
-        Self::html(&app, "index.html")
-    }
-
-    async fn logs(State(app): State<App>) -> Redirect {
-        Redirect::to(&format!("/?t={}#logs/events", app.shared.token))
-    }
-
-    async fn vendor(State(app): State<App>, Path(file): Path<String>) -> Response {
-        let Some((_, kind)) = VENDOR.iter().find(|(name, _)| *name == file) else {
-            return Self::not_yet().await;
-        };
-        match fs::read(app.shared.pages.join("vendor").join(&file)) {
-            Ok(bytes) => ([(header::CONTENT_TYPE, *kind)], bytes).into_response(),
-            Err(_) => Self::not_yet().await,
-        }
-    }
-
-    async fn font(State(app): State<App>, Path(file): Path<String>) -> Response {
-        match Guard::FONTS
-            .contains(&file.as_str())
-            .then(|| fs::read(app.shared.pages.join("fonts").join(&file)))
-        {
-            Some(Ok(bytes)) => ([(header::CONTENT_TYPE, "font/woff2")], bytes).into_response(),
-            _ => Self::not_yet().await,
-        }
-    }
-
-    async fn later(
-        State(app): State<App>,
-        Query(query): Query<HashMap<String, String>>,
-    ) -> Response {
-        let name = query.get("name").map_or("", String::as_str);
-        match Dashboard::later(&app.shared.pages, name) {
-            Some(parts) => Json(parts).into_response(),
-            None => (
-                StatusCode::NOT_FOUND,
-                Json(json!({"ok": false, "message": "no such part"})),
-            )
-                .into_response(),
-        }
     }
 
     async fn events(

@@ -33,7 +33,6 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         | Word::Rules
         | Word::Install
         | Word::Uninstall
-        | Word::Setup
         | Word::UiKit
         | Word::Window
         | Word::Libfile => (&[], &[]),

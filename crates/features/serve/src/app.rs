@@ -17,7 +17,6 @@ use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Reply};
 use prw_firstrun::login::DeviceLogin;
 use prw_loop::Watcher;
-use prw_pages::Templates;
 use prw_pr::check::Check;
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, watch};
@@ -32,9 +31,6 @@ use crate::terminal::Terminals;
 pub struct Shared {
     pub token: String,
     pub state_dir: StateDir,
-    pub pages: PathBuf,
-    /// The htmx pages' templates, and their live reload while a folder is read.
-    pub templates: Arc<Templates>,
     /// The one connection that writes; readers open their own.
     pub db: Mutex<Connection>,
     pub hub: broadcast::Sender<String>,
@@ -66,7 +62,6 @@ pub struct App {
 impl App {
     async fn serve(
         state_dir: &StateDir,
-        pages: std::path::PathBuf,
         registry: Arc<Registry>,
         checker: Arc<dyn Check>,
         app: Arc<crate::appwatch::AppWatch>,
@@ -90,8 +85,6 @@ impl App {
         let shared = Arc::new(Shared {
             token: token.clone(),
             state_dir: state_dir.clone(),
-            pages,
-            templates: Arc::new(prw_pages::Templates::new(prw_pages::Source::chosen())),
             db: Mutex::new(conn),
             hub: hub.clone(),
             phone: Phone::default(),
@@ -230,7 +223,7 @@ impl Shared {
     }
 }
 
-/// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
+/// `prw serve [--state-dir <dir>]`: prints the address the app reads, then serves until Quit.
 /// `checker` is the one the check loop asks for each check. `after_listen` runs in the background once the server
 /// listens (the old app's clean-up after the first update).
 pub fn run(
@@ -241,7 +234,6 @@ pub fn run(
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Reply {
     App::settle();
-    let pages = crate::dashboard::Dashboard::find_dir(args.flag("--page-dir")).map_err(usage)?;
     let _lock = match Once::of(state_dir).take(args.has("--restarted"))? {
         Ok(lock) => lock,
         Err(said) => return Ok(said.into()),
@@ -255,14 +247,7 @@ pub fn run(
         .build()
         .map_err(|why| usage(Start::NoRuntime(why)))?;
     let app = crate::appwatch::AppWatch::from_args(args);
-    runtime.block_on(App::serve(
-        state_dir,
-        pages,
-        registry,
-        checker,
-        app,
-        after_listen,
-    ))?;
+    runtime.block_on(App::serve(state_dir, registry, checker, app, after_listen))?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     Ok(String::new())
 }

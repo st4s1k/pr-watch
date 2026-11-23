@@ -1014,24 +1014,6 @@ fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
     server.stop();
 }
 
-/// `ui/tourchapters/tourchapters.js`: the New ticket chapter tells where the draft opens.
-#[test]
-fn the_tour_says_the_new_ticket_draft_opens_beside_the_chat() {
-    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui");
-    let tour = std::fs::read_to_string(ui.join("tourchapters/tourchapters.js")).unwrap();
-    let chapter = tour
-        .split(r#"title: "New ticket.""#)
-        .nth(1)
-        .unwrap()
-        .split("example:")
-        .next()
-        .unwrap();
-    assert!(
-        chapter.contains("Open ›") && !chapter.contains("Paste anything"),
-        "tourchapters.js: {chapter}"
-    );
-}
-
 mod body_diff {
     //! An edit's description as a diff (the egui window's New ticket draft view, part 30): the count line, the lines with
     //! their marked words, one line of context and a fold for each run of unchanged lines.

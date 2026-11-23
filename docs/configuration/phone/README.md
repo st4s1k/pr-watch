@@ -3,6 +3,10 @@
 Your PRs and their buttons on your phone. Back to [Configuration](../README.md) or the [README](../../../README.md).
 Using it: [Using → On your phone](../../using/phone/README.md).
 
+> The phone's page is set aside for now (DECISIONS "The page moves to htmx", its Then of 2026-11-20): it went with the web
+> page when the window took over (part 36 of the egui window). The switch below still listens on the Wi-Fi address, but
+> nothing opens there until the phone gets a page of its own. The pictures and lines under it describe the page that went.
+
 Open it with ⚙, or the link `#settings/phone`.
 
 ![Settings, Phone](settings-phone.png)

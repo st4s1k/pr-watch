@@ -169,11 +169,11 @@ impl<'a> ConfigFile<'a> {
         Ok(())
     }
 
-    /// The install's folder (the one holding `dashboard/`), found from where prw runs.
+    /// The install's folder (the one holding `skills-prw/`), found from where prw runs.
     fn repo_dir() -> Option<String> {
         let exe = std::env::current_exe().ok()?;
         exe.ancestors()
-            .find(|folder| folder.join("dashboard").join("index.html").is_file())
+            .find(|folder| folder.join("skills-prw").is_dir())
             .map(|folder| folder.to_string_lossy().into_owned())
     }
 

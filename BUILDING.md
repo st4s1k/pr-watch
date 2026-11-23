@@ -22,7 +22,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
 - The item's text is the spec: its Where, its Fix steps, its Test.
 - Code reads like the code around it: its naming, its comment density, its idiom. A file holds one type with all its
-  impls; over about 800 lines it splits by type (DECISIONS "The code is types with methods", 2026-11-13). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
+  impls; over about 800 lines it splits by type (DECISIONS "The code is types with methods", 2026-11-13). Shared tokens for sizes and colours, shared components (`crates/ui`), no raw values.
 - The code is a joy to read: types with methods, one job per module, each change in the place that already owns that
   job (DECISIONS "The code is types with methods"). A new side door, a widened guard or a relay to another session is
   a workaround: stop and say which owner should do it (the maintainer, 2026-11-09).
@@ -35,8 +35,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
 - A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
-  the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),
-  never a visible window; sheets with `prw-dev run mock <folder> --width 1400`; saved under `~/.pr-watch-dev/mockups/<name>/`, never in git (the dev chat added this on 2026-11-19, from dev/topics/no-default-presets.md).
+  the TOUR follow it. Pictures: the egui window drawn headless by egui_kittest (the egui skill, rule 4), never a visible
+  window; saved under `~/.pr-watch-dev/mockups/<name>/`, never in git (the dev chat added this on 2026-11-19, from dev/topics/no-default-presets.md; the web page and its Chrome pictures went on 2026-11-23, part 36 of the egui window, the dev chat changed it).
 - Before calling a feature done, check: can the user do this without leaving the dashboard?
 - A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
   (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked

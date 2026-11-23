@@ -68,12 +68,6 @@
     "prw-newticket -> prw-jira",
     "prw-newticket -> prw-sessions",
     "prw-newticket -> prw-tickets",
-    "prw-pages -> prw-core",
-    "prw-pages -> prw-firstrun",
-    "prw-pages -> prw-install",
-    "prw-pages -> prw-sessions",
-    "prw-pages -> prw-settings",
-    "prw-pages -> prw-usage",
     "prw-pr -> prw-core",
     "prw-push -> prw-core",
     "prw-push -> prw-pr",
@@ -104,7 +98,6 @@
     "prw-serve -> prw-loop",
     "prw-serve -> prw-merge",
     "prw-serve -> prw-newticket",
-    "prw-serve -> prw-pages",
     "prw-serve -> prw-pr",
     "prw-serve -> prw-rebase",
     "prw-serve -> prw-reviews",
@@ -177,9 +170,6 @@
     "newticket": {
       "contains_as_str": 3
     },
-    "pages": {
-      "wildcard_own_enum": 2
-    },
     "pr": {
       "contains_as_str": 4
     },
@@ -191,7 +181,7 @@
       "match_as_str": 2
     },
     "serve": {
-      "contains_as_str": 4
+      "contains_as_str": 2
     },
     "sessions": {
       "contains_as_str": 1

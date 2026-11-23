@@ -10,21 +10,16 @@ use axum::response::{IntoResponse, Response};
 use crate::app::App;
 
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
-/// Never from the phone: the setup, the update, Undo, the terminal, the UI kit, the app's window request, the window's
-/// keys, the Welcome tab's rows (they name the host and what is installed) and a merged branch's deletion, and
-/// what Settings changes on this computer outside config.json (Uninstall, Jira's login and test, Claude Code's switches,
-/// rules and instructions, a skill's file shown). A Settings save of a risky key is in rust-settings (it checks `RISKY`
-/// there).
-const LOCAL_ONLY: [&str; 24] = [
-    "/setup",
-    "/setup/",
+/// Never from the phone: the setup, the update, Undo, the terminal, the app's window request, the window's keys, the Welcome tab's rows (they name
+/// the host and what is installed), a merged branch's deletion, and what Settings changes on this computer outside
+/// config.json (Uninstall, Jira's login and test, Claude Code's switches, rules and instructions, a skill's file shown). A
+/// Settings save of a risky key is in rust-settings (it checks `RISKY` there).
+const LOCAL_ONLY: [&str; 13] = [
     "/api/setup/",
     "/api/update",
     "/api/terminal/",
     "/api/config/rollback",
     "/api/config/undo",
-    "/ui-kit",
-    "/ui-kit/",
     "/api/app/ui-kit",
     "/api/quit",
     "/api/keys",
@@ -33,30 +28,13 @@ const LOCAL_ONLY: [&str; 24] = [
     "/api/settings",
     "/api/settings/",
     "/api/merged/branch",
-    "/settings/uninstall",
-    "/settings/jira/login",
-    "/settings/jira/test",
-    "/settings/claude/switch",
-    "/settings/claude/rules",
-    "/settings/claude/reveal",
-    "/settings/claude/instructions/",
 ];
-const COOKIE: &str = "pr-watch-token";
-const POLICY: &str =
-    "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; \
-                      connect-src 'self'; img-src data:; frame-ancestors 'none'";
+const POLICY: &str = "default-src 'none'; frame-ancestors 'none'";
 
 /// The check of who may ask.
 pub struct Guard;
 
 impl Guard {
-    pub const FONTS: [&str; 4] = [
-        "ubuntu-sans-latin-variable.woff2",
-        "ubuntu-sans-cyrillic-variable.woff2",
-        "noto-sans-latin-variable.woff2",
-        "noto-sans-cyrillic-variable.woff2",
-    ];
-
     /// The host of a Host header or an Origin's netloc: no port, no brackets, lower case.
     pub fn host_name(netloc: &str) -> String {
         let netloc = netloc.trim().to_ascii_lowercase();
@@ -103,17 +81,7 @@ impl Guard {
                 == 0
     }
 
-    fn cookie_of(headers: &HeaderMap) -> &str {
-        headers
-            .get_all(header::COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .flat_map(|value| value.split(';'))
-            .find_map(|pair| pair.trim().strip_prefix(&format!("{COOKIE}=")[..]))
-            .unwrap_or("")
-    }
-
-    /// A POST comes from this server's own page: its Origin is this address (the Host).
+    /// A POST comes from PR Watch itself: its Origin is this address (the Host).
     fn own_origin(headers: &HeaderMap, host: &str) -> bool {
         let origin = headers
             .get(header::ORIGIN)
@@ -124,24 +92,10 @@ impl Guard {
             .is_some_and(|netloc| netloc.eq_ignore_ascii_case(host.trim()))
     }
 
-    /// The live reload's stream: open to the page without the token, and only while templates are read from a folder.
-    fn is_live(app: &App, method: &Method, path: &str) -> bool {
-        method == Method::GET
-            && path == prw_pages::Pages::LIVE_STREAM
-            && app.shared.templates.live().is_some()
-    }
-
-    fn is_font(method: &Method, path: &str) -> bool {
-        method == Method::GET
-            && path
-                .strip_prefix("/fonts/")
-                .is_some_and(|name| Self::FONTS.contains(&name))
-    }
-
     pub async fn check(
         State(app): State<App>,
         ConnectInfo(peer): ConnectInfo<SocketAddr>,
-        mut request: Request,
+        request: Request,
         next: Next,
     ) -> Response {
         let path = request.uri().path().to_string();
@@ -175,32 +129,13 @@ impl Guard {
             return Self::refuse(&path, "This opens only from PR Watch's own page.");
         }
         let given = Self::query_token(request.uri().query()).to_string();
-        let token = &app.shared.token;
-        if app.lan
-            && given.is_empty()
-            && request.method() == Method::GET
-            && ["/", "/index.html", "/logs"].contains(&path.as_str())
-            && Self::same(Self::cookie_of(request.headers()), token)
-        {
-            let to = if path == "/logs" { "#logs/events" } else { "" };
-            return (
-                StatusCode::FOUND,
-                [(header::LOCATION, format!("/?t={token}{to}"))],
-            )
-                .into_response();
-        }
-        if !Self::same(&given, token)
-            && !Self::is_font(request.method(), &path)
-            && !Self::is_live(&app, request.method(), &path)
-        {
+        if !Self::same(&given, &app.shared.token) {
             return (
                 StatusCode::FORBIDDEN,
                 axum::Json(serde_json::json!({"error": "forbidden"})),
             )
                 .into_response();
         }
-        let keep = app.lan && Self::same(&given, token);
-        request.extensions_mut().insert(prw_pages::Local(!app.lan));
         let mut response = next.run(request).await;
         let headers = response.headers_mut();
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -212,12 +147,6 @@ impl Guard {
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static(POLICY),
         );
-        if keep {
-            let cookie = format!("{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict");
-            if let Ok(value) = HeaderValue::from_str(&cookie) {
-                headers.append(header::SET_COOKIE, value);
-            }
-        }
         response
     }
 }

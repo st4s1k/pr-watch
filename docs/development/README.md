@@ -35,22 +35,16 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architectu
 - **`crates/core`** touches the outside world (the clock, files, git, `gh`, Claude, the state folder); each feature is a
   crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into
   calls; `crates/host` is the session host.
-- **The dashboard's components** live in `dashboard/ui/<part>/`: `<part>.js` (one Preact component, written with htm:
-  `${value}`, never `{value}`) and `<part>.css` (in `@layer components`, colours as `var(--…)` only). Preact and htm
-  are one vendored file, `dashboard/vendor/preact-htm.js`; no package manager, no build step. `prw serve` serves the
-  page's files as they are, in the order `crates/features/serve/src/sheet.rs` lists them: a new file in `ui/` goes
-  into that list.
-- **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`, `api.listen`); **`store.js`**
-  holds what each component shows, one slice each. **`tokens.css`** holds every theme's colours, the spaces and the
-  radii. **`dashboard/ui/button/`** is every button's look.
-- **The fonts** (Ubuntu Sans for titles, Noto Sans for the rest) are in `dashboard/fonts/` with their licences.
+- **The window** is drawn by `crates/window` (`prw window`) on the shared toolkit `crates/ui`: the theme, the parts, the
+  tables and the UI kit pane that shows every part in each state. It reads state through `prw serve`'s `/api/...`
+  addresses and draws no page; there is no web page and no web UI kit any more.
 
 ## Building the app
 
 `bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256. The app's program is `prw`
 itself, the egui window, started with no word as `prw window --app`; it is built with cargo, with the session host: no cargo
-stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `prw`, the session host, the page
-(`dashboard/`), `skills-prw/` and a few data files; no script and no Python.
+stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `prw`, the session host,
+`skills-prw/` and a few data files; no script and no Python and no web page.
 
 Each release gets its DMG twice over:
 

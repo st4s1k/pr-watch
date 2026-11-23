@@ -365,20 +365,13 @@ fn prw_serve_makes_the_switch_at_its_first_start_and_not_again() {
 }
 
 mod switch_app {
-    //! The switch, part 9: the app, the page and the release as the switch leaves them. The app (`prw` itself,
-    //! started as `prw window --app`) starts `bin/prw serve` and names no Python; the page `prw serve` sends has none of the old Settings dialog's parts, its gear and
-    //! Connect Jira open /settings, and no file of `dashboard/` asks for the old setup state; what `bin/build-app.sh` puts in
-    //! the app holds no `.sh` and no `.py` file; the release notes say the history starts empty. `prw` runs as a program in
-    //! the testkit's sandbox; the test reads the app, the page and the script as files.
-    use crate::common;
-
+    //! The switch, part 9: the app and the release as the switch leaves them. The app (`prw` itself, started as
+    //! `prw window --app`) starts `bin/prw serve` and names no Python; what `bin/build-app.sh` puts in the app holds no
+    //! `.sh` and no `.py` file and no web page (`dashboard/`); the release notes say the history starts empty. The tests read
+    //! the app and the script as files.
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::Command;
-
-    use common::server::Server;
-    use common::PRW;
-    use testkit::Sandbox;
 
     fn repo() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -386,17 +379,6 @@ mod switch_app {
 
     fn read(path: &str) -> String {
         fs::read_to_string(repo().join(path)).unwrap_or_else(|why| panic!("{path}: {why}"))
-    }
-
-    /// The page `prw serve` sends from the repo's own `dashboard/`.
-    fn the_page() -> String {
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"me": "me"}"#);
-        let dir = repo().join("dashboard");
-        let server = Server::start(&s, &[("PRW_PAGE_DIR", &dir.to_string_lossy())]);
-        let home = server.page("/");
-        assert_eq!(home.code, 200, "{}", home.head);
-        home.body
     }
 
     #[test]
@@ -428,80 +410,6 @@ mod switch_app {
         ] {
             assert!(app.contains(arguments), "the app does not run {arguments}");
         }
-    }
-
-    #[test]
-    fn the_page_has_no_old_settings_dialog_and_opens_the_new_one() {
-        let page = the_page();
-        // the dialog's parts, by the ids the old page drew them with
-        for part in [
-            r#"id="settings""#,
-            r#"id="cfgNav""#,
-            r#"id="cfgForm""#,
-            r#"id="cfgSearch""#,
-            r#"id="cfgSave""#,
-            r#"id="cfgUndo""#,
-            r#"id="cfgSetup""#,
-            r#"id="cfgUninstall""#,
-            r#"id="presetsPanel""#,
-            "function loadConfig",
-            "function drawConfig",
-            "function sendConfig",
-        ] {
-            assert!(!page.contains(part), "the page still has {part}");
-        }
-        // the gear, a link to #settings and My tickets' Connect Jira go to the new screens, carrying the token
-        assert!(
-            page.contains(r#"$("gearBtn").onclick = () => openSettings()"#),
-            "the gear opens /settings"
-        );
-        assert!(
-            page.contains(r#"location.assign("/settings""#),
-            "openSettings goes to /settings"
-        );
-        assert!(
-            page.contains(r#"location.assign("/setup""#),
-            "Re-run setup goes to /setup"
-        );
-        let tickets = read("dashboard/ui/tickettab/tickettab.js");
-        assert!(
-            tickets.contains(r#"onSettings: () => openSettings("jira")"#),
-            "Connect Jira opens /settings/jira"
-        );
-        assert!(
-            !tickets.contains(r##""#settings/jira""##),
-            "Connect Jira still sets a hash"
-        );
-    }
-
-    #[test]
-    fn no_file_of_the_page_asks_for_the_old_setup_state() {
-        let mut files = vec![repo().join("dashboard")];
-        let mut asked = Vec::new();
-        while let Some(path) = files.pop() {
-            if path.is_dir() {
-                for entry in fs::read_dir(&path).unwrap().flatten() {
-                    let name = entry.file_name().to_string_lossy().into_owned();
-                    if !["vendor", "fonts", "img"].contains(&name.as_str()) {
-                        files.push(entry.path());
-                    }
-                }
-            } else if path.extension().is_some_and(|ext| ext != "py") {
-                // the page's files, not the old server's Python
-                let text = fs::read_to_string(&path).unwrap_or_default();
-                if text.contains("/api/setup/state") {
-                    asked.push(path.display().to_string());
-                }
-            }
-        }
-        assert!(
-            asked.is_empty(),
-            "these still call /api/setup/state: {asked:?}"
-        );
-        assert!(
-            !repo().join("dashboard/setup.html").exists(),
-            "dashboard/setup.html is still there"
-        );
     }
 
     /// The files `bin/build-app.sh --list` puts in a release.
@@ -547,8 +455,6 @@ mod switch_app {
         );
         // what prw reads of its release is there
         for needed in [
-            "dashboard/index.html",
-            "dashboard/ui/api.js",
             "skills-prw/prw-pr-review/SKILL.md",
             "support.json",
             "CHANGELOG.md",
@@ -568,6 +474,15 @@ mod switch_app {
         ] {
             assert!(!files.contains(&gone), "the app would still carry {gone}");
         }
+        // the web page and its UI kit are gone (part 36 of the egui window): the window is drawn by prw itself
+        let page: Vec<&&str> = files
+            .iter()
+            .filter(|file| file.starts_with("dashboard/"))
+            .collect();
+        assert!(
+            page.is_empty(),
+            "the app would carry the web page: {page:?}"
+        );
         assert!(
             !files
                 .iter()

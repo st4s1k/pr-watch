@@ -5861,6 +5861,29 @@ mod my_prs_band {
         assert!(read["notes"].is_array(), "{read}");
     }
 
+    #[test]
+    fn panel_answers_the_icon_and_its_tiles() {
+        let s = watching(&[(301, node(301, "lena", "Void a market", json!({})))]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let reply = server.api("GET", "/api/panel", &Value::Null);
+        server.stop();
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        let panel = reply.json();
+        assert_eq!(panel["configured"], true, "{panel}");
+        assert_eq!(panel["yourTurn"], 1, "lena's PR waits for you: {panel}");
+        assert_eq!(panel["count"], 1, "{panel}");
+        assert_eq!(panel["look"]["badge"], Value::Null, "{panel}");
+        let ids: Vec<&str> = panel["tiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tile| tile["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["me", "reviewing", "queued", "mine"], "{panel}");
+        assert_eq!(panel["tiles"][0]["rows"][0]["number"], 301, "{panel}");
+        assert_eq!(panel["switches"].as_array().unwrap().len(), 4, "{panel}");
+    }
+
     /// What the page's small memory holds for a group's fold (`fold.group.<key>`), none when never pressed.
     fn kept_group(s: &Sandbox, group: &str) -> Option<String> {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();

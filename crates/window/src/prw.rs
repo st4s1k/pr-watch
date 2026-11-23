@@ -10,6 +10,7 @@ use crate::fields::Fields;
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
+use crate::panel::{PanelAnswer, PanelPress};
 use crate::queue::QueueAnswer;
 use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
@@ -132,6 +133,18 @@ pub trait Prw {
     /// Reads `GET /api/queue` from `prw serve`: the Review queue's two queues, the reviews that run and the PRs that wait,
     /// or why the read failed. It never answers by default, for a `Prw` that does not read it.
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Reads `GET /api/panel` from `prw serve`: the menu-bar icon's look and count and the panel's state, tiles and switches,
+    /// or why the read failed. It never answers by default, for a `Prw` that does not read it.
+    fn panel(&self) -> Receiver<Result<PanelAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Posts a press of the menu-bar panel (Power on, Shut down, the check interval, a switch) to `prw serve`: `prw`'s words,
+    /// or why it did not do it. It never answers by default, for a `Prw` that does not press it.
+    fn panel_press(&self, _press: PanelPress) -> Receiver<Result<String, String>> {
         std::sync::mpsc::channel().1
     }
 

@@ -15,8 +15,11 @@ use crate::layout::Layout;
 use crate::list::ListAction;
 use crate::logspane::LogsGo;
 use crate::look::Look;
+use crate::menuicon::Ink;
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
+use crate::panelstate::Outside;
+use crate::panelwindow::PanelWindow;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
@@ -33,6 +36,7 @@ use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
 use crate::tickets::TicketsRead;
+use crate::tray::Tray;
 use crate::updateline::UpdateDialog;
 use crate::usagepane::UsageGo;
 use crate::welcome::{Go, Shown};
@@ -63,6 +67,10 @@ pub struct App {
     acting: Vec<(CardAction, Receiver<Result<String, String>>)>,
     /// A post-check read waiting for an overlapping earlier read to finish.
     reread: bool,
+    /// The menu-bar icon, while the window runs it (`prw window`); none in a test.
+    tray: Option<Tray>,
+    /// Where the icon's panel stands, and what it has seen of its focus.
+    panel_window: PanelWindow,
 }
 
 impl App {
@@ -84,12 +92,20 @@ impl App {
             reading: None,
             acting: Vec::new(),
             reread: false,
+            tray: None,
+            panel_window: PanelWindow::default(),
         };
         app.read_my_prs();
         app.state.welcome.read(&*app.prw);
         app.state.settings.keys.read(&*app.prw);
         app.state.settings.appearance.read(&*app.prw);
         app
+    }
+
+    /// The window shows the menu-bar icon too, and opens its panel on a click.
+    pub fn with_tray(mut self, tray: Tray) -> Self {
+        self.tray = Some(tray);
+        self
     }
 
     /// The whole window: the three bars, then the tiles in what is left
@@ -110,6 +126,7 @@ impl App {
         self.poll_usage();
         self.state.update.poll(&*self.prw);
         self.poll_review_now();
+        self.poll_panel(ui.ctx(), now);
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -368,6 +385,76 @@ impl App {
         self.state.queue.poll(&*self.prw);
     }
 
+    /// Reads `/api/panel` for the menu-bar icon (every few seconds, faster while its panel is open), sets the icon, opens the
+    /// panel on a click on it and draws the panel while it is open.
+    fn poll_panel(&mut self, ctx: &Context, now: f64) {
+        if self.tray.is_none() && !self.state.panel.open {
+            return; // no icon, no panel: nothing reads it
+        }
+        self.state.panel.poll(&*self.prw, now);
+        let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
+            Ink::Light
+        } else {
+            Ink::Dark
+        };
+        if let Some(tray) = &mut self.tray {
+            tray.show(ctx, self.state.panel.shown(ink));
+            if let Some(click) = tray.clicked() {
+                if self.state.panel.open {
+                    self.close_panel(now);
+                } else if !self.panel_window.just_closed(now) {
+                    self.panel_window.place(click, ctx);
+                    self.state.panel.open();
+                }
+            }
+        }
+        if !self.state.panel.open {
+            return;
+        }
+        let shown = self
+            .panel_window
+            .show(ctx, &self.state.panel, self.is_checking());
+        if shown.close {
+            self.close_panel(now);
+        }
+        if let Some(go) = shown.go {
+            if let Some(outside) = self.state.panel.go(go, &*self.prw) {
+                self.panel_outside(outside, ctx, now);
+            }
+        }
+    }
+
+    /// Whether the window keeps the menu-bar icon's answer: it runs the icon, or its panel is open.
+    fn shows_panel(&self) -> bool {
+        self.tray.is_some() || self.state.panel.open
+    }
+
+    fn close_panel(&mut self, now: f64) {
+        self.state.panel.close();
+        self.panel_window.closed(now);
+    }
+
+    /// Does what the panel left to the window: a check, a PR on GitHub, a pane of the window, or the end of the app.
+    fn panel_outside(&mut self, outside: Outside, ctx: &Context, now: f64) {
+        match outside {
+            Outside::CheckNow => self.act(Act::CheckNow),
+            Outside::Url(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+            Outside::Pane(pane) => {
+                self.focus_pane(pane);
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+                self.close_panel(now);
+            }
+            Outside::Update => {
+                self.state.update.open();
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+                self.close_panel(now);
+            }
+            Outside::Quit => {
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
+            }
+        }
+    }
+
     /// Takes the answers of `/api/usage` and of the limits being saved, and reads Usage once as the pane comes on screen.
     fn poll_usage(&mut self) {
         let shown = self.on_screen(Pane::Usage);
@@ -566,6 +653,7 @@ impl App {
             || self.state.queue.is_reading()
             || self.state.usage.is_reading()
             || self.state.update.is_busy()
+            || self.shows_panel() && (self.state.panel.is_busy() || self.state.panel.open)
             || self.state.reviews.now.is_pressing()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
@@ -573,6 +661,14 @@ impl App {
             return;
         }
         let now = ctx.input(|i| i.time);
+        if let Some(wait) = self
+            .state
+            .panel
+            .next_wait(now)
+            .filter(|_| self.shows_panel())
+        {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
         if let Some(wait) = self.state.settings.next_sign_in_wait(now) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }

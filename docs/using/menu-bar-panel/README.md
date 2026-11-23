@@ -82,3 +82,15 @@ launch), **Uninstall PR Watch…** and **Quit PR Watch (stops watching)**.
 
 Closing the window keeps the app in the menu bar. Quitting it stops everything; opening it again powers the watcher
 on (see [The header → Quit the app](../header/README.md#check-now-and-power)).
+
+## In the new window
+
+`prw window` draws the icon and the panel itself. The icon sits under one fixed name, `PRWatchStatusItem`, so macOS keeps
+its place. Both read `GET /api/panel`. That is every ten seconds while the panel is shut and every two while it is open.
+
+The new panel has the power button (it asks first), the interval's presets and Check now. It has the state, a waiting release with Update, the four tiles
+with their first five PRs and the four switches. The rows are Open PR Watch, Logs, Errors, Sessions, Settings… and Quit. A
+click on a PR opens it on GitHub, and "+3 more" opens the pane.
+
+It does not have these yet. The buttons on a row's hover. Working hours and a typed interval in the
+picker. Errors inside the panel. The plain menu and the number on the dock.

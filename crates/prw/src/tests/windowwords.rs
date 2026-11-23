@@ -1092,3 +1092,57 @@ fn the_look_is_read_from_and_kept_at_api_ui() {
         "{request}"
     );
 }
+
+#[test]
+fn panel_reads_api_panel() {
+    let serving = Answering::new(
+        "panel",
+        "200 OK",
+        r##"{"configured":true,"yourTurn":2,"needsYou":1,"count":3,"look":{"badge":"off","dot":false,"grey":true},"tip":"PR Watch: shut down","line":"Watcher off","state":{"text":"Shut down","since":"21:50","tone":"red","off":true},"off":true,"manual":false,"interval":60,"presets":[{"seconds":0,"text":"manual"},{"seconds":60,"text":"1 min"}],"tiles":[{"id":"me","name":"your turn","count":2,"caption":"Your turn · 2","more":0,"rows":[{"repo":"api","number":7,"title":"Void a market","url":"https://github.com/acme/api/pull/7","right":{"text":"#7","tone":""}}]}],"switches":[{"id":"notify","name":"Notifications","on":true}],"errors":{"open":1,"worst":"critical"},"running":["api #7"],"update":null}"##,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .panel()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/panel"), "{request}");
+    assert_eq!(
+        (answer.count, answer.your_turn, answer.needs_you),
+        (3, 2, 1)
+    );
+    assert_eq!(answer.look.badge, Some(prw_window::menuicon::Badge::Off));
+    assert!(answer.look.grey && !answer.look.dot);
+    assert_eq!(answer.tiles[0].rows[0].number, 7);
+    assert_eq!(answer.every(), "1 min");
+    assert_eq!(answer.running, ["api #7"]);
+}
+
+#[test]
+fn a_panel_press_is_the_pages_own_press() {
+    use prw_window::panel::PanelPress;
+    let (path, body) = Served::panel_request(PanelPress::PowerOn);
+    assert_eq!(path, "/api/action");
+    assert_eq!(body, json!({"action": "power-on"}));
+
+    let (_, body) = Served::panel_request(PanelPress::Shutdown { review: None });
+    assert_eq!(body, json!({"action": "shutdown"}));
+    let (_, body) = Served::panel_request(PanelPress::Shutdown {
+        review: Some("finish".into()),
+    });
+    assert_eq!(body, json!({"action": "shutdown", "review": "finish"}));
+
+    let (_, body) = Served::panel_request(PanelPress::Interval { seconds: 300 });
+    assert_eq!(body, json!({"action": "interval", "seconds": 300}));
+
+    let (_, body) = Served::panel_request(PanelPress::Switch {
+        id: "auto-review".into(),
+        on: true,
+    });
+    assert_eq!(body, json!({"action": "auto-review-on"}));
+    let (_, body) = Served::panel_request(PanelPress::Switch {
+        id: "notify".into(),
+        on: false,
+    });
+    assert_eq!(body, json!({"action": "notify-off"}));
+}
